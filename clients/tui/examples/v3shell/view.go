@@ -1539,11 +1539,10 @@ func (m *model) overlayNodes(out *[]*sdk.Builder) {
 		frame = stPanelBorder
 	}
 	innerW := width - 2
-	// Fill the overlay rectangle with an opaque surface before drawing its
-	// chrome. The previous background-less fill was transparent, so the
-	// whole-view dot field showed through as dark specks inside the picker.
+	// Legacy v3 behavior: the picker interior stays transparent (terminal
+	// default background); only the border/title use the overlay chrome color.
 	for row := 0; row < height; row++ {
-		addRun(out, x, y+row, strings.Repeat(" ", width), stOverlay, "", false, width)
+		addRun(out, x, y+row, strings.Repeat(" ", width), stContent, "", false, width)
 	}
 	titleText := " " + title + " "
 	top := "\u250c\u2500" + titleText + strings.Repeat("\u2500", maxInt(0, width-3-sdk.DisplayWidth(titleText))) + "\u2510"
@@ -1630,7 +1629,7 @@ func (m *model) overlayNodes(out *[]*sdk.Builder) {
 				}
 				m.cursor = &cursorPos{x: rx + cursorLocal, y: y + 1 + index}
 			}
-			box := sdk.Text(text).Pos(rx, y+1+index).Width(boxWidth).Height(1).Style(overlayTint(run.style))
+			box := sdk.Text(text).Pos(rx, y+1+index).Width(boxWidth).Height(1).Style(run.style)
 			if cursorInRun {
 				box.Cursor(0, cursorLocal, "bar")
 			}
