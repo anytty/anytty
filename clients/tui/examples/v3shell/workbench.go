@@ -10,6 +10,140 @@ import (
 	gproto "google.golang.org/protobuf/proto"
 )
 
+// openConnections opens the SYSTEM connections overlay (legacy
+// system.open_connections) and asks the host for the registered endpoint
+// table. The response is parsed in onOp under the "connections.list" op.
+func (m *model) openConnections() app.Cmd {
+	m.overlay = overlayConnections
+	m.connSel = 0
+	m.connections = nil
+	return m.emit("endpoint.list", nil, opMsg{op: "connections.list"})
+}
+
+// treeRow is one selectable workbench-tree entry: one tab of one workspace.
+type treeRow struct {
+	space int
+	tab   int
+}
+
+// openWorkbenchTree opens the read-only workbench navigator (legacy
+// system.open_workbench_tree): every workspace with its tabs, Enter jumps to
+// the selected workspace+tab. The selection starts on the active tab.
+func (m *model) openWorkbenchTree() {
+	m.overlay = overlayWorkbenchTree
+	m.treeSel = 0
+	rows := m.treeRows()
+	for i, row := range rows {
+		if row.space == m.space && row.tab == m.ws().active {
+			m.treeSel = i
+			break
+		}
+	}
+}
+
+// openLog opens the bounded message log overlay, selecting the newest line
+// (the bottom row). This is the on-demand replacement for the suppressed
+// top-right toast card.
+func (m *model) openLog() {
+	m.overlay = overlayLog
+	m.logSel = maxInt(0, len(m.logLines)-1)
+}
+
+// logWindow returns the inclusive-start, exclusive-end slice of logLines that
+// the overlay shows: it keeps logSel visible inside a bounded row count and
+// pins to the bottom when every line fits.
+func (m *model) logWindow(visible int) (int, int) {
+	count := len(m.logLines)
+	if count == 0 || visible <= 0 {
+		return 0, 0
+	}
+	visible = minInt(visible, count)
+	start := clampInt(m.logSel-visible/2, 0, count-visible)
+	return start, start + visible
+}
+
+// treeRows flattens the selectable tree rows (one per tab). The workspace
+// headers are rendered separately and are not part of the selection.
+func (m *model) treeRows() []treeRow {
+	var rows []treeRow
+	for si, ws := range m.spaces {
+		for ti := range ws.tabs {
+			rows = append(rows, treeRow{space: si, tab: ti})
+		}
+	}
+	return rows
+}
+
+// selectTreeRow jumps to the workspace+tab the tree row points at. Workspace
+// header rows only switch workspace, mirroring the legacy navigator.
+func (m *model) selectTreeRow(row treeRow) {
+	if row.space < 0 || row.space >= len(m.spaces) {
+		return
+	}
+	m.space = row.space
+	if row.tab >= 0 && row.tab < len(m.ws().tabs) {
+		m.ws().active = row.tab
+	}
+	m.overlay = ""
+	m.mode = modeLive
+	m.markWorkbenchDirty()
+}
+
+// connSelected returns the highlighted connection, or nil when the table is
+// empty (or the selection is out of range).
+func (m *model) connSelected() *connectionRow {
+	if m.connSel < 0 || m.connSel >= len(m.connections) {
+		return nil
+	}
+	return &m.connections[m.connSel]
+}
+
+// storeConnections parses raw endpoint.list JSON rows into connectionRow
+// entries and clamps the selection. It is shared by the direct "endpoint.list"
+// op and the "connections.list" op the overlay uses.
+func (m *model) storeConnections(rows []string) {
+	m.connections = nil
+	for _, raw := range rows {
+		var row struct {
+			Name   string `json:"name"`
+			Label  string `json:"label"`
+			Kind   string `json:"kind"`
+			Health string `json:"health"`
+		}
+		if err := json.Unmarshal([]byte(raw), &row); err == nil && row.Name != "" {
+			m.connections = append(m.connections, connectionRow{
+				name: row.Name, label: row.Label, kind: row.Kind, health: row.Health,
+			})
+		}
+	}
+	m.connSel = clampInt(m.connSel, 0, maxInt(0, len(m.connections)-1))
+}
+
+// connTest tests the selected endpoint (legacy connections test key). A
+// successful test re-lists so the health column refreshes; the toast reports
+// the outcome.
+func (m *model) connTest() app.Cmd {
+	row := m.connSelected()
+	if row == nil {
+		m.notice("connections: nothing selected")
+		return nil
+	}
+	return m.emit("endpoint.test", &pb.MethodParams{Endpoint: row.name},
+		opMsg{op: "connections.test", endpoint: row.name})
+}
+
+// connReconnect reconnects the selected endpoint (legacy connections
+// reconnect key), then re-lists so health reflects the fresh dial.
+func (m *model) connReconnect() app.Cmd {
+	row := m.connSelected()
+	if row == nil {
+		m.notice("connections: nothing selected")
+		return nil
+	}
+	return m.emit("endpoint.reconnect", &pb.MethodParams{Endpoint: row.name},
+		opMsg{op: "connections.reconnect", endpoint: row.name})
+}
+
 // v3shell persists its workbench through the access storage API via access.call
 // (SDK-GUIDE §5.2), the same mechanism herdr uses. The legacy TUI kept this in
 // a host-side workbench store; the v2 contract has no typed workbench method,

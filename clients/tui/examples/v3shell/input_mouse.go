@@ -1,0 +1,546 @@
+package main
+
+import (
+	"fmt"
+	"strings"
+
+	"github.com/anytty/anytty/clients/tui/sdk/app"
+	pb "github.com/anytty/anytty/proto/ui/protobuf"
+)
+
+// ------------------------------------------------------------------- mouse
+
+func (m *model) onMouse(ev *pb.MouseEvent) app.Cmd {
+	action := ev.GetAction()
+	node := ev.GetNode()
+	x, y := int(ev.GetX()), int(ev.GetY())
+
+	switch action {
+	case "release":
+		m.dragging = ""
+		m.clearCopyDragScroll()
+		return nil
+	case "drag":
+		if strings.HasPrefix(m.dragging, "copy:") {
+			paneID := strings.TrimPrefix(m.dragging, "copy:")
+			if p := m.paneByID(paneID); p != nil {
+				m.placeCopyCursorAtMouse(p, m.copyFor(p), x, y)
+				// The pointer also drives the legacy edge auto-scroll: hold it
+				// at the top/bottom content row while a MARK is set and the
+				// selection keeps growing older/newer every 100ms.
+				return m.setCopyDragEdge(p, x, y)
+			}
+			m.clearCopyDragScroll()
+			return nil
+		}
+		m.dragMove(x, y)
+		return nil
+	}
+	// Copy sessions are per pane; a press only changes the active pane, so
+	// input ownership moves with it while the other pane keeps its scrollback
+	// position (the old CopyModeByView model).
+	return m.handlePress(node, x, y)
+}
+
+func (m *model) handlePress(node string, x, y int) app.Cmd {
+	if strings.HasPrefix(node, "divider:") {
+		m.dragging = node
+		m.dragLastX, m.dragLastY = x, y
+		m.dragOffset = 0
+		if seq, ok := dividerNodeSeq(node); ok {
+			for _, d := range Solve(m).Dividers {
+				if d.Split == nil || d.Split.seq != seq {
+					continue
+				}
+				if d.Orient == "row" {
+					m.dragOffset = (x - 1) - d.Boundary.x
+				} else {
+					m.dragOffset = (y - 1) - d.Boundary.y
+				}
+				break
+			}
+		}
+		return nil
+	}
+	if strings.HasPrefix(node, "float:") && strings.HasSuffix(node, ":title") {
+		parts := strings.SplitN(node, ":", 3)
+		m.dragging = parts[1]
+		m.dragLastX, m.dragLastY = x, y
+		m.raiseFloating(m.floatingByID(m.dragging))
+		return nil
+	}
+	if strings.HasPrefix(node, "picker:tab:") {
+		index := atoiNode(node, "picker:tab:")
+		if index >= 0 && index < len(m.pickerTabs()) {
+			m.pickerTab = index
+			m.picker = 0
+		}
+		return nil
+	}
+	if strings.HasPrefix(node, "picker-tag:") {
+		index := atoiNode(node, "picker-tag:")
+		m.pickerTagSel = index
+		m.togglePickerTag(index)
+		return nil
+	}
+	if strings.HasPrefix(node, "picker-status:") {
+		m.pickerFilter = atoiNode(node, "picker-status:")
+		m.picker = 0
+		return nil
+	}
+	if strings.HasPrefix(node, "connection:") && m.overlay == overlayConnections {
+		// Click selects the row; Enter/t/r act on it (mirrors picker rows).
+		index := atoiNode(node, "connection:")
+		if index >= 0 && index < len(m.connections) {
+			m.connSel = index
+		}
+		return nil
+	}
+	if strings.HasPrefix(node, "prompt-field:") && m.overlay == overlayPrompt && m.promptKind == "terminal.create" {
+		index := atoiNode(node, "prompt-field:")
+		if index >= 0 && index < len(m.promptFields) {
+			m.ensurePromptCursors()
+			m.promptField = index
+			// The row hitbox already identifies the field. Keep the caret at the
+			// end, matching the old form's mouse-focus behavior.
+			m.promptCursors[index] = len([]rune(m.promptFields[index]))
+			m.promptError = ""
+			m.clearPromptSuggestions()
+			return m.refreshCreateSuggestions(false)
+		}
+		return nil
+	}
+	if strings.HasPrefix(node, "prompt-suggestion:") && m.overlay == overlayPrompt && m.promptKind == "terminal.create" {
+		index := atoiNode(node, "prompt-suggestion:")
+		if index >= 0 && index < len(m.promptSuggestions) {
+			m.promptField = m.promptSuggestionField
+			m.promptSuggestionSel = index
+			return m.handleCreateSuggestionKey("enter", "")
+		}
+		return nil
+	}
+	if strings.HasPrefix(node, "picker:") && m.overlay == overlayPicker {
+		// A picker row hit box (terminal row or the "+ New terminal" row).
+		// The first click selects the row; clicking the already-selected row
+		// activates it exactly like Enter in handlePickerKey (attach the
+		// terminal, or open the create form on the + New terminal row). A
+		// plain click carries no Tab modifier, so it maps to the Enter path
+		// (attach), not the split path.
+		index := atoiNode(node, "picker:")
+		rows := m.pickerRows()
+		if index < 0 || index >= len(rows) {
+			return nil
+		}
+		if m.picker != index {
+			m.picker = index
+			return nil
+		}
+		return m.attach(index, false)
+	}
+	if strings.HasPrefix(node, "tree:") && m.overlay == overlayWorkbenchTree {
+		// First click selects the row, second click jumps (Enter parity).
+		index := atoiNode(node, "tree:")
+		rows := m.treeRows()
+		if index < 0 || index >= len(rows) {
+			return nil
+		}
+		if m.treeSel != index {
+			m.treeSel = index
+			return nil
+		}
+		m.selectTreeRow(rows[index])
+		return nil
+	}
+	if strings.HasPrefix(node, "log:") && m.overlay == overlayLog {
+		// Clicking a log row selects it; clicking elsewhere in the overlay does
+		// not dismiss it.
+		index := atoiNode(node, "log:")
+		if index >= 0 && index < len(m.logLines) {
+			m.logSel = index
+		}
+		return nil
+	}
+	if node == "picker-tags" {
+		m.openPickerTags()
+		return nil
+	}
+	if strings.HasPrefix(node, "f:") || strings.HasPrefix(node, "fs:") {
+		// Footer action hit nodes carry the legacy invocation id; route each
+		// to the same handler its keyboard binding uses (the legacy footer
+		// actions were clickable through their Invocation).
+		return m.handleFooterNode(node)
+	}
+	if p := m.paneByID(node); p != nil {
+		for _, f := range m.floatings {
+			if f.pane == p {
+				if f.collapsed {
+					return nil
+				}
+				m.raiseFloating(f)
+				m.mode = modeLive
+				m.activeFloat = f.id
+				return nil
+			}
+		}
+		if m.copyActive() && m.focusContentPane() == p {
+			st := m.copyFor(p)
+			m.placeCopyCursorAtMouse(p, st, x, y)
+			m.markCopyAtCursor(st)
+			m.dragging = "copy:" + p.id
+			return nil
+		}
+		m.activeFloat = ""
+		m.focusPaneObject(p)
+		return nil
+	}
+	switch {
+	case strings.HasPrefix(node, "hdr:tabclose:"):
+		m.closeTab(atoiNode(node, "hdr:tabclose:"))
+	case strings.HasPrefix(node, "hdr:tab:"):
+		index := atoiNode(node, "hdr:tab:")
+		if index >= 0 && index < len(m.ws().tabs) {
+			m.ws().active = index
+			m.mode = modeLive
+		}
+	case node == "hdr:create":
+		m.newTab()
+	case node == "hdr:workspace":
+		// The workspace name in the header opens the workbench tree, matching
+		// the legacy header click (the old shell opened the workbench
+		// navigator, not Help). Same destination as the footer TREE token.
+		m.mode = modeLive
+		m.openWorkbenchTree()
+	case strings.HasPrefix(node, "pane:") || strings.HasPrefix(node, "float:"):
+		return m.handleChromeClick(node)
+	}
+	return nil
+}
+
+// handleFooterNode routes a footer action hit node ("f:..." mode token or
+// "fs:..." scene action) to the same handler as its keyboard binding. The
+// legacy footer actions were clickable through their Invocation, so each node
+// maps 1:1 to the key the footer advertises. Merged group tokens (resize
+// ALIGN/CENTER/PAN) cannot be represented by one click: their nodes are hints
+// (not clickable), see footerNodes. They are handled here defensively as a
+// single canonical action so a stray hit still does something predictable.
+func (m *model) handleFooterNode(node string) app.Cmd {
+	switch node {
+	// live scene: the global mode chords.
+	case "f:ctrl-p":
+		m.mode = modePane
+	case "f:ctrl-r":
+		m.mode = modeResize
+	case "f:ctrl-o":
+		m.mode = modeFloating
+		m.openFloatMenu()
+	case "f:ctrl-t":
+		m.mode = modeTab
+	case "f:ctrl-w":
+		m.mode = modeWorkspace
+	case "f:ctrl-f":
+		m.openPicker()
+	case "f:ctrl-g":
+		m.mode = modeSystem
+	case "f:ctrl-shift-c":
+		return m.enterCopy()
+	case "f:ctrl-shift-h":
+		return m.openClipboardHistory()
+	case "f:ctrl-shift-v":
+		return m.pasteSystem()
+
+	// pane scene.
+	case "fs:pane:close":
+		p := m.focusPane()
+		_, t := m.tabOfPane(p)
+		m.closePane(t, p)
+		m.mode = modeLive
+	case "fs:pane:split-h":
+		return m.splitPane("row")
+	case "fs:pane:split-v":
+		return m.splitPane("col")
+	case "fs:pane:focus":
+		m.focusPaneDelta(1)
+	case "fs:pane:kill-close":
+		p := m.focusPane()
+		_, t := m.tabOfPane(p)
+		cmd := m.killClosePane(t, p)
+		m.mode = modeLive
+		return cmd
+
+	// resize scene.
+	case "fs:resize:left":
+		m.resizeFocused(-2, false)
+	case "fs:resize:right":
+		m.resizeFocused(2, false)
+	case "fs:resize:up":
+		m.resizeFocused(-2, true)
+	case "fs:resize:down":
+		m.resizeFocused(2, true)
+	case "fs:resize:lock":
+		if p := m.focusPane(); p != nil {
+			p.locked = !p.locked
+		}
+	case "fs:resize:layout":
+		m.toggleLayout(m.activeTab())
+	case "fs:resize:reset":
+		m.resetFocusedContentLayout()
+		m.resetTabSplits(m.activeTab())
+	case "fs:resize:balance":
+		m.resetTabSplits(m.activeTab())
+	// Merged ALIGN/CENTER/PAN groups each advertise several keys; a click
+	// applies the first key of the group (matching the legend/id).
+	case "fs:resize:align":
+		m.applyContentLayoutAction("align-left")
+	case "fs:resize:center":
+		m.applyContentLayoutAction("center")
+	case "fs:resize:pan":
+		m.applyContentLayoutAction("pan-left")
+
+	// tab scene.
+	case "fs:tab:next":
+		m.tabStep(1)
+	case "fs:tab:prev":
+		m.tabStep(-1)
+
+	// workspace scene.
+	case "fs:ws:next":
+		m.spaceStep(1)
+	case "fs:ws:prev":
+		m.spaceStep(-1)
+	case "fs:ws:tree":
+		m.mode = modeLive
+		m.openWorkbenchTree()
+
+	// system scene.
+	case "fs:sys:terminals":
+		m.mode = modeLive
+		m.openPicker()
+	case "fs:sys:connections":
+		m.mode = modeLive
+		return m.openConnections()
+	case "fs:sys:tree":
+		m.mode = modeLive
+		m.openWorkbenchTree()
+	case "fs:sys:prompt":
+		m.mode = modeLive
+		m.openPrompt()
+
+	// floating scene.
+	case "fs:float:new":
+		return m.newFloating()
+	case "fs:float:overview":
+		m.notice(fmt.Sprintf("floating: %d window(s)", len(m.floatings)))
+	case "fs:float:pick":
+		m.openPicker()
+	case "fs:float:close":
+		if f := m.activeFloating(); f != nil {
+			m.closeFloating(f)
+		}
+	case "fs:float:collapse":
+		if f := m.activeFloating(); f != nil {
+			m.toggleFloatingCollapse(f)
+		}
+
+	// copy scene.
+	case "fs:copy:older":
+		if p := m.focusContentPane(); p != nil {
+			if st := m.copyFor(p); st != nil {
+				return m.moveCopyCursorRows(p, st, -m.copyPage(st))
+			}
+		}
+	case "fs:copy:newer":
+		if p := m.focusContentPane(); p != nil {
+			if st := m.copyFor(p); st != nil {
+				return m.moveCopyCursorRows(p, st, m.copyPage(st))
+			}
+		}
+	case "fs:copy:copy":
+		if p := m.focusContentPane(); p != nil {
+			if st := m.copyFor(p); st != nil && st.marked {
+				return m.copySelection(p, st, false)
+			}
+			m.notice("nothing to copy: select text before copying")
+		}
+	case "fs:copy:oldest":
+		if p := m.focusContentPane(); p != nil {
+			if st := m.copyFor(p); st != nil {
+				return m.moveCopyCursorRows(p, st, -1<<20)
+			}
+		}
+	}
+	return nil
+}
+
+// tabStep moves the active tab by delta (the footer NEXT/PREV tokens).
+func (m *model) tabStep(delta int) {
+	ws := m.ws()
+	if len(ws.tabs) == 0 {
+		return
+	}
+	ws.active = (ws.active + delta + len(ws.tabs)) % len(ws.tabs)
+	m.markWorkbenchDirty()
+}
+
+// spaceStep moves the active workspace by delta (the footer NEXT/PREV tokens).
+func (m *model) spaceStep(delta int) {
+	if len(m.spaces) == 0 {
+		return
+	}
+	m.space = (m.space + delta + len(m.spaces)) % len(m.spaces)
+	m.markWorkbenchDirty()
+}
+
+func (m *model) handleChromeClick(node string) app.Cmd {
+	parts := strings.Split(node, ":")
+	if len(parts) < 3 {
+		return nil
+	}
+	switch parts[0] {
+	case "pane":
+		p := m.paneByID(parts[1])
+		if p == nil {
+			return nil
+		}
+		// Every pane chrome click selects the pane first. Empty panels have no
+		// terminal focus box, so without this the action would run while the
+		// previous panel kept the accent border.
+		m.activeFloat = ""
+		m.focusPaneObject(p)
+		action := strings.Join(parts[2:], ":")
+		switch action {
+		case "focus":
+			return nil
+		case "empty-attach":
+			return m.activateEmptyPaneAction(p, "empty-attach")
+		case "empty-create":
+			return m.activateEmptyPaneAction(p, "empty-create")
+		case "empty-manager":
+			return m.activateEmptyPaneAction(p, "empty-manager")
+		case "close":
+			_, t := m.tabOfPane(p)
+			m.closePane(t, p)
+			return nil
+		case "split-v":
+			return m.splitPaneFor("row", p)
+		case "split-h":
+			return m.splitPaneFor("col", p)
+		case "zoom":
+			m.toggleZoom(p)
+			return nil
+		case "lock":
+			p.locked = !p.locked
+			return nil
+		case "take-owner":
+			return m.takeOwner(p)
+		}
+	case "float":
+		f := m.floatingByID(parts[1])
+		if f == nil {
+			return nil
+		}
+		action := parts[2]
+		m.raiseFloating(f)
+		switch action {
+		case "lock":
+			f.pane.locked = !f.pane.locked
+		case "close":
+			m.closeFloating(f)
+		case "collapse":
+			m.toggleFloatingCollapse(f)
+		case "center":
+			m.centerFloating(f)
+		case "zoom":
+			m.maximizeFloating(f)
+		}
+	}
+	return nil
+}
+
+func (m *model) onWheel(ev *pb.WheelEvent) app.Cmd {
+	node := ev.GetNode()
+	delta := int(ev.GetDelta())
+	p := m.paneByID(node)
+	if p == nil {
+		return nil
+	}
+	src := m.paneSource(p)
+	if src != nil && src.GetTerminalId() != "" {
+		// Wheel = interact with the pane under the cursor: activate it first
+		// (the active view owns copy input), then apply the old wheel rules:
+		// up enters/scrolls older, down only continues an open session.
+		if m.focusPane() != p {
+			m.focusPaneObject(p)
+		}
+		st := m.copyFor(p)
+		if st == nil {
+			if delta < 0 {
+				return nil
+			}
+			st = &copyState{offset: 0}
+			m.copyPanes[p.id] = st
+			m.prepareCopyViewport(p, st)
+			// The window is in flight; remember the wheel movement so the
+			// cursor/selection follow once it arrives.
+			st.pendingRows = -delta
+			return m.fetchCopyWindow(p, st)
+		}
+		return m.moveCopyCursorRows(p, st, -delta)
+	}
+	p.scroll = clampInt(p.scroll-delta, 0, len(p.lines))
+	return nil
+}
+
+func (m *model) dragMove(x, y int) {
+	if strings.HasPrefix(m.dragging, "divider:") {
+		m.dragResize(x, y)
+		return
+	}
+	for _, sf := range Solve(m).Floats {
+		f := sf.Floating
+		if f == nil || f.id != m.dragging {
+			continue
+		}
+		dx := x - m.dragLastX
+		dy := y - m.dragLastY
+		f.x = clampInt(sf.FrameRect.x+dx, 0, maxInt(0, m.cols-sf.FrameRect.w))
+		f.y = clampInt(sf.FrameRect.y+dy, 1, maxInt(1, m.rows-1-sf.FrameRect.h))
+		m.dragLastX, m.dragLastY = x, y
+		return
+	}
+}
+
+// dragResize writes the dragged boundary back into exactly one Split ratio.
+// Event x/y are 1-based SGR cells; the pointer cell is x-1/y-1. The grab
+// offset recorded on press keeps the divider under the same pointer cell
+// instead of snapping it to the event coordinate.
+func (m *model) dragResize(x, y int) {
+	seq, ok := dividerNodeSeq(m.dragging)
+	if !ok {
+		return
+	}
+	var divider SolvedDivider
+	found := false
+	for _, candidate := range Solve(m).Dividers {
+		if candidate.Split != nil && candidate.Split.seq == seq {
+			divider, found = candidate, true
+			break
+		}
+	}
+	if !found || divider.Split == nil {
+		return
+	}
+	sp := divider.Split
+	// The divider drag writes an absolute first-extent ratio; clear the
+	// additive bias so the ratio is authoritative.
+	sp.bias = 0
+	if divider.Orient == "row" {
+		avail := maxInt(2, divider.Rect.w)
+		first := clampInt((x-1)-m.dragOffset-divider.Rect.x, 1, avail-1)
+		sp.ratio = float64(first) / float64(avail)
+	} else {
+		avail := maxInt(2, divider.Rect.h)
+		first := clampInt((y-1)-m.dragOffset-divider.Rect.y, 1, avail-1)
+		sp.ratio = float64(first) / float64(avail)
+	}
+	m.markWorkbenchDirty()
+}

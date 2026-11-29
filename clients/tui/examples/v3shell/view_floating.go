@@ -1,0 +1,164 @@
+package main
+
+import (
+	"strings"
+
+	"github.com/anytty/anytty/clients/tui/sdk"
+)
+
+// --------------------------------------------------------------- floating
+
+func (m *model) floatingRuns(f *floating, active bool, width int) []paneRun {
+	frame := stPanelBorder
+	if active {
+		frame = stAccent
+	}
+	type glyphAction struct {
+		name  string
+		glyph string
+	}
+	actions := []glyphAction{
+		{"center", glyphCenter}, {"collapse", glyphCollaps},
+		{"zoom", glyphZoom}, {"close", glyphClose},
+	}
+	actionWidth := actionGroupWidth(len(actions))
+	if actionWidth > width-6 {
+		actions = actions[len(actions)-2:]
+		actionWidth = actionGroupWidth(len(actions))
+	}
+	if actionWidth > width-5 {
+		actions = nil
+		actionWidth = 0
+	}
+	innerRight := width - 1
+	actionX := innerRight
+	rightLimit := innerRight
+	if len(actions) > 0 {
+		actionX = innerRight - actionWidth - 1
+		rightLimit = actionX - 1
+	}
+	lock := " " + glyphUnlock + " "
+	if f.pane.locked {
+		lock = " " + glyphLocked + " "
+	}
+	paneTitle := m.paneTitle(f.pane)
+	title := sdk.Truncate(paneTitle, maxInt(0, rightLimit-2-sdk.DisplayWidth(lock)))
+	titleText := ""
+	if title != "" {
+		titleText = " " + title + " "
+	}
+	runs := []paneRun{
+		{"\u250c", frame, "", false},
+		{"\u2500", frame, "", false},
+		{lock, frame, "float:" + f.id + ":lock", true},
+		{titleText, frame, "float:" + f.id + ":title", true},
+	}
+	dragNode := "float:" + f.id + ":title"
+	x := 2 + sdk.DisplayWidth(lock) + sdk.DisplayWidth(titleText)
+	if x < rightLimit {
+		runs = append(runs, paneRun{strings.Repeat("\u2500", rightLimit-x), frame, dragNode, true})
+		x = rightLimit
+	}
+	for index, action := range actions {
+		if x < actionX {
+			runs = append(runs, paneRun{strings.Repeat("\u2500", actionX-x), frame, "", false})
+			x = actionX
+		}
+		if index == 0 {
+			runs = append(runs, paneRun{edgeL, frame, "", false})
+			x++
+		}
+		itemStyle := stInactiveGroup
+		if active {
+			itemStyle = stAccentGroup
+		}
+		runs = append(runs, paneRun{" " + action.glyph + " ", itemStyle, "float:" + f.id + ":" + action.name, true})
+		x += 3
+	}
+	if len(actions) > 0 {
+		runs = append(runs, paneRun{edgeRoundR, frame, "", false})
+		x++
+	}
+	tail := width - x
+	if tail > 1 {
+		runs = append(runs, paneRun{strings.Repeat("\u2500", tail-1), frame, "", false})
+	}
+	runs = append(runs, paneRun{"\u2510", frame, "", false})
+	return runs
+}
+
+func (m *model) floatingNodes(out *[]*sdk.Builder, sf SolvedFloat) {
+	f := sf.Floating
+	active := sf.Active
+	dimmed := m.activeFloat != "" && !active
+	focused := active && m.mode == modeLive && !f.collapsed
+	frame := stPanelBorder
+	if active {
+		frame = stAccent
+	}
+	if dimmed {
+		frame = dimStyle(frame)
+	}
+	fr := sf.FrameRect
+	rx := fr.x
+	for _, run := range m.floatingRuns(f, active, fr.w) {
+		width := sdk.DisplayWidth(run.text)
+		if rx >= m.cols {
+			break
+		}
+		text := run.text
+		if rx+width > m.cols {
+			text = sdk.Truncate(text, m.cols-rx)
+			width = sdk.DisplayWidth(text)
+		}
+		style := run.style
+		if dimmed {
+			style = dimStyle(style)
+		}
+		addRun(out, rx, fr.y, text, style, run.node, run.mouse, width)
+		rx += width
+	}
+	if f.collapsed {
+		return
+	}
+	for row := 1; row < fr.h-1; row++ {
+		addRun(out, fr.x, fr.y+row, "\u2502", frame, "", false, 1)
+		addRun(out, fr.x+fr.w-1, fr.y+row, "\u2502", frame, "", false, 1)
+	}
+	addRun(out, fr.x, fr.y+fr.h-1, "\u2514"+strings.Repeat("\u2500", maxInt(0, fr.w-2))+"\u2518", frame, "", false, 0)
+	innerW, innerH := sf.ContentRect.w, sf.ContentRect.h
+	// A floating window is an opaque surface: fill its interior before any
+	// content. Otherwise an empty float (no source, empty lines) emits no cells
+	// and the pane behind it shows through; a terminal float is transparent
+	// outside its screen extent for the same reason.
+	if innerW > 0 {
+		blank := strings.Repeat(" ", innerW)
+		for row := 1; row < fr.h-1; row++ {
+			addRun(out, fr.x+1, fr.y+row, blank, stOverlay, "", false, innerW)
+		}
+	}
+	src := m.paneSource(f.pane)
+	if src != nil && !m.demo && m.host {
+		props := map[string]string{"chrome.inset": "0"}
+		if dimmed {
+			props["chrome.dim"] = "1"
+		}
+		box := sdk.Terminal(f.pane.sourceID).ID(f.pane.id).Pos(sf.ContentRect.x, sf.ContentRect.y).Width(innerW).Height(innerH).
+			Props(props).
+			Input("key", "paste", "wheel").
+			Focused(focused)
+		*out = append(*out, box)
+		return
+	}
+	lines := f.pane.lines
+	if len(lines) == 0 {
+		lines = []string{""}
+	}
+	for index := 0; index < innerH; index++ {
+		text := ""
+		if index < len(lines) {
+			text = lines[index]
+		}
+		addRun(out, sf.ContentRect.x, sf.ContentRect.y+index, sdk.Truncate(text, innerW), stOverlay, f.pane.id, true, innerW)
+	}
+}
