@@ -7,6 +7,8 @@ import (
 
 	"github.com/anytty/anytty/clients/tui/kernel"
 	"github.com/anytty/anytty/clients/tui/render"
+
+	"github.com/rivo/uniseg"
 )
 
 // Placement is one builtin component instance in a composite: the absolute
@@ -120,6 +122,9 @@ func (c *Compositor) Compose(program kernel.Frame, placements []Placement, notic
 // reusing its cell storage. A nil or differently sized dst is allocated.
 // Callers that retain the returned frame must provide a separate destination
 // on the next call; Session.FrameBytes manages that double buffering itself.
+//
+// Drawing and cursor resolution share one draw plan, so "who is on top" is
+// decided by exactly the same ordered stream that paints the cells.
 func (c *Compositor) ComposeInto(dst *render.Frame, program kernel.Frame, placements []Placement, notice, core *kernel.Frame) *render.Frame {
 	c.nextScratchIndex = 0
 	if dst == nil {
@@ -131,14 +136,58 @@ func (c *Compositor) ComposeInto(dst *render.Frame, program kernel.Frame, placem
 		log.Printf("tui2 compose paints=%d overlays=%d", len(program.Paints), len(program.OverlayFrames))
 	}
 	frame := dst
-	blitKernelLayers(frame, &program)
+	plan := c.drawPlan(program, placements, notice, core)
+	for i := range plan {
+		plan[i].blit(c, frame)
+	}
+	if x, y, ok, shape := c.resolveCursor(plan, program, core); ok {
+		frame.SetCursor(x, y)
+		frame.SetCursorShape(shape)
+	}
+	return frame
+}
+
+// drawKind distinguishes the three things a draw plan item can paint.
+type drawKind uint8
+
+const (
+	// drawPaint is one ordered kernel Paint (OpFill or OpText).
+	drawPaint drawKind = iota
+	// drawLegacyLine is a Line from a hand-built frame that predates Paints.
+	drawLegacyLine
+	// drawPlacement is one builtin component placement.
+	drawPlacement
+)
+
+// drawItem is one entry in the flattened draw order. It is also the unit of
+// cursor coverage: an item's rank is its slice index, which is the z order.
+type drawItem struct {
+	kind      drawKind
+	paint     kernel.Paint
+	line      kernel.Line
+	placement Placement
+	// program marks an item produced by the layout program (its regular flow
+	// or one of its `pos` subtrees), as opposed to the host notice/core overlay.
+	// The program cursor belongs to the program's own drawing, so only a
+	// non-program kernel layer below can hide it.
+	program bool
+}
+
+// drawPlan flattens the composite into the exact ordered stream ComposeInto
+// paints: program flow, global placements, program `pos` subtrees (each with
+// its own placements and nested subtrees), notice, then core. The returned
+// slice order is the z order; a later item covers an earlier one.
+func (c *Compositor) drawPlan(program kernel.Frame, placements []Placement, notice, core *kernel.Frame) []drawItem {
+	plan := make([]drawItem, 0, len(program.Paints)+len(placements))
+	appendKernelItems(&plan, &program, true)
 	// A placement whose NodeID belongs to a pos subtree is drawn inside that
 	// subtree (after its paints, before nested overlays), so an opaque overlay
 	// never steals a component that lives below it. Placements without a
 	// NodeID keep the legacy geometric grouping.
 	var byGroup map[*kernel.OverlayGroup][]Placement
 	var legacy []Placement
-	for _, placement := range placements {
+	for i := range placements {
+		placement := placements[i]
 		if placement.NodeID == "" {
 			legacy = append(legacy, placement)
 			continue
@@ -150,26 +199,151 @@ func (c *Compositor) ComposeInto(dst *render.Frame, program kernel.Frame, placem
 			byGroup[group] = append(byGroup[group], placement)
 			continue
 		}
-		c.blitPlacement(frame, placement)
+		plan = append(plan, drawItem{kind: drawPlacement, placement: placement})
 	}
 	groups, rest := assignOverlayPlacements(program.OverlayFrames, legacy)
 	for _, placement := range rest {
-		c.blitPlacement(frame, placement)
+		plan = append(plan, drawItem{kind: drawPlacement, placement: placement})
 	}
 	for i := range program.OverlayFrames {
-		c.blitOverlayFrame(frame, &program.OverlayFrames[i], byGroup, groups[i])
+		appendOverlayItems(&plan, &program.OverlayFrames[i], byGroup, groups[i])
 	}
-	if notice != nil {
-		blitKernelFrame(frame, notice)
+	appendKernelFrameItems(&plan, notice)
+	appendKernelFrameItems(&plan, core)
+	return plan
+}
+
+// appendKernelItems appends one kernel frame's own drawing instructions. Paints
+// is the authoritative ordered stream. A frame without Paints but with the
+// legacy derived layers (hand-built frames in tests or old callers) falls back
+// to the pre-Paint two-pass order: backgrounds before lines. program marks the
+// items as belonging to the layout program rather than the host overlays.
+func appendKernelItems(plan *[]drawItem, k *kernel.Frame, program bool) {
+	if k == nil {
+		return
 	}
-	if core != nil {
-		blitKernelFrame(frame, core)
+	if len(k.Paints) > 0 {
+		for _, paint := range k.Paints {
+			*plan = append(*plan, drawItem{kind: drawPaint, paint: paint, program: program})
+		}
+		return
 	}
-	if x, y, ok, shape := resolveCursor(program, placements, core); ok {
-		frame.SetCursor(x, y)
-		frame.SetCursorShape(shape)
+	for _, line := range k.Backgrounds {
+		*plan = append(*plan, drawItem{kind: drawLegacyLine, line: line, program: program})
 	}
-	return frame
+	for _, line := range k.Lines {
+		*plan = append(*plan, drawItem{kind: drawLegacyLine, line: line, program: program})
+	}
+}
+
+// appendKernelFrameItems appends a notice/core frame including its nested
+// overlays. Those frames are drawn after the program's own overlay grouping,
+// so their contents are always on top.
+func appendKernelFrameItems(plan *[]drawItem, k *kernel.Frame) {
+	if k == nil {
+		return
+	}
+	appendKernelItems(plan, k, false)
+	for i := range k.OverlayFrames {
+		appendKernelFrameItems(plan, &k.OverlayFrames[i])
+	}
+}
+
+// appendOverlayItems appends one program `pos` subtree: its ordered paints, the
+// placements whose NodeID belongs to this exact group, and nested overlays.
+// Legacy placements without a NodeID are still grouped geometrically.
+func appendOverlayItems(plan *[]drawItem, k *kernel.Frame, byGroup map[*kernel.OverlayGroup][]Placement, legacy []Placement) {
+	if k == nil {
+		return
+	}
+	appendKernelItems(plan, k, true)
+	for _, placement := range byGroup[k.Group()] {
+		*plan = append(*plan, drawItem{kind: drawPlacement, placement: placement})
+	}
+	groups, remaining := assignOverlayPlacements(k.OverlayFrames, legacy)
+	for _, placement := range remaining {
+		*plan = append(*plan, drawItem{kind: drawPlacement, placement: placement})
+	}
+	for i := range k.OverlayFrames {
+		appendOverlayItems(plan, &k.OverlayFrames[i], byGroup, groups[i])
+	}
+}
+
+// blit paints one draw item into frame.
+func (it *drawItem) blit(c *Compositor, frame *render.Frame) {
+	switch it.kind {
+	case drawPaint:
+		blitPaint(frame, it.paint)
+	case drawLegacyLine:
+		frame.BlitLine(render.Line{X: it.line.X, Y: it.line.Y, Text: it.line.Text, Style: render.Token(it.line.Style)})
+	case drawPlacement:
+		c.blitPlacement(frame, it.placement)
+	}
+}
+
+// covers reports whether this item writes the cell (x, y). It is the last-writer
+// query used by cursor resolution; it mirrors exactly what blit emits.
+func (it *drawItem) covers(x, y int) bool {
+	switch it.kind {
+	case drawPaint:
+		return paintCovers(it.paint, x, y)
+	case drawLegacyLine:
+		if y != it.line.Y {
+			return false
+		}
+		width := render.DisplayWidth(it.line.Text)
+		return textCovers(it.line.Text, it.line.X, it.line.X, it.line.X+width, x)
+	case drawPlacement:
+		// A placement is opaque: its whole rect hides anything below it. This is
+		// conservative but correct for the direction that matters (a terminal
+		// under a dialog must stop flashing its cursor).
+		return it.placement.Rect.Contains(x, y)
+	}
+	return false
+}
+
+// paintCovers reports whether a kernel paint writes (x, y).
+func paintCovers(paint kernel.Paint, x, y int) bool {
+	clip := paint.Clip
+	if clip.Empty() || y < clip.Y || y >= clip.Y+clip.Height {
+		return false
+	}
+	switch paint.Op {
+	case kernel.OpFill:
+		return x >= clip.X && x < clip.X+clip.Width
+	case kernel.OpText:
+		if y != paint.Y || x < clip.X || x >= clip.X+clip.Width {
+			return false
+		}
+		return textCovers(paint.Text, paint.X, clip.X, clip.X+clip.Width, x)
+	}
+	return false
+}
+
+// textCovers reports whether the display column x is written by text starting
+// at startX inside the half-open column range [minX, maxX). Clusters are
+// advanced by display width, never by bytes, and a wide cluster straddling
+// minX is dropped whole exactly like clipLineLeft.
+func textCovers(text string, startX, minX, maxX, x int) bool {
+	if text == "" || maxX <= minX {
+		return false
+	}
+	col := startX
+	g := uniseg.NewGraphemes(text)
+	for g.Next() {
+		width := render.DisplayWidth(g.Str())
+		if width <= 0 {
+			continue
+		}
+		if col >= maxX {
+			break
+		}
+		if x >= col && x < col+width {
+			return col >= minX
+		}
+		col += width
+	}
+	return false
 }
 
 // assignOverlayPlacements groups placements by the last (topmost, deepest)
@@ -215,31 +389,6 @@ func rectWithin(outer kernel.Rect, inner kernel.Rect) bool {
 		inner.Y+inner.Height <= outer.Y+outer.Height
 }
 
-// blitOverlayFrame draws one program `pos` subtree: its ordered paints, the
-// placements whose NodeID belongs to this exact group, and nested overlays.
-// Legacy placements without a NodeID are still grouped geometrically.
-//
-// It does NOT clear the subtree bounds: a Paint only covers its own Clip, so
-// the subtree stays transparent outside the cells it declares. The bounds used
-// to be blanked as a whole, which painted a black block over the app beneath
-// when the union was larger than the visible panel.
-func (c *Compositor) blitOverlayFrame(frame *render.Frame, k *kernel.Frame, byGroup map[*kernel.OverlayGroup][]Placement, legacy []Placement) {
-	if k == nil {
-		return
-	}
-	blitKernelLayers(frame, k)
-	for _, placement := range byGroup[k.Group()] {
-		c.blitPlacement(frame, placement)
-	}
-	groups, remaining := assignOverlayPlacements(k.OverlayFrames, legacy)
-	for _, placement := range remaining {
-		c.blitPlacement(frame, placement)
-	}
-	for i := range k.OverlayFrames {
-		c.blitOverlayFrame(frame, &k.OverlayFrames[i], byGroup, groups[i])
-	}
-}
-
 // overlayBounds is the union of every rect of an overlay subtree; the root of
 // a `pos` subtree is its outer box, so the union is exactly that box.
 func overlayBounds(k *kernel.Frame) kernel.Rect {
@@ -264,85 +413,49 @@ func overlayBounds(k *kernel.Frame) kernel.Rect {
 	return bounds
 }
 
-// blitKernelFrame draws one kernel frame and its nested overlays in order.
-func blitKernelFrame(frame *render.Frame, k *kernel.Frame) {
-	if k == nil {
-		return
-	}
-	blitKernelLayers(frame, k)
-	for i := range k.OverlayFrames {
-		blitKernelFrame(frame, &k.OverlayFrames[i])
-	}
-}
-
-// blitKernelLayers draws one kernel frame's own drawing instructions. Paints
-// is the authoritative ordered stream. A frame without Paints but with the
-// legacy derived layers (hand-built frames in tests or old callers) falls back
-// to the pre-Paint two-pass draw so existing producers keep working.
-func blitKernelLayers(frame *render.Frame, k *kernel.Frame) {
-	if len(k.Paints) == 0 && (len(k.Lines) > 0 || len(k.Backgrounds) > 0) {
-		blitKernel(frame, k.Backgrounds)
-		blitKernel(frame, k.Lines)
-		return
-	}
-	blitPaints(frame, k.Paints)
-}
-
-// blitPaints draws an ordered paint stream into frame. Slice order is the z
-// order: later paints cover earlier ones. OpFill fills its Clip (intersected
-// with the viewport) row by row with one Glyph per cell; OpText draws its text
+// blitPaint draws one ordered paint. OpFill fills its Clip (intersected with
+// the viewport) row by row with one Glyph per cell; OpText draws its text
 // clipped to its Clip, dropping a wide cluster whole rather than splitting it.
-func blitPaints(frame *render.Frame, paints []kernel.Paint) {
-	if len(paints) == 0 {
+func blitPaint(frame *render.Frame, paint kernel.Paint) {
+	view := kernel.Rect{Width: frame.Cols(), Height: frame.Rows()}
+	clip := paint.Clip.Intersect(view)
+	if clip.Empty() {
 		return
 	}
-	view := kernel.Rect{Width: frame.Cols(), Height: frame.Rows()}
-	for _, paint := range paints {
-		clip := paint.Clip.Intersect(view)
-		if clip.Empty() {
-			continue
-		}
-		style := render.Token(paint.Style)
-		if paint.Style == "" {
-			style = render.TokenDefault
-		}
-		switch paint.Op {
-		case kernel.OpFill:
-			glyph := paint.Glyph
-			if glyph == "" {
-				glyph = kernel.DefaultFillGlyph
-			}
-			text := strings.Repeat(glyph, clip.Width)
-			for y := clip.Y; y < clip.Y+clip.Height; y++ {
-				frame.BlitLine(render.Line{X: clip.X, Y: y, Text: text, Style: style})
-			}
-		case kernel.OpText:
-			if paint.Text == "" || paint.Y < clip.Y || paint.Y >= clip.Y+clip.Height {
-				continue
-			}
-			x := paint.X
-			text := paint.Text
-			if x < clip.X {
-				text, x = clipLineLeft(text, x, clip.X)
-			}
-			maxWidth := clip.X + clip.Width - x
-			if maxWidth <= 0 || text == "" {
-				continue
-			}
-			if render.DisplayWidth(text) > maxWidth {
-				text = render.Truncate(text, maxWidth)
-			}
-			if text == "" {
-				continue
-			}
-			frame.BlitLine(render.Line{X: x, Y: paint.Y, Text: text, Style: style})
-		}
+	style := render.Token(paint.Style)
+	if paint.Style == "" {
+		style = render.TokenDefault
 	}
-}
-
-func blitKernel(frame *render.Frame, lines []kernel.Line) {
-	for _, line := range lines {
-		frame.BlitLine(render.Line{X: line.X, Y: line.Y, Text: line.Text, Style: render.Token(line.Style)})
+	switch paint.Op {
+	case kernel.OpFill:
+		glyph := paint.Glyph
+		if glyph == "" {
+			glyph = kernel.DefaultFillGlyph
+		}
+		text := strings.Repeat(glyph, clip.Width)
+		for y := clip.Y; y < clip.Y+clip.Height; y++ {
+			frame.BlitLine(render.Line{X: clip.X, Y: y, Text: text, Style: style})
+		}
+	case kernel.OpText:
+		if paint.Text == "" || paint.Y < clip.Y || paint.Y >= clip.Y+clip.Height {
+			return
+		}
+		x := paint.X
+		text := paint.Text
+		if x < clip.X {
+			text, x = clipLineLeft(text, x, clip.X)
+		}
+		maxWidth := clip.X + clip.Width - x
+		if maxWidth <= 0 || text == "" {
+			return
+		}
+		if render.DisplayWidth(text) > maxWidth {
+			text = render.Truncate(text, maxWidth)
+		}
+		if text == "" {
+			return
+		}
+		frame.BlitLine(render.Line{X: x, Y: paint.Y, Text: text, Style: style})
 	}
 }
 
@@ -413,23 +526,105 @@ func clipLineLeft(text string, x, minX int) (string, int) {
 	return text[offset:], x
 }
 
-// resolveCursor applies the cursor priority. The boolean is false when the
-// hardware cursor stays hidden.
-func resolveCursor(program kernel.Frame, placements []Placement, core *kernel.Frame) (int, int, bool, string) {
+// inViewport reports whether (x, y) is a visible cell.
+func (c *Compositor) inViewport(x, y int) bool {
+	return x >= 0 && y >= 0 && x < c.cols && y < c.rows
+}
+
+// coverageIn returns the rank of the topmost item in plan that writes (x, y),
+// the topmost kernel-paint rank (placements ignored), and whether (x, y) is
+// inside the viewport. rank is -1 when nothing paints the cell.
+func (c *Compositor) coverageIn(plan []drawItem, x, y int) (rank, kernelRank int, inside bool) {
+	rank, kernelRank = -1, -1
+	inside = c.inViewport(x, y)
+	for i := range plan {
+		if !plan[i].covers(x, y) {
+			continue
+		}
+		rank = i
+		if plan[i].kind != drawPlacement {
+			kernelRank = i
+		}
+	}
+	return rank, kernelRank, inside
+}
+
+// cursorCoverage returns the draw rank of the topmost element that writes
+// (x, y) and whether that cell is inside the viewport. It is the single-cell
+// last-writer query the cursor policy is built on.
+func (c *Compositor) cursorCoverage(program kernel.Frame, placements []Placement, notice, core *kernel.Frame, x, y int) (rank int, inside bool) {
+	plan := c.drawPlan(program, placements, notice, core)
+	rank, _, inside = c.coverageIn(plan, x, y)
+	return rank, inside
+}
+
+// resolveCursor applies the cursor priority: core overlay > program cursor >
+// focused placement cursor. A claim is visible only while no higher layer
+// writes its cell, and only when the cell is inside the viewport (an
+// out-of-viewport cursor is hidden, never clamped to the edge). While the core
+// overlay is open it owns the cursor, so a core overlay without its own cursor
+// hides the hardware cursor.
+func (c *Compositor) resolveCursor(plan []drawItem, program kernel.Frame, core *kernel.Frame) (int, int, bool, string) {
 	if core != nil {
-		if core.HasCursor {
-			return core.CursorRect.X, core.CursorRect.Y, true, core.CursorShape
+		if !core.HasCursor {
+			return 0, 0, false, ""
+		}
+		x, y := core.CursorRect.X, core.CursorRect.Y
+		if !c.inViewport(x, y) {
+			return 0, 0, false, ""
+		}
+		return x, y, true, core.CursorShape
+	}
+	if program.HasCursor {
+		x, y := program.CursorRect.X, program.CursorRect.Y
+		_, kernelRank, inside := c.coverageIn(plan, x, y)
+		// Placements are the program's own declared surfaces, so they never
+		// hide the program's caret (the copy-mode block cursor sits on top of
+		// the terminal placement it belongs to). Program overlays are part of
+		// the same program layer, so a prompt/copy caret inside its own text
+		// run stays visible; only a later host layer (the notice) can hide it.
+		if inside && kernelRank <= programLayerRank(plan) {
+			return x, y, true, program.CursorShape
 		}
 		return 0, 0, false, ""
 	}
-	if program.HasCursor {
-		return program.CursorRect.X, program.CursorRect.Y, true, program.CursorShape
-	}
-	for i := range placements {
-		placement := &placements[i]
+	// The topmost focused placement owns the terminal cursor when several
+	// panes declare one.
+	claimIndex := -1
+	for i := range plan {
+		if plan[i].kind != drawPlacement {
+			continue
+		}
+		placement := &plan[i].placement
 		if placement.Focused && placement.CursorVisible {
-			return placement.Rect.X + placement.CursorX, placement.Rect.Y + placement.CursorY, true, placement.CursorShape
+			claimIndex = i
 		}
 	}
+	if claimIndex < 0 {
+		return 0, 0, false, ""
+	}
+	claim := &plan[claimIndex].placement
+	x := claim.Rect.X + claim.CursorX
+	y := claim.Rect.Y + claim.CursorY
+	if !claim.Rect.Contains(x, y) {
+		return 0, 0, false, ""
+	}
+	rank, _, inside := c.coverageIn(plan, x, y)
+	if inside && rank <= claimIndex {
+		return x, y, true, claim.CursorShape
+	}
 	return 0, 0, false, ""
+}
+
+// programLayerRank is the rank of the last kernel item the layout program
+// paints (regular flow or any `pos` subtree). It is -1 when the program paints
+// nothing. Placements and the host notice/core are not part of this layer.
+func programLayerRank(plan []drawItem) int {
+	rank := -1
+	for i := range plan {
+		if plan[i].program && plan[i].kind != drawPlacement {
+			rank = i
+		}
+	}
+	return rank
 }

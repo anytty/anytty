@@ -1418,7 +1418,7 @@ func (h *Host) placementResize(session *runtime.Session, sourceID string, term *
 	// PTY cursor must move with it. The PTY box itself stays full-bleed, so the
 	// owner's winsize is unaffected.
 	inset := component.Inset(rect.Width, rect.Height)
-	shiftCursorForContentOffset(&placement, props.Chrome, inset, rect.Width, rect.Height)
+	shiftCursorForContentOffset(&placement, props.Chrome, inset)
 	// The pane's content rectangle is fixed for this frame; if the terminal's
 	// frozen window moved since the previous frame, declare it so the
 	// framebuffer scrolls exactly that rect instead of guessing from rows.
@@ -1427,26 +1427,30 @@ func (h *Host) placementResize(session *runtime.Session, sourceID string, term *
 }
 
 // shiftCursorForContentOffset moves a placement's PTY cursor by the program's
-// content.offset and hides it when the shifted cell leaves the content area. A
-// zero offset is a no-op, so the default render/cursor is untouched.
-func shiftCursorForContentOffset(p *runtime.Placement, chrome map[string]string, inset, width, height int) {
+// content.offset and hides it when the shifted cell leaves the pane. It is the
+// single screen-cell -> panel-cell conversion for the cursor: the placement
+// carries the screen cell as inset+screen, and Extent.ScreenToPanel maps it
+// through the same content.offset/content.size the renderer and pointer use.
+// The pane bounds come from Placement.ContentRect, never a second width/height
+// subtraction. A zero offset is a no-op, so the default render/cursor is
+// untouched.
+func shiftCursorForContentOffset(p *runtime.Placement, chrome map[string]string, inset int) {
 	if !p.CursorVisible {
 		return
 	}
-	contentW, contentH := width-2*inset, height-2*inset
-	if contentW <= 0 || contentH <= 0 {
+	content := p.ContentRect
+	if content.Empty() {
 		p.CursorVisible = false
 		return
 	}
-	extent := terminal.ExtentFromProps(chrome, contentW, contentH)
-	// Placement carries the screen cell as inset+screen; move it through the
-	// same extent the renderer and pointer use, then clip to the pane.
-	p.CursorX += extent.X
-	p.CursorY += extent.Y
-	if p.CursorX < inset || p.CursorY < inset ||
-		p.CursorX >= inset+contentW || p.CursorY >= inset+contentH {
+	extent := terminal.ExtentFromProps(chrome, content.Width, content.Height)
+	px, py, inside := extent.ScreenToPanel(p.CursorX-inset, p.CursorY-inset, content.Width, content.Height)
+	if !inside {
 		p.CursorVisible = false
+		return
 	}
+	p.CursorX = inset + px
+	p.CursorY = inset + py
 }
 
 // componentKey names one cached terminal component. The view (box id) is part

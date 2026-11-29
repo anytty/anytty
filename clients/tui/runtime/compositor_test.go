@@ -676,3 +676,194 @@ func TestComposeCoreOverlayKeepsPaintFill(t *testing.T) {
 		}
 	}
 }
+
+// TestComposeCursorHiddenWhenCovered pins the overlay rule: a focused pane's
+// cursor must stop flashing when a later-declared `pos` overlay paints over its
+// cell. The placement itself only covers its emitted cells; the overlay fill is
+// the higher writer that wins.
+func TestComposeCursorHiddenWhenCovered(t *testing.T) {
+	comp := NewCompositor(12, 4)
+	root := &kernel.Node{ID: "root", Flow: kernel.FlowStack, Children: []kernel.Node{
+		{ID: "term", Content: &kernel.Content{Self: "terminal:local:t"}},
+		{ID: "dialog", Pos: &kernel.Pos{}, Size: kernel.Size{Width: 12, Height: 4},
+			Content: &kernel.Content{Props: map[string]string{
+				"chrome.fill": "dialog-bg", "chrome.fill.glyph": "space",
+			}}},
+	}}
+	program := kernel.Layout(root, 12, 4)
+	placement := Placement{
+		Rect:          kernel.Rect{Width: 12, Height: 4},
+		NodeID:        "term",
+		Focused:       true,
+		CursorVisible: true,
+		CursorX:       3,
+		CursorY:       1,
+	}
+	frame := comp.Compose(program, []Placement{placement}, nil, nil)
+	if x, y, visible := frame.Cursor(); visible {
+		t.Fatalf("cursor = (%d,%d,%v), want hidden under the dialog fill", x, y, visible)
+	}
+	// The coverage helper must agree with the resolved policy.
+	if rank, inside := comp.cursorCoverage(program, []Placement{placement}, nil, nil, 3, 1); !inside || rank < 0 {
+		t.Fatalf("cursorCoverage = (%d,%v), want a writer inside the viewport", rank, inside)
+	}
+}
+
+// TestComposeCursorVisibleWhenNotCovered is the other half: an overlay that does
+// not write the cursor cell leaves the focused cursor visible.
+func TestComposeCursorVisibleWhenNotCovered(t *testing.T) {
+	comp := NewCompositor(12, 4)
+	root := &kernel.Node{ID: "root", Flow: kernel.FlowStack, Children: []kernel.Node{
+		{ID: "term", Content: &kernel.Content{Self: "terminal:local:t"}},
+		{ID: "dialog", Pos: &kernel.Pos{}, Size: kernel.Size{Width: 4, Height: 1},
+			Content: &kernel.Content{Props: map[string]string{
+				"chrome.fill": "dialog-bg", "chrome.fill.glyph": "space",
+			}}},
+	}}
+	program := kernel.Layout(root, 12, 4)
+	placement := Placement{
+		Rect:          kernel.Rect{Width: 12, Height: 4},
+		NodeID:        "term",
+		Focused:       true,
+		CursorVisible: true,
+		CursorX:       8,
+		CursorY:       2,
+		CursorShape:   "bar",
+	}
+	frame := comp.Compose(program, []Placement{placement}, nil, nil)
+	if x, y, visible := frame.Cursor(); !visible || x != 8 || y != 2 {
+		t.Fatalf("cursor = (%d,%d,%v), want (8,2,true)", x, y, visible)
+	}
+}
+
+// TestComposeCursorOutsideViewportHides pins the viewport clip: a cursor whose
+// cell is at x >= cols is hidden, never clamped to the last column.
+func TestComposeCursorOutsideViewportHides(t *testing.T) {
+	comp := NewCompositor(8, 2)
+	for _, tc := range []struct {
+		name string
+		x, y int
+	}{
+		{"past right edge", 9, 0},
+		{"past bottom edge", 0, 3},
+		{"negative column", -1, 0},
+	} {
+		placement := Placement{
+			Rect:          kernel.Rect{Width: 8, Height: 2},
+			Focused:       true,
+			CursorVisible: true,
+			CursorX:       tc.x,
+			CursorY:       tc.y,
+		}
+		frame := comp.Compose(kernel.Frame{}, []Placement{placement}, nil, nil)
+		if x, y, visible := frame.Cursor(); visible {
+			t.Fatalf("%s: cursor = (%d,%d,%v), want hidden, not clamped", tc.name, x, y, visible)
+		}
+	}
+}
+
+// TestComposeCursorPrefersCoreOverlay keeps the top priority: the core overlay's
+// own cursor wins over the program and every placement.
+func TestComposeCursorPrefersCoreOverlay(t *testing.T) {
+	comp := NewCompositor(8, 2)
+	program := cellFrame(0, 0, "p")
+	program.HasCursor = true
+	program.CursorRect = kernel.Rect{X: 1, Y: 0, Width: 1, Height: 1}
+	placement := Placement{
+		Rect:          kernel.Rect{X: 4, Y: 1, Width: 3, Height: 1},
+		Focused:       true,
+		CursorVisible: true,
+		CursorX:       1,
+		CursorY:       0,
+	}
+	core := cellFrame(0, 0, "core")
+	core.HasCursor = true
+	core.CursorRect = kernel.Rect{X: 2, Y: 1, Width: 1, Height: 1}
+	core.CursorShape = "bar"
+
+	frame := comp.Compose(program, []Placement{placement}, nil, &core)
+	if x, y, visible := frame.Cursor(); !visible || x != 2 || y != 1 {
+		t.Fatalf("cursor = (%d,%d,%v), want the core cursor at (2,1)", x, y, visible)
+	}
+	if got := frame.CursorShape(); got != "bar" {
+		t.Fatalf("cursor shape = %q, want bar", got)
+	}
+}
+
+// TestComposeCoreOverlayWithoutCursorHides keeps the existing modal rule: an open
+// core overlay without a cursor suppresses every lower cursor source.
+func TestComposeCoreOverlayWithoutCursorHides(t *testing.T) {
+	comp := NewCompositor(8, 2)
+	program := cellFrame(0, 0, "p")
+	program.HasCursor = true
+	program.CursorRect = kernel.Rect{X: 1, Y: 0, Width: 1, Height: 1}
+	placement := Placement{
+		Rect:          kernel.Rect{X: 4, Y: 1, Width: 3, Height: 1},
+		Focused:       true,
+		CursorVisible: true,
+		CursorX:       1,
+		CursorY:       0,
+	}
+	core := cellFrame(0, 0, "core")
+
+	frame := comp.Compose(program, []Placement{placement}, nil, &core)
+	if _, _, visible := frame.Cursor(); visible {
+		t.Fatal("open core overlay without a cursor must hide the hardware cursor")
+	}
+}
+
+// TestComposeProgramCursorSurvivesOwnPlacement locks the copy-mode contract: a
+// program cursor declared on a terminal box is drawn from the program frame, and
+// its own component placement (which paints the same cells) must not hide it.
+// A program `pos` overlay that actually covers the cell still does.
+func TestComposeProgramCursorSurvivesOwnPlacement(t *testing.T) {
+	comp := NewCompositor(12, 4)
+	root := &kernel.Node{ID: "root", Flow: kernel.FlowStack, Children: []kernel.Node{
+		{ID: "term", Content: &kernel.Content{Self: "terminal:local:t"}},
+	}}
+	program := kernel.Layout(root, 12, 4)
+	program.HasCursor = true
+	program.CursorRect = kernel.Rect{X: 7, Y: 2, Width: 1, Height: 1}
+	placement := Placement{
+		Rect:          kernel.Rect{Width: 12, Height: 4},
+		NodeID:        "term",
+		Focused:       true,
+		CursorVisible: true,
+		CursorX:       1,
+		CursorY:       1,
+	}
+	frame := comp.Compose(program, []Placement{placement}, nil, nil)
+	if x, y, visible := frame.Cursor(); !visible || x != 7 || y != 2 {
+		t.Fatalf("cursor = (%d,%d,%v), want the copy cursor at (7,2)", x, y, visible)
+	}
+
+	// A higher host layer (the notice) that writes the cell does hide it.
+	notice := kernel.Frame{Paints: []kernel.Paint{{
+		Clip: kernel.Rect{Width: 12, Height: 4}, Op: kernel.OpFill, Glyph: " ", Style: "notice-bg",
+	}}}
+	frame = comp.Compose(program, []Placement{placement}, &notice, nil)
+	if _, _, visible := frame.Cursor(); visible {
+		t.Fatal("program cursor under an opaque notice must hide")
+	}
+}
+
+// TestComposeProgramCursorInsideOverlayTextStaysVisible locks the caret case the
+// v3shell uses for prompt/copy cursors: the cursor is declared on a `pos` text
+// run, so the run's own glyphs are drawn after the program flow layer. They are
+// still the program's own layer and must not hide its caret.
+func TestComposeProgramCursorInsideOverlayTextStaysVisible(t *testing.T) {
+	comp := NewCompositor(10, 2)
+	root := &kernel.Node{ID: "root", Flow: kernel.FlowStack, Children: []kernel.Node{
+		{ID: "prompt", Pos: &kernel.Pos{}, Size: kernel.Size{Width: 5, Height: 1},
+			Content: &kernel.Content{Text: "hello"},
+			Cursor:  &kernel.Cursor{Row: 0, Col: 1, Shape: "bar"}},
+	}}
+	program := kernel.Layout(root, 10, 2)
+	if !program.HasCursor || program.CursorRect.X != 1 || program.CursorRect.Y != 0 {
+		t.Fatalf("program cursor = %+v, want (1,0)", program.CursorRect)
+	}
+	frame := comp.Compose(program, nil, nil, nil)
+	if x, y, visible := frame.Cursor(); !visible || x != 1 || y != 0 {
+		t.Fatalf("cursor = (%d,%d,%v), want the caret inside its own text run at (1,0)", x, y, visible)
+	}
+}

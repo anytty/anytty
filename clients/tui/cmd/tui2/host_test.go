@@ -33,31 +33,65 @@ type logCollector struct {
 // contract: the PTY cursor moves by content.offset and is hidden when it leaves
 // the content area; a zero offset is a no-op.
 func TestHostCursorShiftsWithContentOffset(t *testing.T) {
-	base := runtime.Placement{CursorX: 3, CursorY: 1, CursorVisible: true}
+	base := runtime.Placement{
+		CursorX: 3, CursorY: 1, CursorVisible: true,
+		ContentRect: kernel.Rect{Width: 20, Height: 6},
+	}
 
 	// Zero offset: untouched (byte-identical default).
 	p := base
-	shiftCursorForContentOffset(&p, map[string]string{"content.offset": "0,0"}, 0, 20, 6)
+	shiftCursorForContentOffset(&p, map[string]string{"content.offset": "0,0"}, 0)
 	if p.CursorX != base.CursorX || p.CursorY != base.CursorY || p.CursorVisible != base.CursorVisible {
 		t.Fatalf("zero offset changed the cursor: %+v", p)
 	}
 	// Shift by (4,2).
 	p = base
-	shiftCursorForContentOffset(&p, map[string]string{"content.offset": "4,2"}, 0, 20, 6)
+	shiftCursorForContentOffset(&p, map[string]string{"content.offset": "4,2"}, 0)
 	if !p.CursorVisible || p.CursorX != 7 || p.CursorY != 3 {
 		t.Fatalf("shifted cursor = (%d,%d) visible=%v, want (7,3,true)", p.CursorX, p.CursorY, p.CursorVisible)
 	}
 	// Shift outside the content area: hidden.
-	p = runtime.Placement{CursorX: 0, CursorY: 0, CursorVisible: true}
-	shiftCursorForContentOffset(&p, map[string]string{"content.offset": "-4,0"}, 0, 20, 6)
+	p = runtime.Placement{
+		CursorX: 0, CursorY: 0, CursorVisible: true,
+		ContentRect: kernel.Rect{Width: 20, Height: 6},
+	}
+	shiftCursorForContentOffset(&p, map[string]string{"content.offset": "-4,0"}, 0)
 	if p.CursorVisible {
 		t.Fatalf("cursor leaving the content area must hide: %+v", p)
 	}
 	// Negative offset that stays inside: shifted negative-to-positive.
-	p = runtime.Placement{CursorX: 6, CursorY: 1, CursorVisible: true}
-	shiftCursorForContentOffset(&p, map[string]string{"content.offset": "-2,0"}, 0, 20, 6)
+	p = runtime.Placement{
+		CursorX: 6, CursorY: 1, CursorVisible: true,
+		ContentRect: kernel.Rect{Width: 20, Height: 6},
+	}
+	shiftCursorForContentOffset(&p, map[string]string{"content.offset": "-2,0"}, 0)
 	if !p.CursorVisible || p.CursorX != 4 {
 		t.Fatalf("negative offset cursor = (%d,%d) visible=%v, want (4,1,true)", p.CursorX, p.CursorY, p.CursorVisible)
+	}
+}
+
+// TestCursorOffsetAppliedOnce pins the single-conversion rule: the placement
+// cursor already carries the chrome inset, and content.offset is applied by
+// exactly one ScreenToPanel call. A double add would land two columns/rows
+// past the intended cell.
+func TestCursorOffsetAppliedOnce(t *testing.T) {
+	p := runtime.Placement{
+		Rect:          kernel.Rect{Width: 12, Height: 6},
+		ContentRect:   kernel.Rect{X: 1, Y: 1, Width: 10, Height: 4},
+		CursorX:       1 + 3, // inset 1 + screen column 3
+		CursorY:       1 + 1, // inset 1 + screen row 1
+		CursorVisible: true,
+	}
+	shiftCursorForContentOffset(&p, map[string]string{
+		"content.offset": "2,1",
+		"content.size":   "10,4",
+	}, 1)
+	if !p.CursorVisible {
+		t.Fatal("cursor inside the shifted extent must stay visible")
+	}
+	if p.CursorX != 1+3+2 || p.CursorY != 1+1+1 {
+		t.Fatalf("cursor = (%d,%d), want (%d,%d): content.offset must be applied once",
+			p.CursorX, p.CursorY, 1+3+2, 1+1+1)
 	}
 }
 
