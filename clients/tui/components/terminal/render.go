@@ -303,22 +303,6 @@ func contentRowLines(screen Screen, contentRow, x, y, maxWidth, contentH int, f 
 		return rowLines(cells, x, y, maxWidth)
 	}
 	copy(cells[start:end], windowCells(screen.Line(contentRow-e.Y), screenStart, end-start))
-	// Cells the screen leaves blank (no text, no style) stay dots: the app did
-	// not paint there, so the pane background must show through. Only painted
-	// cells (text or a filled background) cover the dot field.
-	for i := start; i < end; i++ {
-		c := cells[i]
-		if c.Text != "" && c.Text != " " {
-			continue
-		}
-		// A space with only a foreground colour is what terminals paint over the
-		// whole grid; it is blank. Only a filled background (48;n / bg:) or a
-		// text attribute means the app painted something there.
-		if styleFillsBackground(c.Style) || styleHasAttribute(c.Style) {
-			continue
-		}
-		cells[i] = Cell{Text: placeholderGlyph, Width: 1, Style: f.placeholder}
-	}
 	return rowLines(cells, x, y, maxWidth)
 }
 

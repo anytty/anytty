@@ -470,3 +470,16 @@ var helpLines = []string{
 	"  \u2191/\u2193/PgUp/PgDn \u6eda\u52a8\u9009\u62e9 \u00b7 \u6700\u65b0\u5728\u4e0b \u00b7 \u4e0a\u9650 200 \u884c",
 	"esc back \u00b7 Ctrl-Q quit",
 }
+
+// overlayTint gives overlay content runs the overlay surface background so the
+// whole panel reads as one surface. The dot field behind it would otherwise
+// show through every cell whose run declared only a foreground.
+func overlayTint(style string) string {
+	if strings.Contains(style, "bg:") {
+		return style
+	}
+	if style == "" {
+		return "bg:" + colorOverlayBG
+	}
+	return style + ";bg:" + colorOverlayBG
+}

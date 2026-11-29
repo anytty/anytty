@@ -124,17 +124,6 @@ func dimStyle(style string) string {
 // status/diagnostic messages accumulate in the `log` overlay instead.
 func (m *model) View() *pb.Box {
 	out := []*sdk.Builder{}
-	// Whole-view dot background. Terminal blank cells carry no background, so a
-	// terminal emulator with a background image (the dotted wallpaper) shows
-	// through every gap in the app's own painting. The gap then moves with the
-	// app's content and looks like the dot field has holes. Paint the dots once
-	// for the whole view; the app's own cells cover them wherever it draws.
-	if m.host && m.cols > 0 && m.rows > 0 {
-		dots := strings.Repeat("\u00b7", m.cols)
-		for row := 0; row < m.rows; row++ {
-			addRun(&out, 0, row, dots, stExtentPlaceholder, "", false, m.cols)
-		}
-	}
 	if m.headerVisible {
 		m.headerNodes(&out)
 	}
@@ -1641,7 +1630,7 @@ func (m *model) overlayNodes(out *[]*sdk.Builder) {
 				}
 				m.cursor = &cursorPos{x: rx + cursorLocal, y: y + 1 + index}
 			}
-			box := sdk.Text(text).Pos(rx, y+1+index).Width(boxWidth).Height(1).Style(run.style)
+			box := sdk.Text(text).Pos(rx, y+1+index).Width(boxWidth).Height(1).Style(overlayTint(run.style))
 			if cursorInRun {
 				box.Cursor(0, cursorLocal, "bar")
 			}
