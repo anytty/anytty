@@ -748,6 +748,16 @@ func (m *model) floatingNodes(out *[]*sdk.Builder, f *floating) {
 	}
 	addRun(out, f.x, f.y+f.h-1, "\u2514"+strings.Repeat("\u2500", maxInt(0, f.w-2))+"\u2518", frame, "", false, 0)
 	innerW, innerH := maxInt(0, f.w-2), maxInt(0, f.h-2)
+	// A floating window is an opaque surface: fill its interior before any
+	// content. Otherwise an empty float (no source, empty lines) emits no cells
+	// and the pane behind it shows through; a terminal float is transparent
+	// outside its screen extent for the same reason.
+	if innerW > 0 {
+		blank := strings.Repeat(" ", innerW)
+		for row := 1; row < f.h-1; row++ {
+			addRun(out, f.x+1, f.y+row, blank, stOverlay, "", false, innerW)
+		}
+	}
 	src := m.paneSource(f.pane)
 	if src != nil && !m.demo && m.host {
 		props := map[string]string{"chrome.inset": "0"}
