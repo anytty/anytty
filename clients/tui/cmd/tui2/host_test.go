@@ -2103,3 +2103,74 @@ func TestHostPlacementsCarryNodeID(t *testing.T) {
 		return len(placements) == 1 && placements[0].NodeID == "slot-1"
 	})
 }
+
+// TestHostDeclaresScrollWhenOffsetChanges pins the host half of the declarative
+// scroll contract: a history pane whose frozen window moves forward by one row
+// declares Placement.Scroll{DY:1} over its content rect, while a live pane
+// (offset 0 -> 0) never declares anything.
+func TestHostDeclaresScrollWhenOffsetChanges(t *testing.T) {
+	proc := newFakePTY()
+	host := NewHost(Options{
+		Cols: 20, Rows: 8,
+		NewPTY: func(pty.Config) pty.PTY { return proc },
+	})
+	defer host.handler.Close()
+	outcome, pending := host.gate.Handle(runtime.Request{
+		Method: runtime.Method{Name: "terminal.attach"},
+		Params: &pb.MethodParams{Endpoint: "local", Id: "scroll-test"},
+	})
+	if pending || !outcome.OK {
+		t.Fatalf("attach = %+v pending=%v", outcome, pending)
+	}
+	sourceID := runtime.SourceID("local", "scroll-test")
+	term, ok := host.handler.TerminalBySource(sourceID)
+	if !ok {
+		t.Fatalf("terminal %q not attached", sourceID)
+	}
+
+	var seed strings.Builder
+	for i := 0; i < 40; i++ {
+		fmt.Fprintf(&seed, "row-%02d\r\n", i)
+	}
+	proc.emit(seed.String())
+
+	const view, historyRows = "scroll-pane", 4
+	waitFor(t, "terminal history window", func() bool {
+		term.ScrollEnd(view)
+		_, off := term.Scroll(view, 1, historyRows)
+		return off == 1
+	})
+
+	session := runtime.NewSession(runtime.Options{Cols: 20, Rows: 8}, bytes.NewReader(nil), io.Discard)
+	box := &pb.Box{Id: view, Content: &pb.Content{Self: sourceID}}
+	rect := kernel.Rect{X: 0, Y: 0, Width: 20, Height: 8}
+
+	// Seed the previous offset (pinned one row back); the first sample never
+	// declares a scroll.
+	first := host.placementResize(session, sourceID, term, box, rect, false)
+	if first.Scroll != nil {
+		t.Fatalf("first placement declared a scroll: %+v", first.Scroll)
+	}
+	if _, off := term.Scroll(view, 1, historyRows); off < 2 {
+		t.Fatalf("second scroll offset = %d, want >= 2", off)
+	}
+	second := host.placementResize(session, sourceID, term, box, rect, false)
+	if second.Scroll == nil {
+		t.Fatal("moved history pane did not declare a scroll")
+	}
+	if second.Scroll.DY != 1 {
+		t.Fatalf("declared DY = %d, want 1", second.Scroll.DY)
+	}
+	if second.Scroll.Rect != second.ContentRect {
+		t.Fatalf("declared rect = %+v, want content rect %+v", second.Scroll.Rect, second.ContentRect)
+	}
+
+	// Returning to live drops the frozen window: neither the transition nor a
+	// steady live frame may declare a scroll.
+	term.ScrollEnd(view)
+	live1 := host.placementResize(session, sourceID, term, box, rect, false)
+	live2 := host.placementResize(session, sourceID, term, box, rect, false)
+	if live1.Scroll != nil || live2.Scroll != nil {
+		t.Fatalf("live pane declared a scroll: first=%+v second=%+v", live1.Scroll, live2.Scroll)
+	}
+}

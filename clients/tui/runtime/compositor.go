@@ -25,6 +25,13 @@ type Placement struct {
 	// treating the whole viewport as a single scroll region.
 	ContentRect kernel.Rect
 	Lines       []render.Line
+	// Scroll declares that this placement's viewport content moved by DY rows
+	// since the previous frame. DY > 0 means the content moved down (the
+	// terminal scrolled down / the user scrolled back one line), DY < 0 means
+	// it moved up. Rect is the content rectangle that moved. A declaration is
+	// authoritative: the framebuffer applies it before the cell diff instead
+	// of guessing the movement from the rows.
+	Scroll *Scroll
 	// DisableScrollOptimization prevents the framebuffer diff from turning a
 	// coincidental row translation into a physical terminal scroll. Live PTY
 	// programs (Codex/OpenCode) redraw their own full-screen viewport and can
@@ -51,6 +58,15 @@ type Placement struct {
 	// the matching ?2026l has been parsed; sampling the parser during the batch
 	// exposes the application's clear/half-painted intermediate screen.
 	SynchronizedOutput bool
+}
+
+// Scroll declares that a placement's viewport content moved by DY rows since
+// the previous frame: DY > 0 means the content moved DOWN (the terminal
+// scrolled down / the user scrolled back one line), DY < 0 means it moved UP.
+// Rect is the content rectangle that moved, in absolute cells.
+type Scroll struct {
+	Rect kernel.Rect
+	DY   int
 }
 
 // Compositor merges the solved program frame (regular flow plus its `pos`

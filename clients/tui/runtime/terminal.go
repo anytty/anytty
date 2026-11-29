@@ -1056,6 +1056,30 @@ func (t *Terminal) Offset(view string) int {
 	return t.offsetLocked(view)
 }
 
+// ViewWindowAnchor returns an opaque position of the view's frozen window and
+// the window kind that owns it. Unlike Offset, the anchor does not move when
+// new output arrives behind a pinned window: it changes exactly when the
+// displayed content moves vertically, which is what a host scroll declaration
+// needs.
+//
+// kind is 0 for a live view, 1 for a pinned parser window and 2 for a
+// published provider history viewport. Callers derive a scroll from two
+// consecutive samples as prevAnchor-anchor when kind is unchanged and non-zero:
+// scrolling back lowers the anchor, so the positive result is the number of
+// rows the content moved DOWN.
+func (t *Terminal) ViewWindowAnchor(view string) (kind, anchor int) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	v := t.viewLocked(view)
+	if v.historyActive {
+		return 2, -v.historyOffset
+	}
+	if v.pinned {
+		return 1, v.viewEnd
+	}
+	return 0, 0
+}
+
 func (t *Terminal) contentTotalLocked() int {
 	return len(t.parser.Scrollback()) + len(t.parser.Screen().Lines)
 }

@@ -57,6 +57,17 @@ type ScrollRect struct {
 	Width, Height int
 }
 
+// DeclaredScroll states that a panel's viewport content moved by DY rows since
+// the previous frame. DY > 0 means the content moved DOWN (the terminal
+// scrolled down / the user scrolled back in history), DY < 0 means it moved
+// UP. Rect is the panel's content rectangle in absolute cells. Unlike the
+// regionShift heuristic, a declaration is authoritative: the frame scrolls it
+// and repaints the exposed rows without guessing from the cell contents.
+type DeclaredScroll struct {
+	Rect ScrollRect
+	DY   int
+}
+
 // NewFrame allocates an empty cols×rows framebuffer with the default theme.
 func NewFrame(cols, rows int) *Frame {
 	if cols < 0 {
@@ -357,7 +368,7 @@ func (f *Frame) Equal(o *Frame) bool {
 // (or a size change) yields a full repaint. When nothing changed — content,
 // styles and cursor alike — it returns nil.
 func (f *Frame) Bytes(prev *Frame) []byte {
-	return f.bytes(prev, false, nil, true)
+	return f.bytes(prev, false, nil, true, nil)
 }
 
 // BytesWithoutPhysicalScroll emits a regular cell diff and never changes the
@@ -365,7 +376,7 @@ func (f *Frame) Bytes(prev *Frame) []byte {
 // full-screen redraw can resemble a translated viewport; moving the host
 // terminal in that case would apply the same update twice.
 func (f *Frame) BytesWithoutPhysicalScroll(prev *Frame) []byte {
-	return f.bytes(prev, false, nil, false)
+	return f.bytes(prev, false, nil, false, nil)
 }
 
 // BytesWithoutPhysicalScrollSynchronized emits the live-terminal diff inside
@@ -382,7 +393,7 @@ func (f *Frame) BytesWithoutPhysicalScrollSynchronized(prev *Frame) []byte {
 // This keeps a history viewport from briefly showing the intermediate state
 // after CSI S/T and before its newly exposed row is painted.
 func (f *Frame) BytesWithSynchronizedScroll(prev *Frame) []byte {
-	return f.bytes(prev, true, nil, true)
+	return f.bytes(prev, true, nil, true, nil)
 }
 
 // BytesWithSynchronizedScrollRegions emits a diff that understands scrolling
@@ -391,7 +402,25 @@ func (f *Frame) BytesWithSynchronizedScroll(prev *Frame) []byte {
 // scroll region and repaints its exposed row. Both paths are emitted as one
 // synchronized update so no intermediate viewport is visible.
 func (f *Frame) BytesWithSynchronizedScrollRegions(prev *Frame, regions []ScrollRect) []byte {
-	return f.bytes(prev, true, regions, true)
+	return f.bytes(prev, true, regions, true, nil)
+}
+
+// BytesWithDeclaredScroll applies the host-declared viewport scrolls first and
+// then diffs every cell outside them. Declared regions never take part in the
+// regionShift heuristic: the declaration wins even when the same rows would
+// also look like a translated viewport. Undeclared regions keep the heuristic
+// fallback. The whole update is emitted as one synchronized transaction.
+func (f *Frame) BytesWithDeclaredScroll(prev *Frame, scrolls []DeclaredScroll) []byte {
+	return f.bytes(prev, true, nil, true, scrolls)
+}
+
+// BytesWithDeclaredScrollWithoutHeuristic is BytesWithDeclaredScroll with the
+// regionShift fallback disabled for undeclared regions. It exists for frames
+// that mix a host-owned history declaration with a live PTY panel: the
+// declaration must still execute, but the live panel's own redraw must not be
+// mistaken for a host scroll.
+func (f *Frame) BytesWithDeclaredScrollWithoutHeuristic(prev *Frame, scrolls []DeclaredScroll) []byte {
+	return f.bytes(prev, true, nil, false, scrolls)
 }
 
 type scrollRegionPlan struct {
@@ -401,23 +430,47 @@ type scrollRegionPlan struct {
 	physical bool
 }
 
-func (f *Frame) bytes(prev *Frame, synchronizeScroll bool, regions []ScrollRect, allowPhysicalScroll bool) []byte {
+// declaredScrollPlan is a normalized DeclaredScroll. dir follows the heuristic
+// convention (-1 = ScrollUpN, +1 = ScrollDownN) so both paths share one emitter.
+type declaredScrollPlan struct {
+	rect     ScrollRect
+	dir      int
+	distance int
+	physical bool
+}
+
+func (f *Frame) bytes(prev *Frame, synchronizeScroll bool, regions []ScrollRect, allowPhysicalScroll bool, declared []DeclaredScroll) []byte {
 	if f == nil {
 		return nil
 	}
 	if prev == nil || prev.cols != f.cols || prev.rows != f.rows {
 		return f.fullBytes()
 	}
-	plans := []scrollRegionPlan(nil)
-	skipped := []bool(nil)
+	declaredPlans := f.declaredScrollPlans(declared)
+	var plans []scrollRegionPlan
 	if allowPhysicalScroll {
-		plans, skipped = f.scrollPlans(prev, regions)
+		plans = f.scrollPlans(prev, regions, declaredPlans)
 	}
+	skipped := f.scrollSkipMask(plans, declaredPlans)
 	var b []byte
-	changed := false
-	synchronizedScroll := len(plans) > 0 && synchronizeScroll
+	body := false
+	synchronizedScroll := (len(plans) > 0 || len(declaredPlans) > 0) && synchronizeScroll
 	if synchronizedScroll {
 		b = append(b, BeginSynchronizedOutput...)
+	}
+	hide := func() {
+		if body {
+			return
+		}
+		b = append(b, HideCursor...)
+		body = true
+	}
+	// Declarations run before any cell diff: the terminal moves the panel
+	// content first, then only the newly exposed rows are painted. The rest of
+	// the declared rect is excluded from the ordinary diff below.
+	for _, plan := range declaredPlans {
+		hide()
+		b = f.appendDeclaredScroll(b, plan)
 	}
 	firstDiff, lastDiff := -1, -1
 	for y := 0; y < f.rows; y++ {
@@ -429,38 +482,40 @@ func (f *Frame) bytes(prev *Frame, synchronizeScroll bool, regions []ScrollRect,
 		}
 	}
 	if firstDiff >= 0 {
-		if allowPhysicalScroll && len(plans) == 0 && lastDiff-firstDiff >= 2 {
+		shifted := false
+		// The whole-viewport heuristic must not run once a region is declared:
+		// it would move the same content a second time.
+		if len(declaredPlans) == 0 && allowPhysicalScroll && len(plans) == 0 && lastDiff-firstDiff >= 2 {
 			if start, end, ok := f.shiftedUpWindow(prev); ok {
-				if synchronizeScroll {
+				if synchronizeScroll && !synchronizedScroll {
 					b = append(b, BeginSynchronizedOutput...)
 					synchronizedScroll = true
 				}
-				b = append(b, HideCursor...)
+				hide()
 				b = append(b, ScrollRegion(start, end)...)
 				b = append(b, CursorPosition(0, end)...)
 				b = append(b, ScrollUp...)
 				b = append(b, ResetScrollRegion...)
 				b = append(b, CursorPosition(0, end)...)
 				b = append(b, f.rowBytes(end)...)
-				changed = true
+				shifted = true
 			} else if start, end, ok := f.shiftedDownWindow(prev); ok {
-				if synchronizeScroll {
+				if synchronizeScroll && !synchronizedScroll {
 					b = append(b, BeginSynchronizedOutput...)
 					synchronizedScroll = true
 				}
-				b = append(b, HideCursor...)
+				hide()
 				b = append(b, ScrollRegion(start, end)...)
 				b = append(b, CursorPosition(0, start)...)
 				b = append(b, ScrollDown...)
 				b = append(b, ResetScrollRegion...)
 				b = append(b, CursorPosition(0, start)...)
 				b = append(b, f.rowBytes(start)...)
-				changed = true
+				shifted = true
 			}
 		}
-		if !changed {
-			b = append(b, HideCursor...)
-			changed = true
+		if !shifted {
+			hide()
 			for y := firstDiff; y <= lastDiff; y++ {
 				if !f.rowChangedOutside(prev, y, skipped) {
 					continue
@@ -470,44 +525,10 @@ func (f *Frame) bytes(prev *Frame, synchronizeScroll bool, regions []ScrollRect,
 		}
 	}
 	for _, plan := range plans {
+		hide()
 		if plan.physical {
-			if !changed {
-				b = append(b, HideCursor...)
-				changed = true
-			}
-			start, end := plan.rect.Y, plan.rect.Y+plan.rect.Height-1
-			x0, x1 := plan.rect.X, plan.rect.X+plan.rect.Width
-			if plan.dir < 0 {
-				b = append(b, ScrollRegion(start, end)...)
-				b = append(b, CursorPosition(0, end)...)
-				b = append(b, ScrollUpN(plan.distance)...)
-				b = append(b, ResetScrollRegion...)
-				// Every exposed row must be repainted: after CSI nS the
-				// last n rows hold stale (or blank) cells that the scroll
-				// region itself never filled. Repainting only the final row
-				// leaves the other n-1 rows permanently blank/ghosted
-				// because lastFrame has already advanced.
-				for y := end - plan.distance + 1; y <= end; y++ {
-					b = append(b, CursorPosition(0, y)...)
-					b = append(b, f.rowBytesRange(y, x0, x1)...)
-				}
-			} else {
-				b = append(b, ScrollRegion(start, end)...)
-				b = append(b, CursorPosition(0, start)...)
-				b = append(b, ScrollDownN(plan.distance)...)
-				b = append(b, ResetScrollRegion...)
-				// Symmetric to the upward case: repaint all n rows exposed
-				// at the top, not just the first one.
-				for y := start; y < start+plan.distance; y++ {
-					b = append(b, CursorPosition(0, y)...)
-					b = append(b, f.rowBytesRange(y, x0, x1)...)
-				}
-			}
+			b = f.appendPhysicalScroll(b, plan.rect, plan.dir, plan.distance)
 			continue
-		}
-		if !changed {
-			b = append(b, HideCursor...)
-			changed = true
 		}
 		for y := plan.rect.Y; y < plan.rect.Y+plan.rect.Height; y++ {
 			b = append(b, CursorPosition(plan.rect.X, y)...)
@@ -517,20 +538,155 @@ func (f *Frame) bytes(prev *Frame, synchronizeScroll bool, regions []ScrollRect,
 	cursorMoved := f.cursorVisible != prev.cursorVisible ||
 		(f.cursorVisible && (f.cursorX != prev.cursorX || f.cursorY != prev.cursorY))
 	cursorShapeChanged := f.cursorVisible && f.cursorShape != prev.cursorShape
-	if !changed && !cursorMoved && !cursorShapeChanged {
+	if !body && !cursorMoved && !cursorShapeChanged {
 		return nil
 	}
 	if f.cursorVisible {
 		b = append(b, cursorShapeBytes(f.cursorShape)...)
 		b = append(b, CursorPosition(f.cursorX, f.cursorY)...)
 		b = append(b, ShowCursor...)
-	} else if prev.cursorVisible && !changed {
+	} else if prev.cursorVisible && !body {
 		b = append(b, HideCursor...)
 	}
 	if synchronizedScroll {
 		b = append(b, EndSynchronizedOutput...)
 	}
 	return b
+}
+
+// appendDeclaredScroll applies one normalized declaration. A full-width rect
+// uses the terminal's scroll region and repaints every exposed row. A
+// partial-width rect cannot be scrolled without moving the neighbouring panels,
+// so all of its rows are repainted instead; the declaration still suppresses
+// the ordinary diff for those cells.
+func (f *Frame) appendDeclaredScroll(b []byte, plan declaredScrollPlan) []byte {
+	if plan.physical {
+		return f.appendPhysicalScroll(b, plan.rect, plan.dir, plan.distance)
+	}
+	for y := plan.rect.Y; y < plan.rect.Y+plan.rect.Height; y++ {
+		b = append(b, CursorPosition(plan.rect.X, y)...)
+		b = append(b, f.rowBytesRange(y, plan.rect.X, plan.rect.X+plan.rect.Width)...)
+	}
+	return b
+}
+
+// appendPhysicalScroll emits a scroll-region transaction and repaints every
+// row the scroll exposed. P0-D: after CSI nS/T the exposed rows hold stale or
+// blank cells that the scroll region never filled, so all n of them must be
+// rewritten.
+func (f *Frame) appendPhysicalScroll(b []byte, rect ScrollRect, dir, distance int) []byte {
+	start, end := rect.Y, rect.Y+rect.Height-1
+	x0, x1 := rect.X, rect.X+rect.Width
+	if dir < 0 {
+		b = append(b, ScrollRegion(start, end)...)
+		b = append(b, CursorPosition(0, end)...)
+		b = append(b, ScrollUpN(distance)...)
+		b = append(b, ResetScrollRegion...)
+		for y := end - distance + 1; y <= end; y++ {
+			b = append(b, CursorPosition(0, y)...)
+			b = append(b, f.rowBytesRange(y, x0, x1)...)
+		}
+		return b
+	}
+	b = append(b, ScrollRegion(start, end)...)
+	b = append(b, CursorPosition(0, start)...)
+	b = append(b, ScrollDownN(distance)...)
+	b = append(b, ResetScrollRegion...)
+	for y := start; y < start+distance; y++ {
+		b = append(b, CursorPosition(0, y)...)
+		b = append(b, f.rowBytesRange(y, x0, x1)...)
+	}
+	return b
+}
+
+// declaredScrollPlans normalizes host declarations: clamp to the viewport,
+// drop zero deltas and duplicates, and give the earliest declaration priority
+// when two otherwise distinct rects overlap (scrolling twice would double the
+// distance). The distance never exceeds the rect height.
+func (f *Frame) declaredScrollPlans(scrolls []DeclaredScroll) []declaredScrollPlan {
+	if len(scrolls) == 0 {
+		return nil
+	}
+	out := make([]declaredScrollPlan, 0, len(scrolls))
+	seen := make(map[ScrollRect]struct{}, len(scrolls))
+	for _, s := range scrolls {
+		if s.DY == 0 {
+			continue
+		}
+		r := clampScrollRect(s.Rect, f.cols, f.rows)
+		if r.Width <= 0 || r.Height <= 0 {
+			continue
+		}
+		if _, duplicate := seen[r]; duplicate {
+			continue
+		}
+		overlaps := false
+		for _, p := range out {
+			if scrollRectsOverlap(p.rect, r) {
+				overlaps = true
+				break
+			}
+		}
+		if overlaps {
+			continue
+		}
+		seen[r] = struct{}{}
+		dir, distance := 1, s.DY
+		if distance < 0 {
+			dir, distance = -1, -distance
+		}
+		if distance > r.Height {
+			distance = r.Height
+		}
+		out = append(out, declaredScrollPlan{
+			rect:     r,
+			dir:      dir,
+			distance: distance,
+			physical: r.X == 0 && r.Width == f.cols && r.Height >= 2,
+		})
+	}
+	return out
+}
+
+// scrollSkipMask marks every cell the scroll paths already handled so the
+// ordinary row diff never writes it a second time.
+func (f *Frame) scrollSkipMask(plans []scrollRegionPlan, declared []declaredScrollPlan) []bool {
+	if len(plans) == 0 && len(declared) == 0 {
+		return nil
+	}
+	skipped := make([]bool, f.cols*f.rows)
+	mark := func(r ScrollRect) {
+		for y := r.Y; y < r.Y+r.Height; y++ {
+			for x := r.X; x < r.X+r.Width; x++ {
+				skipped[y*f.cols+x] = true
+			}
+		}
+	}
+	for _, plan := range plans {
+		mark(plan.rect)
+	}
+	for _, plan := range declared {
+		mark(plan.rect)
+	}
+	return skipped
+}
+
+func clampScrollRect(r ScrollRect, cols, rows int) ScrollRect {
+	if r.X < 0 {
+		r.Width += r.X
+		r.X = 0
+	}
+	if r.Y < 0 {
+		r.Height += r.Y
+		r.Y = 0
+	}
+	if r.X+r.Width > cols {
+		r.Width = cols - r.X
+	}
+	if r.Y+r.Height > rows {
+		r.Height = rows - r.Y
+	}
+	return r
 }
 
 func wrapSynchronizedOutput(data []byte) []byte {
@@ -544,28 +700,14 @@ func wrapSynchronizedOutput(data []byte) []byte {
 	return b
 }
 
-func (f *Frame) scrollPlans(prev *Frame, regions []ScrollRect) ([]scrollRegionPlan, []bool) {
+func (f *Frame) scrollPlans(prev *Frame, regions []ScrollRect, declared []declaredScrollPlan) []scrollRegionPlan {
 	if len(regions) == 0 {
-		return nil, nil
+		return nil
 	}
 	candidates := make([]scrollRegionPlan, 0, len(regions))
 	seen := make(map[ScrollRect]struct{}, len(regions))
 	for _, raw := range regions {
-		r := raw
-		if r.X < 0 {
-			r.Width += r.X
-			r.X = 0
-		}
-		if r.Y < 0 {
-			r.Height += r.Y
-			r.Y = 0
-		}
-		if r.X+r.Width > f.cols {
-			r.Width = f.cols - r.X
-		}
-		if r.Y+r.Height > f.rows {
-			r.Height = f.rows - r.Y
-		}
+		r := clampScrollRect(raw, f.cols, f.rows)
 		if r.Width <= 0 || r.Height < 2 {
 			continue
 		}
@@ -576,6 +718,18 @@ func (f *Frame) scrollPlans(prev *Frame, regions []ScrollRect) ([]scrollRegionPl
 			continue
 		}
 		seen[r] = struct{}{}
+		// A host declaration owns its rectangle. The heuristic must not
+		// produce a second scroll for the same cells.
+		declaredOverlap := false
+		for _, plan := range declared {
+			if scrollRectsOverlap(plan.rect, r) {
+				declaredOverlap = true
+				break
+			}
+		}
+		if declaredOverlap {
+			continue
+		}
 		dir, distance, ok := f.regionShift(prev, r)
 		if !ok {
 			continue
@@ -608,18 +762,9 @@ func (f *Frame) scrollPlans(prev *Frame, regions []ScrollRect) ([]scrollRegionPl
 		plans = append(plans, plan)
 	}
 	if len(plans) == 0 {
-		return nil, nil
+		return nil
 	}
-	skipped := make([]bool, f.cols*f.rows)
-	for _, plan := range plans {
-		r := plan.rect
-		for y := r.Y; y < r.Y+r.Height; y++ {
-			for x := r.X; x < r.X+r.Width; x++ {
-				skipped[y*f.cols+x] = true
-			}
-		}
-	}
-	return plans, skipped
+	return plans
 }
 
 // scrollRectsOverlap reports whether two rectangles share at least one cell.

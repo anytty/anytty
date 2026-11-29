@@ -752,8 +752,16 @@ func (s *Session) FrameBytes(placements []Placement, notice *kernel.Frame) []byt
 		// TUI's panel-local scroll path: a split panel must not force every
 		// full-width row (and its sibling panels) through the diff writer.
 		regions := make([]render.ScrollRect, 0, len(placements))
+		var scrolls []render.DeclaredScroll
 		allowPhysicalScroll := true
 		for _, placement := range placements {
+			if placement.Scroll != nil && placement.Scroll.DY != 0 && !placement.Scroll.Rect.Empty() {
+				r := placement.Scroll.Rect
+				scrolls = append(scrolls, render.DeclaredScroll{
+					Rect: render.ScrollRect{X: r.X, Y: r.Y, Width: r.Width, Height: r.Height},
+					DY:   placement.Scroll.DY,
+				})
+			}
 			if placement.DisableScrollOptimization {
 				allowPhysicalScroll = false
 				continue
@@ -763,6 +771,15 @@ func (s *Session) FrameBytes(placements []Placement, notice *kernel.Frame) []byt
 				continue
 			}
 			regions = append(regions, render.ScrollRect{X: r.X, Y: r.Y, Width: r.Width, Height: r.Height})
+		}
+		if len(scrolls) > 0 {
+			// A host declaration is authoritative. A live PTY panel in the same
+			// frame keeps its own viewport out of the heuristic, but must not
+			// cancel the history pane's declared scroll.
+			if allowPhysicalScroll {
+				return frame.BytesWithDeclaredScroll(prev, scrolls)
+			}
+			return frame.BytesWithDeclaredScrollWithoutHeuristic(prev, scrolls)
 		}
 		if !allowPhysicalScroll {
 			// A live PTY owns its own viewport and commonly redraws several

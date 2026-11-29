@@ -529,6 +529,72 @@ func TestBytesScrollRegionsDeduplicated(t *testing.T) {
 	}
 }
 
+func TestBytesDeclaredScrollDownRepaintsExposedRows(t *testing.T) {
+	const cols = 4
+	prev := NewFrame(cols, 5)
+	for y, text := range []string{"A000", "A111", "A222", "A333", "A444"} {
+		prev.BlitLine(Line{Y: y, Text: text})
+	}
+	// The viewport content moved DOWN by two rows: two new rows at the top,
+	// the previous top two rows pushed to the middle.
+	curr := NewFrame(cols, 5)
+	for y, text := range []string{"Z000", "Z111", "A000", "A111", "A222"} {
+		curr.BlitLine(Line{Y: y, Text: text})
+	}
+	region := ScrollRect{X: 0, Y: 0, Width: cols, Height: 5}
+	got := string(curr.BytesWithDeclaredScroll(prev, []DeclaredScroll{{Rect: region, DY: 2}}))
+	if !strings.Contains(got, ScrollDownN(2)) {
+		t.Fatalf("declared scroll = %q, want %q", got, ScrollDownN(2))
+	}
+	// Both rows exposed at the top must be repainted, not just the first.
+	for _, want := range []string{
+		CursorPosition(0, 0) + ResetSGR + defaultSGR + "Z000",
+		CursorPosition(0, 1) + ResetSGR + defaultSGR + "Z111",
+	} {
+		if !strings.Contains(got, want) {
+			t.Fatalf("declared scroll %q missing exposed row %q", got, want)
+		}
+	}
+	// The declared rectangle is excluded from the ordinary diff: rows that the
+	// scroll already placed correctly must not be emitted again.
+	if strings.Contains(got, "A000") {
+		t.Fatalf("declared scroll re-diffed a handled row: %q", got)
+	}
+	if !strings.Contains(got, BeginSynchronizedOutput) || !strings.Contains(got, EndSynchronizedOutput) {
+		t.Fatalf("declared scroll %q not wrapped in synchronized output", got)
+	}
+}
+
+func TestBytesDeclaredScrollWinsOverHeuristic(t *testing.T) {
+	const cols = 4
+	prev := NewFrame(cols, 5)
+	for y, text := range []string{"A000", "A111", "A222", "A333", "A444"} {
+		prev.BlitLine(Line{Y: y, Text: text})
+	}
+	curr := NewFrame(cols, 5)
+	for y, text := range []string{"Z000", "Z111", "A000", "A111", "A222"} {
+		curr.BlitLine(Line{Y: y, Text: text})
+	}
+	region := ScrollRect{X: 0, Y: 0, Width: cols, Height: 5}
+	// Sanity: the same frame is a valid heuristic scroll, so a declaration that
+	// lost the priority battle would move the content twice.
+	if heuristic := string(curr.BytesWithSynchronizedScrollRegions(prev, []ScrollRect{region})); !strings.Contains(heuristic, ScrollDownN(2)) {
+		t.Fatalf("test setup: heuristic did not detect the scroll: %q", heuristic)
+	}
+	got := string(curr.BytesWithDeclaredScroll(prev, []DeclaredScroll{
+		{Rect: region, DY: 2},
+		{Rect: region, DY: 2},
+	}))
+	if n := strings.Count(got, ScrollDownN(2)); n != 1 {
+		t.Fatalf("declared+heuristic emitted %d scrolls, want 1: %q", n, got)
+	}
+	for _, seq := range []string{ScrollUpN(2), ScrollUp, ScrollDown} {
+		if strings.Contains(got, seq) {
+			t.Fatalf("declared+heuristic emitted an extra scroll %q: %q", seq, got)
+		}
+	}
+}
+
 func TestBytesOverlappingScrollRegionsFallBackToDiff(t *testing.T) {
 	prev := NewFrame(12, 5)
 	for y, text := range []string{"aaaa", "bbbb", "cccc", "dddd", "eeee"} {

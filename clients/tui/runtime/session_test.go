@@ -15,6 +15,7 @@ import (
 	pb "github.com/anytty/anytty/proto/ui/protobuf"
 
 	"github.com/anytty/anytty/clients/tui/kernel"
+	"github.com/anytty/anytty/clients/tui/render"
 	"github.com/anytty/anytty/clients/tui/runtime/keys"
 )
 
@@ -871,5 +872,67 @@ func TestSlowHandlerDoesNotFreezeSession(t *testing.T) {
 	}
 	if resp == nil || !resp.GetOk() || resp.GetRequestId() != 1 {
 		t.Fatalf("response = %#v", resp)
+	}
+}
+
+// TestSessionFrameBytesUsesDeclaredScroll pins the session wiring: a placement
+// that declares a viewport scroll must take the declared path even while a
+// live PTY placement in the same frame disables the heuristic fallback.
+func TestSessionFrameBytesUsesDeclaredScroll(t *testing.T) {
+	const cols, rows = 10, 8
+	s := NewSession(Options{Cols: cols, Rows: rows}, bytes.NewReader(nil), io.Discard)
+
+	historyRect := kernel.Rect{X: 0, Y: 0, Width: cols, Height: 4}
+	liveRect := kernel.Rect{X: 0, Y: 4, Width: cols, Height: 4}
+	history := func(texts ...string) []render.Line {
+		lines := make([]render.Line, len(texts))
+		for i, text := range texts {
+			lines[i] = render.Line{X: 0, Y: i, Text: text}
+		}
+		return lines
+	}
+	liveLines := []render.Line{
+		{X: 0, Y: 0, Text: "L000"},
+		{X: 0, Y: 1, Text: "L111"},
+		{X: 0, Y: 2, Text: "L222"},
+		{X: 0, Y: 3, Text: "L333"},
+	}
+	live := Placement{
+		Rect:                      liveRect,
+		ContentRect:               liveRect,
+		NodeID:                    "live",
+		Lines:                     liveLines,
+		DisableScrollOptimization: true,
+	}
+	before := Placement{
+		Rect:        historyRect,
+		ContentRect: historyRect,
+		NodeID:      "history",
+		Lines:       history("A000", "A111", "A222", "A333"),
+	}
+	after := Placement{
+		Rect:        historyRect,
+		ContentRect: historyRect,
+		NodeID:      "history",
+		Lines:       history("Z000", "A000", "A111", "A222"),
+		Scroll:      &Scroll{Rect: historyRect, DY: 1},
+	}
+
+	_ = s.FrameBytes([]Placement{before, live}, nil)
+	got := string(s.FrameBytes([]Placement{after, live}, nil))
+	if !strings.Contains(got, render.ScrollDownN(1)) {
+		t.Fatalf("frame bytes = %q, want declared %q", got, render.ScrollDownN(1))
+	}
+	if n := strings.Count(got, render.ScrollDownN(1)); n != 1 {
+		t.Fatalf("declared scroll emitted %d times, want once: %q", n, got)
+	}
+	if !strings.Contains(got, "Z000") {
+		t.Fatalf("frame bytes = %q missing the newly exposed row", got)
+	}
+	if !strings.Contains(got, render.BeginSynchronizedOutput) || !strings.Contains(got, render.EndSynchronizedOutput) {
+		t.Fatalf("declared scroll = %q, want a synchronized update", got)
+	}
+	if strings.Contains(got, "L000") {
+		t.Fatalf("live pane was rewritten during a declared scroll: %q", got)
 	}
 }

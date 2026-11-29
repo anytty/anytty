@@ -242,6 +242,7 @@ type Host struct {
 	lastInteraction atomic.Int64
 
 	components    map[string]*terminal.Component
+	scrollPrev    map[string]scrollView
 	accessStreams map[uint64]*accessStreamBridge
 	accessEvents  map[uint64]*accessEventBridge
 	// accessPending reserves stream ids whose open/subscribe is in flight on
@@ -323,6 +324,7 @@ func NewHost(opts Options) *Host {
 		resizing:      map[string]bool{},
 		resizingSize:  map[string][2]int{},
 		components:    map[string]*terminal.Component{},
+		scrollPrev:    map[string]scrollView{},
 		accessStreams: map[uint64]*accessStreamBridge{},
 		accessEvents:  map[uint64]*accessEventBridge{},
 		confirmCh:     make(chan struct{}, 1),
@@ -1339,6 +1341,12 @@ func (h *Host) pruneComponents(live map[string]bool) {
 	for key := range h.components {
 		if !live[key] {
 			delete(h.components, key)
+			delete(h.scrollPrev, key)
+		}
+	}
+	for key := range h.scrollPrev {
+		if !live[key] {
+			delete(h.scrollPrev, key)
 		}
 	}
 }
@@ -1411,6 +1419,10 @@ func (h *Host) placementResize(session *runtime.Session, sourceID string, term *
 	// owner's winsize is unaffected.
 	inset := component.Inset(rect.Width, rect.Height)
 	shiftCursorForContentOffset(&placement, props.Chrome, inset, rect.Width, rect.Height)
+	// The pane's content rectangle is fixed for this frame; if the terminal's
+	// frozen window moved since the previous frame, declare it so the
+	// framebuffer scrolls exactly that rect instead of guessing from rows.
+	h.trackDeclaredScroll(key, &placement, term, view)
 	return placement
 }
 
@@ -1440,6 +1452,42 @@ func shiftCursorForContentOffset(p *runtime.Placement, chrome map[string]string,
 // componentKey names one cached terminal component. The view (box id) is part
 // of the key so sibling panes on one source each keep their own frozen screen.
 func componentKey(sourceID, view string) string { return sourceID + "\x00" + view }
+
+// scrollView is the previous frame's scroll anchor for one terminal pane.
+// kind/anchor come from Terminal.ViewWindowAnchor and move exactly when the
+// displayed viewport content moves. rect is the content rectangle the anchor
+// was sampled at: a layout or resize change invalidates the delta.
+type scrollView struct {
+	kind   int
+	anchor int
+	rect   kernel.Rect
+	valid  bool
+}
+
+// trackDeclaredScroll turns a pane's viewport movement into one authoritative
+// Placement.Scroll declaration. Live panes and first samples never declare; a
+// pinned window whose Offset grows because new output arrived keeps the same
+// anchor and therefore also declares nothing.
+func (h *Host) trackDeclaredScroll(key string, placement *runtime.Placement, term *runtime.Terminal, view string) {
+	rect := placement.ContentRect
+	kind, anchor := term.ViewWindowAnchor(view)
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if h.scrollPrev == nil {
+		h.scrollPrev = map[string]scrollView{}
+	}
+	prev := h.scrollPrev[key]
+	if rect.Empty() {
+		delete(h.scrollPrev, key)
+		return
+	}
+	if prev.valid && prev.rect == rect && kind != 0 && prev.kind == kind {
+		if dy := prev.anchor - anchor; dy != 0 {
+			placement.Scroll = &runtime.Scroll{Rect: rect, DY: dy}
+		}
+	}
+	h.scrollPrev[key] = scrollView{kind: kind, anchor: anchor, rect: rect, valid: true}
+}
 
 // resizePTY aligns the PTY winsize with the content rect the component
 // declares for this placement: rect minus the component's own chrome inset
