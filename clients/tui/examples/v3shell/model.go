@@ -975,8 +975,11 @@ type model struct {
 
 	viewID string
 	epoch  uint64
-	cols   int
-	rows   int
+	// reattached marks sources whose restored pane already asked for one
+	// automatic re-attach; see onSources.
+	reattached map[string]bool
+	cols       int
+	rows       int
 
 	headerVisible bool
 	footerVisible bool
@@ -2255,6 +2258,39 @@ func (m *model) onSources(items []*pb.Source) app.Cmd {
 			delete(m.copyPanes, f.pane.id)
 		}
 	}
+	// A restored workbench can name a terminal this client never attached
+	// (fresh process, or another client held the lease at save time). The pane
+	// then renders only the dot field until the user takes ownership or
+	// reconnects. Attach once automatically as a follower; the pane keeps
+	// following until the user takes the size explicitly.
+	var cmds []app.Cmd
+	reattach := func(p *pane) {
+		if p == nil || p.sourceID == "" || m.reattached[p.sourceID] {
+			return
+		}
+		src := m.sourceByID(p.sourceID)
+		if src == nil || src.GetAttached() {
+			return
+		}
+		if m.reattached == nil {
+			m.reattached = map[string]bool{}
+		}
+		m.reattached[p.sourceID] = true
+		follow := false
+		cmds = append(cmds, m.emit("terminal.attach", &pb.MethodParams{
+			Endpoint: endpointOf(src), Id: src.GetTerminalId(), Fit: &follow,
+		}, opMsg{op: "bind", ref: p.id, source: p.sourceID}))
+	}
+	for _, ws := range m.spaces {
+		for _, t := range ws.tabs {
+			for _, p := range t.panes {
+				reattach(p)
+			}
+		}
+	}
+	for _, f := range m.floatings {
+		reattach(f.pane)
+	}
 	if !m.sourcesReady {
 		m.sourcesReady = true
 		if len(m.terminals()) == 0 && !m.demo {
@@ -2263,7 +2299,7 @@ func (m *model) onSources(items []*pb.Source) app.Cmd {
 	}
 	m.pickerTab = clampInt(m.pickerTab, 0, maxInt(0, len(m.pickerTabs())-1))
 	m.picker = clampInt(m.picker, 0, maxInt(0, len(m.pickerRows())-1))
-	return nil
+	return chain(cmds...)
 }
 
 // -------------------------------------------------------------- claims
