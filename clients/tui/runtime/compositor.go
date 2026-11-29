@@ -194,16 +194,18 @@ func rectWithin(outer kernel.Rect, inner kernel.Rect) bool {
 		inner.Y+inner.Height <= outer.Y+outer.Height
 }
 
-// blitOverlayFrame draws one program `pos` subtree opaquely and interleaves
-// the component placements that belong to its nodes: the frame's own lines,
-// then its components, then nested overlays (which own their placements).
+// blitOverlayFrame draws one program `pos` subtree: its background field, its
+// own lines, its components and nested overlays.
+//
+// It does NOT clear the subtree bounds. The bounds are the union of every
+// child rect, which can be larger than the visible panel (a picker's rows plus
+// an unrelated anchored box), and blanking that union painted a black block
+// over the app beneath. Overlays are transparent like the legacy renderer: only
+// the cells they actually emit cover.
 func (c *Compositor) blitOverlayFrame(frame *render.Frame, k *kernel.Frame, placements []Placement) {
 	if k == nil {
 		return
 	}
-	// The overlay subtree is opaque: clear its bounds first, then paint its
-	// chrome.background field, then its own lines and components.
-	fillRect(frame, overlayBounds(k))
 	blitKernel(frame, k.Backgrounds)
 	blitKernel(frame, k.Lines)
 	groups, remaining := assignOverlayPlacements(k.OverlayFrames, placements)
