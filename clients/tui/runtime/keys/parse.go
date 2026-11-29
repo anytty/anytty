@@ -13,7 +13,23 @@ import (
 type Parser struct {
 	pending []byte
 	since   time.Time
+	// droppedBytes/droppedSequences count incomplete sequences discarded by
+	// the overflow cap or the Flush deadline. They are package-internal
+	// diagnostics for trace logging and tests, not part of the parser API.
+	droppedBytes     int
+	droppedSequences int
 }
+
+const (
+	// maxPendingBytes bounds the bytes held for an unterminated sequence. A
+	// missing bracketed-paste end or OSC terminator would otherwise let
+	// pending grow without bound and freeze every later key, including Ctrl-Q.
+	maxPendingBytes = 1 << 20
+	// incompleteSequenceTimeout is how long an unterminated paste/OSC/CSI may
+	// stay buffered before Flush discards it. Flush's caller-supplied timeout
+	// still governs the lone-Esc decision.
+	incompleteSequenceTimeout = 200 * time.Millisecond
+)
 
 // NewParser returns an empty parser. One instance must live for the whole
 // session so pending bytes are never lost between reads.
@@ -30,6 +46,13 @@ func (p *Parser) Feed(chunk []byte) []Event {
 	}
 	p.pending = append(p.pending, chunk...)
 	p.since = time.Now()
+	if len(p.pending) > maxPendingBytes {
+		// Never let one broken sequence pin the whole session: drop the buffer
+		// so the next read parses normally again. The chunk is intentionally
+		// not salvaged; it belongs to the abandoned sequence.
+		p.dropPending()
+		return nil
+	}
 	var events []Event
 	for len(p.pending) > 0 {
 		event, consumed, complete := parseOne(p.pending)
@@ -49,9 +72,21 @@ func (p *Parser) Feed(chunk []byte) []Event {
 }
 
 // Flush emits a buffered Esc (or Alt+char) once timeout passed without more
-// bytes. Longer incomplete sequences keep waiting.
+// bytes. An unterminated paste/OSC/CSI is abandoned after
+// incompleteSequenceTimeout so it can never block later input.
 func (p *Parser) Flush(timeout time.Duration) []Event {
-	if len(p.pending) == 0 || p.pending[0] != 0x1b || time.Since(p.since) < timeout {
+	if len(p.pending) == 0 {
+		return nil
+	}
+	elapsed := time.Since(p.since)
+	if len(p.pending) > 2 && p.pending[0] == 0x1b && elapsed >= incompleteSequenceTimeout {
+		// ESC[200~ without ESC[201~, an OSC reply without BEL/ST, or a CSI
+		// that never reached its final byte: drop the whole sequence and let
+		// the next read start clean.
+		p.dropPending()
+		return nil
+	}
+	if p.pending[0] != 0x1b || elapsed < timeout {
 		return nil
 	}
 	switch len(p.pending) {
@@ -68,6 +103,15 @@ func (p *Parser) Flush(timeout time.Duration) []Event {
 	default:
 		return nil
 	}
+}
+
+// dropPending discards the incomplete buffer and records the diagnostic
+// counters. The next Feed appends to an empty buffer.
+func (p *Parser) dropPending() {
+	p.droppedBytes += len(p.pending)
+	p.droppedSequences++
+	p.pending = nil
+	p.since = time.Time{}
 }
 
 // parseOne decodes the first event in buffer. complete=false means more bytes

@@ -62,6 +62,51 @@ func TestLayoutCachedMatchesLayout(t *testing.T) {
 	}
 }
 
+// TestLayoutCachedKeepsBackgrounds locks the equivalence of the background
+// layer across a splice: addFrame used to copy only Lines/hits/OverlayFrames,
+// so a cached child silently lost its chrome.background fill. The second
+// cached solve is the one that matters: the root is re-solved while its
+// subtree keeps a Solved, so the child frame is appended by addFrame.
+func TestLayoutCachedKeepsBackgrounds(t *testing.T) {
+	root := &Node{ID: "root", Flow: FlowCol, Children: []Node{
+		{ID: "pane", Size: Size{Height: 3}, Flow: FlowCol, Content: &Content{
+			Props: map[string]string{"chrome.background": "pane"},
+		}, Children: []Node{
+			{ID: "row", Size: Size{Height: 1}, Content: &Content{
+				Text:  "ab",
+				Props: map[string]string{"chrome.background": "row"},
+			}},
+		}},
+		{ID: "body", Size: Size{Height: 1}, Content: &Content{Text: "body"}},
+	}}
+
+	// First cached solve records a Solved on the subtree.
+	LayoutCached(root, 6, 5)
+	if root.Children[0].Cached() == nil {
+		t.Fatal("pane not cached")
+	}
+	// Drop only the root's Solved: the next solve re-walks the root and
+	// splices the still-cached pane through addFrame.
+	root.SetCached(nil)
+	second := LayoutCached(root, 6, 5)
+
+	want := Layout(cloneTree(root), 6, 5)
+	if len(second.Backgrounds) == 0 {
+		t.Fatal("LayoutCached dropped every background")
+	}
+	if len(second.Backgrounds) != len(want.Backgrounds) {
+		t.Fatalf("Backgrounds rows = %d, want %d", len(second.Backgrounds), len(want.Backgrounds))
+	}
+	for i := range want.Backgrounds {
+		if second.Backgrounds[i] != want.Backgrounds[i] {
+			t.Fatalf("Backgrounds[%d] = %+v, want %+v", i, second.Backgrounds[i], want.Backgrounds[i])
+		}
+		if second.Backgrounds[i].Text == "" {
+			t.Fatalf("Backgrounds[%d] is empty, want a filled row", i)
+		}
+	}
+}
+
 // TestLayoutCachedRectGate proves the hard gate: a cached frame is only reused
 // at the identical rect. A different viewport re-solves and yields exactly the
 // frame Layout would.
@@ -278,6 +323,12 @@ func cloneFrameForTest(f Frame) Frame {
 
 func assertFrameEqual(t *testing.T, got, want Frame) {
 	t.Helper()
+	// Backgrounds are painted before Lines, so compare them in the same order
+	// a renderer consumes. flattenFrame does not copy them (it only normalizes
+	// the rect index), so this runs before flattening.
+	if !reflect.DeepEqual(got.Backgrounds, want.Backgrounds) {
+		t.Fatalf("Backgrounds =\n%v\nwant\n%v", got.Backgrounds, want.Backgrounds)
+	}
 	// Compare flattened copies so index sharing (refs vs own entries) does not
 	// change equality: the same layout always flattens to the same entry order.
 	got, want = flattenFrame(got), flattenFrame(want)

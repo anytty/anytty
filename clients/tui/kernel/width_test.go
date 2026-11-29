@@ -1,6 +1,10 @@
 package kernel
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/anytty/anytty/clients/tui/render"
+)
 
 func TestRuneWidth(t *testing.T) {
 	tests := []struct {
@@ -48,12 +52,41 @@ func TestDisplayWidth(t *testing.T) {
 		{"emoji pair", "😀😀", 4},
 		{"combining", "e\u0301", 1},
 		{"box", "──", 2},
-		{"emoji zwj sequence", "👨\u200D👩", 4},
+		{"emoji zwj sequence", "👨\u200D👩", 2},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			if got := DisplayWidth(tt.in); got != tt.want {
 				t.Fatalf("DisplayWidth(%q) = %d, want %d", tt.in, got, tt.want)
+			}
+		})
+	}
+}
+
+// TestKernelAndRenderWidthAgree pins the two width implementations together.
+// The kernel cannot depend on render at runtime (they are sibling layers), but
+// the test package may import it; both must measure the same grapheme clusters
+// or a kernel intrinsic size disagrees with the cell grid the renderer paints.
+func TestKernelAndRenderWidthAgree(t *testing.T) {
+	samples := []string{
+		"a",
+		"你",
+		"⚡",       // U+26A1: the hand-written table said 1, uniseg says 2
+		"✅",       // U+2705 WIDE emoji
+		"❤️",      // U+2764 U+FE0F: emoji presentation makes it wide
+		"🇨🇳",      // two regional indicators form one 2-cell flag
+		"👨‍👩‍👧‍👦", // one ZWJ cluster, 2 cells
+	}
+	for _, s := range samples {
+		t.Run(s, func(t *testing.T) {
+			got, want := DisplayWidth(s), render.DisplayWidth(s)
+			if got != want {
+				t.Fatalf("DisplayWidth(%q) = %d, render = %d", s, got, want)
+			}
+			for max := 0; max <= 4; max++ {
+				if g, w := Truncate(s, max), render.Truncate(s, max); g != w {
+					t.Fatalf("Truncate(%q, %d) = %q, render = %q", s, max, g, w)
+				}
 			}
 		})
 	}

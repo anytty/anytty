@@ -486,6 +486,103 @@ func TestFrameBlitFrameRebuildsWideClusters(t *testing.T) {
 	}
 }
 
+func TestBytesPhysicalScrollRepaintsAllExposedRows(t *testing.T) {
+	const cols = 4
+	prev := NewFrame(cols, 5)
+	for y, text := range []string{"aaaa", "bbbb", "cccc", "dddd", "eeee"} {
+		prev.BlitLine(Line{Y: y, Text: text})
+	}
+	curr := NewFrame(cols, 5)
+	for y, text := range []string{"cccc", "dddd", "eeee", "ffff", "gggg"} {
+		curr.BlitLine(Line{Y: y, Text: text})
+	}
+	got := string(curr.BytesWithSynchronizedScrollRegions(prev, []ScrollRect{{X: 0, Y: 0, Width: cols, Height: 5}}))
+	if !strings.Contains(got, ScrollUpN(2)) {
+		t.Fatalf("physical scroll = %q, want %q", got, ScrollUpN(2))
+	}
+	// A two-row scroll exposes two rows; both must be rewritten, not just the
+	// final one (the other row would stay blank/ghosted forever).
+	for _, want := range []string{
+		CursorPosition(0, 3) + ResetSGR + defaultSGR + "ffff",
+		CursorPosition(0, 4) + ResetSGR + defaultSGR + "gggg",
+	} {
+		if !strings.Contains(got, want) {
+			t.Fatalf("physical scroll %q missing exposed row %q", got, want)
+		}
+	}
+}
+
+func TestBytesScrollRegionsDeduplicated(t *testing.T) {
+	const cols = 4
+	prev := NewFrame(cols, 5)
+	for y, text := range []string{"aaaa", "bbbb", "cccc", "dddd", "eeee"} {
+		prev.BlitLine(Line{Y: y, Text: text})
+	}
+	curr := NewFrame(cols, 5)
+	for y, text := range []string{"cccc", "dddd", "eeee", "ffff", "gggg"} {
+		curr.BlitLine(Line{Y: y, Text: text})
+	}
+	region := ScrollRect{X: 0, Y: 0, Width: cols, Height: 5}
+	got := string(curr.BytesWithSynchronizedScrollRegions(prev, []ScrollRect{region, region}))
+	if n := strings.Count(got, ScrollUpN(2)); n != 1 {
+		t.Fatalf("duplicate region emitted %d scrolls, want 1: %q", n, got)
+	}
+}
+
+func TestBytesOverlappingScrollRegionsFallBackToDiff(t *testing.T) {
+	prev := NewFrame(12, 5)
+	for y, text := range []string{"aaaa", "bbbb", "cccc", "dddd", "eeee"} {
+		prev.BlitLine(Line{X: 2, Y: y, Text: text})
+	}
+	curr := NewFrame(12, 5)
+	for y, text := range []string{"cccc", "dddd", "eeee", "ffff", "gggg"} {
+		curr.BlitLine(Line{X: 2, Y: y, Text: text})
+	}
+	// Both rects describe a valid two-row shift but they overlap; scrolling
+	// both would move the shared rows twice, so neither may scroll.
+	regions := []ScrollRect{
+		{X: 2, Y: 0, Width: 4, Height: 5},
+		{X: 2, Y: 1, Width: 4, Height: 4},
+	}
+	got := string(curr.BytesWithSynchronizedScrollRegions(prev, regions))
+	for _, seq := range []string{ScrollUp, ScrollDown, ScrollUpN(2), ScrollDownN(2)} {
+		if strings.Contains(got, seq) {
+			t.Fatalf("overlapping regions emitted %q: %q", seq, got)
+		}
+	}
+	for _, want := range []string{"cccc", "dddd", "eeee", "ffff", "gggg"} {
+		if !strings.Contains(got, want) {
+			t.Fatalf("fallback diff %q missing %q", got, want)
+		}
+	}
+}
+
+func TestRowDiffStartingOnContinuationRepaintsHead(t *testing.T) {
+	const cols = 6
+	prev := NewFrame(cols, 1)
+	prev.BlitLine(Line{X: 0, Y: 0, Text: "a你cd"})
+	curr := NewFrame(cols, 1)
+	curr.BlitLine(Line{X: 0, Y: 0, Text: "a你cd"})
+	// Change only the continuation half (column 2). The resulting diff segment
+	// starts on that continuation; the renderer must move back to the head at
+	// column 1 or the tail of the row is written one column early.
+	curr.cells[2].Style = TokenAccent
+
+	skipped := make([]bool, cols)
+	skipped[0] = true
+	skipped[1] = true
+	got := string(curr.rowDiffBytes(prev, 0, skipped))
+	if strings.Contains(got, CursorPosition(2, 0)) {
+		t.Fatalf("diff started on the continuation column: %q", got)
+	}
+	if !strings.Contains(got, CursorPosition(1, 0)) {
+		t.Fatalf("diff did not rewind to the wide head column: %q", got)
+	}
+	if !strings.Contains(got, "你") {
+		t.Fatalf("diff dropped the wide head glyph: %q", got)
+	}
+}
+
 func TestFrameBlitFrameLeftClipClearsWideHalf(t *testing.T) {
 	dst := NewFrame(4, 1)
 	dst.BlitLine(Line{X: 0, Y: 0, Text: "abcd", Style: TokenDefault})

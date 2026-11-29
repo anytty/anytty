@@ -1,6 +1,7 @@
 package keys
 
 import (
+	"strings"
 	"testing"
 	"time"
 )
@@ -143,6 +144,59 @@ func TestParserAltAndOSC(t *testing.T) {
 	}
 	if p.Pending() != 0 {
 		t.Fatalf("OSC must be consumed, pending=%d", p.Pending())
+	}
+}
+
+// TestParser_UnterminatedBracketedPasteDoesNotBlockInput pins both safety
+// valves for a paste whose ESC[201~ never arrives: the 1 MiB overflow cap in
+// Feed and the 200ms deadline in Flush. Either way the next key must parse.
+func TestParser_UnterminatedBracketedPasteDoesNotBlockInput(t *testing.T) {
+	p := NewParser()
+	p.Feed([]byte(bracketedPasteStart + strings.Repeat("x", maxPendingBytes)))
+	if got := p.Pending(); got > maxPendingBytes {
+		t.Fatalf("pending after overflow = %d, want <= %d", got, maxPendingBytes)
+	}
+	if events := p.Feed([]byte("a")); len(events) != 1 || Name(events[0]) != "a" {
+		t.Fatalf("key after overflow = %+v", events)
+	}
+
+	p = NewParser()
+	p.Feed([]byte(bracketedPasteStart + "never terminated"))
+	if p.Pending() == 0 {
+		t.Fatal("unterminated paste must stay buffered until the deadline")
+	}
+	p.since = time.Now().Add(-incompleteSequenceTimeout - time.Millisecond)
+	if events := p.Flush(0); len(events) != 0 {
+		t.Fatalf("timeout flush = %+v, want the abandoned paste dropped", events)
+	}
+	if p.Pending() != 0 {
+		t.Fatalf("pending after timeout flush = %d, want 0", p.Pending())
+	}
+	if p.droppedSequences == 0 || p.droppedBytes < len(bracketedPasteStart) {
+		t.Fatalf("drop counters = seq %d bytes %d", p.droppedSequences, p.droppedBytes)
+	}
+	if events := p.Feed([]byte("a")); len(events) != 1 || Name(events[0]) != "a" {
+		t.Fatalf("key after timeout = %+v", events)
+	}
+}
+
+// TestParser_UnterminatedOSC pins the same deadline for a terminal-control
+// reply that never ends with BEL or ST: the host drops it instead of letting
+// the incomplete sequence swallow every later key.
+func TestParser_UnterminatedOSC(t *testing.T) {
+	p := NewParser()
+	if events := p.Feed([]byte("\x1b]0;unterminated")); len(events) != 0 {
+		t.Fatalf("incomplete OSC produced %+v", events)
+	}
+	p.since = time.Now().Add(-incompleteSequenceTimeout - time.Millisecond)
+	if events := p.Flush(0); len(events) != 0 {
+		t.Fatalf("timeout flush = %+v, want the abandoned OSC dropped", events)
+	}
+	if p.Pending() != 0 {
+		t.Fatalf("pending after timeout flush = %d, want 0", p.Pending())
+	}
+	if events := p.Feed([]byte("a")); len(events) != 1 || Name(events[0]) != "a" {
+		t.Fatalf("key after timeout = %+v", events)
 	}
 }
 

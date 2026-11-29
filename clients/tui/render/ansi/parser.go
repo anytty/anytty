@@ -112,8 +112,9 @@ func (p *Parser) Write(data []byte) {
 // Screen snapshots the active buffer, cursor included.
 func (p *Parser) Screen() Screen {
 	visible := p.modes.CursorVisible
+	style := p.style.token()
 	if p.cols == 0 || p.rows == 0 {
-		return Screen{CursorVisible: visible, CursorShape: p.cursorShape}
+		return Screen{Style: style, CursorVisible: visible, CursorShape: p.cursorShape}
 	}
 	grid := p.grid()
 	lines := make([][]Cell, p.rows)
@@ -124,6 +125,7 @@ func (p *Parser) Screen() Screen {
 	}
 	return Screen{
 		Lines:         lines,
+		Style:         style,
 		CursorX:       p.x,
 		CursorY:       p.y,
 		CursorVisible: visible,

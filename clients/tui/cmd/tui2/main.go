@@ -10,9 +10,11 @@ import (
 	"log"
 	"os"
 	"os/exec"
+	"os/signal"
 	"path/filepath"
 	"strconv"
 	"strings"
+	"syscall"
 	"time"
 
 	"github.com/charmbracelet/x/term"
@@ -129,12 +131,43 @@ func run(shellPath string, endpointsPath string, routes []clientendpoint.RouteKi
 
 	stopResize := watchResize(host, os.Stdin)
 	defer stopResize()
+	stopSignals := watchTermination(host)
+	defer stopSignals()
 
 	if err := host.Run(); err != nil {
 		fmt.Fprintln(os.Stderr, "tui2:", err)
 		return 1
 	}
 	return 0
+}
+
+// watchTermination turns SIGINT/SIGTERM into the same orderly shutdown as the
+// confirmation dialog: Host.quit stops the frame loop, whose defers leave the
+// alt screen and stop the layout program, and run's deferred term.Restore
+// restores the termios state. Without it kill -TERM leaves the terminal in raw
+// mode on the alternate screen.
+func watchTermination(host *Host) func() {
+	signals := make(chan os.Signal, 1)
+	signal.Notify(signals, os.Interrupt, syscall.SIGTERM)
+	stop := watchTerminationSignal(signals, host.quit)
+	return func() {
+		signal.Stop(signals)
+		stop()
+	}
+}
+
+// watchTerminationSignal is the testable core: one signal asks quit once and
+// stop unblocks the watcher. quit must not block.
+func watchTerminationSignal(signals <-chan os.Signal, quit func()) func() {
+	done := make(chan struct{})
+	go func() {
+		select {
+		case <-done:
+		case <-signals:
+			quit()
+		}
+	}()
+	return func() { close(done) }
 }
 
 // stringListFlag collects repeatable, comma-separated flag values so both

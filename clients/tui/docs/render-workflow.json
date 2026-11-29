@@ -1,0 +1,635 @@
+{
+  "name": "tui-render-rebuild",
+  "version": 1,
+  "baselineCommit": "2061173a",
+  "goal": "把 AnyTTY TUI 的绘制/输入/尺寸从补丁链重建为四个显式真源：有序绘制指令、几何 Solve、终端视口 Extent、host 生命周期状态机。最终消除黑块、点阵穿透、点击穿透、拖拽跳变、恢复空白、输入卡死等已知缺陷。",
+  "nonNegotiable": [
+    "不 bump wire.Version；协议演进只用 hello.features / content.props 等 capability 协商。",
+    "每个阶段必须独立可合并、可回滚；阶段内任务按文件所有权并行，禁止两个 agent 同时改同一文件。",
+    "每个任务结束必须 gofmt + go build ./clients/tui/... + 对应包的 go test 通过；新增行为必须有测试锁定。",
+    "保持 v3shell 的 golden 输出，除非任务明确说明要改变外观。",
+    "agent 不执行 git commit / push；由监工统一提交。"
+  ],
+  "context": {
+    "layers": "cmd/tui2 = host（拥有 PTY、合成、输入路由）；examples/v3shell = UI 程序（声明 box 树，经 layout program 协议交给 host）；kernel = 布局求解 + Frame；runtime = session/compositor/terminal/input；render = framebuffer/ANSI/style；components/terminal = 屏幕 -> render.Line。",
+    "rootCause": "Frame 只有两个扁平无序数组 Lines/Backgrounds，没有'绘制操作'类型；覆盖范围只写在注释里；placement 归属 overlay 靠包围盒几何猜测；v3shell 用空格/点阵手写模拟 surface；host 的 capture/attach/lease 没有显式状态机。",
+    "verifiedBugs": [
+      "components/terminal/render.go:297 快路径绕过 extent 填充，:582 宽字放不下直接 break，:381 尾部用 TokenDefault 补齐 => panel 边界黑块。",
+      "runtime/terminal.go:853 ContentExtent 用 x+1，最后一个宽字少一列。",
+      "kernel/cache.go:101 addFrame 漏拷 Backgrounds，LayoutCached 与 Layout 不再等价。",
+      "kernel/frame.go:182 Hit 面积最小优先，v3shell 1x1 手画命中区导致点击穿透。",
+      "render/framebuffer.go:472 物理滚动只重画最后一行；:535 scrollPlans 不去重；:816 段起点落在宽字续格时左移。",
+      "runtime/keys/parse.go:150 未闭合 bracketed paste 让 pending 无限增长，输入永久卡死。",
+      "runtime/input.go:96 持 s.mu 同步写 PTY，慢终端时整机卡死。",
+      "cmd/tui2/host.go:1421 h.sizes 在 RPC 前写请求值，被拒后永不重试。",
+      "cmd/tui2/host.go:966 overlay 打开吞 mouse release 但不清 capture。",
+      "cmd/tui2/host.go:1492 与 runtime/terminal.go:1449 的 2026 门控判据不一致。"
+    ]
+  },
+  "phases": [
+    {
+      "id": "P0",
+      "title": "止血：确定性的绘制/输入/尺寸错误（不改协议、不改 v3shell）",
+      "dependsOn": [],
+      "parallelBatches": [
+        {
+          "id": "P0-A",
+          "title": "终端组件：extent 内必须整块绘制，宽字不劈",
+          "files": [
+            "clients/tui/components/terminal/render.go",
+            "clients/tui/components/terminal/render_test.go",
+            "clients/tui/components/terminal/screen.go",
+            "clients/tui/render/ansi/screen.go",
+            "clients/tui/render/ansi/parser.go",
+            "clients/tui/runtime/terminal.go",
+            "clients/tui/runtime/terminal_test.go"
+          ],
+          "tasks": [
+            {
+              "id": "P0-A1",
+              "title": "rowLines 改为 paintRow：恰好输出 width 列",
+              "steps": [
+                "把 rowLines 重命名/改写为 paintRow(cells []Cell, x, y, width int, fill render.Token) []render.Line。",
+                "宽簇 width > remaining 时：不再 break 丢弃后留洞，而是跳过该簇并用 fill 样式补 remaining 个空格，然后结束。",
+                "循环结束后 remaining > 0 时用 fill 补满；len(cells)==0 也补满。",
+                "fill 为空时使用 render.TokenDefault。"
+              ],
+              "accept": [
+                "内容区宽 4、行 'a界'（宽 3）时 [0,4) 每列都有字形覆盖",
+                "内容区宽 3、行 'ab界' 时第 3 列是空格而不是透明",
+                "空行在 extent 内不透明"
+              ]
+            },
+            {
+              "id": "P0-A2",
+              "title": "删除 contentRowLines 的死补丁，填充改用屏幕默认样式",
+              "steps": [
+                "删掉 render.go 中 for i := range cells { if cells[i].Text == \"\" && cells[i].Style == \"\" { ... } } 这段死代码。",
+                "terminal.Screen 增加 DefaultStyle render.Token；ansi.Screen 增加 Style render.Token（快照时的当前 pen 样式）。",
+                "terminalScreen 用 snap.Style 填 DefaultStyle；contentRowLines 的 fill 使用它。",
+                "owner 快路径改为调用 paintRow(screen.Line(...), x, y, maxWidth, fill)，不再裸调 rowLines。"
+              ],
+              "accept": [
+                "windowCells 尾部补齐使用 fill 而不是 TokenDefault",
+                "fast path 与 slow path 对同一 extent 输出相同的列数"
+              ]
+            },
+            {
+              "id": "P0-A3",
+              "title": "ContentExtent 宽字少一列",
+              "steps": [
+                "runtime/terminal.go ContentExtent：cols = x + max(1, c.Width)，cursor 分支同样处理。",
+                "补测试 TestContentExtentIncludesTrailingWideChar。"
+              ],
+              "accept": ["最后一个 cell 是宽字时 extent 宽度 = head+2"]
+            }
+          ],
+          "verify": [
+            "gofmt -l clients/tui/components/terminal clients/tui/runtime clients/tui/render/ansi",
+            "go build ./clients/tui/...",
+            "go test ./clients/tui/components/terminal/ ./clients/tui/runtime/ ./clients/tui/render/ansi/ -count=1"
+          ]
+        },
+        {
+          "id": "P0-B",
+          "title": "kernel/compositor：背景不丢、裁剪正确、宽度表统一",
+          "files": [
+            "clients/tui/kernel/cache.go",
+            "clients/tui/kernel/cache_test.go",
+            "clients/tui/kernel/width.go",
+            "clients/tui/kernel/width_test.go",
+            "clients/tui/runtime/compositor.go",
+            "clients/tui/runtime/compositor_test.go"
+          ],
+          "tasks": [
+            {
+              "id": "P0-B1",
+              "title": "addFrame 补 Backgrounds",
+              "steps": [
+                "kernel/cache.go addFrame：append f.Backgrounds（浅拷贝，与 Lines 同样由只读契约保证）。",
+                "补测试 TestLayoutCachedKeepsBackgrounds：Layout 与第二次 LayoutCached 的 Backgrounds 逐行相等且非空。"
+              ],
+              "accept": ["LayoutCached 与 Layout 的 Backgrounds 完全一致"]
+            },
+            {
+              "id": "P0-B2",
+              "title": "blitKernelFrame 补 Backgrounds",
+              "steps": [
+                "runtime/compositor.go blitKernelFrame：先 blitKernel(k.Backgrounds) 再 blitKernel(k.Lines)。",
+                "补测试 TestComposeCoreOverlayKeepsBackground。"
+              ],
+              "accept": ["core overlay 的 Chrome 背景不再丢失"]
+            },
+            {
+              "id": "P0-B3",
+              "title": "blitPlacement 用矩形交集统一裁剪",
+              "steps": [
+                "runtime/compositor.go blitPlacement：用 rect.Intersect 计算可见区域，行 X<rect.X 时左边界正确裁剪，不再出现 maxWidth 变大。",
+                "补测试 TestBlitPlacementClipsLeftEdge。"
+              ],
+              "accept": ["line.X = -1 时 rect.X-1 的 cell 不变"]
+            },
+            {
+              "id": "P0-B4",
+              "title": "kernel 宽度表复用 render/uniseg",
+              "steps": [
+                "kernel/width.go：保留 ASCII 快路径，其余转调与 render 相同的 uniseg 实现（可从 render 导出 DisplayWidth 或直接 import rivo/uniseg）。",
+                "补表驱动测试 TestKernelAndRenderWidthAgree（⚡ ✅ ❤️ 🇨🇳 👨‍👩‍👧‍👦 你）。"
+              ],
+              "accept": ["kernel.DisplayWidth 与 render.DisplayWidth 对所有样本一致"]
+            }
+          ],
+          "verify": [
+            "gofmt -l clients/tui/kernel clients/tui/runtime",
+            "go build ./clients/tui/...",
+            "go test ./clients/tui/kernel/ ./clients/tui/runtime/ -count=1"
+          ]
+        },
+        {
+          "id": "P0-C",
+          "title": "host/输入：不卡死、不丢 capture、resize 缓存只在成功后写",
+          "files": [
+            "clients/tui/runtime/keys/parse.go",
+            "clients/tui/runtime/keys/parse_test.go",
+            "clients/tui/cmd/tui2/host.go",
+            "clients/tui/cmd/tui2/host_test.go",
+            "clients/tui/cmd/tui2/main.go"
+          ],
+          "tasks": [
+            {
+              "id": "P0-C1",
+              "title": "parser pending 硬上限与超时",
+              "steps": [
+                "runtime/keys/parse.go：pending 超过 1 MiB 时丢弃并回退为文本；bracketed paste 未闭合超过 200ms 由 Flush 丢弃；OSC 未闭合超时后当作已结束。",
+                "新增计数器/notice（不改变公开 API 语义）。",
+                "补测试 TestParser_UnterminatedBracketedPasteDoesNotBlockInput / TestParser_UnterminatedOSC。"
+              ],
+              "accept": ["喂 ESC[200~ + 大量文本不给收尾，后续 'a' 仍能解析成按键；pending 不超上限"]
+            },
+            {
+              "id": "P0-C2",
+              "title": "h.sizes 只在 resize 成功后写入",
+              "steps": [
+                "cmd/tui2/host.go applyResize：先执行 resize，成功后再写 h.sizes[sourceID]；失败时删除缓存以便下次重试。",
+                "补测试 TestResize_DeniedRemoteResizeRetries（fake sink 先拒绝后接受）。"
+              ],
+              "accept": ["第一次被拒后，同样矩形再次 placements 仍会重试 resize"]
+            },
+            {
+              "id": "P0-C3",
+              "title": "overlay 打开时释放 capture；mouse release 无条件清理",
+              "steps": [
+                "cmd/tui2/host.go：core overlay 打开前 ReleaseCapture + 清 terminalMouseDown；任何 mouse release 在 overlay 分支也要清。",
+                "terminalMouseDown 记录 (sourceID, nodeID)，drag 只在同一终端时才强制 HitFocused。",
+                "补测试 TestCapture_ReleasedWhenOverlayOpens / TestMouseDrag_FocusSwitchDoesNotLeakIntoOtherTerminal。"
+              ],
+              "accept": ["overlay 关闭后鼠标走正常 hit test；press A 后 focus 切 B，drag 不写 B 的 PTY"]
+            },
+            {
+              "id": "P0-C4",
+              "title": "SIGINT/SIGTERM 恢复终端",
+              "steps": [
+                "cmd/tui2/main.go：安装 SIGINT/SIGTERM，恢复 termios/退出 alt screen、停止子进程后退出。",
+                "补测试（pty 驱动或最小可测封装）。"
+              ],
+              "accept": ["kill -TERM 后终端不残留 raw mode"]
+            }
+          ],
+          "verify": [
+            "gofmt -l clients/tui/cmd/tui2 clients/tui/runtime/keys",
+            "go build ./clients/tui/...",
+            "go test ./clients/tui/runtime/keys/ ./clients/tui/cmd/tui2/ -count=1"
+          ]
+        },
+        {
+          "id": "P0-D",
+          "title": "framebuffer：物理滚动正确性与宽字段对齐",
+          "files": [
+            "clients/tui/render/framebuffer.go",
+            "clients/tui/render/framebuffer_test.go"
+          ],
+          "tasks": [
+            {
+              "id": "P0-D1",
+              "title": "物理滚动重画所有暴露行",
+              "steps": [
+                "ScrollUpN(distance) 后重画 [end-distance+1..end] 全部行；向下滚动重画 [start..start+distance-1]。",
+                "补测试 TestBytesPhysicalScrollRepaintsAllExposedRows。"
+              ],
+              "accept": ["CSI 2S 之后两行内容都被重写"]
+            },
+            {
+              "id": "P0-D2",
+              "title": "scrollPlans 合并/去重",
+              "steps": [
+                "相同或重叠 region 只保留一个 plan；重叠时降级为普通 diff。",
+                "补测试 TestBytesScrollRegionsDeduplicated。"
+              ],
+              "accept": ["同一 rect 的两条 plan 只产生一次 CSI S"]
+            },
+            {
+              "id": "P0-D3",
+              "title": "diff 段起点落在宽字续格时向前对齐",
+              "steps": [
+                "rowBytesRange / 段计算：起点若是 Continuation 则 seg--（重发 head）；终点不切开宽字。",
+                "补测试 TestRowDiffStartingOnContinuationRepaintsHead。"
+              ],
+              "accept": ["局部重画后列不左移，宽字完整"]
+            }
+          ],
+          "verify": [
+            "gofmt -l clients/tui/render",
+            "go build ./clients/tui/...",
+            "go test ./clients/tui/render/ -count=1"
+          ]
+        }
+      ],
+      "verify": [
+        "go test ./clients/tui/... -count=1",
+        "go vet ./clients/tui/...",
+        "git diff --stat 与提交信息一致，且无 v3shell 外观变化（golden 测试通过）"
+      ]
+    },
+    {
+      "id": "P1",
+      "title": "有序绘制原语：Paint/OpFill 取代 Lines+Backgrounds 两趟",
+      "dependsOn": ["P0"],
+      "parallelBatches": [
+        {
+          "id": "P1-A",
+          "title": "kernel 引入 Paint，compositor 单一绘制流",
+          "files": [
+            "clients/tui/kernel/frame.go",
+            "clients/tui/kernel/layout.go",
+            "clients/tui/kernel/render.go",
+            "clients/tui/kernel/cache.go",
+            "clients/tui/kernel/*_test.go",
+            "clients/tui/runtime/compositor.go",
+            "clients/tui/runtime/compositor_test.go",
+            "clients/tui/components/terminal/render.go",
+            "clients/tui/components/terminal/render_test.go"
+          ],
+          "tasks": [
+            {
+              "id": "P1-A1",
+              "title": "Paint 类型与 Frame.Paints",
+              "steps": [
+                "新增 kernel/paint.go：type Op uint8（OpText/OpFill）；type Paint{Clip Rect; Op Op; X,Y int; Text string; Glyph string; Style string}。",
+                "Frame 增加 Paints []Paint；Backgrounds/Lines 保留为由 Paints 派生的只读字段（标 Deprecated），保证现有测试与外部消费者继续工作。",
+                "frameBuilder 用有序 paints 构建；frame() 同时派生 Lines/Backgrounds。",
+                "cache addFrame append Paints（并保持派生字段一致）。"
+              ],
+              "accept": ["Layout 与 LayoutCached 的 Paints 逐项相等", "派生 Lines/Backgrounds 与旧行为一致（现有测试全绿）"]
+            },
+            {
+              "id": "P1-A2",
+              "title": "chrome.fill 取代 chrome.background 的固定点阵",
+              "steps": [
+                "kernel/render.go：chrome.background 生成 OpFill（Glyph '·'）；新增 chrome.fill（值为样式）与 chrome.fill.glyph（space|dot|<rune>）。",
+                "删除 kernel 里硬编码的单一 '·' 语义，统一走 OpFill。",
+                "文档更新：kernel 只解释 chrome.* 这一组显式声明的绘制指令（更新 node.go 注释与 docs/PROGRESS 相关段落）。"
+              ],
+              "accept": ["chrome.fill='bg:#123456' 产生整矩形填充；chrome.fill.glyph=space 时为空格"]
+            },
+            {
+              "id": "P1-A3",
+              "title": "compositor 只消费 Paints；删几何猜测相关死代码",
+              "steps": [
+                "blitKernel/blitOverlayFrame 改为 blitPaints：OpFill 用 Glyph+Style 填 Clip；OpText 按 Clip 裁剪后 blit。",
+                "删除 fillRect、overlayBounds 的 union 语义；保留的归属逻辑在 P2 替换。",
+                "更新 compositor_test 中锁定旧透明语义的用例。"
+              ],
+              "accept": ["栈式布局中后声明子盒的 Fill 覆盖先声明兄弟的文本", "notice/core overlay 的填充生效"]
+            },
+            {
+              "id": "P1-A4",
+              "title": "terminal 组件声明 extent 填充而不是逐行补空格",
+              "steps": [
+                "组件渲染在 extent 内用 fill 样式铺满（paintRow 已做），取消任何'逐 cell 补空格'的特殊分支。",
+                "确认 render_test 中不再有'宽字丢弃留洞'的期望。"
+              ],
+              "accept": ["extent 内不透明且样式与屏幕默认背景一致"]
+            }
+          ],
+          "verify": [
+            "gofmt -l clients/tui",
+            "go build ./clients/tui/...",
+            "go test ./clients/tui/... -count=1",
+            "go test ./clients/tui/runtime/ -run 'TestIncremental' -count=1"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "P2",
+      "title": "归属按节点而非几何：Placement.NodeID + overlay group",
+      "dependsOn": ["P1"],
+      "parallelBatches": [
+        {
+          "id": "P2-A",
+          "title": "kernel 记录 overlay group；host 填 NodeID；compositor 按组归属",
+          "files": [
+            "clients/tui/kernel/frame.go",
+            "clients/tui/kernel/layout.go",
+            "clients/tui/kernel/hit_test.go",
+            "clients/tui/runtime/compositor.go",
+            "clients/tui/runtime/compositor_test.go",
+            "clients/tui/cmd/tui2/host.go",
+            "clients/tui/cmd/tui2/host_test.go"
+          ],
+          "tasks": [
+            {
+              "id": "P2-A1",
+              "title": "Frame.OverlayOf(nodeID) 与 group 戳记",
+              "steps": [
+                "kernel layout：为每个 pos 子树分配稳定 *overlayGroup；该子树内所有 rectNode 与生成的 OverlayFrame 都带同一 group（嵌套 pos 用最内层）。",
+                "Frame 增加 OverlayOf(id string) *OverlayGroup（只读，供 compositor 比较指针）。",
+                "rectIndex 记录 group；addFrame 保持指针不变。"
+              ],
+              "accept": ["嵌套 pos 的节点返回最内层 group；普通流节点返回 nil"]
+            },
+            {
+              "id": "P2-A2",
+              "title": "Placement.NodeID 与按组绘制",
+              "steps": [
+                "runtime.Placement 增加 NodeID string。",
+                "cmd/tui2/host.go placements()：NodeID = b.GetId()。",
+                "compositor：全局层画 group==nil 的 placement；blitOverlayFrame 画 group==k.Group 的 placement；嵌套 overlay 递归。删除 placementInOverlays/assignOverlayPlacements/rectWithin。"
+              ],
+              "accept": ["全屏对话框不再吸走并覆盖下面 pane 的终端", "浮窗内的终端仍跟随浮窗层", "placement 部分溢出 overlay 包围盒但仍按 NodeID 归属正确"]
+            }
+          ],
+          "verify": [
+            "gofmt -l clients/tui",
+            "go build ./clients/tui/...",
+            "go test ./clients/tui/kernel/ ./clients/tui/runtime/ ./clients/tui/cmd/tui2/ -count=1"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "P3",
+      "title": "滚动从启发式变为声明式",
+      "dependsOn": ["P2"],
+      "parallelBatches": [
+        {
+          "id": "P3-A",
+          "title": "Placement.Scroll + Bytes 先应用声明再 diff",
+          "files": [
+            "clients/tui/runtime/compositor.go",
+            "clients/tui/runtime/session.go",
+            "clients/tui/runtime/terminal.go",
+            "clients/tui/render/framebuffer.go",
+            "clients/tui/render/framebuffer_test.go",
+            "clients/tui/cmd/tui2/host.go"
+          ],
+          "tasks": [
+            {
+              "id": "P3-A1",
+              "title": "声明滚动区域",
+              "steps": [
+                "runtime.Placement 增加 Scroll *Scroll{Rect kernel.Rect; DY int}。",
+                "runtime.Terminal 记录上一帧 offset；Placement 生成时若同一 contentRect 的 offset 改变则声明 Scroll。",
+                "host 透传；history/live 切换时清空。"
+              ],
+              "accept": ["历史视图滚动 3 行时 placement 声明 DY=3，区域=ContentRect"]
+            },
+            {
+              "id": "P3-A2",
+              "title": "Bytes 应用声明、重画暴露行、再 diff",
+              "steps": [
+                "render.Frame.Bytes(prev, scrolls)：先对每个声明区域执行物理滚动并重画全部暴露行，再对其余区域做 cell diff。",
+                "未声明滚动时保留现有 regionShift 仅作 legacy fallback；DisableScrollOptimization 语义变为'没有声明就不滚'。",
+                "删除全局 allowPhysicalScroll 开关，改为逐 region 决策。"
+              ],
+              "accept": ["滚动后无重影、无重复 CSI S；同一 region 只滚一次"]
+            }
+          ],
+          "verify": [
+            "gofmt -l clients/tui",
+            "go build ./clients/tui/...",
+            "go test ./clients/tui/render/ ./clients/tui/runtime/ ./clients/tui/cmd/tui2/ -count=1"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "P4",
+      "title": "光标成为合成结果",
+      "dependsOn": ["P2"],
+      "parallelBatches": [
+        {
+          "id": "P4-A",
+          "title": "cursor claim + z + clip；换算收敛到 Extent",
+          "files": [
+            "clients/tui/runtime/compositor.go",
+            "clients/tui/runtime/compositor_test.go",
+            "clients/tui/runtime/terminal.go",
+            "clients/tui/components/terminal/framing.go",
+            "clients/tui/cmd/tui2/host.go"
+          ],
+          "tasks": [
+            {
+              "id": "P4-A1",
+              "title": "光标 claim 与遮挡",
+              "steps": [
+                "compositor 收集 core/program/focused placement 的 cursor claim（rect+z），取最高层；若该 cell 被更高层覆盖则隐藏。",
+                "视口外光标隐藏而不是 clamp 到边缘。",
+                "Delete shiftCursorForContentOffset 的重复换算，统一用 Extent.ScreenToPanel/Visible。"
+              ],
+              "accept": ["被 overlay 盖住的 focused pane 光标不闪", "cursor 在 x>=cols 时隐藏"]
+            }
+          ],
+          "verify": [
+            "gofmt -l clients/tui",
+            "go build ./clients/tui/...",
+            "go test ./clients/tui/runtime/ ./clients/tui/cmd/tui2/ -count=1"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "P5",
+      "title": "v3shell：Solve 真源、拆文件、采用新绘制能力、修命中与状态",
+      "dependsOn": ["P1", "P2"],
+      "parallelBatches": [
+        {
+          "id": "P5-A",
+          "title": "Solve 纯函数 + 机械拆文件（行为零变化）",
+          "files": [
+            "clients/tui/examples/v3shell/solve.go",
+            "clients/tui/examples/v3shell/geom.go",
+            "clients/tui/examples/v3shell/view.go",
+            "clients/tui/examples/v3shell/model.go",
+            "clients/tui/examples/v3shell/solve_test.go"
+          ],
+          "tasks": [
+            {
+              "id": "P5-A1",
+              "title": "抽出 SolvedLayout",
+              "steps": [
+                "新增 solve.go：func Solve(m *model) SolvedLayout（只读，不写任何 model 字段），返回 Body/Leaves/Dividers/Floats/Overlay/Popup。",
+                "View()、handlePress、dragResize、copy 坐标改为只读同一个 SolvedLayout。",
+                "删除 leaf.rect 等只写不读字段。",
+                "等价测试：Solve 与旧 paneRects 在 120x32/80x20/嵌套/zoom/header 开关下完全一致。"
+              ],
+              "accept": ["gofmt + 全部现有 v3shell 测试与 golden 通过"]
+            },
+            {
+              "id": "P5-A2",
+              "title": "机械拆文件（package main 不变）",
+              "steps": [
+                "拆为 geom.go / view_body.go / view_floating.go / view_overlay.go / view_header.go / view_footer.go / input_keys.go / input_mouse.go / picker.go / prompt.go / floating.go / workbench.go / wire.go。",
+                "只移动代码，不改逻辑；golden 必须逐字节一致。"
+              ],
+              "accept": ["go build + 全部测试通过", "git diff 只有移动"]
+            }
+          ],
+          "verify": [
+            "gofmt -l clients/tui/examples/v3shell",
+            "go build ./clients/tui/examples/v3shell",
+            "go test ./clients/tui/examples/v3shell/ -count=1"
+          ]
+        },
+        {
+          "id": "P5-B",
+          "title": "采用 chrome.fill/role、修命中与状态",
+          "files": [
+            "clients/tui/examples/v3shell/view.go",
+            "clients/tui/examples/v3shell/view_overlay.go",
+            "clients/tui/examples/v3shell/view_floating.go",
+            "clients/tui/examples/v3shell/model.go",
+            "clients/tui/examples/v3shell/theme.go",
+            "clients/tui/examples/v3shell/storage.go",
+            "clients/tui/examples/v3shell/*_test.go"
+          ],
+          "tasks": [
+            {
+              "id": "P5-B1",
+              "title": "overlay/float/popup 用 chrome.fill 铺 surface",
+              "steps": [
+                "overlay 与 float 各用单个 box 声明 chrome.fill（终端默认背景，即空样式），删除逐行 strings.Repeat(\" \") + addRun。",
+                "popup 同理。"
+              ],
+              "accept": ["picker/float 内部不透点阵，也不画彩色 surface"]
+            },
+            {
+              "id": "P5-B2",
+              "title": "modal 命中守卫",
+              "steps": [
+                "handlePress 在 overlay 打开时只接受 overlay 子树节点；footer/body/divider 在 overlay 下不声明可点击 ID。",
+                "divider 命中覆盖整条 split 边（含两条边框列），但排除 b card 顶部 action/title 区。",
+                "dragResize 用 grab offset，1-based 指针只转换一次。"
+              ],
+              "accept": ["picker 内点击/拖拽不会命中下层", "拖分割线不跳格、action 按钮不被抢"]
+            },
+            {
+              "id": "P5-B3",
+              "title": "状态与持久化硬化",
+              "steps": [
+                "overlay 状态改为 struct（PickerState 等），打开新 overlay 丢弃旧状态。",
+                "take-owner 成功后才写 owner，失败回滚；owner 查询覆盖 floating。",
+                "sources 暂时缺失不清 sourceID，标记 offline；workbench 保存加 250ms 尾随去抖 + quit flush。",
+                "关闭 tab/workspace 清理 copyPanes 并发 scrollEnd。",
+                "浮动终端 copy 走 copy 渲染路径；浮动滚轮先 raise。"
+              ],
+              "accept": ["对应测试见 review 报告 §6"]
+            }
+          ],
+          "verify": [
+            "gofmt -l clients/tui/examples/v3shell",
+            "go build ./clients/tui/...",
+            "go test ./clients/tui/examples/v3shell/ -count=1"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "P6",
+      "title": "host 生命周期状态机与输入投递",
+      "dependsOn": ["P0", "P2"],
+      "parallelBatches": [
+        {
+          "id": "P6-A",
+          "title": "输入投递离开 s.mu；capture/pointer 状态机",
+          "files": [
+            "clients/tui/runtime/input.go",
+            "clients/tui/runtime/session.go",
+            "clients/tui/runtime/input_test.go",
+            "clients/tui/cmd/tui2/host.go",
+            "clients/tui/cmd/tui2/host_test.go"
+          ],
+          "tasks": [
+            {
+              "id": "P6-A1",
+              "title": "InputWriter",
+              "steps": [
+                "新 goroutine + 有界队列写 PTY；Session.Input 只做路由与编码，返回 (dst, bytes, err)。",
+                "队列饱和时丢弃并上报 input_dropped（notice/trace），不阻塞帧循环。"
+              ],
+              "accept": ["慢 sink 下 handleInput <10ms 返回；-race 通过"]
+            },
+            {
+              "id": "P6-A2",
+              "title": "Pointer capture 状态机",
+              "steps": [
+                "进 Session：idle→pressed(node)→dragging(node)→released；epoch/view 变更统一 Cancel(reason)。",
+                "可选发 pointer_cancel{node,reason}（feature: pointer.capture）。"
+              ],
+              "accept": ["拖拽中节点被删/程序重启/overlay 打开都不会残留 capture"]
+            }
+          ],
+          "verify": [
+            "go test -race ./clients/tui/runtime/ ./clients/tui/cmd/tui2/ -count=1"
+          ]
+        },
+        {
+          "id": "P6-B",
+          "title": "attach/lease 状态机与 sources 可靠性",
+          "files": [
+            "clients/tui/runtime/terminal.go",
+            "clients/tui/runtime/session.go",
+            "clients/tui/runtime/outbound.go",
+            "clients/tui/cmd/tui2/host.go",
+            "clients/tui/endpoint/shared_session.go",
+            "clients/tui/endpoint/remotepty.go"
+          ],
+          "tasks": [
+            {
+              "id": "P6-B1",
+              "title": "Terminal lifecycle",
+              "steps": [
+                "absent→attaching→attached(owner|follower)→detached→exited→removed，带 generation。",
+                "attach 对已退出本地终端：重新 spawn 或返回明确错误，不得返回 OK 空屏；fit 冲突降级 follower 并 warning。",
+                "detach 释放对象/pump/流；removed 才删表。"
+              ],
+              "accept": ["attach/detach 幂等且无幽灵 attachment；goroutine 计数不增长"]
+            },
+            {
+              "id": "P6-B2",
+              "title": "Resize lease",
+              "steps": [
+                "lease{holder,epoch,expiresAt,size}；只有 holder 才触发 resize。",
+                "过期且本视图唯一/focused → 自动 claim（可回退 feature flag）。",
+                "sources 增加 rev，入队失败下一帧重发。"
+              ],
+              "accept": ["owner 退出后自动接管；丢帧的 sources 会被补发"]
+            }
+          ],
+          "verify": [
+            "go build ./clients/tui/...",
+            "go test -race ./clients/tui/runtime/ ./clients/tui/endpoint/ ./clients/tui/cmd/tui2/ -count=1"
+          ]
+        }
+      ]
+    }
+  ],
+  "finalAcceptance": [
+    "go build ./clients/tui/...",
+    "go vet ./clients/tui/...",
+    "go test ./clients/tui/... -count=1",
+    "go test -race ./clients/tui/runtime/ ./clients/tui/cmd/tui2/ -count=1",
+    "tmux 冒烟：120x40 起 anytty，picker 叠 opencode 无黑块、内部无点阵、无 background 色；分割线可拖；恢复布局 pane 直接有内容",
+    "git log 每阶段一个（或一组）可回滚提交，提交信息说明验收项"
+  ]
+}

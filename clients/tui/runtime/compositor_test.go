@@ -152,6 +152,85 @@ func TestCompositorClipsAndStaysTransparent(t *testing.T) {
 	}
 }
 
+// TestBlitPlacementClipsLeftEdge locks the left-edge clip: a line whose X is
+// negative relative to the placement must be trimmed at the rect's left edge,
+// not given a wider budget that paints over the neighbouring cells.
+func TestBlitPlacementClipsLeftEdge(t *testing.T) {
+	comp := NewCompositor(10, 1)
+	rect := kernel.Rect{X: 2, Y: 0, Width: 4, Height: 1}
+
+	frame := comp.Compose(kernel.Frame{}, []Placement{{
+		Rect:  rect,
+		Lines: []render.Line{{X: -1, Y: 0, Text: "abcdef", Style: render.TokenDefault}},
+	}}, nil, nil)
+	if cell := frame.CellAt(1, 0); !cell.Blank() {
+		t.Fatalf("cell(1,0) = %+v, want the left neighbour untouched", cell)
+	}
+	for i, want := range []string{"b", "c", "d", "e"} {
+		if got := frame.CellAt(rect.X+i, 0).Text; got != want {
+			t.Fatalf("cell(%d,0) = %q, want %q", rect.X+i, got, want)
+		}
+	}
+	if got := frame.CellAt(rect.X+rect.Width, 0).Text; got != "" {
+		t.Fatalf("cell(%d,0) = %q, want the right neighbour untouched", rect.X+rect.Width, got)
+	}
+
+	// A wide cluster straddling the left edge is dropped whole; it must not
+	// leave half a grapheme at the seam nor shift the rest of the run left.
+	frame = comp.Compose(kernel.Frame{}, []Placement{{
+		Rect:  rect,
+		Lines: []render.Line{{X: -2, Y: 0, Text: "你ab", Style: render.TokenDefault}},
+	}}, nil, nil)
+	if cell := frame.CellAt(1, 0); !cell.Blank() {
+		t.Fatalf("cell(1,0) = %+v, want the straddling wide cluster dropped", cell)
+	}
+	if got := frame.CellAt(rect.X, 0).Text; got != "a" {
+		t.Fatalf("cell(%d,0) = %q, want %q", rect.X, got, "a")
+	}
+
+	// Rows above and below the rect stay untouched too.
+	frame = comp.Compose(kernel.Frame{}, []Placement{{
+		Rect:  kernel.Rect{X: 0, Y: 1, Width: 3, Height: 1},
+		Lines: []render.Line{{X: 0, Y: -1, Text: "top"}, {X: 0, Y: 1, Text: "below"}},
+	}}, nil, nil)
+	for _, y := range []int{0, 2} {
+		if cell := frame.CellAt(0, y); !cell.Blank() {
+			t.Fatalf("cell(0,%d) = %+v, want the row outside the rect untouched", y, cell)
+		}
+	}
+}
+
+// TestComposeCoreOverlayKeepsBackground proves the overlay background layer is
+// painted under the overlay's lines: a core (or notice) frame carrying
+// chrome.background used to blit only its text, so the opaque fill vanished.
+func TestComposeCoreOverlayKeepsBackground(t *testing.T) {
+	comp := NewCompositor(4, 1)
+	program := cellFrame(0, 0, "abcd")
+	overlay := kernel.Frame{
+		Backgrounds: []kernel.Line{{X: 0, Y: 0, Text: "....", Style: "overlay-bg"}},
+		Lines:       []kernel.Line{{X: 0, Y: 0, Text: "X", Style: "fg"}},
+	}
+	for _, tc := range []struct {
+		name   string
+		notice *kernel.Frame
+		core   *kernel.Frame
+	}{
+		{"core", nil, &overlay},
+		{"notice", &overlay, nil},
+	} {
+		frame := comp.Compose(program, nil, tc.notice, tc.core)
+		if cell := frame.CellAt(0, 0); cell.Text != "X" || cell.Style != render.Token("fg") {
+			t.Fatalf("%s: cell(0,0) = %+v, want the overlay line over its background", tc.name, cell)
+		}
+		for x := 1; x < 4; x++ {
+			cell := frame.CellAt(x, 0)
+			if cell.Text != "." || cell.Style != render.Token("overlay-bg") {
+				t.Fatalf("%s: cell(%d,0) = %+v, want the overlay background", tc.name, x, cell)
+			}
+		}
+	}
+}
+
 func TestCompositorWideClusterAcrossFrames(t *testing.T) {
 	comp := NewCompositor(8, 1)
 	base := cellFrame(0, 0, "abcdef")

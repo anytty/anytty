@@ -287,15 +287,19 @@ func contentFramingFromProps(props Props, contentW, contentH int) contentFraming
 // any disagreement in extent (stale size, 1-based math, clipping) punched a
 // hole in the field. Painting dots first and covering them cannot.
 //
-// With the default framing (offset 0,0, footprint covering the content area)
-// it stays the legacy rowLines path, byte-identical.
+// Inside the extent the terminal owns every cell, including blanks: paintRow
+// always emits exactly the visible width and pads the rest with the screen's
+// default background style, so the pane's dot field cannot show through a row
+// the app owns (that looked like black blocks at the panel edge). Outside the
+// extent nothing is painted and the kernel background shows through.
 func contentRowLines(screen Screen, contentRow, x, y, maxWidth, contentH int, f contentFraming) []render.Line {
 	if maxWidth <= 0 {
 		return nil
 	}
+	fill := screen.DefaultStyle
 	e := f.extent
 	if e.X == 0 && e.Y == 0 && e.Cols >= maxWidth && e.Rows >= contentH {
-		return rowLines(screen.Line(contentRow), x, y, maxWidth)
+		return paintRow(screen.Line(contentRow), x, y, maxWidth, fill)
 	}
 	// Only the screen rectangle is painted; outside it the pane background
 	// (kernel chrome.background dot field) shows through.
@@ -303,16 +307,8 @@ func contentRowLines(screen Screen, contentRow, x, y, maxWidth, contentH int, f 
 	if !ok {
 		return nil
 	}
-	cells := windowCells(screen.Line(contentRow-e.Y), screenStart, end-start)
-	// Inside the extent the terminal owns every cell, including blanks: fill
-	// them with spaces so the pane's dot field cannot show through the app's
-	// own background (that looked like black blocks at the panel edge).
-	for i := range cells {
-		if cells[i].Text == "" && cells[i].Style == "" {
-			cells[i] = Cell{Text: " ", Width: 1}
-		}
-	}
-	return rowLines(cells, x+start, y, end-start)
+	cells := windowCells(screen.Line(contentRow-e.Y), screenStart, end-start, fill)
+	return paintRow(cells, x+start, y, end-start, fill)
 }
 
 // placeholderLines is one full content row of placeholder glyphs.
@@ -323,7 +319,7 @@ func placeholderLines(x, y, width int, style render.Token) []render.Line {
 	return []render.Line{{X: x, Y: y, Text: strings.Repeat(placeholderGlyph, width), Style: style}}
 }
 
-// placeholderCells is width placeholder cells (one glyph each, so rowLines
+// placeholderCells is width placeholder cells (one glyph each, so paintRow
 // merges them into a single run like the legacy outside-extent fill).
 func placeholderCells(width int, style render.Token) []Cell {
 	if width <= 0 {
@@ -337,13 +333,14 @@ func placeholderCells(width int, style render.Token) []Cell {
 }
 
 // windowCells extracts exactly width cells for screen columns [start, start+width)
-// from a screen row, padding the tail with blanks (the legacy
-// contentViewportLineWindow rule: a wide cluster at the window edge becomes
-// styled blank columns, never a split).
-func windowCells(line []Cell, start, width int) []Cell {
+// from a screen row, padding the tail with blanks in the screen's default
+// background style (the legacy contentViewportLineWindow rule: a wide cluster
+// at the window edge becomes styled blank columns, never a split).
+func windowCells(line []Cell, start, width int, fill render.Token) []Cell {
 	if width <= 0 {
 		return nil
 	}
+	fill = fillToken(fill)
 	out := make([]Cell, 0, width)
 	col := 0
 	for _, cell := range line {
@@ -379,9 +376,18 @@ func windowCells(line []Cell, start, width int) []Cell {
 		}
 	}
 	for len(out) < width {
-		out = append(out, Cell{Text: " ", Width: 1, Style: render.TokenDefault})
+		out = append(out, Cell{Text: " ", Width: 1, Style: fill})
 	}
 	return out
+}
+
+// fillToken returns the screen's background style, falling back to the
+// renderer default when the snapshot carries no pen style.
+func fillToken(fill render.Token) render.Token {
+	if fill == "" {
+		return render.TokenDefault
+	}
+	return fill
 }
 
 // borderToken follows the v1 precedence (exited wins over focused, focused
@@ -550,14 +556,22 @@ func styleHasAttribute(style render.Token) bool {
 	return false
 }
 
-// rowLines converts one screen row into styled runs, clipped to maxWidth
-// cells. A wide cluster that does not fully fit is dropped, never split.
-func rowLines(cells []Cell, x, y, maxWidth int) []render.Line {
-	if maxWidth <= 0 || len(cells) == 0 {
+// paintRow converts one screen row into styled runs that cover exactly width
+// display columns starting at x. Adjacent cells with the same style merge into
+// one run.
+//
+// The row is always opaque: a wide cluster that does not fit in the remaining
+// columns is skipped whole (never split, never half-painted) and the remaining
+// columns are padded with blanks in fill; a short or empty row is padded the
+// same way. fill is the screen's background style at snapshot time and falls
+// back to render.TokenDefault when unset.
+func paintRow(cells []Cell, x, y, width int, fill render.Token) []render.Line {
+	if width <= 0 {
 		return nil
 	}
+	fill = fillToken(fill)
 	var lines []render.Line
-	remaining := maxWidth
+	remaining := width
 	currentX := x
 	var run strings.Builder
 	runStyle := render.Token("")
@@ -571,18 +585,7 @@ func rowLines(cells []Cell, x, y, maxWidth int) []render.Line {
 		run.Reset()
 		runWidth = 0
 	}
-	for _, cell := range cells {
-		width := cell.Width
-		if width <= 0 {
-			width = render.DisplayWidth(cell.Text)
-		}
-		if width <= 0 {
-			continue
-		}
-		if width > remaining {
-			break
-		}
-		style := cell.Style
+	write := func(text string, style render.Token, cellWidth int) {
 		if style == "" {
 			style = render.TokenDefault
 		}
@@ -590,9 +593,35 @@ func rowLines(cells []Cell, x, y, maxWidth int) []render.Line {
 			flush()
 		}
 		runStyle = style
-		run.WriteString(cell.Text)
-		runWidth += width
-		remaining -= width
+		run.WriteString(text)
+		runWidth += cellWidth
+		remaining -= cellWidth
+	}
+	for _, cell := range cells {
+		if remaining <= 0 {
+			break
+		}
+		cellWidth := cell.Width
+		if cellWidth <= 0 {
+			cellWidth = render.DisplayWidth(cell.Text)
+		}
+		if cellWidth <= 0 {
+			continue
+		}
+		if cellWidth > remaining {
+			// A wide cluster that no longer fits is dropped whole: splitting
+			// it would leave half a glyph on screen. The rest of the row is
+			// fill, so the extent stays opaque instead of showing a hole.
+			break
+		}
+		text := cell.Text
+		if text == "" {
+			text = strings.Repeat(" ", cellWidth)
+		}
+		write(text, cell.Style, cellWidth)
+	}
+	if remaining > 0 {
+		write(strings.Repeat(" ", remaining), fill, remaining)
 	}
 	flush()
 	return lines

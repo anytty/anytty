@@ -13,6 +13,7 @@ import (
 	"github.com/anytty/anytty/clients/tui/history"
 	"github.com/anytty/anytty/clients/tui/kernel"
 	"github.com/anytty/anytty/clients/tui/pty"
+	"github.com/anytty/anytty/clients/tui/render"
 	"github.com/anytty/anytty/clients/tui/render/ansi"
 	"github.com/anytty/anytty/internal/screenmodel"
 	"github.com/anytty/anytty/proto/access/apipb"
@@ -912,5 +913,48 @@ func TestTerminalContentExtentStopsAtUnstyledBlank(t *testing.T) {
 	cols, rows, ok := term.ContentExtent()
 	if !ok || cols != 16 || rows != 5 {
 		t.Fatalf("content extent = (%d,%d,%v), want (16,5,true)", cols, rows, ok)
+	}
+}
+
+// TestContentExtentIncludesTrailingWideChar pins the right edge for a wide
+// glyph: the cell covers two columns, so the extent width is head+2 instead of
+// head+1 (which cut the second half off and let the dot field show through).
+func TestContentExtentIncludesTrailingWideChar(t *testing.T) {
+	term := newTerminal("terminal:local:t", "t", nil, &bottomTracePTY{cols: 20, rows: 5}, 20, 5, nil)
+	lines := make([][]screenmodel.Cell, 5)
+	for y := range lines {
+		lines[y] = make([]screenmodel.Cell, 20)
+	}
+	lines[0][0] = screenmodel.Cell{Text: "界", Width: 2}
+	term.remoteScreen = &screenmodel.Screen{Cols: 20, Rows: 5, Lines: lines}
+
+	cols, rows, ok := term.ContentExtent()
+	if !ok || cols != 2 || rows != 5 {
+		t.Fatalf("content extent = (%d,%d,%v), want (2,5,true)", cols, rows, ok)
+	}
+
+	// The cursor sitting on a wide head covers both columns too.
+	term.remoteScreen = &screenmodel.Screen{
+		Cols: 20, Rows: 5, Lines: lines,
+		CursorX: 0, CursorY: 4, CursorVisible: true,
+	}
+	lines[4][0] = screenmodel.Cell{Text: "界", Width: 2}
+	term.remoteScreen.Lines = lines
+	cols, rows, ok = term.ContentExtent()
+	if !ok || cols != 2 || rows != 5 {
+		t.Fatalf("cursor-on-wide extent = (%d,%d,%v), want (2,5,true)", cols, rows, ok)
+	}
+}
+
+// TestTerminalScreenCarriesDefaultStyle pins the fill-style plumbing: the pen
+// style at snapshot time reaches the component screen, which pads the blank
+// cells inside the extent with it instead of the bare default token.
+func TestTerminalScreenCarriesDefaultStyle(t *testing.T) {
+	term := newTerminal("terminal:local:t", "t", nil, &bottomTracePTY{cols: 10, rows: 2}, 10, 2, nil)
+	term.parser.Write([]byte("\x1b[44mhi"))
+
+	screen := term.Screen()
+	if want := render.ANSIToken("44"); screen.DefaultStyle != want {
+		t.Fatalf("default style = %q, want %q", screen.DefaultStyle, want)
 	}
 }

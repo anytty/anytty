@@ -850,8 +850,11 @@ func (t *Terminal) ContentExtent() (cols, rows int, ok bool) {
 				if !screenCellIsContent(c) {
 					continue
 				}
-				if x+1 > cols {
-					cols = x + 1
+				// A wide glyph occupies its head column plus the continuation
+				// columns to its right, so the extent has to include all of
+				// them (x+1 dropped the second half of a trailing wide char).
+				if right := x + cellSpan(c.Width); right > cols {
+					cols = right
 				}
 				if y+1 > rows {
 					rows = y + 1
@@ -859,11 +862,12 @@ func (t *Terminal) ContentExtent() (cols, rows int, ok bool) {
 			}
 		}
 		if t.remoteScreen.CursorVisible {
-			if t.remoteScreen.CursorX+1 > cols {
-				cols = t.remoteScreen.CursorX + 1
+			x, y := t.remoteScreen.CursorX, t.remoteScreen.CursorY
+			if right := x + cursorCellSpan(t.remoteScreen, x, y); right > cols {
+				cols = right
 			}
-			if t.remoteScreen.CursorY+1 > rows {
-				rows = t.remoteScreen.CursorY + 1
+			if y+1 > rows {
+				rows = y + 1
 			}
 		}
 		if cols > 0 && rows > 0 {
@@ -881,6 +885,24 @@ func (t *Terminal) ContentExtent() (cols, rows int, ok bool) {
 		return 0, 0, false
 	}
 	return t.parser.Cols(), t.parser.Rows(), true
+}
+
+// cellSpan is the grid width one cell occupies: at least one column, more for
+// a wide glyph.
+func cellSpan(width int) int {
+	if width < 1 {
+		return 1
+	}
+	return width
+}
+
+// cursorCellSpan is cellSpan for the cell under the cursor: a wide glyph under
+// the cursor covers two columns, so the extent must include both.
+func cursorCellSpan(screen *screenmodel.Screen, x, y int) int {
+	if row := screen.Line(y); x >= 0 && x < len(row) {
+		return cellSpan(row[x].Width)
+	}
+	return 1
 }
 
 // screenCellIsContent reports whether a cell is real content for the extent.
@@ -1581,7 +1603,7 @@ func (t *Terminal) applyPredictionsLocked(screen terminal.Screen, snap ansi.Scre
 	}
 	lines := append([][]terminal.Cell(nil), screen.Lines...)
 	lines[snap.CursorY] = row
-	return terminal.Screen{Lines: lines}
+	return terminal.Screen{Lines: lines, DefaultStyle: screen.DefaultStyle}
 }
 
 // predictionCursorLocked returns the cursor advanced past the pending
@@ -1621,5 +1643,5 @@ func terminalScreen(snap ansi.Screen) terminal.Screen {
 		}
 		lines[y] = cells
 	}
-	return terminal.Screen{Lines: lines}
+	return terminal.Screen{Lines: lines, DefaultStyle: snap.Style}
 }

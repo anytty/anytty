@@ -59,6 +59,13 @@ func chunkHasEsc(chunk []byte) bool {
 // being delivered as the Esc key.
 const escTimeout = 50 * time.Millisecond
 
+// incompleteSequenceTimeout is the deadline for a longer unterminated
+// paste/OSC/CSI. It mirrors keys' incompleteSequenceTimeout: the parser drops
+// the abandoned sequence so a missing ESC[201~ or OSC terminator cannot pin
+// input forever. The host must arm the timer for these sequences too, because
+// Flush is the only place that can discard them.
+const incompleteSequenceTimeout = 200 * time.Millisecond
+
 // frameCoalesceWindow bounds the time spent merging a burst of wakeups into
 // one render. The first frame after an idle period is still immediate; only
 // events that arrive during the previous frame's short budget are merged.
@@ -162,6 +169,24 @@ type pendingConfirm struct {
 	cleanupOwned bool
 }
 
+// terminalMouseTarget records the terminal that accepted the current mouse
+// press. Drag/release events are only forced back into that same terminal: if
+// focus moved to another pane mid-gesture, the gesture must not leak into the
+// newly focused PTY.
+type terminalMouseTarget struct {
+	sourceID string
+	nodeID   string
+}
+
+func (t terminalMouseTarget) active() bool { return t.sourceID != "" || t.nodeID != "" }
+
+// matches reports whether focus still points at the terminal that received the
+// press. Pane (nodeID) and source both matter: a source shown in two panes has
+// independent viewports, and a drag from one must not write through the other.
+func (t terminalMouseTarget) matches(focus *runtime.Focus) bool {
+	return focus != nil && focus.IsTerminal && t.sourceID == focus.ID && t.nodeID == focus.NodeID
+}
+
 // Host owns the local single-machine session: its TTY, the layout program,
 // the terminal handler and the frame loop.
 type Host struct {
@@ -187,19 +212,23 @@ type Host struct {
 	// a drag burst never queues one blocking round-trip per frame.
 	pendingSize map[string][2]int
 	resizing    map[string]bool
-	confirm     *pendingConfirm
-	quitting    bool
-	sourcesSent bool
-	ownerMu     sync.Mutex
-	ownerBusy   bool
+	// resizingSize is the size the in-flight resize is applying. A duplicate
+	// request for the same size while it is in flight is ignored instead of
+	// being queued again, so a successful resize counts once.
+	resizingSize map[string][2]int
+	confirm      *pendingConfirm
+	quitting     bool
+	sourcesSent  bool
+	ownerMu      sync.Mutex
+	ownerBusy    bool
 	// sourceMu/sourceBusy coalesce the observer-count refresh: at most one list
 	// round-trip per endpoint is in flight, so a slow daemon cannot pile up
 	// refreshes across ticks.
 	sourceMu   sync.Mutex
 	sourceBusy bool
-	// terminalMouseDown keeps PTY drag/release events routed to the focused
-	// terminal after the pointer leaves its panel.
-	terminalMouseDown bool
+	// terminalMouseDown keeps PTY drag/release events routed to the terminal
+	// that accepted the press after the pointer leaves its panel.
+	terminalMouseDown terminalMouseTarget
 
 	confirmCh chan struct{}
 	// wake is the background repaint signal: PTY output, endpoint changes and
@@ -292,6 +321,7 @@ func NewHost(opts Options) *Host {
 		sizes:         map[string][2]int{},
 		pendingSize:   map[string][2]int{},
 		resizing:      map[string]bool{},
+		resizingSize:  map[string][2]int{},
 		components:    map[string]*terminal.Component{},
 		accessStreams: map[uint64]*accessStreamBridge{},
 		accessEvents:  map[uint64]*accessEventBridge{},
@@ -460,11 +490,13 @@ func (h *Host) Run() error {
 			}
 		}
 		if parser.Pending() > 0 {
-			// A 1-2 byte lone Esc/Alt is resolved by the timeout; longer
-			// incomplete CSI/OSC sequences wait for more input, so do not
-			// re-arm and risk a poll loop.
 			if parser.Pending() <= 2 {
+				// A 1-2 byte lone Esc/Alt is resolved by the timeout.
 				escTimer.Reset(escTimeout)
+			} else {
+				// A longer incomplete paste/OSC/CSI gets one deadline; Flush
+				// drops it, so a missing terminator cannot freeze input.
+				escTimer.Reset(incompleteSequenceTimeout)
 			}
 		}
 	}
@@ -964,6 +996,13 @@ func (h *Host) handleInput(ev keys.Event) bool {
 	}
 	h.lastInteraction.Store(time.Now().UnixNano())
 	if session.CoreOverlayOpen() {
+		// A mouse release during the overlay still ends any gesture that began
+		// before it opened; otherwise the swallowed release would keep a stale
+		// capture/drag target alive after the overlay closes.
+		if ev.Kind == keys.KindMouse && ev.Action == keys.ActionRelease {
+			session.ReleaseCapture()
+			h.terminalMouseDown = terminalMouseTarget{}
+		}
 		if ev.Kind == keys.KindKey {
 			switch keys.Name(ev) {
 			case "enter":
@@ -1008,7 +1047,7 @@ func (h *Host) handleInput(ev keys.Event) bool {
 	}
 	if ev.Kind == keys.KindMouse && ev.Action == keys.ActionRelease {
 		session.ReleaseCapture()
-		h.terminalMouseDown = false
+		h.terminalMouseDown = terminalMouseTarget{}
 	}
 	// A speculative local echo is visible the moment it is registered, so a
 	// passthrough keystroke that produced one must paint a frame right away
@@ -1058,18 +1097,30 @@ func (h *Host) preparePointer(session *runtime.Session, ev *keys.Event) {
 		focusedNode = focus.NodeID
 	}
 	ev.HitFocused = hit != "" && hit == focusedNode
-	if ev.Kind == keys.KindMouse && ev.Action == keys.ActionPress && ev.HitFocused && focus != nil && focus.IsTerminal {
-		h.terminalMouseDown = true
+	pressedTerminal := ev.HitFocused && focus != nil && focus.IsTerminal
+	if ev.Kind == keys.KindMouse && ev.Action == keys.ActionPress {
+		// A new press always redefines the gesture target; without this a lost
+		// release could keep dragging an old terminal after the next click.
+		if pressedTerminal {
+			h.terminalMouseDown = terminalMouseTarget{sourceID: focus.ID, nodeID: focus.NodeID}
+		} else {
+			h.terminalMouseDown = terminalMouseTarget{}
+		}
 	}
-	if ev.Kind == keys.KindMouse && h.terminalMouseDown && focus != nil && focus.IsTerminal && (ev.Action == keys.ActionDrag || ev.Action == keys.ActionRelease) {
-		// A terminal owns its mouse gesture once the press was accepted. Keep
-		// sending the clamped content coordinate when the pointer leaves the
-		// panel, then clear the gesture on release.
+	dragging := ev.Kind == keys.KindMouse && (ev.Action == keys.ActionDrag || ev.Action == keys.ActionRelease)
+	// A terminal owns its mouse gesture once the press was accepted, but only
+	// while it is still the focused terminal. If focus switched mid-drag, do
+	// not force the event into the new pane's PTY: leave it to the hit test,
+	// which routes it to the program instead of writing another terminal.
+	foreignDrag := dragging && h.terminalMouseDown.active() && !h.terminalMouseDown.matches(focus)
+	if dragging && h.terminalMouseDown.active() && !foreignDrag {
 		ev.HitFocused = true
 	}
-	if focus != nil && focus.IsTerminal && (ev.Kind == keys.KindMouse || ev.Kind == keys.KindWheel) {
-		clamp := h.terminalMouseDown &&
-			(ev.Action == keys.ActionDrag || ev.Action == keys.ActionRelease)
+	if foreignDrag {
+		ev.HitFocused = false
+	}
+	if focus != nil && focus.IsTerminal && !foreignDrag && (ev.Kind == keys.KindMouse || ev.Kind == keys.KindWheel) {
+		clamp := h.terminalMouseDown.matches(focus) && dragging
 		if x, y, ok := h.terminalPointerPosition(session, frame, focus, ev.X, ev.Y, clamp); ok {
 			ev.PTYX, ev.PTYY = x, y
 		} else if ev.Kind == keys.KindMouse {
@@ -1396,7 +1447,10 @@ func (h *Host) resizePTY(term *runtime.Terminal, rect kernel.Rect, inset int) {
 		return
 	}
 	sourceID := term.SourceID()
-	if last, ok := h.sizes[sourceID]; ok && last == [2]int{cols, rows} {
+	h.mu.Lock()
+	last, ok := h.sizes[sourceID]
+	h.mu.Unlock()
+	if ok && last == [2]int{cols, rows} {
 		return
 	}
 	h.applyResize(term, sourceID, cols, rows)
@@ -1418,32 +1472,51 @@ func (h *Host) applyResize(term *runtime.Terminal, sourceID string, cols, rows i
 	if h.resizing == nil {
 		h.resizing = map[string]bool{}
 	}
+	if h.resizingSize == nil {
+		h.resizingSize = map[string][2]int{}
+	}
 	if h.resizing[sourceID] {
-		h.pendingSize[sourceID] = size
+		// The in-flight attempt will write h.sizes only when it succeeds. A
+		// duplicate request for the size it is already applying needs no
+		// queueing; a different one replaces the pending target.
+		if h.resizingSize[sourceID] != size {
+			h.pendingSize[sourceID] = size
+		}
 		h.mu.Unlock()
 		return
 	}
 	h.resizing[sourceID] = true
-	h.sizes[sourceID] = size
+	h.resizingSize[sourceID] = size
 	h.mu.Unlock()
 	go func() {
-		if err := term.Resize(cols, rows); err != nil {
-			h.logf("tui2: resize %s to %dx%d: %v", sourceID, cols, rows, err)
+		apply := func(target [2]int) {
+			if err := term.Resize(target[0], target[1]); err != nil {
+				h.logf("tui2: resize %s to %dx%d: %v", sourceID, target[0], target[1], err)
+				// The PTY is still at its old size. Forget the cache so the
+				// next placements retries instead of trusting a denied size.
+				h.mu.Lock()
+				delete(h.sizes, sourceID)
+				h.mu.Unlock()
+				return
+			}
+			h.mu.Lock()
+			h.sizes[sourceID] = target
+			h.mu.Unlock()
 		}
+		apply(size)
 		for {
 			h.mu.Lock()
 			next, ok := h.pendingSize[sourceID]
 			if !ok {
 				delete(h.resizing, sourceID)
+				delete(h.resizingSize, sourceID)
 				h.mu.Unlock()
 				return
 			}
 			delete(h.pendingSize, sourceID)
-			h.sizes[sourceID] = next
+			h.resizingSize[sourceID] = next
 			h.mu.Unlock()
-			if err := term.Resize(next[0], next[1]); err != nil {
-				h.logf("tui2: resize %s to %dx%d: %v", sourceID, next[0], next[1], err)
-			}
+			apply(next)
 		}
 	}()
 }
@@ -1852,7 +1925,13 @@ func (h *Host) openPendingConfirm() {
 	if !confirm.programQuit && confirm.req.Method.Name != "" {
 		message = "Allow " + confirm.req.Method.Name + "?"
 	}
-	h.withSession(func(s *runtime.Session) { s.OpenCoreOverlay(confirmFrame(cols, rows, message)) })
+	h.withSession(func(s *runtime.Session) {
+		// The overlay takes every input; a capture or terminal drag that began
+		// under it must not survive past the modal.
+		s.ReleaseCapture()
+		s.OpenCoreOverlay(confirmFrame(cols, rows, message))
+	})
+	h.terminalMouseDown = terminalMouseTarget{}
 }
 
 func confirmFrame(cols, rows int, message string) kernel.Frame {

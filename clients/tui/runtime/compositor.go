@@ -253,10 +253,14 @@ func fillRect(frame *render.Frame, rect kernel.Rect) {
 }
 
 // blitKernelFrame draws one kernel frame and its nested overlays in order.
+// Backgrounds are painted first: a notice/core overlay declares its own
+// chrome.background field and without this layer the opaque fill is dropped,
+// leaving the overlay text over whatever happened to be below.
 func blitKernelFrame(frame *render.Frame, k *kernel.Frame) {
 	if k == nil {
 		return
 	}
+	blitKernel(frame, k.Backgrounds)
 	blitKernel(frame, k.Lines)
 	for i := range k.OverlayFrames {
 		blitKernelFrame(frame, &k.OverlayFrames[i])
@@ -274,28 +278,66 @@ func blitKernel(frame *render.Frame, lines []kernel.Line) {
 // rect stays transparent so the pane background (chrome.background dot field)
 // shows through. Rendering into a blank scratch frame used to make the whole
 // rect opaque and erase that background.
+//
+// Clipping is the rectangle intersection of the placement rect and the
+// viewport: a line that starts left of the rect is trimmed at the rect's left
+// edge instead of widening its available width and painting into the
+// neighbour. A wide cluster that would straddle an edge is dropped whole, so a
+// partially visible emoji/CJK run loses at most one column rather than half a
+// grapheme.
 func (c *Compositor) blitPlacement(frame *render.Frame, placement Placement) {
 	rect := placement.Rect
 	if rect.Empty() {
 		return
 	}
+	view := rect.Intersect(kernel.Rect{Width: c.cols, Height: c.rows})
+	if view.Empty() {
+		return
+	}
 	lines := make([]render.Line, 0, len(placement.Lines))
 	for _, line := range placement.Lines {
-		line.X += rect.X
-		line.Y += rect.Y
-		if line.Y < rect.Y || line.Y >= rect.Y+rect.Height {
+		x := line.X + rect.X
+		y := line.Y + rect.Y
+		if y < view.Y || y >= view.Y+view.Height {
 			continue
 		}
-		maxWidth := rect.Width - (line.X - rect.X)
-		if maxWidth <= 0 {
+		if line.Text == "" || x >= view.X+view.Width {
 			continue
 		}
-		if render.DisplayWidth(line.Text) > maxWidth {
-			line.Text = render.Truncate(line.Text, maxWidth)
+		text := line.Text
+		if x < view.X {
+			text, x = clipLineLeft(text, x, view.X)
 		}
+		maxWidth := view.X + view.Width - x
+		if maxWidth <= 0 || text == "" {
+			continue
+		}
+		if render.DisplayWidth(text) > maxWidth {
+			text = render.Truncate(text, maxWidth)
+		}
+		if text == "" {
+			continue
+		}
+		line.X, line.Y, line.Text = x, y, text
 		lines = append(lines, line)
 	}
 	frame.Blit(lines...)
+}
+
+// clipLineLeft drops every grapheme cluster of text that ends at or before
+// minX, returning the remaining text and the absolute column it starts at.
+// x may advance past minX when a wide cluster straddled the edge (that cluster
+// is dropped whole, so the run is never split into half a cell).
+func clipLineLeft(text string, x, minX int) (string, int) {
+	offset := 0
+	for _, cluster := range render.Clusters(text) {
+		if x >= minX {
+			break
+		}
+		offset += len(cluster.Text)
+		x += cluster.Width
+	}
+	return text[offset:], x
 }
 
 // resolveCursor applies the cursor priority. The boolean is false when the

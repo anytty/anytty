@@ -40,8 +40,8 @@ func TestRenderUnfocusedGolden(t *testing.T) {
 	if rule.Text != "────┐" || rule.Style != render.TokenBorder {
 		t.Fatalf("top rule = %+v, want '────┐'", rule)
 	}
-	if got := lineAt(t, lines, 1, 1); got.Text != "hi" || got.Style != render.TokenDefault {
-		t.Fatalf("content row 0 = %+v", got)
+	if got := lineAt(t, lines, 1, 1); got.Text != "hi        " || got.Style != render.TokenDefault {
+		t.Fatalf("content row 0 = %+v, want 'hi' plus the opaque 8-column tail", got)
 	}
 	if got := lineAt(t, lines, 0, 1); got.Text != "│" || got.Style != render.TokenBorder {
 		t.Fatalf("left border row 0 = %+v", got)
@@ -49,8 +49,8 @@ func TestRenderUnfocusedGolden(t *testing.T) {
 	if got := lineAt(t, lines, 11, 1); got.Text != "│" {
 		t.Fatalf("right border row 0 = %+v, want x=11", got)
 	}
-	if got := lineAt(t, lines, 1, 2); got.Text != "yo" {
-		t.Fatalf("content row 1 = %+v", got)
+	if got := lineAt(t, lines, 1, 2); got.Text != "yo        " {
+		t.Fatalf("content row 1 = %+v, want 'yo' plus the opaque 8-column tail", got)
 	}
 	if got := lineAt(t, lines, 11, 2); got.Text != "│" {
 		t.Fatalf("right border row 1 = %+v", got)
@@ -125,17 +125,20 @@ func TestRenderEmojiRowKeepsCluster(t *testing.T) {
 
 	lines := component.Render(6, 3)
 	content := lineAt(t, lines, 1, 1)
-	if content.Text != "a👨‍👩‍👧‍👦" {
-		t.Fatalf("content = %q, want intact family cluster", content.Text)
+	if content.Text != "a👨‍👩‍👧‍👦 " {
+		t.Fatalf("content = %q, want intact family cluster plus the opaque tail", content.Text)
 	}
-	if render.DisplayWidth(content.Text) != 3 {
-		t.Fatalf("content width = %d, want 3", render.DisplayWidth(content.Text))
+	if render.DisplayWidth(content.Text) != 4 {
+		t.Fatalf("content width = %d, want 4 (3 glyph columns + 1 fill)", render.DisplayWidth(content.Text))
 	}
 	if got := lineAt(t, lines, 5, 1); got.Text != "│" {
 		t.Fatalf("right border = %+v", got)
 	}
 }
 
+// TestRenderDropsWideClusterAtContentEdge pins the opaque-edge rule: a wide
+// cluster that does not fit in the remaining columns is dropped whole, and the
+// columns it would have needed are fill blanks, never a hole in the extent.
 func TestRenderDropsWideClusterAtContentEdge(t *testing.T) {
 	component := New(nil, nil)
 	component.SetScreen(ScreenFromText([]string{"a👨‍👩‍👧‍👦"}, render.TokenDefault))
@@ -143,8 +146,13 @@ func TestRenderDropsWideClusterAtContentEdge(t *testing.T) {
 
 	lines := component.Render(4, 3)
 	content := lineAt(t, lines, 1, 1)
-	if content.Text != "a" {
-		t.Fatalf("content = %q, want family dropped at 2-cell content width", content.Text)
+	if content.Text != "a " {
+		t.Fatalf("content = %q, want family dropped and the leftover column filled", content.Text)
+	}
+	// The run starts at the content inset and spans both content columns, so
+	// the cell the family would have half-covered is painted, not transparent.
+	if end := content.X + render.DisplayWidth(content.Text); end != 3 {
+		t.Fatalf("content run ends at column %d, want 3 (both content columns)", end)
 	}
 
 	narrow := component.Render(5, 3)
@@ -173,8 +181,8 @@ func TestRenderHonorsDeclaredInset(t *testing.T) {
 
 	lines := component.Render(8, 5)
 	content := lineAt(t, lines, 2, 2)
-	if content.Text != "hi" {
-		t.Fatalf("content = %+v, want inset 2 offset", content)
+	if content.Text != "hi  " {
+		t.Fatalf("content = %+v, want inset 2 offset and the opaque tail", content)
 	}
 	for _, line := range lines {
 		switch line.Text {
@@ -558,4 +566,107 @@ func hasLineAt(lines []render.Line, x, y int) bool {
 		}
 	}
 	return false
+}
+
+// columnsCovered is the number of display columns painted on row y.
+func columnsCovered(lines []render.Line, y int) int {
+	total := 0
+	for _, line := range lines {
+		if line.Y == y {
+			total += render.DisplayWidth(line.Text)
+		}
+	}
+	return total
+}
+
+// TestRenderFillsExtentRowToFullWidth pins the core P0-A rule: a content row
+// covers every column of the content width, even when the text is shorter.
+func TestRenderFillsExtentRowToFullWidth(t *testing.T) {
+	component := New(nil, nil)
+	component.SetProps(Props{Inset: 0, InsetSet: true})
+	component.SetScreen(ScreenFromText([]string{"a界"}, render.TokenDefault))
+
+	lines := component.Render(4, 1)
+	if got := columnsCovered(lines, 0); got != 4 {
+		t.Fatalf("row covers %d columns, want exactly 4: %+v", got, lines)
+	}
+	if got := lineAt(t, lines, 0, 0); got.Text != "a界 " {
+		t.Fatalf("row = %q, want %q", got.Text, "a界 ")
+	}
+}
+
+// TestRenderWideClusterAtEdgePadsBlanks pins that a wide cluster which does not
+// fit is replaced by fill blanks: the leftover column is an explicit space, not
+// a transparent hole that would let the pane background through.
+func TestRenderWideClusterAtEdgePadsBlanks(t *testing.T) {
+	component := New(nil, nil)
+	component.SetProps(Props{Inset: 0, InsetSet: true})
+	component.SetScreen(ScreenFromText([]string{"ab界"}, render.TokenDefault))
+
+	lines := component.Render(3, 1)
+	if got := columnsCovered(lines, 0); got != 3 {
+		t.Fatalf("row covers %d columns, want exactly 3: %+v", got, lines)
+	}
+	row := lineAt(t, lines, 0, 0)
+	if row.Text != "ab " {
+		t.Fatalf("row = %q, want %q", row.Text, "ab ")
+	}
+	if !strings.HasSuffix(row.Text, " ") {
+		t.Fatalf("row = %q, want the wide-cluster column filled with a space", row.Text)
+	}
+}
+
+// TestRenderEmptyRowInsideExtentIsOpaque pins that an empty screen row still
+// paints its whole content width.
+func TestRenderEmptyRowInsideExtentIsOpaque(t *testing.T) {
+	component := New(nil, nil)
+	component.SetProps(Props{Inset: 0, InsetSet: true})
+	component.SetScreen(ScreenFromText([]string{""}, render.TokenDefault))
+
+	lines := component.Render(5, 1)
+	row := lineAt(t, lines, 0, 0)
+	if row.Text != "     " || row.Style != render.TokenDefault {
+		t.Fatalf("empty row = %+v, want five default-styled spaces", row)
+	}
+	if got := columnsCovered(lines, 0); got != 5 {
+		t.Fatalf("row covers %d columns, want exactly 5: %+v", got, lines)
+	}
+}
+
+// TestRenderFillUsesScreenDefaultStyle pins that padding uses the screen's own
+// background pen (contentRowLines fill / windowCells tail), never a hard-coded
+// TokenDefault.
+func TestRenderFillUsesScreenDefaultStyle(t *testing.T) {
+	const bg = render.Token("bg:#112233")
+
+	// Window path: the extent is narrower than the pane, so windowCells pads
+	// the short row itself.
+	windowed := New(nil, nil)
+	windowed.SetProps(Props{
+		Inset: 0, InsetSet: true,
+		Chrome: map[string]string{
+			PropContentOffset: "0,0",
+			PropContentSize:   "2,1",
+		},
+	})
+	windowed.SetScreen(Screen{
+		Lines:        [][]Cell{{{Text: "a", Width: 1, Style: render.TokenDefault}}},
+		DefaultStyle: bg,
+	})
+	lines := windowed.Render(4, 1)
+	if got := lineAt(t, lines, 1, 0); got.Text != " " || got.Style != bg {
+		t.Fatalf("window tail = %+v, want a %q space", got, bg)
+	}
+
+	// Legacy path: the extent covers the pane, so paintRow pads the row.
+	live := New(nil, nil)
+	live.SetProps(Props{Inset: 0, InsetSet: true})
+	live.SetScreen(Screen{
+		Lines:        [][]Cell{{{Text: "a", Width: 1, Style: render.TokenDefault}}},
+		DefaultStyle: bg,
+	})
+	lines = live.Render(4, 1)
+	if got := lineAt(t, lines, 1, 0); got.Text != "   " || got.Style != bg {
+		t.Fatalf("live tail = %+v, want three %q spaces", got, bg)
+	}
 }

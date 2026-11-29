@@ -46,11 +46,15 @@ func LayoutCached(root *Node, width, height int) Frame {
 	// underestimate (duplicate ids stay in the index; renderOwn clips lines to
 	// the rect) just grows as needed.
 	h := countHintsPruned(root)
+	// The background layer is seeded non-nil and empty so an empty cached
+	// frame compares equal to Layout's (which always allocates the slice);
+	// rows are appended by own backgrounds and by spliced frames.
 	b := frameBuilder{
-		cached: true,
-		index:  &rectIndex{items: make([]rectNode, 0, h.ownIDs+h.refs)},
-		lines:  make([]Line, 0, h.lines),
-		hits:   make([]hit, 0, h.ids),
+		cached:      true,
+		index:       &rectIndex{items: make([]rectNode, 0, h.ownIDs+h.refs)},
+		lines:       make([]Line, 0, h.lines),
+		backgrounds: make([]Line, 0),
+		hits:        make([]hit, 0, h.ids),
 	}
 	solve(root, rect, &b, 0)
 	f := b.frame()
@@ -94,14 +98,20 @@ func countHintsPruned(n *Node) layoutHints {
 
 // addFrame splices a solved subtree frame into b. Its rect index is linked by
 // pointer (O(1): one ref append plus the cached count), and the ordered
-// Lines/hits/OverlayFrames are appended so z order and hit ties are preserved
-// exactly as if the subtree had been walked. The appended Frame and Line
-// values are shallow copies that stay backed by the cached frame's storage,
-// which is read-only by contract, so sharing the index is safe.
+// Backgrounds/Lines/hits/OverlayFrames are appended so paint order, z order
+// and hit ties are preserved exactly as if the subtree had been walked. The
+// appended Frame and Line values are shallow copies that stay backed by the
+// cached frame's storage, which is read-only by contract, so sharing the
+// index is safe. Appending a slice of a separate per-layer builder cannot
+// reorder either layer: within backgrounds and within lines the relative
+// order of the subtree's entries is unchanged.
 func (b *frameBuilder) addFrame(f Frame) {
 	if f.index != nil {
 		b.index.items = append(b.index.items, rectNode{ref: f.index})
 		b.index.count += f.index.count
+	}
+	if len(f.Backgrounds) > 0 {
+		b.backgrounds = append(b.backgrounds, f.Backgrounds...)
 	}
 	if len(f.Lines) > 0 {
 		b.lines = append(b.lines, f.Lines...)

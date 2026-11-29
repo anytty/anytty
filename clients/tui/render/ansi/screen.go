@@ -28,6 +28,11 @@ func (c Cell) Blank() bool {
 // cluster (like the terminal component) skip it.
 type Screen struct {
 	Lines [][]Cell
+	// Style is the pen style (SGR state) at snapshot time. Consumers pad
+	// blank cells inside the screen's extent with it so a snapshot without
+	// explicit per-cell backgrounds still paints an opaque block instead of
+	// letting the pane's own background show through.
+	Style render.Token
 	// CursorX and CursorY are zero-based grid coordinates.
 	CursorX       int
 	CursorY       int

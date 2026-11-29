@@ -476,20 +476,32 @@ func (f *Frame) bytes(prev *Frame, synchronizeScroll bool, regions []ScrollRect,
 				changed = true
 			}
 			start, end := plan.rect.Y, plan.rect.Y+plan.rect.Height-1
+			x0, x1 := plan.rect.X, plan.rect.X+plan.rect.Width
 			if plan.dir < 0 {
 				b = append(b, ScrollRegion(start, end)...)
 				b = append(b, CursorPosition(0, end)...)
 				b = append(b, ScrollUpN(plan.distance)...)
 				b = append(b, ResetScrollRegion...)
-				b = append(b, CursorPosition(0, end)...)
-				b = append(b, f.rowBytes(end)...)
+				// Every exposed row must be repainted: after CSI nS the
+				// last n rows hold stale (or blank) cells that the scroll
+				// region itself never filled. Repainting only the final row
+				// leaves the other n-1 rows permanently blank/ghosted
+				// because lastFrame has already advanced.
+				for y := end - plan.distance + 1; y <= end; y++ {
+					b = append(b, CursorPosition(0, y)...)
+					b = append(b, f.rowBytesRange(y, x0, x1)...)
+				}
 			} else {
 				b = append(b, ScrollRegion(start, end)...)
 				b = append(b, CursorPosition(0, start)...)
 				b = append(b, ScrollDownN(plan.distance)...)
 				b = append(b, ResetScrollRegion...)
-				b = append(b, CursorPosition(0, start)...)
-				b = append(b, f.rowBytes(start)...)
+				// Symmetric to the upward case: repaint all n rows exposed
+				// at the top, not just the first one.
+				for y := start; y < start+plan.distance; y++ {
+					b = append(b, CursorPosition(0, y)...)
+					b = append(b, f.rowBytesRange(y, x0, x1)...)
+				}
 			}
 			continue
 		}
@@ -536,8 +548,8 @@ func (f *Frame) scrollPlans(prev *Frame, regions []ScrollRect) ([]scrollRegionPl
 	if len(regions) == 0 {
 		return nil, nil
 	}
-	skipped := make([]bool, f.cols*f.rows)
-	plans := make([]scrollRegionPlan, 0, len(regions))
+	candidates := make([]scrollRegionPlan, 0, len(regions))
+	seen := make(map[ScrollRect]struct{}, len(regions))
 	for _, raw := range regions {
 		r := raw
 		if r.X < 0 {
@@ -557,16 +569,50 @@ func (f *Frame) scrollPlans(prev *Frame, regions []ScrollRect) ([]scrollRegionPl
 		if r.Width <= 0 || r.Height < 2 {
 			continue
 		}
+		// Two placements can resolve to the same content rectangle. Scrolling
+		// that rectangle twice in one frame would move the content by twice
+		// the intended distance, so keep only the first (identical) plan.
+		if _, duplicate := seen[r]; duplicate {
+			continue
+		}
+		seen[r] = struct{}{}
 		dir, distance, ok := f.regionShift(prev, r)
 		if !ok {
 			continue
 		}
-		plans = append(plans, scrollRegionPlan{
+		candidates = append(candidates, scrollRegionPlan{
 			rect:     r,
 			dir:      dir,
 			distance: distance,
 			physical: r.X == 0 && r.Width == f.cols,
 		})
+	}
+	// Overlapping (but not identical) regions are ambiguous: the same cells
+	// would be shifted by two different plans and the result would depend on
+	// plan order. Downgrade every participant to the ordinary cell diff, which
+	// is always correct, instead of trying to merge rectangles.
+	conflicted := make([]bool, len(candidates))
+	for i := range candidates {
+		for j := i + 1; j < len(candidates); j++ {
+			if scrollRectsOverlap(candidates[i].rect, candidates[j].rect) {
+				conflicted[i] = true
+				conflicted[j] = true
+			}
+		}
+	}
+	plans := make([]scrollRegionPlan, 0, len(candidates))
+	for i, plan := range candidates {
+		if conflicted[i] {
+			continue
+		}
+		plans = append(plans, plan)
+	}
+	if len(plans) == 0 {
+		return nil, nil
+	}
+	skipped := make([]bool, f.cols*f.rows)
+	for _, plan := range plans {
+		r := plan.rect
 		for y := r.Y; y < r.Y+r.Height; y++ {
 			for x := r.X; x < r.X+r.Width; x++ {
 				skipped[y*f.cols+x] = true
@@ -574,6 +620,12 @@ func (f *Frame) scrollPlans(prev *Frame, regions []ScrollRect) ([]scrollRegionPl
 		}
 	}
 	return plans, skipped
+}
+
+// scrollRectsOverlap reports whether two rectangles share at least one cell.
+func scrollRectsOverlap(a, b ScrollRect) bool {
+	return a.X < b.X+b.Width && b.X < a.X+a.Width &&
+		a.Y < b.Y+b.Height && b.Y < a.Y+a.Height
 }
 
 // regionShift returns the direction and distance when the rows in r are a
@@ -682,11 +734,42 @@ func (f *Frame) rowDiffBytes(prev *Frame, y int, skipped []bool) []byte {
 			}
 		}
 		if changed {
-			out = append(out, CursorPosition(seg, y)...)
-			out = append(out, f.rowBytesRange(y, seg, x)...)
+			// Keep the cursor and the glyph on the same head cell: starting a
+			// segment on a wide grapheme's continuation would drop its head
+			// and shift the rest of the row one column to the left.
+			x0, x1 := f.alignCellRange(y, seg, x)
+			out = append(out, CursorPosition(x0, y)...)
+			out = append(out, f.rowBytesRange(y, x0, x1)...)
 		}
 	}
 	return out
+}
+
+// alignCellRange expands [x0,x1) so it never starts on a wide grapheme's
+// continuation or ends between a wide head and its continuation. Both halves
+// of a grapheme are rewritten together; otherwise a partial row repaint would
+// emit the trailing cells one column early.
+func (f *Frame) alignCellRange(y, x0, x1 int) (int, int) {
+	if x0 < 0 {
+		x0 = 0
+	}
+	if x1 > f.cols {
+		x1 = f.cols
+	}
+	if x1 < x0 {
+		x1 = x0
+	}
+	if y < 0 || y >= f.rows {
+		return x0, x1
+	}
+	start := y * f.cols
+	if x0 > 0 && x0 < f.cols && f.cells[start+x0].Continuation {
+		x0--
+	}
+	if x1 > 0 && x1 < f.cols && f.cells[start+x1-1].Width > 1 {
+		x1++
+	}
+	return x0, x1
 }
 
 // shiftedUpWindow reports a one-row upward shift inside [start,end]. Rows
@@ -803,15 +886,7 @@ func (f *Frame) rowBytes(y int) []byte {
 func (f *Frame) rowBytesRange(y, x0, x1 int) []byte {
 	var b bytes.Buffer
 	current := Token("\x00unset")
-	if x0 < 0 {
-		x0 = 0
-	}
-	if x1 > f.cols {
-		x1 = f.cols
-	}
-	if x1 < x0 {
-		x1 = x0
-	}
+	x0, x1 = f.alignCellRange(y, x0, x1)
 	start := y * f.cols
 	for i := start + x0; i < start+x1; i++ {
 		cell := f.cells[i]

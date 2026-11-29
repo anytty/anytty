@@ -2,14 +2,18 @@ package main
 
 import (
 	"bytes"
+	"errors"
 	"fmt"
 	"io"
+	"os"
 	"path/filepath"
 	"strings"
 	"sync"
+	"syscall"
 	"testing"
 	"time"
 
+	"github.com/anytty/anytty/clients/tui/kernel"
 	"github.com/anytty/anytty/clients/tui/pty"
 	"github.com/anytty/anytty/clients/tui/render"
 	"github.com/anytty/anytty/clients/tui/runtime"
@@ -85,6 +89,25 @@ func TestInteractionRecentHasBoundedUrgencyWindow(t *testing.T) {
 	if h.interactionRecent(now) {
 		t.Fatal("expired interaction should use the coalesced path")
 	}
+}
+
+// TestWatchTerminationQuitsOnSIGTERM pins the signal path that restores the
+// terminal on kill -TERM: the watcher must ask the host to quit, so Host.Run's
+// defers leave the alt screen / stop the child and run's defer restores raw
+// mode.
+func TestWatchTerminationQuitsOnSIGTERM(t *testing.T) {
+	host := &Host{}
+	stop := watchTermination(host)
+	defer stop()
+
+	proc, err := os.FindProcess(os.Getpid())
+	if err != nil {
+		t.Skipf("find self: %v", err)
+	}
+	if err := proc.Signal(syscall.SIGTERM); err != nil {
+		t.Skipf("SIGTERM unsupported: %v", err)
+	}
+	waitFor(t, "SIGTERM quits the host", host.isQuitting)
 }
 
 func (c *logCollector) logf(format string, args ...any) {
@@ -1040,6 +1063,223 @@ func TestHostTerminalPointerUsesContentCoordinatesAndKeepsDrag(t *testing.T) {
 	host.preparePointer(session, &release)
 	if !release.HitFocused || release.PTYX != 78 || release.PTYY != 22 {
 		t.Fatalf("release = %+v, want clamped terminal cell", release)
+	}
+}
+
+// denyOncePTY fails the first Resize call, like a remote PTY rejecting a size.
+// It records attempts so the test can prove the denied size was retried.
+type denyOncePTY struct {
+	*fakePTY
+	mu      sync.Mutex
+	denials int
+	resizes int
+}
+
+func (p *denyOncePTY) Resize(cols, rows int) error {
+	p.mu.Lock()
+	p.resizes++
+	deny := p.denials > 0
+	if deny {
+		p.denials--
+	}
+	p.mu.Unlock()
+	if deny {
+		return errors.New("remote resize denied")
+	}
+	return p.fakePTY.Resize(cols, rows)
+}
+
+func (p *denyOncePTY) resizeCount() int {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return p.resizes
+}
+
+// TestResize_DeniedRemoteResizeRetries pins the cache invariant: h.sizes may
+// only hold a size the PTY accepted. A rejected resize must be forgotten so
+// the next placements retries it instead of trusting the request forever.
+func TestResize_DeniedRemoteResizeRetries(t *testing.T) {
+	box := &denyOncePTY{fakePTY: newFakePTY(), denials: 1}
+	host := NewHost(Options{
+		Cols:   80,
+		Rows:   24,
+		NewPTY: func(pty.Config) pty.PTY { return box },
+	})
+	defer host.endpoints.Close()
+
+	outcome, pending := host.gate.create(runtime.Request{
+		Epoch:  1,
+		Method: runtime.Method{Name: "terminal.create"},
+		Params: &pb.MethodParams{Endpoint: "local"},
+	})
+	if pending || !outcome.OK {
+		t.Fatalf("create = %+v pending=%v", outcome, pending)
+	}
+	term, ok := host.handler.Terminal("term-1")
+	if !ok {
+		t.Fatal("terminal was not created")
+	}
+	sourceID := term.SourceID()
+
+	rect := kernel.Rect{Width: 40, Height: 12}
+	host.resizePTY(term, rect, 0)
+	waitFor(t, "first resize attempt is denied", func() bool { return box.resizeCount() >= 1 })
+	waitFor(t, "denied resize settles", func() bool {
+		host.mu.Lock()
+		defer host.mu.Unlock()
+		return !host.resizing[sourceID]
+	})
+	host.mu.Lock()
+	cached, hasCached := host.sizes[sourceID]
+	host.mu.Unlock()
+	if hasCached {
+		t.Fatalf("denied size %v must not be cached", cached)
+	}
+
+	// The next placements sees no cached size and must issue the resize again.
+	host.resizePTY(term, rect, 0)
+	waitFor(t, "retry reaches the requested size", func() bool {
+		return box.resizeCount() >= 2 && box.size() == [2]int{40, 12}
+	})
+	host.mu.Lock()
+	cached, hasCached = host.sizes[sourceID]
+	host.mu.Unlock()
+	if !hasCached || cached != [2]int{40, 12} {
+		t.Fatalf("cached size after success = %v (present=%v), want [40 12]", cached, hasCached)
+	}
+}
+
+// recordingInputSink records PTY writes so a routing test can assert that a
+// gesture never leaked into a terminal it did not start in.
+type recordingInputSink struct {
+	mu     sync.Mutex
+	writes []string
+}
+
+func (s *recordingInputSink) WriteInput(sourceID string, data []byte) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.writes = append(s.writes, sourceID)
+	return nil
+}
+
+func (s *recordingInputSink) BracketPaste(string) bool { return false }
+
+func (s *recordingInputSink) writeCount() int {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return len(s.writes)
+}
+
+// TestCapture_ReleasedWhenOverlayOpens pins the modal boundary: the core
+// overlay must drop any drag capture and terminal gesture that started before
+// it opened, and a release swallowed by the overlay branch still cleans up.
+func TestCapture_ReleasedWhenOverlayOpens(t *testing.T) {
+	session := runtime.NewSession(runtime.Options{ViewID: "v", Cols: 80, Rows: 24}, bytes.NewReader(nil), io.Discard)
+	host := &Host{session: session, cols: 80, rows: 24}
+	host.confirm = &pendingConfirm{hostQuit: true}
+
+	session.Capture("pane-a")
+	host.terminalMouseDown = terminalMouseTarget{sourceID: "terminal:local:main", nodeID: "pane-a"}
+	host.openPendingConfirm()
+
+	if !session.CoreOverlayOpen() {
+		t.Fatal("overlay did not open")
+	}
+	if got := session.CapturedNode(); got != "" {
+		t.Fatalf("capture after overlay open = %q, want none", got)
+	}
+	if host.terminalMouseDown.active() {
+		t.Fatalf("terminal gesture after overlay open = %+v, want none", host.terminalMouseDown)
+	}
+
+	// A release that arrives while the modal owns input must still clear the
+	// state instead of leaving a stale capture for after the overlay closes.
+	session.Capture("pane-b")
+	host.terminalMouseDown = terminalMouseTarget{sourceID: "terminal:local:main", nodeID: "pane-b"}
+	host.handleInput(keys.Event{Kind: keys.KindMouse, Action: keys.ActionRelease, Button: keys.ButtonLeft, X: 4, Y: 4})
+	if got := session.CapturedNode(); got != "" {
+		t.Fatalf("capture after overlay release = %q, want none", got)
+	}
+	if host.terminalMouseDown.active() {
+		t.Fatalf("terminal gesture after overlay release = %+v, want none", host.terminalMouseDown)
+	}
+}
+
+// twoTerminalView commits two side-by-side terminal panes and focuses one.
+func twoTerminalView(rev uint64, focusA bool) *pb.View {
+	box := func(id, source string, x int32, focused bool) *pb.Box {
+		return &pb.Box{
+			Id:      id,
+			Pos:     &pb.Pos{X: x, Y: 0},
+			Size:    &pb.Size{Width: 30, Height: 10},
+			Focused: focused,
+			Input:   []string{"mouse", "wheel"},
+			Content: &pb.Content{Self: source},
+		}
+	}
+	return &pb.View{
+		Epoch: 1,
+		Rev:   rev,
+		Root: &pb.Box{Id: "root", Children: []*pb.Box{
+			box("pane-a", "terminal:a", 0, focusA),
+			box("pane-b", "terminal:b", 30, !focusA),
+		}},
+	}
+}
+
+// TestMouseDrag_FocusSwitchDoesNotLeakIntoOtherTerminal pins the capture
+// target: a press in pane-a followed by a focus switch to pane-b must not force
+// the drag into pane-b's PTY. The event falls through to the program instead.
+func TestMouseDrag_FocusSwitchDoesNotLeakIntoOtherTerminal(t *testing.T) {
+	sink := &recordingInputSink{}
+	session := runtime.NewSession(runtime.Options{
+		ViewID: "v", Cols: 60, Rows: 10,
+		MouseTracking: func(string) bool { return true },
+	}, bytes.NewReader(nil), io.Discard)
+	session.SetInputSink(sink)
+	if err := session.SetSources([]*pb.Source{
+		{Id: "terminal:a", Kind: "terminal", Attached: true},
+		{Id: "terminal:b", Kind: "terminal", Attached: true},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := session.HandleView(twoTerminalView(1, true)); err != nil {
+		t.Fatal(err)
+	}
+
+	host := &Host{}
+	press := keys.Event{Kind: keys.KindMouse, Action: keys.ActionPress, Button: keys.ButtonLeft, X: 2, Y: 2}
+	host.preparePointer(session, &press)
+	if !press.HitFocused {
+		t.Fatalf("press = %+v, want the focused pane-a", press)
+	}
+	if !host.terminalMouseDown.matches(session.Focus()) {
+		t.Fatalf("press target = %+v, focus = %+v", host.terminalMouseDown, session.Focus())
+	}
+
+	if err := session.HandleView(twoTerminalView(2, false)); err != nil {
+		t.Fatal(err)
+	}
+	focus := session.Focus()
+	if focus == nil || focus.NodeID != "pane-b" {
+		t.Fatalf("focus after switch = %+v, want pane-b", focus)
+	}
+
+	drag := keys.Event{Kind: keys.KindMouse, Action: keys.ActionDrag, Button: keys.ButtonLeft, X: 32, Y: 2}
+	host.preparePointer(session, &drag)
+	if drag.HitFocused || drag.PTYX != 0 || drag.PTYY != 0 {
+		t.Fatalf("drag after focus switch = %+v, must not target pane-b's PTY", drag)
+	}
+	dst, err := session.Input(drag)
+	if err != nil {
+		t.Fatalf("route drag: %v", err)
+	}
+	if dst != runtime.DestinationProgram {
+		t.Fatalf("drag destination = %v, want the program (no PTY write)", dst)
+	}
+	if got := sink.writeCount(); got != 0 {
+		t.Fatalf("PTY writes after focus switch = %d, want 0", got)
 	}
 }
 

@@ -18,6 +18,11 @@ type Cell struct {
 // Screen is an immutable snapshot of terminal rows as cells.
 type Screen struct {
 	Lines [][]Cell
+	// DefaultStyle is the pen style at snapshot time: the background the
+	// program was drawing with when nothing else is set. Blank cells inside
+	// the terminal extent are padded with it, so the pane's dot field never
+	// shows through the app's own area.
+	DefaultStyle render.Token
 }
 
 // ScreenFromText builds a screen from plain text lines. Text is split into
@@ -27,7 +32,7 @@ func ScreenFromText(lines []string, style render.Token) Screen {
 	if style == "" {
 		style = render.TokenDefault
 	}
-	out := Screen{Lines: make([][]Cell, len(lines))}
+	out := Screen{Lines: make([][]Cell, len(lines)), DefaultStyle: style}
 	for i, line := range lines {
 		clusters := render.Clusters(render.VisibleText(line))
 		cells := make([]Cell, 0, len(clusters))
