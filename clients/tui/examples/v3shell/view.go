@@ -428,24 +428,21 @@ func (m *model) boundaryNodes(out *[]*sdk.Builder, entry layoutEntry) {
 		}
 		return stPanelBorder
 	}
+	style := stPanelBorder
+	if leaves := leafNodes(sp.b); len(leaves) > 0 {
+		style = styleFor(leaves[0].pane)
+	}
+	// The drag region must span the WHOLE split edge. Iterating only the b-side
+	// leaves left gaps when b was itself a nested split (the line was drawn but
+	// had no hit box there, so dragging those cells did nothing).
 	if sp.orient == "row" {
-		for _, lf := range leafNodes(sp.b) {
-			if lf.rect.x != entry.boundary.x {
-				continue
-			}
-			style := styleFor(lf.pane)
-			for row := lf.rect.y; row < lf.rect.y+lf.rect.h; row++ {
-				addRun(out, lf.rect.x, row, "\u2502", style, node, true, 1)
-			}
+		for row := sp.rect.y; row < sp.rect.y+sp.rect.h; row++ {
+			addRun(out, entry.boundary.x, row, "\u2502", style, node, true, 1)
 		}
 		return
 	}
-	for _, lf := range leafNodes(sp.b) {
-		if lf.rect.y != entry.boundary.y {
-			continue
-		}
-		addRun(out, lf.rect.x, lf.rect.y, strings.Repeat("\u2500", maxInt(0, lf.rect.w)),
-			styleFor(lf.pane), node, true, maxInt(0, lf.rect.w))
+	for col := sp.rect.x; col < sp.rect.x+sp.rect.w; col++ {
+		addRun(out, col, entry.boundary.y, "\u2500", style, node, true, 1)
 	}
 }
 
@@ -1542,12 +1539,11 @@ func (m *model) overlayNodes(out *[]*sdk.Builder) {
 		frame = stPanelBorder
 	}
 	innerW := width - 2
-	// The overlay paints its own rect with an opaque surface: it floats above
-	// the app, and a transparent fill would let the pane's dot field show
-	// through every blank cell. Content runs get the same background
-	// (overlayTint) so the panel reads as one surface.
+	// Overlays have no background colour: the panel keeps the terminal default
+	// background. The blank fill still OCCUPIES its rect (plain spaces cover the
+	// pane's dot field), it just does not paint a surface.
 	for row := 0; row < height; row++ {
-		addRun(out, x, y+row, strings.Repeat(" ", width), stOverlay, "", false, width)
+		addRun(out, x, y+row, strings.Repeat(" ", width), stContent, "", false, width)
 	}
 	titleText := " " + title + " "
 	top := "\u250c\u2500" + titleText + strings.Repeat("\u2500", maxInt(0, width-3-sdk.DisplayWidth(titleText))) + "\u2510"
@@ -1634,7 +1630,7 @@ func (m *model) overlayNodes(out *[]*sdk.Builder) {
 				}
 				m.cursor = &cursorPos{x: rx + cursorLocal, y: y + 1 + index}
 			}
-			box := sdk.Text(text).Pos(rx, y+1+index).Width(boxWidth).Height(1).Style(overlayTint(run.style))
+			box := sdk.Text(text).Pos(rx, y+1+index).Width(boxWidth).Height(1).Style(run.style)
 			if cursorInRun {
 				box.Cursor(0, cursorLocal, "bar")
 			}
