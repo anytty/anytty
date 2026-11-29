@@ -37,8 +37,9 @@ type SolvedFloat struct {
 }
 
 // SolvedOverlay is one modal overlay's frame, content viewport and its rows.
-// InnerW is the row-layout width (the picker historically lays rows out a
-// little narrower than its frame content when cols is 80/81).
+// InnerW is the single row-layout width: it always equals the frame content
+// width (FrameRect.w-2), so overlayRows and overlayNodes agree on every
+// terminal size.
 type SolvedOverlay struct {
 	Kind        string
 	FrameRect   rect
@@ -302,9 +303,6 @@ func (m *model) solveOverlay() *SolvedOverlay {
 	}
 	frameW := minInt(width, m.cols)
 	innerW := maxInt(0, frameW-2)
-	if m.overlay == overlayPicker {
-		innerW = m.pickerRowInnerW()
-	}
 	rows := m.overlayRowsWithInnerW(innerW)
 	height := minInt(m.rows, maxInt(minHeight, len(rows)+4))
 	if m.overlay == overlayPicker {
@@ -322,10 +320,10 @@ func (m *model) solveOverlay() *SolvedOverlay {
 	}
 }
 
-// pickerRowInnerW is the picker's row-layout width (historically two cells
-// narrower than its frame content when cols is 80/81).
+// pickerRowInnerW is the picker's row-layout width: the capped frame's content
+// width, the same value Solve records as SolvedOverlay.InnerW.
 func (m *model) pickerRowInnerW() int {
-	return minInt(80, maxInt(8, m.cols-2)) - 2
+	return maxInt(0, minInt(80, m.cols)-2)
 }
 
 // promptSuggestionPopup solves the create-form completion popup geometry from

@@ -127,16 +127,12 @@ func (m *model) floatingNodes(out *[]*sdk.Builder, sf SolvedFloat) {
 	}
 	addRun(out, fr.x, fr.y+fr.h-1, "\u2514"+strings.Repeat("\u2500", maxInt(0, fr.w-2))+"\u2518", frame, "", false, 0)
 	innerW, innerH := sf.ContentRect.w, sf.ContentRect.h
-	// A floating window is an opaque surface: fill its interior before any
-	// content. Otherwise an empty float (no source, empty lines) emits no cells
-	// and the pane behind it shows through; a terminal float is transparent
-	// outside its screen extent for the same reason.
-	if innerW > 0 {
-		blank := strings.Repeat(" ", innerW)
-		for row := 1; row < fr.h-1; row++ {
-			addRun(out, fr.x+1, fr.y+row, blank, stOverlay, "", false, innerW)
-		}
-	}
+	// A floating window is an opaque surface: one chrome.fill in the terminal
+	// default background covers its interior before any content. Otherwise an
+	// empty float (no source, empty lines) emits no cells and the pane behind it
+	// shows through; a terminal float is transparent outside its screen extent
+	// for the same reason. No coloured surface is painted.
+	addFillBox(out, sf.ContentRect)
 	src := m.paneSource(f.pane)
 	if src != nil && !m.demo && m.host {
 		props := map[string]string{"chrome.inset": "0"}

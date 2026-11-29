@@ -186,6 +186,8 @@ func TestChromeFillProps(t *testing.T) {
 	}{
 		{"fill default dot", map[string]string{"chrome.fill": "bg"}, "bg", "\u00b7"},
 		{"fill space", map[string]string{"chrome.fill": "bg", "chrome.fill.glyph": "space"}, "bg", " "},
+		{"fill default background", map[string]string{"chrome.fill": "default", "chrome.fill.glyph": "space"}, "", " "},
+		{"fill default background dot", map[string]string{"chrome.fill": "default"}, "", "\u00b7"},
 		{"fill dot", map[string]string{"chrome.fill": "bg", "chrome.fill.glyph": "dot"}, "bg", "\u00b7"},
 		{"fill custom glyph", map[string]string{"chrome.fill": "bg", "chrome.fill.glyph": "x"}, "bg", "x"},
 		{"fill wide glyph falls back", map[string]string{"chrome.fill": "bg", "chrome.fill.glyph": "\u4f60"}, "bg", "\u00b7"},
@@ -206,5 +208,26 @@ func TestChromeFillProps(t *testing.T) {
 				t.Fatalf("clip = %v, want the whole box", paint.Clip)
 			}
 		})
+	}
+}
+
+// TestChromeFillDefaultStaysOpaque pins the "default" fill semantics: it emits
+// an OpFill with an empty style (compositor TokenDefault) that still occupies
+// the whole rect, so the derived legacy Backgrounds are present and unstyled.
+func TestChromeFillDefaultStaysOpaque(t *testing.T) {
+	root := &Node{ID: "root", Content: &Content{Props: map[string]string{
+		"chrome.fill": "default", "chrome.fill.glyph": "space",
+	}}}
+	f := Layout(root, 2, 2)
+	if len(f.Paints) != 1 || f.Paints[0].Op != OpFill || f.Paints[0].Style != "" || f.Paints[0].Glyph != " " {
+		t.Fatalf("paints = %+v, want one unstyled space OpFill", f.Paints)
+	}
+	if len(f.Backgrounds) != 2 {
+		t.Fatalf("backgrounds = %+v, want one derived row per fill row", f.Backgrounds)
+	}
+	for _, line := range f.Backgrounds {
+		if line.Text != "  " || line.Style != "" {
+			t.Fatalf("background line = %+v, want two unstyled spaces", line)
+		}
 	}
 }

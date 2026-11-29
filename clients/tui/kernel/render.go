@@ -14,15 +14,23 @@ func renderOwn(b *frameBuilder, n *Node, rect Rect) {
 	if rect.Width > 0 && n.Content != nil {
 		// chrome.fill is the explicit fill declaration; chrome.background is
 		// the legacy alias. When both are present chrome.fill wins, so the
-		// rectangle is never filled twice.
-		style := n.Content.Props["chrome.fill"]
+		// rectangle is never filled twice. The value "default" declares a fill
+		// in the terminal default background (an empty style), which still
+		// occupies the rect: it hides whatever is drawn below without painting
+		// a coloured surface.
+		fill, hasFill := n.Content.Props["chrome.fill"]
+		fillDefault := hasFill && fill == "default"
+		style := fill
 		glyph := DefaultFillGlyph
-		if style == "" {
+		if fillDefault {
+			style = ""
+		}
+		if !hasFill {
 			style = n.Content.Props["chrome.background"]
 		} else {
 			glyph = chromeFillGlyph(n.Content.Props["chrome.fill.glyph"])
 		}
-		if style != "" && rect.Height > 0 {
+		if (hasFill || style != "") && rect.Height > 0 {
 			paint := Paint{Clip: rect, Op: OpFill, Glyph: glyph, Style: style}
 			b.paints = append(b.paints, paint)
 			// Legacy mirror of the derived layer (see frameBuilder.paints).

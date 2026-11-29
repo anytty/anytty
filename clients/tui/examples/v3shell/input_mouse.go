@@ -21,6 +21,13 @@ func (m *model) onMouse(ev *pb.MouseEvent) app.Cmd {
 		m.clearCopyDragScroll()
 		return nil
 	case "drag":
+		if m.overlay != "" {
+			// A modal owns the pointer: drop any drag that started before it
+			// opened instead of letting it reach the pane/divider below.
+			m.dragging = ""
+			m.clearCopyDragScroll()
+			return nil
+		}
 		if strings.HasPrefix(m.dragging, "copy:") {
 			paneID := strings.TrimPrefix(m.dragging, "copy:")
 			if p := m.paneByID(paneID); p != nil {
@@ -43,6 +50,12 @@ func (m *model) onMouse(ev *pb.MouseEvent) app.Cmd {
 }
 
 func (m *model) handlePress(node string, x, y int) app.Cmd {
+	// Modal guard: while an overlay is open only its own nodes may react.
+	// Divider/pane/float/header/footer nodes are ignored outright, so a click
+	// or drag can never fall through to the layout below the dialog.
+	if m.overlay != "" && !m.overlayOwnsNode(node) {
+		return nil
+	}
 	if strings.HasPrefix(node, "divider:") {
 		m.dragging = node
 		m.dragLastX, m.dragLastY = x, y
@@ -214,6 +227,36 @@ func (m *model) handlePress(node string, x, y int) app.Cmd {
 		return m.handleChromeClick(node)
 	}
 	return nil
+}
+
+// overlayOwnsNode reports whether node belongs to the currently open modal
+// overlay. Each prefix is the ownership set of that dialog's interactive runs:
+//
+//	picker            picker:N, picker:tab:N, picker-tag:N,
+//	                  picker-status:N, picker-tags
+//	prompt            prompt:N, prompt-field:N, prompt-suggestion:N
+//	workbench-tree    tree:N
+//	log               log:N
+//	connections       connection:N
+//
+// help and clipboard expose no hit nodes, so nothing is accepted there.
+func (m *model) overlayOwnsNode(node string) bool {
+	if node == "" {
+		return false
+	}
+	switch m.overlay {
+	case overlayPicker:
+		return strings.HasPrefix(node, "picker")
+	case overlayPrompt:
+		return strings.HasPrefix(node, "prompt")
+	case overlayWorkbenchTree:
+		return strings.HasPrefix(node, "tree:")
+	case overlayLog:
+		return strings.HasPrefix(node, "log:")
+	case overlayConnections:
+		return strings.HasPrefix(node, "connection:")
+	}
+	return false
 }
 
 // handleFooterNode routes a footer action hit node ("f:..." mode token or
@@ -491,6 +534,11 @@ func (m *model) onWheel(ev *pb.WheelEvent) app.Cmd {
 }
 
 func (m *model) dragMove(x, y int) {
+	if m.overlay != "" {
+		// A modal owns the pointer: never let a drag move a divider or float
+		// below it.
+		return
+	}
 	if strings.HasPrefix(m.dragging, "divider:") {
 		m.dragResize(x, y)
 		return

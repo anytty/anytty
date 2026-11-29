@@ -602,9 +602,12 @@ func (m *model) bodyNodes(out *[]*sdk.Builder, sl SolvedLayout) {
 		}
 	}
 	paneFocus := m.mode == modeLive && m.activeFloat == "" && !m.copyActive()
+	// Cards first, then the split drag regions. The drag regions are
+	// transparent hit boxes, so they paint nothing but win the kernel's
+	// same-area/later-declaration hit rule over every per-cell border and pane
+	// focus node drawn here.
 	for _, entry := range sl.order {
 		if entry.divider {
-			m.boundaryNodes(out, sl.Dividers[entry.index], focused)
 			continue
 		}
 		leaf := sl.Leaves[entry.index]
@@ -614,6 +617,12 @@ func (m *model) bodyNodes(out *[]*sdk.Builder, sl SolvedLayout) {
 		// floating scenes. Modal overlays dim themselves separately.
 		dimmed := m.overlay == "" && focused != nil && p != focused
 		m.cardNodes(out, leaf, leaf.Focused, paneFocus && leaf.Focused, dimmed)
+	}
+	for _, entry := range sl.order {
+		if !entry.divider {
+			continue
+		}
+		m.boundaryNodes(out, sl, sl.Dividers[entry.index])
 	}
 }
 
@@ -780,46 +789,94 @@ func (m *model) paneRendersExtent(p *pane) bool {
 	return src != nil && src.GetKind() == "terminal"
 }
 
-// boundaryNodes is the split's drag hit region: the shared card border between
-// the two children (the right card's left border column, or the bottom card's
-// top border row). It draws exactly the cells the b-side cards already draw,
-// with their own focus style, so the pixels are unchanged while the host can
-// hit-test and capture the drag. The old renderer uses the same 1-cell region.
-func (m *model) boundaryNodes(out *[]*sdk.Builder, d SolvedDivider, focused *pane) {
+// boundaryNodes declares the split's drag hit region. The regions are
+// transparent 1x1 mouse boxes (they paint nothing), declared after every card,
+// so dragging covers the WHOLE shared edge:
+//
+//   - row split: both adjacent border columns, a's right (boundary.x-1) and b's
+//     left (boundary.x), over the split's full height;
+//   - col split: both adjacent border rows, a's bottom (boundary.y-1) and b's
+//     top (boundary.y), over the split's full width, except the columns where
+//     b's top border carries its title/lock/state/owner/action or overflow
+//     decorations. Those keep their own hit nodes, so the close/zoom/title
+//     buttons are never stolen by the divider.
+func (m *model) boundaryNodes(out *[]*sdk.Builder, sl SolvedLayout, d SolvedDivider) {
 	sp := d.Split
 	if sp == nil {
 		return
 	}
 	node := "divider:" + d.TabID + ":" + strconv.Itoa(sp.seq)
-	styleFor := func(p *pane) string {
-		// The shared divider carries the b-side pane's own frame style, so a
-		// copy/scrollback pane keeps the yellow history border here too while a
-		// sibling border stays muted or accent, matching mergeBoxCellStyle's
-		// history-over-accent priority in the legacy renderer.
-		if m.copyFor(p) != nil {
-			return stHistoryBorder
-		}
-		if p == focused {
-			return stAccent
-		}
-		return stPanelBorder
-	}
-	style := stPanelBorder
-	if leaves := leafNodes(sp.b); len(leaves) > 0 {
-		style = styleFor(leaves[0].pane)
-	}
-	// The drag region must span the WHOLE split edge. Iterating only the b-side
-	// leaves left gaps when b was itself a nested split (the line was drawn but
-	// had no hit box there, so dragging those cells did nothing).
 	if d.Orient == "row" {
 		for row := d.Rect.y; row < d.Rect.y+d.Rect.h; row++ {
-			addRun(out, d.Boundary.x, row, "\u2502", style, node, true, 1)
+			addHitBox(out, d.Boundary.x-1, row, node)
+			addHitBox(out, d.Boundary.x, row, node)
 		}
 		return
 	}
 	for col := d.Rect.x; col < d.Rect.x+d.Rect.w; col++ {
-		addRun(out, col, d.Boundary.y, "\u2500", style, node, true, 1)
+		addHitBox(out, col, d.Boundary.y-1, node)
 	}
+	skip := m.dividerDecoratedCols(sl, d)
+	for col := d.Rect.x; col < d.Rect.x+d.Rect.w; col++ {
+		if skip[col] {
+			continue
+		}
+		addHitBox(out, col, d.Boundary.y, node)
+	}
+}
+
+// addHitBox declares one transparent 1x1 mouse target: no content means the
+// kernel paints no cell, but the node still participates in hit testing.
+func addHitBox(out *[]*sdk.Builder, x, y int, node string) {
+	if node == "" {
+		return
+	}
+	*out = append(*out, sdk.Box().ID(node).Pos(x, y).Width(1).Height(1).Input("mouse"))
+}
+
+// dividerDecoratedCols returns the columns of b's top border row that carry a
+// title/action/state run, or any run with its own hit node. The hit-node test
+// keeps the lock/owner/action buttons; the non-rule test also covers plain
+// title text and the overflow marker, which have no node of their own.
+func (m *model) dividerDecoratedCols(sl SolvedLayout, d SolvedDivider) map[int]bool {
+	skip := map[int]bool{}
+	if d.Split == nil || d.Split.b == nil {
+		return skip
+	}
+	for _, leaf := range sl.Leaves {
+		r := leaf.CardRect
+		if r.y != d.Boundary.y || r.x < d.Rect.x || r.x >= d.Rect.x+d.Rect.w {
+			continue
+		}
+		x := r.x
+		for _, run := range m.paneRunsRect(leaf.Pane, leaf.Focused, r.w, r.h) {
+			width := sdk.DisplayWidth(run.text)
+			if width <= 0 {
+				continue
+			}
+			if run.node != "" || !isRuleRun(run.text) {
+				for col := x; col < x+width; col++ {
+					skip[col] = true
+				}
+			}
+			x += width
+		}
+	}
+	return skip
+}
+
+// isRuleRun reports whether a top-border run is pure horizontal rule, the only
+// cells the divider may cover without hiding a decoration.
+func isRuleRun(text string) bool {
+	if text == "" {
+		return false
+	}
+	for _, r := range text {
+		if r != '\u2500' {
+			return false
+		}
+	}
+	return true
 }
 
 func (m *model) subPaneNodes(out *[]*sdk.Builder, p *pane, r rect, active, dimmed bool) {

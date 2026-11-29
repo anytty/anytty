@@ -34,6 +34,20 @@ func textRow(text, style string) overlayRow {
 	return overlayRow{runs: []overlayRun{{text: text, style: style}}}
 }
 
+// addFillBox declares one chrome.fill surface covering r: a single ordered
+// fill instruction instead of per-row blank runs. The value "default" fills
+// with the terminal default background (an empty style), so the surface is
+// opaque to whatever is drawn below without painting a coloured panel.
+func addFillBox(out *[]*sdk.Builder, r rect) {
+	if r.w <= 0 || r.h <= 0 {
+		return
+	}
+	*out = append(*out, sdk.Box().Pos(r.x, r.y).Width(r.w).Height(r.h).Props(map[string]string{
+		"chrome.fill":       "default",
+		"chrome.fill.glyph": "space",
+	}))
+}
+
 // ------------------------------------------------------ picker rendering
 
 const (
@@ -49,11 +63,10 @@ const (
 )
 
 func (m *model) overlayRows() []overlayRow {
-	innerW := maxInt(0, minInt(80, m.cols)-2)
-	if m.overlay == overlayPicker {
-		innerW = m.pickerRowInnerW()
+	if ov := m.solveOverlay(); ov != nil {
+		return ov.Rows
 	}
-	return m.overlayRowsWithInnerW(innerW)
+	return nil
 }
 
 func (m *model) overlayRowsWithInnerW(innerW int) []overlayRow {
@@ -200,9 +213,8 @@ func (m *model) overlayRowsWithInnerW(innerW int) []overlayRow {
 			return []overlayRow{textRow("no messages", stMuted)}
 		}
 		var rows []overlayRow
-		// Keep the row width in sync with the overlay frame ("Messages", width
-		// 64 in overlayNodes).
-		innerW := maxInt(0, minInt(64, m.cols)-2)
+		// Keep the row width in sync with the overlay frame: the solver passes
+		// the single InnerW every overlay row must fit.
 		start, end := m.logWindow(logOverlayMaxRows)
 		for index := start; index < end; index++ {
 			marker := "  "
@@ -333,11 +345,14 @@ func (m *model) promptSuggestionNodes(out *[]*sdk.Builder, sl SolvedLayout) {
 		return
 	}
 	popup := *sl.Popup
+	// The completion dropdown is one opaque default-background surface: the
+	// single fill hides the form/pane dot field below it without a coloured
+	// popup panel.
+	addFillBox(out, popup)
 	for index, line := range lines {
 		if popup.y+index < 0 || popup.y+index >= m.rows {
 			continue
 		}
-		addRun(out, popup.x, popup.y+index, strings.Repeat(" ", popup.w), stContent, "", false, popup.w)
 		style := stMuted
 		if index >= 0 && strings.HasPrefix(line, "▸ ") {
 			style = stAccent
@@ -372,15 +387,17 @@ func (m *model) overlayNodes(out *[]*sdk.Builder, sl SolvedLayout) {
 	}
 	x, y := ov.FrameRect.x, ov.FrameRect.y
 	width, height := ov.FrameRect.w, ov.FrameRect.h
-	innerW := ov.ContentRect.w
-	// Overlays have no background colour: the panel keeps the terminal default
-	// background. The blank fill still OCCUPIES its rect (plain spaces cover the
-	// pane's dot field), it just does not paint a surface.
-	for row := 0; row < height; row++ {
-		addRun(out, x, y+row, strings.Repeat(" ", width), stContent, "", false, width)
-	}
+	innerW := ov.InnerW
+	// Overlays have no background colour: one chrome.fill covers the whole
+	// content rect with the terminal default background (spaces), so neither
+	// the pane dot field nor anything else below shows through. The border and
+	// title runs are declared after it and keep their own styles.
+	addFillBox(out, ov.ContentRect)
 	titleText := " " + title + " "
-	top := "\u250c\u2500" + titleText + strings.Repeat("\u2500", maxInt(0, width-3-sdk.DisplayWidth(titleText))) + "\u2510"
+	top := "\u250c" + strings.Repeat("\u2500", maxInt(0, width-2)) + "\u2510"
+	if width >= 3 && 3+sdk.DisplayWidth(titleText) <= width {
+		top = "\u250c\u2500" + titleText + strings.Repeat("\u2500", width-3-sdk.DisplayWidth(titleText)) + "\u2510"
+	}
 	addRun(out, x, y, top, frame, "", false, 0)
 	for row := 1; row < height-1; row++ {
 		addRun(out, x, y+row, "\u2502", frame, "", false, 1)

@@ -38,7 +38,9 @@ func (m *model) rasterize(root *pb.Box) ([]string, [][]string) {
 		if box.GetSize() != nil && box.GetSize().GetHeight() > 0 {
 			height = int(box.GetSize().GetHeight())
 		}
-		clearRect(grid, styles, rect{px, py, width, height}, m.cols, m.rows)
+		if boxDraws(box) {
+			clearRect(grid, styles, rect{px, py, width, height}, m.cols, m.rows)
+		}
 		m.drawBox(box, rect{px, py, width, height}, grid, styles)
 	}
 	lines := make([]string, m.rows)
@@ -53,6 +55,13 @@ func (m *model) drawBox(box *pb.Box, r rect, grid [][]string, styles [][]string)
 		return
 	}
 	if content := box.GetContent(); content != nil {
+		// chrome.fill: the single ordered surface declaration. It covers the
+		// whole box rect with chrome.fill.glyph in the declared style; the value
+		// "default" is the terminal default background (empty style), matching
+		// kernel/P1 so golden output tracks the host compositor.
+		if fillStyle, glyph, ok := boxFill(box); ok {
+			putFill(grid, styles, r, glyph, fillStyle, m)
+		}
 		if content.GetSelf() != "" {
 			lines := m.selfLines(box)
 			for index := 0; index < r.h; index++ {
@@ -95,7 +104,9 @@ func (m *model) drawBox(box *pb.Box, r rect, grid [][]string, styles [][]string)
 			ch = int(child.GetSize().GetHeight())
 		}
 		cr := rect{r.x + px, r.y + py, cw, ch}
-		clearRect(grid, styles, cr, m.cols, m.rows)
+		if boxDraws(child) {
+			clearRect(grid, styles, cr, m.cols, m.rows)
+		}
 		m.drawBox(child, cr, grid, styles)
 	}
 }
@@ -144,5 +155,65 @@ func putText(grid, styles [][]string, x, y, width int, text, textStyle string, m
 		}
 		cursor += cells
 		remaining -= cells
+	}
+}
+
+// boxFill resolves a box's chrome.fill declaration. "default" means the
+// terminal default background (an empty style) but still occupies the rect;
+// chrome.fill.glyph resolves exactly like the kernel (space/dot/one cell).
+func boxFill(box *pb.Box) (style, glyph string, ok bool) {
+	content := box.GetContent()
+	if content == nil {
+		return "", "", false
+	}
+	value, declared := content.GetProps()["chrome.fill"]
+	if !declared {
+		return "", "", false
+	}
+	style = value
+	if style == "default" {
+		style = ""
+	}
+	return style, rasterFillGlyph(content.GetProps()["chrome.fill.glyph"]), true
+}
+
+func rasterFillGlyph(value string) string {
+	switch value {
+	case "", "dot":
+		return "\u00b7"
+	case "space":
+		return " "
+	}
+	if sdk.DisplayWidth(value) != 1 {
+		value = sdk.Truncate(value, 1)
+		if value == "" {
+			return "\u00b7"
+		}
+	}
+	return value
+}
+
+// boxDraws reports whether a box paints any cell: a fill or textual content.
+// Transparent hit-only boxes (no content) must not clear the cells below them.
+func boxDraws(box *pb.Box) bool {
+	content := box.GetContent()
+	if content == nil {
+		return false
+	}
+	if _, _, ok := boxFill(box); ok {
+		return true
+	}
+	if content.GetSelf() != "" {
+		return true
+	}
+	return len(content.GetLines()) > 0 || content.GetText() != ""
+}
+
+func putFill(grid, styles [][]string, r rect, glyph, fillStyle string, m *model) {
+	for y := maxInt(0, r.y); y < minInt(m.rows, r.y+r.h); y++ {
+		for x := maxInt(0, r.x); x < minInt(m.cols, r.x+r.w); x++ {
+			grid[y][x] = glyph
+			styles[y][x] = fillStyle
+		}
 	}
 }
