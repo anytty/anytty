@@ -304,6 +304,14 @@ func contentRowLines(screen Screen, contentRow, x, y, maxWidth, contentH int, f 
 		return nil
 	}
 	cells := windowCells(screen.Line(contentRow-e.Y), screenStart, end-start)
+	// Inside the extent the terminal owns every cell, including blanks: fill
+	// them with spaces so the pane's dot field cannot show through the app's
+	// own background (that looked like black blocks at the panel edge).
+	for i := range cells {
+		if cells[i].Text == "" && cells[i].Style == "" {
+			cells[i] = Cell{Text: " ", Width: 1}
+		}
+	}
 	return rowLines(cells, x+start, y, end-start)
 }
 
