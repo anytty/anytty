@@ -10,83 +10,6 @@ import (
 	pb "github.com/anytty/anytty/proto/ui/protobuf"
 )
 
-// layoutEntry is one solved layout node: a pane leaf card or a split (with
-// the 1-cell drag hit region on the shared card border).
-type layoutEntry struct {
-	pane     *pane
-	node     *split
-	r        rect
-	boundary rect
-}
-
-func (m *model) bodyRect() rect {
-	y := 0
-	if m.headerVisible {
-		y = 1
-	}
-	h := m.rows - y
-	if m.footerVisible {
-		h--
-	}
-	return rect{0, y, m.cols, maxInt(0, h)}
-}
-
-// paneRects solves the active tab: every leaf is a full card and sibling
-// cards are adjacent (their own borders touch, exactly the old layout: no
-// extra separator column/row). Each Split still exposes a 1-cell drag hit
-// region on the shared border. A zoomed pane fills the whole body (old v3
-// panel.toggle_zoom).
-func (m *model) paneRects(t *tab) (rect, []layoutEntry) {
-	body := m.bodyRect()
-	var entries []layoutEntry
-	if t == nil {
-		return body, entries
-	}
-	if m.zoomPane != "" {
-		for _, p := range t.panes {
-			if p.id == m.zoomPane {
-				return body, []layoutEntry{{pane: p, r: body}}
-			}
-		}
-	}
-	if t.root != nil {
-		m.layoutNode(t.root, body, &entries)
-	}
-	return body, entries
-}
-
-func (m *model) layoutNode(node treeNode, r rect, entries *[]layoutEntry) {
-	switch n := node.(type) {
-	case *leaf:
-		n.rect = r
-		*entries = append(*entries, layoutEntry{pane: n.pane, r: r})
-	case *split:
-		n.rect = r
-		if n.orient == "row" {
-			first := n.splitFirstExtent(r.w)
-			m.layoutNode(n.a, rect{r.x, r.y, first, r.h}, entries)
-			*entries = append(*entries, layoutEntry{node: n, r: r, boundary: rect{r.x + first, r.y, 1, r.h}})
-			m.layoutNode(n.b, rect{r.x + first, r.y, r.w - first, r.h}, entries)
-			return
-		}
-		first := n.splitFirstExtent(r.h)
-		m.layoutNode(n.a, rect{r.x, r.y, r.w, first}, entries)
-		*entries = append(*entries, layoutEntry{node: n, r: r, boundary: rect{r.x, r.y + first, r.w, 1}})
-		m.layoutNode(n.b, rect{r.x, r.y + first, r.w, r.h - first}, entries)
-	}
-}
-
-func (m *model) splitEntries(t *tab) []layoutEntry {
-	_, entries := m.paneRects(t)
-	var out []layoutEntry
-	for _, entry := range entries {
-		if entry.node != nil {
-			out = append(out, entry)
-		}
-	}
-	return out
-}
-
 // addRun appends one positioned text box (the reference add_run). width <= 0
 // derives the width from the text; a zero-width run is dropped.
 func addRun(out *[]*sdk.Builder, x, y int, text, style, node string, mouse bool, width int) {
@@ -123,25 +46,35 @@ func dimStyle(style string) string {
 // deliberately no top-right toast card: the legacy v3 TUI suppressed it and
 // status/diagnostic messages accumulate in the `log` overlay instead.
 func (m *model) View() *pb.Box {
+	// Keep the legacy defensive clamps (active tab / focus index) in View, not
+	// in Solve; rendering then reads the solved geometry only.
+	m.activeTab()
+	m.focusPane()
+	if m.overlay == overlayPicker {
+		if tabs := m.pickerTabs(); len(tabs) > 0 {
+			m.pickerTab = clampInt(m.pickerTab, 0, len(tabs)-1)
+		}
+	}
+	sl := Solve(m)
 	out := []*sdk.Builder{}
 	if m.headerVisible {
-		m.headerNodes(&out)
+		m.headerNodes(&out, sl)
 	}
-	m.bodyNodes(&out)
-	for _, f := range m.floatings {
+	m.bodyNodes(&out, sl)
+	for _, f := range sl.Floats {
 		m.floatingNodes(&out, f)
 	}
 	if m.overlay != "" {
-		m.overlayNodes(&out)
-		m.promptSuggestionNodes(&out)
+		m.overlayNodes(&out, sl)
+		m.promptSuggestionNodes(&out, sl)
 	}
 	if m.footerVisible {
 		// The active panel's copy search replaces the global footer row, like
 		// the legacy SearchBarVM.
 		if st := m.copySearchFooterState(); st != nil {
-			m.copySearchFooterNodes(&out, st)
+			m.copySearchFooterNodes(&out, st, sl)
 		} else {
-			m.footerNodes(&out)
+			m.footerNodes(&out, sl)
 		}
 	}
 	return sdk.Stack(out...).ID("root").Build()
@@ -167,8 +100,8 @@ func (m *model) copySearchFooterState() *copyState {
 // copySearchFooterNodes paints the search bar on the footer row: left prefix +
 // query, right status + hint, and a reverse-video caret on the query while
 // editing (the legacy bar cursor).
-func (m *model) copySearchFooterNodes(out *[]*sdk.Builder, st *copyState) {
-	y := m.rows - 1
+func (m *model) copySearchFooterNodes(out *[]*sdk.Builder, st *copyState, sl SolvedLayout) {
+	y := sl.FooterRow
 	left, right := m.copySearchFooterRuns(st)
 	left = trimRuns(left, m.cols)
 	leftWidth := runsWidth(left)
@@ -222,26 +155,31 @@ func (m *model) copySearchCaretCol(st *copyState, prefixEnd, valueX int) int {
 	return valueX + sdk.DisplayWidth(string(runes[:col]))
 }
 
-func (m *model) bodyNodes(out *[]*sdk.Builder) {
-	t := m.activeTab()
-	_, entries := m.paneRects(t)
-	focused := m.focusPane()
+func (m *model) bodyNodes(out *[]*sdk.Builder, sl SolvedLayout) {
+	var focused *pane
+	for _, leaf := range sl.Leaves {
+		if leaf.Focused {
+			focused = leaf.Pane
+			break
+		}
+	}
 	paneFocus := m.mode == modeLive && m.activeFloat == "" && !m.copyActive()
-	for _, entry := range entries {
-		if entry.node != nil {
-			m.boundaryNodes(out, entry)
+	for _, entry := range sl.order {
+		if entry.divider {
+			m.boundaryNodes(out, sl.Dividers[entry.index], focused)
 			continue
 		}
-		p := entry.pane
+		leaf := sl.Leaves[entry.index]
+		p := leaf.Pane
 		// Keep the active panel fully bright and dim every sibling while a
 		// panel is focused, matching the old TI overlay across pane/resize and
 		// floating scenes. Modal overlays dim themselves separately.
 		dimmed := m.overlay == "" && focused != nil && p != focused
-		m.cardNodes(out, p, entry.r, p == focused, paneFocus && p == focused, dimmed)
+		m.cardNodes(out, leaf, leaf.Focused, paneFocus && leaf.Focused, dimmed)
 	}
 }
 
-func (m *model) headerNodes(out *[]*sdk.Builder) {
+func (m *model) headerNodes(out *[]*sdk.Builder, sl SolvedLayout) {
 	x := 0
 	for _, run := range m.headerRuns() {
 		width := sdk.DisplayWidth(run.text)
@@ -253,18 +191,20 @@ func (m *model) headerNodes(out *[]*sdk.Builder) {
 			text = sdk.Truncate(text, m.cols-x)
 			width = sdk.DisplayWidth(text)
 		}
-		addRun(out, x, 0, text, run.style, run.node, run.mouse, width)
+		addRun(out, x, sl.HeaderRow, text, run.style, run.node, run.mouse, width)
 		x += width
 	}
 	if x < m.cols {
-		addRun(out, x, 0, "", stHeaderFill, "", false, m.cols-x)
+		addRun(out, x, sl.HeaderRow, "", stHeaderFill, "", false, m.cols-x)
 	}
 }
 
 // cardNodes draws one leaf card: full border + pane title/action chrome +
 // content. The focused card keeps its accent frame in every mode;
 // contentFocus only controls the embedded terminal box.
-func (m *model) cardNodes(out *[]*sdk.Builder, p *pane, r rect, active, contentFocus, dimmed bool) {
+func (m *model) cardNodes(out *[]*sdk.Builder, leaf SolvedLeaf, active, contentFocus, dimmed bool) {
+	p := leaf.Pane
+	r := leaf.CardRect
 	runs := m.paneRunsRect(p, active, r.w, r.h)
 	focusNode := ""
 	if m.paneSource(p) == nil {
@@ -316,7 +256,7 @@ func (m *model) cardNodes(out *[]*sdk.Builder, p *pane, r rect, active, contentF
 		addRun(out, r.x+r.w-1, r.y+row, "\u2502", frame, borderNode, borderNode != "", 1)
 	}
 	addRun(out, r.x, r.y+r.h-1, "\u2514"+strings.Repeat("\u2500", maxInt(0, r.w-2))+"\u2518", frame, borderNode, borderNode != "", 0)
-	m.subPaneNodes(out, p, rect{r.x + 1, r.y + 1, maxInt(0, r.w-2), maxInt(0, r.h-2)}, contentFocus, dimmed)
+	m.subPaneNodes(out, p, leaf.ContentRect, contentFocus, dimmed)
 
 	// Clipping markers on the card border, drawn last so they win over the
 	// rules above: the legacy renderer overlays them on the border without
@@ -407,14 +347,12 @@ func (m *model) paneRendersExtent(p *pane) bool {
 // top border row). It draws exactly the cells the b-side cards already draw,
 // with their own focus style, so the pixels are unchanged while the host can
 // hit-test and capture the drag. The old renderer uses the same 1-cell region.
-func (m *model) boundaryNodes(out *[]*sdk.Builder, entry layoutEntry) {
-	sp := entry.node
-	t := m.activeTab()
-	if sp == nil || t == nil {
+func (m *model) boundaryNodes(out *[]*sdk.Builder, d SolvedDivider, focused *pane) {
+	sp := d.Split
+	if sp == nil {
 		return
 	}
-	node := "divider:" + t.id + ":" + strconv.Itoa(sp.seq)
-	focused := m.focusPane()
+	node := "divider:" + d.TabID + ":" + strconv.Itoa(sp.seq)
 	styleFor := func(p *pane) string {
 		// The shared divider carries the b-side pane's own frame style, so a
 		// copy/scrollback pane keeps the yellow history border here too while a
@@ -435,14 +373,14 @@ func (m *model) boundaryNodes(out *[]*sdk.Builder, entry layoutEntry) {
 	// The drag region must span the WHOLE split edge. Iterating only the b-side
 	// leaves left gaps when b was itself a nested split (the line was drawn but
 	// had no hit box there, so dragging those cells did nothing).
-	if sp.orient == "row" {
-		for row := sp.rect.y; row < sp.rect.y+sp.rect.h; row++ {
-			addRun(out, entry.boundary.x, row, "\u2502", style, node, true, 1)
+	if d.Orient == "row" {
+		for row := d.Rect.y; row < d.Rect.y+d.Rect.h; row++ {
+			addRun(out, d.Boundary.x, row, "\u2502", style, node, true, 1)
 		}
 		return
 	}
-	for col := sp.rect.x; col < sp.rect.x+sp.rect.w; col++ {
-		addRun(out, col, entry.boundary.y, "\u2500", style, node, true, 1)
+	for col := d.Rect.x; col < d.Rect.x+d.Rect.w; col++ {
+		addRun(out, col, d.Boundary.y, "\u2500", style, node, true, 1)
 	}
 }
 
@@ -710,8 +648,9 @@ func (m *model) floatingRuns(f *floating, active bool, width int) []paneRun {
 	return runs
 }
 
-func (m *model) floatingNodes(out *[]*sdk.Builder, f *floating) {
-	active := m.activeFloat == f.id
+func (m *model) floatingNodes(out *[]*sdk.Builder, sf SolvedFloat) {
+	f := sf.Floating
+	active := sf.Active
 	dimmed := m.activeFloat != "" && !active
 	focused := active && m.mode == modeLive && !f.collapsed
 	frame := stPanelBorder
@@ -721,8 +660,9 @@ func (m *model) floatingNodes(out *[]*sdk.Builder, f *floating) {
 	if dimmed {
 		frame = dimStyle(frame)
 	}
-	rx := f.x
-	for _, run := range m.floatingRuns(f, active, f.w) {
+	fr := sf.FrameRect
+	rx := fr.x
+	for _, run := range m.floatingRuns(f, active, fr.w) {
 		width := sdk.DisplayWidth(run.text)
 		if rx >= m.cols {
 			break
@@ -736,26 +676,26 @@ func (m *model) floatingNodes(out *[]*sdk.Builder, f *floating) {
 		if dimmed {
 			style = dimStyle(style)
 		}
-		addRun(out, rx, f.y, text, style, run.node, run.mouse, width)
+		addRun(out, rx, fr.y, text, style, run.node, run.mouse, width)
 		rx += width
 	}
 	if f.collapsed {
 		return
 	}
-	for row := 1; row < f.h-1; row++ {
-		addRun(out, f.x, f.y+row, "\u2502", frame, "", false, 1)
-		addRun(out, f.x+f.w-1, f.y+row, "\u2502", frame, "", false, 1)
+	for row := 1; row < fr.h-1; row++ {
+		addRun(out, fr.x, fr.y+row, "\u2502", frame, "", false, 1)
+		addRun(out, fr.x+fr.w-1, fr.y+row, "\u2502", frame, "", false, 1)
 	}
-	addRun(out, f.x, f.y+f.h-1, "\u2514"+strings.Repeat("\u2500", maxInt(0, f.w-2))+"\u2518", frame, "", false, 0)
-	innerW, innerH := maxInt(0, f.w-2), maxInt(0, f.h-2)
+	addRun(out, fr.x, fr.y+fr.h-1, "\u2514"+strings.Repeat("\u2500", maxInt(0, fr.w-2))+"\u2518", frame, "", false, 0)
+	innerW, innerH := sf.ContentRect.w, sf.ContentRect.h
 	// A floating window is an opaque surface: fill its interior before any
 	// content. Otherwise an empty float (no source, empty lines) emits no cells
 	// and the pane behind it shows through; a terminal float is transparent
 	// outside its screen extent for the same reason.
 	if innerW > 0 {
 		blank := strings.Repeat(" ", innerW)
-		for row := 1; row < f.h-1; row++ {
-			addRun(out, f.x+1, f.y+row, blank, stOverlay, "", false, innerW)
+		for row := 1; row < fr.h-1; row++ {
+			addRun(out, fr.x+1, fr.y+row, blank, stOverlay, "", false, innerW)
 		}
 	}
 	src := m.paneSource(f.pane)
@@ -764,7 +704,7 @@ func (m *model) floatingNodes(out *[]*sdk.Builder, f *floating) {
 		if dimmed {
 			props["chrome.dim"] = "1"
 		}
-		box := sdk.Terminal(f.pane.sourceID).ID(f.pane.id).Pos(f.x+1, f.y+1).Width(innerW).Height(innerH).
+		box := sdk.Terminal(f.pane.sourceID).ID(f.pane.id).Pos(sf.ContentRect.x, sf.ContentRect.y).Width(innerW).Height(innerH).
 			Props(props).
 			Input("key", "paste", "wheel").
 			Focused(focused)
@@ -780,7 +720,7 @@ func (m *model) floatingNodes(out *[]*sdk.Builder, f *floating) {
 		if index < len(lines) {
 			text = lines[index]
 		}
-		addRun(out, f.x+1, f.y+1+index, sdk.Truncate(text, innerW), stOverlay, f.pane.id, true, innerW)
+		addRun(out, sf.ContentRect.x, sf.ContentRect.y+index, sdk.Truncate(text, innerW), stOverlay, f.pane.id, true, innerW)
 	}
 }
 
@@ -808,14 +748,6 @@ type overlayRow struct {
 
 func textRow(text, style string) overlayRow {
 	return overlayRow{runs: []overlayRun{{text: text, style: style}}}
-}
-
-func (m *model) centerRect(width, height int) (int, int, int, int) {
-	width = minInt(width, m.cols)
-	height = minInt(height, m.rows)
-	x := maxInt(0, (m.cols-width)/2)
-	y := maxInt(0, (m.rows-height)/2)
-	return width, height, x, y
 }
 
 // ------------------------------------------------------ picker rendering
@@ -1068,7 +1000,7 @@ func pickerActivityLabel(at time.Time) string {
 }
 
 func (m *model) pickerToolbarRuns(innerW int) []overlayRun {
-	endpoint := m.pickerTabName()
+	endpoint := m.pickerTabNameReadonly()
 	running, exited := 0, 0
 	for _, src := range m.terminals() {
 		if endpointOf(src) != endpoint {
@@ -1183,9 +1115,16 @@ func padRightStr(text string, cells int) string {
 }
 
 func (m *model) overlayRows() []overlayRow {
+	innerW := maxInt(0, minInt(80, m.cols)-2)
+	if m.overlay == overlayPicker {
+		innerW = m.pickerRowInnerW()
+	}
+	return m.overlayRowsWithInnerW(innerW)
+}
+
+func (m *model) overlayRowsWithInnerW(innerW int) []overlayRow {
 	switch m.overlay {
 	case overlayPicker:
-		innerW := minInt(80, maxInt(8, m.cols-2)) - 2
 		if m.pickerTagsOpen {
 			return m.pickerTagRows(innerW)
 		}
@@ -1197,7 +1136,7 @@ func (m *model) overlayRows() []overlayRow {
 		}
 		rows = append(rows, overlayRow{runs: m.pickerToolbarRuns(innerW)})
 		fixed := len(rows)
-		pickerRows := m.pickerRows()
+		pickerRows := m.pickerRowsFor(m.pickerTabNameReadonly())
 		start, end := pickerWindow(m.picker, len(pickerRows), maxInt(1, pickerMaxContentRows-fixed))
 		for index := start; index < end; index++ {
 			row := pickerRows[index]
@@ -1424,27 +1363,7 @@ func promptSuggestionItemName(item string) string {
 	return trimmed + "/"
 }
 
-func (m *model) promptSuggestionNodes(out *[]*sdk.Builder) {
-	if m.overlay != overlayPrompt || m.promptKind != "terminal.create" || len(m.promptSuggestions) == 0 && m.promptSuggestionEmpty == "" {
-		return
-	}
-	if m.promptSuggestionField < 0 || m.promptSuggestionField >= len(m.promptFields) {
-		return
-	}
-	labels := []string{"name*", "command", "server*", "workdir", "tags"}
-	field := m.promptSuggestionField
-	if field >= len(labels) {
-		return
-	}
-	// Keep the popup outside the form rows. This matches main: the modal keeps
-	// its fixed field layout while the completion popup floats beside the field.
-	rows := m.overlayRows()
-	width, minHeight := 64, 10
-	height := minInt(m.rows, maxInt(minHeight, len(rows)+4))
-	width, _, x, y := m.centerRect(width, height)
-	anchorX := x + 1 + sdk.DisplayWidth(labels[field]+": ")
-	anchorY := y + 3 + field
-
+func (m *model) promptSuggestionLines() []string {
 	lines := make([]string, 0, promptSuggestionVisibleRows+2)
 	if title := strings.TrimSpace(m.promptSuggestionTitle); title != "" {
 		lines = append(lines, "  "+title)
@@ -1468,30 +1387,23 @@ func (m *model) promptSuggestionNodes(out *[]*sdk.Builder) {
 			lines = append(lines, fmt.Sprintf("  %d-%d/%d", offset+1, end, len(m.promptSuggestions)))
 		}
 	}
+	return lines
+}
+
+func (m *model) promptSuggestionNodes(out *[]*sdk.Builder, sl SolvedLayout) {
+	if sl.Popup == nil {
+		return
+	}
+	lines := m.promptSuggestionLines()
 	if len(lines) == 0 {
 		return
 	}
-	popupW := 0
-	for _, line := range lines {
-		popupW = maxInt(popupW, sdk.DisplayWidth(line))
-	}
-	popupW = minInt(maxInt(1, popupW), maxInt(1, m.cols))
-	if anchorX+popupW > m.cols {
-		anchorX = maxInt(0, m.cols-popupW)
-	}
-	popupY := anchorY
-	bottom := m.rows
-	if m.footerVisible {
-		bottom--
-	}
-	if popupY+len(lines) > bottom {
-		popupY = maxInt(0, anchorY-len(lines)-1)
-	}
+	popup := *sl.Popup
 	for index, line := range lines {
-		if popupY+index < 0 || popupY+index >= m.rows {
+		if popup.y+index < 0 || popup.y+index >= m.rows {
 			continue
 		}
-		addRun(out, anchorX, popupY+index, strings.Repeat(" ", popupW), stContent, "", false, popupW)
+		addRun(out, popup.x, popup.y+index, strings.Repeat(" ", popup.w), stContent, "", false, popup.w)
 		style := stMuted
 		if index >= 0 && strings.HasPrefix(line, "▸ ") {
 			style = stAccent
@@ -1509,46 +1421,24 @@ func (m *model) promptSuggestionNodes(out *[]*sdk.Builder) {
 				}
 			}
 		}
-		addRun(out, anchorX, popupY+index, sdk.Truncate(line, popupW), style, node, node != "", popupW)
+		addRun(out, popup.x, popup.y+index, sdk.Truncate(line, popup.w), style, node, node != "", popup.w)
 	}
 }
 
-func (m *model) overlayNodes(out *[]*sdk.Builder) {
-	var title string
-	var width, minHeight int
-	switch m.overlay {
-	case overlayPicker:
-		title, width, minHeight = "Terminal Picker", 80, 10
-	case overlayPrompt:
-		title, width, minHeight = "Command", 56, 6
-		if m.promptKind == "terminal.create" {
-			title, width, minHeight = "Create Terminal", 64, 10
-		}
-	case overlayHelp:
-		title, width, minHeight = "Help", 62, 8
-	case overlayClipboard:
-		title, width, minHeight = "Clipboard", 60, 8
-	case overlayConnections:
-		title, width, minHeight = "Connections", 64, 8
-	case overlayWorkbenchTree:
-		title, width, minHeight = "Workbench", 56, 6
-	case overlayLog:
-		title, width, minHeight = "Messages", 64, 6
-	default:
+func (m *model) overlayNodes(out *[]*sdk.Builder, sl SolvedLayout) {
+	if sl.Overlay == nil {
 		return
 	}
-	rows := m.overlayRows()
-	height := minInt(m.rows, maxInt(minHeight, len(rows)+4))
-	if m.overlay == overlayPicker {
-		// main caps the terminal picker overlay at 24 rows.
-		height = minInt(height, 24)
-	}
-	width, height, x, y := m.centerRect(width, height)
+	title, _, _ := m.overlayFrameSpec()
+	ov := sl.Overlay
+	rows := ov.Rows
 	frame := stAccent
 	if m.overlay == overlayPicker {
 		frame = stPanelBorder
 	}
-	innerW := width - 2
+	x, y := ov.FrameRect.x, ov.FrameRect.y
+	width, height := ov.FrameRect.w, ov.FrameRect.h
+	innerW := ov.ContentRect.w
 	// Overlays have no background colour: the panel keeps the terminal default
 	// background. The blank fill still OCCUPIES its rect (plain spaces cover the
 	// pane's dot field), it just does not paint a surface.
@@ -1680,8 +1570,8 @@ func footerHintOnly(node string) bool {
 	return false
 }
 
-func (m *model) footerNodes(out *[]*sdk.Builder) {
-	y := m.rows - 1
+func (m *model) footerNodes(out *[]*sdk.Builder, sl SolvedLayout) {
+	y := sl.FooterRow
 	runs, right := m.footerRuns()
 	runs = trimRuns(runs, m.cols)
 	leftWidth := 0

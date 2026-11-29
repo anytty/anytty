@@ -147,10 +147,10 @@ func normalizeContentLayoutAlign(align string) string {
 	}
 }
 
-// leaf is one pane card in the recursive split tree.
+// leaf is one pane card in the recursive split tree. Its rect is solved by
+// Solve (the tree is pure geometry input).
 type leaf struct {
 	pane *pane
-	rect rect
 }
 
 // split is a recursive split node: orient "row" (a | b side by side) or
@@ -1082,13 +1082,14 @@ type model struct {
 
 	zoomPane string
 
-	dragging  string
-	dragLastX int
-	dragLastY int
-	requestID uint64
-	cursor    *cursorPos
-	keys      sdk.Keys
-	sentKeys  sdk.Keys
+	dragging   string
+	dragOffset int
+	dragLastX  int
+	dragLastY  int
+	requestID  uint64
+	cursor     *cursorPos
+	keys       sdk.Keys
+	sentKeys   sdk.Keys
 
 	// copyDrag* is the active copy-drag edge auto-scroll state (legacy
 	// mouseDrag.HistoryScrollDirection plus its 100ms timer): dir is -1 older /
@@ -3222,7 +3223,7 @@ type pickerTagOption struct {
 // pickerTagOptions derives the tag checkbox list for the selected endpoint,
 // keeping selected filters visible even when their count drops to zero.
 func (m *model) pickerTagOptions() []pickerTagOption {
-	endpoint := m.pickerTabName()
+	endpoint := m.pickerTabNameReadonly()
 	counts := map[string]int{}
 	for _, src := range m.terminals() {
 		if endpointOf(src) != endpoint {
@@ -3316,6 +3317,20 @@ func (m *model) handlePress(node string, x, y int) app.Cmd {
 	if strings.HasPrefix(node, "divider:") {
 		m.dragging = node
 		m.dragLastX, m.dragLastY = x, y
+		m.dragOffset = 0
+		if seq, ok := dividerNodeSeq(node); ok {
+			for _, d := range Solve(m).Dividers {
+				if d.Split == nil || d.Split.seq != seq {
+					continue
+				}
+				if d.Orient == "row" {
+					m.dragOffset = (x - 1) - d.Boundary.x
+				} else {
+					m.dragOffset = (y - 1) - d.Boundary.y
+				}
+				break
+			}
+		}
 		return nil
 	}
 	if strings.HasPrefix(node, "float:") && strings.HasSuffix(node, ":title") {
@@ -4051,9 +4066,8 @@ func (m *model) subtreeHasLeaf(node treeNode, target *leaf) bool {
 }
 
 // ancestorSplit returns the deepest Split containing the leaf on the wanted
-// axis, whether the leaf sits in its a child, and the split's rect.
+// axis, whether the leaf sits in its a child.
 func (m *model) ancestorSplit(t *tab, target *leaf, orient string) (treeNode, bool) {
-	m.splitEntries(t)
 	var best *split
 	var inA bool
 	var walk func(node treeNode, depth int)
@@ -4687,51 +4701,51 @@ func (m *model) dragMove(x, y int) {
 		m.dragResize(x, y)
 		return
 	}
-	f := m.floatingByID(m.dragging)
-	if f == nil {
+	for _, sf := range Solve(m).Floats {
+		f := sf.Floating
+		if f == nil || f.id != m.dragging {
+			continue
+		}
+		dx := x - m.dragLastX
+		dy := y - m.dragLastY
+		f.x = clampInt(sf.FrameRect.x+dx, 0, maxInt(0, m.cols-sf.FrameRect.w))
+		f.y = clampInt(sf.FrameRect.y+dy, 1, maxInt(1, m.rows-1-sf.FrameRect.h))
+		m.dragLastX, m.dragLastY = x, y
 		return
 	}
-	dx := x - m.dragLastX
-	dy := y - m.dragLastY
-	f.x = clampInt(f.x+dx, 0, maxInt(0, m.cols-f.w))
-	f.y = clampInt(f.y+dy, 1, maxInt(1, m.rows-1-f.h))
-	m.dragLastX, m.dragLastY = x, y
 }
 
 // dragResize writes the dragged boundary back into exactly one Split ratio.
-// Event x/y are 1-based SGR cells; the separator sits at 0-based
-// origin+first+2, so first = x - origin - 3.
+// Event x/y are 1-based SGR cells; the pointer cell is x-1/y-1. The grab
+// offset recorded on press keeps the divider under the same pointer cell
+// instead of snapping it to the event coordinate.
 func (m *model) dragResize(x, y int) {
-	t := m.activeTab()
-	parts := strings.Split(m.dragging, ":")
-	if len(parts) < 3 {
+	seq, ok := dividerNodeSeq(m.dragging)
+	if !ok {
 		return
 	}
-	seq, err := strconv.Atoi(parts[2])
-	if err != nil {
-		return
-	}
-	var target *split
-	for _, entry := range m.splitEntries(t) {
-		if entry.node.seq == seq {
-			target = entry.node
+	var divider SolvedDivider
+	found := false
+	for _, candidate := range Solve(m).Dividers {
+		if candidate.Split != nil && candidate.Split.seq == seq {
+			divider, found = candidate, true
 			break
 		}
 	}
-	if target == nil {
+	if !found || divider.Split == nil {
 		return
 	}
-	sp := target
+	sp := divider.Split
 	// The divider drag writes an absolute first-extent ratio; clear the
 	// additive bias so the ratio is authoritative.
 	sp.bias = 0
-	if sp.orient == "row" {
-		avail := maxInt(2, sp.rect.w)
-		first := clampInt(x-sp.rect.x, 1, avail-1)
+	if divider.Orient == "row" {
+		avail := maxInt(2, divider.Rect.w)
+		first := clampInt((x-1)-m.dragOffset-divider.Rect.x, 1, avail-1)
 		sp.ratio = float64(first) / float64(avail)
 	} else {
-		avail := maxInt(2, sp.rect.h)
-		first := clampInt(y-sp.rect.y, 1, avail-1)
+		avail := maxInt(2, divider.Rect.h)
+		first := clampInt((y-1)-m.dragOffset-divider.Rect.y, 1, avail-1)
 		sp.ratio = float64(first) / float64(avail)
 	}
 	m.markWorkbenchDirty()
@@ -4872,8 +4886,21 @@ func (m *model) pickerTabs() []pickerTab {
 
 func (m *model) pickerTabName() string {
 	tabs := m.pickerTabs()
+	if len(tabs) == 0 {
+		return ""
+	}
 	m.pickerTab = clampInt(m.pickerTab, 0, len(tabs)-1)
 	return tabs[m.pickerTab].name
+}
+
+// pickerTabNameReadonly is pickerTabName without its defensive clamp: the
+// overlay/row builders use it so Solve never mutates the model.
+func (m *model) pickerTabNameReadonly() string {
+	tabs := m.pickerTabs()
+	if len(tabs) == 0 {
+		return ""
+	}
+	return tabs[clampInt(m.pickerTab, 0, len(tabs)-1)].name
 }
 
 // pickerRow is one selectable terminal-picker row (a terminal of the selected
@@ -4884,7 +4911,12 @@ type pickerRow struct {
 }
 
 func (m *model) pickerRows() []pickerRow {
-	endpoint := m.pickerTabName()
+	return m.pickerRowsFor(m.pickerTabName())
+}
+
+// pickerRowsFor builds the picker rows for an explicit endpoint so the view
+// path can avoid pickerTabName's clamp side effect.
+func (m *model) pickerRowsFor(endpoint string) []pickerRow {
 	var rows []pickerRow
 	for _, src := range m.terminals() {
 		if endpointOf(src) != endpoint {

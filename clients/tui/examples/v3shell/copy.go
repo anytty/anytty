@@ -332,18 +332,18 @@ func (m *model) copyContentRect(p *pane) (rect, bool) {
 	if p == nil {
 		return rect{}, false
 	}
+	sl := Solve(m)
 	// Floating terminals are rendered above the normal pane cards. Search
 	// from the topmost floating window so a pane's visible content wins.
-	for i := len(m.floatings) - 1; i >= 0; i-- {
-		f := m.floatings[i]
-		if f.pane == p && !f.collapsed {
-			return rect{f.x + 1, f.y + 1, maxInt(0, f.w-2), maxInt(0, f.h-2)}, true
+	for i := len(sl.Floats) - 1; i >= 0; i-- {
+		f := sl.Floats[i]
+		if f.Floating.pane == p && !f.Floating.collapsed {
+			return f.ContentRect, true
 		}
 	}
-	_, entries := m.paneRects(m.activeTab())
-	for _, entry := range entries {
-		if entry.node == nil && entry.pane == p {
-			return rect{entry.r.x + 1, entry.r.y + 1, maxInt(0, entry.r.w-2), maxInt(0, entry.r.h-2)}, true
+	for _, leaf := range sl.Leaves {
+		if leaf.Pane == p {
+			return leaf.ContentRect, true
 		}
 	}
 	return rect{}, false
