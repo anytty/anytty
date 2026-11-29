@@ -2044,3 +2044,62 @@ func TestHostMouseClickReachesPTYWithOffsetCoordinates(t *testing.T) {
 		t.Fatalf("PTY bytes = %q, want SGR press at (4,21)", sink.data)
 	}
 }
+
+// TestHostPlacementsCarryNodeID pins the host half of node-based ownership:
+// every placement produced from a box carries that box id, so the compositor
+// can route it to the pos subtree that contains it instead of guessing from the
+// rect.
+func TestHostPlacementsCarryNodeID(t *testing.T) {
+	programIn := newMemPipe()
+	programOut := newMemPipe()
+	proc := &fakeProcess{stdin: programIn, stdout: programOut, stopped: make(chan struct{})}
+
+	var client *sdk.Client
+	handlers := sdk.Handlers{
+		Hello: func(*pb.Hello) {
+			_, _ = client.Emit("terminal.create", &pb.MethodParams{Endpoint: "local"}, func(resp *pb.Response) {
+				if !resp.GetOk() {
+					t.Errorf("create failed: %s", resp.GetError())
+					return
+				}
+				id := "terminal:" + resp.GetData().GetEndpoint() + ":" + resp.GetData().GetId()
+				tree := sdk.Row(
+					sdk.Terminal(id).ID("slot-1").Width(20).Height(6).Input("key", "paste").Focused(true),
+				)
+				if err := client.Commit(tree.Build(), sdk.Keys{Claim: []string{"ctrl-p"}}); err != nil {
+					t.Errorf("commit: %v", err)
+				}
+			})
+		},
+	}
+	client = sdk.New(programIn, programOut, handlers)
+	go func() { _ = client.Loop() }()
+
+	host := NewHost(Options{
+		Shell: []string{"fake-shell"},
+		In:    newMemPipe(),
+		Out:   &syncBuffer{},
+		NewProcess: func([]string) (process, error) {
+			return proc, nil
+		},
+		NewPTY: func(pty.Config) pty.PTY { return newFakePTY() },
+		Cols:   40,
+		Rows:   10,
+		Tick:   5 * time.Millisecond,
+	})
+	done := make(chan error, 1)
+	go func() { done <- host.Run() }()
+	defer func() {
+		host.quit()
+		select {
+		case <-done:
+		case <-time.After(3 * time.Second):
+			t.Fatal("host did not exit")
+		}
+	}()
+
+	waitFor(t, "placement carries its box id", func() bool {
+		placements := host.placements()
+		return len(placements) == 1 && placements[0].NodeID == "slot-1"
+	})
+}

@@ -57,14 +57,23 @@ type Line struct {
 	Style string
 }
 
+// OverlayGroup identifies one `pos` subtree of a solved frame. It is opaque to
+// callers and only compared by pointer: two nodes belong to the same overlay
+// subtree exactly when their groups are the same pointer. A nil group is the
+// regular flow frame.
+type OverlayGroup struct {
+	name string
+}
+
 // rectEntry is the solved absolute rect of one id-bearing node.
 type rectNode struct {
 	// id/rect describe one node's absolute rect; ref is set instead when this
 	// item is a whole referenced index (a reused cached subtree or a Pos
 	// overlay), so solve order is preserved exactly with one ordered list.
-	id   string
-	rect Rect
-	ref  *rectIndex
+	id    string
+	rect  Rect
+	group *OverlayGroup
+	ref   *rectIndex
 }
 
 type rectIndex struct {
@@ -95,6 +104,28 @@ func (x *rectIndex) rect(id string) (Rect, bool) {
 		}
 	}
 	return out, found
+}
+
+// groupOf returns the innermost Pos subtree group recorded for id, walking
+// the index in solve order. Like rect, a later duplicate id wins.
+func (x *rectIndex) groupOf(id string) *OverlayGroup {
+	var out *OverlayGroup
+	if x == nil {
+		return out
+	}
+	for i := range x.items {
+		it := &x.items[i]
+		if it.ref != nil {
+			if g := it.ref.groupOf(id); g != nil {
+				out = g
+			}
+			continue
+		}
+		if it.id == id {
+			out = it.group
+		}
+	}
+	return out
 }
 
 // iterate calls fn for every reachable entry until fn returns false, in solve
@@ -148,6 +179,10 @@ type Frame struct {
 
 	index *rectIndex
 	hits  []hit
+	// group is the Pos subtree this frame is the root of, or nil for the
+	// regular flow frame. Every frame of one solved tree is consistent: a node
+	// inside a Pos subtree returns that (innermost) group from OverlayOf.
+	group *OverlayGroup
 }
 
 type hit struct {
@@ -163,6 +198,22 @@ func (f Frame) Rect(id string) (Rect, bool) {
 		return Rect{}, false
 	}
 	return f.index.rect(id)
+}
+
+// Group returns the pos subtree this frame belongs to, or nil for the regular
+// flow frame.
+func (f Frame) Group() *OverlayGroup {
+	return f.group
+}
+
+// OverlayOf returns the innermost pos subtree containing id, or nil when id is
+// in the regular flow (or unknown). Callers compare the returned pointer with
+// Frame.Group to decide which overlay layer an item belongs to.
+func (f Frame) OverlayOf(id string) *OverlayGroup {
+	if f.index == nil {
+		return nil
+	}
+	return f.index.groupOf(id)
 }
 
 // RectCount returns the number of id-bearing nodes reachable in this frame's

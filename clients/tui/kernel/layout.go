@@ -34,6 +34,10 @@ type frameBuilder struct {
 	cached bool
 
 	index *rectIndex
+	// group is the Pos subtree this builder is solving, or nil for the regular
+	// flow builder. Every rect node and overlay frame it produces carries it;
+	// a nested Pos child gets its own (innermost) group.
+	group *OverlayGroup
 	// paints is the ordered draw stream of this frame: it is the single source
 	// of truth for output and its slice order is the z order.
 	paints []Paint
@@ -72,6 +76,7 @@ func (b *frameBuilder) frame() Frame {
 		HasCursor:     b.hasCursor,
 		CursorShape:   b.cursorShape,
 		hits:          b.hits,
+		group:         b.group,
 	}
 }
 
@@ -107,7 +112,7 @@ type flowPlan struct {
 func solve(n *Node, rect Rect, b *frameBuilder, depth int) {
 	rect = normalizeRect(rect)
 	if n.ID != "" {
-		b.index.items = append(b.index.items, rectNode{id: n.ID, rect: rect})
+		b.index.items = append(b.index.items, rectNode{id: n.ID, rect: rect, group: b.group})
 		b.index.count++
 		if !rect.Empty() {
 			b.hits = append(b.hits, hit{id: n.ID, rect: rect})
@@ -170,6 +175,10 @@ func solveOverlay(n *Node, pr Rect, cached bool) (Frame, frameBuilder) {
 	}
 	var ob frameBuilder
 	ob.cached = cached
+	// Every Pos subtree gets its own group: nodes inside it (including a
+	// nested Pos subtree, which gets a fresh inner group) are attributed to
+	// this overlay layer, never guessed from geometry.
+	ob.group = &OverlayGroup{name: n.ID}
 	ob.index = &rectIndex{}
 	solve(n, pr, &ob, 0)
 	f := ob.frame()
@@ -189,11 +198,11 @@ func solveChild(n *Node, rect Rect, b *frameBuilder, depth int) {
 		return
 	}
 	pr := normalizeRect(rect)
-	if s := n.Cached(); s != nil && s.Rect == pr {
+	if s := n.Cached(); s != nil && s.Rect == pr && s.Frame.group == b.group {
 		b.addFrame(s.Frame)
 		return
 	}
-	own := frameBuilder{cached: true, index: &rectIndex{}}
+	own := frameBuilder{cached: true, index: &rectIndex{}, group: b.group}
 	solve(n, pr, &own, 0)
 	f := own.frame()
 	n.SetCached(&Solved{Rect: pr, Frame: f})

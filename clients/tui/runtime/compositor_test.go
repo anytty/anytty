@@ -561,6 +561,90 @@ func TestComposeFillCoversEarlierSiblingText(t *testing.T) {
 	}
 }
 
+// TestComposeOverlayDoesNotStealPlacement pins node-based ownership: a
+// full-screen dialog `pos` overlay is declared after a regular-flow terminal
+// pane. The terminal placement's NodeID is in the regular flow, so it is drawn
+// below the dialog instead of being pulled into the dialog layer by the old
+// bounding-box guess (which made the dialog's second row show terminal text).
+func TestComposeOverlayDoesNotStealPlacement(t *testing.T) {
+	comp := NewCompositor(12, 4)
+	root := &kernel.Node{ID: "root", Flow: kernel.FlowStack, Children: []kernel.Node{
+		{ID: "term", Content: &kernel.Content{Self: "terminal:local:t"}},
+		{ID: "dialog", Pos: &kernel.Pos{}, Size: kernel.Size{Width: 12, Height: 4},
+			Content: &kernel.Content{
+				Lines: []string{"DIALOG0", "DIALOG1", "DIALOG2", "DIALOG3"},
+				Props: map[string]string{"chrome.fill": "dialog-bg", "chrome.fill.glyph": "space"},
+			}},
+	}}
+	program := kernel.Layout(root, 12, 4)
+	term := textPlacement(kernel.Rect{Width: 12, Height: 4}, "TERM0")
+	term.NodeID = "term"
+	term.Lines = []render.Line{
+		{X: 0, Y: 0, Text: "TERM0", Style: render.TokenDefault},
+		{X: 0, Y: 1, Text: "TERM1", Style: render.TokenDefault},
+	}
+
+	frame := comp.Compose(program, []Placement{term}, nil, nil)
+	for y, want := range []string{"DIALOG0", "DIALOG1", "DIALOG2", "DIALOG3"} {
+		if got := frame.CellAt(0, y).Text; got != string(want[0]) {
+			t.Fatalf("cell(0,%d) = %q, want %q: the dialog must cover the terminal", y, got, want[:1])
+		}
+	}
+	if got := frame.CellAt(0, 0).Text; got != "D" {
+		t.Fatalf("cell(0,0) = %q, want the dialog, the terminal placement must stay below it", got)
+	}
+}
+
+// TestPlacementRoutedByNodeID pins group routing over geometry: the placement
+// rect overflows the overlay bounds, but its NodeID belongs to the overlay, so
+// it is drawn in that overlay layer (above the overlay's own fill).
+func TestPlacementRoutedByNodeID(t *testing.T) {
+	comp := NewCompositor(10, 4)
+	root := &kernel.Node{ID: "root", Flow: kernel.FlowStack, Children: []kernel.Node{
+		{ID: "overlay", Pos: &kernel.Pos{X: 2, Y: 1}, Size: kernel.Size{Width: 4, Height: 2},
+			Content: &kernel.Content{Props: map[string]string{
+				"chrome.fill": "card-bg", "chrome.fill.glyph": "space",
+			}},
+			Children: []kernel.Node{{ID: "pane"}}},
+	}}
+	program := kernel.Layout(root, 10, 4)
+	placement := Placement{
+		Rect:   kernel.Rect{Width: 10, Height: 4},
+		NodeID: "pane",
+		Lines: []render.Line{
+			{X: 0, Y: 0, Text: "Q", Style: render.TokenDefault},
+			{X: 2, Y: 1, Text: "Z", Style: render.TokenDefault},
+		},
+	}
+	frame := comp.Compose(program, []Placement{placement}, nil, nil)
+	if got := frame.CellAt(2, 1).Text; got != "Z" {
+		t.Fatalf("cell(2,1) = %q, want Z drawn in the overlay layer above its fill", got)
+	}
+	if got := frame.CellAt(0, 0).Text; got != "Q" {
+		t.Fatalf("cell(0,0) = %q, want the overflowing placement cell still drawn", got)
+	}
+}
+
+// TestPlacementWithoutNodeIDKeepsLegacyGeometry keeps the compatibility path:
+// a placement with no NodeID is still assigned by the old bounding-box rule, so
+// hand-built frames and old callers render as before.
+func TestPlacementWithoutNodeIDKeepsLegacyGeometry(t *testing.T) {
+	comp := NewCompositor(6, 3)
+	root := &kernel.Node{ID: "root", Flow: kernel.FlowStack, Children: []kernel.Node{
+		{ID: "overlay", Pos: &kernel.Pos{}, Size: kernel.Size{Width: 6, Height: 3},
+			Content: &kernel.Content{Props: map[string]string{
+				"chrome.fill": "card-bg", "chrome.fill.glyph": "space",
+			}}},
+	}}
+	program := kernel.Layout(root, 6, 3)
+	// The rect lies inside the overlay; without a NodeID the legacy geometry
+	// still places it in the overlay layer, above the fill.
+	frame := comp.Compose(program, []Placement{textPlacement(kernel.Rect{Width: 6, Height: 3}, "LEG")}, nil, nil)
+	if got := frame.CellAt(0, 0).Text; got != "L" {
+		t.Fatalf("cell(0,0) = %q, want the legacy geometry placement above the overlay fill", got)
+	}
+}
+
 // TestComposeCoreOverlayKeepsPaintFill proves notice/core frames are drawn
 // through their ordered paints: the overlay's OpFill covers the program and its
 // own OpText lands on top.

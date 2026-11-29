@@ -15,6 +15,11 @@ import (
 // are clipped; the rect is opaque, so blank cells cover whatever is beneath.
 type Placement struct {
 	Rect kernel.Rect
+	// NodeID is the box id that produced this placement. The compositor routes
+	// it to the pos subtree that contains the box (program.OverlayOf(NodeID))
+	// instead of guessing ownership from the rect. Empty means the caller did
+	// not supply an id and the legacy geometry fallback applies.
+	NodeID string
 	// ContentRect is the terminal's drawable area after component chrome. It
 	// lets the framebuffer keep a scroll update inside one panel instead of
 	// treating the whole viewport as a single scroll region.
@@ -111,20 +116,32 @@ func (c *Compositor) ComposeInto(dst *render.Frame, program kernel.Frame, placem
 	}
 	frame := dst
 	blitKernelLayers(frame, &program)
-	var top []Placement
-	if len(program.OverlayFrames) > 0 {
-		top = make([]Placement, 0, len(placements))
-	}
+	// A placement whose NodeID belongs to a pos subtree is drawn inside that
+	// subtree (after its paints, before nested overlays), so an opaque overlay
+	// never steals a component that lives below it. Placements without a
+	// NodeID keep the legacy geometric grouping.
+	var byGroup map[*kernel.OverlayGroup][]Placement
+	var legacy []Placement
 	for _, placement := range placements {
-		if placementInOverlays(program.OverlayFrames, placement.Rect) {
-			top = append(top, placement)
+		if placement.NodeID == "" {
+			legacy = append(legacy, placement)
+			continue
+		}
+		if group := program.OverlayOf(placement.NodeID); group != nil {
+			if byGroup == nil {
+				byGroup = make(map[*kernel.OverlayGroup][]Placement)
+			}
+			byGroup[group] = append(byGroup[group], placement)
 			continue
 		}
 		c.blitPlacement(frame, placement)
 	}
-	groups, _ := assignOverlayPlacements(program.OverlayFrames, top)
+	groups, rest := assignOverlayPlacements(program.OverlayFrames, legacy)
+	for _, placement := range rest {
+		c.blitPlacement(frame, placement)
+	}
 	for i := range program.OverlayFrames {
-		c.blitOverlayFrame(frame, &program.OverlayFrames[i], groups[i])
+		c.blitOverlayFrame(frame, &program.OverlayFrames[i], byGroup, groups[i])
 	}
 	if notice != nil {
 		blitKernelFrame(frame, notice)
@@ -137,17 +154,6 @@ func (c *Compositor) ComposeInto(dst *render.Frame, program kernel.Frame, placem
 		frame.SetCursorShape(shape)
 	}
 	return frame
-}
-
-// placementInOverlays reports whether the rect lies inside any top-level
-// program overlay subtree.
-func placementInOverlays(overlays []kernel.Frame, rect kernel.Rect) bool {
-	for i := range overlays {
-		if rectWithin(overlayBounds(&overlays[i]), rect) {
-			return true
-		}
-	}
-	return false
 }
 
 // assignOverlayPlacements groups placements by the last (topmost, deepest)
@@ -193,24 +199,28 @@ func rectWithin(outer kernel.Rect, inner kernel.Rect) bool {
 		inner.Y+inner.Height <= outer.Y+outer.Height
 }
 
-// blitOverlayFrame draws one program `pos` subtree: its ordered paints, its
-// components and nested overlays.
+// blitOverlayFrame draws one program `pos` subtree: its ordered paints, the
+// placements whose NodeID belongs to this exact group, and nested overlays.
+// Legacy placements without a NodeID are still grouped geometrically.
 //
 // It does NOT clear the subtree bounds: a Paint only covers its own Clip, so
 // the subtree stays transparent outside the cells it declares. The bounds used
 // to be blanked as a whole, which painted a black block over the app beneath
 // when the union was larger than the visible panel.
-func (c *Compositor) blitOverlayFrame(frame *render.Frame, k *kernel.Frame, placements []Placement) {
+func (c *Compositor) blitOverlayFrame(frame *render.Frame, k *kernel.Frame, byGroup map[*kernel.OverlayGroup][]Placement, legacy []Placement) {
 	if k == nil {
 		return
 	}
 	blitKernelLayers(frame, k)
-	groups, remaining := assignOverlayPlacements(k.OverlayFrames, placements)
+	for _, placement := range byGroup[k.Group()] {
+		c.blitPlacement(frame, placement)
+	}
+	groups, remaining := assignOverlayPlacements(k.OverlayFrames, legacy)
 	for _, placement := range remaining {
 		c.blitPlacement(frame, placement)
 	}
 	for i := range k.OverlayFrames {
-		c.blitOverlayFrame(frame, &k.OverlayFrames[i], groups[i])
+		c.blitOverlayFrame(frame, &k.OverlayFrames[i], byGroup, groups[i])
 	}
 }
 

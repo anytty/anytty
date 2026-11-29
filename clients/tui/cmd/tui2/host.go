@@ -1402,6 +1402,9 @@ func (h *Host) placementResize(session *runtime.Session, sourceID string, term *
 		h.resizePTY(term, rect, inset)
 	}
 	placement := term.Placement(component, rect, box.GetFocused())
+	// The box id is the routing key: the compositor draws this placement in the
+	// pos subtree that contains the box, never by guessing from the rect.
+	placement.NodeID = box.GetId()
 	// The program may shift the terminal screen inside the content area
 	// (content.offset): the component draws the screen at that offset, so the
 	// PTY cursor must move with it. The PTY box itself stays full-bleed, so the
