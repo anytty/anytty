@@ -404,7 +404,7 @@ func (m *model) handleTabKey(key string) app.Cmd {
 			m.markWorkbenchDirty()
 		}
 	case "x":
-		m.closeTab(ws.active)
+		return m.closeTab(ws.active)
 	case "X":
 		// Legacy tab.kill.
 		return m.killTab(ws.active)
@@ -438,7 +438,7 @@ func (m *model) handleWorkspaceKey(key string) app.Cmd {
 		m.space = (m.space - 1 + len(m.spaces)) % len(m.spaces)
 		m.markWorkbenchDirty()
 	case "x":
-		m.deleteWorkspace(m.space)
+		return m.deleteWorkspace(m.space)
 	case "r":
 		m.openRename("workspace", m.ws().name, m.ws().name)
 	case "t", "f", "s":

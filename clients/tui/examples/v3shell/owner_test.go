@@ -100,15 +100,19 @@ func TestTakeOwnerIsManual(t *testing.T) {
 		t.Fatalf("follower pane = %q/%q node=%q, want follow/%q", text, style, node, stMuted)
 	}
 
-	// Clicking the follower badge dispatches take-owner and designates it.
+	// Clicking the follower badge dispatches take-owner; the designation is
+	// written only after the host accepts (onOp "owner"), never before.
 	runCmd(t, m, press(m, "pane:"+right.id+":take-owner"))
 	if right.pending != "owner" {
 		t.Fatalf("take-owner pending = %q, want owner", right.pending)
 	}
-	if got := m.sourceOwnerPane(src.GetId()); got != right {
-		t.Fatalf("owner after take-owner = %v, want right", got)
+	if got := m.sourceOwnerPane(src.GetId()); got != left {
+		t.Fatalf("take-owner must not designate before the response: owner = %v, want left", got)
 	}
-	right.pending = "" // the host accepted the attach
+	m.onOp(opMsg{op: "owner", ok: true, ref: right.id, source: src.GetId()})
+	if got := m.sourceOwnerPane(src.GetId()); got != right {
+		t.Fatalf("owner after accepted take-owner = %v, want right", got)
+	}
 
 	if text, style, _ := m.paneOwner(right); text != "owner" || style != stSuccess {
 		t.Fatalf("new owner = %q/%q, want owner/%q", text, style, stSuccess)

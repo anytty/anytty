@@ -169,6 +169,7 @@ func (m *model) bindPane(paneID, sourceID string) {
 	p.sourceID = sourceID
 	p.detachedSourceID = ""
 	p.pending = ""
+	p.offline = false
 	p.scroll = 0
 	// A freshly bound pane owns its source until the user designates another
 	// (the legacy single-pane default). This is why the demo and single-pane

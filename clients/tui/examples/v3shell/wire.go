@@ -163,6 +163,7 @@ func (m *model) onOp(v opMsg) app.Cmd {
 			if p := m.paneByID(v.ref); p != nil {
 				p.pending = ""
 			}
+			m.markSourceAttachFailed(v.source)
 			return nil
 		}
 		sourceID := v.source
@@ -173,6 +174,7 @@ func (m *model) onOp(v opMsg) app.Cmd {
 			}
 			sourceID = "terminal:" + endpoint + ":" + v.id
 		}
+		m.markSourceAttached(sourceID)
 		m.bindPane(v.ref, sourceID)
 		if v.source != "" {
 			m.notice("bound " + shortSourceID(sourceID))
@@ -199,6 +201,7 @@ func (m *model) onOp(v opMsg) app.Cmd {
 			m.forgetOwner(p)
 			p.detachedSourceID = p.sourceID
 			p.sourceID = ""
+			p.offline = false
 			p.lines = nil
 			m.notice("detached; terminal kept alive")
 		}
@@ -210,6 +213,7 @@ func (m *model) onOp(v opMsg) app.Cmd {
 				p.sourceID = p.detachedSourceID
 			}
 			p.detachedSourceID = ""
+			p.offline = false
 			m.notice("reconnected")
 			// A reconnected pane owns its source again until another pane is
 			// designated (legacy first-bind default).
@@ -218,11 +222,28 @@ func (m *model) onOp(v opMsg) app.Cmd {
 			}
 		}
 	case "owner":
-		if p := m.paneByID(v.ref); p != nil {
+		p := m.paneByID(v.ref)
+		if p != nil {
 			p.pending = ""
 		}
 		if !v.ok {
+			// The designation was NOT written before the request, so a failure
+			// leaves the previous owner in place.
 			m.notice("owner conflict: " + v.err)
+			return nil
+		}
+		if p != nil {
+			sourceID := v.source
+			if sourceID == "" {
+				sourceID = p.sourceID
+			}
+			if sourceID != "" && p.sourceID == sourceID {
+				if m.ownerPaneBySource == nil {
+					m.ownerPaneBySource = map[string]string{}
+				}
+				m.ownerPaneBySource[sourceID] = p.id
+				m.markSourceAttached(sourceID)
+			}
 		}
 	case "kill":
 		if !v.ok {
@@ -231,7 +252,9 @@ func (m *model) onOp(v opMsg) app.Cmd {
 	case "remove":
 		if !v.ok {
 			m.notice("remove failed: " + v.err)
+			return nil
 		}
+		return m.unbindSource(v.source)
 	case "scroll":
 		if !v.ok {
 			m.notice("scroll failed: " + v.err)

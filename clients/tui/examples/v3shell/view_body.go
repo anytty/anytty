@@ -52,34 +52,31 @@ func (m *model) paneTitle(p *pane) string {
 // exactly one owning pane; additional panes bound to the same source are
 // followers that mirror that extent (legacy resize-ownership model). Ownership
 // is a manual designation (ownerPaneBySource, the legacy panel.take_owner), so
-// focus never decides it: this returns the recorded owner if it still exists in
-// the active tab and still binds the source, otherwise the first such pane
-// (recording it so the designation sticks), else nil.
+// focus never decides it. The lookup covers every workspace tab AND every
+// floating window, and it is a pure read: rendering must never create, move or
+// delete a designation. A recorded owner that no longer binds the source falls
+// back to the first pane (in tab order, then floatings) still bound to it.
 func (m *model) sourceOwnerPane(sourceID string) *pane {
 	if sourceID == "" {
 		return nil
 	}
-	t := m.activeTab()
-	if t == nil || len(t.panes) == 0 {
-		return nil
-	}
 	if id := m.ownerPaneBySource[sourceID]; id != "" {
-		for _, p := range t.panes {
-			if p.id == id && p.sourceID == sourceID {
-				return p
+		if p := m.paneByID(id); p != nil && p.sourceID == sourceID {
+			return p
+		}
+	}
+	for _, ws := range m.spaces {
+		for _, t := range ws.tabs {
+			for _, p := range t.panes {
+				if p.sourceID == sourceID {
+					return p
+				}
 			}
 		}
-		// The recorded owner is gone or was unbound: fall through to the
-		// decl-order fallback below.
-		delete(m.ownerPaneBySource, sourceID)
 	}
-	for _, p := range t.panes {
-		if p.sourceID == sourceID {
-			if m.ownerPaneBySource == nil {
-				m.ownerPaneBySource = map[string]string{}
-			}
-			m.ownerPaneBySource[sourceID] = p.id
-			return p
+	for _, f := range m.floatings {
+		if f.pane.sourceID == sourceID {
+			return f.pane
 		}
 	}
 	return nil
@@ -948,19 +945,31 @@ func (m *model) subPaneNodes(out *[]*sdk.Builder, p *pane, r rect, active, dimme
 			m.copyWindowNodes(out, p, r, st, dimmed)
 			return
 		}
-		// Only the focused empty panel carries the CTA selection highlight;
-		// background panels render the default (first) entry, like main.
-		m.emptyPaneNodes(out, p, r, p == m.focusContentPane(), dimmed)
-		return
+		if p.sourceID == "" {
+			if len(p.lines) == 0 {
+				// Only the focused empty panel carries the CTA selection
+				// highlight; background panels render the default (first) entry,
+				// like main.
+				m.emptyPaneNodes(out, p, r, p == m.focusContentPane(), dimmed)
+				return
+			}
+			// A local pane with program-drawn lines (demo/paste) scrolls its
+			// line window instead of showing the attach/create CTA.
+		}
+		// Offline bound pane: keep the pane (and its binding) visible instead of
+		// replacing it with the attach/create CTA.
 	}
 	lines := p.lines
 	if len(lines) == 0 {
 		lines = []string{""}
 	}
+	// scroll is the local (source-less/offline) pane's window start; wheel up
+	// scrolls older content into view. Live terminal panes ignore it.
+	start := clampInt(p.scroll, 0, maxInt(0, len(lines)-1))
 	for index := 0; index < r.h; index++ {
 		text := ""
-		if index < len(lines) {
-			text = lines[index]
+		if start+index < len(lines) {
+			text = lines[start+index]
 		}
 		style := stContent
 		if dimmed {
@@ -1035,7 +1044,7 @@ func (m *model) emptyPaneNodes(out *[]*sdk.Builder, p *pane, r rect, active, dim
 	}
 	selected := 0
 	if active {
-		selected = clampInt(m.emptyPaneSel, 0, len(actions)-1)
+		selected = clampInt(p.emptySel, 0, len(actions)-1)
 	}
 	for index, action := range actions {
 		text := "[ " + action.label + " ]"

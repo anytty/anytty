@@ -36,15 +36,19 @@ func (m *model) focusedEmptyPane() *pane {
 }
 
 func (m *model) moveEmptyPaneSelection(delta int) {
+	p := m.focusedEmptyPane()
+	if p == nil {
+		return
+	}
 	count := len(emptyPaneActions)
-	m.emptyPaneSel = (m.emptyPaneSel + delta + count) % count
+	p.emptySel = (p.emptySel + delta + count) % count
 }
 
 func (m *model) runEmptyPaneSelection(p *pane) app.Cmd {
 	if p == nil {
 		return nil
 	}
-	index := clampInt(m.emptyPaneSel, 0, len(emptyPaneActions)-1)
+	index := clampInt(p.emptySel, 0, len(emptyPaneActions)-1)
 	return m.activateEmptyPaneAction(p, emptyPaneActions[index].action)
 }
 

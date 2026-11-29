@@ -134,16 +134,37 @@ func (m *model) floatingNodes(out *[]*sdk.Builder, sf SolvedFloat) {
 	// for the same reason. No coloured surface is painted.
 	addFillBox(out, sf.ContentRect)
 	src := m.paneSource(f.pane)
+	st := m.copyFor(f.pane)
 	if src != nil && !m.demo && m.host {
 		props := map[string]string{"chrome.inset": "0"}
 		if dimmed {
 			props["chrome.dim"] = "1"
 		}
+		if st != nil {
+			// A copy session in a floating window uses the same host-painted
+			// copy props/cursor branch as a tab pane: the frozen window, cursor,
+			// selection and search matches are program state, not the live PTY.
+			st.cols = innerW
+			st.viewRows = innerH
+			m.clampCopyCursorToViewport(st)
+			for key, value := range m.copyProps(st) {
+				props[key] = value
+			}
+		}
 		box := sdk.Terminal(f.pane.sourceID).ID(f.pane.id).Pos(sf.ContentRect.x, sf.ContentRect.y).Width(innerW).Height(innerH).
 			Props(props).
 			Input("key", "paste", "wheel").
 			Focused(focused)
+		if st != nil {
+			box.Cursor(st.cursorRow, st.cursorCol, "block")
+		}
 		*out = append(*out, box)
+		return
+	}
+	if st != nil {
+		// Program-drawn fallback (demo/offline rasterizer): paint the frozen
+		// copy window instead of the live pane lines.
+		m.copyWindowNodes(out, f.pane, sf.ContentRect, st, dimmed)
 		return
 	}
 	lines := f.pane.lines

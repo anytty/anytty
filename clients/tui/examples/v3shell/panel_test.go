@@ -70,17 +70,17 @@ func TestEmptyPanelKeyboardSelection(t *testing.T) {
 	if p.sourceID != "" {
 		t.Fatalf("split must leave an empty panel: %+v", p)
 	}
-	if m.emptyPaneSel != 0 {
-		t.Fatalf("default CTA selection = %d, want 0 (Attach)", m.emptyPaneSel)
+	if p.emptySel != 0 {
+		t.Fatalf("default CTA selection = %d, want 0 (Attach)", p.emptySel)
 	}
 	runCmd(t, m, key(m, "down"))
-	if m.emptyPaneSel != 1 {
-		t.Fatalf("down selection = %d, want 1 (Create)", m.emptyPaneSel)
+	if p.emptySel != 1 {
+		t.Fatalf("down selection = %d, want 1 (Create)", p.emptySel)
 	}
 	runCmd(t, m, key(m, "down"))
 	runCmd(t, m, key(m, "up"))
-	if m.emptyPaneSel != 1 {
-		t.Fatalf("up selection = %d, want 1", m.emptyPaneSel)
+	if p.emptySel != 1 {
+		t.Fatalf("up selection = %d, want 1", p.emptySel)
 	}
 	// Enter on Create opens the picker at the create row.
 	runCmd(t, m, key(m, "enter"))
@@ -97,9 +97,10 @@ func TestEmptyPanelKeyboardSelection(t *testing.T) {
 func TestEmptyPanelSelectionWrapsAndDoesNotLeak(t *testing.T) {
 	m, _ := boundModel(t)
 	runCmd(t, m, m.splitPane("row"))
+	p := m.focusPane()
 	runCmd(t, m, key(m, "up"))
-	if m.emptyPaneSel != len(emptyPaneActions)-1 {
-		t.Fatalf("up must wrap to the last CTA, got %d", m.emptyPaneSel)
+	if p.emptySel != len(emptyPaneActions)-1 {
+		t.Fatalf("up must wrap to the last CTA, got %d", p.emptySel)
 	}
 	focus := m.focusPane()
 	runCmd(t, m, key(m, "down"))

@@ -1085,6 +1085,23 @@ func TestWheelScrollsLocalPaneAndTerminal(t *testing.T) {
 	if pane.scroll == 0 {
 		t.Fatalf("local pane wheel must move the line window")
 	}
+	// The local scroll must be visible, not just a field: the rendered first
+	// content cell is the shifted window start.
+	sl := Solve(local)
+	var content rect
+	for _, leaf := range sl.Leaves {
+		if leaf.Pane == pane {
+			content = leaf.ContentRect
+		}
+	}
+	if content.w == 0 {
+		t.Fatal("local pane content rect not solved")
+	}
+	screen, _ := local.rasterize(local.View())
+	want := pane.lines[clampInt(pane.scroll, 0, len(pane.lines)-1)]
+	if got := cellAt(screen[content.y], content.x); got != want {
+		t.Fatalf("local pane rendered first cell = %q, want %q after wheel scroll", got, want)
+	}
 
 	m, fake := boundModel(t)
 	fake.answer = func(method string, params *pb.MethodParams) *pb.Response {

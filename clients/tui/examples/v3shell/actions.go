@@ -105,6 +105,35 @@ func (m *model) replaceLeaf(t *tab, target *leaf, replacement treeNode) bool {
 	return walk(t.root)
 }
 
+// dropPaneState clears every per-pane runtime record a closing/removed pane
+// owns: the manual resize designation, the copy session and a zoom holding that
+// pane. It does not touch the host; dropPaneCmd adds the scrollEnd.
+func (m *model) dropPaneState(p *pane) {
+	if p == nil {
+		return
+	}
+	m.forgetOwner(p)
+	delete(m.copyPanes, p.id)
+	if m.zoomPane == p.id {
+		m.zoomPane = ""
+	}
+}
+
+// dropPane releases one pane that is leaving the workbench and tells the host
+// to end a frozen scrollback view for it.
+func (m *model) dropPane(p *pane) app.Cmd {
+	if p == nil {
+		return nil
+	}
+	m.dropPaneState(p)
+	if src := m.paneSource(p); src != nil && src.GetTerminalId() != "" {
+		return m.emit("terminal.scrollEnd", &pb.MethodParams{
+			Endpoint: endpointOf(src), Id: src.GetTerminalId(), View: p.id,
+		}, opMsg{op: "scrollEnd"})
+	}
+	return nil
+}
+
 func (m *model) closePane(t *tab, p *pane) {
 	if t == nil || p == nil {
 		return
@@ -115,7 +144,7 @@ func (m *model) closePane(t *tab, p *pane) {
 	}
 	// Closing the source's owner drops the designation so another pane on that
 	// source can take over (legacy owner release on view close).
-	m.forgetOwner(p)
+	m.dropPaneState(p)
 	index := 0
 	for i, candidate := range t.panes {
 		if candidate == p {
@@ -144,7 +173,6 @@ func (m *model) closePane(t *tab, p *pane) {
 		sp.a, sp.b = a, b
 		return sp
 	}
-	delete(m.copyPanes, p.id)
 	t.root = remove(t.root)
 	if t.root == nil {
 		t.root = &leaf{pane: m.newPane("empty", nil)}
@@ -157,9 +185,6 @@ func (m *model) closePane(t *tab, p *pane) {
 		index = 0
 	}
 	t.focus = index
-	if m.zoomPane == p.id {
-		m.zoomPane = ""
-	}
 	m.markWorkbenchDirty()
 }
 
@@ -195,7 +220,7 @@ func (m *model) removeSource(src *pb.Source) app.Cmd {
 	}
 	return m.emit("terminal.remove", &pb.MethodParams{
 		Endpoint: endpointOf(src), Id: src.GetTerminalId(),
-	}, opMsg{op: "remove"})
+	}, opMsg{op: "remove", source: src.GetId()})
 }
 
 func (m *model) restartPane(p *pane) app.Cmd {
@@ -215,19 +240,17 @@ func (m *model) takeOwner(p *pane) app.Cmd {
 		return nil
 	}
 	if src := m.paneSource(p); src != nil && src.GetTerminalId() != "" {
-		// Manual ownership (legacy panel.take_owner): record this pane as the
-		// source's resize owner. On success the pane stays owner even though
-		// focus may sit on a follower; focus never changes ownership.
+		// Manual ownership (legacy panel.take_owner): ask the host first and only
+		// record this pane as the source's resize owner when the response is
+		// accepted (onOp "owner"). A failed or timed-out request leaves the
+		// current designation untouched. On success the pane stays owner even
+		// though focus may sit on a follower; focus never changes ownership.
 		p.pending = "owner"
-		if m.ownerPaneBySource == nil {
-			m.ownerPaneBySource = map[string]string{}
-		}
-		m.ownerPaneBySource[p.sourceID] = p.id
 		fit := true
 		expected := src.GetOwnerEpoch()
 		return m.emit("terminal.attach", &pb.MethodParams{
 			Endpoint: endpointOf(src), Id: src.GetTerminalId(), Fit: &fit, ExpectedOwnerEpoch: &expected,
-		}, opMsg{op: "owner", ref: p.id})
+		}, opMsg{op: "owner", ref: p.id, source: p.sourceID})
 	}
 	m.notice("resize owner: host arbitrates")
 	return nil
@@ -473,17 +496,27 @@ func (m *model) newTab() {
 	}
 }
 
-func (m *model) closeTab(index int) {
+// dropTab closes one tab and releases every pane's runtime records (owner,
+// copy session, zoom) and host scrollback view before removing it.
+func (m *model) dropTab(index int) app.Cmd {
 	ws := m.ws()
 	if index < 0 || index >= len(ws.tabs) || len(ws.tabs) == 1 {
-		return
+		return nil
+	}
+	var cmds []app.Cmd
+	for _, p := range ws.tabs[index].panes {
+		cmds = append(cmds, m.dropPane(p))
 	}
 	ws.tabs = append(ws.tabs[:index], ws.tabs[index+1:]...)
 	if ws.active >= len(ws.tabs) {
 		ws.active = len(ws.tabs) - 1
 	}
+	m.clampActiveFloat()
 	m.markWorkbenchDirty()
+	return chain(cmds...)
 }
+
+func (m *model) closeTab(index int) app.Cmd { return m.dropTab(index) }
 
 func (m *model) killTab(index int) app.Cmd {
 	ws := m.ws()
@@ -494,7 +527,7 @@ func (m *model) killTab(index int) app.Cmd {
 	for _, p := range ws.tabs[index].panes {
 		cmds = append(cmds, m.killPane(p))
 	}
-	m.closeTab(index)
+	cmds = append(cmds, m.dropTab(index))
 	return chain(cmds...)
 }
 
@@ -507,15 +540,34 @@ func (m *model) createWorkspace() {
 	m.markWorkbenchDirty()
 }
 
-func (m *model) deleteWorkspace(index int) {
+func (m *model) deleteWorkspace(index int) app.Cmd {
 	if index < 0 || index >= len(m.spaces) || len(m.spaces) == 1 {
-		return
+		return nil
+	}
+	var cmds []app.Cmd
+	for _, t := range m.spaces[index].tabs {
+		for _, p := range t.panes {
+			cmds = append(cmds, m.dropPane(p))
+		}
 	}
 	m.spaces = append(m.spaces[:index], m.spaces[index+1:]...)
 	if m.space >= len(m.spaces) {
 		m.space = len(m.spaces) - 1
 	}
+	m.clampActiveFloat()
 	m.markWorkbenchDirty()
+	return chain(cmds...)
+}
+
+// clampActiveFloat clears activeFloat when the window it names no longer
+// exists, so a closed tab/workspace never leaves a dangling activation target.
+func (m *model) clampActiveFloat() {
+	if m.activeFloat == "" {
+		return
+	}
+	if m.floatingByID(m.activeFloat) == nil {
+		m.activeFloat = ""
+	}
 }
 
 func (m *model) focusContentPane() *pane {

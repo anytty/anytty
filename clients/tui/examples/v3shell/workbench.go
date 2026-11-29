@@ -3,6 +3,7 @@ package main
 import (
 	"encoding/json"
 	"strings"
+	"time"
 
 	"github.com/anytty/anytty/clients/tui/sdk/app"
 	apipb "github.com/anytty/anytty/proto/access/apipb"
@@ -154,6 +155,12 @@ const (
 	v3shellAppID    = "v3shell"
 	workbenchKey    = "workbench"
 	workbenchDocVer = 1
+
+	// workbenchSaveDebounce is the trailing quiet period after the last
+	// structural edit; workbenchSaveMaxWait bounds how long continuous edits
+	// may defer the save.
+	workbenchSaveDebounce = 250 * time.Millisecond
+	workbenchSaveMaxWait  = 2 * time.Second
 )
 
 // workbenchDoc is the persisted workbench: workspaces/tabs/panes, the recursive
@@ -444,9 +451,9 @@ func (m *model) loadWorkbenchCmd() app.Cmd {
 	return m.storageGetCmd()
 }
 
-// saveWorkbenchCmd persists the workbench, coalescing bursts: while a save is
-// in flight the flag stays dirty and the next structural edit retries (herdr's
-// layout save gate). It is scheduled by Update's tail.
+// saveWorkbenchCmd persists the workbench immediately (the flush path used by
+// drag release and by the debounce tick). The regular coalescing path is
+// scheduleWorkbenchSave; this function performs the actual storage.put.
 func (m *model) saveWorkbenchCmd() app.Cmd {
 	if m.client == nil || !m.workbenchReady || m.savePending || !m.workbenchDirty {
 		return nil
@@ -457,16 +464,117 @@ func (m *model) saveWorkbenchCmd() app.Cmd {
 	}
 	m.workbenchDirty = false
 	m.savePending = true
+	m.saveTickArmed = false
+	m.workbenchDirtyAt = time.Time{}
+	m.workbenchLastDirty = time.Time{}
 	return m.storageSetCmd(value)
 }
 
-// markWorkbenchDirty flags a structural change for the next save. The save is
-// scheduled by Update's tail; a flag keeps a burst of edits to one write.
+// scheduleWorkbenchSave arms one trailing save tick for a dirty workbench. It
+// is called by Update's tail after every message; the armed flag keeps a burst
+// of edits to a single timer, and the tick itself re-arms while edits keep
+// arriving (bounded by workbenchSaveMaxWait). Drags deliberately defer saving.
+func (m *model) scheduleWorkbenchSave() app.Cmd {
+	if m.demo || m.client == nil || !m.workbenchReady || m.savePending || !m.workbenchDirty {
+		return nil
+	}
+	if m.saveTickArmed || m.dragging != "" {
+		return nil
+	}
+	now := time.Now()
+	if m.workbenchDirtyAt.IsZero() {
+		m.workbenchDirtyAt = now
+	}
+	if m.workbenchLastDirty.Before(m.workbenchDirtyAt) {
+		m.workbenchLastDirty = now
+	}
+	m.saveTickArmed = true
+	return app.Tick(m.workbenchSaveDelay(now))
+}
+
+// workbenchSaveDelay is the next trailing delay, capped by the maximum wait
+// measured from the start of the dirty burst.
+func (m *model) workbenchSaveDelay(now time.Time) time.Duration {
+	delay := workbenchSaveDebounce - now.Sub(m.workbenchLastDirty)
+	if delay < 0 {
+		delay = 0
+	}
+	if max := workbenchSaveMaxWait - now.Sub(m.workbenchDirtyAt); max < delay {
+		if max < 0 {
+			max = 0
+		}
+		delay = max
+	}
+	return delay
+}
+
+// applyWorkbenchSaveTick handles the armed trailing timer: a drag keeps
+// deferring it, a fresh edit re-arms it for the remaining quiet period, and
+// otherwise the workbench is written once.
+func (m *model) applyWorkbenchSaveTick() app.Cmd {
+	if !m.saveTickArmed {
+		return nil
+	}
+	m.saveTickArmed = false
+	if m.demo || m.client == nil || !m.workbenchReady || m.savePending || !m.workbenchDirty {
+		return nil
+	}
+	if m.dragging != "" {
+		// The release handler flushes; keep the arm alive so a drag that never
+		// produces a release still saves after the max wait via this loop.
+		m.saveTickArmed = true
+		return app.Tick(workbenchSaveDebounce)
+	}
+	now := time.Now()
+	if now.Sub(m.workbenchLastDirty) < workbenchSaveDebounce && now.Sub(m.workbenchDirtyAt) < workbenchSaveMaxWait {
+		m.saveTickArmed = true
+		return app.Tick(m.workbenchSaveDelay(now))
+	}
+	return m.saveWorkbenchCmd()
+}
+
+// flushWorkbenchCmd writes a dirty workbench now (drag release). A save already
+// in flight keeps the dirty flag; onWorkbenchSet schedules the retry.
+func (m *model) flushWorkbenchCmd() app.Cmd {
+	if m.demo || m.client == nil || !m.workbenchReady || m.savePending || !m.workbenchDirty {
+		return nil
+	}
+	return m.saveWorkbenchCmd()
+}
+
+// flushWorkbenchSync writes a dirty workbench synchronously before quitting.
+// The response is intentionally ignored: the process is exiting, so the only
+// requirement is that the storage.put request reached the host first.
+func (m *model) flushWorkbenchSync() {
+	if m.demo || m.client == nil || !m.workbenchReady || !m.workbenchDirty {
+		return
+	}
+	value, err := json.Marshal(m.workbenchDoc())
+	if err != nil {
+		return
+	}
+	m.workbenchDirty = false
+	m.saveTickArmed = false
+	m.workbenchDirtyAt = time.Time{}
+	m.workbenchLastDirty = time.Time{}
+	if cmd := m.storageSetCmd(value); cmd != nil {
+		app.RunCmd(cmd)
+	}
+}
+
+// markWorkbenchDirty flags a structural change for the next save. The trailing
+// timer is armed by Update's tail; the timestamps measure the quiet period and
+// the maximum wait of the current dirty burst.
 func (m *model) markWorkbenchDirty() {
 	if m.demo || m.client == nil {
 		return
 	}
+	now := time.Now()
+	if !m.workbenchDirty || m.workbenchDirtyAt.IsZero() {
+		m.workbenchDirtyAt = now
+	}
 	m.workbenchDirty = true
+	m.workbenchLastDirty = now
 }
 
 // onWorkbenchGet applies a saved workbench. A host rejection that means "not
@@ -510,7 +618,10 @@ func (m *model) onWorkbenchGet(v opMsg) app.Cmd {
 	if m.applyWorkbenchDoc(doc) {
 		m.notice("workbench restored")
 	}
-	return m.markWorkbenchReady()
+	// Sources may have arrived before the restored layout, so the panes now
+	// bound to a source have never asked for an attach. Reconcile after applying
+	// the document; the reverse order is covered by onSources' own reconcile.
+	return chain(m.markWorkbenchReady(), m.reconcileSources())
 }
 
 // onWorkbenchSet clears the in-flight flag and retries when a newer change
@@ -535,17 +646,17 @@ func (m *model) onWorkbenchSet(v opMsg) app.Cmd {
 		}
 	}
 	if m.workbenchDirty {
-		return m.saveWorkbenchCmd()
+		return m.scheduleWorkbenchSave()
 	}
 	return nil
 }
 
-// markWorkbenchReady opens the save gate and flushes a change made while the
+// markWorkbenchReady opens the save gate and schedules a change made while the
 // initial load was still in flight.
 func (m *model) markWorkbenchReady() app.Cmd {
 	m.workbenchReady = true
 	if m.workbenchDirty {
-		return m.saveWorkbenchCmd()
+		return m.scheduleWorkbenchSave()
 	}
 	return nil
 }

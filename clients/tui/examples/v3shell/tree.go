@@ -12,6 +12,13 @@ type pane struct {
 	scroll           int
 	locked           bool
 	pending          string
+	// offline marks a pane whose bound source is missing from the latest
+	// sources snapshot. It is runtime-only (never persisted) and the binding is
+	// kept so a returning source rebinds without losing the workbench entry.
+	offline bool
+	// emptySel is this pane's highlighted empty-panel CTA. It lives on the pane
+	// so selecting Close in one empty panel never leaks into another.
+	emptySel int
 	// layout is this pane's view-local content layout: where the source's
 	// authoritative extent is positioned inside the pane content rect. It is
 	// the v3shell port of state.TerminalViewLayout (mode/align/pan). It is never

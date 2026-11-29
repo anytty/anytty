@@ -3,11 +3,28 @@ package main
 import (
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/anytty/anytty/clients/tui/sdk"
 	"github.com/anytty/anytty/clients/tui/sdk/app"
 	pb "github.com/anytty/anytty/proto/ui/protobuf"
 )
+
+// sourceAttachStatus is the per-source automatic follower attach state.
+const (
+	sourceAttachIdle      = "idle"
+	sourceAttachRequested = "requested"
+	sourceAttachAttached  = "attached"
+	sourceAttachFailed    = "failed"
+
+	maxAttachAttempts = 3
+)
+
+// sourceAttachState is the reconcile state of one source's automatic attach.
+type sourceAttachState struct {
+	status   string
+	attempts int
+}
 
 // workspace groups tabs and remembers the active one.
 type workspace struct {
@@ -77,11 +94,13 @@ type model struct {
 
 	viewID string
 	epoch  uint64
-	// reattached marks sources whose restored pane already asked for one
-	// automatic re-attach; see onSources.
-	reattached map[string]bool
-	cols       int
-	rows       int
+	// attachStates tracks the automatic follower attach per source (idle,
+	// requested, attached, failed) instead of a permanent one-shot set. A
+	// failed attach may be retried by a later reconcileSources pass, bounded by
+	// maxAttachAttempts; a removed source drops its state.
+	attachStates map[string]*sourceAttachState
+	cols         int
+	rows         int
 
 	headerVisible bool
 	footerVisible bool
@@ -105,9 +124,8 @@ type model struct {
 	pickerTags      []string // selected public tag labels
 	pickerTagSel    int
 	pickerTagQuery  string
-	// emptyPaneSel is the highlighted CTA of the focused empty panel (main's
-	// EmptyPaneCTA.SelectedIndex). Up/Down move it and Enter runs it.
-	emptyPaneSel                   int
+	// empty CTA selection lives on the pane (pane.emptySel), not the model, so
+	// selecting Close in one empty panel never carries over to another.
 	prompt                         string
 	promptCursor                   int
 	promptSel                      int
@@ -149,11 +167,15 @@ type model struct {
 	treeSel int
 
 	// workbench persistence via access.call storage (README §4). workbenchDirty
-	// is set by every structural mutation and coalesced into one save by
-	// workbenchReady/savePending, exactly herdr's layout save gate.
-	workbenchDirty bool
-	workbenchReady bool
-	savePending    bool
+	// is set by every structural mutation; scheduleWorkbenchSave coalesces a
+	// burst into one trailing save (250ms, max 2s wait) driven by app.Tick.
+	// Drags defer the save; release and quit flush it.
+	workbenchDirty     bool
+	workbenchReady     bool
+	savePending        bool
+	saveTickArmed      bool
+	workbenchDirtyAt   time.Time
+	workbenchLastDirty time.Time
 
 	floatings   []*floating
 	activeFloat string
@@ -232,6 +254,7 @@ func newModel(client emitter, demo bool) *model {
 	}
 	m.copyPanes = map[string]*copyState{}
 	m.ownerPaneBySource = map[string]string{}
+	m.attachStates = map[string]*sourceAttachState{}
 	m.createDefaults = map[string]createDefaults{}
 	m.createDrafts = map[string]createDraft{}
 	m.spaces = []*workspace{{name: "main"}}
@@ -412,6 +435,8 @@ func (m *model) Reset(epoch uint64) {
 	m.dragging = ""
 	m.clearCopyDragScroll()
 	m.copyPanes = map[string]*copyState{}
+	m.attachStates = map[string]*sourceAttachState{}
+	m.saveTickArmed = false
 	m.pendingClear()
 }
 
@@ -444,7 +469,7 @@ func (m *model) Update(msg app.Msg) app.Cmd {
 			cmd = chain(cmd, extra)
 		}
 	case app.TickMsg:
-		cmd = chain(m.applySearchScan(), m.applyCopyEdgeAutoScroll())
+		cmd = chain(m.applySearchScan(), m.applyCopyEdgeAutoScroll(), m.applyWorkbenchSaveTick())
 	case app.ResizeMsg:
 		m.cols, m.rows = v.Cols, v.Rows
 		m.clampFloatings()
@@ -486,9 +511,9 @@ func (m *model) Update(msg app.Msg) app.Cmd {
 		m.sentKeys = want
 		cmd = chain(cmd, app.SetKeys(want))
 	}
-	// A structural edit marks the workbench dirty; schedule the coalesced save
+	// A structural edit marks the workbench dirty; schedule the debounced save
 	// here so every mutation path persists without threading a command back.
-	return chain(cmd, m.saveWorkbenchCmd())
+	return chain(cmd, m.scheduleWorkbenchSave())
 }
 
 func keysEqual(a, b sdk.Keys) bool {
@@ -547,59 +572,31 @@ func (m *model) onSources(items []*pb.Source) app.Cmd {
 	for _, src := range m.terminals() {
 		present[src.GetId()] = true
 	}
+	// A source that is absent from THIS snapshot may only be temporarily
+	// offline (endpoint reconnect, a filtered list): keep the pane's binding,
+	// title and scrollback and flag it offline. Only an explicit
+	// terminal.remove (onOp "remove") actually unbinds panes. Persisting an
+	// empty sourceID here would permanently lose the binding on restart.
+	markPane := func(p *pane) {
+		if p == nil || p.sourceID == "" {
+			return
+		}
+		p.offline = !present[p.sourceID]
+	}
 	for _, ws := range m.spaces {
 		for _, t := range ws.tabs {
 			for _, p := range t.panes {
-				if p.sourceID != "" && !present[p.sourceID] {
-					m.forgetOwner(p)
-					p.sourceID = ""
-					p.lines = nil
-					delete(m.copyPanes, p.id)
-				}
+				markPane(p)
 			}
 		}
 	}
 	for _, f := range m.floatings {
-		if f.pane.sourceID != "" && !present[f.pane.sourceID] {
-			m.forgetOwner(f.pane)
-			f.pane.sourceID = ""
-			f.pane.lines = nil
-			delete(m.copyPanes, f.pane.id)
-		}
+		markPane(f.pane)
 	}
 	// A restored workbench can name a terminal this client never attached
-	// (fresh process, or another client held the lease at save time). The pane
-	// then renders only the dot field until the user takes ownership or
-	// reconnects. Attach once automatically as a follower; the pane keeps
-	// following until the user takes the size explicitly.
-	var cmds []app.Cmd
-	reattach := func(p *pane) {
-		if p == nil || p.sourceID == "" || m.reattached[p.sourceID] {
-			return
-		}
-		src := m.sourceByID(p.sourceID)
-		if src == nil || src.GetAttached() {
-			return
-		}
-		if m.reattached == nil {
-			m.reattached = map[string]bool{}
-		}
-		m.reattached[p.sourceID] = true
-		follow := false
-		cmds = append(cmds, m.emit("terminal.attach", &pb.MethodParams{
-			Endpoint: endpointOf(src), Id: src.GetTerminalId(), Fit: &follow,
-		}, opMsg{op: "bind", ref: p.id, source: p.sourceID}))
-	}
-	for _, ws := range m.spaces {
-		for _, t := range ws.tabs {
-			for _, p := range t.panes {
-				reattach(p)
-			}
-		}
-	}
-	for _, f := range m.floatings {
-		reattach(f.pane)
-	}
+	// (fresh process, or another client held the lease at save time). Attach
+	// once automatically as a follower; reconcileSources is idempotent and
+	// retries a bounded number of failures on later sources updates.
 	if !m.sourcesReady {
 		m.sourcesReady = true
 		if len(m.terminals()) == 0 && !m.demo {
@@ -608,9 +605,169 @@ func (m *model) onSources(items []*pb.Source) app.Cmd {
 	}
 	m.pickerTab = clampInt(m.pickerTab, 0, maxInt(0, len(m.pickerTabs())-1))
 	m.picker = clampInt(m.picker, 0, maxInt(0, len(m.pickerRows())-1))
+	return m.reconcileSources()
+}
+
+// reconcileSources attaches any pane that has a source binding but no live
+// attachment yet (fit=false, i.e. follow the existing PTY size). It is called
+// after every sources snapshot and after a restored workbench is applied, so
+// the order of SourcesMsg and workbench.get does not matter. It is idempotent:
+// one request per source, and a failed request is retried on a later pass up
+// to maxAttachAttempts.
+func (m *model) reconcileSources() app.Cmd {
+	if m.demo || m.client == nil {
+		return nil
+	}
+	if m.attachStates == nil {
+		m.attachStates = map[string]*sourceAttachState{}
+	}
+	var cmds []app.Cmd
+	seen := map[string]bool{}
+	reconcile := func(p *pane) {
+		if p == nil || p.sourceID == "" || p.offline || p.pending != "" || seen[p.sourceID] {
+			return
+		}
+		seen[p.sourceID] = true
+		src := m.sourceByID(p.sourceID)
+		if src == nil {
+			return
+		}
+		state := m.attachStates[p.sourceID]
+		if state == nil {
+			state = &sourceAttachState{status: sourceAttachIdle}
+			m.attachStates[p.sourceID] = state
+		}
+		if src.GetAttached() {
+			state.status = sourceAttachAttached
+			return
+		}
+		if state.status == sourceAttachAttached {
+			// The host reports the source detached (restart/lease change): the
+			// stale local "attached" marker must not suppress a real re-attach.
+			state.status = sourceAttachIdle
+			state.attempts = 0
+		}
+		switch state.status {
+		case sourceAttachRequested, sourceAttachAttached:
+			return
+		case sourceAttachFailed:
+			if state.attempts >= maxAttachAttempts {
+				return
+			}
+		}
+		state.status = sourceAttachRequested
+		state.attempts++
+		follow := false
+		cmds = append(cmds, m.emit("terminal.attach", &pb.MethodParams{
+			Endpoint: endpointOf(src), Id: src.GetTerminalId(), Fit: &follow,
+		}, opMsg{op: "bind", ref: p.id, source: p.sourceID, reqEndpoint: endpointOf(src), reqID: src.GetTerminalId()}))
+	}
+	for _, ws := range m.spaces {
+		for _, t := range ws.tabs {
+			for _, p := range t.panes {
+				reconcile(p)
+			}
+		}
+	}
+	for _, f := range m.floatings {
+		reconcile(f.pane)
+	}
+	return chain(cmds...)
+}
+
+// markSourceAttached records that a source is now attached (bind/owner
+// success), so reconciling does not ask again.
+func (m *model) markSourceAttached(sourceID string) {
+	if sourceID == "" {
+		return
+	}
+	if m.attachStates == nil {
+		m.attachStates = map[string]*sourceAttachState{}
+	}
+	state := m.attachStates[sourceID]
+	if state == nil {
+		state = &sourceAttachState{}
+		m.attachStates[sourceID] = state
+	}
+	state.status = sourceAttachAttached
+}
+
+// markSourceAttachFailed records a failed attach so a later reconcile pass may
+// retry it.
+func (m *model) markSourceAttachFailed(sourceID string) {
+	if sourceID == "" {
+		return
+	}
+	if m.attachStates == nil {
+		m.attachStates = map[string]*sourceAttachState{}
+	}
+	state := m.attachStates[sourceID]
+	if state == nil {
+		state = &sourceAttachState{}
+		m.attachStates[sourceID] = state
+	}
+	state.status = sourceAttachFailed
+}
+
+// dropSourceState forgets the reconcile state of a source that was explicitly
+// removed.
+func (m *model) dropSourceState(sourceID string) {
+	if sourceID == "" {
+		return
+	}
+	delete(m.attachStates, sourceID)
+}
+
+// unbindSource drops every pane binding to an explicitly removed source:
+// owner designation, copy session, host scrollback view and the pane content.
+func (m *model) unbindSource(sourceID string) app.Cmd {
+	if sourceID == "" {
+		return nil
+	}
+	m.dropSourceState(sourceID)
+	var cmds []app.Cmd
+	drop := func(p *pane) {
+		if p == nil || p.sourceID != sourceID {
+			return
+		}
+		m.forgetOwner(p)
+		delete(m.copyPanes, p.id)
+		if m.zoomPane == p.id {
+			m.zoomPane = ""
+		}
+		if src := m.sourceByID(sourceID); src != nil && src.GetTerminalId() != "" {
+			cmds = append(cmds, m.emit("terminal.scrollEnd", &pb.MethodParams{
+				Endpoint: endpointOf(src), Id: src.GetTerminalId(), View: p.id,
+			}, opMsg{op: "scrollEnd"}))
+		}
+		p.sourceID = ""
+		p.offline = false
+		p.lines = nil
+		p.scroll = 0
+	}
+	for _, ws := range m.spaces {
+		for _, t := range ws.tabs {
+			for _, p := range t.panes {
+				drop(p)
+			}
+		}
+	}
+	for _, f := range m.floatings {
+		drop(f.pane)
+	}
+	m.markWorkbenchDirty()
 	return chain(cmds...)
 }
 
 func (m *model) quitCmd() app.Cmd {
-	return m.emit("system.quit", &pb.MethodParams{}, opMsg{op: "quit"})
+	quit := m.emit("system.quit", &pb.MethodParams{}, opMsg{op: "quit"})
+	return func() app.Msg {
+		// Flush a dirty workbench synchronously before asking the host to quit,
+		// so an edit made inside the debounce window is never lost.
+		m.flushWorkbenchSync()
+		if quit == nil {
+			return nil
+		}
+		return quit()
+	}
 }

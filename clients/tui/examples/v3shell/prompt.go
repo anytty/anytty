@@ -772,7 +772,7 @@ func (m *model) runCommand(command string) app.Cmd {
 	case "new tab":
 		m.newTab()
 	case "close tab":
-		m.closeTab(m.ws().active)
+		return m.closeTab(m.ws().active)
 	case "kill pane":
 		return m.killPane(m.focusPane())
 	case "help":

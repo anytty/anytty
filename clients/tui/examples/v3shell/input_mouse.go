@@ -17,8 +17,14 @@ func (m *model) onMouse(ev *pb.MouseEvent) app.Cmd {
 
 	switch action {
 	case "release":
+		wasDragging := m.dragging
 		m.dragging = ""
 		m.clearCopyDragScroll()
+		if wasDragging != "" {
+			// A divider drag changes the layout: write it once on release
+			// instead of on every pointer move.
+			return m.flushWorkbenchCmd()
+		}
 		return nil
 	case "drag":
 		if m.overlay != "" {
@@ -132,6 +138,20 @@ func (m *model) handlePress(node string, x, y int) app.Cmd {
 		}
 		return nil
 	}
+	if strings.HasPrefix(node, "prompt:") && m.overlay == overlayPrompt {
+		// A command-palette candidate row: clicking it runs exactly what Enter
+		// on that row runs (same runCommand path).
+		if m.promptKind == "terminal.create" || m.promptKind == "rename" || m.promptKind == "terminal.rename" {
+			return nil
+		}
+		index := atoiNode(node, "prompt:")
+		matches := m.promptMatches()
+		if index < 0 || index >= len(matches) {
+			return nil
+		}
+		m.promptSel = index
+		return m.runCommand(matches[index])
+	}
 	if strings.HasPrefix(node, "picker:") && m.overlay == overlayPicker {
 		// A picker row hit box (terminal row or the "+ New terminal" row).
 		// The first click selects the row; clicking the already-selected row
@@ -208,7 +228,7 @@ func (m *model) handlePress(node string, x, y int) app.Cmd {
 	}
 	switch {
 	case strings.HasPrefix(node, "hdr:tabclose:"):
-		m.closeTab(atoiNode(node, "hdr:tabclose:"))
+		return m.closeTab(atoiNode(node, "hdr:tabclose:"))
 	case strings.HasPrefix(node, "hdr:tab:"):
 		index := atoiNode(node, "hdr:tab:")
 		if index >= 0 && index < len(m.ws().tabs) {
@@ -506,14 +526,37 @@ func (m *model) onWheel(ev *pb.WheelEvent) app.Cmd {
 	if p == nil {
 		return nil
 	}
-	src := m.paneSource(p)
-	if src != nil && src.GetTerminalId() != "" {
-		// Wheel = interact with the pane under the cursor: activate it first
-		// (the active view owns copy input), then apply the old wheel rules:
-		// up enters/scrolls older, down only continues an open session.
+	// Wheel = interact with the pane under the cursor: activate it first (the
+	// active view owns copy input), then apply the old wheel rules. A floating
+	// pane is not part of a tab, so focusPaneObject would bail; raise the
+	// window and make it the active float instead.
+	floating := false
+	for _, f := range m.floatings {
+		if f.pane != p {
+			continue
+		}
+		if f.collapsed {
+			return nil
+		}
+		m.raiseFloating(f)
+		m.mode = modeLive
+		m.activeFloat = f.id
+		floating = true
+		break
+	}
+	if !floating {
+		m.activeFloat = ""
 		if m.focusPane() != p {
 			m.focusPaneObject(p)
 		}
+		if !m.paneInActiveTab(p) {
+			// Not focusable (should not happen for a known pane): never create a
+			// copy session for a pane the user cannot see.
+			return nil
+		}
+	}
+	src := m.paneSource(p)
+	if src != nil && src.GetTerminalId() != "" {
 		st := m.copyFor(p)
 		if st == nil {
 			if delta < 0 {
@@ -531,6 +574,20 @@ func (m *model) onWheel(ev *pb.WheelEvent) app.Cmd {
 	}
 	p.scroll = clampInt(p.scroll-delta, 0, len(p.lines))
 	return nil
+}
+
+// paneInActiveTab reports whether p belongs to the active tab.
+func (m *model) paneInActiveTab(p *pane) bool {
+	t := m.activeTab()
+	if t == nil || p == nil {
+		return false
+	}
+	for _, candidate := range t.panes {
+		if candidate == p {
+			return true
+		}
+	}
+	return false
 }
 
 func (m *model) dragMove(x, y int) {
