@@ -452,7 +452,10 @@ func (m *model) boundaryNodes(out *[]*sdk.Builder, entry layoutEntry) {
 func (m *model) subPaneNodes(out *[]*sdk.Builder, p *pane, r rect, active, dimmed bool) {
 	src := m.paneSource(p)
 	if src != nil && !m.demo && m.host {
-		props := map[string]string{"chrome.inset": "0"}
+		props := map[string]string{
+			"chrome.inset":      "0",
+			"chrome.background": stExtentPlaceholder,
+		}
 		if dimmed {
 			props["chrome.dim"] = "1"
 		}

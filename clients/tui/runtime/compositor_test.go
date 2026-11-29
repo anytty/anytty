@@ -130,7 +130,7 @@ func TestCompositorPlacementFollowsTopmostOverlappingOverlay(t *testing.T) {
 	}
 }
 
-func TestCompositorClipsAndClearsPlacement(t *testing.T) {
+func TestCompositorClipsAndStaysTransparent(t *testing.T) {
 	comp := NewCompositor(6, 1)
 	base := cellFrame(0, 0, "abcd")
 	frame := comp.Compose(base, []Placement{textPlacement(kernel.Rect{X: 2, Width: 2, Height: 1}, "WXYZ")}, nil, nil)
@@ -141,14 +141,14 @@ func TestCompositorClipsAndClearsPlacement(t *testing.T) {
 		t.Fatalf("cell 3 = %q, want X", got)
 	}
 
-	// A placement that only paints its first cell still blanks the rest of
-	// its rect: components are opaque.
+	// A placement that only paints its first cell leaves the rest of its rect
+	// transparent: components are overlays and the background shows through.
 	frame = comp.Compose(base, []Placement{textPlacement(kernel.Rect{X: 1, Width: 2, Height: 1}, "Q")}, nil, nil)
 	if got := frame.CellAt(1, 0).Text; got != "Q" {
 		t.Fatalf("cell 1 = %q, want Q", got)
 	}
-	if !frame.CellAt(2, 0).Blank() {
-		t.Fatalf("cell 2 = %+v, want cleared by opaque placement", frame.CellAt(2, 0))
+	if got := frame.CellAt(2, 0).Text; got != "c" {
+		t.Fatalf("cell 2 = %q, want the base 'c' through the transparent overlay", got)
 	}
 }
 

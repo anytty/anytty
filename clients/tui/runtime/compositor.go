@@ -1,6 +1,8 @@
 package runtime
 
 import (
+	"log"
+	"os"
 	"strings"
 
 	"github.com/anytty/anytty/clients/tui/kernel"
@@ -104,7 +106,11 @@ func (c *Compositor) ComposeInto(dst *render.Frame, program kernel.Frame, placem
 	} else {
 		dst.Reset(c.cols, c.rows)
 	}
+	if os.Getenv("ANYTTY_TUI_TRACE") != "" {
+		log.Printf("tui2 compose bg=%d lines=%d overlays=%d", len(program.Backgrounds), len(program.Lines), len(program.OverlayFrames))
+	}
 	frame := dst
+	blitKernel(frame, program.Backgrounds)
 	blitKernel(frame, program.Lines)
 	var top []Placement
 	if len(program.OverlayFrames) > 0 {
@@ -195,7 +201,10 @@ func (c *Compositor) blitOverlayFrame(frame *render.Frame, k *kernel.Frame, plac
 	if k == nil {
 		return
 	}
+	// The overlay subtree is opaque: clear its bounds first, then paint its
+	// chrome.background field, then its own lines and components.
 	fillRect(frame, overlayBounds(k))
+	blitKernel(frame, k.Backgrounds)
 	blitKernel(frame, k.Lines)
 	groups, remaining := assignOverlayPlacements(k.OverlayFrames, placements)
 	for _, placement := range remaining {
@@ -258,24 +267,33 @@ func blitKernel(frame *render.Frame, lines []kernel.Line) {
 	}
 }
 
-// blitPlacement clips component lines to their placement rect by rendering
-// them into a rect-sized scratch frame. The scratch frame starts blank, so
-// the blit also makes the component opaque over the layers beneath.
+// blitPlacement draws the component's own runs at its rect origin. The
+// component is an overlay: only its emitted cells cover, and the rest of the
+// rect stays transparent so the pane background (chrome.background dot field)
+// shows through. Rendering into a blank scratch frame used to make the whole
+// rect opaque and erase that background.
 func (c *Compositor) blitPlacement(frame *render.Frame, placement Placement) {
 	rect := placement.Rect
 	if rect.Empty() {
 		return
 	}
-	index := c.nextScratchIndex
-	c.nextScratchIndex++
-	if index >= len(c.scratch) {
-		c.scratch = append(c.scratch, render.NewFrame(rect.Width, rect.Height))
+	lines := make([]render.Line, 0, len(placement.Lines))
+	for _, line := range placement.Lines {
+		line.X += rect.X
+		line.Y += rect.Y
+		if line.Y < rect.Y || line.Y >= rect.Y+rect.Height {
+			continue
+		}
+		maxWidth := rect.Width - (line.X - rect.X)
+		if maxWidth <= 0 {
+			continue
+		}
+		if render.DisplayWidth(line.Text) > maxWidth {
+			line.Text = render.Truncate(line.Text, maxWidth)
+		}
+		lines = append(lines, line)
 	}
-	scratch := c.scratch[index]
-	scratch.Reset(rect.Width, rect.Height)
-	scratch.SetTheme(frame.Theme())
-	scratch.Blit(placement.Lines...)
-	frame.BlitFrame(scratch, rect.X, rect.Y)
+	frame.Blit(lines...)
 }
 
 // resolveCursor applies the cursor priority. The boolean is false when the

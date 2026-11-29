@@ -443,10 +443,10 @@ func TestRenderContentOffsetInertByDefault(t *testing.T) {
 	}
 }
 
-// TestRenderContentOffsetShiftsScreenAndFillsPlaceholder pins the framing: the
-// screen is drawn at the offset and every cell outside the footprint gets the
-// placeholder glyph/style.
-func TestRenderContentOffsetShiftsScreenAndFillsPlaceholder(t *testing.T) {
+// TestRenderContentOffsetShiftsScreenAndStaysTransparentOutside pins the
+// overlay contract: the component paints only its screen rectangle. Outside the
+// extent the pane background (chrome.background dot field) shows through.
+func TestRenderContentOffsetShiftsScreenAndStaysTransparentOutside(t *testing.T) {
 	component := New(nil, nil)
 	component.SetProps(Props{
 		Inset: 0, InsetSet: true,
@@ -459,33 +459,21 @@ func TestRenderContentOffsetShiftsScreenAndFillsPlaceholder(t *testing.T) {
 	component.SetScreen(ScreenFromText([]string{"abc", "def"}, render.TokenDefault))
 
 	lines := component.Render(5, 4)
-	// Row 0 is above the footprint -> one full placeholder run.
-	if got := lineAt(t, lines, 0, 0); got.Text != "·····" || got.Style != "fg:#3b2f63" {
-		t.Fatalf("above footprint row = %+v, want 5 placeholder cells", got)
+	if hasLineAt(lines, 0, 0) {
+		t.Fatalf("row above the extent must stay transparent")
 	}
-	// The screen is drawn at content (1,1): row 0 cols 1..3 = "abc".
-	if got := lineAt(t, lines, 1, 1); got.Text != "abc" || got.Style != render.TokenDefault {
+	if got := lineAt(t, lines, 1, 1); got.Text != "abc" {
 		t.Fatalf("shifted screen row 0 = %+v, want abc", got)
 	}
-	// Row 1 is the screen's second row at content (1,2) = "def".
-	if got := lineAt(t, lines, 1, 2); got.Text != "def" || got.Style != render.TokenDefault {
+	if got := lineAt(t, lines, 1, 2); got.Text != "def" {
 		t.Fatalf("shifted screen row 1 = %+v, want def", got)
 	}
-	// Column 0 (left margin) and column 4 (right margin) are placeholder.
-	if got := lineAt(t, lines, 0, 1); got.Text != "·" || got.Style != "fg:#3b2f63" {
-		t.Fatalf("left margin = %+v, want one placeholder cell", got)
-	}
-	if got := lineAt(t, lines, 4, 1); got.Text != "·" || got.Style != "fg:#3b2f63" {
-		t.Fatalf("right margin = %+v, want one placeholder cell", got)
-	}
-	// Row 3 is below the footprint (rows 1..2) -> full placeholder run.
-	if got := lineAt(t, lines, 0, 3); got.Text != "·····" || got.Style != "fg:#3b2f63" {
-		t.Fatalf("below footprint row = %+v, want 5 placeholder cells", got)
+	if hasLineAt(lines, 0, 1) || hasLineAt(lines, 4, 1) || hasLineAt(lines, 0, 3) {
+		t.Fatalf("margins must stay transparent")
 	}
 }
 
-// TestRenderContentOffsetNegativeClipsScreen pins a negative offset: the screen
-// is clipped at the top/left and the screen shows its offset cell.
+// TestRenderContentOffsetNegativeClipsScreen pins a negative offset.
 func TestRenderContentOffsetNegativeClipsScreen(t *testing.T) {
 	component := New(nil, nil)
 	component.SetProps(Props{
@@ -499,23 +487,15 @@ func TestRenderContentOffsetNegativeClipsScreen(t *testing.T) {
 	component.SetScreen(ScreenFromText([]string{"abc", "def"}, render.TokenDefault))
 
 	lines := component.Render(3, 2)
-	// Content (0,0) shows screen (row 1, col 1) = "ef".
 	if got := lineAt(t, lines, 0, 0); got.Text != "ef" {
 		t.Fatalf("negative offset row 0 = %+v, want 'ef'", got)
 	}
-	// Content col 2 maps to screen col 3, outside the 3-wide footprint -> dot.
-	if got := lineAt(t, lines, 2, 0); got.Text != "·" {
-		t.Fatalf("negative offset right edge = %+v, want placeholder", got)
-	}
-	// Content row 1 is below the footprint rows [−1,1) -> full placeholder.
-	if got := lineAt(t, lines, 0, 1); got.Text != "···" {
-		t.Fatalf("negative offset below row = %+v, want placeholder row", got)
+	if hasLineAt(lines, 2, 0) || hasLineAt(lines, 0, 1) {
+		t.Fatalf("outside the extent must stay transparent")
 	}
 }
 
-// TestRenderContentOffsetLargerThanPane pins a footprint larger than the pane:
-// the drawn window shifts with the offset and no placeholder appears where the
-// footprint still covers the pane.
+// TestRenderContentOffsetLargerThanPane pins a footprint larger than the pane.
 func TestRenderContentOffsetLargerThanPane(t *testing.T) {
 	component := New(nil, nil)
 	component.SetProps(Props{
@@ -529,22 +509,19 @@ func TestRenderContentOffsetLargerThanPane(t *testing.T) {
 	component.SetScreen(ScreenFromText([]string{"0123456789", "ABCDEFGHIJ"}, render.TokenDefault))
 
 	lines := component.Render(6, 2)
-	// Columns 0,1 are the vacated left margin; content col 2 shows screen col 0.
-	if got := lineAt(t, lines, 0, 0); got.Text != "··" {
-		t.Fatalf("larger-than-pane left margin = %+v, want two dots", got)
+	if hasLineAt(lines, 0, 0) {
+		t.Fatalf("left margin must stay transparent")
 	}
 	if got := lineAt(t, lines, 2, 0); got.Text != "0123" {
-		t.Fatalf("larger-than-pane shifted row 0 = %+v, want '0123'", got)
+		t.Fatalf("shifted row 0 = %+v, want '0123'", got)
 	}
 	if got := lineAt(t, lines, 2, 1); got.Text != "ABCD" {
-		t.Fatalf("larger-than-pane shifted row 1 = %+v, want 'ABCD'", got)
+		t.Fatalf("shifted row 1 = %+v, want 'ABCD'", got)
 	}
 }
 
-// TestPlaceholderFillsTheWholeMarginRect pins the dot contract: the area
-// outside content.size is a full rectangle. Every content row carries the same
-// right-margin width, and every row below the footprint is entirely dots.
-func TestPlaceholderFillsTheWholeMarginRect(t *testing.T) {
+// TestRenderOutsideExtentStaysTransparent pins the whole margin rectangle.
+func TestRenderOutsideExtentStaysTransparent(t *testing.T) {
 	component := New(nil, nil)
 	component.SetProps(Props{
 		Inset: 0, InsetSet: true,
@@ -563,18 +540,22 @@ func TestPlaceholderFillsTheWholeMarginRect(t *testing.T) {
 	const paneW, paneH = 30, 10
 	lines := component.Render(paneW, paneH)
 	for y := 0; y < 5; y++ {
-		margin := lineAt(t, lines, 20, y)
-		if got := strings.Count(margin.Text, "·"); got != paneW-20 {
-			t.Fatalf("row %d right margin = %q (%d dots), want %d", y, margin.Text, got, paneW-20)
-		}
-		if margin.Style != "fg:#3b2f63" {
-			t.Fatalf("row %d margin style = %q", y, margin.Style)
+		if hasLineAt(lines, 20, y) {
+			t.Fatalf("row %d right margin must stay transparent", y)
 		}
 	}
 	for y := 5; y < paneH; y++ {
-		full := lineAt(t, lines, 0, y)
-		if got := strings.Count(full.Text, "·"); got != paneW {
-			t.Fatalf("dot-only row %d = %q (%d dots), want %d", y, full.Text, got, paneW)
+		if hasLineAt(lines, 0, y) {
+			t.Fatalf("row %d must stay transparent", y)
 		}
 	}
+}
+
+func hasLineAt(lines []render.Line, x, y int) bool {
+	for _, line := range lines {
+		if line.X == x && line.Y == y {
+			return true
+		}
+	}
+	return false
 }

@@ -297,13 +297,14 @@ func contentRowLines(screen Screen, contentRow, x, y, maxWidth, contentH int, f 
 	if e.X == 0 && e.Y == 0 && e.Cols >= maxWidth && e.Rows >= contentH {
 		return rowLines(screen.Line(contentRow), x, y, maxWidth)
 	}
-	cells := placeholderCells(maxWidth, f.placeholder)
+	// Only the screen rectangle is painted; outside it the pane background
+	// (kernel chrome.background dot field) shows through.
 	start, end, screenStart, ok := e.RowSpan(maxWidth, contentRow)
 	if !ok {
-		return rowLines(cells, x, y, maxWidth)
+		return nil
 	}
-	copy(cells[start:end], windowCells(screen.Line(contentRow-e.Y), screenStart, end-start))
-	return rowLines(cells, x, y, maxWidth)
+	cells := windowCells(screen.Line(contentRow-e.Y), screenStart, end-start)
+	return rowLines(cells, x+start, y, end-start)
 }
 
 // placeholderLines is one full content row of placeholder glyphs.

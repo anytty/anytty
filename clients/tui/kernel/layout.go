@@ -11,9 +11,10 @@ func Layout(root *Node, width, height int) Frame {
 	}
 	hints := countHints(root)
 	b := frameBuilder{
-		index: &rectIndex{items: make([]rectNode, 0, hints.ids)},
-		lines: make([]Line, 0, hints.lines),
-		hits:  make([]hit, 0, hints.ids),
+		index:       &rectIndex{items: make([]rectNode, 0, hints.ids)},
+		lines:       make([]Line, 0, hints.lines),
+		backgrounds: make([]Line, 0, 0),
+		hits:        make([]hit, 0, hints.ids),
 	}
 	solve(root, Rect{X: 0, Y: 0, Width: width, Height: height}, &b, 0)
 	return b.frame()
@@ -33,6 +34,7 @@ type frameBuilder struct {
 
 	index       *rectIndex
 	lines       []Line
+	backgrounds []Line
 	hits        []hit
 	overlays    []Frame
 	cursorRect  Rect
@@ -53,6 +55,7 @@ func (b *frameBuilder) frame() Frame {
 	return Frame{
 		index:         b.index,
 		Lines:         b.lines,
+		Backgrounds:   b.backgrounds,
 		OverlayFrames: b.overlays,
 		CursorRect:    b.cursorRect,
 		HasCursor:     b.hasCursor,

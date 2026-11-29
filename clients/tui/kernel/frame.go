@@ -128,7 +128,11 @@ func (x *rectIndex) iterate(fn func(id string, r Rect) bool) bool {
 // frames draw on top). Cursor fields describe the last cursor in z order for
 // this frame.
 type Frame struct {
-	Lines         []Line
+	Lines []Line
+	// Backgrounds are painted before Lines: a box that declares
+	// chrome.background gets a filled rectangle underneath its own content and
+	// every overlay above it (pane dot field, panel fills).
+	Backgrounds   []Line
 	OverlayFrames []Frame
 	CursorRect    Rect
 	HasCursor     bool

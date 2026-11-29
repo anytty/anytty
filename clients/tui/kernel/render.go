@@ -1,10 +1,20 @@
 package kernel
 
+import "strings"
+
 // renderOwn appends the box content lines and its cursor to the frame. The
 // content area is the full box rect: the kernel draws no chrome and applies
 // no inset (chrome belongs to the content or the host component). Lines
 // carry the opaque node style and never contain ANSI escape bytes.
 func renderOwn(b *frameBuilder, n *Node, rect Rect) {
+	if rect.Width > 0 && n.Content != nil {
+		if bg := n.Content.Props["chrome.background"]; bg != "" {
+			text := strings.Repeat("\u00b7", rect.Width)
+			for y := rect.Y; y < rect.Y+rect.Height; y++ {
+				b.backgrounds = append(b.backgrounds, Line{X: rect.X, Y: y, Text: text, Style: bg})
+			}
+		}
+	}
 	if rect.Width > 0 {
 		forEachContentLine(n, func(i int, line string) bool {
 			if i >= rect.Height {
