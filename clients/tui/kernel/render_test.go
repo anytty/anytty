@@ -1,6 +1,7 @@
 package kernel
 
 import (
+	"reflect"
 	"strings"
 	"testing"
 )
@@ -125,5 +126,85 @@ func TestRenderExplicitStylePassesThrough(t *testing.T) {
 	f := Layout(root, 8, 3)
 	if len(f.Lines) != 1 || f.Lines[0].Style != "fg:#a78bfa;bg:#161823;bold" {
 		t.Fatalf("lines = %+v, want the explicit style untouched", f.Lines)
+	}
+}
+
+// TestFramePaintsMatchLegacyLayers pins the ordered paint stream: one OpFill
+// from chrome.background comes first, then the node's own OpText rows, and a
+// Pos subtree stays in its own overlay frame. The derived Lines/Backgrounds
+// must be byte-for-byte the fields the pre-Paint renderer produced.
+func TestFramePaintsMatchLegacyLayers(t *testing.T) {
+	root := &Node{ID: "root", Children: []Node{
+		{ID: "pane", Size: Size{Width: 4, Height: 2}, Content: &Content{
+			Text:  "ab\ncd",
+			Props: map[string]string{"chrome.background": "bg"},
+		}, Children: []Node{
+			{ID: "pop", Pos: &Pos{X: 1, Y: 0}, Size: Size{Width: 3, Height: 1}, Content: &Content{Text: "xy"}},
+		}},
+	}}
+	f := Layout(root, 4, 2)
+	if len(f.OverlayFrames) != 1 {
+		t.Fatalf("OverlayFrames = %d, want 1", len(f.OverlayFrames))
+	}
+	rect := Rect{X: 0, Y: 0, Width: 4, Height: 2}
+	wantPaints := []Paint{
+		{Clip: rect, Op: OpFill, Glyph: "\u00b7", Style: "bg"},
+		{Clip: rect, Op: OpText, X: 0, Y: 0, Text: "ab"},
+		{Clip: rect, Op: OpText, X: 0, Y: 1, Text: "cd"},
+	}
+	if !reflect.DeepEqual(f.Paints, wantPaints) {
+		t.Fatalf("Paints =\n%+v\nwant\n%+v", f.Paints, wantPaints)
+	}
+	wantBackgrounds := []Line{
+		{X: 0, Y: 0, Text: "\u00b7\u00b7\u00b7\u00b7", Style: "bg"},
+		{X: 0, Y: 1, Text: "\u00b7\u00b7\u00b7\u00b7", Style: "bg"},
+	}
+	if !reflect.DeepEqual(f.Backgrounds, wantBackgrounds) {
+		t.Fatalf("derived Backgrounds =\n%+v\nwant\n%+v", f.Backgrounds, wantBackgrounds)
+	}
+	wantLines := []Line{
+		{X: 0, Y: 0, Text: "ab"},
+		{X: 0, Y: 1, Text: "cd"},
+	}
+	if !reflect.DeepEqual(f.Lines, wantLines) {
+		t.Fatalf("derived Lines =\n%+v\nwant\n%+v", f.Lines, wantLines)
+	}
+	if got := f.OverlayFrames[0].Paints; len(got) != 1 || got[0].Op != OpText || got[0].Text != "xy" {
+		t.Fatalf("overlay paints = %+v, want one OpText xy", got)
+	}
+}
+
+// TestChromeFillProps pins the explicit fill instruction: chrome.fill emits one
+// OpFill with chrome.fill.glyph resolved to a one-cell glyph, and it wins over
+// the legacy chrome.background so the rectangle is never filled twice.
+func TestChromeFillProps(t *testing.T) {
+	tests := []struct {
+		name  string
+		props map[string]string
+		style string
+		glyph string
+	}{
+		{"fill default dot", map[string]string{"chrome.fill": "bg"}, "bg", "\u00b7"},
+		{"fill space", map[string]string{"chrome.fill": "bg", "chrome.fill.glyph": "space"}, "bg", " "},
+		{"fill dot", map[string]string{"chrome.fill": "bg", "chrome.fill.glyph": "dot"}, "bg", "\u00b7"},
+		{"fill custom glyph", map[string]string{"chrome.fill": "bg", "chrome.fill.glyph": "x"}, "bg", "x"},
+		{"fill wide glyph falls back", map[string]string{"chrome.fill": "bg", "chrome.fill.glyph": "\u4f60"}, "bg", "\u00b7"},
+		{"fill wins over background", map[string]string{"chrome.fill": "fill-bg", "chrome.background": "old-bg"}, "fill-bg", "\u00b7"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			root := &Node{ID: "root", Content: &Content{Props: tt.props}}
+			f := Layout(root, 3, 2)
+			if len(f.Paints) != 1 {
+				t.Fatalf("Paints = %+v, want exactly one fill", f.Paints)
+			}
+			paint := f.Paints[0]
+			if paint.Op != OpFill || paint.Style != tt.style || paint.Glyph != tt.glyph {
+				t.Fatalf("paint = %+v, want OpFill style %q glyph %q", paint, tt.style, tt.glyph)
+			}
+			if paint.Clip != (Rect{Width: 3, Height: 2}) {
+				t.Fatalf("clip = %v, want the whole box", paint.Clip)
+			}
+		})
 	}
 }

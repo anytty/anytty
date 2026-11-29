@@ -52,6 +52,7 @@ func LayoutCached(root *Node, width, height int) Frame {
 	b := frameBuilder{
 		cached:      true,
 		index:       &rectIndex{items: make([]rectNode, 0, h.ownIDs+h.refs)},
+		paints:      make([]Paint, 0, h.lines),
 		lines:       make([]Line, 0, h.lines),
 		backgrounds: make([]Line, 0),
 		hits:        make([]hit, 0, h.ids),
@@ -98,17 +99,20 @@ func countHintsPruned(n *Node) layoutHints {
 
 // addFrame splices a solved subtree frame into b. Its rect index is linked by
 // pointer (O(1): one ref append plus the cached count), and the ordered
-// Backgrounds/Lines/hits/OverlayFrames are appended so paint order, z order
-// and hit ties are preserved exactly as if the subtree had been walked. The
-// appended Frame and Line values are shallow copies that stay backed by the
-// cached frame's storage, which is read-only by contract, so sharing the
-// index is safe. Appending a slice of a separate per-layer builder cannot
-// reorder either layer: within backgrounds and within lines the relative
-// order of the subtree's entries is unchanged.
+// Paints/hits/OverlayFrames are appended so paint order, z order and hit ties
+// are preserved exactly as if the subtree had been walked. The appended Frame
+// and Paint values are shallow copies that stay backed by the cached frame's
+// storage, which is read-only by contract, so sharing the index is safe.
+// Appending a slice into one ordered stream cannot reorder it: the subtree's
+// paints keep their relative order. The derived Lines/Backgrounds mirror is
+// appended too so both representations stay in step during the transition.
 func (b *frameBuilder) addFrame(f Frame) {
 	if f.index != nil {
 		b.index.items = append(b.index.items, rectNode{ref: f.index})
 		b.index.count += f.index.count
+	}
+	if len(f.Paints) > 0 {
+		b.paints = append(b.paints, f.Paints...)
 	}
 	if len(f.Backgrounds) > 0 {
 		b.backgrounds = append(b.backgrounds, f.Backgrounds...)

@@ -533,3 +533,62 @@ func TestSessionResizeEmitsResizeEvent(t *testing.T) {
 		t.Fatalf("unchanged viewport emitted %d frames, want none", len(msgs))
 	}
 }
+
+// TestComposeFillCoversEarlierSiblingText is the paint-order contract that the
+// old two-pass renderer could not express: a stack child declared later fills
+// its rectangle and covers the text of the earlier sibling. Backgrounds used to
+// be painted as one global layer below every line, so the earlier text bled
+// through.
+func TestComposeFillCoversEarlierSiblingText(t *testing.T) {
+	comp := NewCompositor(4, 1)
+	root := &kernel.Node{ID: "root", Flow: kernel.FlowStack, Children: []kernel.Node{
+		{ID: "label", Content: &kernel.Content{Text: "AAAA"}},
+		{ID: "fill", Content: &kernel.Content{Props: map[string]string{
+			"chrome.fill": "bg:#101010", "chrome.fill.glyph": "space",
+		}}},
+	}}
+	program := kernel.Layout(root, 4, 1)
+	if len(program.Paints) != 2 ||
+		program.Paints[0].Op != kernel.OpText || program.Paints[1].Op != kernel.OpFill {
+		t.Fatalf("paints = %+v, want earlier text then later fill", program.Paints)
+	}
+	frame := comp.Compose(program, nil, nil, nil)
+	for x := 0; x < 4; x++ {
+		cell := frame.CellAt(x, 0)
+		if cell.Text != " " || cell.Style != render.Token("bg:#101010") {
+			t.Fatalf("cell(%d,0) = %+v, want the later fill to cover the earlier text", x, cell)
+		}
+	}
+}
+
+// TestComposeCoreOverlayKeepsPaintFill proves notice/core frames are drawn
+// through their ordered paints: the overlay's OpFill covers the program and its
+// own OpText lands on top.
+func TestComposeCoreOverlayKeepsPaintFill(t *testing.T) {
+	comp := NewCompositor(4, 1)
+	program := cellFrame(0, 0, "abcd")
+	clip := kernel.Rect{Width: 4, Height: 1}
+	overlay := kernel.Frame{Paints: []kernel.Paint{
+		{Clip: clip, Op: kernel.OpFill, Glyph: " ", Style: "core-bg"},
+		{Clip: clip, Op: kernel.OpText, X: 0, Y: 0, Text: "X", Style: "fg"},
+	}}
+	for _, tc := range []struct {
+		name   string
+		notice *kernel.Frame
+		core   *kernel.Frame
+	}{
+		{"core", nil, &overlay},
+		{"notice", &overlay, nil},
+	} {
+		frame := comp.Compose(program, nil, tc.notice, tc.core)
+		if cell := frame.CellAt(0, 0); cell.Text != "X" || cell.Style != render.Token("fg") {
+			t.Fatalf("%s: cell(0,0) = %+v, want the paint text over its fill", tc.name, cell)
+		}
+		for x := 1; x < 4; x++ {
+			cell := frame.CellAt(x, 0)
+			if cell.Text != " " || cell.Style != render.Token("core-bg") {
+				t.Fatalf("%s: cell(%d,0) = %+v, want the paint fill", tc.name, x, cell)
+			}
+		}
+	}
+}

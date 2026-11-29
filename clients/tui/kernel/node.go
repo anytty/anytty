@@ -37,6 +37,16 @@ type Pos struct {
 // chrome). Props are program-declared component properties/styles: the kernel
 // only carries them, the host passes them through and the component
 // interprets the keys it knows (unknown keys are ignored).
+//
+// The kernel understands exactly one group of props, the chrome.* drawing
+// instructions, and turns them into ordered Paints on the frame:
+//
+//	chrome.fill          style of an OpFill covering the whole box
+//	chrome.fill.glyph    fill cell: "space", "dot", or any one-cell glyph
+//	chrome.background    legacy alias of chrome.fill (dot glyph)
+//
+// chrome.fill wins when both are present. Everything else is opaque to the
+// kernel.
 type Content struct {
 	Text  string
 	Lines []string
@@ -88,7 +98,7 @@ type Node struct {
 // Frames store absolute coordinates, so a Solved is only reusable at the
 // identical Rect; LayoutCached gates on Rect equality and solves normally
 // when the rect moved or resized. The stored Frame is immutable: callers
-// must never mutate its index, Lines, hits or OverlayFrames.
+// must never mutate its index, Paints, Lines, hits or OverlayFrames.
 type Solved struct {
 	Rect  Rect
 	Frame Frame

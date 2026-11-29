@@ -306,8 +306,8 @@ func assertIncrementalBookkeeping(t *testing.T, s *Session, where string) {
 }
 
 func dumpFrame(f kernel.Frame) string {
-	return fmt.Sprintf("rects=%v lines=%v overlays=%d cursor=%v/%v/%q",
-		frameRects(f), f.Lines, len(f.OverlayFrames), f.HasCursor, f.CursorRect, f.CursorShape)
+	return fmt.Sprintf("rects=%v paints=%v lines=%v bg=%v overlays=%d cursor=%v/%v/%q",
+		frameRects(f), f.Paints, f.Lines, f.Backgrounds, len(f.OverlayFrames), f.HasCursor, f.CursorRect, f.CursorShape)
 }
 
 // frameRects materializes a frame's tree-shaped rect index into the flat
@@ -327,7 +327,9 @@ func frameRects(f kernel.Frame) map[string]kernel.Rect {
 // regardless of how the live tree-shaped index was shared between them.
 type frameSnap struct {
 	Rects       map[string]kernel.Rect
+	Paints      []kernel.Paint
 	Lines       []kernel.Line
+	Backgrounds []kernel.Line
 	Overlays    []frameSnap
 	HasCursor   bool
 	CursorRect  kernel.Rect
@@ -337,7 +339,9 @@ type frameSnap struct {
 func cloneRuntimeFrame(f kernel.Frame) frameSnap {
 	out := frameSnap{
 		Rects:       frameRects(f),
+		Paints:      append([]kernel.Paint(nil), f.Paints...),
 		Lines:       append([]kernel.Line(nil), f.Lines...),
+		Backgrounds: append([]kernel.Line(nil), f.Backgrounds...),
 		HasCursor:   f.HasCursor,
 		CursorRect:  f.CursorRect,
 		CursorShape: f.CursorShape,

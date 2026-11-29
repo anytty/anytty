@@ -323,20 +323,22 @@ func cloneFrameForTest(f Frame) Frame {
 
 func assertFrameEqual(t *testing.T, got, want Frame) {
 	t.Helper()
-	// Backgrounds are painted before Lines, so compare them in the same order
-	// a renderer consumes. flattenFrame does not copy them (it only normalizes
-	// the rect index), so this runs before flattening.
-	if !reflect.DeepEqual(got.Backgrounds, want.Backgrounds) {
-		t.Fatalf("Backgrounds =\n%v\nwant\n%v", got.Backgrounds, want.Backgrounds)
-	}
 	// Compare flattened copies so index sharing (refs vs own entries) does not
 	// change equality: the same layout always flattens to the same entry order.
+	// flattenFrame copies Paints and the derived layers, so this also pins the
+	// paint stream (slice order is the z order).
 	got, want = flattenFrame(got), flattenFrame(want)
 	if !reflect.DeepEqual(got.index.items, want.index.items) {
 		t.Fatalf("Rects =\n%v\nwant\n%v", got.rectsForTest(), want.rectsForTest())
 	}
+	if !reflect.DeepEqual(got.Paints, want.Paints) {
+		t.Fatalf("Paints =\n%v\nwant\n%v", got.Paints, want.Paints)
+	}
 	if !reflect.DeepEqual(got.Lines, want.Lines) {
 		t.Fatalf("Lines =\n%v\nwant\n%v", got.Lines, want.Lines)
+	}
+	if !reflect.DeepEqual(got.Backgrounds, want.Backgrounds) {
+		t.Fatalf("Backgrounds =\n%v\nwant\n%v", got.Backgrounds, want.Backgrounds)
 	}
 	if got.HasCursor != want.HasCursor || got.CursorRect != want.CursorRect || got.CursorShape != want.CursorShape {
 		t.Fatalf("cursor = %v/%v/%q, want %v/%v/%q",
@@ -407,5 +409,55 @@ func TestLayoutCachedSharedRefOrder(t *testing.T) {
 		} else if r2, _ := first.Rect(id); r != r2 {
 			t.Fatalf("%s = %v, want %v", id, r, r2)
 		}
+	}
+}
+
+// TestLayoutCachedKeepsPaints locks the paint stream across a splice: the
+// second cached solve splices a still-cached subtree through addFrame, so its
+// Paints must be appended in order and equal the plain solver's stream item by
+// item (including an empty stream staying empty, not nil-vs-empty drift).
+func TestLayoutCachedKeepsPaints(t *testing.T) {
+	root := &Node{ID: "root", Flow: FlowCol, Children: []Node{
+		{ID: "pane", Size: Size{Height: 2}, Content: &Content{
+			Text:  "ab",
+			Props: map[string]string{"chrome.fill": "pane", "chrome.fill.glyph": "space"},
+		}, Children: []Node{
+			{ID: "empty", Size: Size{Height: 1}},
+		}},
+		{ID: "body", Size: Size{Height: 1}, Content: &Content{Text: "body"}},
+	}}
+
+	LayoutCached(root, 6, 4)
+	if root.Children[0].Cached() == nil {
+		t.Fatal("pane not cached")
+	}
+	// Drop only the root's Solved so the next solve re-walks it and splices
+	// the still-cached pane through addFrame.
+	root.SetCached(nil)
+	second := LayoutCached(root, 6, 4)
+
+	want := Layout(cloneTree(root), 6, 4)
+	if len(second.Paints) == 0 {
+		t.Fatal("LayoutCached dropped every paint")
+	}
+	if len(second.Paints) != len(want.Paints) {
+		t.Fatalf("Paints = %d, want %d (%+v)", len(second.Paints), len(want.Paints), second.Paints)
+	}
+	for i := range want.Paints {
+		if second.Paints[i] != want.Paints[i] {
+			t.Fatalf("Paints[%d] = %+v, want %+v", i, second.Paints[i], want.Paints[i])
+		}
+	}
+	if second.Paints[0].Op != OpFill || second.Paints[0].Glyph != " " {
+		t.Fatalf("first paint = %+v, want the pane's space fill", second.Paints[0])
+	}
+
+	// An empty stream must stay non-nil on both solvers so frames compare
+	// equal (the same contract the old background layer had).
+	empty := &Node{ID: "root"}
+	plain := Layout(empty, 3, 2)
+	cached := LayoutCached(empty, 3, 2)
+	if (plain.Paints == nil) != (cached.Paints == nil) {
+		t.Fatalf("Paints nil mismatch: Layout %v, LayoutCached %v", plain.Paints, cached.Paints)
 	}
 }

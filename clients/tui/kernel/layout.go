@@ -12,6 +12,7 @@ func Layout(root *Node, width, height int) Frame {
 	hints := countHints(root)
 	b := frameBuilder{
 		index:       &rectIndex{items: make([]rectNode, 0, hints.ids)},
+		paints:      make([]Paint, 0, hints.lines),
 		lines:       make([]Line, 0, hints.lines),
 		backgrounds: make([]Line, 0, 0),
 		hits:        make([]hit, 0, hints.ids),
@@ -32,7 +33,13 @@ type frameBuilder struct {
 	// cached selects the cache-aware solver (see LayoutCached).
 	cached bool
 
-	index       *rectIndex
+	index *rectIndex
+	// paints is the ordered draw stream of this frame: it is the single source
+	// of truth for output and its slice order is the z order.
+	paints []Paint
+	// lines/backgrounds mirror the derived layers during the Paint transition
+	// (they are what the pre-Paint kernel accumulated). Frame.Lines and
+	// Frame.Backgrounds are derived from paints in frame(), not read from here.
 	lines       []Line
 	backgrounds []Line
 	hits        []hit
@@ -52,10 +59,14 @@ func (b *frameBuilder) frame() Frame {
 	if b.index == nil {
 		b.index = &rectIndex{}
 	}
+	// Lines/Backgrounds are derived from the ordered paints so a frame can
+	// never disagree with the stream a compositor draws.
+	lines, backgrounds := deriveLayers(b.paints)
 	return Frame{
 		index:         b.index,
-		Lines:         b.lines,
-		Backgrounds:   b.backgrounds,
+		Paints:        b.paints,
+		Lines:         lines,
+		Backgrounds:   backgrounds,
 		OverlayFrames: b.overlays,
 		CursorRect:    b.cursorRect,
 		HasCursor:     b.hasCursor,

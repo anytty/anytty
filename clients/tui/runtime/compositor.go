@@ -107,11 +107,10 @@ func (c *Compositor) ComposeInto(dst *render.Frame, program kernel.Frame, placem
 		dst.Reset(c.cols, c.rows)
 	}
 	if os.Getenv("ANYTTY_TUI_TRACE") != "" {
-		log.Printf("tui2 compose bg=%d lines=%d overlays=%d", len(program.Backgrounds), len(program.Lines), len(program.OverlayFrames))
+		log.Printf("tui2 compose paints=%d overlays=%d", len(program.Paints), len(program.OverlayFrames))
 	}
 	frame := dst
-	blitKernel(frame, program.Backgrounds)
-	blitKernel(frame, program.Lines)
+	blitKernelLayers(frame, &program)
 	var top []Placement
 	if len(program.OverlayFrames) > 0 {
 		top = make([]Placement, 0, len(placements))
@@ -194,20 +193,18 @@ func rectWithin(outer kernel.Rect, inner kernel.Rect) bool {
 		inner.Y+inner.Height <= outer.Y+outer.Height
 }
 
-// blitOverlayFrame draws one program `pos` subtree: its background field, its
-// own lines, its components and nested overlays.
+// blitOverlayFrame draws one program `pos` subtree: its ordered paints, its
+// components and nested overlays.
 //
-// It does NOT clear the subtree bounds. The bounds are the union of every
-// child rect, which can be larger than the visible panel (a picker's rows plus
-// an unrelated anchored box), and blanking that union painted a black block
-// over the app beneath. Overlays are transparent like the legacy renderer: only
-// the cells they actually emit cover.
+// It does NOT clear the subtree bounds: a Paint only covers its own Clip, so
+// the subtree stays transparent outside the cells it declares. The bounds used
+// to be blanked as a whole, which painted a black block over the app beneath
+// when the union was larger than the visible panel.
 func (c *Compositor) blitOverlayFrame(frame *render.Frame, k *kernel.Frame, placements []Placement) {
 	if k == nil {
 		return
 	}
-	blitKernel(frame, k.Backgrounds)
-	blitKernel(frame, k.Lines)
+	blitKernelLayers(frame, k)
 	groups, remaining := assignOverlayPlacements(k.OverlayFrames, placements)
 	for _, placement := range remaining {
 		c.blitPlacement(frame, placement)
@@ -241,29 +238,79 @@ func overlayBounds(k *kernel.Frame) kernel.Rect {
 	return bounds
 }
 
-// fillRect blanks every cell of a rect with the default style.
-func fillRect(frame *render.Frame, rect kernel.Rect) {
-	if rect.Empty() {
-		return
-	}
-	text := strings.Repeat(" ", rect.Width)
-	for y := rect.Y; y < rect.Y+rect.Height; y++ {
-		frame.BlitLine(render.Line{X: rect.X, Y: y, Text: text, Style: render.TokenDefault})
-	}
-}
-
 // blitKernelFrame draws one kernel frame and its nested overlays in order.
-// Backgrounds are painted first: a notice/core overlay declares its own
-// chrome.background field and without this layer the opaque fill is dropped,
-// leaving the overlay text over whatever happened to be below.
 func blitKernelFrame(frame *render.Frame, k *kernel.Frame) {
 	if k == nil {
 		return
 	}
-	blitKernel(frame, k.Backgrounds)
-	blitKernel(frame, k.Lines)
+	blitKernelLayers(frame, k)
 	for i := range k.OverlayFrames {
 		blitKernelFrame(frame, &k.OverlayFrames[i])
+	}
+}
+
+// blitKernelLayers draws one kernel frame's own drawing instructions. Paints
+// is the authoritative ordered stream. A frame without Paints but with the
+// legacy derived layers (hand-built frames in tests or old callers) falls back
+// to the pre-Paint two-pass draw so existing producers keep working.
+func blitKernelLayers(frame *render.Frame, k *kernel.Frame) {
+	if len(k.Paints) == 0 && (len(k.Lines) > 0 || len(k.Backgrounds) > 0) {
+		blitKernel(frame, k.Backgrounds)
+		blitKernel(frame, k.Lines)
+		return
+	}
+	blitPaints(frame, k.Paints)
+}
+
+// blitPaints draws an ordered paint stream into frame. Slice order is the z
+// order: later paints cover earlier ones. OpFill fills its Clip (intersected
+// with the viewport) row by row with one Glyph per cell; OpText draws its text
+// clipped to its Clip, dropping a wide cluster whole rather than splitting it.
+func blitPaints(frame *render.Frame, paints []kernel.Paint) {
+	if len(paints) == 0 {
+		return
+	}
+	view := kernel.Rect{Width: frame.Cols(), Height: frame.Rows()}
+	for _, paint := range paints {
+		clip := paint.Clip.Intersect(view)
+		if clip.Empty() {
+			continue
+		}
+		style := render.Token(paint.Style)
+		if paint.Style == "" {
+			style = render.TokenDefault
+		}
+		switch paint.Op {
+		case kernel.OpFill:
+			glyph := paint.Glyph
+			if glyph == "" {
+				glyph = kernel.DefaultFillGlyph
+			}
+			text := strings.Repeat(glyph, clip.Width)
+			for y := clip.Y; y < clip.Y+clip.Height; y++ {
+				frame.BlitLine(render.Line{X: clip.X, Y: y, Text: text, Style: style})
+			}
+		case kernel.OpText:
+			if paint.Text == "" || paint.Y < clip.Y || paint.Y >= clip.Y+clip.Height {
+				continue
+			}
+			x := paint.X
+			text := paint.Text
+			if x < clip.X {
+				text, x = clipLineLeft(text, x, clip.X)
+			}
+			maxWidth := clip.X + clip.Width - x
+			if maxWidth <= 0 || text == "" {
+				continue
+			}
+			if render.DisplayWidth(text) > maxWidth {
+				text = render.Truncate(text, maxWidth)
+			}
+			if text == "" {
+				continue
+			}
+			frame.BlitLine(render.Line{X: x, Y: paint.Y, Text: text, Style: style})
+		}
 	}
 }
 

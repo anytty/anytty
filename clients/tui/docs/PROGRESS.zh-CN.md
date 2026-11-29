@@ -259,6 +259,12 @@
 - **测试**：kernel/render/widgets/shell 断言同步更新；`go test -count=1 -race ./clients/tui/...`
   全绿，smoke 10/10，验收 78/78（未减少用例）。
 
+> **当前渲染契约（P1 起）**：`kernel.Frame.Paints` 是唯一的有序绘制流：slice 顺序即 z 序，
+> `Paint.Clip` 是唯一裁剪权威；`Lines`/`Backgrounds` 只是由 Paints 派生的兼容字段。
+> 内核只解释 `chrome.*` 这一组显式绘制指令：`chrome.fill` + `chrome.fill.glyph`
+> （`space`/`dot`/单列字形）产生 `OpFill`，`chrome.background` 是它的兼容别名，
+> 两者同时存在时 `chrome.fill` 优先。
+
 ### 2.3 M16 组件 props 契约（外观决策彻底归程序）
 
 - **协议**：`content` 新增可选字段 `props`（`map<string,string>`，wire field 4）——程序 →

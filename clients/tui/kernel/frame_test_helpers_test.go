@@ -25,7 +25,9 @@ func flattenFrame(f Frame) Frame {
 	})
 	out := Frame{
 		index:       idx,
+		Paints:      append([]Paint(nil), f.Paints...),
 		Lines:       append([]Line(nil), f.Lines...),
+		Backgrounds: append([]Line(nil), f.Backgrounds...),
 		CursorRect:  f.CursorRect,
 		HasCursor:   f.HasCursor,
 		CursorShape: f.CursorShape,

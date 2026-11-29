@@ -123,15 +123,23 @@ func (x *rectIndex) iterate(fn func(id string, r Rect) bool) bool {
 // The rect surface (every node with a non-empty id, including nodes inside Pos
 // subtrees at absolute coordinates) lives in a tree-shaped index: a reused
 // subtree's index is linked by pointer, never copied. Use Rect, RectCount and
-// RectsIterate to read it. Lines holds the regular-flow text runs of this frame
-// only; Pos subtree output lives in OverlayFrames, in compositing order (later
-// frames draw on top). Cursor fields describe the last cursor in z order for
-// this frame.
+// RectsIterate to read it.
+//
+// Paints is the ordered draw stream of this frame: slice order is the z order
+// and each Paint.Clip is its only clipping authority. Lines and Backgrounds are
+// derived from Paints (fills first as whole rows, then text runs) so existing
+// consumers keep working during the transition; do not treat them as
+// independent layers. Pos subtree output lives in OverlayFrames, in
+// compositing order (later frames draw on top). Cursor fields describe the last
+// cursor in z order for this frame.
 type Frame struct {
+	Paints []Paint
+	// Lines is derived from Paints (every OpText, in order) and kept for
+	// compatibility. Deprecated: read Paints for drawing.
 	Lines []Line
-	// Backgrounds are painted before Lines: a box that declares
-	// chrome.background gets a filled rectangle underneath its own content and
-	// every overlay above it (pane dot field, panel fills).
+	// Backgrounds is derived from Paints (every OpFill expanded to one Line
+	// per Clip row, in order) and kept for compatibility. Deprecated: read
+	// Paints for drawing.
 	Backgrounds   []Line
 	OverlayFrames []Frame
 	CursorRect    Rect
