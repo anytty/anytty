@@ -496,6 +496,19 @@ func TestCancelledApplicationCleanupCoversHistoryAndEventResources(t *testing.T)
 			},
 		},
 		{
+			name:     "desktop",
+			original: &apipb.CommandEnvelope{Command: &apipb.CommandEnvelope_DesktopSessionOpen{DesktopSessionOpen: &apipb.DesktopSessionOpenCommand{}}},
+			result: &apipb.ResultEnvelope{Result: &apipb.ResultEnvelope_DesktopSessionOpen{DesktopSessionOpen: &apipb.DesktopSessionOpenResult{Resource: &apipb.ResourceHandle{
+				Kind: apipb.ResourceKind_RESOURCE_KIND_DESKTOP_SESSION, OpaqueToken: []byte("desktop-token"),
+			}}}},
+			check: func(t *testing.T, command *apipb.CommandEnvelope) {
+				resource := command.GetReleaseResource().GetResource()
+				if resource.GetKind() != apipb.ResourceKind_RESOURCE_KIND_DESKTOP_SESSION || string(resource.GetOpaqueToken()) != "desktop-token" {
+					t.Fatalf("desktop cleanup command = %#v", command)
+				}
+			},
+		},
+		{
 			name:     "event",
 			original: &apipb.CommandEnvelope{Command: &apipb.CommandEnvelope_EventSubscribe{EventSubscribe: &apipb.EventSubscribeCommand{}}},
 			result: &apipb.ResultEnvelope{Result: &apipb.ResultEnvelope_EventSubscription{EventSubscription: &apipb.EventSubscriptionResult{Subscription: &apipb.ResourceHandle{
@@ -531,6 +544,7 @@ func TestCancelledApplicationCleanupCoversHistoryAndEventResources(t *testing.T)
 	for _, command := range []*apipb.CommandEnvelope{
 		{Command: &apipb.CommandEnvelope_HistoryWindow{HistoryWindow: &apipb.HistoryWindowCommand{Mode: apipb.HistoryWindowMode_HISTORY_WINDOW_MODE_LATEST}}},
 		{Command: &apipb.CommandEnvelope_EventSubscribe{EventSubscribe: &apipb.EventSubscribeCommand{}}},
+		{Command: &apipb.CommandEnvelope_DesktopSessionOpen{DesktopSessionOpen: &apipb.DesktopSessionOpenCommand{}}},
 	} {
 		if !requiresTerminalResponse(command) {
 			t.Fatalf("resource-producing command does not require terminal response: %#v", command)

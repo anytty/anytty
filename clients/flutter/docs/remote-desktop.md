@@ -1,11 +1,12 @@
 # Remote desktop: client architecture and host roadmap
 
-Status: the Phase 1 iOS development slice runs end to end with a real macOS
-screen. The Go/Pion client owns SDP, ICE and the input data channel; the iOS
-VideoToolbox bridge decodes into a Flutter `Texture`; the dev host captures the
-macOS display with ScreenCaptureKit (ffmpeg avfoundation fallback) and injects
-pointer/text events. Access-layer signaling, display-aspect correctness and
-Android are next.
+Status: the iOS slice runs end to end with a real macOS screen. The Go/Pion
+client owns SDP, ICE and the input data channel; the iOS VideoToolbox bridge
+decodes into a Flutter `Texture`; the endpoint captures the macOS display with
+ScreenCaptureKit (ffmpeg avfoundation fallback) and injects pointer/text
+events. Production signaling is now a typed desktop resource on the existing
+authenticated access session; the HTTP bearer-token host is development-only.
+Android is next.
 
 ## Goal
 
@@ -46,9 +47,10 @@ the Pion peer and the decoder handoff, Flutter mounts the platform `Texture`
 and renders the touch/pointer/keyboard UI. `FakeDesktopTransport` remains for
 the preview and widget tests.
 
-The preview route is `/desktop` (Settings → Remote → Remote desktop (preview)).
-The endpoint-backed route will follow the existing `/terminal/:endpointId` and
-`/browser/:endpointId` shape.
+The endpoint-backed route is `/desktop/:endpointId` (device actions → Remote
+desktop), matching `/terminal/:endpointId` and `/browser/:endpointId`.
+`/desktop` remains the Phase 0 preview, or the explicit `ANYTTY_DESKTOP_HOST`
+development harness.
 
 ## Host pipeline
 
@@ -108,7 +110,13 @@ unauthenticated LAN listener.
 
 ## Protocol sketch
 
-- `desktop.offer` / `desktop.answer`: SDP + ICE, session id, token.
+Access commands (`proto/access/apipb/application.proto`):
+`desktop_session_open` returns the endpoint SDP offer, dimensions, effective
+view-only mode and a session `ResourceHandle`; `desktop_session_answer` applies
+the client answer; `desktop_session_control` changes view-only; and
+`desktop_session_close` (or `release_resource`) stops capture and the peer.
+The commands travel on the authenticated access session. SDP/ICE/DTLS/SRTP and
+the reliable `input` data channel stay in the endpoint/client Pion peers.
 - Video: one H.264/HEVC track; 1080p60 initial target, adapt down on loss.
 - Data channel `input` (ordered/reliable):
   - `{type: pointer, x, y, button, down, move}` — normalized coordinates.
@@ -122,8 +130,10 @@ unauthenticated LAN listener.
 ## Security / permissions
 
 - Desktop sessions are endpoint resources with the same pairing/revocation and
-  access checks as terminals.
-- `view-only` must be enforced on the host (drop input), not only in the UI.
+  access checks as terminals. Revoking the access grant closes the access
+  transport, which closes every bound desktop peer.
+- `view-only` is enforced by the endpoint host (input is dropped before the
+  platform adapter), not only in the UI. An operator policy can force it.
 - Never bind the capture/input service to a public interface; the agent proxies
   an authenticated peer connection.
 - Per-session token, expiry, and audit of start/stop/control.
@@ -187,11 +197,30 @@ The native path is:
 - Pointer/keyboard events go Dart → method channel → C ABI → Pion data
   channel → Go host.
 
+Production run (authenticated access route). Enable the endpoint desktop
+source explicitly; `anytty access run` and `anytty-access` share the flags:
+
+```bash
+go run ./cmd/anytty-desktop-host ...   # dev HTTP harness only
+anytty access run --route 0.0.0.0:7331 \
+  --desktop-source screen --desktop-width 1280 --desktop-fps 30
+# or, without the CLI:
+anytty-access --socket ... --route ... \
+  --desktop-source screen --desktop-inject
+```
+
+The device action sheet opens `/desktop/:endpointId`; Flutter issues the typed
+commands through the Go engine's authenticated `EndpointSessionClient` and
+mounts the same native texture. `--desktop-view-only` forces every endpoint
+session to view-only; without it, the authenticated client may request control,
+and the endpoint drops input whenever the session is view-only.
+
 Current limitations: capture uses the main display's aspect (for example
 1280×832 on the development Mac); multi-display and per-display scaling are not
-done. The ffmpeg avfoundation path remains as a fallback. Signaling is the
-token-protected dev HTTP harness, and Android is not implemented yet.
-Production signaling must run inside the access layer.
+done. The ffmpeg avfoundation path remains as a fallback. The endpoint desktop
+peer uses the shared Pion defaults; the access Cloud/relay ICE configuration is
+not yet projected onto this second peer, so a Cloud-only route needs TURN
+wiring. Android is not implemented yet.
 
 ## Roadmap
 
@@ -222,12 +251,15 @@ statically link GPL/AGPL code into the closed/private parts.
 
 - `flutter analyze`
 - `flutter test test/features/desktop`
-- Flutter app on an iOS simulator/device with the dev host: verify the macOS
-  screen renders through `Texture`, the header shows connected, and
-  pointer/keyboard input moves the Mac cursor / inserts text.
-- `go test ./access/desktop ./access/engine/binding/enginehost ./cmd/anytty-desktop-host`
-  (host/client offer/answer, data channel, H.264 RTP, dev signaling; the
-  integration tests skip if ffmpeg or the encoder is unavailable).
+- Flutter app on an iOS simulator/device: verify `/desktop/:endpointId` opens
+  through the access session, the macOS screen renders through `Texture`, the
+  header shows connected, and pointer/keyboard input moves the Mac cursor /
+  inserts text. The `/desktop` HTTP harness remains available only when
+  `ANYTTY_DESKTOP_HOST` is defined at build time.
+- `go test ./access/desktop ./access/desktop/endpointhost ./access/server ./access/engine/binding/enginehost ./cmd/anytty-desktop-host`
+  (host/client offer/answer, data channel, H.264 RTP, endpoint view-only,
+  authenticated access signaling, dev signaling; the integration tests skip if
+  ffmpeg or the encoder is unavailable).
 - Live screen capture tests (macOS + Screen Recording permission, helper built):
   `ANYTTY_TEST_SCREEN_CAPTURE=1 go test ./cmd/anytty-desktop-host -run 'TestHost(Native)?ScreenSourceProducesVideo'`.
 - Verified on the iOS 26.3 simulator: the live macOS screen rendered at

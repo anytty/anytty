@@ -1,14 +1,19 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:fixnum/fixnum.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 
 import 'package:anytty_native/src/features/desktop/data/desktop_texture_platform.dart';
+import 'package:anytty_native/src/features/desktop/data/dev_http_desktop_signaling.dart';
+import 'package:anytty_native/src/features/desktop/data/endpoint_desktop_signaling.dart';
 import 'package:anytty_native/src/features/desktop/data/native_desktop_transport.dart';
 import 'package:anytty_native/src/features/desktop/domain/desktop_session.dart';
+import 'package:anytty_native/src/generated/proto/apipb/application.pb.dart';
+import 'package:anytty_native/src/generated/proto/apipb/common.pb.dart';
 
 final class _FakeDesktopTexturePlatform implements DesktopTexturePlatform {
   int? engineHandle;
@@ -57,26 +62,58 @@ http.Client _signalingClient(List<http.Request> requests) {
   });
 }
 
+final class _FakeEndpointExecutor {
+  final List<CommandEnvelope> commands = <CommandEnvelope>[];
+  final bool forceViewOnly;
+
+  _FakeEndpointExecutor({this.forceViewOnly = false});
+
+  Future<ResultEnvelope> execute(CommandEnvelope command) async {
+    commands.add(command.deepCopy());
+    if (command.hasDesktopSessionOpen()) {
+      return ResultEnvelope(
+        desktopSessionOpen: DesktopSessionOpenResult(
+          resource: ResourceHandle(
+            opaqueToken: Uint8List.fromList(<int>[1, 2, 3]),
+            kind: ResourceKind.RESOURCE_KIND_DESKTOP_SESSION,
+            session: EndpointSessionStamp(
+              endpointId: 'endpoint-1',
+              routeId: 'direct',
+              generation: Int64(1),
+            ),
+            generation: Int64(1),
+          ),
+          offer: 'v=0\r\noffer',
+          width: 1280,
+          height: 832,
+          viewOnly: forceViewOnly,
+        ),
+      );
+    }
+    return ResultEnvelope(acknowledge: AcknowledgeResult());
+  }
+}
+
 void main() {
-  test('connects through signaling and forwards input', () async {
+  test('dev HTTP signaling still forwards input and control', () async {
     final requests = <http.Request>[];
     final platform = _FakeDesktopTexturePlatform();
-    final transport = NativeDesktopTransport(
-      engineHandle: 7,
+    final signaling = DevHttpDesktopSignaling(
       host: Uri.parse('http://127.0.0.1:8787'),
       token: 'secret',
-      platform: platform,
       httpClient: _signalingClient(requests),
+    );
+    final transport = NativeDesktopTransport(
+      engineHandle: 7,
+      signaling: signaling,
+      platform: platform,
     );
 
     await transport.connect();
     expect(transport.state.value.phase, DesktopSessionPhase.connected);
     expect(platform.engineHandle, 7);
     expect(platform.offer, 'v=0\r\noffer');
-    expect(
-      requests.first.headers['Authorization'],
-      'Bearer secret',
-    );
+    expect(requests.first.headers['Authorization'], 'Bearer secret');
 
     final answerRequest = requests.firstWhere(
       (request) => request.url.path == '/v1/desktop/answer',
@@ -113,30 +150,79 @@ void main() {
 
     await transport.disconnect();
     expect(platform.closed, isTrue);
-    expect(
-      requests.any((request) => request.method == 'DELETE'),
-      isTrue,
-    );
+    expect(requests.any((request) => request.method == 'DELETE'), isTrue);
     expect(transport.state.value.phase, DesktopSessionPhase.closed);
     await transport.dispose();
   });
 
-  testWidgets('renders a Texture once connected', (tester) async {
-    final requests = <http.Request>[];
+  test('endpoint-backed transport uses access desktop commands', () async {
+    final executor = _FakeEndpointExecutor();
     final platform = _FakeDesktopTexturePlatform();
     final transport = NativeDesktopTransport(
-      engineHandle: 8,
-      host: Uri.parse('http://127.0.0.1:8787'),
+      engineHandle: 9,
+      signaling: EndpointDesktopSignaling(executor: executor.execute),
       platform: platform,
+    );
+
+    await transport.connect();
+    expect(transport.state.value.phase, DesktopSessionPhase.connected);
+    expect(transport.state.value.stats.width, 1280);
+    expect(transport.state.value.stats.height, 832);
+    expect(platform.offer, 'v=0\r\noffer');
+    expect(executor.commands.length, 2);
+    expect(executor.commands[0].hasDesktopSessionOpen(), isTrue);
+    expect(executor.commands[1].hasDesktopSessionAnswer(), isTrue);
+    expect(executor.commands[1].desktopSessionAnswer.answer, 'v=0\r\nanswer');
+    expect(
+      executor.commands[1].desktopSessionAnswer.resource.kind,
+      ResourceKind.RESOURCE_KIND_DESKTOP_SESSION,
+    );
+
+    await transport.setControlMode(DesktopControlMode.viewOnly);
+    expect(executor.commands.length, 3);
+    expect(executor.commands[2].hasDesktopSessionControl(), isTrue);
+    expect(executor.commands[2].desktopSessionControl.viewOnly, isTrue);
+
+    await transport.disconnect();
+    expect(executor.commands.length, 4);
+    expect(executor.commands[3].hasDesktopSessionClose(), isTrue);
+    expect(platform.closed, isTrue);
+    await transport.dispose();
+  });
+
+  test(
+    'endpoint force view-only is reflected in the transport state',
+    () async {
+      final executor = _FakeEndpointExecutor(forceViewOnly: true);
+      final transport = NativeDesktopTransport(
+        engineHandle: 10,
+        signaling: EndpointDesktopSignaling(executor: executor.execute),
+        platform: _FakeDesktopTexturePlatform(),
+      );
+
+      await transport.connect();
+      expect(transport.state.value.controlMode, DesktopControlMode.viewOnly);
+      expect(transport.state.value.canControl, isFalse);
+      await transport.dispose();
+    },
+  );
+
+  testWidgets('renders a Texture once connected', (tester) async {
+    final requests = <http.Request>[];
+    final signaling = DevHttpDesktopSignaling(
+      host: Uri.parse('http://127.0.0.1:8787'),
       httpClient: _signalingClient(requests),
+    );
+    final transport = NativeDesktopTransport(
+      engineHandle: 8,
+      signaling: signaling,
+      platform: _FakeDesktopTexturePlatform(),
     );
 
     await transport.connect();
     await tester.pumpWidget(
       MaterialApp(
-        home: Builder(
-          builder: (context) => transport.buildVideo(context),
-        ),
+        home: Builder(builder: (context) => transport.buildVideo(context)),
       ),
     );
     expect(find.byType(Texture), findsOneWidget);

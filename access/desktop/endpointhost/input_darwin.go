@@ -1,6 +1,6 @@
 //go:build darwin && cgo
 
-package main
+package endpointhost
 
 /*
 #cgo LDFLAGS: -framework ApplicationServices
@@ -117,18 +117,21 @@ type pointerState struct {
 
 var currentPointer pointerState
 
-func screenDisplaySize() (int, int) {
+// ScreenDisplaySize returns the main display bounds in points.
+func ScreenDisplaySize() (int, int) {
 	return int(C.anytty_screen_width()), int(C.anytty_screen_height())
 }
 
-func ensureInputAccess() bool {
+// EnsureInputAccess asks macOS for Accessibility permission when needed.
+func EnsureInputAccess() bool {
 	if C.anytty_input_trusted() == 1 {
 		return true
 	}
 	return C.anytty_request_input_access() == 1
 }
 
-func applyInput(message []byte) error {
+// ApplyInput maps one normalized pointer/key/text message to CGEvent.
+func ApplyInput(message []byte) error {
 	var event desktopInputEvent
 	if err := json.Unmarshal(message, &event); err != nil {
 		return fmt.Errorf("parse input: %w", err)

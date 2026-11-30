@@ -12,7 +12,8 @@ func requiresTerminalResponse(command *apipb.CommandEnvelope) bool {
 	switch command.GetCommand().(type) {
 	case *apipb.CommandEnvelope_EventSubscribe,
 		*apipb.CommandEnvelope_FileDownloadOpen,
-		*apipb.CommandEnvelope_FileUploadOpen:
+		*apipb.CommandEnvelope_FileUploadOpen,
+		*apipb.CommandEnvelope_DesktopSessionOpen:
 		return true
 	default:
 		return false

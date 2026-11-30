@@ -53,6 +53,8 @@ class ApiCapability extends $pb.ProtobufEnum {
       14, _omitEnumNames ? '' : 'API_CAPABILITY_REMOTE_CONTROL');
   static const ApiCapability API_CAPABILITY_BROWSER_PROXY =
       ApiCapability._(15, _omitEnumNames ? '' : 'API_CAPABILITY_BROWSER_PROXY');
+  static const ApiCapability API_CAPABILITY_DESKTOP =
+      ApiCapability._(17, _omitEnumNames ? '' : 'API_CAPABILITY_DESKTOP');
 
   static const $core.List<ApiCapability> values = <ApiCapability>[
     API_CAPABILITY_UNSPECIFIED,
@@ -71,10 +73,11 @@ class ApiCapability extends $pb.ProtobufEnum {
     API_CAPABILITY_CLIENT_ACCESS,
     API_CAPABILITY_REMOTE_CONTROL,
     API_CAPABILITY_BROWSER_PROXY,
+    API_CAPABILITY_DESKTOP,
   ];
 
   static final $core.List<ApiCapability?> _byValue =
-      $pb.ProtobufEnum.$_initByValueList(values, 15);
+      $pb.ProtobufEnum.$_initByValueList(values, 17);
   static ApiCapability? valueOf($core.int value) =>
       value < 0 || value >= _byValue.length ? null : _byValue[value];
 
@@ -180,6 +183,8 @@ class ResourceKind extends $pb.ProtobufEnum {
       ResourceKind._(5, _omitEnumNames ? '' : 'RESOURCE_KIND_FILE_TRANSFER');
   static const ResourceKind RESOURCE_KIND_BROWSER_PROXY =
       ResourceKind._(6, _omitEnumNames ? '' : 'RESOURCE_KIND_BROWSER_PROXY');
+  static const ResourceKind RESOURCE_KIND_DESKTOP_SESSION =
+      ResourceKind._(7, _omitEnumNames ? '' : 'RESOURCE_KIND_DESKTOP_SESSION');
 
   static const $core.List<ResourceKind> values = <ResourceKind>[
     RESOURCE_KIND_UNSPECIFIED,
@@ -189,10 +194,11 @@ class ResourceKind extends $pb.ProtobufEnum {
     RESOURCE_KIND_HISTORY_WINDOW,
     RESOURCE_KIND_FILE_TRANSFER,
     RESOURCE_KIND_BROWSER_PROXY,
+    RESOURCE_KIND_DESKTOP_SESSION,
   ];
 
   static final $core.List<ResourceKind?> _byValue =
-      $pb.ProtobufEnum.$_initByValueList(values, 6);
+      $pb.ProtobufEnum.$_initByValueList(values, 7);
   static ResourceKind? valueOf($core.int value) =>
       value < 0 || value >= _byValue.length ? null : _byValue[value];
 

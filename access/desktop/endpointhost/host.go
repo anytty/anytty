@@ -1,0 +1,387 @@
+// Package endpointhost owns the production access-layer desktop endpoint:
+// one Pion desktop peer plus a ScreenCaptureKit/ffmpeg/test-pattern capture
+// command and the platform input adapter. It is imported by the endpoint
+// composition root, not by the mobile client.
+package endpointhost
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"log/slog"
+	"os/exec"
+	"sync"
+	"sync/atomic"
+
+	"github.com/anytty/anytty/access/desktop"
+	"github.com/pion/webrtc/v4"
+)
+
+const defaultScreenHelper = ".artifacts/anytty-screen-capture"
+
+// Config configures the endpoint desktop service.
+type Config struct {
+	// Source is test, screen or ffmpeg-screen. Required.
+	Source string
+	// Width/Height/FPS describe the encoded capture. Screen sources preserve
+	// the main-display aspect by adjusting Height.
+	Width, Height, FPS int
+	// Inject enables platform input injection when the session is not view-only.
+	Inject bool
+	// ScreenHelper is the ScreenCaptureKit executable for Source=screen.
+	ScreenHelper string
+	// ViewOnly forces every session to view-only regardless of client control.
+	ViewOnly bool
+	Logger   *slog.Logger
+	// InputInjector replaces the platform input adapter (tests).
+	InputInjector func([]byte) error
+	// CaptureCommand replaces the source command (tests).
+	CaptureCommand func(width, height, fps int) *exec.Cmd
+	// WebRTC is passed to the Pion desktop peer. The zero value uses the shared
+	// trusted ICE defaults.
+	WebRTC webrtc.Configuration
+}
+
+// Host is one endpoint desktop service. The first release allows one active
+// desktop peer so ScreenCaptureKit and input injection cannot be multiplied by
+// stale clients.
+type Host struct {
+	cfg Config
+
+	mu      sync.Mutex
+	opening bool
+	active  *Session
+	closed  bool
+}
+
+// New validates the endpoint desktop configuration.
+func New(cfg Config) (*Host, error) {
+	if cfg.Source == "" {
+		return nil, fmt.Errorf("desktop endpoint source is required")
+	}
+	if cfg.Logger == nil {
+		cfg.Logger = slog.Default()
+	}
+	if cfg.Width <= 0 {
+		cfg.Width = 1280
+	}
+	if cfg.Height <= 0 {
+		cfg.Height = 720
+	}
+	if cfg.FPS <= 0 {
+		cfg.FPS = 30
+	}
+	if cfg.ScreenHelper == "" {
+		cfg.ScreenHelper = defaultScreenHelper
+	}
+	if cfg.CaptureCommand == nil {
+		if err := validateSource(cfg.Source, cfg.ScreenHelper); err != nil {
+			return nil, err
+		}
+		if cfg.Source == "ffmpeg-screen" {
+			if _, err := exec.LookPath("ffmpeg"); err != nil {
+				return nil, fmt.Errorf("desktop ffmpeg-screen source requires ffmpeg: %w", err)
+			}
+		}
+	}
+	if cfg.Inject && cfg.InputInjector == nil {
+		cfg.InputInjector = ApplyInput
+	}
+	if !cfg.Inject {
+		cfg.InputInjector = nil
+	}
+	return &Host{cfg: cfg}, nil
+}
+
+// Open creates the Pion session and its SDP offer. Capture starts only after
+// SetAnswer and WaitReady.
+func (host *Host) Open(ctx context.Context, request desktop.EndpointOpenRequest) (desktop.EndpointSession, desktop.EndpointOffer, error) {
+	if host == nil {
+		return nil, desktop.EndpointOffer{}, desktop.ErrEndpointUnavailable
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, desktop.EndpointOffer{}, err
+	}
+
+	host.mu.Lock()
+	if host.closed {
+		host.mu.Unlock()
+		return nil, desktop.EndpointOffer{}, desktop.ErrEndpointUnavailable
+	}
+	if host.active != nil || host.opening {
+		host.mu.Unlock()
+		return nil, desktop.EndpointOffer{}, desktop.ErrEndpointBusy
+	}
+	host.opening = true
+	host.mu.Unlock()
+
+	started := false
+	defer func() {
+		if started {
+			return
+		}
+		host.mu.Lock()
+		host.opening = false
+		host.mu.Unlock()
+	}()
+
+	session, err := host.newSession(request)
+	if err != nil {
+		return nil, desktop.EndpointOffer{}, err
+	}
+	offer, err := session.offer()
+	if err != nil {
+		_ = session.Close()
+		return nil, desktop.EndpointOffer{}, err
+	}
+	if err := ctx.Err(); err != nil {
+		_ = session.Close()
+		return nil, desktop.EndpointOffer{}, err
+	}
+
+	host.mu.Lock()
+	if host.closed {
+		host.mu.Unlock()
+		_ = session.Close()
+		return nil, desktop.EndpointOffer{}, desktop.ErrEndpointUnavailable
+	}
+	host.active = session
+	host.opening = false
+	host.mu.Unlock()
+	started = true
+	return session, offer, nil
+}
+
+// Close tears down the active peer (process shutdown).
+func (host *Host) Close() error {
+	if host == nil {
+		return nil
+	}
+	host.mu.Lock()
+	host.closed = true
+	session := host.active
+	host.active = nil
+	host.mu.Unlock()
+	if session != nil {
+		return session.Close()
+	}
+	return nil
+}
+
+func (host *Host) newSession(request desktop.EndpointOpenRequest) (*Session, error) {
+	width, height := host.cfg.Width, host.cfg.Height
+	if host.cfg.Source == "screen" || host.cfg.Source == "ffmpeg-screen" {
+		if screenWidth, screenHeight := ScreenVideoSize(width); screenHeight > 0 {
+			width, height = screenWidth, screenHeight
+		}
+	}
+	width = evenAtLeastTwo(width)
+	height = evenAtLeastTwo(height)
+	viewOnly := request.ViewOnly || host.cfg.ViewOnly
+	ctx, cancel := context.WithCancel(context.Background())
+	session := &Session{
+		host:          host,
+		ctx:           ctx,
+		cancel:        cancel,
+		width:         width,
+		height:        height,
+		fps:           host.cfg.FPS,
+		forceViewOnly: host.cfg.ViewOnly,
+		logger:        host.cfg.Logger,
+		done:          make(chan struct{}),
+	}
+	session.viewOnly.Store(viewOnly)
+	peer, err := desktop.NewSession(desktop.SessionOptions{
+		WebRTC:            host.cfg.WebRTC,
+		OnInput:           session.handleInput,
+		OnConnectionState: session.handleConnectionState,
+	})
+	if err != nil {
+		cancel()
+		return nil, err
+	}
+	session.peer = peer
+	return session, nil
+}
+
+// Session is one endpoint desktop peer and its capture pipeline.
+type Session struct {
+	host *Host
+	peer *desktop.Session
+
+	ctx    context.Context
+	cancel context.CancelFunc
+	done   chan struct{}
+
+	width, height, fps int
+	forceViewOnly      bool
+	viewOnly           atomic.Bool
+	logger             *slog.Logger
+
+	captureOnce sync.Once
+	captureMu   sync.Mutex
+	captureCmd  *exec.Cmd
+	closeOnce   sync.Once
+}
+
+func (session *Session) offer() (desktop.EndpointOffer, error) {
+	offer, err := session.peer.Offer()
+	if err != nil {
+		return desktop.EndpointOffer{}, err
+	}
+	return desktop.EndpointOffer{
+		SDP:      offer.SDP,
+		Width:    session.width,
+		Height:   session.height,
+		ViewOnly: session.viewOnly.Load(),
+	}, nil
+}
+
+// SetAnswer applies the answer and starts the capture command after the peer
+// has a bound video sender.
+func (session *Session) SetAnswer(ctx context.Context, answer string) error {
+	if session == nil || session.peer == nil {
+		return desktop.ErrEndpointUnavailable
+	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	select {
+	case <-session.done:
+		return errors.New("desktop: endpoint session is closed")
+	default:
+	}
+	if err := session.peer.SetAnswer(webrtc.SessionDescription{
+		Type: webrtc.SDPTypeAnswer,
+		SDP:  answer,
+	}); err != nil {
+		return err
+	}
+	session.startCapture()
+	return nil
+}
+
+// SetViewOnly applies the authenticated control command. The endpoint policy
+// wins over a client request to enable control.
+func (session *Session) SetViewOnly(viewOnly bool) error {
+	if session == nil {
+		return desktop.ErrEndpointUnavailable
+	}
+	if session.forceViewOnly {
+		viewOnly = true
+	}
+	session.viewOnly.Store(viewOnly)
+	session.logger.Info("desktop endpoint control mode", "view_only", viewOnly, "forced", session.forceViewOnly)
+	return nil
+}
+
+// Done closes when the peer or capture pipeline has terminated.
+func (session *Session) Done() <-chan struct{} {
+	if session == nil {
+		closed := make(chan struct{})
+		close(closed)
+		return closed
+	}
+	return session.done
+}
+
+// Close stops capture and tears down the Pion peer. It is idempotent.
+func (session *Session) Close() error {
+	if session == nil {
+		return nil
+	}
+	session.closeOnce.Do(func() {
+		session.cancel()
+		session.captureMu.Lock()
+		cmd := session.captureCmd
+		session.captureCmd = nil
+		session.captureMu.Unlock()
+		if cmd != nil && cmd.Process != nil {
+			_ = cmd.Process.Kill()
+		}
+		err := session.peer.Close()
+		close(session.done)
+		session.host.release(session)
+		session.logger.Info("desktop endpoint session closed", "error", err)
+	})
+	return nil
+}
+
+func (host *Host) release(session *Session) {
+	host.mu.Lock()
+	if host.active == session {
+		host.active = nil
+	}
+	host.mu.Unlock()
+}
+
+func (session *Session) startCapture() {
+	session.captureOnce.Do(func() {
+		go session.runCapture()
+	})
+}
+
+func (session *Session) runCapture() {
+	if err := session.peer.WaitReady(session.ctx); err != nil {
+		return
+	}
+	command := session.host.cfg.CaptureCommand
+	if command == nil {
+		command = defaultCaptureCommand(session.host.cfg.Source, session.host.cfg.ScreenHelper)
+	}
+	if command == nil {
+		session.logger.Warn("desktop endpoint has no capture command", "source", session.host.cfg.Source)
+		return
+	}
+	cmd := command(session.width, session.height, session.fps)
+	stdout, err := cmd.StdoutPipe()
+	if err != nil {
+		session.logger.Warn("desktop endpoint stdout pipe failed", "error", err)
+		return
+	}
+	if err := cmd.Start(); err != nil {
+		session.logger.Warn("desktop endpoint capture failed to start", "error", err, "source", session.host.cfg.Source)
+		return
+	}
+	session.captureMu.Lock()
+	session.captureCmd = cmd
+	session.captureMu.Unlock()
+	session.logger.Info("desktop endpoint capture started", "source", session.host.cfg.Source, "width", session.width, "height", session.height, "fps", session.fps)
+
+	streamErr := desktop.StreamH264(session.ctx, stdout, session.peer, session.fps)
+	_ = cmd.Wait()
+	if streamErr != nil && session.ctx.Err() == nil {
+		session.logger.Warn("desktop endpoint capture stopped", "error", streamErr)
+	}
+}
+
+func (session *Session) handleInput(message []byte) {
+	if session.viewOnly.Load() {
+		return
+	}
+	inject := session.host.cfg.InputInjector
+	if inject == nil {
+		return
+	}
+	if err := inject(message); err != nil {
+		session.logger.Warn("desktop endpoint input injection failed", "error", err)
+	}
+}
+
+func (session *Session) handleConnectionState(state webrtc.PeerConnectionState) {
+	session.logger.Info("desktop endpoint peer state", "state", state.String())
+	switch state {
+	case webrtc.PeerConnectionStateFailed, webrtc.PeerConnectionStateClosed:
+		_ = session.Close()
+	}
+}
+
+func evenAtLeastTwo(value int) int {
+	if value < 2 {
+		return 2
+	}
+	if value%2 != 0 {
+		return value + 1
+	}
+	return value
+}

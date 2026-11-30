@@ -33,6 +33,40 @@ message BrowserProxyOpenCommand {
   uint32 send_window_bytes = 4;
 }
 
+// DesktopSessionOpenCommand starts an endpoint-owned Pion desktop peer and
+// returns its SDP offer over the authenticated access session.
+message DesktopSessionOpenCommand {
+  // Client-requested initial mode. The endpoint may force view-only.
+  bool view_only = 1;
+}
+
+message DesktopSessionOpenResult {
+  ResourceHandle resource = 1;
+  string offer = 2;
+  uint32 width = 3;
+  uint32 height = 4;
+  // Effective endpoint mode after applying the host policy.
+  bool view_only = 5;
+}
+
+// DesktopSessionAnswerCommand applies the client answer to the endpoint offer.
+message DesktopSessionAnswerCommand {
+  ResourceHandle resource = 1;
+  string answer = 2;
+}
+
+// DesktopSessionControlCommand changes the endpoint-enforced input mode.
+message DesktopSessionControlCommand {
+  ResourceHandle resource = 1;
+  bool view_only = 2;
+}
+
+// DesktopSessionCloseCommand releases the desktop peer and its capture/input
+// adapter. Releasing the resource or ending the access session does the same.
+message DesktopSessionCloseCommand {
+  ResourceHandle resource = 1;
+}
+
 message CommandEnvelope {
   RequestContext context = 1;
   oneof command {
@@ -91,6 +125,10 @@ message CommandEnvelope {
     RemoteCloudEnableCommand remote_cloud_enable = 119;
     RemoteCloudDisableCommand remote_cloud_disable = 120;
     BrowserProxyOpenCommand browser_proxy_open = 121;
+    DesktopSessionOpenCommand desktop_session_open = 130;
+    DesktopSessionAnswerCommand desktop_session_answer = 131;
+    DesktopSessionControlCommand desktop_session_control = 132;
+    DesktopSessionCloseCommand desktop_session_close = 133;
   }
 }
 
@@ -136,6 +174,7 @@ message ResultEnvelope {
     RemoteCloudEdgesResult remote_cloud_edges = 113;
     RemoteCloudStatusResult remote_cloud_status = 114;
     BrowserProxyOpenResult browser_proxy_open = 115;
+    DesktopSessionOpenResult desktop_session_open = 130;
     }
 }
 
