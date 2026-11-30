@@ -1,9 +1,10 @@
 # Remote desktop: client architecture and host roadmap
 
-Status: Phase 1 iOS development vertical slice runs end to end. The Go/Pion
-client owns SDP, ICE and the input data channel; the iOS VideoToolbox bridge
-decodes the test pattern into a Flutter `Texture`. Real capture, input
-injection, access-layer signaling and Android are next.
+Status: the Phase 1 iOS development slice runs end to end with a real macOS
+screen. The Go/Pion client owns SDP, ICE and the input data channel; the iOS
+VideoToolbox bridge decodes into a Flutter `Texture`; the dev host captures the
+macOS display and injects pointer/text events. Production ScreenCaptureKit,
+access-layer signaling and Android are next.
 
 ## Goal
 
@@ -143,8 +144,16 @@ Start the dev signaling host on the Mac:
 go run ./cmd/anytty-desktop-host \
   -listen 0.0.0.0:8787 \
   -token devtoken \
-  -width 1280 -height 720 -fps 30
+  -source screen \
+  -width 1280 -height 720 -fps 30 \
+  -inject
 ```
+
+Use `-source test` to stream the synthetic test pattern instead. The screen
+source is a bring-up adapter: ffmpeg avfoundation captures the main display and
+VideoToolbox encodes it. It needs macOS Screen Recording permission; input
+injection needs Accessibility permission for the host process. The host keeps
+the display awake with `caffeinate` while it runs.
 
 Run the app against it (the Mac and device/simulator must reach the same LAN;
 the current `xcode-select` on the development machine points at
@@ -170,10 +179,11 @@ The native path is:
 - Pointer/keyboard events go Dart → method channel → C ABI → Pion data
   channel → Go host.
 
-Current limitations: the host emits a test pattern, input is logged but not
-injected with CGEvent, signaling is the token-protected dev HTTP harness, and
-Android is not implemented yet. Those are the next implementation targets, not
-the transport.
+Current limitations: the host uses ffmpeg avfoundation (dev capture) and pads
+the main display to 16:9; multi-display, scaling and precise letterboxed input
+mapping are not done. Signaling is the token-protected dev HTTP harness, and
+Android is not implemented yet. Production capture is ScreenCaptureKit and
+production signaling must run inside the access layer.
 
 ## Roadmap
 
@@ -181,11 +191,11 @@ the transport.
    tests, analyzer.
 2. Phase 1 (iOS dev slice done): `access/desktop` Pion host/client, engine-host
    desktop session, C ABI v7, iOS VideoToolbox `FlutterTexture` bridge,
-   `NativeDesktopTransport` and the dev HTTP signaling harness. Next: real
-   ScreenCaptureKit/VideoToolbox capture, CGEvent input, access-layer
-   signaling, and Android MediaCodec + SurfaceProducer.
-3. Phase 2: ScreenCaptureKit + VideoToolbox capture; real input; access
-   permissions; 1080p60 target; latency stats.
+   `NativeDesktopTransport`, dev HTTP signaling, macOS screen capture and
+   CGEvent input. Next: access-layer signaling and Android MediaCodec +
+   SurfaceProducer.
+3. Phase 2: replace ffmpeg avfoundation with native ScreenCaptureKit; harden
+   permissions, multi-display/letterbox input mapping, 1080p60, latency stats.
 4. Phase 3: Windows (Graphics Capture + NVENC/AMF), Linux (PipeWire + VAAPI);
    relay/TURN tuning; audio; gamepad; HDR/4:4:4.
 5. Phase 4: optional Moonlight/GameStream compatibility or a desktop GUI shell.
@@ -204,11 +214,12 @@ statically link GPL/AGPL code into the closed/private parts.
 
 - `flutter analyze`
 - `flutter test test/features/desktop`
-- Flutter app on an iOS simulator/device with the dev host: verify the test
-  pattern renders through `Texture`, the header shows connected, and host logs
-  receive pointer/keyboard JSON.
+- Flutter app on an iOS simulator/device with the dev host: verify the macOS
+  screen renders through `Texture`, the header shows connected, and
+  pointer/keyboard input moves the Mac cursor / inserts text.
 - `go test ./access/desktop ./access/engine/binding/enginehost ./cmd/anytty-desktop-host`
   (host/client offer/answer, data channel, H.264 RTP, dev signaling; the
   integration tests skip if ffmpeg or the encoder is unavailable).
-- Verified on the iOS 26.3 simulator: 1280×720 test pattern rendered and
-  pointer down/up reached the Go host with normalized coordinates.
+- Verified on the iOS 26.3 simulator: the live macOS screen rendered at
+  1280×720, pointer down/up reached the Go host with normalized coordinates,
+  and CGEvent injection moved the Mac cursor.

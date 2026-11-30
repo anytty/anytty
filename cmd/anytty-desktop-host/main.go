@@ -1,9 +1,11 @@
 // Command anytty-desktop-host is a development-only desktop signaling host.
 //
-// It exposes an authenticated offer/answer HTTP endpoint and streams a local
-// H.264 test pattern through the production AnyTTY desktop session. It is a
-// bring-up harness for the native mobile client, not a production endpoint:
-// production signaling must run inside the authenticated access layer.
+// It exposes an authenticated offer/answer HTTP endpoint and streams either a
+// local H.264 test pattern or the macOS screen (avfoundation for bring-up) and
+// injects pointer/text input with CGEvent. It is a bring-up harness for the
+// native mobile client, not a production endpoint: production signaling must
+// run inside the authenticated access layer and capture must move to
+// ScreenCaptureKit.
 package main
 
 import (
@@ -13,11 +15,14 @@ import (
 	"encoding/json"
 	"errors"
 	"flag"
+	"fmt"
 	"log"
 	"net/http"
 	"os"
 	"os/exec"
 	"os/signal"
+	"runtime"
+	"strconv"
 	"strings"
 	"sync"
 	"syscall"
@@ -38,6 +43,8 @@ type hostServer struct {
 	width    int
 	height   int
 	fps      int
+	source   string
+	inject   bool
 	mu       sync.Mutex
 	sessions map[string]*hostSession
 }
@@ -55,10 +62,42 @@ type answerRequest struct {
 func main() {
 	listen := flag.String("listen", "0.0.0.0:8787", "HTTP listen address")
 	token := flag.String("token", "", "bearer token (generated when empty)")
-	width := flag.Int("width", 1280, "test-pattern width")
-	height := flag.Int("height", 720, "test-pattern height")
-	fps := flag.Int("fps", 30, "test-pattern frame rate")
+	width := flag.Int("width", 1280, "capture/test-pattern width")
+	height := flag.Int("height", 720, "capture/test-pattern height")
+	fps := flag.Int("fps", 30, "video frame rate")
+	source := flag.String("source", "test", "video source: test or screen")
+	inject := flag.Bool("inject", true, "inject pointer/keyboard events into macOS")
 	flag.Parse()
+
+	if *source != "test" && *source != "screen" {
+		log.Fatalf("unknown source %q (want test or screen)", *source)
+	}
+	if *source == "screen" && runtime.GOOS != "darwin" {
+		log.Fatalf("screen capture source requires macOS")
+	}
+	if *source == "screen" {
+		if _, err := exec.LookPath("ffmpeg"); err != nil {
+			log.Fatalf("screen capture requires ffmpeg: %v", err)
+		}
+	}
+	if *inject {
+		if !ensureInputAccess() {
+			log.Printf("warning: macOS Accessibility permission is not granted; input will be logged but not injected")
+		}
+	}
+	if runtime.GOOS == "darwin" {
+		// ScreenCaptureKit/avfoundation returns black frames when the display
+		// sleeps. Keep it awake for the lifetime of the development host.
+		if _, err := exec.LookPath("caffeinate"); err == nil {
+			awake := exec.Command("caffeinate", "-d", "-i", "-w", strconv.Itoa(os.Getpid()))
+			if err := awake.Start(); err == nil {
+				defer func() {
+					_ = awake.Process.Kill()
+					_ = awake.Wait()
+				}()
+			}
+		}
+	}
 
 	if *token == "" {
 		generated, err := randomHex(16)
@@ -71,7 +110,7 @@ func main() {
 		log.Printf("warning: ffmpeg is unavailable; test-pattern streams will fail")
 	}
 
-	server := newHostServer(*token, *width, *height, *fps)
+	server := newHostServerWithOptions(*token, *width, *height, *fps, *source, *inject)
 	httpServer := &http.Server{
 		Addr:              *listen,
 		Handler:           server,
@@ -89,7 +128,11 @@ func main() {
 
 	log.Printf("AnyTTY desktop dev host listening on %s", *listen)
 	log.Printf("token: %s", *token)
-	log.Printf("test pattern: %dx%d @ %d fps", *width, *height, *fps)
+	if *source == "screen" {
+		log.Printf("screen capture: %dx%d @ %d fps", *width, *height, *fps)
+	} else {
+		log.Printf("test pattern: %dx%d @ %d fps", *width, *height, *fps)
+	}
 	if err := httpServer.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
 		log.Fatalf("serve: %v", err)
 	}
@@ -97,11 +140,17 @@ func main() {
 }
 
 func newHostServer(token string, width, height, fps int) *hostServer {
+	return newHostServerWithOptions(token, width, height, fps, "test", false)
+}
+
+func newHostServerWithOptions(token string, width, height, fps int, source string, inject bool) *hostServer {
 	return &hostServer{
 		token:    token,
 		width:    width,
 		height:   height,
 		fps:      fps,
+		source:   source,
+		inject:   inject,
 		sessions: make(map[string]*hostSession),
 	}
 }
@@ -140,6 +189,11 @@ func (s *hostServer) handleOffer(w http.ResponseWriter, r *http.Request) {
 	session, err := desktop.NewSession(desktop.SessionOptions{
 		OnInput: func(message []byte) {
 			log.Printf("desktop input: %s", message)
+			if s.inject {
+				if err := applyInput(message); err != nil {
+					log.Printf("desktop input injection failed: %v", err)
+				}
+			}
 		},
 	})
 	if err != nil {
@@ -192,11 +246,11 @@ func (s *hostServer) handleAnswer(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	log.Printf("desktop %s: answer accepted", request.SessionID)
-	s.startTestPattern(request.SessionID, entry)
+	s.startVideo(request.SessionID, entry)
 	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
 }
 
-func (s *hostServer) startTestPattern(id string, entry *hostSession) {
+func (s *hostServer) startVideo(id string, entry *hostSession) {
 	ctx, cancel := context.WithCancel(context.Background())
 	s.mu.Lock()
 	if current := s.sessions[id]; current == entry {
@@ -209,7 +263,12 @@ func (s *hostServer) startTestPattern(id string, entry *hostSession) {
 			cancel()
 			return
 		}
-		cmd := desktop.TestPatternCommand(s.width, s.height, s.fps)
+		var cmd *exec.Cmd
+		if s.source == "screen" {
+			cmd = screenCaptureCommand(s.width, s.height, s.fps)
+		} else {
+			cmd = desktop.TestPatternCommand(s.width, s.height, s.fps)
+		}
 		stdout, err := cmd.StdoutPipe()
 		if err != nil {
 			log.Printf("desktop %s: stdout pipe: %v", id, err)
@@ -226,13 +285,39 @@ func (s *hostServer) startTestPattern(id string, entry *hostSession) {
 			entry.cmd = cmd
 		}
 		s.mu.Unlock()
-		log.Printf("desktop %s: test pattern started", id)
+		log.Printf("desktop %s: %s video started", id, s.source)
 		if err := desktop.StreamH264(ctx, stdout, entry.session, s.fps); err != nil && !errors.Is(err, context.Canceled) {
 			log.Printf("desktop %s: stream: %v", id, err)
 		}
 		_ = cmd.Wait()
 		cancel()
 	}()
+}
+
+func screenCaptureCommand(width, height, fps int) *exec.Cmd {
+	scale := fmt.Sprintf(
+		"scale=%d:%d:force_original_aspect_ratio=decrease,pad=%d:%d:(ow-iw)/2:(oh-ih)/2",
+		width, height, width, height,
+	)
+	return exec.Command(
+		"ffmpeg",
+		"-hide_banner",
+		"-loglevel", "error",
+		"-f", "avfoundation",
+		"-framerate", strconv.Itoa(fps),
+		"-pixel_format", "nv12",
+		"-capture_cursor", "1",
+		"-i", "1",
+		"-an",
+		"-vf", scale,
+		"-c:v", "h264_videotoolbox",
+		"-realtime", "1",
+		"-allow_sw", "1",
+		"-g", strconv.Itoa(fps),
+		"-b:v", "8M",
+		"-f", "h264",
+		"-",
+	)
 }
 
 func (s *hostServer) handleSession(w http.ResponseWriter, r *http.Request) {
