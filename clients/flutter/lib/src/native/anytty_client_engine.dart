@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:ffi';
 import 'dart:isolate';
 import 'dart:typed_data';
@@ -201,6 +202,60 @@ final class AnyttyClientEngine {
     } finally {
       calloc.free(data);
     }
+  }
+
+  /// Answers an endpoint desktop SDP offer and returns the answer SDP.
+  Uint8List startDesktop(String offer) {
+    _ensureOpen();
+    final offerBytes = Uint8List.fromList(utf8.encode(offer));
+    if (offerBytes.isEmpty) {
+      throw ArgumentError.value(offer, 'offer', 'must not be empty');
+    }
+    final out = calloc<anytty_buffer_v1>();
+    final data = calloc<Uint8>(offerBytes.length);
+    try {
+      data.asTypedList(offerBytes.length).setAll(0, offerBytes);
+      _check(
+        'desktop_start',
+        _native.anytty_desktop_start(_handle, data, offerBytes.length, out),
+      );
+      return _copyAndRelease(out.ref);
+    } finally {
+      calloc.free(out);
+      calloc.free(data);
+    }
+  }
+
+  /// Pops one Annex-B H.264 access unit. An empty result means the poll timed
+  /// out. Native platforms normally consume this from the texture bridge.
+  Uint8List nextDesktopVideo({int timeoutMillis = 0}) {
+    _ensureOpen();
+    final out = calloc<anytty_buffer_v1>();
+    try {
+      final status = _native.anytty_desktop_next_video(
+        _handle,
+        timeoutMillis,
+        out,
+      );
+      if (status == anytty_status_v1.ANYTTY_STATUS_CLOSED) {
+        return Uint8List(0);
+      }
+      _check('desktop_next_video', status);
+      return _copyAndRelease(out.ref);
+    } finally {
+      calloc.free(out);
+    }
+  }
+
+  void sendDesktopInput(Uint8List input) {
+    _payload('desktop_send_input', input, (data, length) {
+      return _native.anytty_desktop_send_input(_handle, data, length);
+    });
+  }
+
+  void closeDesktop() {
+    _ensureOpen();
+    _check('desktop_close', _native.anytty_desktop_close(_handle));
   }
 
   void cancel(int operationHandle) {

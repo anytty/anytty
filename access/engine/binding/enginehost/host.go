@@ -71,6 +71,7 @@ type Host struct {
 	registryLoaded  bool
 	pendingShares   map[string]*remoteauthpb.ClientEndpointShareBundleV1
 	closeOnce       sync.Once
+	desktop         desktopState
 }
 
 // New 校验平台依赖并创建共享 managed host。
@@ -631,6 +632,7 @@ func (host *Host) Close() error {
 		host.registryMu.Lock()
 		host.pendingShares = make(map[string]*remoteauthpb.ClientEndpointShareBundleV1)
 		host.registryMu.Unlock()
+		_ = host.CloseDesktop()
 		_ = host.supervisor.Close()
 		_ = host.owner.Close()
 		_ = host.cloudTransports.Close()

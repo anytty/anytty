@@ -8,7 +8,7 @@
 extern "C" {
 #endif
 
-#define ANYTTY_CLIENT_ABI_VERSION 6u
+#define ANYTTY_CLIENT_ABI_VERSION 7u
 
 typedef uint64_t anytty_handle_t;
 
@@ -48,6 +48,17 @@ anytty_status_v1 anytty_engine_command(anytty_handle_t engine_handle, const uint
 anytty_status_v1 anytty_engine_next_event(anytty_handle_t engine_handle, uint32_t timeout_millis, anytty_buffer_v1 *out_event_proto);
 anytty_status_v1 anytty_platform_next_request(anytty_handle_t engine_handle, uint32_t timeout_millis, anytty_buffer_v1 *out_request_proto);
 anytty_status_v1 anytty_platform_complete(anytty_handle_t engine_handle, const uint8_t *response_proto, size_t response_length);
+
+/* Remote desktop transport. The engine answers an endpoint SDP offer and
+ * returns the answer; the caller moves it through the access signaling layer.
+ * Video frames are raw Annex-B H.264 access units for the platform decoder.
+ * anytty_desktop_next_video returns OK with an empty buffer on a poll timeout.
+ * Buffers must be released with anytty_buffer_free. */
+anytty_status_v1 anytty_desktop_start(anytty_handle_t engine_handle, const uint8_t *offer, size_t offer_length, anytty_buffer_v1 *out_answer);
+anytty_status_v1 anytty_desktop_next_video(anytty_handle_t engine_handle, uint32_t timeout_millis, anytty_buffer_v1 *out_frame);
+anytty_status_v1 anytty_desktop_send_input(anytty_handle_t engine_handle, const uint8_t *input, size_t input_length);
+anytty_status_v1 anytty_desktop_close(anytty_handle_t engine_handle);
+
 anytty_status_v1 anytty_engine_cancel(anytty_handle_t engine_handle, anytty_handle_t operation_handle);
 anytty_status_v1 anytty_engine_close_session(anytty_handle_t engine_handle, anytty_handle_t session_handle);
 anytty_status_v1 anytty_engine_release(anytty_handle_t engine_handle, anytty_handle_t handle);

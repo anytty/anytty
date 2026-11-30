@@ -18,7 +18,9 @@ var expectedCSymbols = []string{
 	"anytty_engine_open_session", "anytty_engine_execute",
 	"anytty_engine_open_resource_stream", "anytty_engine_send_resource_stream_frame", "anytty_engine_close_resource_stream",
 	"anytty_engine_command", "anytty_engine_next_event",
-	"anytty_platform_next_request", "anytty_platform_complete", "anytty_engine_cancel", "anytty_engine_close_session", "anytty_engine_release",
+	"anytty_platform_next_request", "anytty_platform_complete",
+	"anytty_desktop_start", "anytty_desktop_next_video", "anytty_desktop_send_input", "anytty_desktop_close",
+	"anytty_engine_cancel", "anytty_engine_close_session", "anytty_engine_release",
 	"anytty_engine_close", "anytty_buffer_free",
 }
 
@@ -27,7 +29,7 @@ func TestBindingABIBaselinesStayGeneric(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(string(header), "ANYTTY_CLIENT_ABI_VERSION 6u") || ABIVersion != 6 {
+	if !strings.Contains(string(header), "ANYTTY_CLIENT_ABI_VERSION 7u") || ABIVersion != 7 {
 		t.Fatalf("ABI version mismatch header=%q go=%d", header, ABIVersion)
 	}
 	re := regexp.MustCompile(`(?m)^anytty_status_v1 (anytty_[a-z0-9_]+)\(`)

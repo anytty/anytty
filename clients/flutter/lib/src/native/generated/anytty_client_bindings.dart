@@ -502,6 +502,95 @@ class AnyttyClientNative {
   late final _anytty_platform_complete = _anytty_platform_completePtr
       .asFunction<int Function(int, ffi.Pointer<ffi.Uint8>, int)>();
 
+  anytty_status_v1 anytty_desktop_start(
+    Dartanytty_handle_t engine_handle,
+    ffi.Pointer<ffi.Uint8> offer,
+    int offer_length,
+    ffi.Pointer<anytty_buffer_v1> out_answer,
+  ) {
+    return anytty_status_v1.fromValue(
+      _anytty_desktop_start(engine_handle, offer, offer_length, out_answer),
+    );
+  }
+
+  late final _anytty_desktop_startPtr =
+      _lookup<
+        ffi.NativeFunction<
+          ffi.UnsignedInt Function(
+            anytty_handle_t,
+            ffi.Pointer<ffi.Uint8>,
+            ffi.Size,
+            ffi.Pointer<anytty_buffer_v1>,
+          )
+        >
+      >('anytty_desktop_start');
+  late final _anytty_desktop_start = _anytty_desktop_startPtr
+      .asFunction<
+        int Function(
+          int,
+          ffi.Pointer<ffi.Uint8>,
+          int,
+          ffi.Pointer<anytty_buffer_v1>,
+        )
+      >();
+
+  anytty_status_v1 anytty_desktop_next_video(
+    Dartanytty_handle_t engine_handle,
+    int timeout_millis,
+    ffi.Pointer<anytty_buffer_v1> out_frame,
+  ) {
+    return anytty_status_v1.fromValue(
+      _anytty_desktop_next_video(engine_handle, timeout_millis, out_frame),
+    );
+  }
+
+  late final _anytty_desktop_next_videoPtr =
+      _lookup<
+        ffi.NativeFunction<
+          ffi.UnsignedInt Function(
+            anytty_handle_t,
+            ffi.Uint32,
+            ffi.Pointer<anytty_buffer_v1>,
+          )
+        >
+      >('anytty_desktop_next_video');
+  late final _anytty_desktop_next_video = _anytty_desktop_next_videoPtr
+      .asFunction<int Function(int, int, ffi.Pointer<anytty_buffer_v1>)>();
+
+  anytty_status_v1 anytty_desktop_send_input(
+    Dartanytty_handle_t engine_handle,
+    ffi.Pointer<ffi.Uint8> input,
+    int input_length,
+  ) {
+    return anytty_status_v1.fromValue(
+      _anytty_desktop_send_input(engine_handle, input, input_length),
+    );
+  }
+
+  late final _anytty_desktop_send_inputPtr =
+      _lookup<
+        ffi.NativeFunction<
+          ffi.UnsignedInt Function(
+            anytty_handle_t,
+            ffi.Pointer<ffi.Uint8>,
+            ffi.Size,
+          )
+        >
+      >('anytty_desktop_send_input');
+  late final _anytty_desktop_send_input = _anytty_desktop_send_inputPtr
+      .asFunction<int Function(int, ffi.Pointer<ffi.Uint8>, int)>();
+
+  anytty_status_v1 anytty_desktop_close(Dartanytty_handle_t engine_handle) {
+    return anytty_status_v1.fromValue(_anytty_desktop_close(engine_handle));
+  }
+
+  late final _anytty_desktop_closePtr =
+      _lookup<ffi.NativeFunction<ffi.UnsignedInt Function(anytty_handle_t)>>(
+        'anytty_desktop_close',
+      );
+  late final _anytty_desktop_close = _anytty_desktop_closePtr
+      .asFunction<int Function(int)>();
+
   anytty_status_v1 anytty_engine_cancel(
     Dartanytty_handle_t engine_handle,
     Dartanytty_handle_t operation_handle,
@@ -1027,4 +1116,4 @@ const int SIG_ATOMIC_MIN = -2147483648;
 
 const int SIG_ATOMIC_MAX = 2147483647;
 
-const int ANYTTY_CLIENT_ABI_VERSION = 6;
+const int ANYTTY_CLIENT_ABI_VERSION = 7;

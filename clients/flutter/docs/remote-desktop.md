@@ -88,10 +88,16 @@ Phase 1 Go cores (`access/desktop`):
   access units (`OnVideo`), and exposes the input channel
   (`WaitInputReady`/`SendInput`). The mobile engine wraps this client and
   passes samples to VideoToolbox/MediaCodec; Flutter never sees RTP.
+- C ABI v7 exposes `anytty_desktop_start`, `anytty_desktop_next_video`,
+  `anytty_desktop_send_input` and `anytty_desktop_close`. The engine host
+  answers the offer, buffers complete access units, and lets the native
+  texture bridge poll them. Dart's `AnyttyClientEngine` mirrors the calls for
+  tests and future desktop clients.
 - `TestPatternCommand`/`StreamH264` provide a development H.264 source. On
   macOS it uses VideoToolbox; production replaces it with ScreenCaptureKit.
-- `go test ./access/desktop` covers offer/answer, the input data channel,
-  H.264 RTP, and an end-to-end host/client loopback.
+- `go test ./access/desktop ./access/engine/binding/enginehost` covers
+  offer/answer, the input data channel, H.264 RTP, and the C ABI-facing
+  engine host (the integration tests skip without ffmpeg/encoder).
 
 The signaling path should reuse the existing access transport (authenticated
 stream or a proxied WebSocket). Do not expose the host's capture/input to an
@@ -132,11 +138,11 @@ unauthenticated LAN listener.
 
 1. Phase 0 (done): mobile preview screen, fake transport, input/control UI,
    tests, analyzer.
-2. Phase 1 (Go host + client cores done): `access/desktop` Pion host/client
-   with a VideoToolbox test-pattern H.264 track + input data channel and
-   loopback tests. Next: wire the client into `AnyTTYClient` and its C
-   ABI/FFI, add the native decoder and platform `Texture`, and connect the
-   mobile app end-to-end on macOS, iOS first.
+2. Phase 1 (Go cores + C ABI/FFI done): `access/desktop` Pion host/client,
+   engine-host desktop session, and C ABI v7. Next: the iOS VideoToolbox
+   `FlutterTexture` bridge (polls `anytty_desktop_next_video`, owns the
+   decoder), the `NativeDesktopTransport`, and a dev signaling harness; then
+   Android MediaCodec + SurfaceProducer and the access-layer signaling.
 3. Phase 2: ScreenCaptureKit + VideoToolbox capture; real input; access
    permissions; 1080p60 target; latency stats.
 4. Phase 3: Windows (Graphics Capture + NVENC/AMF), Linux (PipeWire + VAAPI);

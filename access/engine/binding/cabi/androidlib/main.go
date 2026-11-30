@@ -52,6 +52,10 @@ var androidLibrary = struct {
 
 type androidHost interface {
 	binding.Host
+	StartDesktop(context.Context, string) (string, error)
+	NextDesktopVideo(context.Context) ([]byte, error)
+	SendDesktopInput([]byte) error
+	CloseDesktop() error
 	close() error
 }
 
@@ -197,6 +201,13 @@ func androidSupervisorHost(handle uint64) binding.EndpointSupervisorHost {
 	return host
 }
 
+func androidEngineHost(handle uint64) androidHost {
+	androidLibrary.Lock()
+	host := androidLibrary.hosts[handle]
+	androidLibrary.Unlock()
+	return host
+}
+
 func createAndroidEngine(host androidHost, broker *binding.PlatformBroker, out *C.anytty_handle_t) C.anytty_status_v1 {
 	handle, err := androidLibrary.registry.CreateEngine(host)
 	if err != nil {
@@ -315,6 +326,77 @@ func anytty_platform_complete(engine C.anytty_handle_t, data *C.uint8_t, length 
 		return C.ANYTTY_STATUS_OK
 	}
 	return status(err)
+}
+
+//export anytty_desktop_start
+func anytty_desktop_start(engine C.anytty_handle_t, offerData *C.uint8_t, offerLength C.size_t, out *C.anytty_buffer_v1) C.anytty_status_v1 {
+	if offerData == nil || offerLength == 0 || uint64(offerLength) > uint64(binding.MaxPayloadBytes) || out == nil {
+		return C.ANYTTY_STATUS_INVALID_ARGUMENT
+	}
+	host := androidEngineHost(uint64(engine))
+	if host == nil {
+		return C.ANYTTY_STATUS_INVALID_HANDLE
+	}
+	answer, err := host.StartDesktop(context.Background(), string(C.GoBytes(unsafe.Pointer(offerData), C.int(offerLength))))
+	if err != nil {
+		return status(err)
+	}
+	return allocateBuffer([]byte(answer), out)
+}
+
+//export anytty_desktop_next_video
+func anytty_desktop_next_video(engine C.anytty_handle_t, timeoutMillis C.uint32_t, out *C.anytty_buffer_v1) C.anytty_status_v1 {
+	if out == nil {
+		return C.ANYTTY_STATUS_INVALID_ARGUMENT
+	}
+	host := androidEngineHost(uint64(engine))
+	if host == nil {
+		return C.ANYTTY_STATUS_INVALID_HANDLE
+	}
+	ctx := context.Background()
+	cancel := func() {}
+	if timeoutMillis > 0 {
+		ctx, cancel = context.WithTimeout(ctx, time.Duration(timeoutMillis)*time.Millisecond)
+	}
+	defer cancel()
+	frame, err := host.NextDesktopVideo(ctx)
+	if err != nil {
+		if errors.Is(err, context.DeadlineExceeded) {
+			out.buffer_handle = 0
+			out.data = nil
+			out.length = 0
+			return C.ANYTTY_STATUS_OK
+		}
+		return status(err)
+	}
+	if len(frame) == 0 {
+		out.buffer_handle = 0
+		out.data = nil
+		out.length = 0
+		return C.ANYTTY_STATUS_OK
+	}
+	return allocateBuffer(frame, out)
+}
+
+//export anytty_desktop_send_input
+func anytty_desktop_send_input(engine C.anytty_handle_t, data *C.uint8_t, length C.size_t) C.anytty_status_v1 {
+	if data == nil || length == 0 || uint64(length) > uint64(binding.MaxPayloadBytes) {
+		return C.ANYTTY_STATUS_INVALID_ARGUMENT
+	}
+	host := androidEngineHost(uint64(engine))
+	if host == nil {
+		return C.ANYTTY_STATUS_INVALID_HANDLE
+	}
+	return status(host.SendDesktopInput(C.GoBytes(unsafe.Pointer(data), C.int(length))))
+}
+
+//export anytty_desktop_close
+func anytty_desktop_close(engine C.anytty_handle_t) C.anytty_status_v1 {
+	host := androidEngineHost(uint64(engine))
+	if host == nil {
+		return C.ANYTTY_STATUS_INVALID_HANDLE
+	}
+	return status(host.CloseDesktop())
 }
 
 func allocateBuffer(payload []byte, out *C.anytty_buffer_v1) C.anytty_status_v1 {
