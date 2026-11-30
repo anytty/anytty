@@ -12,6 +12,7 @@ import (
 	"os/exec"
 	"os/signal"
 	"path/filepath"
+	"runtime/debug"
 	"strconv"
 	"strings"
 	"syscall"
@@ -64,7 +65,7 @@ func main() {
 		os.Exit(2)
 	}
 	installGoroutineDump(logPath)
-	log.Printf("tui2 start version=%s pid=%d log=%s routes=%s", version, os.Getpid(), logPath, endpoint.RouteKindsLabel(routes))
+	log.Printf("tui2 start version=%s rev=%s pid=%d log=%s routes=%s", version, buildRevision(), os.Getpid(), logPath, endpoint.RouteKindsLabel(routes))
 	devCfg := devConfig{
 		Enabled:      *devFlag,
 		ProtocolLog:  *protocolLog,
@@ -81,6 +82,24 @@ func main() {
 	code := run(*shellPath, *endpointsPath, routes, devCfg, limits, *dialTimeout, *callTimeout)
 	closeLogging()
 	os.Exit(code)
+}
+
+// buildRevision reports the VCS revision embedded by go build, so a running
+// host can be matched against the installed binary without guesswork.
+func buildRevision() string {
+	info, ok := debug.ReadBuildInfo()
+	if !ok {
+		return "unknown"
+	}
+	for _, setting := range info.Settings {
+		if setting.Key == "vcs.revision" {
+			if len(setting.Value) > 12 {
+				return setting.Value[:12]
+			}
+			return setting.Value
+		}
+	}
+	return "dev"
 }
 
 func run(shellPath string, endpointsPath string, routes []clientendpoint.RouteKind, devCfg devConfig, limits runtime.Limits, dialTimeout, callTimeout time.Duration) int {
