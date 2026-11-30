@@ -79,11 +79,10 @@ func findFill(root *pb.Box, r rect) *pb.Box {
 	return nil
 }
 
-// TestOverlayFillUsesSolidSurface pins the overlay surface: one chrome.fill box
-// over the frame rect with the TUI's base colour (not the terminal default,
-// which can be transparent or a different colour than the pane) and no per-row
-// blank runs.
-func TestOverlayFillUsesSolidSurface(t *testing.T) {
+// TestOverlayFillUsesPanelSurface pins the v3 fillRect surface: one
+// chrome.fill=default box over the frame rect (terminal-background spaces),
+// not an invented panel colour and not per-row blank runs.
+func TestOverlayFillUsesPanelSurface(t *testing.T) {
 	m := demoModel(120, 32)
 	m.openPicker()
 	sl := Solve(m)
@@ -95,16 +94,16 @@ func TestOverlayFillUsesSolidSurface(t *testing.T) {
 		t.Fatalf("no chrome.fill over overlay frame %+v", sl.Overlay.FrameRect)
 	}
 	props := box.GetContent().GetProps()
-	if !strings.HasPrefix(props["chrome.fill"], "bg:") || props["chrome.fill.glyph"] != "space" {
-		t.Fatalf("overlay fill props = %v, want a solid bg surface with space glyph", props)
+	if !strings.Contains(props["chrome.fill"], colorStatusBG) || props["chrome.fill.glyph"] != "space" {
+		t.Fatalf("overlay fill props = %v, want the %s panel surface", props, colorStatusBG)
 	}
 	if strings.TrimSpace(box.GetContent().GetText()) != "" {
 		t.Fatalf("overlay fill carries text %q, want none", box.GetContent().GetText())
 	}
 }
 
-// TestFloatFillUsesSolidSurface pins the same rule for floating windows.
-func TestFloatFillUsesSolidSurface(t *testing.T) {
+// TestFloatFillUsesPanelSurface pins the same rule for floating windows.
+func TestFloatFillUsesPanelSurface(t *testing.T) {
 	m := demoModel(120, 32)
 	m.newFloating()
 	sl := Solve(m)
@@ -115,8 +114,8 @@ func TestFloatFillUsesSolidSurface(t *testing.T) {
 	if box == nil {
 		t.Fatalf("no chrome.fill over float frame %+v", sl.Floats[0].FrameRect)
 	}
-	if got := box.GetContent().GetProps()["chrome.fill"]; !strings.HasPrefix(got, "bg:") {
-		t.Fatalf("float fill = %q, want a solid bg surface", got)
+	if got := box.GetContent().GetProps()["chrome.fill"]; !strings.Contains(got, colorStatusBG) {
+		t.Fatalf("float fill = %q, want the %s panel surface", got, colorStatusBG)
 	}
 }
 

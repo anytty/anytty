@@ -55,7 +55,11 @@ func addFillBox(out *[]*sdk.Builder, r rect, style string) {
 // TUI's base colour, not the terminal default: the terminal default can be
 // transparent or a different colour than the pane, which made the panel read
 // as a black block against the app.
-func surfaceStyle() string { return "bg:" + colorBG }
+// surfaceStyle is the panel surface used by overlays and floating windows. It
+// is the footer/status surface from the v3 theme (#17132a), a raised tone
+// close to a dark app background, rather than the terminal default (which the
+// user's terminal renders as pure black and which read as a black block).
+func surfaceStyle() string { return "bg:" + colorStatusBG }
 
 // surfaceTint gives a chrome run the panel's surface background. A run whose
 // style only names a foreground would otherwise reset the cell background to

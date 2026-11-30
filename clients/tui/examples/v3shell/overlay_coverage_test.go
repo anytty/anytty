@@ -87,9 +87,9 @@ func assertOpaque(t *testing.T, size [2]int, what string, content rect, frame *r
 	}
 }
 
-// TestPickerSurfaceIsPainted pins the composited panel colour: every
-// picker cell — blank, border or text — must carry the panel surface, never
-// the terminal default behind a text run.
+// TestPickerSurfaceIsPainted pins the panel surface: every picker cell —
+// blank, border or text — is written and carries the raised panel background,
+// so no text run punches a black hole in the panel.
 func TestPickerSurfaceIsPainted(t *testing.T) {
 	m := demoModel(120, 32)
 	m.openPicker()
@@ -110,8 +110,11 @@ func TestPickerSurfaceIsPainted(t *testing.T) {
 	}
 	for _, p := range points {
 		c := frame.CellAt(p[0], p[1])
-		if !strings.Contains(string(c.Style), colorBG) {
-			t.Fatalf("picker cell (%d,%d) text=%q style=%q, want the %s surface", p[0], p[1], c.Text, c.Style, colorBG)
+		if c.Text == "" && !c.Continuation {
+			t.Fatalf("picker cell (%d,%d) is unwritten", p[0], p[1])
+		}
+		if !strings.Contains(string(c.Style), colorStatusBG) {
+			t.Fatalf("picker cell (%d,%d) text=%q style=%q, want the %s surface", p[0], p[1], c.Text, c.Style, colorStatusBG)
 		}
 	}
 }
