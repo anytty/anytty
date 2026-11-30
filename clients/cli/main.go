@@ -43,6 +43,7 @@ func newRootCmd() *cobra.Command {
 			return runV3RootCommand(cmd, socket, logFile, configPath)
 		},
 	}
+	cmd.SetVersionTemplate(versionTemplate())
 	cmd.PersistentFlags().StringVar(&socket, "socket", "", "socket path")
 	cmd.PersistentFlags().StringVar(&logFile, "log-file", "", "log file path (default: $ANYTTY_LOG_FILE or XDG state dir)")
 	cmd.PersistentFlags().StringVar(&configPath, "config", "", "anytty config path (default: XDG config dir tui-v3.yaml)")
@@ -62,6 +63,7 @@ func newRootCmd() *cobra.Command {
 	cmd.AddCommand(newFileCommand(&socket, &logFile))
 	cmd.AddCommand(newUpdateCommand(defaultUpdateCommandRuntime()))
 	cmd.AddCommand(v3LicensesCommand())
+	cmd.AddCommand(newVersionCommand())
 	addDevelopmentCommands(cmd, &socket, &logFile, &configPath)
 	wrapGlobalTimeout(cmd, &globalTimeout)
 	return cmd
