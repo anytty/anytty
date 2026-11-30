@@ -2,6 +2,9 @@
 
 package main
 
+// screenDisplaySize is unavailable on unsupported hosts.
+func screenDisplaySize() (int, int) { return 0, 0 }
+
 // ensureInputAccess is a no-op on unsupported hosts.
 func ensureInputAccess() bool { return false }
 

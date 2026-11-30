@@ -28,4 +28,31 @@ void main() {
 
     await tester.pumpWidget(const SizedBox());
   });
+
+  testWidgets('maps taps through the fitted video rectangle', (tester) async {
+    final fake = FakeDesktopTransport(
+      connectDelay: Duration.zero,
+      stats: const DesktopSessionStats(width: 1280, height: 832),
+    );
+    await tester.pumpWidget(
+      MaterialApp(home: DesktopSessionScreen(transport: fake)),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 20));
+
+    final video = find.byKey(const ValueKey('fake-desktop-video'));
+    final rect = tester.getRect(video);
+    await tester.tapAt(
+      rect.topLeft + Offset(rect.width * 0.25, rect.height * 0.75),
+    );
+    await tester.pump();
+
+    final input = fake.lastInput.value;
+    expect(input, isA<DesktopPointerEvent>());
+    final position = (input as DesktopPointerEvent).position;
+    expect(position.dx, closeTo(0.25, 0.01));
+    expect(position.dy, closeTo(0.75, 0.01));
+
+    await tester.pumpWidget(const SizedBox());
+  });
 }

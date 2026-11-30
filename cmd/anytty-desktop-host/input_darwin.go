@@ -117,6 +117,10 @@ type pointerState struct {
 
 var currentPointer pointerState
 
+func screenDisplaySize() (int, int) {
+	return int(C.anytty_screen_width()), int(C.anytty_screen_height())
+}
+
 func ensureInputAccess() bool {
 	if C.anytty_input_trusted() == 1 {
 		return true

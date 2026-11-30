@@ -68,6 +68,10 @@ final class NativeDesktopTransport implements DesktopTransport {
       if (sessionId is! String || offer is! String) {
         throw const FormatException('desktop offer response is incomplete');
       }
+      final rawWidth = offerPayload['width'];
+      final rawHeight = offerPayload['height'];
+      final videoWidth = rawWidth is int && rawWidth > 0 ? rawWidth : 1280;
+      final videoHeight = rawHeight is int && rawHeight > 0 ? rawHeight : 720;
       _sessionId = sessionId;
 
       final startedTexture = await _platform.start(
@@ -86,10 +90,10 @@ final class NativeDesktopTransport implements DesktopTransport {
       _textureId = startedTexture.textureId;
       _state.value = _state.value.copyWith(
         phase: DesktopSessionPhase.connected,
-        stats: const DesktopSessionStats(
+        stats: DesktopSessionStats(
           fps: 30,
-          width: 1280,
-          height: 720,
+          width: videoWidth,
+          height: videoHeight,
         ),
         clearError: true,
       );

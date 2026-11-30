@@ -17,6 +17,7 @@ import (
 	"flag"
 	"fmt"
 	"log"
+	"math"
 	"net/http"
 	"os"
 	"os/exec"
@@ -53,6 +54,8 @@ type hostServer struct {
 type offerResponse struct {
 	SessionID string `json:"sessionId"`
 	Offer     string `json:"offer"`
+	Width     int    `json:"width"`
+	Height    int    `json:"height"`
 }
 
 type answerRequest struct {
@@ -137,8 +140,9 @@ func main() {
 
 	log.Printf("AnyTTY desktop dev host listening on %s", *listen)
 	log.Printf("token: %s", *token)
-	if *source == "screen" {
-		log.Printf("screen capture: %dx%d @ %d fps", *width, *height, *fps)
+	if *source == "screen" || *source == "ffmpeg-screen" {
+		videoWidth, videoHeight := server.videoSize()
+		log.Printf("%s capture: %dx%d @ %d fps", *source, videoWidth, videoHeight, *fps)
 	} else {
 		log.Printf("test pattern: %dx%d @ %d fps", *width, *height, *fps)
 	}
@@ -220,6 +224,7 @@ func (s *hostServer) handleOffer(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
 	}
+	width, height := s.videoSize()
 	id, err := randomHex(12)
 	if err != nil {
 		_ = session.Close()
@@ -230,7 +235,12 @@ func (s *hostServer) handleOffer(w http.ResponseWriter, r *http.Request) {
 	s.sessions[id] = &hostSession{session: session}
 	s.mu.Unlock()
 	log.Printf("desktop %s: offer created", id)
-	writeJSON(w, http.StatusOK, offerResponse{SessionID: id, Offer: offer.SDP})
+	writeJSON(w, http.StatusOK, offerResponse{
+		SessionID: id,
+		Offer:     offer.SDP,
+		Width:     width,
+		Height:    height,
+	})
 }
 
 func (s *hostServer) handleAnswer(w http.ResponseWriter, r *http.Request) {
@@ -277,14 +287,15 @@ func (s *hostServer) startVideo(id string, entry *hostSession) {
 			cancel()
 			return
 		}
+		width, height := s.videoSize()
 		var cmd *exec.Cmd
 		switch s.source {
 		case "screen":
-			cmd = nativeScreenCaptureCommand(s.screenHelper, s.width, s.height, s.fps)
+			cmd = nativeScreenCaptureCommand(s.screenHelper, width, height, s.fps)
 		case "ffmpeg-screen":
-			cmd = ffmpegScreenCaptureCommand(s.width, s.height, s.fps)
+			cmd = ffmpegScreenCaptureCommand(width, height, s.fps)
 		default:
-			cmd = desktop.TestPatternCommand(s.width, s.height, s.fps)
+			cmd = desktop.TestPatternCommand(width, height, s.fps)
 		}
 		stdout, err := cmd.StdoutPipe()
 		if err != nil {
@@ -309,6 +320,29 @@ func (s *hostServer) startVideo(id string, entry *hostSession) {
 		_ = cmd.Wait()
 		cancel()
 	}()
+}
+
+func (s *hostServer) videoSize() (int, int) {
+	if s.source != "screen" && s.source != "ffmpeg-screen" {
+		return s.width, s.height
+	}
+	if runtime.GOOS != "darwin" {
+		return s.width, s.height
+	}
+	displayWidth, displayHeight := screenDisplaySize()
+	if displayWidth <= 0 || displayHeight <= 0 {
+		return s.width, s.height
+	}
+	height := int(math.Round(
+		float64(s.width) * float64(displayHeight) / float64(displayWidth),
+	))
+	if height < 2 {
+		return s.width, s.height
+	}
+	if height%2 != 0 {
+		height++
+	}
+	return s.width, height
 }
 
 func nativeScreenCaptureCommand(helper string, width, height, fps int) *exec.Cmd {

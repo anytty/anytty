@@ -187,11 +187,11 @@ The native path is:
 - Pointer/keyboard events go Dart → method channel → C ABI → Pion data
   channel → Go host.
 
-Current limitations: the native helper captures the main display at 1280×720
-without preserving its exact aspect; multi-display, scaling and precise
-letterboxed input mapping are not done. The ffmpeg avfoundation path remains as
-a fallback. Signaling is the token-protected dev HTTP harness, and Android is
-not implemented yet. Production signaling must run inside the access layer.
+Current limitations: capture uses the main display's aspect (for example
+1280×832 on the development Mac); multi-display and per-display scaling are not
+done. The ffmpeg avfoundation path remains as a fallback. Signaling is the
+token-protected dev HTTP harness, and Android is not implemented yet.
+Production signaling must run inside the access layer.
 
 ## Roadmap
 
@@ -202,8 +202,8 @@ not implemented yet. Production signaling must run inside the access layer.
    `NativeDesktopTransport`, dev HTTP signaling, macOS screen capture and
    CGEvent input. Next: access-layer signaling and Android MediaCodec +
    SurfaceProducer.
-3. Phase 2: native ScreenCaptureKit is in the dev host; harden display-aspect
-   scaling, multi-display/letterbox input mapping, 1080p60 and latency stats.
+3. Phase 2: native ScreenCaptureKit and aspect-correct input mapping are in the
+   dev host; add multi-display/per-display scaling, 1080p60 and latency stats.
 4. Phase 3: Windows (Graphics Capture + NVENC/AMF), Linux (PipeWire + VAAPI);
    relay/TURN tuning; audio; gamepad; HDR/4:4:4.
 5. Phase 4: optional Moonlight/GameStream compatibility or a desktop GUI shell.
@@ -231,5 +231,6 @@ statically link GPL/AGPL code into the closed/private parts.
 - Live screen capture tests (macOS + Screen Recording permission, helper built):
   `ANYTTY_TEST_SCREEN_CAPTURE=1 go test ./cmd/anytty-desktop-host -run 'TestHost(Native)?ScreenSourceProducesVideo'`.
 - Verified on the iOS 26.3 simulator: the live macOS screen rendered at
-  1280×720, pointer down/up reached the Go host with normalized coordinates,
-  and CGEvent injection moved the Mac cursor.
+  1280×832, pointer down/up reached the Go host with normalized coordinates,
+  CGEvent injection moved the Mac cursor, and the fitted-video input test
+  covers letterboxed mapping.

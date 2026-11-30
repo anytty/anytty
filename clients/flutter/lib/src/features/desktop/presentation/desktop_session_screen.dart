@@ -58,11 +58,40 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen> {
     super.dispose();
   }
 
-  Offset _normalized(Offset local) {
-    if (_videoViewport.isEmpty) return Offset.zero;
+  Size get _videoSize {
+    final stats = _state.stats;
+    final width = stats.width.toDouble();
+    final height = stats.height.toDouble();
+    if (width <= 0 || height <= 0) return const Size(1600, 900);
+    return Size(width, height);
+  }
+
+  Offset? _normalized(Offset local) {
+    if (_videoViewport.isEmpty) return null;
+    final video = _videoSize;
+    final fitted = applyBoxFit(_fit, video, _videoViewport);
+    final destination = Alignment.center.inscribe(
+      fitted.destination,
+      Offset.zero & _videoViewport,
+    );
+    if (!destination.contains(local)) return null;
+    final sourceOffset = Offset(
+      (video.width - fitted.source.width) / 2,
+      (video.height - fitted.source.height) / 2,
+    );
+    final sourceX =
+        sourceOffset.dx +
+        (local.dx - destination.left) /
+            destination.width *
+            fitted.source.width;
+    final sourceY =
+        sourceOffset.dy +
+        (local.dy - destination.top) /
+            destination.height *
+            fitted.source.height;
     return Offset(
-      (local.dx / _videoViewport.width).clamp(0.0, 1.0),
-      (local.dy / _videoViewport.height).clamp(0.0, 1.0),
+      (sourceX / video.width).clamp(0.0, 1.0),
+      (sourceY / video.height).clamp(0.0, 1.0),
     );
   }
 
@@ -73,10 +102,12 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen> {
     DesktopPointerButton button = DesktopPointerButton.left,
   }) {
     if (!_state.canControl) return;
+    final position = _normalized(event.localPosition);
+    if (position == null) return;
     unawaited(
       _controller.sendInput(
         DesktopPointerEvent(
-          position: _normalized(event.localPosition),
+          position: position,
           button: button,
           down: down,
           move: move,
@@ -99,10 +130,12 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen> {
 
   void _handlePointerSignal(PointerSignalEvent event) {
     if (!_state.canControl || event is! PointerScrollEvent) return;
+    final position = _normalized(event.localPosition);
+    if (position == null) return;
     unawaited(
       _controller.sendInput(
         DesktopWheelEvent(
-          position: _normalized(event.localPosition),
+          position: position,
           delta: event.scrollDelta.dy,
         ),
       ),
@@ -111,10 +144,12 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen> {
 
   void _handleLongPressStart(LongPressStartDetails details) {
     if (!_state.canControl) return;
+    final position = _normalized(details.localPosition);
+    if (position == null) return;
     unawaited(
       _controller.sendInput(
         DesktopPointerEvent(
-          position: _normalized(details.localPosition),
+          position: position,
           button: DesktopPointerButton.right,
           down: true,
         ),
@@ -124,10 +159,12 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen> {
 
   void _handleLongPressEnd(LongPressEndDetails details) {
     if (!_state.canControl) return;
+    final position = _normalized(details.localPosition);
+    if (position == null) return;
     unawaited(
       _controller.sendInput(
         DesktopPointerEvent(
-          position: _normalized(details.localPosition),
+          position: position,
           button: DesktopPointerButton.right,
           down: false,
         ),
@@ -251,8 +288,8 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen> {
                               fit: _fit,
                               alignment: Alignment.center,
                               child: SizedBox(
-                                width: 1600,
-                                height: 900,
+                                width: _videoSize.width,
+                                height: _videoSize.height,
                                 child: widget.transport.buildVideo(context),
                               ),
                             ),

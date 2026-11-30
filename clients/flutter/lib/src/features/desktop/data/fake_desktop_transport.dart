@@ -13,9 +13,17 @@ import '../presentation/fake_desktop_video.dart';
 /// future WebRTC transport, so the screen and a future desktop GUI do not
 /// depend on the media implementation.
 final class FakeDesktopTransport implements DesktopTransport {
-  FakeDesktopTransport({this.connectDelay = const Duration(milliseconds: 350)});
+  FakeDesktopTransport({
+    this.connectDelay = const Duration(milliseconds: 350),
+    this.stats = const DesktopSessionStats(
+      fps: 60,
+      width: 1920,
+      height: 1080,
+    ),
+  });
 
   final Duration connectDelay;
+  final DesktopSessionStats stats;
 
   final ValueNotifier<DesktopSessionState> _state = ValueNotifier(
     const DesktopSessionState(),
@@ -54,23 +62,17 @@ final class FakeDesktopTransport implements DesktopTransport {
       _state.value = _state.value.copyWith(
         phase: DesktopSessionPhase.connected,
         stats: _state.value.stats.copyWith(
-          fps: 60,
+          fps: stats.fps,
           latencyMs: baseLatency,
           bitrateMbps: 11.8 + (_statsTick % 4) * 0.4,
-          width: 1920,
-          height: 1080,
+          width: stats.width,
+          height: stats.height,
         ),
       );
     });
     _state.value = _state.value.copyWith(
       phase: DesktopSessionPhase.connected,
-      stats: const DesktopSessionStats(
-        fps: 60,
-        latencyMs: 16,
-        bitrateMbps: 12.2,
-        width: 1920,
-        height: 1080,
-      ),
+      stats: stats.copyWith(latencyMs: 16, bitrateMbps: 12.2),
       clearError: true,
     );
   }
