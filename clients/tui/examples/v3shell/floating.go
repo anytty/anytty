@@ -31,7 +31,9 @@ func (m *model) openFloatMenu() {
 		}
 	}
 	if len(items) > 0 {
-		m.activeFloat = items[len(items)-1].id
+		// Every window is hidden: restore the topmost one instead of making a
+		// hidden window the active target.
+		m.showHiddenFloats()
 	}
 }
 
@@ -95,7 +97,7 @@ func (m *model) syncActiveFloat() {
 		m.activeFloat = ""
 		return
 	}
-	if f := m.floatingByID(m.activeFloat); f != nil && f.tabID == tab.id {
+	if f := m.floatingByID(m.activeFloat); f != nil && f.tabID == tab.id && !f.collapsed {
 		return
 	}
 	m.activeFloat = ""
@@ -140,18 +142,54 @@ func (m *model) raiseFloating(f *floating) {
 	}
 }
 
+// toggleFloatingCollapse hides or shows a floating window. Hidden means
+// completely gone from the layout and hit index (not a title-only collapse);
+// the footer float button / overview restores it.
 func (m *model) toggleFloatingCollapse(f *floating) {
-	f.collapsed = !f.collapsed
+	if f == nil {
+		return
+	}
 	if f.collapsed {
-		m.dragging = ""
-		// Keep the window as the menu target so z/close still act on it. Live
-		// input cannot reach it: focusContentPane and attach both skip a
-		// collapsed float.
-		m.notice("collapsed " + f.id)
-	} else {
+		f.collapsed = false
 		m.raiseFloating(f)
+		m.mode = modeLive
+		m.notice("shown " + f.id)
+	} else {
+		f.collapsed = true
+		m.dragging = ""
+		if m.activeFloat == f.id {
+			m.activeFloat = ""
+			m.mode = modeLive
+		}
+		m.notice("hidden " + f.id)
 	}
 	m.markWorkbenchDirty()
+}
+
+// showHiddenFloats restores every hidden window in the active tab and focuses
+// the topmost one. With nothing hidden it opens the floating menu instead.
+func (m *model) showHiddenFloats() app.Cmd {
+	tab := m.activeTab()
+	if tab == nil {
+		return nil
+	}
+	shown := false
+	for _, f := range m.floatings {
+		if f.tabID != tab.id || !f.collapsed {
+			continue
+		}
+		f.collapsed = false
+		shown = true
+	}
+	if shown {
+		m.activeFloat = m.topExpandedFloatID()
+		m.mode = modeLive
+		m.markWorkbenchDirty()
+		return nil
+	}
+	m.openFloatMenu()
+	m.mode = modeFloating
+	return nil
 }
 
 func (m *model) centerFloating(f *floating) {
@@ -216,7 +254,7 @@ func (m *model) newFloating() app.Cmd {
 	width, height := m.defaultFloatingSize()
 	x, y := m.placeFloating(width, height, tabID)
 	p := m.newPane(fmt.Sprintf("floating-%d", m.floatSeq),
-		[]string{"", "  floating pane", "  Ctrl-O z 折叠 · 拖动标题移动"})
+		[]string{"", "  floating pane", "  Ctrl-O z 隐藏 · 拖动标题移动"})
 	f := &floating{id: fmt.Sprintf("float-%d", m.floatSeq), tabID: tabID, title: p.title, x: x, y: y, w: width, h: height, pane: p}
 	m.floatings = append(m.floatings, f)
 	m.activeFloat = f.id

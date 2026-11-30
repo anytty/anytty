@@ -1,7 +1,6 @@
 package main
 
 import (
-	"fmt"
 	"strings"
 
 	"github.com/anytty/anytty/clients/tui/sdk/app"
@@ -416,8 +415,10 @@ func (m *model) handleFooterNode(node string) app.Cmd {
 	// floating scene.
 	case "fs:float:new":
 		return m.newFloating()
+	case "fs:float:show":
+		return m.showHiddenFloats()
 	case "fs:float:overview":
-		m.notice(fmt.Sprintf("floating: %d window(s)", len(m.floatings)))
+		return m.showHiddenFloats()
 	case "fs:float:pick":
 		m.openPicker()
 	case "fs:float:close":

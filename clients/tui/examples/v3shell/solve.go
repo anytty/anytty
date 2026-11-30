@@ -102,14 +102,12 @@ func Solve(m *model) SolvedLayout {
 	sl.order = st.order
 
 	for _, f := range m.tabFloatings() {
-		// A collapsed floating window occupies only its title row: the renderer
-		// draws the title and returns, so the frame (and therefore the surface
-		// fill and the hit rect) must be one row, not the remembered height.
-		h := f.h
+		// Hidden windows are not laid out at all: no title row, no surface,
+		// no hit rect. The footer float button restores them.
 		if f.collapsed {
-			h = 1
+			continue
 		}
-		frame := rect{f.x, f.y, f.w, h}
+		frame := rect{f.x, f.y, f.w, f.h}
 		sl.Floats = append(sl.Floats, SolvedFloat{
 			Floating:    f,
 			FrameRect:   frame,

@@ -519,7 +519,7 @@ func (m *model) handleFloatingKey(key string) app.Cmd {
 	case "n":
 		return m.newFloating()
 	case "o":
-		m.notice(fmt.Sprintf("floating: %d window(s)", len(m.tabFloatings())))
+		return m.showHiddenFloats()
 	case "x":
 		if f != nil {
 			m.closeFloating(f)

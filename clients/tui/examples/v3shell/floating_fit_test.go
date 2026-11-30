@@ -67,25 +67,45 @@ func TestFloatingMouseResizeDrag(t *testing.T) {
 	}
 }
 
-// TestFloatingCollapseKeepsMenuTargetWithoutLiveFocus pins the two rules at
-// once: z still toggles the collapsed window, but live input goes to the tab,
-// never to the hidden float.
-func TestFloatingCollapseKeepsMenuTargetWithoutLiveFocus(t *testing.T) {
+// TestFloatingCollapseHidesWithoutLiveFocus pins hide semantics: z removes
+// the window from layout/hit entirely, live input goes to the tab, and the
+// footer float button can restore it.
+func TestFloatingCollapseHidesWithoutLiveFocus(t *testing.T) {
 	m, f := floatWithSource(t, 80, 24)
 	tabPane := m.focusPane()
 	m.toggleFloatingCollapse(f)
 	if !f.collapsed {
-		t.Fatal("collapse failed")
+		t.Fatal("hide failed")
 	}
-	if m.activeFloating() != f {
-		t.Fatal("collapsed window must stay the menu target so z can expand it")
+	if len(Solve(m).Floats) != 0 {
+		t.Fatal("hidden window must not be laid out")
+	}
+	if m.activeFloat != "" {
+		t.Fatalf("hidden window must not stay active: %q", m.activeFloat)
 	}
 	if got := m.focusContentPane(); got != tabPane {
-		t.Fatal("live input must not focus a collapsed floating pane")
+		t.Fatal("live input must not focus a hidden floating pane")
 	}
-	m.toggleFloatingCollapse(f)
+	var footer *pb.Box
+	for _, box := range m.View().GetChildren() {
+		if box.GetId() == "fs:float:show" {
+			footer = box
+			break
+		}
+	}
+	if footer == nil {
+		t.Fatal("footer float button missing")
+	}
+	pos := footer.GetPos()
+	m.onMouse(&pb.MouseEvent{Action: "press", Node: "fs:float:show", X: pos.GetX(), Y: pos.GetY()})
 	if f.collapsed {
-		t.Fatal("second toggle must expand")
+		t.Fatal("footer float button must restore the window")
+	}
+	if len(Solve(m).Floats) != 1 {
+		t.Fatal("restored window must be laid out again")
+	}
+	if m.activeFloat != f.id {
+		t.Fatalf("restored window must be active: %q", m.activeFloat)
 	}
 }
 

@@ -308,19 +308,24 @@ func TestFloatingLifecycle(t *testing.T) {
 		t.Fatalf("drag must move the window: %d", f.x)
 	}
 	m.onMouse(&pb.MouseEvent{Action: "release"})
-	// Collapse keeps only the title row.
+	// z hides the window entirely; the footer float button restores it.
 	runCmd(t, m, key(m, "z"))
 	if !f.collapsed {
-		t.Fatalf("z must collapse")
+		t.Fatalf("z must hide")
 	}
-	lines := screenLines(m)
-	if cellAt(lines[f.y+1], f.x) == "\u2502" {
-		t.Fatalf("collapsed floating must not draw a body")
+	if len(Solve(m).Floats) != 0 {
+		t.Fatalf("hidden floating must not be laid out")
 	}
-	runCmd(t, m, key(m, "z"))
+	runCmd(t, m, m.handleFooterNode("fs:float:show"))
 	if f.collapsed {
-		t.Fatalf("second z must expand")
+		t.Fatalf("footer float button must restore the hidden floating")
 	}
+	if m.activeFloat != f.id {
+		t.Fatalf("restored floating must be active: %q", m.activeFloat)
+	}
+	// x closes a window in the floating scene; the footer restore focuses it
+	// without forcing the scene, so select the scene before exercising x.
+	m.mode = modeFloating
 	runCmd(t, m, key(m, "x"))
 	if len(m.floatings) != 0 || m.mode != modeLive {
 		t.Fatalf("x must close the floating and return to live")
@@ -2115,7 +2120,11 @@ func TestFooterNodeClickRoutesToKeyHandler(t *testing.T) {
 		f := m2.floatings[0]
 		runCmd(t, m2, press(m2, "fs:float:collapse"))
 		if !f.collapsed {
-			t.Fatalf("fs:float:collapse must collapse the active floating")
+			t.Fatalf("fs:float:collapse must hide the active floating")
+		}
+		runCmd(t, m2, press(m2, "fs:float:show"))
+		if f.collapsed {
+			t.Fatalf("fs:float:show must restore the hidden floating")
 		}
 		runCmd(t, m2, press(m2, "fs:float:close"))
 		if len(m2.floatings) != 0 {

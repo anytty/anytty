@@ -109,7 +109,7 @@ func (m *model) floatingNodes(out *[]*sdk.Builder, sf SolvedFloat) {
 	// tiled cards dim instead. This keeps the active surface the only bright
 	// accent instead of two purple windows.
 	dimmed := !active
-	focused := active && m.mode == modeLive && !f.collapsed
+	focused := active && m.mode == modeLive
 	frame := stPanelBorder
 	if active {
 		frame = stAccent
@@ -152,9 +152,6 @@ func (m *model) floatingNodes(out *[]*sdk.Builder, sf SolvedFloat) {
 		}
 		addSurfaceRun(out, rx, fr.y, text, style, run.node, run.mouse, width)
 		rx += width
-	}
-	if f.collapsed {
-		return
 	}
 	for row := 1; row < fr.h-1; row++ {
 		addSurfaceRun(out, fr.x, fr.y+row, "\u2502", frame, "", false, 1)

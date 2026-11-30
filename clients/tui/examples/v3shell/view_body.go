@@ -450,7 +450,7 @@ type footerRun struct {
 func (m *model) footerRightRuns() []footerRun {
 	return []footerRun{
 		{" " + wsIcon + " " + m.ws().name, stFooter, "", 2},
-		{" " + glyphFloat + " " + strconv.Itoa(len(m.floatings)), stFooterAccent, "", 1},
+		{" " + glyphFloat + " " + strconv.Itoa(len(m.floatings)), stFooterAccent, "fs:float:show", 1},
 		{" " + glyphTerm + " " + strconv.Itoa(m.terminalCount), stFooter, "", 4},
 		{" ", stFooter, "", 4},
 	}
@@ -1143,7 +1143,8 @@ func (m *model) footerNodes(out *[]*sdk.Builder, sl SolvedLayout) {
 		if width <= 0 {
 			continue
 		}
-		addRun(out, x, y, run.text, run.style, "", false, width)
+		clickable := run.node != "" && !footerHintOnly(run.node)
+		addRun(out, x, y, run.text, run.style, run.node, clickable, width)
 		x += width
 	}
 }
