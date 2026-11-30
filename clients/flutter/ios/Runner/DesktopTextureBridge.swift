@@ -24,6 +24,7 @@ final class DesktopTextureBridge: NSObject, FlutterTexture {
     label: "com.anytty.desktop.reader",
     qos: .userInitiated
   )
+  private static var loggedFrame = false
 
   init(registrar: FlutterPluginRegistrar) {
     registry = registrar.textures()
@@ -110,6 +111,7 @@ final class DesktopTextureBridge: NSObject, FlutterTexture {
             result(self.flutterError("desktop start was cancelled"))
             return
           }
+          NSLog("AnyTTYDesktop start ok engine=%llu generation=%llu", engine, generation)
           self.startReader(engine: engine, generation: generation)
           result([
             "textureId": self.textureId,
@@ -216,11 +218,13 @@ final class DesktopTextureBridge: NSObject, FlutterTexture {
   }
 
   private func startReader(engine: UInt64, generation: UInt64) {
+    NSLog("AnyTTYDesktop reader start engine=%llu generation=%llu", engine, generation)
     readerQueue.async { [weak self] in
       guard let self else { return }
       let decoder = DesktopVideoDecoder { [weak self] pixelBuffer in
         self?.handleFrame(pixelBuffer, generation: generation)
       }
+      var loggedStatus = false
       while self.isActive(generation: generation) {
         var buffer = anytty_buffer_v1(
           buffer_handle: 0,
@@ -229,6 +233,10 @@ final class DesktopTextureBridge: NSObject, FlutterTexture {
         )
         let status = anytty_desktop_next_video(engine, 100, &buffer)
         if status.rawValue != 0 {
+          if !loggedStatus {
+            loggedStatus = true
+            NSLog("AnyTTYDesktop next_video status=%u", status.rawValue)
+          }
           if buffer.buffer_handle != 0 {
             _ = anytty_buffer_free(buffer.buffer_handle)
           }
@@ -245,6 +253,7 @@ final class DesktopTextureBridge: NSObject, FlutterTexture {
           _ = anytty_buffer_free(buffer.buffer_handle)
         }
       }
+      NSLog("AnyTTYDesktop reader exit generation=%llu", generation)
       decoder.invalidate()
     }
   }
@@ -268,6 +277,14 @@ final class DesktopTextureBridge: NSObject, FlutterTexture {
 
   private func handleFrame(_ pixelBuffer: CVPixelBuffer, generation: UInt64) {
     guard isActive(generation: generation) else { return }
+    if !Self.loggedFrame {
+      Self.loggedFrame = true
+      NSLog(
+        "AnyTTYDesktop texture frame %d x %d",
+        CVPixelBufferGetWidth(pixelBuffer),
+        CVPixelBufferGetHeight(pixelBuffer)
+      )
+    }
     frameLock.lock()
     latestPixelBuffer = pixelBuffer
     frameLock.unlock()
@@ -290,6 +307,8 @@ final class DesktopTextureBridge: NSObject, FlutterTexture {
 
 /// Parses Annex-B H.264 access units and decodes them with VideoToolbox.
 private final class DesktopVideoDecoder {
+  private static var loggedFirstSample = false
+  private static var loggedDecodeError = false
   private var formatDescription: CMVideoFormatDescription?
   private var session: VTDecompressionSession?
   private var sps = Data()
@@ -307,6 +326,10 @@ private final class DesktopVideoDecoder {
   func decode(_ data: Data) {
     let nals = Self.annexBNALUnits(data)
     guard !nals.isEmpty else { return }
+    if !Self.loggedFirstSample {
+      Self.loggedFirstSample = true
+      NSLog("AnyTTYDesktop sample bytes=%d nals=%d", data.count, nals.count)
+    }
 
     var hasVCL = false
     var parameterSetsChanged = false
@@ -332,6 +355,10 @@ private final class DesktopVideoDecoder {
 
     if parameterSetsChanged || session == nil {
       rebuildSession()
+    }
+    if hasVCL && session == nil {
+      NSLog("AnyTTYDesktop skip VCL without decoder sps=%d pps=%d", sps.count, pps.count)
+      return
     }
     guard hasVCL, let session, let formatDescription else { return }
 
@@ -386,13 +413,17 @@ private final class DesktopVideoDecoder {
       sampleBufferOut: &sampleBuffer
     )
     guard sampleStatus == noErr, let sampleBuffer else { return }
-    VTDecompressionSessionDecodeFrame(
+    let decodeStatus = VTDecompressionSessionDecodeFrame(
       session,
       sampleBuffer: sampleBuffer,
       flags: [],
       frameRefcon: nil,
       infoFlagsOut: nil
     )
+    if decodeStatus != noErr && !Self.loggedDecodeError {
+      Self.loggedDecodeError = true
+      NSLog("AnyTTYDesktop decode status=%d", decodeStatus)
+    }
   }
 
   func invalidate() {
@@ -428,6 +459,7 @@ private final class DesktopVideoDecoder {
               formatDescriptionOut: &format
             )
             if status != noErr {
+              NSLog("AnyTTYDesktop format status=%d", status)
               format = nil
             }
           }
@@ -468,7 +500,11 @@ private final class DesktopVideoDecoder {
       outputCallback: &callback,
       decompressionSessionOut: &newSession
     )
-    guard status == noErr, let newSession else { return }
+    guard status == noErr, let newSession else {
+      NSLog("AnyTTYDesktop session status=%d", status)
+      return
+    }
+    NSLog("AnyTTYDesktop decoder ready sps=%d pps=%d", sps.count, pps.count)
     self.formatDescription = format
     self.session = newSession
   }

@@ -220,6 +220,8 @@ statically link GPL/AGPL code into the closed/private parts.
 - `go test ./access/desktop ./access/engine/binding/enginehost ./cmd/anytty-desktop-host`
   (host/client offer/answer, data channel, H.264 RTP, dev signaling; the
   integration tests skip if ffmpeg or the encoder is unavailable).
+- Live screen capture test (macOS + Screen Recording permission):
+  `ANYTTY_TEST_SCREEN_CAPTURE=1 go test ./cmd/anytty-desktop-host -run TestHostScreenSourceProducesVideo`.
 - Verified on the iOS 26.3 simulator: the live macOS screen rendered at
   1280×720, pointer down/up reached the Go host with normalized coordinates,
   and CGEvent injection moved the Mac cursor.

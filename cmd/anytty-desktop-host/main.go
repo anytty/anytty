@@ -89,7 +89,7 @@ func main() {
 		// ScreenCaptureKit/avfoundation returns black frames when the display
 		// sleeps. Keep it awake for the lifetime of the development host.
 		if _, err := exec.LookPath("caffeinate"); err == nil {
-			awake := exec.Command("caffeinate", "-d", "-i", "-w", strconv.Itoa(os.Getpid()))
+			awake := exec.Command("caffeinate", "-d", "-i", "-u", "-w", strconv.Itoa(os.Getpid()))
 			if err := awake.Start(); err == nil {
 				defer func() {
 					_ = awake.Process.Kill()
@@ -186,6 +186,10 @@ func (s *hostServer) handleOffer(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 		return
 	}
+	// This is a single-client development harness. A new offer replaces the
+	// previous session so stale clients cannot keep the screen-capture device
+	// (and its ffmpeg child) alive.
+	s.closeAll()
 	session, err := desktop.NewSession(desktop.SessionOptions{
 		OnInput: func(message []byte) {
 			log.Printf("desktop input: %s", message)
