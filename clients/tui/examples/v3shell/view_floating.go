@@ -119,10 +119,11 @@ func (m *model) floatingNodes(out *[]*sdk.Builder, sf SolvedFloat) {
 	// outer rect, not the inner content rect, makes the window opaque even if
 	// the content rect and the border disagree by a cell; the border and title
 	// are drawn on top afterwards.
-	// v3 fillRect: the floating window is opaque spaces in the terminal's
-	// default background, not a see-through surface. Keeping the app's
-	// background painted the app's coloured blocks inside the window.
-	addFillBox(out, fr, "default")
+	// v3 fillRect paints the floating window as one opaque panel. The surface
+	// is the theme's raised panel colour (status_bg), not the terminal default:
+	// on a dark/transparent terminal the default shows through as a pure black
+	// frame and corner squares around the chrome.
+	addFillBox(out, fr, surfaceStyle())
 	rx := fr.x
 	for _, run := range m.floatingRuns(f, active, fr.w) {
 		width := sdk.DisplayWidth(run.text)
