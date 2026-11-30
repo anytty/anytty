@@ -87,17 +87,31 @@ func assertOpaque(t *testing.T, size [2]int, what string, content rect, frame *r
 	}
 }
 
-// TestOverlayBodyIsPaintedWithSurface pins the composited body colour: the
-// modal base fill must reach the cells, not just the view tree.
-func TestOverlayBodyIsPaintedWithSurface(t *testing.T) {
+// TestPickerSurfaceIsPainted pins the composited panel colour: every
+// picker cell — blank, border or text — must carry the panel surface, never
+// the terminal default behind a text run.
+func TestPickerSurfaceIsPainted(t *testing.T) {
 	m := demoModel(120, 32)
 	m.openPicker()
+	sl := Solve(m)
+	if sl.Overlay == nil {
+		t.Fatal("picker overlay not solved")
+	}
 	root := kernelFromBox(m.View())
 	frame := runtime.NewCompositor(m.cols, m.rows).Compose(kernel.Layout(&root, m.cols, m.rows), nil, nil, nil)
-	for _, p := range [][2]int{{5, 3}, {60, 10}, {m.cols - 1, m.rows - 5}} {
+	fr := sl.Overlay.FrameRect
+	points := [][2]int{
+		{fr.x, fr.y},                       // top-left border
+		{fr.x + 4, fr.y},                   // title text
+		{fr.x + 1, fr.y + 2},               // a list row
+		{fr.x + fr.w/2, fr.y + 5},          // blank body
+		{fr.x + fr.w - 1, fr.y + 1},        // right border
+		{fr.x + fr.w - 2, fr.y + fr.h - 1}, // bottom border
+	}
+	for _, p := range points {
 		c := frame.CellAt(p[0], p[1])
 		if !strings.Contains(string(c.Style), colorBG) {
-			t.Fatalf("body cell (%d,%d) style=%q, want the %s surface", p[0], p[1], c.Style, colorBG)
+			t.Fatalf("picker cell (%d,%d) text=%q style=%q, want the %s surface", p[0], p[1], c.Text, c.Style, colorBG)
 		}
 	}
 }

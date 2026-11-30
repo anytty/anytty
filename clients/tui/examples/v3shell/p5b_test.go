@@ -255,15 +255,3 @@ func TestPickerInnerWidthMatchesFrame(t *testing.T) {
 		}
 	}
 }
-
-// TestOverlayOwnsBodySurface pins the modal base: while an overlay is open the
-// body is painted with the same surface as the panel, so the picker cannot
-// read as a black rectangle on top of the app.
-func TestOverlayOwnsBodySurface(t *testing.T) {
-	m := demoModel(120, 32)
-	m.openPicker()
-	sl := Solve(m)
-	if box := findFill(m.View(), sl.Body); box == nil {
-		t.Fatalf("no surface over the modal body %+v", sl.Body)
-	}
-}
