@@ -53,10 +53,12 @@ func (m *model) resolveAttachTarget() app.Cmd {
 }
 
 func (m *model) attachTarget() *pane {
-	if m.mode == modeFloating {
-		if f := m.activeFloating(); f != nil && !f.collapsed {
-			return f.pane
-		}
+	// An active floating window owns the picker target regardless of the scene
+	// that opened it: the global Ctrl-F picker and the float-scene F picker must
+	// both attach into the window the user is looking at, not the tiled pane
+	// behind it.
+	if f := m.activeFloating(); f != nil && !f.collapsed {
+		return f.pane
 	}
 	return m.focusPane()
 }

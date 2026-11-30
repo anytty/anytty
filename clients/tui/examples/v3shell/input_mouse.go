@@ -99,6 +99,18 @@ func (m *model) handlePress(node string, x, y int) app.Cmd {
 		m.raiseFloating(m.floatingByID(m.dragging))
 		return nil
 	}
+	if strings.HasPrefix(node, "float:") && strings.HasSuffix(node, ":focus") {
+		parts := strings.SplitN(node, ":", 3)
+		if f := m.floatingByID(parts[1]); f != nil {
+			if f.collapsed {
+				return nil
+			}
+			m.raiseFloating(f)
+			m.mode = modeLive
+			m.activeFloat = f.id
+		}
+		return nil
+	}
 	if strings.HasPrefix(node, "picker:tab:") {
 		index := atoiNode(node, "picker:tab:")
 		if index >= 0 && index < len(m.pickerTabs()) {

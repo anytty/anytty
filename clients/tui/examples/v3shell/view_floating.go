@@ -126,6 +126,11 @@ func (m *model) floatingNodes(out *[]*sdk.Builder, sf SolvedFloat) {
 	// chrome. No extra gutter is painted outside the frame; a surface ring
 	// there read as a coloured block spilling over the app behind the window.
 	addFillBox(out, fr, floatSurfaceStyle())
+	// Full-frame transparent hit: clicking anywhere in the window (blank body,
+	// border or empty content) keeps the window focused instead of falling
+	// through to the tiled pane behind. Smaller title/action/content hits still
+	// win the kernel's smallest-area hit rule.
+	*out = append(*out, sdk.Box().ID("float:"+f.id+":focus").Pos(fr.x, fr.y).Width(fr.w).Height(fr.h).Input("mouse"))
 	rx := fr.x
 	for _, run := range m.floatingRuns(f, active, fr.w) {
 		width := sdk.DisplayWidth(run.text)

@@ -612,8 +612,19 @@ func (m *model) bodyNodes(out *[]*sdk.Builder, sl SolvedLayout) {
 		// Keep the active panel fully bright and dim every sibling while a
 		// panel is focused, matching the old TI overlay across pane/resize and
 		// floating scenes. Modal overlays dim themselves separately.
-		dimmed := m.overlay == "" && focused != nil && p != focused
-		m.cardNodes(out, leaf, leaf.Focused, paneFocus && leaf.Focused, dimmed)
+		//
+		// A floating window owns focus: every tiled card loses the active frame
+		// and its chrome is dimmed, while the tiled app content stays at full
+		// colour (the app around the window is not an overlay). Otherwise the
+		// tiled pane and the float both keep the accent frame and the user sees
+		// two purple windows.
+		active := leaf.Focused && (paneFocus || m.copyActive())
+		chromeDimmed := m.overlay == "" && focused != nil && p != focused
+		if m.activeFloat != "" || (m.mode != modeLive && !m.copyActive()) {
+			chromeDimmed = true
+		}
+		contentDimmed := m.overlay == "" && focused != nil && p != focused
+		m.cardNodes(out, leaf, active, paneFocus && leaf.Focused, chromeDimmed, contentDimmed)
 	}
 	for _, entry := range sl.order {
 		if !entry.divider {
@@ -646,7 +657,7 @@ func (m *model) headerNodes(out *[]*sdk.Builder, sl SolvedLayout) {
 // cardNodes draws one leaf card: full border + pane title/action chrome +
 // content. The focused card keeps its accent frame in every mode;
 // contentFocus only controls the embedded terminal box.
-func (m *model) cardNodes(out *[]*sdk.Builder, leaf SolvedLeaf, active, contentFocus, dimmed bool) {
+func (m *model) cardNodes(out *[]*sdk.Builder, leaf SolvedLeaf, active, contentFocus, chromeDimmed, contentDimmed bool) {
 	p := leaf.Pane
 	r := leaf.CardRect
 	// Legacy renderCardPanel paints the whole panel with the theme background
@@ -671,7 +682,7 @@ func (m *model) cardNodes(out *[]*sdk.Builder, leaf SolvedLeaf, active, contentF
 			width = sdk.DisplayWidth(text)
 		}
 		style := run.style
-		if dimmed {
+		if chromeDimmed {
 			style = dimStyle(style)
 		}
 		node, mouse := run.node, run.mouse
@@ -693,7 +704,7 @@ func (m *model) cardNodes(out *[]*sdk.Builder, leaf SolvedLeaf, active, contentF
 	if m.copyFor(p) != nil {
 		frame = stHistoryBorder
 	}
-	if dimmed {
+	if chromeDimmed {
 		frame = dimStyle(frame)
 	}
 	borderNode := ""
@@ -705,7 +716,7 @@ func (m *model) cardNodes(out *[]*sdk.Builder, leaf SolvedLeaf, active, contentF
 		addRun(out, r.x+r.w-1, r.y+row, "\u2502", frame, borderNode, borderNode != "", 1)
 	}
 	addRun(out, r.x, r.y+r.h-1, "\u2514"+strings.Repeat("\u2500", maxInt(0, r.w-2))+"\u2518", frame, borderNode, borderNode != "", 0)
-	m.subPaneNodes(out, p, leaf.ContentRect, contentFocus, dimmed)
+	m.subPaneNodes(out, p, leaf.ContentRect, contentFocus, contentDimmed)
 
 	// Clipping markers on the card border, drawn last so they win over the
 	// rules above: the legacy renderer overlays them on the border without
@@ -725,7 +736,7 @@ func (m *model) cardNodes(out *[]*sdk.Builder, leaf SolvedLeaf, active, contentF
 	if r.w > 2 && r.h > 2 {
 		leftOverflow, rightOverflow, _, bottomOverflow := m.paneOverflow(p, r.w-2, r.h-2)
 		markerStyle := stOverflowStyle
-		if dimmed {
+		if chromeDimmed {
 			markerStyle = dimStyle(markerStyle)
 		}
 		if leftOverflow {
