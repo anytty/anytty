@@ -40,7 +40,6 @@ import '../../terminal/domain/terminal_input_fanout.dart';
 import '../../terminal/domain/terminal_form.dart';
 import '../../terminal/domain/terminal_inventory.dart';
 import '../../terminal/domain/terminal_links.dart';
-import '../../terminal/domain/terminal_metrics.dart';
 import '../../terminal/domain/terminal_modifiers.dart';
 import '../../terminal/domain/terminal_output_activity.dart';
 import '../../terminal/domain/terminal_petal_menu_preferences.dart';

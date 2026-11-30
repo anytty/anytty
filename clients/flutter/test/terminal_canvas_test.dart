@@ -1395,4 +1395,40 @@ void main() {
 
     await gesture.up();
   });
+
+  testWidgets('crops a wide live screen instead of scaling it', (tester) async {
+    final screen = CanonicalLiveScreen(
+      terminal: TerminalRef(endpointId: 'studio', terminalId: 'shell'),
+      connectionGeneration: Int64.ONE,
+      revision: Int64.ONE,
+      cols: 80,
+      rows: 2,
+      screenRows: [
+        ScreenRow(cells: [ScreenCell(content: 'a', width: 1)]),
+        ScreenRow(cells: [ScreenCell(content: 'b', width: 1)]),
+      ],
+      alternateScreen: false,
+      cursor: null,
+      modes: null,
+      timestampUnixNano: Int64.ZERO,
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Center(
+          child: SizedBox(
+            width: 200,
+            height: 80,
+            child: TerminalCanvas(screen: screen),
+          ),
+        ),
+      ),
+    );
+
+    final scroll = tester.widget<SingleChildScrollView>(
+      find.byType(SingleChildScrollView),
+    );
+    expect(scroll.scrollDirection, Axis.horizontal);
+    expect(find.byType(FittedBox), findsNothing);
+  });
 }

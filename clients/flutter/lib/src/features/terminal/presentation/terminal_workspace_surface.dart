@@ -593,29 +593,24 @@ final class _TerminalSurfaceState extends State<_TerminalSurface> {
                         },
                         onSelected: (action) =>
                             unawaited(_handleTerminalPetalAction(action.id)),
-                        child: _FitWidthCanvas(
+                        child: TerminalCanvas(
                           screen: screen,
-                          metrics: widget.settings.metrics,
-                          background: widget.settings.theme.background,
-                          child: TerminalCanvas(
-                            screen: screen,
-                            settings: widget.settings,
-                            reserveLongPress: false,
-                            onPresented:
-                                widget.connection.acknowledgePresentation,
-                            onLinkTap: _openTerminalLink,
-                            onTerminalTap: (position) =>
-                                _handleLiveTap(screen, position),
-                            onInteractionStart: _handleLiveInteractionStart,
-                            onInteractionCancel: _handleLiveInteractionCancel,
-                            onVerticalDragStart: (details) =>
-                                _lastLiveDragPosition = details.localPosition,
-                            onVerticalDragUpdate: (details) =>
-                                _handleLiveDrag(screen, details),
-                            onVerticalDragEnd: (details) =>
-                                _handleLiveDragEnd(screen, details),
-                            onVerticalDragCancel: _handleLiveInteractionCancel,
-                          ),
+                          settings: widget.settings,
+                          reserveLongPress: false,
+                          onPresented:
+                              widget.connection.acknowledgePresentation,
+                          onLinkTap: _openTerminalLink,
+                          onTerminalTap: (position) =>
+                              _handleLiveTap(screen, position),
+                          onInteractionStart: _handleLiveInteractionStart,
+                          onInteractionCancel: _handleLiveInteractionCancel,
+                          onVerticalDragStart: (details) =>
+                              _lastLiveDragPosition = details.localPosition,
+                          onVerticalDragUpdate: (details) =>
+                              _handleLiveDrag(screen, details),
+                          onVerticalDragEnd: (details) =>
+                              _handleLiveDragEnd(screen, details),
+                          onVerticalDragCancel: _handleLiveInteractionCancel,
                         ),
                       );
                     },
