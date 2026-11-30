@@ -39,14 +39,15 @@ type hostSession struct {
 }
 
 type hostServer struct {
-	token    string
-	width    int
-	height   int
-	fps      int
-	source   string
-	inject   bool
-	mu       sync.Mutex
-	sessions map[string]*hostSession
+	token        string
+	width        int
+	height       int
+	fps          int
+	source       string
+	inject       bool
+	screenHelper string
+	mu           sync.Mutex
+	sessions     map[string]*hostSession
 }
 
 type offerResponse struct {
@@ -65,19 +66,27 @@ func main() {
 	width := flag.Int("width", 1280, "capture/test-pattern width")
 	height := flag.Int("height", 720, "capture/test-pattern height")
 	fps := flag.Int("fps", 30, "video frame rate")
-	source := flag.String("source", "test", "video source: test or screen")
+	source := flag.String("source", "test", "video source: test, screen, or ffmpeg-screen")
+	screenHelper := flag.String("screen-helper", ".artifacts/anytty-screen-capture", "ScreenCaptureKit helper path")
 	inject := flag.Bool("inject", true, "inject pointer/keyboard events into macOS")
 	flag.Parse()
 
-	if *source != "test" && *source != "screen" {
-		log.Fatalf("unknown source %q (want test or screen)", *source)
+	switch *source {
+	case "test", "screen", "ffmpeg-screen":
+	default:
+		log.Fatalf("unknown source %q (want test, screen, or ffmpeg-screen)", *source)
 	}
 	if *source == "screen" && runtime.GOOS != "darwin" {
-		log.Fatalf("screen capture source requires macOS")
+		log.Fatalf("ScreenCaptureKit source requires macOS")
 	}
 	if *source == "screen" {
+		if info, err := os.Stat(*screenHelper); err != nil || info.IsDir() || info.Mode()&0o111 == 0 {
+			log.Fatalf("ScreenCaptureKit helper is missing or not executable: %s (run ./scripts/build-screen-capture.sh)", *screenHelper)
+		}
+	}
+	if *source == "ffmpeg-screen" {
 		if _, err := exec.LookPath("ffmpeg"); err != nil {
-			log.Fatalf("screen capture requires ffmpeg: %v", err)
+			log.Fatalf("ffmpeg screen capture requires ffmpeg: %v", err)
 		}
 	}
 	if *inject {
@@ -110,7 +119,7 @@ func main() {
 		log.Printf("warning: ffmpeg is unavailable; test-pattern streams will fail")
 	}
 
-	server := newHostServerWithOptions(*token, *width, *height, *fps, *source, *inject)
+	server := newHostServerWithOptions(*token, *width, *height, *fps, *source, *inject, *screenHelper)
 	httpServer := &http.Server{
 		Addr:              *listen,
 		Handler:           server,
@@ -140,18 +149,19 @@ func main() {
 }
 
 func newHostServer(token string, width, height, fps int) *hostServer {
-	return newHostServerWithOptions(token, width, height, fps, "test", false)
+	return newHostServerWithOptions(token, width, height, fps, "test", false, "")
 }
 
-func newHostServerWithOptions(token string, width, height, fps int, source string, inject bool) *hostServer {
+func newHostServerWithOptions(token string, width, height, fps int, source string, inject bool, screenHelper string) *hostServer {
 	return &hostServer{
-		token:    token,
-		width:    width,
-		height:   height,
-		fps:      fps,
-		source:   source,
-		inject:   inject,
-		sessions: make(map[string]*hostSession),
+		token:        token,
+		width:        width,
+		height:       height,
+		fps:          fps,
+		source:       source,
+		inject:       inject,
+		screenHelper: screenHelper,
+		sessions:     make(map[string]*hostSession),
 	}
 }
 
@@ -268,9 +278,12 @@ func (s *hostServer) startVideo(id string, entry *hostSession) {
 			return
 		}
 		var cmd *exec.Cmd
-		if s.source == "screen" {
-			cmd = screenCaptureCommand(s.width, s.height, s.fps)
-		} else {
+		switch s.source {
+		case "screen":
+			cmd = nativeScreenCaptureCommand(s.screenHelper, s.width, s.height, s.fps)
+		case "ffmpeg-screen":
+			cmd = ffmpegScreenCaptureCommand(s.width, s.height, s.fps)
+		default:
 			cmd = desktop.TestPatternCommand(s.width, s.height, s.fps)
 		}
 		stdout, err := cmd.StdoutPipe()
@@ -280,7 +293,7 @@ func (s *hostServer) startVideo(id string, entry *hostSession) {
 			return
 		}
 		if err := cmd.Start(); err != nil {
-			log.Printf("desktop %s: start ffmpeg: %v", id, err)
+			log.Printf("desktop %s: start %s capture: %v", id, s.source, err)
 			cancel()
 			return
 		}
@@ -298,7 +311,16 @@ func (s *hostServer) startVideo(id string, entry *hostSession) {
 	}()
 }
 
-func screenCaptureCommand(width, height, fps int) *exec.Cmd {
+func nativeScreenCaptureCommand(helper string, width, height, fps int) *exec.Cmd {
+	return exec.Command(
+		helper,
+		"-width", strconv.Itoa(width),
+		"-height", strconv.Itoa(height),
+		"-fps", strconv.Itoa(fps),
+	)
+}
+
+func ffmpegScreenCaptureCommand(width, height, fps int) *exec.Cmd {
 	scale := fmt.Sprintf(
 		"scale=%d:%d:force_original_aspect_ratio=decrease,pad=%d:%d:(ow-iw)/2:(oh-ih)/2",
 		width, height, width, height,

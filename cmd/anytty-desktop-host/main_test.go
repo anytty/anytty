@@ -149,6 +149,84 @@ func TestHostAnswerStartsTestPatternForGoClient(t *testing.T) {
 	}
 }
 
+func TestHostNativeScreenSourceProducesVideo(t *testing.T) {
+	if runtime.GOOS != "darwin" {
+		t.Skip("ScreenCaptureKit is macOS-specific")
+	}
+	if os.Getenv("ANYTTY_TEST_SCREEN_CAPTURE") != "1" {
+		t.Skip("set ANYTTY_TEST_SCREEN_CAPTURE=1 to test live screen capture")
+	}
+	helper := "../../.artifacts/anytty-screen-capture"
+	if info, err := os.Stat(helper); err != nil || info.Mode()&0o111 == 0 {
+		t.Skip("build the ScreenCaptureKit helper with ./scripts/build-screen-capture.sh")
+	}
+
+	server := newHostServerWithOptions("secret", 320, 180, 30, "screen", false, helper)
+	t.Cleanup(server.closeAll)
+	httpServer := httptest.NewServer(server)
+	t.Cleanup(httpServer.Close)
+
+	offerRequest, err := http.NewRequest(http.MethodPost, httpServer.URL+"/v1/desktop/offer", nil)
+	if err != nil {
+		t.Fatalf("new offer: %v", err)
+	}
+	offerRequest.Header.Set("Authorization", "Bearer secret")
+	httpOffer, err := http.DefaultClient.Do(offerRequest)
+	if err != nil {
+		t.Fatalf("offer: %v", err)
+	}
+	defer func() { _ = httpOffer.Body.Close() }()
+	var offer offerResponse
+	if err := json.NewDecoder(httpOffer.Body).Decode(&offer); err != nil {
+		t.Fatalf("decode offer: %v", err)
+	}
+
+	video := make(chan []byte, 1)
+	client, err := desktop.NewClient(desktop.ClientOptions{
+		OnVideo: func(sample media.Sample) {
+			select {
+			case video <- append([]byte(nil), sample.Data...):
+			default:
+			}
+		},
+	})
+	if err != nil {
+		t.Fatalf("NewClient: %v", err)
+	}
+	defer func() { _ = client.Close() }()
+	answer, err := client.Answer(webrtc.SessionDescription{
+		Type: webrtc.SDPTypeOffer,
+		SDP:  offer.Offer,
+	})
+	if err != nil {
+		t.Fatalf("Answer: %v", err)
+	}
+	body, _ := json.Marshal(answerRequest{SessionID: offer.SessionID, Answer: answer.SDP})
+	answerHTTP, err := http.NewRequest(http.MethodPost, httpServer.URL+"/v1/desktop/answer", bytes.NewReader(body))
+	if err != nil {
+		t.Fatalf("new answer: %v", err)
+	}
+	answerHTTP.Header.Set("Authorization", "Bearer secret")
+	answerHTTP.Header.Set("Content-Type", "application/json")
+	answerResponse, err := http.DefaultClient.Do(answerHTTP)
+	if err != nil {
+		t.Fatalf("answer: %v", err)
+	}
+	_ = answerResponse.Body.Close()
+	if answerResponse.StatusCode != http.StatusOK {
+		t.Fatalf("answer status = %d, want 200", answerResponse.StatusCode)
+	}
+
+	select {
+	case frame := <-video:
+		if len(frame) == 0 {
+			t.Fatal("received an empty ScreenCaptureKit sample")
+		}
+	case <-time.After(20 * time.Second):
+		t.Fatal("timed out waiting for ScreenCaptureKit H.264")
+	}
+}
+
 func TestHostScreenSourceProducesVideo(t *testing.T) {
 	if runtime.GOOS != "darwin" {
 		t.Skip("screen capture is macOS-specific")
@@ -163,7 +241,7 @@ func TestHostScreenSourceProducesVideo(t *testing.T) {
 		t.Skip("VideoToolbox encoder is unavailable")
 	}
 
-	server := newHostServerWithOptions("secret", 320, 180, 30, "screen", false)
+	server := newHostServerWithOptions("secret", 320, 180, 30, "ffmpeg-screen", false, "")
 	t.Cleanup(server.closeAll)
 	httpServer := httptest.NewServer(server)
 	t.Cleanup(httpServer.Close)

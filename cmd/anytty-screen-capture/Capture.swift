@@ -1,0 +1,343 @@
+import AppKit
+import CoreGraphics
+import CoreMedia
+import CoreVideo
+import Foundation
+import ScreenCaptureKit
+import VideoToolbox
+
+private var activeEncoder: H264Encoder?
+private var activeOutput: ScreenOutput?
+private var activeStream: SCStream?
+private var activeDelegate: StreamDelegate?
+private let activeSampleQueue = DispatchQueue(
+  label: "com.anytty.screen.capture"
+)
+
+struct CaptureOptions {
+  let width: Int32
+  let height: Int32
+  let fps: Int32
+
+  static func parse() -> CaptureOptions? {
+    var width: Int32 = 1280
+    var height: Int32 = 720
+    var fps: Int32 = 30
+    var arguments = Array(CommandLine.arguments.dropFirst())
+    while !arguments.isEmpty {
+      let key = arguments.removeFirst()
+      guard !arguments.isEmpty else { return nil }
+      let value = arguments.removeFirst()
+      switch key {
+      case "-width":
+        guard let parsed = Int32(value), parsed > 0 else { return nil }
+        width = parsed
+      case "-height":
+        guard let parsed = Int32(value), parsed > 0 else { return nil }
+        height = parsed
+      case "-fps":
+        guard let parsed = Int32(value), parsed > 0 else { return nil }
+        fps = parsed
+      default:
+        return nil
+      }
+    }
+    return CaptureOptions(width: width, height: height, fps: fps)
+  }
+}
+
+@main
+struct AnyTTYScreenCapture {
+  static func main() async {
+    guard let options = CaptureOptions.parse() else {
+      fail("usage: anytty-screen-capture -width W -height H -fps F")
+      return
+    }
+    do {
+      let preflight = CGPreflightScreenCaptureAccess()
+      if !preflight {
+        let granted = CGRequestScreenCaptureAccess()
+        if !granted {
+          fail("Screen Recording permission is required for anytty-screen-capture")
+          return
+        }
+      }
+      let content = try await SCShareableContent.current
+      let mainDisplayID = CGMainDisplayID()
+      guard
+        let display = content.displays.first(where: { $0.displayID == mainDisplayID })
+          ?? content.displays.first
+      else {
+        fail("no display is available for capture")
+        return
+      }
+
+      let filter = SCContentFilter(display: display, excludingWindows: [])
+      let configuration = SCStreamConfiguration()
+      configuration.width = Int(options.width)
+      configuration.height = Int(options.height)
+      configuration.minimumFrameInterval = CMTime(
+        value: 1,
+        timescale: options.fps
+      )
+      configuration.pixelFormat = kCVPixelFormatType_32BGRA
+      configuration.showsCursor = true
+      configuration.queueDepth = 5
+      configuration.capturesAudio = false
+
+      let encoder = try H264Encoder(
+        width: options.width,
+        height: options.height,
+        fps: options.fps
+      )
+      let output = ScreenOutput(encoder: encoder)
+      let delegate = StreamDelegate()
+      let stream = SCStream(
+        filter: filter,
+        configuration: configuration,
+        delegate: delegate
+      )
+      activeEncoder = encoder
+      activeOutput = output
+      activeDelegate = delegate
+      activeStream = stream
+      try stream.addStreamOutput(
+        output,
+        type: .screen,
+        sampleHandlerQueue: activeSampleQueue
+      )
+      try await stream.startCapture()
+      let application = NSApplication.shared
+      application.setActivationPolicy(.accessory)
+      application.run()
+    } catch {
+      fail("capture failed: \(error)")
+    }
+  }
+
+  static func fail(_ message: String) {
+    log("error: \(message)")
+    exit(1)
+  }
+
+  static func log(_ message: String) {
+    FileHandle.standardError.write(Data("anytty-screen-capture: \(message)\n".utf8))
+  }
+}
+
+private final class ScreenOutput: NSObject, SCStreamOutput {
+  private let encoder: H264Encoder
+
+  init(encoder: H264Encoder) {
+    self.encoder = encoder
+  }
+
+  @objc(stream:didOutputSampleBuffer:ofType:)
+  func stream(
+    _ stream: SCStream,
+    didOutputSampleBuffer sampleBuffer: CMSampleBuffer,
+    of type: SCStreamOutputType
+  ) {
+    guard type == .screen, CMSampleBufferIsValid(sampleBuffer) else { return }
+    guard let pixelBuffer = CMSampleBufferGetImageBuffer(sampleBuffer) else { return }
+    encoder.encode(
+      pixelBuffer,
+      presentationTimeStamp: CMSampleBufferGetPresentationTimeStamp(sampleBuffer)
+    )
+  }
+}
+
+private final class StreamDelegate: NSObject, SCStreamDelegate {
+  func stream(_ stream: SCStream, didStopWithError error: Error) {
+    helperLog("stream stopped: \(error)")
+  }
+}
+
+private func helperLog(_ message: String) {
+  FileHandle.standardError.write(Data("anytty-screen-capture: \(message)\n".utf8))
+}
+
+private final class H264Encoder {
+  private var session: VTCompressionSession?
+  private var sps: Data?
+  private var pps: Data?
+  private let outputLock = NSLock()
+  private let startCode = Data([0x00, 0x00, 0x00, 0x01])
+
+  init(width: Int32, height: Int32, fps: Int32) throws {
+    let callback: VTCompressionOutputCallback = {
+      refcon, sourceFrameRefCon, status, infoFlags, sampleBuffer in
+      guard
+        status == noErr,
+        let refcon,
+        let sampleBuffer
+      else {
+        return
+      }
+      Unmanaged<H264Encoder>
+        .fromOpaque(refcon)
+        .takeUnretainedValue()
+        .handle(sampleBuffer)
+    }
+    let specification: [CFString: Any] = [
+      kVTVideoEncoderSpecification_EnableHardwareAcceleratedVideoEncoder: true,
+    ]
+    var created: VTCompressionSession?
+    let status = VTCompressionSessionCreate(
+      allocator: kCFAllocatorDefault,
+      width: width,
+      height: height,
+      codecType: kCMVideoCodecType_H264,
+      encoderSpecification: specification as CFDictionary,
+      imageBufferAttributes: nil,
+      compressedDataAllocator: nil,
+      outputCallback: callback,
+      refcon: Unmanaged.passUnretained(self).toOpaque(),
+      compressionSessionOut: &created
+    )
+    guard status == noErr, let created else {
+      throw NSError(
+        domain: "AnyTTYCapture",
+        code: Int(status),
+        userInfo: [NSLocalizedDescriptionKey: "VTCompressionSessionCreate failed \(status)"]
+      )
+    }
+    session = created
+    VTSessionSetProperty(created, key: kVTCompressionPropertyKey_RealTime, value: kCFBooleanTrue)
+    VTSessionSetProperty(
+      created,
+      key: kVTCompressionPropertyKey_AllowFrameReordering,
+      value: kCFBooleanFalse
+    )
+    VTSessionSetProperty(
+      created,
+      key: kVTCompressionPropertyKey_ProfileLevel,
+      value: kVTProfileLevel_H264_High_AutoLevel
+    )
+    VTSessionSetProperty(
+      created,
+      key: kVTCompressionPropertyKey_AverageBitRate,
+      value: NSNumber(value: 8_000_000)
+    )
+    VTSessionSetProperty(
+      created,
+      key: kVTCompressionPropertyKey_MaxKeyFrameInterval,
+      value: NSNumber(value: fps)
+    )
+    VTSessionSetProperty(
+      created,
+      key: kVTCompressionPropertyKey_ExpectedFrameRate,
+      value: NSNumber(value: fps)
+    )
+    VTSessionSetProperty(
+      created,
+      key: kVTCompressionPropertyKey_MaxFrameDelayCount,
+      value: NSNumber(value: 1)
+    )
+    VTCompressionSessionPrepareToEncodeFrames(created)
+  }
+
+  deinit {
+    if let session {
+      VTCompressionSessionInvalidate(session)
+    }
+  }
+
+  func encode(_ pixelBuffer: CVPixelBuffer, presentationTimeStamp: CMTime) {
+    guard let session else { return }
+    VTCompressionSessionEncodeFrame(
+      session,
+      imageBuffer: pixelBuffer,
+      presentationTimeStamp: presentationTimeStamp,
+      duration: .invalid,
+      frameProperties: nil,
+      sourceFrameRefcon: nil,
+      infoFlagsOut: nil
+    )
+  }
+
+  private func handle(_ sampleBuffer: CMSampleBuffer) {
+    guard let format = CMSampleBufferGetFormatDescription(sampleBuffer) else {
+      return
+    }
+    updateParameterSets(format)
+    guard let dataBuffer = CMSampleBufferGetDataBuffer(sampleBuffer) else {
+      return
+    }
+    var totalLength = 0
+    guard
+      CMBlockBufferGetDataPointer(
+        dataBuffer,
+        atOffset: 0,
+        lengthAtOffsetOut: nil,
+        totalLengthOut: &totalLength,
+        dataPointerOut: nil
+      ) == noErr,
+      totalLength > 0
+    else {
+      return
+    }
+    var bytes = [UInt8](repeating: 0, count: totalLength)
+    let copyStatus = bytes.withUnsafeMutableBytes { raw -> OSStatus in
+      guard let base = raw.baseAddress else { return -1 }
+      return CMBlockBufferCopyDataBytes(
+        dataBuffer,
+        atOffset: 0,
+        dataLength: totalLength,
+        destination: base
+      )
+    }
+    guard copyStatus == noErr else { return }
+
+    var output = Data()
+    if let sps, let pps {
+      output.append(startCode)
+      output.append(sps)
+      output.append(startCode)
+      output.append(pps)
+    }
+    var offset = 0
+    while offset + 4 <= bytes.count {
+      let length =
+        (UInt32(bytes[offset]) << 24)
+        | (UInt32(bytes[offset + 1]) << 16)
+        | (UInt32(bytes[offset + 2]) << 8)
+        | UInt32(bytes[offset + 3])
+      offset += 4
+      guard length > 0, Int(length) <= bytes.count - offset else { break }
+      output.append(startCode)
+      output.append(contentsOf: bytes[offset ..< offset + Int(length)])
+      offset += Int(length)
+    }
+    guard !output.isEmpty else { return }
+    outputLock.lock()
+    FileHandle.standardOutput.write(output)
+    outputLock.unlock()
+  }
+
+  private func updateParameterSets(_ format: CMFormatDescription) {
+    guard sps == nil || pps == nil else { return }
+    sps = parameterSet(format, index: 0)
+    pps = parameterSet(format, index: 1)
+  }
+
+  private func parameterSet(
+    _ format: CMFormatDescription,
+    index: Int
+  ) -> Data? {
+    var pointer: UnsafePointer<UInt8>?
+    var size = 0
+    var count = 0
+    var headerLength: Int32 = 0
+    let status = CMVideoFormatDescriptionGetH264ParameterSetAtIndex(
+      format,
+      parameterSetIndex: index,
+      parameterSetPointerOut: &pointer,
+      parameterSetSizeOut: &size,
+      parameterSetCountOut: &count,
+      nalUnitHeaderLengthOut: &headerLength
+    )
+    guard status == noErr, let pointer, size > 0 else { return nil }
+    return Data(bytes: pointer, count: size)
+  }
+}

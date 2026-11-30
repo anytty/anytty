@@ -3,8 +3,9 @@
 Status: the Phase 1 iOS development slice runs end to end with a real macOS
 screen. The Go/Pion client owns SDP, ICE and the input data channel; the iOS
 VideoToolbox bridge decodes into a Flutter `Texture`; the dev host captures the
-macOS display and injects pointer/text events. Production ScreenCaptureKit,
-access-layer signaling and Android are next.
+macOS display with ScreenCaptureKit (ffmpeg avfoundation fallback) and injects
+pointer/text events. Access-layer signaling, display-aspect correctness and
+Android are next.
 
 ## Goal
 
@@ -138,7 +139,13 @@ unauthenticated LAN listener.
 
 ## Phase 1 iOS development run
 
-Start the dev signaling host on the Mac:
+Build the ScreenCaptureKit helper once:
+
+```bash
+./scripts/build-screen-capture.sh
+```
+
+Then start the dev signaling host on the Mac:
 
 ```bash
 go run ./cmd/anytty-desktop-host \
@@ -149,11 +156,12 @@ go run ./cmd/anytty-desktop-host \
   -inject
 ```
 
-Use `-source test` to stream the synthetic test pattern instead. The screen
-source is a bring-up adapter: ffmpeg avfoundation captures the main display and
-VideoToolbox encodes it. It needs macOS Screen Recording permission; input
-injection needs Accessibility permission for the host process. The host keeps
-the display awake with `caffeinate` while it runs.
+`-source screen` uses the native ScreenCaptureKit helper. Use
+`-source ffmpeg-screen` for the previous ffmpeg avfoundation capture, or
+`-source test` for the synthetic test pattern. Screen capture needs macOS
+Screen Recording permission for the helper; input injection needs
+Accessibility permission for the host process. The host keeps the display
+awake with `caffeinate` while it runs.
 
 Run the app against it (the Mac and device/simulator must reach the same LAN;
 the current `xcode-select` on the development machine points at
@@ -179,11 +187,11 @@ The native path is:
 - Pointer/keyboard events go Dart → method channel → C ABI → Pion data
   channel → Go host.
 
-Current limitations: the host uses ffmpeg avfoundation (dev capture) and pads
-the main display to 16:9; multi-display, scaling and precise letterboxed input
-mapping are not done. Signaling is the token-protected dev HTTP harness, and
-Android is not implemented yet. Production capture is ScreenCaptureKit and
-production signaling must run inside the access layer.
+Current limitations: the native helper captures the main display at 1280×720
+without preserving its exact aspect; multi-display, scaling and precise
+letterboxed input mapping are not done. The ffmpeg avfoundation path remains as
+a fallback. Signaling is the token-protected dev HTTP harness, and Android is
+not implemented yet. Production signaling must run inside the access layer.
 
 ## Roadmap
 
@@ -194,8 +202,8 @@ production signaling must run inside the access layer.
    `NativeDesktopTransport`, dev HTTP signaling, macOS screen capture and
    CGEvent input. Next: access-layer signaling and Android MediaCodec +
    SurfaceProducer.
-3. Phase 2: replace ffmpeg avfoundation with native ScreenCaptureKit; harden
-   permissions, multi-display/letterbox input mapping, 1080p60, latency stats.
+3. Phase 2: native ScreenCaptureKit is in the dev host; harden display-aspect
+   scaling, multi-display/letterbox input mapping, 1080p60 and latency stats.
 4. Phase 3: Windows (Graphics Capture + NVENC/AMF), Linux (PipeWire + VAAPI);
    relay/TURN tuning; audio; gamepad; HDR/4:4:4.
 5. Phase 4: optional Moonlight/GameStream compatibility or a desktop GUI shell.
@@ -220,8 +228,8 @@ statically link GPL/AGPL code into the closed/private parts.
 - `go test ./access/desktop ./access/engine/binding/enginehost ./cmd/anytty-desktop-host`
   (host/client offer/answer, data channel, H.264 RTP, dev signaling; the
   integration tests skip if ffmpeg or the encoder is unavailable).
-- Live screen capture test (macOS + Screen Recording permission):
-  `ANYTTY_TEST_SCREEN_CAPTURE=1 go test ./cmd/anytty-desktop-host -run TestHostScreenSourceProducesVideo`.
+- Live screen capture tests (macOS + Screen Recording permission, helper built):
+  `ANYTTY_TEST_SCREEN_CAPTURE=1 go test ./cmd/anytty-desktop-host -run 'TestHost(Native)?ScreenSourceProducesVideo'`.
 - Verified on the iOS 26.3 simulator: the live macOS screen rendered at
   1280×720, pointer down/up reached the Go host with normalized coordinates,
   and CGEvent injection moved the Mac cursor.
