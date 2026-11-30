@@ -13,6 +13,8 @@ import 'package:anytty_native/src/features/desktop/domain/desktop_session.dart';
 final class _FakeDesktopTexturePlatform implements DesktopTexturePlatform {
   int? engineHandle;
   String? offer;
+  int? width;
+  int? height;
   final List<Uint8List> messages = <Uint8List>[];
   bool closed = false;
 
@@ -20,9 +22,13 @@ final class _FakeDesktopTexturePlatform implements DesktopTexturePlatform {
   Future<DesktopTextureStart> start({
     required int engineHandle,
     required String offer,
+    int width = 1280,
+    int height = 720,
   }) async {
     this.engineHandle = engineHandle;
     this.offer = offer;
+    this.width = width;
+    this.height = height;
     return const DesktopTextureStart(textureId: 42, answer: 'v=0\r\nanswer');
   }
 
@@ -73,6 +79,8 @@ void main() {
     expect(transport.state.value.phase, DesktopSessionPhase.connected);
     expect(platform.engineHandle, 7);
     expect(platform.offer, 'v=0\r\noffer');
+    expect(platform.width, 1280);
+    expect(platform.height, 720);
     expect(
       requests.first.headers['Authorization'],
       'Bearer secret',

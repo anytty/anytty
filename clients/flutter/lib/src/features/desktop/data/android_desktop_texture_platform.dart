@@ -1,0 +1,323 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:isolate';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
+
+import '../../../native/anytty_client_engine.dart';
+import 'desktop_texture_platform.dart';
+
+/// Android desktop texture platform.
+///
+/// The Go/Pion client owns signaling, RTP depacketization and the input data
+/// channel. This class talks to the Go engine through Dart FFI:
+///
+/// * SDP start/close run in short-lived worker isolates.
+/// * A long-lived worker isolates the blocking `nextDesktopVideo` poll loop.
+/// * Annex-B frames are handed to Kotlin, which decodes them with MediaCodec
+///   into a Flutter `SurfaceProducer`.
+///
+/// Pointer input stays on the Go data channel: [sendInput] calls
+/// `anytty_desktop_send_input` directly, not a platform channel.
+final class AndroidDesktopTexturePlatform implements DesktopTexturePlatform {
+  AndroidDesktopTexturePlatform(
+    this.engineHandle, {
+    MethodChannel? channel,
+    AnyttyClientEngine Function(int handle)? attachEngine,
+  }) : _channel = channel ?? const MethodChannel(_channelName),
+       _attachEngine = attachEngine ?? AnyttyClientEngine.attach;
+
+  static const _channelName = 'com.anytty.app/desktop-texture';
+  static const _framePollTimeoutMillis = 50;
+
+  final int engineHandle;
+  final MethodChannel _channel;
+  final AnyttyClientEngine Function(int handle) _attachEngine;
+
+  AnyttyClientEngine? _inputEngine;
+  Isolate? _framePump;
+  ReceivePort? _frameEvents;
+  Completer<SendPort>? _framePumpReady;
+  Completer<void>? _framePumpDone;
+  SendPort? _framePumpStop;
+  Future<void>? _decodeTask;
+  bool _started = false;
+  bool _closed = false;
+  bool _loggedDecodeError = false;
+
+  @override
+  Future<DesktopTextureStart> start({
+    required int engineHandle,
+    required String offer,
+    int width = 1280,
+    int height = 720,
+  }) async {
+    if (_closed) {
+      throw StateError('Android desktop texture platform is closed');
+    }
+    if (_started) {
+      throw StateError('Android desktop texture platform is already started');
+    }
+    _started = true;
+
+    try {
+      final raw = await _channel.invokeMethod<Object?>('createTexture', {
+        'width': width,
+        'height': height,
+      });
+      if (raw is! Map) {
+        throw PlatformException(
+          code: 'desktop_texture_invalid_response',
+          message: 'Android desktop createTexture returned no map',
+        );
+      }
+      final textureId = raw['textureId'];
+      if (textureId is! int) {
+        throw PlatformException(
+          code: 'desktop_texture_invalid_response',
+          message: 'Android desktop createTexture returned no textureId',
+        );
+      }
+      // Answering the offer gathers ICE candidates and can take seconds. Keep
+      // that blocking FFI call off the Flutter UI isolate.
+      final handle = engineHandle;
+      final answer = await Isolate.run(
+        () => _startDesktopSession(handle, offer),
+      );
+      if (_closed) {
+        throw StateError('Android desktop texture platform was closed');
+      }
+
+      await _channel.invokeMethod<void>('startDecoder', {
+        'textureId': textureId,
+        'width': width,
+        'height': height,
+      });
+      if (_closed) {
+        throw StateError('Android desktop texture platform was closed');
+      }
+
+      final framePump = await _startFramePump();
+      if (!framePump) {
+        throw StateError('Android desktop frame pump did not start');
+      }
+      return DesktopTextureStart(textureId: textureId, answer: answer);
+    } catch (_) {
+      await close();
+      rethrow;
+    }
+  }
+
+  @override
+  Future<void> sendInput(Uint8List message) async {
+    if (_closed) {
+      throw StateError('Android desktop texture platform is closed');
+    }
+    final engine = _inputEngine ??= _attachEngine(engineHandle);
+    engine.sendDesktopInput(message);
+  }
+
+  @override
+  Future<void> close() async {
+    if (_closed) return;
+    _closed = true;
+
+    await _stopFramePump();
+    final decodeTask = _decodeTask;
+    if (decodeTask != null) {
+      try {
+        await decodeTask.timeout(const Duration(seconds: 1));
+      } catch (_) {
+        // The decoder may already be gone; stopping it is still required.
+      }
+    }
+
+    try {
+      await _channel.invokeMethod<void>('stop');
+    } catch (error) {
+      debugPrint('Android desktop decoder close failed: $error');
+    }
+    try {
+      // Capture the scalar handle, not `this`: the platform owns a
+      // DynamicLibrary-backed FFI wrapper that cannot cross isolates.
+      final handle = engineHandle;
+      await Isolate.run(() => _closeDesktopSession(handle));
+    } catch (error) {
+      debugPrint('Android desktop session close failed: $error');
+    }
+    _inputEngine = null;
+  }
+
+  Future<bool> _startFramePump() async {
+    final events = ReceivePort();
+    final ready = Completer<SendPort>();
+    final done = Completer<void>();
+    _frameEvents = events;
+    _framePumpReady = ready;
+    _framePumpDone = done;
+    events.listen(_handleFrameEvent);
+
+    try {
+      _framePump = await Isolate.spawn(
+        _desktopFramePump,
+        _FramePumpRequest(
+          engineHandle: engineHandle,
+          events: events.sendPort,
+          pollTimeoutMillis: _framePollTimeoutMillis,
+        ),
+      );
+    } catch (error) {
+      events.close();
+      _frameEvents = null;
+      _framePumpReady = null;
+      _framePumpDone = null;
+      debugPrint('Android desktop frame pump failed to start: $error');
+      return false;
+    }
+
+    try {
+      _framePumpStop = await ready.future.timeout(const Duration(seconds: 2));
+      return true;
+    } catch (error) {
+      debugPrint('Android desktop frame pump did not become ready: $error');
+      return false;
+    }
+  }
+
+  Future<void> _stopFramePump() async {
+    final ready = _framePumpReady;
+    if (ready != null && !ready.isCompleted) {
+      try {
+        _framePumpStop = await ready.future.timeout(const Duration(seconds: 1));
+      } catch (_) {}
+    }
+    _framePumpStop?.send(const _FramePumpStop());
+    final done = _framePumpDone;
+    if (done != null) {
+      try {
+        await done.future.timeout(const Duration(seconds: 2));
+      } catch (_) {}
+    }
+    _framePump?.kill(priority: Isolate.immediate);
+    _framePump = null;
+    _framePumpStop = null;
+    _framePumpReady = null;
+    _framePumpDone = null;
+    _frameEvents?.close();
+    _frameEvents = null;
+  }
+
+  void _handleFrameEvent(Object? event) {
+    if (event is _FramePumpReady) {
+      final ready = _framePumpReady;
+      if (ready != null && !ready.isCompleted) ready.complete(event.stop);
+      return;
+    }
+    if (event is _FramePumpFrame) {
+      _decodeFrame(event.bytes);
+      return;
+    }
+    if (event is _FramePumpFailure) {
+      debugPrint('Android desktop video poll failed: ${event.message}');
+      return;
+    }
+    if (event is _FramePumpDone) {
+      final done = _framePumpDone;
+      if (done != null && !done.isCompleted) done.complete();
+    }
+  }
+
+  void _decodeFrame(Uint8List frame) {
+    if (_closed || frame.isEmpty) return;
+    // Keep latency bounded: if the platform channel is still delivering the
+    // previous frame, drop this one rather than building a queue in Dart.
+    if (_decodeTask != null) return;
+    _decodeTask = _channel
+        .invokeMethod<void>('decodeFrame', frame)
+        .then<void>((_) {})
+        .catchError((Object error) {
+          if (!_loggedDecodeError) {
+            _loggedDecodeError = true;
+            debugPrint('Android desktop decodeFrame failed: $error');
+          }
+        })
+        .whenComplete(() {
+          _decodeTask = null;
+        });
+  }
+}
+
+String _startDesktopSession(int engineHandle, String offer) {
+  final engine = AnyttyClientEngine.attach(engineHandle);
+  return utf8.decode(engine.startDesktop(offer));
+}
+
+void _closeDesktopSession(int engineHandle) {
+  AnyttyClientEngine.attach(engineHandle).closeDesktop();
+}
+
+final class _FramePumpRequest {
+  const _FramePumpRequest({
+    required this.engineHandle,
+    required this.events,
+    required this.pollTimeoutMillis,
+  });
+
+  final int engineHandle;
+  final SendPort events;
+  final int pollTimeoutMillis;
+}
+
+final class _FramePumpReady {
+  const _FramePumpReady(this.stop);
+
+  final SendPort stop;
+}
+
+final class _FramePumpStop {
+  const _FramePumpStop();
+}
+
+final class _FramePumpFrame {
+  const _FramePumpFrame(this.bytes);
+
+  final Uint8List bytes;
+}
+
+final class _FramePumpFailure {
+  const _FramePumpFailure(this.message);
+
+  final String message;
+}
+
+final class _FramePumpDone {
+  const _FramePumpDone();
+}
+
+void _desktopFramePump(_FramePumpRequest request) {
+  final stop = ReceivePort();
+  var stopped = false;
+  stop.listen((message) {
+    if (message is _FramePumpStop) stopped = true;
+  });
+  request.events.send(_FramePumpReady(stop.sendPort));
+
+  try {
+    final engine = AnyttyClientEngine.attach(request.engineHandle);
+    while (!stopped) {
+      final frame = engine.nextDesktopVideo(
+        timeoutMillis: request.pollTimeoutMillis,
+      );
+      if (stopped) break;
+      if (frame.isNotEmpty) {
+        request.events.send(_FramePumpFrame(frame));
+      }
+    }
+  } catch (error) {
+    request.events.send(_FramePumpFailure(error.toString()));
+  } finally {
+    request.events.send(const _FramePumpDone());
+    stop.close();
+  }
+}

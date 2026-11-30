@@ -86,3 +86,7 @@ build_abi() {
 build_abi arm64-v8a aarch64-linux-android arm64 aarch64-linux-android
 build_abi armeabi-v7a arm-linux-androideabi arm armv7a-linux-androideabi 7
 build_abi x86_64 x86_64-linux-android amd64 x86_64-linux-android
+
+# Fail the Android build if a stale ABI 6 library is reused or the desktop C
+# ABI disappears from the c-shared library.
+"${repo_root}/scripts/check-android-desktop-symbols.sh" "${output_root}"
