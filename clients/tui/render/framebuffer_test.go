@@ -680,3 +680,16 @@ func TestRowBytesRepositionsAtStyleChange(t *testing.T) {
 		t.Fatalf("row bytes do not reposition at the style change: %q", got)
 	}
 }
+
+// TestRowBytesReanchorsAfterPUAWithoutStyleChange pins the per-glyph re-anchor:
+// a Nerd Font PUA icon may render wider than one cell, and the row must not
+// drift even when the following cells use the same style.
+func TestRowBytesReanchorsAfterPUAWithoutStyleChange(t *testing.T) {
+	f := NewFrame(12, 1)
+	f.BlitLine(Line{X: 0, Y: 0, Text: "\U000f004c", Style: "fg:#ffffff"})
+	f.BlitLine(Line{X: 1, Y: 0, Text: "   x", Style: "fg:#ffffff"})
+	got := string(f.rowBytesRange(0, 0, 12))
+	if !strings.Contains(got, CursorPosition(1, 0)) {
+		t.Fatalf("row bytes do not re-anchor after the PUA glyph: %q", got)
+	}
+}

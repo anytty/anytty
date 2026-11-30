@@ -1028,6 +1028,38 @@ func (f *Frame) rowBytes(y int) []byte {
 	return f.rowBytesRange(y, 0, f.cols)
 }
 
+// glyphMayDrift reports whether the terminal may render this cell with a
+// different width than the frame's cell model: CJK/Hangul, emoji, and Private
+// Use Area icons (Nerd Font). Box drawing and ASCII are safe.
+func glyphMayDrift(cell Cell) bool {
+	if cell.Width > 1 {
+		return true
+	}
+	for _, r := range cell.Text {
+		switch {
+		case r >= 0xF0000:
+			return true
+		case r >= 0x1F000 && r <= 0x1FAFF:
+			return true
+		case r >= 0xE000 && r <= 0xF8FF:
+			return true
+		case r >= 0x1100 && r <= 0x11FF:
+			return true
+		case r >= 0x2E80 && r <= 0xA4CF:
+			return true
+		case r >= 0xAC00 && r <= 0xD7A3:
+			return true
+		case r >= 0xF900 && r <= 0xFAFF:
+			return true
+		case r >= 0xFE30 && r <= 0xFE6F:
+			return true
+		case r >= 0xFF00 && r <= 0xFF60:
+			return true
+		}
+	}
+	return false
+}
+
 func (f *Frame) rowBytesRange(y, x0, x1 int) []byte {
 	var b bytes.Buffer
 	current := Token("\x00unset")
@@ -1044,15 +1076,20 @@ func (f *Frame) rowBytesRange(y, x0, x1 int) []byte {
 		if cell.Continuation {
 			continue
 		}
+		// Re-anchor before the next cell after a glyph whose terminal width can
+		// disagree with the cell model (CJK/emoji, Nerd Font PUA icons). Doing
+		// this per glyph, not only at style changes, keeps drift from shortening
+		// the tail of a long same-style run (coloured blocks ending in wide
+		// glyphs) and leaving stale cells there.
+		if drifted {
+			b.WriteString(CursorPosition(i-start, y))
+			drifted = false
+		}
 		style := cell.Style
 		if style == "" {
 			style = TokenDefault
 		}
 		if style != current {
-			if drifted {
-				b.WriteString(CursorPosition(i-start, y))
-				drifted = false
-			}
 			b.WriteString(ResetSGR)
 			b.WriteString(style.SGR(f.theme))
 			current = style
@@ -1062,7 +1099,7 @@ func (f *Frame) rowBytesRange(y, x0, x1 int) []byte {
 		} else {
 			b.WriteString(cell.Text)
 		}
-		if cell.Width > 1 || !simpleASCII(cell.Text) {
+		if glyphMayDrift(cell) {
 			drifted = true
 		}
 	}

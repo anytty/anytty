@@ -1979,9 +1979,13 @@ func (h *Host) snapshotSources() ([]*pb.Source, bool) {
 		// 实际内容边界优先：prog 用它算 content.size，点阵从「最后一个有文字或
 		// 有样式的 cell」之后开始。用整屏尺寸会让 app 没画到的右侧/底部被当成
 		// 内容，点阵起点晚几列，看起来就是「靠近内容的地方缺了点」。
-		if sc, sr, ok := trackedTerm.term.ContentExtent(); ok && sc > 0 && sr > 0 {
-			cols, rows = sc, sr
-		} else if sc, sr, ok := trackedTerm.term.ScreenSize(); ok && sc > 0 && sr > 0 {
+		// Publish the terminal SCREEN size, never the "last glyph" extent. A
+		// full-screen app paints its background with styled blanks, so trimming
+		// to the last visible glyph makes the program draw the terminal narrower
+		// than the pane; the remaining columns show the panel dot field and look
+		// like black blocks along the right edge until the app happens to redraw
+		// a full-width row.
+		if sc, sr, ok := trackedTerm.term.ScreenSize(); ok && sc > 0 && sr > 0 {
 			cols, rows = sc, sr
 		}
 		// 不要把 follower 的 source 尺寸收成「最后一个有字符的行/列」。
