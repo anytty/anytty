@@ -104,7 +104,11 @@ func (m *model) floatingRuns(f *floating, active bool, width int) []paneRun {
 func (m *model) floatingNodes(out *[]*sdk.Builder, sf SolvedFloat) {
 	f := sf.Floating
 	active := sf.Active
-	dimmed := m.activeFloat != "" && !active
+	// Exactly one focus owner: when the tiled pane owns focus (activeFloat is
+	// empty), every float is inactive and dimmed; when a float is active, the
+	// tiled cards dim instead. This keeps the active surface the only bright
+	// accent instead of two purple windows.
+	dimmed := !active
 	focused := active && m.mode == modeLive && !f.collapsed
 	frame := stPanelBorder
 	if active {

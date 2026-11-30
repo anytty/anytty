@@ -84,7 +84,11 @@ func (m *model) tabFloatings() []*floating {
 }
 
 // syncActiveFloat keeps activeFloat inside the current tab: a window from a
-// tab that is no longer active must not keep receiving menu input.
+// tab that is no longer active must not keep receiving input. An empty
+// activeFloat is a valid state: it means the tiled pane owns focus. Never
+// auto-select the top float here, because that would make it impossible to
+// click a tiled pane while a floating window exists. The float menu and a new
+// float select a window explicitly.
 func (m *model) syncActiveFloat() {
 	tab := m.activeTab()
 	if tab == nil {
@@ -94,7 +98,7 @@ func (m *model) syncActiveFloat() {
 	if f := m.floatingByID(m.activeFloat); f != nil && f.tabID == tab.id {
 		return
 	}
-	m.activeFloat = m.topExpandedFloatID()
+	m.activeFloat = ""
 }
 
 func (m *model) activeFloating() *floating {

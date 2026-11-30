@@ -114,8 +114,8 @@ func TestFloatingPerTab(t *testing.T) {
 	if got := len(Solve(m).Floats); got != 1 {
 		t.Fatalf("first tab floats = %d, want 1", got)
 	}
-	if m.activeFloat != first.id {
-		t.Fatalf("active float after tab switch = %q, want %q", m.activeFloat, first.id)
+	if m.activeFloat != "" {
+		t.Fatalf("active float after tab switch = %q, want the tiled focus", m.activeFloat)
 	}
 }
 
@@ -162,19 +162,19 @@ func TestWorkbenchRestoresFloatsPerTab(t *testing.T) {
 	}
 }
 
-// TestFloatingActiveFallsBackOnTabSwitch pins the active target scope.
-func TestFloatingActiveFallsBackOnTabSwitch(t *testing.T) {
+// TestFloatingFocusStaysTiledOnTabSwitch pins the focus scope: switching tabs
+// leaves the tiled pane focused instead of auto-raising the top float.
+func TestFloatingFocusStaysTiledOnTabSwitch(t *testing.T) {
 	m := demoModel(120, 32)
 	runCmd(t, m, m.newFloating())
-	first := m.floatings[0]
 	m.newTab()
 	if m.activeFloat != "" {
 		t.Fatalf("active float after switching to an empty tab = %q, want empty", m.activeFloat)
 	}
 	m.ws().active = 0
 	m.syncActiveFloat()
-	if m.activeFloat != first.id {
-		t.Fatalf("active float after returning = %q, want %q", m.activeFloat, first.id)
+	if m.activeFloat != "" {
+		t.Fatalf("active float after returning = %q, want the tiled focus", m.activeFloat)
 	}
 }
 

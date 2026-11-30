@@ -749,6 +749,13 @@ func (m *model) cardNodes(out *[]*sdk.Builder, leaf SolvedLeaf, active, contentF
 			addRun(out, r.x+r.w-2, r.y+r.h-1, glyphOverflowBottom, markerStyle, borderNode, borderNode != "", 1)
 		}
 	}
+
+	// Full-card focus hit: a click anywhere on the tiled card (including the
+	// terminal content) focuses this pane and clears activeFloat, so the user
+	// can switch back from a floating window. The terminal box itself only
+	// declares key/paste/wheel input; without this hit the click has no node
+	// and the float keeps focus.
+	*out = append(*out, sdk.Box().ID("pane:"+p.id+":focus").Pos(r.x, r.y).Width(r.w).Height(r.h).Input("mouse"))
 }
 
 // paneOverflow reports the directions a pane's content is clipped. It merges

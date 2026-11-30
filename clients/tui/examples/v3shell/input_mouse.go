@@ -246,6 +246,7 @@ func (m *model) handlePress(node string, x, y int) app.Cmd {
 			return nil
 		}
 		m.activeFloat = ""
+		m.mode = modeLive
 		m.focusPaneObject(p)
 		return nil
 	}

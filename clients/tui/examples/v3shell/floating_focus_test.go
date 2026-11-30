@@ -124,3 +124,55 @@ func TestTiledChromeDimsWhenFloatActive(t *testing.T) {
 		t.Fatal("no tiled app content style to inspect")
 	}
 }
+
+// TestTiledClickRestoresTiledFocus pins the other direction of the focus
+// switch: pressing a tiled card (its full-card focus hit) clears activeFloat,
+// returns to live input and makes the picker target the tiled pane again. The
+// next View must not auto-raise the float.
+func TestTiledClickRestoresTiledFocus(t *testing.T) {
+	m := demoModel(120, 32)
+	m.newFloating()
+	f := m.activeFloating()
+	if f == nil {
+		t.Fatal("float not created")
+	}
+	sl := Solve(m)
+	if len(sl.Leaves) == 0 {
+		t.Fatal("no tiled leaf")
+	}
+	tiled := sl.Leaves[0]
+	node := "pane:" + tiled.Pane.id + ":focus"
+	var hit *pb.Box
+	for _, box := range m.View().GetChildren() {
+		if box.GetId() == node {
+			hit = box
+			break
+		}
+	}
+	if hit == nil {
+		t.Fatalf("view has no tiled focus hit %q", node)
+	}
+	m.onMouse(&pb.MouseEvent{
+		Action: "press",
+		Node:   node,
+		X:      int32(tiled.CardRect.x + 1),
+		Y:      int32(tiled.CardRect.y + 1),
+	})
+	if m.activeFloat != "" {
+		t.Fatalf("active float after tiled click = %q, want the tiled focus", m.activeFloat)
+	}
+	if m.mode != modeLive {
+		t.Fatalf("mode after tiled click = %q, want live", m.mode)
+	}
+	if got := m.focusContentPane(); got != tiled.Pane {
+		t.Fatalf("focusContentPane after tiled click = %p, want the tiled pane %p", got, tiled.Pane)
+	}
+	m.syncActiveFloat()
+	if m.activeFloat != "" {
+		t.Fatalf("syncActiveFloat re-raised the float: %q", m.activeFloat)
+	}
+	m.openPicker()
+	if got := m.attachTarget(); got != tiled.Pane {
+		t.Fatalf("picker target after tiled click = %p, want the tiled pane %p", got, tiled.Pane)
+	}
+}
