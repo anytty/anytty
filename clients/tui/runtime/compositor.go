@@ -3,6 +3,7 @@ package runtime
 import (
 	"log"
 	"os"
+	"strconv"
 	"strings"
 
 	"github.com/anytty/anytty/clients/tui/kernel"
@@ -413,6 +414,25 @@ func overlayBounds(k *kernel.Frame) kernel.Rect {
 	return bounds
 }
 
+// parseScrimStyle parses a scrim fill value ("scrim:#rrggbb:82") into the base
+// style and the alpha in 0..1. The scrim is a colour-only fill: it never
+// replaces glyphs, only dims them toward the base surface.
+func parseScrimStyle(value string) (base string, alpha float64, ok bool) {
+	rest, found := strings.CutPrefix(value, "scrim:")
+	if !found {
+		return "", 0, false
+	}
+	color, percent, found := strings.Cut(rest, ":")
+	if !found || color == "" {
+		return "", 0, false
+	}
+	n, err := strconv.Atoi(percent)
+	if err != nil || n < 0 || n > 100 {
+		return "", 0, false
+	}
+	return "bg:" + color, float64(n) / 100, true
+}
+
 // blitPaint draws one ordered paint. OpFill fills its Clip (intersected with
 // the viewport) row by row with one Glyph per cell; OpText draws its text
 // clipped to its Clip, dropping a wide cluster whole rather than splitting it.
@@ -428,6 +448,13 @@ func blitPaint(frame *render.Frame, paint kernel.Paint) {
 	}
 	switch paint.Op {
 	case kernel.OpFill:
+		if base, alpha, ok := parseScrimStyle(paint.Style); ok {
+			// A dim scrim is a colour-only layer: it blends the cells beneath it
+			// but keeps their glyphs, so the app behind a modal/float stays
+			// readable instead of disappearing into a solid block.
+			frame.ScrimRect(clip.X, clip.Y, clip.Width, clip.Height, render.Token(base), alpha)
+			return
+		}
 		if paint.Style == "keep" {
 			// Hide the glyphs without painting a colour: the panel keeps the
 			// background of whatever is beneath it (the app's own surface).

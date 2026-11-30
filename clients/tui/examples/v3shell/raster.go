@@ -170,6 +170,12 @@ func boxFill(box *pb.Box) (style, glyph string, ok bool) {
 	if !declared {
 		return "", "", false
 	}
+	// A scrim is a colour-only layer: the host blends the cells beneath it and
+	// keeps their glyphs. The offline rasterizer has no colours, so skipping it
+	// is the exact text equivalent (the app text must not disappear).
+	if strings.HasPrefix(value, "scrim:") {
+		return "", "", false
+	}
 	style = value
 	if style == "default" {
 		style = ""

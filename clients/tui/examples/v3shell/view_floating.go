@@ -132,7 +132,7 @@ func (m *model) floatingNodes(out *[]*sdk.Builder, sf SolvedFloat, clip rect) {
 	// is the theme's raised panel colour (status_bg), not the terminal default:
 	// on a dark/transparent terminal the default shows through as a pure black
 	// frame and corner squares around the chrome.
-	addFillBox(out, floatingBackdrop(fr, clip), surfaceStyle())
+	addFillBox(out, floatingBackdrop(fr, clip), floatSurfaceStyle())
 	rx := fr.x
 	for _, run := range m.floatingRuns(f, active, fr.w) {
 		width := sdk.DisplayWidth(run.text)

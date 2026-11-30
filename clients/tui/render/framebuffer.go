@@ -322,6 +322,241 @@ func (f *Frame) ClearKeep(x, y, width, height int) {
 	}
 }
 
+// ScrimRect blends every cell's foreground and background toward base by
+// alpha (0..1) while keeping the glyphs and the attributes. Cells without an
+// explicit background receive the base background, so the terminal default
+// (black on most terminals) cannot punch through the scrim. Explicit hex,
+// ansi:N / idx:N colours and raw SGR cells are blended; named host tokens are
+// left alone because they belong to chrome, not to the app content.
+func (f *Frame) ScrimRect(x, y, width, height int, base Token, alpha float64) {
+	if f == nil || width <= 0 || height <= 0 || alpha <= 0 {
+		return
+	}
+	if alpha > 1 {
+		alpha = 1
+	}
+	baseStyle, ok := ParseStyle(string(base))
+	if !ok || baseStyle.BG == "" {
+		return
+	}
+	br, bg, bb, ok := scrimColorRGB(baseStyle.BG)
+	if !ok {
+		return
+	}
+	permille := int(alpha*1000 + 0.5)
+	baseHex := hexRGB(br, bg, bb)
+	theme := f.theme.WithFallback()
+	fgFallback := ""
+	if r, g, b, ok := scrimColorRGB(theme.Foreground); ok {
+		fgFallback = hexRGB(blendChannel(r, br, permille), blendChannel(g, bg, permille), blendChannel(b, bb, permille))
+	}
+	x0, y0 := max(0, x), max(0, y)
+	x1, y1 := min(f.cols, x+width), min(f.rows, y+height)
+	for row := y0; row < y1; row++ {
+		for col := x0; col < x1; col++ {
+			cell := &f.cells[row*f.cols+col]
+			style := string(cell.Style)
+			switch {
+			case style == "" || style == "default":
+				st := Style{BG: baseHex, FG: fgFallback}
+				cell.Style = Token(st.String())
+			default:
+				// Raw ansi: tokens carry their SGR parameters, often including a
+				// background; ParseStyle would mistake the colon for the explicit
+				// "fg:/bg:" syntax and silently drop the colours.
+				if raw, rawOK := cell.Style.RawSGR(); rawOK {
+					st, parsed := parseRawSGR(raw)
+					if !parsed {
+						continue
+					}
+					scrimStyle(&st, br, bg, bb, permille, baseHex)
+					cell.Style = Token(st.String())
+					continue
+				}
+				if st, explicit := ParseStyle(style); explicit {
+					scrimStyle(&st, br, bg, bb, permille, baseHex)
+					cell.Style = Token(st.String())
+				}
+				// A named host token is chrome (border, overlay, ...): leave it.
+			}
+		}
+	}
+}
+
+func scrimStyle(st *Style, br, bg, bb, permille int, baseHex string) {
+	if st.BG == "" {
+		st.BG = baseHex
+	} else if r, g, b, ok := scrimColorRGB(st.BG); ok {
+		st.BG = hexRGB(blendChannel(r, br, permille), blendChannel(g, bg, permille), blendChannel(b, bb, permille))
+	}
+	if st.FG != "" {
+		if r, g, b, ok := scrimColorRGB(st.FG); ok {
+			st.FG = hexRGB(blendChannel(r, br, permille), blendChannel(g, bg, permille), blendChannel(b, bb, permille))
+		}
+	}
+}
+
+func blendChannel(value, base, permille int) int {
+	return (value*(1000-permille) + base*permille + 500) / 1000
+}
+
+func hexRGB(r, g, b int) string {
+	return fmt.Sprintf("#%02x%02x%02x", r, g, b)
+}
+
+// scrimColorRGB resolves the colour spellings used by program styles and raw
+// terminal SGR to RGB: #rrggbb, ansi:0..15 and idx:0..255 (xterm palette).
+func scrimColorRGB(value string) (int, int, int, bool) {
+	value = strings.TrimSpace(value)
+	if strings.HasPrefix(value, "#") && len(value) == 7 {
+		r, err1 := strconv.ParseUint(value[1:3], 16, 8)
+		g, err2 := strconv.ParseUint(value[3:5], 16, 8)
+		b, err3 := strconv.ParseUint(value[5:7], 16, 8)
+		if err1 == nil && err2 == nil && err3 == nil {
+			return int(r), int(g), int(b), true
+		}
+	}
+	for _, prefix := range []string{"ansi:", "idx:"} {
+		if strings.HasPrefix(value, prefix) {
+			index, err := strconv.Atoi(strings.TrimPrefix(value, prefix))
+			if err == nil {
+				return xtermRGB(index)
+			}
+		}
+	}
+	return 0, 0, 0, false
+}
+
+func xtermRGB(index int) (int, int, int, bool) {
+	if index < 0 || index > 255 {
+		return 0, 0, 0, false
+	}
+	ansi16 := [16][3]int{
+		{0, 0, 0}, {128, 0, 0}, {0, 128, 0}, {128, 128, 0},
+		{0, 0, 128}, {128, 0, 128}, {0, 128, 128}, {192, 192, 192},
+		{128, 128, 128}, {255, 0, 0}, {0, 255, 0}, {255, 255, 0},
+		{0, 0, 255}, {255, 0, 255}, {0, 255, 255}, {255, 255, 255},
+	}
+	if index < 16 {
+		c := ansi16[index]
+		return c[0], c[1], c[2], true
+	}
+	if index < 232 {
+		steps := [6]int{0, 95, 135, 175, 215, 255}
+		n := index - 16
+		return steps[n/36], steps[(n/6)%6], steps[n%6], true
+	}
+	gray := 8 + 10*(index-232)
+	return gray, gray, gray, true
+}
+
+// parseRawSGR translates the raw SGR parameters of an ansi: token into the
+// explicit style subset the framebuffer can blend. Unknown parameters are
+// skipped; the parser returning false means the token carried no parameters.
+func parseRawSGR(raw string) (Style, bool) {
+	var st Style
+	parts := strings.Split(strings.TrimSpace(raw), ";")
+	seen := false
+	for i := 0; i < len(parts); i++ {
+		part := strings.TrimSpace(parts[i])
+		if part == "" {
+			continue
+		}
+		code, err := strconv.Atoi(part)
+		if err != nil {
+			continue
+		}
+		seen = true
+		switch {
+		case code == 0:
+			st = Style{}
+		case code == 1:
+			st.Bold = true
+		case code == 2:
+			st.Dim = true
+		case code == 3:
+			st.Italic = true
+		case code == 4:
+			st.Underline = true
+		case code == 5:
+			st.Blink = true
+		case code == 7:
+			st.Reverse = true
+		case code == 9:
+			st.Strikethrough = true
+		case code == 22:
+			st.Bold, st.Dim = false, false
+		case code == 23:
+			st.Italic = false
+		case code == 24:
+			st.Underline = false
+		case code == 25:
+			st.Blink = false
+		case code == 27:
+			st.Reverse = false
+		case code == 29:
+			st.Strikethrough = false
+		case code == 39:
+			st.FG = ""
+		case code == 49:
+			st.BG = ""
+		case code >= 30 && code <= 37:
+			st.FG = "ansi:" + strconv.Itoa(code-30)
+		case code >= 40 && code <= 47:
+			st.BG = "ansi:" + strconv.Itoa(code-40)
+		case code >= 90 && code <= 97:
+			st.FG = "ansi:" + strconv.Itoa(code-90+8)
+		case code >= 100 && code <= 107:
+			st.BG = "ansi:" + strconv.Itoa(code-100+8)
+		case code == 38 || code == 48:
+			color, next, ok := parseSGRColor(parts, i)
+			if !ok {
+				continue
+			}
+			if code == 38 {
+				st.FG = color
+			} else {
+				st.BG = color
+			}
+			i = next
+		}
+	}
+	return st, seen
+}
+
+func parseSGRColor(parts []string, start int) (string, int, bool) {
+	if start+1 >= len(parts) {
+		return "", start, false
+	}
+	mode, err := strconv.Atoi(strings.TrimSpace(parts[start+1]))
+	if err != nil {
+		return "", start, false
+	}
+	switch mode {
+	case 2:
+		if start+4 >= len(parts) {
+			return "", start, false
+		}
+		r, err1 := strconv.Atoi(strings.TrimSpace(parts[start+2]))
+		g, err2 := strconv.Atoi(strings.TrimSpace(parts[start+3]))
+		b, err3 := strconv.Atoi(strings.TrimSpace(parts[start+4]))
+		if err1 != nil || err2 != nil || err3 != nil {
+			return "", start, false
+		}
+		return hexRGB(r, g, b), start + 4, true
+	case 5:
+		if start+2 >= len(parts) {
+			return "", start, false
+		}
+		index, err := strconv.Atoi(strings.TrimSpace(parts[start+2]))
+		if err != nil || index < 0 || index > 255 {
+			return "", start, false
+		}
+		return "idx:" + strconv.Itoa(index), start + 2, true
+	}
+	return "", start, false
+}
+
 // backgroundToken returns the destination's background as a token attribute
 // ("bg:#rrggbb"), accepting both token backgrounds and a raw ansi background.
 func backgroundToken(style string) string {

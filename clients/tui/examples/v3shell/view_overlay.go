@@ -51,12 +51,30 @@ func addFillBox(out *[]*sdk.Builder, r rect, style string) {
 	}))
 }
 
-// surfaceStyle is the solid raised-panel surface used by overlays and floating
-// windows. It is the overlay tone (#261b44), not the terminal default (which
-// can be transparent) and not the footer's very dark #17132a (which still read
-// as a black block against the app). Nothing below a modal or float may show
-// through this surface.
-func surfaceStyle() string { return "bg:" + colorOverlayBG }
+// floatSurfaceStyle is the solid surface of a floating window. It is the
+// footer/chrome tone (#17132a), the same one the user preferred before the
+// overlay tone was tried: a subtle raised dark, not the terminal default.
+func floatSurfaceStyle() string { return "bg:" + colorStatusBG }
+
+// overlaySurfaceStyle is the raised panel of a modal (picker, prompt,
+// suggestions). It is one step lighter than a float (#261b44) so a picker
+// opened on top of a float reads as its own layer instead of blending into it.
+func overlaySurfaceStyle() string { return "bg:" + colorOverlayBG }
+
+// addScrimBox declares a colour-only dim layer over r. The host blends every
+// cell beneath it toward colorBG, keeping the app's glyphs and geometry so a
+// float/picker does not sit directly on the app's black code blocks or colour
+// bands. It is a Pos subtree, so it composites after the app placements but
+// before the floats/overlays declared after it.
+func addScrimBox(out *[]*sdk.Builder, r rect) {
+	if r.w <= 0 || r.h <= 0 {
+		return
+	}
+	*out = append(*out, sdk.Box().Pos(r.x, r.y).Width(r.w).Height(r.h).Props(map[string]string{
+		"chrome.fill":       "scrim:" + colorBG + ":82",
+		"chrome.fill.glyph": "space",
+	}))
+}
 
 // surfaceTint is identity: overlay/float runs are foreground-only and inherit
 // the solid panel surface from the fill below them in the compositor. A run
@@ -369,7 +387,7 @@ func (m *model) promptSuggestionNodes(out *[]*sdk.Builder, sl SolvedLayout) {
 	// The completion dropdown is one opaque panel: the single fill uses the
 	// same raised surface as every other modal, not the app background (which
 	// would let code-block colours show through the dropdown).
-	addFillBox(out, popup, surfaceStyle())
+	addFillBox(out, popup, overlaySurfaceStyle())
 	for index, line := range lines {
 		if popup.y+index < 0 || popup.y+index >= m.rows {
 			continue
@@ -404,7 +422,10 @@ func (m *model) overlayNodes(out *[]*sdk.Builder, sl SolvedLayout) {
 	rows := ov.Rows
 	frame := stAccent
 	if m.overlay == overlayPicker {
-		frame = stPanelBorder
+		// The picker's title/frame sits on the raised overlay surface; the old
+		// panel-border token (#3b2f63) was nearly invisible there. Muted keeps
+		// it readable without competing with the accent rows.
+		frame = stMuted
 	}
 	x, y := ov.FrameRect.x, ov.FrameRect.y
 	width, height := ov.FrameRect.w, ov.FrameRect.h
@@ -415,7 +436,7 @@ func (m *model) overlayNodes(out *[]*sdk.Builder, sl SolvedLayout) {
 	// around the border, which read as black blocks at the modal's edges. The
 	// border and title runs are declared after the fill and keep their own
 	// foreground styles.
-	addFillBox(out, expandClip(ov.FrameRect, 1, rect{0, 0, m.cols, m.rows}), surfaceStyle())
+	addFillBox(out, expandClip(ov.FrameRect, 1, rect{0, 0, m.cols, m.rows}), overlaySurfaceStyle())
 	titleText := " " + title + " "
 	top := "\u250c" + strings.Repeat("\u2500", maxInt(0, width-2)) + "\u2510"
 	if width >= 3 && 3+sdk.DisplayWidth(titleText) <= width {
