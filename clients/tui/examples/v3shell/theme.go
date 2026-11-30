@@ -115,8 +115,14 @@ var (
 	stFooterDangerStrong = style(colorDanger, "", "bold")
 	stFooterFill         = style(colorFG, "")
 
-	stOverlay = style(colorFG, colorOverlayBG)
-	stContent = style(colorFG, "")
+	// Overlay body runs are foreground-only: the opaque panel surface comes
+	// from the overlay's chrome.fill, so a run can never paint a saturated
+	// block (or punch a hole) inside the modal.
+	stOverlay = style(colorFG, "")
+	// stEmptyCTA keeps the legacy overlay tint for the empty-pane call to
+	// action; it is two short lines, not a modal surface.
+	stEmptyCTA = style(colorFG, colorOverlayBG)
+	stContent  = style(colorFG, "")
 	// stPickerMatch is main's `picker-match`: the warning foreground in bold,
 	// used to mark query matches in picker rows (no background).
 	stPickerMatch = style(colorWarning, "", "bold")

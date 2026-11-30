@@ -11,7 +11,7 @@ import (
 
 // blackAppPlacement paints the leaf content with the kind of cells the user's
 // app has: glyphs on a pure black code-block background. A panel that keeps the
-// app background (chrome.fill=keep) or omits its one-cell gutter fails here.
+// app background (chrome.fill=keep) or omits its opaque fill fails here.
 func blackAppPlacement(sl SolvedLayout) runtime.Placement {
 	leaf := sl.Leaves[0]
 	lines := make([]render.Line, 0, leaf.ContentRect.h)
@@ -38,7 +38,7 @@ func assertPanelSurface(t *testing.T, what string, m *model, panel rect, compose
 			}
 			c := composed.CellAt(x, y)
 			style := string(c.Style)
-			if c.Text == "X" {
+			if c.Text == "X" || c.Text == "Y" {
 				t.Fatalf("%s panel cell (%d,%d) shows the app glyph %q", what, x, y, c.Text)
 			}
 			// The cell must be painted (fill, border or a chrome run) and must
@@ -52,8 +52,8 @@ func assertPanelSurface(t *testing.T, what string, m *model, panel rect, compose
 }
 
 // TestPickerPanelCoversAppContent puts black app cells under the picker and
-// requires every cell of the picker panel, including the one-cell gutter, to be
-// the opaque raised surface.
+// requires every cell of the picker panel, border included, to be opaque. The
+// panel is exactly the declared frame: there is no surface ring outside it.
 func TestPickerPanelCoversAppContent(t *testing.T) {
 	m := demoModel(120, 32)
 	m.openPicker()
@@ -64,12 +64,11 @@ func TestPickerPanelCoversAppContent(t *testing.T) {
 	root := kernelFromBox(m.View())
 	frame := kernel.Layout(&root, m.cols, m.rows)
 	composed := runtime.NewCompositor(m.cols, m.rows).Compose(frame, []runtime.Placement{blackAppPlacement(sl)}, nil, nil)
-	panel := expandClip(sl.Overlay.FrameRect, 1, rect{0, 0, m.cols, m.rows})
-	assertPanelSurface(t, "picker", m, panel, composed)
+	assertPanelSurface(t, "picker", m, sl.Overlay.FrameRect, composed)
 }
 
 // TestFloatPanelCoversAppContent does the same for the floating window: the
-// border, the interior and the one-cell gutter are all opaque panel cells.
+// border and interior are all opaque panel cells.
 func TestFloatPanelCoversAppContent(t *testing.T) {
 	m := demoModel(120, 32)
 	m.newFloating()
@@ -80,6 +79,6 @@ func TestFloatPanelCoversAppContent(t *testing.T) {
 	root := kernelFromBox(m.View())
 	frame := kernel.Layout(&root, m.cols, m.rows)
 	composed := runtime.NewCompositor(m.cols, m.rows).Compose(frame, []runtime.Placement{blackAppPlacement(sl)}, nil, nil)
-	panel := floatingBackdrop(sl.Floats[0].FrameRect, sl.Body)
+	panel := sl.Floats[0].FrameRect
 	assertPanelSurface(t, "float", m, panel, composed)
 }

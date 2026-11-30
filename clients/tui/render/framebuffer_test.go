@@ -387,6 +387,36 @@ func TestFrameBlitOverwriteWideClearsPartner(t *testing.T) {
 	}
 }
 
+// TestFillRectClipsWideGraphemeAtEdge pins the panel-fill invariant: a fill
+// rectangle that covers only one half of a wide app grapheme must drop the
+// other half instead of leaving an orphan head/continuation. An orphan head
+// lets the terminal paint the app glyph and its background across the panel
+// edge; an orphan continuation shifts the row one cell left.
+func TestFillRectClipsWideGraphemeAtEdge(t *testing.T) {
+	left := NewFrame(4, 1)
+	left.BlitLine(Line{X: 0, Y: 0, Text: "你ab", Style: "bg:#101010"})
+	left.FillRect(1, 0, 3, 1, Token("bg:#202020"))
+	if got := left.CellAt(0, 0); got.Text != " " || got.Width != 1 || got.Continuation {
+		t.Fatalf("head outside the fill = %+v, want a blank cell", got)
+	}
+	if got := left.CellAt(0, 0); !strings.Contains(string(got.Style), "#101010") {
+		t.Fatalf("head outside the fill lost its app background: %q", got.Style)
+	}
+	if got := left.CellAt(1, 0); got.Text != " " || !strings.Contains(string(got.Style), "#202020") {
+		t.Fatalf("fill cell = %+v, want the fill surface", got)
+	}
+
+	right := NewFrame(4, 1)
+	right.BlitLine(Line{X: 0, Y: 0, Text: "你ab", Style: "bg:#101010"})
+	right.FillRect(0, 0, 1, 1, Token("bg:#202020"))
+	if got := right.CellAt(1, 0); got.Text != " " || got.Continuation || got.Width != 1 {
+		t.Fatalf("continuation outside the fill = %+v, want a blank cell", got)
+	}
+	if got := right.CellAt(1, 0); !strings.Contains(string(got.Style), "#101010") {
+		t.Fatalf("continuation outside the fill lost its app background: %q", got.Style)
+	}
+}
+
 func TestFrameBlitCombiningMark(t *testing.T) {
 	f := NewFrame(2, 1)
 	f.BlitLine(Line{X: 0, Y: 0, Text: "e\u0301"})

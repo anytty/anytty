@@ -56,25 +56,11 @@ func addFillBox(out *[]*sdk.Builder, r rect, style string) {
 // overlay tone was tried: a subtle raised dark, not the terminal default.
 func floatSurfaceStyle() string { return "bg:" + colorStatusBG }
 
-// overlaySurfaceStyle is the raised panel of a modal (picker, prompt,
-// suggestions). It is one step lighter than a float (#261b44) so a picker
-// opened on top of a float reads as its own layer instead of blending into it.
-func overlaySurfaceStyle() string { return "bg:" + colorOverlayBG }
-
-// addScrimBox declares a colour-only dim layer over r. The host blends every
-// cell beneath it toward colorBG, keeping the app's glyphs and geometry so a
-// float/picker does not sit directly on the app's black code blocks or colour
-// bands. It is a Pos subtree, so it composites after the app placements but
-// before the floats/overlays declared after it.
-func addScrimBox(out *[]*sdk.Builder, r rect) {
-	if r.w <= 0 || r.h <= 0 {
-		return
-	}
-	*out = append(*out, sdk.Box().Pos(r.x, r.y).Width(r.w).Height(r.h).Props(map[string]string{
-		"chrome.fill":       "scrim:" + colorBG + ":82",
-		"chrome.fill.glyph": "space",
-	}))
-}
+// overlaySurfaceStyle is the panel of a modal (picker, prompt, suggestions).
+// It uses the same dark neutral surface as a float: an opaque, low-saturation
+// window, never a large saturated fill. A picker over a float reads as its own
+// layer through its border, title and chrome, not through a brighter block.
+func overlaySurfaceStyle() string { return floatSurfaceStyle() }
 
 // surfaceTint is identity: overlay/float runs are foreground-only and inherit
 // the solid panel surface from the fill below them in the compositor. A run
@@ -430,13 +416,12 @@ func (m *model) overlayNodes(out *[]*sdk.Builder, sl SolvedLayout) {
 	x, y := ov.FrameRect.x, ov.FrameRect.y
 	width, height := ov.FrameRect.w, ov.FrameRect.h
 	innerW := ov.InnerW
-	// An overlay is one opaque panel, including one gutter cell outside the
-	// frame. The surface is the raised overlay tone, not the app background:
-	// chrome.fill=keep preserved the app's code-block colours inside and
-	// around the border, which read as black blocks at the modal's edges. The
+	// An overlay is one opaque panel exactly as large as its frame. There is
+	// deliberately no extra gutter around the frame: a one-cell surface ring
+	// made the modal look like a coloured block spilling over the app. The
 	// border and title runs are declared after the fill and keep their own
 	// foreground styles.
-	addFillBox(out, expandClip(ov.FrameRect, 1, rect{0, 0, m.cols, m.rows}), overlaySurfaceStyle())
+	addFillBox(out, ov.FrameRect, overlaySurfaceStyle())
 	titleText := " " + title + " "
 	top := "\u250c" + strings.Repeat("\u2500", maxInt(0, width-2)) + "\u2510"
 	if width >= 3 && 3+sdk.DisplayWidth(titleText) <= width {

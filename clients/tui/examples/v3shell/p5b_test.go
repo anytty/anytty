@@ -80,9 +80,9 @@ func findFill(root *pb.Box, r rect) *pb.Box {
 }
 
 // TestOverlayFillUsesPanelSurface pins the modal surface: one opaque
-// chrome.fill box over the frame plus a one-cell gutter, using the raised
-// overlay tone (never keep/default, which let app code-block colours show
-// through the modal).
+// chrome.fill box exactly over the frame, using the dark neutral window
+// surface (never keep/default, which let app code-block colours show through
+// the modal, and never a saturated purple block).
 func TestOverlayFillUsesPanelSurface(t *testing.T) {
 	m := demoModel(120, 32)
 	m.openPicker()
@@ -90,14 +90,17 @@ func TestOverlayFillUsesPanelSurface(t *testing.T) {
 	if sl.Overlay == nil {
 		t.Fatal("picker overlay not solved")
 	}
-	want := expandClip(sl.Overlay.FrameRect, 1, rect{0, 0, m.cols, m.rows})
+	want := sl.Overlay.FrameRect
 	box := findFill(m.View(), want)
 	if box == nil {
 		t.Fatalf("no chrome.fill over overlay panel %+v", want)
 	}
 	props := box.GetContent().GetProps()
-	if !strings.Contains(props["chrome.fill"], colorOverlayBG) || props["chrome.fill.glyph"] != "space" {
-		t.Fatalf("overlay fill props = %v, want %s/space", props, colorOverlayBG)
+	if !strings.Contains(props["chrome.fill"], colorStatusBG) || props["chrome.fill.glyph"] != "space" {
+		t.Fatalf("overlay fill props = %v, want %s/space", props, colorStatusBG)
+	}
+	if strings.Contains(props["chrome.fill"], colorOverlayBG) {
+		t.Fatalf("overlay fill still uses the saturated overlay tone %q", props["chrome.fill"])
 	}
 	if strings.TrimSpace(box.GetContent().GetText()) != "" {
 		t.Fatalf("overlay fill carries text %q, want none", box.GetContent().GetText())
@@ -112,7 +115,7 @@ func TestFloatFillUsesPanelSurface(t *testing.T) {
 	if len(sl.Floats) == 0 {
 		t.Fatal("float not solved")
 	}
-	box := findFill(m.View(), floatingBackdrop(sl.Floats[0].FrameRect, sl.Body))
+	box := findFill(m.View(), sl.Floats[0].FrameRect)
 	if box == nil {
 		t.Fatalf("no chrome.fill over float frame %+v", sl.Floats[0].FrameRect)
 	}

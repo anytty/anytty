@@ -1034,7 +1034,7 @@ func (m *model) emptyPaneNodes(out *[]*sdk.Builder, p *pane, r rect, active, dim
 	*out = append(*out, sdk.Box().ID("pane:"+p.id+":focus").Pos(r.x, r.y).
 		Width(r.w).Height(r.h).Input("mouse"))
 	lines := []struct{ text, style, action string }{
-		{"○ No terminal connected", stOverlay, ""},
+		{"○ No terminal connected", stEmptyCTA, ""},
 		{"Choose a terminal or create one.", stMuted, ""},
 		{"", stMuted, ""},
 		{"Choose how to start", stMuted, ""},
@@ -1044,7 +1044,7 @@ func (m *model) emptyPaneNodes(out *[]*sdk.Builder, p *pane, r rect, active, dim
 	actions := []struct{ label, style, action string }{
 		{"Attach existing terminal", stAccent, "empty-attach"},
 		{"Create new terminal", stSuccess, "empty-create"},
-		{"Open terminal manager", stOverlay, "empty-manager"},
+		{"Open terminal manager", stEmptyCTA, "empty-manager"},
 		{"Close pane", stDanger, "close"},
 	}
 	selected := 0

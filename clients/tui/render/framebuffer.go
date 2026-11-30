@@ -299,8 +299,29 @@ func (f *Frame) FillRect(x, y, width, height int, style Token) {
 	x1, y1 := min(f.cols, x+width), min(f.rows, y+height)
 	for row := y0; row < y1; row++ {
 		for col := x0; col < x1; col++ {
-			f.cells[row*f.cols+col] = Cell{Text: " ", Width: 1, Style: style}
+			idx := row*f.cols + col
+			f.blankWidePartner(idx, col)
+			f.cells[idx] = Cell{Text: " ", Width: 1, Style: style}
 		}
+	}
+}
+
+// blankWidePartner removes the other half of a wide grapheme when only one of
+// its two cells is about to be rewritten by a rectangle fill. Leaving an
+// orphaned head makes the terminal paint the app glyph (and its background)
+// across the panel edge, while leaving an orphaned continuation makes the row
+// render one cell early. The partner cell keeps its own style, so the app's
+// colour band survives outside the fill instead of turning into a black hole.
+func (f *Frame) blankWidePartner(idx, col int) {
+	cell := f.cells[idx]
+	if cell.Continuation && col > 0 {
+		head := idx - 1
+		f.cells[head] = Cell{Text: " ", Width: 1, Style: f.cells[head].Style}
+		return
+	}
+	if cell.Width > 1 && col+1 < f.cols {
+		cont := idx + 1
+		f.cells[cont] = Cell{Text: " ", Width: 1, Style: f.cells[cont].Style}
 	}
 }
 
@@ -317,7 +338,9 @@ func (f *Frame) ClearKeep(x, y, width, height int) {
 	for row := y0; row < y1; row++ {
 		for col := x0; col < x1; col++ {
 			idx := row*f.cols + col
-			f.cells[idx] = Cell{Text: " ", Width: 1, Style: f.cells[idx].Style}
+			style := f.cells[idx].Style
+			f.blankWidePartner(idx, col)
+			f.cells[idx] = Cell{Text: " ", Width: 1, Style: style}
 		}
 	}
 }

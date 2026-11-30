@@ -71,16 +71,11 @@ func (m *model) View() *pb.Box {
 	// stay; the overlay is declared after them so it can cover the footer when
 	// it is tall.
 	m.bodyNodes(&out, sl)
-	// A float or modal owns focus: dim the app underneath it so its black
-	// code-block bands and saturated colours cannot sit against the panel
-	// border. The scrim is a colour-only layer (the app glyphs stay, dimmed)
-	// and is declared after the body so it composites above the app placements
-	// but below the floats/overlays.
-	if len(sl.Floats) > 0 || m.overlay != "" {
-		addScrimBox(&out, sl.Body)
-	}
+	// No scrim: a float or modal is a normal window on top of the app. The app
+	// keeps its own colours around the window; the window's opaque panel and
+	// border provide the separation.
 	for _, f := range sl.Floats {
-		m.floatingNodes(&out, f, sl.Body)
+		m.floatingNodes(&out, f)
 	}
 	if m.footerVisible {
 		// The active panel's copy search replaces the global footer row, like
