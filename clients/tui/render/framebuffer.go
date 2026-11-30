@@ -2,6 +2,7 @@ package render
 
 import (
 	"bytes"
+	"strings"
 
 	"github.com/rivo/uniseg"
 )
@@ -242,13 +243,15 @@ func (f *Frame) BlitLine(line Line) {
 			break
 		}
 		head := line.Y*f.cols + x
+		dest := f.cells[head]
 		f.clearAt(x, line.Y)
+		style := inheritBackground(line.Style, dest)
 		if clusterWidth > 1 {
 			f.clearAt(x+1, line.Y)
-			f.cells[head] = Cell{Text: clusterText, Width: clusterWidth, Style: line.Style}
-			f.cells[head+1] = Cell{Continuation: true, Style: line.Style}
+			f.cells[head] = Cell{Text: clusterText, Width: clusterWidth, Style: style}
+			f.cells[head+1] = Cell{Continuation: true, Style: style}
 		} else {
-			f.cells[head] = Cell{Text: clusterText, Width: 1, Style: line.Style}
+			f.cells[head] = Cell{Text: clusterText, Width: 1, Style: style}
 		}
 		lastHead = head
 		x += clusterWidth
@@ -274,10 +277,47 @@ func (f *Frame) blitASCII(line Line, text string) {
 			x++
 			continue
 		}
+		idx := line.Y*f.cols + x
+		dest := f.cells[idx]
 		f.clearAt(x, line.Y)
-		f.cells[line.Y*f.cols+x] = Cell{Text: text[i : i+1], Width: 1, Style: line.Style}
+		f.cells[idx] = Cell{Text: text[i : i+1], Width: 1, Style: inheritBackground(line.Style, dest)}
 		x++
 	}
+}
+
+// inheritBackground keeps the destination cell's background when the source
+// run names only a foreground. A run that does not set a background is
+// transparent for the background in a terminal; without this merge it would
+// reset the cell to the terminal default and punch a black hole in the panel
+// surface painted underneath (the v3 FillStyle model).
+func inheritBackground(style Token, dest Cell) Token {
+	if strings.Contains(string(style), "bg:") {
+		return style
+	}
+	// A terminal app's cell carries a complete raw SGR token ("ansi:..."),
+	// background included. Appending a token attribute after it would make the
+	// raw sequence invalid and the cell would lose its background (the black
+	// blocks at the panel edge).
+	if strings.HasPrefix(string(style), "ansi:") {
+		return style
+	}
+	bg := ""
+	for _, part := range strings.Split(string(dest.Style), ";") {
+		if strings.HasPrefix(part, "bg:") {
+			bg = part
+			break
+		}
+	}
+	if bg == "" {
+		return style
+	}
+	if style == "" || style == TokenDefault {
+		// "default" is the reset token, not a colour: merging it with a bg
+		// would produce an unparsable token ("default;bg:...") and the cell
+		// would lose the surface. Treat it as transparent.
+		return Token(bg)
+	}
+	return Token(string(style) + ";" + bg)
 }
 
 // BlitFrame copies src into f with its top-left corner at (x, y). Blank src

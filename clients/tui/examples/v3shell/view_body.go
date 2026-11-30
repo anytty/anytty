@@ -649,6 +649,11 @@ func (m *model) headerNodes(out *[]*sdk.Builder, sl SolvedLayout) {
 func (m *model) cardNodes(out *[]*sdk.Builder, leaf SolvedLeaf, active, contentFocus, dimmed bool) {
 	p := leaf.Pane
 	r := leaf.CardRect
+	// Legacy renderCardPanel paints the whole panel with the theme background
+	// before chrome/content. Without it every border/title/dot cell whose style
+	// has no explicit bg would show the terminal default (black) instead of the
+	// panel surface.
+	addFillBox(out, r, "bg:"+colorBG)
 	runs := m.paneRunsRect(p, active, r.w, r.h)
 	focusNode := ""
 	if m.paneSource(p) == nil {
