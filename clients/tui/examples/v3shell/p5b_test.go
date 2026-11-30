@@ -94,8 +94,8 @@ func TestOverlayFillUsesPanelSurface(t *testing.T) {
 		t.Fatalf("no chrome.fill over overlay frame %+v", sl.Overlay.FrameRect)
 	}
 	props := box.GetContent().GetProps()
-	if !strings.Contains(props["chrome.fill"], colorStatusBG) || props["chrome.fill.glyph"] != "space" {
-		t.Fatalf("overlay fill props = %v, want the %s panel surface", props, colorStatusBG)
+	if props["chrome.fill"] != "keep" || props["chrome.fill.glyph"] != "space" {
+		t.Fatalf("overlay fill props = %v, want keep/space", props)
 	}
 	if strings.TrimSpace(box.GetContent().GetText()) != "" {
 		t.Fatalf("overlay fill carries text %q, want none", box.GetContent().GetText())
@@ -114,8 +114,8 @@ func TestFloatFillUsesPanelSurface(t *testing.T) {
 	if box == nil {
 		t.Fatalf("no chrome.fill over float frame %+v", sl.Floats[0].FrameRect)
 	}
-	if got := box.GetContent().GetProps()["chrome.fill"]; !strings.Contains(got, colorStatusBG) {
-		t.Fatalf("float fill = %q, want the %s panel surface", got, colorStatusBG)
+	if got := box.GetContent().GetProps()["chrome.fill"]; got != "keep" {
+		t.Fatalf("float fill = %q, want keep", got)
 	}
 }
 

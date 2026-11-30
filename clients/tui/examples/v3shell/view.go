@@ -54,6 +54,12 @@ func (m *model) View() *pb.Box {
 	}
 	sl := Solve(m)
 	out := []*sdk.Builder{}
+	// Legacy viewport background: the shell sits on the theme background, not
+	// on the terminal default. Without this layer every cell that no run paints
+	// (pane chrome, the dot field, app rows without an explicit SGR background)
+	// shows the terminal's default colour, which is black in most themes and
+	// read as black blocks around panels and floating windows.
+	addFillBox(&out, sl.Body, "bg:"+colorBG)
 	if m.headerVisible {
 		m.headerNodes(&out, sl)
 	}

@@ -113,8 +113,8 @@ func TestPickerSurfaceIsPainted(t *testing.T) {
 		if c.Text == "" && !c.Continuation {
 			t.Fatalf("picker cell (%d,%d) is unwritten", p[0], p[1])
 		}
-		if !strings.Contains(string(c.Style), colorStatusBG) {
-			t.Fatalf("picker cell (%d,%d) text=%q style=%q, want the %s surface", p[0], p[1], c.Text, c.Style, colorStatusBG)
+		if !strings.Contains(string(c.Style), colorBG) {
+			t.Fatalf("picker cell (%d,%d) text=%q style=%q, want the underlying %s pane surface", p[0], p[1], c.Text, c.Style, colorBG)
 		}
 	}
 }

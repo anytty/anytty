@@ -65,13 +65,10 @@ func surfaceStyle() string { return "bg:" + colorStatusBG }
 // style only names a foreground would otherwise reset the cell background to
 // the terminal default, painting black blocks on the panel's surface.
 func surfaceTint(style string) string {
-	if strings.Contains(style, "bg:") {
-		return style
-	}
-	if style == "" {
-		return surfaceStyle()
-	}
-	return style + ";" + surfaceStyle()
+	// The panel surface keeps the app's background (chrome.fill=keep), so the
+	// runs must not paint a surface of their own. A foreground-only run
+	// inherits the kept background in the compositor.
+	return style
 }
 
 // addSurfaceRun is addRun for overlay/float chrome: every run inherits the
@@ -380,7 +377,7 @@ func (m *model) promptSuggestionNodes(out *[]*sdk.Builder, sl SolvedLayout) {
 	// The completion dropdown is one opaque surface: the single fill hides the
 	// form/pane dot field below it with the TUI's base colour, not the
 	// terminal default (which can be transparent or a different colour).
-	addFillBox(out, popup, surfaceStyle())
+	addFillBox(out, popup, "keep")
 	for index, line := range lines {
 		if popup.y+index < 0 || popup.y+index >= m.rows {
 			continue
@@ -426,7 +423,7 @@ func (m *model) overlayNodes(out *[]*sdk.Builder, sl SolvedLayout) {
 	// the border cells. The legacy renderer does the same (overlay_chrome.go
 	// fills the frame rect before drawing its box). The border and title runs
 	// are declared after it and keep their own styles.
-	addFillBox(out, ov.FrameRect, surfaceStyle())
+	addFillBox(out, ov.FrameRect, "keep")
 	titleText := " " + title + " "
 	top := "\u250c" + strings.Repeat("\u2500", maxInt(0, width-2)) + "\u2510"
 	if width >= 3 && 3+sdk.DisplayWidth(titleText) <= width {

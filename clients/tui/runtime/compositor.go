@@ -428,6 +428,12 @@ func blitPaint(frame *render.Frame, paint kernel.Paint) {
 	}
 	switch paint.Op {
 	case kernel.OpFill:
+		if paint.Style == "keep" {
+			// Hide the glyphs without painting a colour: the panel keeps the
+			// background of whatever is beneath it (the app's own surface).
+			frame.ClearKeep(clip.X, clip.Y, clip.Width, clip.Height)
+			return
+		}
 		glyph := paint.Glyph
 		if glyph == "" {
 			glyph = kernel.DefaultFillGlyph

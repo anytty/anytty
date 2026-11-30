@@ -2,6 +2,8 @@ package render
 
 import (
 	"bytes"
+	"fmt"
+	"strconv"
 	"strings"
 
 	"github.com/rivo/uniseg"
@@ -285,6 +287,69 @@ func (f *Frame) blitASCII(line Line, text string) {
 	}
 }
 
+// ClearKeep replaces every cell in the rectangle with a blank that keeps the
+// cell's existing style. A panel surface uses it to hide the glyphs beneath
+// without painting a colour of its own: the panel's background is exactly the
+// app's background, so it cannot read as a black block against it.
+func (f *Frame) ClearKeep(x, y, width, height int) {
+	if f == nil || width <= 0 || height <= 0 {
+		return
+	}
+	x0, y0 := max(0, x), max(0, y)
+	x1, y1 := min(f.cols, x+width), min(f.rows, y+height)
+	for row := y0; row < y1; row++ {
+		for col := x0; col < x1; col++ {
+			idx := row*f.cols + col
+			f.cells[idx] = Cell{Text: " ", Width: 1, Style: f.cells[idx].Style}
+		}
+	}
+}
+
+// backgroundToken returns the destination's background as a token attribute
+// ("bg:#rrggbb"), accepting both token backgrounds and a raw ansi background.
+func backgroundToken(style string) string {
+	for _, part := range strings.Split(style, ";") {
+		if strings.HasPrefix(part, "bg:#") && len(part) == 10 {
+			return part
+		}
+	}
+	if i := strings.Index(style, "48;2;"); i >= 0 {
+		parts := strings.Split(style[i:], ";")
+		if len(parts) >= 5 {
+			r, err1 := strconv.Atoi(parts[2])
+			g, err2 := strconv.Atoi(parts[3])
+			b, err3 := strconv.Atoi(parts[4])
+			if err1 == nil && err2 == nil && err3 == nil {
+				return fmt.Sprintf("bg:#%02x%02x%02x", r, g, b)
+			}
+		}
+	}
+	return ""
+}
+
+// backgroundRGB turns a cell style's background into raw SGR parameters
+// ("48;2;r;g;b"). It understands both token backgrounds ("bg:#rrggbb") and a
+// raw ansi token that already carries an RGB background.
+func backgroundRGB(style string) string {
+	for _, part := range strings.Split(style, ";") {
+		if strings.HasPrefix(part, "bg:#") && len(part) == 10 {
+			r, err1 := strconv.ParseUint(part[4:6], 16, 8)
+			g, err2 := strconv.ParseUint(part[6:8], 16, 8)
+			b, err3 := strconv.ParseUint(part[8:10], 16, 8)
+			if err1 == nil && err2 == nil && err3 == nil {
+				return "48;2;" + strconv.Itoa(int(r)) + ";" + strconv.Itoa(int(g)) + ";" + strconv.Itoa(int(b))
+			}
+		}
+	}
+	if i := strings.Index(style, "48;2;"); i >= 0 {
+		parts := strings.Split(style[i:], ";")
+		if len(parts) >= 5 {
+			return "48;2;" + parts[2] + ";" + parts[3] + ";" + parts[4]
+		}
+	}
+	return ""
+}
+
 // inheritBackground keeps the destination cell's background when the source
 // run names only a foreground. A run that does not set a background is
 // transparent for the background in a terminal; without this merge it would
@@ -294,20 +359,21 @@ func inheritBackground(style Token, dest Cell) Token {
 	if strings.Contains(string(style), "bg:") {
 		return style
 	}
-	// A terminal app's cell carries a complete raw SGR token ("ansi:..."),
-	// background included. Appending a token attribute after it would make the
-	// raw sequence invalid and the cell would lose its background (the black
-	// blocks at the panel edge).
+	// A terminal app's cell carries a raw SGR token ("ansi:..."), background
+	// included. Appending a token attribute after it would make the raw
+	// sequence invalid and the cell would lose its background (the black
+	// blocks at the panel edge). If it already sets a background, keep it;
+	// otherwise append the destination background as raw SGR parameters.
 	if strings.HasPrefix(string(style), "ansi:") {
+		if strings.Contains(string(style), "48;") {
+			return style
+		}
+		if rgb := backgroundRGB(string(dest.Style)); rgb != "" {
+			return Token(string(style) + ";" + rgb)
+		}
 		return style
 	}
-	bg := ""
-	for _, part := range strings.Split(string(dest.Style), ";") {
-		if strings.HasPrefix(part, "bg:") {
-			bg = part
-			break
-		}
-	}
+	bg := backgroundToken(string(dest.Style))
 	if bg == "" {
 		return style
 	}

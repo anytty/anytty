@@ -105,7 +105,7 @@ func (m *model) floatingNodes(out *[]*sdk.Builder, sf SolvedFloat) {
 	// outer rect, not the inner content rect, makes the window opaque even if
 	// the content rect and the border disagree by a cell; the border and title
 	// are drawn on top afterwards.
-	addFillBox(out, fr, surfaceStyle())
+	addFillBox(out, fr, "keep")
 	rx := fr.x
 	for _, run := range m.floatingRuns(f, active, fr.w) {
 		width := sdk.DisplayWidth(run.text)
