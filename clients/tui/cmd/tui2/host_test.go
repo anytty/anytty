@@ -1205,6 +1205,97 @@ func (s *recordingInputSink) writeCount() int {
 	return len(s.writes)
 }
 
+// blockingInputSink blocks every write until release is closed, modelling a
+// remote PTY whose transport is far behind the frame loop.
+type blockingInputSink struct {
+	release chan struct{}
+	mu      sync.Mutex
+	writes  []string
+}
+
+func (s *blockingInputSink) WriteInput(sourceID string, data []byte) error {
+	<-s.release
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.writes = append(s.writes, string(data))
+	return nil
+}
+
+func (s *blockingInputSink) BracketPaste(string) bool { return false }
+
+func (s *blockingInputSink) snapshot() []string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return append([]string(nil), s.writes...)
+}
+
+// TestInput_DoesNotBlockFrameLoopOnSlowPTY pins the decoupling: routing a key
+// to a PTY whose writer is stuck must return immediately, and the chunks must
+// still reach the PTY in order once it drains.
+func TestInput_DoesNotBlockFrameLoopOnSlowPTY(t *testing.T) {
+	inner := &blockingInputSink{release: make(chan struct{})}
+	sink := newQueuedInputSink(inner, nil, nil)
+	defer sink.Close()
+
+	session := runtime.NewSession(runtime.Options{ViewID: "v", Cols: 80, Rows: 24}, bytes.NewReader(nil), io.Discard)
+	session.SetInputSink(sink)
+	session.SetMouseTracking(func(string) bool { return true })
+	if err := session.SetSources([]*pb.Source{{Id: "terminal:local:main", Kind: "terminal", Attached: true}}); err != nil {
+		t.Fatal(err)
+	}
+	if err := session.HandleView(&pb.View{
+		Epoch: 1,
+		Rev:   1,
+		Root: &pb.Box{Id: "root", Children: []*pb.Box{{
+			Id: "term", Focused: true, Input: []string{"key", "mouse"},
+			Content: &pb.Content{Self: "terminal:local:main"},
+		}}},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	host := &Host{session: session, logf: t.Logf}
+
+	start := time.Now()
+	for _, key := range []string{"a", "b", "c"} {
+		host.handleInput(keys.Event{Kind: keys.KindKey, Key: key})
+	}
+	if elapsed := time.Since(start); elapsed > 10*time.Millisecond {
+		t.Fatalf("handleInput took %v with a blocked PTY, want <10ms", elapsed)
+	}
+
+	close(inner.release)
+	waitFor(t, "ordered PTY writes", func() bool { return len(inner.snapshot()) == 3 })
+	if got := inner.snapshot(); got[0] != "a" || got[1] != "b" || got[2] != "c" {
+		t.Fatalf("PTY writes = %q, want a,b,c in order", got)
+	}
+}
+
+// TestQueuedInputSinkDropsInsteadOfBlocking pins the bounded-enqueue policy:
+// past capacity chunks are dropped and counted, and the caller never waits.
+func TestQueuedInputSinkDropsInsteadOfBlocking(t *testing.T) {
+	inner := &blockingInputSink{release: make(chan struct{})}
+	sink := newQueuedInputSink(inner, nil, nil)
+	start := time.Now()
+	// The writer goroutine consumes at most one chunk before blocking inside
+	// the inner sink, so writing twice the queue capacity must overflow by
+	// roughly the capacity. The exact split is timing-dependent; only the
+	// "dropped a lot without blocking" property is asserted.
+	total := 2 * inputQueueCapacity
+	for i := 0; i < total; i++ {
+		if err := sink.WriteInput("terminal:local:main", []byte{byte(i)}); err != nil {
+			t.Fatalf("WriteInput %d: %v", i, err)
+		}
+	}
+	if elapsed := time.Since(start); elapsed > 50*time.Millisecond {
+		t.Fatalf("filling the queue took %v with a blocked writer", elapsed)
+	}
+	if got := sink.InputDropped(); got < uint64(inputQueueCapacity/2) {
+		t.Fatalf("dropped = %d, want at least %d", got, inputQueueCapacity/2)
+	}
+	close(inner.release)
+	sink.Close()
+}
+
 // TestCapture_ReleasedWhenOverlayOpens pins the modal boundary: the core
 // overlay must drop any drag capture and terminal gesture that started before
 // it opened, and a release swallowed by the overlay branch still cleans up.
@@ -1213,8 +1304,7 @@ func TestCapture_ReleasedWhenOverlayOpens(t *testing.T) {
 	host := &Host{session: session, cols: 80, rows: 24}
 	host.confirm = &pendingConfirm{hostQuit: true}
 
-	session.Capture("pane-a")
-	host.terminalMouseDown = terminalMouseTarget{sourceID: "terminal:local:main", nodeID: "pane-a"}
+	session.BeginPointer("pane-a", "terminal:local:main")
 	host.openPendingConfirm()
 
 	if !session.CoreOverlayOpen() {
@@ -1223,20 +1313,20 @@ func TestCapture_ReleasedWhenOverlayOpens(t *testing.T) {
 	if got := session.CapturedNode(); got != "" {
 		t.Fatalf("capture after overlay open = %q, want none", got)
 	}
-	if host.terminalMouseDown.active() {
-		t.Fatalf("terminal gesture after overlay open = %+v, want none", host.terminalMouseDown)
+	if _, _, ok := session.PointerCapture(); ok {
+		t.Fatal("pointer gesture after overlay open must be cancelled")
 	}
 
 	// A release that arrives while the modal owns input must still clear the
 	// state instead of leaving a stale capture for after the overlay closes.
-	session.Capture("pane-b")
-	host.terminalMouseDown = terminalMouseTarget{sourceID: "terminal:local:main", nodeID: "pane-b"}
+	session.BeginPointer("pane-b", "terminal:local:main")
+	session.UpdatePointer("pane-b")
 	host.handleInput(keys.Event{Kind: keys.KindMouse, Action: keys.ActionRelease, Button: keys.ButtonLeft, X: 4, Y: 4})
 	if got := session.CapturedNode(); got != "" {
 		t.Fatalf("capture after overlay release = %q, want none", got)
 	}
-	if host.terminalMouseDown.active() {
-		t.Fatalf("terminal gesture after overlay release = %+v, want none", host.terminalMouseDown)
+	if _, _, ok := session.PointerCapture(); ok {
+		t.Fatal("pointer gesture after overlay release must be cleared")
 	}
 }
 
@@ -1288,8 +1378,8 @@ func TestMouseDrag_FocusSwitchDoesNotLeakIntoOtherTerminal(t *testing.T) {
 	if !press.HitFocused {
 		t.Fatalf("press = %+v, want the focused pane-a", press)
 	}
-	if !host.terminalMouseDown.matches(session.Focus()) {
-		t.Fatalf("press target = %+v, focus = %+v", host.terminalMouseDown, session.Focus())
+	if node, source, ok := session.PointerCapture(); !ok || node != "pane-a" || source != "terminal:a" {
+		t.Fatalf("press capture = (%q,%q,%v), want pane-a/terminal:a", node, source, ok)
 	}
 
 	if err := session.HandleView(twoTerminalView(2, false)); err != nil {
@@ -1612,10 +1702,7 @@ func TestHostClipboardPasteAndDetachLifecycle(t *testing.T) {
 	if !outcome.OK || pending {
 		t.Fatalf("paste = %+v pending=%v", outcome, pending)
 	}
-	proc.mu.Lock()
-	got := proc.input.String()
-	proc.mu.Unlock()
-	if got != "one\rtwo" {
+	if got := waitPTYInput(t, proc, "one\rtwo"); got != "one\rtwo" {
 		t.Fatalf("pasted bytes = %q, want CR-normalized text", got)
 	}
 	outcome, pending = host.gate.Handle(runtime.Request{Method: runtime.Method{Name: "terminal.detach"}, Params: params})
@@ -2207,4 +2294,23 @@ func TestHostDeclaresScrollWhenOffsetChanges(t *testing.T) {
 	if live1.Scroll != nil || live2.Scroll != nil {
 		t.Fatalf("live pane declared a scroll: first=%+v second=%+v", live1.Scroll, live2.Scroll)
 	}
+}
+
+// waitPTYInput polls a fake PTY until it has received want. Host input is
+// written by the bounded writer goroutine, so a direct gate.Handle call only
+// enqueues the bytes.
+func waitPTYInput(t *testing.T, proc *fakePTY, want string) string {
+	t.Helper()
+	deadline := time.Now().Add(2 * time.Second)
+	var got string
+	for time.Now().Before(deadline) {
+		proc.mu.Lock()
+		got = proc.input.String()
+		proc.mu.Unlock()
+		if got == want {
+			return got
+		}
+		time.Sleep(time.Millisecond)
+	}
+	return got
 }

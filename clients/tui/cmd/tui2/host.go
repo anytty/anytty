@@ -169,22 +169,147 @@ type pendingConfirm struct {
 	cleanupOwned bool
 }
 
-// terminalMouseTarget records the terminal that accepted the current mouse
-// press. Drag/release events are only forced back into that same terminal: if
-// focus moved to another pane mid-gesture, the gesture must not leak into the
-// newly focused PTY.
-type terminalMouseTarget struct {
-	sourceID string
-	nodeID   string
+// inputQueueCapacity bounds the number of encoded input chunks waiting for the
+// PTY writer. A paste is chunked at max_paste_bytes, so this is "chunks", not
+// bytes. Full queue: the chunk is discarded and counted, never waited on.
+const inputQueueCapacity = 256
+
+// inputDropReportEvery rate-limits the input-dropped notice: report the first
+// drop of a burst and then one per this many chunks.
+const inputDropReportEvery = 256
+
+// queuedInputSink decouples input routing from the PTY writer. Session.Input
+// runs on the frame loop (holding the session lock), while a remote PTY write
+// can block for an unbounded time when its transport is slow. WriteInput only
+// copies and enqueues; one background goroutine writes chunks in order.
+type queuedInputSink struct {
+	inner   runtime.InputSink
+	ch      chan inputWrite
+	stop    chan struct{}
+	done    chan struct{}
+	dropped atomic.Uint64
+
+	startOnce sync.Once
+	closeOnce sync.Once
+	closed    atomic.Bool
+	reported  atomic.Bool
+
+	onDrop  func(total uint64)
+	onError func(error)
 }
 
-func (t terminalMouseTarget) active() bool { return t.sourceID != "" || t.nodeID != "" }
+type inputWrite struct {
+	sourceID string
+	data     []byte
+}
 
-// matches reports whether focus still points at the terminal that received the
-// press. Pane (nodeID) and source both matter: a source shown in two panes has
-// independent viewports, and a drag from one must not write through the other.
-func (t terminalMouseTarget) matches(focus *runtime.Focus) bool {
-	return focus != nil && focus.IsTerminal && t.sourceID == focus.ID && t.nodeID == focus.NodeID
+func newQueuedInputSink(inner runtime.InputSink, onDrop func(uint64), onError func(error)) *queuedInputSink {
+	return &queuedInputSink{
+		inner:   inner,
+		ch:      make(chan inputWrite, inputQueueCapacity),
+		stop:    make(chan struct{}),
+		done:    make(chan struct{}),
+		onDrop:  onDrop,
+		onError: onError,
+	}
+}
+
+// WriteInput never blocks. On a full queue the chunk is dropped and counted;
+// dropping a chunk is not reported as an error to the routing layer.
+func (q *queuedInputSink) WriteInput(sourceID string, data []byte) error {
+	if q == nil || q.inner == nil {
+		return runtime.ErrNoInputSink
+	}
+	// Keep the missing-terminal fallback synchronous: routing turns
+	// ErrNoTerminal into a program event instead of writing into a dead PTY.
+	if lookup, ok := q.inner.(interface {
+		TerminalBySource(string) (*runtime.Terminal, bool)
+	}); ok {
+		if _, found := lookup.TerminalBySource(sourceID); !found {
+			return runtime.ErrNoTerminal
+		}
+	}
+	if q.closed.Load() {
+		return io.ErrClosedPipe
+	}
+	q.startOnce.Do(func() { go q.run() })
+	buf := make([]byte, len(data))
+	copy(buf, data)
+	select {
+	case q.ch <- inputWrite{sourceID: sourceID, data: buf}:
+		return nil
+	default:
+		n := q.dropped.Add(1)
+		if q.onDrop != nil && (n == 1 || n%inputDropReportEvery == 0) {
+			q.onDrop(n)
+		}
+		return nil
+	}
+}
+
+func (q *queuedInputSink) run() {
+	defer close(q.done)
+	for {
+		select {
+		case <-q.stop:
+			return
+		case w := <-q.ch:
+			if err := q.inner.WriteInput(w.sourceID, w.data); err != nil {
+				if q.onError != nil && !q.reported.Swap(true) {
+					q.onError(err)
+				}
+				continue
+			}
+			q.reported.Store(false)
+		}
+	}
+}
+
+// BracketPaste delegates directly: it is a mode read, not a write.
+func (q *queuedInputSink) BracketPaste(sourceID string) bool {
+	if q == nil || q.inner == nil {
+		return false
+	}
+	return q.inner.BracketPaste(sourceID)
+}
+
+// MouseSGR forwards the optional encoding capability of the real sink.
+func (q *queuedInputSink) MouseSGR(sourceID string) bool {
+	if q == nil || q.inner == nil {
+		return true
+	}
+	if modes, ok := q.inner.(interface{ MouseSGR(string) bool }); ok {
+		return modes.MouseSGR(sourceID)
+	}
+	return true
+}
+
+// InputDropped is the number of input chunks discarded because the writer was
+// too far behind.
+func (q *queuedInputSink) InputDropped() uint64 {
+	if q == nil {
+		return 0
+	}
+	return q.dropped.Load()
+}
+
+// Close stops the writer; queued but unwritten chunks are discarded.
+func (q *queuedInputSink) Close() {
+	if q == nil {
+		return
+	}
+	q.closeOnce.Do(func() {
+		q.closed.Store(true)
+		started := false
+		q.startOnce.Do(func() { started = true })
+		if started {
+			// The writer goroutine was never started; nothing owns q.done.
+			close(q.done)
+			return
+		}
+		close(q.stop)
+		<-q.done
+	})
 }
 
 // Host owns the local single-machine session: its TTY, the layout program,
@@ -226,9 +351,9 @@ type Host struct {
 	// refreshes across ticks.
 	sourceMu   sync.Mutex
 	sourceBusy bool
-	// terminalMouseDown keeps PTY drag/release events routed to the terminal
-	// that accepted the press after the pointer leaves its panel.
-	terminalMouseDown terminalMouseTarget
+	// input is the bounded PTY writer wrapper: routing enqueues, one goroutine
+	// writes, so a slow terminal never blocks the frame loop.
+	input *queuedInputSink
 
 	confirmCh chan struct{}
 	// wake is the background repaint signal: PTY output, endpoint changes and
@@ -376,8 +501,47 @@ func NewHost(opts Options) *Host {
 			h.signalWake()
 		}
 	})
+	h.input = newQueuedInputSink(h.handler, func(total uint64) {
+		h.logf("tui2: input queue full, dropped %d chunk(s)", total)
+		h.queueNotice("warning", fmt.Sprintf("input dropped (%d chunks): terminal is not reading", total))
+	}, func(err error) {
+		h.logf("tui2: input write: %v", err)
+	})
 	h.gate = &gateHandler{host: h, inner: h.handler}
 	return h
+}
+
+// inputSink is the sink handed to the runtime and to program-initiated PTY
+// writes: the bounded writer when NewHost wired one, else the raw handler.
+func (h *Host) inputSink() runtime.InputSink {
+	if h.input != nil {
+		return h.input
+	}
+	if h.handler != nil {
+		return h.handler
+	}
+	return nil
+}
+
+func (h *Host) writeInput(sourceID string, data []byte) error {
+	sink := h.inputSink()
+	if sink == nil {
+		return runtime.ErrNoInputSink
+	}
+	return sink.WriteInput(sourceID, data)
+}
+
+// cancelPointerForSource drops a capture owned by a terminal that is going
+// away. A drag cannot continue into a PTY that no longer exists.
+func (h *Host) cancelPointerForSource(sourceID, reason string) {
+	if sourceID == "" {
+		return
+	}
+	h.withSession(func(s *runtime.Session) {
+		if _, source, ok := s.PointerCapture(); ok && source == sourceID {
+			s.CancelPointer(reason)
+		}
+	})
 }
 
 // Resize follows the TTY size (SIGWINCH).
@@ -427,6 +591,9 @@ func (h *Host) interactionRecent(now time.Time) bool {
 // Run owns the terminal until quit or a fatal error: alt screen, raw frame
 // loop, program supervision and confirmation overlay.
 func (h *Host) Run() error {
+	if h.input != nil {
+		defer h.input.Close()
+	}
 	if h.outputUnsub != nil {
 		defer h.outputUnsub()
 	}
@@ -808,17 +975,20 @@ func (h *Host) startProgram() error {
 		programIn = h.opts.Dev.tapWrite(programIn)
 	}
 	session := runtime.NewSession(runtime.Options{
-		ViewID:      h.opts.ViewID,
-		Epoch:       epoch,
-		Cols:        cols,
-		Rows:        rows,
-		Components:  []string{"terminal"},
-		Limits:      h.opts.Limits,
-		Handler:     h.gate,
-		OnStream:    h.handleAccessStreamFrame,
-		OnView:      h.signalWakeImmediate,
-		OutputQueue: 256,
-		InputSink:   h.handler,
+		ViewID:     h.opts.ViewID,
+		Epoch:      epoch,
+		Cols:       cols,
+		Rows:       rows,
+		Components: []string{"terminal"},
+		Limits:     h.opts.Limits,
+		Handler:    h.gate,
+		OnStream:   h.handleAccessStreamFrame,
+		OnView:     h.signalWakeImmediate,
+		// The outbound queue is lossy under a slow program, so a larger bound
+		// keeps ordinary pastes/redraw bursts intact while still compacting
+		// under a wedged program.
+		OutputQueue: 1024,
+		InputSink:   h.inputSink(),
 		MouseTracking: func(id string) bool {
 			term, ok := h.handler.TerminalBySource(id)
 			return ok && term.Modes().MouseTracking()
@@ -1002,8 +1172,7 @@ func (h *Host) handleInput(ev keys.Event) bool {
 		// before it opened; otherwise the swallowed release would keep a stale
 		// capture/drag target alive after the overlay closes.
 		if ev.Kind == keys.KindMouse && ev.Action == keys.ActionRelease {
-			session.ReleaseCapture()
-			h.terminalMouseDown = terminalMouseTarget{}
+			session.EndPointer()
 		}
 		if ev.Kind == keys.KindKey {
 			switch keys.Name(ev) {
@@ -1048,8 +1217,7 @@ func (h *Host) handleInput(ev keys.Event) bool {
 		h.askHostQuit()
 	}
 	if ev.Kind == keys.KindMouse && ev.Action == keys.ActionRelease {
-		session.ReleaseCapture()
-		h.terminalMouseDown = terminalMouseTarget{}
+		session.EndPointer()
 	}
 	// A speculative local echo is visible the moment it is registered, so a
 	// passthrough keystroke that produced one must paint a frame right away
@@ -1087,9 +1255,19 @@ func (h *Host) preparePointer(session *runtime.Session, ev *keys.Event) {
 	if !ok {
 		return
 	}
-	if captured := session.CapturedNode(); captured != "" {
-		ev.Node = captured
-		return
+	capNode, capSource, captured := session.PointerCapture()
+	press := ev.Kind == keys.KindMouse && ev.Action == keys.ActionPress
+	if captured && capSource == "" {
+		if !press {
+			// A program box owns the gesture until the release; its drags keep
+			// the pressed node even outside the rect (implicit capture §6.7).
+			ev.Node = capNode
+			return
+		}
+		// A press always redefines the gesture target, so a lost release can
+		// never keep dragging a stale box after the next click.
+		session.EndPointer()
+		captured = false
 	}
 	hit := frame.Hit(ev.X-1, ev.Y-1)
 	ev.Node = hit
@@ -1100,13 +1278,11 @@ func (h *Host) preparePointer(session *runtime.Session, ev *keys.Event) {
 	}
 	ev.HitFocused = hit != "" && hit == focusedNode
 	pressedTerminal := ev.HitFocused && focus != nil && focus.IsTerminal
-	if ev.Kind == keys.KindMouse && ev.Action == keys.ActionPress {
-		// A new press always redefines the gesture target; without this a lost
-		// release could keep dragging an old terminal after the next click.
+	if press {
 		if pressedTerminal {
-			h.terminalMouseDown = terminalMouseTarget{sourceID: focus.ID, nodeID: focus.NodeID}
+			session.BeginPointer(focus.NodeID, focus.ID)
 		} else {
-			h.terminalMouseDown = terminalMouseTarget{}
+			session.EndPointer()
 		}
 	}
 	dragging := ev.Kind == keys.KindMouse && (ev.Action == keys.ActionDrag || ev.Action == keys.ActionRelease)
@@ -1114,15 +1290,19 @@ func (h *Host) preparePointer(session *runtime.Session, ev *keys.Event) {
 	// while it is still the focused terminal. If focus switched mid-drag, do
 	// not force the event into the new pane's PTY: leave it to the hit test,
 	// which routes it to the program instead of writing another terminal.
-	foreignDrag := dragging && h.terminalMouseDown.active() && !h.terminalMouseDown.matches(focus)
-	if dragging && h.terminalMouseDown.active() && !foreignDrag {
+	terminalGesture := captured && capSource != ""
+	sameTerminal := terminalGesture && focus != nil && focus.IsTerminal &&
+		capSource == focus.ID && capNode == focus.NodeID
+	foreignDrag := dragging && terminalGesture && !sameTerminal
+	if dragging && terminalGesture && !foreignDrag {
 		ev.HitFocused = true
+		session.UpdatePointer(hit)
 	}
 	if foreignDrag {
 		ev.HitFocused = false
 	}
 	if focus != nil && focus.IsTerminal && !foreignDrag && (ev.Kind == keys.KindMouse || ev.Kind == keys.KindWheel) {
-		clamp := h.terminalMouseDown.matches(focus) && dragging
+		clamp := sameTerminal && dragging
 		if x, y, ok := h.terminalPointerPosition(session, frame, focus, ev.X, ev.Y, clamp); ok {
 			ev.PTYX, ev.PTYY = x, y
 		} else if ev.Kind == keys.KindMouse {
@@ -1130,8 +1310,8 @@ func (h *Host) preparePointer(session *runtime.Session, ev *keys.Event) {
 			ev.HitFocused = false
 		}
 	}
-	if ev.Kind != keys.KindWheel && ev.Action == keys.ActionPress && hit != "" && isCaptureBox(session, hit) {
-		session.Capture(hit)
+	if ev.Kind != keys.KindWheel && press && hit != "" && isCaptureBox(session, hit) {
+		session.BeginPointer(hit, "")
 	}
 }
 
@@ -1981,12 +2161,10 @@ func (h *Host) openPendingConfirm() {
 		message = "Allow " + confirm.req.Method.Name + "?"
 	}
 	h.withSession(func(s *runtime.Session) {
-		// The overlay takes every input; a capture or terminal drag that began
-		// under it must not survive past the modal.
-		s.ReleaseCapture()
+		// OpenCoreOverlay cancels any pointer capture: the modal takes every
+		// input, so a gesture that began under it would never see a release.
 		s.OpenCoreOverlay(confirmFrame(cols, rows, message))
 	})
-	h.terminalMouseDown = terminalMouseTarget{}
 }
 
 func confirmFrame(cols, rows int, message string) kernel.Frame {
@@ -2392,6 +2570,8 @@ func (g *gateHandler) detachTerminal(req runtime.Request) (runtime.Outcome, bool
 	g.host.mu.Lock()
 	delete(g.host.tracked, runtime.SourceID(endpointName, id))
 	g.host.mu.Unlock()
+	// A captured drag into this terminal cannot continue once it detaches.
+	g.host.cancelPointerForSource(runtime.SourceID(endpointName, id), "terminal-detached")
 	g.host.publishSources()
 	return runtime.Outcome{OK: true}, false
 }
@@ -2431,7 +2611,7 @@ func (g *gateHandler) pasteClipboard(req runtime.Request) (runtime.Outcome, bool
 		limits = runtime.DefaultLimits()
 	}
 	for _, chunk := range keys.ChunkPaste(text, int(limits.MaxPasteBytes), bracket, nil) {
-		if err := g.inner.WriteInput(sourceID, chunk.Bytes); err != nil {
+		if err := g.host.writeInput(sourceID, chunk.Bytes); err != nil {
 			return runtime.Outcome{Error: err.Error()}, false
 		}
 	}
@@ -2589,6 +2769,7 @@ func (g *gateHandler) restartDaemon(req runtime.Request) (runtime.Outcome, bool)
 		Method: runtime.Method{Name: "terminal.remove"},
 		Params: &pb.MethodParams{Endpoint: endpointName, Id: id},
 	})
+	g.host.cancelPointerForSource(runtime.SourceID(endpointName, id), "terminal-restarted")
 	if err := g.host.endpoints.Restart(context.Background(), endpointName, id); err != nil {
 		return runtime.Outcome{Error: err.Error()}, false
 	}
@@ -2645,6 +2826,7 @@ func (g *gateHandler) restart(req runtime.Request) (runtime.Outcome, bool) {
 		Method: runtime.Method{Name: "terminal.remove"},
 		Params: &pb.MethodParams{Endpoint: endpoint, Id: id},
 	})
+	g.host.cancelPointerForSource(runtime.SourceID(endpoint, id), "terminal-restarted")
 	outcome, pending := g.inner.Handle(runtime.Request{
 		Epoch:     req.Epoch,
 		RequestID: req.RequestID,

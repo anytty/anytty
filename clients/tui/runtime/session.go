@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log"
 	"sync"
 
 	wire "github.com/anytty/anytty/proto/ui"
@@ -104,6 +105,33 @@ type rejectedKey struct {
 	rev   uint64
 }
 
+// pointerPhase is the explicit pointer gesture state (PROTOCOL §6.7). idle has
+// no owner; pressed belongs to the node that accepted the press; dragging is
+// the same owner after the pointer moved. The owner is the implicit capture:
+// it keeps the gesture even when the pointer leaves the node's rect.
+type pointerPhase uint8
+
+const (
+	pointerIdle pointerPhase = iota
+	pointerPressed
+	pointerDragging
+)
+
+// pointerCapture is the single owner of an in-flight pointer gesture. source is
+// the terminal behind the pressed node when the gesture started on a PTY, and
+// empty when it started on a layout-program box. One record covers both, so a
+// terminal drag and a program drag can never disagree about who owns the
+// pointer.
+type pointerCapture struct {
+	node   string
+	source string
+	phase  pointerPhase
+}
+
+func (p pointerCapture) active() bool {
+	return p.phase != pointerIdle && p.node != ""
+}
+
 // Session is the host side of one view connection. It owns epoch/view_id
 // state, accepted view revisions, claim/focus/capture state, the sources
 // snapshot, in-flight RESULT bookkeeping and frame composition.
@@ -171,7 +199,7 @@ type Session struct {
 	sources []*pb.Source
 
 	coreOverlay *kernel.Frame
-	captureNode string
+	pointer     pointerCapture
 	compositor  *Compositor
 	lastFrame   *render.Frame
 	frameBuffer *render.Frame
@@ -463,9 +491,13 @@ func (s *Session) commitViewLocked(rev uint64, view *pb.View, rootBox *pb.Box, k
 	default:
 		s.boxCount = -1
 	}
-	if s.captureNode != "" {
-		if _, ok := s.frame.Rect(s.captureNode); !ok {
-			s.captureNode = ""
+	// A captured node that vanished from the new frame can never receive the
+	// drag-end. Cancel explicitly (and trace it) instead of silently clearing:
+	// the program side is guarded separately, but the host must not keep
+	// routing input to a node id the program no longer draws.
+	if s.pointer.active() {
+		if _, ok := s.frame.Rect(s.pointer.node); !ok {
+			s.cancelPointerLocked("node-removed")
 		}
 	}
 	if inexactPrune {
@@ -615,7 +647,7 @@ func (s *Session) Reset() error {
 	s.claim = nil
 	s.keysAll = false
 	s.focus = nil
-	s.captureNode = ""
+	s.cancelPointerLocked("reset")
 	s.coreOverlay = nil
 	s.lastFrame = nil
 	s.frameBuffer = nil
@@ -873,6 +905,9 @@ func (s *Session) OpenCoreOverlay(frame kernel.Frame) {
 	defer s.mu.Unlock()
 	f := frame
 	s.coreOverlay = &f
+	// The modal owns every input while it is open; a gesture that began under
+	// it would never receive a release, so cancel it at the boundary.
+	s.cancelPointerLocked("overlay-open")
 }
 
 // CloseCoreOverlay removes the core overlay.
@@ -889,26 +924,90 @@ func (s *Session) CoreOverlayOpen() bool {
 	return s.coreOverlay != nil
 }
 
-// Capture starts the implicit drag capture on a non-terminal box
-// (PROTOCOL §6.7).
-func (s *Session) Capture(nodeID string) {
+// BeginPointer starts the implicit drag capture (PROTOCOL §6.7) on nodeID.
+// sourceID is the terminal behind the node when the press landed on a PTY and
+// "" for a layout-program box. A press always replaces the previous owner, so a
+// lost release cannot keep routing to a stale node.
+func (s *Session) BeginPointer(nodeID, sourceID string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.captureNode = nodeID
+	if nodeID == "" {
+		s.cancelPointerLocked("empty-node")
+		return
+	}
+	s.pointer = pointerCapture{node: nodeID, source: sourceID, phase: pointerPressed}
+}
+
+// UpdatePointer advances an active gesture to dragging. nodeID is the current
+// hit node and is only used for diagnostics: the implicit capture keeps the
+// node that accepted the press, so dragging outside its rect (or over a child)
+// must not move the owner.
+func (s *Session) UpdatePointer(nodeID string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if !s.pointer.active() {
+		return
+	}
+	_ = nodeID
+	s.pointer.phase = pointerDragging
+}
+
+// EndPointer ends the active gesture (a release) and clears the owner.
+func (s *Session) EndPointer() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.pointer = pointerCapture{}
+}
+
+// CancelPointer drops the active gesture for a host state change (node
+// removed, overlay opened, session reset, terminal detached). There is no
+// pointer_cancel EVENT on the wire yet: adding one needs a proto EVENT and a
+// capability negotiation, so for now the host traces the cancellation and the
+// program-side guards (P5) treat the missing drag-end as an ended gesture.
+func (s *Session) CancelPointer(reason string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.cancelPointerLocked(reason)
+}
+
+func (s *Session) cancelPointerLocked(reason string) {
+	if !s.pointer.active() {
+		return
+	}
+	if tuiRouteTrace() {
+		log.Printf("tui2 pointer_cancel node=%q source=%q phase=%d reason=%s",
+			s.pointer.node, s.pointer.source, s.pointer.phase, reason)
+	}
+	s.pointer = pointerCapture{}
+}
+
+// PointerCapture reports the node and terminal source that own the current
+// gesture. ok=false means no gesture is captured.
+func (s *Session) PointerCapture() (node, source string, ok bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if !s.pointer.active() {
+		return "", "", false
+	}
+	return s.pointer.node, s.pointer.source, true
+}
+
+// Capture starts the implicit drag capture on a layout-program box. It is the
+// source-less form of BeginPointer kept for callers that only know the node.
+func (s *Session) Capture(nodeID string) {
+	s.BeginPointer(nodeID, "")
 }
 
 // ReleaseCapture ends the drag capture.
 func (s *Session) ReleaseCapture() {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	s.captureNode = ""
+	s.EndPointer()
 }
 
-// CapturedNode returns the node id owning the current drag capture, or "".
+// CapturedNode returns the node id owning the current gesture, or "".
 func (s *Session) CapturedNode() string {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return s.captureNode
+	return s.pointer.node
 }
 
 func (s *Session) helloLocked() *pb.Hello {
@@ -932,11 +1031,42 @@ func (s *Session) helloLocked() *pb.Hello {
 }
 
 func (s *Session) sendEventLocked(ev *pb.Event) error {
+	_, err := s.trySendEventLocked(ev)
+	return err
+}
+
+// trySendEventLocked delivers one EVENT and reports whether it reached the
+// outbound queue. A full queue drops the event instead of blocking the caller
+// (which holds s.mu); callers that keep history must not retain a dropped
+// event, because it can never be forwarded.
+func (s *Session) trySendEventLocked(ev *pb.Event) (delivered bool, err error) {
 	if s.eventSink != nil {
-		return s.eventSink.SendEvent(ev)
+		if err := s.eventSink.SendEvent(ev); err != nil {
+			return false, err
+		}
+		return true, nil
 	}
 	class, key := eventOutputClass(ev)
-	return s.writeLocked(wire.TypeEvent, ev, class, key)
+	if s.out != nil {
+		dropped, err := s.out.enqueueWithDrop(wire.TypeEvent, ev, class, key)
+		if err != nil {
+			return false, err
+		}
+		return !dropped, nil
+	}
+	return true, s.enc.Encode(wire.TypeEvent, ev)
+}
+
+// OutputDrops reports how many program events were discarded because a slow
+// program kept the bounded outbound queue full.
+func (s *Session) OutputDrops() OutboundDrops {
+	s.mu.Lock()
+	out := s.out
+	s.mu.Unlock()
+	if out == nil {
+		return OutboundDrops{}
+	}
+	return out.dropped.snapshot()
 }
 
 func (s *Session) sendResponseLocked(epoch, requestID uint64, ok bool, data *pb.MethodData, errMsg string) error {
@@ -967,8 +1097,16 @@ func eventOutputClass(ev *pb.Event) (outputClass, string) {
 		return outputCoalescible, "notice"
 	case *pb.Event_Sources:
 		return outputCoalescible, "sources"
-	case *pb.Event_Key, *pb.Event_Paste, *pb.Event_Resize, *pb.Event_Mouse, *pb.Event_Wheel:
-		return outputReliable, "input"
+	case *pb.Event_Key:
+		return outputReliable, "input.key"
+	case *pb.Event_Paste:
+		return outputReliable, "input.paste"
+	case *pb.Event_Mouse:
+		return outputReliable, "input.mouse"
+	case *pb.Event_Wheel:
+		return outputReliable, "input.wheel"
+	case *pb.Event_Resize:
+		return outputReliable, "input.resize"
 	default:
 		return outputControl, "control"
 	}

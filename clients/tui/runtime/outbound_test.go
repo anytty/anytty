@@ -55,24 +55,22 @@ func TestOutboundWriterCoalescesAndPreservesControl(t *testing.T) {
 	if err := o.enqueue(wire.TypeEvent, &pb.Event{Event: &pb.Event_Notice{Notice: &pb.NoticeEvent{Message: "two"}}}, outputCoalescible, "notice"); err != nil {
 		t.Fatal(err)
 	}
+	// Control frames never wait for capacity: they evict the oldest coalescible
+	// frame (the queued "two" notice) so a slow program cannot delay a
+	// RESPONSE or freeze the caller.
 	done := make(chan error, 1)
 	go func() {
 		done <- o.enqueue(wire.TypeResponse, &pb.Response{RequestId: 7, Epoch: 1, Ok: true}, outputControl, "response")
 	}()
 	select {
 	case err := <-done:
-		t.Fatalf("control enqueue returned before capacity was available: %v", err)
-	case <-time.After(30 * time.Millisecond):
-	}
-	close(w.release)
-	select {
-	case err := <-done:
 		if err != nil {
 			t.Fatal(err)
 		}
-	case <-time.After(time.Second):
-		t.Fatal("control enqueue did not complete after writer resumed")
+	case <-time.After(100 * time.Millisecond):
+		t.Fatal("control enqueue blocked on a full queue")
 	}
+	close(w.release)
 
 	var types []wire.Type
 	deadline := time.Now().Add(time.Second)
@@ -86,14 +84,54 @@ func TestOutboundWriterCoalescesAndPreservesControl(t *testing.T) {
 			}
 			types = append(types, typ)
 		}
-		if len(types) >= 3 {
+		if len(types) >= 2 {
 			break
 		}
 		time.Sleep(time.Millisecond)
 	}
-	if len(types) != 3 || types[0] != wire.TypeEvent || types[1] != wire.TypeEvent || types[2] != wire.TypeResponse {
-		t.Fatalf("written frame types = %v, want two events then response", types)
+	if len(types) != 2 || types[0] != wire.TypeEvent || types[1] != wire.TypeResponse {
+		t.Fatalf("written frame types = %v, want one event then response", types)
 	}
+	if got := o.dropped.snapshot(); got.Other != 1 {
+		t.Fatalf("coalescible drop count = %+v, want one dropped notice", got)
+	}
+}
+
+// TestSendEventDoesNotBlockWhenOutboundFull pins the frame-loop contract: a
+// program that stops reading must make EVENT delivery lossy, not block the
+// caller that holds the session lock.
+func TestSendEventDoesNotBlockWhenOutboundFull(t *testing.T) {
+	w := newGatedWriter()
+	s := NewSession(Options{ViewID: "v", Cols: 80, Rows: 24, OutputQueue: 2}, bytes.NewReader(nil), w)
+	defer s.Close()
+	if err := s.SendHello(); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case <-w.started:
+	case <-time.After(time.Second):
+		t.Fatal("queued writer did not start")
+	}
+	start := time.Now()
+	for i := 0; i < 1000; i++ {
+		if err := s.sendEventLocked(&pb.Event{Event: &pb.Event_Key{Key: &pb.KeyEvent{Id: "ev-key", Key: "a"}}}); err != nil {
+			t.Fatal(err)
+		}
+		if err := s.sendEventLocked(&pb.Event{Event: &pb.Event_Paste{Paste: &pb.PasteEvent{Id: "ev-paste", Text: "x"}}}); err != nil {
+			t.Fatal(err)
+		}
+		if err := s.sendEventLocked(&pb.Event{Event: &pb.Event_Mouse{Mouse: &pb.MouseEvent{Action: "press", Node: "n"}}}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if elapsed := time.Since(start); elapsed > 500*time.Millisecond {
+		t.Fatalf("3k events took %v with a blocked program, want non-blocking drops", elapsed)
+	}
+	drops := s.OutputDrops()
+	if drops.Key == 0 || drops.Paste == 0 || drops.Mouse == 0 {
+		t.Fatalf("drop counters = %+v, want key/paste/mouse all counted", drops)
+	}
+	close(w.release)
 }
 
 func TestSessionOutputQueueBoundsSlowProgram(t *testing.T) {

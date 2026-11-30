@@ -178,11 +178,16 @@ func (s *Session) inputPasteLocked(ev keys.Event, dst Destination) (Destination,
 			}
 			continue
 		}
-		s.history.Add(chunk.ID, keys.Event{Kind: keys.KindPaste, Text: chunk.Text})
-		if err := s.sendEventLocked(&pb.Event{Event: &pb.Event_Paste{
+		delivered, err := s.trySendEventLocked(&pb.Event{Event: &pb.Event_Paste{
 			Paste: &pb.PasteEvent{Id: chunk.ID, Text: chunk.Text},
-		}}); err != nil {
+		}})
+		if err != nil {
 			return dst, err
+		}
+		// A chunk the bounded queue dropped can never be forwarded, so it must
+		// not occupy a history slot for input.forward.
+		if delivered {
+			s.history.Add(chunk.ID, keys.Event{Kind: keys.KindPaste, Text: chunk.Text})
 		}
 	}
 	return dst, nil
@@ -192,10 +197,14 @@ func (s *Session) inputPasteLocked(ev keys.Event, dst Destination) (Destination,
 // key/paste events for input.forward.
 func (s *Session) deliverLocked(ev keys.Event) error {
 	id := s.nextEventIDLocked()
-	if ev.Kind == keys.KindKey {
+	delivered, err := s.trySendEventLocked(eventFor(id, ev))
+	if err != nil {
+		return err
+	}
+	if delivered && ev.Kind == keys.KindKey {
 		s.history.Add(id, ev)
 	}
-	return s.sendEventLocked(eventFor(id, ev))
+	return nil
 }
 
 // forwardLocked answers input.forward (PROTOCOL §6.6, §9.3): the event id

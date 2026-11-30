@@ -585,19 +585,44 @@ func TestOversizeFrameHandling(t *testing.T) {
 	}
 }
 
-func TestCaptureClearedOnViewChange(t *testing.T) {
+// TestCaptureCancelledWhenNodeDisappears pins the commit-time transition: a
+// captured node that the program stopped drawing cancels the gesture instead
+// of being cleared silently, while a still-present node keeps it.
+func TestCaptureCancelledWhenNodeDisappears(t *testing.T) {
 	h := newHarness(t, Options{ViewID: "v", Cols: 80, Rows: 24})
 	h.sendView(view(1, 1, nil, false, box("divider")))
-	h.s.Capture("divider")
+	h.s.BeginPointer("divider", "")
+	h.s.UpdatePointer("divider")
+	if h.s.pointer.phase != pointerDragging {
+		t.Fatalf("phase after update = %d, want dragging", h.s.pointer.phase)
+	}
 	h.sendView(view(1, 2, nil, false, textBox("other", "x")))
 	if h.s.CapturedNode() != "" {
 		t.Fatal("capture must clear when the node leaves the view")
 	}
+	if h.s.pointer.phase != pointerIdle {
+		t.Fatalf("phase after node removal = %d, want idle", h.s.pointer.phase)
+	}
 
 	h.s.Capture("root")
 	h.sendView(view(1, 3, nil, false, textBox("other", "x")))
-	if h.s.CapturedNode() != "root" {
-		t.Fatal("capture must survive when the node is still in the view")
+	if node, _, ok := h.s.PointerCapture(); !ok || node != "root" {
+		t.Fatalf("capture = %q/%v, want root still captured", node, ok)
+	}
+}
+
+// TestCaptureNotLeakedAcrossReset pins that a session reset (program restart)
+// returns the pointer state machine to idle.
+func TestCaptureNotLeakedAcrossReset(t *testing.T) {
+	h := newHarness(t, Options{ViewID: "v", Cols: 80, Rows: 24})
+	h.sendView(view(1, 1, nil, false, box("divider")))
+	h.s.BeginPointer("divider", "terminal:local:main")
+	h.s.UpdatePointer("divider")
+	if err := h.s.Reset(); err != nil {
+		t.Fatalf("Reset: %v", err)
+	}
+	if node, source, ok := h.s.PointerCapture(); ok {
+		t.Fatalf("capture after reset = (%q,%q), want idle", node, source)
 	}
 }
 
