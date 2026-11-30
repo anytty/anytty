@@ -1,8 +1,8 @@
 # Remote desktop: client architecture and host roadmap
 
-Status: Phase 0 client foundation (simulated video) and Phase 1 host core
-(Go/Pion test-pattern H.264 + input data channel). The mobile native transport,
-decoder and texture are the next implementation step.
+Status: Phase 0 client foundation (simulated video) and Phase 1 Go host/client
+cores (Pion test-pattern H.264 + input data channel). The mobile native
+transport, decoder and texture are the next implementation step.
 
 ## Goal
 
@@ -75,19 +75,23 @@ Endpoint pieces:
 6. Access: issue a session-scoped token, enforce control/view-only, revoke on
    pairing removal.
 
-Phase 1 host core (`access/desktop`):
+Phase 1 Go cores (`access/desktop`):
 
-- `desktop.NewSession` creates one Pion peer with the H.264 `desktop-video`
-  track and the reliable `input` data channel.
+- `desktop.NewSession` creates the endpoint Pion peer with the H.264
+  `desktop-video` track and the reliable `input` data channel.
 - The host is the offerer (`Offer`); the authenticated client answers
   (`SetAnswer`). `WaitReady` gates the capture/encoder until the video track
   has a bound sender.
 - Encoded access units go through `WriteSample`; client input arrives via
   `OnInput` for the platform input adapter.
+- `desktop.NewClient` answers the offer, depacketizes H.264 RTP into Annex-B
+  access units (`OnVideo`), and exposes the input channel
+  (`WaitInputReady`/`SendInput`). The mobile engine wraps this client and
+  passes samples to VideoToolbox/MediaCodec; Flutter never sees RTP.
 - `TestPatternCommand`/`StreamH264` provide a development H.264 source. On
   macOS it uses VideoToolbox; production replaces it with ScreenCaptureKit.
-- `go test ./access/desktop` covers offer/answer, the data channel, and an
-  end-to-end H.264 RTP loopback.
+- `go test ./access/desktop` covers offer/answer, the input data channel,
+  H.264 RTP, and an end-to-end host/client loopback.
 
 The signaling path should reuse the existing access transport (authenticated
 stream or a proxied WebSocket). Do not expose the host's capture/input to an
@@ -128,10 +132,11 @@ unauthenticated LAN listener.
 
 1. Phase 0 (done): mobile preview screen, fake transport, input/control UI,
    tests, analyzer.
-2. Phase 1 (host core done): `access/desktop` Pion host with a VideoToolbox
-   test-pattern H.264 track + input data channel and loopback tests. Next:
-   the Go/Pion answerer inside `AnyTTYClient`, FFI, native decoder and
-   platform `Texture`; connect the mobile app end-to-end on macOS, iOS first.
+2. Phase 1 (Go host + client cores done): `access/desktop` Pion host/client
+   with a VideoToolbox test-pattern H.264 track + input data channel and
+   loopback tests. Next: wire the client into `AnyTTYClient` and its C
+   ABI/FFI, add the native decoder and platform `Texture`, and connect the
+   mobile app end-to-end on macOS, iOS first.
 3. Phase 2: ScreenCaptureKit + VideoToolbox capture; real input; access
    permissions; 1080p60 target; latency stats.
 4. Phase 3: Windows (Graphics Capture + NVENC/AMF), Linux (PipeWire + VAAPI);
@@ -154,5 +159,7 @@ statically link GPL/AGPL code into the closed/private parts.
 - `flutter test test/features/desktop`
 - Flutter app on an emulator/device: Settings → Remote → Remote desktop
   (preview); verify connect, test pattern, taps, view-only and disconnect.
-- Host Phase 1: Go tests for signaling/data-channel bytes and a local
-  browser/Flutter client, then measure latency.
+- `go test ./access/desktop` (host/client offer/answer, input, H.264 RTP;
+  the integration test skips if ffmpeg or the encoder is unavailable).
+- End-to-end Phase 1: a local Go host/client loopback is covered by tests; the
+  native mobile decoder/texture and latency measurement follow next.
