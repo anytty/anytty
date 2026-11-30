@@ -74,8 +74,17 @@ static void anytty_mouse_up(double x, double y, int button) {
   anytty_post(CGEventCreateMouseEvent(NULL, type, CGPointMake(x, y), mouseButton));
 }
 
-static void anytty_scroll(double delta) {
-  anytty_post(CGEventCreateScrollWheelEvent(NULL, kCGScrollEventUnitLine, 1, (int32_t)delta));
+static void anytty_scroll_at(double x, double y, int32_t delta) {
+  anytty_mouse_move(x, y);
+  anytty_post(CGEventCreateScrollWheelEvent(NULL, kCGScrollEventUnitPixel, 1, delta));
+}
+
+static void anytty_key(uint16_t keycode, int down, uint64_t flags) {
+  CGEventRef event = CGEventCreateKeyboardEvent(NULL, (CGKeyCode)keycode, down != 0);
+  if (event != NULL) {
+    CGEventSetFlags(event, (CGEventFlags)flags);
+    anytty_post(event);
+  }
 }
 
 static void anytty_text(const uint16_t *chars, size_t length) {
@@ -93,29 +102,15 @@ static void anytty_text(const uint16_t *chars, size_t length) {
 import "C"
 
 import (
-	"encoding/json"
-	"fmt"
-	"unicode/utf16"
+	"sync"
 	"unsafe"
 )
 
-type desktopInputEvent struct {
-	Type   string  `json:"type"`
-	X      float64 `json:"x"`
-	Y      float64 `json:"y"`
-	Delta  float64 `json:"delta"`
-	Button string  `json:"button"`
-	Down   bool    `json:"down"`
-	Move   bool    `json:"move"`
-	Text   string  `json:"text"`
-}
-
-type pointerState struct {
-	down   bool
-	button int
-}
-
-var currentPointer pointerState
+var (
+	inputMu        sync.Mutex
+	currentPointer pointerState
+	keyboard       = newKeyInjector()
+)
 
 func screenDisplaySize() (int, int) {
 	return int(C.anytty_screen_width()), int(C.anytty_screen_height())
@@ -129,73 +124,99 @@ func ensureInputAccess() bool {
 }
 
 func applyInput(message []byte) error {
-	var event desktopInputEvent
-	if err := json.Unmarshal(message, &event); err != nil {
-		return fmt.Errorf("parse input: %w", err)
+	event, err := parseDesktopInput(message)
+	if err != nil {
+		return err
 	}
+	inputMu.Lock()
+	defer inputMu.Unlock()
+
 	switch event.Type {
 	case "pointer":
 		x := clamp01(event.X) * float64(C.anytty_screen_width())
 		y := clamp01(event.Y) * float64(C.anytty_screen_height())
-		button := pointerButton(event.Button)
-		switch {
-		case event.Down:
-			currentPointer = pointerState{down: true, button: button}
+		action, button := pointerTransition(event, currentPointer)
+		switch action {
+		case pointerDown:
+			currentPointer = pointerState{down: true, button: button, x: x, y: y}
 			C.anytty_mouse_down(C.double(x), C.double(y), C.int(button))
-		case event.Move && currentPointer.down:
-			C.anytty_mouse_drag(C.double(x), C.double(y), C.int(currentPointer.button))
-		case event.Move:
+		case pointerDrag:
+			currentPointer.x, currentPointer.y = x, y
+			C.anytty_mouse_drag(C.double(x), C.double(y), C.int(button))
+		case pointerMove:
+			currentPointer.x, currentPointer.y = x, y
 			C.anytty_mouse_move(C.double(x), C.double(y))
-		default:
+		case pointerUp:
 			currentPointer = pointerState{}
 			C.anytty_mouse_up(C.double(x), C.double(y), C.int(button))
 		}
 	case "wheel":
-		C.anytty_scroll(C.double(-event.Delta / 10))
+		x := clamp01(event.X) * float64(C.anytty_screen_width())
+		y := clamp01(event.Y) * float64(C.anytty_screen_height())
+		if delta := scrollPixels(event.Delta); delta != 0 {
+			C.anytty_scroll_at(C.double(x), C.double(y), C.int32_t(delta))
+		}
 	case "text":
 		postUnicodeText(event.Text)
 	case "key":
-		// The Flutter keyboard currently emits text events. Key-code mapping is
-		// added when the host needs shortcuts/gamepad input.
-		return nil
+		plan := keyboard.plan(event)
+		switch {
+		case plan.text != "":
+			postUnicodeText(plan.text)
+		case plan.post:
+			C.anytty_key(
+				C.uint16_t(plan.keyCode),
+				C.int(boolInt(plan.down)),
+				C.uint64_t(plan.flags),
+			)
+		}
 	default:
 		return nil
 	}
 	return nil
 }
 
-func clamp01(value float64) float64 {
-	if value < 0 {
-		return 0
+// releaseHeldInput releases any mouse button and key the client left down.
+// View-only and session teardown call it so macOS never keeps a synthetic
+// button or modifier latched.
+func releaseHeldInput() {
+	inputMu.Lock()
+	defer inputMu.Unlock()
+	if currentPointer.down {
+		C.anytty_mouse_up(
+			C.double(currentPointer.x),
+			C.double(currentPointer.y),
+			C.int(currentPointer.button),
+		)
+		currentPointer = pointerState{}
 	}
-	if value > 1 {
-		return 1
+	for _, plan := range keyboard.releaseAll() {
+		if !plan.post {
+			continue
+		}
+		C.anytty_key(
+			C.uint16_t(plan.keyCode),
+			C.int(0),
+			C.uint64_t(plan.flags),
+		)
 	}
-	return value
 }
 
-func pointerButton(name string) int {
-	switch name {
-	case "right":
+func boolInt(value bool) int {
+	if value {
 		return 1
-	case "middle":
-		return 2
-	default:
-		return 0
 	}
+	return 0
 }
 
 func postUnicodeText(text string) {
-	units := utf16.Encode([]rune(text))
-	for len(units) > 0 {
-		count := len(units)
-		if count > 20 {
-			count = 20
+	for _, chunk := range utf16Chunks(text, 20) {
+		if len(chunk) == 0 {
+			continue
 		}
 		C.anytty_text(
-			(*C.uint16_t)(unsafe.Pointer(&units[0])),
-			C.size_t(count),
+			(*C.uint16_t)(unsafe.Pointer(&chunk[0])),
+			C.size_t(len(chunk)),
 		)
-		units = units[count:]
 	}
 }

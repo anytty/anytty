@@ -34,6 +34,15 @@ void main() {
     expect(fake.lastInput.value, isA<DesktopTextEvent>());
   });
 
+  test('unknown stats are rendered explicitly, not as placeholders', () {
+    const stats = DesktopSessionStats(width: 1280, height: 832);
+    expect(stats.summary, contains('1280×832'));
+    expect(stats.summary, contains('fps —'));
+    expect(stats.summary, contains('latency —'));
+    expect(stats.summary, contains('bitrate —'));
+    expect(const DesktopSessionStats().summary, contains('resolution —'));
+  });
+
   test('toggleControlMode flips between view-only and control', () async {
     final fake = FakeDesktopTransport(connectDelay: Duration.zero);
     final controller = DesktopSessionController(fake);

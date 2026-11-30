@@ -8,6 +8,42 @@ final class DesktopTextureStart {
   final String answer;
 }
 
+/// Decoder/meter values reported by the native texture bridge.
+final class DesktopTextureStats {
+  const DesktopTextureStats({
+    required this.decodedFrames,
+    required this.receivedBytes,
+    this.width,
+    this.height,
+    this.lastFrameAge,
+  });
+
+  /// Frames delivered to the Flutter texture since the session started.
+  final int decodedFrames;
+
+  /// Encoded H.264 bytes received from the Go/Pion client since start.
+  final int receivedBytes;
+
+  /// Decoded frame size, when the decoder has produced a frame.
+  final int? width;
+  final int? height;
+
+  /// Time since the last decoded frame, or `null` before the first frame.
+  final Duration? lastFrameAge;
+}
+
+enum DesktopTextureEndReason { closed, failed }
+
+/// Reported when the native reader/peer stops without Flutter asking it to.
+final class DesktopTextureEvent {
+  const DesktopTextureEvent(this.reason, {this.message});
+
+  final DesktopTextureEndReason reason;
+  final String? message;
+}
+
+typedef DesktopTextureEventHandler = void Function(DesktopTextureEvent event);
+
 /// Native video/texture bridge used by the Go/Pion desktop client.
 ///
 /// The Go side owns SDP, ICE, the data channel and H.264 depacketization.
@@ -24,13 +60,73 @@ abstract interface class DesktopTexturePlatform {
   Future<void> close();
 }
 
+/// Optional capabilities implemented by platforms that can meter the decoder
+/// and report an unexpected peer/close transition.
+///
+/// Kept separate from [DesktopTexturePlatform] so a platform that only has the
+/// basic texture path still works: the transport shows unknown stats and relies
+/// on its own video watchdog instead of native events.
+abstract interface class DesktopTextureMetrics {
+  Future<DesktopTextureStats?> readStats();
+
+  /// Registers (or clears) the single callback for session-ended events. A
+  /// callback avoids a long-lived stream subscription in the transport.
+  void setEventHandler(DesktopTextureEventHandler? handler);
+
+  Future<void> dispose();
+}
+
 final class MethodChannelDesktopTexturePlatform
-    implements DesktopTexturePlatform {
+    implements DesktopTexturePlatform, DesktopTextureMetrics {
   MethodChannelDesktopTexturePlatform({MethodChannel? channel})
-    : _channel = channel ?? const MethodChannel(_channelName);
+    : _channel = channel ?? const MethodChannel(_channelName) {
+    _channel.setMethodCallHandler(_handleMethodCall);
+  }
 
   static const _channelName = 'com.anytty.app/desktop-texture';
   final MethodChannel _channel;
+  DesktopTextureEventHandler? _eventHandler;
+
+  Future<Object?> _handleMethodCall(MethodCall call) async {
+    if (call.method != 'sessionEnded') return null;
+    final arguments = call.arguments;
+    final map = arguments is Map ? arguments : const <Object?, Object?>{};
+    final failed = map['reason'] == 'failed';
+    _eventHandler?.call(
+      DesktopTextureEvent(
+        failed
+            ? DesktopTextureEndReason.failed
+            : DesktopTextureEndReason.closed,
+        message: map['message'] is String ? map['message'] as String : null,
+      ),
+    );
+    return null;
+  }
+
+  @override
+  void setEventHandler(DesktopTextureEventHandler? handler) {
+    _eventHandler = handler;
+  }
+
+  @override
+  Future<DesktopTextureStats?> readStats() async {
+    final raw = await _channel.invokeMethod<Object?>('stats');
+    if (raw is! Map) return null;
+    final decodedFrames = raw['decodedFrames'];
+    final receivedBytes = raw['receivedBytes'];
+    final width = raw['width'];
+    final height = raw['height'];
+    final lastFrameAgeMs = raw['lastFrameAgeMs'];
+    return DesktopTextureStats(
+      decodedFrames: decodedFrames is int ? decodedFrames : 0,
+      receivedBytes: receivedBytes is int ? receivedBytes : 0,
+      width: width is int && width > 0 ? width : null,
+      height: height is int && height > 0 ? height : null,
+      lastFrameAge: lastFrameAgeMs is int && lastFrameAgeMs >= 0
+          ? Duration(milliseconds: lastFrameAgeMs)
+          : null,
+    );
+  }
 
   @override
   Future<DesktopTextureStart> start({
@@ -66,5 +162,11 @@ final class MethodChannelDesktopTexturePlatform
   @override
   Future<void> close() {
     return _channel.invokeMethod<void>('close');
+  }
+
+  @override
+  Future<void> dispose() async {
+    _eventHandler = null;
+    _channel.setMethodCallHandler(null);
   }
 }

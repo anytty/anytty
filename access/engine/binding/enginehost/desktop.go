@@ -35,23 +35,39 @@ func (host *Host) StartDesktop(ctx context.Context, offer string) (string, error
 	}
 
 	host.desktop.mu.Lock()
-	defer host.desktop.mu.Unlock()
-
-	if host.desktop.done != nil {
-		close(host.desktop.done)
-	}
-	if host.desktop.client != nil {
-		_ = host.desktop.client.Close()
-	}
+	previousClient := host.desktop.client
+	signalDesktopDoneLocked(host.desktop.done)
 	frames := make(chan []byte, desktopVideoQueueDepth)
 	done := make(chan struct{})
 	host.desktop.frames = frames
 	host.desktop.done = done
 	host.desktop.client = nil
+	host.desktop.mu.Unlock()
+
+	// Close the old peer outside the lock: Pion may invoke its state callback
+	// synchronously, and that callback takes the same lock.
+	if previousClient != nil {
+		_ = previousClient.Close()
+	}
 
 	client, err := desktop.NewClient(desktop.ClientOptions{
 		OnVideo: func(sample media.Sample) {
 			enqueueDesktopFrame(frames, sample.Data)
+		},
+		OnConnectionState: func(state webrtc.PeerConnectionState) {
+			switch state {
+			case webrtc.PeerConnectionStateFailed,
+				webrtc.PeerConnectionStateDisconnected,
+				webrtc.PeerConnectionStateClosed:
+				// Wake NextDesktopVideo so the native reader exits and Flutter
+				// can leave the connected state instead of showing a stale
+				// texture forever.
+				host.desktop.mu.Lock()
+				if host.desktop.done == done {
+					signalDesktopDoneLocked(done)
+				}
+				host.desktop.mu.Unlock()
+			}
 		},
 	})
 	if err != nil {
@@ -65,7 +81,17 @@ func (host *Host) StartDesktop(ctx context.Context, offer string) (string, error
 		_ = client.Close()
 		return "", err
 	}
-	host.desktop.client = client
+	host.desktop.mu.Lock()
+	keep := host.desktop.done == done
+	if keep {
+		host.desktop.client = client
+	}
+	host.desktop.mu.Unlock()
+	if !keep {
+		// A newer StartDesktop/CloseDesktop replaced this session while the
+		// answer was being created.
+		_ = client.Close()
+	}
 	return answer.SDP, nil
 }
 
@@ -105,18 +131,30 @@ func (host *Host) SendDesktopInput(message []byte) error {
 func (host *Host) CloseDesktop() error {
 	host.desktop.mu.Lock()
 	client := host.desktop.client
-	done := host.desktop.done
+	signalDesktopDoneLocked(host.desktop.done)
 	host.desktop.client = nil
 	host.desktop.frames = nil
 	host.desktop.done = nil
 	host.desktop.mu.Unlock()
-	if done != nil {
-		close(done)
-	}
 	if client != nil {
 		return client.Close()
 	}
 	return nil
+}
+
+// signalDesktopDoneLocked closes a session's done channel at most once.
+// Callers must hold state.mu: both the peer-state callback and CloseDesktop can
+// race to wake the same NextDesktopVideo call.
+func signalDesktopDoneLocked(done chan struct{}) {
+	if done == nil {
+		return
+	}
+	select {
+	case <-done:
+		return
+	default:
+		close(done)
+	}
 }
 
 func enqueueDesktopFrame(frames chan []byte, data []byte) {

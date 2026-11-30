@@ -11,3 +11,6 @@ func ensureInputAccess() bool { return false }
 // applyInput is a no-op on unsupported hosts; the dev video host still logs
 // input events.
 func applyInput([]byte) error { return nil }
+
+// releaseHeldInput is a no-op on unsupported hosts.
+func releaseHeldInput() {}
