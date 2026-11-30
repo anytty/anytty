@@ -1,0 +1,563 @@
+import 'dart:async';
+
+import 'package:flutter/gestures.dart';
+import 'package:flutter/material.dart';
+
+import '../../../app/anytty_localizations.dart';
+import '../../../app/anytty_theme.dart';
+import '../domain/desktop_session.dart';
+import '../domain/desktop_transport.dart';
+import 'desktop_session_controller.dart';
+
+/// Mobile remote-desktop session screen.
+///
+/// The media/session abstraction lives in [DesktopTransport]; this widget only
+/// wires the Flutter interaction surface. A future desktop GUI can reuse the
+/// controller and transport and supply its own window chrome instead.
+final class DesktopSessionScreen extends StatefulWidget {
+  const DesktopSessionScreen({
+    super.key,
+    required this.transport,
+    this.title,
+    this.autoConnect = true,
+  });
+
+  final DesktopTransport transport;
+  final String? title;
+  final bool autoConnect;
+
+  @override
+  State<DesktopSessionScreen> createState() => _DesktopSessionScreenState();
+}
+
+final class _DesktopSessionScreenState extends State<DesktopSessionScreen> {
+  late final DesktopSessionController _controller;
+  BoxFit _fit = BoxFit.contain;
+  Size _videoViewport = Size.zero;
+
+  DesktopSessionState get _state => _controller.state;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = DesktopSessionController(widget.transport)
+      ..addListener(_onState);
+    if (widget.autoConnect) {
+      unawaited(_controller.connect());
+    }
+  }
+
+  void _onState() {
+    if (mounted) setState(() {});
+  }
+
+  @override
+  void dispose() {
+    _controller.removeListener(_onState);
+    _controller.dispose();
+    super.dispose();
+  }
+
+  Offset _normalized(Offset local) {
+    if (_videoViewport.isEmpty) return Offset.zero;
+    return Offset(
+      (local.dx / _videoViewport.width).clamp(0.0, 1.0),
+      (local.dy / _videoViewport.height).clamp(0.0, 1.0),
+    );
+  }
+
+  void _sendPointer(
+    PointerEvent event, {
+    required bool down,
+    required bool move,
+    DesktopPointerButton button = DesktopPointerButton.left,
+  }) {
+    if (!_state.canControl) return;
+    unawaited(
+      _controller.sendInput(
+        DesktopPointerEvent(
+          position: _normalized(event.localPosition),
+          button: button,
+          down: down,
+          move: move,
+        ),
+      ),
+    );
+  }
+
+  void _handlePointerDown(PointerDownEvent event) {
+    _sendPointer(event, down: true, move: false);
+  }
+
+  void _handlePointerMove(PointerMoveEvent event) {
+    _sendPointer(event, down: false, move: true);
+  }
+
+  void _handlePointerUp(PointerUpEvent event) {
+    _sendPointer(event, down: false, move: false);
+  }
+
+  void _handlePointerSignal(PointerSignalEvent event) {
+    if (!_state.canControl || event is! PointerScrollEvent) return;
+    unawaited(
+      _controller.sendInput(
+        DesktopWheelEvent(
+          position: _normalized(event.localPosition),
+          delta: event.scrollDelta.dy,
+        ),
+      ),
+    );
+  }
+
+  void _handleLongPressStart(LongPressStartDetails details) {
+    if (!_state.canControl) return;
+    unawaited(
+      _controller.sendInput(
+        DesktopPointerEvent(
+          position: _normalized(details.localPosition),
+          button: DesktopPointerButton.right,
+          down: true,
+        ),
+      ),
+    );
+  }
+
+  void _handleLongPressEnd(LongPressEndDetails details) {
+    if (!_state.canControl) return;
+    unawaited(
+      _controller.sendInput(
+        DesktopPointerEvent(
+          position: _normalized(details.localPosition),
+          button: DesktopPointerButton.right,
+          down: false,
+        ),
+      ),
+    );
+  }
+
+  Future<void> _openKeyboard() async {
+    if (!_state.canControl) return;
+    final controller = TextEditingController();
+    final text = await showModalBottomSheet<String>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (context) {
+        final palette = AnyttyPalette.of(context);
+        return Padding(
+          padding: EdgeInsets.fromLTRB(
+            16,
+            16,
+            16,
+            16 + MediaQuery.viewInsetsOf(context).bottom,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                anyttyText(context, en: 'Send text', zh: '发送文本'),
+                style: TextStyle(
+                  color: palette.text,
+                  fontSize: 16,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: controller,
+                autofocus: true,
+                minLines: 1,
+                maxLines: 4,
+                textInputAction: TextInputAction.send,
+                onSubmitted: (value) => Navigator.of(context).pop(value),
+                decoration: InputDecoration(
+                  hintText: anyttyText(
+                    context,
+                    en: 'Type into the remote desktop',
+                    zh: '输入到远程桌面',
+                  ),
+                  border: const OutlineInputBorder(),
+                ),
+              ),
+              const SizedBox(height: 12),
+              FilledButton.icon(
+                onPressed: () => Navigator.of(context).pop(controller.text),
+                icon: const Icon(Icons.send_rounded, size: 18),
+                label: Text(anyttyText(context, en: 'Send', zh: '发送')),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+    controller.dispose();
+    if (text != null && text.isNotEmpty) {
+      await _controller.sendText(text);
+    }
+  }
+
+  void _toggleControl() {
+    unawaited(_controller.toggleControlMode());
+  }
+
+  void _toggleFit() {
+    setState(() {
+      _fit = _fit == BoxFit.contain ? BoxFit.cover : BoxFit.contain;
+    });
+  }
+
+  void _disconnect() {
+    unawaited(_controller.disconnect());
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = AnyttyPalette.of(context);
+    final state = _state;
+    return Scaffold(
+      backgroundColor: palette.background,
+      body: SafeArea(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _Header(
+              title:
+                  widget.title ??
+                  anyttyText(context, en: 'Remote desktop', zh: '远程桌面'),
+              state: state,
+              onBack: () => Navigator.of(context).maybePop(),
+              onToggleControl: _toggleControl,
+            ),
+            Expanded(
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  LayoutBuilder(
+                    builder: (context, constraints) {
+                      _videoViewport = constraints.biggest;
+                      return GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onLongPressStart: _handleLongPressStart,
+                        onLongPressEnd: _handleLongPressEnd,
+                        child: ClipRect(
+                          child: Listener(
+                            behavior: HitTestBehavior.opaque,
+                            onPointerDown: _handlePointerDown,
+                            onPointerMove: _handlePointerMove,
+                            onPointerUp: _handlePointerUp,
+                            onPointerSignal: _handlePointerSignal,
+                            child: FittedBox(
+                              fit: _fit,
+                              alignment: Alignment.center,
+                              child: SizedBox(
+                                width: 1600,
+                                height: 900,
+                                child: widget.transport.buildVideo(context),
+                              ),
+                            ),
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                  if (state.isBusy)
+                    _CenteredSurface(
+                      palette: palette,
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const CircularProgressIndicator(),
+                          const SizedBox(height: 16),
+                          Text(
+                            state.phase == DesktopSessionPhase.reconnecting
+                                ? anyttyText(
+                                    context,
+                                    en: 'Reconnecting…',
+                                    zh: '正在重连…',
+                                  )
+                                : anyttyText(
+                                    context,
+                                    en: 'Connecting to desktop…',
+                                    zh: '正在连接桌面…',
+                                  ),
+                            style: TextStyle(color: palette.muted),
+                          ),
+                        ],
+                      ),
+                    ),
+                  if (state.phase == DesktopSessionPhase.failed)
+                    _CenteredSurface(
+                      palette: palette,
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.warning_amber_rounded,
+                            color: palette.warning,
+                            size: 32,
+                          ),
+                          const SizedBox(height: 12),
+                          Text(
+                            state.error ??
+                                anyttyText(
+                                  context,
+                                  en: 'The desktop session failed.',
+                                  zh: '桌面会话失败。',
+                                ),
+                            textAlign: TextAlign.center,
+                            style: TextStyle(color: palette.text),
+                          ),
+                          const SizedBox(height: 16),
+                          FilledButton.icon(
+                            onPressed: () => unawaited(_controller.connect()),
+                            icon: const Icon(Icons.refresh_rounded, size: 18),
+                            label: Text(
+                              anyttyText(context, en: 'Retry', zh: '重试'),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  if (state.phase == DesktopSessionPhase.closed)
+                    _CenteredSurface(
+                      palette: palette,
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            anyttyText(
+                              context,
+                              en: 'Session closed.',
+                              zh: '会话已关闭。',
+                            ),
+                            style: TextStyle(color: palette.text),
+                          ),
+                          const SizedBox(height: 16),
+                          OutlinedButton.icon(
+                            onPressed: () => unawaited(_controller.connect()),
+                            icon: const Icon(Icons.refresh_rounded, size: 18),
+                            label: Text(
+                              anyttyText(context, en: 'Reconnect', zh: '重新连接'),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            _Toolbar(
+              state: state,
+              fit: _fit,
+              onKeyboard: _state.canControl ? _openKeyboard : null,
+              onToggleControl: _toggleControl,
+              onToggleFit: _toggleFit,
+              onDisconnect: _disconnect,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+final class _Header extends StatelessWidget {
+  const _Header({
+    required this.title,
+    required this.state,
+    required this.onBack,
+    required this.onToggleControl,
+  });
+
+  final String title;
+  final DesktopSessionState state;
+  final VoidCallback onBack;
+  final VoidCallback onToggleControl;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = AnyttyPalette.of(context);
+    final phaseColor = switch (state.phase) {
+      DesktopSessionPhase.connected => palette.success,
+      DesktopSessionPhase.failed => palette.danger,
+      DesktopSessionPhase.connecting ||
+      DesktopSessionPhase.reconnecting => palette.warning,
+      _ => palette.muted,
+    };
+    return Container(
+      padding: const EdgeInsets.fromLTRB(4, 4, 12, 4),
+      color: palette.surface,
+      child: Row(
+        children: [
+          IconButton(
+            tooltip: anyttyText(context, en: 'Back', zh: '返回'),
+            onPressed: onBack,
+            icon: const Icon(Icons.chevron_left_rounded),
+          ),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: palette.text,
+                    fontSize: 16,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                Row(
+                  children: [
+                    Container(
+                      width: 7,
+                      height: 7,
+                      decoration: BoxDecoration(
+                        color: phaseColor,
+                        shape: BoxShape.circle,
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    Flexible(
+                      child: Text(
+                        state.phase.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(color: palette.muted, fontSize: 11),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          _ControlModeButton(state: state, onPressed: onToggleControl),
+        ],
+      ),
+    );
+  }
+}
+
+final class _ControlModeButton extends StatelessWidget {
+  const _ControlModeButton({required this.state, required this.onPressed});
+
+  final DesktopSessionState state;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = AnyttyPalette.of(context);
+    final control = state.controlMode == DesktopControlMode.control;
+    return OutlinedButton.icon(
+      onPressed: state.isConnected ? onPressed : null,
+      icon: Icon(
+        control ? Icons.mouse_rounded : Icons.visibility_rounded,
+        size: 16,
+      ),
+      label: Text(
+        control
+            ? anyttyText(context, en: 'Control', zh: '控制')
+            : anyttyText(context, en: 'View only', zh: '仅查看'),
+        style: const TextStyle(fontSize: 12),
+      ),
+      style: OutlinedButton.styleFrom(
+        foregroundColor: control ? palette.accent : palette.warning,
+        side: BorderSide(color: palette.border),
+        padding: const EdgeInsets.symmetric(horizontal: 10),
+        minimumSize: const Size(0, 32),
+      ),
+    );
+  }
+}
+
+final class _Toolbar extends StatelessWidget {
+  const _Toolbar({
+    required this.state,
+    required this.fit,
+    required this.onKeyboard,
+    required this.onToggleControl,
+    required this.onToggleFit,
+    required this.onDisconnect,
+  });
+
+  final DesktopSessionState state;
+  final BoxFit fit;
+  final Future<void> Function()? onKeyboard;
+  final VoidCallback onToggleControl;
+  final VoidCallback onToggleFit;
+  final VoidCallback onDisconnect;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = AnyttyPalette.of(context);
+    return Container(
+      color: palette.surface,
+      padding: const EdgeInsets.fromLTRB(12, 6, 8, 6),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              state.isConnected ? state.stats.toString() : state.phase.name,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(color: palette.muted, fontSize: 10),
+            ),
+          ),
+          IconButton(
+            tooltip: anyttyText(context, en: 'Keyboard', zh: '键盘'),
+            onPressed: onKeyboard == null
+                ? null
+                : () => unawaited(onKeyboard!()),
+            icon: const Icon(Icons.keyboard_rounded, size: 20),
+          ),
+          IconButton(
+            tooltip: anyttyText(context, en: 'Control mode', zh: '控制模式'),
+            onPressed: onToggleControl,
+            icon: Icon(
+              state.controlMode == DesktopControlMode.control
+                  ? Icons.mouse_rounded
+                  : Icons.visibility_rounded,
+              size: 20,
+            ),
+          ),
+          IconButton(
+            tooltip: anyttyText(context, en: 'Fit or crop', zh: '适应或裁切'),
+            onPressed: onToggleFit,
+            icon: Icon(
+              fit == BoxFit.contain
+                  ? Icons.fit_screen_rounded
+                  : Icons.crop_rounded,
+              size: 20,
+            ),
+          ),
+          IconButton(
+            tooltip: anyttyText(context, en: 'Disconnect', zh: '断开'),
+            onPressed: onDisconnect,
+            icon: const Icon(Icons.logout_rounded, size: 20),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+final class _CenteredSurface extends StatelessWidget {
+  const _CenteredSurface({required this.palette, required this.child});
+
+  final AnyttyPalette palette;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return ColoredBox(
+      color: palette.background.withValues(alpha: 0.82),
+      child: Center(
+        child: Padding(padding: const EdgeInsets.all(24), child: child),
+      ),
+    );
+  }
+}

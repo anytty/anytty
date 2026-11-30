@@ -14,6 +14,8 @@ import '../features/settings/presentation/settings_screen.dart';
 import '../features/settings/presentation/terminal_petal_menu_settings_screen.dart';
 import '../features/settings/presentation/theme_color_settings_screen.dart';
 import '../features/browser/presentation/browser_session_screen.dart';
+import '../features/desktop/data/fake_desktop_transport.dart';
+import '../features/desktop/presentation/desktop_session_screen.dart';
 import '../features/terminal/presentation/terminal_workspace_screen.dart';
 import '../native/background_platform.dart';
 import 'anytty_theme.dart';
@@ -116,6 +118,16 @@ final anyttyRouter = GoRouter(
           endpointId: state.pathParameters['endpointId']!,
           endpointLabel: state.uri.queryParameters['label'],
         ),
+      ),
+    ),
+    // Preview transport until the WebRTC desktop host lands. The route shape
+    // mirrors /terminal and /browser so the endpoint-backed transport can
+    // replace the fake without changing navigation.
+    GoRoute(
+      path: '/desktop',
+      pageBuilder: (context, state) => _terminalPage(
+        state,
+        DesktopSessionScreen(transport: FakeDesktopTransport()),
       ),
     ),
   ],

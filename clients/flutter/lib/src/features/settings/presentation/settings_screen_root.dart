@@ -1,6 +1,5 @@
 part of 'settings_screen.dart';
 
-
 final class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({super.key});
 
@@ -93,6 +92,39 @@ final class SettingsScreen extends ConsumerWidget {
                       status: colorHex(colorPreferences.accent),
                       icon: LucideIcons.palette,
                       onTap: () => context.push('/settings/theme-colors'),
+                    ),
+                  ),
+                  const SizedBox(height: 24),
+                  Text(
+                    anyttyText(context, en: 'REMOTE', zh: '远程'),
+                    style: TextStyle(
+                      color: palette.muted,
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Container(
+                    clipBehavior: Clip.antiAlias,
+                    decoration: BoxDecoration(
+                      color: palette.surface,
+                      border: Border.all(color: palette.border),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: _SettingsNavigationRow(
+                      key: const ValueKey('remote-desktop-preview-link'),
+                      label: anyttyText(
+                        context,
+                        en: 'Remote desktop (preview)',
+                        zh: '远程桌面（预览）',
+                      ),
+                      status: anyttyText(
+                        context,
+                        en: 'Simulated video',
+                        zh: '模拟视频',
+                      ),
+                      icon: Icons.monitor_rounded,
+                      onTap: () => context.push('/desktop'),
                     ),
                   ),
                   const SizedBox(height: 24),
