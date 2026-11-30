@@ -38,14 +38,42 @@ func textRow(text, style string) overlayRow {
 // fill instruction instead of per-row blank runs. The value "default" fills
 // with the terminal default background (an empty style), so the surface is
 // opaque to whatever is drawn below without painting a coloured panel.
-func addFillBox(out *[]*sdk.Builder, r rect) {
+func addFillBox(out *[]*sdk.Builder, r rect, style string) {
 	if r.w <= 0 || r.h <= 0 {
 		return
 	}
+	if style == "" {
+		style = "default"
+	}
 	*out = append(*out, sdk.Box().Pos(r.x, r.y).Width(r.w).Height(r.h).Props(map[string]string{
-		"chrome.fill":       "default",
+		"chrome.fill":       style,
 		"chrome.fill.glyph": "space",
 	}))
+}
+
+// surfaceStyle is the solid surface used by modal/float chrome. It is the
+// TUI's base colour, not the terminal default: the terminal default can be
+// transparent or a different colour than the pane, which made the panel read
+// as a black block against the app.
+func surfaceStyle() string { return "bg:" + colorBG }
+
+// surfaceTint gives a chrome run the panel's surface background. A run whose
+// style only names a foreground would otherwise reset the cell background to
+// the terminal default, painting black blocks on the panel's surface.
+func surfaceTint(style string) string {
+	if strings.Contains(style, "bg:") {
+		return style
+	}
+	if style == "" {
+		return surfaceStyle()
+	}
+	return style + ";" + surfaceStyle()
+}
+
+// addSurfaceRun is addRun for overlay/float chrome: every run inherits the
+// panel surface background.
+func addSurfaceRun(out *[]*sdk.Builder, x, y int, text, style, node string, mouse bool, width int) {
+	addRun(out, x, y, text, surfaceTint(style), node, mouse, width)
 }
 
 // ------------------------------------------------------ picker rendering
@@ -345,10 +373,10 @@ func (m *model) promptSuggestionNodes(out *[]*sdk.Builder, sl SolvedLayout) {
 		return
 	}
 	popup := *sl.Popup
-	// The completion dropdown is one opaque default-background surface: the
-	// single fill hides the form/pane dot field below it without a coloured
-	// popup panel.
-	addFillBox(out, popup)
+	// The completion dropdown is one opaque surface: the single fill hides the
+	// form/pane dot field below it with the TUI's base colour, not the
+	// terminal default (which can be transparent or a different colour).
+	addFillBox(out, popup, surfaceStyle())
 	for index, line := range lines {
 		if popup.y+index < 0 || popup.y+index >= m.rows {
 			continue
@@ -370,7 +398,7 @@ func (m *model) promptSuggestionNodes(out *[]*sdk.Builder, sl SolvedLayout) {
 				}
 			}
 		}
-		addRun(out, popup.x, popup.y+index, sdk.Truncate(line, popup.w), style, node, node != "", popup.w)
+		addSurfaceRun(out, popup.x, popup.y+index, sdk.Truncate(line, popup.w), style, node, node != "", popup.w)
 	}
 }
 
@@ -394,18 +422,18 @@ func (m *model) overlayNodes(out *[]*sdk.Builder, sl SolvedLayout) {
 	// the border cells. The legacy renderer does the same (overlay_chrome.go
 	// fills the frame rect before drawing its box). The border and title runs
 	// are declared after it and keep their own styles.
-	addFillBox(out, ov.FrameRect)
+	addFillBox(out, ov.FrameRect, surfaceStyle())
 	titleText := " " + title + " "
 	top := "\u250c" + strings.Repeat("\u2500", maxInt(0, width-2)) + "\u2510"
 	if width >= 3 && 3+sdk.DisplayWidth(titleText) <= width {
 		top = "\u250c\u2500" + titleText + strings.Repeat("\u2500", width-3-sdk.DisplayWidth(titleText)) + "\u2510"
 	}
-	addRun(out, x, y, top, frame, "", false, 0)
+	addSurfaceRun(out, x, y, top, frame, "", false, 0)
 	for row := 1; row < height-1; row++ {
-		addRun(out, x, y+row, "\u2502", frame, "", false, 1)
-		addRun(out, x+width-1, y+row, "\u2502", frame, "", false, 1)
+		addSurfaceRun(out, x, y+row, "\u2502", frame, "", false, 1)
+		addSurfaceRun(out, x+width-1, y+row, "\u2502", frame, "", false, 1)
 	}
-	addRun(out, x, y+height-1, "\u2514"+strings.Repeat("\u2500", maxInt(0, width-2))+"\u2518", frame, "", false, 0)
+	addSurfaceRun(out, x, y+height-1, "\u2514"+strings.Repeat("\u2500", maxInt(0, width-2))+"\u2518", frame, "", false, 0)
 	selectable := 0
 	for index, row := range rows {
 		if index >= height-2 {
@@ -483,7 +511,7 @@ func (m *model) overlayNodes(out *[]*sdk.Builder, sl SolvedLayout) {
 				}
 				m.cursor = &cursorPos{x: rx + cursorLocal, y: y + 1 + index}
 			}
-			box := sdk.Text(text).Pos(rx, y+1+index).Width(boxWidth).Height(1).Style(run.style)
+			box := sdk.Text(text).Pos(rx, y+1+index).Width(boxWidth).Height(1).Style(surfaceTint(run.style))
 			if cursorInRun {
 				box.Cursor(0, cursorLocal, "bar")
 			}

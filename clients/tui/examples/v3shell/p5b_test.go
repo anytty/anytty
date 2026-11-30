@@ -79,10 +79,11 @@ func findFill(root *pb.Box, r rect) *pb.Box {
 	return nil
 }
 
-// TestOverlayFillUsesDefaultBackground pins the overlay surface: one
-// chrome.fill=default box over the frame content rect, no coloured surface and
-// no per-row blank runs.
-func TestOverlayFillUsesDefaultBackground(t *testing.T) {
+// TestOverlayFillUsesSolidSurface pins the overlay surface: one chrome.fill box
+// over the frame rect with the TUI's base colour (not the terminal default,
+// which can be transparent or a different colour than the pane) and no per-row
+// blank runs.
+func TestOverlayFillUsesSolidSurface(t *testing.T) {
 	m := demoModel(120, 32)
 	m.openPicker()
 	sl := Solve(m)
@@ -94,16 +95,16 @@ func TestOverlayFillUsesDefaultBackground(t *testing.T) {
 		t.Fatalf("no chrome.fill over overlay frame %+v", sl.Overlay.FrameRect)
 	}
 	props := box.GetContent().GetProps()
-	if props["chrome.fill"] != "default" || props["chrome.fill.glyph"] != "space" {
-		t.Fatalf("overlay fill props = %v, want default/space", props)
+	if !strings.HasPrefix(props["chrome.fill"], "bg:") || props["chrome.fill.glyph"] != "space" {
+		t.Fatalf("overlay fill props = %v, want a solid bg surface with space glyph", props)
 	}
 	if strings.TrimSpace(box.GetContent().GetText()) != "" {
 		t.Fatalf("overlay fill carries text %q, want none", box.GetContent().GetText())
 	}
 }
 
-// TestFloatFillUsesDefaultBackground pins the same rule for floating windows.
-func TestFloatFillUsesDefaultBackground(t *testing.T) {
+// TestFloatFillUsesSolidSurface pins the same rule for floating windows.
+func TestFloatFillUsesSolidSurface(t *testing.T) {
 	m := demoModel(120, 32)
 	m.newFloating()
 	sl := Solve(m)
@@ -114,8 +115,8 @@ func TestFloatFillUsesDefaultBackground(t *testing.T) {
 	if box == nil {
 		t.Fatalf("no chrome.fill over float frame %+v", sl.Floats[0].FrameRect)
 	}
-	if got := box.GetContent().GetProps()["chrome.fill"]; got != "default" {
-		t.Fatalf("float fill = %q, want default", got)
+	if got := box.GetContent().GetProps()["chrome.fill"]; !strings.HasPrefix(got, "bg:") {
+		t.Fatalf("float fill = %q, want a solid bg surface", got)
 	}
 }
 
@@ -252,5 +253,17 @@ func TestPickerInnerWidthMatchesFrame(t *testing.T) {
 				t.Fatalf("cols=%d row %d is %d cells wide, want <= %d", cols, index, width, sl.Overlay.InnerW)
 			}
 		}
+	}
+}
+
+// TestOverlayOwnsBodySurface pins the modal base: while an overlay is open the
+// body is painted with the same surface as the panel, so the picker cannot
+// read as a black rectangle on top of the app.
+func TestOverlayOwnsBodySurface(t *testing.T) {
+	m := demoModel(120, 32)
+	m.openPicker()
+	sl := Solve(m)
+	if box := findFill(m.View(), sl.Body); box == nil {
+		t.Fatalf("no surface over the modal body %+v", sl.Body)
 	}
 }

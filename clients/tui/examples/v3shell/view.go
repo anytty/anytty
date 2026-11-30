@@ -57,13 +57,21 @@ func (m *model) View() *pb.Box {
 	if m.headerVisible {
 		m.headerNodes(&out, sl)
 	}
-	m.bodyNodes(&out, sl)
-	for _, f := range sl.Floats {
-		m.floatingNodes(&out, f)
-	}
-	if m.overlay != "" {
-		m.overlayNodes(&out, sl)
-		m.promptSuggestionNodes(&out, sl)
+	// Legacy overlayHidesShellBackground: an opaque route owns the body. The
+	// picker sits on the viewport background instead of on top of the app, so
+	// its default-background surface cannot form a hard black rectangle against
+	// a coloured app (the black blocks at the picker corners). Header/footer
+	// stay; the overlay is declared after them so it can cover the footer when
+	// it is tall.
+	if m.overlay == "" {
+		m.bodyNodes(&out, sl)
+		for _, f := range sl.Floats {
+			m.floatingNodes(&out, f)
+		}
+	} else {
+		// The modal owns the body. Paint the same base surface as the overlay
+		// so the panel does not read as a black rectangle on top of the app.
+		addFillBox(&out, sl.Body, surfaceStyle())
 	}
 	if m.footerVisible {
 		// The active panel's copy search replaces the global footer row, like
@@ -73,6 +81,10 @@ func (m *model) View() *pb.Box {
 		} else {
 			m.footerNodes(&out, sl)
 		}
+	}
+	if m.overlay != "" {
+		m.overlayNodes(&out, sl)
+		m.promptSuggestionNodes(&out, sl)
 	}
 	return sdk.Stack(out...).ID("root").Build()
 }

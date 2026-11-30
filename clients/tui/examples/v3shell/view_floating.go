@@ -105,7 +105,7 @@ func (m *model) floatingNodes(out *[]*sdk.Builder, sf SolvedFloat) {
 	// outer rect, not the inner content rect, makes the window opaque even if
 	// the content rect and the border disagree by a cell; the border and title
 	// are drawn on top afterwards.
-	addFillBox(out, fr)
+	addFillBox(out, fr, surfaceStyle())
 	rx := fr.x
 	for _, run := range m.floatingRuns(f, active, fr.w) {
 		width := sdk.DisplayWidth(run.text)
@@ -121,17 +121,17 @@ func (m *model) floatingNodes(out *[]*sdk.Builder, sf SolvedFloat) {
 		if dimmed {
 			style = dimStyle(style)
 		}
-		addRun(out, rx, fr.y, text, style, run.node, run.mouse, width)
+		addSurfaceRun(out, rx, fr.y, text, style, run.node, run.mouse, width)
 		rx += width
 	}
 	if f.collapsed {
 		return
 	}
 	for row := 1; row < fr.h-1; row++ {
-		addRun(out, fr.x, fr.y+row, "\u2502", frame, "", false, 1)
-		addRun(out, fr.x+fr.w-1, fr.y+row, "\u2502", frame, "", false, 1)
+		addSurfaceRun(out, fr.x, fr.y+row, "\u2502", frame, "", false, 1)
+		addSurfaceRun(out, fr.x+fr.w-1, fr.y+row, "\u2502", frame, "", false, 1)
 	}
-	addRun(out, fr.x, fr.y+fr.h-1, "\u2514"+strings.Repeat("\u2500", maxInt(0, fr.w-2))+"\u2518", frame, "", false, 0)
+	addSurfaceRun(out, fr.x, fr.y+fr.h-1, "\u2514"+strings.Repeat("\u2500", maxInt(0, fr.w-2))+"\u2518", frame, "", false, 0)
 	innerW, innerH := sf.ContentRect.w, sf.ContentRect.h
 	src := m.paneSource(f.pane)
 	st := m.copyFor(f.pane)
@@ -178,6 +178,6 @@ func (m *model) floatingNodes(out *[]*sdk.Builder, sf SolvedFloat) {
 		}
 		// Foreground only: the float surface is one default-background fill,
 		// so the placeholder must not paint a coloured band on top of it.
-		addRun(out, sf.ContentRect.x, sf.ContentRect.y+index, sdk.Truncate(text, innerW), stContent, f.pane.id, true, innerW)
+		addSurfaceRun(out, sf.ContentRect.x, sf.ContentRect.y+index, sdk.Truncate(text, innerW), stContent, f.pane.id, true, innerW)
 	}
 }
