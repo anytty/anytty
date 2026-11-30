@@ -287,6 +287,23 @@ func (f *Frame) blitASCII(line Line, text string) {
 	}
 }
 
+// FillRect writes one blank cell per grid cell in the rectangle with the given
+// style. Unlike BlitLine it never inherits the destination background: a
+// surface fill must replace whatever is beneath it, otherwise the app's
+// coloured blocks stay visible through the panel.
+func (f *Frame) FillRect(x, y, width, height int, style Token) {
+	if f == nil || width <= 0 || height <= 0 {
+		return
+	}
+	x0, y0 := max(0, x), max(0, y)
+	x1, y1 := min(f.cols, x+width), min(f.rows, y+height)
+	for row := y0; row < y1; row++ {
+		for col := x0; col < x1; col++ {
+			f.cells[row*f.cols+col] = Cell{Text: " ", Width: 1, Style: style}
+		}
+	}
+}
+
 // ClearKeep replaces every cell in the rectangle with a blank that keeps the
 // cell's existing style. A panel surface uses it to hide the glyphs beneath
 // without painting a colour of its own: the panel's background is exactly the

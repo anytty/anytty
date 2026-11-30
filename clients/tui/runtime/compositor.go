@@ -438,6 +438,13 @@ func blitPaint(frame *render.Frame, paint kernel.Paint) {
 		if glyph == "" {
 			glyph = kernel.DefaultFillGlyph
 		}
+		if glyph == " " {
+			// A surface fill replaces the cell background. BlitLine would
+			// inherit the destination bg and let the app's coloured blocks
+			// show through the panel.
+			frame.FillRect(clip.X, clip.Y, clip.Width, clip.Height, style)
+			return
+		}
 		text := strings.Repeat(glyph, clip.Width)
 		for y := clip.Y; y < clip.Y+clip.Height; y++ {
 			frame.BlitLine(render.Line{X: clip.X, Y: y, Text: text, Style: style})
