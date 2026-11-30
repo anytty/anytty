@@ -42,7 +42,17 @@ func (m *model) floatingRuns(f *floating, active bool, width int) []paneRun {
 		lock = " " + glyphLocked + " "
 	}
 	paneTitle := m.paneTitle(f.pane)
-	title := sdk.Truncate(paneTitle, maxInt(0, rightLimit-2-sdk.DisplayWidth(lock)))
+	// The v3 floating title exposes the same owner/follow badge as a pane; the
+	// follower badge is the take-owner action.
+	ownerText, ownerStyle, ownerNode := m.paneOwner(f.pane)
+	if ownerNode != "" {
+		ownerNode = "float:" + f.id + ":take-owner"
+	}
+	ownerRun := ""
+	if ownerText != "" {
+		ownerRun = " " + ownerText + " "
+	}
+	title := sdk.Truncate(paneTitle, maxInt(0, rightLimit-2-sdk.DisplayWidth(lock)-sdk.DisplayWidth(ownerRun)))
 	titleText := ""
 	if title != "" {
 		titleText = " " + title + " "
@@ -55,6 +65,10 @@ func (m *model) floatingRuns(f *floating, active bool, width int) []paneRun {
 	}
 	dragNode := "float:" + f.id + ":title"
 	x := 2 + sdk.DisplayWidth(lock) + sdk.DisplayWidth(titleText)
+	if ownerRun != "" && x+sdk.DisplayWidth(ownerRun) <= rightLimit {
+		runs = append(runs, paneRun{ownerRun, ownerStyle, ownerNode, ownerNode != ""})
+		x += sdk.DisplayWidth(ownerRun)
+	}
 	if x < rightLimit {
 		runs = append(runs, paneRun{strings.Repeat("\u2500", rightLimit-x), frame, dragNode, true})
 		x = rightLimit
@@ -105,7 +119,10 @@ func (m *model) floatingNodes(out *[]*sdk.Builder, sf SolvedFloat) {
 	// outer rect, not the inner content rect, makes the window opaque even if
 	// the content rect and the border disagree by a cell; the border and title
 	// are drawn on top afterwards.
-	addFillBox(out, fr, "keep")
+	// v3 fillRect: the floating window is opaque spaces in the terminal's
+	// default background, not a see-through surface. Keeping the app's
+	// background painted the app's coloured blocks inside the window.
+	addFillBox(out, fr, "default")
 	rx := fr.x
 	for _, run := range m.floatingRuns(f, active, fr.w) {
 		width := sdk.DisplayWidth(run.text)

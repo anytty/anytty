@@ -114,8 +114,8 @@ func TestFloatFillUsesPanelSurface(t *testing.T) {
 	if box == nil {
 		t.Fatalf("no chrome.fill over float frame %+v", sl.Floats[0].FrameRect)
 	}
-	if got := box.GetContent().GetProps()["chrome.fill"]; got != "keep" {
-		t.Fatalf("float fill = %q, want keep", got)
+	if got := box.GetContent().GetProps()["chrome.fill"]; got != "default" {
+		t.Fatalf("float fill = %q, want default", got)
 	}
 }
 

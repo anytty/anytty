@@ -1,6 +1,7 @@
 package main
 
 import (
+	"strings"
 	"testing"
 
 	pb "github.com/anytty/anytty/proto/ui/protobuf"
@@ -14,6 +15,7 @@ func floatWithSource(t *testing.T, cols, rows int32) (*model, *floating) {
 	f.pane.sourceID = "terminal:local:float-fit"
 	m.sources = []*pb.Source{{
 		Id: f.pane.sourceID, Kind: "terminal", Attached: true, Cols: cols, Rows: rows,
+		Endpoint: "local", TerminalId: "t1",
 	}}
 	return m, f
 }
@@ -173,5 +175,28 @@ func TestFloatingActiveFallsBackOnTabSwitch(t *testing.T) {
 	m.syncActiveFloat()
 	if m.activeFloat != first.id {
 		t.Fatalf("active float after returning = %q, want %q", m.activeFloat, first.id)
+	}
+}
+
+// TestFloatingTitleOwnerBadgeTakesOwner pins the v3 floating chrome owner
+// slot: a follower window shows the same follow badge as a pane and clicking
+// it requests the resize owner.
+func TestFloatingTitleOwnerBadgeTakesOwner(t *testing.T) {
+	m, f := floatWithSource(t, 80, 24)
+	m.ownerPaneBySource[f.pane.sourceID] = "other"
+	runs := m.floatingRuns(f, true, 80)
+	found := false
+	for _, run := range runs {
+		if run.node == "float:"+f.id+":take-owner" && strings.Contains(run.text, "follow") {
+			found = true
+			break
+		}
+	}
+	if !found {
+		t.Fatalf("floating title has no clickable follow badge: %+v", runs)
+	}
+	m.handleChromeClick("float:" + f.id + ":take-owner")
+	if f.pane.pending != "owner" {
+		t.Fatalf("take-owner pending = %q, want owner", f.pane.pending)
 	}
 }

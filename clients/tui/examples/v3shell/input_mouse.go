@@ -526,6 +526,8 @@ func (m *model) handleChromeClick(node string) app.Cmd {
 			m.centerFloating(f)
 		case "zoom":
 			m.maximizeFloating(f)
+		case "take-owner":
+			return m.takeOwner(f.pane)
 		}
 	}
 	return nil
