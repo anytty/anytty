@@ -72,7 +72,7 @@ func (m *model) View() *pb.Box {
 	// it is tall.
 	m.bodyNodes(&out, sl)
 	for _, f := range sl.Floats {
-		m.floatingNodes(&out, f)
+		m.floatingNodes(&out, f, sl.Body)
 	}
 	if m.footerVisible {
 		// The active panel's copy search replaces the global footer row, like

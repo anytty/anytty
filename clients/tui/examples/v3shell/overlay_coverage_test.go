@@ -89,7 +89,8 @@ func assertOpaque(t *testing.T, size [2]int, what string, content rect, frame *r
 
 // TestPickerSurfaceIsPainted pins the panel surface: every picker cell —
 // blank, border or text — is written and carries the raised panel background,
-// so no text run punches a black hole in the panel.
+// so neither a text run nor chrome.fill=keep can punch an app-coloured hole in
+// the panel.
 func TestPickerSurfaceIsPainted(t *testing.T) {
 	m := demoModel(120, 32)
 	m.openPicker()
@@ -113,8 +114,8 @@ func TestPickerSurfaceIsPainted(t *testing.T) {
 		if c.Text == "" && !c.Continuation {
 			t.Fatalf("picker cell (%d,%d) is unwritten", p[0], p[1])
 		}
-		if !strings.Contains(string(c.Style), colorBG) {
-			t.Fatalf("picker cell (%d,%d) text=%q style=%q, want the underlying %s pane surface", p[0], p[1], c.Text, c.Style, colorBG)
+		if !strings.Contains(string(c.Style), colorOverlayBG) {
+			t.Fatalf("picker cell (%d,%d) text=%q style=%q, want the %s panel surface", p[0], p[1], c.Text, c.Style, colorOverlayBG)
 		}
 	}
 }

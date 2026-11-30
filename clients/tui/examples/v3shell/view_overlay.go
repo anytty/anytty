@@ -51,25 +51,17 @@ func addFillBox(out *[]*sdk.Builder, r rect, style string) {
 	}))
 }
 
-// surfaceStyle is the solid surface used by modal/float chrome. It is the
-// TUI's base colour, not the terminal default: the terminal default can be
-// transparent or a different colour than the pane, which made the panel read
-// as a black block against the app.
-// surfaceStyle is the panel surface used by overlays and floating windows. It
-// is the footer/status surface from the v3 theme (#17132a), a raised tone
-// close to a dark app background, rather than the terminal default (which the
-// user's terminal renders as pure black and which read as a black block).
-func surfaceStyle() string { return "bg:" + colorStatusBG }
+// surfaceStyle is the solid raised-panel surface used by overlays and floating
+// windows. It is the overlay tone (#261b44), not the terminal default (which
+// can be transparent) and not the footer's very dark #17132a (which still read
+// as a black block against the app). Nothing below a modal or float may show
+// through this surface.
+func surfaceStyle() string { return "bg:" + colorOverlayBG }
 
-// surfaceTint gives a chrome run the panel's surface background. A run whose
-// style only names a foreground would otherwise reset the cell background to
-// the terminal default, painting black blocks on the panel's surface.
-func surfaceTint(style string) string {
-	// The panel surface keeps the app's background (chrome.fill=keep), so the
-	// runs must not paint a surface of their own. A foreground-only run
-	// inherits the kept background in the compositor.
-	return style
-}
+// surfaceTint is identity: overlay/float runs are foreground-only and inherit
+// the solid panel surface from the fill below them in the compositor. A run
+// that carries its own background (selected row, accent pill) keeps it.
+func surfaceTint(style string) string { return style }
 
 // addSurfaceRun is addRun for overlay/float chrome: every run inherits the
 // panel surface background.
@@ -374,10 +366,10 @@ func (m *model) promptSuggestionNodes(out *[]*sdk.Builder, sl SolvedLayout) {
 		return
 	}
 	popup := *sl.Popup
-	// The completion dropdown is one opaque surface: the single fill hides the
-	// form/pane dot field below it with the TUI's base colour, not the
-	// terminal default (which can be transparent or a different colour).
-	addFillBox(out, popup, "keep")
+	// The completion dropdown is one opaque panel: the single fill uses the
+	// same raised surface as every other modal, not the app background (which
+	// would let code-block colours show through the dropdown).
+	addFillBox(out, popup, surfaceStyle())
 	for index, line := range lines {
 		if popup.y+index < 0 || popup.y+index >= m.rows {
 			continue
@@ -417,13 +409,13 @@ func (m *model) overlayNodes(out *[]*sdk.Builder, sl SolvedLayout) {
 	x, y := ov.FrameRect.x, ov.FrameRect.y
 	width, height := ov.FrameRect.w, ov.FrameRect.h
 	innerW := ov.InnerW
-	// Overlays have no background colour: one chrome.fill covers the whole
-	// FRAME rect with the terminal default background (spaces), so neither the
-	// pane dot field nor anything else below shows through, including behind
-	// the border cells. The legacy renderer does the same (overlay_chrome.go
-	// fills the frame rect before drawing its box). The border and title runs
-	// are declared after it and keep their own styles.
-	addFillBox(out, ov.FrameRect, "keep")
+	// An overlay is one opaque panel, including one gutter cell outside the
+	// frame. The surface is the raised overlay tone, not the app background:
+	// chrome.fill=keep preserved the app's code-block colours inside and
+	// around the border, which read as black blocks at the modal's edges. The
+	// border and title runs are declared after the fill and keep their own
+	// foreground styles.
+	addFillBox(out, expandClip(ov.FrameRect, 1, rect{0, 0, m.cols, m.rows}), surfaceStyle())
 	titleText := " " + title + " "
 	top := "\u250c" + strings.Repeat("\u2500", maxInt(0, width-2)) + "\u2510"
 	if width >= 3 && 3+sdk.DisplayWidth(titleText) <= width {
