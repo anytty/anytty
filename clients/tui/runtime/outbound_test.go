@@ -157,3 +157,41 @@ func TestSessionOutputQueueBoundsSlowProgram(t *testing.T) {
 	close(w.release)
 	s.Close()
 }
+
+// TestSetSourcesReportsLostSnapshot pins the retry contract: when the program
+// is not reading, a sources snapshot is reported as lost instead of being
+// silently forgotten, so the host can republish it on a later frame.
+func TestSetSourcesReportsLostSnapshot(t *testing.T) {
+	w := newGatedWriter()
+	s := NewSession(Options{ViewID: "v", Cols: 80, Rows: 24, OutputQueue: 2}, bytes.NewReader(nil), w)
+	defer s.Close()
+	if err := s.SendHello(); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case <-w.started:
+	case <-time.After(time.Second):
+		t.Fatal("queued writer did not start")
+	}
+	for i := 0; i < 100; i++ {
+		_ = s.sendEventLocked(&pb.Event{Event: &pb.Event_Key{Key: &pb.KeyEvent{Id: "ev", Key: "a"}}})
+	}
+	items := []*pb.Source{{Id: "terminal:local:main", Kind: "terminal"}}
+	if err := s.SetSources(items); err != nil {
+		t.Fatal(err)
+	}
+	if !s.SourcesLost() {
+		t.Fatal("sources snapshot enqueued into a full queue was not reported lost")
+	}
+	close(w.release)
+	deadline := time.Now().Add(2 * time.Second)
+	for s.SourcesLost() {
+		if time.Now().After(deadline) {
+			t.Fatal("sources snapshot never became deliverable")
+		}
+		time.Sleep(time.Millisecond)
+		if err := s.SetSources(items); err != nil {
+			t.Fatal(err)
+		}
+	}
+}

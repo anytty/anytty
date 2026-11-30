@@ -197,6 +197,10 @@ type Session struct {
 	boxCount int
 
 	sources []*pb.Source
+	// sourcesLost records that the last sources snapshot could not be enqueued
+	// because the program was not reading. The host keeps the previous
+	// snapshot as "sent" so the next frame republishes it.
+	sourcesLost bool
 
 	coreOverlay *kernel.Frame
 	pointer     pointerCapture
@@ -669,7 +673,17 @@ func (s *Session) SetSources(items []*pb.Source) error {
 	if s.root != nil {
 		s.focus = s.focusLocked(s.root)
 	}
-	return s.sendEventLocked(&pb.Event{Event: &pb.Event_Sources{Sources: &pb.SourcesEvent{Items: out}}})
+	delivered, err := s.trySendEventLocked(&pb.Event{Event: &pb.Event_Sources{Sources: &pb.SourcesEvent{Items: out}}})
+	s.sourcesLost = !delivered
+	return err
+}
+
+// SourcesLost reports whether the last SetSources snapshot was dropped because
+// the outbound queue was full. The host re-publishes while this is true.
+func (s *Session) SourcesLost() bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.sourcesLost
 }
 
 // SendNotice pushes one transient host notice event (PROTOCOL §3). Level is

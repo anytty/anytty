@@ -1884,6 +1884,14 @@ func (h *Host) publishSources() {
 		}
 	}
 	session.SetSources(items)
+	if session.SourcesLost() {
+		// The program did not read the snapshot. Keep it "unsent" so the next
+		// frame recomputes the same difference and publishes it again instead
+		// of leaving the program with stale sizes/owner/badge state forever.
+		h.mu.Lock()
+		h.sourcesSent = false
+		h.mu.Unlock()
+	}
 }
 
 // daemonSources is the daemon inventory projection used by snapshotSources. A
