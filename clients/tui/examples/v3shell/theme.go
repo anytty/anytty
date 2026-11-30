@@ -17,11 +17,17 @@ import "strings"
 //
 // coralline-candy tokens (tui-v3.recommended.yaml) as explicit style strings.
 const (
-	colorFG           = "#f8f4ff"
-	colorPrimary      = "#f0abfc"
-	colorSecondary    = "#3b2f63"
-	colorBG           = "#070611"
-	colorStatusBG     = "#17132a"
+	colorFG        = "#f8f4ff"
+	colorPrimary   = "#f0abfc"
+	colorSecondary = "#3b2f63"
+	colorBG        = "#070611"
+	colorStatusBG  = "#17132a"
+	// colorWindowBG is the interior of a floating window or modal. It is the
+	// terminal-native black, not a theme surface: on a dark terminal the
+	// window then matches the emulator's own background instead of showing a
+	// purple-grey theme block. The border/title foregrounds still come from
+	// the theme; only the panel background is neutral black.
+	colorWindowBG     = "#000000"
 	colorOverlayBG    = "#261b44"
 	colorMuted        = "#9ca3c9"
 	colorSuccess      = "#86efac"

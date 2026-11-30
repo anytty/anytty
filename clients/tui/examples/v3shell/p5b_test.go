@@ -80,9 +80,9 @@ func findFill(root *pb.Box, r rect) *pb.Box {
 }
 
 // TestOverlayFillUsesPanelSurface pins the modal surface: one opaque
-// chrome.fill box exactly over the frame, using the dark neutral window
-// surface (never keep/default, which let app code-block colours show through
-// the modal, and never a saturated purple block).
+// chrome.fill box exactly over the frame, using terminal-native black (never
+// keep/default, which let app code-block colours show through the modal, and
+// never a theme surface).
 func TestOverlayFillUsesPanelSurface(t *testing.T) {
 	m := demoModel(120, 32)
 	m.openPicker()
@@ -96,11 +96,11 @@ func TestOverlayFillUsesPanelSurface(t *testing.T) {
 		t.Fatalf("no chrome.fill over overlay panel %+v", want)
 	}
 	props := box.GetContent().GetProps()
-	if !strings.Contains(props["chrome.fill"], colorStatusBG) || props["chrome.fill.glyph"] != "space" {
-		t.Fatalf("overlay fill props = %v, want %s/space", props, colorStatusBG)
+	if !strings.Contains(props["chrome.fill"], colorWindowBG) || props["chrome.fill.glyph"] != "space" {
+		t.Fatalf("overlay fill props = %v, want %s/space", props, colorWindowBG)
 	}
-	if strings.Contains(props["chrome.fill"], colorOverlayBG) {
-		t.Fatalf("overlay fill still uses the saturated overlay tone %q", props["chrome.fill"])
+	if strings.Contains(props["chrome.fill"], colorOverlayBG) || strings.Contains(props["chrome.fill"], colorStatusBG) {
+		t.Fatalf("overlay fill still uses a theme surface %q", props["chrome.fill"])
 	}
 	if strings.TrimSpace(box.GetContent().GetText()) != "" {
 		t.Fatalf("overlay fill carries text %q, want none", box.GetContent().GetText())
@@ -119,8 +119,8 @@ func TestFloatFillUsesPanelSurface(t *testing.T) {
 	if box == nil {
 		t.Fatalf("no chrome.fill over float frame %+v", sl.Floats[0].FrameRect)
 	}
-	if got := box.GetContent().GetProps()["chrome.fill"]; !strings.Contains(got, colorStatusBG) {
-		t.Fatalf("float fill = %q, want the %s panel surface", got, colorStatusBG)
+	if got := box.GetContent().GetProps()["chrome.fill"]; !strings.Contains(got, colorWindowBG) {
+		t.Fatalf("float fill = %q, want the %s window surface", got, colorWindowBG)
 	}
 }
 

@@ -51,13 +51,14 @@ func addFillBox(out *[]*sdk.Builder, r rect, style string) {
 	}))
 }
 
-// floatSurfaceStyle is the solid surface of a floating window. It is the
-// footer/chrome tone (#17132a), the same one the user preferred before the
-// overlay tone was tried: a subtle raised dark, not the terminal default.
-func floatSurfaceStyle() string { return "bg:" + colorStatusBG }
+// floatSurfaceStyle is the solid surface of a floating window. It is solid
+// terminal-native black, not a theme tint and not the terminal default: the
+// default would let a transparent/blurred terminal background show through,
+// while the theme's #17132a read as a purple-grey block inside the app.
+func floatSurfaceStyle() string { return "bg:" + colorWindowBG }
 
 // overlaySurfaceStyle is the panel of a modal (picker, prompt, suggestions).
-// It uses the same dark neutral surface as a float: an opaque, low-saturation
+// It uses the same neutral black as a float: an opaque, low-saturation
 // window, never a large saturated fill. A picker over a float reads as its own
 // layer through its border, title and chrome, not through a brighter block.
 func overlaySurfaceStyle() string { return floatSurfaceStyle() }

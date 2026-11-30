@@ -159,11 +159,11 @@ func TestPickerOverFloatUsesDarkSurfaceAndBorder(t *testing.T) {
 		t.Fatalf("no chrome.fill over picker frame %+v", picker)
 	}
 	fillStyle := fill.GetContent().GetProps()["chrome.fill"]
-	if !strings.Contains(fillStyle, colorStatusBG) {
-		t.Fatalf("picker fill = %q, want the dark window surface %s", fillStyle, colorStatusBG)
+	if !strings.Contains(fillStyle, colorWindowBG) {
+		t.Fatalf("picker fill = %q, want the terminal-native black window surface %s", fillStyle, colorWindowBG)
 	}
-	if strings.Contains(fillStyle, colorOverlayBG) {
-		t.Fatalf("picker fill still uses the saturated overlay tone %q", fillStyle)
+	if strings.Contains(fillStyle, colorOverlayBG) || strings.Contains(fillStyle, colorStatusBG) {
+		t.Fatalf("picker fill still uses a theme surface %q", fillStyle)
 	}
 	// No fill may be declared one cell outside the frame: that gutter was the
 	// coloured ring the user saw as overflow around the modal.
@@ -176,8 +176,8 @@ func TestPickerOverFloatUsesDarkSurfaceAndBorder(t *testing.T) {
 	assertPanelSurface(t, "picker", m, picker, composed)
 	// The picker border sits exactly on its frame edge.
 	border := composed.CellAt(picker.x, picker.y)
-	if border.Text != "┌" || !strings.Contains(string(border.Style), colorStatusBG) {
-		t.Fatalf("picker top-left = %q style=%q, want a border on the dark panel", border.Text, border.Style)
+	if border.Text != "┌" || !strings.Contains(string(border.Style), colorWindowBG) {
+		t.Fatalf("picker top-left = %q style=%q, want a border on the black panel", border.Text, border.Style)
 	}
 	// The float border behind the picker still reads as another layer.
 	floatBorder := composed.CellAt(floatRect.x, floatRect.y+2)
@@ -225,8 +225,8 @@ func TestFloatFillClipsWideAppGlyphAtFrameEdge(t *testing.T) {
 	if inside.Text != "│" || inside.Continuation {
 		t.Fatalf("float edge cell (%d,%d) = %+v, want the left border on the panel surface", panel.x, row, inside)
 	}
-	if !strings.Contains(string(inside.Style), colorStatusBG) {
-		t.Fatalf("float edge cell (%d,%d) style=%q, want %s", panel.x, row, inside.Style, colorStatusBG)
+	if !strings.Contains(string(inside.Style), colorWindowBG) {
+		t.Fatalf("float edge cell (%d,%d) style=%q, want %s", panel.x, row, inside.Style, colorWindowBG)
 	}
 	// Clipping the glyph must not punch a terminal-default hole in the app
 	// cell just outside the window.

@@ -41,10 +41,12 @@ func assertPanelSurface(t *testing.T, what string, m *model, panel rect, compose
 			if c.Text == "X" || c.Text == "Y" {
 				t.Fatalf("%s panel cell (%d,%d) shows the app glyph %q", what, x, y, c.Text)
 			}
-			// The cell must be painted (fill, border or a chrome run) and must
-			// not keep the app's pure black or the base body colour. Accent
-			// pills and selected rows are allowed their own surface.
-			if style == "" || strings.Contains(style, "#000000") || strings.Contains(style, colorBG) {
+			// The window surface is black, the same colour as the app's code
+			// blocks, so colour alone cannot distinguish them. The app-glyph
+			// check above does that; here we only require a painted cell and
+			// reject the body base colour showing through. Accent pills and
+			// selected rows keep their own surfaces.
+			if style == "" || strings.Contains(style, colorBG) {
 				t.Fatalf("%s panel cell (%d,%d) text=%q style=%q, want an opaque panel cell", what, x, y, c.Text, style)
 			}
 		}
