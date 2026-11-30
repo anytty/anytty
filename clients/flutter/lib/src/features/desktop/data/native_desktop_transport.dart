@@ -97,6 +97,7 @@ final class NativeDesktopTransport implements DesktopTransport {
         ),
         clearError: true,
       );
+      await _sendControlMode(_state.value.controlMode);
     } catch (error) {
       if (started) {
         await _platform.close();
@@ -150,6 +151,25 @@ final class NativeDesktopTransport implements DesktopTransport {
   Future<void> setControlMode(DesktopControlMode mode) async {
     if (_disposed) return;
     _state.value = _state.value.copyWith(controlMode: mode);
+    if (_state.value.isConnected) {
+      await _sendControlMode(mode);
+    }
+  }
+
+  Future<void> _sendControlMode(DesktopControlMode mode) async {
+    final payload = Uint8List.fromList(
+      utf8.encode(
+        jsonEncode({
+          'type': 'control',
+          'mode': mode == DesktopControlMode.viewOnly ? 'viewOnly' : 'control',
+        }),
+      ),
+    );
+    try {
+      await _platform.sendInput(payload);
+    } catch (_) {
+      // The data channel may not be open yet; the host defaults to control.
+    }
   }
 
   Future<Map<String, Object?>> _postJson(

@@ -306,3 +306,22 @@ func TestHostScreenSourceProducesVideo(t *testing.T) {
 		t.Fatal("timed out waiting for screen-capture H.264")
 	}
 }
+
+func TestHostControlModeEnablesAndDisablesInput(t *testing.T) {
+	server := newHostServer("secret", 320, 180, 30)
+	if !server.control.Load() {
+		t.Fatal("new host should default to control mode")
+	}
+	server.handleDesktopInput([]byte(`{"type":"control","mode":"viewOnly"}`))
+	if server.control.Load() {
+		t.Fatal("view-only control message did not disable input")
+	}
+	server.handleDesktopInput([]byte(`{"type":"pointer","x":0.5,"y":0.5,"down":true}`))
+	if server.control.Load() {
+		t.Fatal("pointer input changed the view-only state")
+	}
+	server.handleDesktopInput([]byte(`{"type":"control","mode":"control"}`))
+	if !server.control.Load() {
+		t.Fatal("control message did not re-enable input")
+	}
+}

@@ -89,9 +89,27 @@ void main() {
     await transport.sendInput(
       const DesktopPointerEvent(position: Offset(0.5, 0.5), down: true),
     );
-    expect(platform.messages, hasLength(1));
-    final input = jsonDecode(utf8.decode(platform.messages.single));
-    expect((input as Map<String, Object?>)['type'], 'pointer');
+    final pointerMessage = platform.messages.lastWhere(
+      (message) =>
+          (jsonDecode(utf8.decode(message)) as Map<String, Object?>)['type'] ==
+          'pointer',
+    );
+    expect(
+      (jsonDecode(utf8.decode(pointerMessage)) as Map<String, Object?>)['type'],
+      'pointer',
+    );
+
+    await transport.setControlMode(DesktopControlMode.viewOnly);
+    expect(transport.state.value.controlMode, DesktopControlMode.viewOnly);
+    final controlMessage = platform.messages.lastWhere(
+      (message) =>
+          (jsonDecode(utf8.decode(message)) as Map<String, Object?>)['type'] ==
+          'control',
+    );
+    expect(
+      (jsonDecode(utf8.decode(controlMessage)) as Map<String, Object?>)['mode'],
+      'viewOnly',
+    );
 
     await transport.disconnect();
     expect(platform.closed, isTrue);

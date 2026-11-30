@@ -26,6 +26,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"syscall"
 	"time"
 
@@ -47,6 +48,7 @@ type hostServer struct {
 	source       string
 	inject       bool
 	screenHelper string
+	control      atomic.Bool
 	mu           sync.Mutex
 	sessions     map[string]*hostSession
 }
@@ -157,7 +159,7 @@ func newHostServer(token string, width, height, fps int) *hostServer {
 }
 
 func newHostServerWithOptions(token string, width, height, fps int, source string, inject bool, screenHelper string) *hostServer {
-	return &hostServer{
+	server := &hostServer{
 		token:        token,
 		width:        width,
 		height:       height,
@@ -167,6 +169,8 @@ func newHostServerWithOptions(token string, width, height, fps int, source strin
 		screenHelper: screenHelper,
 		sessions:     make(map[string]*hostSession),
 	}
+	server.control.Store(true)
+	return server
 }
 
 func (s *hostServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -204,15 +208,9 @@ func (s *hostServer) handleOffer(w http.ResponseWriter, r *http.Request) {
 	// previous session so stale clients cannot keep the screen-capture device
 	// (and its ffmpeg child) alive.
 	s.closeAll()
+	s.control.Store(true)
 	session, err := desktop.NewSession(desktop.SessionOptions{
-		OnInput: func(message []byte) {
-			log.Printf("desktop input: %s", message)
-			if s.inject {
-				if err := applyInput(message); err != nil {
-					log.Printf("desktop input injection failed: %v", err)
-				}
-			}
-		},
+		OnInput: s.handleDesktopInput,
 	})
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
@@ -241,6 +239,38 @@ func (s *hostServer) handleOffer(w http.ResponseWriter, r *http.Request) {
 		Width:     width,
 		Height:    height,
 	})
+}
+
+type desktopControlMessage struct {
+	Type string `json:"type"`
+	Mode string `json:"mode"`
+}
+
+// handleDesktopInput enforces control/view-only on the host. The Flutter
+// control toggle is only a UI hint; the endpoint must drop input itself.
+func (s *hostServer) handleDesktopInput(message []byte) {
+	var control desktopControlMessage
+	if err := json.Unmarshal(message, &control); err == nil && control.Type == "control" {
+		enabled := control.Mode != "viewOnly"
+		s.control.Store(enabled)
+		mode := "control"
+		if !enabled {
+			mode = "viewOnly"
+		}
+		log.Printf("desktop control mode: %s", mode)
+		return
+	}
+	if !s.control.Load() {
+		log.Printf("desktop input ignored (view-only): %s", message)
+		return
+	}
+	log.Printf("desktop input: %s", message)
+	if !s.inject {
+		return
+	}
+	if err := applyInput(message); err != nil {
+		log.Printf("desktop input injection failed: %v", err)
+	}
 }
 
 func (s *hostServer) handleAnswer(w http.ResponseWriter, r *http.Request) {
