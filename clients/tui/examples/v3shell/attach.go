@@ -53,8 +53,8 @@ func (m *model) resolveAttachTarget() app.Cmd {
 }
 
 func (m *model) attachTarget() *pane {
-	if m.mode == modeFloating && m.activeFloat != "" {
-		if f := m.floatingByID(m.activeFloat); f != nil && !f.collapsed {
+	if m.mode == modeFloating {
+		if f := m.activeFloating(); f != nil && !f.collapsed {
 			return f.pane
 		}
 	}

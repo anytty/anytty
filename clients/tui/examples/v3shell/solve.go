@@ -101,7 +101,7 @@ func Solve(m *model) SolvedLayout {
 	sl.Dividers = st.dividers
 	sl.order = st.order
 
-	for _, f := range m.floatings {
+	for _, f := range m.tabFloatings() {
 		// A collapsed floating window occupies only its title row: the renderer
 		// draws the title and returns, so the frame (and therefore the surface
 		// fill and the hit rect) must be one row, not the remembered height.

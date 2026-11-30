@@ -118,6 +118,8 @@ func (m *model) handleLiveKey(key string) app.Cmd {
 				index := n - 1
 				if index >= 0 && index < len(m.ws().tabs) {
 					m.ws().active = index
+					m.syncActiveFloat()
+					m.syncActiveFloat()
 					m.mode = modeLive
 				}
 			}
@@ -396,11 +398,13 @@ func (m *model) handleTabKey(key string) app.Cmd {
 	case "n", "l", "]":
 		if len(ws.tabs) > 0 {
 			ws.active = (ws.active + 1) % len(ws.tabs)
+			m.syncActiveFloat()
 			m.markWorkbenchDirty()
 		}
 	case "p", "h", "[":
 		if len(ws.tabs) > 0 {
 			ws.active = (ws.active - 1 + len(ws.tabs)) % len(ws.tabs)
+			m.syncActiveFloat()
 			m.markWorkbenchDirty()
 		}
 	case "x":
@@ -417,6 +421,7 @@ func (m *model) handleTabKey(key string) app.Cmd {
 			index := n - 1
 			if index < len(ws.tabs) {
 				ws.active = index
+				m.syncActiveFloat()
 				m.mode = modeLive
 				m.markWorkbenchDirty()
 			}
@@ -433,9 +438,11 @@ func (m *model) handleWorkspaceKey(key string) app.Cmd {
 		m.createWorkspace()
 	case "n", "l", "]":
 		m.space = (m.space + 1) % len(m.spaces)
+		m.syncActiveFloat()
 		m.markWorkbenchDirty()
 	case "p", "h", "[":
 		m.space = (m.space - 1 + len(m.spaces)) % len(m.spaces)
+		m.syncActiveFloat()
 		m.markWorkbenchDirty()
 	case "x":
 		return m.deleteWorkspace(m.space)
@@ -512,7 +519,7 @@ func (m *model) handleFloatingKey(key string) app.Cmd {
 	case "n":
 		return m.newFloating()
 	case "o":
-		m.notice(fmt.Sprintf("floating: %d window(s)", len(m.floatings)))
+		m.notice(fmt.Sprintf("floating: %d window(s)", len(m.tabFloatings())))
 	case "x":
 		if f != nil {
 			m.closeFloating(f)
@@ -526,15 +533,17 @@ func (m *model) handleFloatingKey(key string) app.Cmd {
 			m.centerFloating(f)
 		}
 	case "v":
+		items := m.tabFloatings()
 		allCollapsed := true
-		for _, item := range m.floatings {
+		for _, item := range items {
 			if !item.collapsed {
 				allCollapsed = false
 			}
 		}
-		for _, item := range m.floatings {
+		for _, item := range items {
 			item.collapsed = !allCollapsed
 		}
+		m.markWorkbenchDirty()
 	case "=":
 		// v3 floating.fit: size to the terminal content, not maximize.
 		if f != nil && !m.fitFloating(f) {
@@ -598,8 +607,9 @@ func (m *model) handleFloatingKey(key string) app.Cmd {
 	default:
 		if n, err := strconv.Atoi(key); err == nil && n >= 1 && n <= 9 {
 			index := n - 1
-			if index >= 0 && index < len(m.floatings) {
-				target := m.floatings[index]
+			items := m.tabFloatings()
+			if index >= 0 && index < len(items) {
+				target := items[index]
 				target.collapsed = false
 				m.raiseFloating(target)
 			}

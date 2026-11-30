@@ -8,7 +8,10 @@ import (
 
 // floating is one floating window over the tab body.
 type floating struct {
-	id         string
+	id string
+	// tabID scopes the window to one tab (v3 tab.Floatings); floats are not
+	// shared across tabs.
+	tabID      string
 	title      string
 	x, y, w, h int
 	collapsed  bool
@@ -20,33 +23,90 @@ type floating struct {
 }
 
 func (m *model) openFloatMenu() {
-	for i := len(m.floatings) - 1; i >= 0; i-- {
-		if !m.floatings[i].collapsed {
-			m.activeFloat = m.floatings[i].id
+	items := m.tabFloatings()
+	for i := len(items) - 1; i >= 0; i-- {
+		if !items[i].collapsed {
+			m.activeFloat = items[i].id
 			return
 		}
 	}
-	if len(m.floatings) > 0 {
-		m.activeFloat = m.floatings[len(m.floatings)-1].id
+	if len(items) > 0 {
+		m.activeFloat = items[len(items)-1].id
 	}
+}
+
+// dropFloatingForTab removes every window scoped to a tab that is going away.
+func (m *model) dropFloatingForTab(tabID string) {
+	if tabID == "" {
+		return
+	}
+	kept := m.floatings[:0]
+	for _, f := range m.floatings {
+		if f.tabID == tabID {
+			m.dropPaneState(f.pane)
+			continue
+		}
+		kept = append(kept, f)
+	}
+	m.floatings = kept
+	m.syncActiveFloat()
 }
 
 // topExpandedFloatID is the v3 topExpandedFloatingID: the topmost window that
 // is still visible, used as the next input target after a collapse/close.
 func (m *model) topExpandedFloatID() string {
+	tab := m.activeTab()
 	for i := len(m.floatings) - 1; i >= 0; i-- {
-		if !m.floatings[i].collapsed {
-			return m.floatings[i].id
+		f := m.floatings[i]
+		if tab != nil && f.tabID != tab.id {
+			continue
+		}
+		if !f.collapsed {
+			return f.id
 		}
 	}
 	return ""
 }
 
-func (m *model) activeFloating() *floating {
+// tabFloatings returns the windows of the active tab, topmost last.
+func (m *model) tabFloatings() []*floating {
+	tab := m.activeTab()
+	if tab == nil {
+		return nil
+	}
+	out := make([]*floating, 0, len(m.floatings))
 	for _, f := range m.floatings {
-		if f.id == m.activeFloat {
-			return f
+		if f.tabID == tab.id {
+			out = append(out, f)
 		}
+	}
+	return out
+}
+
+// syncActiveFloat keeps activeFloat inside the current tab: a window from a
+// tab that is no longer active must not keep receiving menu input.
+func (m *model) syncActiveFloat() {
+	tab := m.activeTab()
+	if tab == nil {
+		m.activeFloat = ""
+		return
+	}
+	if f := m.floatingByID(m.activeFloat); f != nil && f.tabID == tab.id {
+		return
+	}
+	m.activeFloat = m.topExpandedFloatID()
+}
+
+func (m *model) activeFloating() *floating {
+	tab := m.activeTab()
+	for _, f := range m.floatings {
+		if f.id != m.activeFloat {
+			continue
+		}
+		if tab != nil && f.tabID != tab.id {
+			return nil
+		}
+		return f
 	}
 	return nil
 }
@@ -87,6 +147,7 @@ func (m *model) toggleFloatingCollapse(f *floating) {
 	} else {
 		m.raiseFloating(f)
 	}
+	m.markWorkbenchDirty()
 }
 
 func (m *model) centerFloating(f *floating) {
@@ -114,29 +175,48 @@ func (m *model) resizeFloating(f *floating, dw, dh int) {
 	m.raiseFloating(f)
 }
 
-func (m *model) newFloating() app.Cmd {
-	m.floatSeq++
-	width := clampInt(m.cols*4/5,
+// defaultFloatingSize is the v3 defaultFloatingWidth/Height: 4/5 x 3/4 of the
+// viewport, clamped to the legacy min/max window size.
+func (m *model) defaultFloatingSize() (width, height int) {
+	width = clampInt(m.cols*4/5,
 		minInt(64, maxInt(16, m.cols-8)),
 		minInt(112, maxInt(16, m.cols-4)))
-	height := clampInt(m.rows*3/4,
+	height = clampInt(m.rows*3/4,
 		minInt(18, maxInt(4, m.rows-4)),
 		minInt(32, maxInt(4, m.rows-2)))
 	width = minInt(width, maxInt(8, m.cols-2))
 	height = minInt(height, maxInt(3, m.rows-2))
+	return width, height
+}
+
+// placeFloating centers a window and applies the per-tab cascade (4 cells
+// right, 1 down per expanded sibling).
+func (m *model) placeFloating(width, height int, tabID string) (x, y int) {
 	cascade := 0
 	for _, f := range m.floatings {
-		if !f.collapsed {
+		if f.tabID == tabID && !f.collapsed {
 			cascade++
 		}
 	}
-	x := clampInt(maxInt(0, (m.cols-width)/2)+cascade*4, 0, maxInt(0, m.cols-width))
-	y := clampInt(maxInt(1, (m.rows-height)/2)+cascade, 1, maxInt(1, m.rows-1-height))
+	x = clampInt(maxInt(0, (m.cols-width)/2)+cascade*4, 0, maxInt(0, m.cols-width))
+	y = clampInt(maxInt(1, (m.rows-height)/2)+cascade, 1, maxInt(1, m.rows-1-height))
+	return x, y
+}
+
+func (m *model) newFloating() app.Cmd {
+	m.floatSeq++
+	tabID := ""
+	if t := m.activeTab(); t != nil {
+		tabID = t.id
+	}
+	width, height := m.defaultFloatingSize()
+	x, y := m.placeFloating(width, height, tabID)
 	p := m.newPane(fmt.Sprintf("floating-%d", m.floatSeq),
 		[]string{"", "  floating pane", "  Ctrl-O z 折叠 · 拖动标题移动"})
-	f := &floating{id: fmt.Sprintf("float-%d", m.floatSeq), title: p.title, x: x, y: y, w: width, h: height, pane: p}
+	f := &floating{id: fmt.Sprintf("float-%d", m.floatSeq), tabID: tabID, title: p.title, x: x, y: y, w: width, h: height, pane: p}
 	m.floatings = append(m.floatings, f)
 	m.activeFloat = f.id
+	m.markWorkbenchDirty()
 	if !m.demo {
 		m.openPicker()
 	}
@@ -150,8 +230,9 @@ func (m *model) closeFloating(f *floating) {
 			break
 		}
 	}
-	m.activeFloat = m.topExpandedFloatID()
-	if len(m.floatings) == 0 {
+	m.syncActiveFloat()
+	m.markWorkbenchDirty()
+	if len(m.tabFloatings()) == 0 {
 		m.mode = modeLive
 	}
 }
@@ -180,6 +261,7 @@ func (m *model) toggleAutoFit(f *floating) {
 	if f.autoFit {
 		f.autoFit = false
 		m.notice("auto-fit off")
+		m.markWorkbenchDirty()
 		return
 	}
 	if !m.fitFloating(f) {
@@ -188,6 +270,7 @@ func (m *model) toggleAutoFit(f *floating) {
 	}
 	f.autoFit = true
 	m.notice("auto-fit on")
+	m.markWorkbenchDirty()
 }
 
 // refreshAutoFitFloatings re-fits windows whose source screen changed size.

@@ -86,3 +86,92 @@ func TestFloatingCollapseKeepsMenuTargetWithoutLiveFocus(t *testing.T) {
 		t.Fatal("second toggle must expand")
 	}
 }
+
+// TestFloatingPerTab pins v3 tab.Floatings: a window belongs to the tab that
+// created it and disappears when another tab is active.
+func TestFloatingPerTab(t *testing.T) {
+	m := demoModel(120, 32)
+	runCmd(t, m, m.newFloating())
+	first := m.floatings[0]
+	if first.tabID != m.ws().tabs[0].id {
+		t.Fatalf("float tabID = %q, want %q", first.tabID, m.ws().tabs[0].id)
+	}
+	if len(Solve(m).Floats) != 1 {
+		t.Fatal("first tab must show its floating")
+	}
+	m.newTab()
+	if len(Solve(m).Floats) != 0 {
+		t.Fatal("second tab must not show the first tab's floating")
+	}
+	runCmd(t, m, m.newFloating())
+	if len(Solve(m).Floats) != 1 || len(m.floatings) != 2 {
+		t.Fatal("second tab must show only its own floating")
+	}
+	m.ws().active = 0
+	m.syncActiveFloat()
+	if got := len(Solve(m).Floats); got != 1 {
+		t.Fatalf("first tab floats = %d, want 1", got)
+	}
+	if m.activeFloat != first.id {
+		t.Fatalf("active float after tab switch = %q, want %q", m.activeFloat, first.id)
+	}
+}
+
+// TestWorkbenchRestoresFloatsPerTab pins persistence: only intent is stored
+// (source/title/collapse/auto-fit), and the restore recomputes geometry for the
+// current viewport.
+func TestWorkbenchRestoresFloatsPerTab(t *testing.T) {
+	m := demoModel(120, 32)
+	runCmd(t, m, m.newFloating())
+	f1 := m.floatings[0]
+	f1.title = "one"
+	f1.pane.sourceID = "terminal:local:one"
+	f1.collapsed = true
+	f1.autoFit = true
+	m.newTab()
+	runCmd(t, m, m.newFloating())
+	f2 := m.floatings[1]
+	f2.title = "two"
+	f2.pane.sourceID = "terminal:local:two"
+
+	doc := m.workbenchDoc()
+	fresh := demoModel(120, 32)
+	if !fresh.applyWorkbenchDoc(doc) {
+		t.Fatal("applyWorkbenchDoc rejected the document")
+	}
+	if len(fresh.floatings) != 2 {
+		t.Fatalf("restored floats = %d, want 2", len(fresh.floatings))
+	}
+	byTitle := map[string]*floating{}
+	for _, f := range fresh.floatings {
+		byTitle[f.title] = f
+		if f.tabID == "" {
+			t.Fatalf("restored float %q lost its tab scope", f.title)
+		}
+		if f.x < 0 || f.y < 1 || f.x+f.w > fresh.cols || f.y+f.h > fresh.rows-1 {
+			t.Fatalf("restored float %q geometry %d,%d %dx%d outside bounds", f.title, f.x, f.y, f.w, f.h)
+		}
+	}
+	if got := byTitle["one"]; got == nil || !got.collapsed || !got.autoFit || got.pane.sourceID != "terminal:local:one" {
+		t.Fatalf("float one not restored: %+v", got)
+	}
+	if got := byTitle["two"]; got == nil || got.pane.sourceID != "terminal:local:two" {
+		t.Fatalf("float two not restored: %+v", got)
+	}
+}
+
+// TestFloatingActiveFallsBackOnTabSwitch pins the active target scope.
+func TestFloatingActiveFallsBackOnTabSwitch(t *testing.T) {
+	m := demoModel(120, 32)
+	runCmd(t, m, m.newFloating())
+	first := m.floatings[0]
+	m.newTab()
+	if m.activeFloat != "" {
+		t.Fatalf("active float after switching to an empty tab = %q, want empty", m.activeFloat)
+	}
+	m.ws().active = 0
+	m.syncActiveFloat()
+	if m.activeFloat != first.id {
+		t.Fatalf("active float after returning = %q, want %q", m.activeFloat, first.id)
+	}
+}

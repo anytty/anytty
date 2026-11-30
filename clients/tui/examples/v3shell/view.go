@@ -47,6 +47,7 @@ func (m *model) View() *pb.Box {
 	// in Solve; rendering then reads the solved geometry only.
 	m.activeTab()
 	m.focusPane()
+	m.syncActiveFloat()
 	if m.overlay == overlayPicker {
 		if tabs := m.pickerTabs(); len(tabs) > 0 {
 			m.pickerTab = clampInt(m.pickerTab, 0, len(tabs)-1)

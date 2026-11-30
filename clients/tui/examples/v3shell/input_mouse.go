@@ -244,6 +244,7 @@ func (m *model) handlePress(node string, x, y int) app.Cmd {
 		index := atoiNode(node, "hdr:tab:")
 		if index >= 0 && index < len(m.ws().tabs) {
 			m.ws().active = index
+			m.syncActiveFloat()
 			m.mode = modeLive
 		}
 	case node == "hdr:create":

@@ -15,6 +15,7 @@ func (m *model) focusPaneObject(p *pane) {
 		return
 	}
 	m.ws().active = index
+	m.activeFloat = ""
 	for i, candidate := range t.panes {
 		if candidate == p {
 			t.focus = i
@@ -489,6 +490,7 @@ func (m *model) newTab() {
 	p := m.newPane("empty", nil)
 	ws.tabs = append(ws.tabs, makeTab(fmt.Sprintf("tab-%d", m.tabSeq), fmt.Sprintf("tab-%d", m.tabSeq), []*pane{p}, "row"))
 	ws.active = len(ws.tabs) - 1
+	m.syncActiveFloat()
 	m.mode = modeLive
 	m.markWorkbenchDirty()
 	if !m.demo {
@@ -503,6 +505,7 @@ func (m *model) dropTab(index int) app.Cmd {
 	if index < 0 || index >= len(ws.tabs) || len(ws.tabs) == 1 {
 		return nil
 	}
+	tabID := ws.tabs[index].id
 	var cmds []app.Cmd
 	for _, p := range ws.tabs[index].panes {
 		cmds = append(cmds, m.dropPane(p))
@@ -511,6 +514,7 @@ func (m *model) dropTab(index int) app.Cmd {
 	if ws.active >= len(ws.tabs) {
 		ws.active = len(ws.tabs) - 1
 	}
+	m.dropFloatingForTab(tabID)
 	m.clampActiveFloat()
 	m.markWorkbenchDirty()
 	return chain(cmds...)
@@ -545,7 +549,9 @@ func (m *model) deleteWorkspace(index int) app.Cmd {
 		return nil
 	}
 	var cmds []app.Cmd
+	var tabIDs []string
 	for _, t := range m.spaces[index].tabs {
+		tabIDs = append(tabIDs, t.id)
 		for _, p := range t.panes {
 			cmds = append(cmds, m.dropPane(p))
 		}
@@ -554,6 +560,9 @@ func (m *model) deleteWorkspace(index int) app.Cmd {
 	if m.space >= len(m.spaces) {
 		m.space = len(m.spaces) - 1
 	}
+	for _, id := range tabIDs {
+		m.dropFloatingForTab(id)
+	}
 	m.clampActiveFloat()
 	m.markWorkbenchDirty()
 	return chain(cmds...)
@@ -561,20 +570,11 @@ func (m *model) deleteWorkspace(index int) app.Cmd {
 
 // clampActiveFloat clears activeFloat when the window it names no longer
 // exists, so a closed tab/workspace never leaves a dangling activation target.
-func (m *model) clampActiveFloat() {
-	if m.activeFloat == "" {
-		return
-	}
-	if m.floatingByID(m.activeFloat) == nil {
-		m.activeFloat = ""
-	}
-}
+func (m *model) clampActiveFloat() { m.syncActiveFloat() }
 
 func (m *model) focusContentPane() *pane {
-	if m.activeFloat != "" {
-		if f := m.floatingByID(m.activeFloat); f != nil && !f.collapsed {
-			return f.pane
-		}
+	if f := m.activeFloating(); f != nil && !f.collapsed {
+		return f.pane
 	}
 	return m.focusPane()
 }

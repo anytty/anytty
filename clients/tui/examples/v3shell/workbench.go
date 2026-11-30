@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"strconv"
 	"strings"
 	"time"
 
@@ -180,12 +181,27 @@ type workbenchWorkspace struct {
 }
 
 type workbenchTab struct {
-	ID       string          `json:"id"`
-	Title    string          `json:"title"`
-	Focus    int             `json:"focus"`
-	SplitSeq int             `json:"split_seq"`
-	Root     *workbenchNode  `json:"root,omitempty"`
-	Panes    []workbenchPane `json:"panes"`
+	ID        string              `json:"id"`
+	Title     string              `json:"title"`
+	Focus     int                 `json:"focus"`
+	SplitSeq  int                 `json:"split_seq"`
+	Root      *workbenchNode      `json:"root,omitempty"`
+	Panes     []workbenchPane     `json:"panes"`
+	Floatings []workbenchFloating `json:"floatings,omitempty"`
+}
+
+// workbenchFloating is the persisted form of one floating window. Like v3,
+// only the intent is stored (title/source/collapse/auto-fit); x/y/w/h are NOT
+// persisted, because the restore recomputes the display geometry for the
+// current viewport and cascade.
+type workbenchFloating struct {
+	ID        string `json:"id"`
+	PaneID    string `json:"pane_id,omitempty"`
+	Title     string `json:"title,omitempty"`
+	SourceID  string `json:"source_id,omitempty"`
+	Locked    bool   `json:"locked,omitempty"`
+	Collapsed bool   `json:"collapsed,omitempty"`
+	AutoFit   bool   `json:"auto_fit,omitempty"`
 }
 
 type workbenchPane struct {
@@ -240,6 +256,20 @@ func (m *model) workbenchDoc() workbenchDoc {
 				tabEntry.Panes = append(tabEntry.Panes, workbenchPane{
 					ID: p.id, Title: p.title, SourceID: p.sourceID, DetachedSourceID: p.detachedSourceID,
 					Layout: workbenchLayoutOf(p.layout),
+				})
+			}
+			for _, f := range m.floatings {
+				if f.tabID != t.id || f.pane == nil {
+					continue
+				}
+				title := f.title
+				if title == "" {
+					title = f.pane.title
+				}
+				tabEntry.Floatings = append(tabEntry.Floatings, workbenchFloating{
+					ID: f.id, PaneID: f.pane.id, Title: title,
+					SourceID: f.pane.sourceID, Locked: f.pane.locked,
+					Collapsed: f.collapsed, AutoFit: f.autoFit,
 				})
 			}
 			entry.Tabs = append(entry.Tabs, tabEntry)
@@ -344,7 +374,68 @@ func (m *model) applyWorkbenchDoc(doc workbenchDoc) bool {
 	m.zoomPane = ""
 	m.tabSeq = maxInt(m.tabSeq, maxTabSeq(spaces))
 	m.paneSeq = maxInt(m.paneSeq, maxPaneSeq(spaces))
+	m.restoreFloats(doc)
 	return true
+}
+
+// restoreFloats rebuilds the per-tab floating windows from the document. The
+// stored geometry is deliberately not trusted: v3 recomputes the rect for the
+// current viewport, the content size and the per-tab cascade.
+func (m *model) restoreFloats(doc workbenchDoc) {
+	floatsByTab := map[string][]workbenchFloating{}
+	for _, ws := range doc.Workspaces {
+		for _, t := range ws.Tabs {
+			if len(t.Floatings) > 0 {
+				floatsByTab[t.ID] = t.Floatings
+			}
+		}
+	}
+	m.floatings = nil
+	m.activeFloat = ""
+	for _, ws := range m.spaces {
+		for _, t := range ws.tabs {
+			for _, wf := range floatsByTab[t.id] {
+				m.restoreFloating(t.id, wf)
+			}
+		}
+	}
+	m.syncActiveFloat()
+}
+
+func (m *model) restoreFloating(tabID string, wf workbenchFloating) {
+	if wf.ID == "" {
+		m.floatSeq++
+		wf.ID = "float-" + strconv.Itoa(m.floatSeq)
+	}
+	paneID := wf.PaneID
+	if paneID == "" {
+		paneID = "floating-" + strconv.Itoa(atoiNode(wf.ID, "float-"))
+	}
+	title := wf.Title
+	if title == "" {
+		title = "floating"
+	}
+	p := &pane{id: paneID, title: title, sourceID: wf.SourceID, locked: wf.Locked}
+	if wf.SourceID == "" {
+		p.lines = []string{"", "  floating pane", "  Ctrl-O z 折叠 · 拖动标题移动"}
+	}
+	width, height := m.defaultFloatingSize()
+	if src := m.sourceByID(wf.SourceID); src != nil && src.GetCols() > 0 && src.GetRows() > 0 {
+		width = clampInt(int(src.GetCols())+2, 8, maxInt(8, m.cols-2))
+		height = clampInt(int(src.GetRows())+2, 3, maxInt(3, m.rows-2))
+	}
+	x, y := m.placeFloating(width, height, tabID)
+	f := &floating{
+		id: wf.ID, tabID: tabID, title: title, x: x, y: y, w: width, h: height,
+		collapsed: wf.Collapsed, pane: p, autoFit: wf.AutoFit,
+	}
+	if src := m.sourceByID(wf.SourceID); src != nil {
+		f.autoCols, f.autoRows = int(src.GetCols()), int(src.GetRows())
+	}
+	m.floatings = append(m.floatings, f)
+	if n := atoiNode(wf.ID, "float-"); n > m.floatSeq {
+		m.floatSeq = n
+	}
 }
 
 // buildWorkbenchNode reconstructs one tree node from its document form. A leaf
