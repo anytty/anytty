@@ -24,7 +24,6 @@ final class DesktopTextureBridge: NSObject, FlutterTexture {
     label: "com.anytty.desktop.reader",
     qos: .userInitiated
   )
-  private static var loggedFrame = false
 
   init(registrar: FlutterPluginRegistrar) {
     registry = registrar.textures()
@@ -111,7 +110,6 @@ final class DesktopTextureBridge: NSObject, FlutterTexture {
             result(self.flutterError("desktop start was cancelled"))
             return
           }
-          NSLog("AnyTTYDesktop start ok engine=%llu generation=%llu", engine, generation)
           self.startReader(engine: engine, generation: generation)
           result([
             "textureId": self.textureId,
@@ -218,7 +216,6 @@ final class DesktopTextureBridge: NSObject, FlutterTexture {
   }
 
   private func startReader(engine: UInt64, generation: UInt64) {
-    NSLog("AnyTTYDesktop reader start engine=%llu generation=%llu", engine, generation)
     readerQueue.async { [weak self] in
       guard let self else { return }
       let decoder = DesktopVideoDecoder { [weak self] pixelBuffer in
@@ -253,7 +250,6 @@ final class DesktopTextureBridge: NSObject, FlutterTexture {
           _ = anytty_buffer_free(buffer.buffer_handle)
         }
       }
-      NSLog("AnyTTYDesktop reader exit generation=%llu", generation)
       decoder.invalidate()
     }
   }
@@ -277,14 +273,6 @@ final class DesktopTextureBridge: NSObject, FlutterTexture {
 
   private func handleFrame(_ pixelBuffer: CVPixelBuffer, generation: UInt64) {
     guard isActive(generation: generation) else { return }
-    if !Self.loggedFrame {
-      Self.loggedFrame = true
-      NSLog(
-        "AnyTTYDesktop texture frame %d x %d",
-        CVPixelBufferGetWidth(pixelBuffer),
-        CVPixelBufferGetHeight(pixelBuffer)
-      )
-    }
     frameLock.lock()
     latestPixelBuffer = pixelBuffer
     frameLock.unlock()
@@ -307,12 +295,12 @@ final class DesktopTextureBridge: NSObject, FlutterTexture {
 
 /// Parses Annex-B H.264 access units and decodes them with VideoToolbox.
 private final class DesktopVideoDecoder {
-  private static var loggedFirstSample = false
   private static var loggedDecodeError = false
   private var formatDescription: CMVideoFormatDescription?
   private var session: VTDecompressionSession?
   private var sps = Data()
   private var pps = Data()
+  private var frameIndex: Int64 = 0
   private let onFrame: (CVPixelBuffer) -> Void
 
   init(onFrame: @escaping (CVPixelBuffer) -> Void) {
@@ -326,39 +314,39 @@ private final class DesktopVideoDecoder {
   func decode(_ data: Data) {
     let nals = Self.annexBNALUnits(data)
     guard !nals.isEmpty else { return }
-    if !Self.loggedFirstSample {
-      Self.loggedFirstSample = true
-      NSLog("AnyTTYDesktop sample bytes=%d nals=%d", data.count, nals.count)
-    }
 
     var hasVCL = false
-    var parameterSetsChanged = false
+    var hasIDR = false
+    var spsChanged = false
+    var ppsChanged = false
     for nal in nals {
       guard let first = nal.first else { continue }
       switch first & 0x1F {
       case 7:
         if sps != nal {
           sps = nal
-          parameterSetsChanged = true
+          spsChanged = true
         }
       case 8:
         if pps != nal {
           pps = nal
-          parameterSetsChanged = true
+          ppsChanged = true
         }
-      case 1...5:
+      case 5:
+        hasVCL = true
+        hasIDR = true
+      case 1...4:
         hasVCL = true
       default:
         break
       }
     }
 
-    if parameterSetsChanged || session == nil {
+    // A PPS can be repeated with a different trailing byte by the RTP
+    // depacketizer. Never rebuild the decoder between an IDR and its P frames;
+    // wait for a new SPS/IDR pair or the first session.
+    if session == nil || (hasIDR && (spsChanged || ppsChanged)) {
       rebuildSession()
-    }
-    if hasVCL && session == nil {
-      NSLog("AnyTTYDesktop skip VCL without decoder sps=%d pps=%d", sps.count, pps.count)
-      return
     }
     guard hasVCL, let session, let formatDescription else { return }
 
@@ -395,9 +383,10 @@ private final class DesktopVideoDecoder {
     var sampleSize = avcc.count
     var timing = CMSampleTimingInfo(
       duration: CMTime(value: 1, timescale: 30),
-      presentationTimeStamp: .invalid,
+      presentationTimeStamp: CMTime(value: frameIndex, timescale: 30),
       decodeTimeStamp: .invalid
     )
+    frameIndex += 1
     let sampleStatus = CMSampleBufferCreate(
       allocator: kCFAllocatorDefault,
       dataBuffer: blockBuffer,
@@ -504,7 +493,6 @@ private final class DesktopVideoDecoder {
       NSLog("AnyTTYDesktop session status=%d", status)
       return
     }
-    NSLog("AnyTTYDesktop decoder ready sps=%d pps=%d", sps.count, pps.count)
     self.formatDescription = format
     self.session = newSession
   }
