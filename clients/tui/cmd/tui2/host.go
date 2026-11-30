@@ -2200,11 +2200,22 @@ func confirmFrame(cols, rows int, message string) kernel.Frame {
 	root := &kernel.Node{
 		ID: "core.root",
 		Children: []kernel.Node{{
-			ID:      "core.confirm",
-			Pos:     &kernel.Pos{X: x, Y: y},
-			Size:    kernel.Size{Width: width, Height: height},
-			Style:   "warning",
-			Content: &kernel.Content{Lines: confirmLines(width, message)},
+			ID:    "core.confirm",
+			Pos:   &kernel.Pos{X: x, Y: y},
+			Size:  kernel.Size{Width: width, Height: height},
+			Style: "warning",
+			Content: &kernel.Content{
+				// The core confirm is a window, not transparent text: without an
+				// opaque fill the row spaces inherit the app's cell backgrounds
+				// and the dialog looks like a patchwork of the code blocks
+				// underneath. Use the same terminal-native black as the v3shell
+				// windows; the warning foreground stays on the border/title.
+				Props: map[string]string{
+					"chrome.fill":       "bg:#000000",
+					"chrome.fill.glyph": "space",
+				},
+				Lines: confirmLines(width, message),
+			},
 		}},
 	}
 	return kernel.Layout(root, cols, rows)
