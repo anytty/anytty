@@ -81,6 +81,17 @@ func (m *model) handlePress(node string, x, y int) app.Cmd {
 		}
 		return nil
 	}
+	if strings.HasPrefix(node, "float:") && strings.HasSuffix(node, ":resize") {
+		parts := strings.SplitN(node, ":", 3)
+		f := m.floatingByID(parts[1])
+		if f != nil {
+			m.dragging = "float-resize:" + f.id
+			m.dragLastX, m.dragLastY = x, y
+			m.dragStartW, m.dragStartH = f.w, f.h
+			m.raiseFloating(f)
+		}
+		return nil
+	}
 	if strings.HasPrefix(node, "float:") && strings.HasSuffix(node, ":title") {
 		parts := strings.SplitN(node, ":", 3)
 		m.dragging = parts[1]
@@ -598,6 +609,18 @@ func (m *model) dragMove(x, y int) {
 	}
 	if strings.HasPrefix(m.dragging, "divider:") {
 		m.dragResize(x, y)
+		return
+	}
+	if strings.HasPrefix(m.dragging, "float-resize:") {
+		f := m.floatingByID(strings.TrimPrefix(m.dragging, "float-resize:"))
+		if f == nil {
+			return
+		}
+		f.w = clampInt(m.dragStartW+(x-m.dragLastX), 8, maxInt(8, m.cols-2))
+		f.h = clampInt(m.dragStartH+(y-m.dragLastY), 3, maxInt(3, m.rows-2))
+		f.x = clampInt(f.x, 0, maxInt(0, m.cols-f.w))
+		f.y = clampInt(f.y, 1, maxInt(1, m.rows-1-f.h))
+		m.raiseFloating(f)
 		return
 	}
 	for _, sf := range Solve(m).Floats {

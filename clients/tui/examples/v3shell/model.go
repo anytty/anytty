@@ -209,6 +209,8 @@ type model struct {
 	dragging   string
 	dragOffset int
 	dragLastX  int
+	dragStartW int
+	dragStartH int
 	dragLastY  int
 	requestID  uint64
 	cursor     *cursorPos
@@ -605,6 +607,7 @@ func (m *model) onSources(items []*pb.Source) app.Cmd {
 	m.sourcesReady = true
 	m.pickerTab = clampInt(m.pickerTab, 0, maxInt(0, len(m.pickerTabs())-1))
 	m.picker = clampInt(m.picker, 0, maxInt(0, len(m.pickerRows())-1))
+	m.refreshAutoFitFloatings()
 	return m.reconcileSources()
 }
 

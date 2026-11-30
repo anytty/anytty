@@ -132,6 +132,13 @@ func (m *model) floatingNodes(out *[]*sdk.Builder, sf SolvedFloat) {
 		addSurfaceRun(out, fr.x+fr.w-1, fr.y+row, "\u2502", frame, "", false, 1)
 	}
 	addSurfaceRun(out, fr.x, fr.y+fr.h-1, "\u2514"+strings.Repeat("\u2500", maxInt(0, fr.w-2))+"\u2518", frame, "", false, 0)
+	// Bottom-right drag corner (v3 ActionFloatingResizeDrag). Transparent hit
+	// cells, like the divider: the border pixels stay unchanged.
+	for dy := 0; dy < 2; dy++ {
+		for dx := 0; dx < 2; dx++ {
+			addHitBox(out, fr.x+fr.w-2+dx, fr.y+fr.h-2+dy, "float:"+f.id+":resize")
+		}
+	}
 	innerW, innerH := sf.ContentRect.w, sf.ContentRect.h
 	src := m.paneSource(f.pane)
 	st := m.copyFor(f.pane)

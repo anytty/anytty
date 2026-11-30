@@ -536,11 +536,12 @@ func (m *model) handleFloatingKey(key string) app.Cmd {
 			item.collapsed = !allCollapsed
 		}
 	case "=":
-		if f != nil {
-			m.maximizeFloating(f)
+		// v3 floating.fit: size to the terminal content, not maximize.
+		if f != nil && !m.fitFloating(f) {
+			m.notice("fit: no terminal")
 		}
 	case "s":
-		m.notice("auto-fit: host geometry")
+		m.toggleAutoFit(f)
 	case "f":
 		m.openPicker()
 	case "a":

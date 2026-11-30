@@ -13,6 +13,10 @@ type floating struct {
 	x, y, w, h int
 	collapsed  bool
 	pane       *pane
+	// autoFit tracks the terminal content size (FitMode=auto in v3): the
+	// window resizes itself when the source screen changes.
+	autoFit            bool
+	autoCols, autoRows int
 }
 
 func (m *model) openFloatMenu() {
@@ -25,6 +29,17 @@ func (m *model) openFloatMenu() {
 	if len(m.floatings) > 0 {
 		m.activeFloat = m.floatings[len(m.floatings)-1].id
 	}
+}
+
+// topExpandedFloatID is the v3 topExpandedFloatingID: the topmost window that
+// is still visible, used as the next input target after a collapse/close.
+func (m *model) topExpandedFloatID() string {
+	for i := len(m.floatings) - 1; i >= 0; i-- {
+		if !m.floatings[i].collapsed {
+			return m.floatings[i].id
+		}
+	}
+	return ""
 }
 
 func (m *model) activeFloating() *floating {
@@ -65,6 +80,9 @@ func (m *model) toggleFloatingCollapse(f *floating) {
 	f.collapsed = !f.collapsed
 	if f.collapsed {
 		m.dragging = ""
+		// Keep the window as the menu target so z/close still act on it. Live
+		// input cannot reach it: focusContentPane and attach both skip a
+		// collapsed float.
 		m.notice("collapsed " + f.id)
 	} else {
 		m.raiseFloating(f)
@@ -132,20 +150,61 @@ func (m *model) closeFloating(f *floating) {
 			break
 		}
 	}
-	var top *floating
-	for i := len(m.floatings) - 1; i >= 0; i-- {
-		if !m.floatings[i].collapsed {
-			top = m.floatings[i]
-			break
-		}
-	}
-	if top != nil {
-		m.activeFloat = top.id
-	} else {
-		m.activeFloat = ""
-	}
+	m.activeFloat = m.topExpandedFloatID()
 	if len(m.floatings) == 0 {
 		m.mode = modeLive
+	}
+}
+
+// fitFloating sizes the window to the terminal content (v3 floating.fit:
+// content cols/rows plus the border), then centers it.
+func (m *model) fitFloating(f *floating) bool {
+	if f == nil {
+		return false
+	}
+	src := m.paneSource(f.pane)
+	if src == nil || src.GetCols() <= 0 || src.GetRows() <= 0 {
+		return false
+	}
+	f.w = clampInt(int(src.GetCols())+2, 8, maxInt(8, m.cols-2))
+	f.h = clampInt(int(src.GetRows())+2, 3, maxInt(3, m.rows-2))
+	f.autoCols, f.autoRows = int(src.GetCols()), int(src.GetRows())
+	m.centerFloating(f)
+	return true
+}
+
+func (m *model) toggleAutoFit(f *floating) {
+	if f == nil {
+		return
+	}
+	if f.autoFit {
+		f.autoFit = false
+		m.notice("auto-fit off")
+		return
+	}
+	if !m.fitFloating(f) {
+		m.notice("auto-fit: no terminal")
+		return
+	}
+	f.autoFit = true
+	m.notice("auto-fit on")
+}
+
+// refreshAutoFitFloatings re-fits windows whose source screen changed size.
+func (m *model) refreshAutoFitFloatings() {
+	for _, f := range m.floatings {
+		if !f.autoFit || f.collapsed {
+			continue
+		}
+		src := m.paneSource(f.pane)
+		if src == nil {
+			continue
+		}
+		cols, rows := int(src.GetCols()), int(src.GetRows())
+		if cols <= 0 || rows <= 0 || (cols == f.autoCols && rows == f.autoRows) {
+			continue
+		}
+		m.fitFloating(f)
 	}
 }
 
