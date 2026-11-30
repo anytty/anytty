@@ -271,6 +271,9 @@ func (session *Session) SetViewOnly(viewOnly bool) error {
 		viewOnly = true
 	}
 	session.viewOnly.Store(viewOnly)
+	if viewOnly {
+		releaseHeldInput()
+	}
 	session.logger.Info("desktop endpoint control mode", "view_only", viewOnly, "forced", session.forceViewOnly)
 	return nil
 }
@@ -291,6 +294,7 @@ func (session *Session) Close() error {
 		return nil
 	}
 	session.closeOnce.Do(func() {
+		releaseHeldInput()
 		session.cancel()
 		session.captureMu.Lock()
 		cmd := session.captureCmd
@@ -357,6 +361,7 @@ func (session *Session) runCapture() {
 
 func (session *Session) handleInput(message []byte) {
 	if session.viewOnly.Load() {
+		releaseHeldInput()
 		return
 	}
 	inject := session.host.cfg.InputInjector

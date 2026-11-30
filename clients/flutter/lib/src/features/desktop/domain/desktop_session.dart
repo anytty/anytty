@@ -107,20 +107,43 @@ final class DesktopTextEvent extends DesktopInputEvent {
   String toString() => 'text "$text"';
 }
 
+/// Real session metrics supplied by the transport.
+///
+/// A `null` field means the transport cannot measure that value yet; the UI
+/// renders it as an explicit unknown instead of a placeholder. Resolution is
+/// the capture/decoder size, fps and bitrate are measured from decoded frames,
+/// and latency is only set when an end-to-end clock is available.
 final class DesktopSessionStats {
   const DesktopSessionStats({
-    this.fps = 0,
-    this.latencyMs = 0,
-    this.bitrateMbps = 0,
-    this.width = 1920,
-    this.height = 1080,
+    this.fps,
+    this.latencyMs,
+    this.bitrateMbps,
+    this.width,
+    this.height,
   });
 
-  final int fps;
-  final int latencyMs;
-  final double bitrateMbps;
-  final int width;
-  final int height;
+  final int? fps;
+  final int? latencyMs;
+  final double? bitrateMbps;
+  final int? width;
+  final int? height;
+
+  bool get hasResolution =>
+      width != null && height != null && width! > 0 && height! > 0;
+
+  String get resolutionLabel =>
+      hasResolution ? '${width!}×${height!}' : 'resolution —';
+
+  String get fpsLabel => fps == null ? 'fps —' : '$fps fps';
+
+  String get latencyLabel => latencyMs == null ? 'latency —' : '$latencyMs ms';
+
+  String get bitrateLabel => bitrateMbps == null
+      ? 'bitrate —'
+      : '${bitrateMbps!.toStringAsFixed(1)} Mbps';
+
+  String get summary =>
+      '$resolutionLabel · $fpsLabel · $latencyLabel · $bitrateLabel';
 
   DesktopSessionStats copyWith({
     int? fps,
@@ -137,9 +160,7 @@ final class DesktopSessionStats {
   );
 
   @override
-  String toString() =>
-      '$width×$height · $fps fps · $latencyMs ms · '
-      '${bitrateMbps.toStringAsFixed(1)} Mbps';
+  String toString() => summary;
 }
 
 final class DesktopSessionState {

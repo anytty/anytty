@@ -15,13 +15,18 @@ import 'package:anytty_native/src/features/desktop/domain/desktop_session.dart';
 import 'package:anytty_native/src/generated/proto/apipb/application.pb.dart';
 import 'package:anytty_native/src/generated/proto/apipb/common.pb.dart';
 
-final class _FakeDesktopTexturePlatform implements DesktopTexturePlatform {
+final class _FakeDesktopTexturePlatform
+    implements DesktopTexturePlatform, DesktopTextureMetrics {
   int? engineHandle;
   String? offer;
   int? width;
   int? height;
+  int startCount = 0;
   final List<Uint8List> messages = <Uint8List>[];
   bool closed = false;
+  DesktopTextureStats? stats;
+  DesktopTextureEventHandler? _eventHandler;
+  int statsReads = 0;
 
   @override
   Future<DesktopTextureStart> start({
@@ -34,6 +39,8 @@ final class _FakeDesktopTexturePlatform implements DesktopTexturePlatform {
     this.offer = offer;
     this.width = width;
     this.height = height;
+    startCount += 1;
+    closed = false;
     return const DesktopTextureStart(textureId: 42, answer: 'v=0\r\nanswer');
   }
 
@@ -46,6 +53,34 @@ final class _FakeDesktopTexturePlatform implements DesktopTexturePlatform {
   Future<void> close() async {
     closed = true;
   }
+
+  @override
+  Future<DesktopTextureStats?> readStats() async {
+    final sample = stats;
+    if (sample == null) return null;
+    statsReads += 1;
+    return DesktopTextureStats(
+      decodedFrames: sample.decodedFrames + statsReads * 10,
+      receivedBytes: sample.receivedBytes + statsReads * 1000,
+      width: sample.width,
+      height: sample.height,
+      lastFrameAge: sample.lastFrameAge,
+    );
+  }
+
+  @override
+  void setEventHandler(DesktopTextureEventHandler? handler) {
+    _eventHandler = handler;
+  }
+
+  @override
+  Future<void> dispose() async {
+    _eventHandler = null;
+  }
+
+  void end(DesktopTextureEndReason reason, {String? message}) {
+    _eventHandler?.call(DesktopTextureEvent(reason, message: message));
+  }
 }
 
 http.Client _signalingClient(List<http.Request> requests) {
@@ -54,7 +89,12 @@ http.Client _signalingClient(List<http.Request> requests) {
     switch (request.url.path) {
       case '/v1/desktop/offer':
         return http.Response(
-          jsonEncode({'sessionId': 'session-1', 'offer': 'v=0\r\noffer'}),
+          jsonEncode({
+            'sessionId': 'session-1',
+            'offer': 'v=0\r\noffer',
+            'width': 1280,
+            'height': 832,
+          }),
           200,
         );
       case '/v1/desktop/answer':
@@ -101,18 +141,19 @@ final class _FakeEndpointExecutor {
 }
 
 void main() {
-  test('dev HTTP signaling still forwards input and control', () async {
+  test('dev HTTP signaling connects, forwards input and enforces view-only',
+      () async {
     final requests = <http.Request>[];
     final platform = _FakeDesktopTexturePlatform();
-    final signaling = DevHttpDesktopSignaling(
-      host: Uri.parse('http://127.0.0.1:8787'),
-      token: 'secret',
-      httpClient: _signalingClient(requests),
-    );
     final transport = NativeDesktopTransport(
       engineHandle: 7,
-      signaling: signaling,
+      signaling: DevHttpDesktopSignaling(
+        host: Uri.parse('http://127.0.0.1:8787'),
+        token: 'secret',
+        httpClient: _signalingClient(requests),
+      ),
       platform: platform,
+      statsPollInterval: Duration.zero,
     );
 
     await transport.connect();
@@ -120,8 +161,13 @@ void main() {
     expect(platform.engineHandle, 7);
     expect(platform.offer, 'v=0\r\noffer');
     expect(platform.width, 1280);
-    expect(platform.height, 720);
+    expect(platform.height, 832);
     expect(requests.first.headers['Authorization'], 'Bearer secret');
+    expect(transport.state.value.stats.width, 1280);
+    expect(transport.state.value.stats.height, 832);
+    expect(transport.state.value.stats.fps, isNull);
+    expect(transport.state.value.stats.latencyMs, isNull);
+    expect(transport.state.value.stats.bitrateMbps, isNull);
 
     final answerRequest = requests.firstWhere(
       (request) => request.url.path == '/v1/desktop/answer',
@@ -144,6 +190,17 @@ void main() {
       'pointer',
     );
 
+    await transport.sendText('héllo 世界');
+    final textMessage = platform.messages.lastWhere(
+      (message) =>
+          (jsonDecode(utf8.decode(message)) as Map<String, Object?>)['type'] ==
+          'text',
+    );
+    expect(
+      (jsonDecode(utf8.decode(textMessage)) as Map<String, Object?>)['text'],
+      'héllo 世界',
+    );
+
     await transport.setControlMode(DesktopControlMode.viewOnly);
     expect(transport.state.value.controlMode, DesktopControlMode.viewOnly);
     final controlMessage = platform.messages.lastWhere(
@@ -155,6 +212,12 @@ void main() {
       (jsonDecode(utf8.decode(controlMessage)) as Map<String, Object?>)['mode'],
       'viewOnly',
     );
+
+    final beforeViewOnly = platform.messages.length;
+    await transport.sendInput(
+      const DesktopPointerEvent(position: Offset(0.2, 0.2), down: true),
+    );
+    expect(platform.messages.length, beforeViewOnly);
 
     await transport.disconnect();
     expect(platform.closed, isTrue);
@@ -170,6 +233,7 @@ void main() {
       engineHandle: 9,
       signaling: EndpointDesktopSignaling(executor: executor.execute),
       platform: platform,
+      statsPollInterval: Duration.zero,
     );
 
     await transport.connect();
@@ -177,6 +241,8 @@ void main() {
     expect(transport.state.value.stats.width, 1280);
     expect(transport.state.value.stats.height, 832);
     expect(platform.offer, 'v=0\r\noffer');
+    expect(platform.width, 1280);
+    expect(platform.height, 832);
     expect(executor.commands.length, 2);
     expect(executor.commands[0].hasDesktopSessionOpen(), isTrue);
     expect(executor.commands[1].hasDesktopSessionAnswer(), isTrue);
@@ -198,33 +264,86 @@ void main() {
     await transport.dispose();
   });
 
-  test(
-    'endpoint force view-only is reflected in the transport state',
-    () async {
-      final executor = _FakeEndpointExecutor(forceViewOnly: true);
-      final transport = NativeDesktopTransport(
-        engineHandle: 10,
-        signaling: EndpointDesktopSignaling(executor: executor.execute),
-        platform: _FakeDesktopTexturePlatform(),
-      );
+  test('endpoint force view-only is reflected in transport state', () async {
+    final executor = _FakeEndpointExecutor(forceViewOnly: true);
+    final transport = NativeDesktopTransport(
+      engineHandle: 10,
+      signaling: EndpointDesktopSignaling(executor: executor.execute),
+      platform: _FakeDesktopTexturePlatform(),
+      statsPollInterval: Duration.zero,
+    );
 
-      await transport.connect();
-      expect(transport.state.value.controlMode, DesktopControlMode.viewOnly);
-      expect(transport.state.value.canControl, isFalse);
-      await transport.dispose();
-    },
-  );
+    await transport.connect();
+    expect(transport.state.value.controlMode, DesktopControlMode.viewOnly);
+    expect(transport.state.value.canControl, isFalse);
+    await transport.dispose();
+  });
+
+  test('polls decoder stats and leaves latency unknown', () async {
+    final requests = <http.Request>[];
+    final platform = _FakeDesktopTexturePlatform()
+      ..stats = const DesktopTextureStats(
+        decodedFrames: 0,
+        receivedBytes: 0,
+        width: 1280,
+        height: 832,
+        lastFrameAge: Duration.zero,
+      );
+    final transport = NativeDesktopTransport(
+      engineHandle: 11,
+      signaling: DevHttpDesktopSignaling(
+        host: Uri.parse('http://127.0.0.1:8787'),
+        httpClient: _signalingClient(requests),
+      ),
+      platform: platform,
+      statsPollInterval: const Duration(milliseconds: 10),
+    );
+
+    await transport.connect();
+    await Future<void>.delayed(const Duration(milliseconds: 40));
+    expect(transport.state.value.stats.fps, isNotNull);
+    expect(transport.state.value.stats.bitrateMbps, isNotNull);
+    expect(transport.state.value.stats.latencyMs, isNull);
+    await transport.dispose();
+  });
+
+  test('native failure hides the texture and retry starts a fresh session',
+      () async {
+    final requests = <http.Request>[];
+    final platform = _FakeDesktopTexturePlatform();
+    final transport = NativeDesktopTransport(
+      engineHandle: 12,
+      signaling: DevHttpDesktopSignaling(
+        host: Uri.parse('http://127.0.0.1:8787'),
+        httpClient: _signalingClient(requests),
+      ),
+      platform: platform,
+      statsPollInterval: Duration.zero,
+    );
+
+    await transport.connect();
+    expect(transport.state.value.phase, DesktopSessionPhase.connected);
+    platform.end(DesktopTextureEndReason.failed, message: 'peer gone');
+    await Future<void>.delayed(Duration.zero);
+    expect(transport.state.value.phase, DesktopSessionPhase.failed);
+    expect(platform.closed, isTrue);
+
+    await transport.connect();
+    expect(transport.state.value.phase, DesktopSessionPhase.connected);
+    expect(platform.startCount, 2);
+    await transport.dispose();
+  });
 
   testWidgets('renders a Texture once connected', (tester) async {
     final requests = <http.Request>[];
-    final signaling = DevHttpDesktopSignaling(
-      host: Uri.parse('http://127.0.0.1:8787'),
-      httpClient: _signalingClient(requests),
-    );
     final transport = NativeDesktopTransport(
       engineHandle: 8,
-      signaling: signaling,
+      signaling: DevHttpDesktopSignaling(
+        host: Uri.parse('http://127.0.0.1:8787'),
+        httpClient: _signalingClient(requests),
+      ),
       platform: _FakeDesktopTexturePlatform(),
+      statsPollInterval: Duration.zero,
     );
 
     await transport.connect();

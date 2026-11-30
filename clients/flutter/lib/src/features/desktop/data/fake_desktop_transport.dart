@@ -15,15 +15,20 @@ import '../presentation/fake_desktop_video.dart';
 final class FakeDesktopTransport implements DesktopTransport {
   FakeDesktopTransport({
     this.connectDelay = const Duration(milliseconds: 350),
-    this.stats = const DesktopSessionStats(
-      fps: 60,
-      width: 1920,
-      height: 1080,
-    ),
+    this.stats = const DesktopSessionStats(fps: 60, width: 1920, height: 1080),
+    this.failConnects = 0,
+    this.simulateMetrics = true,
   });
 
   final Duration connectDelay;
   final DesktopSessionStats stats;
+
+  /// Whether the preview invents latency/bitrate values. Set to `false` to
+  /// exercise the UI's explicit "unknown" stats state.
+  final bool simulateMetrics;
+
+  /// Number of upcoming connect attempts that fail. Used by the retry UI tests.
+  int failConnects;
 
   final ValueNotifier<DesktopSessionState> _state = ValueNotifier(
     const DesktopSessionState(),
@@ -35,6 +40,9 @@ final class FakeDesktopTransport implements DesktopTransport {
 
   @override
   ValueListenable<DesktopSessionState> get state => _state;
+
+  /// Inputs accepted by the fake host in order; used by input tests.
+  final List<DesktopInputEvent> inputs = <DesktopInputEvent>[];
 
   /// Last input accepted by the fake host; used by the test pattern and tests.
   ValueListenable<DesktopInputEvent?> get lastInput => _lastInput;
@@ -53,26 +61,37 @@ final class FakeDesktopTransport implements DesktopTransport {
     );
     await Future<void>.delayed(connectDelay);
     if (_disposed) return;
+    if (failConnects > 0) {
+      failConnects -= 1;
+      _state.value = _state.value.copyWith(
+        phase: DesktopSessionPhase.failed,
+        error: 'Simulated desktop connection failure',
+      );
+      return;
+    }
     _statsTimer?.cancel();
     _statsTick = 0;
     _statsTimer = Timer.periodic(const Duration(seconds: 1), (_) {
       if (_disposed) return;
       _statsTick += 1;
-      final baseLatency = 14 + (_statsTick % 5);
       _state.value = _state.value.copyWith(
         phase: DesktopSessionPhase.connected,
-        stats: _state.value.stats.copyWith(
-          fps: stats.fps,
-          latencyMs: baseLatency,
-          bitrateMbps: 11.8 + (_statsTick % 4) * 0.4,
-          width: stats.width,
-          height: stats.height,
-        ),
+        stats: simulateMetrics
+            ? _state.value.stats.copyWith(
+                fps: stats.fps,
+                latencyMs: 14 + (_statsTick % 5),
+                bitrateMbps: 11.8 + (_statsTick % 4) * 0.4,
+                width: stats.width,
+                height: stats.height,
+              )
+            : stats,
       );
     });
     _state.value = _state.value.copyWith(
       phase: DesktopSessionPhase.connected,
-      stats: stats.copyWith(latencyMs: 16, bitrateMbps: 12.2),
+      stats: simulateMetrics
+          ? stats.copyWith(latencyMs: 16, bitrateMbps: 12.2)
+          : stats,
       clearError: true,
     );
   }
@@ -98,13 +117,14 @@ final class FakeDesktopTransport implements DesktopTransport {
   @override
   Future<void> sendInput(DesktopInputEvent event) async {
     if (!_state.value.canControl) return;
+    inputs.add(event);
     _lastInput.value = event;
   }
 
   @override
   Future<void> sendText(String text) async {
     if (!_state.value.canControl || text.isEmpty) return;
-    _lastInput.value = DesktopTextEvent(text);
+    await sendInput(DesktopTextEvent(text));
   }
 
   @override

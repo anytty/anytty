@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../../app/anytty_localizations.dart';
 import '../../../app/anytty_theme.dart';
@@ -32,9 +33,24 @@ final class DesktopSessionScreen extends StatefulWidget {
 
 final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
     with WidgetsBindingObserver {
+  /// Touch long-press delay before a right click; also the window in which a
+  /// short tap becomes a left click instead of an immediate pointer-down.
+  static const _longPressDelay = Duration(milliseconds: 500);
+
   late final DesktopSessionController _controller;
+  final FocusNode _videoFocus = FocusNode(debugLabel: 'desktop-video');
+  final Map<int, DesktopPointerButton> _mouseButtons =
+      <int, DesktopPointerButton>{};
+  final Map<int, Offset> _mousePositions = <int, Offset>{};
+
   BoxFit _fit = BoxFit.contain;
   Size _videoViewport = Size.zero;
+
+  int? _touchPointer;
+  Offset? _touchDownPosition;
+  Offset? _touchCurrentPosition;
+  DesktopPointerButton? _touchButton;
+  Timer? _longPressTimer;
 
   DesktopSessionState get _state => _controller.state;
 
@@ -66,17 +82,17 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _longPressTimer?.cancel();
     _controller.removeListener(_onState);
     _controller.dispose();
+    _videoFocus.dispose();
     super.dispose();
   }
 
   Size get _videoSize {
     final stats = _state.stats;
-    final width = stats.width.toDouble();
-    final height = stats.height.toDouble();
-    if (width <= 0 || height <= 0) return const Size(1600, 900);
-    return Size(width, height);
+    if (!stats.hasResolution) return const Size(1600, 900);
+    return Size(stats.width!.toDouble(), stats.height!.toDouble());
   }
 
   Offset? _normalized(Offset local) {
@@ -94,9 +110,7 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
     );
     final sourceX =
         sourceOffset.dx +
-        (local.dx - destination.left) /
-            destination.width *
-            fitted.source.width;
+        (local.dx - destination.left) / destination.width * fitted.source.width;
     final sourceY =
         sourceOffset.dy +
         (local.dy - destination.top) /
@@ -108,15 +122,13 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
     );
   }
 
-  void _sendPointer(
-    PointerEvent event, {
+  void _sendPointerAt(
+    Offset position, {
     required bool down,
     required bool move,
-    DesktopPointerButton button = DesktopPointerButton.left,
+    required DesktopPointerButton button,
   }) {
     if (!_state.canControl) return;
-    final position = _normalized(event.localPosition);
-    if (position == null) return;
     unawaited(
       _controller.sendInput(
         DesktopPointerEvent(
@@ -129,16 +141,182 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
     );
   }
 
+  void _sendPointer(
+    PointerEvent event, {
+    required bool down,
+    required bool move,
+    required DesktopPointerButton button,
+  }) {
+    final position = _normalized(event.localPosition);
+    if (position == null) return;
+    _sendPointerAt(position, down: down, move: move, button: button);
+  }
+
+  DesktopPointerButton _mouseButtonFor(int buttons) {
+    if (buttons & kSecondaryMouseButton != 0) {
+      return DesktopPointerButton.right;
+    }
+    if (buttons & kMiddleMouseButton != 0) {
+      return DesktopPointerButton.middle;
+    }
+    return DesktopPointerButton.left;
+  }
+
+  bool _isMouseLike(PointerEvent event) =>
+      event.kind == PointerDeviceKind.mouse ||
+      event.kind == PointerDeviceKind.stylus;
+
   void _handlePointerDown(PointerDownEvent event) {
-    _sendPointer(event, down: true, move: false);
+    _videoFocus.requestFocus();
+    if (!_state.canControl) return;
+    if (_isMouseLike(event)) {
+      final button = _mouseButtonFor(event.buttons);
+      _mouseButtons[event.pointer] = button;
+      _mousePositions[event.pointer] = event.localPosition;
+      _sendPointer(event, down: true, move: false, button: button);
+      return;
+    }
+    if (event.kind != PointerDeviceKind.touch || _touchPointer != null) return;
+    _touchPointer = event.pointer;
+    _touchDownPosition = event.localPosition;
+    _touchCurrentPosition = event.localPosition;
+    _touchButton = null;
+    _longPressTimer?.cancel();
+    _longPressTimer = Timer(_longPressDelay, _startTouchRightClick);
+  }
+
+  void _startTouchRightClick() {
+    if (!mounted || !_state.canControl) return;
+    final current = _touchCurrentPosition;
+    if (current == null || _touchButton != null) return;
+    final position = _normalized(current);
+    if (position == null) return;
+    _touchButton = DesktopPointerButton.right;
+    _sendPointerAt(
+      position,
+      down: true,
+      move: false,
+      button: DesktopPointerButton.right,
+    );
   }
 
   void _handlePointerMove(PointerMoveEvent event) {
-    _sendPointer(event, down: false, move: true);
+    if (_isMouseLike(event)) {
+      final button =
+          _mouseButtons[event.pointer] ?? _mouseButtonFor(event.buttons);
+      _mousePositions[event.pointer] = event.localPosition;
+      _sendPointer(event, down: false, move: true, button: button);
+      return;
+    }
+    if (event.pointer != _touchPointer) return;
+    _touchCurrentPosition = event.localPosition;
+    if (_touchButton != null) {
+      _sendPointer(event, down: false, move: true, button: _touchButton!);
+      return;
+    }
+    final downAt = _touchDownPosition;
+    if (downAt == null) return;
+    if ((event.localPosition - downAt).distance <= kTouchSlop) return;
+    // A touch that moves before the long-press delay becomes a left-button
+    // drag. Press at the original point so the host sees a complete sequence.
+    _longPressTimer?.cancel();
+    final position = _normalized(downAt);
+    if (position != null) {
+      _touchButton = DesktopPointerButton.left;
+      _sendPointerAt(
+        position,
+        down: true,
+        move: false,
+        button: DesktopPointerButton.left,
+      );
+    }
+    _sendPointer(
+      event,
+      down: false,
+      move: true,
+      button: _touchButton ?? DesktopPointerButton.left,
+    );
   }
 
   void _handlePointerUp(PointerUpEvent event) {
-    _sendPointer(event, down: false, move: false);
+    if (_isMouseLike(event)) {
+      final button = _mouseButtons.remove(event.pointer);
+      _mousePositions.remove(event.pointer);
+      _sendPointer(
+        event,
+        down: false,
+        move: false,
+        button: button ?? _mouseButtonFor(event.buttons),
+      );
+      return;
+    }
+    if (event.pointer != _touchPointer) return;
+    _longPressTimer?.cancel();
+    final position = _normalized(event.localPosition);
+    final button = _touchButton;
+    if (position != null) {
+      if (button == null) {
+        // A short touch is a click. Sending down and up at the release point
+        // avoids the initial down of a long press leaking a stray left click.
+        _sendPointerAt(
+          position,
+          down: true,
+          move: false,
+          button: DesktopPointerButton.left,
+        );
+        _sendPointerAt(
+          position,
+          down: false,
+          move: false,
+          button: DesktopPointerButton.left,
+        );
+      } else {
+        _sendPointerAt(position, down: false, move: false, button: button);
+      }
+    }
+    _resetTouch();
+  }
+
+  void _handlePointerCancel(PointerCancelEvent event) {
+    if (_isMouseLike(event)) {
+      final button = _mouseButtons.remove(event.pointer);
+      _mousePositions.remove(event.pointer);
+      if (button != null) {
+        _sendPointer(event, down: false, move: false, button: button);
+      }
+      return;
+    }
+    if (event.pointer != _touchPointer) return;
+    _longPressTimer?.cancel();
+    final button = _touchButton;
+    final position = _touchCurrentPosition;
+    if (button != null && position != null) {
+      final normalized = _normalized(position);
+      if (normalized != null) {
+        _sendPointerAt(normalized, down: false, move: false, button: button);
+      }
+    }
+    _resetTouch();
+  }
+
+  void _handlePointerHover(PointerHoverEvent event) {
+    if (!_isMouseLike(event)) return;
+    _mousePositions[event.pointer] = event.localPosition;
+    _sendPointer(
+      event,
+      down: false,
+      move: true,
+      button: DesktopPointerButton.left,
+    );
+  }
+
+  void _resetTouch() {
+    _longPressTimer?.cancel();
+    _longPressTimer = null;
+    _touchPointer = null;
+    _touchDownPosition = null;
+    _touchCurrentPosition = null;
+    _touchButton = null;
   }
 
   void _handlePointerSignal(PointerSignalEvent event) {
@@ -147,42 +325,26 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
     if (position == null) return;
     unawaited(
       _controller.sendInput(
-        DesktopWheelEvent(
-          position: position,
-          delta: event.scrollDelta.dy,
-        ),
+        DesktopWheelEvent(position: position, delta: event.scrollDelta.dy),
       ),
     );
   }
 
-  void _handleLongPressStart(LongPressStartDetails details) {
-    if (!_state.canControl) return;
-    final position = _normalized(details.localPosition);
-    if (position == null) return;
+  KeyEventResult _handleKeyEvent(FocusNode node, KeyEvent event) {
+    if (!_state.canControl) return KeyEventResult.ignored;
+    final usage = event.physicalKey.usbHidUsage;
+    if (usage == 0) return KeyEventResult.ignored;
+    final down = event is KeyDownEvent || event is KeyRepeatEvent;
     unawaited(
       _controller.sendInput(
-        DesktopPointerEvent(
-          position: position,
-          button: DesktopPointerButton.right,
-          down: true,
+        DesktopKeyEvent(
+          keyCode: usage,
+          down: down,
+          text: down ? event.character : null,
         ),
       ),
     );
-  }
-
-  void _handleLongPressEnd(LongPressEndDetails details) {
-    if (!_state.canControl) return;
-    final position = _normalized(details.localPosition);
-    if (position == null) return;
-    unawaited(
-      _controller.sendInput(
-        DesktopPointerEvent(
-          position: position,
-          button: DesktopPointerButton.right,
-          down: false,
-        ),
-      ),
-    );
+    return KeyEventResult.handled;
   }
 
   Future<void> _openKeyboard() async {
@@ -245,9 +407,48 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
     if (text != null && text.isNotEmpty) {
       await _controller.sendText(text);
     }
+    if (mounted) _videoFocus.requestFocus();
+  }
+
+  void _releasePointers() {
+    if (!_state.canControl) return;
+    for (final entry in _mouseButtons.entries.toList(growable: false)) {
+      final position = _mousePositions[entry.key];
+      if (position == null) continue;
+      final normalized = _normalized(position);
+      if (normalized != null) {
+        _sendPointerAt(
+          normalized,
+          down: false,
+          move: false,
+          button: entry.value,
+        );
+      }
+    }
+    final touchButton = _touchButton;
+    final touchPosition = _touchCurrentPosition;
+    if (touchButton != null && touchPosition != null) {
+      final normalized = _normalized(touchPosition);
+      if (normalized != null) {
+        _sendPointerAt(
+          normalized,
+          down: false,
+          move: false,
+          button: touchButton,
+        );
+      }
+    }
+    _mouseButtons.clear();
+    _mousePositions.clear();
+    _resetTouch();
   }
 
   void _toggleControl() {
+    if (_state.controlMode == DesktopControlMode.control) {
+      // Release held buttons before the host drops further input, otherwise
+      // macOS can keep a synthetic button pressed until the session closes.
+      _releasePointers();
+    }
     unawaited(_controller.toggleControlMode());
   }
 
@@ -258,6 +459,7 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
   }
 
   void _disconnect() {
+    _releasePointers();
     unawaited(_controller.disconnect());
   }
 
@@ -286,16 +488,18 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
                   LayoutBuilder(
                     builder: (context, constraints) {
                       _videoViewport = constraints.biggest;
-                      return GestureDetector(
-                        behavior: HitTestBehavior.opaque,
-                        onLongPressStart: _handleLongPressStart,
-                        onLongPressEnd: _handleLongPressEnd,
+                      return Focus(
+                        focusNode: _videoFocus,
+                        autofocus: true,
+                        onKeyEvent: _handleKeyEvent,
                         child: ClipRect(
                           child: Listener(
                             behavior: HitTestBehavior.opaque,
                             onPointerDown: _handlePointerDown,
                             onPointerMove: _handlePointerMove,
                             onPointerUp: _handlePointerUp,
+                            onPointerCancel: _handlePointerCancel,
+                            onPointerHover: _handlePointerHover,
                             onPointerSignal: _handlePointerSignal,
                             child: FittedBox(
                               fit: _fit,
@@ -425,6 +629,27 @@ final class _Header extends StatelessWidget {
   final VoidCallback onBack;
   final VoidCallback onToggleControl;
 
+  String _phaseLabel(BuildContext context) => switch (state.phase) {
+    DesktopSessionPhase.idle => anyttyText(context, en: 'Ready', zh: '就绪'),
+    DesktopSessionPhase.connecting => anyttyText(
+      context,
+      en: 'Connecting',
+      zh: '连接中',
+    ),
+    DesktopSessionPhase.connected => anyttyText(
+      context,
+      en: 'Connected',
+      zh: '已连接',
+    ),
+    DesktopSessionPhase.reconnecting => anyttyText(
+      context,
+      en: 'Reconnecting',
+      zh: '重连中',
+    ),
+    DesktopSessionPhase.failed => anyttyText(context, en: 'Failed', zh: '失败'),
+    DesktopSessionPhase.closed => anyttyText(context, en: 'Closed', zh: '已关闭'),
+  };
+
   @override
   Widget build(BuildContext context) {
     final palette = AnyttyPalette.of(context);
@@ -473,7 +698,7 @@ final class _Header extends StatelessWidget {
                     const SizedBox(width: 6),
                     Flexible(
                       child: Text(
-                        state.phase.name,
+                        _phaseLabel(context),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(color: palette.muted, fontSize: 11),
@@ -551,7 +776,7 @@ final class _Toolbar extends StatelessWidget {
         children: [
           Expanded(
             child: Text(
-              state.isConnected ? state.stats.toString() : state.phase.name,
+              state.isConnected ? state.stats.summary : state.phase.name,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(color: palette.muted, fontSize: 10),

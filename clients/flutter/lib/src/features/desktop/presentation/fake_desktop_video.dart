@@ -175,7 +175,7 @@ final class _FakeDesktopPainter extends CustomPainter {
     );
     _text(
       canvas,
-      '${state.stats.width}×${state.stats.height} · ${state.stats.fps} fps',
+      '${state.stats.resolutionLabel} · ${state.stats.fpsLabel}',
       center + Offset(-ringRadius, ringRadius + 16),
       _style(math.max(10.0, width * 0.011), palette.muted),
       maxWidth: ringRadius * 2,

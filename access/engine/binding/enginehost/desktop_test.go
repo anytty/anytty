@@ -3,6 +3,7 @@ package enginehost
 import (
 	"bytes"
 	"context"
+	"errors"
 	"os/exec"
 	"runtime"
 	"strings"
@@ -10,8 +11,67 @@ import (
 	"time"
 
 	"github.com/anytty/anytty/access/desktop"
+	"github.com/anytty/anytty/access/engine/binding"
 	"github.com/pion/webrtc/v4"
 )
+
+func TestHostDesktopSessionWakesPollerWhenPeerCloses(t *testing.T) {
+	endpoint, err := desktop.NewSession(desktop.SessionOptions{})
+	if err != nil {
+		t.Fatalf("NewSession: %v", err)
+	}
+	defer func() { _ = endpoint.Close() }()
+
+	offer, err := endpoint.Offer()
+	if err != nil {
+		t.Fatalf("Offer: %v", err)
+	}
+
+	host := &Host{}
+	defer func() { _ = host.CloseDesktop() }()
+	answer, err := host.StartDesktop(context.Background(), offer.SDP)
+	if err != nil {
+		t.Fatalf("StartDesktop: %v", err)
+	}
+	if err := endpoint.SetAnswer(webrtc.SessionDescription{
+		Type: webrtc.SDPTypeAnswer,
+		SDP:  answer,
+	}); err != nil {
+		t.Fatalf("SetAnswer: %v", err)
+	}
+
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	if err := endpoint.WaitReady(ctx); err != nil {
+		t.Fatalf("endpoint WaitReady: %v", err)
+	}
+
+	host.desktop.mu.Lock()
+	client := host.desktop.client
+	host.desktop.mu.Unlock()
+	if client == nil {
+		t.Fatal("StartDesktop did not retain the Go client")
+	}
+
+	pollErr := make(chan error, 1)
+	go func() {
+		_, err := host.NextDesktopVideo(ctx)
+		pollErr <- err
+	}()
+
+	// Closing the client locally fires the peer-state callback. The host must
+	// wake the blocked video poller so the native reader can report the close.
+	_ = client.Close()
+
+	select {
+	case err := <-pollErr:
+		if !errors.Is(err, binding.ErrClosed) {
+			t.Fatalf("NextDesktopVideo after peer close = %v, want ErrClosed", err)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("NextDesktopVideo did not wake after the peer closed")
+	}
+}
 
 func TestHostDesktopSessionStreamsVideo(t *testing.T) {
 	if _, err := exec.LookPath("ffmpeg"); err != nil {

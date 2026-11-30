@@ -252,6 +252,11 @@ func (s *hostServer) handleDesktopInput(message []byte) {
 	var control desktopControlMessage
 	if err := json.Unmarshal(message, &control); err == nil && control.Type == "control" {
 		enabled := control.Mode != "viewOnly"
+		if !enabled {
+			// Release before dropping further input so a held mouse button or
+			// modifier key cannot stay latched on the host.
+			endpointhost.ReleaseHeldInput()
+		}
 		s.control.Store(enabled)
 		mode := "control"
 		if !enabled {
@@ -407,6 +412,7 @@ func (s *hostServer) closeAll() {
 }
 
 func closeHostSession(entry *hostSession) {
+	endpointhost.ReleaseHeldInput()
 	if entry.cancel != nil {
 		entry.cancel()
 	}

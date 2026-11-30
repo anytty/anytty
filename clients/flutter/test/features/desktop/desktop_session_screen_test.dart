@@ -1,19 +1,40 @@
 import 'package:anytty_native/src/features/desktop/data/fake_desktop_transport.dart';
 import 'package:anytty_native/src/features/desktop/domain/desktop_session.dart';
 import 'package:anytty_native/src/features/desktop/presentation/desktop_session_screen.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+Future<FakeDesktopTransport> _pumpScreen(
+  WidgetTester tester, {
+  DesktopSessionStats stats = const DesktopSessionStats(
+    fps: 60,
+    width: 1280,
+    height: 832,
+  ),
+  int failConnects = 0,
+  bool simulateMetrics = true,
+}) async {
+  final fake = FakeDesktopTransport(
+    connectDelay: Duration.zero,
+    stats: stats,
+    failConnects: failConnects,
+    simulateMetrics: simulateMetrics,
+  );
+  await tester.pumpWidget(
+    MaterialApp(home: DesktopSessionScreen(transport: fake)),
+  );
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 20));
+  return fake;
+}
 
 void main() {
   testWidgets('desktop preview connects, renders and sends taps', (
     tester,
   ) async {
-    final fake = FakeDesktopTransport(connectDelay: Duration.zero);
-    await tester.pumpWidget(
-      MaterialApp(home: DesktopSessionScreen(transport: fake)),
-    );
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 20));
+    final fake = await _pumpScreen(tester);
 
     expect(find.byKey(const ValueKey('fake-desktop-video')), findsOneWidget);
     expect(find.text('Control'), findsOneWidget);
@@ -21,10 +42,22 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('fake-desktop-video')));
     await tester.pump();
     expect(fake.lastInput.value, isA<DesktopPointerEvent>());
+    final tap = fake.inputs.whereType<DesktopPointerEvent>().toList();
+    expect(tap.map((event) => event.button), [
+      DesktopPointerButton.left,
+      DesktopPointerButton.left,
+    ]);
+    expect(tap.first.down, isTrue);
+    expect(tap.last.down, isFalse);
 
     await tester.tap(find.text('Control'));
     await tester.pump();
     expect(find.text('View only'), findsOneWidget);
+
+    final inputCount = fake.inputs.length;
+    await tester.tap(find.byKey(const ValueKey('fake-desktop-video')));
+    await tester.pump();
+    expect(fake.inputs.length, inputCount, reason: 'view-only drops taps');
 
     await tester.pumpWidget(const SizedBox());
   });
@@ -47,15 +80,7 @@ void main() {
   });
 
   testWidgets('maps taps through the fitted video rectangle', (tester) async {
-    final fake = FakeDesktopTransport(
-      connectDelay: Duration.zero,
-      stats: const DesktopSessionStats(width: 1280, height: 832),
-    );
-    await tester.pumpWidget(
-      MaterialApp(home: DesktopSessionScreen(transport: fake)),
-    );
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 20));
+    final fake = await _pumpScreen(tester);
 
     final video = find.byKey(const ValueKey('fake-desktop-video'));
     final rect = tester.getRect(video);
@@ -69,6 +94,177 @@ void main() {
     final position = (input as DesktopPointerEvent).position;
     expect(position.dx, closeTo(0.25, 0.01));
     expect(position.dy, closeTo(0.75, 0.01));
+
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('touch drag sends a complete left-button sequence', (
+    tester,
+  ) async {
+    final fake = await _pumpScreen(tester);
+    final center = tester.getCenter(
+      find.byKey(const ValueKey('fake-desktop-video')),
+    );
+
+    final gesture = await tester.startGesture(center);
+    await gesture.moveBy(const Offset(40, 20));
+    await tester.pump();
+    await gesture.moveBy(const Offset(20, 10));
+    await tester.pump();
+    await gesture.up();
+    await tester.pump();
+
+    final events = fake.inputs.whereType<DesktopPointerEvent>().toList();
+    expect(events, isNotEmpty);
+    expect(events.first.down, isTrue);
+    expect(events.first.move, isFalse);
+    expect(events.first.button, DesktopPointerButton.left);
+    expect(events.any((event) => event.move), isTrue);
+    expect(events.last.down, isFalse);
+    expect(events.last.move, isFalse);
+
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('long press is a right click without a stray left click', (
+    tester,
+  ) async {
+    final fake = await _pumpScreen(tester);
+    final center = tester.getCenter(
+      find.byKey(const ValueKey('fake-desktop-video')),
+    );
+
+    final gesture = await tester.startGesture(center);
+    await tester.pump(const Duration(milliseconds: 600));
+    await gesture.up();
+    await tester.pump();
+
+    final events = fake.inputs.whereType<DesktopPointerEvent>().toList();
+    expect(events.map((event) => event.button).toSet(), {
+      DesktopPointerButton.right,
+    });
+    expect(events.first.down, isTrue);
+    expect(events.last.down, isFalse);
+
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('hardware mouse sends right, middle, hover and drag', (
+    tester,
+  ) async {
+    final fake = await _pumpScreen(tester);
+    final center = tester.getCenter(
+      find.byKey(const ValueKey('fake-desktop-video')),
+    );
+
+    final right = await tester.startGesture(
+      center,
+      kind: PointerDeviceKind.mouse,
+      buttons: kSecondaryMouseButton,
+    );
+    await tester.pump();
+    await right.up();
+    await tester.pump();
+
+    final middle = await tester.startGesture(
+      center,
+      kind: PointerDeviceKind.mouse,
+      buttons: kMiddleMouseButton,
+    );
+    await tester.pump();
+    await middle.up();
+    await tester.pump();
+
+    final drag = await tester.startGesture(
+      center,
+      kind: PointerDeviceKind.mouse,
+    );
+    await drag.moveBy(const Offset(25, 10));
+    await tester.pump();
+    await drag.up();
+    await tester.pump();
+
+    final events = fake.inputs.whereType<DesktopPointerEvent>().toList();
+    expect(
+      events.where((event) => event.button == DesktopPointerButton.right),
+      hasLength(2),
+    );
+    expect(
+      events.where((event) => event.button == DesktopPointerButton.middle),
+      hasLength(2),
+    );
+    final left = events
+        .where((event) => event.button == DesktopPointerButton.left)
+        .toList();
+    expect(left.first.down, isTrue);
+    expect(left.any((event) => event.move), isTrue);
+    expect(left.last.down, isFalse);
+    expect(left.last.move, isFalse);
+
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('scroll and hardware keys reach the transport', (tester) async {
+    final fake = await _pumpScreen(tester);
+    final center = tester.getCenter(
+      find.byKey(const ValueKey('fake-desktop-video')),
+    );
+
+    await tester.sendEventToBinding(
+      PointerScrollEvent(position: center, scrollDelta: const Offset(0, 120)),
+    );
+    await tester.pump();
+    expect(fake.lastInput.value, isA<DesktopWheelEvent>());
+    final wheel = fake.lastInput.value! as DesktopWheelEvent;
+    expect(wheel.delta, 120);
+
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.keyA);
+    await tester.pump();
+    final key = fake.lastInput.value;
+    expect(key, isA<DesktopKeyEvent>());
+    expect(
+      (key as DesktopKeyEvent).keyCode,
+      PhysicalKeyboardKey.keyA.usbHidUsage,
+    );
+    expect(key.down, isTrue);
+
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.keyA);
+    await tester.pump();
+    expect((fake.lastInput.value! as DesktopKeyEvent).down, isFalse);
+
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('shows explicit unknown stats instead of placeholders', (
+    tester,
+  ) async {
+    await _pumpScreen(
+      tester,
+      stats: const DesktopSessionStats(width: 1280, height: 832),
+      simulateMetrics: false,
+    );
+
+    expect(find.textContaining('1280×832'), findsOneWidget);
+    expect(find.textContaining('fps —'), findsOneWidget);
+    expect(find.textContaining('latency —'), findsOneWidget);
+    expect(find.textContaining('bitrate —'), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('failed connection offers Retry and reconnects', (tester) async {
+    final fake = await _pumpScreen(tester, failConnects: 1);
+
+    expect(find.text('Retry'), findsOneWidget);
+    expect(fake.state.value.phase, DesktopSessionPhase.failed);
+
+    await tester.tap(find.text('Retry'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 20));
+
+    expect(fake.state.value.phase, DesktopSessionPhase.connected);
+    expect(find.text('Retry'), findsNothing);
+    expect(find.text('Connected'), findsOneWidget);
 
     await tester.pumpWidget(const SizedBox());
   });
