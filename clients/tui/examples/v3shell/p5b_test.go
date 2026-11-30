@@ -110,7 +110,7 @@ func TestFloatFillUsesPanelSurface(t *testing.T) {
 	if len(sl.Floats) == 0 {
 		t.Fatal("float not solved")
 	}
-	box := findFill(m.View(), sl.Floats[0].FrameRect)
+	box := findFill(m.View(), floatingBackdrop(sl.Floats[0].FrameRect))
 	if box == nil {
 		t.Fatalf("no chrome.fill over float frame %+v", sl.Floats[0].FrameRect)
 	}

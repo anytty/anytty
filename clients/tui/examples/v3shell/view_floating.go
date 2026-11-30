@@ -101,6 +101,14 @@ func (m *model) floatingRuns(f *floating, active bool, width int) []paneRun {
 	return runs
 }
 
+// floatingBackdrop returns the window rect plus one gutter cell on each side.
+// The gutter keeps the border off the app content immediately outside it (the
+// app's code-block backgrounds), which otherwise read as black squares on the
+// left/right of the frame. The gutter is part of the panel, not a hit region.
+func floatingBackdrop(fr rect) rect {
+	return rect{x: fr.x - 1, y: fr.y, w: fr.w + 2, h: fr.h}
+}
+
 func (m *model) floatingNodes(out *[]*sdk.Builder, sf SolvedFloat) {
 	f := sf.Floating
 	active := sf.Active
@@ -123,7 +131,7 @@ func (m *model) floatingNodes(out *[]*sdk.Builder, sf SolvedFloat) {
 	// is the theme's raised panel colour (status_bg), not the terminal default:
 	// on a dark/transparent terminal the default shows through as a pure black
 	// frame and corner squares around the chrome.
-	addFillBox(out, fr, surfaceStyle())
+	addFillBox(out, floatingBackdrop(fr), surfaceStyle())
 	rx := fr.x
 	for _, run := range m.floatingRuns(f, active, fr.w) {
 		width := sdk.DisplayWidth(run.text)
