@@ -1,7 +1,8 @@
 # Remote desktop: client architecture and host roadmap
 
-Status: Phase 0 client foundation (simulated video). The real WebRTC host,
-capture and hardware encoder are the next implementation step.
+Status: Phase 0 client foundation (simulated video) and Phase 1 host core
+(Go/Pion test-pattern H.264 + input data channel). The mobile native transport,
+decoder and texture are the next implementation step.
 
 ## Goal
 
@@ -34,8 +35,13 @@ The feature lives in `lib/src/features/desktop`:
   loop, used by the app preview and widget tests.
 
 A future desktop GUI should reuse the domain, controller and transport and
-replace only the screen/chrome and video surface (WebRTC texture). Do not put
+replace only the screen/chrome and video surface (platform texture). Do not put
 desktop-window policy in the mobile screen.
+
+The production transport is native, not `flutter_webrtc`: the Go engine owns
+the Pion peer and the decoder handoff, Flutter mounts the platform `Texture`
+and renders the touch/pointer/keyboard UI. `FakeDesktopTransport` remains for
+the preview and widget tests.
 
 The preview route is `/desktop` (Settings → Remote → Remote desktop (preview)).
 The endpoint-backed route will follow the existing `/terminal/:endpointId` and
@@ -53,7 +59,7 @@ VideoToolbox / NVENC / AMF / VAAPI (H.264/HEVC/AV1)
 Pion WebRTC (track + data channel)  ◄── existing access/relay/TURN
         │
         ▼
-Flutter WebRTC video surface + input data channel
+Go/Pion client in AnyTTYClient → VideoToolbox/MediaCodec → Flutter Texture
 ```
 
 Endpoint pieces:
@@ -68,6 +74,20 @@ Endpoint pieces:
 5. Input adapter: CGEvent / SendInput / libei+uinput.
 6. Access: issue a session-scoped token, enforce control/view-only, revoke on
    pairing removal.
+
+Phase 1 host core (`access/desktop`):
+
+- `desktop.NewSession` creates one Pion peer with the H.264 `desktop-video`
+  track and the reliable `input` data channel.
+- The host is the offerer (`Offer`); the authenticated client answers
+  (`SetAnswer`). `WaitReady` gates the capture/encoder until the video track
+  has a bound sender.
+- Encoded access units go through `WriteSample`; client input arrives via
+  `OnInput` for the platform input adapter.
+- `TestPatternCommand`/`StreamH264` provide a development H.264 source. On
+  macOS it uses VideoToolbox; production replaces it with ScreenCaptureKit.
+- `go test ./access/desktop` covers offer/answer, the data channel, and an
+  end-to-end H.264 RTP loopback.
 
 The signaling path should reuse the existing access transport (authenticated
 stream or a proxied WebSocket). Do not expose the host's capture/input to an
@@ -106,10 +126,12 @@ unauthenticated LAN listener.
 
 ## Roadmap
 
-1. Phase 0 (current): mobile preview screen, fake transport, input/control UI,
+1. Phase 0 (done): mobile preview screen, fake transport, input/control UI,
    tests, analyzer.
-2. Phase 1: Pion host with a test-pattern H.264 track + data channel; Flutter
-   WebRTC transport; connect the mobile app end-to-end on macOS.
+2. Phase 1 (host core done): `access/desktop` Pion host with a VideoToolbox
+   test-pattern H.264 track + input data channel and loopback tests. Next:
+   the Go/Pion answerer inside `AnyTTYClient`, FFI, native decoder and
+   platform `Texture`; connect the mobile app end-to-end on macOS, iOS first.
 3. Phase 2: ScreenCaptureKit + VideoToolbox capture; real input; access
    permissions; 1080p60 target; latency stats.
 4. Phase 3: Windows (Graphics Capture + NVENC/AMF), Linux (PipeWire + VAAPI);
