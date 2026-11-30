@@ -1833,17 +1833,30 @@ func (h *Host) anyTerminalSynchronizedOutput() bool {
 
 // writeOut serializes one control-sequence write with the frame loop.
 func (h *Host) writeOut(text string) error {
-	h.outMu.Lock()
-	defer h.outMu.Unlock()
-	_, err := io.WriteString(h.opts.Out, text)
-	return err
+	return h.writeOutBytes([]byte(text))
 }
 
+// writeOutBytes writes every byte. A TTY may return a short write with a nil
+// error under load or a signal; treating that as success loses the tail of the
+// frame while the session has already advanced lastFrame, so those cells stay
+// stale on screen until something else repaints them (the "black blocks that
+// opencode fixes by refreshing" symptom).
 func (h *Host) writeOutBytes(data []byte) error {
 	h.outMu.Lock()
 	defer h.outMu.Unlock()
-	_, err := h.opts.Out.Write(data)
-	return err
+	for len(data) > 0 {
+		n, err := h.opts.Out.Write(data)
+		if n > 0 {
+			data = data[n:]
+		}
+		if err != nil {
+			return err
+		}
+		if n == 0 {
+			return io.ErrShortWrite
+		}
+	}
+	return nil
 }
 
 // writeClipboard puts terminal.copy text on the client clipboard as OSC 52

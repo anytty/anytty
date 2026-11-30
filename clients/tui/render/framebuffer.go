@@ -1033,6 +1033,12 @@ func (f *Frame) rowBytesRange(y, x0, x1 int) []byte {
 	current := Token("\x00unset")
 	x0, x1 = f.alignCellRange(y, x0, x1)
 	start := y * f.cols
+	// drifted records that the row has emitted a glyph whose real terminal
+	// width may differ from the cell model (CJK/emoji, Nerd Font PUA icons).
+	// The next style change re-positions the cursor to the frame's column so a
+	// width disagreement cannot shift the rest of the row and leave stale cells
+	// at its tail (the black blocks that only an app repaint fixed).
+	drifted := false
 	for i := start + x0; i < start+x1; i++ {
 		cell := f.cells[i]
 		if cell.Continuation {
@@ -1043,6 +1049,10 @@ func (f *Frame) rowBytesRange(y, x0, x1 int) []byte {
 			style = TokenDefault
 		}
 		if style != current {
+			if drifted {
+				b.WriteString(CursorPosition(i-start, y))
+				drifted = false
+			}
 			b.WriteString(ResetSGR)
 			b.WriteString(style.SGR(f.theme))
 			current = style
@@ -1051,6 +1061,9 @@ func (f *Frame) rowBytesRange(y, x0, x1 int) []byte {
 			b.WriteByte(' ')
 		} else {
 			b.WriteString(cell.Text)
+		}
+		if cell.Width > 1 || !simpleASCII(cell.Text) {
+			drifted = true
 		}
 	}
 	b.WriteString(ResetSGR)

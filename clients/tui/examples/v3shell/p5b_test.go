@@ -89,9 +89,9 @@ func TestOverlayFillUsesDefaultBackground(t *testing.T) {
 	if sl.Overlay == nil {
 		t.Fatal("picker overlay not solved")
 	}
-	box := findFill(m.View(), sl.Overlay.ContentRect)
+	box := findFill(m.View(), sl.Overlay.FrameRect)
 	if box == nil {
-		t.Fatalf("no chrome.fill over overlay content %+v", sl.Overlay.ContentRect)
+		t.Fatalf("no chrome.fill over overlay frame %+v", sl.Overlay.FrameRect)
 	}
 	props := box.GetContent().GetProps()
 	if props["chrome.fill"] != "default" || props["chrome.fill.glyph"] != "space" {
@@ -110,9 +110,9 @@ func TestFloatFillUsesDefaultBackground(t *testing.T) {
 	if len(sl.Floats) == 0 {
 		t.Fatal("float not solved")
 	}
-	box := findFill(m.View(), sl.Floats[0].ContentRect)
+	box := findFill(m.View(), sl.Floats[0].FrameRect)
 	if box == nil {
-		t.Fatalf("no chrome.fill over float content %+v", sl.Floats[0].ContentRect)
+		t.Fatalf("no chrome.fill over float frame %+v", sl.Floats[0].FrameRect)
 	}
 	if got := box.GetContent().GetProps()["chrome.fill"]; got != "default" {
 		t.Fatalf("float fill = %q, want default", got)

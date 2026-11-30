@@ -2314,3 +2314,31 @@ func waitPTYInput(t *testing.T, proc *fakePTY, want string) string {
 	}
 	return got
 }
+
+// TestWriteOutBytesRetriesShortWrites pins the frame writer: a short TTY write
+// must be resumed, otherwise lastFrame advances while the tail of the frame
+// never reaches the screen and those cells stay stale.
+func TestWriteOutBytesRetriesShortWrites(t *testing.T) {
+	out := &shortWriter{limit: 3}
+	host := &Host{opts: Options{Out: out}}
+	data := []byte("0123456789")
+	if err := host.writeOutBytes(data); err != nil {
+		t.Fatal(err)
+	}
+	if got := out.buf.String(); got != string(data) {
+		t.Fatalf("written %q, want %q", got, data)
+	}
+}
+
+type shortWriter struct {
+	limit int
+	buf   strings.Builder
+}
+
+func (w *shortWriter) Write(p []byte) (int, error) {
+	if len(p) > w.limit {
+		p = p[:w.limit]
+	}
+	w.buf.Write(p)
+	return len(p), nil
+}

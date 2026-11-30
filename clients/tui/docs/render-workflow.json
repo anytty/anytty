@@ -726,7 +726,8 @@
       "P5-B1": "1c2ce323",
       "P5-B2": "c2ce693a",
       "P6-A": "d118a8c4",
-      "P6-followup": "c9752a04"
+      "P6-followup": "c9752a04",
+      "P7-background": "pending"
     },
     "delivered": [
       "extent 内整块绘制（宽字不劈、尾部用屏幕背景填充），ContentExtent 包含宽字续列",
@@ -741,7 +742,12 @@
       "输入投递离开会话锁（有界 queuedInputSink），program EVENT 非阻塞；pointer capture 单一状态机",
       "sources 快照在队列满时报告丢失并由下一帧重发",
       "终端行内未重绘的空白 cell 用该行自己的背景色填充（不再用快照 pen 的默认黑），消除面板边缘/浮层下的黑块",
-      "启动不再自动打开 picker（首个 sources 快照为空是正常的）；picker 用 Escape 关闭"
+      "启动不再自动打开 picker（首个 sources 快照为空是正常的）；picker 用 Escape 关闭",
+      "浮动窗口/弹框按 v3 的做法先铺满整个 frame 矩形（含边框格）再画 chrome，内容/边框与填充的计算偏差不再留缝",
+      "折叠的浮动窗口 frame 高度按 1 行计算，不再用记住的高度铺底盖住下方 pane",
+      "浮动窗口的空状态文字不再带彩色背景条（foreground only）",
+      "行输出在非 ASCII（CJK/emoji/Nerd Font 图标）之后的下一个样式变化处重新定位光标，终端字体宽度与单元格模型不一致时不会让行尾变短留下残影",
+      "TTY 帧写入改为完整写入循环，短写不再导致 lastFrame 前进而屏幕少写一截"
     ],
     "deferred": [
       "attach 到已退出的本地终端仍返回 OK（v3shell 恢复路径已由 reconcile 覆盖；真正需要的是“已退出 -> 显式错误或重 spawn”，涉及产品语义）",

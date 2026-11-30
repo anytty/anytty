@@ -100,6 +100,12 @@ func (m *model) floatingNodes(out *[]*sdk.Builder, sf SolvedFloat) {
 		frame = dimStyle(frame)
 	}
 	fr := sf.FrameRect
+	// Legacy v3 fills the whole floating rect before drawing anything else
+	// (render/panel_chrome.go renderFloating -> fillRect(rect)). Filling the
+	// outer rect, not the inner content rect, makes the window opaque even if
+	// the content rect and the border disagree by a cell; the border and title
+	// are drawn on top afterwards.
+	addFillBox(out, fr)
 	rx := fr.x
 	for _, run := range m.floatingRuns(f, active, fr.w) {
 		width := sdk.DisplayWidth(run.text)
@@ -127,12 +133,6 @@ func (m *model) floatingNodes(out *[]*sdk.Builder, sf SolvedFloat) {
 	}
 	addRun(out, fr.x, fr.y+fr.h-1, "\u2514"+strings.Repeat("\u2500", maxInt(0, fr.w-2))+"\u2518", frame, "", false, 0)
 	innerW, innerH := sf.ContentRect.w, sf.ContentRect.h
-	// A floating window is an opaque surface: one chrome.fill in the terminal
-	// default background covers its interior before any content. Otherwise an
-	// empty float (no source, empty lines) emits no cells and the pane behind it
-	// shows through; a terminal float is transparent outside its screen extent
-	// for the same reason. No coloured surface is painted.
-	addFillBox(out, sf.ContentRect)
 	src := m.paneSource(f.pane)
 	st := m.copyFor(f.pane)
 	if src != nil && !m.demo && m.host {
@@ -176,6 +176,8 @@ func (m *model) floatingNodes(out *[]*sdk.Builder, sf SolvedFloat) {
 		if index < len(lines) {
 			text = lines[index]
 		}
-		addRun(out, sf.ContentRect.x, sf.ContentRect.y+index, sdk.Truncate(text, innerW), stOverlay, f.pane.id, true, innerW)
+		// Foreground only: the float surface is one default-background fill,
+		// so the placeholder must not paint a coloured band on top of it.
+		addRun(out, sf.ContentRect.x, sf.ContentRect.y+index, sdk.Truncate(text, innerW), stContent, f.pane.id, true, innerW)
 	}
 }

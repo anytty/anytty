@@ -666,3 +666,17 @@ func TestFrameBlitFrameLeftClipClearsWideHalf(t *testing.T) {
 		t.Fatalf("cell 2 = %q, want untouched c", got)
 	}
 }
+
+// TestRowBytesRepositionsAtStyleChange pins the resynchronisation point: a
+// terminal that renders a glyph wider than the cell model must not shift the
+// rest of the row, because every style change re-positions the cursor to the
+// frame's column.
+func TestRowBytesRepositionsAtStyleChange(t *testing.T) {
+	f := NewFrame(12, 2)
+	f.BlitLine(Line{X: 0, Y: 0, Text: "\u754c", Style: "fg:#ffffff"})
+	f.BlitLine(Line{X: 2, Y: 0, Text: "ab", Style: "bg:#111111"})
+	got := string(f.rowBytesRange(0, 0, 12))
+	if !strings.Contains(got, CursorPosition(2, 0)) {
+		t.Fatalf("row bytes do not reposition at the style change: %q", got)
+	}
+}

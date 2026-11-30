@@ -389,10 +389,12 @@ func (m *model) overlayNodes(out *[]*sdk.Builder, sl SolvedLayout) {
 	width, height := ov.FrameRect.w, ov.FrameRect.h
 	innerW := ov.InnerW
 	// Overlays have no background colour: one chrome.fill covers the whole
-	// content rect with the terminal default background (spaces), so neither
-	// the pane dot field nor anything else below shows through. The border and
-	// title runs are declared after it and keep their own styles.
-	addFillBox(out, ov.ContentRect)
+	// FRAME rect with the terminal default background (spaces), so neither the
+	// pane dot field nor anything else below shows through, including behind
+	// the border cells. The legacy renderer does the same (overlay_chrome.go
+	// fills the frame rect before drawing its box). The border and title runs
+	// are declared after it and keep their own styles.
+	addFillBox(out, ov.FrameRect)
 	titleText := " " + title + " "
 	top := "\u250c" + strings.Repeat("\u2500", maxInt(0, width-2)) + "\u2510"
 	if width >= 3 && 3+sdk.DisplayWidth(titleText) <= width {

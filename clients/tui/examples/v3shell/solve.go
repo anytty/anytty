@@ -102,7 +102,14 @@ func Solve(m *model) SolvedLayout {
 	sl.order = st.order
 
 	for _, f := range m.floatings {
-		frame := rect{f.x, f.y, f.w, f.h}
+		// A collapsed floating window occupies only its title row: the renderer
+		// draws the title and returns, so the frame (and therefore the surface
+		// fill and the hit rect) must be one row, not the remembered height.
+		h := f.h
+		if f.collapsed {
+			h = 1
+		}
+		frame := rect{f.x, f.y, f.w, h}
 		sl.Floats = append(sl.Floats, SolvedFloat{
 			Floating:    f,
 			FrameRect:   frame,
