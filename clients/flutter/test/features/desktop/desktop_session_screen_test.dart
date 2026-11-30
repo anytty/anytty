@@ -29,6 +29,23 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
+  testWidgets('closes the session when the last view detaches', (tester) async {
+    final fake = FakeDesktopTransport(connectDelay: Duration.zero);
+    await tester.pumpWidget(
+      MaterialApp(home: DesktopSessionScreen(transport: fake)),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 20));
+    expect(fake.state.value.phase, DesktopSessionPhase.connected);
+
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.detached);
+    await tester.pump();
+    expect(fake.state.value.phase, DesktopSessionPhase.closed);
+
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets('maps taps through the fitted video rectangle', (tester) async {
     final fake = FakeDesktopTransport(
       connectDelay: Duration.zero,

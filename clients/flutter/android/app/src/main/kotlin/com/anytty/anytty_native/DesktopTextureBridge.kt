@@ -1,0 +1,174 @@
+package com.anytty.app
+
+import android.os.Handler
+import android.os.Looper
+import android.util.Log
+import android.view.Surface
+import io.flutter.plugin.common.BinaryMessenger
+import io.flutter.plugin.common.MethodCall
+import io.flutter.plugin.common.MethodChannel
+import io.flutter.view.TextureRegistry
+
+/**
+ * Flutter texture + MediaCodec bridge for the Android desktop client.
+ *
+ * The Go/Pion engine owns signaling, ICE, the video RTP stream and the input
+ * data channel. Dart polls Annex-B access units through FFI and sends each one
+ * to [decodeFrame]. This class only decodes into a `SurfaceProducer`; input is
+ * deliberately not handled here because it must stay on the Go data channel.
+ */
+class DesktopTextureBridge(
+    private val textures: TextureRegistry,
+    messenger: BinaryMessenger,
+) : MethodChannel.MethodCallHandler {
+    private val channel = MethodChannel(messenger, CHANNEL_NAME)
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private val lock = Any()
+
+    private var producer: TextureRegistry.SurfaceProducer? = null
+    private var decoder: H264SurfaceDecoder? = null
+    private var decoderRequested = false
+    private var frameWidth = 1280
+    private var frameHeight = 720
+    private var released = false
+
+    init {
+        channel.setMethodCallHandler(this)
+    }
+
+    override fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
+        when (call.method) {
+            "createTexture" -> createTexture(call, result)
+            "startDecoder" -> startDecoder(call, result)
+            "decodeFrame" -> decodeFrame(call, result)
+            "stop" -> {
+                releaseSession()
+                result.success(null)
+            }
+            "sendInput" -> result.error(
+                "desktop_input_unsupported",
+                "Android desktop input is sent over the Go data channel",
+                null,
+            )
+            else -> result.notImplemented()
+        }
+    }
+
+    /**
+     * Releases the decoder and texture.
+     *
+     * Keep the method-channel handler installed: the retained FlutterEngine
+     * can deliver a frame that was already queued when the activity was
+     * destroyed. Such frames are dropped by [decodeFrame] instead of raising a
+     * MissingPluginException in Dart.
+     */
+    fun close() {
+        released = true
+        releaseSession()
+    }
+
+    private fun createTexture(call: MethodCall, result: MethodChannel.Result) {
+        val width = call.argument<Int>("width") ?: frameWidth
+        val height = call.argument<Int>("height") ?: frameHeight
+        if (released) {
+            result.error("desktop_texture_closed", "Desktop texture bridge is closed", null)
+            return
+        }
+        if (width <= 0 || height <= 0) {
+            result.error("desktop_texture_size", "Desktop video size is invalid", null)
+            return
+        }
+        releaseSession()
+        frameWidth = width
+        frameHeight = height
+
+        val created = textures.createSurfaceProducer()
+        created.setSize(width, height)
+        created.setCallback(object : TextureRegistry.SurfaceProducer.Callback {
+            override fun onSurfaceAvailable() {
+                mainHandler.post {
+                    if (!released && decoderRequested && decoder == null) {
+                        startDecoderInternal()
+                    }
+                }
+            }
+
+            override fun onSurfaceCleanup() {
+                mainHandler.post {
+                    if (!released && decoder != null) {
+                        Log.w(TAG, "SurfaceProducer was cleaned up; stopping decoder")
+                        releaseDecoderLocked()
+                    }
+                }
+            }
+        })
+        producer = created
+        result.success(mapOf("textureId" to created.id()))
+    }
+
+    private fun startDecoder(call: MethodCall, result: MethodChannel.Result) {
+        val width = call.argument<Int>("width") ?: frameWidth
+        val height = call.argument<Int>("height") ?: frameHeight
+        if (producer == null) {
+            result.error("desktop_texture_missing", "Desktop texture is not created", null)
+            return
+        }
+        frameWidth = width
+        frameHeight = height
+        decoderRequested = true
+        releaseDecoderLocked()
+        startDecoderInternal()
+        if (decoder == null) {
+            result.error("desktop_decoder_unavailable", "MediaCodec could not be started", null)
+            return
+        }
+        result.success(null)
+    }
+
+    private fun startDecoderInternal() {
+        val currentProducer = producer ?: return
+        val currentDecoder = H264SurfaceDecoder(
+            surface = currentProducer.surface,
+            width = frameWidth,
+            height = frameHeight,
+        )
+        decoder = currentDecoder
+        currentDecoder.start()
+    }
+
+    private fun decodeFrame(call: MethodCall, result: MethodChannel.Result) {
+        val frame = call.arguments as? ByteArray
+        if (frame == null || frame.isEmpty()) {
+            result.error("desktop_frame_invalid", "decodeFrame requires a byte payload", null)
+            return
+        }
+        // A frame can already be queued in the Flutter event loop when the
+        // app backgrounds or the route closes. Dropping it is normal; the
+        // surface callback restarts the decoder when the app returns.
+        decoder?.offer(frame)
+        result.success(null)
+    }
+
+    private fun releaseSession() {
+        synchronized(lock) {
+            val hadSession = producer != null || decoder != null
+            decoderRequested = false
+            releaseDecoderLocked()
+            producer?.release()
+            producer = null
+            if (hadSession) {
+                Log.i(TAG, "Released desktop decoder and texture")
+            }
+        }
+    }
+
+    private fun releaseDecoderLocked() {
+        decoder?.stop()
+        decoder = null
+    }
+
+    companion object {
+        private const val TAG = "AnyTTYDesktopTexture"
+        private const val CHANNEL_NAME = "com.anytty.app/desktop-texture"
+    }
+}

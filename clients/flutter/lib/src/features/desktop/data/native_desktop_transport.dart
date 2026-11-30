@@ -22,7 +22,8 @@ final class NativeDesktopTransport implements DesktopTransport {
     DesktopTexturePlatform? platform,
     http.Client? httpClient,
     this.requestTimeout = const Duration(seconds: 20),
-  }) : _platform = platform ?? MethodChannelDesktopTexturePlatform(),
+  }) : _platform =
+           platform ?? createDesktopTexturePlatform(engineHandle: engineHandle),
        _http = httpClient ?? http.Client();
 
   final int engineHandle;
@@ -77,6 +78,8 @@ final class NativeDesktopTransport implements DesktopTransport {
       final startedTexture = await _platform.start(
         engineHandle: engineHandle,
         offer: offer,
+        width: videoWidth,
+        height: videoHeight,
       );
       started = true;
       await _postJson('/v1/desktop/answer', {

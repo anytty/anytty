@@ -30,7 +30,8 @@ final class DesktopSessionScreen extends StatefulWidget {
   State<DesktopSessionScreen> createState() => _DesktopSessionScreenState();
 }
 
-final class _DesktopSessionScreenState extends State<DesktopSessionScreen> {
+final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
+    with WidgetsBindingObserver {
   late final DesktopSessionController _controller;
   BoxFit _fit = BoxFit.contain;
   Size _videoViewport = Size.zero;
@@ -40,10 +41,21 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _controller = DesktopSessionController(widget.transport)
       ..addListener(_onState);
     if (widget.autoConnect) {
       unawaited(_controller.connect());
+    }
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    // A retained FlutterEngine can outlive the Activity. When the last view is
+    // detached there is no session UI left, so close the peer and release the
+    // Go/Pion session instead of polling video in the background.
+    if (state == AppLifecycleState.detached) {
+      unawaited(_controller.disconnect());
     }
   }
 
@@ -53,6 +65,7 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _controller.removeListener(_onState);
     _controller.dispose();
     super.dispose();

@@ -1,11 +1,11 @@
 # Remote desktop: client architecture and host roadmap
 
-Status: the Phase 1 iOS development slice runs end to end with a real macOS
-screen. The Go/Pion client owns SDP, ICE and the input data channel; the iOS
-VideoToolbox bridge decodes into a Flutter `Texture`; the dev host captures the
-macOS display with ScreenCaptureKit (ffmpeg avfoundation fallback) and injects
-pointer/text events. Access-layer signaling, display-aspect correctness and
-Android are next.
+Status: the Phase 1 iOS and Android development slices run end to end against
+the macOS dev host. The Go/Pion client owns SDP, ICE and the input data channel;
+iOS decodes with VideoToolbox and Android decodes with MediaCodec into a Flutter
+`SurfaceProducer`; the dev host captures the macOS display with ScreenCaptureKit
+(ffmpeg avfoundation fallback) and injects pointer/text events. Access-layer
+signaling and first-version input/quality polish are next.
 
 ## Goal
 
@@ -45,6 +45,20 @@ The production transport is native, not `flutter_webrtc`: the Go engine owns
 the Pion peer and the decoder handoff, Flutter mounts the platform `Texture`
 and renders the touch/pointer/keyboard UI. `FakeDesktopTransport` remains for
 the preview and widget tests.
+
+`NativeDesktopTransport` selects the platform implementation through
+`createDesktopTexturePlatform`:
+
+- iOS/macOS: `MethodChannelDesktopTexturePlatform` + `DesktopTextureBridge.swift`
+  (VideoToolbox, native start/poll/close).
+- Android: `AndroidDesktopTexturePlatform` (Dart FFI for the Go engine and
+  input, method channel only for MediaCodec). A worker isolate polls
+  `anytty_desktop_next_video` with a 50 ms timeout and sends Annex-B access
+  units to Kotlin. Kotlin owns a `TextureRegistry.SurfaceProducer` and a
+  MediaCodec decoder thread; rendering to the producer surface updates the
+  Flutter texture without per-frame JNI. Pointer input calls
+  `anytty_desktop_send_input` directly, so the Go/Pion data channel remains the
+  only input path.
 
 The preview route is `/desktop` (Settings → Remote → Remote desktop (preview)).
 The endpoint-backed route will follow the existing `/terminal/:endpointId` and
@@ -187,11 +201,59 @@ The native path is:
 - Pointer/keyboard events go Dart → method channel → C ABI → Pion data
   channel → Go host.
 
+## Android development run
+
+The Android native libraries are gitignored build products. Rebuild them (Go
+c-shared ABI 7 + Ghostty terminal input) and verify the desktop exports:
+
+```bash
+./scripts/build-flutter-android-native.sh
+./scripts/check-android-desktop-symbols.sh
+```
+
+The build script also runs the symbol check at the end, so a stale ABI 6
+`libanytty_client.so` fails the Gradle `preBuild` instead of shipping. The
+debug APK's cleartext HTTP allowance lives only in
+`android/app/src/debug/AndroidManifest.xml`; release builds keep the production
+(non-cleartext) policy.
+
+Create an emulator (the development Mac is Apple Silicon, so use the arm64
+image) and start it headless:
+
+```bash
+$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/avdmanager create avd   -n anytty-android -k 'system-images;android-35;default;arm64-v8a' -d pixel_6
+$ANDROID_SDK_ROOT/emulator/emulator -avd anytty-android -no-window   -no-audio -no-boot-anim -gpu swiftshader_indirect -no-snapshot
+```
+
+Run the dev host on a port that is free (the iOS slice usually uses 8787):
+
+```bash
+go run ./cmd/anytty-desktop-host   -listen 0.0.0.0:8788 -token devtoken -source screen   -width 1280 -height 720 -fps 30 -inject
+```
+
+Build and install an APK pointed at the host. Inside the emulator the Mac is
+`10.0.2.2`; a physical device uses the Mac's LAN address:
+
+```bash
+cd clients/flutter
+flutter build apk --debug   --dart-define=ANYTTY_DESKTOP_HOST=http://10.0.2.2:8788   --dart-define=ANYTTY_DESKTOP_TOKEN=devtoken   --dart-define=ANYTTY_INITIAL_ROUTE=/desktop
+adb install -r build/app/outputs/flutter-apk/app-debug.apk
+adb shell am start -n com.anytty.app/.MainActivity
+```
+
+If the emulator's NAT blocks a P2P ICE pair, the HTTP offer/answer succeeds but
+video never starts; check `adb logcat -s AnyTTYDesktopDecoder
+AnyTTYDesktopTexture flutter` and the host log for `answer accepted` plus ICE
+state. The decoder/UI slice can still be exercised by pointing the client at
+`-source test` (ffmpeg synthetic H.264) or by injecting synthetic Annex-B
+frames through the same `decodeFrame` channel.
+
 Current limitations: capture uses the main display's aspect (for example
 1280×832 on the development Mac); multi-display and per-display scaling are not
 done. The ffmpeg avfoundation path remains as a fallback. Signaling is the
-token-protected dev HTTP harness, and Android is not implemented yet.
-Production signaling must run inside the access layer.
+token-protected dev HTTP harness; production signaling must run inside the
+access layer. Android decoding currently targets the negotiated surface size
+and does not handle mid-session resolution changes or secure surfaces.
 
 ## Roadmap
 
@@ -225,6 +287,13 @@ statically link GPL/AGPL code into the closed/private parts.
 - Flutter app on an iOS simulator/device with the dev host: verify the macOS
   screen renders through `Texture`, the header shows connected, and
   pointer/keyboard input moves the Mac cursor / inserts text.
+- Flutter app on an Android emulator/device with the dev host: verify the live
+  screen renders through the `SurfaceProducer` texture, the decoder logs a
+  continuous output format, and a tap/pointer event appears in the Go host log
+  (`desktop input: {"type":"pointer",...}`) and moves the Mac cursor.
+- `./scripts/check-android-desktop-symbols.sh` (ABI 7
+  `anytty_desktop_start/next_video/send_input/close` exported for arm64-v8a,
+  armeabi-v7a and x86_64).
 - `go test ./access/desktop ./access/engine/binding/enginehost ./cmd/anytty-desktop-host`
   (host/client offer/answer, data channel, H.264 RTP, dev signaling; the
   integration tests skip if ffmpeg or the encoder is unavailable).
