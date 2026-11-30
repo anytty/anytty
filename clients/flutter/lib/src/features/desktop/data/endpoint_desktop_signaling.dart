@@ -1,0 +1,113 @@
+import '../../../generated/proto/apipb/application.pb.dart';
+import '../../../generated/proto/apipb/common.pb.dart';
+import 'desktop_signaling.dart';
+
+/// Executes one generated access application command.
+typedef DesktopCommandExecutor = Future<ResultEnvelope> Function(
+  CommandEnvelope command,
+);
+
+final class EndpointDesktopSignalingOffer extends DesktopSignalingOffer {
+  const EndpointDesktopSignalingOffer({
+    required this.resource,
+    required super.sdp,
+    required super.width,
+    required super.height,
+    required super.viewOnly,
+  }) : super(sessionId: '');
+
+  final ResourceHandle resource;
+}
+
+/// Desktop signaling over the authenticated endpoint access session.
+///
+/// The same session carries terminal/file commands; no bearer token or second
+/// listener is involved. SDP/ICE/media/input stay in the Go/Pion engine.
+final class EndpointDesktopSignaling implements DesktopSignaling {
+  EndpointDesktopSignaling({required this.executor});
+
+  final DesktopCommandExecutor executor;
+
+  @override
+  Future<DesktopSignalingOffer> open({bool viewOnly = false}) async {
+    final result = await executor(
+      CommandEnvelope(
+        desktopSessionOpen: DesktopSessionOpenCommand(viewOnly: viewOnly),
+      ),
+    );
+    if (result.whichResult() != ResultEnvelope_Result.desktopSessionOpen) {
+      throw StateError('desktop session open response was incomplete');
+    }
+    final opened = result.desktopSessionOpen;
+    if (!opened.hasResource() ||
+        opened.resource.opaqueToken.isEmpty ||
+        opened.offer.isEmpty) {
+      throw StateError('desktop session open response is missing the offer');
+    }
+    return EndpointDesktopSignalingOffer(
+      resource: opened.resource.deepCopy(),
+      sdp: opened.offer,
+      width: opened.width > 0 ? opened.width : 1280,
+      height: opened.height > 0 ? opened.height : 720,
+      viewOnly: opened.viewOnly,
+    );
+  }
+
+  @override
+  Future<void> answer(DesktopSignalingOffer offer, String sdp) async {
+    final resource = _resource(offer);
+    final result = await executor(
+      CommandEnvelope(
+        desktopSessionAnswer: DesktopSessionAnswerCommand(
+          resource: resource,
+          answer: sdp,
+        ),
+      ),
+    );
+    _requireAcknowledge(result, 'desktop session answer');
+  }
+
+  @override
+  Future<void> setViewOnly(DesktopSignalingOffer offer, bool viewOnly) async {
+    final resource = _resource(offer);
+    final result = await executor(
+      CommandEnvelope(
+        desktopSessionControl: DesktopSessionControlCommand(
+          resource: resource,
+          viewOnly: viewOnly,
+        ),
+      ),
+    );
+    _requireAcknowledge(result, 'desktop session control');
+  }
+
+  @override
+  Future<void> close(DesktopSignalingOffer offer) async {
+    if (offer is! EndpointDesktopSignalingOffer) return;
+    try {
+      final result = await executor(
+        CommandEnvelope(
+          desktopSessionClose: DesktopSessionCloseCommand(
+            resource: offer.resource,
+          ),
+        ),
+      );
+      _requireAcknowledge(result, 'desktop session close');
+    } catch (_) {
+      // The access session or peer may already be gone.
+    }
+  }
+
+  ResourceHandle _resource(DesktopSignalingOffer offer) {
+    if (offer is! EndpointDesktopSignalingOffer) {
+      throw ArgumentError.value(offer, 'offer', 'is not an endpoint offer');
+    }
+    return offer.resource;
+  }
+
+  void _requireAcknowledge(ResultEnvelope result, String operation) {
+    if (result.whichResult() != ResultEnvelope_Result.acknowledge) {
+      throw StateError('$operation was not acknowledged');
+    }
+  }
+}

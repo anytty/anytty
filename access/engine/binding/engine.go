@@ -1172,6 +1172,9 @@ func cancelledApplicationCleanupCommand(original *apipb.CommandEnvelope, result 
 	if subscription := result.GetEventSubscription().GetSubscription(); subscription != nil {
 		return &apipb.CommandEnvelope{Command: &apipb.CommandEnvelope_ReleaseResource{ReleaseResource: &apipb.ReleaseResourceCommand{Resource: proto.Clone(subscription).(*apipb.ResourceHandle)}}}, false
 	}
+	if desktopSession := result.GetDesktopSessionOpen().GetResource(); desktopSession != nil {
+		return &apipb.CommandEnvelope{Command: &apipb.CommandEnvelope_ReleaseResource{ReleaseResource: &apipb.ReleaseResourceCommand{Resource: proto.Clone(desktopSession).(*apipb.ResourceHandle)}}}, false
+	}
 	return nil, false
 }
 

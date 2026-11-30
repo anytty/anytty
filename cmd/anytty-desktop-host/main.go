@@ -15,7 +15,6 @@ import (
 	"encoding/json"
 	"errors"
 	"flag"
-	"fmt"
 	"log"
 	"math"
 	"net/http"
@@ -31,6 +30,7 @@ import (
 	"time"
 
 	"github.com/anytty/anytty/access/desktop"
+	"github.com/anytty/anytty/access/desktop/endpointhost"
 	"github.com/pion/webrtc/v4"
 )
 
@@ -95,7 +95,7 @@ func main() {
 		}
 	}
 	if *inject {
-		if !ensureInputAccess() {
+		if !endpointhost.EnsureInputAccess() {
 			log.Printf("warning: macOS Accessibility permission is not granted; input will be logged but not injected")
 		}
 	}
@@ -268,7 +268,7 @@ func (s *hostServer) handleDesktopInput(message []byte) {
 	if !s.inject {
 		return
 	}
-	if err := applyInput(message); err != nil {
+	if err := endpointhost.ApplyInput(message); err != nil {
 		log.Printf("desktop input injection failed: %v", err)
 	}
 }
@@ -321,9 +321,9 @@ func (s *hostServer) startVideo(id string, entry *hostSession) {
 		var cmd *exec.Cmd
 		switch s.source {
 		case "screen":
-			cmd = nativeScreenCaptureCommand(s.screenHelper, width, height, s.fps)
+			cmd = endpointhost.NativeScreenCaptureCommand(s.screenHelper, width, height, s.fps)
 		case "ffmpeg-screen":
-			cmd = ffmpegScreenCaptureCommand(width, height, s.fps)
+			cmd = endpointhost.FFmpegScreenCaptureCommand(width, height, s.fps)
 		default:
 			cmd = desktop.TestPatternCommand(width, height, s.fps)
 		}
@@ -359,7 +359,7 @@ func (s *hostServer) videoSize() (int, int) {
 	if runtime.GOOS != "darwin" {
 		return s.width, s.height
 	}
-	displayWidth, displayHeight := screenDisplaySize()
+	displayWidth, displayHeight := endpointhost.ScreenDisplaySize()
 	if displayWidth <= 0 || displayHeight <= 0 {
 		return s.width, s.height
 	}
@@ -373,41 +373,6 @@ func (s *hostServer) videoSize() (int, int) {
 		height++
 	}
 	return s.width, height
-}
-
-func nativeScreenCaptureCommand(helper string, width, height, fps int) *exec.Cmd {
-	return exec.Command(
-		helper,
-		"-width", strconv.Itoa(width),
-		"-height", strconv.Itoa(height),
-		"-fps", strconv.Itoa(fps),
-	)
-}
-
-func ffmpegScreenCaptureCommand(width, height, fps int) *exec.Cmd {
-	scale := fmt.Sprintf(
-		"scale=%d:%d:force_original_aspect_ratio=decrease,pad=%d:%d:(ow-iw)/2:(oh-ih)/2",
-		width, height, width, height,
-	)
-	return exec.Command(
-		"ffmpeg",
-		"-hide_banner",
-		"-loglevel", "error",
-		"-f", "avfoundation",
-		"-framerate", strconv.Itoa(fps),
-		"-pixel_format", "nv12",
-		"-capture_cursor", "1",
-		"-i", "1",
-		"-an",
-		"-vf", scale,
-		"-c:v", "h264_videotoolbox",
-		"-realtime", "1",
-		"-allow_sw", "1",
-		"-g", strconv.Itoa(fps),
-		"-b:v", "8M",
-		"-f", "h264",
-		"-",
-	)
 }
 
 func (s *hostServer) handleSession(w http.ResponseWriter, r *http.Request) {

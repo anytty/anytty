@@ -130,6 +130,16 @@ final anyttyRouter = GoRouter(
       pageBuilder: (context, state) =>
           _terminalPage(state, const DesktopSessionRoute()),
     ),
+    GoRoute(
+      path: '/desktop/:endpointId',
+      pageBuilder: (context, state) => _terminalPage(
+        state,
+        DesktopEndpointSessionRoute(
+          endpointId: state.pathParameters['endpointId']!,
+          label: state.uri.queryParameters['label'],
+        ),
+      ),
+    ),
   ],
 );
 

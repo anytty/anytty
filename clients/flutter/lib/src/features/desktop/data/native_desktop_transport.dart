@@ -3,41 +3,36 @@ import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
-import 'package:http/http.dart' as http;
 
 import '../domain/desktop_session.dart';
 import '../domain/desktop_transport.dart';
+import 'desktop_signaling.dart';
 import 'desktop_texture_platform.dart';
 
 /// Desktop transport with the Go/Pion client and a native video texture.
 ///
-/// Signaling is a development HTTP harness for Phase 1. SDP/ICE, the input
-/// data channel and H.264 depacketization stay in the Go engine; only decode
-/// and render happen in VideoToolbox/MediaCodec behind [DesktopTexturePlatform].
+/// SDP/ICE, the input data channel and H.264 depacketization stay in the Go
+/// engine; only decode and render happen in VideoToolbox/MediaCodec behind
+/// [DesktopTexturePlatform]. Signaling is supplied by the caller: the
+/// authenticated endpoint access session in production, or the explicit dev
+/// HTTP harness for `ANYTTY_DESKTOP_HOST`.
 final class NativeDesktopTransport implements DesktopTransport {
   NativeDesktopTransport({
     required this.engineHandle,
-    required this.host,
-    this.token = '',
+    required this.signaling,
     DesktopTexturePlatform? platform,
-    http.Client? httpClient,
-    this.requestTimeout = const Duration(seconds: 20),
   }) : _platform =
-           platform ?? createDesktopTexturePlatform(engineHandle: engineHandle),
-       _http = httpClient ?? http.Client();
+           platform ?? createDesktopTexturePlatform(engineHandle: engineHandle);
 
   final int engineHandle;
-  final Uri host;
-  final String token;
-  final Duration requestTimeout;
+  final DesktopSignaling signaling;
   final DesktopTexturePlatform _platform;
-  final http.Client _http;
 
   final ValueNotifier<DesktopSessionState> _state = ValueNotifier(
     const DesktopSessionState(),
   );
   int? _textureId;
-  String? _sessionId;
+  DesktopSignalingOffer? _offer;
   bool _disposed = false;
 
   @override
@@ -61,51 +56,48 @@ final class NativeDesktopTransport implements DesktopTransport {
       clearError: true,
     );
 
+    DesktopSignalingOffer? offer;
     var started = false;
     try {
-      final offerPayload = await _postJson('/v1/desktop/offer', const {});
-      final sessionId = offerPayload['sessionId'];
-      final offer = offerPayload['offer'];
-      if (sessionId is! String || offer is! String) {
-        throw const FormatException('desktop offer response is incomplete');
-      }
-      final rawWidth = offerPayload['width'];
-      final rawHeight = offerPayload['height'];
-      final videoWidth = rawWidth is int && rawWidth > 0 ? rawWidth : 1280;
-      final videoHeight = rawHeight is int && rawHeight > 0 ? rawHeight : 720;
-      _sessionId = sessionId;
+      offer = await signaling.open(
+        viewOnly: _state.value.controlMode == DesktopControlMode.viewOnly,
+      );
+      _offer = offer;
 
       final startedTexture = await _platform.start(
         engineHandle: engineHandle,
-        offer: offer,
-        width: videoWidth,
-        height: videoHeight,
+        offer: offer.sdp,
+        width: offer.width,
+        height: offer.height,
       );
       started = true;
-      await _postJson('/v1/desktop/answer', {
-        'sessionId': sessionId,
-        'answer': startedTexture.answer,
-      });
+      await signaling.answer(offer, startedTexture.answer);
       if (_disposed) {
         await _platform.close();
+        await signaling.close(offer);
         return;
       }
       _textureId = startedTexture.textureId;
       _state.value = _state.value.copyWith(
         phase: DesktopSessionPhase.connected,
+        controlMode: offer.viewOnly
+            ? DesktopControlMode.viewOnly
+            : DesktopControlMode.control,
         stats: DesktopSessionStats(
           fps: 30,
-          width: videoWidth,
-          height: videoHeight,
+          width: offer.width,
+          height: offer.height,
         ),
         clearError: true,
       );
-      await _sendControlMode(_state.value.controlMode);
     } catch (error) {
       if (started) {
         await _platform.close();
       }
-      await _deleteSession();
+      if (offer != null) {
+        await signaling.close(offer);
+      }
+      _offer = null;
       if (!_disposed) {
         _state.value = _state.value.copyWith(
           phase: DesktopSessionPhase.failed,
@@ -118,7 +110,11 @@ final class NativeDesktopTransport implements DesktopTransport {
   @override
   Future<void> disconnect() async {
     await _platform.close();
-    await _deleteSession();
+    final offer = _offer;
+    _offer = null;
+    if (offer != null) {
+      await signaling.close(offer);
+    }
     _textureId = null;
     if (!_disposed) {
       _state.value = _state.value.copyWith(
@@ -133,7 +129,6 @@ final class NativeDesktopTransport implements DesktopTransport {
     if (_disposed) return;
     await disconnect();
     _disposed = true;
-    _http.close();
     _state.dispose();
   }
 
@@ -154,9 +149,18 @@ final class NativeDesktopTransport implements DesktopTransport {
   Future<void> setControlMode(DesktopControlMode mode) async {
     if (_disposed) return;
     _state.value = _state.value.copyWith(controlMode: mode);
-    if (_state.value.isConnected) {
-      await _sendControlMode(mode);
+    final offer = _offer;
+    if (!_state.value.isConnected || offer == null) return;
+
+    // The authenticated command is authoritative for the endpoint. The
+    // data-channel control frame remains for the dev HTTP host and is ignored
+    // by the access endpoint.
+    try {
+      await signaling.setViewOnly(offer, mode == DesktopControlMode.viewOnly);
+    } catch (_) {
+      // The peer may be closing; the endpoint keeps its previous mode.
     }
+    await _sendControlMode(mode);
   }
 
   Future<void> _sendControlMode(DesktopControlMode mode) async {
@@ -172,51 +176,6 @@ final class NativeDesktopTransport implements DesktopTransport {
       await _platform.sendInput(payload);
     } catch (_) {
       // The data channel may not be open yet; the host defaults to control.
-    }
-  }
-
-  Future<Map<String, Object?>> _postJson(
-    String path,
-    Map<String, Object?> body,
-  ) async {
-    final response = await _http
-        .post(
-          host.resolve(path),
-          headers: {
-            'Content-Type': 'application/json',
-            if (token.isNotEmpty) 'Authorization': 'Bearer $token',
-          },
-          body: jsonEncode(body),
-        )
-        .timeout(requestTimeout);
-    if (response.statusCode < 200 || response.statusCode >= 300) {
-      throw StateError(
-        'desktop signaling $path failed: ${response.statusCode} '
-        '${response.body}',
-      );
-    }
-    final decoded = jsonDecode(response.body);
-    if (decoded is! Map) {
-      throw const FormatException('desktop signaling response is not a map');
-    }
-    return decoded.cast<String, Object?>();
-  }
-
-  Future<void> _deleteSession() async {
-    final sessionId = _sessionId;
-    _sessionId = null;
-    if (sessionId == null) return;
-    try {
-      await _http
-          .delete(
-            host.resolve('/v1/desktop/session/$sessionId'),
-            headers: {
-              if (token.isNotEmpty) 'Authorization': 'Bearer $token',
-            },
-          )
-          .timeout(requestTimeout);
-    } catch (_) {
-      // The host may already be gone; disconnect is best-effort.
     }
   }
 }

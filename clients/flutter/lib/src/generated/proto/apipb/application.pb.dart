@@ -29,7 +29,7 @@ class CancelOperationCommand extends $pb.GeneratedMessage {
   factory CancelOperationCommand({
     $0.OperationStamp? operation,
   }) {
-    final result = CancelOperationCommand._();
+    final result = create();
     if (operation != null) result.operation = operation;
     return result;
   }
@@ -38,17 +38,17 @@ class CancelOperationCommand extends $pb.GeneratedMessage {
 
   factory CancelOperationCommand.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      CancelOperationCommand()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory CancelOperationCommand.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      CancelOperationCommand()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'CancelOperationCommand',
       package: const $pb.PackageName(_omitMessageNames ? '' : 'anytty.api.v1'),
-      createEmptyInstance: CancelOperationCommand.$_createMessage)
+      createEmptyInstance: create)
     ..aOM<$0.OperationStamp>(2, _omitFieldNames ? '' : 'operation',
-        subBuilder: $0.OperationStamp.$_createMessage)
+        subBuilder: $0.OperationStamp.create)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -63,16 +63,12 @@ class CancelOperationCommand extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated(
-      'Use CancelOperationCommand() / CancelOperationCommand.new instead')
   static CancelOperationCommand create() => CancelOperationCommand._();
-  static $pb.GeneratedMessage $_createMessage() => CancelOperationCommand._();
   @$core.override
-  CancelOperationCommand createEmptyInstance() => CancelOperationCommand._();
+  CancelOperationCommand createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
   static CancelOperationCommand getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<CancelOperationCommand>(
-          CancelOperationCommand.$_createMessage);
+      $pb.GeneratedMessage.$_defaultFor<CancelOperationCommand>(create);
   static CancelOperationCommand? _defaultInstance;
 
   @$pb.TagNumber(2)
@@ -91,7 +87,7 @@ class ReleaseResourceCommand extends $pb.GeneratedMessage {
   factory ReleaseResourceCommand({
     $0.ResourceHandle? resource,
   }) {
-    final result = ReleaseResourceCommand._();
+    final result = create();
     if (resource != null) result.resource = resource;
     return result;
   }
@@ -100,17 +96,17 @@ class ReleaseResourceCommand extends $pb.GeneratedMessage {
 
   factory ReleaseResourceCommand.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      ReleaseResourceCommand()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory ReleaseResourceCommand.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      ReleaseResourceCommand()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'ReleaseResourceCommand',
       package: const $pb.PackageName(_omitMessageNames ? '' : 'anytty.api.v1'),
-      createEmptyInstance: ReleaseResourceCommand.$_createMessage)
+      createEmptyInstance: create)
     ..aOM<$0.ResourceHandle>(2, _omitFieldNames ? '' : 'resource',
-        subBuilder: $0.ResourceHandle.$_createMessage)
+        subBuilder: $0.ResourceHandle.create)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -125,16 +121,12 @@ class ReleaseResourceCommand extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated(
-      'Use ReleaseResourceCommand() / ReleaseResourceCommand.new instead')
   static ReleaseResourceCommand create() => ReleaseResourceCommand._();
-  static $pb.GeneratedMessage $_createMessage() => ReleaseResourceCommand._();
   @$core.override
-  ReleaseResourceCommand createEmptyInstance() => ReleaseResourceCommand._();
+  ReleaseResourceCommand createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
   static ReleaseResourceCommand getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<ReleaseResourceCommand>(
-          ReleaseResourceCommand.$_createMessage);
+      $pb.GeneratedMessage.$_defaultFor<ReleaseResourceCommand>(create);
   static ReleaseResourceCommand? _defaultInstance;
 
   @$pb.TagNumber(2)
@@ -158,7 +150,7 @@ class BrowserProxyOpenCommand extends $pb.GeneratedMessage {
     $core.int? receiveWindowBytes,
     $core.int? sendWindowBytes,
   }) {
-    final result = BrowserProxyOpenCommand._();
+    final result = create();
     if (host != null) result.host = host;
     if (port != null) result.port = port;
     if (receiveWindowBytes != null)
@@ -171,15 +163,15 @@ class BrowserProxyOpenCommand extends $pb.GeneratedMessage {
 
   factory BrowserProxyOpenCommand.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      BrowserProxyOpenCommand()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory BrowserProxyOpenCommand.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      BrowserProxyOpenCommand()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'BrowserProxyOpenCommand',
       package: const $pb.PackageName(_omitMessageNames ? '' : 'anytty.api.v1'),
-      createEmptyInstance: BrowserProxyOpenCommand.$_createMessage)
+      createEmptyInstance: create)
     ..aOS(1, _omitFieldNames ? '' : 'host')
     ..aI(2, _omitFieldNames ? '' : 'port', fieldType: $pb.PbFieldType.OU3)
     ..aI(3, _omitFieldNames ? '' : 'receiveWindowBytes',
@@ -200,16 +192,12 @@ class BrowserProxyOpenCommand extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated(
-      'Use BrowserProxyOpenCommand() / BrowserProxyOpenCommand.new instead')
   static BrowserProxyOpenCommand create() => BrowserProxyOpenCommand._();
-  static $pb.GeneratedMessage $_createMessage() => BrowserProxyOpenCommand._();
   @$core.override
-  BrowserProxyOpenCommand createEmptyInstance() => BrowserProxyOpenCommand._();
+  BrowserProxyOpenCommand createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
   static BrowserProxyOpenCommand getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<BrowserProxyOpenCommand>(
-          BrowserProxyOpenCommand.$_createMessage);
+      $pb.GeneratedMessage.$_defaultFor<BrowserProxyOpenCommand>(create);
   static BrowserProxyOpenCommand? _defaultInstance;
 
   @$pb.TagNumber(1)
@@ -249,6 +237,378 @@ class BrowserProxyOpenCommand extends $pb.GeneratedMessage {
   $core.bool hasSendWindowBytes() => $_has(3);
   @$pb.TagNumber(4)
   void clearSendWindowBytes() => $_clearField(4);
+}
+
+/// DesktopSessionOpenCommand starts an endpoint-owned Pion desktop peer and
+/// returns its SDP offer over the authenticated access session.
+class DesktopSessionOpenCommand extends $pb.GeneratedMessage {
+  factory DesktopSessionOpenCommand({
+    $core.bool? viewOnly,
+  }) {
+    final result = create();
+    if (viewOnly != null) result.viewOnly = viewOnly;
+    return result;
+  }
+
+  DesktopSessionOpenCommand._();
+
+  factory DesktopSessionOpenCommand.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      create()..mergeFromBuffer(data, registry);
+  factory DesktopSessionOpenCommand.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      create()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'DesktopSessionOpenCommand',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'anytty.api.v1'),
+      createEmptyInstance: create)
+    ..aOB(1, _omitFieldNames ? '' : 'viewOnly')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  DesktopSessionOpenCommand clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  DesktopSessionOpenCommand copyWith(
+          void Function(DesktopSessionOpenCommand) updates) =>
+      super.copyWith((message) => updates(message as DesktopSessionOpenCommand))
+          as DesktopSessionOpenCommand;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  static DesktopSessionOpenCommand create() => DesktopSessionOpenCommand._();
+  @$core.override
+  DesktopSessionOpenCommand createEmptyInstance() => create();
+  @$core.pragma('dart2js:noInline')
+  static DesktopSessionOpenCommand getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<DesktopSessionOpenCommand>(create);
+  static DesktopSessionOpenCommand? _defaultInstance;
+
+  /// Client-requested initial mode. The endpoint may force view-only.
+  @$pb.TagNumber(1)
+  $core.bool get viewOnly => $_getBF(0);
+  @$pb.TagNumber(1)
+  set viewOnly($core.bool value) => $_setBool(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasViewOnly() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearViewOnly() => $_clearField(1);
+}
+
+class DesktopSessionOpenResult extends $pb.GeneratedMessage {
+  factory DesktopSessionOpenResult({
+    $0.ResourceHandle? resource,
+    $core.String? offer,
+    $core.int? width,
+    $core.int? height,
+    $core.bool? viewOnly,
+  }) {
+    final result = create();
+    if (resource != null) result.resource = resource;
+    if (offer != null) result.offer = offer;
+    if (width != null) result.width = width;
+    if (height != null) result.height = height;
+    if (viewOnly != null) result.viewOnly = viewOnly;
+    return result;
+  }
+
+  DesktopSessionOpenResult._();
+
+  factory DesktopSessionOpenResult.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      create()..mergeFromBuffer(data, registry);
+  factory DesktopSessionOpenResult.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      create()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'DesktopSessionOpenResult',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'anytty.api.v1'),
+      createEmptyInstance: create)
+    ..aOM<$0.ResourceHandle>(1, _omitFieldNames ? '' : 'resource',
+        subBuilder: $0.ResourceHandle.create)
+    ..aOS(2, _omitFieldNames ? '' : 'offer')
+    ..aI(3, _omitFieldNames ? '' : 'width', fieldType: $pb.PbFieldType.OU3)
+    ..aI(4, _omitFieldNames ? '' : 'height', fieldType: $pb.PbFieldType.OU3)
+    ..aOB(5, _omitFieldNames ? '' : 'viewOnly')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  DesktopSessionOpenResult clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  DesktopSessionOpenResult copyWith(
+          void Function(DesktopSessionOpenResult) updates) =>
+      super.copyWith((message) => updates(message as DesktopSessionOpenResult))
+          as DesktopSessionOpenResult;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  static DesktopSessionOpenResult create() => DesktopSessionOpenResult._();
+  @$core.override
+  DesktopSessionOpenResult createEmptyInstance() => create();
+  @$core.pragma('dart2js:noInline')
+  static DesktopSessionOpenResult getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<DesktopSessionOpenResult>(create);
+  static DesktopSessionOpenResult? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $0.ResourceHandle get resource => $_getN(0);
+  @$pb.TagNumber(1)
+  set resource($0.ResourceHandle value) => $_setField(1, value);
+  @$pb.TagNumber(1)
+  $core.bool hasResource() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearResource() => $_clearField(1);
+  @$pb.TagNumber(1)
+  $0.ResourceHandle ensureResource() => $_ensure(0);
+
+  @$pb.TagNumber(2)
+  $core.String get offer => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set offer($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasOffer() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearOffer() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.int get width => $_getIZ(2);
+  @$pb.TagNumber(3)
+  set width($core.int value) => $_setUnsignedInt32(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasWidth() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearWidth() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $core.int get height => $_getIZ(3);
+  @$pb.TagNumber(4)
+  set height($core.int value) => $_setUnsignedInt32(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasHeight() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearHeight() => $_clearField(4);
+
+  /// Effective endpoint mode after applying the host policy.
+  @$pb.TagNumber(5)
+  $core.bool get viewOnly => $_getBF(4);
+  @$pb.TagNumber(5)
+  set viewOnly($core.bool value) => $_setBool(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasViewOnly() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearViewOnly() => $_clearField(5);
+}
+
+/// DesktopSessionAnswerCommand applies the client answer to the endpoint offer.
+class DesktopSessionAnswerCommand extends $pb.GeneratedMessage {
+  factory DesktopSessionAnswerCommand({
+    $0.ResourceHandle? resource,
+    $core.String? answer,
+  }) {
+    final result = create();
+    if (resource != null) result.resource = resource;
+    if (answer != null) result.answer = answer;
+    return result;
+  }
+
+  DesktopSessionAnswerCommand._();
+
+  factory DesktopSessionAnswerCommand.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      create()..mergeFromBuffer(data, registry);
+  factory DesktopSessionAnswerCommand.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      create()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'DesktopSessionAnswerCommand',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'anytty.api.v1'),
+      createEmptyInstance: create)
+    ..aOM<$0.ResourceHandle>(1, _omitFieldNames ? '' : 'resource',
+        subBuilder: $0.ResourceHandle.create)
+    ..aOS(2, _omitFieldNames ? '' : 'answer')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  DesktopSessionAnswerCommand clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  DesktopSessionAnswerCommand copyWith(
+          void Function(DesktopSessionAnswerCommand) updates) =>
+      super.copyWith(
+              (message) => updates(message as DesktopSessionAnswerCommand))
+          as DesktopSessionAnswerCommand;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  static DesktopSessionAnswerCommand create() =>
+      DesktopSessionAnswerCommand._();
+  @$core.override
+  DesktopSessionAnswerCommand createEmptyInstance() => create();
+  @$core.pragma('dart2js:noInline')
+  static DesktopSessionAnswerCommand getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<DesktopSessionAnswerCommand>(create);
+  static DesktopSessionAnswerCommand? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $0.ResourceHandle get resource => $_getN(0);
+  @$pb.TagNumber(1)
+  set resource($0.ResourceHandle value) => $_setField(1, value);
+  @$pb.TagNumber(1)
+  $core.bool hasResource() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearResource() => $_clearField(1);
+  @$pb.TagNumber(1)
+  $0.ResourceHandle ensureResource() => $_ensure(0);
+
+  @$pb.TagNumber(2)
+  $core.String get answer => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set answer($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasAnswer() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearAnswer() => $_clearField(2);
+}
+
+/// DesktopSessionControlCommand changes the endpoint-enforced input mode.
+class DesktopSessionControlCommand extends $pb.GeneratedMessage {
+  factory DesktopSessionControlCommand({
+    $0.ResourceHandle? resource,
+    $core.bool? viewOnly,
+  }) {
+    final result = create();
+    if (resource != null) result.resource = resource;
+    if (viewOnly != null) result.viewOnly = viewOnly;
+    return result;
+  }
+
+  DesktopSessionControlCommand._();
+
+  factory DesktopSessionControlCommand.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      create()..mergeFromBuffer(data, registry);
+  factory DesktopSessionControlCommand.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      create()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'DesktopSessionControlCommand',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'anytty.api.v1'),
+      createEmptyInstance: create)
+    ..aOM<$0.ResourceHandle>(1, _omitFieldNames ? '' : 'resource',
+        subBuilder: $0.ResourceHandle.create)
+    ..aOB(2, _omitFieldNames ? '' : 'viewOnly')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  DesktopSessionControlCommand clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  DesktopSessionControlCommand copyWith(
+          void Function(DesktopSessionControlCommand) updates) =>
+      super.copyWith(
+              (message) => updates(message as DesktopSessionControlCommand))
+          as DesktopSessionControlCommand;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  static DesktopSessionControlCommand create() =>
+      DesktopSessionControlCommand._();
+  @$core.override
+  DesktopSessionControlCommand createEmptyInstance() => create();
+  @$core.pragma('dart2js:noInline')
+  static DesktopSessionControlCommand getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<DesktopSessionControlCommand>(create);
+  static DesktopSessionControlCommand? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $0.ResourceHandle get resource => $_getN(0);
+  @$pb.TagNumber(1)
+  set resource($0.ResourceHandle value) => $_setField(1, value);
+  @$pb.TagNumber(1)
+  $core.bool hasResource() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearResource() => $_clearField(1);
+  @$pb.TagNumber(1)
+  $0.ResourceHandle ensureResource() => $_ensure(0);
+
+  @$pb.TagNumber(2)
+  $core.bool get viewOnly => $_getBF(1);
+  @$pb.TagNumber(2)
+  set viewOnly($core.bool value) => $_setBool(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasViewOnly() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearViewOnly() => $_clearField(2);
+}
+
+/// DesktopSessionCloseCommand releases the desktop peer and its capture/input
+/// adapter. Releasing the resource or ending the access session does the same.
+class DesktopSessionCloseCommand extends $pb.GeneratedMessage {
+  factory DesktopSessionCloseCommand({
+    $0.ResourceHandle? resource,
+  }) {
+    final result = create();
+    if (resource != null) result.resource = resource;
+    return result;
+  }
+
+  DesktopSessionCloseCommand._();
+
+  factory DesktopSessionCloseCommand.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      create()..mergeFromBuffer(data, registry);
+  factory DesktopSessionCloseCommand.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      create()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'DesktopSessionCloseCommand',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'anytty.api.v1'),
+      createEmptyInstance: create)
+    ..aOM<$0.ResourceHandle>(1, _omitFieldNames ? '' : 'resource',
+        subBuilder: $0.ResourceHandle.create)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  DesktopSessionCloseCommand clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  DesktopSessionCloseCommand copyWith(
+          void Function(DesktopSessionCloseCommand) updates) =>
+      super.copyWith(
+              (message) => updates(message as DesktopSessionCloseCommand))
+          as DesktopSessionCloseCommand;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  static DesktopSessionCloseCommand create() => DesktopSessionCloseCommand._();
+  @$core.override
+  DesktopSessionCloseCommand createEmptyInstance() => create();
+  @$core.pragma('dart2js:noInline')
+  static DesktopSessionCloseCommand getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<DesktopSessionCloseCommand>(create);
+  static DesktopSessionCloseCommand? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $0.ResourceHandle get resource => $_getN(0);
+  @$pb.TagNumber(1)
+  set resource($0.ResourceHandle value) => $_setField(1, value);
+  @$pb.TagNumber(1)
+  $core.bool hasResource() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearResource() => $_clearField(1);
+  @$pb.TagNumber(1)
+  $0.ResourceHandle ensureResource() => $_ensure(0);
 }
 
 enum CommandEnvelope_Command {
@@ -307,6 +667,10 @@ enum CommandEnvelope_Command {
   remoteCloudEnable,
   remoteCloudDisable,
   browserProxyOpen,
+  desktopSessionOpen,
+  desktopSessionAnswer,
+  desktopSessionControl,
+  desktopSessionClose,
   notSet
 }
 
@@ -368,8 +732,12 @@ class CommandEnvelope extends $pb.GeneratedMessage {
     $6.RemoteCloudEnableCommand? remoteCloudEnable,
     $6.RemoteCloudDisableCommand? remoteCloudDisable,
     BrowserProxyOpenCommand? browserProxyOpen,
+    DesktopSessionOpenCommand? desktopSessionOpen,
+    DesktopSessionAnswerCommand? desktopSessionAnswer,
+    DesktopSessionControlCommand? desktopSessionControl,
+    DesktopSessionCloseCommand? desktopSessionClose,
   }) {
-    final result = CommandEnvelope._();
+    final result = create();
     if (context != null) result.context = context;
     if (cancelOperation != null) result.cancelOperation = cancelOperation;
     if (releaseResource != null) result.releaseResource = releaseResource;
@@ -438,6 +806,14 @@ class CommandEnvelope extends $pb.GeneratedMessage {
     if (remoteCloudDisable != null)
       result.remoteCloudDisable = remoteCloudDisable;
     if (browserProxyOpen != null) result.browserProxyOpen = browserProxyOpen;
+    if (desktopSessionOpen != null)
+      result.desktopSessionOpen = desktopSessionOpen;
+    if (desktopSessionAnswer != null)
+      result.desktopSessionAnswer = desktopSessionAnswer;
+    if (desktopSessionControl != null)
+      result.desktopSessionControl = desktopSessionControl;
+    if (desktopSessionClose != null)
+      result.desktopSessionClose = desktopSessionClose;
     return result;
   }
 
@@ -445,10 +821,10 @@ class CommandEnvelope extends $pb.GeneratedMessage {
 
   factory CommandEnvelope.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      CommandEnvelope()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory CommandEnvelope.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      CommandEnvelope()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static const $core.Map<$core.int, CommandEnvelope_Command>
       _CommandEnvelope_CommandByTag = {
@@ -507,12 +883,16 @@ class CommandEnvelope extends $pb.GeneratedMessage {
     119: CommandEnvelope_Command.remoteCloudEnable,
     120: CommandEnvelope_Command.remoteCloudDisable,
     121: CommandEnvelope_Command.browserProxyOpen,
+    130: CommandEnvelope_Command.desktopSessionOpen,
+    131: CommandEnvelope_Command.desktopSessionAnswer,
+    132: CommandEnvelope_Command.desktopSessionControl,
+    133: CommandEnvelope_Command.desktopSessionClose,
     0: CommandEnvelope_Command.notSet
   };
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'CommandEnvelope',
       package: const $pb.PackageName(_omitMessageNames ? '' : 'anytty.api.v1'),
-      createEmptyInstance: CommandEnvelope.$_createMessage)
+      createEmptyInstance: create)
     ..oo(0, [
       10,
       11,
@@ -568,144 +948,160 @@ class CommandEnvelope extends $pb.GeneratedMessage {
       118,
       119,
       120,
-      121
+      121,
+      130,
+      131,
+      132,
+      133
     ])
     ..aOM<$0.RequestContext>(1, _omitFieldNames ? '' : 'context',
-        subBuilder: $0.RequestContext.$_createMessage)
+        subBuilder: $0.RequestContext.create)
     ..aOM<CancelOperationCommand>(10, _omitFieldNames ? '' : 'cancelOperation',
-        subBuilder: CancelOperationCommand.$_createMessage)
+        subBuilder: CancelOperationCommand.create)
     ..aOM<ReleaseResourceCommand>(11, _omitFieldNames ? '' : 'releaseResource',
-        subBuilder: ReleaseResourceCommand.$_createMessage)
+        subBuilder: ReleaseResourceCommand.create)
     ..aOM<$1.TerminalDefaultsCommand>(
         20, _omitFieldNames ? '' : 'terminalDefaults',
-        subBuilder: $1.TerminalDefaultsCommand.$_createMessage)
+        subBuilder: $1.TerminalDefaultsCommand.create)
     ..aOM<$1.TerminalCreateCommand>(21, _omitFieldNames ? '' : 'terminalCreate',
-        subBuilder: $1.TerminalCreateCommand.$_createMessage)
+        subBuilder: $1.TerminalCreateCommand.create)
     ..aOM<$1.TerminalListCommand>(22, _omitFieldNames ? '' : 'terminalList',
-        subBuilder: $1.TerminalListCommand.$_createMessage)
+        subBuilder: $1.TerminalListCommand.create)
     ..aOM<$1.TerminalGetCommand>(23, _omitFieldNames ? '' : 'terminalGet',
-        subBuilder: $1.TerminalGetCommand.$_createMessage)
+        subBuilder: $1.TerminalGetCommand.create)
     ..aOM<$1.TerminalRestartCommand>(
         24, _omitFieldNames ? '' : 'terminalRestart',
-        subBuilder: $1.TerminalRestartCommand.$_createMessage)
+        subBuilder: $1.TerminalRestartCommand.create)
     ..aOM<$1.TerminalKillCommand>(25, _omitFieldNames ? '' : 'terminalKill',
-        subBuilder: $1.TerminalKillCommand.$_createMessage)
+        subBuilder: $1.TerminalKillCommand.create)
     ..aOM<$1.TerminalRemoveCommand>(26, _omitFieldNames ? '' : 'terminalRemove',
-        subBuilder: $1.TerminalRemoveCommand.$_createMessage)
+        subBuilder: $1.TerminalRemoveCommand.create)
     ..aOM<$1.TerminalSetMetadataCommand>(
         27, _omitFieldNames ? '' : 'terminalSetMetadata',
-        subBuilder: $1.TerminalSetMetadataCommand.$_createMessage)
+        subBuilder: $1.TerminalSetMetadataCommand.create)
     ..aOM<$1.TerminalSetTagsCommand>(
         28, _omitFieldNames ? '' : 'terminalSetTags',
-        subBuilder: $1.TerminalSetTagsCommand.$_createMessage)
+        subBuilder: $1.TerminalSetTagsCommand.create)
     ..aOM<$1.TerminalAttachCommand>(29, _omitFieldNames ? '' : 'terminalAttach',
-        subBuilder: $1.TerminalAttachCommand.$_createMessage)
+        subBuilder: $1.TerminalAttachCommand.create)
     ..aOM<$1.TerminalDetachCommand>(30, _omitFieldNames ? '' : 'terminalDetach',
-        subBuilder: $1.TerminalDetachCommand.$_createMessage)
+        subBuilder: $1.TerminalDetachCommand.create)
     ..aOM<$1.TerminalInputCommand>(31, _omitFieldNames ? '' : 'terminalInput',
-        subBuilder: $1.TerminalInputCommand.$_createMessage)
+        subBuilder: $1.TerminalInputCommand.create)
     ..aOM<$1.TerminalResizeCommand>(32, _omitFieldNames ? '' : 'terminalResize',
-        subBuilder: $1.TerminalResizeCommand.$_createMessage)
+        subBuilder: $1.TerminalResizeCommand.create)
     ..aOM<$1.TerminalResizeLockCommand>(
         33, _omitFieldNames ? '' : 'terminalResizeLock',
-        subBuilder: $1.TerminalResizeLockCommand.$_createMessage)
+        subBuilder: $1.TerminalResizeLockCommand.create)
     ..aOM<$1.PathListDirectoriesCommand>(
         34, _omitFieldNames ? '' : 'pathListDirectories',
-        subBuilder: $1.PathListDirectoriesCommand.$_createMessage)
+        subBuilder: $1.PathListDirectoriesCommand.create)
     ..aOM<$2.HistoryWindowCommand>(40, _omitFieldNames ? '' : 'historyWindow',
-        subBuilder: $2.HistoryWindowCommand.$_createMessage)
+        subBuilder: $2.HistoryWindowCommand.create)
     ..aOM<$2.HistoryCopyCommand>(41, _omitFieldNames ? '' : 'historyCopy',
-        subBuilder: $2.HistoryCopyCommand.$_createMessage)
+        subBuilder: $2.HistoryCopyCommand.create)
     ..aOM<$2.HistoryReleaseCommand>(42, _omitFieldNames ? '' : 'historyRelease',
-        subBuilder: $2.HistoryReleaseCommand.$_createMessage)
+        subBuilder: $2.HistoryReleaseCommand.create)
     ..aOM<$2.HistoryBacklogStatusCommand>(
         43, _omitFieldNames ? '' : 'historyBacklogStatus',
-        subBuilder: $2.HistoryBacklogStatusCommand.$_createMessage)
+        subBuilder: $2.HistoryBacklogStatusCommand.create)
     ..aOM<$2.LiveScreenNextCommand>(44, _omitFieldNames ? '' : 'liveScreenNext',
-        subBuilder: $2.LiveScreenNextCommand.$_createMessage)
+        subBuilder: $2.LiveScreenNextCommand.create)
     ..aOM<$2.HistorySearchCommand>(45, _omitFieldNames ? '' : 'historySearch',
-        subBuilder: $2.HistorySearchCommand.$_createMessage)
+        subBuilder: $2.HistorySearchCommand.create)
     ..aOM<$3.EventSubscribeCommand>(46, _omitFieldNames ? '' : 'eventSubscribe',
-        subBuilder: $3.EventSubscribeCommand.$_createMessage)
+        subBuilder: $3.EventSubscribeCommand.create)
     ..aOM<$4.FileListCommand>(60, _omitFieldNames ? '' : 'fileList',
-        subBuilder: $4.FileListCommand.$_createMessage)
+        subBuilder: $4.FileListCommand.create)
     ..aOM<$4.FileStatCommand>(61, _omitFieldNames ? '' : 'fileStat',
-        subBuilder: $4.FileStatCommand.$_createMessage)
+        subBuilder: $4.FileStatCommand.create)
     ..aOM<$4.FilePreviewCommand>(62, _omitFieldNames ? '' : 'filePreview',
-        subBuilder: $4.FilePreviewCommand.$_createMessage)
+        subBuilder: $4.FilePreviewCommand.create)
     ..aOM<$4.FileMkdirCommand>(63, _omitFieldNames ? '' : 'fileMkdir',
-        subBuilder: $4.FileMkdirCommand.$_createMessage)
+        subBuilder: $4.FileMkdirCommand.create)
     ..aOM<$4.FileRenameCommand>(64, _omitFieldNames ? '' : 'fileRename',
-        subBuilder: $4.FileRenameCommand.$_createMessage)
+        subBuilder: $4.FileRenameCommand.create)
     ..aOM<$4.FileDeleteCommand>(65, _omitFieldNames ? '' : 'fileDelete',
-        subBuilder: $4.FileDeleteCommand.$_createMessage)
+        subBuilder: $4.FileDeleteCommand.create)
     ..aOM<$4.FileCopyCommand>(66, _omitFieldNames ? '' : 'fileCopy',
-        subBuilder: $4.FileCopyCommand.$_createMessage)
+        subBuilder: $4.FileCopyCommand.create)
     ..aOM<$4.FileMoveCommand>(67, _omitFieldNames ? '' : 'fileMove',
-        subBuilder: $4.FileMoveCommand.$_createMessage)
+        subBuilder: $4.FileMoveCommand.create)
     ..aOM<$4.FileDownloadOpenCommand>(
         68, _omitFieldNames ? '' : 'fileDownloadOpen',
-        subBuilder: $4.FileDownloadOpenCommand.$_createMessage)
+        subBuilder: $4.FileDownloadOpenCommand.create)
     ..aOM<$4.FileUploadOpenCommand>(69, _omitFieldNames ? '' : 'fileUploadOpen',
-        subBuilder: $4.FileUploadOpenCommand.$_createMessage)
+        subBuilder: $4.FileUploadOpenCommand.create)
     ..aOM<$4.FileTransferCancelCommand>(
         70, _omitFieldNames ? '' : 'fileTransferCancel',
-        subBuilder: $4.FileTransferCancelCommand.$_createMessage)
+        subBuilder: $4.FileTransferCancelCommand.create)
     ..aOM<$5.StorageGetCommand>(80, _omitFieldNames ? '' : 'storageGet',
-        subBuilder: $5.StorageGetCommand.$_createMessage)
+        subBuilder: $5.StorageGetCommand.create)
     ..aOM<$5.StoragePutCommand>(81, _omitFieldNames ? '' : 'storagePut',
-        subBuilder: $5.StoragePutCommand.$_createMessage)
+        subBuilder: $5.StoragePutCommand.create)
     ..aOM<$5.StorageDeleteCommand>(82, _omitFieldNames ? '' : 'storageDelete',
-        subBuilder: $5.StorageDeleteCommand.$_createMessage)
+        subBuilder: $5.StorageDeleteCommand.create)
     ..aOM<$5.StorageListCommand>(83, _omitFieldNames ? '' : 'storageList',
-        subBuilder: $5.StorageListCommand.$_createMessage)
+        subBuilder: $5.StorageListCommand.create)
     ..aOM<$6.ClientAccessIdentityCommand>(
         100, _omitFieldNames ? '' : 'clientAccessIdentity',
-        subBuilder: $6.ClientAccessIdentityCommand.$_createMessage)
+        subBuilder: $6.ClientAccessIdentityCommand.create)
     ..aOM<$6.ClientAccessListCommand>(
         101, _omitFieldNames ? '' : 'clientAccessList',
-        subBuilder: $6.ClientAccessListCommand.$_createMessage)
+        subBuilder: $6.ClientAccessListCommand.create)
     ..aOM<$6.ClientAccessTicketCreateCommand>(
         102, _omitFieldNames ? '' : 'clientAccessTicketCreate',
-        subBuilder: $6.ClientAccessTicketCreateCommand.$_createMessage)
+        subBuilder: $6.ClientAccessTicketCreateCommand.create)
     ..aOM<$6.ClientAccessRevokeCommand>(
         103, _omitFieldNames ? '' : 'clientAccessRevoke',
-        subBuilder: $6.ClientAccessRevokeCommand.$_createMessage)
+        subBuilder: $6.ClientAccessRevokeCommand.create)
     ..aOM<$6.RemoteStatusCommand>(110, _omitFieldNames ? '' : 'remoteStatus',
-        subBuilder: $6.RemoteStatusCommand.$_createMessage)
+        subBuilder: $6.RemoteStatusCommand.create)
     ..aOM<$6.RemotePairStartCommand>(
         111, _omitFieldNames ? '' : 'remotePairStart',
-        subBuilder: $6.RemotePairStartCommand.$_createMessage)
+        subBuilder: $6.RemotePairStartCommand.create)
     ..aOM<$6.RemoteLocalEnableCommand>(
         112, _omitFieldNames ? '' : 'remoteLocalEnable',
-        subBuilder: $6.RemoteLocalEnableCommand.$_createMessage)
+        subBuilder: $6.RemoteLocalEnableCommand.create)
     ..aOM<$6.RemoteLocalStatusCommand>(
         113, _omitFieldNames ? '' : 'remoteLocalStatus',
-        subBuilder: $6.RemoteLocalStatusCommand.$_createMessage)
+        subBuilder: $6.RemoteLocalStatusCommand.create)
     ..aOM<$6.RemoteLocalDisableCommand>(
         114, _omitFieldNames ? '' : 'remoteLocalDisable',
-        subBuilder: $6.RemoteLocalDisableCommand.$_createMessage)
+        subBuilder: $6.RemoteLocalDisableCommand.create)
     ..aOM<$6.RemoteCloudEdgesCommand>(
         115, _omitFieldNames ? '' : 'remoteCloudEdges',
-        subBuilder: $6.RemoteCloudEdgesCommand.$_createMessage)
+        subBuilder: $6.RemoteCloudEdgesCommand.create)
     ..aOM<$6.RemoteCloudPreferEdgeCommand>(
         116, _omitFieldNames ? '' : 'remoteCloudPreferEdge',
-        subBuilder: $6.RemoteCloudPreferEdgeCommand.$_createMessage)
+        subBuilder: $6.RemoteCloudPreferEdgeCommand.create)
     ..aOM<$6.RemoteCloudReselectEdgeCommand>(
         117, _omitFieldNames ? '' : 'remoteCloudReselectEdge',
-        subBuilder: $6.RemoteCloudReselectEdgeCommand.$_createMessage)
+        subBuilder: $6.RemoteCloudReselectEdgeCommand.create)
     ..aOM<$6.RemoteCloudStatusCommand>(
         118, _omitFieldNames ? '' : 'remoteCloudStatus',
-        subBuilder: $6.RemoteCloudStatusCommand.$_createMessage)
+        subBuilder: $6.RemoteCloudStatusCommand.create)
     ..aOM<$6.RemoteCloudEnableCommand>(
         119, _omitFieldNames ? '' : 'remoteCloudEnable',
-        subBuilder: $6.RemoteCloudEnableCommand.$_createMessage)
+        subBuilder: $6.RemoteCloudEnableCommand.create)
     ..aOM<$6.RemoteCloudDisableCommand>(
         120, _omitFieldNames ? '' : 'remoteCloudDisable',
-        subBuilder: $6.RemoteCloudDisableCommand.$_createMessage)
+        subBuilder: $6.RemoteCloudDisableCommand.create)
     ..aOM<BrowserProxyOpenCommand>(
         121, _omitFieldNames ? '' : 'browserProxyOpen',
-        subBuilder: BrowserProxyOpenCommand.$_createMessage)
+        subBuilder: BrowserProxyOpenCommand.create)
+    ..aOM<DesktopSessionOpenCommand>(
+        130, _omitFieldNames ? '' : 'desktopSessionOpen',
+        subBuilder: DesktopSessionOpenCommand.create)
+    ..aOM<DesktopSessionAnswerCommand>(
+        131, _omitFieldNames ? '' : 'desktopSessionAnswer',
+        subBuilder: DesktopSessionAnswerCommand.create)
+    ..aOM<DesktopSessionControlCommand>(
+        132, _omitFieldNames ? '' : 'desktopSessionControl',
+        subBuilder: DesktopSessionControlCommand.create)
+    ..aOM<DesktopSessionCloseCommand>(
+        133, _omitFieldNames ? '' : 'desktopSessionClose',
+        subBuilder: DesktopSessionCloseCommand.create)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -719,15 +1115,12 @@ class CommandEnvelope extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated('Use CommandEnvelope() / CommandEnvelope.new instead')
   static CommandEnvelope create() => CommandEnvelope._();
-  static $pb.GeneratedMessage $_createMessage() => CommandEnvelope._();
   @$core.override
-  CommandEnvelope createEmptyInstance() => CommandEnvelope._();
+  CommandEnvelope createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
-  static CommandEnvelope getDefault() =>
-      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<CommandEnvelope>(
-          CommandEnvelope.$_createMessage);
+  static CommandEnvelope getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<CommandEnvelope>(create);
   static CommandEnvelope? _defaultInstance;
 
   @$pb.TagNumber(10)
@@ -785,6 +1178,10 @@ class CommandEnvelope extends $pb.GeneratedMessage {
   @$pb.TagNumber(119)
   @$pb.TagNumber(120)
   @$pb.TagNumber(121)
+  @$pb.TagNumber(130)
+  @$pb.TagNumber(131)
+  @$pb.TagNumber(132)
+  @$pb.TagNumber(133)
   CommandEnvelope_Command whichCommand() =>
       _CommandEnvelope_CommandByTag[$_whichOneof(0)]!;
   @$pb.TagNumber(10)
@@ -842,6 +1239,10 @@ class CommandEnvelope extends $pb.GeneratedMessage {
   @$pb.TagNumber(119)
   @$pb.TagNumber(120)
   @$pb.TagNumber(121)
+  @$pb.TagNumber(130)
+  @$pb.TagNumber(131)
+  @$pb.TagNumber(132)
+  @$pb.TagNumber(133)
   void clearCommand() => $_clearField($_whichOneof(0));
 
   @$pb.TagNumber(1)
@@ -1482,24 +1883,72 @@ class CommandEnvelope extends $pb.GeneratedMessage {
   void clearBrowserProxyOpen() => $_clearField(121);
   @$pb.TagNumber(121)
   BrowserProxyOpenCommand ensureBrowserProxyOpen() => $_ensure(55);
+
+  @$pb.TagNumber(130)
+  DesktopSessionOpenCommand get desktopSessionOpen => $_getN(56);
+  @$pb.TagNumber(130)
+  set desktopSessionOpen(DesktopSessionOpenCommand value) =>
+      $_setField(130, value);
+  @$pb.TagNumber(130)
+  $core.bool hasDesktopSessionOpen() => $_has(56);
+  @$pb.TagNumber(130)
+  void clearDesktopSessionOpen() => $_clearField(130);
+  @$pb.TagNumber(130)
+  DesktopSessionOpenCommand ensureDesktopSessionOpen() => $_ensure(56);
+
+  @$pb.TagNumber(131)
+  DesktopSessionAnswerCommand get desktopSessionAnswer => $_getN(57);
+  @$pb.TagNumber(131)
+  set desktopSessionAnswer(DesktopSessionAnswerCommand value) =>
+      $_setField(131, value);
+  @$pb.TagNumber(131)
+  $core.bool hasDesktopSessionAnswer() => $_has(57);
+  @$pb.TagNumber(131)
+  void clearDesktopSessionAnswer() => $_clearField(131);
+  @$pb.TagNumber(131)
+  DesktopSessionAnswerCommand ensureDesktopSessionAnswer() => $_ensure(57);
+
+  @$pb.TagNumber(132)
+  DesktopSessionControlCommand get desktopSessionControl => $_getN(58);
+  @$pb.TagNumber(132)
+  set desktopSessionControl(DesktopSessionControlCommand value) =>
+      $_setField(132, value);
+  @$pb.TagNumber(132)
+  $core.bool hasDesktopSessionControl() => $_has(58);
+  @$pb.TagNumber(132)
+  void clearDesktopSessionControl() => $_clearField(132);
+  @$pb.TagNumber(132)
+  DesktopSessionControlCommand ensureDesktopSessionControl() => $_ensure(58);
+
+  @$pb.TagNumber(133)
+  DesktopSessionCloseCommand get desktopSessionClose => $_getN(59);
+  @$pb.TagNumber(133)
+  set desktopSessionClose(DesktopSessionCloseCommand value) =>
+      $_setField(133, value);
+  @$pb.TagNumber(133)
+  $core.bool hasDesktopSessionClose() => $_has(59);
+  @$pb.TagNumber(133)
+  void clearDesktopSessionClose() => $_clearField(133);
+  @$pb.TagNumber(133)
+  DesktopSessionCloseCommand ensureDesktopSessionClose() => $_ensure(59);
 }
 
 class AcknowledgeResult extends $pb.GeneratedMessage {
-  factory AcknowledgeResult() => AcknowledgeResult._();
+  factory AcknowledgeResult() => create();
 
   AcknowledgeResult._();
 
   factory AcknowledgeResult.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      AcknowledgeResult()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory AcknowledgeResult.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      AcknowledgeResult()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'AcknowledgeResult',
       package: const $pb.PackageName(_omitMessageNames ? '' : 'anytty.api.v1'),
-      createEmptyInstance: AcknowledgeResult.$_createMessage)
+      createEmptyInstance: create)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -1513,15 +1962,12 @@ class AcknowledgeResult extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated('Use AcknowledgeResult() / AcknowledgeResult.new instead')
   static AcknowledgeResult create() => AcknowledgeResult._();
-  static $pb.GeneratedMessage $_createMessage() => AcknowledgeResult._();
   @$core.override
-  AcknowledgeResult createEmptyInstance() => AcknowledgeResult._();
+  AcknowledgeResult createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
-  static AcknowledgeResult getDefault() =>
-      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<AcknowledgeResult>(
-          AcknowledgeResult.$_createMessage);
+  static AcknowledgeResult getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<AcknowledgeResult>(create);
   static AcknowledgeResult? _defaultInstance;
 }
 
@@ -1562,6 +2008,7 @@ enum ResultEnvelope_Result {
   remoteCloudEdges,
   remoteCloudStatus,
   browserProxyOpen,
+  desktopSessionOpen,
   notSet
 }
 
@@ -1605,8 +2052,9 @@ class ResultEnvelope extends $pb.GeneratedMessage {
     $6.RemoteCloudEdgesResult? remoteCloudEdges,
     $6.RemoteCloudStatusResult? remoteCloudStatus,
     BrowserProxyOpenResult? browserProxyOpen,
+    DesktopSessionOpenResult? desktopSessionOpen,
   }) {
-    final result = ResultEnvelope._();
+    final result = create();
     if (requestId != null) result.requestId = requestId;
     if (originSession != null) result.originSession = originSession;
     if (acknowledge != null) result.acknowledge = acknowledge;
@@ -1651,6 +2099,8 @@ class ResultEnvelope extends $pb.GeneratedMessage {
     if (remoteCloudEdges != null) result.remoteCloudEdges = remoteCloudEdges;
     if (remoteCloudStatus != null) result.remoteCloudStatus = remoteCloudStatus;
     if (browserProxyOpen != null) result.browserProxyOpen = browserProxyOpen;
+    if (desktopSessionOpen != null)
+      result.desktopSessionOpen = desktopSessionOpen;
     return result;
   }
 
@@ -1658,10 +2108,10 @@ class ResultEnvelope extends $pb.GeneratedMessage {
 
   factory ResultEnvelope.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      ResultEnvelope()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory ResultEnvelope.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      ResultEnvelope()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static const $core.Map<$core.int, ResultEnvelope_Result>
       _ResultEnvelope_ResultByTag = {
@@ -1701,12 +2151,13 @@ class ResultEnvelope extends $pb.GeneratedMessage {
     113: ResultEnvelope_Result.remoteCloudEdges,
     114: ResultEnvelope_Result.remoteCloudStatus,
     115: ResultEnvelope_Result.browserProxyOpen,
+    130: ResultEnvelope_Result.desktopSessionOpen,
     0: ResultEnvelope_Result.notSet
   };
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'ResultEnvelope',
       package: const $pb.PackageName(_omitMessageNames ? '' : 'anytty.api.v1'),
-      createEmptyInstance: ResultEnvelope.$_createMessage)
+      createEmptyInstance: create)
     ..oo(0, [
       10,
       11,
@@ -1743,98 +2194,102 @@ class ResultEnvelope extends $pb.GeneratedMessage {
       112,
       113,
       114,
-      115
+      115,
+      130
     ])
     ..aOS(1, _omitFieldNames ? '' : 'requestId')
     ..aOM<$0.EndpointSessionStamp>(2, _omitFieldNames ? '' : 'originSession',
-        subBuilder: $0.EndpointSessionStamp.$_createMessage)
+        subBuilder: $0.EndpointSessionStamp.create)
     ..aOM<AcknowledgeResult>(10, _omitFieldNames ? '' : 'acknowledge',
-        subBuilder: AcknowledgeResult.$_createMessage)
+        subBuilder: AcknowledgeResult.create)
     ..aOM<$0.ApiError>(11, _omitFieldNames ? '' : 'error',
-        subBuilder: $0.ApiError.$_createMessage)
+        subBuilder: $0.ApiError.create)
     ..aOM<$1.TerminalDefaultsResult>(
         20, _omitFieldNames ? '' : 'terminalDefaults',
-        subBuilder: $1.TerminalDefaultsResult.$_createMessage)
+        subBuilder: $1.TerminalDefaultsResult.create)
     ..aOM<$1.TerminalCreateResult>(21, _omitFieldNames ? '' : 'terminalCreate',
-        subBuilder: $1.TerminalCreateResult.$_createMessage)
+        subBuilder: $1.TerminalCreateResult.create)
     ..aOM<$1.TerminalListResult>(22, _omitFieldNames ? '' : 'terminalList',
-        subBuilder: $1.TerminalListResult.$_createMessage)
+        subBuilder: $1.TerminalListResult.create)
     ..aOM<$1.TerminalGetResult>(23, _omitFieldNames ? '' : 'terminalGet',
-        subBuilder: $1.TerminalGetResult.$_createMessage)
+        subBuilder: $1.TerminalGetResult.create)
     ..aOM<$1.TerminalAttachResult>(24, _omitFieldNames ? '' : 'terminalAttach',
-        subBuilder: $1.TerminalAttachResult.$_createMessage)
+        subBuilder: $1.TerminalAttachResult.create)
     ..aOM<$1.TerminalResizeResult>(25, _omitFieldNames ? '' : 'terminalResize',
-        subBuilder: $1.TerminalResizeResult.$_createMessage)
+        subBuilder: $1.TerminalResizeResult.create)
     ..aOM<$1.PathListDirectoriesResult>(
         26, _omitFieldNames ? '' : 'pathListDirectories',
-        subBuilder: $1.PathListDirectoriesResult.$_createMessage)
+        subBuilder: $1.PathListDirectoriesResult.create)
     ..aOM<$2.HistoryWindowResult>(40, _omitFieldNames ? '' : 'historyWindow',
-        subBuilder: $2.HistoryWindowResult.$_createMessage)
+        subBuilder: $2.HistoryWindowResult.create)
     ..aOM<$2.HistoryCopyResult>(41, _omitFieldNames ? '' : 'historyCopy',
-        subBuilder: $2.HistoryCopyResult.$_createMessage)
+        subBuilder: $2.HistoryCopyResult.create)
     ..aOM<$2.HistoryBacklogStatusResult>(
         42, _omitFieldNames ? '' : 'historyBacklogStatus',
-        subBuilder: $2.HistoryBacklogStatusResult.$_createMessage)
+        subBuilder: $2.HistoryBacklogStatusResult.create)
     ..aOM<$2.NativeScreenResult>(43, _omitFieldNames ? '' : 'liveScreen',
-        subBuilder: $2.NativeScreenResult.$_createMessage)
+        subBuilder: $2.NativeScreenResult.create)
     ..aOM<$2.HistorySearchResult>(44, _omitFieldNames ? '' : 'historySearch',
-        subBuilder: $2.HistorySearchResult.$_createMessage)
+        subBuilder: $2.HistorySearchResult.create)
     ..aOM<$3.EventSubscriptionResult>(
         45, _omitFieldNames ? '' : 'eventSubscription',
-        subBuilder: $3.EventSubscriptionResult.$_createMessage)
+        subBuilder: $3.EventSubscriptionResult.create)
     ..aOM<$4.FileListResult>(60, _omitFieldNames ? '' : 'fileList',
-        subBuilder: $4.FileListResult.$_createMessage)
+        subBuilder: $4.FileListResult.create)
     ..aOM<$4.FileStatResult>(61, _omitFieldNames ? '' : 'fileStat',
-        subBuilder: $4.FileStatResult.$_createMessage)
+        subBuilder: $4.FileStatResult.create)
     ..aOM<$4.FilePreviewResult>(62, _omitFieldNames ? '' : 'filePreview',
-        subBuilder: $4.FilePreviewResult.$_createMessage)
+        subBuilder: $4.FilePreviewResult.create)
     ..aOM<$4.FileOperationResult>(63, _omitFieldNames ? '' : 'fileOperation',
-        subBuilder: $4.FileOperationResult.$_createMessage)
+        subBuilder: $4.FileOperationResult.create)
     ..aOM<$4.FileBatchResult>(64, _omitFieldNames ? '' : 'fileBatch',
-        subBuilder: $4.FileBatchResult.$_createMessage)
+        subBuilder: $4.FileBatchResult.create)
     ..aOM<$4.FileTransferOpenResult>(
         65, _omitFieldNames ? '' : 'fileTransferOpen',
-        subBuilder: $4.FileTransferOpenResult.$_createMessage)
+        subBuilder: $4.FileTransferOpenResult.create)
     ..aOM<$4.FileTransferCancelResult>(
         66, _omitFieldNames ? '' : 'fileTransferCancel',
-        subBuilder: $4.FileTransferCancelResult.$_createMessage)
+        subBuilder: $4.FileTransferCancelResult.create)
     ..aOM<$5.StorageGetResult>(80, _omitFieldNames ? '' : 'storageGet',
-        subBuilder: $5.StorageGetResult.$_createMessage)
+        subBuilder: $5.StorageGetResult.create)
     ..aOM<$5.StoragePutResult>(81, _omitFieldNames ? '' : 'storagePut',
-        subBuilder: $5.StoragePutResult.$_createMessage)
+        subBuilder: $5.StoragePutResult.create)
     ..aOM<$5.StorageDeleteResult>(82, _omitFieldNames ? '' : 'storageDelete',
-        subBuilder: $5.StorageDeleteResult.$_createMessage)
+        subBuilder: $5.StorageDeleteResult.create)
     ..aOM<$5.StorageListResult>(83, _omitFieldNames ? '' : 'storageList',
-        subBuilder: $5.StorageListResult.$_createMessage)
+        subBuilder: $5.StorageListResult.create)
     ..aOM<$6.ClientAccessIdentityResult>(
         100, _omitFieldNames ? '' : 'clientAccessIdentity',
-        subBuilder: $6.ClientAccessIdentityResult.$_createMessage)
+        subBuilder: $6.ClientAccessIdentityResult.create)
     ..aOM<$6.ClientAccessListResult>(
         101, _omitFieldNames ? '' : 'clientAccessList',
-        subBuilder: $6.ClientAccessListResult.$_createMessage)
+        subBuilder: $6.ClientAccessListResult.create)
     ..aOM<$6.ClientAccessTicketCreateResult>(
         102, _omitFieldNames ? '' : 'clientAccessTicketCreate',
-        subBuilder: $6.ClientAccessTicketCreateResult.$_createMessage)
+        subBuilder: $6.ClientAccessTicketCreateResult.create)
     ..aOM<$6.ClientAccessRevokeResult>(
         103, _omitFieldNames ? '' : 'clientAccessRevoke',
-        subBuilder: $6.ClientAccessRevokeResult.$_createMessage)
+        subBuilder: $6.ClientAccessRevokeResult.create)
     ..aOM<$6.RemoteStatusResult>(110, _omitFieldNames ? '' : 'remoteStatus',
-        subBuilder: $6.RemoteStatusResult.$_createMessage)
+        subBuilder: $6.RemoteStatusResult.create)
     ..aOM<$6.RemotePairStartResult>(
         111, _omitFieldNames ? '' : 'remotePairStart',
-        subBuilder: $6.RemotePairStartResult.$_createMessage)
+        subBuilder: $6.RemotePairStartResult.create)
     ..aOM<$6.RemoteLocalStatusResult>(
         112, _omitFieldNames ? '' : 'remoteLocalStatus',
-        subBuilder: $6.RemoteLocalStatusResult.$_createMessage)
+        subBuilder: $6.RemoteLocalStatusResult.create)
     ..aOM<$6.RemoteCloudEdgesResult>(
         113, _omitFieldNames ? '' : 'remoteCloudEdges',
-        subBuilder: $6.RemoteCloudEdgesResult.$_createMessage)
+        subBuilder: $6.RemoteCloudEdgesResult.create)
     ..aOM<$6.RemoteCloudStatusResult>(
         114, _omitFieldNames ? '' : 'remoteCloudStatus',
-        subBuilder: $6.RemoteCloudStatusResult.$_createMessage)
+        subBuilder: $6.RemoteCloudStatusResult.create)
     ..aOM<BrowserProxyOpenResult>(
         115, _omitFieldNames ? '' : 'browserProxyOpen',
-        subBuilder: BrowserProxyOpenResult.$_createMessage)
+        subBuilder: BrowserProxyOpenResult.create)
+    ..aOM<DesktopSessionOpenResult>(
+        130, _omitFieldNames ? '' : 'desktopSessionOpen',
+        subBuilder: DesktopSessionOpenResult.create)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -1848,15 +2303,13 @@ class ResultEnvelope extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated('Use ResultEnvelope() / ResultEnvelope.new instead')
   static ResultEnvelope create() => ResultEnvelope._();
-  static $pb.GeneratedMessage $_createMessage() => ResultEnvelope._();
   @$core.override
-  ResultEnvelope createEmptyInstance() => ResultEnvelope._();
+  ResultEnvelope createEmptyInstance() => create();
+  static $pb.GeneratedMessage $_createMessage() => ResultEnvelope._();
   @$core.pragma('dart2js:noInline')
-  static ResultEnvelope getDefault() =>
-      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<ResultEnvelope>(
-          ResultEnvelope.$_createMessage);
+  static ResultEnvelope getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<ResultEnvelope>(create);
   static ResultEnvelope? _defaultInstance;
 
   @$pb.TagNumber(10)
@@ -1895,6 +2348,7 @@ class ResultEnvelope extends $pb.GeneratedMessage {
   @$pb.TagNumber(113)
   @$pb.TagNumber(114)
   @$pb.TagNumber(115)
+  @$pb.TagNumber(130)
   ResultEnvelope_Result whichResult() =>
       _ResultEnvelope_ResultByTag[$_whichOneof(0)]!;
   @$pb.TagNumber(10)
@@ -1933,6 +2387,7 @@ class ResultEnvelope extends $pb.GeneratedMessage {
   @$pb.TagNumber(113)
   @$pb.TagNumber(114)
   @$pb.TagNumber(115)
+  @$pb.TagNumber(130)
   void clearResult() => $_clearField($_whichOneof(0));
 
   @$pb.TagNumber(1)
@@ -2364,6 +2819,18 @@ class ResultEnvelope extends $pb.GeneratedMessage {
   void clearBrowserProxyOpen() => $_clearField(115);
   @$pb.TagNumber(115)
   BrowserProxyOpenResult ensureBrowserProxyOpen() => $_ensure(37);
+
+  @$pb.TagNumber(130)
+  DesktopSessionOpenResult get desktopSessionOpen => $_getN(38);
+  @$pb.TagNumber(130)
+  set desktopSessionOpen(DesktopSessionOpenResult value) =>
+      $_setField(130, value);
+  @$pb.TagNumber(130)
+  $core.bool hasDesktopSessionOpen() => $_has(38);
+  @$pb.TagNumber(130)
+  void clearDesktopSessionOpen() => $_clearField(130);
+  @$pb.TagNumber(130)
+  DesktopSessionOpenResult ensureDesktopSessionOpen() => $_ensure(38);
 }
 
 class BrowserProxyOpenResult extends $pb.GeneratedMessage {
@@ -2372,7 +2839,7 @@ class BrowserProxyOpenResult extends $pb.GeneratedMessage {
     $core.int? receiveWindowBytes,
     $core.int? sendWindowBytes,
   }) {
-    final result = BrowserProxyOpenResult._();
+    final result = create();
     if (resource != null) result.resource = resource;
     if (receiveWindowBytes != null)
       result.receiveWindowBytes = receiveWindowBytes;
@@ -2384,17 +2851,17 @@ class BrowserProxyOpenResult extends $pb.GeneratedMessage {
 
   factory BrowserProxyOpenResult.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      BrowserProxyOpenResult()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory BrowserProxyOpenResult.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      BrowserProxyOpenResult()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'BrowserProxyOpenResult',
       package: const $pb.PackageName(_omitMessageNames ? '' : 'anytty.api.v1'),
-      createEmptyInstance: BrowserProxyOpenResult.$_createMessage)
+      createEmptyInstance: create)
     ..aOM<$0.ResourceHandle>(1, _omitFieldNames ? '' : 'resource',
-        subBuilder: $0.ResourceHandle.$_createMessage)
+        subBuilder: $0.ResourceHandle.create)
     ..aI(2, _omitFieldNames ? '' : 'receiveWindowBytes',
         fieldType: $pb.PbFieldType.OU3)
     ..aI(3, _omitFieldNames ? '' : 'sendWindowBytes',
@@ -2413,16 +2880,12 @@ class BrowserProxyOpenResult extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated(
-      'Use BrowserProxyOpenResult() / BrowserProxyOpenResult.new instead')
   static BrowserProxyOpenResult create() => BrowserProxyOpenResult._();
-  static $pb.GeneratedMessage $_createMessage() => BrowserProxyOpenResult._();
   @$core.override
-  BrowserProxyOpenResult createEmptyInstance() => BrowserProxyOpenResult._();
+  BrowserProxyOpenResult createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
   static BrowserProxyOpenResult getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<BrowserProxyOpenResult>(
-          BrowserProxyOpenResult.$_createMessage);
+      $pb.GeneratedMessage.$_defaultFor<BrowserProxyOpenResult>(create);
   static BrowserProxyOpenResult? _defaultInstance;
 
   @$pb.TagNumber(1)
@@ -2461,7 +2924,7 @@ class OperationCancelledEvent extends $pb.GeneratedMessage {
   factory OperationCancelledEvent({
     $0.OperationStamp? operation,
   }) {
-    final result = OperationCancelledEvent._();
+    final result = create();
     if (operation != null) result.operation = operation;
     return result;
   }
@@ -2470,17 +2933,17 @@ class OperationCancelledEvent extends $pb.GeneratedMessage {
 
   factory OperationCancelledEvent.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      OperationCancelledEvent()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory OperationCancelledEvent.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      OperationCancelledEvent()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'OperationCancelledEvent',
       package: const $pb.PackageName(_omitMessageNames ? '' : 'anytty.api.v1'),
-      createEmptyInstance: OperationCancelledEvent.$_createMessage)
+      createEmptyInstance: create)
     ..aOM<$0.OperationStamp>(1, _omitFieldNames ? '' : 'operation',
-        subBuilder: $0.OperationStamp.$_createMessage)
+        subBuilder: $0.OperationStamp.create)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -2495,16 +2958,12 @@ class OperationCancelledEvent extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated(
-      'Use OperationCancelledEvent() / OperationCancelledEvent.new instead')
   static OperationCancelledEvent create() => OperationCancelledEvent._();
-  static $pb.GeneratedMessage $_createMessage() => OperationCancelledEvent._();
   @$core.override
-  OperationCancelledEvent createEmptyInstance() => OperationCancelledEvent._();
+  OperationCancelledEvent createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
   static OperationCancelledEvent getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<OperationCancelledEvent>(
-          OperationCancelledEvent.$_createMessage);
+      $pb.GeneratedMessage.$_defaultFor<OperationCancelledEvent>(create);
   static OperationCancelledEvent? _defaultInstance;
 
   @$pb.TagNumber(1)
@@ -2523,7 +2982,7 @@ class ResourceReleasedEvent extends $pb.GeneratedMessage {
   factory ResourceReleasedEvent({
     $0.ResourceHandle? resource,
   }) {
-    final result = ResourceReleasedEvent._();
+    final result = create();
     if (resource != null) result.resource = resource;
     return result;
   }
@@ -2532,17 +2991,17 @@ class ResourceReleasedEvent extends $pb.GeneratedMessage {
 
   factory ResourceReleasedEvent.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      ResourceReleasedEvent()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory ResourceReleasedEvent.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      ResourceReleasedEvent()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'ResourceReleasedEvent',
       package: const $pb.PackageName(_omitMessageNames ? '' : 'anytty.api.v1'),
-      createEmptyInstance: ResourceReleasedEvent.$_createMessage)
+      createEmptyInstance: create)
     ..aOM<$0.ResourceHandle>(1, _omitFieldNames ? '' : 'resource',
-        subBuilder: $0.ResourceHandle.$_createMessage)
+        subBuilder: $0.ResourceHandle.create)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -2557,16 +3016,12 @@ class ResourceReleasedEvent extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated(
-      'Use ResourceReleasedEvent() / ResourceReleasedEvent.new instead')
   static ResourceReleasedEvent create() => ResourceReleasedEvent._();
-  static $pb.GeneratedMessage $_createMessage() => ResourceReleasedEvent._();
   @$core.override
-  ResourceReleasedEvent createEmptyInstance() => ResourceReleasedEvent._();
+  ResourceReleasedEvent createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
   static ResourceReleasedEvent getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<ResourceReleasedEvent>(
-          ResourceReleasedEvent.$_createMessage);
+      $pb.GeneratedMessage.$_defaultFor<ResourceReleasedEvent>(create);
   static ResourceReleasedEvent? _defaultInstance;
 
   @$pb.TagNumber(1)
@@ -2603,7 +3058,7 @@ class EventEnvelope extends $pb.GeneratedMessage {
     $5.StorageChangedEvent? storageChanged,
     $4.FileTransferCompletedEvent? fileTransferCompleted,
   }) {
-    final result = EventEnvelope._();
+    final result = create();
     if (eventId != null) result.eventId = eventId;
     if (timestampUnixNano != null) result.timestampUnixNano = timestampUnixNano;
     if (apiVersion != null) result.apiVersion = apiVersion;
@@ -2623,10 +3078,10 @@ class EventEnvelope extends $pb.GeneratedMessage {
 
   factory EventEnvelope.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      EventEnvelope()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory EventEnvelope.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      EventEnvelope()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static const $core.Map<$core.int, EventEnvelope_Event>
       _EventEnvelope_EventByTag = {
@@ -2640,29 +3095,29 @@ class EventEnvelope extends $pb.GeneratedMessage {
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'EventEnvelope',
       package: const $pb.PackageName(_omitMessageNames ? '' : 'anytty.api.v1'),
-      createEmptyInstance: EventEnvelope.$_createMessage)
+      createEmptyInstance: create)
     ..oo(0, [10, 11, 20, 30, 40])
     ..aOS(1, _omitFieldNames ? '' : 'eventId')
     ..aInt64(2, _omitFieldNames ? '' : 'timestampUnixNano')
     ..aOM<$0.ApiVersion>(3, _omitFieldNames ? '' : 'apiVersion',
-        subBuilder: $0.ApiVersion.$_createMessage)
+        subBuilder: $0.ApiVersion.create)
     ..aOM<$0.EndpointSessionStamp>(4, _omitFieldNames ? '' : 'originSession',
-        subBuilder: $0.EndpointSessionStamp.$_createMessage)
+        subBuilder: $0.EndpointSessionStamp.create)
     ..aOM<$0.ResourceHandle>(5, _omitFieldNames ? '' : 'subscription',
-        subBuilder: $0.ResourceHandle.$_createMessage)
+        subBuilder: $0.ResourceHandle.create)
     ..aOM<OperationCancelledEvent>(
         10, _omitFieldNames ? '' : 'operationCancelled',
-        subBuilder: OperationCancelledEvent.$_createMessage)
+        subBuilder: OperationCancelledEvent.create)
     ..aOM<ResourceReleasedEvent>(11, _omitFieldNames ? '' : 'resourceReleased',
-        subBuilder: ResourceReleasedEvent.$_createMessage)
+        subBuilder: ResourceReleasedEvent.create)
     ..aOM<$1.TerminalLifecycleEvent>(
         20, _omitFieldNames ? '' : 'terminalLifecycle',
-        subBuilder: $1.TerminalLifecycleEvent.$_createMessage)
+        subBuilder: $1.TerminalLifecycleEvent.create)
     ..aOM<$5.StorageChangedEvent>(30, _omitFieldNames ? '' : 'storageChanged',
-        subBuilder: $5.StorageChangedEvent.$_createMessage)
+        subBuilder: $5.StorageChangedEvent.create)
     ..aOM<$4.FileTransferCompletedEvent>(
         40, _omitFieldNames ? '' : 'fileTransferCompleted',
-        subBuilder: $4.FileTransferCompletedEvent.$_createMessage)
+        subBuilder: $4.FileTransferCompletedEvent.create)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -2676,15 +3131,13 @@ class EventEnvelope extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated('Use EventEnvelope() / EventEnvelope.new instead')
   static EventEnvelope create() => EventEnvelope._();
-  static $pb.GeneratedMessage $_createMessage() => EventEnvelope._();
   @$core.override
-  EventEnvelope createEmptyInstance() => EventEnvelope._();
+  EventEnvelope createEmptyInstance() => create();
+  static $pb.GeneratedMessage $_createMessage() => EventEnvelope._();
   @$core.pragma('dart2js:noInline')
-  static EventEnvelope getDefault() =>
-      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<EventEnvelope>(
-          EventEnvelope.$_createMessage);
+  static EventEnvelope getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<EventEnvelope>(create);
   static EventEnvelope? _defaultInstance;
 
   @$pb.TagNumber(10)

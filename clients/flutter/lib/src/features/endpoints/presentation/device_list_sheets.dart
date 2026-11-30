@@ -198,6 +198,27 @@ final class _DeviceActionsSheetState
                   ListTile(
                     contentPadding: EdgeInsets.zero,
                     enabled: !_busy,
+                    leading: const Icon(Icons.desktop_windows_outlined),
+                    title: Text(
+                      anyttyText(context, en: 'Remote desktop', zh: '远程桌面'),
+                    ),
+                    subtitle: Text(
+                      anyttyText(
+                        context,
+                        en: 'Open the live screen over the access session',
+                        zh: '通过访问会话打开实时屏幕',
+                      ),
+                    ),
+                    trailing: Icon(
+                      Icons.chevron_right_rounded,
+                      color: palette.faint,
+                    ),
+                    onTap: _openDesktop,
+                  ),
+                  Divider(height: 1, color: palette.border),
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    enabled: !_busy,
                     leading: const Icon(Icons.route_outlined),
                     title: Text(
                       anyttyText(context, en: 'Connection', zh: '网络连接'),
@@ -313,6 +334,15 @@ final class _DeviceActionsSheetState
       ref.invalidate(endpointRegistryProvider);
     },
   );
+
+  void _openDesktop() {
+    final router = GoRouter.of(context);
+    final location =
+        '/desktop/${Uri.encodeComponent(widget.endpoint.endpointId)}'
+        '?label=${Uri.encodeQueryComponent(_label)}';
+    Navigator.pop(context);
+    unawaited(router.push(location));
+  }
 
   void _openConnection() {
     final router = GoRouter.of(context);

@@ -118,6 +118,14 @@ func RequiredCapabilityForCommand(command *apipb.CommandEnvelope) apipb.ApiCapab
 		return apipb.ApiCapability_API_CAPABILITY_REMOTE_CONTROL
 	case *apipb.CommandEnvelope_RemoteCloudDisable:
 		return apipb.ApiCapability_API_CAPABILITY_REMOTE_CONTROL
+	case *apipb.CommandEnvelope_DesktopSessionOpen:
+		return apipb.ApiCapability_API_CAPABILITY_DESKTOP
+	case *apipb.CommandEnvelope_DesktopSessionAnswer:
+		return apipb.ApiCapability_API_CAPABILITY_DESKTOP
+	case *apipb.CommandEnvelope_DesktopSessionControl:
+		return apipb.ApiCapability_API_CAPABILITY_DESKTOP
+	case *apipb.CommandEnvelope_DesktopSessionClose:
+		return apipb.ApiCapability_API_CAPABILITY_DESKTOP
 	case *apipb.CommandEnvelope_BrowserProxyOpen:
 		return apipb.ApiCapability_API_CAPABILITY_BROWSER_PROXY
 	default:

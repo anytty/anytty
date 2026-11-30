@@ -1,11 +1,13 @@
 # Remote desktop: client architecture and host roadmap
 
-Status: the Phase 1 iOS and Android development slices run end to end against
-the macOS dev host. The Go/Pion client owns SDP, ICE and the input data channel;
-iOS decodes with VideoToolbox and Android decodes with MediaCodec into a Flutter
-`SurfaceProducer`; the dev host captures the macOS display with ScreenCaptureKit
-(ffmpeg avfoundation fallback) and injects pointer/text events. Access-layer
-signaling and first-version input/quality polish are next.
+Status: iOS and Android development slices both run end to end against a real
+macOS screen. The Go/Pion client owns SDP, ICE and the input data channel; iOS
+decodes with VideoToolbox and Android decodes with MediaCodec into a Flutter
+`SurfaceProducer`; the endpoint captures with ScreenCaptureKit (ffmpeg
+avfoundation fallback) and injects pointer/text events. Production signaling is
+a typed desktop resource on the authenticated access session; the HTTP
+bearer-token host is development-only. Cloud/relay ICE projection and
+first-version input/quality polish remain.
 
 ## Goal
 
@@ -60,9 +62,10 @@ the preview and widget tests.
   `anytty_desktop_send_input` directly, so the Go/Pion data channel remains the
   only input path.
 
-The preview route is `/desktop` (Settings → Remote → Remote desktop (preview)).
-The endpoint-backed route will follow the existing `/terminal/:endpointId` and
-`/browser/:endpointId` shape.
+The endpoint-backed route is `/desktop/:endpointId` (device actions → Remote
+desktop), matching `/terminal/:endpointId` and `/browser/:endpointId`.
+`/desktop` remains the Phase 0 preview, or the explicit `ANYTTY_DESKTOP_HOST`
+development harness.
 
 ## Host pipeline
 
@@ -122,7 +125,13 @@ unauthenticated LAN listener.
 
 ## Protocol sketch
 
-- `desktop.offer` / `desktop.answer`: SDP + ICE, session id, token.
+Access commands (`proto/access/apipb/application.proto`):
+`desktop_session_open` returns the endpoint SDP offer, dimensions, effective
+view-only mode and a session `ResourceHandle`; `desktop_session_answer` applies
+the client answer; `desktop_session_control` changes view-only; and
+`desktop_session_close` (or `release_resource`) stops capture and the peer.
+The commands travel on the authenticated access session. SDP/ICE/DTLS/SRTP and
+the reliable `input` data channel stay in the endpoint/client Pion peers.
 - Video: one H.264/HEVC track; 1080p60 initial target, adapt down on loss.
 - Data channel `input` (ordered/reliable):
   - `{type: pointer, x, y, button, down, move}` — normalized coordinates.
@@ -136,8 +145,10 @@ unauthenticated LAN listener.
 ## Security / permissions
 
 - Desktop sessions are endpoint resources with the same pairing/revocation and
-  access checks as terminals.
-- `view-only` must be enforced on the host (drop input), not only in the UI.
+  access checks as terminals. Revoking the access grant closes the access
+  transport, which closes every bound desktop peer.
+- `view-only` is enforced by the endpoint host (input is dropped before the
+  platform adapter), not only in the UI. An operator policy can force it.
 - Never bind the capture/input service to a public interface; the agent proxies
   an authenticated peer connection.
 - Per-session token, expiry, and audit of start/stop/control.
@@ -201,6 +212,7 @@ The native path is:
 - Pointer/keyboard events go Dart → method channel → C ABI → Pion data
   channel → Go host.
 
+
 ## Android development run
 
 The Android native libraries are gitignored build products. Rebuild them (Go
@@ -217,15 +229,14 @@ debug APK's cleartext HTTP allowance lives only in
 `android/app/src/debug/AndroidManifest.xml`; release builds keep the production
 (non-cleartext) policy.
 
-Create an emulator (the development Mac is Apple Silicon, so use the arm64
-image) and start it headless:
+Create an emulator (Apple Silicon uses the arm64 image) and start it headless:
 
 ```bash
 $ANDROID_SDK_ROOT/cmdline-tools/latest/bin/avdmanager create avd   -n anytty-android -k 'system-images;android-35;default;arm64-v8a' -d pixel_6
 $ANDROID_SDK_ROOT/emulator/emulator -avd anytty-android -no-window   -no-audio -no-boot-anim -gpu swiftshader_indirect -no-snapshot
 ```
 
-Run the dev host on a port that is free (the iOS slice usually uses 8787):
+Run the dev host on a free port (the iOS slice usually uses 8787):
 
 ```bash
 go run ./cmd/anytty-desktop-host   -listen 0.0.0.0:8788 -token devtoken -source screen   -width 1280 -height 720 -fps 30 -inject
@@ -241,29 +252,47 @@ adb install -r build/app/outputs/flutter-apk/app-debug.apk
 adb shell am start -n com.anytty.app/.MainActivity
 ```
 
-If the emulator's NAT blocks a P2P ICE pair, the HTTP offer/answer succeeds but
+If the emulator NAT blocks a P2P ICE pair, the HTTP offer/answer succeeds but
 video never starts; check `adb logcat -s AnyTTYDesktopDecoder
 AnyTTYDesktopTexture flutter` and the host log for `answer accepted` plus ICE
-state. The decoder/UI slice can still be exercised by pointing the client at
-`-source test` (ffmpeg synthetic H.264) or by injecting synthetic Annex-B
-frames through the same `decodeFrame` channel.
+state.
+
+Production run (authenticated access route). Enable the endpoint desktop
+source explicitly; `anytty access run` and `anytty-access` share the flags:
+
+```bash
+go run ./cmd/anytty-desktop-host ...   # dev HTTP harness only
+anytty access run --route 0.0.0.0:7331 \
+  --desktop-source screen --desktop-width 1280 --desktop-fps 30
+# or, without the CLI:
+anytty-access --socket ... --route ... \
+  --desktop-source screen --desktop-inject
+```
+
+The device action sheet opens `/desktop/:endpointId`; Flutter issues the typed
+commands through the Go engine's authenticated `EndpointSessionClient` and
+mounts the same native texture. `--desktop-view-only` forces every endpoint
+session to view-only; without it, the authenticated client may request control,
+and the endpoint drops input whenever the session is view-only.
 
 Current limitations: capture uses the main display's aspect (for example
 1280×832 on the development Mac); multi-display and per-display scaling are not
-done. The ffmpeg avfoundation path remains as a fallback. Signaling is the
-token-protected dev HTTP harness; production signaling must run inside the
-access layer. Android decoding currently targets the negotiated surface size
-and does not handle mid-session resolution changes or secure surfaces.
+done. The ffmpeg avfoundation path remains as a fallback. The endpoint desktop
+peer uses the shared Pion defaults; the access Cloud/relay ICE configuration is
+not yet projected onto this second peer, so a Cloud-only route needs TURN
+wiring. Android targets the negotiated surface size and does not yet handle
+mid-session resolution changes or secure surfaces. Physical Android hardware
+decoder verification is pending.
 
 ## Roadmap
 
 1. Phase 0 (done): mobile preview screen, fake transport, input/control UI,
    tests, analyzer.
-2. Phase 1 (iOS dev slice done): `access/desktop` Pion host/client, engine-host
-   desktop session, C ABI v7, iOS VideoToolbox `FlutterTexture` bridge,
-   `NativeDesktopTransport`, dev HTTP signaling, macOS screen capture and
-   CGEvent input. Next: access-layer signaling and Android MediaCodec +
-   SurfaceProducer.
+2. Phase 1 (iOS + Android dev slices done): `access/desktop` Pion host/client,
+   engine-host desktop session, C ABI v7, iOS VideoToolbox `FlutterTexture`,
+   Android MediaCodec/SurfaceProducer, authenticated access signaling, macOS
+   screen capture and CGEvent input. Next: Cloud/relay ICE projection, physical
+   device verification and input/quality polish.
 3. Phase 2: native ScreenCaptureKit and aspect-correct input mapping are in the
    dev host; add multi-display/per-display scaling, 1080p60 and latency stats.
 4. Phase 3: Windows (Graphics Capture + NVENC/AMF), Linux (PipeWire + VAAPI);
@@ -284,22 +313,22 @@ statically link GPL/AGPL code into the closed/private parts.
 
 - `flutter analyze`
 - `flutter test test/features/desktop`
-- Flutter app on an iOS simulator/device with the dev host: verify the macOS
-  screen renders through `Texture`, the header shows connected, and
-  pointer/keyboard input moves the Mac cursor / inserts text.
-- Flutter app on an Android emulator/device with the dev host: verify the live
-  screen renders through the `SurfaceProducer` texture, the decoder logs a
-  continuous output format, and a tap/pointer event appears in the Go host log
-  (`desktop input: {"type":"pointer",...}`) and moves the Mac cursor.
-- `./scripts/check-android-desktop-symbols.sh` (ABI 7
-  `anytty_desktop_start/next_video/send_input/close` exported for arm64-v8a,
-  armeabi-v7a and x86_64).
-- `go test ./access/desktop ./access/engine/binding/enginehost ./cmd/anytty-desktop-host`
-  (host/client offer/answer, data channel, H.264 RTP, dev signaling; the
-  integration tests skip if ffmpeg or the encoder is unavailable).
+- Flutter app on an iOS simulator/device: verify `/desktop/:endpointId` opens
+  through the access session, the macOS screen renders through `Texture`, the
+  header shows connected, and pointer/keyboard input moves the Mac cursor /
+  inserts text. The `/desktop` HTTP harness remains available only when
+  `ANYTTY_DESKTOP_HOST` is defined at build time.
+- `go test ./access/desktop ./access/desktop/endpointhost ./access/server ./access/engine/binding/enginehost ./cmd/anytty-desktop-host`
+  (host/client offer/answer, data channel, H.264 RTP, endpoint view-only,
+  authenticated access signaling, dev signaling; the integration tests skip if
+  ffmpeg or the encoder is unavailable).
 - Live screen capture tests (macOS + Screen Recording permission, helper built):
   `ANYTTY_TEST_SCREEN_CAPTURE=1 go test ./cmd/anytty-desktop-host -run 'TestHost(Native)?ScreenSourceProducesVideo'`.
 - Verified on the iOS 26.3 simulator: the live macOS screen rendered at
   1280×832, pointer down/up reached the Go host with normalized coordinates,
   CGEvent injection moved the Mac cursor, and the fitted-video input test
   covers letterboxed mapping.
+- Android emulator (API 35, arm64-v8a): MediaCodec output was 1280×832,
+  the live macOS screen updated continuously, and tap/swipe input moved the Mac
+  cursor. `./scripts/check-android-desktop-symbols.sh` verifies ABI 7 desktop
+  exports; `flutter build apk --debug` succeeds.
