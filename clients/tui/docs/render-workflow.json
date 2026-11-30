@@ -727,7 +727,7 @@
       "P5-B2": "c2ce693a",
       "P6-A": "d118a8c4",
       "P6-followup": "c9752a04",
-      "P7-background": "pending"
+      "P7-background": "ac41583e"
     },
     "delivered": [
       "extent 内整块绘制（宽字不劈、尾部用屏幕背景填充），ContentExtent 包含宽字续列",
