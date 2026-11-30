@@ -597,12 +597,12 @@ func (m *model) onSources(items []*pb.Source) app.Cmd {
 	// (fresh process, or another client held the lease at save time). Attach
 	// once automatically as a follower; reconcileSources is idempotent and
 	// retries a bounded number of failures on later sources updates.
-	if !m.sourcesReady {
-		m.sourcesReady = true
-		if len(m.terminals()) == 0 && !m.demo {
-			m.openPicker()
-		}
-	}
+	// The first sources snapshot can legitimately be empty (the daemon list
+	// is still warming up) while the restored workbench already has panes.
+	// Auto-opening the picker on that transient state put a modal in front of
+	// the user on every start, so the picker only opens when asked for: the
+	// empty-pane CTA and the header "+" are the discovery paths.
+	m.sourcesReady = true
 	m.pickerTab = clampInt(m.pickerTab, 0, maxInt(0, len(m.pickerTabs())-1))
 	m.picker = clampInt(m.picker, 0, maxInt(0, len(m.pickerRows())-1))
 	return m.reconcileSources()

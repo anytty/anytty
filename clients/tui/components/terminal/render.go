@@ -307,7 +307,7 @@ func contentRowLines(screen Screen, contentRow, x, y, maxWidth, contentH int, f 
 	if !ok {
 		return nil
 	}
-	cells := windowCells(screen.Line(contentRow-e.Y), screenStart, end-start, fill)
+	cells := windowCells(screen.Line(contentRow-e.Y), screenStart, end-start)
 	return paintRow(cells, x+start, y, end-start, fill)
 }
 
@@ -336,11 +336,10 @@ func placeholderCells(width int, style render.Token) []Cell {
 // from a screen row, padding the tail with blanks in the screen's default
 // background style (the legacy contentViewportLineWindow rule: a wide cluster
 // at the window edge becomes styled blank columns, never a split).
-func windowCells(line []Cell, start, width int, fill render.Token) []Cell {
+func windowCells(line []Cell, start, width int) []Cell {
 	if width <= 0 {
 		return nil
 	}
-	fill = fillToken(fill)
 	out := make([]Cell, 0, width)
 	col := 0
 	for _, cell := range line {
@@ -376,7 +375,10 @@ func windowCells(line []Cell, start, width int, fill render.Token) []Cell {
 		}
 	}
 	for len(out) < width {
-		out = append(out, Cell{Text: " ", Width: 1, Style: fill})
+		// Leave the style empty: paintRow resolves unstyled blanks to the
+		// row's own background. Stamping TokenDefault here would reintroduce
+		// the black patches this padding exists to avoid.
+		out = append(out, Cell{Text: " ", Width: 1})
 	}
 	return out
 }
@@ -556,6 +558,24 @@ func styleHasAttribute(style render.Token) bool {
 	return false
 }
 
+// rowFill picks the background a row's unstyled cells inherit. The screen's
+// snapshot pen is not enough: a full-screen app commonly paints its background
+// once and then resets SGR, so cells it did not touch in the latest frame carry
+// no style even though the terminal still shows the app's background. Painting
+// those cells with the pen (usually the terminal default, i.e. black) produced
+// black patches at panel edges until the app happened to repaint them. Use the
+// last explicit background seen on the row instead, falling back to the
+// snapshot pen.
+func rowFill(cells []Cell, fallback render.Token) render.Token {
+	for i := len(cells) - 1; i >= 0; i-- {
+		style := cells[i].Style
+		if style != "" && strings.Contains(string(style), "bg:") {
+			return style
+		}
+	}
+	return fallback
+}
+
 // paintRow converts one screen row into styled runs that cover exactly width
 // display columns starting at x. Adjacent cells with the same style merge into
 // one run.
@@ -569,7 +589,7 @@ func paintRow(cells []Cell, x, y, width int, fill render.Token) []render.Line {
 	if width <= 0 {
 		return nil
 	}
-	fill = fillToken(fill)
+	fill = rowFill(cells, fill)
 	var lines []render.Line
 	remaining := width
 	currentX := x
@@ -587,7 +607,7 @@ func paintRow(cells []Cell, x, y, width int, fill render.Token) []render.Line {
 	}
 	write := func(text string, style render.Token, cellWidth int) {
 		if style == "" {
-			style = render.TokenDefault
+			style = fill
 		}
 		if runStyle != "" && style != runStyle {
 			flush()

@@ -670,3 +670,26 @@ func TestRenderFillUsesScreenDefaultStyle(t *testing.T) {
 		t.Fatalf("live tail = %+v, want three %q spaces", got, bg)
 	}
 }
+
+// TestPaintRowInheritsRowBackgroundForUnstyledBlanks pins the fix for the black
+// patches at panel edges: a full-screen app paints its background once and
+// then resets SGR, so cells it did not touch in the latest frame carry no
+// style. The row must be filled with the app's own background, not the
+// snapshot pen (usually the terminal default).
+func TestPaintRowInheritsRowBackgroundForUnstyledBlanks(t *testing.T) {
+	cells := []Cell{
+		{Text: "x", Width: 1, Style: "fg:#ffffff;bg:#261b44"},
+		{Text: " ", Width: 1},
+		{Text: " ", Width: 1},
+	}
+	lines := paintRow(cells, 0, 0, 5, "")
+	if len(lines) == 0 {
+		t.Fatal("paintRow returned no lines")
+	}
+	if !strings.Contains(string(lines[0].Style), "bg:#261b44") {
+		t.Fatalf("style = %q, want the row background bg:#261b44", lines[0].Style)
+	}
+	if got := render.DisplayWidth(lines[0].Text); got != 5 {
+		t.Fatalf("covered %d columns, want 5", got)
+	}
+}
