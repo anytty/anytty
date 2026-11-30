@@ -344,8 +344,6 @@ func TestHostRealPTYWheelPassthrough(t *testing.T) {
 	}
 
 	_, _ = input.Write([]byte{0x11})
-	waitFor(t, "quit confirmation", func() bool { return bytes.Contains([]byte(hostOut.String()), []byte("Quit tui2?")) })
-	_, _ = input.Write([]byte{'\r'})
 	select {
 	case err := <-done:
 		if err != nil {
@@ -509,8 +507,6 @@ func TestHostRealPTYChildOwnScrollBoundary(t *testing.T) {
 	}
 
 	_, _ = input.Write([]byte{0x11})
-	waitFor(t, "quit confirmation", func() bool { return bytes.Contains([]byte(hostOut.String()), []byte("Quit tui2?")) })
-	_, _ = input.Write([]byte{'\r'})
 	select {
 	case err := <-done:
 		if err != nil {
@@ -657,8 +653,6 @@ func TestHostRealPTYChunkedRedrawDoesNotLeakIntermediateBlankFrames(t *testing.T
 	t.Logf("chunked host replay frames=%d labels=%v", len(frames), labels)
 
 	_, _ = input.Write([]byte{0x11})
-	waitFor(t, "quit confirmation", func() bool { return bytes.Contains([]byte(output.String()), []byte("Quit tui2?")) })
-	_, _ = input.Write([]byte{'\r'})
 	select {
 	case err := <-done:
 		if err != nil {

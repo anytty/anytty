@@ -782,7 +782,7 @@ func TestMethodRegistry(t *testing.T) {
 		{"clipboard.history.delete", true, DataNone},
 		{"clipboard.paste", false, DataNone},
 		{"input.forward", false, DataNone},
-		{"system.quit", true, DataNone},
+		{"system.quit", false, DataNone},
 		{"endpoint.sync", false, DataNone},
 		{"endpoint.list", false, DataRows},
 		{"endpoint.test", false, DataNone},

@@ -482,11 +482,6 @@ func TestHostFrameRoundTrip(t *testing.T) {
 	if _, err := input.Write([]byte{0x11}); err != nil {
 		t.Fatalf("write ctrl-q: %v", err)
 	}
-	waitFor(t, "host quit confirmation", func() bool { return bytes.Contains([]byte(out.String()), []byte("Quit tui2?")) })
-
-	if _, err := input.Write([]byte{'\r'}); err != nil {
-		t.Fatalf("write enter: %v", err)
-	}
 	select {
 	case err := <-done:
 		if err != nil {
@@ -642,8 +637,6 @@ func TestHostRawWheelReplay(t *testing.T) {
 	// Quit the host cleanly so the test also exercises the same input pump's
 	// lifecycle instead of leaving the fake program goroutine behind.
 	_, _ = input.Write([]byte{0x11})
-	waitFor(t, "quit confirmation", func() bool { return bytes.Contains([]byte(hostOut.String()), []byte("Quit tui2?")) })
-	_, _ = input.Write([]byte{'\r'})
 	select {
 	case err := <-done:
 		if err != nil {
@@ -764,8 +757,6 @@ func TestHostPerViewScrollIsolation(t *testing.T) {
 	}
 
 	_, _ = input.Write([]byte{0x11})
-	waitFor(t, "quit confirmation", func() bool { return bytes.Contains([]byte(hostOut.String()), []byte("Quit tui2?")) })
-	_, _ = input.Write([]byte{'\r'})
 	select {
 	case err := <-done:
 		if err != nil {
@@ -941,8 +932,6 @@ func TestHostCopyModeProgramCursorReachesFrame(t *testing.T) {
 	})
 
 	_, _ = input.Write([]byte{0x11})
-	waitFor(t, "quit confirmation", func() bool { return bytes.Contains([]byte(hostOut.String()), []byte("Quit tui2?")) })
-	_, _ = input.Write([]byte{'\r'})
 	select {
 	case err := <-done:
 		if err != nil {
@@ -1060,8 +1049,6 @@ func TestHostCodexLikePersistentTUIPassthroughTrace(t *testing.T) {
 	t.Logf("Codex-like passthrough trace: %s", strings.Join(trace, " | "))
 
 	_, _ = input.Write([]byte{0x11})
-	waitFor(t, "quit confirmation", func() bool { return bytes.Contains([]byte(hostOut.String()), []byte("Quit tui2?")) })
-	_, _ = input.Write([]byte{'\r'})
 	select {
 	case err := <-done:
 		if err != nil {
@@ -1302,7 +1289,7 @@ func TestQueuedInputSinkDropsInsteadOfBlocking(t *testing.T) {
 func TestCapture_ReleasedWhenOverlayOpens(t *testing.T) {
 	session := runtime.NewSession(runtime.Options{ViewID: "v", Cols: 80, Rows: 24}, bytes.NewReader(nil), io.Discard)
 	host := &Host{session: session, cols: 80, rows: 24}
-	host.confirm = &pendingConfirm{hostQuit: true}
+	host.confirm = &pendingConfirm{req: runtime.Request{RequestID: 1, Method: runtime.Method{Name: "terminal.kill"}}}
 
 	session.BeginPointer("pane-a", "terminal:local:main")
 	host.openPendingConfirm()
@@ -1725,7 +1712,7 @@ func TestHostClipboardPasteAndDetachLifecycle(t *testing.T) {
 	}
 }
 
-func TestHostEscDeniesProgramQuit(t *testing.T) {
+func TestHostProgramQuitQuitsDirectly(t *testing.T) {
 	programIn := newMemPipe()
 	programOut := newMemPipe()
 	proc := &fakeProcess{stdin: programIn, stdout: programOut, stopped: make(chan struct{})}
@@ -1763,30 +1750,21 @@ func TestHostEscDeniesProgramQuit(t *testing.T) {
 	done := make(chan error, 1)
 	go func() { done <- host.Run() }()
 
-	waitFor(t, "confirmation overlay", func() bool {
-		return bytes.Contains([]byte(out.String()), []byte("Quit tui2?"))
-	})
-	if _, err := input.Write([]byte{0x1b}); err != nil {
-		t.Fatalf("write esc: %v", err)
-	}
-	var quitResponse *pb.Response
-	select {
-	case quitResponse = <-quitCh:
-	case <-time.After(3 * time.Second):
-		t.Fatal("no response to the denied system.quit")
-	}
-	if quitResponse.GetOk() || quitResponse.GetError() != "denied by user" {
-		t.Fatalf("quit response = %+v", quitResponse)
-	}
-	if host.isQuitting() {
-		t.Fatal("deny must not quit the host")
-	}
-	host.quit()
 	select {
 	case <-done:
 	case <-time.After(3 * time.Second):
 		t.Fatal("host did not exit")
 	}
+	if bytes.Contains([]byte(out.String()), []byte("Quit tui2?")) {
+		t.Fatal("system.quit must not open a confirmation overlay")
+	}
+	if !host.isQuitting() {
+		t.Fatal("system.quit must quit the host")
+	}
+	// The quit response is best-effort: the host is allowed to exit before the
+	// program's reader drains it. The quitCh is buffered so the callback cannot
+	// block the program loop.
+	_ = quitCh
 }
 
 // countingPTY records how many Resize calls reached the single source PTY so a

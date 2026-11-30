@@ -46,7 +46,9 @@ var methodRegistry = []Method{
 	{Name: "clipboard.history.delete", Confirm: true, Data: DataNone},
 	{Name: "clipboard.paste", Data: DataNone},
 	{Name: "input.forward", Data: DataNone},
-	{Name: "system.quit", Confirm: true, Data: DataNone},
+	// Quit is an explicit gesture (Ctrl-Q or the system-mode Q); the host
+	// honors it directly instead of asking for a second confirmation.
+	{Name: "system.quit", Data: DataNone},
 	// endpoint.sync registers one configured endpoint with the host and asks
 	// it to connect in the background (ENDPOINTS.zh-CN.md §3). It is
 	// append-only after system.quit so v1 programs keep their registry order.

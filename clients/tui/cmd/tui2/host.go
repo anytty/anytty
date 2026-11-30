@@ -164,7 +164,6 @@ type trackedTerminal struct {
 // program RESULT that needs authorization or the host-initiated Ctrl-Q.
 type pendingConfirm struct {
 	req          runtime.Request
-	hostQuit     bool
 	programQuit  bool
 	cleanupOwned bool
 }
@@ -2134,14 +2133,11 @@ func sourceTitle(source *pb.Source, term *runtime.Terminal) string {
 	return term.ID()
 }
 
-// askHostQuit opens the host confirmation for Ctrl-Q (the reserved key).
+// askHostQuit handles Ctrl-Q. Ctrl-Q is an explicit host-reserved combo, so
+// it quits directly; asking for a second confirmation on an already-deliberate
+// gesture is just friction.
 func (h *Host) askHostQuit() {
-	h.mu.Lock()
-	if h.confirm == nil {
-		h.confirm = &pendingConfirm{hostQuit: true}
-	}
-	h.mu.Unlock()
-	h.signalConfirm()
+	h.quit()
 }
 
 // requestConfirm queues a program RESULT that needs authorization. It runs on
@@ -2178,11 +2174,21 @@ func (h *Host) openPendingConfirm() {
 	if confirm == nil {
 		return
 	}
-	// Both the reserved Ctrl-Q shortcut and a program-issued system.quit ask
-	// the same question, so the user sees one dialog for "quit" regardless of
-	// who initiated it.
+	// A program-issued system.quit is the system-mode Q gesture; the user
+	// already used an explicit combo. Complete the request and stop the host
+	// without a second confirmation.
+	if confirm.programQuit {
+		if confirm.cleanupOwned {
+			h.cleanupOwnedTerminals()
+		}
+		h.withSession(func(s *runtime.Session) {
+			_ = s.Complete(confirm.req.RequestID, nil, "")
+		})
+		h.quit()
+		return
+	}
 	message := "Quit tui2?"
-	if !confirm.programQuit && confirm.req.Method.Name != "" {
+	if confirm.req.Method.Name != "" {
 		message = "Allow " + confirm.req.Method.Name + "?"
 	}
 	h.withSession(func(s *runtime.Session) {
@@ -2250,8 +2256,6 @@ func (h *Host) confirmYes() {
 		return
 	}
 	switch {
-	case confirm.hostQuit:
-		h.quit()
 	case confirm.programQuit:
 		if confirm.cleanupOwned {
 			h.cleanupOwnedTerminals()
@@ -2275,7 +2279,7 @@ func (h *Host) confirmYes() {
 func (h *Host) confirmNo() {
 	confirm := h.takeConfirm()
 	h.withSession(func(s *runtime.Session) { s.CloseCoreOverlay() })
-	if confirm != nil && !confirm.hostQuit {
+	if confirm != nil {
 		h.withSession(func(s *runtime.Session) {
 			_ = s.Complete(confirm.req.RequestID, nil, "denied by user")
 		})
