@@ -87,6 +87,10 @@ final class AnyttyRuntime
 
   final AnyttyClientEngine _engine;
   final AnyttyPlatformHandler _platform;
+
+  /// Native engine handle for platform bridges that call the client C ABI
+  /// directly (the desktop video texture uses this).
+  int get nativeEngineHandle => _engine.handle;
   late final _platformQueue = PlatformRequestQueue(
     _platform.handle,
     log: debugPrint,

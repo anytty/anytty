@@ -34,6 +34,11 @@
 	</array>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>Find and connect to your paired AnyTTY devices on this local network.</string>
+	<key>NSAppTransportSecurity</key>
+	<dict>
+		<key>NSAllowsLocalNetworking</key>
+		<true/>
+	</dict>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

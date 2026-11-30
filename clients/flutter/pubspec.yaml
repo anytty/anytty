@@ -42,6 +42,7 @@ dependencies:
   fixnum: ^1.1.1
   go_router: ^18.0.0
   flutter_riverpod: ^2.6.1
+  http: ^1.6.0
   shared_preferences: ^2.5.5
   file_picker: ^12.1.2
   mobile_scanner: ^7.4.0

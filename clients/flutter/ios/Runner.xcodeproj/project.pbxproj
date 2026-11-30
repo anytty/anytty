@@ -14,6 +14,7 @@
 		7884E8682EC3CC0700C636F2 /* SceneDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7884E8672EC3CC0400C636F2 /* SceneDelegate.swift */; };
 		A12000000000000000000001 /* SSHCredentialBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = A12000000000000000000002 /* SSHCredentialBridge.swift */; };
 		A13000000000000000000001 /* LocalDiscoveryBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = A13000000000000000000002 /* LocalDiscoveryBridge.swift */; };
+		A14000000000000000000001 /* DesktopTextureBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = A14000000000000000000002 /* DesktopTextureBridge.swift */; };
 		78A318202AECB46A00862997 /* FlutterGeneratedPluginSwiftPackage in Frameworks */ = {isa = PBXBuildFile; productRef = 78A3181F2AECB46A00862997 /* FlutterGeneratedPluginSwiftPackage */; };
 		A11000000000000000000001 /* AnyTTYClient.xcframework in Frameworks */ = {isa = PBXBuildFile; fileRef = A11000000000000000000003 /* AnyTTYClient.xcframework */; };
 		A11000000000000000000002 /* AnyTTYTerminalInput.xcframework in Frameworks */ = {isa = PBXBuildFile; fileRef = A11000000000000000000004 /* AnyTTYTerminalInput.xcframework */; };
@@ -56,6 +57,7 @@
 		7884E8672EC3CC0400C636F2 /* SceneDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SceneDelegate.swift; sourceTree = "<group>"; };
 		A12000000000000000000002 /* SSHCredentialBridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SSHCredentialBridge.swift; sourceTree = "<group>"; };
 		A13000000000000000000002 /* LocalDiscoveryBridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocalDiscoveryBridge.swift; sourceTree = "<group>"; };
+		A14000000000000000000002 /* DesktopTextureBridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DesktopTextureBridge.swift; sourceTree = "<group>"; };
 		78E0A7A72DC9AD7400C4905E /* FlutterGeneratedPluginSwiftPackage */ = {isa = PBXFileReference; lastKnownFileType = wrapper; name = FlutterGeneratedPluginSwiftPackage; path = Flutter/ephemeral/Packages/FlutterGeneratedPluginSwiftPackage; sourceTree = "<group>"; };
 		7AFA3C8E1D35360C0083082E /* Release.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; name = Release.xcconfig; path = Flutter/Release.xcconfig; sourceTree = "<group>"; };
 		9740EEB21CF90195004384FC /* Debug.xcconfig */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.xcconfig; name = Debug.xcconfig; path = Flutter/Debug.xcconfig; sourceTree = "<group>"; };
@@ -144,6 +146,7 @@
 				74858FAE1ED2DC5600515810 /* AppDelegate.swift */,
 				A12000000000000000000002 /* SSHCredentialBridge.swift */,
 				A13000000000000000000002 /* LocalDiscoveryBridge.swift */,
+				A14000000000000000000002 /* DesktopTextureBridge.swift */,
 				7884E8672EC3CC0400C636F2 /* SceneDelegate.swift */,
 				74858FAD1ED2DC5600515810 /* Runner-Bridging-Header.h */,
 			);
@@ -306,6 +309,7 @@
 				74858FAF1ED2DC5600515810 /* AppDelegate.swift in Sources */,
 				A12000000000000000000001 /* SSHCredentialBridge.swift in Sources */,
 				A13000000000000000000001 /* LocalDiscoveryBridge.swift in Sources */,
+				A14000000000000000000001 /* DesktopTextureBridge.swift in Sources */,
 				1498D2341E8E89220040F4C2 /* GeneratedPluginRegistrant.m in Sources */,
 				7884E8682EC3CC0700C636F2 /* SceneDelegate.swift in Sources */,
 			);

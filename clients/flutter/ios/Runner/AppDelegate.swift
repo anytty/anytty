@@ -12,6 +12,7 @@ import WebKit
   private var sshCredentialChannel: FlutterMethodChannel?
   private var localDiscoveryChannel: FlutterMethodChannel?
   private var browserProxyChannel: FlutterMethodChannel?
+  private var desktopTextureBridge: DesktopTextureBridge?
   private var browserProxyLease: String?
   private var browserProxyOperationGeneration: UInt64 = 0
   private let sshCredentialBridge = SSHCredentialBridge()
@@ -30,6 +31,11 @@ import WebKit
 
   func didInitializeImplicitFlutterEngine(_ engineBridge: FlutterImplicitEngineBridge) {
     GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
+    if let registrar = engineBridge.pluginRegistry.registrar(
+      forPlugin: "AnyTTYDesktopTexture"
+    ) {
+      desktopTextureBridge = DesktopTextureBridge(registrar: registrar)
+    }
     let channel = FlutterMethodChannel(
       name: "com.anytty.app/files",
       binaryMessenger: engineBridge.applicationRegistrar.messenger()

@@ -1,8 +1,9 @@
 # Remote desktop: client architecture and host roadmap
 
-Status: Phase 0 client foundation (simulated video) and Phase 1 Go host/client
-cores (Pion test-pattern H.264 + input data channel). The mobile native
-transport, decoder and texture are the next implementation step.
+Status: Phase 1 iOS development vertical slice runs end to end. The Go/Pion
+client owns SDP, ICE and the input data channel; the iOS VideoToolbox bridge
+decodes the test pattern into a Flutter `Texture`. Real capture, input
+injection, access-layer signaling and Android are next.
 
 ## Goal
 
@@ -134,15 +135,55 @@ unauthenticated LAN listener.
 - Keep input events normalized; the host maps them to the actual screen, so a
   desktop client at any resolution uses the same protocol.
 
+## Phase 1 iOS development run
+
+Start the dev signaling host on the Mac:
+
+```bash
+go run ./cmd/anytty-desktop-host \
+  -listen 0.0.0.0:8787 \
+  -token devtoken \
+  -width 1280 -height 720 -fps 30
+```
+
+Run the app against it (the Mac and device/simulator must reach the same LAN;
+the current `xcode-select` on the development machine points at
+CommandLineTools, so set `DEVELOPER_DIR` for Flutter/Xcode):
+
+```bash
+cd clients/flutter
+DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer \
+flutter run -d <device-or-simulator-id> \
+  --dart-define=ANYTTY_DESKTOP_HOST=http://<mac-lan-ip>:8787 \
+  --dart-define=ANYTTY_DESKTOP_TOKEN=devtoken \
+  --dart-define=ANYTTY_INITIAL_ROUTE=/desktop
+```
+
+The native path is:
+
+- `desktop.NewClient` (Go/Pion) answers the endpoint offer and depacketizes
+  H.264 RTP.
+- C ABI `anytty_desktop_start/next_video/send_input/close` exposes the session
+  to `DesktopTextureBridge.swift`.
+- VideoToolbox decodes Annex-B access units into `CVPixelBuffer`s and publishes
+  them through `FlutterTexture`; Dart only renders `Texture(textureId:)`.
+- Pointer/keyboard events go Dart → method channel → C ABI → Pion data
+  channel → Go host.
+
+Current limitations: the host emits a test pattern, input is logged but not
+injected with CGEvent, signaling is the token-protected dev HTTP harness, and
+Android is not implemented yet. Those are the next implementation targets, not
+the transport.
+
 ## Roadmap
 
 1. Phase 0 (done): mobile preview screen, fake transport, input/control UI,
    tests, analyzer.
-2. Phase 1 (Go cores + C ABI/FFI done): `access/desktop` Pion host/client,
-   engine-host desktop session, and C ABI v7. Next: the iOS VideoToolbox
-   `FlutterTexture` bridge (polls `anytty_desktop_next_video`, owns the
-   decoder), the `NativeDesktopTransport`, and a dev signaling harness; then
-   Android MediaCodec + SurfaceProducer and the access-layer signaling.
+2. Phase 1 (iOS dev slice done): `access/desktop` Pion host/client, engine-host
+   desktop session, C ABI v7, iOS VideoToolbox `FlutterTexture` bridge,
+   `NativeDesktopTransport` and the dev HTTP signaling harness. Next: real
+   ScreenCaptureKit/VideoToolbox capture, CGEvent input, access-layer
+   signaling, and Android MediaCodec + SurfaceProducer.
 3. Phase 2: ScreenCaptureKit + VideoToolbox capture; real input; access
    permissions; 1080p60 target; latency stats.
 4. Phase 3: Windows (Graphics Capture + NVENC/AMF), Linux (PipeWire + VAAPI);
@@ -163,9 +204,11 @@ statically link GPL/AGPL code into the closed/private parts.
 
 - `flutter analyze`
 - `flutter test test/features/desktop`
-- Flutter app on an emulator/device: Settings → Remote → Remote desktop
-  (preview); verify connect, test pattern, taps, view-only and disconnect.
-- `go test ./access/desktop` (host/client offer/answer, input, H.264 RTP;
-  the integration test skips if ffmpeg or the encoder is unavailable).
-- End-to-end Phase 1: a local Go host/client loopback is covered by tests; the
-  native mobile decoder/texture and latency measurement follow next.
+- Flutter app on an iOS simulator/device with the dev host: verify the test
+  pattern renders through `Texture`, the header shows connected, and host logs
+  receive pointer/keyboard JSON.
+- `go test ./access/desktop ./access/engine/binding/enginehost ./cmd/anytty-desktop-host`
+  (host/client offer/answer, data channel, H.264 RTP, dev signaling; the
+  integration tests skip if ffmpeg or the encoder is unavailable).
+- Verified on the iOS 26.3 simulator: 1280×720 test pattern rendered and
+  pointer down/up reached the Go host with normalized coordinates.

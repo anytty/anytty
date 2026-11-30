@@ -14,8 +14,7 @@ import '../features/settings/presentation/settings_screen.dart';
 import '../features/settings/presentation/terminal_petal_menu_settings_screen.dart';
 import '../features/settings/presentation/theme_color_settings_screen.dart';
 import '../features/browser/presentation/browser_session_screen.dart';
-import '../features/desktop/data/fake_desktop_transport.dart';
-import '../features/desktop/presentation/desktop_session_screen.dart';
+import '../features/desktop/presentation/desktop_session_route.dart';
 import '../features/terminal/presentation/terminal_workspace_screen.dart';
 import '../native/background_platform.dart';
 import 'anytty_theme.dart';
@@ -26,6 +25,10 @@ import 'providers.dart';
 import 'app_color_preferences.dart';
 
 final anyttyRouter = GoRouter(
+  initialLocation: const String.fromEnvironment(
+    'ANYTTY_INITIAL_ROUTE',
+    defaultValue: '/',
+  ),
   routes: [
     GoRoute(
       path: '/',
@@ -120,15 +123,12 @@ final anyttyRouter = GoRouter(
         ),
       ),
     ),
-    // Preview transport until the WebRTC desktop host lands. The route shape
-    // mirrors /terminal and /browser so the endpoint-backed transport can
-    // replace the fake without changing navigation.
+    // Phase 1 chooses the Go/Pion + native texture transport when
+    // ANYTTY_DESKTOP_HOST is defined; otherwise it keeps the fake preview.
     GoRoute(
       path: '/desktop',
-      pageBuilder: (context, state) => _terminalPage(
-        state,
-        DesktopSessionScreen(transport: FakeDesktopTransport()),
-      ),
+      pageBuilder: (context, state) =>
+          _terminalPage(state, const DesktopSessionRoute()),
     ),
   ],
 );
