@@ -56,8 +56,6 @@ func StreamH264(ctx context.Context, input io.Reader, session *Session, fps int)
 		fps = 30
 	}
 	duration := time.Second / time.Duration(fps)
-	ticker := time.NewTicker(duration)
-	defer ticker.Stop()
 
 	parser := newAnnexBParser()
 	buffer := make([]byte, 32*1024)
@@ -68,7 +66,7 @@ func StreamH264(ctx context.Context, input io.Reader, session *Session, fps int)
 				select {
 				case <-ctx.Done():
 					return ctx.Err()
-				case <-ticker.C:
+				default:
 				}
 				if err := session.WriteSample(media.Sample{
 					Data:     unit,

@@ -410,13 +410,15 @@ Future<void> _desktopFramePump(_FramePumpRequest request) async {
       batch.add(frame);
       statsFrames += 1;
       statsBytes += frame.length;
-      if (batch.length == 1 && !stopped) {
-        final next = engine.nextDesktopVideo(timeoutMillis: 20);
-        if (!stopped && next.isNotEmpty) {
-          batch.add(next);
-          statsFrames += 1;
-          statsBytes += next.length;
-        }
+      // Drain only frames that are already available. Never sleep waiting for
+      // a second frame: on a 30 fps source that artificial wait adds jitter and
+      // latency without improving throughput.
+      while (!stopped && batch.length < 4) {
+        final next = engine.nextDesktopVideo(timeoutMillis: 1);
+        if (next.isEmpty) break;
+        batch.add(next);
+        statsFrames += 1;
+        statsBytes += next.length;
       }
       sendBatch();
       if (DateTime.now().difference(statsAt) >= const Duration(seconds: 1)) {

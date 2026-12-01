@@ -90,7 +90,7 @@ struct AnyTTYScreenCapture {
         value: 1,
         timescale: options.fps
       )
-      configuration.pixelFormat = kCVPixelFormatType_32BGRA
+      configuration.pixelFormat = kCVPixelFormatType_420YpCbCr8BiPlanarFullRange
       configuration.showsCursor = true
       configuration.queueDepth = 5
       configuration.capturesAudio = false
@@ -150,6 +150,19 @@ private final class ScreenOutput: NSObject, SCStreamOutput {
     of type: SCStreamOutputType
   ) {
     guard type == .screen, CMSampleBufferIsValid(sampleBuffer) else { return }
+    // ScreenCaptureKit emits idle/blank sample buffers even when the display
+    // has not changed. Encoding and transmitting those duplicates wastes
+    // bandwidth and causes frame-pacing jitter. Only complete (damaged) frames
+    // reach the encoder, giving us damage-driven/dynamic frame delivery.
+    if let attachments = CMSampleBufferGetSampleAttachmentsArray(
+      sampleBuffer,
+      createIfNecessary: false
+    ) as? [[SCStreamFrameInfo: Any]],
+       let rawStatus = attachments.first?[.status] as? NSNumber,
+       let status = SCFrameStatus(rawValue: rawStatus.intValue),
+       status != .complete {
+      return
+    }
     guard let pixelBuffer = CMSampleBufferGetImageBuffer(sampleBuffer) else { return }
     encoder.encode(
       pixelBuffer,
@@ -182,7 +195,9 @@ private final class H264Encoder {
   init(width: Int32, height: Int32, fps: Int32, bitrateKbps: Int32) throws {
     self.fps = Int64(max(fps, 1))
     self.bitrateKbps = max(bitrateKbps, 1)
-    self.keyframeInterval = max(self.fps / 4, 1)
+    // One IDR per second is enough for recovery on a LAN and avoids the
+    // periodic bitrate spikes caused by 4x/sec keyframes at high resolution.
+    self.keyframeInterval = max(self.fps, 1)
     let callback: VTCompressionOutputCallback = {
       refcon, sourceFrameRefCon, status, infoFlags, sampleBuffer in
       guard
