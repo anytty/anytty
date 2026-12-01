@@ -44,6 +44,9 @@ message DesktopSessionOpenCommand {
   uint32 height = 3;
   uint32 fps = 4;
   uint32 bitrate_kbps = 5;
+  // Ordered client video-codec capabilities. Empty preserves the legacy
+  // H.264-only behavior; Auto clients send ["h265", "h264"].
+  repeated string codecs = 6;
 }
 
 message DesktopSessionOpenResult {
@@ -53,6 +56,8 @@ message DesktopSessionOpenResult {
   uint32 height = 4;
   // Effective endpoint mode after applying the host policy.
   bool view_only = 5;
+  // Negotiated normalized video codec ("h265" or "h264").
+  string codec = 6;
 }
 
 // DesktopSessionAnswerCommand applies the client answer to the endpoint offer.

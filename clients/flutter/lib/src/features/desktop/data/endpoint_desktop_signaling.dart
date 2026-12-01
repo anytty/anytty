@@ -14,6 +14,7 @@ final class EndpointDesktopSignalingOffer extends DesktopSignalingOffer {
     required super.width,
     required super.height,
     required super.viewOnly,
+    required super.codec,
   }) : super(sessionId: '');
 
   final ResourceHandle resource;
@@ -32,6 +33,7 @@ final class EndpointDesktopSignaling implements DesktopSignaling {
   Future<DesktopSignalingOffer> open({
     bool viewOnly = false,
     DesktopStreamSettings? settings,
+    List<String> codecs = const <String>[],
   }) async {
     final requested = settings ?? const DesktopStreamSettings();
     final result = await executor(
@@ -42,6 +44,7 @@ final class EndpointDesktopSignaling implements DesktopSignaling {
           height: requested.height,
           fps: requested.fps,
           bitrateKbps: requested.bitrateKbps,
+          codecs: codecs,
         ),
       ),
     );
@@ -60,6 +63,7 @@ final class EndpointDesktopSignaling implements DesktopSignaling {
       width: opened.width > 0 ? opened.width : 1280,
       height: opened.height > 0 ? opened.height : 720,
       viewOnly: opened.viewOnly,
+      codec: opened.codec.isEmpty ? 'h264' : opened.codec,
     );
   }
 

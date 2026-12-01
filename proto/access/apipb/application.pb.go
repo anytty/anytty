@@ -189,10 +189,13 @@ type DesktopSessionOpenCommand struct {
 	ViewOnly bool `protobuf:"varint,1,opt,name=view_only,json=viewOnly,proto3" json:"view_only,omitempty"`
 	// Optional per-session capture request. Zero means use the endpoint default.
 	// The endpoint clamps and preserves the screen aspect for screen sources.
-	Width         uint32 `protobuf:"varint,2,opt,name=width,proto3" json:"width,omitempty"`
-	Height        uint32 `protobuf:"varint,3,opt,name=height,proto3" json:"height,omitempty"`
-	Fps           uint32 `protobuf:"varint,4,opt,name=fps,proto3" json:"fps,omitempty"`
-	BitrateKbps   uint32 `protobuf:"varint,5,opt,name=bitrate_kbps,json=bitrateKbps,proto3" json:"bitrate_kbps,omitempty"`
+	Width       uint32 `protobuf:"varint,2,opt,name=width,proto3" json:"width,omitempty"`
+	Height      uint32 `protobuf:"varint,3,opt,name=height,proto3" json:"height,omitempty"`
+	Fps         uint32 `protobuf:"varint,4,opt,name=fps,proto3" json:"fps,omitempty"`
+	BitrateKbps uint32 `protobuf:"varint,5,opt,name=bitrate_kbps,json=bitrateKbps,proto3" json:"bitrate_kbps,omitempty"`
+	// Ordered client video-codec capabilities. Empty preserves the legacy
+	// H.264-only behavior; Auto clients send ["h265", "h264"].
+	Codecs        []string `protobuf:"bytes,6,rep,name=codecs,proto3" json:"codecs,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -262,6 +265,13 @@ func (x *DesktopSessionOpenCommand) GetBitrateKbps() uint32 {
 	return 0
 }
 
+func (x *DesktopSessionOpenCommand) GetCodecs() []string {
+	if x != nil {
+		return x.Codecs
+	}
+	return nil
+}
+
 type DesktopSessionOpenResult struct {
 	state    protoimpl.MessageState `protogen:"open.v1"`
 	Resource *ResourceHandle        `protobuf:"bytes,1,opt,name=resource,proto3" json:"resource,omitempty"`
@@ -269,7 +279,9 @@ type DesktopSessionOpenResult struct {
 	Width    uint32                 `protobuf:"varint,3,opt,name=width,proto3" json:"width,omitempty"`
 	Height   uint32                 `protobuf:"varint,4,opt,name=height,proto3" json:"height,omitempty"`
 	// Effective endpoint mode after applying the host policy.
-	ViewOnly      bool `protobuf:"varint,5,opt,name=view_only,json=viewOnly,proto3" json:"view_only,omitempty"`
+	ViewOnly bool `protobuf:"varint,5,opt,name=view_only,json=viewOnly,proto3" json:"view_only,omitempty"`
+	// Negotiated normalized video codec ("h265" or "h264").
+	Codec         string `protobuf:"bytes,6,opt,name=codec,proto3" json:"codec,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -337,6 +349,13 @@ func (x *DesktopSessionOpenResult) GetViewOnly() bool {
 		return x.ViewOnly
 	}
 	return false
+}
+
+func (x *DesktopSessionOpenResult) GetCodec() string {
+	if x != nil {
+		return x.Codec
+	}
+	return ""
 }
 
 // DesktopSessionAnswerCommand applies the client answer to the endpoint offer.
@@ -2520,19 +2539,21 @@ const file_apipb_application_proto_rawDesc = "" +
 	"\x04host\x18\x01 \x01(\tR\x04host\x12\x12\n" +
 	"\x04port\x18\x02 \x01(\rR\x04port\x120\n" +
 	"\x14receive_window_bytes\x18\x03 \x01(\rR\x12receiveWindowBytes\x12*\n" +
-	"\x11send_window_bytes\x18\x04 \x01(\rR\x0fsendWindowBytes\"\x9b\x01\n" +
+	"\x11send_window_bytes\x18\x04 \x01(\rR\x0fsendWindowBytes\"\xb3\x01\n" +
 	"\x19DesktopSessionOpenCommand\x12\x1b\n" +
 	"\tview_only\x18\x01 \x01(\bR\bviewOnly\x12\x14\n" +
 	"\x05width\x18\x02 \x01(\rR\x05width\x12\x16\n" +
 	"\x06height\x18\x03 \x01(\rR\x06height\x12\x10\n" +
 	"\x03fps\x18\x04 \x01(\rR\x03fps\x12!\n" +
-	"\fbitrate_kbps\x18\x05 \x01(\rR\vbitrateKbps\"\xb6\x01\n" +
+	"\fbitrate_kbps\x18\x05 \x01(\rR\vbitrateKbps\x12\x16\n" +
+	"\x06codecs\x18\x06 \x03(\tR\x06codecs\"\xcc\x01\n" +
 	"\x18DesktopSessionOpenResult\x129\n" +
 	"\bresource\x18\x01 \x01(\v2\x1d.anytty.api.v1.ResourceHandleR\bresource\x12\x14\n" +
 	"\x05offer\x18\x02 \x01(\tR\x05offer\x12\x14\n" +
 	"\x05width\x18\x03 \x01(\rR\x05width\x12\x16\n" +
 	"\x06height\x18\x04 \x01(\rR\x06height\x12\x1b\n" +
-	"\tview_only\x18\x05 \x01(\bR\bviewOnly\"p\n" +
+	"\tview_only\x18\x05 \x01(\bR\bviewOnly\x12\x14\n" +
+	"\x05codec\x18\x06 \x01(\tR\x05codec\"p\n" +
 	"\x1bDesktopSessionAnswerCommand\x129\n" +
 	"\bresource\x18\x01 \x01(\v2\x1d.anytty.api.v1.ResourceHandleR\bresource\x12\x16\n" +
 	"\x06answer\x18\x02 \x01(\tR\x06answer\"v\n" +

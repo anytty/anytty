@@ -26,6 +26,7 @@ final class DesktopTextureStats {
     this.decodeMs = -1,
     this.hostEncodeMs = -1,
     this.transportMs = -1,
+    this.droppedFrames = 0,
   });
 
   /// Frames delivered to the Flutter texture since the session started.
@@ -54,6 +55,7 @@ final class DesktopTextureStats {
   final int decodeMs;
   final int hostEncodeMs;
   final int transportMs;
+  final int droppedFrames;
 }
 
 enum DesktopTextureEndReason { closed, failed }
@@ -84,11 +86,22 @@ abstract interface class DesktopTexturePlatform {
     required String offer,
     int width = 1280,
     int height = 720,
+    String codec = 'h264',
   });
 
   Future<void> sendInput(Uint8List message);
 
   Future<void> close();
+}
+
+/// Optional codec capability probe used before opening the endpoint offer.
+///
+/// The list is ordered by client preference with hardware decoders first:
+/// Android returns ["h265", "h264"] when MediaCodec has a hardware HEVC
+/// decoder, while platforms without HEVC return only ["h264"]. The endpoint
+/// selects the first mutually supported codec and reports it in the offer.
+abstract interface class DesktopTextureCodecs {
+  Future<List<String>> supportedVideoCodecs();
 }
 
 /// Optional capabilities implemented by platforms that can meter the decoder
@@ -136,7 +149,10 @@ DesktopTexturePlatform createDesktopTexturePlatform({
 
 /// Method-channel bridge used by the iOS VideoToolbox texture session.
 final class MethodChannelDesktopTexturePlatform
-    implements DesktopTexturePlatform, DesktopTextureMetrics {
+    implements
+        DesktopTexturePlatform,
+        DesktopTextureCodecs,
+        DesktopTextureMetrics {
   MethodChannelDesktopTexturePlatform({MethodChannel? channel})
     : _channel = channel ?? const MethodChannel(_channelName) {
     _channel.setMethodCallHandler(_handleMethodCall);
@@ -188,17 +204,34 @@ final class MethodChannelDesktopTexturePlatform
   }
 
   @override
+  Future<List<String>> supportedVideoCodecs() async {
+    try {
+      final raw = await _channel.invokeMethod<Object?>('supportedCodecs');
+      if (raw is List) {
+        final codecs = raw.whereType<String>().toList(growable: false);
+        if (codecs.isNotEmpty) return codecs;
+      }
+    } catch (_) {
+      // Older Apple/Android bridges do not expose the probe. H.264 is the
+      // guaranteed fallback, so keep the session usable.
+    }
+    return const <String>['h264'];
+  }
+
+  @override
   Future<DesktopTextureStart> start({
     required int engineHandle,
     required String offer,
     int width = 1280,
     int height = 720,
+    String codec = 'h264',
   }) async {
     final raw = await _channel.invokeMethod<Object?>('start', {
       'engineHandle': engineHandle,
       'offer': offer,
       'width': width,
       'height': height,
+      'codec': codec,
     });
     if (raw is! Map) {
       throw PlatformException(

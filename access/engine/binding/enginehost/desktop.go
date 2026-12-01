@@ -12,7 +12,7 @@ import (
 	"github.com/pion/webrtc/v4/pkg/media"
 )
 
-const desktopVideoQueueDepth = 4
+const desktopVideoQueueDepth = 8
 
 // desktopState is the per-engine desktop client. The native wrapper polls
 // NextDesktopVideo and hands Annex-B access units to VideoToolbox/MediaCodec;
@@ -95,7 +95,7 @@ func (host *Host) StartDesktop(ctx context.Context, offer string) (string, error
 	return answer.SDP, nil
 }
 
-// NextDesktopVideo waits for the next complete H.264 access unit. A context
+// NextDesktopVideo waits for the next complete H.264/H.265 access unit. A context
 // deadline is a normal polling timeout for the native wrapper.
 func (host *Host) NextDesktopVideo(ctx context.Context) ([]byte, error) {
 	host.desktop.mu.Lock()

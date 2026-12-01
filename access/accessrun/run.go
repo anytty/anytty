@@ -38,8 +38,11 @@ type DesktopOptions struct {
 	FPS          int
 	BitrateKbps  int
 	ScreenHelper string
-	Inject       bool
-	ViewOnly     bool
+	// Codec is auto, h264 or h265. Empty/auto advertises H.265 first and
+	// falls back to H.264 when the client does not support it.
+	Codec    string
+	Inject   bool
+	ViewOnly bool
 }
 
 // Options 是一次 access 运行的全部输入。
@@ -70,6 +73,20 @@ type Options struct {
 	Desktop DesktopOptions
 	// Logger 可选；nil 时按 LogFile 打开文件日志。
 	Logger *slog.Logger
+}
+
+// DesktopCodecs turns the endpoint codec flag into the ordered capability list.
+func DesktopCodecs(value string) ([]string, error) {
+	switch strings.ToLower(strings.TrimSpace(value)) {
+	case "", "auto":
+		return []string{"h265", "h264"}, nil
+	case "h264", "avc":
+		return []string{"h264"}, nil
+	case "h265", "hevc":
+		return []string{"h265", "h264"}, nil
+	default:
+		return nil, fmt.Errorf("unknown desktop codec %q (want auto, h264 or h265)", value)
+	}
 }
 
 // DefaultAccessSocket 返回 access protocol server 的默认绑定路径。
@@ -163,6 +180,10 @@ func Run(ctx context.Context, opts Options) error {
 	var desktopEndpoint desktop.EndpointService
 	var desktopHost *endpointhost.Host
 	if strings.TrimSpace(opts.Desktop.Source) != "" {
+		codecs, codecErr := DesktopCodecs(opts.Desktop.Codec)
+		if codecErr != nil {
+			return fmt.Errorf("access desktop endpoint: %w", codecErr)
+		}
 		desktopHost, err = endpointhost.New(endpointhost.Config{
 			Source:       opts.Desktop.Source,
 			Width:        opts.Desktop.Width,
@@ -170,6 +191,7 @@ func Run(ctx context.Context, opts Options) error {
 			FPS:          opts.Desktop.FPS,
 			BitrateKbps:  opts.Desktop.BitrateKbps,
 			ScreenHelper: opts.Desktop.ScreenHelper,
+			Codecs:       codecs,
 			Inject:       opts.Desktop.Inject,
 			ViewOnly:     opts.Desktop.ViewOnly,
 			Logger:       logger,
@@ -186,6 +208,7 @@ func Run(ctx context.Context, opts Options) error {
 			"height", opts.Desktop.Height,
 			"fps", opts.Desktop.FPS,
 			"bitrate_kbps", opts.Desktop.BitrateKbps,
+			"codec", opts.Desktop.Codec,
 			"inject", opts.Desktop.Inject,
 			"view_only", opts.Desktop.ViewOnly)
 	}

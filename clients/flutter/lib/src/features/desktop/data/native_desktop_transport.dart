@@ -108,9 +108,12 @@ final class NativeDesktopTransport
     DesktopSignalingOffer? offer;
     var started = false;
     try {
+      final supportedCodecs = await _supportedCodecs();
+      final requestedCodecs = _requestedCodecs(supportedCodecs);
       offer = await signaling.open(
         viewOnly: _state.value.controlMode == DesktopControlMode.viewOnly,
         settings: _streamSettings,
+        codecs: requestedCodecs,
       );
       if (_disposed || generation != _generation) {
         await signaling.close(offer);
@@ -123,6 +126,7 @@ final class NativeDesktopTransport
         offer: offer.sdp,
         width: offer.width,
         height: offer.height,
+        codec: offer.codec,
       );
       started = true;
       if (_disposed || generation != _generation) {
@@ -146,6 +150,7 @@ final class NativeDesktopTransport
         // bitrate and latency are filled by the decoder meter; until then they
         // stay unknown instead of showing invented defaults.
         stats: DesktopSessionStats(width: offer.width, height: offer.height),
+        codec: offer.codec,
         clearError: true,
       );
       _startStatsPolling(generation);
@@ -208,6 +213,40 @@ final class NativeDesktopTransport
   @override
   void setStreamSettings(DesktopStreamSettings settings) {
     _streamSettings = settings;
+  }
+
+  Future<List<String>> _supportedCodecs() async {
+    final platform = _platform;
+    if (platform is! DesktopTextureCodecs) return const <String>['h264'];
+    try {
+      final codecs = await (platform as DesktopTextureCodecs)
+          .supportedVideoCodecs();
+      if (codecs.isNotEmpty) return codecs;
+    } catch (_) {
+      // Capability probing is advisory; H.264 is always available.
+    }
+    return const <String>['h264'];
+  }
+
+  List<String> _requestedCodecs(List<String> supported) {
+    if (_streamSettings.codecPreference == DesktopVideoCodecPreference.h264) {
+      return const <String>['h264'];
+    }
+    final ordered = <String>[];
+    for (final codec in supported) {
+      final normalized = codec.toLowerCase();
+      if ((normalized == 'h265' || normalized == 'hevc') &&
+          !ordered.contains('h265')) {
+        ordered.add('h265');
+      } else if ((normalized == 'h264' || normalized == 'avc') &&
+          !ordered.contains('h264')) {
+        ordered.add('h264');
+      }
+    }
+    // Auto must retain H.264 as the last-resort fallback even if a vendor
+    // capability probe omitted it.
+    if (!ordered.contains('h264')) ordered.add('h264');
+    return ordered;
   }
 
   @override
@@ -313,6 +352,7 @@ final class NativeDesktopTransport
         decodeMs: sample.decodeMs,
         hostEncodeMs: sample.hostEncodeMs,
         transportMs: sample.transportMs,
+        droppedFrames: sample.droppedFrames,
       ),
     );
 

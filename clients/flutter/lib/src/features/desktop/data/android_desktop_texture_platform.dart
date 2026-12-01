@@ -21,7 +21,10 @@ import 'desktop_texture_platform.dart';
 /// Pointer input stays on the Go data channel: [sendInput] calls
 /// `anytty_desktop_send_input` directly, not a platform channel.
 final class AndroidDesktopTexturePlatform
-    implements DesktopTexturePlatform, DesktopTextureMetrics {
+    implements
+        DesktopTexturePlatform,
+        DesktopTextureCodecs,
+        DesktopTextureMetrics {
   AndroidDesktopTexturePlatform(
     this.engineHandle, {
     MethodChannel? channel,
@@ -61,6 +64,7 @@ final class AndroidDesktopTexturePlatform
     required String offer,
     int width = 1280,
     int height = 720,
+    String codec = 'h264',
   }) async {
     if (_disposed) {
       throw StateError('Android desktop texture platform is disposed');
@@ -110,6 +114,7 @@ final class AndroidDesktopTexturePlatform
         'textureId': textureId,
         'width': width,
         'height': height,
+        'codec': codec,
       });
       if (_closed) {
         throw StateError('Android desktop texture platform was closed');
@@ -124,6 +129,20 @@ final class AndroidDesktopTexturePlatform
       await close();
       rethrow;
     }
+  }
+
+  @override
+  Future<List<String>> supportedVideoCodecs() async {
+    try {
+      final raw = await _channel.invokeMethod<Object?>('supportedCodecs');
+      if (raw is List) {
+        final codecs = raw.whereType<String>().toList(growable: false);
+        if (codecs.isNotEmpty) return codecs;
+      }
+    } catch (_) {
+      // Keep the baseline H.264 path working on an older bridge.
+    }
+    return const <String>['h264'];
   }
 
   @override
@@ -268,6 +287,7 @@ final class AndroidDesktopTexturePlatform
     var decodeMs = -1;
     var hostEncodeMs = -1;
     var transportMs = -1;
+    var droppedFrames = 0;
     try {
       final raw = await _channel.invokeMethod<Object?>('stats');
       if (raw is Map) {
@@ -291,6 +311,9 @@ final class AndroidDesktopTexturePlatform
         }
         if (raw['transportMs'] is int) {
           transportMs = raw['transportMs'] as int;
+        }
+        if (raw['droppedFrames'] is int) {
+          droppedFrames = raw['droppedFrames'] as int;
         }
       }
     } catch (_) {
@@ -327,6 +350,7 @@ final class AndroidDesktopTexturePlatform
       decodeMs: decodeMs,
       hostEncodeMs: hostEncodeMs,
       transportMs: transportMs,
+      droppedFrames: droppedFrames,
     );
   }
 

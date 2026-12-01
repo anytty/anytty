@@ -1,9 +1,10 @@
 # Remote desktop: client architecture and runbook
 
 Status: iOS and Android development slices run against a real macOS screen. The
-Go/Pion client owns SDP/ICE, the reliable input data channel and H.264
-depacketization. iOS decodes with VideoToolbox and Android with MediaCodec into
-a Flutter texture. The endpoint captures with ScreenCaptureKit (ffmpeg
+Go/Pion client owns SDP/ICE, the reliable input data channel and H.264/H.265
+depacketization. The endpoint prefers H.265 and falls back to H.264 per
+session. iOS decodes H.264 with VideoToolbox (H.265 currently falls back);
+Android decodes H.264/H.265 with MediaCodec into a Flutter texture. The endpoint captures with ScreenCaptureKit (ffmpeg
 avfoundation fallback) and injects pointer/keyboard/text through CGEvent.
 Production signaling is a typed desktop resource on the authenticated access
 session; the HTTP bearer-token host is development-only.
@@ -82,19 +83,27 @@ Go/Pion client in AnyTTYClient → VideoToolbox/MediaCodec → Flutter texture
 The mobile decoder is only useful if a lossy Wi-Fi link can recover without
 leaving gray macroblocks or stale frames:
 
-- ScreenCaptureKit forces an IDR every `fps/4` (about 250 ms at 30 fps), so a
-  client can recover quickly after packet/frame loss.
-- The helper emits SPS/PPS only with keyframes, not before every P frame.
-  Repeating identical parameter sets on every P frame makes some Android
-  MediaCodec implementations reinitialize the reference sequence.
+- ScreenCaptureKit forces an IDR every five seconds. The client can request a
+  fresh session immediately; on-demand keyframes are the next recovery step.
+- The helper emits VPS/SPS/PPS (HEVC) or SPS/PPS (H.264) with keyframes, not
+  before every P frame. Repeating identical parameter sets on every P frame
+  makes some Android MediaCodec implementations reinitialize the reference
+  sequence; keyframe repetition lets a decoder recover when the first IDR was
+  lost.
+- `desktop_session_open.codecs` carries the client's ordered capabilities
+  (`["h265","h264"]` for Auto). The endpoint intersects that list with its own
+  supported codecs and returns the selected codec in the result. Legacy clients
+  that send no list keep the original H.264 behavior.
 - The Go Annex-B parser attaches SPS/PPS/SEI to the *following* VCL frame, not
   to the previous frame. This keeps timestamps and parameter sets consistent.
-- The H.264 samplebuilder allows a larger reordering window (512 packets) so a
-  delayed packet can be retransmitted rather than silently dropping a whole
-  P-frame and corrupting every subsequent frame until the next IDR.
-- Android waits for an IDR before starting MediaCodec, drops stale frames when
-  a keyframe arrives, schedules the `SurfaceProducer` after every decoded
-  frame, and rebuilds a stalled decoder at the next IDR.
+- The H.264/H.265 samplebuilder uses a 256-packet reordering window (an IDR
+  plus a high-motion burst) so a delayed packet can be retransmitted rather
+  than silently dropping a whole P-frame and corrupting every subsequent frame
+  until the next keyframe.
+- Android waits for a keyframe before starting MediaCodec, caches VPS/SPS/PPS
+  (HEVC) or SPS/PPS (H.264), drops stale frames when the bounded decoder queue
+  is full, schedules the `SurfaceProducer` after every decoded frame, and
+  rebuilds a stalled decoder at the next keyframe.
 - The Android texture bridge implements `DesktopTextureMetrics`, so fps,
   bitrate and the stall watchdog are active on Android as well as iOS.
 
@@ -131,9 +140,9 @@ screen restores portrait and the system bars.
 ## Stats, failure and reconnect
 
 - The transport polls optional `DesktopTextureMetrics` once a second.
-- fps is measured from decoded frames; bitrate from received H.264 bytes;
-  resolution from the decoder/endpoint. Latency is `—` until an end-to-end
-  clock exists.
+- fps is measured from decoded frames; bitrate from received H.264/H.265
+  bytes; resolution from the decoder/endpoint. The negotiated codec (`H264` or
+  `H265`) is shown in the HUD. Latency is `—` until an end-to-end clock exists.
 - An unexpected peer/decoder close hides the texture immediately and transitions
   to a retryable `failed` state; Retry starts a new offer/answer.
 - A post-first-frame stall watchdog (8s by default) covers silent peers.
@@ -144,8 +153,9 @@ screen restores portrait and the system bars.
 
 `proto/access/apipb/application.proto` adds:
 
-- `desktop_session_open` — returns the endpoint SDP offer, dimensions,
-  effective view-only mode and a `ResourceHandle`;
+- `desktop_session_open` — sends ordered codec capabilities and returns the
+  endpoint SDP offer, dimensions, selected `codec`, effective view-only mode
+  and a `ResourceHandle`;
 - `desktop_session_answer` — applies the client answer;
 - `desktop_session_control` — changes view-only;
 - `desktop_session_close` / `release_resource` — tears down capture and peer.
@@ -170,11 +180,13 @@ make desktop-host
 # equivalent:
 # go run ./cmd/anytty-desktop-host \
 #   -listen 0.0.0.0:8787 -token devtoken -source screen \
-#   -width 1280 -height 720 -fps 30 -inject
+#   -width 1280 -height 720 -fps 60 -codec auto -inject
 ```
 
 `-source screen` uses ScreenCaptureKit; `-source ffmpeg-screen` is the
-avfoundation fallback; `-source test` is deterministic test-pattern H.264.
+avfoundation fallback; `-source test` is the deterministic test pattern.
+`-codec auto` prefers H.265 and falls back to H.264; `-codec h264` forces the
+compatibility path.
 Screen capture needs macOS Screen Recording permission; input injection needs
 Accessibility permission. The host keeps the display awake with `caffeinate`.
 
@@ -224,8 +236,9 @@ uses the Mac's LAN address instead of `10.0.2.2`. The old beta.15 APK is kept in
 
 ```bash
 anytty access run --route 0.0.0.0:7331 \
-  --desktop-source screen --desktop-width 1280 --desktop-fps 30
-# optional: --desktop-view-only, --desktop-inject
+  --desktop-source screen --desktop-width 1280 --desktop-fps 60 \
+  --desktop-codec auto
+# optional: --desktop-bitrate 8000, --desktop-view-only, --desktop-inject
 ```
 
 Enable the endpoint desktop source explicitly. The device action sheet opens
@@ -261,14 +274,19 @@ work is native surface/overlay presentation, not the H.264 transport.
 - Per-grant desktop view-only is not a remoteauth scope yet; operator policy
   and session control exist.
 - iOS `/desktop/:endpointId` has automated coverage but no on-device run yet.
-- The integrated debug APK (versionCode 3013) is installed on the physical
-  Android phone with existing app data preserved; the on-device video/access
-  route check is still pending. The emulator and the real phone's hardware
-  decoder are different code paths.
+- The integrated release APK (versionCode 3044) is installed on the physical
+  Android phone with existing app data preserved. The authenticated access
+  route selected H.265 (`codec=h265`) and decoded on the phone hardware at
+  `p95 26–34 ms / max 41–45 ms / jank 0` on 1280×832 60 fps (about 2.7 Mbps
+  on terminal/text content). The emulator has no hardware HEVC and
+  advertises only H.264, which exercises the client fallback path.
+- iOS currently advertises H.264 only and therefore falls back from the
+  endpoint's H.265 preference. The iOS HEVC VideoToolbox path is not implemented
+  in this slice.
 - Capture uses the main display's aspect (e.g. 1280×832); multi-display and
   per-display scaling are not done.
 - Latency is not measured; fps/bitrate are client decoder/receive values.
-- No pinch/zoom, middle-click touch, or momentum scrolling.
+- No momentum scrolling; pinch/zoom and middle-click touch are implemented.
 - Keyboard mapping targets ANSI/listed keys; dead keys, layout remapping and
   media keys are unsupported.
 - Android does not handle mid-session resolution changes or secure surfaces.
@@ -278,24 +296,29 @@ work is native surface/overlay presentation, not the H.264 transport.
 ## Verification
 
 - `flutter analyze`
-- `flutter test test/features/desktop` (24 tests in the integrated branch)
+- `flutter test test/features/desktop` (29 tests in this slice)
 - `go test ./access/desktop ./access/desktop/endpointhost ./access/server ./access/engine/binding/enginehost ./cmd/anytty-desktop-host`
+- `go test ./access/desktop -run TestSessionStreamsH265Pattern` (Pion H.265 track/depacketizer)
+- `go test ./access/desktop/endpointhost -run TestEndpointStreamsH265TestPattern`
 - `./scripts/check-android-desktop-symbols.sh`
 - `flutter build apk --debug`
 - iOS simulator dev build of the integration branch; Android API 35 arm64
   emulator showed the live macOS screen, fullscreen/rotation and pointer input.
-- High-motion screen content was verified on the emulator after the keyframe,
-  parameter-set, parser and samplebuilder fixes; the Android debug APK with the
-  existing device list was installed on the phone (versionCode 3013).
+- High-motion screen content and H.265 were verified on the physical Android
+  phone through the authenticated access route. The HUD reported `H265`,
+  `enc 5–7 ms`, `dec 9–10 ms`, and the pacing above after reconnecting with
+  parameter sets on keyframes. The emulator (software HEVC, filtered by the
+  capability probe) verifies the H.264 fallback path.
 - `ANYTTY_TEST_SCREEN_CAPTURE=1 go test ./cmd/anytty-desktop-host -run 'TestHost(Native)?ScreenSourceProducesVideo'`.
 
 ## Roadmap
 
 1. Phase 0 (done): preview, fake transport, input/control UI, tests.
-2. Phase 1 (dev slices done): Go/Pion host/client, C ABI v7, iOS
-   VideoToolbox, Android MediaCodec/SurfaceProducer, authenticated access
-   signaling, ScreenCaptureKit, input and metrics/retry. Next: Cloud TURN,
-   on-device access-route and physical Android verification.
+2. Phase 1 (done): Go/Pion host/client, C ABI v7, iOS H.264 VideoToolbox,
+   Android H.264/H.265 MediaCodec/SurfaceProducer, authenticated access
+   signaling, ScreenCaptureKit, input and metrics/retry. H.265 Auto/fallback
+   and the physical Android access route are verified. Next: on-demand
+   keyframe, Cloud TURN and iOS HEVC.
 3. Phase 2: multi-display/per-display scaling, 1080p60, end-to-end latency,
    secure surfaces.
 4. Phase 3: Windows/Linux host capture, audio, gamepad, HDR/4:4:4, TURN tuning.

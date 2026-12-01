@@ -101,6 +101,7 @@ const DesktopSessionOpenCommand$json = {
     {'1': 'height', '3': 3, '4': 1, '5': 13, '10': 'height'},
     {'1': 'fps', '3': 4, '4': 1, '5': 13, '10': 'fps'},
     {'1': 'bitrate_kbps', '3': 5, '4': 1, '5': 13, '10': 'bitrateKbps'},
+    {'1': 'codecs', '3': 6, '4': 3, '5': 9, '10': 'codecs'},
   ],
 };
 
@@ -108,7 +109,8 @@ const DesktopSessionOpenCommand$json = {
 final $typed_data.Uint8List desktopSessionOpenCommandDescriptor = $convert.base64Decode(
     'ChlEZXNrdG9wU2Vzc2lvbk9wZW5Db21tYW5kEhsKCXZpZXdfb25seRgBIAEoCFIIdmlld09ubH'
     'kSFAoFd2lkdGgYAiABKA1SBXdpZHRoEhYKBmhlaWdodBgDIAEoDVIGaGVpZ2h0EhAKA2ZwcxgE'
-    'IAEoDVIDZnBzEiEKDGJpdHJhdGVfa2JwcxgFIAEoDVILYml0cmF0ZUticHM=');
+    'IAEoDVIDZnBzEiEKDGJpdHJhdGVfa2JwcxgFIAEoDVILYml0cmF0ZUticHMSFgoGY29kZWNzGA'
+    'YgAygJUgZjb2RlY3M=');
 
 @$core.Deprecated('Use desktopSessionOpenResultDescriptor instead')
 const DesktopSessionOpenResult$json = {
@@ -126,6 +128,7 @@ const DesktopSessionOpenResult$json = {
     {'1': 'width', '3': 3, '4': 1, '5': 13, '10': 'width'},
     {'1': 'height', '3': 4, '4': 1, '5': 13, '10': 'height'},
     {'1': 'view_only', '3': 5, '4': 1, '5': 8, '10': 'viewOnly'},
+    {'1': 'codec', '3': 6, '4': 1, '5': 9, '10': 'codec'},
   ],
 };
 
@@ -134,7 +137,7 @@ final $typed_data.Uint8List desktopSessionOpenResultDescriptor = $convert.base64
     'ChhEZXNrdG9wU2Vzc2lvbk9wZW5SZXN1bHQSOQoIcmVzb3VyY2UYASABKAsyHS5hbnl0dHkuYX'
     'BpLnYxLlJlc291cmNlSGFuZGxlUghyZXNvdXJjZRIUCgVvZmZlchgCIAEoCVIFb2ZmZXISFAoF'
     'd2lkdGgYAyABKA1SBXdpZHRoEhYKBmhlaWdodBgEIAEoDVIGaGVpZ2h0EhsKCXZpZXdfb25seR'
-    'gFIAEoCFIIdmlld09ubHk=');
+    'gFIAEoCFIIdmlld09ubHkSFAoFY29kZWMYBiABKAlSBWNvZGVj');
 
 @$core.Deprecated('Use desktopSessionAnswerCommandDescriptor instead')
 const DesktopSessionAnswerCommand$json = {

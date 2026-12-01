@@ -7,6 +7,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/pion/rtp"
 	"github.com/pion/rtp/codecs"
 	"github.com/pion/webrtc/v4"
 	"github.com/pion/webrtc/v4/pkg/media"
@@ -21,9 +22,9 @@ import (
 type ClientOptions struct {
 	// WebRTC is passed to the shared Pion transport factory.
 	WebRTC webrtc.Configuration
-	// OnVideo receives complete H.264 access units in Annex-B form. The slice
-	// is only valid for the duration of the callback; a decoder that queues it
-	// must copy the bytes.
+	// OnVideo receives complete H.264 or H.265 access units in Annex-B form.
+	// The slice is only valid for the duration of the callback; a decoder that
+	// queues it must copy the bytes.
 	OnVideo func(media.Sample)
 	// OnHostMessage receives host-to-client messages on the input channel.
 	OnHostMessage func([]byte)
@@ -32,8 +33,8 @@ type ClientOptions struct {
 }
 
 // Client is the receiving desktop peer. The endpoint offers the video track and
-// input channel; this client answers and depacketizes H.264 for the platform
-// decoder.
+// input channel; this client answers, selects the H.264/H.265 depacketizer from
+// the SDP, and hands Annex-B access units to the platform decoder.
 type Client struct {
 	peer *webrtc.PeerConnection
 
@@ -179,15 +180,23 @@ func (c *Client) SendInput(message []byte) error {
 	return channel.Send(message)
 }
 
-// readVideo depacketizes H.264 RTP into complete access units.
+// readVideo depacketizes H.264 or H.265 RTP into complete Annex-B access units.
 func (c *Client) readVideo(track *webrtc.TrackRemote) {
+	var depacketizer rtp.Depacketizer
+	switch NormalizeVideoCodec(track.Codec().MimeType) {
+	case VideoCodecH265:
+		depacketizer = &codecs.H265Depacketizer{}
+	default:
+		depacketizer = &codecs.H264Packet{}
+	}
 	builder := samplebuilder.New(
-		// Keep the jitter window bounded but large enough for a 1280x832 IDR
-		// (roughly 70 RTP packets). 64 was too small: the keyframe was dropped
-		// and the decoder waited without ever configuring. 128 is still ~0.15s
-		// of worst-case reordering, far better than the old 512.
-		128,
-		&codecs.H264Packet{},
+		// Keep enough room for an IDR plus a burst of high-motion packets.
+		// Below ~256 the samplebuilder can discard a complete P-frame under
+		// ordinary LAN reordering, which corrupts every reference frame until
+		// the next IDR (the "花屏" regression). 256 is still a strict latency
+		// bound compared with the old 512.
+		256,
+		depacketizer,
 		track.Codec().ClockRate,
 	)
 	for {

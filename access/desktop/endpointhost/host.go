@@ -30,13 +30,20 @@ type Config struct {
 	Inject bool
 	// ScreenHelper is the ScreenCaptureKit executable for Source=screen.
 	ScreenHelper string
+	// Codecs is the endpoint's ordered list of codec capabilities. Empty
+	// defaults to H.265 then H.264; Auto clients get H.265 when available.
+	Codecs []string
 	// ViewOnly forces every session to view-only regardless of client control.
 	ViewOnly bool
 	Logger   *slog.Logger
 	// InputInjector replaces the platform input adapter (tests).
 	InputInjector func([]byte) error
-	// CaptureCommand replaces the source command (tests).
+	// CaptureCommand replaces the source command (tests). It is the legacy
+	// H.264-shaped fixture and is used when CaptureCommandForCodec is nil.
 	CaptureCommand func(width, height, fps, bitrateKbps int) *exec.Cmd
+	// CaptureCommandForCodec replaces the source command and receives the
+	// negotiated codec. Tests that exercise H.265 should set this.
+	CaptureCommandForCodec func(width, height, fps, bitrateKbps int, codec string) *exec.Cmd
 	// WebRTC is passed to the Pion desktop peer. The zero value uses the shared
 	// trusted ICE defaults.
 	WebRTC webrtc.Configuration
@@ -77,6 +84,18 @@ func New(cfg Config) (*Host, error) {
 	if cfg.ScreenHelper == "" {
 		cfg.ScreenHelper = defaultScreenHelper
 	}
+	if len(cfg.Codecs) == 0 {
+		cfg.Codecs = []string{"h265", "h264"}
+	}
+	normalizedCodecs := make([]string, 0, len(cfg.Codecs))
+	for _, value := range cfg.Codecs {
+		codec := desktop.NormalizeVideoCodec(value)
+		if codec == "" {
+			return nil, fmt.Errorf("desktop: unsupported configured codec %q", value)
+		}
+		normalizedCodecs = append(normalizedCodecs, codec)
+	}
+	cfg.Codecs = normalizedCodecs
 	if cfg.CaptureCommand == nil {
 		if err := validateSource(cfg.Source, cfg.ScreenHelper); err != nil {
 			return nil, err
@@ -206,6 +225,10 @@ func (host *Host) newSession(request desktop.EndpointOpenRequest) (*Session, err
 	if request.BitrateKbps > 0 {
 		bitrateKbps = clamp(request.BitrateKbps, 500, 30000)
 	}
+	codec := desktop.SelectVideoCodec(host.cfg.Codecs, request.Codecs)
+	if codec == "" {
+		return nil, desktop.ErrEndpointUnavailable
+	}
 	viewOnly := request.ViewOnly || host.cfg.ViewOnly
 	ctx, cancel := context.WithCancel(context.Background())
 	session := &Session{
@@ -216,6 +239,7 @@ func (host *Host) newSession(request desktop.EndpointOpenRequest) (*Session, err
 		height:        height,
 		fps:           fps,
 		bitrateKbps:   bitrateKbps,
+		codec:         codec,
 		forceViewOnly: host.cfg.ViewOnly,
 		logger:        host.cfg.Logger,
 		done:          make(chan struct{}),
@@ -223,6 +247,7 @@ func (host *Host) newSession(request desktop.EndpointOpenRequest) (*Session, err
 	session.viewOnly.Store(viewOnly)
 	peer, err := desktop.NewSession(desktop.SessionOptions{
 		WebRTC:            host.cfg.WebRTC,
+		Codec:             codec,
 		OnInput:           session.handleInput,
 		OnConnectionState: session.handleConnectionState,
 	})
@@ -245,6 +270,7 @@ type Session struct {
 
 	width, height, fps int
 	bitrateKbps        int
+	codec              string
 	forceViewOnly      bool
 	viewOnly           atomic.Bool
 	logger             *slog.Logger
@@ -265,6 +291,7 @@ func (session *Session) offer() (desktop.EndpointOffer, error) {
 		Width:    session.width,
 		Height:   session.height,
 		ViewOnly: session.viewOnly.Load(),
+		Codec:    session.codec,
 	}, nil
 }
 
@@ -360,15 +387,21 @@ func (session *Session) runCapture() {
 	if err := session.peer.WaitReady(session.ctx); err != nil {
 		return
 	}
-	command := session.host.cfg.CaptureCommand
+	command := session.host.cfg.CaptureCommandForCodec
 	if command == nil {
-		command = defaultCaptureCommand(session.host.cfg.Source, session.host.cfg.ScreenHelper)
+		if legacy := session.host.cfg.CaptureCommand; legacy != nil {
+			command = func(width, height, fps, bitrateKbps int, _ string) *exec.Cmd {
+				return legacy(width, height, fps, bitrateKbps)
+			}
+		} else {
+			command = defaultCaptureCommand(session.host.cfg.Source, session.host.cfg.ScreenHelper)
+		}
 	}
 	if command == nil {
 		session.logger.Warn("desktop endpoint has no capture command", "source", session.host.cfg.Source)
 		return
 	}
-	cmd := command(session.width, session.height, session.fps, session.bitrateKbps)
+	cmd := command(session.width, session.height, session.fps, session.bitrateKbps, session.codec)
 	stdout, err := cmd.StdoutPipe()
 	if err != nil {
 		session.logger.Warn("desktop endpoint stdout pipe failed", "error", err)
@@ -388,9 +421,10 @@ func (session *Session) runCapture() {
 		"height", session.height,
 		"fps", session.fps,
 		"bitrate_kbps", session.bitrateKbps,
+		"codec", session.codec,
 	)
 
-	streamErr := desktop.StreamH264(session.ctx, stdout, session.peer, session.fps)
+	streamErr := desktop.StreamVideo(session.ctx, stdout, session.peer, session.fps, session.codec)
 	_ = cmd.Wait()
 	if streamErr != nil && session.ctx.Err() == nil {
 		session.logger.Warn("desktop endpoint capture stopped", "error", streamErr)

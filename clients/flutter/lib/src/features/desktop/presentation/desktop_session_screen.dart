@@ -1064,9 +1064,68 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
                           ),
                       ],
                     ),
+                    const SizedBox(height: 10),
+                    Text(
+                      anyttyText(context, en: 'Codec', zh: '编码'),
+                      style: TextStyle(
+                        color: palette.muted,
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    SegmentedButton<DesktopVideoCodecPreference>(
+                      segments: [
+                        ButtonSegment(
+                          value: DesktopVideoCodecPreference.auto,
+                          icon: const Icon(
+                            Icons.auto_awesome_rounded,
+                            size: 16,
+                          ),
+                          label: Text(
+                            anyttyText(
+                              context,
+                              en: 'Auto (H.265)',
+                              zh: '自动（H.265）',
+                            ),
+                          ),
+                        ),
+                        ButtonSegment(
+                          value: DesktopVideoCodecPreference.h264,
+                          icon: const Icon(
+                            Icons.video_settings_rounded,
+                            size: 16,
+                          ),
+                          label: Text(
+                            anyttyText(context, en: 'H.264', zh: 'H.264'),
+                          ),
+                        ),
+                      ],
+                      selected: {_streamSettings.codecPreference},
+                      onSelectionChanged: (values) => refresh(() {
+                        _streamSettings = _streamSettings.copyWith(
+                          codecPreference: values.first,
+                        );
+                      }),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      anyttyText(
+                        context,
+                        en: 'Auto negotiates H.265 when both sides support it and falls back to H.264. H.264 forces the compatibility path.',
+                        zh: '自动模式在双方支持时优先 H.265，否则回退 H.264；选择 H.264 可强制兼容路径。',
+                      ),
+                      style: TextStyle(
+                        color: palette.muted,
+                        fontSize: 10,
+                        height: 1.35,
+                      ),
+                    ),
                     const SizedBox(height: 8),
                     Text(
-                      state.stats.summary,
+                      state.codec == null
+                          ? state.stats.summary
+                          : '${state.codec!.toUpperCase()} · ${state.stats.summary}',
                       style: TextStyle(color: palette.text, fontSize: 12),
                     ),
                     const SizedBox(height: 4),
@@ -1439,7 +1498,10 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
             child: ValueListenableBuilder<DesktopSessionState>(
               valueListenable: widget.transport.state,
               builder: (context, liveState, _) => IgnorePointer(
-                child: _DesktopDebugOverlay(stats: liveState.stats),
+                child: _DesktopDebugOverlay(
+                  stats: liveState.stats,
+                  codec: liveState.codec,
+                ),
               ),
             ),
           ),
@@ -1852,9 +1914,10 @@ final class _ImmersiveBar extends StatelessWidget {
 }
 
 final class _DesktopDebugOverlay extends StatelessWidget {
-  const _DesktopDebugOverlay({required this.stats});
+  const _DesktopDebugOverlay({required this.stats, this.codec});
 
   final DesktopSessionStats stats;
+  final String? codec;
 
   String _ms(int? value) => value == null || value < 0 ? '—' : '$value';
 
@@ -1879,6 +1942,7 @@ final class _DesktopDebugOverlay extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             Text(
+              '${codec?.toUpperCase() ?? '—'}  '
               'enc ${_ms(stats.hostEncodeMs)}ms  '
               'net* ${_ms(stats.transportMs)}ms',
             ),

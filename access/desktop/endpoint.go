@@ -25,6 +25,9 @@ type EndpointOpenRequest struct {
 	Height      int
 	FPS         int
 	BitrateKbps int
+	// Codecs is the client's ordered capability list (for example
+	// ["h265", "h264"]). Empty is the legacy H.264-only request.
+	Codecs []string
 }
 
 // EndpointOffer is the endpoint-produced SDP offer and capture metadata.
@@ -33,6 +36,8 @@ type EndpointOffer struct {
 	Width    int
 	Height   int
 	ViewOnly bool
+	// Codec is the normalized codec selected for this SDP offer.
+	Codec string
 }
 
 // EndpointSession is the endpoint side of one desktop peer. The access session

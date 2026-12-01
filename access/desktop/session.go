@@ -9,6 +9,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 	"sync"
 	"time"
 
@@ -36,6 +37,9 @@ type SessionOptions struct {
 	OnInput func([]byte)
 	// OnConnectionState logs/observes peer state changes.
 	OnConnectionState func(webrtc.PeerConnectionState)
+	// Codec is the normalized video codec for this peer. Empty keeps the
+	// original H.264 behavior for callers that do not negotiate.
+	Codec string
 }
 
 // Session is one WebRTC desktop peer: a video track from the capture/encode
@@ -44,6 +48,7 @@ type Session struct {
 	peer  *webrtc.PeerConnection
 	video *webrtc.TrackLocalStaticSample
 	input *webrtc.DataChannel
+	codec string
 
 	onInput           func([]byte)
 	onConnectionState func(webrtc.PeerConnectionState)
@@ -59,13 +64,21 @@ type Session struct {
 // NewSession creates the peer, video track and input data channel. The caller
 // must call Close.
 func NewSession(options SessionOptions) (*Session, error) {
+	codec := VideoCodecH264
+	if strings.TrimSpace(options.Codec) != "" {
+		codec = NormalizeVideoCodec(options.Codec)
+		if codec == "" {
+			return nil, fmt.Errorf("desktop: unsupported video codec %q", options.Codec)
+		}
+	}
+
 	peer, err := transportwebrtc.NewPeerConnection(options.WebRTC)
 	if err != nil {
 		return nil, fmt.Errorf("desktop: create peer: %w", err)
 	}
 
 	video, err := webrtc.NewTrackLocalStaticSample(
-		webrtc.RTPCodecCapability{MimeType: webrtc.MimeTypeH264},
+		webrtc.RTPCodecCapability{MimeType: VideoCodecMime(codec)},
 		VideoTrackLabel,
 		"anytty-desktop",
 	)
@@ -88,6 +101,7 @@ func NewSession(options SessionOptions) (*Session, error) {
 		peer:              peer,
 		video:             video,
 		input:             input,
+		codec:             codec,
 		onInput:           options.OnInput,
 		onConnectionState: options.OnConnectionState,
 		ready:             make(chan struct{}),
@@ -129,6 +143,9 @@ func (s *Session) WaitReady(ctx context.Context) error {
 
 // VideoTrack exposes the encoded desktop track.
 func (s *Session) VideoTrack() *webrtc.TrackLocalStaticSample { return s.video }
+
+// Codec returns the negotiated, normalized video codec for this session.
+func (s *Session) Codec() string { return s.codec }
 
 // InputChannel exposes the input data channel.
 func (s *Session) InputChannel() *webrtc.DataChannel { return s.input }
@@ -181,8 +198,8 @@ func (s *Session) SetAnswer(answer webrtc.SessionDescription) error {
 	return nil
 }
 
-// WriteSample sends one encoded access unit (for example an H.264 Annex-B
-// access unit from VideoToolbox or the capture adapter).
+// WriteSample sends one encoded access unit (H.264 or H.265 Annex-B from
+// VideoToolbox or another capture adapter).
 func (s *Session) WriteSample(sample media.Sample) error {
 	s.mu.Lock()
 	closed := s.closed

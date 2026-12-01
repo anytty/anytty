@@ -6,7 +6,7 @@ import Foundation
 import ScreenCaptureKit
 import VideoToolbox
 
-private var activeEncoder: H264Encoder?
+private var activeEncoder: VideoEncoder?
 private var activeOutput: ScreenOutput?
 private var activeStream: SCStream?
 private var activeDelegate: StreamDelegate?
@@ -14,17 +14,40 @@ private let activeSampleQueue = DispatchQueue(
   label: "com.anytty.screen.capture"
 )
 
+enum VideoCodec: String {
+  case h264
+  case hevc
+
+  var codecType: CMVideoCodecType {
+    switch self {
+    case .h264: return kCMVideoCodecType_H264
+    case .hevc: return kCMVideoCodecType_HEVC
+    }
+  }
+
+  var isHEVC: Bool { self == .hevc }
+
+  var profileLevel: CFString {
+    switch self {
+    case .h264: return kVTProfileLevel_H264_High_AutoLevel
+    case .hevc: return kVTProfileLevel_HEVC_Main_AutoLevel
+    }
+  }
+}
+
 struct CaptureOptions {
   let width: Int32
   let height: Int32
   let fps: Int32
   let bitrateKbps: Int32
+  let codec: VideoCodec
 
   static func parse() -> CaptureOptions? {
     var width: Int32 = 1280
     var height: Int32 = 720
     var fps: Int32 = 30
     var bitrateKbps: Int32 = 8000
+    var codec: VideoCodec = .h264
     var arguments = Array(CommandLine.arguments.dropFirst())
     while !arguments.isEmpty {
       let key = arguments.removeFirst()
@@ -43,6 +66,15 @@ struct CaptureOptions {
       case "-bitrate":
         guard let parsed = Int32(value), parsed > 0 else { return nil }
         bitrateKbps = parsed
+      case "-codec":
+        switch value.lowercased() {
+        case "h264", "avc":
+          codec = .h264
+        case "h265", "hevc":
+          codec = .hevc
+        default:
+          return nil
+        }
       default:
         return nil
       }
@@ -51,7 +83,8 @@ struct CaptureOptions {
       width: width,
       height: height,
       fps: fps,
-      bitrateKbps: bitrateKbps
+      bitrateKbps: bitrateKbps,
+      codec: codec
     )
   }
 }
@@ -60,7 +93,7 @@ struct CaptureOptions {
 struct AnyTTYScreenCapture {
   static func main() async {
     guard let options = CaptureOptions.parse() else {
-      fail("usage: anytty-screen-capture -width W -height H -fps F -bitrate KBPS")
+      fail("usage: anytty-screen-capture -width W -height H -fps F -bitrate KBPS [-codec h264|hevc]")
       return
     }
     do {
@@ -97,11 +130,12 @@ struct AnyTTYScreenCapture {
       configuration.queueDepth = 2
       configuration.capturesAudio = false
 
-      let encoder = try H264Encoder(
+      let encoder = try VideoEncoder(
         width: options.width,
         height: options.height,
         fps: options.fps,
-        bitrateKbps: options.bitrateKbps
+        bitrateKbps: options.bitrateKbps,
+        codec: options.codec
       )
       let output = ScreenOutput(encoder: encoder)
       let delegate = StreamDelegate()
@@ -139,9 +173,9 @@ struct AnyTTYScreenCapture {
 }
 
 private final class ScreenOutput: NSObject, SCStreamOutput {
-  private let encoder: H264Encoder
+  private let encoder: VideoEncoder
 
-  init(encoder: H264Encoder) {
+  init(encoder: VideoEncoder) {
     self.encoder = encoder
   }
 
@@ -184,23 +218,25 @@ private func helperLog(_ message: String) {
   FileHandle.standardError.write(Data("anytty-screen-capture: \(message)\n".utf8))
 }
 
-private final class H264Encoder {
+private final class VideoEncoder {
   private var session: VTCompressionSession?
+  private var vps: Data?
   private var sps: Data?
   private var pps: Data?
+  private let codec: VideoCodec
   private let outputLock = NSLock()
   private let startCode = Data([0x00, 0x00, 0x00, 0x01])
   private let fps: Int64
   private var frameCount: Int64 = 0
   private var keyframeInterval: Int64 = 1
   private let bitrateKbps: Int32
-  private var emittedParameterSets = false
   private let timingLock = NSLock()
   private var lastCaptureWall: TimeInterval?
-  private let timingUUID = Data("AnyTTYDESKTOP01".utf8)
+  private let timingUUID = Data("AnyTTYDESKTOP01\0".utf8)
 
-  init(width: Int32, height: Int32, fps: Int32, bitrateKbps: Int32) throws {
+  init(width: Int32, height: Int32, fps: Int32, bitrateKbps: Int32, codec: VideoCodec) throws {
     self.fps = Int64(max(fps, 1))
+    self.codec = codec
     self.bitrateKbps = max(bitrateKbps, 1)
     // Five seconds between IDRs keeps recovery available without making a
     // high-resolution keyframe spike visible every second. The client requests
@@ -215,7 +251,7 @@ private final class H264Encoder {
       else {
         return
       }
-      Unmanaged<H264Encoder>
+      Unmanaged<VideoEncoder>
         .fromOpaque(refcon)
         .takeUnretainedValue()
         .handle(sampleBuffer)
@@ -228,7 +264,7 @@ private final class H264Encoder {
       allocator: kCFAllocatorDefault,
       width: width,
       height: height,
-      codecType: kCMVideoCodecType_H264,
+      codecType: codec.codecType,
       encoderSpecification: specification as CFDictionary,
       imageBufferAttributes: nil,
       compressedDataAllocator: nil,
@@ -253,7 +289,7 @@ private final class H264Encoder {
     VTSessionSetProperty(
       created,
       key: kVTCompressionPropertyKey_ProfileLevel,
-      value: kVTProfileLevel_H264_High_AutoLevel
+      value: codec.profileLevel
     )
     VTSessionSetProperty(
       created,
@@ -352,21 +388,31 @@ private final class H264Encoder {
     }
     guard copyStatus == noErr else { return }
 
-    // Repeat SPS/PPS only on keyframes. Emitting identical parameter sets
-    // before every P frame makes some Android MediaCodec implementations
-    // reinitialize the sequence and corrupt high-motion frames.
-    let keyframe = containsIDR(bytes)
+    // Repeat parameter sets on keyframes, not on every P frame. Emitting
+    // identical parameter sets before P frames makes some Android MediaCodec
+    // implementations reinitialize the sequence and corrupt high-motion
+    // frames. Keyframe repetition lets a decoder recover when the first IDR
+    // was lost, and is required for an on-demand keyframe to be self-contained.
+    let keyframe = containsKeyframe(bytes)
     timingLock.lock()
     let captureWall = lastCaptureWall
     timingLock.unlock()
     let encodeWall = Date().timeIntervalSince1970
     var output = Data()
-    if keyframe, !emittedParameterSets, let sps, let pps {
-      output.append(startCode)
-      output.append(sps)
-      output.append(startCode)
-      output.append(pps)
-      emittedParameterSets = true
+    if keyframe {
+      if codec.isHEVC, let vps, let sps, let pps {
+        output.append(startCode)
+        output.append(vps)
+        output.append(startCode)
+        output.append(sps)
+        output.append(startCode)
+        output.append(pps)
+      } else if let sps, let pps {
+        output.append(startCode)
+        output.append(sps)
+        output.append(startCode)
+        output.append(pps)
+      }
     }
     if let captureWall {
       // Unregistered SEI user data lets the mobile client report capture and
@@ -378,7 +424,14 @@ private final class H264Encoder {
       withUnsafeBytes(of: &captureUs) { payload.append(contentsOf: $0) }
       withUnsafeBytes(of: &encodeUs) { payload.append(contentsOf: $0) }
       output.append(startCode)
-      output.append(UInt8(0x06))
+      if codec.isHEVC {
+        // Prefix SEI NAL: forbidden_zero_bit=0, nal_unit_type=39, layer=0,
+        // temporal_id_plus1=1.
+        output.append(UInt8(0x4E))
+        output.append(UInt8(0x01))
+      } else {
+        output.append(UInt8(0x06))
+      }
       output.append(UInt8(0x05))
       output.append(UInt8(payload.count))
       output.append(payload)
@@ -403,7 +456,7 @@ private final class H264Encoder {
     outputLock.unlock()
   }
 
-  private func containsIDR(_ bytes: [UInt8]) -> Bool {
+  private func containsKeyframe(_ bytes: [UInt8]) -> Bool {
     var offset = 0
     while offset + 5 <= bytes.count {
       let length =
@@ -413,13 +466,26 @@ private final class H264Encoder {
         | Int(bytes[offset + 3])
       offset += 4
       guard length > 0, length <= bytes.count - offset else { return false }
-      if (bytes[offset] & 0x1F) == 5 { return true }
+      if codec.isHEVC {
+        let type = (Int(bytes[offset]) >> 1) & 0x3F
+        // BLA/IDR/CRA pictures are all random-access points.
+        if type >= 16, type <= 21 { return true }
+      } else if (bytes[offset] & 0x1F) == 5 {
+        return true
+      }
       offset += length
     }
     return false
   }
 
   private func updateParameterSets(_ format: CMFormatDescription) {
+    if codec.isHEVC {
+      guard vps == nil || sps == nil || pps == nil else { return }
+      vps = parameterSet(format, index: 0)
+      sps = parameterSet(format, index: 1)
+      pps = parameterSet(format, index: 2)
+      return
+    }
     guard sps == nil || pps == nil else { return }
     sps = parameterSet(format, index: 0)
     pps = parameterSet(format, index: 1)
@@ -433,14 +499,26 @@ private final class H264Encoder {
     var size = 0
     var count = 0
     var headerLength: Int32 = 0
-    let status = CMVideoFormatDescriptionGetH264ParameterSetAtIndex(
-      format,
-      parameterSetIndex: index,
-      parameterSetPointerOut: &pointer,
-      parameterSetSizeOut: &size,
-      parameterSetCountOut: &count,
-      nalUnitHeaderLengthOut: &headerLength
-    )
+    let status: OSStatus
+    if codec.isHEVC {
+      status = CMVideoFormatDescriptionGetHEVCParameterSetAtIndex(
+        format,
+        parameterSetIndex: index,
+        parameterSetPointerOut: &pointer,
+        parameterSetSizeOut: &size,
+        parameterSetCountOut: &count,
+        nalUnitHeaderLengthOut: &headerLength
+      )
+    } else {
+      status = CMVideoFormatDescriptionGetH264ParameterSetAtIndex(
+        format,
+        parameterSetIndex: index,
+        parameterSetPointerOut: &pointer,
+        parameterSetSizeOut: &size,
+        parameterSetCountOut: &count,
+        nalUnitHeaderLengthOut: &headerLength
+      )
+    }
     guard status == noErr, let pointer, size > 0 else { return nil }
     return Data(bytes: pointer, count: size)
   }

@@ -1,3 +1,10 @@
+/// Preferred codec for a new desktop session.
+///
+/// [auto] advertises the platform's hardware codecs in preference order
+/// (H.265 first when supported) and lets the endpoint fall back to H.264.
+/// [h264] is the diagnostic/fallback override.
+enum DesktopVideoCodecPreference { auto, h264 }
+
 /// Signaling contract used by [NativeDesktopTransport].
 ///
 /// Implementations move only the SDP offer/answer and control mode. Media and
@@ -8,23 +15,27 @@ final class DesktopStreamSettings {
     this.height = 832,
     this.fps = 60,
     this.bitrateKbps = 8000,
+    this.codecPreference = DesktopVideoCodecPreference.auto,
   });
 
   final int width;
   final int height;
   final int fps;
   final int bitrateKbps;
+  final DesktopVideoCodecPreference codecPreference;
 
   DesktopStreamSettings copyWith({
     int? width,
     int? height,
     int? fps,
     int? bitrateKbps,
+    DesktopVideoCodecPreference? codecPreference,
   }) => DesktopStreamSettings(
     width: width ?? this.width,
     height: height ?? this.height,
     fps: fps ?? this.fps,
     bitrateKbps: bitrateKbps ?? this.bitrateKbps,
+    codecPreference: codecPreference ?? this.codecPreference,
   );
 
   @override
@@ -33,10 +44,12 @@ final class DesktopStreamSettings {
       other.width == width &&
       other.height == height &&
       other.fps == fps &&
-      other.bitrateKbps == bitrateKbps;
+      other.bitrateKbps == bitrateKbps &&
+      other.codecPreference == codecPreference;
 
   @override
-  int get hashCode => Object.hash(width, height, fps, bitrateKbps);
+  int get hashCode =>
+      Object.hash(width, height, fps, bitrateKbps, codecPreference);
 }
 
 abstract interface class DesktopStreamSettingsTransport {
@@ -50,6 +63,7 @@ class DesktopSignalingOffer {
     required this.width,
     required this.height,
     this.viewOnly = false,
+    this.codec = 'h264',
   });
 
   final String sessionId;
@@ -57,12 +71,16 @@ class DesktopSignalingOffer {
   final int width;
   final int height;
   final bool viewOnly;
+
+  /// Negotiated normalized codec ("h265" or "h264").
+  final String codec;
 }
 
 abstract interface class DesktopSignaling {
   Future<DesktopSignalingOffer> open({
     bool viewOnly = false,
     DesktopStreamSettings? settings,
+    List<String> codecs = const <String>[],
   });
 
   Future<void> answer(DesktopSignalingOffer offer, String sdp);

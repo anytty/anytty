@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 
+import 'package:anytty_native/src/features/desktop/data/desktop_signaling.dart';
 import 'package:anytty_native/src/features/desktop/data/desktop_texture_platform.dart';
 import 'package:anytty_native/src/features/desktop/data/dev_http_desktop_signaling.dart';
 import 'package:anytty_native/src/features/desktop/data/endpoint_desktop_signaling.dart';
@@ -16,11 +17,16 @@ import 'package:anytty_native/src/generated/proto/apipb/application.pb.dart';
 import 'package:anytty_native/src/generated/proto/apipb/common.pb.dart';
 
 final class _FakeDesktopTexturePlatform
-    implements DesktopTexturePlatform, DesktopTextureMetrics {
+    implements
+        DesktopTexturePlatform,
+        DesktopTextureCodecs,
+        DesktopTextureMetrics {
   int? engineHandle;
   String? offer;
   int? width;
   int? height;
+  String? codec;
+  List<String> supportedCodecs = const <String>['h264'];
   int startCount = 0;
   final List<Uint8List> messages = <Uint8List>[];
   bool closed = false;
@@ -34,15 +40,20 @@ final class _FakeDesktopTexturePlatform
     required String offer,
     int width = 1280,
     int height = 720,
+    String codec = 'h264',
   }) async {
     this.engineHandle = engineHandle;
     this.offer = offer;
     this.width = width;
     this.height = height;
+    this.codec = codec;
     startCount += 1;
     closed = false;
     return const DesktopTextureStart(textureId: 42, answer: 'v=0\r\nanswer');
   }
+
+  @override
+  Future<List<String>> supportedVideoCodecs() async => supportedCodecs;
 
   @override
   Future<void> sendInput(Uint8List message) async {
@@ -83,7 +94,10 @@ final class _FakeDesktopTexturePlatform
   }
 }
 
-http.Client _signalingClient(List<http.Request> requests) {
+http.Client _signalingClient(
+  List<http.Request> requests, {
+  String codec = 'h264',
+}) {
   return MockClient((request) async {
     requests.add(request);
     switch (request.url.path) {
@@ -94,6 +108,7 @@ http.Client _signalingClient(List<http.Request> requests) {
             'offer': 'v=0\r\noffer',
             'width': 1280,
             'height': 832,
+            'codec': codec,
           }),
           200,
         );
@@ -111,8 +126,9 @@ http.Client _signalingClient(List<http.Request> requests) {
 final class _FakeEndpointExecutor {
   final List<CommandEnvelope> commands = <CommandEnvelope>[];
   final bool forceViewOnly;
+  final String codec;
 
-  _FakeEndpointExecutor({this.forceViewOnly = false});
+  _FakeEndpointExecutor({this.forceViewOnly = false, this.codec = 'h264'});
 
   Future<ResultEnvelope> execute(CommandEnvelope command) async {
     commands.add(command.deepCopy());
@@ -133,6 +149,7 @@ final class _FakeEndpointExecutor {
           width: 1280,
           height: 832,
           viewOnly: forceViewOnly,
+          codec: codec,
         ),
       );
     }
@@ -141,90 +158,157 @@ final class _FakeEndpointExecutor {
 }
 
 void main() {
-  test('dev HTTP signaling connects, forwards input and enforces view-only',
-      () async {
+  test(
+    'Auto advertises H.265 first and starts the negotiated decoder',
+    () async {
+      final requests = <http.Request>[];
+      final platform = _FakeDesktopTexturePlatform()
+        ..supportedCodecs = const <String>['h265', 'h264'];
+      final transport = NativeDesktopTransport(
+        engineHandle: 6,
+        signaling: DevHttpDesktopSignaling(
+          host: Uri.parse('http://127.0.0.1:8787'),
+          httpClient: _signalingClient(requests, codec: 'h265'),
+        ),
+        platform: platform,
+        statsPollInterval: Duration.zero,
+      );
+
+      await transport.connect();
+      expect(transport.state.value.codec, 'h265');
+      expect(platform.codec, 'h265');
+      final offer = requests.firstWhere(
+        (request) => request.url.path == '/v1/desktop/offer',
+      );
+      expect(
+        (jsonDecode(offer.body) as Map<String, Object?>)['codecs'],
+        <String>['h265', 'h264'],
+      );
+      await transport.dispose();
+    },
+  );
+
+  test('H.264 preference forces the compatibility path', () async {
     final requests = <http.Request>[];
-    final platform = _FakeDesktopTexturePlatform();
+    final platform = _FakeDesktopTexturePlatform()
+      ..supportedCodecs = const <String>['h265', 'h264'];
     final transport = NativeDesktopTransport(
-      engineHandle: 7,
+      engineHandle: 6,
       signaling: DevHttpDesktopSignaling(
         host: Uri.parse('http://127.0.0.1:8787'),
-        token: 'secret',
         httpClient: _signalingClient(requests),
       ),
       platform: platform,
       statsPollInterval: Duration.zero,
     );
+    transport.setStreamSettings(
+      const DesktopStreamSettings(
+        codecPreference: DesktopVideoCodecPreference.h264,
+      ),
+    );
 
     await transport.connect();
-    expect(transport.state.value.phase, DesktopSessionPhase.connected);
-    expect(platform.engineHandle, 7);
-    expect(platform.offer, 'v=0\r\noffer');
-    expect(platform.width, 1280);
-    expect(platform.height, 832);
-    expect(requests.first.headers['Authorization'], 'Bearer secret');
-    expect(transport.state.value.stats.width, 1280);
-    expect(transport.state.value.stats.height, 832);
-    expect(transport.state.value.stats.fps, isNull);
-    expect(transport.state.value.stats.latencyMs, isNull);
-    expect(transport.state.value.stats.bitrateMbps, isNull);
-
-    final answerRequest = requests.firstWhere(
-      (request) => request.url.path == '/v1/desktop/answer',
+    final offer = requests.firstWhere(
+      (request) => request.url.path == '/v1/desktop/offer',
     );
-    expect(
-      (jsonDecode(answerRequest.body) as Map<String, Object?>)['answer'],
-      'v=0\r\nanswer',
-    );
-
-    await transport.sendInput(
-      const DesktopPointerEvent(position: Offset(0.5, 0.5), down: true),
-    );
-    final pointerMessage = platform.messages.lastWhere(
-      (message) =>
-          (jsonDecode(utf8.decode(message)) as Map<String, Object?>)['type'] ==
-          'pointer',
-    );
-    expect(
-      (jsonDecode(utf8.decode(pointerMessage)) as Map<String, Object?>)['type'],
-      'pointer',
-    );
-
-    await transport.sendText('héllo 世界');
-    final textMessage = platform.messages.lastWhere(
-      (message) =>
-          (jsonDecode(utf8.decode(message)) as Map<String, Object?>)['type'] ==
-          'text',
-    );
-    expect(
-      (jsonDecode(utf8.decode(textMessage)) as Map<String, Object?>)['text'],
-      'héllo 世界',
-    );
-
-    await transport.setControlMode(DesktopControlMode.viewOnly);
-    expect(transport.state.value.controlMode, DesktopControlMode.viewOnly);
-    final controlMessage = platform.messages.lastWhere(
-      (message) =>
-          (jsonDecode(utf8.decode(message)) as Map<String, Object?>)['type'] ==
-          'control',
-    );
-    expect(
-      (jsonDecode(utf8.decode(controlMessage)) as Map<String, Object?>)['mode'],
-      'viewOnly',
-    );
-
-    final beforeViewOnly = platform.messages.length;
-    await transport.sendInput(
-      const DesktopPointerEvent(position: Offset(0.2, 0.2), down: true),
-    );
-    expect(platform.messages.length, beforeViewOnly);
-
-    await transport.disconnect();
-    expect(platform.closed, isTrue);
-    expect(requests.any((request) => request.method == 'DELETE'), isTrue);
-    expect(transport.state.value.phase, DesktopSessionPhase.closed);
+    expect((jsonDecode(offer.body) as Map<String, Object?>)['codecs'], <String>[
+      'h264',
+    ]);
+    expect(platform.codec, 'h264');
     await transport.dispose();
   });
+
+  test(
+    'dev HTTP signaling connects, forwards input and enforces view-only',
+    () async {
+      final requests = <http.Request>[];
+      final platform = _FakeDesktopTexturePlatform();
+      final transport = NativeDesktopTransport(
+        engineHandle: 7,
+        signaling: DevHttpDesktopSignaling(
+          host: Uri.parse('http://127.0.0.1:8787'),
+          token: 'secret',
+          httpClient: _signalingClient(requests),
+        ),
+        platform: platform,
+        statsPollInterval: Duration.zero,
+      );
+
+      await transport.connect();
+      expect(transport.state.value.phase, DesktopSessionPhase.connected);
+      expect(platform.engineHandle, 7);
+      expect(platform.offer, 'v=0\r\noffer');
+      expect(platform.width, 1280);
+      expect(platform.height, 832);
+      expect(requests.first.headers['Authorization'], 'Bearer secret');
+      expect(transport.state.value.stats.width, 1280);
+      expect(transport.state.value.stats.height, 832);
+      expect(transport.state.value.stats.fps, isNull);
+      expect(transport.state.value.stats.latencyMs, isNull);
+      expect(transport.state.value.stats.bitrateMbps, isNull);
+
+      final answerRequest = requests.firstWhere(
+        (request) => request.url.path == '/v1/desktop/answer',
+      );
+      expect(
+        (jsonDecode(answerRequest.body) as Map<String, Object?>)['answer'],
+        'v=0\r\nanswer',
+      );
+
+      await transport.sendInput(
+        const DesktopPointerEvent(position: Offset(0.5, 0.5), down: true),
+      );
+      final pointerMessage = platform.messages.lastWhere(
+        (message) =>
+            (jsonDecode(utf8.decode(message))
+                as Map<String, Object?>)['type'] ==
+            'pointer',
+      );
+      expect(
+        (jsonDecode(utf8.decode(pointerMessage))
+            as Map<String, Object?>)['type'],
+        'pointer',
+      );
+
+      await transport.sendText('héllo 世界');
+      final textMessage = platform.messages.lastWhere(
+        (message) =>
+            (jsonDecode(utf8.decode(message))
+                as Map<String, Object?>)['type'] ==
+            'text',
+      );
+      expect(
+        (jsonDecode(utf8.decode(textMessage)) as Map<String, Object?>)['text'],
+        'héllo 世界',
+      );
+
+      await transport.setControlMode(DesktopControlMode.viewOnly);
+      expect(transport.state.value.controlMode, DesktopControlMode.viewOnly);
+      final controlMessage = platform.messages.lastWhere(
+        (message) =>
+            (jsonDecode(utf8.decode(message))
+                as Map<String, Object?>)['type'] ==
+            'control',
+      );
+      expect(
+        (jsonDecode(utf8.decode(controlMessage))
+            as Map<String, Object?>)['mode'],
+        'viewOnly',
+      );
+
+      final beforeViewOnly = platform.messages.length;
+      await transport.sendInput(
+        const DesktopPointerEvent(position: Offset(0.2, 0.2), down: true),
+      );
+      expect(platform.messages.length, beforeViewOnly);
+
+      await transport.disconnect();
+      expect(platform.closed, isTrue);
+      expect(requests.any((request) => request.method == 'DELETE'), isTrue);
+      expect(transport.state.value.phase, DesktopSessionPhase.closed);
+      await transport.dispose();
+    },
+  );
 
   test('endpoint-backed transport uses access desktop commands', () async {
     final executor = _FakeEndpointExecutor();
@@ -245,6 +329,7 @@ void main() {
     expect(platform.height, 832);
     expect(executor.commands.length, 2);
     expect(executor.commands[0].hasDesktopSessionOpen(), isTrue);
+    expect(executor.commands[0].desktopSessionOpen.codecs, <String>['h264']);
     expect(executor.commands[1].hasDesktopSessionAnswer(), isTrue);
     expect(executor.commands[1].desktopSessionAnswer.answer, 'v=0\r\nanswer');
     expect(
@@ -261,6 +346,28 @@ void main() {
     expect(executor.commands.length, 4);
     expect(executor.commands[3].hasDesktopSessionClose(), isTrue);
     expect(platform.closed, isTrue);
+    await transport.dispose();
+  });
+
+  test('endpoint negotiates H.265 from the client capability list', () async {
+    final executor = _FakeEndpointExecutor(codec: 'h265');
+    final platform = _FakeDesktopTexturePlatform()
+      ..supportedCodecs = const <String>['h265', 'h264'];
+    final transport = NativeDesktopTransport(
+      engineHandle: 9,
+      signaling: EndpointDesktopSignaling(executor: executor.execute),
+      platform: platform,
+      statsPollInterval: Duration.zero,
+    );
+
+    await transport.connect();
+    expect(executor.commands[0].desktopSessionOpen.codecs, <String>[
+      'h265',
+      'h264',
+    ]);
+    expect(executor.commands[0].desktopSessionOpen.codecs.first, 'h265');
+    expect(platform.codec, 'h265');
+    expect(transport.state.value.codec, 'h265');
     await transport.dispose();
   });
 
@@ -307,32 +414,34 @@ void main() {
     await transport.dispose();
   });
 
-  test('native failure hides the texture and retry starts a fresh session',
-      () async {
-    final requests = <http.Request>[];
-    final platform = _FakeDesktopTexturePlatform();
-    final transport = NativeDesktopTransport(
-      engineHandle: 12,
-      signaling: DevHttpDesktopSignaling(
-        host: Uri.parse('http://127.0.0.1:8787'),
-        httpClient: _signalingClient(requests),
-      ),
-      platform: platform,
-      statsPollInterval: Duration.zero,
-    );
+  test(
+    'native failure hides the texture and retry starts a fresh session',
+    () async {
+      final requests = <http.Request>[];
+      final platform = _FakeDesktopTexturePlatform();
+      final transport = NativeDesktopTransport(
+        engineHandle: 12,
+        signaling: DevHttpDesktopSignaling(
+          host: Uri.parse('http://127.0.0.1:8787'),
+          httpClient: _signalingClient(requests),
+        ),
+        platform: platform,
+        statsPollInterval: Duration.zero,
+      );
 
-    await transport.connect();
-    expect(transport.state.value.phase, DesktopSessionPhase.connected);
-    platform.end(DesktopTextureEndReason.failed, message: 'peer gone');
-    await Future<void>.delayed(Duration.zero);
-    expect(transport.state.value.phase, DesktopSessionPhase.failed);
-    expect(platform.closed, isTrue);
+      await transport.connect();
+      expect(transport.state.value.phase, DesktopSessionPhase.connected);
+      platform.end(DesktopTextureEndReason.failed, message: 'peer gone');
+      await Future<void>.delayed(Duration.zero);
+      expect(transport.state.value.phase, DesktopSessionPhase.failed);
+      expect(platform.closed, isTrue);
 
-    await transport.connect();
-    expect(transport.state.value.phase, DesktopSessionPhase.connected);
-    expect(platform.startCount, 2);
-    await transport.dispose();
-  });
+      await transport.connect();
+      expect(transport.state.value.phase, DesktopSessionPhase.connected);
+      expect(platform.startCount, 2);
+      await transport.dispose();
+    },
+  );
 
   testWidgets('renders a Texture once connected', (tester) async {
     final requests = <http.Request>[];

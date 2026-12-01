@@ -1,5 +1,8 @@
 package com.anytty.app
 
+import android.media.MediaCodecList
+import android.media.MediaFormat
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
@@ -31,6 +34,7 @@ class DesktopTextureBridge(
     private var producer: TextureRegistry.SurfaceProducer? = null
     private var decoder: H264SurfaceDecoder? = null
     private var decoderRequested = false
+    private var decoderCodec = "h264"
     private var frameWidth = 1280
     private var frameHeight = 720
     @Volatile
@@ -56,6 +60,7 @@ class DesktopTextureBridge(
 
     override fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
         when (call.method) {
+            "supportedCodecs" -> result.success(supportedCodecs())
             "createTexture" -> createTexture(call, result)
             "startDecoder" -> startDecoder(call, result)
             "decodeFrame" -> decodeFrame(call, result)
@@ -80,6 +85,7 @@ class DesktopTextureBridge(
                         "decodeMs" to lastDecodeMs,
                         "hostEncodeMs" to lastHostEncodeMs,
                         "transportMs" to lastTransportMs,
+                        "droppedFrames" to (decoder?.droppedFrames ?: 0L),
                     )
                 }
                 Log.i(
@@ -168,9 +174,14 @@ class DesktopTextureBridge(
     private fun startDecoder(call: MethodCall, result: MethodChannel.Result) {
         val width = call.argument<Int>("width") ?: frameWidth
         val height = call.argument<Int>("height") ?: frameHeight
+        val requestedCodec = call.argument<String>("codec") ?: "h264"
         if (producer == null) {
             result.error("desktop_texture_missing", "Desktop texture is not created", null)
             return
+        }
+        decoderCodec = when (requestedCodec.lowercase()) {
+            "h265", "hevc" -> "h265"
+            else -> "h264"
         }
         frameWidth = width
         frameHeight = height
@@ -190,6 +201,7 @@ class DesktopTextureBridge(
             surface = currentProducer.surface,
             width = frameWidth,
             height = frameHeight,
+            codec = decoderCodec,
         ) {
             // FlutterJNI.scheduleFrame is annotated @UiThread; calling it from
             // the MediaCodec thread throws (and killed the release decoder).
@@ -215,8 +227,10 @@ class DesktopTextureBridge(
                         decodeStartedAtMs = 0
                     }
                     decoder?.lastHostTiming?.let { timing ->
-                        lastHostEncodeMs =
-                            (timing.encodeWallUs - timing.captureWallUs) / 1000
+                        lastHostEncodeMs = maxOf(
+                            0L,
+                            (timing.encodeWallUs - timing.captureWallUs) / 1000,
+                        )
                         lastTransportMs =
                             System.currentTimeMillis() * 1000 - timing.encodeWallUs
                     }
@@ -282,10 +296,51 @@ class DesktopTextureBridge(
         decoder = null
     }
 
+    private fun supportedCodecs(): List<String> {
+        val codecs = mutableListOf<String>()
+        if (hasVideoDecoder(MediaFormat.MIMETYPE_VIDEO_HEVC)) {
+            codecs.add("h265")
+        }
+        // H.264 is the baseline fallback; keep it even if the codec list is
+        // incomplete on a vendor device. The decoder start will surface a
+        // real failure instead of hiding it behind capability probing.
+        codecs.add("h264")
+        return codecs
+    }
+
+    private fun hasVideoDecoder(mimeType: String): Boolean {
+        return try {
+            MediaCodecList(MediaCodecList.REGULAR_CODECS).codecInfos.any { info ->
+                if (info.isEncoder) return@any false
+                if (!info.supportedTypes.any { it.equals(mimeType, true) }) {
+                    return@any false
+                }
+                val name = info.name.lowercase()
+                if (SOFTWARE_CODEC_MARKERS.any { name.contains(it) }) {
+                    return@any false
+                }
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    try {
+                        info.isHardwareAccelerated
+                    } catch (_: Throwable) {
+                        true
+                    }
+                } else {
+                    true
+                }
+            }
+        } catch (_: Throwable) {
+            false
+        }
+    }
+
     companion object {
         private const val TAG = "AnyTTYDesktopTexture"
         private const val CHANNEL_NAME = "com.anytty.app/desktop-texture"
         private const val MAX_FRAME_INTERVALS = 120
         private const val JANK_INTERVAL_MS = 50L
+        private val SOFTWARE_CODEC_MARKERS = listOf(
+            "c2.android.", "omx.google.", "goldfish", "software", "sw.decoder",
+        )
     }
 }

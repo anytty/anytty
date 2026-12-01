@@ -18,6 +18,14 @@ import (
 // hardware encoder family as the production capture path. The libx264 fallback
 // exists only for development on other platforms.
 func TestPatternCommand(width, height, fps int) *exec.Cmd {
+	return TestPatternCommandForCodec(width, height, fps, VideoCodecH264)
+}
+
+// TestPatternCommandForCodec builds the ffmpeg test-pattern source for one
+// negotiated codec. macOS uses the same VideoToolbox hardware family as the
+// production ScreenCaptureKit helper; other platforms use an ffmpeg software
+// encoder for unit tests only.
+func TestPatternCommandForCodec(width, height, fps int, codec string) *exec.Cmd {
 	args := []string{
 		"-hide_banner",
 		"-loglevel", "error",
@@ -26,6 +34,24 @@ func TestPatternCommand(width, height, fps int) *exec.Cmd {
 		"-i", fmt.Sprintf("testsrc2=size=%dx%d:rate=%d", width, height, fps),
 		"-an",
 		"-pix_fmt", "yuv420p",
+	}
+	if NormalizeVideoCodec(codec) == VideoCodecH265 {
+		if runtime.GOOS == "darwin" {
+			args = append(args,
+				"-c:v", "hevc_videotoolbox",
+				"-realtime", "1",
+				"-allow_sw", "1",
+			)
+		} else {
+			args = append(args,
+				"-c:v", "libx265",
+				"-preset", "ultrafast",
+				"-tune", "zerolatency",
+				"-x265-params", "repeat-headers=1:keyint=60:min-keyint=60:scenecut=0",
+			)
+		}
+		args = append(args, "-f", "hevc", "-")
+		return exec.Command("ffmpeg", args...)
 	}
 	if runtime.GOOS == "darwin" {
 		args = append(args,
@@ -46,18 +72,33 @@ func TestPatternCommand(width, height, fps int) *exec.Cmd {
 }
 
 // StreamH264 reads an Annex-B H.264 byte stream and writes access units to the
-// session video track at the target frame rate. It is used by the Phase 1
-// test-pattern host and by integration tests.
+// session video track at the target frame rate.
 func StreamH264(ctx context.Context, input io.Reader, session *Session, fps int) error {
+	return StreamVideo(ctx, input, session, fps, VideoCodecH264)
+}
+
+// StreamH265 reads an Annex-B H.265 byte stream and writes access units to the
+// session video track at the target frame rate.
+func StreamH265(ctx context.Context, input io.Reader, session *Session, fps int) error {
+	return StreamVideo(ctx, input, session, fps, VideoCodecH265)
+}
+
+// StreamVideo reads an Annex-B H.264/H.265 byte stream and writes access units
+// to the session video track. The session's SDP codec must match codec.
+func StreamVideo(ctx context.Context, input io.Reader, session *Session, fps int, codec string) error {
 	if err := session.WaitReady(ctx); err != nil {
 		return err
+	}
+	codec = NormalizeVideoCodec(codec)
+	if codec == "" {
+		return fmt.Errorf("desktop: unsupported stream codec")
 	}
 	if fps <= 0 {
 		fps = 30
 	}
 	duration := time.Second / time.Duration(fps)
 
-	parser := newAnnexBParser()
+	parser := newAnnexBParser(codec)
 	buffer := make([]byte, 32*1024)
 	for {
 		n, readErr := input.Read(buffer)
@@ -88,15 +129,20 @@ func StreamH264(ctx context.Context, input io.Reader, session *Session, fps int)
 	}
 }
 
-// annexBParser groups NAL units into H.264 access units: a new VCL NAL starts
-// a new access unit, while SPS/PPS/SEI stay attached to the next frame.
+// annexBParser groups NAL units into access units. A VCL NAL (or the first VCL
+// after parameter sets/SEI) starts a new frame, while parameter sets and SEI
+// stay attached to the next frame. H.265 types are parsed with the two-byte
+// NAL header; H.264 uses the one-byte header.
 type annexBParser struct {
 	buffer  []byte
 	current []byte
 	hasVCL  bool
+	codec   string
 }
 
-func newAnnexBParser() *annexBParser { return &annexBParser{} }
+func newAnnexBParser(codec string) *annexBParser {
+	return &annexBParser{codec: NormalizeVideoCodec(codec)}
+}
 
 func (p *annexBParser) push(chunk []byte) [][]byte {
 	p.buffer = append(p.buffer, chunk...)
@@ -119,7 +165,7 @@ func (p *annexBParser) push(chunk []byte) [][]byte {
 			// The next NAL is incomplete, but its header tells us whether a
 			// new access unit has started. Flush the previous one now so the
 			// final frame is not merged with its predecessor.
-			if p.hasVCL && isVCL(p.buffer) {
+			if p.hasVCL && isVCL(p.codec, p.buffer) {
 				out = append(out, p.current)
 				p.current = nil
 				p.hasVCL = false
@@ -129,7 +175,7 @@ func (p *annexBParser) push(chunk []byte) [][]byte {
 		next += start + 3
 		nal := p.buffer[start:next]
 		p.buffer = p.buffer[next:]
-		vcl := isVCL(nal)
+		vcl := isVCL(p.codec, nal)
 		if p.hasVCL && !vcl {
 			// The capture helper repeats SPS/PPS (and VideoToolbox emits SEI)
 			// before every frame. Those parameter sets start the next access
@@ -171,10 +217,17 @@ func indexStartCode(data []byte) int {
 	return bytes.Index(data, []byte{0, 0, 1})
 }
 
-func isVCL(nal []byte) bool {
+func isVCL(codec string, nal []byte) bool {
 	if len(nal) < 4 {
 		return false
 	}
-	typ := nal[3] & 0x1f
-	return typ >= 1 && typ <= 5
+	typ := nal[3]
+	if codec == VideoCodecH265 {
+		// H.265 NAL header is two bytes: forbidden(1) | type(6) | layer(6) |
+		// tid+1(3). VCL NAL unit types are 0..31.
+		typeBits := (typ >> 1) & 0x3f
+		return typeBits <= 31
+	}
+	typeBits := typ & 0x1f
+	return typeBits >= 1 && typeBits <= 5
 }

@@ -1,6 +1,8 @@
 package apimapping
 
 import (
+	"strings"
+
 	"github.com/anytty/anytty/proto/access/apipb"
 )
 
@@ -27,6 +29,16 @@ func ValidateDesktopCommand(command *apipb.CommandEnvelope) error {
 		}
 		if open.GetBitrateKbps() > 30000 {
 			return validation("desktop_session_open.bitrate_kbps", "must not exceed 30000")
+		}
+		if len(open.GetCodecs()) > 8 {
+			return validation("desktop_session_open.codecs", "must not exceed 8 entries")
+		}
+		for _, codec := range open.GetCodecs() {
+			switch strings.ToLower(strings.TrimSpace(codec)) {
+			case "h264", "avc", "avc1", "h265", "hevc", "hvc1", "hev1":
+			default:
+				return validation("desktop_session_open.codecs", "contains an unsupported codec")
+			}
 		}
 		return nil
 	case *apipb.CommandEnvelope_DesktopSessionAnswer:

@@ -12,28 +12,37 @@ import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
 
 /**
- * Decodes Annex-B H.264 access units with MediaCodec into a Flutter surface.
+ * Decodes Annex-B H.264 or H.265 access units with MediaCodec into a Flutter
+ * surface.
  *
- * The Go/Pion stream repeats SPS/PPS on every access unit, so Annex-B input is
- * self-describing: the decoder configures only after it sees an IDR, feeds the
- * complete access unit, and relies on the host's periodic IDR to recover from
- * packet loss. A codec that stops producing output is torn down and rebuilt at
- * the next IDR instead of leaving a frozen or gray texture on screen.
+ * The Go/Pion stream repeats parameter sets on the first keyframe, so Annex-B
+ * input is self-describing: the decoder configures only after it sees a
+ * random-access picture, feeds the complete access unit, and relies on the
+ * host's keyframes to recover from packet loss. A codec that stops producing
+ * output is torn down and rebuilt at the next keyframe instead of leaving a
+ * frozen or gray texture on screen.
  */
 internal class H264SurfaceDecoder(
     private val surface: Surface,
     private val width: Int,
     private val height: Int,
+    private val codec: String,
     private val onFrameAvailable: () -> Unit,
 ) {
+    private val hevc = codec.equals("h265", ignoreCase = true) ||
+        codec.equals("hevc", ignoreCase = true)
     private val queue = LinkedBlockingQueue<Frame>(MAX_QUEUED_FRAMES)
     private var lastPresentationTimeUs = 0L
     private val parameterSetLock = Any()
+    private var cachedVps: ByteArray? = null
     private var cachedSps: ByteArray? = null
     private var cachedPps: ByteArray? = null
 
     @Volatile
     var lastHostTiming: HostTiming? = null
+        private set
+    @Volatile
+    var droppedFrames: Long = 0L
         private set
     private var thread: Thread? = null
 
@@ -71,6 +80,7 @@ internal class H264SurfaceDecoder(
             return
         }
         if (queue.offer(queued)) return
+        droppedFrames += 1
         queue.poll()
         queue.offer(queued)
     }
@@ -183,17 +193,20 @@ internal class H264SurfaceDecoder(
         return tryStartCodec(null)
     }
 
+    private fun mimeType(): String =
+        if (hevc) MediaFormat.MIMETYPE_VIDEO_HEVC else MediaFormat.MIMETYPE_VIDEO_AVC
+
     private fun tryStartCodec(name: String?): MediaCodec? {
         var codec: MediaCodec? = null
         return try {
             val format = MediaFormat.createVideoFormat(
-                MediaFormat.MIMETYPE_VIDEO_AVC,
+                mimeType(),
                 width,
                 height,
             )
             format.setInteger(MediaFormat.KEY_MAX_INPUT_SIZE, MAX_INPUT_BYTES)
             val created = if (name == null) {
-                MediaCodec.createDecoderByType(MediaFormat.MIMETYPE_VIDEO_AVC)
+                MediaCodec.createDecoderByType(mimeType())
             } else {
                 MediaCodec.createByCodecName(name)
             }
@@ -218,7 +231,7 @@ internal class H264SurfaceDecoder(
         val infos = try {
             MediaCodecList(MediaCodecList.REGULAR_CODECS).codecInfos.filter { info ->
                 !info.isEncoder && info.supportedTypes.any {
-                    it.equals(MediaFormat.MIMETYPE_VIDEO_AVC, true)
+                    it.equals(mimeType(), true)
                 }
             }
         } catch (error: Throwable) {
@@ -336,8 +349,10 @@ internal class H264SurfaceDecoder(
 
     private fun parseHostTiming(data: ByteArray) {
         for (nal in annexBNals(data)) {
-            if (nal.size < 3 || nalType(nal) != 6) continue
-            var index = 1
+            val seiType = if (hevc) 39 else 6
+            if (nal.size < 3 || nalType(nal) != seiType) continue
+            var index = if (hevc) 2 else 1
+            if (index >= nal.size) continue
             val payloadType = nal[index].toInt() and 0xFF
             index += 1
             var payloadSize = 0
@@ -356,7 +371,7 @@ internal class H264SurfaceDecoder(
             val buffer = ByteBuffer.wrap(nal, index + 16, 16)
             val capture = buffer.long
             val encode = buffer.long
-            if (capture > 0 && encode >= capture) {
+            if (capture > 0 && encode > 0) {
                 lastHostTiming = HostTiming(capture, encode)
                 Log.d(TAG, "host timing capture=$capture encode=$encode")
             }
@@ -365,58 +380,80 @@ internal class H264SurfaceDecoder(
 
     private fun nalType(nal: ByteArray): Int {
         if (nal.isEmpty()) return -1
+        if (hevc) {
+            if (nal.size < 2) return -1
+            return (nal[0].toInt() shr 1) and 0x3F
+        }
         return nal[0].toInt() and 0x1F
     }
 
     private fun cacheParameterSets(data: ByteArray) {
+        var vps: ByteArray? = null
         var sps: ByteArray? = null
         var pps: ByteArray? = null
         for (nal in annexBNals(data)) {
             when (nalType(nal)) {
+                // H.264 SPS/PPS
                 7 -> sps = nal.copyOf()
                 8 -> pps = nal.copyOf()
+                // H.265 VPS/SPS/PPS
+                32 -> vps = nal.copyOf()
+                33 -> sps = nal.copyOf()
+                34 -> pps = nal.copyOf()
             }
         }
-        if (sps == null && pps == null) return
+        if (vps == null && sps == null && pps == null) return
         synchronized(parameterSetLock) {
+            if (vps != null) cachedVps = vps
             if (sps != null) cachedSps = sps
             if (pps != null) cachedPps = pps
         }
     }
 
     private fun hasParameterSets(data: ByteArray): Boolean {
+        var hasVps = !hevc
+        var hasSps = false
+        var hasPps = false
         for (nal in annexBNals(data)) {
-            if (nalType(nal) == 7 || nalType(nal) == 8) return true
+            when (nalType(nal)) {
+                7, 33 -> hasSps = true
+                8, 34 -> hasPps = true
+                32 -> hasVps = true
+            }
         }
-        return false
+        return hasVps && hasSps && hasPps
     }
 
     private fun withCachedParameterSets(data: ByteArray): ByteArray {
-        val (sps, pps) = synchronized(parameterSetLock) {
-            cachedSps to cachedPps
+        val (vps, sps, pps) = synchronized(parameterSetLock) {
+            Triple(cachedVps, cachedSps, cachedPps)
         }
         if (sps == null || pps == null) return data
-        val out = ByteArray(4 + sps.size + 4 + pps.size + data.size)
+        if (hevc && vps == null) return data
+        val sets = if (hevc) listOfNotNull(vps, sps, pps) else listOf(sps, pps)
+        val out = ByteArray(sets.sumOf { 4 + it.size } + data.size)
         var offset = 0
-        out[offset++] = 0
-        out[offset++] = 0
-        out[offset++] = 0
-        out[offset++] = 1
-        sps.copyInto(out, offset)
-        offset += sps.size
-        out[offset++] = 0
-        out[offset++] = 0
-        out[offset++] = 0
-        out[offset++] = 1
-        pps.copyInto(out, offset)
-        offset += pps.size
+        for (set in sets) {
+            out[offset++] = 0
+            out[offset++] = 0
+            out[offset++] = 0
+            out[offset++] = 1
+            set.copyInto(out, offset)
+            offset += set.size
+        }
         data.copyInto(out, offset)
         return out
     }
 
     private fun containsIdr(data: ByteArray): Boolean {
         for (nal in annexBNals(data)) {
-            if (nal.isNotEmpty() && (nal[0].toInt() and 0x1F) == 5) return true
+            val type = nalType(nal)
+            if (hevc) {
+                // BLA_W_LP(16)..CRA(21) are random-access pictures.
+                if (type in 16..21) return true
+            } else if (type == 5) {
+                return true
+            }
         }
         return false
     }
@@ -433,14 +470,14 @@ internal class H264SurfaceDecoder(
 
     companion object {
         private const val TAG = "AnyTTYDesktopDecoder"
-        private const val MAX_QUEUED_FRAMES = 3
+        private const val MAX_QUEUED_FRAMES = 6
         private const val MAX_INPUT_BYTES = 6 * 1024 * 1024
         private const val POLL_TIMEOUT_MILLIS = 8L
         private const val DEQUEUE_TIMEOUT_US = 10_000L
         private const val OUTPUT_STALL_MILLIS = 2_000L
         private const val OUTPUT_STALL_GRACE_MILLIS = 3_000L
         private const val STOP_TIMEOUT_MILLIS = 2_000L
-        private val TIMING_UUID = "AnyTTYDESKTOP01".encodeToByteArray()
+        private val TIMING_UUID = "AnyTTYDESKTOP01\u0000".encodeToByteArray()
         private val VENDOR_MARKERS = listOf(
             "qti", "qcom", "mtk", "mediatek", "exynos", "hisi", "kirin", "nvidia", "intel",
         )

@@ -248,6 +248,7 @@ class DesktopSessionOpenCommand extends $pb.GeneratedMessage {
     $core.int? height,
     $core.int? fps,
     $core.int? bitrateKbps,
+    $core.Iterable<$core.String>? codecs,
   }) {
     final result = create();
     if (viewOnly != null) result.viewOnly = viewOnly;
@@ -255,6 +256,7 @@ class DesktopSessionOpenCommand extends $pb.GeneratedMessage {
     if (height != null) result.height = height;
     if (fps != null) result.fps = fps;
     if (bitrateKbps != null) result.bitrateKbps = bitrateKbps;
+    if (codecs != null) result.codecs.addAll(codecs);
     return result;
   }
 
@@ -277,6 +279,7 @@ class DesktopSessionOpenCommand extends $pb.GeneratedMessage {
     ..aI(4, _omitFieldNames ? '' : 'fps', fieldType: $pb.PbFieldType.OU3)
     ..aI(5, _omitFieldNames ? '' : 'bitrateKbps',
         fieldType: $pb.PbFieldType.OU3)
+    ..pPS(6, _omitFieldNames ? '' : 'codecs')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -346,6 +349,11 @@ class DesktopSessionOpenCommand extends $pb.GeneratedMessage {
   $core.bool hasBitrateKbps() => $_has(4);
   @$pb.TagNumber(5)
   void clearBitrateKbps() => $_clearField(5);
+
+  /// Ordered client video-codec capabilities. Empty preserves the legacy
+  /// H.264-only behavior; Auto clients send ["h265", "h264"].
+  @$pb.TagNumber(6)
+  $pb.PbList<$core.String> get codecs => $_getList(5);
 }
 
 class DesktopSessionOpenResult extends $pb.GeneratedMessage {
@@ -355,6 +363,7 @@ class DesktopSessionOpenResult extends $pb.GeneratedMessage {
     $core.int? width,
     $core.int? height,
     $core.bool? viewOnly,
+    $core.String? codec,
   }) {
     final result = create();
     if (resource != null) result.resource = resource;
@@ -362,6 +371,7 @@ class DesktopSessionOpenResult extends $pb.GeneratedMessage {
     if (width != null) result.width = width;
     if (height != null) result.height = height;
     if (viewOnly != null) result.viewOnly = viewOnly;
+    if (codec != null) result.codec = codec;
     return result;
   }
 
@@ -384,6 +394,7 @@ class DesktopSessionOpenResult extends $pb.GeneratedMessage {
     ..aI(3, _omitFieldNames ? '' : 'width', fieldType: $pb.PbFieldType.OU3)
     ..aI(4, _omitFieldNames ? '' : 'height', fieldType: $pb.PbFieldType.OU3)
     ..aOB(5, _omitFieldNames ? '' : 'viewOnly')
+    ..aOS(6, _omitFieldNames ? '' : 'codec')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -453,6 +464,16 @@ class DesktopSessionOpenResult extends $pb.GeneratedMessage {
   $core.bool hasViewOnly() => $_has(4);
   @$pb.TagNumber(5)
   void clearViewOnly() => $_clearField(5);
+
+  /// Negotiated normalized video codec ("h265" or "h264").
+  @$pb.TagNumber(6)
+  $core.String get codec => $_getSZ(5);
+  @$pb.TagNumber(6)
+  set codec($core.String value) => $_setString(5, value);
+  @$pb.TagNumber(6)
+  $core.bool hasCodec() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearCodec() => $_clearField(6);
 }
 
 /// DesktopSessionAnswerCommand applies the client answer to the endpoint offer.

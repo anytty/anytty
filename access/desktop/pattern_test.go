@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/pion/webrtc/v4"
+	"github.com/pion/webrtc/v4/pkg/media"
 )
 
 func TestAnnexBParserGroupsAccessUnitsAcrossChunks(t *testing.T) {
@@ -19,7 +20,7 @@ func TestAnnexBParserGroupsAccessUnitsAcrossChunks(t *testing.T) {
 	pframe := []byte{0x00, 0x00, 0x01, 0x41, 0x9a, 0x00}
 	stream := bytes.Join([][]byte{sps, pps, idr, pframe}, nil)
 
-	parser := newAnnexBParser()
+	parser := newAnnexBParser(VideoCodecH264)
 	var units [][]byte
 	for _, b := range stream {
 		units = append(units, parser.push([]byte{b})...)
@@ -175,6 +176,102 @@ func TestSessionStreamsH264Pattern(t *testing.T) {
 	}
 }
 
+func TestSessionStreamsH265Pattern(t *testing.T) {
+	if _, err := exec.LookPath("ffmpeg"); err != nil {
+		t.Skip("ffmpeg is not installed")
+	}
+	encoder := "libx265"
+	if runtime.GOOS == "darwin" {
+		encoder = "hevc_videotoolbox"
+	}
+	if err := exec.Command("ffmpeg", "-hide_banner", "-loglevel", "error", "-h", "encoder="+encoder).Run(); err != nil {
+		t.Skipf("ffmpeg encoder %s is unavailable", encoder)
+	}
+
+	session, err := NewSession(SessionOptions{Codec: VideoCodecH265})
+	if err != nil {
+		t.Fatalf("NewSession: %v", err)
+	}
+	defer func() { _ = session.Close() }()
+	if session.Codec() != VideoCodecH265 {
+		t.Fatalf("session codec = %q", session.Codec())
+	}
+	offer, err := session.Offer()
+	if err != nil {
+		t.Fatalf("Offer: %v", err)
+	}
+
+	video := make(chan []byte, 1)
+	client, err := NewClient(ClientOptions{
+		OnVideo: func(sample media.Sample) {
+			select {
+			case video <- append([]byte(nil), sample.Data...):
+			default:
+			}
+		},
+	})
+	if err != nil {
+		t.Fatalf("NewClient: %v", err)
+	}
+	defer func() { _ = client.Close() }()
+	answer, err := client.Answer(webrtc.SessionDescription{Type: webrtc.SDPTypeOffer, SDP: offer.SDP})
+	if err != nil {
+		t.Fatalf("Answer: %v", err)
+	}
+	if err := session.SetAnswer(webrtc.SessionDescription{Type: webrtc.SDPTypeAnswer, SDP: answer.SDP}); err != nil {
+		t.Fatalf("SetAnswer: %v", err)
+	}
+
+	cmd := TestPatternCommandForCodec(320, 180, 30, VideoCodecH265)
+	stdout, err := cmd.StdoutPipe()
+	if err != nil {
+		t.Fatalf("StdoutPipe: %v", err)
+	}
+	if err := cmd.Start(); err != nil {
+		t.Fatalf("start ffmpeg: %v", err)
+	}
+	defer func() {
+		_ = cmd.Process.Kill()
+		_ = cmd.Wait()
+	}()
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	streamErr := make(chan error, 1)
+	go func() { streamErr <- StreamVideo(ctx, stdout, session, 30, VideoCodecH265) }()
+
+	select {
+	case frame := <-video:
+		if len(frame) == 0 {
+			t.Fatal("received an empty H.265 access unit")
+		}
+		if !bytes.Contains(frame, []byte{0, 0, 1}) {
+			t.Fatalf("H.265 sample has no Annex-B start code: %x", frame[:min(len(frame), 16)])
+		}
+		// HEVC VPS/SPS/PPS or an IRAP NAL type must be present.
+		if !containsH265NAL(frame, 32) && !containsH265NAL(frame, 33) &&
+			!containsH265NAL(frame, 19) && !containsH265NAL(frame, 20) {
+			t.Fatalf("H.265 sample has no parameter set or IDR: %x", frame[:min(len(frame), 32)])
+		}
+	case err := <-streamErr:
+		t.Fatalf("StreamVideo: %v", err)
+	case <-time.After(20 * time.Second):
+		t.Fatal("timed out waiting for H.265 video")
+	}
+}
+
+func containsH265NAL(data []byte, want int) bool {
+	for {
+		index := bytes.Index(data, []byte{0, 0, 1})
+		if index < 0 {
+			return false
+		}
+		data = data[index+3:]
+		if len(data) >= 2 && (int(data[0])>>1)&0x3f == want {
+			return true
+		}
+	}
+}
+
 func TestAnnexBParserKeepsParameterSetsWithFollowingFrame(t *testing.T) {
 	start := []byte{0, 0, 0, 1}
 	sps := append(append([]byte{}, start...), 0x67, 0x64, 0x00, 0x20, 0xac)
@@ -187,7 +284,7 @@ func TestAnnexBParserKeepsParameterSetsWithFollowingFrame(t *testing.T) {
 		sps, pps, pframe,
 	}, nil)
 
-	parser := newAnnexBParser()
+	parser := newAnnexBParser(VideoCodecH264)
 	units := parser.push(stream)
 	if tail := parser.flush(); len(tail) > 0 {
 		units = append(units, tail)

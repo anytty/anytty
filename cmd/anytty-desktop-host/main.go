@@ -15,6 +15,7 @@ import (
 	"encoding/json"
 	"errors"
 	"flag"
+	"fmt"
 	"log"
 	"math"
 	"net/http"
@@ -36,6 +37,7 @@ import (
 
 type hostSession struct {
 	session *desktop.Session
+	codec   string
 	cancel  context.CancelFunc
 	cmd     *exec.Cmd
 }
@@ -48,6 +50,7 @@ type hostServer struct {
 	source       string
 	inject       bool
 	screenHelper string
+	codecs       []string
 	control      atomic.Bool
 	mu           sync.Mutex
 	sessions     map[string]*hostSession
@@ -58,6 +61,11 @@ type offerResponse struct {
 	Offer     string `json:"offer"`
 	Width     int    `json:"width"`
 	Height    int    `json:"height"`
+	Codec     string `json:"codec"`
+}
+
+type offerRequest struct {
+	Codecs []string `json:"codecs"`
 }
 
 type answerRequest struct {
@@ -72,6 +80,7 @@ func main() {
 	height := flag.Int("height", 720, "capture/test-pattern height")
 	fps := flag.Int("fps", 30, "video frame rate")
 	source := flag.String("source", "test", "video source: test, screen, or ffmpeg-screen")
+	codec := flag.String("codec", "auto", "video codec: auto (H.265 preferred, H.264 fallback), h264, or h265")
 	screenHelper := flag.String("screen-helper", ".artifacts/anytty-screen-capture", "ScreenCaptureKit helper path")
 	inject := flag.Bool("inject", true, "inject pointer/keyboard events into macOS")
 	flag.Parse()
@@ -125,6 +134,11 @@ func main() {
 	}
 
 	server := newHostServerWithOptions(*token, *width, *height, *fps, *source, *inject, *screenHelper)
+	codecs, err := devHostCodecs(*codec)
+	if err != nil {
+		log.Fatalf("%v", err)
+	}
+	server.codecs = codecs
 	httpServer := &http.Server{
 		Addr:              *listen,
 		Handler:           server,
@@ -167,10 +181,24 @@ func newHostServerWithOptions(token string, width, height, fps int, source strin
 		source:       source,
 		inject:       inject,
 		screenHelper: screenHelper,
+		codecs:       []string{desktop.VideoCodecH265, desktop.VideoCodecH264},
 		sessions:     make(map[string]*hostSession),
 	}
 	server.control.Store(true)
 	return server
+}
+
+func devHostCodecs(value string) ([]string, error) {
+	switch strings.ToLower(strings.TrimSpace(value)) {
+	case "", "auto":
+		return []string{desktop.VideoCodecH265, desktop.VideoCodecH264}, nil
+	case "h264", "avc":
+		return []string{desktop.VideoCodecH264}, nil
+	case "h265", "hevc":
+		return []string{desktop.VideoCodecH265, desktop.VideoCodecH264}, nil
+	default:
+		return nil, fmt.Errorf("unknown codec %q (want auto, h264 or h265)", value)
+	}
 }
 
 func (s *hostServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -207,9 +235,22 @@ func (s *hostServer) handleOffer(w http.ResponseWriter, r *http.Request) {
 	// This is a single-client development harness. A new offer replaces the
 	// previous session so stale clients cannot keep the screen-capture device
 	// (and its ffmpeg child) alive.
+	var request offerRequest
+	if r.ContentLength != 0 {
+		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<20)).Decode(&request); err != nil {
+			http.Error(w, "invalid offer request", http.StatusBadRequest)
+			return
+		}
+	}
+	codec := desktop.SelectVideoCodec(s.codecs, request.Codecs)
+	if codec == "" {
+		http.Error(w, "no supported video codec", http.StatusUnavailableForLegalReasons)
+		return
+	}
 	s.closeAll()
 	s.control.Store(true)
 	session, err := desktop.NewSession(desktop.SessionOptions{
+		Codec:   codec,
 		OnInput: s.handleDesktopInput,
 	})
 	if err != nil {
@@ -230,14 +271,15 @@ func (s *hostServer) handleOffer(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.mu.Lock()
-	s.sessions[id] = &hostSession{session: session}
+	s.sessions[id] = &hostSession{session: session, codec: codec}
 	s.mu.Unlock()
-	log.Printf("desktop %s: offer created", id)
+	log.Printf("desktop %s: offer created codec=%s", id, codec)
 	writeJSON(w, http.StatusOK, offerResponse{
 		SessionID: id,
 		Offer:     offer.SDP,
 		Width:     width,
 		Height:    height,
+		Codec:     codec,
 	})
 }
 
@@ -326,11 +368,11 @@ func (s *hostServer) startVideo(id string, entry *hostSession) {
 		var cmd *exec.Cmd
 		switch s.source {
 		case "screen":
-			cmd = endpointhost.NativeScreenCaptureCommand(s.screenHelper, width, height, s.fps, 8000)
+			cmd = endpointhost.NativeScreenCaptureCommand(s.screenHelper, width, height, s.fps, 8000, entry.codec)
 		case "ffmpeg-screen":
-			cmd = endpointhost.FFmpegScreenCaptureCommand(width, height, s.fps, 8000)
+			cmd = endpointhost.FFmpegScreenCaptureCommand(width, height, s.fps, 8000, entry.codec)
 		default:
-			cmd = desktop.TestPatternCommand(width, height, s.fps)
+			cmd = desktop.TestPatternCommandForCodec(width, height, s.fps, entry.codec)
 		}
 		stdout, err := cmd.StdoutPipe()
 		if err != nil {
@@ -348,8 +390,8 @@ func (s *hostServer) startVideo(id string, entry *hostSession) {
 			entry.cmd = cmd
 		}
 		s.mu.Unlock()
-		log.Printf("desktop %s: %s video started", id, s.source)
-		if err := desktop.StreamH264(ctx, stdout, entry.session, s.fps); err != nil && !errors.Is(err, context.Canceled) {
+		log.Printf("desktop %s: %s video started codec=%s", id, s.source, entry.codec)
+		if err := desktop.StreamVideo(ctx, stdout, entry.session, s.fps, entry.codec); err != nil && !errors.Is(err, context.Canceled) {
 			log.Printf("desktop %s: stream: %v", id, err)
 		}
 		_ = cmd.Wait()

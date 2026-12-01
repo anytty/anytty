@@ -127,6 +127,7 @@ final class DesktopSessionStats {
     this.decodeMs,
     this.hostEncodeMs,
     this.transportMs,
+    this.droppedFrames,
   });
 
   final int? fps;
@@ -141,6 +142,7 @@ final class DesktopSessionStats {
   final int? decodeMs;
   final int? hostEncodeMs;
   final int? transportMs;
+  final int? droppedFrames;
 
   bool get hasResolution =>
       width != null && height != null && width! > 0 && height! > 0;
@@ -174,6 +176,7 @@ final class DesktopSessionStats {
     int? decodeMs,
     int? hostEncodeMs,
     int? transportMs,
+    int? droppedFrames,
   }) => DesktopSessionStats(
     fps: fps ?? this.fps,
     sourceFps: sourceFps ?? this.sourceFps,
@@ -187,6 +190,7 @@ final class DesktopSessionStats {
     decodeMs: decodeMs ?? this.decodeMs,
     hostEncodeMs: hostEncodeMs ?? this.hostEncodeMs,
     transportMs: transportMs ?? this.transportMs,
+    droppedFrames: droppedFrames ?? this.droppedFrames,
   );
 
   @override
@@ -199,12 +203,16 @@ final class DesktopSessionState {
     this.controlMode = DesktopControlMode.control,
     this.stats = const DesktopSessionStats(),
     this.error,
+    this.codec,
   });
 
   final DesktopSessionPhase phase;
   final DesktopControlMode controlMode;
   final DesktopSessionStats stats;
   final String? error;
+
+  /// Negotiated codec reported by the endpoint ("h264" or "h265").
+  final String? codec;
 
   bool get isConnected => phase == DesktopSessionPhase.connected;
   bool get isBusy =>
@@ -219,10 +227,12 @@ final class DesktopSessionState {
     DesktopSessionStats? stats,
     String? error,
     bool clearError = false,
+    String? codec,
   }) => DesktopSessionState(
     phase: phase ?? this.phase,
     controlMode: controlMode ?? this.controlMode,
     stats: stats ?? this.stats,
     error: clearError ? null : (error ?? this.error),
+    codec: codec ?? this.codec,
   );
 }

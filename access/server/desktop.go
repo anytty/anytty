@@ -89,6 +89,7 @@ func (session *session) openDesktop(
 		Height:      int(open.GetHeight()),
 		FPS:         int(open.GetFps()),
 		BitrateKbps: int(open.GetBitrateKbps()),
+		Codecs:      append([]string(nil), open.GetCodecs()...),
 	})
 	if err != nil {
 		return nil, desktopRouteError(err)
@@ -121,6 +122,7 @@ func (session *session) openDesktop(
 		Width:    uint32(offer.Width),
 		Height:   uint32(offer.Height),
 		ViewOnly: offer.ViewOnly,
+		Codec:    offer.Codec,
 	}}
 	return envelope, nil
 }

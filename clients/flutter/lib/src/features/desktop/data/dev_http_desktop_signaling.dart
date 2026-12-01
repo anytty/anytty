@@ -27,6 +27,7 @@ final class DevHttpDesktopSignaling implements DesktopSignaling {
   Future<DesktopSignalingOffer> open({
     bool viewOnly = false,
     DesktopStreamSettings? settings,
+    List<String> codecs = const <String>[],
   }) async {
     final requested = settings ?? const DesktopStreamSettings();
     final payload = await _postJson('/v1/desktop/offer', {
@@ -35,6 +36,7 @@ final class DevHttpDesktopSignaling implements DesktopSignaling {
       'fps': requested.fps,
       'bitrateKbps': requested.bitrateKbps,
       'viewOnly': viewOnly,
+      'codecs': codecs,
     });
     final sessionId = payload['sessionId'];
     final offer = payload['offer'];
@@ -48,6 +50,10 @@ final class DevHttpDesktopSignaling implements DesktopSignaling {
       sdp: offer,
       width: rawWidth is int && rawWidth > 0 ? rawWidth : 1280,
       height: rawHeight is int && rawHeight > 0 ? rawHeight : 720,
+      codec:
+          payload['codec'] is String && (payload['codec'] as String).isNotEmpty
+          ? payload['codec'] as String
+          : 'h264',
     );
   }
 

@@ -48,6 +48,7 @@ type options struct {
 	DesktopHeight       int
 	DesktopFPS          int
 	DesktopScreenHelper string
+	DesktopCodec        string
 	DesktopInject       bool
 	DesktopViewOnly     bool
 }
@@ -71,6 +72,7 @@ type fileConfig struct {
 	DesktopHeight       *int   `json:"desktop_height"`
 	DesktopFPS          *int   `json:"desktop_fps"`
 	DesktopScreenHelper string `json:"desktop_screen_helper"`
+	DesktopCodec        string `json:"desktop_codec"`
 	DesktopInject       *bool  `json:"desktop_inject"`
 	DesktopViewOnly     *bool  `json:"desktop_view_only"`
 }
@@ -108,6 +110,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 			Height:       opts.DesktopHeight,
 			FPS:          opts.DesktopFPS,
 			ScreenHelper: opts.DesktopScreenHelper,
+			Codec:        opts.DesktopCodec,
 			Inject:       opts.DesktopInject,
 			ViewOnly:     opts.DesktopViewOnly,
 		},
@@ -147,6 +150,7 @@ func parseOptions(args []string) (options, error) {
 	flags.IntVar(&opts.DesktopHeight, "desktop-height", 720, "desktop capture height (screen sources preserve display aspect)")
 	flags.IntVar(&opts.DesktopFPS, "desktop-fps", 30, "desktop capture frame rate")
 	flags.StringVar(&opts.DesktopScreenHelper, "desktop-screen-helper", "", "ScreenCaptureKit helper path (default .artifacts/anytty-screen-capture)")
+	flags.StringVar(&opts.DesktopCodec, "desktop-codec", "auto", "desktop codec: auto (H.265 preferred, H.264 fallback), h264, or h265")
 	flags.BoolVar(&opts.DesktopInject, "desktop-inject", true, "inject endpoint desktop pointer/keyboard input")
 	flags.BoolVar(&opts.DesktopViewOnly, "desktop-view-only", false, "force every endpoint desktop session view-only")
 	flags.BoolVar(&opts.ShowVersion, "version", false, "print version and exit")
@@ -208,6 +212,9 @@ func parseOptions(args []string) (options, error) {
 		opts.DesktopScreenHelper = strings.TrimSpace(file.DesktopScreenHelper)
 	} else {
 		opts.DesktopScreenHelper = strings.TrimSpace(opts.DesktopScreenHelper)
+	}
+	if !setFlags["desktop-codec"] && strings.TrimSpace(file.DesktopCodec) != "" {
+		opts.DesktopCodec = strings.TrimSpace(file.DesktopCodec)
 	}
 	if !setFlags["desktop-inject"] && file.DesktopInject != nil {
 		opts.DesktopInject = *file.DesktopInject
@@ -272,6 +279,9 @@ func parseOptions(args []string) (options, error) {
 			}
 			if opts.DesktopWidth <= 0 || opts.DesktopHeight <= 0 || opts.DesktopFPS <= 0 {
 				return options{}, errors.New("--desktop-width, --desktop-height and --desktop-fps must be positive")
+			}
+			if _, err := accessrun.DesktopCodecs(opts.DesktopCodec); err != nil {
+				return options{}, err
 			}
 		}
 	}

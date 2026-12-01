@@ -12,25 +12,29 @@ import (
 )
 
 // NativeScreenCaptureCommand builds the ScreenCaptureKit helper command used by
-// the macOS endpoint. The helper emits Annex-B H.264 on stdout.
-func NativeScreenCaptureCommand(helper string, width, height, fps, bitrateKbps int) *exec.Cmd {
+// the macOS endpoint. The helper emits Annex-B H.264 or H.265 on stdout.
+func NativeScreenCaptureCommand(helper string, width, height, fps, bitrateKbps int, codec string) *exec.Cmd {
+	helperCodec := "h264"
+	if desktop.NormalizeVideoCodec(codec) == desktop.VideoCodecH265 {
+		helperCodec = "hevc"
+	}
 	return exec.Command(
 		helper,
 		"-width", strconv.Itoa(width),
 		"-height", strconv.Itoa(height),
 		"-fps", strconv.Itoa(fps),
 		"-bitrate", strconv.Itoa(bitrateKbps),
+		"-codec", helperCodec,
 	)
 }
 
 // FFmpegScreenCaptureCommand is the avfoundation fallback for bring-up.
-func FFmpegScreenCaptureCommand(width, height, fps, bitrateKbps int) *exec.Cmd {
+func FFmpegScreenCaptureCommand(width, height, fps, bitrateKbps int, codec string) *exec.Cmd {
 	scale := fmt.Sprintf(
 		"scale=%d:%d:force_original_aspect_ratio=decrease,pad=%d:%d:(ow-iw)/2:(oh-ih)/2",
 		width, height, width, height,
 	)
-	return exec.Command(
-		"ffmpeg",
+	args := []string{
 		"-hide_banner",
 		"-loglevel", "error",
 		"-f", "avfoundation",
@@ -40,14 +44,29 @@ func FFmpegScreenCaptureCommand(width, height, fps, bitrateKbps int) *exec.Cmd {
 		"-i", "1",
 		"-an",
 		"-vf", scale,
+	}
+	if desktop.NormalizeVideoCodec(codec) == desktop.VideoCodecH265 {
+		args = append(args,
+			"-c:v", "hevc_videotoolbox",
+			"-realtime", "1",
+			"-allow_sw", "1",
+			"-g", strconv.Itoa(fps*5),
+			"-b:v", fmt.Sprintf("%dk", bitrateKbps),
+			"-f", "hevc",
+			"-",
+		)
+		return exec.Command("ffmpeg", args...)
+	}
+	args = append(args,
 		"-c:v", "h264_videotoolbox",
 		"-realtime", "1",
 		"-allow_sw", "1",
-		"-g", strconv.Itoa(fps),
+		"-g", strconv.Itoa(fps*5),
 		"-b:v", fmt.Sprintf("%dk", bitrateKbps),
 		"-f", "h264",
 		"-",
 	)
+	return exec.Command("ffmpeg", args...)
 }
 
 // ScreenVideoSize preserves the main display aspect for the requested width,
@@ -67,15 +86,17 @@ func ScreenVideoSize(requestedWidth int) (int, int) {
 	return requestedWidth, height
 }
 
-func defaultCaptureCommand(source, helper string) func(width, height, fps, bitrateKbps int) *exec.Cmd {
+type captureCommandForCodec func(width, height, fps, bitrateKbps int, codec string) *exec.Cmd
+
+func defaultCaptureCommand(source, helper string) captureCommandForCodec {
 	switch source {
 	case "test":
-		return func(width, height, fps, _ int) *exec.Cmd {
-			return desktop.TestPatternCommand(width, height, fps)
+		return func(width, height, fps, _ int, codec string) *exec.Cmd {
+			return desktop.TestPatternCommandForCodec(width, height, fps, codec)
 		}
 	case "screen":
-		return func(width, height, fps, bitrateKbps int) *exec.Cmd {
-			return NativeScreenCaptureCommand(helper, width, height, fps, bitrateKbps)
+		return func(width, height, fps, bitrateKbps int, codec string) *exec.Cmd {
+			return NativeScreenCaptureCommand(helper, width, height, fps, bitrateKbps, codec)
 		}
 	case "ffmpeg-screen":
 		return FFmpegScreenCaptureCommand

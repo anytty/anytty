@@ -155,6 +155,72 @@ func TestEndpointStartsOnlyOneDesktopSession(t *testing.T) {
 	}
 }
 
+func TestEndpointStreamsH265TestPattern(t *testing.T) {
+	if _, err := exec.LookPath("ffmpeg"); err != nil {
+		t.Skip("ffmpeg is not installed")
+	}
+	encoder := "libx265"
+	if runtime.GOOS == "darwin" {
+		encoder = "hevc_videotoolbox"
+	}
+	if err := exec.Command("ffmpeg", "-hide_banner", "-loglevel", "error", "-h", "encoder="+encoder).Run(); err != nil {
+		t.Skipf("ffmpeg encoder %s is unavailable", encoder)
+	}
+
+	host, err := New(Config{
+		Source: "test", Width: 320, Height: 180, FPS: 30, Inject: false,
+		Codecs: []string{"h265", "h264"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = host.Close() }()
+
+	video := make(chan []byte, 1)
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	endpoint, offer, err := host.Open(ctx, desktop.EndpointOpenRequest{
+		Codecs: []string{"h265", "h264"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = endpoint.Close() }()
+	if offer.Codec != "h265" {
+		t.Fatalf("offer codec = %q, want h265", offer.Codec)
+	}
+	client, err := desktop.NewClient(desktop.ClientOptions{
+		OnVideo: func(sample media.Sample) {
+			select {
+			case video <- append([]byte(nil), sample.Data...):
+			default:
+			}
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = client.Close() }()
+	answer, err := client.Answer(webrtc.SessionDescription{Type: webrtc.SDPTypeOffer, SDP: offer.SDP})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := endpoint.SetAnswer(ctx, answer.SDP); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case frame := <-video:
+		if len(frame) == 0 {
+			t.Fatal("endpoint streamed an empty H.265 sample")
+		}
+		if !bytes.Contains(frame, []byte{0, 0, 1}) {
+			t.Fatalf("endpoint H.265 sample has no Annex-B start code: %x", frame[:min(len(frame), 16)])
+		}
+	case <-time.After(20 * time.Second):
+		t.Fatal("endpoint did not stream an H.265 test-pattern frame")
+	}
+}
+
 func TestEndpointStreamsTestPattern(t *testing.T) {
 	if _, err := exec.LookPath("ffmpeg"); err != nil {
 		t.Skip("ffmpeg is not installed")
