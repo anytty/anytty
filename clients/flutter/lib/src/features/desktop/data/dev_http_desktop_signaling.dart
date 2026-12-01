@@ -24,8 +24,18 @@ final class DevHttpDesktopSignaling implements DesktopSignaling {
   final http.Client _http;
 
   @override
-  Future<DesktopSignalingOffer> open({bool viewOnly = false}) async {
-    final payload = await _postJson('/v1/desktop/offer', const {});
+  Future<DesktopSignalingOffer> open({
+    bool viewOnly = false,
+    DesktopStreamSettings? settings,
+  }) async {
+    final requested = settings ?? const DesktopStreamSettings();
+    final payload = await _postJson('/v1/desktop/offer', {
+      'width': requested.width,
+      'height': requested.height,
+      'fps': requested.fps,
+      'bitrateKbps': requested.bitrateKbps,
+      'viewOnly': viewOnly,
+    });
     final sessionId = payload['sessionId'];
     final offer = payload['offer'];
     if (sessionId is! String || offer is! String) {

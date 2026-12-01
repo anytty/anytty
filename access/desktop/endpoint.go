@@ -19,6 +19,12 @@ var (
 // endpoint may force it to view-only.
 type EndpointOpenRequest struct {
 	ViewOnly bool
+	// Optional per-session capture request. Zero fields use the endpoint
+	// defaults; screen sources preserve the display aspect ratio.
+	Width       int
+	Height      int
+	FPS         int
+	BitrateKbps int
 }
 
 // EndpointOffer is the endpoint-produced SDP offer and capture metadata.

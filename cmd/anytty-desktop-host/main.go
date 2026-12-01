@@ -326,9 +326,9 @@ func (s *hostServer) startVideo(id string, entry *hostSession) {
 		var cmd *exec.Cmd
 		switch s.source {
 		case "screen":
-			cmd = endpointhost.NativeScreenCaptureCommand(s.screenHelper, width, height, s.fps)
+			cmd = endpointhost.NativeScreenCaptureCommand(s.screenHelper, width, height, s.fps, 8000)
 		case "ffmpeg-screen":
-			cmd = endpointhost.FFmpegScreenCaptureCommand(width, height, s.fps)
+			cmd = endpointhost.FFmpegScreenCaptureCommand(width, height, s.fps, 8000)
 		default:
 			cmd = desktop.TestPatternCommand(width, height, s.fps)
 		}

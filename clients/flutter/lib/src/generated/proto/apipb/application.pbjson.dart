@@ -97,14 +97,18 @@ const DesktopSessionOpenCommand$json = {
   '1': 'DesktopSessionOpenCommand',
   '2': [
     {'1': 'view_only', '3': 1, '4': 1, '5': 8, '10': 'viewOnly'},
+    {'1': 'width', '3': 2, '4': 1, '5': 13, '10': 'width'},
+    {'1': 'height', '3': 3, '4': 1, '5': 13, '10': 'height'},
+    {'1': 'fps', '3': 4, '4': 1, '5': 13, '10': 'fps'},
+    {'1': 'bitrate_kbps', '3': 5, '4': 1, '5': 13, '10': 'bitrateKbps'},
   ],
 };
 
 /// Descriptor for `DesktopSessionOpenCommand`. Decode as a `google.protobuf.DescriptorProto`.
-final $typed_data.Uint8List desktopSessionOpenCommandDescriptor =
-    $convert.base64Decode(
-        'ChlEZXNrdG9wU2Vzc2lvbk9wZW5Db21tYW5kEhsKCXZpZXdfb25seRgBIAEoCFIIdmlld09ubH'
-        'k=');
+final $typed_data.Uint8List desktopSessionOpenCommandDescriptor = $convert.base64Decode(
+    'ChlEZXNrdG9wU2Vzc2lvbk9wZW5Db21tYW5kEhsKCXZpZXdfb25seRgBIAEoCFIIdmlld09ubH'
+    'kSFAoFd2lkdGgYAiABKA1SBXdpZHRoEhYKBmhlaWdodBgDIAEoDVIGaGVpZ2h0EhAKA2ZwcxgE'
+    'IAEoDVIDZnBzEiEKDGJpdHJhdGVfa2JwcxgFIAEoDVILYml0cmF0ZUticHM=');
 
 @$core.Deprecated('Use desktopSessionOpenResultDescriptor instead')
 const DesktopSessionOpenResult$json = {

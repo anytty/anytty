@@ -23,9 +23,9 @@ const defaultScreenHelper = ".artifacts/anytty-screen-capture"
 type Config struct {
 	// Source is test, screen or ffmpeg-screen. Required.
 	Source string
-	// Width/Height/FPS describe the encoded capture. Screen sources preserve
-	// the main-display aspect by adjusting Height.
-	Width, Height, FPS int
+	// Width/Height/FPS/BitrateKbps describe the encoded capture defaults.
+	// Screen sources preserve the main-display aspect by adjusting Height.
+	Width, Height, FPS, BitrateKbps int
 	// Inject enables platform input injection when the session is not view-only.
 	Inject bool
 	// ScreenHelper is the ScreenCaptureKit executable for Source=screen.
@@ -36,7 +36,7 @@ type Config struct {
 	// InputInjector replaces the platform input adapter (tests).
 	InputInjector func([]byte) error
 	// CaptureCommand replaces the source command (tests).
-	CaptureCommand func(width, height, fps int) *exec.Cmd
+	CaptureCommand func(width, height, fps, bitrateKbps int) *exec.Cmd
 	// WebRTC is passed to the Pion desktop peer. The zero value uses the shared
 	// trusted ICE defaults.
 	WebRTC webrtc.Configuration
@@ -70,6 +70,9 @@ func New(cfg Config) (*Host, error) {
 	}
 	if cfg.FPS <= 0 {
 		cfg.FPS = 30
+	}
+	if cfg.BitrateKbps <= 0 {
+		cfg.BitrateKbps = 8000
 	}
 	if cfg.ScreenHelper == "" {
 		cfg.ScreenHelper = defaultScreenHelper
@@ -168,8 +171,26 @@ func (host *Host) Close() error {
 	return nil
 }
 
+func clamp(value, minimum, maximum int) int {
+	if value < minimum {
+		return minimum
+	}
+	if value > maximum {
+		return maximum
+	}
+	return value
+}
+
 func (host *Host) newSession(request desktop.EndpointOpenRequest) (*Session, error) {
 	width, height := host.cfg.Width, host.cfg.Height
+	if request.Width > 0 {
+		width = request.Width
+	}
+	if request.Height > 0 {
+		height = request.Height
+	}
+	width = clamp(width, 320, 3840)
+	height = clamp(height, 180, 2160)
 	if host.cfg.Source == "screen" || host.cfg.Source == "ffmpeg-screen" {
 		if screenWidth, screenHeight := ScreenVideoSize(width); screenHeight > 0 {
 			width, height = screenWidth, screenHeight
@@ -177,6 +198,14 @@ func (host *Host) newSession(request desktop.EndpointOpenRequest) (*Session, err
 	}
 	width = evenAtLeastTwo(width)
 	height = evenAtLeastTwo(height)
+	fps := host.cfg.FPS
+	if request.FPS > 0 {
+		fps = clamp(request.FPS, 1, 60)
+	}
+	bitrateKbps := host.cfg.BitrateKbps
+	if request.BitrateKbps > 0 {
+		bitrateKbps = clamp(request.BitrateKbps, 500, 30000)
+	}
 	viewOnly := request.ViewOnly || host.cfg.ViewOnly
 	ctx, cancel := context.WithCancel(context.Background())
 	session := &Session{
@@ -185,7 +214,8 @@ func (host *Host) newSession(request desktop.EndpointOpenRequest) (*Session, err
 		cancel:        cancel,
 		width:         width,
 		height:        height,
-		fps:           host.cfg.FPS,
+		fps:           fps,
+		bitrateKbps:   bitrateKbps,
 		forceViewOnly: host.cfg.ViewOnly,
 		logger:        host.cfg.Logger,
 		done:          make(chan struct{}),
@@ -214,6 +244,7 @@ type Session struct {
 	done   chan struct{}
 
 	width, height, fps int
+	bitrateKbps        int
 	forceViewOnly      bool
 	viewOnly           atomic.Bool
 	logger             *slog.Logger
@@ -337,7 +368,7 @@ func (session *Session) runCapture() {
 		session.logger.Warn("desktop endpoint has no capture command", "source", session.host.cfg.Source)
 		return
 	}
-	cmd := command(session.width, session.height, session.fps)
+	cmd := command(session.width, session.height, session.fps, session.bitrateKbps)
 	stdout, err := cmd.StdoutPipe()
 	if err != nil {
 		session.logger.Warn("desktop endpoint stdout pipe failed", "error", err)
@@ -350,7 +381,14 @@ func (session *Session) runCapture() {
 	session.captureMu.Lock()
 	session.captureCmd = cmd
 	session.captureMu.Unlock()
-	session.logger.Info("desktop endpoint capture started", "source", session.host.cfg.Source, "width", session.width, "height", session.height, "fps", session.fps)
+	session.logger.Info(
+		"desktop endpoint capture started",
+		"source", session.host.cfg.Source,
+		"width", session.width,
+		"height", session.height,
+		"fps", session.fps,
+		"bitrate_kbps", session.bitrateKbps,
+	)
 
 	streamErr := desktop.StreamH264(session.ctx, stdout, session.peer, session.fps)
 	_ = cmd.Wait()

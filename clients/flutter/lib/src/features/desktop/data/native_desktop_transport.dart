@@ -21,7 +21,8 @@ import 'desktop_texture_platform.dart';
 /// decoder/meter values and an unexpected-close event. The transport polls the
 /// meters once a second, hides the texture as soon as the session stops, and
 /// turns peer close/failure into a retryable [DesktopSessionPhase.failed] state.
-final class NativeDesktopTransport implements DesktopTransport {
+final class NativeDesktopTransport
+    implements DesktopTransport, DesktopStreamSettingsTransport {
   NativeDesktopTransport({
     required this.engineHandle,
     required this.signaling,
@@ -56,6 +57,7 @@ final class NativeDesktopTransport implements DesktopTransport {
   );
   int? _textureId;
   DesktopSignalingOffer? _offer;
+  DesktopStreamSettings _streamSettings = const DesktopStreamSettings();
   Timer? _statsTimer;
   DesktopTextureStats? _lastPlatformStats;
   DateTime? _lastStatsAt;
@@ -108,6 +110,7 @@ final class NativeDesktopTransport implements DesktopTransport {
     try {
       offer = await signaling.open(
         viewOnly: _state.value.controlMode == DesktopControlMode.viewOnly,
+        settings: _streamSettings,
       );
       if (_disposed || generation != _generation) {
         await signaling.close(offer);
@@ -200,6 +203,11 @@ final class NativeDesktopTransport implements DesktopTransport {
     if (cleanup != null) await cleanup;
     _metrics?.setEventHandler(null);
     _state.dispose();
+  }
+
+  @override
+  void setStreamSettings(DesktopStreamSettings settings) {
+    _streamSettings = settings;
   }
 
   @override

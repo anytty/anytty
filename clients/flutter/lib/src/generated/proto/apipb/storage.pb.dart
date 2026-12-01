@@ -28,7 +28,7 @@ class StorageKey extends $pb.GeneratedMessage {
     $core.String? ownerId,
     $core.String? key,
   }) {
-    final result = StorageKey._();
+    final result = create();
     if (appId != null) result.appId = appId;
     if (scope != null) result.scope = scope;
     if (ownerId != null) result.ownerId = ownerId;
@@ -40,15 +40,15 @@ class StorageKey extends $pb.GeneratedMessage {
 
   factory StorageKey.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      StorageKey()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory StorageKey.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      StorageKey()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'StorageKey',
       package: const $pb.PackageName(_omitMessageNames ? '' : 'anytty.api.v1'),
-      createEmptyInstance: StorageKey.$_createMessage)
+      createEmptyInstance: create)
     ..aOS(1, _omitFieldNames ? '' : 'appId')
     ..aE<StorageScope>(2, _omitFieldNames ? '' : 'scope',
         enumValues: StorageScope.values)
@@ -66,14 +66,12 @@ class StorageKey extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated('Use StorageKey() / StorageKey.new instead')
   static StorageKey create() => StorageKey._();
-  static $pb.GeneratedMessage $_createMessage() => StorageKey._();
   @$core.override
-  StorageKey createEmptyInstance() => StorageKey._();
+  StorageKey createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
   static StorageKey getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<StorageKey>(StorageKey.$_createMessage);
+      $pb.GeneratedMessage.$_defaultFor<StorageKey>(create);
   static StorageKey? _defaultInstance;
 
   @$pb.TagNumber(1)
@@ -120,7 +118,7 @@ class StorageEntry extends $pb.GeneratedMessage {
     $fixnum.Int64? version,
     $fixnum.Int64? updatedAtUnixNano,
   }) {
-    final result = StorageEntry._();
+    final result = create();
     if (key != null) result.key = key;
     if (value != null) result.value = value;
     if (version != null) result.version = version;
@@ -132,17 +130,17 @@ class StorageEntry extends $pb.GeneratedMessage {
 
   factory StorageEntry.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      StorageEntry()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory StorageEntry.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      StorageEntry()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'StorageEntry',
       package: const $pb.PackageName(_omitMessageNames ? '' : 'anytty.api.v1'),
-      createEmptyInstance: StorageEntry.$_createMessage)
+      createEmptyInstance: create)
     ..aOM<StorageKey>(1, _omitFieldNames ? '' : 'key',
-        subBuilder: StorageKey.$_createMessage)
+        subBuilder: StorageKey.create)
     ..a<$core.List<$core.int>>(
         2, _omitFieldNames ? '' : 'value', $pb.PbFieldType.OY)
     ..a<$fixnum.Int64>(3, _omitFieldNames ? '' : 'version', $pb.PbFieldType.OU6,
@@ -161,15 +159,12 @@ class StorageEntry extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated('Use StorageEntry() / StorageEntry.new instead')
   static StorageEntry create() => StorageEntry._();
-  static $pb.GeneratedMessage $_createMessage() => StorageEntry._();
   @$core.override
-  StorageEntry createEmptyInstance() => StorageEntry._();
+  StorageEntry createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
-  static StorageEntry getDefault() =>
-      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<StorageEntry>(
-          StorageEntry.$_createMessage);
+  static StorageEntry getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<StorageEntry>(create);
   static StorageEntry? _defaultInstance;
 
   @$pb.TagNumber(1)
@@ -216,7 +211,7 @@ class StorageVersionFence extends $pb.GeneratedMessage {
     $core.bool? checkVersion,
     $fixnum.Int64? expectedVersion,
   }) {
-    final result = StorageVersionFence._();
+    final result = create();
     if (checkVersion != null) result.checkVersion = checkVersion;
     if (expectedVersion != null) result.expectedVersion = expectedVersion;
     return result;
@@ -226,15 +221,15 @@ class StorageVersionFence extends $pb.GeneratedMessage {
 
   factory StorageVersionFence.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      StorageVersionFence()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory StorageVersionFence.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      StorageVersionFence()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'StorageVersionFence',
       package: const $pb.PackageName(_omitMessageNames ? '' : 'anytty.api.v1'),
-      createEmptyInstance: StorageVersionFence.$_createMessage)
+      createEmptyInstance: create)
     ..aOB(1, _omitFieldNames ? '' : 'checkVersion')
     ..a<$fixnum.Int64>(
         2, _omitFieldNames ? '' : 'expectedVersion', $pb.PbFieldType.OU6,
@@ -252,16 +247,12 @@ class StorageVersionFence extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core
-      .Deprecated('Use StorageVersionFence() / StorageVersionFence.new instead')
   static StorageVersionFence create() => StorageVersionFence._();
-  static $pb.GeneratedMessage $_createMessage() => StorageVersionFence._();
   @$core.override
-  StorageVersionFence createEmptyInstance() => StorageVersionFence._();
+  StorageVersionFence createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
   static StorageVersionFence getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<StorageVersionFence>(
-          StorageVersionFence.$_createMessage);
+      $pb.GeneratedMessage.$_defaultFor<StorageVersionFence>(create);
   static StorageVersionFence? _defaultInstance;
 
   @$pb.TagNumber(1)
@@ -287,7 +278,7 @@ class StorageGetCommand extends $pb.GeneratedMessage {
   factory StorageGetCommand({
     StorageKey? key,
   }) {
-    final result = StorageGetCommand._();
+    final result = create();
     if (key != null) result.key = key;
     return result;
   }
@@ -296,17 +287,17 @@ class StorageGetCommand extends $pb.GeneratedMessage {
 
   factory StorageGetCommand.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      StorageGetCommand()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory StorageGetCommand.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      StorageGetCommand()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'StorageGetCommand',
       package: const $pb.PackageName(_omitMessageNames ? '' : 'anytty.api.v1'),
-      createEmptyInstance: StorageGetCommand.$_createMessage)
+      createEmptyInstance: create)
     ..aOM<StorageKey>(2, _omitFieldNames ? '' : 'key',
-        subBuilder: StorageKey.$_createMessage)
+        subBuilder: StorageKey.create)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -320,15 +311,12 @@ class StorageGetCommand extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated('Use StorageGetCommand() / StorageGetCommand.new instead')
   static StorageGetCommand create() => StorageGetCommand._();
-  static $pb.GeneratedMessage $_createMessage() => StorageGetCommand._();
   @$core.override
-  StorageGetCommand createEmptyInstance() => StorageGetCommand._();
+  StorageGetCommand createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
-  static StorageGetCommand getDefault() =>
-      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<StorageGetCommand>(
-          StorageGetCommand.$_createMessage);
+  static StorageGetCommand getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<StorageGetCommand>(create);
   static StorageGetCommand? _defaultInstance;
 
   @$pb.TagNumber(2)
@@ -349,7 +337,7 @@ class StoragePutCommand extends $pb.GeneratedMessage {
     $core.List<$core.int>? value,
     StorageVersionFence? version,
   }) {
-    final result = StoragePutCommand._();
+    final result = create();
     if (key != null) result.key = key;
     if (value != null) result.value = value;
     if (version != null) result.version = version;
@@ -360,21 +348,21 @@ class StoragePutCommand extends $pb.GeneratedMessage {
 
   factory StoragePutCommand.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      StoragePutCommand()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory StoragePutCommand.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      StoragePutCommand()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'StoragePutCommand',
       package: const $pb.PackageName(_omitMessageNames ? '' : 'anytty.api.v1'),
-      createEmptyInstance: StoragePutCommand.$_createMessage)
+      createEmptyInstance: create)
     ..aOM<StorageKey>(2, _omitFieldNames ? '' : 'key',
-        subBuilder: StorageKey.$_createMessage)
+        subBuilder: StorageKey.create)
     ..a<$core.List<$core.int>>(
         3, _omitFieldNames ? '' : 'value', $pb.PbFieldType.OY)
     ..aOM<StorageVersionFence>(4, _omitFieldNames ? '' : 'version',
-        subBuilder: StorageVersionFence.$_createMessage)
+        subBuilder: StorageVersionFence.create)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -388,15 +376,12 @@ class StoragePutCommand extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated('Use StoragePutCommand() / StoragePutCommand.new instead')
   static StoragePutCommand create() => StoragePutCommand._();
-  static $pb.GeneratedMessage $_createMessage() => StoragePutCommand._();
   @$core.override
-  StoragePutCommand createEmptyInstance() => StoragePutCommand._();
+  StoragePutCommand createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
-  static StoragePutCommand getDefault() =>
-      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<StoragePutCommand>(
-          StoragePutCommand.$_createMessage);
+  static StoragePutCommand getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<StoragePutCommand>(create);
   static StoragePutCommand? _defaultInstance;
 
   @$pb.TagNumber(2)
@@ -436,7 +421,7 @@ class StorageDeleteCommand extends $pb.GeneratedMessage {
     StorageKey? key,
     StorageVersionFence? version,
   }) {
-    final result = StorageDeleteCommand._();
+    final result = create();
     if (key != null) result.key = key;
     if (version != null) result.version = version;
     return result;
@@ -446,19 +431,19 @@ class StorageDeleteCommand extends $pb.GeneratedMessage {
 
   factory StorageDeleteCommand.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      StorageDeleteCommand()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory StorageDeleteCommand.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      StorageDeleteCommand()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'StorageDeleteCommand',
       package: const $pb.PackageName(_omitMessageNames ? '' : 'anytty.api.v1'),
-      createEmptyInstance: StorageDeleteCommand.$_createMessage)
+      createEmptyInstance: create)
     ..aOM<StorageKey>(2, _omitFieldNames ? '' : 'key',
-        subBuilder: StorageKey.$_createMessage)
+        subBuilder: StorageKey.create)
     ..aOM<StorageVersionFence>(3, _omitFieldNames ? '' : 'version',
-        subBuilder: StorageVersionFence.$_createMessage)
+        subBuilder: StorageVersionFence.create)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -472,16 +457,12 @@ class StorageDeleteCommand extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated(
-      'Use StorageDeleteCommand() / StorageDeleteCommand.new instead')
   static StorageDeleteCommand create() => StorageDeleteCommand._();
-  static $pb.GeneratedMessage $_createMessage() => StorageDeleteCommand._();
   @$core.override
-  StorageDeleteCommand createEmptyInstance() => StorageDeleteCommand._();
+  StorageDeleteCommand createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
   static StorageDeleteCommand getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<StorageDeleteCommand>(
-          StorageDeleteCommand.$_createMessage);
+      $pb.GeneratedMessage.$_defaultFor<StorageDeleteCommand>(create);
   static StorageDeleteCommand? _defaultInstance;
 
   @$pb.TagNumber(2)
@@ -514,7 +495,7 @@ class StorageListCommand extends $pb.GeneratedMessage {
     $core.String? ownerId,
     $core.String? prefix,
   }) {
-    final result = StorageListCommand._();
+    final result = create();
     if (appId != null) result.appId = appId;
     if (scope != null) result.scope = scope;
     if (ownerId != null) result.ownerId = ownerId;
@@ -526,15 +507,15 @@ class StorageListCommand extends $pb.GeneratedMessage {
 
   factory StorageListCommand.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      StorageListCommand()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory StorageListCommand.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      StorageListCommand()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'StorageListCommand',
       package: const $pb.PackageName(_omitMessageNames ? '' : 'anytty.api.v1'),
-      createEmptyInstance: StorageListCommand.$_createMessage)
+      createEmptyInstance: create)
     ..aOS(2, _omitFieldNames ? '' : 'appId')
     ..aE<StorageScope>(3, _omitFieldNames ? '' : 'scope',
         enumValues: StorageScope.values)
@@ -553,15 +534,12 @@ class StorageListCommand extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated('Use StorageListCommand() / StorageListCommand.new instead')
   static StorageListCommand create() => StorageListCommand._();
-  static $pb.GeneratedMessage $_createMessage() => StorageListCommand._();
   @$core.override
-  StorageListCommand createEmptyInstance() => StorageListCommand._();
+  StorageListCommand createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
   static StorageListCommand getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<StorageListCommand>(
-          StorageListCommand.$_createMessage);
+      $pb.GeneratedMessage.$_defaultFor<StorageListCommand>(create);
   static StorageListCommand? _defaultInstance;
 
   @$pb.TagNumber(2)
@@ -605,7 +583,7 @@ class StorageGetResult extends $pb.GeneratedMessage {
   factory StorageGetResult({
     StorageEntry? entry,
   }) {
-    final result = StorageGetResult._();
+    final result = create();
     if (entry != null) result.entry = entry;
     return result;
   }
@@ -614,17 +592,17 @@ class StorageGetResult extends $pb.GeneratedMessage {
 
   factory StorageGetResult.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      StorageGetResult()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory StorageGetResult.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      StorageGetResult()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'StorageGetResult',
       package: const $pb.PackageName(_omitMessageNames ? '' : 'anytty.api.v1'),
-      createEmptyInstance: StorageGetResult.$_createMessage)
+      createEmptyInstance: create)
     ..aOM<StorageEntry>(1, _omitFieldNames ? '' : 'entry',
-        subBuilder: StorageEntry.$_createMessage)
+        subBuilder: StorageEntry.create)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -638,15 +616,12 @@ class StorageGetResult extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated('Use StorageGetResult() / StorageGetResult.new instead')
   static StorageGetResult create() => StorageGetResult._();
-  static $pb.GeneratedMessage $_createMessage() => StorageGetResult._();
   @$core.override
-  StorageGetResult createEmptyInstance() => StorageGetResult._();
+  StorageGetResult createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
-  static StorageGetResult getDefault() =>
-      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<StorageGetResult>(
-          StorageGetResult.$_createMessage);
+  static StorageGetResult getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<StorageGetResult>(create);
   static StorageGetResult? _defaultInstance;
 
   @$pb.TagNumber(1)
@@ -665,7 +640,7 @@ class StoragePutResult extends $pb.GeneratedMessage {
   factory StoragePutResult({
     StorageEntry? entry,
   }) {
-    final result = StoragePutResult._();
+    final result = create();
     if (entry != null) result.entry = entry;
     return result;
   }
@@ -674,17 +649,17 @@ class StoragePutResult extends $pb.GeneratedMessage {
 
   factory StoragePutResult.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      StoragePutResult()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory StoragePutResult.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      StoragePutResult()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'StoragePutResult',
       package: const $pb.PackageName(_omitMessageNames ? '' : 'anytty.api.v1'),
-      createEmptyInstance: StoragePutResult.$_createMessage)
+      createEmptyInstance: create)
     ..aOM<StorageEntry>(1, _omitFieldNames ? '' : 'entry',
-        subBuilder: StorageEntry.$_createMessage)
+        subBuilder: StorageEntry.create)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -698,15 +673,12 @@ class StoragePutResult extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated('Use StoragePutResult() / StoragePutResult.new instead')
   static StoragePutResult create() => StoragePutResult._();
-  static $pb.GeneratedMessage $_createMessage() => StoragePutResult._();
   @$core.override
-  StoragePutResult createEmptyInstance() => StoragePutResult._();
+  StoragePutResult createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
-  static StoragePutResult getDefault() =>
-      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<StoragePutResult>(
-          StoragePutResult.$_createMessage);
+  static StoragePutResult getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<StoragePutResult>(create);
   static StoragePutResult? _defaultInstance;
 
   @$pb.TagNumber(1)
@@ -727,7 +699,7 @@ class StorageDeleteResult extends $pb.GeneratedMessage {
     $core.bool? deleted,
     $fixnum.Int64? version,
   }) {
-    final result = StorageDeleteResult._();
+    final result = create();
     if (key != null) result.key = key;
     if (deleted != null) result.deleted = deleted;
     if (version != null) result.version = version;
@@ -738,17 +710,17 @@ class StorageDeleteResult extends $pb.GeneratedMessage {
 
   factory StorageDeleteResult.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      StorageDeleteResult()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory StorageDeleteResult.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      StorageDeleteResult()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'StorageDeleteResult',
       package: const $pb.PackageName(_omitMessageNames ? '' : 'anytty.api.v1'),
-      createEmptyInstance: StorageDeleteResult.$_createMessage)
+      createEmptyInstance: create)
     ..aOM<StorageKey>(1, _omitFieldNames ? '' : 'key',
-        subBuilder: StorageKey.$_createMessage)
+        subBuilder: StorageKey.create)
     ..aOB(2, _omitFieldNames ? '' : 'deleted')
     ..a<$fixnum.Int64>(3, _omitFieldNames ? '' : 'version', $pb.PbFieldType.OU6,
         defaultOrMaker: $fixnum.Int64.ZERO)
@@ -765,16 +737,12 @@ class StorageDeleteResult extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core
-      .Deprecated('Use StorageDeleteResult() / StorageDeleteResult.new instead')
   static StorageDeleteResult create() => StorageDeleteResult._();
-  static $pb.GeneratedMessage $_createMessage() => StorageDeleteResult._();
   @$core.override
-  StorageDeleteResult createEmptyInstance() => StorageDeleteResult._();
+  StorageDeleteResult createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
   static StorageDeleteResult getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<StorageDeleteResult>(
-          StorageDeleteResult.$_createMessage);
+      $pb.GeneratedMessage.$_defaultFor<StorageDeleteResult>(create);
   static StorageDeleteResult? _defaultInstance;
 
   @$pb.TagNumber(1)
@@ -811,7 +779,7 @@ class StorageListResult extends $pb.GeneratedMessage {
   factory StorageListResult({
     $core.Iterable<StorageEntry>? entries,
   }) {
-    final result = StorageListResult._();
+    final result = create();
     if (entries != null) result.entries.addAll(entries);
     return result;
   }
@@ -820,17 +788,17 @@ class StorageListResult extends $pb.GeneratedMessage {
 
   factory StorageListResult.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      StorageListResult()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory StorageListResult.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      StorageListResult()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'StorageListResult',
       package: const $pb.PackageName(_omitMessageNames ? '' : 'anytty.api.v1'),
-      createEmptyInstance: StorageListResult.$_createMessage)
+      createEmptyInstance: create)
     ..pPM<StorageEntry>(1, _omitFieldNames ? '' : 'entries',
-        subBuilder: StorageEntry.$_createMessage)
+        subBuilder: StorageEntry.create)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -844,15 +812,12 @@ class StorageListResult extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated('Use StorageListResult() / StorageListResult.new instead')
   static StorageListResult create() => StorageListResult._();
-  static $pb.GeneratedMessage $_createMessage() => StorageListResult._();
   @$core.override
-  StorageListResult createEmptyInstance() => StorageListResult._();
+  StorageListResult createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
-  static StorageListResult getDefault() =>
-      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<StorageListResult>(
-          StorageListResult.$_createMessage);
+  static StorageListResult getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<StorageListResult>(create);
   static StorageListResult? _defaultInstance;
 
   @$pb.TagNumber(1)
@@ -865,7 +830,7 @@ class StorageChangedEvent extends $pb.GeneratedMessage {
     $fixnum.Int64? version,
     $core.String? operation,
   }) {
-    final result = StorageChangedEvent._();
+    final result = create();
     if (key != null) result.key = key;
     if (version != null) result.version = version;
     if (operation != null) result.operation = operation;
@@ -876,17 +841,17 @@ class StorageChangedEvent extends $pb.GeneratedMessage {
 
   factory StorageChangedEvent.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      StorageChangedEvent()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory StorageChangedEvent.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      StorageChangedEvent()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'StorageChangedEvent',
       package: const $pb.PackageName(_omitMessageNames ? '' : 'anytty.api.v1'),
-      createEmptyInstance: StorageChangedEvent.$_createMessage)
+      createEmptyInstance: create)
     ..aOM<StorageKey>(1, _omitFieldNames ? '' : 'key',
-        subBuilder: StorageKey.$_createMessage)
+        subBuilder: StorageKey.create)
     ..a<$fixnum.Int64>(2, _omitFieldNames ? '' : 'version', $pb.PbFieldType.OU6,
         defaultOrMaker: $fixnum.Int64.ZERO)
     ..aOS(3, _omitFieldNames ? '' : 'operation')
@@ -903,16 +868,12 @@ class StorageChangedEvent extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core
-      .Deprecated('Use StorageChangedEvent() / StorageChangedEvent.new instead')
   static StorageChangedEvent create() => StorageChangedEvent._();
-  static $pb.GeneratedMessage $_createMessage() => StorageChangedEvent._();
   @$core.override
-  StorageChangedEvent createEmptyInstance() => StorageChangedEvent._();
+  StorageChangedEvent createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
   static StorageChangedEvent getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<StorageChangedEvent>(
-          StorageChangedEvent.$_createMessage);
+      $pb.GeneratedMessage.$_defaultFor<StorageChangedEvent>(create);
   static StorageChangedEvent? _defaultInstance;
 
   @$pb.TagNumber(1)

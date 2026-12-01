@@ -24,7 +24,7 @@ class ClientAccessIdentityCommand extends $pb.GeneratedMessage {
   factory ClientAccessIdentityCommand({
     $core.List<$core.int>? challenge,
   }) {
-    final result = ClientAccessIdentityCommand._();
+    final result = create();
     if (challenge != null) result.challenge = challenge;
     return result;
   }
@@ -33,15 +33,15 @@ class ClientAccessIdentityCommand extends $pb.GeneratedMessage {
 
   factory ClientAccessIdentityCommand.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      ClientAccessIdentityCommand()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory ClientAccessIdentityCommand.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      ClientAccessIdentityCommand()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'ClientAccessIdentityCommand',
       package: const $pb.PackageName(_omitMessageNames ? '' : 'anytty.api.v1'),
-      createEmptyInstance: ClientAccessIdentityCommand.$_createMessage)
+      createEmptyInstance: create)
     ..a<$core.List<$core.int>>(
         2, _omitFieldNames ? '' : 'challenge', $pb.PbFieldType.OY)
     ..hasRequiredFields = false;
@@ -59,19 +59,13 @@ class ClientAccessIdentityCommand extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated(
-      'Use ClientAccessIdentityCommand() / ClientAccessIdentityCommand.new instead')
   static ClientAccessIdentityCommand create() =>
       ClientAccessIdentityCommand._();
-  static $pb.GeneratedMessage $_createMessage() =>
-      ClientAccessIdentityCommand._();
   @$core.override
-  ClientAccessIdentityCommand createEmptyInstance() =>
-      ClientAccessIdentityCommand._();
+  ClientAccessIdentityCommand createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
   static ClientAccessIdentityCommand getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<ClientAccessIdentityCommand>(
-          ClientAccessIdentityCommand.$_createMessage);
+      $pb.GeneratedMessage.$_defaultFor<ClientAccessIdentityCommand>(create);
   static ClientAccessIdentityCommand? _defaultInstance;
 
   @$pb.TagNumber(2)
@@ -85,21 +79,21 @@ class ClientAccessIdentityCommand extends $pb.GeneratedMessage {
 }
 
 class ClientAccessListCommand extends $pb.GeneratedMessage {
-  factory ClientAccessListCommand() => ClientAccessListCommand._();
+  factory ClientAccessListCommand() => create();
 
   ClientAccessListCommand._();
 
   factory ClientAccessListCommand.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      ClientAccessListCommand()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory ClientAccessListCommand.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      ClientAccessListCommand()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'ClientAccessListCommand',
       package: const $pb.PackageName(_omitMessageNames ? '' : 'anytty.api.v1'),
-      createEmptyInstance: ClientAccessListCommand.$_createMessage)
+      createEmptyInstance: create)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -114,16 +108,12 @@ class ClientAccessListCommand extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated(
-      'Use ClientAccessListCommand() / ClientAccessListCommand.new instead')
   static ClientAccessListCommand create() => ClientAccessListCommand._();
-  static $pb.GeneratedMessage $_createMessage() => ClientAccessListCommand._();
   @$core.override
-  ClientAccessListCommand createEmptyInstance() => ClientAccessListCommand._();
+  ClientAccessListCommand createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
   static ClientAccessListCommand getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<ClientAccessListCommand>(
-          ClientAccessListCommand.$_createMessage);
+      $pb.GeneratedMessage.$_defaultFor<ClientAccessListCommand>(create);
   static ClientAccessListCommand? _defaultInstance;
 }
 
@@ -131,7 +121,7 @@ class ClientAccessTicketCreateCommand extends $pb.GeneratedMessage {
   factory ClientAccessTicketCreateCommand({
     $0.ClientAccessTicketCreateRequest? request,
   }) {
-    final result = ClientAccessTicketCreateCommand._();
+    final result = create();
     if (request != null) result.request = request;
     return result;
   }
@@ -140,18 +130,18 @@ class ClientAccessTicketCreateCommand extends $pb.GeneratedMessage {
 
   factory ClientAccessTicketCreateCommand.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      ClientAccessTicketCreateCommand()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory ClientAccessTicketCreateCommand.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      ClientAccessTicketCreateCommand()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'ClientAccessTicketCreateCommand',
       package: const $pb.PackageName(_omitMessageNames ? '' : 'anytty.api.v1'),
-      createEmptyInstance: ClientAccessTicketCreateCommand.$_createMessage)
+      createEmptyInstance: create)
     ..aOM<$0.ClientAccessTicketCreateRequest>(
         2, _omitFieldNames ? '' : 'request',
-        subBuilder: $0.ClientAccessTicketCreateRequest.$_createMessage)
+        subBuilder: $0.ClientAccessTicketCreateRequest.create)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -167,19 +157,14 @@ class ClientAccessTicketCreateCommand extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated(
-      'Use ClientAccessTicketCreateCommand() / ClientAccessTicketCreateCommand.new instead')
   static ClientAccessTicketCreateCommand create() =>
       ClientAccessTicketCreateCommand._();
-  static $pb.GeneratedMessage $_createMessage() =>
-      ClientAccessTicketCreateCommand._();
   @$core.override
-  ClientAccessTicketCreateCommand createEmptyInstance() =>
-      ClientAccessTicketCreateCommand._();
+  ClientAccessTicketCreateCommand createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
   static ClientAccessTicketCreateCommand getDefault() => _defaultInstance ??=
       $pb.GeneratedMessage.$_defaultFor<ClientAccessTicketCreateCommand>(
-          ClientAccessTicketCreateCommand.$_createMessage);
+          create);
   static ClientAccessTicketCreateCommand? _defaultInstance;
 
   @$pb.TagNumber(2)
@@ -198,7 +183,7 @@ class ClientAccessRevokeCommand extends $pb.GeneratedMessage {
   factory ClientAccessRevokeCommand({
     $0.ClientAccessRevokeRequest? request,
   }) {
-    final result = ClientAccessRevokeCommand._();
+    final result = create();
     if (request != null) result.request = request;
     return result;
   }
@@ -207,17 +192,17 @@ class ClientAccessRevokeCommand extends $pb.GeneratedMessage {
 
   factory ClientAccessRevokeCommand.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      ClientAccessRevokeCommand()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory ClientAccessRevokeCommand.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      ClientAccessRevokeCommand()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'ClientAccessRevokeCommand',
       package: const $pb.PackageName(_omitMessageNames ? '' : 'anytty.api.v1'),
-      createEmptyInstance: ClientAccessRevokeCommand.$_createMessage)
+      createEmptyInstance: create)
     ..aOM<$0.ClientAccessRevokeRequest>(2, _omitFieldNames ? '' : 'request',
-        subBuilder: $0.ClientAccessRevokeRequest.$_createMessage)
+        subBuilder: $0.ClientAccessRevokeRequest.create)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -232,18 +217,12 @@ class ClientAccessRevokeCommand extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated(
-      'Use ClientAccessRevokeCommand() / ClientAccessRevokeCommand.new instead')
   static ClientAccessRevokeCommand create() => ClientAccessRevokeCommand._();
-  static $pb.GeneratedMessage $_createMessage() =>
-      ClientAccessRevokeCommand._();
   @$core.override
-  ClientAccessRevokeCommand createEmptyInstance() =>
-      ClientAccessRevokeCommand._();
+  ClientAccessRevokeCommand createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
   static ClientAccessRevokeCommand getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<ClientAccessRevokeCommand>(
-          ClientAccessRevokeCommand.$_createMessage);
+      $pb.GeneratedMessage.$_defaultFor<ClientAccessRevokeCommand>(create);
   static ClientAccessRevokeCommand? _defaultInstance;
 
   @$pb.TagNumber(2)
@@ -264,7 +243,7 @@ class ClientAccessIdentityResult extends $pb.GeneratedMessage {
     $core.List<$core.int>? challenge,
     $core.List<$core.int>? proof,
   }) {
-    final result = ClientAccessIdentityResult._();
+    final result = create();
     if (identity != null) result.identity = identity;
     if (challenge != null) result.challenge = challenge;
     if (proof != null) result.proof = proof;
@@ -275,17 +254,17 @@ class ClientAccessIdentityResult extends $pb.GeneratedMessage {
 
   factory ClientAccessIdentityResult.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      ClientAccessIdentityResult()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory ClientAccessIdentityResult.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      ClientAccessIdentityResult()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'ClientAccessIdentityResult',
       package: const $pb.PackageName(_omitMessageNames ? '' : 'anytty.api.v1'),
-      createEmptyInstance: ClientAccessIdentityResult.$_createMessage)
+      createEmptyInstance: create)
     ..aOM<$0.ClientAccessIdentityResult>(1, _omitFieldNames ? '' : 'identity',
-        subBuilder: $0.ClientAccessIdentityResult.$_createMessage)
+        subBuilder: $0.ClientAccessIdentityResult.create)
     ..a<$core.List<$core.int>>(
         2, _omitFieldNames ? '' : 'challenge', $pb.PbFieldType.OY)
     ..a<$core.List<$core.int>>(
@@ -305,18 +284,12 @@ class ClientAccessIdentityResult extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated(
-      'Use ClientAccessIdentityResult() / ClientAccessIdentityResult.new instead')
   static ClientAccessIdentityResult create() => ClientAccessIdentityResult._();
-  static $pb.GeneratedMessage $_createMessage() =>
-      ClientAccessIdentityResult._();
   @$core.override
-  ClientAccessIdentityResult createEmptyInstance() =>
-      ClientAccessIdentityResult._();
+  ClientAccessIdentityResult createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
   static ClientAccessIdentityResult getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<ClientAccessIdentityResult>(
-          ClientAccessIdentityResult.$_createMessage);
+      $pb.GeneratedMessage.$_defaultFor<ClientAccessIdentityResult>(create);
   static ClientAccessIdentityResult? _defaultInstance;
 
   @$pb.TagNumber(1)
@@ -353,7 +326,7 @@ class ClientAccessListResult extends $pb.GeneratedMessage {
   factory ClientAccessListResult({
     $0.ClientAccessListResult? access,
   }) {
-    final result = ClientAccessListResult._();
+    final result = create();
     if (access != null) result.access = access;
     return result;
   }
@@ -362,17 +335,17 @@ class ClientAccessListResult extends $pb.GeneratedMessage {
 
   factory ClientAccessListResult.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      ClientAccessListResult()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory ClientAccessListResult.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      ClientAccessListResult()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'ClientAccessListResult',
       package: const $pb.PackageName(_omitMessageNames ? '' : 'anytty.api.v1'),
-      createEmptyInstance: ClientAccessListResult.$_createMessage)
+      createEmptyInstance: create)
     ..aOM<$0.ClientAccessListResult>(1, _omitFieldNames ? '' : 'access',
-        subBuilder: $0.ClientAccessListResult.$_createMessage)
+        subBuilder: $0.ClientAccessListResult.create)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -387,16 +360,12 @@ class ClientAccessListResult extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated(
-      'Use ClientAccessListResult() / ClientAccessListResult.new instead')
   static ClientAccessListResult create() => ClientAccessListResult._();
-  static $pb.GeneratedMessage $_createMessage() => ClientAccessListResult._();
   @$core.override
-  ClientAccessListResult createEmptyInstance() => ClientAccessListResult._();
+  ClientAccessListResult createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
   static ClientAccessListResult getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<ClientAccessListResult>(
-          ClientAccessListResult.$_createMessage);
+      $pb.GeneratedMessage.$_defaultFor<ClientAccessListResult>(create);
   static ClientAccessListResult? _defaultInstance;
 
   @$pb.TagNumber(1)
@@ -415,7 +384,7 @@ class ClientAccessTicketCreateResult extends $pb.GeneratedMessage {
   factory ClientAccessTicketCreateResult({
     $0.ClientAccessTicketCreateResult? ticket,
   }) {
-    final result = ClientAccessTicketCreateResult._();
+    final result = create();
     if (ticket != null) result.ticket = ticket;
     return result;
   }
@@ -424,17 +393,17 @@ class ClientAccessTicketCreateResult extends $pb.GeneratedMessage {
 
   factory ClientAccessTicketCreateResult.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      ClientAccessTicketCreateResult()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory ClientAccessTicketCreateResult.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      ClientAccessTicketCreateResult()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'ClientAccessTicketCreateResult',
       package: const $pb.PackageName(_omitMessageNames ? '' : 'anytty.api.v1'),
-      createEmptyInstance: ClientAccessTicketCreateResult.$_createMessage)
+      createEmptyInstance: create)
     ..aOM<$0.ClientAccessTicketCreateResult>(1, _omitFieldNames ? '' : 'ticket',
-        subBuilder: $0.ClientAccessTicketCreateResult.$_createMessage)
+        subBuilder: $0.ClientAccessTicketCreateResult.create)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -450,19 +419,13 @@ class ClientAccessTicketCreateResult extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated(
-      'Use ClientAccessTicketCreateResult() / ClientAccessTicketCreateResult.new instead')
   static ClientAccessTicketCreateResult create() =>
       ClientAccessTicketCreateResult._();
-  static $pb.GeneratedMessage $_createMessage() =>
-      ClientAccessTicketCreateResult._();
   @$core.override
-  ClientAccessTicketCreateResult createEmptyInstance() =>
-      ClientAccessTicketCreateResult._();
+  ClientAccessTicketCreateResult createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
   static ClientAccessTicketCreateResult getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<ClientAccessTicketCreateResult>(
-          ClientAccessTicketCreateResult.$_createMessage);
+      $pb.GeneratedMessage.$_defaultFor<ClientAccessTicketCreateResult>(create);
   static ClientAccessTicketCreateResult? _defaultInstance;
 
   @$pb.TagNumber(1)
@@ -481,7 +444,7 @@ class ClientAccessRevokeResult extends $pb.GeneratedMessage {
   factory ClientAccessRevokeResult({
     $0.ClientAccessRecord? record,
   }) {
-    final result = ClientAccessRevokeResult._();
+    final result = create();
     if (record != null) result.record = record;
     return result;
   }
@@ -490,17 +453,17 @@ class ClientAccessRevokeResult extends $pb.GeneratedMessage {
 
   factory ClientAccessRevokeResult.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      ClientAccessRevokeResult()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory ClientAccessRevokeResult.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      ClientAccessRevokeResult()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'ClientAccessRevokeResult',
       package: const $pb.PackageName(_omitMessageNames ? '' : 'anytty.api.v1'),
-      createEmptyInstance: ClientAccessRevokeResult.$_createMessage)
+      createEmptyInstance: create)
     ..aOM<$0.ClientAccessRecord>(1, _omitFieldNames ? '' : 'record',
-        subBuilder: $0.ClientAccessRecord.$_createMessage)
+        subBuilder: $0.ClientAccessRecord.create)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -515,17 +478,12 @@ class ClientAccessRevokeResult extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated(
-      'Use ClientAccessRevokeResult() / ClientAccessRevokeResult.new instead')
   static ClientAccessRevokeResult create() => ClientAccessRevokeResult._();
-  static $pb.GeneratedMessage $_createMessage() => ClientAccessRevokeResult._();
   @$core.override
-  ClientAccessRevokeResult createEmptyInstance() =>
-      ClientAccessRevokeResult._();
+  ClientAccessRevokeResult createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
   static ClientAccessRevokeResult getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<ClientAccessRevokeResult>(
-          ClientAccessRevokeResult.$_createMessage);
+      $pb.GeneratedMessage.$_defaultFor<ClientAccessRevokeResult>(create);
   static ClientAccessRevokeResult? _defaultInstance;
 
   @$pb.TagNumber(1)
@@ -541,21 +499,21 @@ class ClientAccessRevokeResult extends $pb.GeneratedMessage {
 }
 
 class RemoteStatusCommand extends $pb.GeneratedMessage {
-  factory RemoteStatusCommand() => RemoteStatusCommand._();
+  factory RemoteStatusCommand() => create();
 
   RemoteStatusCommand._();
 
   factory RemoteStatusCommand.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      RemoteStatusCommand()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory RemoteStatusCommand.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      RemoteStatusCommand()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'RemoteStatusCommand',
       package: const $pb.PackageName(_omitMessageNames ? '' : 'anytty.api.v1'),
-      createEmptyInstance: RemoteStatusCommand.$_createMessage)
+      createEmptyInstance: create)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -569,16 +527,12 @@ class RemoteStatusCommand extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core
-      .Deprecated('Use RemoteStatusCommand() / RemoteStatusCommand.new instead')
   static RemoteStatusCommand create() => RemoteStatusCommand._();
-  static $pb.GeneratedMessage $_createMessage() => RemoteStatusCommand._();
   @$core.override
-  RemoteStatusCommand createEmptyInstance() => RemoteStatusCommand._();
+  RemoteStatusCommand createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
   static RemoteStatusCommand getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<RemoteStatusCommand>(
-          RemoteStatusCommand.$_createMessage);
+      $pb.GeneratedMessage.$_defaultFor<RemoteStatusCommand>(create);
   static RemoteStatusCommand? _defaultInstance;
 }
 
@@ -588,7 +542,7 @@ class RemotePairStartCommand extends $pb.GeneratedMessage {
     $core.int? ttlSeconds,
     $core.int? authTtlSeconds,
   }) {
-    final result = RemotePairStartCommand._();
+    final result = create();
     if (localPairUrl != null) result.localPairUrl = localPairUrl;
     if (ttlSeconds != null) result.ttlSeconds = ttlSeconds;
     if (authTtlSeconds != null) result.authTtlSeconds = authTtlSeconds;
@@ -599,15 +553,15 @@ class RemotePairStartCommand extends $pb.GeneratedMessage {
 
   factory RemotePairStartCommand.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      RemotePairStartCommand()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory RemotePairStartCommand.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      RemotePairStartCommand()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'RemotePairStartCommand',
       package: const $pb.PackageName(_omitMessageNames ? '' : 'anytty.api.v1'),
-      createEmptyInstance: RemotePairStartCommand.$_createMessage)
+      createEmptyInstance: create)
     ..aOS(2, _omitFieldNames ? '' : 'localPairUrl')
     ..aI(3, _omitFieldNames ? '' : 'ttlSeconds')
     ..aI(4, _omitFieldNames ? '' : 'authTtlSeconds')
@@ -625,16 +579,12 @@ class RemotePairStartCommand extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated(
-      'Use RemotePairStartCommand() / RemotePairStartCommand.new instead')
   static RemotePairStartCommand create() => RemotePairStartCommand._();
-  static $pb.GeneratedMessage $_createMessage() => RemotePairStartCommand._();
   @$core.override
-  RemotePairStartCommand createEmptyInstance() => RemotePairStartCommand._();
+  RemotePairStartCommand createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
   static RemotePairStartCommand getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<RemotePairStartCommand>(
-          RemotePairStartCommand.$_createMessage);
+      $pb.GeneratedMessage.$_defaultFor<RemotePairStartCommand>(create);
   static RemotePairStartCommand? _defaultInstance;
 
   @$pb.TagNumber(2)
@@ -675,7 +625,7 @@ class RemoteLocalEnableCommand extends $pb.GeneratedMessage {
     $core.String? region,
     $core.List<$core.int>? localWebPassword,
   }) {
-    final result = RemoteLocalEnableCommand._();
+    final result = create();
     if (localWebAddress != null) result.localWebAddress = localWebAddress;
     if (iceTcpAddress != null) result.iceTcpAddress = iceTcpAddress;
     if (hubUrls != null) result.hubUrls.addAll(hubUrls);
@@ -690,15 +640,15 @@ class RemoteLocalEnableCommand extends $pb.GeneratedMessage {
 
   factory RemoteLocalEnableCommand.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      RemoteLocalEnableCommand()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory RemoteLocalEnableCommand.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      RemoteLocalEnableCommand()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'RemoteLocalEnableCommand',
       package: const $pb.PackageName(_omitMessageNames ? '' : 'anytty.api.v1'),
-      createEmptyInstance: RemoteLocalEnableCommand.$_createMessage)
+      createEmptyInstance: create)
     ..aOS(2, _omitFieldNames ? '' : 'localWebAddress')
     ..aOS(3, _omitFieldNames ? '' : 'iceTcpAddress')
     ..pPS(4, _omitFieldNames ? '' : 'hubUrls')
@@ -721,17 +671,12 @@ class RemoteLocalEnableCommand extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated(
-      'Use RemoteLocalEnableCommand() / RemoteLocalEnableCommand.new instead')
   static RemoteLocalEnableCommand create() => RemoteLocalEnableCommand._();
-  static $pb.GeneratedMessage $_createMessage() => RemoteLocalEnableCommand._();
   @$core.override
-  RemoteLocalEnableCommand createEmptyInstance() =>
-      RemoteLocalEnableCommand._();
+  RemoteLocalEnableCommand createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
   static RemoteLocalEnableCommand getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<RemoteLocalEnableCommand>(
-          RemoteLocalEnableCommand.$_createMessage);
+      $pb.GeneratedMessage.$_defaultFor<RemoteLocalEnableCommand>(create);
   static RemoteLocalEnableCommand? _defaultInstance;
 
   @$pb.TagNumber(2)
@@ -793,21 +738,21 @@ class RemoteLocalEnableCommand extends $pb.GeneratedMessage {
 }
 
 class RemoteLocalStatusCommand extends $pb.GeneratedMessage {
-  factory RemoteLocalStatusCommand() => RemoteLocalStatusCommand._();
+  factory RemoteLocalStatusCommand() => create();
 
   RemoteLocalStatusCommand._();
 
   factory RemoteLocalStatusCommand.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      RemoteLocalStatusCommand()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory RemoteLocalStatusCommand.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      RemoteLocalStatusCommand()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'RemoteLocalStatusCommand',
       package: const $pb.PackageName(_omitMessageNames ? '' : 'anytty.api.v1'),
-      createEmptyInstance: RemoteLocalStatusCommand.$_createMessage)
+      createEmptyInstance: create)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -822,36 +767,31 @@ class RemoteLocalStatusCommand extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated(
-      'Use RemoteLocalStatusCommand() / RemoteLocalStatusCommand.new instead')
   static RemoteLocalStatusCommand create() => RemoteLocalStatusCommand._();
-  static $pb.GeneratedMessage $_createMessage() => RemoteLocalStatusCommand._();
   @$core.override
-  RemoteLocalStatusCommand createEmptyInstance() =>
-      RemoteLocalStatusCommand._();
+  RemoteLocalStatusCommand createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
   static RemoteLocalStatusCommand getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<RemoteLocalStatusCommand>(
-          RemoteLocalStatusCommand.$_createMessage);
+      $pb.GeneratedMessage.$_defaultFor<RemoteLocalStatusCommand>(create);
   static RemoteLocalStatusCommand? _defaultInstance;
 }
 
 class RemoteLocalDisableCommand extends $pb.GeneratedMessage {
-  factory RemoteLocalDisableCommand() => RemoteLocalDisableCommand._();
+  factory RemoteLocalDisableCommand() => create();
 
   RemoteLocalDisableCommand._();
 
   factory RemoteLocalDisableCommand.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      RemoteLocalDisableCommand()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory RemoteLocalDisableCommand.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      RemoteLocalDisableCommand()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'RemoteLocalDisableCommand',
       package: const $pb.PackageName(_omitMessageNames ? '' : 'anytty.api.v1'),
-      createEmptyInstance: RemoteLocalDisableCommand.$_createMessage)
+      createEmptyInstance: create)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -866,37 +806,31 @@ class RemoteLocalDisableCommand extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated(
-      'Use RemoteLocalDisableCommand() / RemoteLocalDisableCommand.new instead')
   static RemoteLocalDisableCommand create() => RemoteLocalDisableCommand._();
-  static $pb.GeneratedMessage $_createMessage() =>
-      RemoteLocalDisableCommand._();
   @$core.override
-  RemoteLocalDisableCommand createEmptyInstance() =>
-      RemoteLocalDisableCommand._();
+  RemoteLocalDisableCommand createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
   static RemoteLocalDisableCommand getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<RemoteLocalDisableCommand>(
-          RemoteLocalDisableCommand.$_createMessage);
+      $pb.GeneratedMessage.$_defaultFor<RemoteLocalDisableCommand>(create);
   static RemoteLocalDisableCommand? _defaultInstance;
 }
 
 class RemoteCloudStatusCommand extends $pb.GeneratedMessage {
-  factory RemoteCloudStatusCommand() => RemoteCloudStatusCommand._();
+  factory RemoteCloudStatusCommand() => create();
 
   RemoteCloudStatusCommand._();
 
   factory RemoteCloudStatusCommand.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      RemoteCloudStatusCommand()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory RemoteCloudStatusCommand.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      RemoteCloudStatusCommand()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'RemoteCloudStatusCommand',
       package: const $pb.PackageName(_omitMessageNames ? '' : 'anytty.api.v1'),
-      createEmptyInstance: RemoteCloudStatusCommand.$_createMessage)
+      createEmptyInstance: create)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -911,36 +845,31 @@ class RemoteCloudStatusCommand extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated(
-      'Use RemoteCloudStatusCommand() / RemoteCloudStatusCommand.new instead')
   static RemoteCloudStatusCommand create() => RemoteCloudStatusCommand._();
-  static $pb.GeneratedMessage $_createMessage() => RemoteCloudStatusCommand._();
   @$core.override
-  RemoteCloudStatusCommand createEmptyInstance() =>
-      RemoteCloudStatusCommand._();
+  RemoteCloudStatusCommand createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
   static RemoteCloudStatusCommand getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<RemoteCloudStatusCommand>(
-          RemoteCloudStatusCommand.$_createMessage);
+      $pb.GeneratedMessage.$_defaultFor<RemoteCloudStatusCommand>(create);
   static RemoteCloudStatusCommand? _defaultInstance;
 }
 
 class RemoteCloudEnableCommand extends $pb.GeneratedMessage {
-  factory RemoteCloudEnableCommand() => RemoteCloudEnableCommand._();
+  factory RemoteCloudEnableCommand() => create();
 
   RemoteCloudEnableCommand._();
 
   factory RemoteCloudEnableCommand.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      RemoteCloudEnableCommand()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory RemoteCloudEnableCommand.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      RemoteCloudEnableCommand()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'RemoteCloudEnableCommand',
       package: const $pb.PackageName(_omitMessageNames ? '' : 'anytty.api.v1'),
-      createEmptyInstance: RemoteCloudEnableCommand.$_createMessage)
+      createEmptyInstance: create)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -955,36 +884,31 @@ class RemoteCloudEnableCommand extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated(
-      'Use RemoteCloudEnableCommand() / RemoteCloudEnableCommand.new instead')
   static RemoteCloudEnableCommand create() => RemoteCloudEnableCommand._();
-  static $pb.GeneratedMessage $_createMessage() => RemoteCloudEnableCommand._();
   @$core.override
-  RemoteCloudEnableCommand createEmptyInstance() =>
-      RemoteCloudEnableCommand._();
+  RemoteCloudEnableCommand createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
   static RemoteCloudEnableCommand getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<RemoteCloudEnableCommand>(
-          RemoteCloudEnableCommand.$_createMessage);
+      $pb.GeneratedMessage.$_defaultFor<RemoteCloudEnableCommand>(create);
   static RemoteCloudEnableCommand? _defaultInstance;
 }
 
 class RemoteCloudDisableCommand extends $pb.GeneratedMessage {
-  factory RemoteCloudDisableCommand() => RemoteCloudDisableCommand._();
+  factory RemoteCloudDisableCommand() => create();
 
   RemoteCloudDisableCommand._();
 
   factory RemoteCloudDisableCommand.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      RemoteCloudDisableCommand()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory RemoteCloudDisableCommand.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      RemoteCloudDisableCommand()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'RemoteCloudDisableCommand',
       package: const $pb.PackageName(_omitMessageNames ? '' : 'anytty.api.v1'),
-      createEmptyInstance: RemoteCloudDisableCommand.$_createMessage)
+      createEmptyInstance: create)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -999,37 +923,31 @@ class RemoteCloudDisableCommand extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated(
-      'Use RemoteCloudDisableCommand() / RemoteCloudDisableCommand.new instead')
   static RemoteCloudDisableCommand create() => RemoteCloudDisableCommand._();
-  static $pb.GeneratedMessage $_createMessage() =>
-      RemoteCloudDisableCommand._();
   @$core.override
-  RemoteCloudDisableCommand createEmptyInstance() =>
-      RemoteCloudDisableCommand._();
+  RemoteCloudDisableCommand createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
   static RemoteCloudDisableCommand getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<RemoteCloudDisableCommand>(
-          RemoteCloudDisableCommand.$_createMessage);
+      $pb.GeneratedMessage.$_defaultFor<RemoteCloudDisableCommand>(create);
   static RemoteCloudDisableCommand? _defaultInstance;
 }
 
 class RemoteCloudEdgesCommand extends $pb.GeneratedMessage {
-  factory RemoteCloudEdgesCommand() => RemoteCloudEdgesCommand._();
+  factory RemoteCloudEdgesCommand() => create();
 
   RemoteCloudEdgesCommand._();
 
   factory RemoteCloudEdgesCommand.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      RemoteCloudEdgesCommand()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory RemoteCloudEdgesCommand.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      RemoteCloudEdgesCommand()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'RemoteCloudEdgesCommand',
       package: const $pb.PackageName(_omitMessageNames ? '' : 'anytty.api.v1'),
-      createEmptyInstance: RemoteCloudEdgesCommand.$_createMessage)
+      createEmptyInstance: create)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -1044,16 +962,12 @@ class RemoteCloudEdgesCommand extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated(
-      'Use RemoteCloudEdgesCommand() / RemoteCloudEdgesCommand.new instead')
   static RemoteCloudEdgesCommand create() => RemoteCloudEdgesCommand._();
-  static $pb.GeneratedMessage $_createMessage() => RemoteCloudEdgesCommand._();
   @$core.override
-  RemoteCloudEdgesCommand createEmptyInstance() => RemoteCloudEdgesCommand._();
+  RemoteCloudEdgesCommand createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
   static RemoteCloudEdgesCommand getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<RemoteCloudEdgesCommand>(
-          RemoteCloudEdgesCommand.$_createMessage);
+      $pb.GeneratedMessage.$_defaultFor<RemoteCloudEdgesCommand>(create);
   static RemoteCloudEdgesCommand? _defaultInstance;
 }
 
@@ -1062,7 +976,7 @@ class RemoteCloudPreferEdgeCommand extends $pb.GeneratedMessage {
     $core.String? edgeId,
     $fixnum.Int64? expectedPreferenceRevision,
   }) {
-    final result = RemoteCloudPreferEdgeCommand._();
+    final result = create();
     if (edgeId != null) result.edgeId = edgeId;
     if (expectedPreferenceRevision != null)
       result.expectedPreferenceRevision = expectedPreferenceRevision;
@@ -1073,15 +987,15 @@ class RemoteCloudPreferEdgeCommand extends $pb.GeneratedMessage {
 
   factory RemoteCloudPreferEdgeCommand.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      RemoteCloudPreferEdgeCommand()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory RemoteCloudPreferEdgeCommand.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      RemoteCloudPreferEdgeCommand()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'RemoteCloudPreferEdgeCommand',
       package: const $pb.PackageName(_omitMessageNames ? '' : 'anytty.api.v1'),
-      createEmptyInstance: RemoteCloudPreferEdgeCommand.$_createMessage)
+      createEmptyInstance: create)
     ..aOS(2, _omitFieldNames ? '' : 'edgeId')
     ..a<$fixnum.Int64>(3, _omitFieldNames ? '' : 'expectedPreferenceRevision',
         $pb.PbFieldType.OU6,
@@ -1101,19 +1015,13 @@ class RemoteCloudPreferEdgeCommand extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated(
-      'Use RemoteCloudPreferEdgeCommand() / RemoteCloudPreferEdgeCommand.new instead')
   static RemoteCloudPreferEdgeCommand create() =>
       RemoteCloudPreferEdgeCommand._();
-  static $pb.GeneratedMessage $_createMessage() =>
-      RemoteCloudPreferEdgeCommand._();
   @$core.override
-  RemoteCloudPreferEdgeCommand createEmptyInstance() =>
-      RemoteCloudPreferEdgeCommand._();
+  RemoteCloudPreferEdgeCommand createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
   static RemoteCloudPreferEdgeCommand getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<RemoteCloudPreferEdgeCommand>(
-          RemoteCloudPreferEdgeCommand.$_createMessage);
+      $pb.GeneratedMessage.$_defaultFor<RemoteCloudPreferEdgeCommand>(create);
   static RemoteCloudPreferEdgeCommand? _defaultInstance;
 
   @$pb.TagNumber(2)
@@ -1136,22 +1044,21 @@ class RemoteCloudPreferEdgeCommand extends $pb.GeneratedMessage {
 }
 
 class RemoteCloudReselectEdgeCommand extends $pb.GeneratedMessage {
-  factory RemoteCloudReselectEdgeCommand() =>
-      RemoteCloudReselectEdgeCommand._();
+  factory RemoteCloudReselectEdgeCommand() => create();
 
   RemoteCloudReselectEdgeCommand._();
 
   factory RemoteCloudReselectEdgeCommand.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      RemoteCloudReselectEdgeCommand()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory RemoteCloudReselectEdgeCommand.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      RemoteCloudReselectEdgeCommand()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'RemoteCloudReselectEdgeCommand',
       package: const $pb.PackageName(_omitMessageNames ? '' : 'anytty.api.v1'),
-      createEmptyInstance: RemoteCloudReselectEdgeCommand.$_createMessage)
+      createEmptyInstance: create)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -1167,19 +1074,13 @@ class RemoteCloudReselectEdgeCommand extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated(
-      'Use RemoteCloudReselectEdgeCommand() / RemoteCloudReselectEdgeCommand.new instead')
   static RemoteCloudReselectEdgeCommand create() =>
       RemoteCloudReselectEdgeCommand._();
-  static $pb.GeneratedMessage $_createMessage() =>
-      RemoteCloudReselectEdgeCommand._();
   @$core.override
-  RemoteCloudReselectEdgeCommand createEmptyInstance() =>
-      RemoteCloudReselectEdgeCommand._();
+  RemoteCloudReselectEdgeCommand createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
   static RemoteCloudReselectEdgeCommand getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<RemoteCloudReselectEdgeCommand>(
-          RemoteCloudReselectEdgeCommand.$_createMessage);
+      $pb.GeneratedMessage.$_defaultFor<RemoteCloudReselectEdgeCommand>(create);
   static RemoteCloudReselectEdgeCommand? _defaultInstance;
 }
 
@@ -1198,7 +1099,7 @@ class RemoteStatusResult extends $pb.GeneratedMessage {
     $core.int? terminalCount,
     $fixnum.Int64? updatedAtUnixNano,
   }) {
-    final result = RemoteStatusResult._();
+    final result = create();
     if (state != null) result.state = state;
     if (detail != null) result.detail = detail;
     if (deviceId != null) result.deviceId = deviceId;
@@ -1218,15 +1119,15 @@ class RemoteStatusResult extends $pb.GeneratedMessage {
 
   factory RemoteStatusResult.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      RemoteStatusResult()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory RemoteStatusResult.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      RemoteStatusResult()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'RemoteStatusResult',
       package: const $pb.PackageName(_omitMessageNames ? '' : 'anytty.api.v1'),
-      createEmptyInstance: RemoteStatusResult.$_createMessage)
+      createEmptyInstance: create)
     ..aOS(1, _omitFieldNames ? '' : 'state')
     ..aOS(2, _omitFieldNames ? '' : 'detail')
     ..aOS(3, _omitFieldNames ? '' : 'deviceId')
@@ -1252,15 +1153,12 @@ class RemoteStatusResult extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated('Use RemoteStatusResult() / RemoteStatusResult.new instead')
   static RemoteStatusResult create() => RemoteStatusResult._();
-  static $pb.GeneratedMessage $_createMessage() => RemoteStatusResult._();
   @$core.override
-  RemoteStatusResult createEmptyInstance() => RemoteStatusResult._();
+  RemoteStatusResult createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
   static RemoteStatusResult getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<RemoteStatusResult>(
-          RemoteStatusResult.$_createMessage);
+      $pb.GeneratedMessage.$_defaultFor<RemoteStatusResult>(create);
   static RemoteStatusResult? _defaultInstance;
 
   @$pb.TagNumber(1)
@@ -1377,7 +1275,7 @@ class RemotePairStartResult extends $pb.GeneratedMessage {
     $core.String? answerProofSecret,
     $fixnum.Int64? expiresAtUnixNano,
   }) {
-    final result = RemotePairStartResult._();
+    final result = create();
     if (type != null) result.type = type;
     if (machineId != null) result.machineId = machineId;
     if (machineName != null) result.machineName = machineName;
@@ -1393,15 +1291,15 @@ class RemotePairStartResult extends $pb.GeneratedMessage {
 
   factory RemotePairStartResult.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      RemotePairStartResult()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory RemotePairStartResult.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      RemotePairStartResult()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'RemotePairStartResult',
       package: const $pb.PackageName(_omitMessageNames ? '' : 'anytty.api.v1'),
-      createEmptyInstance: RemotePairStartResult.$_createMessage)
+      createEmptyInstance: create)
     ..aOS(1, _omitFieldNames ? '' : 'type')
     ..aOS(2, _omitFieldNames ? '' : 'machineId')
     ..aOS(3, _omitFieldNames ? '' : 'machineName')
@@ -1424,16 +1322,12 @@ class RemotePairStartResult extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated(
-      'Use RemotePairStartResult() / RemotePairStartResult.new instead')
   static RemotePairStartResult create() => RemotePairStartResult._();
-  static $pb.GeneratedMessage $_createMessage() => RemotePairStartResult._();
   @$core.override
-  RemotePairStartResult createEmptyInstance() => RemotePairStartResult._();
+  RemotePairStartResult createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
   static RemotePairStartResult getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<RemotePairStartResult>(
-          RemotePairStartResult.$_createMessage);
+      $pb.GeneratedMessage.$_defaultFor<RemotePairStartResult>(create);
   static RemotePairStartResult? _defaultInstance;
 
   @$pb.TagNumber(1)
@@ -1521,7 +1415,7 @@ class RemoteLocalStatusResult extends $pb.GeneratedMessage {
     $fixnum.Int64? updatedAtUnixNano,
     $core.bool? passwordProtected,
   }) {
-    final result = RemoteLocalStatusResult._();
+    final result = create();
     if (enabled != null) result.enabled = enabled;
     if (httpUrl != null) result.httpUrl = httpUrl;
     if (localWebAddress != null) result.localWebAddress = localWebAddress;
@@ -1538,15 +1432,15 @@ class RemoteLocalStatusResult extends $pb.GeneratedMessage {
 
   factory RemoteLocalStatusResult.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      RemoteLocalStatusResult()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory RemoteLocalStatusResult.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      RemoteLocalStatusResult()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'RemoteLocalStatusResult',
       package: const $pb.PackageName(_omitMessageNames ? '' : 'anytty.api.v1'),
-      createEmptyInstance: RemoteLocalStatusResult.$_createMessage)
+      createEmptyInstance: create)
     ..aOB(1, _omitFieldNames ? '' : 'enabled')
     ..aOS(2, _omitFieldNames ? '' : 'httpUrl')
     ..aOS(3, _omitFieldNames ? '' : 'localWebAddress')
@@ -1570,16 +1464,12 @@ class RemoteLocalStatusResult extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated(
-      'Use RemoteLocalStatusResult() / RemoteLocalStatusResult.new instead')
   static RemoteLocalStatusResult create() => RemoteLocalStatusResult._();
-  static $pb.GeneratedMessage $_createMessage() => RemoteLocalStatusResult._();
   @$core.override
-  RemoteLocalStatusResult createEmptyInstance() => RemoteLocalStatusResult._();
+  RemoteLocalStatusResult createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
   static RemoteLocalStatusResult getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<RemoteLocalStatusResult>(
-          RemoteLocalStatusResult.$_createMessage);
+      $pb.GeneratedMessage.$_defaultFor<RemoteLocalStatusResult>(create);
   static RemoteLocalStatusResult? _defaultInstance;
 
   @$pb.TagNumber(1)
@@ -1687,7 +1577,7 @@ class RemoteCloudStatusResult extends $pb.GeneratedMessage {
     $core.String? recordPath,
     $core.String? disabledPath,
   }) {
-    final result = RemoteCloudStatusResult._();
+    final result = create();
     if (enrolled != null) result.enrolled = enrolled;
     if (enabled != null) result.enabled = enabled;
     if (running != null) result.running = running;
@@ -1716,15 +1606,15 @@ class RemoteCloudStatusResult extends $pb.GeneratedMessage {
 
   factory RemoteCloudStatusResult.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      RemoteCloudStatusResult()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory RemoteCloudStatusResult.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      RemoteCloudStatusResult()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'RemoteCloudStatusResult',
       package: const $pb.PackageName(_omitMessageNames ? '' : 'anytty.api.v1'),
-      createEmptyInstance: RemoteCloudStatusResult.$_createMessage)
+      createEmptyInstance: create)
     ..aOB(1, _omitFieldNames ? '' : 'enrolled')
     ..aOB(2, _omitFieldNames ? '' : 'enabled')
     ..aOB(3, _omitFieldNames ? '' : 'running')
@@ -1761,16 +1651,12 @@ class RemoteCloudStatusResult extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated(
-      'Use RemoteCloudStatusResult() / RemoteCloudStatusResult.new instead')
   static RemoteCloudStatusResult create() => RemoteCloudStatusResult._();
-  static $pb.GeneratedMessage $_createMessage() => RemoteCloudStatusResult._();
   @$core.override
-  RemoteCloudStatusResult createEmptyInstance() => RemoteCloudStatusResult._();
+  RemoteCloudStatusResult createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
   static RemoteCloudStatusResult getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<RemoteCloudStatusResult>(
-          RemoteCloudStatusResult.$_createMessage);
+      $pb.GeneratedMessage.$_defaultFor<RemoteCloudStatusResult>(create);
   static RemoteCloudStatusResult? _defaultInstance;
 
   @$pb.TagNumber(1)
@@ -1958,7 +1844,7 @@ class RemoteCloudEdgesResult extends $pb.GeneratedMessage {
   factory RemoteCloudEdgesResult({
     $1.DaemonEdgeSelection? selection,
   }) {
-    final result = RemoteCloudEdgesResult._();
+    final result = create();
     if (selection != null) result.selection = selection;
     return result;
   }
@@ -1967,17 +1853,17 @@ class RemoteCloudEdgesResult extends $pb.GeneratedMessage {
 
   factory RemoteCloudEdgesResult.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      RemoteCloudEdgesResult()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory RemoteCloudEdgesResult.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      RemoteCloudEdgesResult()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'RemoteCloudEdgesResult',
       package: const $pb.PackageName(_omitMessageNames ? '' : 'anytty.api.v1'),
-      createEmptyInstance: RemoteCloudEdgesResult.$_createMessage)
+      createEmptyInstance: create)
     ..aOM<$1.DaemonEdgeSelection>(1, _omitFieldNames ? '' : 'selection',
-        subBuilder: $1.DaemonEdgeSelection.$_createMessage)
+        subBuilder: $1.DaemonEdgeSelection.create)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -1992,16 +1878,12 @@ class RemoteCloudEdgesResult extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated(
-      'Use RemoteCloudEdgesResult() / RemoteCloudEdgesResult.new instead')
   static RemoteCloudEdgesResult create() => RemoteCloudEdgesResult._();
-  static $pb.GeneratedMessage $_createMessage() => RemoteCloudEdgesResult._();
   @$core.override
-  RemoteCloudEdgesResult createEmptyInstance() => RemoteCloudEdgesResult._();
+  RemoteCloudEdgesResult createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
   static RemoteCloudEdgesResult getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<RemoteCloudEdgesResult>(
-          RemoteCloudEdgesResult.$_createMessage);
+      $pb.GeneratedMessage.$_defaultFor<RemoteCloudEdgesResult>(create);
   static RemoteCloudEdgesResult? _defaultInstance;
 
   @$pb.TagNumber(1)

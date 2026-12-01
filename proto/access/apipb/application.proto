@@ -38,6 +38,12 @@ message BrowserProxyOpenCommand {
 message DesktopSessionOpenCommand {
   // Client-requested initial mode. The endpoint may force view-only.
   bool view_only = 1;
+  // Optional per-session capture request. Zero means use the endpoint default.
+  // The endpoint clamps and preserves the screen aspect for screen sources.
+  uint32 width = 2;
+  uint32 height = 3;
+  uint32 fps = 4;
+  uint32 bitrate_kbps = 5;
 }
 
 message DesktopSessionOpenResult {

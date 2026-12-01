@@ -743,6 +743,7 @@ const TerminalAttachCommand$json = {
       '6': '.anytty.api.v1.OperationStamp',
       '10': 'operation'
     },
+    {'1': 'screen_stream', '3': 8, '4': 1, '5': 8, '10': 'screenStream'},
   ],
   '9': [
     {'1': 1, '2': 2},
@@ -756,7 +757,8 @@ final $typed_data.Uint8List terminalAttachCommandDescriptor = $convert.base64Dec
     'dHRhY2htZW50TW9kZVIEbW9kZRJACg1yZXNpemVfcG9saWN5GAQgASgOMhsuYW55dHR5LmFwaS'
     '52MS5SZXNpemVQb2xpY3lSDHJlc2l6ZVBvbGljeRIdCgpzdXJmYWNlX2lkGAUgASgJUglzdXJm'
     'YWNlSWQSFwoHdmlld19pZBgGIAEoCVIGdmlld0lkEjsKCW9wZXJhdGlvbhgHIAEoCzIdLmFueX'
-    'R0eS5hcGkudjEuT3BlcmF0aW9uU3RhbXBSCW9wZXJhdGlvbkoECAEQAg==');
+    'R0eS5hcGkudjEuT3BlcmF0aW9uU3RhbXBSCW9wZXJhdGlvbhIjCg1zY3JlZW5fc3RyZWFtGAgg'
+    'ASgIUgxzY3JlZW5TdHJlYW1KBAgBEAI=');
 
 @$core.Deprecated('Use terminalDetachCommandDescriptor instead')
 const TerminalDetachCommand$json = {

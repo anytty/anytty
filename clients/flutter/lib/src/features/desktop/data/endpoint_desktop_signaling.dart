@@ -29,10 +29,20 @@ final class EndpointDesktopSignaling implements DesktopSignaling {
   final DesktopCommandExecutor executor;
 
   @override
-  Future<DesktopSignalingOffer> open({bool viewOnly = false}) async {
+  Future<DesktopSignalingOffer> open({
+    bool viewOnly = false,
+    DesktopStreamSettings? settings,
+  }) async {
+    final requested = settings ?? const DesktopStreamSettings();
     final result = await executor(
       CommandEnvelope(
-        desktopSessionOpen: DesktopSessionOpenCommand(viewOnly: viewOnly),
+        desktopSessionOpen: DesktopSessionOpenCommand(
+          viewOnly: viewOnly,
+          width: requested.width,
+          height: requested.height,
+          fps: requested.fps,
+          bitrateKbps: requested.bitrateKbps,
+        ),
       ),
     );
     if (result.whichResult() != ResultEnvelope_Result.desktopSessionOpen) {

@@ -83,7 +83,13 @@ func (session *session) openDesktop(
 	command *apipb.CommandEnvelope,
 	open *apipb.DesktopSessionOpenCommand,
 ) (*apipb.ResultEnvelope, error) {
-	resource, offer, err := service.Open(ctx, desktop.EndpointOpenRequest{ViewOnly: open.GetViewOnly()})
+	resource, offer, err := service.Open(ctx, desktop.EndpointOpenRequest{
+		ViewOnly:    open.GetViewOnly(),
+		Width:       int(open.GetWidth()),
+		Height:      int(open.GetHeight()),
+		FPS:         int(open.GetFps()),
+		BitrateKbps: int(open.GetBitrateKbps()),
+	})
 	if err != nil {
 		return nil, desktopRouteError(err)
 	}

@@ -32,7 +32,7 @@ class EventSubscribeCommand extends $pb.GeneratedMessage {
     $core.String? storageOwnerId,
     $core.String? storageKeyPrefix,
   }) {
-    final result = EventSubscribeCommand._();
+    final result = create();
     if (types != null) result.types.addAll(types);
     if (terminal != null) result.terminal = terminal;
     if (storageAppId != null) result.storageAppId = storageAppId;
@@ -46,15 +46,15 @@ class EventSubscribeCommand extends $pb.GeneratedMessage {
 
   factory EventSubscribeCommand.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      EventSubscribeCommand()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory EventSubscribeCommand.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      EventSubscribeCommand()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'EventSubscribeCommand',
       package: const $pb.PackageName(_omitMessageNames ? '' : 'anytty.api.v1'),
-      createEmptyInstance: EventSubscribeCommand.$_createMessage)
+      createEmptyInstance: create)
     ..pc<ApplicationEventType>(
         2, _omitFieldNames ? '' : 'types', $pb.PbFieldType.KE,
         valueOf: ApplicationEventType.valueOf,
@@ -62,7 +62,7 @@ class EventSubscribeCommand extends $pb.GeneratedMessage {
         defaultEnumValue:
             ApplicationEventType.APPLICATION_EVENT_TYPE_UNSPECIFIED)
     ..aOM<$0.TerminalRef>(3, _omitFieldNames ? '' : 'terminal',
-        subBuilder: $0.TerminalRef.$_createMessage)
+        subBuilder: $0.TerminalRef.create)
     ..aOS(4, _omitFieldNames ? '' : 'storageAppId')
     ..aE<$2.StorageScope>(5, _omitFieldNames ? '' : 'storageScope',
         enumValues: $2.StorageScope.values)
@@ -82,16 +82,12 @@ class EventSubscribeCommand extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated(
-      'Use EventSubscribeCommand() / EventSubscribeCommand.new instead')
   static EventSubscribeCommand create() => EventSubscribeCommand._();
-  static $pb.GeneratedMessage $_createMessage() => EventSubscribeCommand._();
   @$core.override
-  EventSubscribeCommand createEmptyInstance() => EventSubscribeCommand._();
+  EventSubscribeCommand createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
   static EventSubscribeCommand getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<EventSubscribeCommand>(
-          EventSubscribeCommand.$_createMessage);
+      $pb.GeneratedMessage.$_defaultFor<EventSubscribeCommand>(create);
   static EventSubscribeCommand? _defaultInstance;
 
   @$pb.TagNumber(2)
@@ -149,7 +145,7 @@ class EventSubscriptionResult extends $pb.GeneratedMessage {
   factory EventSubscriptionResult({
     $1.ResourceHandle? subscription,
   }) {
-    final result = EventSubscriptionResult._();
+    final result = create();
     if (subscription != null) result.subscription = subscription;
     return result;
   }
@@ -158,17 +154,17 @@ class EventSubscriptionResult extends $pb.GeneratedMessage {
 
   factory EventSubscriptionResult.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      EventSubscriptionResult()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory EventSubscriptionResult.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      EventSubscriptionResult()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'EventSubscriptionResult',
       package: const $pb.PackageName(_omitMessageNames ? '' : 'anytty.api.v1'),
-      createEmptyInstance: EventSubscriptionResult.$_createMessage)
+      createEmptyInstance: create)
     ..aOM<$1.ResourceHandle>(1, _omitFieldNames ? '' : 'subscription',
-        subBuilder: $1.ResourceHandle.$_createMessage)
+        subBuilder: $1.ResourceHandle.create)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -183,16 +179,12 @@ class EventSubscriptionResult extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated(
-      'Use EventSubscriptionResult() / EventSubscriptionResult.new instead')
   static EventSubscriptionResult create() => EventSubscriptionResult._();
-  static $pb.GeneratedMessage $_createMessage() => EventSubscriptionResult._();
   @$core.override
-  EventSubscriptionResult createEmptyInstance() => EventSubscriptionResult._();
+  EventSubscriptionResult createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
   static EventSubscriptionResult getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<EventSubscriptionResult>(
-          EventSubscriptionResult.$_createMessage);
+      $pb.GeneratedMessage.$_defaultFor<EventSubscriptionResult>(create);
   static EventSubscriptionResult? _defaultInstance;
 
   @$pb.TagNumber(1)

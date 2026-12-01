@@ -33,7 +33,7 @@ class VerificationKey extends $pb.GeneratedMessage {
     $core.String? algorithm,
     $core.List<$core.int>? publicKey,
   }) {
-    final result = VerificationKey._();
+    final result = create();
     if (keyId != null) result.keyId = keyId;
     if (algorithm != null) result.algorithm = algorithm;
     if (publicKey != null) result.publicKey = publicKey;
@@ -44,16 +44,16 @@ class VerificationKey extends $pb.GeneratedMessage {
 
   factory VerificationKey.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      VerificationKey()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory VerificationKey.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      VerificationKey()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'VerificationKey',
       package:
           const $pb.PackageName(_omitMessageNames ? '' : 'anytty.cloud.v1'),
-      createEmptyInstance: VerificationKey.$_createMessage)
+      createEmptyInstance: create)
     ..aOS(1, _omitFieldNames ? '' : 'keyId')
     ..aOS(2, _omitFieldNames ? '' : 'algorithm')
     ..a<$core.List<$core.int>>(
@@ -71,15 +71,12 @@ class VerificationKey extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated('Use VerificationKey() / VerificationKey.new instead')
   static VerificationKey create() => VerificationKey._();
-  static $pb.GeneratedMessage $_createMessage() => VerificationKey._();
   @$core.override
-  VerificationKey createEmptyInstance() => VerificationKey._();
+  VerificationKey createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
-  static VerificationKey getDefault() =>
-      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<VerificationKey>(
-          VerificationKey.$_createMessage);
+  static VerificationKey getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<VerificationKey>(create);
   static VerificationKey? _defaultInstance;
 
   @$pb.TagNumber(1)
@@ -119,7 +116,7 @@ class KeyBundle extends $pb.GeneratedMessage {
     $0.Timestamp? expiresAt,
     $core.Iterable<VerificationKey>? keys,
   }) {
-    final result = KeyBundle._();
+    final result = create();
     if (revision != null) result.revision = revision;
     if (issuedAt != null) result.issuedAt = issuedAt;
     if (expiresAt != null) result.expiresAt = expiresAt;
@@ -131,25 +128,25 @@ class KeyBundle extends $pb.GeneratedMessage {
 
   factory KeyBundle.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      KeyBundle()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory KeyBundle.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      KeyBundle()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'KeyBundle',
       package:
           const $pb.PackageName(_omitMessageNames ? '' : 'anytty.cloud.v1'),
-      createEmptyInstance: KeyBundle.$_createMessage)
+      createEmptyInstance: create)
     ..a<$fixnum.Int64>(
         1, _omitFieldNames ? '' : 'revision', $pb.PbFieldType.OU6,
         defaultOrMaker: $fixnum.Int64.ZERO)
     ..aOM<$0.Timestamp>(2, _omitFieldNames ? '' : 'issuedAt',
-        subBuilder: $0.Timestamp.$_createMessage)
+        subBuilder: $0.Timestamp.create)
     ..aOM<$0.Timestamp>(3, _omitFieldNames ? '' : 'expiresAt',
-        subBuilder: $0.Timestamp.$_createMessage)
+        subBuilder: $0.Timestamp.create)
     ..pPM<VerificationKey>(4, _omitFieldNames ? '' : 'keys',
-        subBuilder: VerificationKey.$_createMessage)
+        subBuilder: VerificationKey.create)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -162,14 +159,12 @@ class KeyBundle extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated('Use KeyBundle() / KeyBundle.new instead')
   static KeyBundle create() => KeyBundle._();
-  static $pb.GeneratedMessage $_createMessage() => KeyBundle._();
   @$core.override
-  KeyBundle createEmptyInstance() => KeyBundle._();
+  KeyBundle createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
-  static KeyBundle getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<KeyBundle>(KeyBundle.$_createMessage);
+  static KeyBundle getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<KeyBundle>(create);
   static KeyBundle? _defaultInstance;
 
   @$pb.TagNumber(1)
@@ -213,7 +208,7 @@ class HeartbeatPolicy extends $pb.GeneratedMessage {
     $1.Duration? interval,
     $1.Duration? timeout,
   }) {
-    final result = HeartbeatPolicy._();
+    final result = create();
     if (interval != null) result.interval = interval;
     if (timeout != null) result.timeout = timeout;
     return result;
@@ -223,20 +218,20 @@ class HeartbeatPolicy extends $pb.GeneratedMessage {
 
   factory HeartbeatPolicy.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      HeartbeatPolicy()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory HeartbeatPolicy.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      HeartbeatPolicy()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'HeartbeatPolicy',
       package:
           const $pb.PackageName(_omitMessageNames ? '' : 'anytty.cloud.v1'),
-      createEmptyInstance: HeartbeatPolicy.$_createMessage)
+      createEmptyInstance: create)
     ..aOM<$1.Duration>(1, _omitFieldNames ? '' : 'interval',
-        subBuilder: $1.Duration.$_createMessage)
+        subBuilder: $1.Duration.create)
     ..aOM<$1.Duration>(2, _omitFieldNames ? '' : 'timeout',
-        subBuilder: $1.Duration.$_createMessage)
+        subBuilder: $1.Duration.create)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -250,15 +245,12 @@ class HeartbeatPolicy extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated('Use HeartbeatPolicy() / HeartbeatPolicy.new instead')
   static HeartbeatPolicy create() => HeartbeatPolicy._();
-  static $pb.GeneratedMessage $_createMessage() => HeartbeatPolicy._();
   @$core.override
-  HeartbeatPolicy createEmptyInstance() => HeartbeatPolicy._();
+  HeartbeatPolicy createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
-  static HeartbeatPolicy getDefault() =>
-      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<HeartbeatPolicy>(
-          HeartbeatPolicy.$_createMessage);
+  static HeartbeatPolicy getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<HeartbeatPolicy>(create);
   static HeartbeatPolicy? _defaultInstance;
 
   @$pb.TagNumber(1)
@@ -291,7 +283,7 @@ class SignedEnvelope extends $pb.GeneratedMessage {
     $core.List<$core.int>? payload,
     $core.List<$core.int>? signature,
   }) {
-    final result = SignedEnvelope._();
+    final result = create();
     if (keyId != null) result.keyId = keyId;
     if (payload != null) result.payload = payload;
     if (signature != null) result.signature = signature;
@@ -302,16 +294,16 @@ class SignedEnvelope extends $pb.GeneratedMessage {
 
   factory SignedEnvelope.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      SignedEnvelope()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory SignedEnvelope.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      SignedEnvelope()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'SignedEnvelope',
       package:
           const $pb.PackageName(_omitMessageNames ? '' : 'anytty.cloud.v1'),
-      createEmptyInstance: SignedEnvelope.$_createMessage)
+      createEmptyInstance: create)
     ..aOS(1, _omitFieldNames ? '' : 'keyId')
     ..a<$core.List<$core.int>>(
         2, _omitFieldNames ? '' : 'payload', $pb.PbFieldType.OY)
@@ -330,15 +322,12 @@ class SignedEnvelope extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated('Use SignedEnvelope() / SignedEnvelope.new instead')
   static SignedEnvelope create() => SignedEnvelope._();
-  static $pb.GeneratedMessage $_createMessage() => SignedEnvelope._();
   @$core.override
-  SignedEnvelope createEmptyInstance() => SignedEnvelope._();
+  SignedEnvelope createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
-  static SignedEnvelope getDefault() =>
-      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<SignedEnvelope>(
-          SignedEnvelope.$_createMessage);
+  static SignedEnvelope getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<SignedEnvelope>(create);
   static SignedEnvelope? _defaultInstance;
 
   @$pb.TagNumber(1)
@@ -379,7 +368,7 @@ class CloudEntitlementFailure extends $pb.GeneratedMessage {
     $fixnum.Int64? remainingBytes,
     $0.Timestamp? periodEnd,
   }) {
-    final result = CloudEntitlementFailure._();
+    final result = create();
     if (code != null) result.code = code;
     if (message != null) result.message = message;
     if (limit != null) result.limit = limit;
@@ -393,16 +382,16 @@ class CloudEntitlementFailure extends $pb.GeneratedMessage {
 
   factory CloudEntitlementFailure.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      CloudEntitlementFailure()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory CloudEntitlementFailure.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      CloudEntitlementFailure()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'CloudEntitlementFailure',
       package:
           const $pb.PackageName(_omitMessageNames ? '' : 'anytty.cloud.v1'),
-      createEmptyInstance: CloudEntitlementFailure.$_createMessage)
+      createEmptyInstance: create)
     ..aE<CloudEntitlementErrorCode>(1, _omitFieldNames ? '' : 'code',
         enumValues: CloudEntitlementErrorCode.values)
     ..aOS(2, _omitFieldNames ? '' : 'message')
@@ -414,7 +403,7 @@ class CloudEntitlementFailure extends $pb.GeneratedMessage {
         5, _omitFieldNames ? '' : 'remainingBytes', $pb.PbFieldType.OU6,
         defaultOrMaker: $fixnum.Int64.ZERO)
     ..aOM<$0.Timestamp>(6, _omitFieldNames ? '' : 'periodEnd',
-        subBuilder: $0.Timestamp.$_createMessage)
+        subBuilder: $0.Timestamp.create)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -429,16 +418,12 @@ class CloudEntitlementFailure extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated(
-      'Use CloudEntitlementFailure() / CloudEntitlementFailure.new instead')
   static CloudEntitlementFailure create() => CloudEntitlementFailure._();
-  static $pb.GeneratedMessage $_createMessage() => CloudEntitlementFailure._();
   @$core.override
-  CloudEntitlementFailure createEmptyInstance() => CloudEntitlementFailure._();
+  CloudEntitlementFailure createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
   static CloudEntitlementFailure getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<CloudEntitlementFailure>(
-          CloudEntitlementFailure.$_createMessage);
+      $pb.GeneratedMessage.$_defaultFor<CloudEntitlementFailure>(create);
   static CloudEntitlementFailure? _defaultInstance;
 
   @$pb.TagNumber(1)
@@ -510,7 +495,7 @@ class EdgeChallenge extends $pb.GeneratedMessage {
     $0.Timestamp? expiresAt,
     EdgeChallengeTarget? target,
   }) {
-    final result = EdgeChallenge._();
+    final result = create();
     if (nonce != null) result.nonce = nonce;
     if (edgeId != null) result.edgeId = edgeId;
     if (edgeBootId != null) result.edgeBootId = edgeBootId;
@@ -525,25 +510,25 @@ class EdgeChallenge extends $pb.GeneratedMessage {
 
   factory EdgeChallenge.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      EdgeChallenge()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory EdgeChallenge.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      EdgeChallenge()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'EdgeChallenge',
       package:
           const $pb.PackageName(_omitMessageNames ? '' : 'anytty.cloud.v1'),
-      createEmptyInstance: EdgeChallenge.$_createMessage)
+      createEmptyInstance: create)
     ..a<$core.List<$core.int>>(
         1, _omitFieldNames ? '' : 'nonce', $pb.PbFieldType.OY)
     ..aOS(2, _omitFieldNames ? '' : 'edgeId')
     ..aOS(3, _omitFieldNames ? '' : 'edgeBootId')
     ..aOS(4, _omitFieldNames ? '' : 'streamId')
     ..aOM<$0.Timestamp>(5, _omitFieldNames ? '' : 'issuedAt',
-        subBuilder: $0.Timestamp.$_createMessage)
+        subBuilder: $0.Timestamp.create)
     ..aOM<$0.Timestamp>(6, _omitFieldNames ? '' : 'expiresAt',
-        subBuilder: $0.Timestamp.$_createMessage)
+        subBuilder: $0.Timestamp.create)
     ..aE<EdgeChallengeTarget>(7, _omitFieldNames ? '' : 'target',
         enumValues: EdgeChallengeTarget.values)
     ..hasRequiredFields = false;
@@ -559,15 +544,12 @@ class EdgeChallenge extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated('Use EdgeChallenge() / EdgeChallenge.new instead')
   static EdgeChallenge create() => EdgeChallenge._();
-  static $pb.GeneratedMessage $_createMessage() => EdgeChallenge._();
   @$core.override
-  EdgeChallenge createEmptyInstance() => EdgeChallenge._();
+  EdgeChallenge createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
-  static EdgeChallenge getDefault() =>
-      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<EdgeChallenge>(
-          EdgeChallenge.$_createMessage);
+  static EdgeChallenge getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<EdgeChallenge>(create);
   static EdgeChallenge? _defaultInstance;
 
   @$pb.TagNumber(1)

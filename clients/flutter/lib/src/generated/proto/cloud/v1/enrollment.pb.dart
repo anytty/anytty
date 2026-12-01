@@ -42,7 +42,7 @@ class DaemonRecord extends $pb.GeneratedMessage {
     $fixnum.Int64? edgePreferenceRevision,
     $0.Timestamp? edgePreferenceUpdatedAt,
   }) {
-    final result = DaemonRecord._();
+    final result = create();
     if (daemonId != null) result.daemonId = daemonId;
     if (accountId != null) result.accountId = accountId;
     if (accountName != null) result.accountName = accountName;
@@ -65,16 +65,16 @@ class DaemonRecord extends $pb.GeneratedMessage {
 
   factory DaemonRecord.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      DaemonRecord()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory DaemonRecord.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      DaemonRecord()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'DaemonRecord',
       package:
           const $pb.PackageName(_omitMessageNames ? '' : 'anytty.cloud.v1'),
-      createEmptyInstance: DaemonRecord.$_createMessage)
+      createEmptyInstance: create)
     ..aOS(1, _omitFieldNames ? '' : 'daemonId')
     ..aOS(2, _omitFieldNames ? '' : 'accountId')
     ..aOS(3, _omitFieldNames ? '' : 'accountName')
@@ -87,15 +87,15 @@ class DaemonRecord extends $pb.GeneratedMessage {
         8, _omitFieldNames ? '' : 'stateRevision', $pb.PbFieldType.OU6,
         defaultOrMaker: $fixnum.Int64.ZERO)
     ..aOM<$0.Timestamp>(9, _omitFieldNames ? '' : 'createdAt',
-        subBuilder: $0.Timestamp.$_createMessage)
+        subBuilder: $0.Timestamp.create)
     ..aOM<$0.Timestamp>(10, _omitFieldNames ? '' : 'updatedAt',
-        subBuilder: $0.Timestamp.$_createMessage)
+        subBuilder: $0.Timestamp.create)
     ..aOS(11, _omitFieldNames ? '' : 'preferredEdgeId')
     ..a<$fixnum.Int64>(12, _omitFieldNames ? '' : 'edgePreferenceRevision',
         $pb.PbFieldType.OU6,
         defaultOrMaker: $fixnum.Int64.ZERO)
     ..aOM<$0.Timestamp>(13, _omitFieldNames ? '' : 'edgePreferenceUpdatedAt',
-        subBuilder: $0.Timestamp.$_createMessage)
+        subBuilder: $0.Timestamp.create)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -109,15 +109,12 @@ class DaemonRecord extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated('Use DaemonRecord() / DaemonRecord.new instead')
   static DaemonRecord create() => DaemonRecord._();
-  static $pb.GeneratedMessage $_createMessage() => DaemonRecord._();
   @$core.override
-  DaemonRecord createEmptyInstance() => DaemonRecord._();
+  DaemonRecord createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
-  static DaemonRecord getDefault() =>
-      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<DaemonRecord>(
-          DaemonRecord.$_createMessage);
+  static DaemonRecord getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<DaemonRecord>(create);
   static DaemonRecord? _defaultInstance;
 
   @$pb.TagNumber(1)
@@ -251,7 +248,7 @@ class DaemonStateRecord extends $pb.GeneratedMessage {
     DaemonState? state,
     $fixnum.Int64? stateRevision,
   }) {
-    final result = DaemonStateRecord._();
+    final result = create();
     if (daemonId != null) result.daemonId = daemonId;
     if (state != null) result.state = state;
     if (stateRevision != null) result.stateRevision = stateRevision;
@@ -262,16 +259,16 @@ class DaemonStateRecord extends $pb.GeneratedMessage {
 
   factory DaemonStateRecord.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      DaemonStateRecord()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory DaemonStateRecord.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      DaemonStateRecord()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'DaemonStateRecord',
       package:
           const $pb.PackageName(_omitMessageNames ? '' : 'anytty.cloud.v1'),
-      createEmptyInstance: DaemonStateRecord.$_createMessage)
+      createEmptyInstance: create)
     ..aOS(1, _omitFieldNames ? '' : 'daemonId')
     ..aE<DaemonState>(2, _omitFieldNames ? '' : 'state',
         enumValues: DaemonState.values)
@@ -291,15 +288,12 @@ class DaemonStateRecord extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated('Use DaemonStateRecord() / DaemonStateRecord.new instead')
   static DaemonStateRecord create() => DaemonStateRecord._();
-  static $pb.GeneratedMessage $_createMessage() => DaemonStateRecord._();
   @$core.override
-  DaemonStateRecord createEmptyInstance() => DaemonStateRecord._();
+  DaemonStateRecord createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
-  static DaemonStateRecord getDefault() =>
-      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<DaemonStateRecord>(
-          DaemonStateRecord.$_createMessage);
+  static DaemonStateRecord getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<DaemonStateRecord>(create);
   static DaemonStateRecord? _defaultInstance;
 
   @$pb.TagNumber(1)
@@ -342,7 +336,7 @@ class DaemonRuntimeProjection extends $pb.GeneratedMessage {
     $fixnum.Int64? generation,
     $core.String? edgePublicEndpoint,
   }) {
-    final result = DaemonRuntimeProjection._();
+    final result = create();
     if (online != null) result.online = online;
     if (edgeId != null) result.edgeId = edgeId;
     if (edgeName != null) result.edgeName = edgeName;
@@ -359,16 +353,16 @@ class DaemonRuntimeProjection extends $pb.GeneratedMessage {
 
   factory DaemonRuntimeProjection.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      DaemonRuntimeProjection()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory DaemonRuntimeProjection.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      DaemonRuntimeProjection()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'DaemonRuntimeProjection',
       package:
           const $pb.PackageName(_omitMessageNames ? '' : 'anytty.cloud.v1'),
-      createEmptyInstance: DaemonRuntimeProjection.$_createMessage)
+      createEmptyInstance: create)
     ..aOB(1, _omitFieldNames ? '' : 'online')
     ..aOS(2, _omitFieldNames ? '' : 'edgeId')
     ..aOS(3, _omitFieldNames ? '' : 'edgeName')
@@ -393,16 +387,12 @@ class DaemonRuntimeProjection extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated(
-      'Use DaemonRuntimeProjection() / DaemonRuntimeProjection.new instead')
   static DaemonRuntimeProjection create() => DaemonRuntimeProjection._();
-  static $pb.GeneratedMessage $_createMessage() => DaemonRuntimeProjection._();
   @$core.override
-  DaemonRuntimeProjection createEmptyInstance() => DaemonRuntimeProjection._();
+  DaemonRuntimeProjection createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
   static DaemonRuntimeProjection getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<DaemonRuntimeProjection>(
-          DaemonRuntimeProjection.$_createMessage);
+      $pb.GeneratedMessage.$_defaultFor<DaemonRuntimeProjection>(create);
   static DaemonRuntimeProjection? _defaultInstance;
 
   @$pb.TagNumber(1)
@@ -483,7 +473,7 @@ class ManagedDaemon extends $pb.GeneratedMessage {
     DaemonRecord? daemon,
     DaemonRuntimeProjection? runtime,
   }) {
-    final result = ManagedDaemon._();
+    final result = create();
     if (daemon != null) result.daemon = daemon;
     if (runtime != null) result.runtime = runtime;
     return result;
@@ -493,20 +483,20 @@ class ManagedDaemon extends $pb.GeneratedMessage {
 
   factory ManagedDaemon.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      ManagedDaemon()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory ManagedDaemon.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      ManagedDaemon()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'ManagedDaemon',
       package:
           const $pb.PackageName(_omitMessageNames ? '' : 'anytty.cloud.v1'),
-      createEmptyInstance: ManagedDaemon.$_createMessage)
+      createEmptyInstance: create)
     ..aOM<DaemonRecord>(1, _omitFieldNames ? '' : 'daemon',
-        subBuilder: DaemonRecord.$_createMessage)
+        subBuilder: DaemonRecord.create)
     ..aOM<DaemonRuntimeProjection>(2, _omitFieldNames ? '' : 'runtime',
-        subBuilder: DaemonRuntimeProjection.$_createMessage)
+        subBuilder: DaemonRuntimeProjection.create)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -520,15 +510,12 @@ class ManagedDaemon extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated('Use ManagedDaemon() / ManagedDaemon.new instead')
   static ManagedDaemon create() => ManagedDaemon._();
-  static $pb.GeneratedMessage $_createMessage() => ManagedDaemon._();
   @$core.override
-  ManagedDaemon createEmptyInstance() => ManagedDaemon._();
+  ManagedDaemon createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
-  static ManagedDaemon getDefault() =>
-      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<ManagedDaemon>(
-          ManagedDaemon.$_createMessage);
+  static ManagedDaemon getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<ManagedDaemon>(create);
   static ManagedDaemon? _defaultInstance;
 
   @$pb.TagNumber(1)
@@ -565,7 +552,7 @@ class DaemonEdgeMeasurement extends $pb.GeneratedMessage {
     $core.int? sampleCount,
     $0.Timestamp? measuredAt,
   }) {
-    final result = DaemonEdgeMeasurement._();
+    final result = create();
     if (edgeId != null) result.edgeId = edgeId;
     if (reachable != null) result.reachable = reachable;
     if (connectLatencyMs != null) result.connectLatencyMs = connectLatencyMs;
@@ -580,16 +567,16 @@ class DaemonEdgeMeasurement extends $pb.GeneratedMessage {
 
   factory DaemonEdgeMeasurement.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      DaemonEdgeMeasurement()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory DaemonEdgeMeasurement.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      DaemonEdgeMeasurement()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'DaemonEdgeMeasurement',
       package:
           const $pb.PackageName(_omitMessageNames ? '' : 'anytty.cloud.v1'),
-      createEmptyInstance: DaemonEdgeMeasurement.$_createMessage)
+      createEmptyInstance: create)
     ..aOS(1, _omitFieldNames ? '' : 'edgeId')
     ..aOB(2, _omitFieldNames ? '' : 'reachable')
     ..aI(3, _omitFieldNames ? '' : 'connectLatencyMs',
@@ -598,7 +585,7 @@ class DaemonEdgeMeasurement extends $pb.GeneratedMessage {
     ..aI(5, _omitFieldNames ? '' : 'sampleCount',
         fieldType: $pb.PbFieldType.OU3)
     ..aOM<$0.Timestamp>(6, _omitFieldNames ? '' : 'measuredAt',
-        subBuilder: $0.Timestamp.$_createMessage)
+        subBuilder: $0.Timestamp.create)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -613,16 +600,12 @@ class DaemonEdgeMeasurement extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated(
-      'Use DaemonEdgeMeasurement() / DaemonEdgeMeasurement.new instead')
   static DaemonEdgeMeasurement create() => DaemonEdgeMeasurement._();
-  static $pb.GeneratedMessage $_createMessage() => DaemonEdgeMeasurement._();
   @$core.override
-  DaemonEdgeMeasurement createEmptyInstance() => DaemonEdgeMeasurement._();
+  DaemonEdgeMeasurement createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
   static DaemonEdgeMeasurement getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<DaemonEdgeMeasurement>(
-          DaemonEdgeMeasurement.$_createMessage);
+      $pb.GeneratedMessage.$_defaultFor<DaemonEdgeMeasurement>(create);
   static DaemonEdgeMeasurement? _defaultInstance;
 
   @$pb.TagNumber(1)
@@ -694,7 +677,7 @@ class DaemonEdgeCandidate extends $pb.GeneratedMessage {
     $core.double? score,
     $core.String? status,
   }) {
-    final result = DaemonEdgeCandidate._();
+    final result = create();
     if (locator != null) result.locator = locator;
     if (online != null) result.online = online;
     if (eligible != null) result.eligible = eligible;
@@ -710,24 +693,24 @@ class DaemonEdgeCandidate extends $pb.GeneratedMessage {
 
   factory DaemonEdgeCandidate.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      DaemonEdgeCandidate()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory DaemonEdgeCandidate.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      DaemonEdgeCandidate()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'DaemonEdgeCandidate',
       package:
           const $pb.PackageName(_omitMessageNames ? '' : 'anytty.cloud.v1'),
-      createEmptyInstance: DaemonEdgeCandidate.$_createMessage)
+      createEmptyInstance: create)
     ..aOM<EdgeLocator>(1, _omitFieldNames ? '' : 'locator',
-        subBuilder: EdgeLocator.$_createMessage)
+        subBuilder: EdgeLocator.create)
     ..aOB(2, _omitFieldNames ? '' : 'online')
     ..aOB(3, _omitFieldNames ? '' : 'eligible')
     ..aOB(6, _omitFieldNames ? '' : 'preferred')
     ..aOB(7, _omitFieldNames ? '' : 'current')
     ..aOM<DaemonEdgeMeasurement>(8, _omitFieldNames ? '' : 'measurement',
-        subBuilder: DaemonEdgeMeasurement.$_createMessage)
+        subBuilder: DaemonEdgeMeasurement.create)
     ..aD(9, _omitFieldNames ? '' : 'score')
     ..aOS(10, _omitFieldNames ? '' : 'status')
     ..hasRequiredFields = false;
@@ -743,16 +726,12 @@ class DaemonEdgeCandidate extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core
-      .Deprecated('Use DaemonEdgeCandidate() / DaemonEdgeCandidate.new instead')
   static DaemonEdgeCandidate create() => DaemonEdgeCandidate._();
-  static $pb.GeneratedMessage $_createMessage() => DaemonEdgeCandidate._();
   @$core.override
-  DaemonEdgeCandidate createEmptyInstance() => DaemonEdgeCandidate._();
+  DaemonEdgeCandidate createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
   static DaemonEdgeCandidate getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<DaemonEdgeCandidate>(
-          DaemonEdgeCandidate.$_createMessage);
+      $pb.GeneratedMessage.$_defaultFor<DaemonEdgeCandidate>(create);
   static DaemonEdgeCandidate? _defaultInstance;
 
   @$pb.TagNumber(1)
@@ -842,7 +821,7 @@ class DaemonEdgeSelection extends $pb.GeneratedMessage {
     $core.Iterable<DaemonEdgeCandidate>? candidates,
     $0.Timestamp? evaluatedAt,
   }) {
-    final result = DaemonEdgeSelection._();
+    final result = create();
     if (daemonId != null) result.daemonId = daemonId;
     if (preferredEdgeId != null) result.preferredEdgeId = preferredEdgeId;
     if (preferenceRevision != null)
@@ -858,16 +837,16 @@ class DaemonEdgeSelection extends $pb.GeneratedMessage {
 
   factory DaemonEdgeSelection.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      DaemonEdgeSelection()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory DaemonEdgeSelection.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      DaemonEdgeSelection()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'DaemonEdgeSelection',
       package:
           const $pb.PackageName(_omitMessageNames ? '' : 'anytty.cloud.v1'),
-      createEmptyInstance: DaemonEdgeSelection.$_createMessage)
+      createEmptyInstance: create)
     ..aOS(1, _omitFieldNames ? '' : 'daemonId')
     ..aOS(2, _omitFieldNames ? '' : 'preferredEdgeId')
     ..a<$fixnum.Int64>(
@@ -876,9 +855,9 @@ class DaemonEdgeSelection extends $pb.GeneratedMessage {
     ..aOS(4, _omitFieldNames ? '' : 'currentEdgeId')
     ..aOS(5, _omitFieldNames ? '' : 'selectedEdgeId')
     ..pPM<DaemonEdgeCandidate>(6, _omitFieldNames ? '' : 'candidates',
-        subBuilder: DaemonEdgeCandidate.$_createMessage)
+        subBuilder: DaemonEdgeCandidate.create)
     ..aOM<$0.Timestamp>(7, _omitFieldNames ? '' : 'evaluatedAt',
-        subBuilder: $0.Timestamp.$_createMessage)
+        subBuilder: $0.Timestamp.create)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -892,16 +871,12 @@ class DaemonEdgeSelection extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core
-      .Deprecated('Use DaemonEdgeSelection() / DaemonEdgeSelection.new instead')
   static DaemonEdgeSelection create() => DaemonEdgeSelection._();
-  static $pb.GeneratedMessage $_createMessage() => DaemonEdgeSelection._();
   @$core.override
-  DaemonEdgeSelection createEmptyInstance() => DaemonEdgeSelection._();
+  DaemonEdgeSelection createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
   static DaemonEdgeSelection getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<DaemonEdgeSelection>(
-          DaemonEdgeSelection.$_createMessage);
+      $pb.GeneratedMessage.$_defaultFor<DaemonEdgeSelection>(create);
   static DaemonEdgeSelection? _defaultInstance;
 
   @$pb.TagNumber(1)
@@ -970,7 +945,7 @@ class CreateDaemonEnrollmentRequest extends $pb.GeneratedMessage {
     $core.String? accountName,
     $core.String? daemonName,
   }) {
-    final result = CreateDaemonEnrollmentRequest._();
+    final result = create();
     if (accountId != null) result.accountId = accountId;
     if (accountName != null) result.accountName = accountName;
     if (daemonName != null) result.daemonName = daemonName;
@@ -981,16 +956,16 @@ class CreateDaemonEnrollmentRequest extends $pb.GeneratedMessage {
 
   factory CreateDaemonEnrollmentRequest.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      CreateDaemonEnrollmentRequest()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory CreateDaemonEnrollmentRequest.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      CreateDaemonEnrollmentRequest()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'CreateDaemonEnrollmentRequest',
       package:
           const $pb.PackageName(_omitMessageNames ? '' : 'anytty.cloud.v1'),
-      createEmptyInstance: CreateDaemonEnrollmentRequest.$_createMessage)
+      createEmptyInstance: create)
     ..aOS(1, _omitFieldNames ? '' : 'accountId')
     ..aOS(2, _omitFieldNames ? '' : 'accountName')
     ..aOS(3, _omitFieldNames ? '' : 'daemonName')
@@ -1009,19 +984,13 @@ class CreateDaemonEnrollmentRequest extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated(
-      'Use CreateDaemonEnrollmentRequest() / CreateDaemonEnrollmentRequest.new instead')
   static CreateDaemonEnrollmentRequest create() =>
       CreateDaemonEnrollmentRequest._();
-  static $pb.GeneratedMessage $_createMessage() =>
-      CreateDaemonEnrollmentRequest._();
   @$core.override
-  CreateDaemonEnrollmentRequest createEmptyInstance() =>
-      CreateDaemonEnrollmentRequest._();
+  CreateDaemonEnrollmentRequest createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
   static CreateDaemonEnrollmentRequest getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<CreateDaemonEnrollmentRequest>(
-          CreateDaemonEnrollmentRequest.$_createMessage);
+      $pb.GeneratedMessage.$_defaultFor<CreateDaemonEnrollmentRequest>(create);
   static CreateDaemonEnrollmentRequest? _defaultInstance;
 
   @$pb.TagNumber(1)
@@ -1061,7 +1030,7 @@ class CreateDaemonEnrollmentResponse extends $pb.GeneratedMessage {
     $core.int? daemonCount,
     $core.int? daemonLimit,
   }) {
-    final result = CreateDaemonEnrollmentResponse._();
+    final result = create();
     if (accountId != null) result.accountId = accountId;
     if (enrollmentCode != null) result.enrollmentCode = enrollmentCode;
     if (expiresAt != null) result.expiresAt = expiresAt;
@@ -1075,20 +1044,20 @@ class CreateDaemonEnrollmentResponse extends $pb.GeneratedMessage {
 
   factory CreateDaemonEnrollmentResponse.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      CreateDaemonEnrollmentResponse()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory CreateDaemonEnrollmentResponse.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      CreateDaemonEnrollmentResponse()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'CreateDaemonEnrollmentResponse',
       package:
           const $pb.PackageName(_omitMessageNames ? '' : 'anytty.cloud.v1'),
-      createEmptyInstance: CreateDaemonEnrollmentResponse.$_createMessage)
+      createEmptyInstance: create)
     ..aOS(1, _omitFieldNames ? '' : 'accountId')
     ..aOS(2, _omitFieldNames ? '' : 'enrollmentCode')
     ..aOM<$0.Timestamp>(3, _omitFieldNames ? '' : 'expiresAt',
-        subBuilder: $0.Timestamp.$_createMessage)
+        subBuilder: $0.Timestamp.create)
     ..aOS(4, _omitFieldNames ? '' : 'enrollCommand')
     ..aI(5, _omitFieldNames ? '' : 'daemonCount',
         fieldType: $pb.PbFieldType.OU3)
@@ -1109,19 +1078,13 @@ class CreateDaemonEnrollmentResponse extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated(
-      'Use CreateDaemonEnrollmentResponse() / CreateDaemonEnrollmentResponse.new instead')
   static CreateDaemonEnrollmentResponse create() =>
       CreateDaemonEnrollmentResponse._();
-  static $pb.GeneratedMessage $_createMessage() =>
-      CreateDaemonEnrollmentResponse._();
   @$core.override
-  CreateDaemonEnrollmentResponse createEmptyInstance() =>
-      CreateDaemonEnrollmentResponse._();
+  CreateDaemonEnrollmentResponse createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
   static CreateDaemonEnrollmentResponse getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<CreateDaemonEnrollmentResponse>(
-          CreateDaemonEnrollmentResponse.$_createMessage);
+      $pb.GeneratedMessage.$_defaultFor<CreateDaemonEnrollmentResponse>(create);
   static CreateDaemonEnrollmentResponse? _defaultInstance;
 
   @$pb.TagNumber(1)
@@ -1188,7 +1151,7 @@ class ListDaemonsRequest extends $pb.GeneratedMessage {
     $core.String? query,
     $core.String? edgeId,
   }) {
-    final result = ListDaemonsRequest._();
+    final result = create();
     if (pageSize != null) result.pageSize = pageSize;
     if (cursor != null) result.cursor = cursor;
     if (query != null) result.query = query;
@@ -1200,16 +1163,16 @@ class ListDaemonsRequest extends $pb.GeneratedMessage {
 
   factory ListDaemonsRequest.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      ListDaemonsRequest()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory ListDaemonsRequest.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      ListDaemonsRequest()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'ListDaemonsRequest',
       package:
           const $pb.PackageName(_omitMessageNames ? '' : 'anytty.cloud.v1'),
-      createEmptyInstance: ListDaemonsRequest.$_createMessage)
+      createEmptyInstance: create)
     ..aI(1, _omitFieldNames ? '' : 'pageSize', fieldType: $pb.PbFieldType.OU3)
     ..aOS(2, _omitFieldNames ? '' : 'cursor')
     ..aOS(3, _omitFieldNames ? '' : 'query')
@@ -1227,15 +1190,12 @@ class ListDaemonsRequest extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated('Use ListDaemonsRequest() / ListDaemonsRequest.new instead')
   static ListDaemonsRequest create() => ListDaemonsRequest._();
-  static $pb.GeneratedMessage $_createMessage() => ListDaemonsRequest._();
   @$core.override
-  ListDaemonsRequest createEmptyInstance() => ListDaemonsRequest._();
+  ListDaemonsRequest createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
   static ListDaemonsRequest getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<ListDaemonsRequest>(
-          ListDaemonsRequest.$_createMessage);
+      $pb.GeneratedMessage.$_defaultFor<ListDaemonsRequest>(create);
   static ListDaemonsRequest? _defaultInstance;
 
   @$pb.TagNumber(1)
@@ -1280,7 +1240,7 @@ class ListDaemonsResponse extends $pb.GeneratedMessage {
     $core.Iterable<ManagedDaemon>? daemons,
     $core.String? nextCursor,
   }) {
-    final result = ListDaemonsResponse._();
+    final result = create();
     if (daemons != null) result.daemons.addAll(daemons);
     if (nextCursor != null) result.nextCursor = nextCursor;
     return result;
@@ -1290,18 +1250,18 @@ class ListDaemonsResponse extends $pb.GeneratedMessage {
 
   factory ListDaemonsResponse.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      ListDaemonsResponse()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory ListDaemonsResponse.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      ListDaemonsResponse()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'ListDaemonsResponse',
       package:
           const $pb.PackageName(_omitMessageNames ? '' : 'anytty.cloud.v1'),
-      createEmptyInstance: ListDaemonsResponse.$_createMessage)
+      createEmptyInstance: create)
     ..pPM<ManagedDaemon>(1, _omitFieldNames ? '' : 'daemons',
-        subBuilder: ManagedDaemon.$_createMessage)
+        subBuilder: ManagedDaemon.create)
     ..aOS(2, _omitFieldNames ? '' : 'nextCursor')
     ..hasRequiredFields = false;
 
@@ -1316,16 +1276,12 @@ class ListDaemonsResponse extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core
-      .Deprecated('Use ListDaemonsResponse() / ListDaemonsResponse.new instead')
   static ListDaemonsResponse create() => ListDaemonsResponse._();
-  static $pb.GeneratedMessage $_createMessage() => ListDaemonsResponse._();
   @$core.override
-  ListDaemonsResponse createEmptyInstance() => ListDaemonsResponse._();
+  ListDaemonsResponse createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
   static ListDaemonsResponse getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<ListDaemonsResponse>(
-          ListDaemonsResponse.$_createMessage);
+      $pb.GeneratedMessage.$_defaultFor<ListDaemonsResponse>(create);
   static ListDaemonsResponse? _defaultInstance;
 
   @$pb.TagNumber(1)
@@ -1346,7 +1302,7 @@ class CreateMyDaemonEnrollmentRequest extends $pb.GeneratedMessage {
   factory CreateMyDaemonEnrollmentRequest({
     $core.String? daemonName,
   }) {
-    final result = CreateMyDaemonEnrollmentRequest._();
+    final result = create();
     if (daemonName != null) result.daemonName = daemonName;
     return result;
   }
@@ -1355,16 +1311,16 @@ class CreateMyDaemonEnrollmentRequest extends $pb.GeneratedMessage {
 
   factory CreateMyDaemonEnrollmentRequest.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      CreateMyDaemonEnrollmentRequest()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory CreateMyDaemonEnrollmentRequest.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      CreateMyDaemonEnrollmentRequest()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'CreateMyDaemonEnrollmentRequest',
       package:
           const $pb.PackageName(_omitMessageNames ? '' : 'anytty.cloud.v1'),
-      createEmptyInstance: CreateMyDaemonEnrollmentRequest.$_createMessage)
+      createEmptyInstance: create)
     ..aOS(1, _omitFieldNames ? '' : 'daemonName')
     ..hasRequiredFields = false;
 
@@ -1381,19 +1337,14 @@ class CreateMyDaemonEnrollmentRequest extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated(
-      'Use CreateMyDaemonEnrollmentRequest() / CreateMyDaemonEnrollmentRequest.new instead')
   static CreateMyDaemonEnrollmentRequest create() =>
       CreateMyDaemonEnrollmentRequest._();
-  static $pb.GeneratedMessage $_createMessage() =>
-      CreateMyDaemonEnrollmentRequest._();
   @$core.override
-  CreateMyDaemonEnrollmentRequest createEmptyInstance() =>
-      CreateMyDaemonEnrollmentRequest._();
+  CreateMyDaemonEnrollmentRequest createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
   static CreateMyDaemonEnrollmentRequest getDefault() => _defaultInstance ??=
       $pb.GeneratedMessage.$_defaultFor<CreateMyDaemonEnrollmentRequest>(
-          CreateMyDaemonEnrollmentRequest.$_createMessage);
+          create);
   static CreateMyDaemonEnrollmentRequest? _defaultInstance;
 
   @$pb.TagNumber(1)
@@ -1407,22 +1358,22 @@ class CreateMyDaemonEnrollmentRequest extends $pb.GeneratedMessage {
 }
 
 class ListMyDaemonsRequest extends $pb.GeneratedMessage {
-  factory ListMyDaemonsRequest() => ListMyDaemonsRequest._();
+  factory ListMyDaemonsRequest() => create();
 
   ListMyDaemonsRequest._();
 
   factory ListMyDaemonsRequest.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      ListMyDaemonsRequest()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory ListMyDaemonsRequest.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      ListMyDaemonsRequest()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'ListMyDaemonsRequest',
       package:
           const $pb.PackageName(_omitMessageNames ? '' : 'anytty.cloud.v1'),
-      createEmptyInstance: ListMyDaemonsRequest.$_createMessage)
+      createEmptyInstance: create)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -1436,16 +1387,12 @@ class ListMyDaemonsRequest extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated(
-      'Use ListMyDaemonsRequest() / ListMyDaemonsRequest.new instead')
   static ListMyDaemonsRequest create() => ListMyDaemonsRequest._();
-  static $pb.GeneratedMessage $_createMessage() => ListMyDaemonsRequest._();
   @$core.override
-  ListMyDaemonsRequest createEmptyInstance() => ListMyDaemonsRequest._();
+  ListMyDaemonsRequest createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
   static ListMyDaemonsRequest getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<ListMyDaemonsRequest>(
-          ListMyDaemonsRequest.$_createMessage);
+      $pb.GeneratedMessage.$_defaultFor<ListMyDaemonsRequest>(create);
   static ListMyDaemonsRequest? _defaultInstance;
 }
 
@@ -1455,7 +1402,7 @@ class ListMyDaemonsResponse extends $pb.GeneratedMessage {
     $core.int? daemonCount,
     $core.int? daemonLimit,
   }) {
-    final result = ListMyDaemonsResponse._();
+    final result = create();
     if (daemons != null) result.daemons.addAll(daemons);
     if (daemonCount != null) result.daemonCount = daemonCount;
     if (daemonLimit != null) result.daemonLimit = daemonLimit;
@@ -1466,18 +1413,18 @@ class ListMyDaemonsResponse extends $pb.GeneratedMessage {
 
   factory ListMyDaemonsResponse.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      ListMyDaemonsResponse()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory ListMyDaemonsResponse.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      ListMyDaemonsResponse()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'ListMyDaemonsResponse',
       package:
           const $pb.PackageName(_omitMessageNames ? '' : 'anytty.cloud.v1'),
-      createEmptyInstance: ListMyDaemonsResponse.$_createMessage)
+      createEmptyInstance: create)
     ..pPM<ManagedDaemon>(1, _omitFieldNames ? '' : 'daemons',
-        subBuilder: ManagedDaemon.$_createMessage)
+        subBuilder: ManagedDaemon.create)
     ..aI(2, _omitFieldNames ? '' : 'daemonCount',
         fieldType: $pb.PbFieldType.OU3)
     ..aI(3, _omitFieldNames ? '' : 'daemonLimit',
@@ -1496,16 +1443,12 @@ class ListMyDaemonsResponse extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated(
-      'Use ListMyDaemonsResponse() / ListMyDaemonsResponse.new instead')
   static ListMyDaemonsResponse create() => ListMyDaemonsResponse._();
-  static $pb.GeneratedMessage $_createMessage() => ListMyDaemonsResponse._();
   @$core.override
-  ListMyDaemonsResponse createEmptyInstance() => ListMyDaemonsResponse._();
+  ListMyDaemonsResponse createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
   static ListMyDaemonsResponse getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<ListMyDaemonsResponse>(
-          ListMyDaemonsResponse.$_createMessage);
+      $pb.GeneratedMessage.$_defaultFor<ListMyDaemonsResponse>(create);
   static ListMyDaemonsResponse? _defaultInstance;
 
   @$pb.TagNumber(1)
@@ -1537,7 +1480,7 @@ class ChangeMyDaemonStateRequest extends $pb.GeneratedMessage {
     $fixnum.Int64? expectedStateRevision,
     $core.String? reason,
   }) {
-    final result = ChangeMyDaemonStateRequest._();
+    final result = create();
     if (daemonId != null) result.daemonId = daemonId;
     if (targetState != null) result.targetState = targetState;
     if (expectedStateRevision != null)
@@ -1550,16 +1493,16 @@ class ChangeMyDaemonStateRequest extends $pb.GeneratedMessage {
 
   factory ChangeMyDaemonStateRequest.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      ChangeMyDaemonStateRequest()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory ChangeMyDaemonStateRequest.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      ChangeMyDaemonStateRequest()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'ChangeMyDaemonStateRequest',
       package:
           const $pb.PackageName(_omitMessageNames ? '' : 'anytty.cloud.v1'),
-      createEmptyInstance: ChangeMyDaemonStateRequest.$_createMessage)
+      createEmptyInstance: create)
     ..aOS(1, _omitFieldNames ? '' : 'daemonId')
     ..aE<DaemonState>(2, _omitFieldNames ? '' : 'targetState',
         enumValues: DaemonState.values)
@@ -1582,18 +1525,12 @@ class ChangeMyDaemonStateRequest extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated(
-      'Use ChangeMyDaemonStateRequest() / ChangeMyDaemonStateRequest.new instead')
   static ChangeMyDaemonStateRequest create() => ChangeMyDaemonStateRequest._();
-  static $pb.GeneratedMessage $_createMessage() =>
-      ChangeMyDaemonStateRequest._();
   @$core.override
-  ChangeMyDaemonStateRequest createEmptyInstance() =>
-      ChangeMyDaemonStateRequest._();
+  ChangeMyDaemonStateRequest createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
   static ChangeMyDaemonStateRequest getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<ChangeMyDaemonStateRequest>(
-          ChangeMyDaemonStateRequest.$_createMessage);
+      $pb.GeneratedMessage.$_defaultFor<ChangeMyDaemonStateRequest>(create);
   static ChangeMyDaemonStateRequest? _defaultInstance;
 
   @$pb.TagNumber(1)
@@ -1637,7 +1574,7 @@ class ChangeMyDaemonStateResponse extends $pb.GeneratedMessage {
   factory ChangeMyDaemonStateResponse({
     DaemonRecord? daemon,
   }) {
-    final result = ChangeMyDaemonStateResponse._();
+    final result = create();
     if (daemon != null) result.daemon = daemon;
     return result;
   }
@@ -1646,18 +1583,18 @@ class ChangeMyDaemonStateResponse extends $pb.GeneratedMessage {
 
   factory ChangeMyDaemonStateResponse.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      ChangeMyDaemonStateResponse()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory ChangeMyDaemonStateResponse.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      ChangeMyDaemonStateResponse()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'ChangeMyDaemonStateResponse',
       package:
           const $pb.PackageName(_omitMessageNames ? '' : 'anytty.cloud.v1'),
-      createEmptyInstance: ChangeMyDaemonStateResponse.$_createMessage)
+      createEmptyInstance: create)
     ..aOM<DaemonRecord>(1, _omitFieldNames ? '' : 'daemon',
-        subBuilder: DaemonRecord.$_createMessage)
+        subBuilder: DaemonRecord.create)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -1673,19 +1610,13 @@ class ChangeMyDaemonStateResponse extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated(
-      'Use ChangeMyDaemonStateResponse() / ChangeMyDaemonStateResponse.new instead')
   static ChangeMyDaemonStateResponse create() =>
       ChangeMyDaemonStateResponse._();
-  static $pb.GeneratedMessage $_createMessage() =>
-      ChangeMyDaemonStateResponse._();
   @$core.override
-  ChangeMyDaemonStateResponse createEmptyInstance() =>
-      ChangeMyDaemonStateResponse._();
+  ChangeMyDaemonStateResponse createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
   static ChangeMyDaemonStateResponse getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<ChangeMyDaemonStateResponse>(
-          ChangeMyDaemonStateResponse.$_createMessage);
+      $pb.GeneratedMessage.$_defaultFor<ChangeMyDaemonStateResponse>(create);
   static ChangeMyDaemonStateResponse? _defaultInstance;
 
   @$pb.TagNumber(1)
@@ -1704,7 +1635,7 @@ class ListMyDaemonEdgesRequest extends $pb.GeneratedMessage {
   factory ListMyDaemonEdgesRequest({
     $core.String? daemonId,
   }) {
-    final result = ListMyDaemonEdgesRequest._();
+    final result = create();
     if (daemonId != null) result.daemonId = daemonId;
     return result;
   }
@@ -1713,16 +1644,16 @@ class ListMyDaemonEdgesRequest extends $pb.GeneratedMessage {
 
   factory ListMyDaemonEdgesRequest.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      ListMyDaemonEdgesRequest()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory ListMyDaemonEdgesRequest.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      ListMyDaemonEdgesRequest()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'ListMyDaemonEdgesRequest',
       package:
           const $pb.PackageName(_omitMessageNames ? '' : 'anytty.cloud.v1'),
-      createEmptyInstance: ListMyDaemonEdgesRequest.$_createMessage)
+      createEmptyInstance: create)
     ..aOS(1, _omitFieldNames ? '' : 'daemonId')
     ..hasRequiredFields = false;
 
@@ -1738,17 +1669,12 @@ class ListMyDaemonEdgesRequest extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated(
-      'Use ListMyDaemonEdgesRequest() / ListMyDaemonEdgesRequest.new instead')
   static ListMyDaemonEdgesRequest create() => ListMyDaemonEdgesRequest._();
-  static $pb.GeneratedMessage $_createMessage() => ListMyDaemonEdgesRequest._();
   @$core.override
-  ListMyDaemonEdgesRequest createEmptyInstance() =>
-      ListMyDaemonEdgesRequest._();
+  ListMyDaemonEdgesRequest createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
   static ListMyDaemonEdgesRequest getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<ListMyDaemonEdgesRequest>(
-          ListMyDaemonEdgesRequest.$_createMessage);
+      $pb.GeneratedMessage.$_defaultFor<ListMyDaemonEdgesRequest>(create);
   static ListMyDaemonEdgesRequest? _defaultInstance;
 
   @$pb.TagNumber(1)
@@ -1765,7 +1691,7 @@ class ListMyDaemonEdgesResponse extends $pb.GeneratedMessage {
   factory ListMyDaemonEdgesResponse({
     DaemonEdgeSelection? selection,
   }) {
-    final result = ListMyDaemonEdgesResponse._();
+    final result = create();
     if (selection != null) result.selection = selection;
     return result;
   }
@@ -1774,18 +1700,18 @@ class ListMyDaemonEdgesResponse extends $pb.GeneratedMessage {
 
   factory ListMyDaemonEdgesResponse.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      ListMyDaemonEdgesResponse()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory ListMyDaemonEdgesResponse.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      ListMyDaemonEdgesResponse()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'ListMyDaemonEdgesResponse',
       package:
           const $pb.PackageName(_omitMessageNames ? '' : 'anytty.cloud.v1'),
-      createEmptyInstance: ListMyDaemonEdgesResponse.$_createMessage)
+      createEmptyInstance: create)
     ..aOM<DaemonEdgeSelection>(1, _omitFieldNames ? '' : 'selection',
-        subBuilder: DaemonEdgeSelection.$_createMessage)
+        subBuilder: DaemonEdgeSelection.create)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -1800,18 +1726,12 @@ class ListMyDaemonEdgesResponse extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated(
-      'Use ListMyDaemonEdgesResponse() / ListMyDaemonEdgesResponse.new instead')
   static ListMyDaemonEdgesResponse create() => ListMyDaemonEdgesResponse._();
-  static $pb.GeneratedMessage $_createMessage() =>
-      ListMyDaemonEdgesResponse._();
   @$core.override
-  ListMyDaemonEdgesResponse createEmptyInstance() =>
-      ListMyDaemonEdgesResponse._();
+  ListMyDaemonEdgesResponse createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
   static ListMyDaemonEdgesResponse getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<ListMyDaemonEdgesResponse>(
-          ListMyDaemonEdgesResponse.$_createMessage);
+      $pb.GeneratedMessage.$_defaultFor<ListMyDaemonEdgesResponse>(create);
   static ListMyDaemonEdgesResponse? _defaultInstance;
 
   @$pb.TagNumber(1)
@@ -1833,7 +1753,7 @@ class ChangeMyDaemonEdgePreferenceRequest extends $pb.GeneratedMessage {
     $fixnum.Int64? expectedPreferenceRevision,
     $core.bool? reselectNow,
   }) {
-    final result = ChangeMyDaemonEdgePreferenceRequest._();
+    final result = create();
     if (daemonId != null) result.daemonId = daemonId;
     if (preferredEdgeId != null) result.preferredEdgeId = preferredEdgeId;
     if (expectedPreferenceRevision != null)
@@ -1847,16 +1767,16 @@ class ChangeMyDaemonEdgePreferenceRequest extends $pb.GeneratedMessage {
   factory ChangeMyDaemonEdgePreferenceRequest.fromBuffer(
           $core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      ChangeMyDaemonEdgePreferenceRequest()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory ChangeMyDaemonEdgePreferenceRequest.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      ChangeMyDaemonEdgePreferenceRequest()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'ChangeMyDaemonEdgePreferenceRequest',
       package:
           const $pb.PackageName(_omitMessageNames ? '' : 'anytty.cloud.v1'),
-      createEmptyInstance: ChangeMyDaemonEdgePreferenceRequest.$_createMessage)
+      createEmptyInstance: create)
     ..aOS(1, _omitFieldNames ? '' : 'daemonId')
     ..aOS(2, _omitFieldNames ? '' : 'preferredEdgeId')
     ..a<$fixnum.Int64>(3, _omitFieldNames ? '' : 'expectedPreferenceRevision',
@@ -1878,20 +1798,14 @@ class ChangeMyDaemonEdgePreferenceRequest extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated(
-      'Use ChangeMyDaemonEdgePreferenceRequest() / ChangeMyDaemonEdgePreferenceRequest.new instead')
   static ChangeMyDaemonEdgePreferenceRequest create() =>
       ChangeMyDaemonEdgePreferenceRequest._();
-  static $pb.GeneratedMessage $_createMessage() =>
-      ChangeMyDaemonEdgePreferenceRequest._();
   @$core.override
-  ChangeMyDaemonEdgePreferenceRequest createEmptyInstance() =>
-      ChangeMyDaemonEdgePreferenceRequest._();
+  ChangeMyDaemonEdgePreferenceRequest createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
   static ChangeMyDaemonEdgePreferenceRequest getDefault() =>
       _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<
-              ChangeMyDaemonEdgePreferenceRequest>(
-          ChangeMyDaemonEdgePreferenceRequest.$_createMessage);
+          ChangeMyDaemonEdgePreferenceRequest>(create);
   static ChangeMyDaemonEdgePreferenceRequest? _defaultInstance;
 
   @$pb.TagNumber(1)
@@ -1937,7 +1851,7 @@ class ChangeMyDaemonEdgePreferenceResponse extends $pb.GeneratedMessage {
     $core.bool? reselectAccepted,
     $core.String? message,
   }) {
-    final result = ChangeMyDaemonEdgePreferenceResponse._();
+    final result = create();
     if (selection != null) result.selection = selection;
     if (reselectAccepted != null) result.reselectAccepted = reselectAccepted;
     if (message != null) result.message = message;
@@ -1949,18 +1863,18 @@ class ChangeMyDaemonEdgePreferenceResponse extends $pb.GeneratedMessage {
   factory ChangeMyDaemonEdgePreferenceResponse.fromBuffer(
           $core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      ChangeMyDaemonEdgePreferenceResponse()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory ChangeMyDaemonEdgePreferenceResponse.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      ChangeMyDaemonEdgePreferenceResponse()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'ChangeMyDaemonEdgePreferenceResponse',
       package:
           const $pb.PackageName(_omitMessageNames ? '' : 'anytty.cloud.v1'),
-      createEmptyInstance: ChangeMyDaemonEdgePreferenceResponse.$_createMessage)
+      createEmptyInstance: create)
     ..aOM<DaemonEdgeSelection>(1, _omitFieldNames ? '' : 'selection',
-        subBuilder: DaemonEdgeSelection.$_createMessage)
+        subBuilder: DaemonEdgeSelection.create)
     ..aOB(2, _omitFieldNames ? '' : 'reselectAccepted')
     ..aOS(3, _omitFieldNames ? '' : 'message')
     ..hasRequiredFields = false;
@@ -1978,20 +1892,14 @@ class ChangeMyDaemonEdgePreferenceResponse extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated(
-      'Use ChangeMyDaemonEdgePreferenceResponse() / ChangeMyDaemonEdgePreferenceResponse.new instead')
   static ChangeMyDaemonEdgePreferenceResponse create() =>
       ChangeMyDaemonEdgePreferenceResponse._();
-  static $pb.GeneratedMessage $_createMessage() =>
-      ChangeMyDaemonEdgePreferenceResponse._();
   @$core.override
-  ChangeMyDaemonEdgePreferenceResponse createEmptyInstance() =>
-      ChangeMyDaemonEdgePreferenceResponse._();
+  ChangeMyDaemonEdgePreferenceResponse createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
   static ChangeMyDaemonEdgePreferenceResponse getDefault() =>
       _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<
-              ChangeMyDaemonEdgePreferenceResponse>(
-          ChangeMyDaemonEdgePreferenceResponse.$_createMessage);
+          ChangeMyDaemonEdgePreferenceResponse>(create);
   static ChangeMyDaemonEdgePreferenceResponse? _defaultInstance;
 
   @$pb.TagNumber(1)
@@ -2028,7 +1936,7 @@ class ReselectMyDaemonEdgeRequest extends $pb.GeneratedMessage {
   factory ReselectMyDaemonEdgeRequest({
     $core.String? daemonId,
   }) {
-    final result = ReselectMyDaemonEdgeRequest._();
+    final result = create();
     if (daemonId != null) result.daemonId = daemonId;
     return result;
   }
@@ -2037,16 +1945,16 @@ class ReselectMyDaemonEdgeRequest extends $pb.GeneratedMessage {
 
   factory ReselectMyDaemonEdgeRequest.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      ReselectMyDaemonEdgeRequest()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory ReselectMyDaemonEdgeRequest.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      ReselectMyDaemonEdgeRequest()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'ReselectMyDaemonEdgeRequest',
       package:
           const $pb.PackageName(_omitMessageNames ? '' : 'anytty.cloud.v1'),
-      createEmptyInstance: ReselectMyDaemonEdgeRequest.$_createMessage)
+      createEmptyInstance: create)
     ..aOS(1, _omitFieldNames ? '' : 'daemonId')
     ..hasRequiredFields = false;
 
@@ -2063,19 +1971,13 @@ class ReselectMyDaemonEdgeRequest extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated(
-      'Use ReselectMyDaemonEdgeRequest() / ReselectMyDaemonEdgeRequest.new instead')
   static ReselectMyDaemonEdgeRequest create() =>
       ReselectMyDaemonEdgeRequest._();
-  static $pb.GeneratedMessage $_createMessage() =>
-      ReselectMyDaemonEdgeRequest._();
   @$core.override
-  ReselectMyDaemonEdgeRequest createEmptyInstance() =>
-      ReselectMyDaemonEdgeRequest._();
+  ReselectMyDaemonEdgeRequest createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
   static ReselectMyDaemonEdgeRequest getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<ReselectMyDaemonEdgeRequest>(
-          ReselectMyDaemonEdgeRequest.$_createMessage);
+      $pb.GeneratedMessage.$_defaultFor<ReselectMyDaemonEdgeRequest>(create);
   static ReselectMyDaemonEdgeRequest? _defaultInstance;
 
   @$pb.TagNumber(1)
@@ -2094,7 +1996,7 @@ class ReselectMyDaemonEdgeResponse extends $pb.GeneratedMessage {
     $core.bool? reselectAccepted,
     $core.String? message,
   }) {
-    final result = ReselectMyDaemonEdgeResponse._();
+    final result = create();
     if (selection != null) result.selection = selection;
     if (reselectAccepted != null) result.reselectAccepted = reselectAccepted;
     if (message != null) result.message = message;
@@ -2105,18 +2007,18 @@ class ReselectMyDaemonEdgeResponse extends $pb.GeneratedMessage {
 
   factory ReselectMyDaemonEdgeResponse.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      ReselectMyDaemonEdgeResponse()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory ReselectMyDaemonEdgeResponse.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      ReselectMyDaemonEdgeResponse()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'ReselectMyDaemonEdgeResponse',
       package:
           const $pb.PackageName(_omitMessageNames ? '' : 'anytty.cloud.v1'),
-      createEmptyInstance: ReselectMyDaemonEdgeResponse.$_createMessage)
+      createEmptyInstance: create)
     ..aOM<DaemonEdgeSelection>(1, _omitFieldNames ? '' : 'selection',
-        subBuilder: DaemonEdgeSelection.$_createMessage)
+        subBuilder: DaemonEdgeSelection.create)
     ..aOB(2, _omitFieldNames ? '' : 'reselectAccepted')
     ..aOS(3, _omitFieldNames ? '' : 'message')
     ..hasRequiredFields = false;
@@ -2134,19 +2036,13 @@ class ReselectMyDaemonEdgeResponse extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated(
-      'Use ReselectMyDaemonEdgeResponse() / ReselectMyDaemonEdgeResponse.new instead')
   static ReselectMyDaemonEdgeResponse create() =>
       ReselectMyDaemonEdgeResponse._();
-  static $pb.GeneratedMessage $_createMessage() =>
-      ReselectMyDaemonEdgeResponse._();
   @$core.override
-  ReselectMyDaemonEdgeResponse createEmptyInstance() =>
-      ReselectMyDaemonEdgeResponse._();
+  ReselectMyDaemonEdgeResponse createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
   static ReselectMyDaemonEdgeResponse getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<ReselectMyDaemonEdgeResponse>(
-          ReselectMyDaemonEdgeResponse.$_createMessage);
+      $pb.GeneratedMessage.$_defaultFor<ReselectMyDaemonEdgeResponse>(create);
   static ReselectMyDaemonEdgeResponse? _defaultInstance;
 
   @$pb.TagNumber(1)
@@ -2186,7 +2082,7 @@ class BeginDaemonEnrollmentRequest extends $pb.GeneratedMessage {
     $core.String? deviceFingerprint,
     $core.List<$core.int>? devicePublicKey,
   }) {
-    final result = BeginDaemonEnrollmentRequest._();
+    final result = create();
     if (enrollmentCode != null) result.enrollmentCode = enrollmentCode;
     if (deviceId != null) result.deviceId = deviceId;
     if (deviceFingerprint != null) result.deviceFingerprint = deviceFingerprint;
@@ -2198,16 +2094,16 @@ class BeginDaemonEnrollmentRequest extends $pb.GeneratedMessage {
 
   factory BeginDaemonEnrollmentRequest.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      BeginDaemonEnrollmentRequest()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory BeginDaemonEnrollmentRequest.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      BeginDaemonEnrollmentRequest()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'BeginDaemonEnrollmentRequest',
       package:
           const $pb.PackageName(_omitMessageNames ? '' : 'anytty.cloud.v1'),
-      createEmptyInstance: BeginDaemonEnrollmentRequest.$_createMessage)
+      createEmptyInstance: create)
     ..aOS(1, _omitFieldNames ? '' : 'enrollmentCode')
     ..aOS(2, _omitFieldNames ? '' : 'deviceId')
     ..aOS(3, _omitFieldNames ? '' : 'deviceFingerprint')
@@ -2228,19 +2124,13 @@ class BeginDaemonEnrollmentRequest extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated(
-      'Use BeginDaemonEnrollmentRequest() / BeginDaemonEnrollmentRequest.new instead')
   static BeginDaemonEnrollmentRequest create() =>
       BeginDaemonEnrollmentRequest._();
-  static $pb.GeneratedMessage $_createMessage() =>
-      BeginDaemonEnrollmentRequest._();
   @$core.override
-  BeginDaemonEnrollmentRequest createEmptyInstance() =>
-      BeginDaemonEnrollmentRequest._();
+  BeginDaemonEnrollmentRequest createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
   static BeginDaemonEnrollmentRequest getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<BeginDaemonEnrollmentRequest>(
-          BeginDaemonEnrollmentRequest.$_createMessage);
+      $pb.GeneratedMessage.$_defaultFor<BeginDaemonEnrollmentRequest>(create);
   static BeginDaemonEnrollmentRequest? _defaultInstance;
 
   @$pb.TagNumber(1)
@@ -2286,7 +2176,7 @@ class IdentityChallenge extends $pb.GeneratedMessage {
     $core.List<$core.int>? challenge,
     $0.Timestamp? expiresAt,
   }) {
-    final result = IdentityChallenge._();
+    final result = create();
     if (challengeId != null) result.challengeId = challengeId;
     if (challenge != null) result.challenge = challenge;
     if (expiresAt != null) result.expiresAt = expiresAt;
@@ -2297,21 +2187,21 @@ class IdentityChallenge extends $pb.GeneratedMessage {
 
   factory IdentityChallenge.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      IdentityChallenge()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory IdentityChallenge.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      IdentityChallenge()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'IdentityChallenge',
       package:
           const $pb.PackageName(_omitMessageNames ? '' : 'anytty.cloud.v1'),
-      createEmptyInstance: IdentityChallenge.$_createMessage)
+      createEmptyInstance: create)
     ..aOS(1, _omitFieldNames ? '' : 'challengeId')
     ..a<$core.List<$core.int>>(
         2, _omitFieldNames ? '' : 'challenge', $pb.PbFieldType.OY)
     ..aOM<$0.Timestamp>(3, _omitFieldNames ? '' : 'expiresAt',
-        subBuilder: $0.Timestamp.$_createMessage)
+        subBuilder: $0.Timestamp.create)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -2325,15 +2215,12 @@ class IdentityChallenge extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated('Use IdentityChallenge() / IdentityChallenge.new instead')
   static IdentityChallenge create() => IdentityChallenge._();
-  static $pb.GeneratedMessage $_createMessage() => IdentityChallenge._();
   @$core.override
-  IdentityChallenge createEmptyInstance() => IdentityChallenge._();
+  IdentityChallenge createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
-  static IdentityChallenge getDefault() =>
-      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<IdentityChallenge>(
-          IdentityChallenge.$_createMessage);
+  static IdentityChallenge getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<IdentityChallenge>(create);
   static IdentityChallenge? _defaultInstance;
 
   @$pb.TagNumber(1)
@@ -2371,7 +2258,7 @@ class DaemonEnrollmentChallenge extends $pb.GeneratedMessage {
     IdentityChallenge? identityChallenge,
     $core.Iterable<DaemonEdgeCandidate>? edgeCandidates,
   }) {
-    final result = DaemonEnrollmentChallenge._();
+    final result = create();
     if (identityChallenge != null) result.identityChallenge = identityChallenge;
     if (edgeCandidates != null) result.edgeCandidates.addAll(edgeCandidates);
     return result;
@@ -2381,20 +2268,20 @@ class DaemonEnrollmentChallenge extends $pb.GeneratedMessage {
 
   factory DaemonEnrollmentChallenge.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      DaemonEnrollmentChallenge()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory DaemonEnrollmentChallenge.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      DaemonEnrollmentChallenge()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'DaemonEnrollmentChallenge',
       package:
           const $pb.PackageName(_omitMessageNames ? '' : 'anytty.cloud.v1'),
-      createEmptyInstance: DaemonEnrollmentChallenge.$_createMessage)
+      createEmptyInstance: create)
     ..aOM<IdentityChallenge>(1, _omitFieldNames ? '' : 'identityChallenge',
-        subBuilder: IdentityChallenge.$_createMessage)
+        subBuilder: IdentityChallenge.create)
     ..pPM<DaemonEdgeCandidate>(2, _omitFieldNames ? '' : 'edgeCandidates',
-        subBuilder: DaemonEdgeCandidate.$_createMessage)
+        subBuilder: DaemonEdgeCandidate.create)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -2409,18 +2296,12 @@ class DaemonEnrollmentChallenge extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated(
-      'Use DaemonEnrollmentChallenge() / DaemonEnrollmentChallenge.new instead')
   static DaemonEnrollmentChallenge create() => DaemonEnrollmentChallenge._();
-  static $pb.GeneratedMessage $_createMessage() =>
-      DaemonEnrollmentChallenge._();
   @$core.override
-  DaemonEnrollmentChallenge createEmptyInstance() =>
-      DaemonEnrollmentChallenge._();
+  DaemonEnrollmentChallenge createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
   static DaemonEnrollmentChallenge getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<DaemonEnrollmentChallenge>(
-          DaemonEnrollmentChallenge.$_createMessage);
+      $pb.GeneratedMessage.$_defaultFor<DaemonEnrollmentChallenge>(create);
   static DaemonEnrollmentChallenge? _defaultInstance;
 
   @$pb.TagNumber(1)
@@ -2444,7 +2325,7 @@ class CompleteDaemonEnrollmentRequest extends $pb.GeneratedMessage {
     $core.List<$core.int>? deviceProof,
     $core.Iterable<DaemonEdgeMeasurement>? edgeMeasurements,
   }) {
-    final result = CompleteDaemonEnrollmentRequest._();
+    final result = create();
     if (challengeId != null) result.challengeId = challengeId;
     if (deviceProof != null) result.deviceProof = deviceProof;
     if (edgeMeasurements != null)
@@ -2456,21 +2337,21 @@ class CompleteDaemonEnrollmentRequest extends $pb.GeneratedMessage {
 
   factory CompleteDaemonEnrollmentRequest.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      CompleteDaemonEnrollmentRequest()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory CompleteDaemonEnrollmentRequest.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      CompleteDaemonEnrollmentRequest()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'CompleteDaemonEnrollmentRequest',
       package:
           const $pb.PackageName(_omitMessageNames ? '' : 'anytty.cloud.v1'),
-      createEmptyInstance: CompleteDaemonEnrollmentRequest.$_createMessage)
+      createEmptyInstance: create)
     ..aOS(1, _omitFieldNames ? '' : 'challengeId')
     ..a<$core.List<$core.int>>(
         2, _omitFieldNames ? '' : 'deviceProof', $pb.PbFieldType.OY)
     ..pPM<DaemonEdgeMeasurement>(3, _omitFieldNames ? '' : 'edgeMeasurements',
-        subBuilder: DaemonEdgeMeasurement.$_createMessage)
+        subBuilder: DaemonEdgeMeasurement.create)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -2486,19 +2367,14 @@ class CompleteDaemonEnrollmentRequest extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated(
-      'Use CompleteDaemonEnrollmentRequest() / CompleteDaemonEnrollmentRequest.new instead')
   static CompleteDaemonEnrollmentRequest create() =>
       CompleteDaemonEnrollmentRequest._();
-  static $pb.GeneratedMessage $_createMessage() =>
-      CompleteDaemonEnrollmentRequest._();
   @$core.override
-  CompleteDaemonEnrollmentRequest createEmptyInstance() =>
-      CompleteDaemonEnrollmentRequest._();
+  CompleteDaemonEnrollmentRequest createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
   static CompleteDaemonEnrollmentRequest getDefault() => _defaultInstance ??=
       $pb.GeneratedMessage.$_defaultFor<CompleteDaemonEnrollmentRequest>(
-          CompleteDaemonEnrollmentRequest.$_createMessage);
+          create);
   static CompleteDaemonEnrollmentRequest? _defaultInstance;
 
   @$pb.TagNumber(1)
@@ -2534,7 +2410,7 @@ class EdgeLocator extends $pb.GeneratedMessage {
     $core.List<$core.int>? caCertificatePem,
     $fixnum.Int64? revision,
   }) {
-    final result = EdgeLocator._();
+    final result = create();
     if (edgeId != null) result.edgeId = edgeId;
     if (name != null) result.name = name;
     if (region != null) result.region = region;
@@ -2549,16 +2425,16 @@ class EdgeLocator extends $pb.GeneratedMessage {
 
   factory EdgeLocator.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      EdgeLocator()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory EdgeLocator.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      EdgeLocator()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'EdgeLocator',
       package:
           const $pb.PackageName(_omitMessageNames ? '' : 'anytty.cloud.v1'),
-      createEmptyInstance: EdgeLocator.$_createMessage)
+      createEmptyInstance: create)
     ..aOS(1, _omitFieldNames ? '' : 'edgeId')
     ..aOS(2, _omitFieldNames ? '' : 'name')
     ..aOS(3, _omitFieldNames ? '' : 'region')
@@ -2582,15 +2458,12 @@ class EdgeLocator extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated('Use EdgeLocator() / EdgeLocator.new instead')
   static EdgeLocator create() => EdgeLocator._();
-  static $pb.GeneratedMessage $_createMessage() => EdgeLocator._();
   @$core.override
-  EdgeLocator createEmptyInstance() => EdgeLocator._();
+  EdgeLocator createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
-  static EdgeLocator getDefault() =>
-      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<EdgeLocator>(
-          EdgeLocator.$_createMessage);
+  static EdgeLocator getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<EdgeLocator>(create);
   static EdgeLocator? _defaultInstance;
 
   @$pb.TagNumber(1)
@@ -2666,7 +2539,7 @@ class CompleteDaemonEnrollmentResponse extends $pb.GeneratedMessage {
     $core.int? daemonLimit,
     DaemonEdgeSelection? edgeSelection,
   }) {
-    final result = CompleteDaemonEnrollmentResponse._();
+    final result = create();
     if (daemon != null) result.daemon = daemon;
     if (daemonBinding != null) result.daemonBinding = daemonBinding;
     if (edgeLocator != null) result.edgeLocator = edgeLocator;
@@ -2681,28 +2554,28 @@ class CompleteDaemonEnrollmentResponse extends $pb.GeneratedMessage {
   factory CompleteDaemonEnrollmentResponse.fromBuffer(
           $core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      CompleteDaemonEnrollmentResponse()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory CompleteDaemonEnrollmentResponse.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      CompleteDaemonEnrollmentResponse()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'CompleteDaemonEnrollmentResponse',
       package:
           const $pb.PackageName(_omitMessageNames ? '' : 'anytty.cloud.v1'),
-      createEmptyInstance: CompleteDaemonEnrollmentResponse.$_createMessage)
+      createEmptyInstance: create)
     ..aOM<DaemonRecord>(1, _omitFieldNames ? '' : 'daemon',
-        subBuilder: DaemonRecord.$_createMessage)
+        subBuilder: DaemonRecord.create)
     ..aOM<$1.SignedEnvelope>(2, _omitFieldNames ? '' : 'daemonBinding',
-        subBuilder: $1.SignedEnvelope.$_createMessage)
+        subBuilder: $1.SignedEnvelope.create)
     ..aOM<EdgeLocator>(3, _omitFieldNames ? '' : 'edgeLocator',
-        subBuilder: EdgeLocator.$_createMessage)
+        subBuilder: EdgeLocator.create)
     ..aI(4, _omitFieldNames ? '' : 'daemonCount',
         fieldType: $pb.PbFieldType.OU3)
     ..aI(5, _omitFieldNames ? '' : 'daemonLimit',
         fieldType: $pb.PbFieldType.OU3)
     ..aOM<DaemonEdgeSelection>(6, _omitFieldNames ? '' : 'edgeSelection',
-        subBuilder: DaemonEdgeSelection.$_createMessage)
+        subBuilder: DaemonEdgeSelection.create)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -2718,19 +2591,14 @@ class CompleteDaemonEnrollmentResponse extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated(
-      'Use CompleteDaemonEnrollmentResponse() / CompleteDaemonEnrollmentResponse.new instead')
   static CompleteDaemonEnrollmentResponse create() =>
       CompleteDaemonEnrollmentResponse._();
-  static $pb.GeneratedMessage $_createMessage() =>
-      CompleteDaemonEnrollmentResponse._();
   @$core.override
-  CompleteDaemonEnrollmentResponse createEmptyInstance() =>
-      CompleteDaemonEnrollmentResponse._();
+  CompleteDaemonEnrollmentResponse createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
   static CompleteDaemonEnrollmentResponse getDefault() => _defaultInstance ??=
       $pb.GeneratedMessage.$_defaultFor<CompleteDaemonEnrollmentResponse>(
-          CompleteDaemonEnrollmentResponse.$_createMessage);
+          create);
   static CompleteDaemonEnrollmentResponse? _defaultInstance;
 
   @$pb.TagNumber(1)
@@ -2801,7 +2669,7 @@ class BeginDaemonBindingRefreshRequest extends $pb.GeneratedMessage {
   factory BeginDaemonBindingRefreshRequest({
     $core.String? daemonId,
   }) {
-    final result = BeginDaemonBindingRefreshRequest._();
+    final result = create();
     if (daemonId != null) result.daemonId = daemonId;
     return result;
   }
@@ -2811,16 +2679,16 @@ class BeginDaemonBindingRefreshRequest extends $pb.GeneratedMessage {
   factory BeginDaemonBindingRefreshRequest.fromBuffer(
           $core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      BeginDaemonBindingRefreshRequest()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory BeginDaemonBindingRefreshRequest.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      BeginDaemonBindingRefreshRequest()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'BeginDaemonBindingRefreshRequest',
       package:
           const $pb.PackageName(_omitMessageNames ? '' : 'anytty.cloud.v1'),
-      createEmptyInstance: BeginDaemonBindingRefreshRequest.$_createMessage)
+      createEmptyInstance: create)
     ..aOS(1, _omitFieldNames ? '' : 'daemonId')
     ..hasRequiredFields = false;
 
@@ -2837,19 +2705,14 @@ class BeginDaemonBindingRefreshRequest extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated(
-      'Use BeginDaemonBindingRefreshRequest() / BeginDaemonBindingRefreshRequest.new instead')
   static BeginDaemonBindingRefreshRequest create() =>
       BeginDaemonBindingRefreshRequest._();
-  static $pb.GeneratedMessage $_createMessage() =>
-      BeginDaemonBindingRefreshRequest._();
   @$core.override
-  BeginDaemonBindingRefreshRequest createEmptyInstance() =>
-      BeginDaemonBindingRefreshRequest._();
+  BeginDaemonBindingRefreshRequest createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
   static BeginDaemonBindingRefreshRequest getDefault() => _defaultInstance ??=
       $pb.GeneratedMessage.$_defaultFor<BeginDaemonBindingRefreshRequest>(
-          BeginDaemonBindingRefreshRequest.$_createMessage);
+          create);
   static BeginDaemonBindingRefreshRequest? _defaultInstance;
 
   @$pb.TagNumber(1)
@@ -2871,7 +2734,7 @@ class CompleteDaemonBindingRefreshRequest extends $pb.GeneratedMessage {
     $core.String? preferredEdgeId,
     $fixnum.Int64? expectedPreferenceRevision,
   }) {
-    final result = CompleteDaemonBindingRefreshRequest._();
+    final result = create();
     if (challengeId != null) result.challengeId = challengeId;
     if (deviceProof != null) result.deviceProof = deviceProof;
     if (edgeMeasurements != null)
@@ -2888,21 +2751,21 @@ class CompleteDaemonBindingRefreshRequest extends $pb.GeneratedMessage {
   factory CompleteDaemonBindingRefreshRequest.fromBuffer(
           $core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      CompleteDaemonBindingRefreshRequest()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory CompleteDaemonBindingRefreshRequest.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      CompleteDaemonBindingRefreshRequest()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'CompleteDaemonBindingRefreshRequest',
       package:
           const $pb.PackageName(_omitMessageNames ? '' : 'anytty.cloud.v1'),
-      createEmptyInstance: CompleteDaemonBindingRefreshRequest.$_createMessage)
+      createEmptyInstance: create)
     ..aOS(1, _omitFieldNames ? '' : 'challengeId')
     ..a<$core.List<$core.int>>(
         2, _omitFieldNames ? '' : 'deviceProof', $pb.PbFieldType.OY)
     ..pPM<DaemonEdgeMeasurement>(3, _omitFieldNames ? '' : 'edgeMeasurements',
-        subBuilder: DaemonEdgeMeasurement.$_createMessage)
+        subBuilder: DaemonEdgeMeasurement.create)
     ..aOB(4, _omitFieldNames ? '' : 'changePreference')
     ..aOS(5, _omitFieldNames ? '' : 'preferredEdgeId')
     ..a<$fixnum.Int64>(6, _omitFieldNames ? '' : 'expectedPreferenceRevision',
@@ -2923,20 +2786,14 @@ class CompleteDaemonBindingRefreshRequest extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated(
-      'Use CompleteDaemonBindingRefreshRequest() / CompleteDaemonBindingRefreshRequest.new instead')
   static CompleteDaemonBindingRefreshRequest create() =>
       CompleteDaemonBindingRefreshRequest._();
-  static $pb.GeneratedMessage $_createMessage() =>
-      CompleteDaemonBindingRefreshRequest._();
   @$core.override
-  CompleteDaemonBindingRefreshRequest createEmptyInstance() =>
-      CompleteDaemonBindingRefreshRequest._();
+  CompleteDaemonBindingRefreshRequest createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
   static CompleteDaemonBindingRefreshRequest getDefault() =>
       _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<
-              CompleteDaemonBindingRefreshRequest>(
-          CompleteDaemonBindingRefreshRequest.$_createMessage);
+          CompleteDaemonBindingRefreshRequest>(create);
   static CompleteDaemonBindingRefreshRequest? _defaultInstance;
 
   @$pb.TagNumber(1)
@@ -2997,7 +2854,7 @@ class RefreshDaemonBindingResponse extends $pb.GeneratedMessage {
     EdgeLocator? edgeLocator,
     DaemonEdgeSelection? edgeSelection,
   }) {
-    final result = RefreshDaemonBindingResponse._();
+    final result = create();
     if (daemon != null) result.daemon = daemon;
     if (daemonBinding != null) result.daemonBinding = daemonBinding;
     if (edgeLocator != null) result.edgeLocator = edgeLocator;
@@ -3009,24 +2866,24 @@ class RefreshDaemonBindingResponse extends $pb.GeneratedMessage {
 
   factory RefreshDaemonBindingResponse.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      RefreshDaemonBindingResponse()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory RefreshDaemonBindingResponse.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      RefreshDaemonBindingResponse()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'RefreshDaemonBindingResponse',
       package:
           const $pb.PackageName(_omitMessageNames ? '' : 'anytty.cloud.v1'),
-      createEmptyInstance: RefreshDaemonBindingResponse.$_createMessage)
+      createEmptyInstance: create)
     ..aOM<DaemonRecord>(1, _omitFieldNames ? '' : 'daemon',
-        subBuilder: DaemonRecord.$_createMessage)
+        subBuilder: DaemonRecord.create)
     ..aOM<$1.SignedEnvelope>(2, _omitFieldNames ? '' : 'daemonBinding',
-        subBuilder: $1.SignedEnvelope.$_createMessage)
+        subBuilder: $1.SignedEnvelope.create)
     ..aOM<EdgeLocator>(3, _omitFieldNames ? '' : 'edgeLocator',
-        subBuilder: EdgeLocator.$_createMessage)
+        subBuilder: EdgeLocator.create)
     ..aOM<DaemonEdgeSelection>(4, _omitFieldNames ? '' : 'edgeSelection',
-        subBuilder: DaemonEdgeSelection.$_createMessage)
+        subBuilder: DaemonEdgeSelection.create)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -3042,19 +2899,13 @@ class RefreshDaemonBindingResponse extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated(
-      'Use RefreshDaemonBindingResponse() / RefreshDaemonBindingResponse.new instead')
   static RefreshDaemonBindingResponse create() =>
       RefreshDaemonBindingResponse._();
-  static $pb.GeneratedMessage $_createMessage() =>
-      RefreshDaemonBindingResponse._();
   @$core.override
-  RefreshDaemonBindingResponse createEmptyInstance() =>
-      RefreshDaemonBindingResponse._();
+  RefreshDaemonBindingResponse createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
   static RefreshDaemonBindingResponse getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<RefreshDaemonBindingResponse>(
-          RefreshDaemonBindingResponse.$_createMessage);
+      $pb.GeneratedMessage.$_defaultFor<RefreshDaemonBindingResponse>(create);
   static RefreshDaemonBindingResponse? _defaultInstance;
 
   @$pb.TagNumber(1)

@@ -26,7 +26,7 @@ class ApiVersion extends $pb.GeneratedMessage {
     $core.int? major,
     $core.int? minor,
   }) {
-    final result = ApiVersion._();
+    final result = create();
     if (major != null) result.major = major;
     if (minor != null) result.minor = minor;
     return result;
@@ -36,15 +36,15 @@ class ApiVersion extends $pb.GeneratedMessage {
 
   factory ApiVersion.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      ApiVersion()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory ApiVersion.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      ApiVersion()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'ApiVersion',
       package: const $pb.PackageName(_omitMessageNames ? '' : 'anytty.api.v1'),
-      createEmptyInstance: ApiVersion.$_createMessage)
+      createEmptyInstance: create)
     ..aI(1, _omitFieldNames ? '' : 'major', fieldType: $pb.PbFieldType.OU3)
     ..aI(2, _omitFieldNames ? '' : 'minor', fieldType: $pb.PbFieldType.OU3)
     ..hasRequiredFields = false;
@@ -59,14 +59,12 @@ class ApiVersion extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated('Use ApiVersion() / ApiVersion.new instead')
   static ApiVersion create() => ApiVersion._();
-  static $pb.GeneratedMessage $_createMessage() => ApiVersion._();
   @$core.override
-  ApiVersion createEmptyInstance() => ApiVersion._();
+  ApiVersion createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
   static ApiVersion getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<ApiVersion>(ApiVersion.$_createMessage);
+      $pb.GeneratedMessage.$_defaultFor<ApiVersion>(create);
   static ApiVersion? _defaultInstance;
 
   @$pb.TagNumber(1)
@@ -94,7 +92,7 @@ class EndpointSessionStamp extends $pb.GeneratedMessage {
     $core.String? routeId,
     $fixnum.Int64? generation,
   }) {
-    final result = EndpointSessionStamp._();
+    final result = create();
     if (endpointId != null) result.endpointId = endpointId;
     if (routeId != null) result.routeId = routeId;
     if (generation != null) result.generation = generation;
@@ -105,15 +103,15 @@ class EndpointSessionStamp extends $pb.GeneratedMessage {
 
   factory EndpointSessionStamp.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      EndpointSessionStamp()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory EndpointSessionStamp.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      EndpointSessionStamp()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'EndpointSessionStamp',
       package: const $pb.PackageName(_omitMessageNames ? '' : 'anytty.api.v1'),
-      createEmptyInstance: EndpointSessionStamp.$_createMessage)
+      createEmptyInstance: create)
     ..aOS(1, _omitFieldNames ? '' : 'endpointId')
     ..aOS(2, _omitFieldNames ? '' : 'routeId')
     ..a<$fixnum.Int64>(
@@ -132,16 +130,12 @@ class EndpointSessionStamp extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated(
-      'Use EndpointSessionStamp() / EndpointSessionStamp.new instead')
   static EndpointSessionStamp create() => EndpointSessionStamp._();
-  static $pb.GeneratedMessage $_createMessage() => EndpointSessionStamp._();
   @$core.override
-  EndpointSessionStamp createEmptyInstance() => EndpointSessionStamp._();
+  EndpointSessionStamp createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
   static EndpointSessionStamp getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<EndpointSessionStamp>(
-          EndpointSessionStamp.$_createMessage);
+      $pb.GeneratedMessage.$_defaultFor<EndpointSessionStamp>(create);
   static EndpointSessionStamp? _defaultInstance;
 
   @$pb.TagNumber(1)
@@ -177,7 +171,7 @@ class OperationStamp extends $pb.GeneratedMessage {
     EndpointSessionStamp? session,
     $core.String? operationId,
   }) {
-    final result = OperationStamp._();
+    final result = create();
     if (session != null) result.session = session;
     if (operationId != null) result.operationId = operationId;
     return result;
@@ -187,17 +181,17 @@ class OperationStamp extends $pb.GeneratedMessage {
 
   factory OperationStamp.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      OperationStamp()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory OperationStamp.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      OperationStamp()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'OperationStamp',
       package: const $pb.PackageName(_omitMessageNames ? '' : 'anytty.api.v1'),
-      createEmptyInstance: OperationStamp.$_createMessage)
+      createEmptyInstance: create)
     ..aOM<EndpointSessionStamp>(1, _omitFieldNames ? '' : 'session',
-        subBuilder: EndpointSessionStamp.$_createMessage)
+        subBuilder: EndpointSessionStamp.create)
     ..aOS(2, _omitFieldNames ? '' : 'operationId')
     ..hasRequiredFields = false;
 
@@ -212,15 +206,12 @@ class OperationStamp extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated('Use OperationStamp() / OperationStamp.new instead')
   static OperationStamp create() => OperationStamp._();
-  static $pb.GeneratedMessage $_createMessage() => OperationStamp._();
   @$core.override
-  OperationStamp createEmptyInstance() => OperationStamp._();
+  OperationStamp createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
-  static OperationStamp getDefault() =>
-      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<OperationStamp>(
-          OperationStamp.$_createMessage);
+  static OperationStamp getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<OperationStamp>(create);
   static OperationStamp? _defaultInstance;
 
   @$pb.TagNumber(1)
@@ -251,7 +242,7 @@ class ResourceHandle extends $pb.GeneratedMessage {
     EndpointSessionStamp? session,
     $fixnum.Int64? generation,
   }) {
-    final result = ResourceHandle._();
+    final result = create();
     if (opaqueToken != null) result.opaqueToken = opaqueToken;
     if (kind != null) result.kind = kind;
     if (session != null) result.session = session;
@@ -263,21 +254,21 @@ class ResourceHandle extends $pb.GeneratedMessage {
 
   factory ResourceHandle.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      ResourceHandle()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory ResourceHandle.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      ResourceHandle()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'ResourceHandle',
       package: const $pb.PackageName(_omitMessageNames ? '' : 'anytty.api.v1'),
-      createEmptyInstance: ResourceHandle.$_createMessage)
+      createEmptyInstance: create)
     ..a<$core.List<$core.int>>(
         1, _omitFieldNames ? '' : 'opaqueToken', $pb.PbFieldType.OY)
     ..aE<ResourceKind>(2, _omitFieldNames ? '' : 'kind',
         enumValues: ResourceKind.values)
     ..aOM<EndpointSessionStamp>(3, _omitFieldNames ? '' : 'session',
-        subBuilder: EndpointSessionStamp.$_createMessage)
+        subBuilder: EndpointSessionStamp.create)
     ..a<$fixnum.Int64>(
         4, _omitFieldNames ? '' : 'generation', $pb.PbFieldType.OU6,
         defaultOrMaker: $fixnum.Int64.ZERO)
@@ -294,15 +285,12 @@ class ResourceHandle extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated('Use ResourceHandle() / ResourceHandle.new instead')
   static ResourceHandle create() => ResourceHandle._();
-  static $pb.GeneratedMessage $_createMessage() => ResourceHandle._();
   @$core.override
-  ResourceHandle createEmptyInstance() => ResourceHandle._();
+  ResourceHandle createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
-  static ResourceHandle getDefault() =>
-      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<ResourceHandle>(
-          ResourceHandle.$_createMessage);
+  static ResourceHandle getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<ResourceHandle>(create);
   static ResourceHandle? _defaultInstance;
 
   @$pb.TagNumber(1)
@@ -350,7 +338,7 @@ class RequestContext extends $pb.GeneratedMessage {
     ApiVersion? apiVersion,
     EndpointSessionStamp? session,
   }) {
-    final result = RequestContext._();
+    final result = create();
     if (requestId != null) result.requestId = requestId;
     if (apiVersion != null) result.apiVersion = apiVersion;
     if (session != null) result.session = session;
@@ -361,20 +349,20 @@ class RequestContext extends $pb.GeneratedMessage {
 
   factory RequestContext.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      RequestContext()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory RequestContext.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      RequestContext()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'RequestContext',
       package: const $pb.PackageName(_omitMessageNames ? '' : 'anytty.api.v1'),
-      createEmptyInstance: RequestContext.$_createMessage)
+      createEmptyInstance: create)
     ..aOS(1, _omitFieldNames ? '' : 'requestId')
     ..aOM<ApiVersion>(2, _omitFieldNames ? '' : 'apiVersion',
-        subBuilder: ApiVersion.$_createMessage)
+        subBuilder: ApiVersion.create)
     ..aOM<EndpointSessionStamp>(4, _omitFieldNames ? '' : 'session',
-        subBuilder: EndpointSessionStamp.$_createMessage)
+        subBuilder: EndpointSessionStamp.create)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -388,15 +376,12 @@ class RequestContext extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated('Use RequestContext() / RequestContext.new instead')
   static RequestContext create() => RequestContext._();
-  static $pb.GeneratedMessage $_createMessage() => RequestContext._();
   @$core.override
-  RequestContext createEmptyInstance() => RequestContext._();
+  RequestContext createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
-  static RequestContext getDefault() =>
-      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<RequestContext>(
-          RequestContext.$_createMessage);
+  static RequestContext getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<RequestContext>(create);
   static RequestContext? _defaultInstance;
 
   @$pb.TagNumber(1)
@@ -436,7 +421,7 @@ class ValidationErrorDetail extends $pb.GeneratedMessage {
     $core.String? field_1,
     $core.String? reason,
   }) {
-    final result = ValidationErrorDetail._();
+    final result = create();
     if (field_1 != null) result.field_1 = field_1;
     if (reason != null) result.reason = reason;
     return result;
@@ -446,15 +431,15 @@ class ValidationErrorDetail extends $pb.GeneratedMessage {
 
   factory ValidationErrorDetail.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      ValidationErrorDetail()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory ValidationErrorDetail.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      ValidationErrorDetail()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'ValidationErrorDetail',
       package: const $pb.PackageName(_omitMessageNames ? '' : 'anytty.api.v1'),
-      createEmptyInstance: ValidationErrorDetail.$_createMessage)
+      createEmptyInstance: create)
     ..aOS(1, _omitFieldNames ? '' : 'field')
     ..aOS(2, _omitFieldNames ? '' : 'reason')
     ..hasRequiredFields = false;
@@ -471,16 +456,12 @@ class ValidationErrorDetail extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated(
-      'Use ValidationErrorDetail() / ValidationErrorDetail.new instead')
   static ValidationErrorDetail create() => ValidationErrorDetail._();
-  static $pb.GeneratedMessage $_createMessage() => ValidationErrorDetail._();
   @$core.override
-  ValidationErrorDetail createEmptyInstance() => ValidationErrorDetail._();
+  ValidationErrorDetail createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
   static ValidationErrorDetail getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<ValidationErrorDetail>(
-          ValidationErrorDetail.$_createMessage);
+      $pb.GeneratedMessage.$_defaultFor<ValidationErrorDetail>(create);
   static ValidationErrorDetail? _defaultInstance;
 
   @$pb.TagNumber(1)
@@ -507,7 +488,7 @@ class StaleSessionErrorDetail extends $pb.GeneratedMessage {
     EndpointSessionStamp? requested,
     $fixnum.Int64? currentGeneration,
   }) {
-    final result = StaleSessionErrorDetail._();
+    final result = create();
     if (requested != null) result.requested = requested;
     if (currentGeneration != null) result.currentGeneration = currentGeneration;
     return result;
@@ -517,17 +498,17 @@ class StaleSessionErrorDetail extends $pb.GeneratedMessage {
 
   factory StaleSessionErrorDetail.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      StaleSessionErrorDetail()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory StaleSessionErrorDetail.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      StaleSessionErrorDetail()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'StaleSessionErrorDetail',
       package: const $pb.PackageName(_omitMessageNames ? '' : 'anytty.api.v1'),
-      createEmptyInstance: StaleSessionErrorDetail.$_createMessage)
+      createEmptyInstance: create)
     ..aOM<EndpointSessionStamp>(1, _omitFieldNames ? '' : 'requested',
-        subBuilder: EndpointSessionStamp.$_createMessage)
+        subBuilder: EndpointSessionStamp.create)
     ..a<$fixnum.Int64>(
         2, _omitFieldNames ? '' : 'currentGeneration', $pb.PbFieldType.OU6,
         defaultOrMaker: $fixnum.Int64.ZERO)
@@ -545,16 +526,12 @@ class StaleSessionErrorDetail extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated(
-      'Use StaleSessionErrorDetail() / StaleSessionErrorDetail.new instead')
   static StaleSessionErrorDetail create() => StaleSessionErrorDetail._();
-  static $pb.GeneratedMessage $_createMessage() => StaleSessionErrorDetail._();
   @$core.override
-  StaleSessionErrorDetail createEmptyInstance() => StaleSessionErrorDetail._();
+  StaleSessionErrorDetail createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
   static StaleSessionErrorDetail getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<StaleSessionErrorDetail>(
-          StaleSessionErrorDetail.$_createMessage);
+      $pb.GeneratedMessage.$_defaultFor<StaleSessionErrorDetail>(create);
   static StaleSessionErrorDetail? _defaultInstance;
 
   @$pb.TagNumber(1)
@@ -582,7 +559,7 @@ class ResourceErrorDetail extends $pb.GeneratedMessage {
   factory ResourceErrorDetail({
     ResourceHandle? resource,
   }) {
-    final result = ResourceErrorDetail._();
+    final result = create();
     if (resource != null) result.resource = resource;
     return result;
   }
@@ -591,17 +568,17 @@ class ResourceErrorDetail extends $pb.GeneratedMessage {
 
   factory ResourceErrorDetail.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      ResourceErrorDetail()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory ResourceErrorDetail.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      ResourceErrorDetail()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'ResourceErrorDetail',
       package: const $pb.PackageName(_omitMessageNames ? '' : 'anytty.api.v1'),
-      createEmptyInstance: ResourceErrorDetail.$_createMessage)
+      createEmptyInstance: create)
     ..aOM<ResourceHandle>(1, _omitFieldNames ? '' : 'resource',
-        subBuilder: ResourceHandle.$_createMessage)
+        subBuilder: ResourceHandle.create)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -615,16 +592,12 @@ class ResourceErrorDetail extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core
-      .Deprecated('Use ResourceErrorDetail() / ResourceErrorDetail.new instead')
   static ResourceErrorDetail create() => ResourceErrorDetail._();
-  static $pb.GeneratedMessage $_createMessage() => ResourceErrorDetail._();
   @$core.override
-  ResourceErrorDetail createEmptyInstance() => ResourceErrorDetail._();
+  ResourceErrorDetail createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
   static ResourceErrorDetail getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<ResourceErrorDetail>(
-          ResourceErrorDetail.$_createMessage);
+      $pb.GeneratedMessage.$_defaultFor<ResourceErrorDetail>(create);
   static ResourceErrorDetail? _defaultInstance;
 
   @$pb.TagNumber(1)
@@ -647,7 +620,7 @@ class OutputSyncLostErrorDetail extends $pb.GeneratedMessage {
     $fixnum.Int64? droppedBytes,
     $fixnum.Int64? gapAfterLine,
   }) {
-    final result = OutputSyncLostErrorDetail._();
+    final result = create();
     if (terminalId != null) result.terminalId = terminalId;
     if (consumer != null) result.consumer = consumer;
     if (parserEpoch != null) result.parserEpoch = parserEpoch;
@@ -660,15 +633,15 @@ class OutputSyncLostErrorDetail extends $pb.GeneratedMessage {
 
   factory OutputSyncLostErrorDetail.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      OutputSyncLostErrorDetail()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory OutputSyncLostErrorDetail.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      OutputSyncLostErrorDetail()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'OutputSyncLostErrorDetail',
       package: const $pb.PackageName(_omitMessageNames ? '' : 'anytty.api.v1'),
-      createEmptyInstance: OutputSyncLostErrorDetail.$_createMessage)
+      createEmptyInstance: create)
     ..aOS(1, _omitFieldNames ? '' : 'terminalId')
     ..aOS(2, _omitFieldNames ? '' : 'consumer')
     ..a<$fixnum.Int64>(
@@ -694,18 +667,12 @@ class OutputSyncLostErrorDetail extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated(
-      'Use OutputSyncLostErrorDetail() / OutputSyncLostErrorDetail.new instead')
   static OutputSyncLostErrorDetail create() => OutputSyncLostErrorDetail._();
-  static $pb.GeneratedMessage $_createMessage() =>
-      OutputSyncLostErrorDetail._();
   @$core.override
-  OutputSyncLostErrorDetail createEmptyInstance() =>
-      OutputSyncLostErrorDetail._();
+  OutputSyncLostErrorDetail createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
   static OutputSyncLostErrorDetail getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<OutputSyncLostErrorDetail>(
-          OutputSyncLostErrorDetail.$_createMessage);
+      $pb.GeneratedMessage.$_defaultFor<OutputSyncLostErrorDetail>(create);
   static OutputSyncLostErrorDetail? _defaultInstance;
 
   @$pb.TagNumber(1)
@@ -773,7 +740,7 @@ class ApiError extends $pb.GeneratedMessage {
     ResourceErrorDetail? resource,
     OutputSyncLostErrorDetail? outputSyncLost,
   }) {
-    final result = ApiError._();
+    final result = create();
     if (code != null) result.code = code;
     if (message != null) result.message = message;
     if (retryable != null) result.retryable = retryable;
@@ -789,10 +756,10 @@ class ApiError extends $pb.GeneratedMessage {
 
   factory ApiError.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      ApiError()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory ApiError.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      ApiError()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static const $core.Map<$core.int, ApiError_Detail> _ApiError_DetailByTag = {
     10: ApiError_Detail.validation,
@@ -804,7 +771,7 @@ class ApiError extends $pb.GeneratedMessage {
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'ApiError',
       package: const $pb.PackageName(_omitMessageNames ? '' : 'anytty.api.v1'),
-      createEmptyInstance: ApiError.$_createMessage)
+      createEmptyInstance: create)
     ..oo(0, [10, 11, 12, 13])
     ..aE<ApiErrorCode>(1, _omitFieldNames ? '' : 'code',
         enumValues: ApiErrorCode.values)
@@ -812,14 +779,14 @@ class ApiError extends $pb.GeneratedMessage {
     ..aOB(3, _omitFieldNames ? '' : 'retryable')
     ..aOB(4, _omitFieldNames ? '' : 'attempted')
     ..aOM<ValidationErrorDetail>(10, _omitFieldNames ? '' : 'validation',
-        subBuilder: ValidationErrorDetail.$_createMessage)
+        subBuilder: ValidationErrorDetail.create)
     ..aOM<StaleSessionErrorDetail>(11, _omitFieldNames ? '' : 'staleSession',
-        subBuilder: StaleSessionErrorDetail.$_createMessage)
+        subBuilder: StaleSessionErrorDetail.create)
     ..aOM<ResourceErrorDetail>(12, _omitFieldNames ? '' : 'resource',
-        subBuilder: ResourceErrorDetail.$_createMessage)
+        subBuilder: ResourceErrorDetail.create)
     ..aOM<OutputSyncLostErrorDetail>(
         13, _omitFieldNames ? '' : 'outputSyncLost',
-        subBuilder: OutputSyncLostErrorDetail.$_createMessage)
+        subBuilder: OutputSyncLostErrorDetail.create)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -832,14 +799,12 @@ class ApiError extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated('Use ApiError() / ApiError.new instead')
   static ApiError create() => ApiError._();
-  static $pb.GeneratedMessage $_createMessage() => ApiError._();
   @$core.override
-  ApiError createEmptyInstance() => ApiError._();
+  ApiError createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
-  static ApiError getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<ApiError>(ApiError.$_createMessage);
+  static ApiError getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<ApiError>(create);
   static ApiError? _defaultInstance;
 
   @$pb.TagNumber(10)

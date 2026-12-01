@@ -36,7 +36,7 @@ class AccountProfile extends $pb.GeneratedMessage {
     $0.Timestamp? updatedAt,
     $core.bool? emailVerified,
   }) {
-    final result = AccountProfile._();
+    final result = create();
     if (accountId != null) result.accountId = accountId;
     if (email != null) result.email = email;
     if (displayName != null) result.displayName = displayName;
@@ -52,16 +52,16 @@ class AccountProfile extends $pb.GeneratedMessage {
 
   factory AccountProfile.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      AccountProfile()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory AccountProfile.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      AccountProfile()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'AccountProfile',
       package:
           const $pb.PackageName(_omitMessageNames ? '' : 'anytty.cloud.v1'),
-      createEmptyInstance: AccountProfile.$_createMessage)
+      createEmptyInstance: create)
     ..aOS(1, _omitFieldNames ? '' : 'accountId')
     ..aOS(2, _omitFieldNames ? '' : 'email')
     ..aOS(3, _omitFieldNames ? '' : 'displayName')
@@ -71,9 +71,9 @@ class AccountProfile extends $pb.GeneratedMessage {
         5, _omitFieldNames ? '' : 'revision', $pb.PbFieldType.OU6,
         defaultOrMaker: $fixnum.Int64.ZERO)
     ..aOM<$0.Timestamp>(6, _omitFieldNames ? '' : 'createdAt',
-        subBuilder: $0.Timestamp.$_createMessage)
+        subBuilder: $0.Timestamp.create)
     ..aOM<$0.Timestamp>(7, _omitFieldNames ? '' : 'updatedAt',
-        subBuilder: $0.Timestamp.$_createMessage)
+        subBuilder: $0.Timestamp.create)
     ..aOB(8, _omitFieldNames ? '' : 'emailVerified')
     ..hasRequiredFields = false;
 
@@ -88,15 +88,12 @@ class AccountProfile extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated('Use AccountProfile() / AccountProfile.new instead')
   static AccountProfile create() => AccountProfile._();
-  static $pb.GeneratedMessage $_createMessage() => AccountProfile._();
   @$core.override
-  AccountProfile createEmptyInstance() => AccountProfile._();
+  AccountProfile createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
-  static AccountProfile getDefault() =>
-      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<AccountProfile>(
-          AccountProfile.$_createMessage);
+  static AccountProfile getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<AccountProfile>(create);
   static AccountProfile? _defaultInstance;
 
   @$pb.TagNumber(1)
@@ -186,7 +183,7 @@ class AccountTokenCredential extends $pb.GeneratedMessage {
     $0.Timestamp? refreshExpiresAt,
     $core.List<$core.int>? csrfToken,
   }) {
-    final result = AccountTokenCredential._();
+    final result = create();
     if (refreshId != null) result.refreshId = refreshId;
     if (accessToken != null) result.accessToken = accessToken;
     if (refreshToken != null) result.refreshToken = refreshToken;
@@ -200,24 +197,24 @@ class AccountTokenCredential extends $pb.GeneratedMessage {
 
   factory AccountTokenCredential.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      AccountTokenCredential()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory AccountTokenCredential.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      AccountTokenCredential()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'AccountTokenCredential',
       package:
           const $pb.PackageName(_omitMessageNames ? '' : 'anytty.cloud.v1'),
-      createEmptyInstance: AccountTokenCredential.$_createMessage)
+      createEmptyInstance: create)
     ..aOS(1, _omitFieldNames ? '' : 'refreshId')
     ..aOS(2, _omitFieldNames ? '' : 'accessToken')
     ..a<$core.List<$core.int>>(
         3, _omitFieldNames ? '' : 'refreshToken', $pb.PbFieldType.OY)
     ..aOM<$0.Timestamp>(4, _omitFieldNames ? '' : 'accessExpiresAt',
-        subBuilder: $0.Timestamp.$_createMessage)
+        subBuilder: $0.Timestamp.create)
     ..aOM<$0.Timestamp>(5, _omitFieldNames ? '' : 'refreshExpiresAt',
-        subBuilder: $0.Timestamp.$_createMessage)
+        subBuilder: $0.Timestamp.create)
     ..a<$core.List<$core.int>>(
         6, _omitFieldNames ? '' : 'csrfToken', $pb.PbFieldType.OY)
     ..hasRequiredFields = false;
@@ -234,16 +231,12 @@ class AccountTokenCredential extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated(
-      'Use AccountTokenCredential() / AccountTokenCredential.new instead')
   static AccountTokenCredential create() => AccountTokenCredential._();
-  static $pb.GeneratedMessage $_createMessage() => AccountTokenCredential._();
   @$core.override
-  AccountTokenCredential createEmptyInstance() => AccountTokenCredential._();
+  AccountTokenCredential createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
   static AccountTokenCredential getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<AccountTokenCredential>(
-          AccountTokenCredential.$_createMessage);
+      $pb.GeneratedMessage.$_defaultFor<AccountTokenCredential>(create);
   static AccountTokenCredential? _defaultInstance;
 
   @$pb.TagNumber(1)
@@ -310,7 +303,7 @@ class LoginAccountRequest extends $pb.GeneratedMessage {
     $core.String? login,
     $core.String? password,
   }) {
-    final result = LoginAccountRequest._();
+    final result = create();
     if (login != null) result.login = login;
     if (password != null) result.password = password;
     return result;
@@ -320,16 +313,16 @@ class LoginAccountRequest extends $pb.GeneratedMessage {
 
   factory LoginAccountRequest.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      LoginAccountRequest()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory LoginAccountRequest.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      LoginAccountRequest()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'LoginAccountRequest',
       package:
           const $pb.PackageName(_omitMessageNames ? '' : 'anytty.cloud.v1'),
-      createEmptyInstance: LoginAccountRequest.$_createMessage)
+      createEmptyInstance: create)
     ..aOS(1, _omitFieldNames ? '' : 'login')
     ..aOS(2, _omitFieldNames ? '' : 'password')
     ..hasRequiredFields = false;
@@ -345,16 +338,12 @@ class LoginAccountRequest extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core
-      .Deprecated('Use LoginAccountRequest() / LoginAccountRequest.new instead')
   static LoginAccountRequest create() => LoginAccountRequest._();
-  static $pb.GeneratedMessage $_createMessage() => LoginAccountRequest._();
   @$core.override
-  LoginAccountRequest createEmptyInstance() => LoginAccountRequest._();
+  LoginAccountRequest createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
   static LoginAccountRequest getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<LoginAccountRequest>(
-          LoginAccountRequest.$_createMessage);
+      $pb.GeneratedMessage.$_defaultFor<LoginAccountRequest>(create);
   static LoginAccountRequest? _defaultInstance;
 
   @$pb.TagNumber(1)
@@ -382,7 +371,7 @@ class LoginAccountResponse extends $pb.GeneratedMessage {
     $core.Iterable<AccountRole>? roles,
     AccountTokenCredential? credential,
   }) {
-    final result = LoginAccountResponse._();
+    final result = create();
     if (account != null) result.account = account;
     if (roles != null) result.roles.addAll(roles);
     if (credential != null) result.credential = credential;
@@ -393,24 +382,24 @@ class LoginAccountResponse extends $pb.GeneratedMessage {
 
   factory LoginAccountResponse.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      LoginAccountResponse()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory LoginAccountResponse.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      LoginAccountResponse()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'LoginAccountResponse',
       package:
           const $pb.PackageName(_omitMessageNames ? '' : 'anytty.cloud.v1'),
-      createEmptyInstance: LoginAccountResponse.$_createMessage)
+      createEmptyInstance: create)
     ..aOM<AccountProfile>(1, _omitFieldNames ? '' : 'account',
-        subBuilder: AccountProfile.$_createMessage)
+        subBuilder: AccountProfile.create)
     ..pc<AccountRole>(2, _omitFieldNames ? '' : 'roles', $pb.PbFieldType.KE,
         valueOf: AccountRole.valueOf,
         enumValues: AccountRole.values,
         defaultEnumValue: AccountRole.ACCOUNT_ROLE_UNSPECIFIED)
     ..aOM<AccountTokenCredential>(3, _omitFieldNames ? '' : 'credential',
-        subBuilder: AccountTokenCredential.$_createMessage)
+        subBuilder: AccountTokenCredential.create)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -424,16 +413,12 @@ class LoginAccountResponse extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated(
-      'Use LoginAccountResponse() / LoginAccountResponse.new instead')
   static LoginAccountResponse create() => LoginAccountResponse._();
-  static $pb.GeneratedMessage $_createMessage() => LoginAccountResponse._();
   @$core.override
-  LoginAccountResponse createEmptyInstance() => LoginAccountResponse._();
+  LoginAccountResponse createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
   static LoginAccountResponse getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<LoginAccountResponse>(
-          LoginAccountResponse.$_createMessage);
+      $pb.GeneratedMessage.$_defaultFor<LoginAccountResponse>(create);
   static LoginAccountResponse? _defaultInstance;
 
   @$pb.TagNumber(1)
@@ -466,7 +451,7 @@ class RefreshAccountTokenRequest extends $pb.GeneratedMessage {
   factory RefreshAccountTokenRequest({
     $core.List<$core.int>? refreshToken,
   }) {
-    final result = RefreshAccountTokenRequest._();
+    final result = create();
     if (refreshToken != null) result.refreshToken = refreshToken;
     return result;
   }
@@ -475,16 +460,16 @@ class RefreshAccountTokenRequest extends $pb.GeneratedMessage {
 
   factory RefreshAccountTokenRequest.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      RefreshAccountTokenRequest()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory RefreshAccountTokenRequest.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      RefreshAccountTokenRequest()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'RefreshAccountTokenRequest',
       package:
           const $pb.PackageName(_omitMessageNames ? '' : 'anytty.cloud.v1'),
-      createEmptyInstance: RefreshAccountTokenRequest.$_createMessage)
+      createEmptyInstance: create)
     ..a<$core.List<$core.int>>(
         1, _omitFieldNames ? '' : 'refreshToken', $pb.PbFieldType.OY)
     ..hasRequiredFields = false;
@@ -502,18 +487,12 @@ class RefreshAccountTokenRequest extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated(
-      'Use RefreshAccountTokenRequest() / RefreshAccountTokenRequest.new instead')
   static RefreshAccountTokenRequest create() => RefreshAccountTokenRequest._();
-  static $pb.GeneratedMessage $_createMessage() =>
-      RefreshAccountTokenRequest._();
   @$core.override
-  RefreshAccountTokenRequest createEmptyInstance() =>
-      RefreshAccountTokenRequest._();
+  RefreshAccountTokenRequest createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
   static RefreshAccountTokenRequest getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<RefreshAccountTokenRequest>(
-          RefreshAccountTokenRequest.$_createMessage);
+      $pb.GeneratedMessage.$_defaultFor<RefreshAccountTokenRequest>(create);
   static RefreshAccountTokenRequest? _defaultInstance;
 
   @$pb.TagNumber(1)
@@ -532,7 +511,7 @@ class RefreshAccountTokenResponse extends $pb.GeneratedMessage {
     $core.Iterable<AccountRole>? roles,
     AccountTokenCredential? credential,
   }) {
-    final result = RefreshAccountTokenResponse._();
+    final result = create();
     if (account != null) result.account = account;
     if (roles != null) result.roles.addAll(roles);
     if (credential != null) result.credential = credential;
@@ -543,24 +522,24 @@ class RefreshAccountTokenResponse extends $pb.GeneratedMessage {
 
   factory RefreshAccountTokenResponse.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      RefreshAccountTokenResponse()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory RefreshAccountTokenResponse.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      RefreshAccountTokenResponse()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'RefreshAccountTokenResponse',
       package:
           const $pb.PackageName(_omitMessageNames ? '' : 'anytty.cloud.v1'),
-      createEmptyInstance: RefreshAccountTokenResponse.$_createMessage)
+      createEmptyInstance: create)
     ..aOM<AccountProfile>(1, _omitFieldNames ? '' : 'account',
-        subBuilder: AccountProfile.$_createMessage)
+        subBuilder: AccountProfile.create)
     ..pc<AccountRole>(2, _omitFieldNames ? '' : 'roles', $pb.PbFieldType.KE,
         valueOf: AccountRole.valueOf,
         enumValues: AccountRole.values,
         defaultEnumValue: AccountRole.ACCOUNT_ROLE_UNSPECIFIED)
     ..aOM<AccountTokenCredential>(3, _omitFieldNames ? '' : 'credential',
-        subBuilder: AccountTokenCredential.$_createMessage)
+        subBuilder: AccountTokenCredential.create)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -576,19 +555,13 @@ class RefreshAccountTokenResponse extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated(
-      'Use RefreshAccountTokenResponse() / RefreshAccountTokenResponse.new instead')
   static RefreshAccountTokenResponse create() =>
       RefreshAccountTokenResponse._();
-  static $pb.GeneratedMessage $_createMessage() =>
-      RefreshAccountTokenResponse._();
   @$core.override
-  RefreshAccountTokenResponse createEmptyInstance() =>
-      RefreshAccountTokenResponse._();
+  RefreshAccountTokenResponse createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
   static RefreshAccountTokenResponse getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<RefreshAccountTokenResponse>(
-          RefreshAccountTokenResponse.$_createMessage);
+      $pb.GeneratedMessage.$_defaultFor<RefreshAccountTokenResponse>(create);
   static RefreshAccountTokenResponse? _defaultInstance;
 
   @$pb.TagNumber(1)
@@ -621,7 +594,7 @@ class LogoutAccountRequest extends $pb.GeneratedMessage {
   factory LogoutAccountRequest({
     $core.bool? allRefreshTokens,
   }) {
-    final result = LogoutAccountRequest._();
+    final result = create();
     if (allRefreshTokens != null) result.allRefreshTokens = allRefreshTokens;
     return result;
   }
@@ -630,16 +603,16 @@ class LogoutAccountRequest extends $pb.GeneratedMessage {
 
   factory LogoutAccountRequest.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      LogoutAccountRequest()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory LogoutAccountRequest.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      LogoutAccountRequest()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'LogoutAccountRequest',
       package:
           const $pb.PackageName(_omitMessageNames ? '' : 'anytty.cloud.v1'),
-      createEmptyInstance: LogoutAccountRequest.$_createMessage)
+      createEmptyInstance: create)
     ..aOB(1, _omitFieldNames ? '' : 'allRefreshTokens')
     ..hasRequiredFields = false;
 
@@ -654,16 +627,12 @@ class LogoutAccountRequest extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated(
-      'Use LogoutAccountRequest() / LogoutAccountRequest.new instead')
   static LogoutAccountRequest create() => LogoutAccountRequest._();
-  static $pb.GeneratedMessage $_createMessage() => LogoutAccountRequest._();
   @$core.override
-  LogoutAccountRequest createEmptyInstance() => LogoutAccountRequest._();
+  LogoutAccountRequest createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
   static LogoutAccountRequest getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<LogoutAccountRequest>(
-          LogoutAccountRequest.$_createMessage);
+      $pb.GeneratedMessage.$_defaultFor<LogoutAccountRequest>(create);
   static LogoutAccountRequest? _defaultInstance;
 
   @$pb.TagNumber(1)
@@ -677,22 +646,22 @@ class LogoutAccountRequest extends $pb.GeneratedMessage {
 }
 
 class LogoutAccountResponse extends $pb.GeneratedMessage {
-  factory LogoutAccountResponse() => LogoutAccountResponse._();
+  factory LogoutAccountResponse() => create();
 
   LogoutAccountResponse._();
 
   factory LogoutAccountResponse.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      LogoutAccountResponse()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory LogoutAccountResponse.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      LogoutAccountResponse()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'LogoutAccountResponse',
       package:
           const $pb.PackageName(_omitMessageNames ? '' : 'anytty.cloud.v1'),
-      createEmptyInstance: LogoutAccountResponse.$_createMessage)
+      createEmptyInstance: create)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -707,36 +676,32 @@ class LogoutAccountResponse extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated(
-      'Use LogoutAccountResponse() / LogoutAccountResponse.new instead')
   static LogoutAccountResponse create() => LogoutAccountResponse._();
-  static $pb.GeneratedMessage $_createMessage() => LogoutAccountResponse._();
   @$core.override
-  LogoutAccountResponse createEmptyInstance() => LogoutAccountResponse._();
+  LogoutAccountResponse createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
   static LogoutAccountResponse getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<LogoutAccountResponse>(
-          LogoutAccountResponse.$_createMessage);
+      $pb.GeneratedMessage.$_defaultFor<LogoutAccountResponse>(create);
   static LogoutAccountResponse? _defaultInstance;
 }
 
 class GetCurrentAccountRequest extends $pb.GeneratedMessage {
-  factory GetCurrentAccountRequest() => GetCurrentAccountRequest._();
+  factory GetCurrentAccountRequest() => create();
 
   GetCurrentAccountRequest._();
 
   factory GetCurrentAccountRequest.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      GetCurrentAccountRequest()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory GetCurrentAccountRequest.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      GetCurrentAccountRequest()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'GetCurrentAccountRequest',
       package:
           const $pb.PackageName(_omitMessageNames ? '' : 'anytty.cloud.v1'),
-      createEmptyInstance: GetCurrentAccountRequest.$_createMessage)
+      createEmptyInstance: create)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -751,17 +716,12 @@ class GetCurrentAccountRequest extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated(
-      'Use GetCurrentAccountRequest() / GetCurrentAccountRequest.new instead')
   static GetCurrentAccountRequest create() => GetCurrentAccountRequest._();
-  static $pb.GeneratedMessage $_createMessage() => GetCurrentAccountRequest._();
   @$core.override
-  GetCurrentAccountRequest createEmptyInstance() =>
-      GetCurrentAccountRequest._();
+  GetCurrentAccountRequest createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
   static GetCurrentAccountRequest getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<GetCurrentAccountRequest>(
-          GetCurrentAccountRequest.$_createMessage);
+      $pb.GeneratedMessage.$_defaultFor<GetCurrentAccountRequest>(create);
   static GetCurrentAccountRequest? _defaultInstance;
 }
 
@@ -770,7 +730,7 @@ class GetCurrentAccountResponse extends $pb.GeneratedMessage {
     AccountProfile? account,
     $core.Iterable<AccountRole>? roles,
   }) {
-    final result = GetCurrentAccountResponse._();
+    final result = create();
     if (account != null) result.account = account;
     if (roles != null) result.roles.addAll(roles);
     return result;
@@ -780,18 +740,18 @@ class GetCurrentAccountResponse extends $pb.GeneratedMessage {
 
   factory GetCurrentAccountResponse.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      GetCurrentAccountResponse()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory GetCurrentAccountResponse.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      GetCurrentAccountResponse()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'GetCurrentAccountResponse',
       package:
           const $pb.PackageName(_omitMessageNames ? '' : 'anytty.cloud.v1'),
-      createEmptyInstance: GetCurrentAccountResponse.$_createMessage)
+      createEmptyInstance: create)
     ..aOM<AccountProfile>(1, _omitFieldNames ? '' : 'account',
-        subBuilder: AccountProfile.$_createMessage)
+        subBuilder: AccountProfile.create)
     ..pc<AccountRole>(2, _omitFieldNames ? '' : 'roles', $pb.PbFieldType.KE,
         valueOf: AccountRole.valueOf,
         enumValues: AccountRole.values,
@@ -810,18 +770,12 @@ class GetCurrentAccountResponse extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated(
-      'Use GetCurrentAccountResponse() / GetCurrentAccountResponse.new instead')
   static GetCurrentAccountResponse create() => GetCurrentAccountResponse._();
-  static $pb.GeneratedMessage $_createMessage() =>
-      GetCurrentAccountResponse._();
   @$core.override
-  GetCurrentAccountResponse createEmptyInstance() =>
-      GetCurrentAccountResponse._();
+  GetCurrentAccountResponse createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
   static GetCurrentAccountResponse getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<GetCurrentAccountResponse>(
-          GetCurrentAccountResponse.$_createMessage);
+      $pb.GeneratedMessage.$_defaultFor<GetCurrentAccountResponse>(create);
   static GetCurrentAccountResponse? _defaultInstance;
 
   @$pb.TagNumber(1)
@@ -848,7 +802,7 @@ class AccountRefreshTokenProjection extends $pb.GeneratedMessage {
     $0.Timestamp? expiresAt,
     $fixnum.Int64? revision,
   }) {
-    final result = AccountRefreshTokenProjection._();
+    final result = create();
     if (refreshId != null) result.refreshId = refreshId;
     if (current != null) result.current = current;
     if (createdAt != null) result.createdAt = createdAt;
@@ -861,22 +815,22 @@ class AccountRefreshTokenProjection extends $pb.GeneratedMessage {
 
   factory AccountRefreshTokenProjection.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      AccountRefreshTokenProjection()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory AccountRefreshTokenProjection.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      AccountRefreshTokenProjection()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'AccountRefreshTokenProjection',
       package:
           const $pb.PackageName(_omitMessageNames ? '' : 'anytty.cloud.v1'),
-      createEmptyInstance: AccountRefreshTokenProjection.$_createMessage)
+      createEmptyInstance: create)
     ..aOS(1, _omitFieldNames ? '' : 'refreshId')
     ..aOB(2, _omitFieldNames ? '' : 'current')
     ..aOM<$0.Timestamp>(3, _omitFieldNames ? '' : 'createdAt',
-        subBuilder: $0.Timestamp.$_createMessage)
+        subBuilder: $0.Timestamp.create)
     ..aOM<$0.Timestamp>(4, _omitFieldNames ? '' : 'expiresAt',
-        subBuilder: $0.Timestamp.$_createMessage)
+        subBuilder: $0.Timestamp.create)
     ..a<$fixnum.Int64>(
         6, _omitFieldNames ? '' : 'revision', $pb.PbFieldType.OU6,
         defaultOrMaker: $fixnum.Int64.ZERO)
@@ -895,19 +849,13 @@ class AccountRefreshTokenProjection extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated(
-      'Use AccountRefreshTokenProjection() / AccountRefreshTokenProjection.new instead')
   static AccountRefreshTokenProjection create() =>
       AccountRefreshTokenProjection._();
-  static $pb.GeneratedMessage $_createMessage() =>
-      AccountRefreshTokenProjection._();
   @$core.override
-  AccountRefreshTokenProjection createEmptyInstance() =>
-      AccountRefreshTokenProjection._();
+  AccountRefreshTokenProjection createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
   static AccountRefreshTokenProjection getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<AccountRefreshTokenProjection>(
-          AccountRefreshTokenProjection.$_createMessage);
+      $pb.GeneratedMessage.$_defaultFor<AccountRefreshTokenProjection>(create);
   static AccountRefreshTokenProjection? _defaultInstance;
 
   @$pb.TagNumber(1)
@@ -961,23 +909,22 @@ class AccountRefreshTokenProjection extends $pb.GeneratedMessage {
 }
 
 class ListAccountRefreshTokensRequest extends $pb.GeneratedMessage {
-  factory ListAccountRefreshTokensRequest() =>
-      ListAccountRefreshTokensRequest._();
+  factory ListAccountRefreshTokensRequest() => create();
 
   ListAccountRefreshTokensRequest._();
 
   factory ListAccountRefreshTokensRequest.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      ListAccountRefreshTokensRequest()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory ListAccountRefreshTokensRequest.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      ListAccountRefreshTokensRequest()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'ListAccountRefreshTokensRequest',
       package:
           const $pb.PackageName(_omitMessageNames ? '' : 'anytty.cloud.v1'),
-      createEmptyInstance: ListAccountRefreshTokensRequest.$_createMessage)
+      createEmptyInstance: create)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -993,19 +940,14 @@ class ListAccountRefreshTokensRequest extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated(
-      'Use ListAccountRefreshTokensRequest() / ListAccountRefreshTokensRequest.new instead')
   static ListAccountRefreshTokensRequest create() =>
       ListAccountRefreshTokensRequest._();
-  static $pb.GeneratedMessage $_createMessage() =>
-      ListAccountRefreshTokensRequest._();
   @$core.override
-  ListAccountRefreshTokensRequest createEmptyInstance() =>
-      ListAccountRefreshTokensRequest._();
+  ListAccountRefreshTokensRequest createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
   static ListAccountRefreshTokensRequest getDefault() => _defaultInstance ??=
       $pb.GeneratedMessage.$_defaultFor<ListAccountRefreshTokensRequest>(
-          ListAccountRefreshTokensRequest.$_createMessage);
+          create);
   static ListAccountRefreshTokensRequest? _defaultInstance;
 }
 
@@ -1013,7 +955,7 @@ class ListAccountRefreshTokensResponse extends $pb.GeneratedMessage {
   factory ListAccountRefreshTokensResponse({
     $core.Iterable<AccountRefreshTokenProjection>? refreshTokens,
   }) {
-    final result = ListAccountRefreshTokensResponse._();
+    final result = create();
     if (refreshTokens != null) result.refreshTokens.addAll(refreshTokens);
     return result;
   }
@@ -1023,19 +965,19 @@ class ListAccountRefreshTokensResponse extends $pb.GeneratedMessage {
   factory ListAccountRefreshTokensResponse.fromBuffer(
           $core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      ListAccountRefreshTokensResponse()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory ListAccountRefreshTokensResponse.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      ListAccountRefreshTokensResponse()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'ListAccountRefreshTokensResponse',
       package:
           const $pb.PackageName(_omitMessageNames ? '' : 'anytty.cloud.v1'),
-      createEmptyInstance: ListAccountRefreshTokensResponse.$_createMessage)
+      createEmptyInstance: create)
     ..pPM<AccountRefreshTokenProjection>(
         1, _omitFieldNames ? '' : 'refreshTokens',
-        subBuilder: AccountRefreshTokenProjection.$_createMessage)
+        subBuilder: AccountRefreshTokenProjection.create)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -1051,19 +993,14 @@ class ListAccountRefreshTokensResponse extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated(
-      'Use ListAccountRefreshTokensResponse() / ListAccountRefreshTokensResponse.new instead')
   static ListAccountRefreshTokensResponse create() =>
       ListAccountRefreshTokensResponse._();
-  static $pb.GeneratedMessage $_createMessage() =>
-      ListAccountRefreshTokensResponse._();
   @$core.override
-  ListAccountRefreshTokensResponse createEmptyInstance() =>
-      ListAccountRefreshTokensResponse._();
+  ListAccountRefreshTokensResponse createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
   static ListAccountRefreshTokensResponse getDefault() => _defaultInstance ??=
       $pb.GeneratedMessage.$_defaultFor<ListAccountRefreshTokensResponse>(
-          ListAccountRefreshTokensResponse.$_createMessage);
+          create);
   static ListAccountRefreshTokensResponse? _defaultInstance;
 
   @$pb.TagNumber(1)
@@ -1074,7 +1011,7 @@ class ChangeAccountPasswordRequest extends $pb.GeneratedMessage {
   factory ChangeAccountPasswordRequest({
     $core.String? newPassword,
   }) {
-    final result = ChangeAccountPasswordRequest._();
+    final result = create();
     if (newPassword != null) result.newPassword = newPassword;
     return result;
   }
@@ -1083,16 +1020,16 @@ class ChangeAccountPasswordRequest extends $pb.GeneratedMessage {
 
   factory ChangeAccountPasswordRequest.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      ChangeAccountPasswordRequest()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory ChangeAccountPasswordRequest.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      ChangeAccountPasswordRequest()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'ChangeAccountPasswordRequest',
       package:
           const $pb.PackageName(_omitMessageNames ? '' : 'anytty.cloud.v1'),
-      createEmptyInstance: ChangeAccountPasswordRequest.$_createMessage)
+      createEmptyInstance: create)
     ..aOS(2, _omitFieldNames ? '' : 'newPassword')
     ..hasRequiredFields = false;
 
@@ -1109,19 +1046,13 @@ class ChangeAccountPasswordRequest extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated(
-      'Use ChangeAccountPasswordRequest() / ChangeAccountPasswordRequest.new instead')
   static ChangeAccountPasswordRequest create() =>
       ChangeAccountPasswordRequest._();
-  static $pb.GeneratedMessage $_createMessage() =>
-      ChangeAccountPasswordRequest._();
   @$core.override
-  ChangeAccountPasswordRequest createEmptyInstance() =>
-      ChangeAccountPasswordRequest._();
+  ChangeAccountPasswordRequest createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
   static ChangeAccountPasswordRequest getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<ChangeAccountPasswordRequest>(
-          ChangeAccountPasswordRequest.$_createMessage);
+      $pb.GeneratedMessage.$_defaultFor<ChangeAccountPasswordRequest>(create);
   static ChangeAccountPasswordRequest? _defaultInstance;
 
   @$pb.TagNumber(2)
@@ -1138,7 +1069,7 @@ class ChangeAccountPasswordResponse extends $pb.GeneratedMessage {
   factory ChangeAccountPasswordResponse({
     AccountProfile? account,
   }) {
-    final result = ChangeAccountPasswordResponse._();
+    final result = create();
     if (account != null) result.account = account;
     return result;
   }
@@ -1147,18 +1078,18 @@ class ChangeAccountPasswordResponse extends $pb.GeneratedMessage {
 
   factory ChangeAccountPasswordResponse.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      ChangeAccountPasswordResponse()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory ChangeAccountPasswordResponse.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      ChangeAccountPasswordResponse()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'ChangeAccountPasswordResponse',
       package:
           const $pb.PackageName(_omitMessageNames ? '' : 'anytty.cloud.v1'),
-      createEmptyInstance: ChangeAccountPasswordResponse.$_createMessage)
+      createEmptyInstance: create)
     ..aOM<AccountProfile>(1, _omitFieldNames ? '' : 'account',
-        subBuilder: AccountProfile.$_createMessage)
+        subBuilder: AccountProfile.create)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -1174,19 +1105,13 @@ class ChangeAccountPasswordResponse extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated(
-      'Use ChangeAccountPasswordResponse() / ChangeAccountPasswordResponse.new instead')
   static ChangeAccountPasswordResponse create() =>
       ChangeAccountPasswordResponse._();
-  static $pb.GeneratedMessage $_createMessage() =>
-      ChangeAccountPasswordResponse._();
   @$core.override
-  ChangeAccountPasswordResponse createEmptyInstance() =>
-      ChangeAccountPasswordResponse._();
+  ChangeAccountPasswordResponse createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
   static ChangeAccountPasswordResponse getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<ChangeAccountPasswordResponse>(
-          ChangeAccountPasswordResponse.$_createMessage);
+      $pb.GeneratedMessage.$_defaultFor<ChangeAccountPasswordResponse>(create);
   static ChangeAccountPasswordResponse? _defaultInstance;
 
   @$pb.TagNumber(1)
@@ -1206,7 +1131,7 @@ class RedeemAccountSetupRequest extends $pb.GeneratedMessage {
     $core.String? setupCredential,
     $core.String? newPassword,
   }) {
-    final result = RedeemAccountSetupRequest._();
+    final result = create();
     if (setupCredential != null) result.setupCredential = setupCredential;
     if (newPassword != null) result.newPassword = newPassword;
     return result;
@@ -1216,16 +1141,16 @@ class RedeemAccountSetupRequest extends $pb.GeneratedMessage {
 
   factory RedeemAccountSetupRequest.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      RedeemAccountSetupRequest()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory RedeemAccountSetupRequest.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      RedeemAccountSetupRequest()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'RedeemAccountSetupRequest',
       package:
           const $pb.PackageName(_omitMessageNames ? '' : 'anytty.cloud.v1'),
-      createEmptyInstance: RedeemAccountSetupRequest.$_createMessage)
+      createEmptyInstance: create)
     ..aOS(1, _omitFieldNames ? '' : 'setupCredential')
     ..aOS(2, _omitFieldNames ? '' : 'newPassword')
     ..hasRequiredFields = false;
@@ -1242,18 +1167,12 @@ class RedeemAccountSetupRequest extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated(
-      'Use RedeemAccountSetupRequest() / RedeemAccountSetupRequest.new instead')
   static RedeemAccountSetupRequest create() => RedeemAccountSetupRequest._();
-  static $pb.GeneratedMessage $_createMessage() =>
-      RedeemAccountSetupRequest._();
   @$core.override
-  RedeemAccountSetupRequest createEmptyInstance() =>
-      RedeemAccountSetupRequest._();
+  RedeemAccountSetupRequest createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
   static RedeemAccountSetupRequest getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<RedeemAccountSetupRequest>(
-          RedeemAccountSetupRequest.$_createMessage);
+      $pb.GeneratedMessage.$_defaultFor<RedeemAccountSetupRequest>(create);
   static RedeemAccountSetupRequest? _defaultInstance;
 
   @$pb.TagNumber(1)
@@ -1281,7 +1200,7 @@ class RedeemAccountSetupResponse extends $pb.GeneratedMessage {
     $core.Iterable<AccountRole>? roles,
     AccountTokenCredential? credential,
   }) {
-    final result = RedeemAccountSetupResponse._();
+    final result = create();
     if (account != null) result.account = account;
     if (roles != null) result.roles.addAll(roles);
     if (credential != null) result.credential = credential;
@@ -1292,24 +1211,24 @@ class RedeemAccountSetupResponse extends $pb.GeneratedMessage {
 
   factory RedeemAccountSetupResponse.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      RedeemAccountSetupResponse()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory RedeemAccountSetupResponse.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      RedeemAccountSetupResponse()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'RedeemAccountSetupResponse',
       package:
           const $pb.PackageName(_omitMessageNames ? '' : 'anytty.cloud.v1'),
-      createEmptyInstance: RedeemAccountSetupResponse.$_createMessage)
+      createEmptyInstance: create)
     ..aOM<AccountProfile>(1, _omitFieldNames ? '' : 'account',
-        subBuilder: AccountProfile.$_createMessage)
+        subBuilder: AccountProfile.create)
     ..pc<AccountRole>(2, _omitFieldNames ? '' : 'roles', $pb.PbFieldType.KE,
         valueOf: AccountRole.valueOf,
         enumValues: AccountRole.values,
         defaultEnumValue: AccountRole.ACCOUNT_ROLE_UNSPECIFIED)
     ..aOM<AccountTokenCredential>(3, _omitFieldNames ? '' : 'credential',
-        subBuilder: AccountTokenCredential.$_createMessage)
+        subBuilder: AccountTokenCredential.create)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -1325,18 +1244,12 @@ class RedeemAccountSetupResponse extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated(
-      'Use RedeemAccountSetupResponse() / RedeemAccountSetupResponse.new instead')
   static RedeemAccountSetupResponse create() => RedeemAccountSetupResponse._();
-  static $pb.GeneratedMessage $_createMessage() =>
-      RedeemAccountSetupResponse._();
   @$core.override
-  RedeemAccountSetupResponse createEmptyInstance() =>
-      RedeemAccountSetupResponse._();
+  RedeemAccountSetupResponse createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
   static RedeemAccountSetupResponse getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<RedeemAccountSetupResponse>(
-          RedeemAccountSetupResponse.$_createMessage);
+      $pb.GeneratedMessage.$_defaultFor<RedeemAccountSetupResponse>(create);
   static RedeemAccountSetupResponse? _defaultInstance;
 
   @$pb.TagNumber(1)
@@ -1369,7 +1282,7 @@ class RevokeAccountRefreshTokenRequest extends $pb.GeneratedMessage {
   factory RevokeAccountRefreshTokenRequest({
     $core.String? refreshId,
   }) {
-    final result = RevokeAccountRefreshTokenRequest._();
+    final result = create();
     if (refreshId != null) result.refreshId = refreshId;
     return result;
   }
@@ -1379,16 +1292,16 @@ class RevokeAccountRefreshTokenRequest extends $pb.GeneratedMessage {
   factory RevokeAccountRefreshTokenRequest.fromBuffer(
           $core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      RevokeAccountRefreshTokenRequest()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory RevokeAccountRefreshTokenRequest.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      RevokeAccountRefreshTokenRequest()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'RevokeAccountRefreshTokenRequest',
       package:
           const $pb.PackageName(_omitMessageNames ? '' : 'anytty.cloud.v1'),
-      createEmptyInstance: RevokeAccountRefreshTokenRequest.$_createMessage)
+      createEmptyInstance: create)
     ..aOS(1, _omitFieldNames ? '' : 'refreshId')
     ..hasRequiredFields = false;
 
@@ -1405,19 +1318,14 @@ class RevokeAccountRefreshTokenRequest extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated(
-      'Use RevokeAccountRefreshTokenRequest() / RevokeAccountRefreshTokenRequest.new instead')
   static RevokeAccountRefreshTokenRequest create() =>
       RevokeAccountRefreshTokenRequest._();
-  static $pb.GeneratedMessage $_createMessage() =>
-      RevokeAccountRefreshTokenRequest._();
   @$core.override
-  RevokeAccountRefreshTokenRequest createEmptyInstance() =>
-      RevokeAccountRefreshTokenRequest._();
+  RevokeAccountRefreshTokenRequest createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
   static RevokeAccountRefreshTokenRequest getDefault() => _defaultInstance ??=
       $pb.GeneratedMessage.$_defaultFor<RevokeAccountRefreshTokenRequest>(
-          RevokeAccountRefreshTokenRequest.$_createMessage);
+          create);
   static RevokeAccountRefreshTokenRequest? _defaultInstance;
 
   @$pb.TagNumber(1)
@@ -1431,24 +1339,23 @@ class RevokeAccountRefreshTokenRequest extends $pb.GeneratedMessage {
 }
 
 class RevokeAccountRefreshTokenResponse extends $pb.GeneratedMessage {
-  factory RevokeAccountRefreshTokenResponse() =>
-      RevokeAccountRefreshTokenResponse._();
+  factory RevokeAccountRefreshTokenResponse() => create();
 
   RevokeAccountRefreshTokenResponse._();
 
   factory RevokeAccountRefreshTokenResponse.fromBuffer(
           $core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      RevokeAccountRefreshTokenResponse()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory RevokeAccountRefreshTokenResponse.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      RevokeAccountRefreshTokenResponse()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'RevokeAccountRefreshTokenResponse',
       package:
           const $pb.PackageName(_omitMessageNames ? '' : 'anytty.cloud.v1'),
-      createEmptyInstance: RevokeAccountRefreshTokenResponse.$_createMessage)
+      createEmptyInstance: create)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -1464,40 +1371,35 @@ class RevokeAccountRefreshTokenResponse extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated(
-      'Use RevokeAccountRefreshTokenResponse() / RevokeAccountRefreshTokenResponse.new instead')
   static RevokeAccountRefreshTokenResponse create() =>
       RevokeAccountRefreshTokenResponse._();
-  static $pb.GeneratedMessage $_createMessage() =>
-      RevokeAccountRefreshTokenResponse._();
   @$core.override
-  RevokeAccountRefreshTokenResponse createEmptyInstance() =>
-      RevokeAccountRefreshTokenResponse._();
+  RevokeAccountRefreshTokenResponse createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
   static RevokeAccountRefreshTokenResponse getDefault() => _defaultInstance ??=
       $pb.GeneratedMessage.$_defaultFor<RevokeAccountRefreshTokenResponse>(
-          RevokeAccountRefreshTokenResponse.$_createMessage);
+          create);
   static RevokeAccountRefreshTokenResponse? _defaultInstance;
 }
 
 /// DeleteAccountRequest 由已登录账号所有者提交，永久删除账号及其个人数据（GDPR）。
 class DeleteAccountRequest extends $pb.GeneratedMessage {
-  factory DeleteAccountRequest() => DeleteAccountRequest._();
+  factory DeleteAccountRequest() => create();
 
   DeleteAccountRequest._();
 
   factory DeleteAccountRequest.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      DeleteAccountRequest()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory DeleteAccountRequest.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      DeleteAccountRequest()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'DeleteAccountRequest',
       package:
           const $pb.PackageName(_omitMessageNames ? '' : 'anytty.cloud.v1'),
-      createEmptyInstance: DeleteAccountRequest.$_createMessage)
+      createEmptyInstance: create)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -1511,36 +1413,32 @@ class DeleteAccountRequest extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated(
-      'Use DeleteAccountRequest() / DeleteAccountRequest.new instead')
   static DeleteAccountRequest create() => DeleteAccountRequest._();
-  static $pb.GeneratedMessage $_createMessage() => DeleteAccountRequest._();
   @$core.override
-  DeleteAccountRequest createEmptyInstance() => DeleteAccountRequest._();
+  DeleteAccountRequest createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
   static DeleteAccountRequest getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<DeleteAccountRequest>(
-          DeleteAccountRequest.$_createMessage);
+      $pb.GeneratedMessage.$_defaultFor<DeleteAccountRequest>(create);
   static DeleteAccountRequest? _defaultInstance;
 }
 
 class DeleteAccountResponse extends $pb.GeneratedMessage {
-  factory DeleteAccountResponse() => DeleteAccountResponse._();
+  factory DeleteAccountResponse() => create();
 
   DeleteAccountResponse._();
 
   factory DeleteAccountResponse.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      DeleteAccountResponse()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory DeleteAccountResponse.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      DeleteAccountResponse()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'DeleteAccountResponse',
       package:
           const $pb.PackageName(_omitMessageNames ? '' : 'anytty.cloud.v1'),
-      createEmptyInstance: DeleteAccountResponse.$_createMessage)
+      createEmptyInstance: create)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -1555,16 +1453,12 @@ class DeleteAccountResponse extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated(
-      'Use DeleteAccountResponse() / DeleteAccountResponse.new instead')
   static DeleteAccountResponse create() => DeleteAccountResponse._();
-  static $pb.GeneratedMessage $_createMessage() => DeleteAccountResponse._();
   @$core.override
-  DeleteAccountResponse createEmptyInstance() => DeleteAccountResponse._();
+  DeleteAccountResponse createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
   static DeleteAccountResponse getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<DeleteAccountResponse>(
-          DeleteAccountResponse.$_createMessage);
+      $pb.GeneratedMessage.$_defaultFor<DeleteAccountResponse>(create);
   static DeleteAccountResponse? _defaultInstance;
 }
 

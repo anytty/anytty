@@ -32,7 +32,7 @@ class EdgeDesiredConfig extends $pb.GeneratedMessage {
     $core.String? publicEndpoint,
     $core.bool? enabled,
   }) {
-    final result = EdgeDesiredConfig._();
+    final result = create();
     if (edgeId != null) result.edgeId = edgeId;
     if (version != null) result.version = version;
     if (name != null) result.name = name;
@@ -47,16 +47,16 @@ class EdgeDesiredConfig extends $pb.GeneratedMessage {
 
   factory EdgeDesiredConfig.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      EdgeDesiredConfig()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory EdgeDesiredConfig.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      EdgeDesiredConfig()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'EdgeDesiredConfig',
       package:
           const $pb.PackageName(_omitMessageNames ? '' : 'anytty.cloud.v1'),
-      createEmptyInstance: EdgeDesiredConfig.$_createMessage)
+      createEmptyInstance: create)
     ..aOS(1, _omitFieldNames ? '' : 'edgeId')
     ..a<$fixnum.Int64>(2, _omitFieldNames ? '' : 'version', $pb.PbFieldType.OU6,
         defaultOrMaker: $fixnum.Int64.ZERO)
@@ -80,15 +80,12 @@ class EdgeDesiredConfig extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated('Use EdgeDesiredConfig() / EdgeDesiredConfig.new instead')
   static EdgeDesiredConfig create() => EdgeDesiredConfig._();
-  static $pb.GeneratedMessage $_createMessage() => EdgeDesiredConfig._();
   @$core.override
-  EdgeDesiredConfig createEmptyInstance() => EdgeDesiredConfig._();
+  EdgeDesiredConfig createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
-  static EdgeDesiredConfig getDefault() =>
-      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<EdgeDesiredConfig>(
-          EdgeDesiredConfig.$_createMessage);
+  static EdgeDesiredConfig getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<EdgeDesiredConfig>(create);
   static EdgeDesiredConfig? _defaultInstance;
 
   @$pb.TagNumber(1)
@@ -162,7 +159,7 @@ class SignedEdgeDesiredConfig extends $pb.GeneratedMessage {
     $core.List<$core.int>? payload,
     $core.List<$core.int>? signature,
   }) {
-    final result = SignedEdgeDesiredConfig._();
+    final result = create();
     if (keyId != null) result.keyId = keyId;
     if (payload != null) result.payload = payload;
     if (signature != null) result.signature = signature;
@@ -173,16 +170,16 @@ class SignedEdgeDesiredConfig extends $pb.GeneratedMessage {
 
   factory SignedEdgeDesiredConfig.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      SignedEdgeDesiredConfig()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory SignedEdgeDesiredConfig.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      SignedEdgeDesiredConfig()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'SignedEdgeDesiredConfig',
       package:
           const $pb.PackageName(_omitMessageNames ? '' : 'anytty.cloud.v1'),
-      createEmptyInstance: SignedEdgeDesiredConfig.$_createMessage)
+      createEmptyInstance: create)
     ..aOS(1, _omitFieldNames ? '' : 'keyId')
     ..a<$core.List<$core.int>>(
         2, _omitFieldNames ? '' : 'payload', $pb.PbFieldType.OY)
@@ -202,16 +199,12 @@ class SignedEdgeDesiredConfig extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated(
-      'Use SignedEdgeDesiredConfig() / SignedEdgeDesiredConfig.new instead')
   static SignedEdgeDesiredConfig create() => SignedEdgeDesiredConfig._();
-  static $pb.GeneratedMessage $_createMessage() => SignedEdgeDesiredConfig._();
   @$core.override
-  SignedEdgeDesiredConfig createEmptyInstance() => SignedEdgeDesiredConfig._();
+  SignedEdgeDesiredConfig createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
   static SignedEdgeDesiredConfig getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<SignedEdgeDesiredConfig>(
-          SignedEdgeDesiredConfig.$_createMessage);
+      $pb.GeneratedMessage.$_defaultFor<SignedEdgeDesiredConfig>(create);
   static SignedEdgeDesiredConfig? _defaultInstance;
 
   @$pb.TagNumber(1)
@@ -255,7 +248,7 @@ class EdgeRuntimeProjection extends $pb.GeneratedMessage {
     $0.Timestamp? connectedAt,
     $0.Timestamp? lastHeartbeat,
   }) {
-    final result = EdgeRuntimeProjection._();
+    final result = create();
     if (online != null) result.online = online;
     if (bootId != null) result.bootId = bootId;
     if (connectionId != null) result.connectionId = connectionId;
@@ -272,16 +265,16 @@ class EdgeRuntimeProjection extends $pb.GeneratedMessage {
 
   factory EdgeRuntimeProjection.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      EdgeRuntimeProjection()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory EdgeRuntimeProjection.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      EdgeRuntimeProjection()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'EdgeRuntimeProjection',
       package:
           const $pb.PackageName(_omitMessageNames ? '' : 'anytty.cloud.v1'),
-      createEmptyInstance: EdgeRuntimeProjection.$_createMessage)
+      createEmptyInstance: create)
     ..aOB(1, _omitFieldNames ? '' : 'online')
     ..aOS(2, _omitFieldNames ? '' : 'bootId')
     ..aOS(3, _omitFieldNames ? '' : 'connectionId')
@@ -296,9 +289,9 @@ class EdgeRuntimeProjection extends $pb.GeneratedMessage {
         7, _omitFieldNames ? '' : 'sessionCount', $pb.PbFieldType.OU6,
         defaultOrMaker: $fixnum.Int64.ZERO)
     ..aOM<$0.Timestamp>(8, _omitFieldNames ? '' : 'connectedAt',
-        subBuilder: $0.Timestamp.$_createMessage)
+        subBuilder: $0.Timestamp.create)
     ..aOM<$0.Timestamp>(9, _omitFieldNames ? '' : 'lastHeartbeat',
-        subBuilder: $0.Timestamp.$_createMessage)
+        subBuilder: $0.Timestamp.create)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -313,16 +306,12 @@ class EdgeRuntimeProjection extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated(
-      'Use EdgeRuntimeProjection() / EdgeRuntimeProjection.new instead')
   static EdgeRuntimeProjection create() => EdgeRuntimeProjection._();
-  static $pb.GeneratedMessage $_createMessage() => EdgeRuntimeProjection._();
   @$core.override
-  EdgeRuntimeProjection createEmptyInstance() => EdgeRuntimeProjection._();
+  EdgeRuntimeProjection createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
   static EdgeRuntimeProjection getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<EdgeRuntimeProjection>(
-          EdgeRuntimeProjection.$_createMessage);
+      $pb.GeneratedMessage.$_defaultFor<EdgeRuntimeProjection>(create);
   static EdgeRuntimeProjection? _defaultInstance;
 
   @$pb.TagNumber(1)
@@ -419,7 +408,7 @@ class ManagedEdge extends $pb.GeneratedMessage {
     EdgeRuntimeProjection? runtime,
     $1.EdgePublicCertificateStatus? publicCertificate,
   }) {
-    final result = ManagedEdge._();
+    final result = create();
     if (config != null) result.config = config;
     if (configRevision != null) result.configRevision = configRevision;
     if (runtime != null) result.runtime = runtime;
@@ -431,26 +420,26 @@ class ManagedEdge extends $pb.GeneratedMessage {
 
   factory ManagedEdge.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      ManagedEdge()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory ManagedEdge.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      ManagedEdge()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'ManagedEdge',
       package:
           const $pb.PackageName(_omitMessageNames ? '' : 'anytty.cloud.v1'),
-      createEmptyInstance: ManagedEdge.$_createMessage)
+      createEmptyInstance: create)
     ..aOM<EdgeDesiredConfig>(1, _omitFieldNames ? '' : 'config',
-        subBuilder: EdgeDesiredConfig.$_createMessage)
+        subBuilder: EdgeDesiredConfig.create)
     ..a<$fixnum.Int64>(
         2, _omitFieldNames ? '' : 'configRevision', $pb.PbFieldType.OU6,
         defaultOrMaker: $fixnum.Int64.ZERO)
     ..aOM<EdgeRuntimeProjection>(3, _omitFieldNames ? '' : 'runtime',
-        subBuilder: EdgeRuntimeProjection.$_createMessage)
+        subBuilder: EdgeRuntimeProjection.create)
     ..aOM<$1.EdgePublicCertificateStatus>(
         4, _omitFieldNames ? '' : 'publicCertificate',
-        subBuilder: $1.EdgePublicCertificateStatus.$_createMessage)
+        subBuilder: $1.EdgePublicCertificateStatus.create)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -464,15 +453,12 @@ class ManagedEdge extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated('Use ManagedEdge() / ManagedEdge.new instead')
   static ManagedEdge create() => ManagedEdge._();
-  static $pb.GeneratedMessage $_createMessage() => ManagedEdge._();
   @$core.override
-  ManagedEdge createEmptyInstance() => ManagedEdge._();
+  ManagedEdge createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
-  static ManagedEdge getDefault() =>
-      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<ManagedEdge>(
-          ManagedEdge.$_createMessage);
+  static ManagedEdge getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<ManagedEdge>(create);
   static ManagedEdge? _defaultInstance;
 
   @$pb.TagNumber(1)
@@ -520,22 +506,22 @@ class ManagedEdge extends $pb.GeneratedMessage {
 }
 
 class ListEdgesRequest extends $pb.GeneratedMessage {
-  factory ListEdgesRequest() => ListEdgesRequest._();
+  factory ListEdgesRequest() => create();
 
   ListEdgesRequest._();
 
   factory ListEdgesRequest.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      ListEdgesRequest()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory ListEdgesRequest.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      ListEdgesRequest()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'ListEdgesRequest',
       package:
           const $pb.PackageName(_omitMessageNames ? '' : 'anytty.cloud.v1'),
-      createEmptyInstance: ListEdgesRequest.$_createMessage)
+      createEmptyInstance: create)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -549,15 +535,12 @@ class ListEdgesRequest extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated('Use ListEdgesRequest() / ListEdgesRequest.new instead')
   static ListEdgesRequest create() => ListEdgesRequest._();
-  static $pb.GeneratedMessage $_createMessage() => ListEdgesRequest._();
   @$core.override
-  ListEdgesRequest createEmptyInstance() => ListEdgesRequest._();
+  ListEdgesRequest createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
-  static ListEdgesRequest getDefault() =>
-      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<ListEdgesRequest>(
-          ListEdgesRequest.$_createMessage);
+  static ListEdgesRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<ListEdgesRequest>(create);
   static ListEdgesRequest? _defaultInstance;
 }
 
@@ -565,7 +548,7 @@ class ListEdgesResponse extends $pb.GeneratedMessage {
   factory ListEdgesResponse({
     $core.Iterable<ManagedEdge>? edges,
   }) {
-    final result = ListEdgesResponse._();
+    final result = create();
     if (edges != null) result.edges.addAll(edges);
     return result;
   }
@@ -574,18 +557,18 @@ class ListEdgesResponse extends $pb.GeneratedMessage {
 
   factory ListEdgesResponse.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      ListEdgesResponse()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory ListEdgesResponse.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      ListEdgesResponse()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'ListEdgesResponse',
       package:
           const $pb.PackageName(_omitMessageNames ? '' : 'anytty.cloud.v1'),
-      createEmptyInstance: ListEdgesResponse.$_createMessage)
+      createEmptyInstance: create)
     ..pPM<ManagedEdge>(1, _omitFieldNames ? '' : 'edges',
-        subBuilder: ManagedEdge.$_createMessage)
+        subBuilder: ManagedEdge.create)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -599,15 +582,12 @@ class ListEdgesResponse extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated('Use ListEdgesResponse() / ListEdgesResponse.new instead')
   static ListEdgesResponse create() => ListEdgesResponse._();
-  static $pb.GeneratedMessage $_createMessage() => ListEdgesResponse._();
   @$core.override
-  ListEdgesResponse createEmptyInstance() => ListEdgesResponse._();
+  ListEdgesResponse createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
-  static ListEdgesResponse getDefault() =>
-      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<ListEdgesResponse>(
-          ListEdgesResponse.$_createMessage);
+  static ListEdgesResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<ListEdgesResponse>(create);
   static ListEdgesResponse? _defaultInstance;
 
   @$pb.TagNumber(1)
@@ -621,7 +601,7 @@ class CreateEdgeRequest extends $pb.GeneratedMessage {
     $fixnum.Int64? capacity,
     $core.String? publicEndpoint,
   }) {
-    final result = CreateEdgeRequest._();
+    final result = create();
     if (name != null) result.name = name;
     if (region != null) result.region = region;
     if (capacity != null) result.capacity = capacity;
@@ -633,16 +613,16 @@ class CreateEdgeRequest extends $pb.GeneratedMessage {
 
   factory CreateEdgeRequest.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      CreateEdgeRequest()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory CreateEdgeRequest.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      CreateEdgeRequest()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'CreateEdgeRequest',
       package:
           const $pb.PackageName(_omitMessageNames ? '' : 'anytty.cloud.v1'),
-      createEmptyInstance: CreateEdgeRequest.$_createMessage)
+      createEmptyInstance: create)
     ..aOS(1, _omitFieldNames ? '' : 'name')
     ..aOS(2, _omitFieldNames ? '' : 'region')
     ..a<$fixnum.Int64>(
@@ -662,15 +642,12 @@ class CreateEdgeRequest extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated('Use CreateEdgeRequest() / CreateEdgeRequest.new instead')
   static CreateEdgeRequest create() => CreateEdgeRequest._();
-  static $pb.GeneratedMessage $_createMessage() => CreateEdgeRequest._();
   @$core.override
-  CreateEdgeRequest createEmptyInstance() => CreateEdgeRequest._();
+  CreateEdgeRequest createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
-  static CreateEdgeRequest getDefault() =>
-      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<CreateEdgeRequest>(
-          CreateEdgeRequest.$_createMessage);
+  static CreateEdgeRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<CreateEdgeRequest>(create);
   static CreateEdgeRequest? _defaultInstance;
 
   @$pb.TagNumber(1)
@@ -716,7 +693,7 @@ class CreateEdgeResponse extends $pb.GeneratedMessage {
     $core.String? installCommand,
     $0.Timestamp? claimExpiresAt,
   }) {
-    final result = CreateEdgeResponse._();
+    final result = create();
     if (edge != null) result.edge = edge;
     if (installCommand != null) result.installCommand = installCommand;
     if (claimExpiresAt != null) result.claimExpiresAt = claimExpiresAt;
@@ -727,21 +704,21 @@ class CreateEdgeResponse extends $pb.GeneratedMessage {
 
   factory CreateEdgeResponse.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      CreateEdgeResponse()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory CreateEdgeResponse.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      CreateEdgeResponse()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'CreateEdgeResponse',
       package:
           const $pb.PackageName(_omitMessageNames ? '' : 'anytty.cloud.v1'),
-      createEmptyInstance: CreateEdgeResponse.$_createMessage)
+      createEmptyInstance: create)
     ..aOM<ManagedEdge>(1, _omitFieldNames ? '' : 'edge',
-        subBuilder: ManagedEdge.$_createMessage)
+        subBuilder: ManagedEdge.create)
     ..aOS(2, _omitFieldNames ? '' : 'installCommand')
     ..aOM<$0.Timestamp>(3, _omitFieldNames ? '' : 'claimExpiresAt',
-        subBuilder: $0.Timestamp.$_createMessage)
+        subBuilder: $0.Timestamp.create)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -755,15 +732,12 @@ class CreateEdgeResponse extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated('Use CreateEdgeResponse() / CreateEdgeResponse.new instead')
   static CreateEdgeResponse create() => CreateEdgeResponse._();
-  static $pb.GeneratedMessage $_createMessage() => CreateEdgeResponse._();
   @$core.override
-  CreateEdgeResponse createEmptyInstance() => CreateEdgeResponse._();
+  CreateEdgeResponse createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
   static CreateEdgeResponse getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<CreateEdgeResponse>(
-          CreateEdgeResponse.$_createMessage);
+      $pb.GeneratedMessage.$_defaultFor<CreateEdgeResponse>(create);
   static CreateEdgeResponse? _defaultInstance;
 
   @$pb.TagNumber(1)
@@ -808,7 +782,7 @@ class UpdateEdgeRequest extends $pb.GeneratedMessage {
     $core.String? publicEndpoint,
     $core.bool? enabled,
   }) {
-    final result = UpdateEdgeRequest._();
+    final result = create();
     if (edgeId != null) result.edgeId = edgeId;
     if (expectedRevision != null) result.expectedRevision = expectedRevision;
     if (name != null) result.name = name;
@@ -823,16 +797,16 @@ class UpdateEdgeRequest extends $pb.GeneratedMessage {
 
   factory UpdateEdgeRequest.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      UpdateEdgeRequest()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory UpdateEdgeRequest.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      UpdateEdgeRequest()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'UpdateEdgeRequest',
       package:
           const $pb.PackageName(_omitMessageNames ? '' : 'anytty.cloud.v1'),
-      createEmptyInstance: UpdateEdgeRequest.$_createMessage)
+      createEmptyInstance: create)
     ..aOS(1, _omitFieldNames ? '' : 'edgeId')
     ..a<$fixnum.Int64>(
         2, _omitFieldNames ? '' : 'expectedRevision', $pb.PbFieldType.OU6,
@@ -857,15 +831,12 @@ class UpdateEdgeRequest extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated('Use UpdateEdgeRequest() / UpdateEdgeRequest.new instead')
   static UpdateEdgeRequest create() => UpdateEdgeRequest._();
-  static $pb.GeneratedMessage $_createMessage() => UpdateEdgeRequest._();
   @$core.override
-  UpdateEdgeRequest createEmptyInstance() => UpdateEdgeRequest._();
+  UpdateEdgeRequest createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
-  static UpdateEdgeRequest getDefault() =>
-      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<UpdateEdgeRequest>(
-          UpdateEdgeRequest.$_createMessage);
+  static UpdateEdgeRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<UpdateEdgeRequest>(create);
   static UpdateEdgeRequest? _defaultInstance;
 
   @$pb.TagNumber(1)
@@ -936,7 +907,7 @@ class UpdateEdgeResponse extends $pb.GeneratedMessage {
   factory UpdateEdgeResponse({
     ManagedEdge? edge,
   }) {
-    final result = UpdateEdgeResponse._();
+    final result = create();
     if (edge != null) result.edge = edge;
     return result;
   }
@@ -945,18 +916,18 @@ class UpdateEdgeResponse extends $pb.GeneratedMessage {
 
   factory UpdateEdgeResponse.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      UpdateEdgeResponse()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory UpdateEdgeResponse.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      UpdateEdgeResponse()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'UpdateEdgeResponse',
       package:
           const $pb.PackageName(_omitMessageNames ? '' : 'anytty.cloud.v1'),
-      createEmptyInstance: UpdateEdgeResponse.$_createMessage)
+      createEmptyInstance: create)
     ..aOM<ManagedEdge>(1, _omitFieldNames ? '' : 'edge',
-        subBuilder: ManagedEdge.$_createMessage)
+        subBuilder: ManagedEdge.create)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -970,15 +941,12 @@ class UpdateEdgeResponse extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated('Use UpdateEdgeResponse() / UpdateEdgeResponse.new instead')
   static UpdateEdgeResponse create() => UpdateEdgeResponse._();
-  static $pb.GeneratedMessage $_createMessage() => UpdateEdgeResponse._();
   @$core.override
-  UpdateEdgeResponse createEmptyInstance() => UpdateEdgeResponse._();
+  UpdateEdgeResponse createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
   static UpdateEdgeResponse getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<UpdateEdgeResponse>(
-          UpdateEdgeResponse.$_createMessage);
+      $pb.GeneratedMessage.$_defaultFor<UpdateEdgeResponse>(create);
   static UpdateEdgeResponse? _defaultInstance;
 
   @$pb.TagNumber(1)
@@ -997,7 +965,7 @@ class RegenerateEdgeInstallRequest extends $pb.GeneratedMessage {
   factory RegenerateEdgeInstallRequest({
     $core.String? edgeId,
   }) {
-    final result = RegenerateEdgeInstallRequest._();
+    final result = create();
     if (edgeId != null) result.edgeId = edgeId;
     return result;
   }
@@ -1006,16 +974,16 @@ class RegenerateEdgeInstallRequest extends $pb.GeneratedMessage {
 
   factory RegenerateEdgeInstallRequest.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      RegenerateEdgeInstallRequest()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory RegenerateEdgeInstallRequest.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      RegenerateEdgeInstallRequest()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'RegenerateEdgeInstallRequest',
       package:
           const $pb.PackageName(_omitMessageNames ? '' : 'anytty.cloud.v1'),
-      createEmptyInstance: RegenerateEdgeInstallRequest.$_createMessage)
+      createEmptyInstance: create)
     ..aOS(1, _omitFieldNames ? '' : 'edgeId')
     ..hasRequiredFields = false;
 
@@ -1032,19 +1000,13 @@ class RegenerateEdgeInstallRequest extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated(
-      'Use RegenerateEdgeInstallRequest() / RegenerateEdgeInstallRequest.new instead')
   static RegenerateEdgeInstallRequest create() =>
       RegenerateEdgeInstallRequest._();
-  static $pb.GeneratedMessage $_createMessage() =>
-      RegenerateEdgeInstallRequest._();
   @$core.override
-  RegenerateEdgeInstallRequest createEmptyInstance() =>
-      RegenerateEdgeInstallRequest._();
+  RegenerateEdgeInstallRequest createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
   static RegenerateEdgeInstallRequest getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<RegenerateEdgeInstallRequest>(
-          RegenerateEdgeInstallRequest.$_createMessage);
+      $pb.GeneratedMessage.$_defaultFor<RegenerateEdgeInstallRequest>(create);
   static RegenerateEdgeInstallRequest? _defaultInstance;
 
   @$pb.TagNumber(1)
@@ -1063,7 +1025,7 @@ class RegenerateEdgeInstallResponse extends $pb.GeneratedMessage {
     $core.String? installCommand,
     $0.Timestamp? claimExpiresAt,
   }) {
-    final result = RegenerateEdgeInstallResponse._();
+    final result = create();
     if (edge != null) result.edge = edge;
     if (installCommand != null) result.installCommand = installCommand;
     if (claimExpiresAt != null) result.claimExpiresAt = claimExpiresAt;
@@ -1074,21 +1036,21 @@ class RegenerateEdgeInstallResponse extends $pb.GeneratedMessage {
 
   factory RegenerateEdgeInstallResponse.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      RegenerateEdgeInstallResponse()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory RegenerateEdgeInstallResponse.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      RegenerateEdgeInstallResponse()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'RegenerateEdgeInstallResponse',
       package:
           const $pb.PackageName(_omitMessageNames ? '' : 'anytty.cloud.v1'),
-      createEmptyInstance: RegenerateEdgeInstallResponse.$_createMessage)
+      createEmptyInstance: create)
     ..aOM<ManagedEdge>(1, _omitFieldNames ? '' : 'edge',
-        subBuilder: ManagedEdge.$_createMessage)
+        subBuilder: ManagedEdge.create)
     ..aOS(2, _omitFieldNames ? '' : 'installCommand')
     ..aOM<$0.Timestamp>(3, _omitFieldNames ? '' : 'claimExpiresAt',
-        subBuilder: $0.Timestamp.$_createMessage)
+        subBuilder: $0.Timestamp.create)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -1104,19 +1066,13 @@ class RegenerateEdgeInstallResponse extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated(
-      'Use RegenerateEdgeInstallResponse() / RegenerateEdgeInstallResponse.new instead')
   static RegenerateEdgeInstallResponse create() =>
       RegenerateEdgeInstallResponse._();
-  static $pb.GeneratedMessage $_createMessage() =>
-      RegenerateEdgeInstallResponse._();
   @$core.override
-  RegenerateEdgeInstallResponse createEmptyInstance() =>
-      RegenerateEdgeInstallResponse._();
+  RegenerateEdgeInstallResponse createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
   static RegenerateEdgeInstallResponse getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<RegenerateEdgeInstallResponse>(
-          RegenerateEdgeInstallResponse.$_createMessage);
+      $pb.GeneratedMessage.$_defaultFor<RegenerateEdgeInstallResponse>(create);
   static RegenerateEdgeInstallResponse? _defaultInstance;
 
   @$pb.TagNumber(1)
@@ -1157,7 +1113,7 @@ class DeleteEdgeRequest extends $pb.GeneratedMessage {
     $fixnum.Int64? expectedRevision,
     $core.String? reason,
   }) {
-    final result = DeleteEdgeRequest._();
+    final result = create();
     if (edgeId != null) result.edgeId = edgeId;
     if (expectedRevision != null) result.expectedRevision = expectedRevision;
     if (reason != null) result.reason = reason;
@@ -1168,16 +1124,16 @@ class DeleteEdgeRequest extends $pb.GeneratedMessage {
 
   factory DeleteEdgeRequest.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      DeleteEdgeRequest()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory DeleteEdgeRequest.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      DeleteEdgeRequest()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'DeleteEdgeRequest',
       package:
           const $pb.PackageName(_omitMessageNames ? '' : 'anytty.cloud.v1'),
-      createEmptyInstance: DeleteEdgeRequest.$_createMessage)
+      createEmptyInstance: create)
     ..aOS(1, _omitFieldNames ? '' : 'edgeId')
     ..a<$fixnum.Int64>(
         2, _omitFieldNames ? '' : 'expectedRevision', $pb.PbFieldType.OU6,
@@ -1196,15 +1152,12 @@ class DeleteEdgeRequest extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated('Use DeleteEdgeRequest() / DeleteEdgeRequest.new instead')
   static DeleteEdgeRequest create() => DeleteEdgeRequest._();
-  static $pb.GeneratedMessage $_createMessage() => DeleteEdgeRequest._();
   @$core.override
-  DeleteEdgeRequest createEmptyInstance() => DeleteEdgeRequest._();
+  DeleteEdgeRequest createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
-  static DeleteEdgeRequest getDefault() =>
-      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<DeleteEdgeRequest>(
-          DeleteEdgeRequest.$_createMessage);
+  static DeleteEdgeRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<DeleteEdgeRequest>(create);
   static DeleteEdgeRequest? _defaultInstance;
 
   @$pb.TagNumber(1)
@@ -1236,22 +1189,22 @@ class DeleteEdgeRequest extends $pb.GeneratedMessage {
 }
 
 class DeleteEdgeResponse extends $pb.GeneratedMessage {
-  factory DeleteEdgeResponse() => DeleteEdgeResponse._();
+  factory DeleteEdgeResponse() => create();
 
   DeleteEdgeResponse._();
 
   factory DeleteEdgeResponse.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      DeleteEdgeResponse()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory DeleteEdgeResponse.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      DeleteEdgeResponse()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'DeleteEdgeResponse',
       package:
           const $pb.PackageName(_omitMessageNames ? '' : 'anytty.cloud.v1'),
-      createEmptyInstance: DeleteEdgeResponse.$_createMessage)
+      createEmptyInstance: create)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -1265,15 +1218,12 @@ class DeleteEdgeResponse extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated('Use DeleteEdgeResponse() / DeleteEdgeResponse.new instead')
   static DeleteEdgeResponse create() => DeleteEdgeResponse._();
-  static $pb.GeneratedMessage $_createMessage() => DeleteEdgeResponse._();
   @$core.override
-  DeleteEdgeResponse createEmptyInstance() => DeleteEdgeResponse._();
+  DeleteEdgeResponse createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
   static DeleteEdgeResponse getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<DeleteEdgeResponse>(
-          DeleteEdgeResponse.$_createMessage);
+      $pb.GeneratedMessage.$_defaultFor<DeleteEdgeResponse>(create);
   static DeleteEdgeResponse? _defaultInstance;
 }
 
@@ -1285,7 +1235,7 @@ class RegisterEdgeRequest extends $pb.GeneratedMessage {
     $core.List<$core.int>? identityCsrPem,
     $core.List<$core.int>? publicCsrPem,
   }) {
-    final result = RegisterEdgeRequest._();
+    final result = create();
     if (edgeId != null) result.edgeId = edgeId;
     if (bootstrapToken != null) result.bootstrapToken = bootstrapToken;
     if (identityCsrPem != null) result.identityCsrPem = identityCsrPem;
@@ -1297,16 +1247,16 @@ class RegisterEdgeRequest extends $pb.GeneratedMessage {
 
   factory RegisterEdgeRequest.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      RegisterEdgeRequest()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory RegisterEdgeRequest.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      RegisterEdgeRequest()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'RegisterEdgeRequest',
       package:
           const $pb.PackageName(_omitMessageNames ? '' : 'anytty.cloud.v1'),
-      createEmptyInstance: RegisterEdgeRequest.$_createMessage)
+      createEmptyInstance: create)
     ..aOS(1, _omitFieldNames ? '' : 'edgeId')
     ..aOS(2, _omitFieldNames ? '' : 'bootstrapToken')
     ..a<$core.List<$core.int>>(
@@ -1326,16 +1276,12 @@ class RegisterEdgeRequest extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core
-      .Deprecated('Use RegisterEdgeRequest() / RegisterEdgeRequest.new instead')
   static RegisterEdgeRequest create() => RegisterEdgeRequest._();
-  static $pb.GeneratedMessage $_createMessage() => RegisterEdgeRequest._();
   @$core.override
-  RegisterEdgeRequest createEmptyInstance() => RegisterEdgeRequest._();
+  RegisterEdgeRequest createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
   static RegisterEdgeRequest getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<RegisterEdgeRequest>(
-          RegisterEdgeRequest.$_createMessage);
+      $pb.GeneratedMessage.$_defaultFor<RegisterEdgeRequest>(create);
   static RegisterEdgeRequest? _defaultInstance;
 
   @$pb.TagNumber(1)
@@ -1388,7 +1334,7 @@ class RegisterEdgeResponse extends $pb.GeneratedMessage {
     $core.String? configKeyId,
     $core.List<$core.int>? configSigningPublicKey,
   }) {
-    final result = RegisterEdgeResponse._();
+    final result = create();
     if (edgeId != null) result.edgeId = edgeId;
     if (identityCertificatePem != null)
       result.identityCertificatePem = identityCertificatePem;
@@ -1410,16 +1356,16 @@ class RegisterEdgeResponse extends $pb.GeneratedMessage {
 
   factory RegisterEdgeResponse.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      RegisterEdgeResponse()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory RegisterEdgeResponse.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      RegisterEdgeResponse()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'RegisterEdgeResponse',
       package:
           const $pb.PackageName(_omitMessageNames ? '' : 'anytty.cloud.v1'),
-      createEmptyInstance: RegisterEdgeResponse.$_createMessage)
+      createEmptyInstance: create)
     ..aOS(1, _omitFieldNames ? '' : 'edgeId')
     ..a<$core.List<$core.int>>(
         2, _omitFieldNames ? '' : 'identityCertificatePem', $pb.PbFieldType.OY)
@@ -1430,7 +1376,7 @@ class RegisterEdgeResponse extends $pb.GeneratedMessage {
     ..aOS(6, _omitFieldNames ? '' : 'controllerAddress')
     ..aOS(7, _omitFieldNames ? '' : 'controllerServerName')
     ..aOM<SignedEdgeDesiredConfig>(8, _omitFieldNames ? '' : 'desiredConfig',
-        subBuilder: SignedEdgeDesiredConfig.$_createMessage)
+        subBuilder: SignedEdgeDesiredConfig.create)
     ..aOS(9, _omitFieldNames ? '' : 'configKeyId')
     ..a<$core.List<$core.int>>(
         10, _omitFieldNames ? '' : 'configSigningPublicKey', $pb.PbFieldType.OY)
@@ -1447,16 +1393,12 @@ class RegisterEdgeResponse extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated(
-      'Use RegisterEdgeResponse() / RegisterEdgeResponse.new instead')
   static RegisterEdgeResponse create() => RegisterEdgeResponse._();
-  static $pb.GeneratedMessage $_createMessage() => RegisterEdgeResponse._();
   @$core.override
-  RegisterEdgeResponse createEmptyInstance() => RegisterEdgeResponse._();
+  RegisterEdgeResponse createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
   static RegisterEdgeResponse getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<RegisterEdgeResponse>(
-          RegisterEdgeResponse.$_createMessage);
+      $pb.GeneratedMessage.$_defaultFor<RegisterEdgeResponse>(create);
   static RegisterEdgeResponse? _defaultInstance;
 
   @$pb.TagNumber(1)
@@ -1550,7 +1492,7 @@ class CreateEdgeIdentityRecoveryRequest extends $pb.GeneratedMessage {
     $core.String? edgeId,
     $core.String? reason,
   }) {
-    final result = CreateEdgeIdentityRecoveryRequest._();
+    final result = create();
     if (edgeId != null) result.edgeId = edgeId;
     if (reason != null) result.reason = reason;
     return result;
@@ -1561,16 +1503,16 @@ class CreateEdgeIdentityRecoveryRequest extends $pb.GeneratedMessage {
   factory CreateEdgeIdentityRecoveryRequest.fromBuffer(
           $core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      CreateEdgeIdentityRecoveryRequest()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory CreateEdgeIdentityRecoveryRequest.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      CreateEdgeIdentityRecoveryRequest()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'CreateEdgeIdentityRecoveryRequest',
       package:
           const $pb.PackageName(_omitMessageNames ? '' : 'anytty.cloud.v1'),
-      createEmptyInstance: CreateEdgeIdentityRecoveryRequest.$_createMessage)
+      createEmptyInstance: create)
     ..aOS(1, _omitFieldNames ? '' : 'edgeId')
     ..aOS(2, _omitFieldNames ? '' : 'reason')
     ..hasRequiredFields = false;
@@ -1588,19 +1530,14 @@ class CreateEdgeIdentityRecoveryRequest extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated(
-      'Use CreateEdgeIdentityRecoveryRequest() / CreateEdgeIdentityRecoveryRequest.new instead')
   static CreateEdgeIdentityRecoveryRequest create() =>
       CreateEdgeIdentityRecoveryRequest._();
-  static $pb.GeneratedMessage $_createMessage() =>
-      CreateEdgeIdentityRecoveryRequest._();
   @$core.override
-  CreateEdgeIdentityRecoveryRequest createEmptyInstance() =>
-      CreateEdgeIdentityRecoveryRequest._();
+  CreateEdgeIdentityRecoveryRequest createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
   static CreateEdgeIdentityRecoveryRequest getDefault() => _defaultInstance ??=
       $pb.GeneratedMessage.$_defaultFor<CreateEdgeIdentityRecoveryRequest>(
-          CreateEdgeIdentityRecoveryRequest.$_createMessage);
+          create);
   static CreateEdgeIdentityRecoveryRequest? _defaultInstance;
 
   @$pb.TagNumber(1)
@@ -1627,7 +1564,7 @@ class CreateEdgeIdentityRecoveryResponse extends $pb.GeneratedMessage {
     $core.String? recoveryToken,
     $0.Timestamp? expiresAt,
   }) {
-    final result = CreateEdgeIdentityRecoveryResponse._();
+    final result = create();
     if (recoveryToken != null) result.recoveryToken = recoveryToken;
     if (expiresAt != null) result.expiresAt = expiresAt;
     return result;
@@ -1638,19 +1575,19 @@ class CreateEdgeIdentityRecoveryResponse extends $pb.GeneratedMessage {
   factory CreateEdgeIdentityRecoveryResponse.fromBuffer(
           $core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      CreateEdgeIdentityRecoveryResponse()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory CreateEdgeIdentityRecoveryResponse.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      CreateEdgeIdentityRecoveryResponse()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'CreateEdgeIdentityRecoveryResponse',
       package:
           const $pb.PackageName(_omitMessageNames ? '' : 'anytty.cloud.v1'),
-      createEmptyInstance: CreateEdgeIdentityRecoveryResponse.$_createMessage)
+      createEmptyInstance: create)
     ..aOS(1, _omitFieldNames ? '' : 'recoveryToken')
     ..aOM<$0.Timestamp>(2, _omitFieldNames ? '' : 'expiresAt',
-        subBuilder: $0.Timestamp.$_createMessage)
+        subBuilder: $0.Timestamp.create)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -1666,19 +1603,14 @@ class CreateEdgeIdentityRecoveryResponse extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated(
-      'Use CreateEdgeIdentityRecoveryResponse() / CreateEdgeIdentityRecoveryResponse.new instead')
   static CreateEdgeIdentityRecoveryResponse create() =>
       CreateEdgeIdentityRecoveryResponse._();
-  static $pb.GeneratedMessage $_createMessage() =>
-      CreateEdgeIdentityRecoveryResponse._();
   @$core.override
-  CreateEdgeIdentityRecoveryResponse createEmptyInstance() =>
-      CreateEdgeIdentityRecoveryResponse._();
+  CreateEdgeIdentityRecoveryResponse createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
   static CreateEdgeIdentityRecoveryResponse getDefault() => _defaultInstance ??=
       $pb.GeneratedMessage.$_defaultFor<CreateEdgeIdentityRecoveryResponse>(
-          CreateEdgeIdentityRecoveryResponse.$_createMessage);
+          create);
   static CreateEdgeIdentityRecoveryResponse? _defaultInstance;
 
   @$pb.TagNumber(1)
@@ -1710,7 +1642,7 @@ class RecoverEdgeIdentityRequest extends $pb.GeneratedMessage {
     $core.String? recoveryToken,
     $core.List<$core.int>? identityCsrPem,
   }) {
-    final result = RecoverEdgeIdentityRequest._();
+    final result = create();
     if (edgeId != null) result.edgeId = edgeId;
     if (recoveryToken != null) result.recoveryToken = recoveryToken;
     if (identityCsrPem != null) result.identityCsrPem = identityCsrPem;
@@ -1721,16 +1653,16 @@ class RecoverEdgeIdentityRequest extends $pb.GeneratedMessage {
 
   factory RecoverEdgeIdentityRequest.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      RecoverEdgeIdentityRequest()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory RecoverEdgeIdentityRequest.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      RecoverEdgeIdentityRequest()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'RecoverEdgeIdentityRequest',
       package:
           const $pb.PackageName(_omitMessageNames ? '' : 'anytty.cloud.v1'),
-      createEmptyInstance: RecoverEdgeIdentityRequest.$_createMessage)
+      createEmptyInstance: create)
     ..aOS(1, _omitFieldNames ? '' : 'edgeId')
     ..aOS(2, _omitFieldNames ? '' : 'recoveryToken')
     ..a<$core.List<$core.int>>(
@@ -1750,18 +1682,12 @@ class RecoverEdgeIdentityRequest extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated(
-      'Use RecoverEdgeIdentityRequest() / RecoverEdgeIdentityRequest.new instead')
   static RecoverEdgeIdentityRequest create() => RecoverEdgeIdentityRequest._();
-  static $pb.GeneratedMessage $_createMessage() =>
-      RecoverEdgeIdentityRequest._();
   @$core.override
-  RecoverEdgeIdentityRequest createEmptyInstance() =>
-      RecoverEdgeIdentityRequest._();
+  RecoverEdgeIdentityRequest createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
   static RecoverEdgeIdentityRequest getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<RecoverEdgeIdentityRequest>(
-          RecoverEdgeIdentityRequest.$_createMessage);
+      $pb.GeneratedMessage.$_defaultFor<RecoverEdgeIdentityRequest>(create);
   static RecoverEdgeIdentityRequest? _defaultInstance;
 
   @$pb.TagNumber(1)
@@ -1798,7 +1724,7 @@ class RecoverEdgeIdentityResponse extends $pb.GeneratedMessage {
     $core.List<$core.int>? certificateSha256,
     $0.Timestamp? notAfter,
   }) {
-    final result = RecoverEdgeIdentityResponse._();
+    final result = create();
     if (identityCertificatePem != null)
       result.identityCertificatePem = identityCertificatePem;
     if (certificateSha256 != null) result.certificateSha256 = certificateSha256;
@@ -1810,22 +1736,22 @@ class RecoverEdgeIdentityResponse extends $pb.GeneratedMessage {
 
   factory RecoverEdgeIdentityResponse.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      RecoverEdgeIdentityResponse()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory RecoverEdgeIdentityResponse.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      RecoverEdgeIdentityResponse()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'RecoverEdgeIdentityResponse',
       package:
           const $pb.PackageName(_omitMessageNames ? '' : 'anytty.cloud.v1'),
-      createEmptyInstance: RecoverEdgeIdentityResponse.$_createMessage)
+      createEmptyInstance: create)
     ..a<$core.List<$core.int>>(
         1, _omitFieldNames ? '' : 'identityCertificatePem', $pb.PbFieldType.OY)
     ..a<$core.List<$core.int>>(
         2, _omitFieldNames ? '' : 'certificateSha256', $pb.PbFieldType.OY)
     ..aOM<$0.Timestamp>(3, _omitFieldNames ? '' : 'notAfter',
-        subBuilder: $0.Timestamp.$_createMessage)
+        subBuilder: $0.Timestamp.create)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -1841,19 +1767,13 @@ class RecoverEdgeIdentityResponse extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated(
-      'Use RecoverEdgeIdentityResponse() / RecoverEdgeIdentityResponse.new instead')
   static RecoverEdgeIdentityResponse create() =>
       RecoverEdgeIdentityResponse._();
-  static $pb.GeneratedMessage $_createMessage() =>
-      RecoverEdgeIdentityResponse._();
   @$core.override
-  RecoverEdgeIdentityResponse createEmptyInstance() =>
-      RecoverEdgeIdentityResponse._();
+  RecoverEdgeIdentityResponse createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
   static RecoverEdgeIdentityResponse getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<RecoverEdgeIdentityResponse>(
-          RecoverEdgeIdentityResponse.$_createMessage);
+      $pb.GeneratedMessage.$_defaultFor<RecoverEdgeIdentityResponse>(create);
   static RecoverEdgeIdentityResponse? _defaultInstance;
 
   @$pb.TagNumber(1)

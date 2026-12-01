@@ -27,7 +27,7 @@ class TerminalRef extends $pb.GeneratedMessage {
     $core.String? endpointId,
     $core.String? terminalId,
   }) {
-    final result = TerminalRef._();
+    final result = create();
     if (endpointId != null) result.endpointId = endpointId;
     if (terminalId != null) result.terminalId = terminalId;
     return result;
@@ -37,15 +37,15 @@ class TerminalRef extends $pb.GeneratedMessage {
 
   factory TerminalRef.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      TerminalRef()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory TerminalRef.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      TerminalRef()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'TerminalRef',
       package: const $pb.PackageName(_omitMessageNames ? '' : 'anytty.api.v1'),
-      createEmptyInstance: TerminalRef.$_createMessage)
+      createEmptyInstance: create)
     ..aOS(1, _omitFieldNames ? '' : 'endpointId')
     ..aOS(2, _omitFieldNames ? '' : 'terminalId')
     ..hasRequiredFields = false;
@@ -61,15 +61,12 @@ class TerminalRef extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated('Use TerminalRef() / TerminalRef.new instead')
   static TerminalRef create() => TerminalRef._();
-  static $pb.GeneratedMessage $_createMessage() => TerminalRef._();
   @$core.override
-  TerminalRef createEmptyInstance() => TerminalRef._();
+  TerminalRef createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
-  static TerminalRef getDefault() =>
-      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<TerminalRef>(
-          TerminalRef.$_createMessage);
+  static TerminalRef getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<TerminalRef>(create);
   static TerminalRef? _defaultInstance;
 
   @$pb.TagNumber(1)
@@ -96,7 +93,7 @@ class TerminalSize extends $pb.GeneratedMessage {
     $core.int? cols,
     $core.int? rows,
   }) {
-    final result = TerminalSize._();
+    final result = create();
     if (cols != null) result.cols = cols;
     if (rows != null) result.rows = rows;
     return result;
@@ -106,15 +103,15 @@ class TerminalSize extends $pb.GeneratedMessage {
 
   factory TerminalSize.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      TerminalSize()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory TerminalSize.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      TerminalSize()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'TerminalSize',
       package: const $pb.PackageName(_omitMessageNames ? '' : 'anytty.api.v1'),
-      createEmptyInstance: TerminalSize.$_createMessage)
+      createEmptyInstance: create)
     ..aI(1, _omitFieldNames ? '' : 'cols', fieldType: $pb.PbFieldType.OU3)
     ..aI(2, _omitFieldNames ? '' : 'rows', fieldType: $pb.PbFieldType.OU3)
     ..hasRequiredFields = false;
@@ -130,15 +127,12 @@ class TerminalSize extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated('Use TerminalSize() / TerminalSize.new instead')
   static TerminalSize create() => TerminalSize._();
-  static $pb.GeneratedMessage $_createMessage() => TerminalSize._();
   @$core.override
-  TerminalSize createEmptyInstance() => TerminalSize._();
+  TerminalSize createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
-  static TerminalSize getDefault() =>
-      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<TerminalSize>(
-          TerminalSize.$_createMessage);
+  static TerminalSize getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<TerminalSize>(create);
   static TerminalSize? _defaultInstance;
 
   @$pb.TagNumber(1)
@@ -167,7 +161,7 @@ class TerminalResourceUsage extends $pb.GeneratedMessage {
     $fixnum.Int64? memoryBytes,
     $fixnum.Int64? sampledAtUnixNano,
   }) {
-    final result = TerminalResourceUsage._();
+    final result = create();
     if (pid != null) result.pid = pid;
     if (cpuPercentX100 != null) result.cpuPercentX100 = cpuPercentX100;
     if (memoryBytes != null) result.memoryBytes = memoryBytes;
@@ -179,15 +173,15 @@ class TerminalResourceUsage extends $pb.GeneratedMessage {
 
   factory TerminalResourceUsage.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      TerminalResourceUsage()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory TerminalResourceUsage.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      TerminalResourceUsage()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'TerminalResourceUsage',
       package: const $pb.PackageName(_omitMessageNames ? '' : 'anytty.api.v1'),
-      createEmptyInstance: TerminalResourceUsage.$_createMessage)
+      createEmptyInstance: create)
     ..aI(1, _omitFieldNames ? '' : 'pid')
     ..aI(2, _omitFieldNames ? '' : 'cpuPercentX100')
     ..a<$fixnum.Int64>(
@@ -208,16 +202,12 @@ class TerminalResourceUsage extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated(
-      'Use TerminalResourceUsage() / TerminalResourceUsage.new instead')
   static TerminalResourceUsage create() => TerminalResourceUsage._();
-  static $pb.GeneratedMessage $_createMessage() => TerminalResourceUsage._();
   @$core.override
-  TerminalResourceUsage createEmptyInstance() => TerminalResourceUsage._();
+  TerminalResourceUsage createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
   static TerminalResourceUsage getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<TerminalResourceUsage>(
-          TerminalResourceUsage.$_createMessage);
+      $pb.GeneratedMessage.$_defaultFor<TerminalResourceUsage>(create);
   static TerminalResourceUsage? _defaultInstance;
 
   @$pb.TagNumber(1)
@@ -277,7 +267,7 @@ class TerminalInfo extends $pb.GeneratedMessage {
     $fixnum.Int64? lastOutputAtUnixNano,
     $core.String? foregroundCwd,
   }) {
-    final result = TerminalInfo._();
+    final result = create();
     if (ref != null) result.ref = ref;
     if (name != null) result.name = name;
     if (command != null) result.command.addAll(command);
@@ -303,17 +293,17 @@ class TerminalInfo extends $pb.GeneratedMessage {
 
   factory TerminalInfo.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      TerminalInfo()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory TerminalInfo.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      TerminalInfo()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'TerminalInfo',
       package: const $pb.PackageName(_omitMessageNames ? '' : 'anytty.api.v1'),
-      createEmptyInstance: TerminalInfo.$_createMessage)
+      createEmptyInstance: create)
     ..aOM<TerminalRef>(1, _omitFieldNames ? '' : 'ref',
-        subBuilder: TerminalRef.$_createMessage)
+        subBuilder: TerminalRef.create)
     ..aOS(2, _omitFieldNames ? '' : 'name')
     ..pPS(3, _omitFieldNames ? '' : 'command')
     ..m<$core.String, $core.String>(4, _omitFieldNames ? '' : 'tags',
@@ -322,7 +312,7 @@ class TerminalInfo extends $pb.GeneratedMessage {
         valueFieldType: $pb.PbFieldType.OS,
         packageName: const $pb.PackageName('anytty.api.v1'))
     ..aOM<TerminalSize>(5, _omitFieldNames ? '' : 'size',
-        subBuilder: TerminalSize.$_createMessage)
+        subBuilder: TerminalSize.create)
     ..aE<TerminalState>(6, _omitFieldNames ? '' : 'state',
         enumValues: TerminalState.values)
     ..aOS(7, _omitFieldNames ? '' : 'cwd')
@@ -332,9 +322,9 @@ class TerminalInfo extends $pb.GeneratedMessage {
     ..aInt64(11, _omitFieldNames ? '' : 'exitedAtUnixNano')
     ..aI(12, _omitFieldNames ? '' : 'attachmentCount')
     ..aOM<TerminalResourceUsage>(13, _omitFieldNames ? '' : 'resources',
-        subBuilder: TerminalResourceUsage.$_createMessage)
+        subBuilder: TerminalResourceUsage.create)
     ..pPM<TerminalResourceUsage>(14, _omitFieldNames ? '' : 'resourceHistory',
-        subBuilder: TerminalResourceUsage.$_createMessage)
+        subBuilder: TerminalResourceUsage.create)
     ..aOS(15, _omitFieldNames ? '' : 'foregroundProcess')
     ..aInt64(16, _omitFieldNames ? '' : 'lastOutputAtUnixNano')
     ..aOS(17, _omitFieldNames ? '' : 'foregroundCwd')
@@ -351,15 +341,12 @@ class TerminalInfo extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated('Use TerminalInfo() / TerminalInfo.new instead')
   static TerminalInfo create() => TerminalInfo._();
-  static $pb.GeneratedMessage $_createMessage() => TerminalInfo._();
   @$core.override
-  TerminalInfo createEmptyInstance() => TerminalInfo._();
+  TerminalInfo createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
-  static TerminalInfo getDefault() =>
-      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<TerminalInfo>(
-          TerminalInfo.$_createMessage);
+  static TerminalInfo getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<TerminalInfo>(create);
   static TerminalInfo? _defaultInstance;
 
   @$pb.TagNumber(1)
@@ -520,7 +507,7 @@ class TerminalCreateSpec extends $pb.GeneratedMessage {
     $fixnum.Int64? scrollbackMaxBytes,
     $fixnum.Int64? scrollbackMaxAgeSeconds,
   }) {
-    final result = TerminalCreateSpec._();
+    final result = create();
     if (terminalId != null) result.terminalId = terminalId;
     if (name != null) result.name = name;
     if (command != null) result.command.addAll(command);
@@ -540,15 +527,15 @@ class TerminalCreateSpec extends $pb.GeneratedMessage {
 
   factory TerminalCreateSpec.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      TerminalCreateSpec()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory TerminalCreateSpec.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      TerminalCreateSpec()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'TerminalCreateSpec',
       package: const $pb.PackageName(_omitMessageNames ? '' : 'anytty.api.v1'),
-      createEmptyInstance: TerminalCreateSpec.$_createMessage)
+      createEmptyInstance: create)
     ..aOS(1, _omitFieldNames ? '' : 'terminalId')
     ..aOS(2, _omitFieldNames ? '' : 'name')
     ..pPS(3, _omitFieldNames ? '' : 'command')
@@ -558,7 +545,7 @@ class TerminalCreateSpec extends $pb.GeneratedMessage {
         valueFieldType: $pb.PbFieldType.OS,
         packageName: const $pb.PackageName('anytty.api.v1'))
     ..aOM<TerminalSize>(5, _omitFieldNames ? '' : 'size',
-        subBuilder: TerminalSize.$_createMessage)
+        subBuilder: TerminalSize.create)
     ..aOS(6, _omitFieldNames ? '' : 'cwd')
     ..pPS(7, _omitFieldNames ? '' : 'env')
     ..aI(8, _omitFieldNames ? '' : 'scrollbackRows')
@@ -577,15 +564,12 @@ class TerminalCreateSpec extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated('Use TerminalCreateSpec() / TerminalCreateSpec.new instead')
   static TerminalCreateSpec create() => TerminalCreateSpec._();
-  static $pb.GeneratedMessage $_createMessage() => TerminalCreateSpec._();
   @$core.override
-  TerminalCreateSpec createEmptyInstance() => TerminalCreateSpec._();
+  TerminalCreateSpec createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
   static TerminalCreateSpec getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<TerminalCreateSpec>(
-          TerminalCreateSpec.$_createMessage);
+      $pb.GeneratedMessage.$_defaultFor<TerminalCreateSpec>(create);
   static TerminalCreateSpec? _defaultInstance;
 
   @$pb.TagNumber(1)
@@ -669,7 +653,7 @@ class TerminalDefaults extends $pb.GeneratedMessage {
     $core.String? defaultCwd,
     $core.String? platform,
   }) {
-    final result = TerminalDefaults._();
+    final result = create();
     if (defaultCommand != null) result.defaultCommand.addAll(defaultCommand);
     if (defaultCwd != null) result.defaultCwd = defaultCwd;
     if (platform != null) result.platform = platform;
@@ -680,15 +664,15 @@ class TerminalDefaults extends $pb.GeneratedMessage {
 
   factory TerminalDefaults.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      TerminalDefaults()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory TerminalDefaults.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      TerminalDefaults()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'TerminalDefaults',
       package: const $pb.PackageName(_omitMessageNames ? '' : 'anytty.api.v1'),
-      createEmptyInstance: TerminalDefaults.$_createMessage)
+      createEmptyInstance: create)
     ..pPS(1, _omitFieldNames ? '' : 'defaultCommand')
     ..aOS(2, _omitFieldNames ? '' : 'defaultCwd')
     ..aOS(3, _omitFieldNames ? '' : 'platform')
@@ -705,15 +689,12 @@ class TerminalDefaults extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated('Use TerminalDefaults() / TerminalDefaults.new instead')
   static TerminalDefaults create() => TerminalDefaults._();
-  static $pb.GeneratedMessage $_createMessage() => TerminalDefaults._();
   @$core.override
-  TerminalDefaults createEmptyInstance() => TerminalDefaults._();
+  TerminalDefaults createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
-  static TerminalDefaults getDefault() =>
-      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<TerminalDefaults>(
-          TerminalDefaults.$_createMessage);
+  static TerminalDefaults getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<TerminalDefaults>(create);
   static TerminalDefaults? _defaultInstance;
 
   @$pb.TagNumber(1)
@@ -748,7 +729,7 @@ class ResizeOwnership extends $pb.GeneratedMessage {
     $core.bool? sizeLocked,
     $fixnum.Int64? epoch,
   }) {
-    final result = ResizeOwnership._();
+    final result = create();
     if (ownerAttachmentId != null) result.ownerAttachmentId = ownerAttachmentId;
     if (ownerSurfaceId != null) result.ownerSurfaceId = ownerSurfaceId;
     if (ownerViewId != null) result.ownerViewId = ownerViewId;
@@ -762,20 +743,20 @@ class ResizeOwnership extends $pb.GeneratedMessage {
 
   factory ResizeOwnership.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      ResizeOwnership()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory ResizeOwnership.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      ResizeOwnership()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'ResizeOwnership',
       package: const $pb.PackageName(_omitMessageNames ? '' : 'anytty.api.v1'),
-      createEmptyInstance: ResizeOwnership.$_createMessage)
+      createEmptyInstance: create)
     ..aOS(1, _omitFieldNames ? '' : 'ownerAttachmentId')
     ..aOS(2, _omitFieldNames ? '' : 'ownerSurfaceId')
     ..aOS(3, _omitFieldNames ? '' : 'ownerViewId')
     ..aOM<TerminalSize>(4, _omitFieldNames ? '' : 'size',
-        subBuilder: TerminalSize.$_createMessage)
+        subBuilder: TerminalSize.create)
     ..aOB(5, _omitFieldNames ? '' : 'sizeLocked')
     ..a<$fixnum.Int64>(6, _omitFieldNames ? '' : 'epoch', $pb.PbFieldType.OU6,
         defaultOrMaker: $fixnum.Int64.ZERO)
@@ -792,15 +773,12 @@ class ResizeOwnership extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated('Use ResizeOwnership() / ResizeOwnership.new instead')
   static ResizeOwnership create() => ResizeOwnership._();
-  static $pb.GeneratedMessage $_createMessage() => ResizeOwnership._();
   @$core.override
-  ResizeOwnership createEmptyInstance() => ResizeOwnership._();
+  ResizeOwnership createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
-  static ResizeOwnership getDefault() =>
-      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<ResizeOwnership>(
-          ResizeOwnership.$_createMessage);
+  static ResizeOwnership getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<ResizeOwnership>(create);
   static ResizeOwnership? _defaultInstance;
 
   @$pb.TagNumber(1)
@@ -870,7 +848,7 @@ class ResizeControl extends $pb.GeneratedMessage {
     $core.String? ownerViewId,
     ResizeOwnership? ownership,
   }) {
-    final result = ResizeControl._();
+    final result = create();
     if (canResize != null) result.canResize = canResize;
     if (reason != null) result.reason = reason;
     if (sizeLocked != null) result.sizeLocked = sizeLocked;
@@ -885,15 +863,15 @@ class ResizeControl extends $pb.GeneratedMessage {
 
   factory ResizeControl.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      ResizeControl()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory ResizeControl.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      ResizeControl()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'ResizeControl',
       package: const $pb.PackageName(_omitMessageNames ? '' : 'anytty.api.v1'),
-      createEmptyInstance: ResizeControl.$_createMessage)
+      createEmptyInstance: create)
     ..aOB(1, _omitFieldNames ? '' : 'canResize')
     ..aE<ResizeControlReason>(2, _omitFieldNames ? '' : 'reason',
         enumValues: ResizeControlReason.values)
@@ -902,7 +880,7 @@ class ResizeControl extends $pb.GeneratedMessage {
     ..aOS(5, _omitFieldNames ? '' : 'ownerSurfaceId')
     ..aOS(6, _omitFieldNames ? '' : 'ownerViewId')
     ..aOM<ResizeOwnership>(7, _omitFieldNames ? '' : 'ownership',
-        subBuilder: ResizeOwnership.$_createMessage)
+        subBuilder: ResizeOwnership.create)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -916,15 +894,12 @@ class ResizeControl extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated('Use ResizeControl() / ResizeControl.new instead')
   static ResizeControl create() => ResizeControl._();
-  static $pb.GeneratedMessage $_createMessage() => ResizeControl._();
   @$core.override
-  ResizeControl createEmptyInstance() => ResizeControl._();
+  ResizeControl createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
-  static ResizeControl getDefault() =>
-      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<ResizeControl>(
-          ResizeControl.$_createMessage);
+  static ResizeControl getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<ResizeControl>(create);
   static ResizeControl? _defaultInstance;
 
   @$pb.TagNumber(1)
@@ -1001,7 +976,7 @@ class AttachmentHandle extends $pb.GeneratedMessage {
     $core.String? surfaceId,
     $core.String? viewId,
   }) {
-    final result = AttachmentHandle._();
+    final result = create();
     if (resource != null) result.resource = resource;
     if (terminal != null) result.terminal = terminal;
     if (operation != null) result.operation = operation;
@@ -1014,21 +989,21 @@ class AttachmentHandle extends $pb.GeneratedMessage {
 
   factory AttachmentHandle.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      AttachmentHandle()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory AttachmentHandle.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      AttachmentHandle()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'AttachmentHandle',
       package: const $pb.PackageName(_omitMessageNames ? '' : 'anytty.api.v1'),
-      createEmptyInstance: AttachmentHandle.$_createMessage)
+      createEmptyInstance: create)
     ..aOM<$0.ResourceHandle>(1, _omitFieldNames ? '' : 'resource',
-        subBuilder: $0.ResourceHandle.$_createMessage)
+        subBuilder: $0.ResourceHandle.create)
     ..aOM<TerminalRef>(2, _omitFieldNames ? '' : 'terminal',
-        subBuilder: TerminalRef.$_createMessage)
+        subBuilder: TerminalRef.create)
     ..aOM<$0.OperationStamp>(3, _omitFieldNames ? '' : 'operation',
-        subBuilder: $0.OperationStamp.$_createMessage)
+        subBuilder: $0.OperationStamp.create)
     ..aOS(4, _omitFieldNames ? '' : 'surfaceId')
     ..aOS(5, _omitFieldNames ? '' : 'viewId')
     ..hasRequiredFields = false;
@@ -1044,15 +1019,12 @@ class AttachmentHandle extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated('Use AttachmentHandle() / AttachmentHandle.new instead')
   static AttachmentHandle create() => AttachmentHandle._();
-  static $pb.GeneratedMessage $_createMessage() => AttachmentHandle._();
   @$core.override
-  AttachmentHandle createEmptyInstance() => AttachmentHandle._();
+  AttachmentHandle createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
-  static AttachmentHandle getDefault() =>
-      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<AttachmentHandle>(
-          AttachmentHandle.$_createMessage);
+  static AttachmentHandle getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<AttachmentHandle>(create);
   static AttachmentHandle? _defaultInstance;
 
   @$pb.TagNumber(1)
@@ -1112,7 +1084,7 @@ class PathDirectoryEntry extends $pb.GeneratedMessage {
     $core.String? name,
     $core.String? path,
   }) {
-    final result = PathDirectoryEntry._();
+    final result = create();
     if (name != null) result.name = name;
     if (path != null) result.path = path;
     return result;
@@ -1122,15 +1094,15 @@ class PathDirectoryEntry extends $pb.GeneratedMessage {
 
   factory PathDirectoryEntry.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      PathDirectoryEntry()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory PathDirectoryEntry.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      PathDirectoryEntry()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'PathDirectoryEntry',
       package: const $pb.PackageName(_omitMessageNames ? '' : 'anytty.api.v1'),
-      createEmptyInstance: PathDirectoryEntry.$_createMessage)
+      createEmptyInstance: create)
     ..aOS(1, _omitFieldNames ? '' : 'name')
     ..aOS(2, _omitFieldNames ? '' : 'path')
     ..hasRequiredFields = false;
@@ -1146,15 +1118,12 @@ class PathDirectoryEntry extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated('Use PathDirectoryEntry() / PathDirectoryEntry.new instead')
   static PathDirectoryEntry create() => PathDirectoryEntry._();
-  static $pb.GeneratedMessage $_createMessage() => PathDirectoryEntry._();
   @$core.override
-  PathDirectoryEntry createEmptyInstance() => PathDirectoryEntry._();
+  PathDirectoryEntry createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
   static PathDirectoryEntry getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<PathDirectoryEntry>(
-          PathDirectoryEntry.$_createMessage);
+      $pb.GeneratedMessage.$_defaultFor<PathDirectoryEntry>(create);
   static PathDirectoryEntry? _defaultInstance;
 
   @$pb.TagNumber(1)
@@ -1177,21 +1146,21 @@ class PathDirectoryEntry extends $pb.GeneratedMessage {
 }
 
 class TerminalDefaultsCommand extends $pb.GeneratedMessage {
-  factory TerminalDefaultsCommand() => TerminalDefaultsCommand._();
+  factory TerminalDefaultsCommand() => create();
 
   TerminalDefaultsCommand._();
 
   factory TerminalDefaultsCommand.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      TerminalDefaultsCommand()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory TerminalDefaultsCommand.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      TerminalDefaultsCommand()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'TerminalDefaultsCommand',
       package: const $pb.PackageName(_omitMessageNames ? '' : 'anytty.api.v1'),
-      createEmptyInstance: TerminalDefaultsCommand.$_createMessage)
+      createEmptyInstance: create)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -1206,16 +1175,12 @@ class TerminalDefaultsCommand extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated(
-      'Use TerminalDefaultsCommand() / TerminalDefaultsCommand.new instead')
   static TerminalDefaultsCommand create() => TerminalDefaultsCommand._();
-  static $pb.GeneratedMessage $_createMessage() => TerminalDefaultsCommand._();
   @$core.override
-  TerminalDefaultsCommand createEmptyInstance() => TerminalDefaultsCommand._();
+  TerminalDefaultsCommand createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
   static TerminalDefaultsCommand getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<TerminalDefaultsCommand>(
-          TerminalDefaultsCommand.$_createMessage);
+      $pb.GeneratedMessage.$_defaultFor<TerminalDefaultsCommand>(create);
   static TerminalDefaultsCommand? _defaultInstance;
 }
 
@@ -1223,7 +1188,7 @@ class TerminalCreateCommand extends $pb.GeneratedMessage {
   factory TerminalCreateCommand({
     TerminalCreateSpec? terminal,
   }) {
-    final result = TerminalCreateCommand._();
+    final result = create();
     if (terminal != null) result.terminal = terminal;
     return result;
   }
@@ -1232,17 +1197,17 @@ class TerminalCreateCommand extends $pb.GeneratedMessage {
 
   factory TerminalCreateCommand.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      TerminalCreateCommand()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory TerminalCreateCommand.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      TerminalCreateCommand()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'TerminalCreateCommand',
       package: const $pb.PackageName(_omitMessageNames ? '' : 'anytty.api.v1'),
-      createEmptyInstance: TerminalCreateCommand.$_createMessage)
+      createEmptyInstance: create)
     ..aOM<TerminalCreateSpec>(2, _omitFieldNames ? '' : 'terminal',
-        subBuilder: TerminalCreateSpec.$_createMessage)
+        subBuilder: TerminalCreateSpec.create)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -1257,16 +1222,12 @@ class TerminalCreateCommand extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated(
-      'Use TerminalCreateCommand() / TerminalCreateCommand.new instead')
   static TerminalCreateCommand create() => TerminalCreateCommand._();
-  static $pb.GeneratedMessage $_createMessage() => TerminalCreateCommand._();
   @$core.override
-  TerminalCreateCommand createEmptyInstance() => TerminalCreateCommand._();
+  TerminalCreateCommand createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
   static TerminalCreateCommand getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<TerminalCreateCommand>(
-          TerminalCreateCommand.$_createMessage);
+      $pb.GeneratedMessage.$_defaultFor<TerminalCreateCommand>(create);
   static TerminalCreateCommand? _defaultInstance;
 
   @$pb.TagNumber(2)
@@ -1282,21 +1243,21 @@ class TerminalCreateCommand extends $pb.GeneratedMessage {
 }
 
 class TerminalListCommand extends $pb.GeneratedMessage {
-  factory TerminalListCommand() => TerminalListCommand._();
+  factory TerminalListCommand() => create();
 
   TerminalListCommand._();
 
   factory TerminalListCommand.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      TerminalListCommand()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory TerminalListCommand.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      TerminalListCommand()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'TerminalListCommand',
       package: const $pb.PackageName(_omitMessageNames ? '' : 'anytty.api.v1'),
-      createEmptyInstance: TerminalListCommand.$_createMessage)
+      createEmptyInstance: create)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -1310,16 +1271,12 @@ class TerminalListCommand extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core
-      .Deprecated('Use TerminalListCommand() / TerminalListCommand.new instead')
   static TerminalListCommand create() => TerminalListCommand._();
-  static $pb.GeneratedMessage $_createMessage() => TerminalListCommand._();
   @$core.override
-  TerminalListCommand createEmptyInstance() => TerminalListCommand._();
+  TerminalListCommand createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
   static TerminalListCommand getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<TerminalListCommand>(
-          TerminalListCommand.$_createMessage);
+      $pb.GeneratedMessage.$_defaultFor<TerminalListCommand>(create);
   static TerminalListCommand? _defaultInstance;
 }
 
@@ -1327,7 +1284,7 @@ class TerminalGetCommand extends $pb.GeneratedMessage {
   factory TerminalGetCommand({
     TerminalRef? terminal,
   }) {
-    final result = TerminalGetCommand._();
+    final result = create();
     if (terminal != null) result.terminal = terminal;
     return result;
   }
@@ -1336,17 +1293,17 @@ class TerminalGetCommand extends $pb.GeneratedMessage {
 
   factory TerminalGetCommand.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      TerminalGetCommand()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory TerminalGetCommand.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      TerminalGetCommand()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'TerminalGetCommand',
       package: const $pb.PackageName(_omitMessageNames ? '' : 'anytty.api.v1'),
-      createEmptyInstance: TerminalGetCommand.$_createMessage)
+      createEmptyInstance: create)
     ..aOM<TerminalRef>(2, _omitFieldNames ? '' : 'terminal',
-        subBuilder: TerminalRef.$_createMessage)
+        subBuilder: TerminalRef.create)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -1360,15 +1317,12 @@ class TerminalGetCommand extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated('Use TerminalGetCommand() / TerminalGetCommand.new instead')
   static TerminalGetCommand create() => TerminalGetCommand._();
-  static $pb.GeneratedMessage $_createMessage() => TerminalGetCommand._();
   @$core.override
-  TerminalGetCommand createEmptyInstance() => TerminalGetCommand._();
+  TerminalGetCommand createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
   static TerminalGetCommand getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<TerminalGetCommand>(
-          TerminalGetCommand.$_createMessage);
+      $pb.GeneratedMessage.$_defaultFor<TerminalGetCommand>(create);
   static TerminalGetCommand? _defaultInstance;
 
   @$pb.TagNumber(2)
@@ -1387,7 +1341,7 @@ class TerminalRestartCommand extends $pb.GeneratedMessage {
   factory TerminalRestartCommand({
     TerminalRef? terminal,
   }) {
-    final result = TerminalRestartCommand._();
+    final result = create();
     if (terminal != null) result.terminal = terminal;
     return result;
   }
@@ -1396,17 +1350,17 @@ class TerminalRestartCommand extends $pb.GeneratedMessage {
 
   factory TerminalRestartCommand.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      TerminalRestartCommand()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory TerminalRestartCommand.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      TerminalRestartCommand()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'TerminalRestartCommand',
       package: const $pb.PackageName(_omitMessageNames ? '' : 'anytty.api.v1'),
-      createEmptyInstance: TerminalRestartCommand.$_createMessage)
+      createEmptyInstance: create)
     ..aOM<TerminalRef>(2, _omitFieldNames ? '' : 'terminal',
-        subBuilder: TerminalRef.$_createMessage)
+        subBuilder: TerminalRef.create)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -1421,16 +1375,12 @@ class TerminalRestartCommand extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated(
-      'Use TerminalRestartCommand() / TerminalRestartCommand.new instead')
   static TerminalRestartCommand create() => TerminalRestartCommand._();
-  static $pb.GeneratedMessage $_createMessage() => TerminalRestartCommand._();
   @$core.override
-  TerminalRestartCommand createEmptyInstance() => TerminalRestartCommand._();
+  TerminalRestartCommand createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
   static TerminalRestartCommand getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<TerminalRestartCommand>(
-          TerminalRestartCommand.$_createMessage);
+      $pb.GeneratedMessage.$_defaultFor<TerminalRestartCommand>(create);
   static TerminalRestartCommand? _defaultInstance;
 
   @$pb.TagNumber(2)
@@ -1449,7 +1399,7 @@ class TerminalKillCommand extends $pb.GeneratedMessage {
   factory TerminalKillCommand({
     TerminalRef? terminal,
   }) {
-    final result = TerminalKillCommand._();
+    final result = create();
     if (terminal != null) result.terminal = terminal;
     return result;
   }
@@ -1458,17 +1408,17 @@ class TerminalKillCommand extends $pb.GeneratedMessage {
 
   factory TerminalKillCommand.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      TerminalKillCommand()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory TerminalKillCommand.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      TerminalKillCommand()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'TerminalKillCommand',
       package: const $pb.PackageName(_omitMessageNames ? '' : 'anytty.api.v1'),
-      createEmptyInstance: TerminalKillCommand.$_createMessage)
+      createEmptyInstance: create)
     ..aOM<TerminalRef>(2, _omitFieldNames ? '' : 'terminal',
-        subBuilder: TerminalRef.$_createMessage)
+        subBuilder: TerminalRef.create)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -1482,16 +1432,12 @@ class TerminalKillCommand extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core
-      .Deprecated('Use TerminalKillCommand() / TerminalKillCommand.new instead')
   static TerminalKillCommand create() => TerminalKillCommand._();
-  static $pb.GeneratedMessage $_createMessage() => TerminalKillCommand._();
   @$core.override
-  TerminalKillCommand createEmptyInstance() => TerminalKillCommand._();
+  TerminalKillCommand createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
   static TerminalKillCommand getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<TerminalKillCommand>(
-          TerminalKillCommand.$_createMessage);
+      $pb.GeneratedMessage.$_defaultFor<TerminalKillCommand>(create);
   static TerminalKillCommand? _defaultInstance;
 
   @$pb.TagNumber(2)
@@ -1510,7 +1456,7 @@ class TerminalRemoveCommand extends $pb.GeneratedMessage {
   factory TerminalRemoveCommand({
     TerminalRef? terminal,
   }) {
-    final result = TerminalRemoveCommand._();
+    final result = create();
     if (terminal != null) result.terminal = terminal;
     return result;
   }
@@ -1519,17 +1465,17 @@ class TerminalRemoveCommand extends $pb.GeneratedMessage {
 
   factory TerminalRemoveCommand.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      TerminalRemoveCommand()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory TerminalRemoveCommand.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      TerminalRemoveCommand()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'TerminalRemoveCommand',
       package: const $pb.PackageName(_omitMessageNames ? '' : 'anytty.api.v1'),
-      createEmptyInstance: TerminalRemoveCommand.$_createMessage)
+      createEmptyInstance: create)
     ..aOM<TerminalRef>(2, _omitFieldNames ? '' : 'terminal',
-        subBuilder: TerminalRef.$_createMessage)
+        subBuilder: TerminalRef.create)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -1544,16 +1490,12 @@ class TerminalRemoveCommand extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated(
-      'Use TerminalRemoveCommand() / TerminalRemoveCommand.new instead')
   static TerminalRemoveCommand create() => TerminalRemoveCommand._();
-  static $pb.GeneratedMessage $_createMessage() => TerminalRemoveCommand._();
   @$core.override
-  TerminalRemoveCommand createEmptyInstance() => TerminalRemoveCommand._();
+  TerminalRemoveCommand createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
   static TerminalRemoveCommand getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<TerminalRemoveCommand>(
-          TerminalRemoveCommand.$_createMessage);
+      $pb.GeneratedMessage.$_defaultFor<TerminalRemoveCommand>(create);
   static TerminalRemoveCommand? _defaultInstance;
 
   @$pb.TagNumber(2)
@@ -1574,7 +1516,7 @@ class TerminalSetMetadataCommand extends $pb.GeneratedMessage {
     $core.String? name,
     $core.Iterable<$core.MapEntry<$core.String, $core.String>>? tags,
   }) {
-    final result = TerminalSetMetadataCommand._();
+    final result = create();
     if (terminal != null) result.terminal = terminal;
     if (name != null) result.name = name;
     if (tags != null) result.tags.addEntries(tags);
@@ -1585,17 +1527,17 @@ class TerminalSetMetadataCommand extends $pb.GeneratedMessage {
 
   factory TerminalSetMetadataCommand.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      TerminalSetMetadataCommand()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory TerminalSetMetadataCommand.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      TerminalSetMetadataCommand()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'TerminalSetMetadataCommand',
       package: const $pb.PackageName(_omitMessageNames ? '' : 'anytty.api.v1'),
-      createEmptyInstance: TerminalSetMetadataCommand.$_createMessage)
+      createEmptyInstance: create)
     ..aOM<TerminalRef>(2, _omitFieldNames ? '' : 'terminal',
-        subBuilder: TerminalRef.$_createMessage)
+        subBuilder: TerminalRef.create)
     ..aOS(3, _omitFieldNames ? '' : 'name')
     ..m<$core.String, $core.String>(4, _omitFieldNames ? '' : 'tags',
         entryClassName: 'TerminalSetMetadataCommand.TagsEntry',
@@ -1617,18 +1559,12 @@ class TerminalSetMetadataCommand extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated(
-      'Use TerminalSetMetadataCommand() / TerminalSetMetadataCommand.new instead')
   static TerminalSetMetadataCommand create() => TerminalSetMetadataCommand._();
-  static $pb.GeneratedMessage $_createMessage() =>
-      TerminalSetMetadataCommand._();
   @$core.override
-  TerminalSetMetadataCommand createEmptyInstance() =>
-      TerminalSetMetadataCommand._();
+  TerminalSetMetadataCommand createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
   static TerminalSetMetadataCommand getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<TerminalSetMetadataCommand>(
-          TerminalSetMetadataCommand.$_createMessage);
+      $pb.GeneratedMessage.$_defaultFor<TerminalSetMetadataCommand>(create);
   static TerminalSetMetadataCommand? _defaultInstance;
 
   @$pb.TagNumber(2)
@@ -1660,7 +1596,7 @@ class TerminalSetTagsCommand extends $pb.GeneratedMessage {
     TerminalRef? terminal,
     $core.Iterable<$core.MapEntry<$core.String, $core.String>>? tags,
   }) {
-    final result = TerminalSetTagsCommand._();
+    final result = create();
     if (terminal != null) result.terminal = terminal;
     if (tags != null) result.tags.addEntries(tags);
     return result;
@@ -1670,17 +1606,17 @@ class TerminalSetTagsCommand extends $pb.GeneratedMessage {
 
   factory TerminalSetTagsCommand.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      TerminalSetTagsCommand()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory TerminalSetTagsCommand.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      TerminalSetTagsCommand()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'TerminalSetTagsCommand',
       package: const $pb.PackageName(_omitMessageNames ? '' : 'anytty.api.v1'),
-      createEmptyInstance: TerminalSetTagsCommand.$_createMessage)
+      createEmptyInstance: create)
     ..aOM<TerminalRef>(2, _omitFieldNames ? '' : 'terminal',
-        subBuilder: TerminalRef.$_createMessage)
+        subBuilder: TerminalRef.create)
     ..m<$core.String, $core.String>(3, _omitFieldNames ? '' : 'tags',
         entryClassName: 'TerminalSetTagsCommand.TagsEntry',
         keyFieldType: $pb.PbFieldType.OS,
@@ -1700,16 +1636,12 @@ class TerminalSetTagsCommand extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated(
-      'Use TerminalSetTagsCommand() / TerminalSetTagsCommand.new instead')
   static TerminalSetTagsCommand create() => TerminalSetTagsCommand._();
-  static $pb.GeneratedMessage $_createMessage() => TerminalSetTagsCommand._();
   @$core.override
-  TerminalSetTagsCommand createEmptyInstance() => TerminalSetTagsCommand._();
+  TerminalSetTagsCommand createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
   static TerminalSetTagsCommand getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<TerminalSetTagsCommand>(
-          TerminalSetTagsCommand.$_createMessage);
+      $pb.GeneratedMessage.$_defaultFor<TerminalSetTagsCommand>(create);
   static TerminalSetTagsCommand? _defaultInstance;
 
   @$pb.TagNumber(2)
@@ -1737,7 +1669,7 @@ class TerminalAttachCommand extends $pb.GeneratedMessage {
     $0.OperationStamp? operation,
     $core.bool? screenStream,
   }) {
-    final result = TerminalAttachCommand._();
+    final result = create();
     if (terminal != null) result.terminal = terminal;
     if (mode != null) result.mode = mode;
     if (resizePolicy != null) result.resizePolicy = resizePolicy;
@@ -1752,17 +1684,17 @@ class TerminalAttachCommand extends $pb.GeneratedMessage {
 
   factory TerminalAttachCommand.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      TerminalAttachCommand()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory TerminalAttachCommand.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      TerminalAttachCommand()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'TerminalAttachCommand',
       package: const $pb.PackageName(_omitMessageNames ? '' : 'anytty.api.v1'),
-      createEmptyInstance: TerminalAttachCommand.$_createMessage)
+      createEmptyInstance: create)
     ..aOM<TerminalRef>(2, _omitFieldNames ? '' : 'terminal',
-        subBuilder: TerminalRef.$_createMessage)
+        subBuilder: TerminalRef.create)
     ..aE<AttachmentMode>(3, _omitFieldNames ? '' : 'mode',
         enumValues: AttachmentMode.values)
     ..aE<ResizePolicy>(4, _omitFieldNames ? '' : 'resizePolicy',
@@ -1770,7 +1702,7 @@ class TerminalAttachCommand extends $pb.GeneratedMessage {
     ..aOS(5, _omitFieldNames ? '' : 'surfaceId')
     ..aOS(6, _omitFieldNames ? '' : 'viewId')
     ..aOM<$0.OperationStamp>(7, _omitFieldNames ? '' : 'operation',
-        subBuilder: $0.OperationStamp.$_createMessage)
+        subBuilder: $0.OperationStamp.create)
     ..aOB(8, _omitFieldNames ? '' : 'screenStream')
     ..hasRequiredFields = false;
 
@@ -1786,16 +1718,12 @@ class TerminalAttachCommand extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated(
-      'Use TerminalAttachCommand() / TerminalAttachCommand.new instead')
   static TerminalAttachCommand create() => TerminalAttachCommand._();
-  static $pb.GeneratedMessage $_createMessage() => TerminalAttachCommand._();
   @$core.override
-  TerminalAttachCommand createEmptyInstance() => TerminalAttachCommand._();
+  TerminalAttachCommand createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
   static TerminalAttachCommand getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<TerminalAttachCommand>(
-          TerminalAttachCommand.$_createMessage);
+      $pb.GeneratedMessage.$_defaultFor<TerminalAttachCommand>(create);
   static TerminalAttachCommand? _defaultInstance;
 
   @$pb.TagNumber(2)
@@ -1856,6 +1784,8 @@ class TerminalAttachCommand extends $pb.GeneratedMessage {
   @$pb.TagNumber(7)
   $0.OperationStamp ensureOperation() => $_ensure(5);
 
+  /// screen_stream 请求服务端在 attachment channel 上推送行级屏幕 delta
+  /// （wire.TypeScreen），而不是原始 PTY 字节流。老服务端会忽略该字段。
   @$pb.TagNumber(8)
   $core.bool get screenStream => $_getBF(6);
   @$pb.TagNumber(8)
@@ -1871,7 +1801,7 @@ class TerminalDetachCommand extends $pb.GeneratedMessage {
     $0.ResourceHandle? attachment,
     $0.OperationStamp? operation,
   }) {
-    final result = TerminalDetachCommand._();
+    final result = create();
     if (attachment != null) result.attachment = attachment;
     if (operation != null) result.operation = operation;
     return result;
@@ -1881,19 +1811,19 @@ class TerminalDetachCommand extends $pb.GeneratedMessage {
 
   factory TerminalDetachCommand.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      TerminalDetachCommand()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory TerminalDetachCommand.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      TerminalDetachCommand()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'TerminalDetachCommand',
       package: const $pb.PackageName(_omitMessageNames ? '' : 'anytty.api.v1'),
-      createEmptyInstance: TerminalDetachCommand.$_createMessage)
+      createEmptyInstance: create)
     ..aOM<$0.ResourceHandle>(2, _omitFieldNames ? '' : 'attachment',
-        subBuilder: $0.ResourceHandle.$_createMessage)
+        subBuilder: $0.ResourceHandle.create)
     ..aOM<$0.OperationStamp>(3, _omitFieldNames ? '' : 'operation',
-        subBuilder: $0.OperationStamp.$_createMessage)
+        subBuilder: $0.OperationStamp.create)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -1908,16 +1838,12 @@ class TerminalDetachCommand extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated(
-      'Use TerminalDetachCommand() / TerminalDetachCommand.new instead')
   static TerminalDetachCommand create() => TerminalDetachCommand._();
-  static $pb.GeneratedMessage $_createMessage() => TerminalDetachCommand._();
   @$core.override
-  TerminalDetachCommand createEmptyInstance() => TerminalDetachCommand._();
+  TerminalDetachCommand createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
   static TerminalDetachCommand getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<TerminalDetachCommand>(
-          TerminalDetachCommand.$_createMessage);
+      $pb.GeneratedMessage.$_defaultFor<TerminalDetachCommand>(create);
   static TerminalDetachCommand? _defaultInstance;
 
   @$pb.TagNumber(2)
@@ -1949,7 +1875,7 @@ class TerminalInputCommand extends $pb.GeneratedMessage {
     $0.OperationStamp? operation,
     $core.List<$core.int>? data,
   }) {
-    final result = TerminalInputCommand._();
+    final result = create();
     if (attachment != null) result.attachment = attachment;
     if (operation != null) result.operation = operation;
     if (data != null) result.data = data;
@@ -1960,19 +1886,19 @@ class TerminalInputCommand extends $pb.GeneratedMessage {
 
   factory TerminalInputCommand.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      TerminalInputCommand()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory TerminalInputCommand.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      TerminalInputCommand()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'TerminalInputCommand',
       package: const $pb.PackageName(_omitMessageNames ? '' : 'anytty.api.v1'),
-      createEmptyInstance: TerminalInputCommand.$_createMessage)
+      createEmptyInstance: create)
     ..aOM<$0.ResourceHandle>(2, _omitFieldNames ? '' : 'attachment',
-        subBuilder: $0.ResourceHandle.$_createMessage)
+        subBuilder: $0.ResourceHandle.create)
     ..aOM<$0.OperationStamp>(3, _omitFieldNames ? '' : 'operation',
-        subBuilder: $0.OperationStamp.$_createMessage)
+        subBuilder: $0.OperationStamp.create)
     ..a<$core.List<$core.int>>(
         4, _omitFieldNames ? '' : 'data', $pb.PbFieldType.OY)
     ..hasRequiredFields = false;
@@ -1988,16 +1914,12 @@ class TerminalInputCommand extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated(
-      'Use TerminalInputCommand() / TerminalInputCommand.new instead')
   static TerminalInputCommand create() => TerminalInputCommand._();
-  static $pb.GeneratedMessage $_createMessage() => TerminalInputCommand._();
   @$core.override
-  TerminalInputCommand createEmptyInstance() => TerminalInputCommand._();
+  TerminalInputCommand createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
   static TerminalInputCommand getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<TerminalInputCommand>(
-          TerminalInputCommand.$_createMessage);
+      $pb.GeneratedMessage.$_defaultFor<TerminalInputCommand>(create);
   static TerminalInputCommand? _defaultInstance;
 
   @$pb.TagNumber(2)
@@ -2041,7 +1963,7 @@ class TerminalResizeCommand extends $pb.GeneratedMessage {
     $core.bool? takeOwnership,
     $fixnum.Int64? expectedOwnerEpoch,
   }) {
-    final result = TerminalResizeCommand._();
+    final result = create();
     if (attachment != null) result.attachment = attachment;
     if (operation != null) result.operation = operation;
     if (size != null) result.size = size;
@@ -2056,21 +1978,21 @@ class TerminalResizeCommand extends $pb.GeneratedMessage {
 
   factory TerminalResizeCommand.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      TerminalResizeCommand()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory TerminalResizeCommand.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      TerminalResizeCommand()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'TerminalResizeCommand',
       package: const $pb.PackageName(_omitMessageNames ? '' : 'anytty.api.v1'),
-      createEmptyInstance: TerminalResizeCommand.$_createMessage)
+      createEmptyInstance: create)
     ..aOM<$0.ResourceHandle>(2, _omitFieldNames ? '' : 'attachment',
-        subBuilder: $0.ResourceHandle.$_createMessage)
+        subBuilder: $0.ResourceHandle.create)
     ..aOM<$0.OperationStamp>(3, _omitFieldNames ? '' : 'operation',
-        subBuilder: $0.OperationStamp.$_createMessage)
+        subBuilder: $0.OperationStamp.create)
     ..aOM<TerminalSize>(4, _omitFieldNames ? '' : 'size',
-        subBuilder: TerminalSize.$_createMessage)
+        subBuilder: TerminalSize.create)
     ..aE<ResizePolicy>(5, _omitFieldNames ? '' : 'resizePolicy',
         enumValues: ResizePolicy.values)
     ..aOB(6, _omitFieldNames ? '' : 'takeOwnership')
@@ -2091,16 +2013,12 @@ class TerminalResizeCommand extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated(
-      'Use TerminalResizeCommand() / TerminalResizeCommand.new instead')
   static TerminalResizeCommand create() => TerminalResizeCommand._();
-  static $pb.GeneratedMessage $_createMessage() => TerminalResizeCommand._();
   @$core.override
-  TerminalResizeCommand createEmptyInstance() => TerminalResizeCommand._();
+  TerminalResizeCommand createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
   static TerminalResizeCommand getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<TerminalResizeCommand>(
-          TerminalResizeCommand.$_createMessage);
+      $pb.GeneratedMessage.$_defaultFor<TerminalResizeCommand>(create);
   static TerminalResizeCommand? _defaultInstance;
 
   @$pb.TagNumber(2)
@@ -2170,7 +2088,7 @@ class TerminalResizeLockCommand extends $pb.GeneratedMessage {
     $0.OperationStamp? operation,
     $core.bool? locked,
   }) {
-    final result = TerminalResizeLockCommand._();
+    final result = create();
     if (attachment != null) result.attachment = attachment;
     if (operation != null) result.operation = operation;
     if (locked != null) result.locked = locked;
@@ -2181,19 +2099,19 @@ class TerminalResizeLockCommand extends $pb.GeneratedMessage {
 
   factory TerminalResizeLockCommand.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      TerminalResizeLockCommand()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory TerminalResizeLockCommand.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      TerminalResizeLockCommand()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'TerminalResizeLockCommand',
       package: const $pb.PackageName(_omitMessageNames ? '' : 'anytty.api.v1'),
-      createEmptyInstance: TerminalResizeLockCommand.$_createMessage)
+      createEmptyInstance: create)
     ..aOM<$0.ResourceHandle>(2, _omitFieldNames ? '' : 'attachment',
-        subBuilder: $0.ResourceHandle.$_createMessage)
+        subBuilder: $0.ResourceHandle.create)
     ..aOM<$0.OperationStamp>(3, _omitFieldNames ? '' : 'operation',
-        subBuilder: $0.OperationStamp.$_createMessage)
+        subBuilder: $0.OperationStamp.create)
     ..aOB(4, _omitFieldNames ? '' : 'locked')
     ..hasRequiredFields = false;
 
@@ -2209,18 +2127,12 @@ class TerminalResizeLockCommand extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated(
-      'Use TerminalResizeLockCommand() / TerminalResizeLockCommand.new instead')
   static TerminalResizeLockCommand create() => TerminalResizeLockCommand._();
-  static $pb.GeneratedMessage $_createMessage() =>
-      TerminalResizeLockCommand._();
   @$core.override
-  TerminalResizeLockCommand createEmptyInstance() =>
-      TerminalResizeLockCommand._();
+  TerminalResizeLockCommand createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
   static TerminalResizeLockCommand getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<TerminalResizeLockCommand>(
-          TerminalResizeLockCommand.$_createMessage);
+      $pb.GeneratedMessage.$_defaultFor<TerminalResizeLockCommand>(create);
   static TerminalResizeLockCommand? _defaultInstance;
 
   @$pb.TagNumber(2)
@@ -2260,7 +2172,7 @@ class PathListDirectoriesCommand extends $pb.GeneratedMessage {
     $core.String? prefix,
     $core.int? limit,
   }) {
-    final result = PathListDirectoriesCommand._();
+    final result = create();
     if (prefix != null) result.prefix = prefix;
     if (limit != null) result.limit = limit;
     return result;
@@ -2270,15 +2182,15 @@ class PathListDirectoriesCommand extends $pb.GeneratedMessage {
 
   factory PathListDirectoriesCommand.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      PathListDirectoriesCommand()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory PathListDirectoriesCommand.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      PathListDirectoriesCommand()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'PathListDirectoriesCommand',
       package: const $pb.PackageName(_omitMessageNames ? '' : 'anytty.api.v1'),
-      createEmptyInstance: PathListDirectoriesCommand.$_createMessage)
+      createEmptyInstance: create)
     ..aOS(2, _omitFieldNames ? '' : 'prefix')
     ..aI(3, _omitFieldNames ? '' : 'limit')
     ..hasRequiredFields = false;
@@ -2296,18 +2208,12 @@ class PathListDirectoriesCommand extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated(
-      'Use PathListDirectoriesCommand() / PathListDirectoriesCommand.new instead')
   static PathListDirectoriesCommand create() => PathListDirectoriesCommand._();
-  static $pb.GeneratedMessage $_createMessage() =>
-      PathListDirectoriesCommand._();
   @$core.override
-  PathListDirectoriesCommand createEmptyInstance() =>
-      PathListDirectoriesCommand._();
+  PathListDirectoriesCommand createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
   static PathListDirectoriesCommand getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<PathListDirectoriesCommand>(
-          PathListDirectoriesCommand.$_createMessage);
+      $pb.GeneratedMessage.$_defaultFor<PathListDirectoriesCommand>(create);
   static PathListDirectoriesCommand? _defaultInstance;
 
   @$pb.TagNumber(2)
@@ -2333,7 +2239,7 @@ class TerminalCreateResult extends $pb.GeneratedMessage {
   factory TerminalCreateResult({
     TerminalInfo? terminal,
   }) {
-    final result = TerminalCreateResult._();
+    final result = create();
     if (terminal != null) result.terminal = terminal;
     return result;
   }
@@ -2342,17 +2248,17 @@ class TerminalCreateResult extends $pb.GeneratedMessage {
 
   factory TerminalCreateResult.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      TerminalCreateResult()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory TerminalCreateResult.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      TerminalCreateResult()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'TerminalCreateResult',
       package: const $pb.PackageName(_omitMessageNames ? '' : 'anytty.api.v1'),
-      createEmptyInstance: TerminalCreateResult.$_createMessage)
+      createEmptyInstance: create)
     ..aOM<TerminalInfo>(1, _omitFieldNames ? '' : 'terminal',
-        subBuilder: TerminalInfo.$_createMessage)
+        subBuilder: TerminalInfo.create)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -2366,16 +2272,12 @@ class TerminalCreateResult extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated(
-      'Use TerminalCreateResult() / TerminalCreateResult.new instead')
   static TerminalCreateResult create() => TerminalCreateResult._();
-  static $pb.GeneratedMessage $_createMessage() => TerminalCreateResult._();
   @$core.override
-  TerminalCreateResult createEmptyInstance() => TerminalCreateResult._();
+  TerminalCreateResult createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
   static TerminalCreateResult getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<TerminalCreateResult>(
-          TerminalCreateResult.$_createMessage);
+      $pb.GeneratedMessage.$_defaultFor<TerminalCreateResult>(create);
   static TerminalCreateResult? _defaultInstance;
 
   @$pb.TagNumber(1)
@@ -2394,7 +2296,7 @@ class TerminalListResult extends $pb.GeneratedMessage {
   factory TerminalListResult({
     $core.Iterable<TerminalInfo>? terminals,
   }) {
-    final result = TerminalListResult._();
+    final result = create();
     if (terminals != null) result.terminals.addAll(terminals);
     return result;
   }
@@ -2403,17 +2305,17 @@ class TerminalListResult extends $pb.GeneratedMessage {
 
   factory TerminalListResult.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      TerminalListResult()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory TerminalListResult.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      TerminalListResult()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'TerminalListResult',
       package: const $pb.PackageName(_omitMessageNames ? '' : 'anytty.api.v1'),
-      createEmptyInstance: TerminalListResult.$_createMessage)
+      createEmptyInstance: create)
     ..pPM<TerminalInfo>(1, _omitFieldNames ? '' : 'terminals',
-        subBuilder: TerminalInfo.$_createMessage)
+        subBuilder: TerminalInfo.create)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -2427,15 +2329,12 @@ class TerminalListResult extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated('Use TerminalListResult() / TerminalListResult.new instead')
   static TerminalListResult create() => TerminalListResult._();
-  static $pb.GeneratedMessage $_createMessage() => TerminalListResult._();
   @$core.override
-  TerminalListResult createEmptyInstance() => TerminalListResult._();
+  TerminalListResult createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
   static TerminalListResult getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<TerminalListResult>(
-          TerminalListResult.$_createMessage);
+      $pb.GeneratedMessage.$_defaultFor<TerminalListResult>(create);
   static TerminalListResult? _defaultInstance;
 
   @$pb.TagNumber(1)
@@ -2446,7 +2345,7 @@ class TerminalGetResult extends $pb.GeneratedMessage {
   factory TerminalGetResult({
     TerminalInfo? terminal,
   }) {
-    final result = TerminalGetResult._();
+    final result = create();
     if (terminal != null) result.terminal = terminal;
     return result;
   }
@@ -2455,17 +2354,17 @@ class TerminalGetResult extends $pb.GeneratedMessage {
 
   factory TerminalGetResult.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      TerminalGetResult()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory TerminalGetResult.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      TerminalGetResult()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'TerminalGetResult',
       package: const $pb.PackageName(_omitMessageNames ? '' : 'anytty.api.v1'),
-      createEmptyInstance: TerminalGetResult.$_createMessage)
+      createEmptyInstance: create)
     ..aOM<TerminalInfo>(1, _omitFieldNames ? '' : 'terminal',
-        subBuilder: TerminalInfo.$_createMessage)
+        subBuilder: TerminalInfo.create)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -2479,15 +2378,12 @@ class TerminalGetResult extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated('Use TerminalGetResult() / TerminalGetResult.new instead')
   static TerminalGetResult create() => TerminalGetResult._();
-  static $pb.GeneratedMessage $_createMessage() => TerminalGetResult._();
   @$core.override
-  TerminalGetResult createEmptyInstance() => TerminalGetResult._();
+  TerminalGetResult createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
-  static TerminalGetResult getDefault() =>
-      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<TerminalGetResult>(
-          TerminalGetResult.$_createMessage);
+  static TerminalGetResult getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<TerminalGetResult>(create);
   static TerminalGetResult? _defaultInstance;
 
   @$pb.TagNumber(1)
@@ -2506,7 +2402,7 @@ class TerminalDefaultsResult extends $pb.GeneratedMessage {
   factory TerminalDefaultsResult({
     TerminalDefaults? defaults,
   }) {
-    final result = TerminalDefaultsResult._();
+    final result = create();
     if (defaults != null) result.defaults = defaults;
     return result;
   }
@@ -2515,17 +2411,17 @@ class TerminalDefaultsResult extends $pb.GeneratedMessage {
 
   factory TerminalDefaultsResult.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      TerminalDefaultsResult()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory TerminalDefaultsResult.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      TerminalDefaultsResult()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'TerminalDefaultsResult',
       package: const $pb.PackageName(_omitMessageNames ? '' : 'anytty.api.v1'),
-      createEmptyInstance: TerminalDefaultsResult.$_createMessage)
+      createEmptyInstance: create)
     ..aOM<TerminalDefaults>(1, _omitFieldNames ? '' : 'defaults',
-        subBuilder: TerminalDefaults.$_createMessage)
+        subBuilder: TerminalDefaults.create)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -2540,16 +2436,12 @@ class TerminalDefaultsResult extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated(
-      'Use TerminalDefaultsResult() / TerminalDefaultsResult.new instead')
   static TerminalDefaultsResult create() => TerminalDefaultsResult._();
-  static $pb.GeneratedMessage $_createMessage() => TerminalDefaultsResult._();
   @$core.override
-  TerminalDefaultsResult createEmptyInstance() => TerminalDefaultsResult._();
+  TerminalDefaultsResult createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
   static TerminalDefaultsResult getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<TerminalDefaultsResult>(
-          TerminalDefaultsResult.$_createMessage);
+      $pb.GeneratedMessage.$_defaultFor<TerminalDefaultsResult>(create);
   static TerminalDefaultsResult? _defaultInstance;
 
   @$pb.TagNumber(1)
@@ -2572,7 +2464,7 @@ class TerminalAttachResult extends $pb.GeneratedMessage {
     TerminalSize? size,
     ResizeControl? resizeControl,
   }) {
-    final result = TerminalAttachResult._();
+    final result = create();
     if (attachment != null) result.attachment = attachment;
     if (mode != null) result.mode = mode;
     if (resizePolicy != null) result.resizePolicy = resizePolicy;
@@ -2585,25 +2477,25 @@ class TerminalAttachResult extends $pb.GeneratedMessage {
 
   factory TerminalAttachResult.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      TerminalAttachResult()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory TerminalAttachResult.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      TerminalAttachResult()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'TerminalAttachResult',
       package: const $pb.PackageName(_omitMessageNames ? '' : 'anytty.api.v1'),
-      createEmptyInstance: TerminalAttachResult.$_createMessage)
+      createEmptyInstance: create)
     ..aOM<AttachmentHandle>(1, _omitFieldNames ? '' : 'attachment',
-        subBuilder: AttachmentHandle.$_createMessage)
+        subBuilder: AttachmentHandle.create)
     ..aE<AttachmentMode>(2, _omitFieldNames ? '' : 'mode',
         enumValues: AttachmentMode.values)
     ..aE<ResizePolicy>(3, _omitFieldNames ? '' : 'resizePolicy',
         enumValues: ResizePolicy.values)
     ..aOM<TerminalSize>(4, _omitFieldNames ? '' : 'size',
-        subBuilder: TerminalSize.$_createMessage)
+        subBuilder: TerminalSize.create)
     ..aOM<ResizeControl>(5, _omitFieldNames ? '' : 'resizeControl',
-        subBuilder: ResizeControl.$_createMessage)
+        subBuilder: ResizeControl.create)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -2617,16 +2509,12 @@ class TerminalAttachResult extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated(
-      'Use TerminalAttachResult() / TerminalAttachResult.new instead')
   static TerminalAttachResult create() => TerminalAttachResult._();
-  static $pb.GeneratedMessage $_createMessage() => TerminalAttachResult._();
   @$core.override
-  TerminalAttachResult createEmptyInstance() => TerminalAttachResult._();
+  TerminalAttachResult createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
   static TerminalAttachResult getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<TerminalAttachResult>(
-          TerminalAttachResult.$_createMessage);
+      $pb.GeneratedMessage.$_defaultFor<TerminalAttachResult>(create);
   static TerminalAttachResult? _defaultInstance;
 
   @$pb.TagNumber(1)
@@ -2687,7 +2575,7 @@ class TerminalResizeResult extends $pb.GeneratedMessage {
     $core.bool? resized,
     ResizeControl? resizeControl,
   }) {
-    final result = TerminalResizeResult._();
+    final result = create();
     if (size != null) result.size = size;
     if (resized != null) result.resized = resized;
     if (resizeControl != null) result.resizeControl = resizeControl;
@@ -2698,20 +2586,20 @@ class TerminalResizeResult extends $pb.GeneratedMessage {
 
   factory TerminalResizeResult.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      TerminalResizeResult()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory TerminalResizeResult.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      TerminalResizeResult()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'TerminalResizeResult',
       package: const $pb.PackageName(_omitMessageNames ? '' : 'anytty.api.v1'),
-      createEmptyInstance: TerminalResizeResult.$_createMessage)
+      createEmptyInstance: create)
     ..aOM<TerminalSize>(1, _omitFieldNames ? '' : 'size',
-        subBuilder: TerminalSize.$_createMessage)
+        subBuilder: TerminalSize.create)
     ..aOB(2, _omitFieldNames ? '' : 'resized')
     ..aOM<ResizeControl>(3, _omitFieldNames ? '' : 'resizeControl',
-        subBuilder: ResizeControl.$_createMessage)
+        subBuilder: ResizeControl.create)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -2725,16 +2613,12 @@ class TerminalResizeResult extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated(
-      'Use TerminalResizeResult() / TerminalResizeResult.new instead')
   static TerminalResizeResult create() => TerminalResizeResult._();
-  static $pb.GeneratedMessage $_createMessage() => TerminalResizeResult._();
   @$core.override
-  TerminalResizeResult createEmptyInstance() => TerminalResizeResult._();
+  TerminalResizeResult createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
   static TerminalResizeResult getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<TerminalResizeResult>(
-          TerminalResizeResult.$_createMessage);
+      $pb.GeneratedMessage.$_defaultFor<TerminalResizeResult>(create);
   static TerminalResizeResult? _defaultInstance;
 
   @$pb.TagNumber(1)
@@ -2776,7 +2660,7 @@ class PathListDirectoriesResult extends $pb.GeneratedMessage {
     $core.bool? missing,
     $core.bool? truncated,
   }) {
-    final result = PathListDirectoriesResult._();
+    final result = create();
     if (basePath != null) result.basePath = basePath;
     if (entries != null) result.entries.addAll(entries);
     if (missing != null) result.missing = missing;
@@ -2788,18 +2672,18 @@ class PathListDirectoriesResult extends $pb.GeneratedMessage {
 
   factory PathListDirectoriesResult.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      PathListDirectoriesResult()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory PathListDirectoriesResult.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      PathListDirectoriesResult()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'PathListDirectoriesResult',
       package: const $pb.PackageName(_omitMessageNames ? '' : 'anytty.api.v1'),
-      createEmptyInstance: PathListDirectoriesResult.$_createMessage)
+      createEmptyInstance: create)
     ..aOS(1, _omitFieldNames ? '' : 'basePath')
     ..pPM<PathDirectoryEntry>(2, _omitFieldNames ? '' : 'entries',
-        subBuilder: PathDirectoryEntry.$_createMessage)
+        subBuilder: PathDirectoryEntry.create)
     ..aOB(3, _omitFieldNames ? '' : 'missing')
     ..aOB(4, _omitFieldNames ? '' : 'truncated')
     ..hasRequiredFields = false;
@@ -2816,18 +2700,12 @@ class PathListDirectoriesResult extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated(
-      'Use PathListDirectoriesResult() / PathListDirectoriesResult.new instead')
   static PathListDirectoriesResult create() => PathListDirectoriesResult._();
-  static $pb.GeneratedMessage $_createMessage() =>
-      PathListDirectoriesResult._();
   @$core.override
-  PathListDirectoriesResult createEmptyInstance() =>
-      PathListDirectoriesResult._();
+  PathListDirectoriesResult createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
   static PathListDirectoriesResult getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<PathListDirectoriesResult>(
-          PathListDirectoriesResult.$_createMessage);
+      $pb.GeneratedMessage.$_defaultFor<PathListDirectoriesResult>(create);
   static PathListDirectoriesResult? _defaultInstance;
 
   @$pb.TagNumber(1)
@@ -2868,7 +2746,7 @@ class TerminalLifecycleEvent extends $pb.GeneratedMessage {
     ResizeControl? resizeControl,
     $fixnum.Int64? resizeEpoch,
   }) {
-    final result = TerminalLifecycleEvent._();
+    final result = create();
     if (terminal != null) result.terminal = terminal;
     if (attachmentProjection != null)
       result.attachmentProjection = attachmentProjection;
@@ -2881,20 +2759,20 @@ class TerminalLifecycleEvent extends $pb.GeneratedMessage {
 
   factory TerminalLifecycleEvent.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      TerminalLifecycleEvent()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory TerminalLifecycleEvent.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      TerminalLifecycleEvent()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'TerminalLifecycleEvent',
       package: const $pb.PackageName(_omitMessageNames ? '' : 'anytty.api.v1'),
-      createEmptyInstance: TerminalLifecycleEvent.$_createMessage)
+      createEmptyInstance: create)
     ..aOM<TerminalInfo>(1, _omitFieldNames ? '' : 'terminal',
-        subBuilder: TerminalInfo.$_createMessage)
+        subBuilder: TerminalInfo.create)
     ..aOB(2, _omitFieldNames ? '' : 'attachmentProjection')
     ..aOM<ResizeControl>(3, _omitFieldNames ? '' : 'resizeControl',
-        subBuilder: ResizeControl.$_createMessage)
+        subBuilder: ResizeControl.create)
     ..a<$fixnum.Int64>(
         4, _omitFieldNames ? '' : 'resizeEpoch', $pb.PbFieldType.OU6,
         defaultOrMaker: $fixnum.Int64.ZERO)
@@ -2912,16 +2790,12 @@ class TerminalLifecycleEvent extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated(
-      'Use TerminalLifecycleEvent() / TerminalLifecycleEvent.new instead')
   static TerminalLifecycleEvent create() => TerminalLifecycleEvent._();
-  static $pb.GeneratedMessage $_createMessage() => TerminalLifecycleEvent._();
   @$core.override
-  TerminalLifecycleEvent createEmptyInstance() => TerminalLifecycleEvent._();
+  TerminalLifecycleEvent createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
   static TerminalLifecycleEvent getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<TerminalLifecycleEvent>(
-          TerminalLifecycleEvent.$_createMessage);
+      $pb.GeneratedMessage.$_defaultFor<TerminalLifecycleEvent>(create);
   static TerminalLifecycleEvent? _defaultInstance;
 
   @$pb.TagNumber(1)
@@ -2971,7 +2845,7 @@ class TerminalResizeControlEvent extends $pb.GeneratedMessage {
     TerminalRef? terminal,
     ResizeControl? resizeControl,
   }) {
-    final result = TerminalResizeControlEvent._();
+    final result = create();
     if (terminal != null) result.terminal = terminal;
     if (resizeControl != null) result.resizeControl = resizeControl;
     return result;
@@ -2981,19 +2855,19 @@ class TerminalResizeControlEvent extends $pb.GeneratedMessage {
 
   factory TerminalResizeControlEvent.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      TerminalResizeControlEvent()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory TerminalResizeControlEvent.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      TerminalResizeControlEvent()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'TerminalResizeControlEvent',
       package: const $pb.PackageName(_omitMessageNames ? '' : 'anytty.api.v1'),
-      createEmptyInstance: TerminalResizeControlEvent.$_createMessage)
+      createEmptyInstance: create)
     ..aOM<TerminalRef>(1, _omitFieldNames ? '' : 'terminal',
-        subBuilder: TerminalRef.$_createMessage)
+        subBuilder: TerminalRef.create)
     ..aOM<ResizeControl>(2, _omitFieldNames ? '' : 'resizeControl',
-        subBuilder: ResizeControl.$_createMessage)
+        subBuilder: ResizeControl.create)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -3009,18 +2883,12 @@ class TerminalResizeControlEvent extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated(
-      'Use TerminalResizeControlEvent() / TerminalResizeControlEvent.new instead')
   static TerminalResizeControlEvent create() => TerminalResizeControlEvent._();
-  static $pb.GeneratedMessage $_createMessage() =>
-      TerminalResizeControlEvent._();
   @$core.override
-  TerminalResizeControlEvent createEmptyInstance() =>
-      TerminalResizeControlEvent._();
+  TerminalResizeControlEvent createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
   static TerminalResizeControlEvent getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<TerminalResizeControlEvent>(
-          TerminalResizeControlEvent.$_createMessage);
+      $pb.GeneratedMessage.$_defaultFor<TerminalResizeControlEvent>(create);
   static TerminalResizeControlEvent? _defaultInstance;
 
   @$pb.TagNumber(1)

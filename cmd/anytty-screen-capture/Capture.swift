@@ -18,11 +18,13 @@ struct CaptureOptions {
   let width: Int32
   let height: Int32
   let fps: Int32
+  let bitrateKbps: Int32
 
   static func parse() -> CaptureOptions? {
     var width: Int32 = 1280
     var height: Int32 = 720
     var fps: Int32 = 30
+    var bitrateKbps: Int32 = 8000
     var arguments = Array(CommandLine.arguments.dropFirst())
     while !arguments.isEmpty {
       let key = arguments.removeFirst()
@@ -38,11 +40,19 @@ struct CaptureOptions {
       case "-fps":
         guard let parsed = Int32(value), parsed > 0 else { return nil }
         fps = parsed
+      case "-bitrate":
+        guard let parsed = Int32(value), parsed > 0 else { return nil }
+        bitrateKbps = parsed
       default:
         return nil
       }
     }
-    return CaptureOptions(width: width, height: height, fps: fps)
+    return CaptureOptions(
+      width: width,
+      height: height,
+      fps: fps,
+      bitrateKbps: bitrateKbps
+    )
   }
 }
 
@@ -50,7 +60,7 @@ struct CaptureOptions {
 struct AnyTTYScreenCapture {
   static func main() async {
     guard let options = CaptureOptions.parse() else {
-      fail("usage: anytty-screen-capture -width W -height H -fps F")
+      fail("usage: anytty-screen-capture -width W -height H -fps F -bitrate KBPS")
       return
     }
     do {
@@ -88,7 +98,8 @@ struct AnyTTYScreenCapture {
       let encoder = try H264Encoder(
         width: options.width,
         height: options.height,
-        fps: options.fps
+        fps: options.fps,
+        bitrateKbps: options.bitrateKbps
       )
       let output = ScreenOutput(encoder: encoder)
       let delegate = StreamDelegate()
@@ -166,9 +177,11 @@ private final class H264Encoder {
   private let fps: Int64
   private var frameCount: Int64 = 0
   private var keyframeInterval: Int64 = 1
+  private let bitrateKbps: Int32
 
-  init(width: Int32, height: Int32, fps: Int32) throws {
+  init(width: Int32, height: Int32, fps: Int32, bitrateKbps: Int32) throws {
     self.fps = Int64(max(fps, 1))
+    self.bitrateKbps = max(bitrateKbps, 1)
     self.keyframeInterval = max(self.fps / 4, 1)
     let callback: VTCompressionOutputCallback = {
       refcon, sourceFrameRefCon, status, infoFlags, sampleBuffer in
@@ -222,7 +235,7 @@ private final class H264Encoder {
     VTSessionSetProperty(
       created,
       key: kVTCompressionPropertyKey_AverageBitRate,
-      value: NSNumber(value: 8_000_000)
+      value: NSNumber(value: Int(bitrateKbps) * 1000)
     )
     VTSessionSetProperty(
       created,

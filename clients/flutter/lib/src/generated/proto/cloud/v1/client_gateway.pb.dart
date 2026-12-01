@@ -35,7 +35,7 @@ class CloudICECandidate extends $pb.GeneratedMessage {
     $core.int? sdpMlineIndex,
     $core.String? usernameFragment,
   }) {
-    final result = CloudICECandidate._();
+    final result = create();
     if (candidate != null) result.candidate = candidate;
     if (sdpMid != null) result.sdpMid = sdpMid;
     if (sdpMlineIndex != null) result.sdpMlineIndex = sdpMlineIndex;
@@ -47,16 +47,16 @@ class CloudICECandidate extends $pb.GeneratedMessage {
 
   factory CloudICECandidate.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      CloudICECandidate()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory CloudICECandidate.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      CloudICECandidate()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'CloudICECandidate',
       package:
           const $pb.PackageName(_omitMessageNames ? '' : 'anytty.cloud.v1'),
-      createEmptyInstance: CloudICECandidate.$_createMessage)
+      createEmptyInstance: create)
     ..aOS(1, _omitFieldNames ? '' : 'candidate')
     ..aOS(2, _omitFieldNames ? '' : 'sdpMid')
     ..aI(3, _omitFieldNames ? '' : 'sdpMlineIndex',
@@ -75,15 +75,12 @@ class CloudICECandidate extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated('Use CloudICECandidate() / CloudICECandidate.new instead')
   static CloudICECandidate create() => CloudICECandidate._();
-  static $pb.GeneratedMessage $_createMessage() => CloudICECandidate._();
   @$core.override
-  CloudICECandidate createEmptyInstance() => CloudICECandidate._();
+  CloudICECandidate createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
-  static CloudICECandidate getDefault() =>
-      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<CloudICECandidate>(
-          CloudICECandidate.$_createMessage);
+  static CloudICECandidate getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<CloudICECandidate>(create);
   static CloudICECandidate? _defaultInstance;
 
   @$pb.TagNumber(1)
@@ -133,7 +130,7 @@ class PairingAdmission extends $pb.GeneratedMessage {
     $core.List<$core.int>? pairingClaimSha256,
     $fixnum.Int64? expiresAtUnixNano,
   }) {
-    final result = PairingAdmission._();
+    final result = create();
     if (daemonId != null) result.daemonId = daemonId;
     if (deviceId != null) result.deviceId = deviceId;
     if (devicePublicKey != null) result.devicePublicKey = devicePublicKey;
@@ -147,16 +144,16 @@ class PairingAdmission extends $pb.GeneratedMessage {
 
   factory PairingAdmission.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      PairingAdmission()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory PairingAdmission.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      PairingAdmission()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'PairingAdmission',
       package:
           const $pb.PackageName(_omitMessageNames ? '' : 'anytty.cloud.v1'),
-      createEmptyInstance: PairingAdmission.$_createMessage)
+      createEmptyInstance: create)
     ..aOS(1, _omitFieldNames ? '' : 'daemonId')
     ..aOS(2, _omitFieldNames ? '' : 'deviceId')
     ..a<$core.List<$core.int>>(
@@ -177,15 +174,12 @@ class PairingAdmission extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated('Use PairingAdmission() / PairingAdmission.new instead')
   static PairingAdmission create() => PairingAdmission._();
-  static $pb.GeneratedMessage $_createMessage() => PairingAdmission._();
   @$core.override
-  PairingAdmission createEmptyInstance() => PairingAdmission._();
+  PairingAdmission createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
-  static PairingAdmission getDefault() =>
-      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<PairingAdmission>(
-          PairingAdmission.$_createMessage);
+  static PairingAdmission getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<PairingAdmission>(create);
   static PairingAdmission? _defaultInstance;
 
   @$pb.TagNumber(1)
@@ -249,7 +243,7 @@ class ClientHello extends $pb.GeneratedMessage {
     $0.SignedEnvelope? cloudRouteGrant,
     PairingAdmission? pairingAdmission,
   }) {
-    final result = ClientHello._();
+    final result = create();
     if (clientPublicKey != null) result.clientPublicKey = clientPublicKey;
     if (clientProof != null) result.clientProof = clientProof;
     if (product != null) result.product = product;
@@ -267,10 +261,10 @@ class ClientHello extends $pb.GeneratedMessage {
 
   factory ClientHello.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      ClientHello()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory ClientHello.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      ClientHello()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static const $core.Map<$core.int, ClientHello_Authorization>
       _ClientHello_AuthorizationByTag = {
@@ -282,7 +276,7 @@ class ClientHello extends $pb.GeneratedMessage {
       _omitMessageNames ? '' : 'ClientHello',
       package:
           const $pb.PackageName(_omitMessageNames ? '' : 'anytty.cloud.v1'),
-      createEmptyInstance: ClientHello.$_createMessage)
+      createEmptyInstance: create)
     ..oo(0, [10, 11])
     ..a<$core.List<$core.int>>(
         2, _omitFieldNames ? '' : 'clientPublicKey', $pb.PbFieldType.OY)
@@ -300,9 +294,9 @@ class ClientHello extends $pb.GeneratedMessage {
     ..aE<$1.RelayTransport>(9, _omitFieldNames ? '' : 'relayTransport',
         enumValues: $1.RelayTransport.values)
     ..aOM<$0.SignedEnvelope>(10, _omitFieldNames ? '' : 'cloudRouteGrant',
-        subBuilder: $0.SignedEnvelope.$_createMessage)
+        subBuilder: $0.SignedEnvelope.create)
     ..aOM<PairingAdmission>(11, _omitFieldNames ? '' : 'pairingAdmission',
-        subBuilder: PairingAdmission.$_createMessage)
+        subBuilder: PairingAdmission.create)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -316,15 +310,12 @@ class ClientHello extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated('Use ClientHello() / ClientHello.new instead')
   static ClientHello create() => ClientHello._();
-  static $pb.GeneratedMessage $_createMessage() => ClientHello._();
   @$core.override
-  ClientHello createEmptyInstance() => ClientHello._();
+  ClientHello createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
-  static ClientHello getDefault() =>
-      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<ClientHello>(
-          ClientHello.$_createMessage);
+  static ClientHello getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<ClientHello>(create);
   static ClientHello? _defaultInstance;
 
   @$pb.TagNumber(10)
@@ -443,7 +434,7 @@ class ClientReady extends $pb.GeneratedMessage {
     $1.RelayICEConfig? relay,
     $0.CloudEntitlementFailure? relayFailure,
   }) {
-    final result = ClientReady._();
+    final result = create();
     if (sessionId != null) result.sessionId = sessionId;
     if (generation != null) result.generation = generation;
     if (relay != null) result.relay = relay;
@@ -455,24 +446,24 @@ class ClientReady extends $pb.GeneratedMessage {
 
   factory ClientReady.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      ClientReady()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory ClientReady.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      ClientReady()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'ClientReady',
       package:
           const $pb.PackageName(_omitMessageNames ? '' : 'anytty.cloud.v1'),
-      createEmptyInstance: ClientReady.$_createMessage)
+      createEmptyInstance: create)
     ..aOS(1, _omitFieldNames ? '' : 'sessionId')
     ..a<$fixnum.Int64>(
         2, _omitFieldNames ? '' : 'generation', $pb.PbFieldType.OU6,
         defaultOrMaker: $fixnum.Int64.ZERO)
     ..aOM<$1.RelayICEConfig>(3, _omitFieldNames ? '' : 'relay',
-        subBuilder: $1.RelayICEConfig.$_createMessage)
+        subBuilder: $1.RelayICEConfig.create)
     ..aOM<$0.CloudEntitlementFailure>(4, _omitFieldNames ? '' : 'relayFailure',
-        subBuilder: $0.CloudEntitlementFailure.$_createMessage)
+        subBuilder: $0.CloudEntitlementFailure.create)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -486,15 +477,12 @@ class ClientReady extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated('Use ClientReady() / ClientReady.new instead')
   static ClientReady create() => ClientReady._();
-  static $pb.GeneratedMessage $_createMessage() => ClientReady._();
   @$core.override
-  ClientReady createEmptyInstance() => ClientReady._();
+  ClientReady createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
-  static ClientReady getDefault() =>
-      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<ClientReady>(
-          ClientReady.$_createMessage);
+  static ClientReady getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<ClientReady>(create);
   static ClientReady? _defaultInstance;
 
   @$pb.TagNumber(1)
@@ -548,7 +536,7 @@ class ClientPathDecision extends $pb.GeneratedMessage {
     $core.String? decisionId,
     CloudPathDecision? decision,
   }) {
-    final result = ClientPathDecision._();
+    final result = create();
     if (sessionId != null) result.sessionId = sessionId;
     if (decisionId != null) result.decisionId = decisionId;
     if (decision != null) result.decision = decision;
@@ -559,16 +547,16 @@ class ClientPathDecision extends $pb.GeneratedMessage {
 
   factory ClientPathDecision.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      ClientPathDecision()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory ClientPathDecision.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      ClientPathDecision()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'ClientPathDecision',
       package:
           const $pb.PackageName(_omitMessageNames ? '' : 'anytty.cloud.v1'),
-      createEmptyInstance: ClientPathDecision.$_createMessage)
+      createEmptyInstance: create)
     ..aOS(1, _omitFieldNames ? '' : 'sessionId')
     ..aOS(2, _omitFieldNames ? '' : 'decisionId')
     ..aE<CloudPathDecision>(3, _omitFieldNames ? '' : 'decision',
@@ -586,15 +574,12 @@ class ClientPathDecision extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated('Use ClientPathDecision() / ClientPathDecision.new instead')
   static ClientPathDecision create() => ClientPathDecision._();
-  static $pb.GeneratedMessage $_createMessage() => ClientPathDecision._();
   @$core.override
-  ClientPathDecision createEmptyInstance() => ClientPathDecision._();
+  ClientPathDecision createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
   static ClientPathDecision getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<ClientPathDecision>(
-          ClientPathDecision.$_createMessage);
+      $pb.GeneratedMessage.$_defaultFor<ClientPathDecision>(create);
   static ClientPathDecision? _defaultInstance;
 
   @$pb.TagNumber(1)
@@ -635,7 +620,7 @@ class EdgePathDecisionAck extends $pb.GeneratedMessage {
     $core.String? decisionId,
     CloudPathDecision? decision,
   }) {
-    final result = EdgePathDecisionAck._();
+    final result = create();
     if (sessionId != null) result.sessionId = sessionId;
     if (decisionId != null) result.decisionId = decisionId;
     if (decision != null) result.decision = decision;
@@ -646,16 +631,16 @@ class EdgePathDecisionAck extends $pb.GeneratedMessage {
 
   factory EdgePathDecisionAck.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      EdgePathDecisionAck()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory EdgePathDecisionAck.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      EdgePathDecisionAck()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'EdgePathDecisionAck',
       package:
           const $pb.PackageName(_omitMessageNames ? '' : 'anytty.cloud.v1'),
-      createEmptyInstance: EdgePathDecisionAck.$_createMessage)
+      createEmptyInstance: create)
     ..aOS(1, _omitFieldNames ? '' : 'sessionId')
     ..aOS(2, _omitFieldNames ? '' : 'decisionId')
     ..aE<CloudPathDecision>(3, _omitFieldNames ? '' : 'decision',
@@ -673,16 +658,12 @@ class EdgePathDecisionAck extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core
-      .Deprecated('Use EdgePathDecisionAck() / EdgePathDecisionAck.new instead')
   static EdgePathDecisionAck create() => EdgePathDecisionAck._();
-  static $pb.GeneratedMessage $_createMessage() => EdgePathDecisionAck._();
   @$core.override
-  EdgePathDecisionAck createEmptyInstance() => EdgePathDecisionAck._();
+  EdgePathDecisionAck createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
   static EdgePathDecisionAck getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<EdgePathDecisionAck>(
-          EdgePathDecisionAck.$_createMessage);
+      $pb.GeneratedMessage.$_defaultFor<EdgePathDecisionAck>(create);
   static EdgePathDecisionAck? _defaultInstance;
 
   @$pb.TagNumber(1)
@@ -720,7 +701,7 @@ class ClientSessionRelease extends $pb.GeneratedMessage {
     $core.String? sessionId,
     $core.String? releaseId,
   }) {
-    final result = ClientSessionRelease._();
+    final result = create();
     if (sessionId != null) result.sessionId = sessionId;
     if (releaseId != null) result.releaseId = releaseId;
     return result;
@@ -730,16 +711,16 @@ class ClientSessionRelease extends $pb.GeneratedMessage {
 
   factory ClientSessionRelease.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      ClientSessionRelease()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory ClientSessionRelease.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      ClientSessionRelease()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'ClientSessionRelease',
       package:
           const $pb.PackageName(_omitMessageNames ? '' : 'anytty.cloud.v1'),
-      createEmptyInstance: ClientSessionRelease.$_createMessage)
+      createEmptyInstance: create)
     ..aOS(1, _omitFieldNames ? '' : 'sessionId')
     ..aOS(2, _omitFieldNames ? '' : 'releaseId')
     ..hasRequiredFields = false;
@@ -755,16 +736,12 @@ class ClientSessionRelease extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated(
-      'Use ClientSessionRelease() / ClientSessionRelease.new instead')
   static ClientSessionRelease create() => ClientSessionRelease._();
-  static $pb.GeneratedMessage $_createMessage() => ClientSessionRelease._();
   @$core.override
-  ClientSessionRelease createEmptyInstance() => ClientSessionRelease._();
+  ClientSessionRelease createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
   static ClientSessionRelease getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<ClientSessionRelease>(
-          ClientSessionRelease.$_createMessage);
+      $pb.GeneratedMessage.$_defaultFor<ClientSessionRelease>(create);
   static ClientSessionRelease? _defaultInstance;
 
   @$pb.TagNumber(1)
@@ -793,7 +770,7 @@ class EdgeSessionReleaseAck extends $pb.GeneratedMessage {
     $core.String? sessionId,
     $core.String? releaseId,
   }) {
-    final result = EdgeSessionReleaseAck._();
+    final result = create();
     if (sessionId != null) result.sessionId = sessionId;
     if (releaseId != null) result.releaseId = releaseId;
     return result;
@@ -803,16 +780,16 @@ class EdgeSessionReleaseAck extends $pb.GeneratedMessage {
 
   factory EdgeSessionReleaseAck.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      EdgeSessionReleaseAck()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory EdgeSessionReleaseAck.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      EdgeSessionReleaseAck()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'EdgeSessionReleaseAck',
       package:
           const $pb.PackageName(_omitMessageNames ? '' : 'anytty.cloud.v1'),
-      createEmptyInstance: EdgeSessionReleaseAck.$_createMessage)
+      createEmptyInstance: create)
     ..aOS(1, _omitFieldNames ? '' : 'sessionId')
     ..aOS(2, _omitFieldNames ? '' : 'releaseId')
     ..hasRequiredFields = false;
@@ -829,16 +806,12 @@ class EdgeSessionReleaseAck extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated(
-      'Use EdgeSessionReleaseAck() / EdgeSessionReleaseAck.new instead')
   static EdgeSessionReleaseAck create() => EdgeSessionReleaseAck._();
-  static $pb.GeneratedMessage $_createMessage() => EdgeSessionReleaseAck._();
   @$core.override
-  EdgeSessionReleaseAck createEmptyInstance() => EdgeSessionReleaseAck._();
+  EdgeSessionReleaseAck createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
   static EdgeSessionReleaseAck getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<EdgeSessionReleaseAck>(
-          EdgeSessionReleaseAck.$_createMessage);
+      $pb.GeneratedMessage.$_defaultFor<EdgeSessionReleaseAck>(create);
   static EdgeSessionReleaseAck? _defaultInstance;
 
   @$pb.TagNumber(1)
@@ -866,7 +839,7 @@ class ClientOffer extends $pb.GeneratedMessage {
     $core.String? offerSdp,
     $core.Iterable<CloudICECandidate>? candidates,
   }) {
-    final result = ClientOffer._();
+    final result = create();
     if (sessionId != null) result.sessionId = sessionId;
     if (offerSdp != null) result.offerSdp = offerSdp;
     if (candidates != null) result.candidates.addAll(candidates);
@@ -877,20 +850,20 @@ class ClientOffer extends $pb.GeneratedMessage {
 
   factory ClientOffer.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      ClientOffer()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory ClientOffer.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      ClientOffer()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'ClientOffer',
       package:
           const $pb.PackageName(_omitMessageNames ? '' : 'anytty.cloud.v1'),
-      createEmptyInstance: ClientOffer.$_createMessage)
+      createEmptyInstance: create)
     ..aOS(1, _omitFieldNames ? '' : 'sessionId')
     ..aOS(2, _omitFieldNames ? '' : 'offerSdp')
     ..pPM<CloudICECandidate>(3, _omitFieldNames ? '' : 'candidates',
-        subBuilder: CloudICECandidate.$_createMessage)
+        subBuilder: CloudICECandidate.create)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -904,15 +877,12 @@ class ClientOffer extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated('Use ClientOffer() / ClientOffer.new instead')
   static ClientOffer create() => ClientOffer._();
-  static $pb.GeneratedMessage $_createMessage() => ClientOffer._();
   @$core.override
-  ClientOffer createEmptyInstance() => ClientOffer._();
+  ClientOffer createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
-  static ClientOffer getDefault() =>
-      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<ClientOffer>(
-          ClientOffer.$_createMessage);
+  static ClientOffer getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<ClientOffer>(create);
   static ClientOffer? _defaultInstance;
 
   @$pb.TagNumber(1)
@@ -943,7 +913,7 @@ class EdgeAnswer extends $pb.GeneratedMessage {
     $core.String? answerSdp,
     $core.Iterable<CloudICECandidate>? candidates,
   }) {
-    final result = EdgeAnswer._();
+    final result = create();
     if (sessionId != null) result.sessionId = sessionId;
     if (answerSdp != null) result.answerSdp = answerSdp;
     if (candidates != null) result.candidates.addAll(candidates);
@@ -954,20 +924,20 @@ class EdgeAnswer extends $pb.GeneratedMessage {
 
   factory EdgeAnswer.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      EdgeAnswer()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory EdgeAnswer.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      EdgeAnswer()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'EdgeAnswer',
       package:
           const $pb.PackageName(_omitMessageNames ? '' : 'anytty.cloud.v1'),
-      createEmptyInstance: EdgeAnswer.$_createMessage)
+      createEmptyInstance: create)
     ..aOS(1, _omitFieldNames ? '' : 'sessionId')
     ..aOS(2, _omitFieldNames ? '' : 'answerSdp')
     ..pPM<CloudICECandidate>(3, _omitFieldNames ? '' : 'candidates',
-        subBuilder: CloudICECandidate.$_createMessage)
+        subBuilder: CloudICECandidate.create)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -980,14 +950,12 @@ class EdgeAnswer extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated('Use EdgeAnswer() / EdgeAnswer.new instead')
   static EdgeAnswer create() => EdgeAnswer._();
-  static $pb.GeneratedMessage $_createMessage() => EdgeAnswer._();
   @$core.override
-  EdgeAnswer createEmptyInstance() => EdgeAnswer._();
+  EdgeAnswer createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
   static EdgeAnswer getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<EdgeAnswer>(EdgeAnswer.$_createMessage);
+      $pb.GeneratedMessage.$_defaultFor<EdgeAnswer>(create);
   static EdgeAnswer? _defaultInstance;
 
   @$pb.TagNumber(1)
@@ -1019,7 +987,7 @@ class SignalRejected extends $pb.GeneratedMessage {
     $core.String? message,
     $0.CloudEntitlementFailure? entitlementFailure,
   }) {
-    final result = SignalRejected._();
+    final result = create();
     if (sessionId != null) result.sessionId = sessionId;
     if (code != null) result.code = code;
     if (message != null) result.message = message;
@@ -1032,22 +1000,22 @@ class SignalRejected extends $pb.GeneratedMessage {
 
   factory SignalRejected.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      SignalRejected()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory SignalRejected.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      SignalRejected()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'SignalRejected',
       package:
           const $pb.PackageName(_omitMessageNames ? '' : 'anytty.cloud.v1'),
-      createEmptyInstance: SignalRejected.$_createMessage)
+      createEmptyInstance: create)
     ..aOS(1, _omitFieldNames ? '' : 'sessionId')
     ..aOS(2, _omitFieldNames ? '' : 'code')
     ..aOS(3, _omitFieldNames ? '' : 'message')
     ..aOM<$0.CloudEntitlementFailure>(
         4, _omitFieldNames ? '' : 'entitlementFailure',
-        subBuilder: $0.CloudEntitlementFailure.$_createMessage)
+        subBuilder: $0.CloudEntitlementFailure.create)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -1061,15 +1029,12 @@ class SignalRejected extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated('Use SignalRejected() / SignalRejected.new instead')
   static SignalRejected create() => SignalRejected._();
-  static $pb.GeneratedMessage $_createMessage() => SignalRejected._();
   @$core.override
-  SignalRejected createEmptyInstance() => SignalRejected._();
+  SignalRejected createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
-  static SignalRejected getDefault() =>
-      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<SignalRejected>(
-          SignalRejected.$_createMessage);
+  static SignalRejected getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<SignalRejected>(create);
   static SignalRejected? _defaultInstance;
 
   @$pb.TagNumber(1)
@@ -1118,7 +1083,7 @@ class SignalSessionClosed extends $pb.GeneratedMessage {
     SignalSessionCloseCode? code,
     $core.String? message,
   }) {
-    final result = SignalSessionClosed._();
+    final result = create();
     if (sessionId != null) result.sessionId = sessionId;
     if (code != null) result.code = code;
     if (message != null) result.message = message;
@@ -1129,16 +1094,16 @@ class SignalSessionClosed extends $pb.GeneratedMessage {
 
   factory SignalSessionClosed.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      SignalSessionClosed()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory SignalSessionClosed.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      SignalSessionClosed()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'SignalSessionClosed',
       package:
           const $pb.PackageName(_omitMessageNames ? '' : 'anytty.cloud.v1'),
-      createEmptyInstance: SignalSessionClosed.$_createMessage)
+      createEmptyInstance: create)
     ..aOS(1, _omitFieldNames ? '' : 'sessionId')
     ..aE<SignalSessionCloseCode>(2, _omitFieldNames ? '' : 'code',
         enumValues: SignalSessionCloseCode.values)
@@ -1156,16 +1121,12 @@ class SignalSessionClosed extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core
-      .Deprecated('Use SignalSessionClosed() / SignalSessionClosed.new instead')
   static SignalSessionClosed create() => SignalSessionClosed._();
-  static $pb.GeneratedMessage $_createMessage() => SignalSessionClosed._();
   @$core.override
-  SignalSessionClosed createEmptyInstance() => SignalSessionClosed._();
+  SignalSessionClosed createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
   static SignalSessionClosed getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<SignalSessionClosed>(
-          SignalSessionClosed.$_createMessage);
+      $pb.GeneratedMessage.$_defaultFor<SignalSessionClosed>(create);
   static SignalSessionClosed? _defaultInstance;
 
   @$pb.TagNumber(1)
@@ -1203,7 +1164,7 @@ class DaemonPresence extends $pb.GeneratedMessage {
   factory DaemonPresence({
     $core.bool? online,
   }) {
-    final result = DaemonPresence._();
+    final result = create();
     if (online != null) result.online = online;
     return result;
   }
@@ -1212,16 +1173,16 @@ class DaemonPresence extends $pb.GeneratedMessage {
 
   factory DaemonPresence.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      DaemonPresence()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory DaemonPresence.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      DaemonPresence()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'DaemonPresence',
       package:
           const $pb.PackageName(_omitMessageNames ? '' : 'anytty.cloud.v1'),
-      createEmptyInstance: DaemonPresence.$_createMessage)
+      createEmptyInstance: create)
     ..aOB(1, _omitFieldNames ? '' : 'online')
     ..hasRequiredFields = false;
 
@@ -1236,15 +1197,12 @@ class DaemonPresence extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated('Use DaemonPresence() / DaemonPresence.new instead')
   static DaemonPresence create() => DaemonPresence._();
-  static $pb.GeneratedMessage $_createMessage() => DaemonPresence._();
   @$core.override
-  DaemonPresence createEmptyInstance() => DaemonPresence._();
+  DaemonPresence createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
-  static DaemonPresence getDefault() =>
-      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<DaemonPresence>(
-          DaemonPresence.$_createMessage);
+  static DaemonPresence getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<DaemonPresence>(create);
   static DaemonPresence? _defaultInstance;
 
   @$pb.TagNumber(1)
@@ -1273,7 +1231,7 @@ class ClientSignal extends $pb.GeneratedMessage {
     ClientPathDecision? pathDecision,
     ClientSessionRelease? sessionRelease,
   }) {
-    final result = ClientSignal._();
+    final result = create();
     if (protocolVersion != null) result.protocolVersion = protocolVersion;
     if (messageId != null) result.messageId = messageId;
     if (senderId != null) result.senderId = senderId;
@@ -1292,10 +1250,10 @@ class ClientSignal extends $pb.GeneratedMessage {
 
   factory ClientSignal.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      ClientSignal()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory ClientSignal.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      ClientSignal()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static const $core.Map<$core.int, ClientSignal_Payload>
       _ClientSignal_PayloadByTag = {
@@ -1309,7 +1267,7 @@ class ClientSignal extends $pb.GeneratedMessage {
       _omitMessageNames ? '' : 'ClientSignal',
       package:
           const $pb.PackageName(_omitMessageNames ? '' : 'anytty.cloud.v1'),
-      createEmptyInstance: ClientSignal.$_createMessage)
+      createEmptyInstance: create)
     ..oo(0, [20, 21, 22, 23])
     ..aI(1, _omitFieldNames ? '' : 'protocolVersion',
         fieldType: $pb.PbFieldType.OU3)
@@ -1321,15 +1279,15 @@ class ClientSignal extends $pb.GeneratedMessage {
         6, _omitFieldNames ? '' : 'streamSeq', $pb.PbFieldType.OU6,
         defaultOrMaker: $fixnum.Int64.ZERO)
     ..aOM<$2.Timestamp>(7, _omitFieldNames ? '' : 'sentAt',
-        subBuilder: $2.Timestamp.$_createMessage)
+        subBuilder: $2.Timestamp.create)
     ..aOM<ClientHello>(20, _omitFieldNames ? '' : 'hello',
-        subBuilder: ClientHello.$_createMessage)
+        subBuilder: ClientHello.create)
     ..aOM<ClientOffer>(21, _omitFieldNames ? '' : 'offer',
-        subBuilder: ClientOffer.$_createMessage)
+        subBuilder: ClientOffer.create)
     ..aOM<ClientPathDecision>(22, _omitFieldNames ? '' : 'pathDecision',
-        subBuilder: ClientPathDecision.$_createMessage)
+        subBuilder: ClientPathDecision.create)
     ..aOM<ClientSessionRelease>(23, _omitFieldNames ? '' : 'sessionRelease',
-        subBuilder: ClientSessionRelease.$_createMessage)
+        subBuilder: ClientSessionRelease.create)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -1343,15 +1301,12 @@ class ClientSignal extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated('Use ClientSignal() / ClientSignal.new instead')
   static ClientSignal create() => ClientSignal._();
-  static $pb.GeneratedMessage $_createMessage() => ClientSignal._();
   @$core.override
-  ClientSignal createEmptyInstance() => ClientSignal._();
+  ClientSignal createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
-  static ClientSignal getDefault() =>
-      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<ClientSignal>(
-          ClientSignal.$_createMessage);
+  static ClientSignal getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<ClientSignal>(create);
   static ClientSignal? _defaultInstance;
 
   @$pb.TagNumber(20)
@@ -1506,7 +1461,7 @@ class EdgeSignal extends $pb.GeneratedMessage {
     EdgePathDecisionAck? pathDecisionAck,
     EdgeSessionReleaseAck? sessionReleaseAck,
   }) {
-    final result = EdgeSignal._();
+    final result = create();
     if (protocolVersion != null) result.protocolVersion = protocolVersion;
     if (messageId != null) result.messageId = messageId;
     if (senderId != null) result.senderId = senderId;
@@ -1529,10 +1484,10 @@ class EdgeSignal extends $pb.GeneratedMessage {
 
   factory EdgeSignal.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      EdgeSignal()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory EdgeSignal.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      EdgeSignal()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static const $core.Map<$core.int, EdgeSignal_Payload>
       _EdgeSignal_PayloadByTag = {
@@ -1550,7 +1505,7 @@ class EdgeSignal extends $pb.GeneratedMessage {
       _omitMessageNames ? '' : 'EdgeSignal',
       package:
           const $pb.PackageName(_omitMessageNames ? '' : 'anytty.cloud.v1'),
-      createEmptyInstance: EdgeSignal.$_createMessage)
+      createEmptyInstance: create)
     ..oo(0, [20, 21, 22, 23, 24, 25, 26, 27])
     ..aI(1, _omitFieldNames ? '' : 'protocolVersion',
         fieldType: $pb.PbFieldType.OU3)
@@ -1562,23 +1517,23 @@ class EdgeSignal extends $pb.GeneratedMessage {
         6, _omitFieldNames ? '' : 'streamSeq', $pb.PbFieldType.OU6,
         defaultOrMaker: $fixnum.Int64.ZERO)
     ..aOM<$2.Timestamp>(7, _omitFieldNames ? '' : 'sentAt',
-        subBuilder: $2.Timestamp.$_createMessage)
+        subBuilder: $2.Timestamp.create)
     ..aOM<ClientReady>(20, _omitFieldNames ? '' : 'ready',
-        subBuilder: ClientReady.$_createMessage)
+        subBuilder: ClientReady.create)
     ..aOM<EdgeAnswer>(21, _omitFieldNames ? '' : 'answer',
-        subBuilder: EdgeAnswer.$_createMessage)
+        subBuilder: EdgeAnswer.create)
     ..aOM<SignalRejected>(22, _omitFieldNames ? '' : 'rejected',
-        subBuilder: SignalRejected.$_createMessage)
+        subBuilder: SignalRejected.create)
     ..aOM<$0.EdgeChallenge>(23, _omitFieldNames ? '' : 'challenge',
-        subBuilder: $0.EdgeChallenge.$_createMessage)
+        subBuilder: $0.EdgeChallenge.create)
     ..aOM<SignalSessionClosed>(24, _omitFieldNames ? '' : 'closed',
-        subBuilder: SignalSessionClosed.$_createMessage)
+        subBuilder: SignalSessionClosed.create)
     ..aOM<DaemonPresence>(25, _omitFieldNames ? '' : 'presence',
-        subBuilder: DaemonPresence.$_createMessage)
+        subBuilder: DaemonPresence.create)
     ..aOM<EdgePathDecisionAck>(26, _omitFieldNames ? '' : 'pathDecisionAck',
-        subBuilder: EdgePathDecisionAck.$_createMessage)
+        subBuilder: EdgePathDecisionAck.create)
     ..aOM<EdgeSessionReleaseAck>(27, _omitFieldNames ? '' : 'sessionReleaseAck',
-        subBuilder: EdgeSessionReleaseAck.$_createMessage)
+        subBuilder: EdgeSessionReleaseAck.create)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -1591,14 +1546,12 @@ class EdgeSignal extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated('Use EdgeSignal() / EdgeSignal.new instead')
   static EdgeSignal create() => EdgeSignal._();
-  static $pb.GeneratedMessage $_createMessage() => EdgeSignal._();
   @$core.override
-  EdgeSignal createEmptyInstance() => EdgeSignal._();
+  EdgeSignal createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
   static EdgeSignal getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<EdgeSignal>(EdgeSignal.$_createMessage);
+      $pb.GeneratedMessage.$_defaultFor<EdgeSignal>(create);
   static EdgeSignal? _defaultInstance;
 
   @$pb.TagNumber(20)

@@ -36,6 +36,7 @@ type DesktopOptions struct {
 	Width        int
 	Height       int
 	FPS          int
+	BitrateKbps  int
 	ScreenHelper string
 	Inject       bool
 	ViewOnly     bool
@@ -167,6 +168,7 @@ func Run(ctx context.Context, opts Options) error {
 			Width:        opts.Desktop.Width,
 			Height:       opts.Desktop.Height,
 			FPS:          opts.Desktop.FPS,
+			BitrateKbps:  opts.Desktop.BitrateKbps,
 			ScreenHelper: opts.Desktop.ScreenHelper,
 			Inject:       opts.Desktop.Inject,
 			ViewOnly:     opts.Desktop.ViewOnly,
@@ -183,6 +185,7 @@ func Run(ctx context.Context, opts Options) error {
 			"width", opts.Desktop.Width,
 			"height", opts.Desktop.Height,
 			"fps", opts.Desktop.FPS,
+			"bitrate_kbps", opts.Desktop.BitrateKbps,
 			"inject", opts.Desktop.Inject,
 			"view_only", opts.Desktop.ViewOnly)
 	}

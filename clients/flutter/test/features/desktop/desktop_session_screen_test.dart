@@ -350,10 +350,10 @@ void main() {
     expect(find.text('Desktop settings'), findsOneWidget);
     expect(find.text('Landscape'), findsOneWidget);
     expect(find.text('Portrait'), findsOneWidget);
-    expect(
-      find.textContaining('Capture size, fps and bitrate'),
-      findsOneWidget,
-    );
+    expect(find.textContaining('The endpoint clamps'), findsOneWidget);
+    expect(find.text('1280px'), findsOneWidget);
+    expect(find.text('60 fps'), findsWidgets);
+    expect(find.text('8 Mbps'), findsOneWidget);
     await tester.tap(find.text('Portrait'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 200));

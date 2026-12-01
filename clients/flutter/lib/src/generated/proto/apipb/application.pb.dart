@@ -244,9 +244,17 @@ class BrowserProxyOpenCommand extends $pb.GeneratedMessage {
 class DesktopSessionOpenCommand extends $pb.GeneratedMessage {
   factory DesktopSessionOpenCommand({
     $core.bool? viewOnly,
+    $core.int? width,
+    $core.int? height,
+    $core.int? fps,
+    $core.int? bitrateKbps,
   }) {
     final result = create();
     if (viewOnly != null) result.viewOnly = viewOnly;
+    if (width != null) result.width = width;
+    if (height != null) result.height = height;
+    if (fps != null) result.fps = fps;
+    if (bitrateKbps != null) result.bitrateKbps = bitrateKbps;
     return result;
   }
 
@@ -264,6 +272,11 @@ class DesktopSessionOpenCommand extends $pb.GeneratedMessage {
       package: const $pb.PackageName(_omitMessageNames ? '' : 'anytty.api.v1'),
       createEmptyInstance: create)
     ..aOB(1, _omitFieldNames ? '' : 'viewOnly')
+    ..aI(2, _omitFieldNames ? '' : 'width', fieldType: $pb.PbFieldType.OU3)
+    ..aI(3, _omitFieldNames ? '' : 'height', fieldType: $pb.PbFieldType.OU3)
+    ..aI(4, _omitFieldNames ? '' : 'fps', fieldType: $pb.PbFieldType.OU3)
+    ..aI(5, _omitFieldNames ? '' : 'bitrateKbps',
+        fieldType: $pb.PbFieldType.OU3)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -295,6 +308,44 @@ class DesktopSessionOpenCommand extends $pb.GeneratedMessage {
   $core.bool hasViewOnly() => $_has(0);
   @$pb.TagNumber(1)
   void clearViewOnly() => $_clearField(1);
+
+  /// Optional per-session capture request. Zero means use the endpoint default.
+  /// The endpoint clamps and preserves the screen aspect for screen sources.
+  @$pb.TagNumber(2)
+  $core.int get width => $_getIZ(1);
+  @$pb.TagNumber(2)
+  set width($core.int value) => $_setUnsignedInt32(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasWidth() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearWidth() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.int get height => $_getIZ(2);
+  @$pb.TagNumber(3)
+  set height($core.int value) => $_setUnsignedInt32(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasHeight() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearHeight() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $core.int get fps => $_getIZ(3);
+  @$pb.TagNumber(4)
+  set fps($core.int value) => $_setUnsignedInt32(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasFps() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearFps() => $_clearField(4);
+
+  @$pb.TagNumber(5)
+  $core.int get bitrateKbps => $_getIZ(4);
+  @$pb.TagNumber(5)
+  set bitrateKbps($core.int value) => $_setUnsignedInt32(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasBitrateKbps() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearBitrateKbps() => $_clearField(5);
 }
 
 class DesktopSessionOpenResult extends $pb.GeneratedMessage {
@@ -2306,7 +2357,6 @@ class ResultEnvelope extends $pb.GeneratedMessage {
   static ResultEnvelope create() => ResultEnvelope._();
   @$core.override
   ResultEnvelope createEmptyInstance() => create();
-  static $pb.GeneratedMessage $_createMessage() => ResultEnvelope._();
   @$core.pragma('dart2js:noInline')
   static ResultEnvelope getDefault() => _defaultInstance ??=
       $pb.GeneratedMessage.$_defaultFor<ResultEnvelope>(create);
@@ -3134,7 +3184,6 @@ class EventEnvelope extends $pb.GeneratedMessage {
   static EventEnvelope create() => EventEnvelope._();
   @$core.override
   EventEnvelope createEmptyInstance() => create();
-  static $pb.GeneratedMessage $_createMessage() => EventEnvelope._();
   @$core.pragma('dart2js:noInline')
   static EventEnvelope getDefault() => _defaultInstance ??=
       $pb.GeneratedMessage.$_defaultFor<EventEnvelope>(create);

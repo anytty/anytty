@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 
 import '../../../app/anytty_localizations.dart';
 import '../../../app/anytty_theme.dart';
+import '../data/desktop_signaling.dart';
 import '../domain/desktop_session.dart';
 import '../domain/desktop_transport.dart';
 import 'desktop_session_controller.dart';
@@ -57,6 +58,7 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
   bool _immersive = false;
   bool _landscape = true;
   _DesktopTouchMode _touchMode = _DesktopTouchMode.direct;
+  DesktopStreamSettings _streamSettings = const DesktopStreamSettings();
 
   double _zoom = 1.0;
   Offset _pan = Offset.zero;
@@ -925,12 +927,62 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
                     ),
                     const SizedBox(height: 16),
                     Text(
-                      anyttyText(context, en: 'Stream', zh: '视频流'),
+                      anyttyText(context, en: 'Stream quality', zh: '视频质量'),
                       style: TextStyle(
                         color: palette.muted,
                         fontSize: 11,
                         fontWeight: FontWeight.w600,
                       ),
+                    ),
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 6,
+                      children: [
+                        for (final option in const [
+                          (width: 1280, height: 832),
+                          (width: 1920, height: 1200),
+                          (width: 2560, height: 1600),
+                        ])
+                          ChoiceChip(
+                            label: Text('${option.width}px'),
+                            selected: _streamSettings.width == option.width,
+                            onSelected: (_) => refresh(() {
+                              _streamSettings = _streamSettings.copyWith(
+                                width: option.width,
+                                height: option.height,
+                              );
+                            }),
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 6,
+                      children: [
+                        for (final fps in const [30, 60])
+                          ChoiceChip(
+                            label: Text('$fps fps'),
+                            selected: _streamSettings.fps == fps,
+                            onSelected: (_) => refresh(() {
+                              _streamSettings = _streamSettings.copyWith(
+                                fps: fps,
+                              );
+                            }),
+                          ),
+                        for (final mbps in const [4, 8, 12])
+                          ChoiceChip(
+                            label: Text('$mbps Mbps'),
+                            selected:
+                                _streamSettings.bitrateKbps == mbps * 1000,
+                            onSelected: (_) => refresh(() {
+                              _streamSettings = _streamSettings.copyWith(
+                                bitrateKbps: mbps * 1000,
+                              );
+                            }),
+                          ),
+                      ],
                     ),
                     const SizedBox(height: 8),
                     Text(
@@ -941,13 +993,40 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
                     Text(
                       anyttyText(
                         context,
-                        en: 'Capture size, fps and bitrate are controlled by the endpoint desktop host. Pinch to zoom locally; two-finger drag to pan.',
-                        zh: '采集分辨率、帧率和码率由端点桌面 host 控制。可以双指捏合缩放、双指拖动平移画面。',
+                        en: 'The endpoint clamps the request and preserves the screen aspect. Applying reconnects the desktop; pinch to zoom locally and two-finger drag to pan.',
+                        zh: '端点会限制请求范围并保持屏幕比例。应用后会重新连接桌面；可双指捏合缩放、双指拖动平移。',
                       ),
                       style: TextStyle(
                         color: palette.muted,
                         fontSize: 11,
                         height: 1.35,
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    FilledButton.icon(
+                      onPressed:
+                          widget.transport is DesktopStreamSettingsTransport
+                          ? () {
+                              (widget.transport
+                                      as DesktopStreamSettingsTransport)
+                                  .setStreamSettings(_streamSettings);
+                              Navigator.of(context).pop();
+                              unawaited(
+                                _controller.disconnect().then((_) {
+                                  if (mounted) {
+                                    unawaited(_controller.connect());
+                                  }
+                                }),
+                              );
+                            }
+                          : null,
+                      icon: const Icon(Icons.refresh_rounded, size: 18),
+                      label: Text(
+                        anyttyText(
+                          context,
+                          en: 'Apply and reconnect',
+                          zh: '应用并重连',
+                        ),
                       ),
                     ),
                   ],

@@ -26,7 +26,7 @@ class EndpointProbeRequest extends $pb.GeneratedMessage {
     $core.String? endpointId,
     $core.String? routeOverride,
   }) {
-    final result = EndpointProbeRequest._();
+    final result = create();
     if (endpointId != null) result.endpointId = endpointId;
     if (routeOverride != null) result.routeOverride = routeOverride;
     return result;
@@ -36,15 +36,15 @@ class EndpointProbeRequest extends $pb.GeneratedMessage {
 
   factory EndpointProbeRequest.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      EndpointProbeRequest()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory EndpointProbeRequest.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      EndpointProbeRequest()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'EndpointProbeRequest',
       package: const $pb.PackageName(_omitMessageNames ? '' : 'anytty.api.v1'),
-      createEmptyInstance: EndpointProbeRequest.$_createMessage)
+      createEmptyInstance: create)
     ..aOS(1, _omitFieldNames ? '' : 'endpointId')
     ..aOS(2, _omitFieldNames ? '' : 'routeOverride')
     ..hasRequiredFields = false;
@@ -60,16 +60,12 @@ class EndpointProbeRequest extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated(
-      'Use EndpointProbeRequest() / EndpointProbeRequest.new instead')
   static EndpointProbeRequest create() => EndpointProbeRequest._();
-  static $pb.GeneratedMessage $_createMessage() => EndpointProbeRequest._();
   @$core.override
-  EndpointProbeRequest createEmptyInstance() => EndpointProbeRequest._();
+  EndpointProbeRequest createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
   static EndpointProbeRequest getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<EndpointProbeRequest>(
-          EndpointProbeRequest.$_createMessage);
+      $pb.GeneratedMessage.$_defaultFor<EndpointProbeRequest>(create);
   static EndpointProbeRequest? _defaultInstance;
 
   @$pb.TagNumber(1)
@@ -97,7 +93,7 @@ class EndpointProbeResult extends $pb.GeneratedMessage {
     $core.String? observedPath,
     $core.String? routeSelectionReason,
   }) {
-    final result = EndpointProbeResult._();
+    final result = create();
     if (session != null) result.session = session;
     if (observedPath != null) result.observedPath = observedPath;
     if (routeSelectionReason != null)
@@ -109,17 +105,17 @@ class EndpointProbeResult extends $pb.GeneratedMessage {
 
   factory EndpointProbeResult.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      EndpointProbeResult()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory EndpointProbeResult.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      EndpointProbeResult()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'EndpointProbeResult',
       package: const $pb.PackageName(_omitMessageNames ? '' : 'anytty.api.v1'),
-      createEmptyInstance: EndpointProbeResult.$_createMessage)
+      createEmptyInstance: create)
     ..aOM<$0.EndpointSessionStamp>(1, _omitFieldNames ? '' : 'session',
-        subBuilder: $0.EndpointSessionStamp.$_createMessage)
+        subBuilder: $0.EndpointSessionStamp.create)
     ..aOS(2, _omitFieldNames ? '' : 'observedPath')
     ..aOS(3, _omitFieldNames ? '' : 'routeSelectionReason')
     ..hasRequiredFields = false;
@@ -135,16 +131,12 @@ class EndpointProbeResult extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core
-      .Deprecated('Use EndpointProbeResult() / EndpointProbeResult.new instead')
   static EndpointProbeResult create() => EndpointProbeResult._();
-  static $pb.GeneratedMessage $_createMessage() => EndpointProbeResult._();
   @$core.override
-  EndpointProbeResult createEmptyInstance() => EndpointProbeResult._();
+  EndpointProbeResult createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
   static EndpointProbeResult getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<EndpointProbeResult>(
-          EndpointProbeResult.$_createMessage);
+      $pb.GeneratedMessage.$_defaultFor<EndpointProbeResult>(create);
   static EndpointProbeResult? _defaultInstance;
 
   @$pb.TagNumber(1)
@@ -184,7 +176,7 @@ class EndpointRuntimeEvent extends $pb.GeneratedMessage {
     $0.EndpointSessionStamp? session,
     $0.ApiError? error,
   }) {
-    final result = EndpointRuntimeEvent._();
+    final result = create();
     if (endpointId != null) result.endpointId = endpointId;
     if (phase != null) result.phase = phase;
     if (session != null) result.session = session;
@@ -196,22 +188,22 @@ class EndpointRuntimeEvent extends $pb.GeneratedMessage {
 
   factory EndpointRuntimeEvent.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      EndpointRuntimeEvent()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory EndpointRuntimeEvent.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      EndpointRuntimeEvent()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'EndpointRuntimeEvent',
       package: const $pb.PackageName(_omitMessageNames ? '' : 'anytty.api.v1'),
-      createEmptyInstance: EndpointRuntimeEvent.$_createMessage)
+      createEmptyInstance: create)
     ..aOS(1, _omitFieldNames ? '' : 'endpointId')
     ..aE<EndpointRuntimePhase>(2, _omitFieldNames ? '' : 'phase',
         enumValues: EndpointRuntimePhase.values)
     ..aOM<$0.EndpointSessionStamp>(3, _omitFieldNames ? '' : 'session',
-        subBuilder: $0.EndpointSessionStamp.$_createMessage)
+        subBuilder: $0.EndpointSessionStamp.create)
     ..aOM<$0.ApiError>(4, _omitFieldNames ? '' : 'error',
-        subBuilder: $0.ApiError.$_createMessage)
+        subBuilder: $0.ApiError.create)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -225,16 +217,12 @@ class EndpointRuntimeEvent extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated(
-      'Use EndpointRuntimeEvent() / EndpointRuntimeEvent.new instead')
   static EndpointRuntimeEvent create() => EndpointRuntimeEvent._();
-  static $pb.GeneratedMessage $_createMessage() => EndpointRuntimeEvent._();
   @$core.override
-  EndpointRuntimeEvent createEmptyInstance() => EndpointRuntimeEvent._();
+  EndpointRuntimeEvent createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
   static EndpointRuntimeEvent getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<EndpointRuntimeEvent>(
-          EndpointRuntimeEvent.$_createMessage);
+      $pb.GeneratedMessage.$_defaultFor<EndpointRuntimeEvent>(create);
   static EndpointRuntimeEvent? _defaultInstance;
 
   @$pb.TagNumber(1)

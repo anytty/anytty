@@ -52,7 +52,7 @@ class RelayPolicySnapshot extends $pb.GeneratedMessage {
     $core.String? daemonId,
     $fixnum.Int64? daemonStateRevision,
   }) {
-    final result = RelayPolicySnapshot._();
+    final result = create();
     if (accountId != null) result.accountId = accountId;
     if (accountRevision != null) result.accountRevision = accountRevision;
     if (accountState != null) result.accountState = accountState;
@@ -89,16 +89,16 @@ class RelayPolicySnapshot extends $pb.GeneratedMessage {
 
   factory RelayPolicySnapshot.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      RelayPolicySnapshot()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory RelayPolicySnapshot.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      RelayPolicySnapshot()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'RelayPolicySnapshot',
       package:
           const $pb.PackageName(_omitMessageNames ? '' : 'anytty.cloud.v1'),
-      createEmptyInstance: RelayPolicySnapshot.$_createMessage)
+      createEmptyInstance: create)
     ..aOS(1, _omitFieldNames ? '' : 'accountId')
     ..a<$fixnum.Int64>(
         2, _omitFieldNames ? '' : 'accountRevision', $pb.PbFieldType.OU6,
@@ -110,9 +110,9 @@ class RelayPolicySnapshot extends $pb.GeneratedMessage {
         defaultOrMaker: $fixnum.Int64.ZERO)
     ..aOS(6, _omitFieldNames ? '' : 'subscriptionState')
     ..aOM<$0.Timestamp>(7, _omitFieldNames ? '' : 'periodStart',
-        subBuilder: $0.Timestamp.$_createMessage)
+        subBuilder: $0.Timestamp.create)
     ..aOM<$0.Timestamp>(8, _omitFieldNames ? '' : 'periodEnd',
-        subBuilder: $0.Timestamp.$_createMessage)
+        subBuilder: $0.Timestamp.create)
     ..aOS(9, _omitFieldNames ? '' : 'planId')
     ..a<$fixnum.Int64>(
         10, _omitFieldNames ? '' : 'planVersion', $pb.PbFieldType.OU6,
@@ -156,16 +156,12 @@ class RelayPolicySnapshot extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core
-      .Deprecated('Use RelayPolicySnapshot() / RelayPolicySnapshot.new instead')
   static RelayPolicySnapshot create() => RelayPolicySnapshot._();
-  static $pb.GeneratedMessage $_createMessage() => RelayPolicySnapshot._();
   @$core.override
-  RelayPolicySnapshot createEmptyInstance() => RelayPolicySnapshot._();
+  RelayPolicySnapshot createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
   static RelayPolicySnapshot getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<RelayPolicySnapshot>(
-          RelayPolicySnapshot.$_createMessage);
+      $pb.GeneratedMessage.$_defaultFor<RelayPolicySnapshot>(create);
   static RelayPolicySnapshot? _defaultInstance;
 
   @$pb.TagNumber(1)
@@ -384,7 +380,7 @@ class RelayReserveRequest extends $pb.GeneratedMessage {
     $0.Timestamp? observedAt,
     $core.List<$core.int>? requestDigest,
   }) {
-    final result = RelayReserveRequest._();
+    final result = create();
     if (reservationId != null) result.reservationId = reservationId;
     if (accountId != null) result.accountId = accountId;
     if (daemonId != null) result.daemonId = daemonId;
@@ -399,23 +395,23 @@ class RelayReserveRequest extends $pb.GeneratedMessage {
 
   factory RelayReserveRequest.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      RelayReserveRequest()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory RelayReserveRequest.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      RelayReserveRequest()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'RelayReserveRequest',
       package:
           const $pb.PackageName(_omitMessageNames ? '' : 'anytty.cloud.v1'),
-      createEmptyInstance: RelayReserveRequest.$_createMessage)
+      createEmptyInstance: create)
     ..aOS(1, _omitFieldNames ? '' : 'reservationId')
     ..aOS(2, _omitFieldNames ? '' : 'accountId')
     ..aOS(3, _omitFieldNames ? '' : 'daemonId')
     ..aOS(4, _omitFieldNames ? '' : 'clientId')
     ..aOS(5, _omitFieldNames ? '' : 'sessionId')
     ..aOM<$0.Timestamp>(6, _omitFieldNames ? '' : 'observedAt',
-        subBuilder: $0.Timestamp.$_createMessage)
+        subBuilder: $0.Timestamp.create)
     ..a<$core.List<$core.int>>(
         7, _omitFieldNames ? '' : 'requestDigest', $pb.PbFieldType.OY)
     ..hasRequiredFields = false;
@@ -431,16 +427,12 @@ class RelayReserveRequest extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core
-      .Deprecated('Use RelayReserveRequest() / RelayReserveRequest.new instead')
   static RelayReserveRequest create() => RelayReserveRequest._();
-  static $pb.GeneratedMessage $_createMessage() => RelayReserveRequest._();
   @$core.override
-  RelayReserveRequest createEmptyInstance() => RelayReserveRequest._();
+  RelayReserveRequest createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
   static RelayReserveRequest getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<RelayReserveRequest>(
-          RelayReserveRequest.$_createMessage);
+      $pb.GeneratedMessage.$_defaultFor<RelayReserveRequest>(create);
   static RelayReserveRequest? _defaultInstance;
 
   @$pb.TagNumber(1)
@@ -521,7 +513,7 @@ class RelayGrant extends $pb.GeneratedMessage {
     RelayPolicySnapshot? policy,
     $core.String? clientId,
   }) {
-    final result = RelayGrant._();
+    final result = create();
     if (reservationId != null) result.reservationId = reservationId;
     if (sessionId != null) result.sessionId = sessionId;
     if (reservedBytes != null) result.reservedBytes = reservedBytes;
@@ -539,16 +531,16 @@ class RelayGrant extends $pb.GeneratedMessage {
 
   factory RelayGrant.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      RelayGrant()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory RelayGrant.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      RelayGrant()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'RelayGrant',
       package:
           const $pb.PackageName(_omitMessageNames ? '' : 'anytty.cloud.v1'),
-      createEmptyInstance: RelayGrant.$_createMessage)
+      createEmptyInstance: create)
     ..aOS(1, _omitFieldNames ? '' : 'reservationId')
     ..aOS(2, _omitFieldNames ? '' : 'sessionId')
     ..a<$fixnum.Int64>(
@@ -561,11 +553,11 @@ class RelayGrant extends $pb.GeneratedMessage {
         5, _omitFieldNames ? '' : 'renewSequence', $pb.PbFieldType.OU6,
         defaultOrMaker: $fixnum.Int64.ZERO)
     ..aOM<$0.Timestamp>(6, _omitFieldNames ? '' : 'authorizedUntil',
-        subBuilder: $0.Timestamp.$_createMessage)
+        subBuilder: $0.Timestamp.create)
     ..a<$core.List<$core.int>>(
         7, _omitFieldNames ? '' : 'policyDigest', $pb.PbFieldType.OY)
     ..aOM<RelayPolicySnapshot>(8, _omitFieldNames ? '' : 'policy',
-        subBuilder: RelayPolicySnapshot.$_createMessage)
+        subBuilder: RelayPolicySnapshot.create)
     ..aOS(9, _omitFieldNames ? '' : 'clientId')
     ..hasRequiredFields = false;
 
@@ -579,14 +571,12 @@ class RelayGrant extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated('Use RelayGrant() / RelayGrant.new instead')
   static RelayGrant create() => RelayGrant._();
-  static $pb.GeneratedMessage $_createMessage() => RelayGrant._();
   @$core.override
-  RelayGrant createEmptyInstance() => RelayGrant._();
+  RelayGrant createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
   static RelayGrant getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<RelayGrant>(RelayGrant.$_createMessage);
+      $pb.GeneratedMessage.$_defaultFor<RelayGrant>(create);
   static RelayGrant? _defaultInstance;
 
   @$pb.TagNumber(1)
@@ -685,7 +675,7 @@ class RelayReserveResponse extends $pb.GeneratedMessage {
     $core.String? errorMessage,
     $1.CloudEntitlementFailure? entitlementFailure,
   }) {
-    final result = RelayReserveResponse._();
+    final result = create();
     if (reservationId != null) result.reservationId = reservationId;
     if (requestDigest != null) result.requestDigest = requestDigest;
     if (code != null) result.code = code;
@@ -701,29 +691,29 @@ class RelayReserveResponse extends $pb.GeneratedMessage {
 
   factory RelayReserveResponse.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      RelayReserveResponse()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory RelayReserveResponse.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      RelayReserveResponse()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'RelayReserveResponse',
       package:
           const $pb.PackageName(_omitMessageNames ? '' : 'anytty.cloud.v1'),
-      createEmptyInstance: RelayReserveResponse.$_createMessage)
+      createEmptyInstance: create)
     ..aOS(1, _omitFieldNames ? '' : 'reservationId')
     ..a<$core.List<$core.int>>(
         2, _omitFieldNames ? '' : 'requestDigest', $pb.PbFieldType.OY)
     ..aE<RelayResponseCode>(3, _omitFieldNames ? '' : 'code',
         enumValues: RelayResponseCode.values)
     ..aOM<RelayGrant>(4, _omitFieldNames ? '' : 'grant',
-        subBuilder: RelayGrant.$_createMessage)
+        subBuilder: RelayGrant.create)
     ..aOM<RelaySettlementAck>(5, _omitFieldNames ? '' : 'terminal',
-        subBuilder: RelaySettlementAck.$_createMessage)
+        subBuilder: RelaySettlementAck.create)
     ..aOS(6, _omitFieldNames ? '' : 'errorMessage')
     ..aOM<$1.CloudEntitlementFailure>(
         7, _omitFieldNames ? '' : 'entitlementFailure',
-        subBuilder: $1.CloudEntitlementFailure.$_createMessage)
+        subBuilder: $1.CloudEntitlementFailure.create)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -737,16 +727,12 @@ class RelayReserveResponse extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated(
-      'Use RelayReserveResponse() / RelayReserveResponse.new instead')
   static RelayReserveResponse create() => RelayReserveResponse._();
-  static $pb.GeneratedMessage $_createMessage() => RelayReserveResponse._();
   @$core.override
-  RelayReserveResponse createEmptyInstance() => RelayReserveResponse._();
+  RelayReserveResponse createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
   static RelayReserveResponse getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<RelayReserveResponse>(
-          RelayReserveResponse.$_createMessage);
+      $pb.GeneratedMessage.$_defaultFor<RelayReserveResponse>(create);
   static RelayReserveResponse? _defaultInstance;
 
   @$pb.TagNumber(1)
@@ -827,7 +813,7 @@ class RelayRenewRequest extends $pb.GeneratedMessage {
     $core.List<$core.int>? policyDigest,
     $0.Timestamp? observedAt,
   }) {
-    final result = RelayRenewRequest._();
+    final result = create();
     if (reservationId != null) result.reservationId = reservationId;
     if (renewSequence != null) result.renewSequence = renewSequence;
     if (policyDigest != null) result.policyDigest = policyDigest;
@@ -839,16 +825,16 @@ class RelayRenewRequest extends $pb.GeneratedMessage {
 
   factory RelayRenewRequest.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      RelayRenewRequest()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory RelayRenewRequest.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      RelayRenewRequest()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'RelayRenewRequest',
       package:
           const $pb.PackageName(_omitMessageNames ? '' : 'anytty.cloud.v1'),
-      createEmptyInstance: RelayRenewRequest.$_createMessage)
+      createEmptyInstance: create)
     ..aOS(1, _omitFieldNames ? '' : 'reservationId')
     ..a<$fixnum.Int64>(
         2, _omitFieldNames ? '' : 'renewSequence', $pb.PbFieldType.OU6,
@@ -856,7 +842,7 @@ class RelayRenewRequest extends $pb.GeneratedMessage {
     ..a<$core.List<$core.int>>(
         3, _omitFieldNames ? '' : 'policyDigest', $pb.PbFieldType.OY)
     ..aOM<$0.Timestamp>(4, _omitFieldNames ? '' : 'observedAt',
-        subBuilder: $0.Timestamp.$_createMessage)
+        subBuilder: $0.Timestamp.create)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -870,15 +856,12 @@ class RelayRenewRequest extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated('Use RelayRenewRequest() / RelayRenewRequest.new instead')
   static RelayRenewRequest create() => RelayRenewRequest._();
-  static $pb.GeneratedMessage $_createMessage() => RelayRenewRequest._();
   @$core.override
-  RelayRenewRequest createEmptyInstance() => RelayRenewRequest._();
+  RelayRenewRequest createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
-  static RelayRenewRequest getDefault() =>
-      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<RelayRenewRequest>(
-          RelayRenewRequest.$_createMessage);
+  static RelayRenewRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<RelayRenewRequest>(create);
   static RelayRenewRequest? _defaultInstance;
 
   @$pb.TagNumber(1)
@@ -930,7 +913,7 @@ class RelayRenewResponse extends $pb.GeneratedMessage {
     $core.String? errorMessage,
     $1.CloudEntitlementFailure? entitlementFailure,
   }) {
-    final result = RelayRenewResponse._();
+    final result = create();
     if (reservationId != null) result.reservationId = reservationId;
     if (renewSequence != null) result.renewSequence = renewSequence;
     if (code != null) result.code = code;
@@ -946,16 +929,16 @@ class RelayRenewResponse extends $pb.GeneratedMessage {
 
   factory RelayRenewResponse.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      RelayRenewResponse()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory RelayRenewResponse.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      RelayRenewResponse()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'RelayRenewResponse',
       package:
           const $pb.PackageName(_omitMessageNames ? '' : 'anytty.cloud.v1'),
-      createEmptyInstance: RelayRenewResponse.$_createMessage)
+      createEmptyInstance: create)
     ..aOS(1, _omitFieldNames ? '' : 'reservationId')
     ..a<$fixnum.Int64>(
         2, _omitFieldNames ? '' : 'renewSequence', $pb.PbFieldType.OU6,
@@ -963,13 +946,13 @@ class RelayRenewResponse extends $pb.GeneratedMessage {
     ..aE<RelayResponseCode>(3, _omitFieldNames ? '' : 'code',
         enumValues: RelayResponseCode.values)
     ..aOM<RelayGrant>(4, _omitFieldNames ? '' : 'grant',
-        subBuilder: RelayGrant.$_createMessage)
+        subBuilder: RelayGrant.create)
     ..aOM<RelaySettlementAck>(5, _omitFieldNames ? '' : 'terminal',
-        subBuilder: RelaySettlementAck.$_createMessage)
+        subBuilder: RelaySettlementAck.create)
     ..aOS(6, _omitFieldNames ? '' : 'errorMessage')
     ..aOM<$1.CloudEntitlementFailure>(
         7, _omitFieldNames ? '' : 'entitlementFailure',
-        subBuilder: $1.CloudEntitlementFailure.$_createMessage)
+        subBuilder: $1.CloudEntitlementFailure.create)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -983,15 +966,12 @@ class RelayRenewResponse extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated('Use RelayRenewResponse() / RelayRenewResponse.new instead')
   static RelayRenewResponse create() => RelayRenewResponse._();
-  static $pb.GeneratedMessage $_createMessage() => RelayRenewResponse._();
   @$core.override
-  RelayRenewResponse createEmptyInstance() => RelayRenewResponse._();
+  RelayRenewResponse createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
   static RelayRenewResponse getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<RelayRenewResponse>(
-          RelayRenewResponse.$_createMessage);
+      $pb.GeneratedMessage.$_defaultFor<RelayRenewResponse>(create);
   static RelayRenewResponse? _defaultInstance;
 
   @$pb.TagNumber(1)
@@ -1074,7 +1054,7 @@ class RelaySettlement extends $pb.GeneratedMessage {
     $core.List<$core.int>? policyDigest,
     $0.Timestamp? observedAt,
   }) {
-    final result = RelaySettlement._();
+    final result = create();
     if (reservationId != null) result.reservationId = reservationId;
     if (kind != null) result.kind = kind;
     if (ingressBytes != null) result.ingressBytes = ingressBytes;
@@ -1088,16 +1068,16 @@ class RelaySettlement extends $pb.GeneratedMessage {
 
   factory RelaySettlement.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      RelaySettlement()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory RelaySettlement.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      RelaySettlement()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'RelaySettlement',
       package:
           const $pb.PackageName(_omitMessageNames ? '' : 'anytty.cloud.v1'),
-      createEmptyInstance: RelaySettlement.$_createMessage)
+      createEmptyInstance: create)
     ..aOS(1, _omitFieldNames ? '' : 'reservationId')
     ..aE<RelaySettlementKind>(2, _omitFieldNames ? '' : 'kind',
         enumValues: RelaySettlementKind.values)
@@ -1110,7 +1090,7 @@ class RelaySettlement extends $pb.GeneratedMessage {
     ..a<$core.List<$core.int>>(
         5, _omitFieldNames ? '' : 'policyDigest', $pb.PbFieldType.OY)
     ..aOM<$0.Timestamp>(6, _omitFieldNames ? '' : 'observedAt',
-        subBuilder: $0.Timestamp.$_createMessage)
+        subBuilder: $0.Timestamp.create)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -1124,15 +1104,12 @@ class RelaySettlement extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated('Use RelaySettlement() / RelaySettlement.new instead')
   static RelaySettlement create() => RelaySettlement._();
-  static $pb.GeneratedMessage $_createMessage() => RelaySettlement._();
   @$core.override
-  RelaySettlement createEmptyInstance() => RelaySettlement._();
+  RelaySettlement createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
-  static RelaySettlement getDefault() =>
-      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<RelaySettlement>(
-          RelaySettlement.$_createMessage);
+  static RelaySettlement getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<RelaySettlement>(create);
   static RelaySettlement? _defaultInstance;
 
   @$pb.TagNumber(1)
@@ -1205,7 +1182,7 @@ class RelaySettlementAck extends $pb.GeneratedMessage {
     RelayResponseCode? code,
     $core.String? errorMessage,
   }) {
-    final result = RelaySettlementAck._();
+    final result = create();
     if (reservationId != null) result.reservationId = reservationId;
     if (kind != null) result.kind = kind;
     if (ingressBytes != null) result.ingressBytes = ingressBytes;
@@ -1223,16 +1200,16 @@ class RelaySettlementAck extends $pb.GeneratedMessage {
 
   factory RelaySettlementAck.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      RelaySettlementAck()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory RelaySettlementAck.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      RelaySettlementAck()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'RelaySettlementAck',
       package:
           const $pb.PackageName(_omitMessageNames ? '' : 'anytty.cloud.v1'),
-      createEmptyInstance: RelaySettlementAck.$_createMessage)
+      createEmptyInstance: create)
     ..aOS(1, _omitFieldNames ? '' : 'reservationId')
     ..aE<RelaySettlementKind>(2, _omitFieldNames ? '' : 'kind',
         enumValues: RelaySettlementKind.values)
@@ -1248,9 +1225,9 @@ class RelaySettlementAck extends $pb.GeneratedMessage {
     ..a<$core.List<$core.int>>(
         6, _omitFieldNames ? '' : 'policyDigest', $pb.PbFieldType.OY)
     ..aOM<$0.Timestamp>(7, _omitFieldNames ? '' : 'observedAt',
-        subBuilder: $0.Timestamp.$_createMessage)
+        subBuilder: $0.Timestamp.create)
     ..aOM<$0.Timestamp>(8, _omitFieldNames ? '' : 'settledAt',
-        subBuilder: $0.Timestamp.$_createMessage)
+        subBuilder: $0.Timestamp.create)
     ..aE<RelayResponseCode>(9, _omitFieldNames ? '' : 'code',
         enumValues: RelayResponseCode.values)
     ..aOS(10, _omitFieldNames ? '' : 'errorMessage')
@@ -1267,15 +1244,12 @@ class RelaySettlementAck extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated('Use RelaySettlementAck() / RelaySettlementAck.new instead')
   static RelaySettlementAck create() => RelaySettlementAck._();
-  static $pb.GeneratedMessage $_createMessage() => RelaySettlementAck._();
   @$core.override
-  RelaySettlementAck createEmptyInstance() => RelaySettlementAck._();
+  RelaySettlementAck createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
   static RelaySettlementAck getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<RelaySettlementAck>(
-          RelaySettlementAck.$_createMessage);
+      $pb.GeneratedMessage.$_defaultFor<RelaySettlementAck>(create);
   static RelaySettlementAck? _defaultInstance;
 
   @$pb.TagNumber(1)
@@ -1377,7 +1351,7 @@ class RelayQueryRequest extends $pb.GeneratedMessage {
   factory RelayQueryRequest({
     $core.String? reservationId,
   }) {
-    final result = RelayQueryRequest._();
+    final result = create();
     if (reservationId != null) result.reservationId = reservationId;
     return result;
   }
@@ -1386,16 +1360,16 @@ class RelayQueryRequest extends $pb.GeneratedMessage {
 
   factory RelayQueryRequest.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      RelayQueryRequest()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory RelayQueryRequest.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      RelayQueryRequest()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'RelayQueryRequest',
       package:
           const $pb.PackageName(_omitMessageNames ? '' : 'anytty.cloud.v1'),
-      createEmptyInstance: RelayQueryRequest.$_createMessage)
+      createEmptyInstance: create)
     ..aOS(1, _omitFieldNames ? '' : 'reservationId')
     ..hasRequiredFields = false;
 
@@ -1410,15 +1384,12 @@ class RelayQueryRequest extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated('Use RelayQueryRequest() / RelayQueryRequest.new instead')
   static RelayQueryRequest create() => RelayQueryRequest._();
-  static $pb.GeneratedMessage $_createMessage() => RelayQueryRequest._();
   @$core.override
-  RelayQueryRequest createEmptyInstance() => RelayQueryRequest._();
+  RelayQueryRequest createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
-  static RelayQueryRequest getDefault() =>
-      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<RelayQueryRequest>(
-          RelayQueryRequest.$_createMessage);
+  static RelayQueryRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<RelayQueryRequest>(create);
   static RelayQueryRequest? _defaultInstance;
 
   @$pb.TagNumber(1)
@@ -1440,7 +1411,7 @@ class RelayQueryResponse extends $pb.GeneratedMessage {
     $core.String? errorMessage,
     $1.CloudEntitlementFailure? entitlementFailure,
   }) {
-    final result = RelayQueryResponse._();
+    final result = create();
     if (reservationId != null) result.reservationId = reservationId;
     if (code != null) result.code = code;
     if (grant != null) result.grant = grant;
@@ -1455,27 +1426,27 @@ class RelayQueryResponse extends $pb.GeneratedMessage {
 
   factory RelayQueryResponse.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      RelayQueryResponse()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory RelayQueryResponse.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      RelayQueryResponse()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'RelayQueryResponse',
       package:
           const $pb.PackageName(_omitMessageNames ? '' : 'anytty.cloud.v1'),
-      createEmptyInstance: RelayQueryResponse.$_createMessage)
+      createEmptyInstance: create)
     ..aOS(1, _omitFieldNames ? '' : 'reservationId')
     ..aE<RelayResponseCode>(2, _omitFieldNames ? '' : 'code',
         enumValues: RelayResponseCode.values)
     ..aOM<RelayGrant>(3, _omitFieldNames ? '' : 'grant',
-        subBuilder: RelayGrant.$_createMessage)
+        subBuilder: RelayGrant.create)
     ..aOM<RelaySettlementAck>(4, _omitFieldNames ? '' : 'terminal',
-        subBuilder: RelaySettlementAck.$_createMessage)
+        subBuilder: RelaySettlementAck.create)
     ..aOS(5, _omitFieldNames ? '' : 'errorMessage')
     ..aOM<$1.CloudEntitlementFailure>(
         6, _omitFieldNames ? '' : 'entitlementFailure',
-        subBuilder: $1.CloudEntitlementFailure.$_createMessage)
+        subBuilder: $1.CloudEntitlementFailure.create)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -1489,15 +1460,12 @@ class RelayQueryResponse extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated('Use RelayQueryResponse() / RelayQueryResponse.new instead')
   static RelayQueryResponse create() => RelayQueryResponse._();
-  static $pb.GeneratedMessage $_createMessage() => RelayQueryResponse._();
   @$core.override
-  RelayQueryResponse createEmptyInstance() => RelayQueryResponse._();
+  RelayQueryResponse createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
   static RelayQueryResponse getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<RelayQueryResponse>(
-          RelayQueryResponse.$_createMessage);
+      $pb.GeneratedMessage.$_defaultFor<RelayQueryResponse>(create);
   static RelayQueryResponse? _defaultInstance;
 
   @$pb.TagNumber(1)
@@ -1578,7 +1546,7 @@ class RelayRuntimePolicy extends $pb.GeneratedMessage {
     $0.Timestamp? periodEnd,
     $fixnum.Int64? accountRevision,
   }) {
-    final result = RelayRuntimePolicy._();
+    final result = create();
     if (accountId != null) result.accountId = accountId;
     if (subscriptionId != null) result.subscriptionId = subscriptionId;
     if (planId != null) result.planId = planId;
@@ -1599,16 +1567,16 @@ class RelayRuntimePolicy extends $pb.GeneratedMessage {
 
   factory RelayRuntimePolicy.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      RelayRuntimePolicy()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory RelayRuntimePolicy.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      RelayRuntimePolicy()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'RelayRuntimePolicy',
       package:
           const $pb.PackageName(_omitMessageNames ? '' : 'anytty.cloud.v1'),
-      createEmptyInstance: RelayRuntimePolicy.$_createMessage)
+      createEmptyInstance: create)
     ..aOS(1, _omitFieldNames ? '' : 'accountId')
     ..aOS(2, _omitFieldNames ? '' : 'subscriptionId')
     ..aOS(3, _omitFieldNames ? '' : 'planId')
@@ -1625,9 +1593,9 @@ class RelayRuntimePolicy extends $pb.GeneratedMessage {
         8, _omitFieldNames ? '' : 'relayQuotaBytes', $pb.PbFieldType.OU6,
         defaultOrMaker: $fixnum.Int64.ZERO)
     ..aOM<$0.Timestamp>(9, _omitFieldNames ? '' : 'periodStart',
-        subBuilder: $0.Timestamp.$_createMessage)
+        subBuilder: $0.Timestamp.create)
     ..aOM<$0.Timestamp>(10, _omitFieldNames ? '' : 'periodEnd',
-        subBuilder: $0.Timestamp.$_createMessage)
+        subBuilder: $0.Timestamp.create)
     ..a<$fixnum.Int64>(
         11, _omitFieldNames ? '' : 'accountRevision', $pb.PbFieldType.OU6,
         defaultOrMaker: $fixnum.Int64.ZERO)
@@ -1644,15 +1612,12 @@ class RelayRuntimePolicy extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated('Use RelayRuntimePolicy() / RelayRuntimePolicy.new instead')
   static RelayRuntimePolicy create() => RelayRuntimePolicy._();
-  static $pb.GeneratedMessage $_createMessage() => RelayRuntimePolicy._();
   @$core.override
-  RelayRuntimePolicy createEmptyInstance() => RelayRuntimePolicy._();
+  RelayRuntimePolicy createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
   static RelayRuntimePolicy getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<RelayRuntimePolicy>(
-          RelayRuntimePolicy.$_createMessage);
+      $pb.GeneratedMessage.$_defaultFor<RelayRuntimePolicy>(create);
   static RelayRuntimePolicy? _defaultInstance;
 
   @$pb.TagNumber(1)
@@ -1771,7 +1736,7 @@ class RelayAuthorizeRequest extends $pb.GeneratedMessage {
     $core.String? clientId,
     $core.bool? release,
   }) {
-    final result = RelayAuthorizeRequest._();
+    final result = create();
     if (requestId != null) result.requestId = requestId;
     if (accountId != null) result.accountId = accountId;
     if (daemonId != null) result.daemonId = daemonId;
@@ -1786,22 +1751,22 @@ class RelayAuthorizeRequest extends $pb.GeneratedMessage {
 
   factory RelayAuthorizeRequest.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      RelayAuthorizeRequest()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory RelayAuthorizeRequest.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      RelayAuthorizeRequest()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'RelayAuthorizeRequest',
       package:
           const $pb.PackageName(_omitMessageNames ? '' : 'anytty.cloud.v1'),
-      createEmptyInstance: RelayAuthorizeRequest.$_createMessage)
+      createEmptyInstance: create)
     ..aOS(1, _omitFieldNames ? '' : 'requestId')
     ..aOS(2, _omitFieldNames ? '' : 'accountId')
     ..aOS(3, _omitFieldNames ? '' : 'daemonId')
     ..aOS(4, _omitFieldNames ? '' : 'sessionId')
     ..aOM<$0.Timestamp>(5, _omitFieldNames ? '' : 'observedAt',
-        subBuilder: $0.Timestamp.$_createMessage)
+        subBuilder: $0.Timestamp.create)
     ..aOS(6, _omitFieldNames ? '' : 'clientId')
     ..aOB(7, _omitFieldNames ? '' : 'release')
     ..hasRequiredFields = false;
@@ -1818,16 +1783,12 @@ class RelayAuthorizeRequest extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated(
-      'Use RelayAuthorizeRequest() / RelayAuthorizeRequest.new instead')
   static RelayAuthorizeRequest create() => RelayAuthorizeRequest._();
-  static $pb.GeneratedMessage $_createMessage() => RelayAuthorizeRequest._();
   @$core.override
-  RelayAuthorizeRequest createEmptyInstance() => RelayAuthorizeRequest._();
+  RelayAuthorizeRequest createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
   static RelayAuthorizeRequest getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<RelayAuthorizeRequest>(
-          RelayAuthorizeRequest.$_createMessage);
+      $pb.GeneratedMessage.$_defaultFor<RelayAuthorizeRequest>(create);
   static RelayAuthorizeRequest? _defaultInstance;
 
   @$pb.TagNumber(1)
@@ -1902,7 +1863,7 @@ class RelayAuthorizeResponse extends $pb.GeneratedMessage {
     RelayRuntimePolicy? policy,
     $1.CloudEntitlementFailure? entitlementFailure,
   }) {
-    final result = RelayAuthorizeResponse._();
+    final result = create();
     if (requestId != null) result.requestId = requestId;
     if (policy != null) result.policy = policy;
     if (entitlementFailure != null)
@@ -1914,22 +1875,22 @@ class RelayAuthorizeResponse extends $pb.GeneratedMessage {
 
   factory RelayAuthorizeResponse.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      RelayAuthorizeResponse()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory RelayAuthorizeResponse.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      RelayAuthorizeResponse()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'RelayAuthorizeResponse',
       package:
           const $pb.PackageName(_omitMessageNames ? '' : 'anytty.cloud.v1'),
-      createEmptyInstance: RelayAuthorizeResponse.$_createMessage)
+      createEmptyInstance: create)
     ..aOS(1, _omitFieldNames ? '' : 'requestId')
     ..aOM<RelayRuntimePolicy>(2, _omitFieldNames ? '' : 'policy',
-        subBuilder: RelayRuntimePolicy.$_createMessage)
+        subBuilder: RelayRuntimePolicy.create)
     ..aOM<$1.CloudEntitlementFailure>(
         3, _omitFieldNames ? '' : 'entitlementFailure',
-        subBuilder: $1.CloudEntitlementFailure.$_createMessage)
+        subBuilder: $1.CloudEntitlementFailure.create)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -1944,16 +1905,12 @@ class RelayAuthorizeResponse extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated(
-      'Use RelayAuthorizeResponse() / RelayAuthorizeResponse.new instead')
   static RelayAuthorizeResponse create() => RelayAuthorizeResponse._();
-  static $pb.GeneratedMessage $_createMessage() => RelayAuthorizeResponse._();
   @$core.override
-  RelayAuthorizeResponse createEmptyInstance() => RelayAuthorizeResponse._();
+  RelayAuthorizeResponse createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
   static RelayAuthorizeResponse getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<RelayAuthorizeResponse>(
-          RelayAuthorizeResponse.$_createMessage);
+      $pb.GeneratedMessage.$_defaultFor<RelayAuthorizeResponse>(create);
   static RelayAuthorizeResponse? _defaultInstance;
 
   @$pb.TagNumber(1)
@@ -1997,7 +1954,7 @@ class RelayUsageSample extends $pb.GeneratedMessage {
     $fixnum.Int64? cumulativeEgressBytes,
     $0.Timestamp? sampledAt,
   }) {
-    final result = RelayUsageSample._();
+    final result = create();
     if (accountId != null) result.accountId = accountId;
     if (cumulativeEgressBytes != null)
       result.cumulativeEgressBytes = cumulativeEgressBytes;
@@ -2009,22 +1966,22 @@ class RelayUsageSample extends $pb.GeneratedMessage {
 
   factory RelayUsageSample.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      RelayUsageSample()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory RelayUsageSample.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      RelayUsageSample()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'RelayUsageSample',
       package:
           const $pb.PackageName(_omitMessageNames ? '' : 'anytty.cloud.v1'),
-      createEmptyInstance: RelayUsageSample.$_createMessage)
+      createEmptyInstance: create)
     ..aOS(1, _omitFieldNames ? '' : 'accountId')
     ..a<$fixnum.Int64>(
         2, _omitFieldNames ? '' : 'cumulativeEgressBytes', $pb.PbFieldType.OU6,
         defaultOrMaker: $fixnum.Int64.ZERO)
     ..aOM<$0.Timestamp>(3, _omitFieldNames ? '' : 'sampledAt',
-        subBuilder: $0.Timestamp.$_createMessage)
+        subBuilder: $0.Timestamp.create)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -2038,15 +1995,12 @@ class RelayUsageSample extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated('Use RelayUsageSample() / RelayUsageSample.new instead')
   static RelayUsageSample create() => RelayUsageSample._();
-  static $pb.GeneratedMessage $_createMessage() => RelayUsageSample._();
   @$core.override
-  RelayUsageSample createEmptyInstance() => RelayUsageSample._();
+  RelayUsageSample createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
-  static RelayUsageSample getDefault() =>
-      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<RelayUsageSample>(
-          RelayUsageSample.$_createMessage);
+  static RelayUsageSample getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<RelayUsageSample>(create);
   static RelayUsageSample? _defaultInstance;
 
   @$pb.TagNumber(1)
@@ -2086,7 +2040,7 @@ class RelayConcurrencySample extends $pb.GeneratedMessage {
     $core.String? accountId,
     $core.int? activeRelayGroups,
   }) {
-    final result = RelayConcurrencySample._();
+    final result = create();
     if (accountId != null) result.accountId = accountId;
     if (activeRelayGroups != null) result.activeRelayGroups = activeRelayGroups;
     return result;
@@ -2096,16 +2050,16 @@ class RelayConcurrencySample extends $pb.GeneratedMessage {
 
   factory RelayConcurrencySample.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      RelayConcurrencySample()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory RelayConcurrencySample.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      RelayConcurrencySample()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'RelayConcurrencySample',
       package:
           const $pb.PackageName(_omitMessageNames ? '' : 'anytty.cloud.v1'),
-      createEmptyInstance: RelayConcurrencySample.$_createMessage)
+      createEmptyInstance: create)
     ..aOS(1, _omitFieldNames ? '' : 'accountId')
     ..aI(2, _omitFieldNames ? '' : 'activeRelayGroups',
         fieldType: $pb.PbFieldType.OU3)
@@ -2123,16 +2077,12 @@ class RelayConcurrencySample extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated(
-      'Use RelayConcurrencySample() / RelayConcurrencySample.new instead')
   static RelayConcurrencySample create() => RelayConcurrencySample._();
-  static $pb.GeneratedMessage $_createMessage() => RelayConcurrencySample._();
   @$core.override
-  RelayConcurrencySample createEmptyInstance() => RelayConcurrencySample._();
+  RelayConcurrencySample createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
   static RelayConcurrencySample getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<RelayConcurrencySample>(
-          RelayConcurrencySample.$_createMessage);
+      $pb.GeneratedMessage.$_defaultFor<RelayConcurrencySample>(create);
   static RelayConcurrencySample? _defaultInstance;
 
   @$pb.TagNumber(1)
@@ -2170,7 +2120,7 @@ class RelaySessionSample extends $pb.GeneratedMessage {
     $0.Timestamp? connectedAt,
     $core.Iterable<RelayTransport>? transports,
   }) {
-    final result = RelaySessionSample._();
+    final result = create();
     if (sessionId != null) result.sessionId = sessionId;
     if (accountId != null) result.accountId = accountId;
     if (daemonId != null) result.daemonId = daemonId;
@@ -2189,16 +2139,16 @@ class RelaySessionSample extends $pb.GeneratedMessage {
 
   factory RelaySessionSample.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      RelaySessionSample()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory RelaySessionSample.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      RelaySessionSample()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'RelaySessionSample',
       package:
           const $pb.PackageName(_omitMessageNames ? '' : 'anytty.cloud.v1'),
-      createEmptyInstance: RelaySessionSample.$_createMessage)
+      createEmptyInstance: create)
     ..aOS(1, _omitFieldNames ? '' : 'sessionId')
     ..aOS(2, _omitFieldNames ? '' : 'accountId')
     ..aOS(3, _omitFieldNames ? '' : 'daemonId')
@@ -2213,7 +2163,7 @@ class RelaySessionSample extends $pb.GeneratedMessage {
         8, _omitFieldNames ? '' : 'egressBytes', $pb.PbFieldType.OU6,
         defaultOrMaker: $fixnum.Int64.ZERO)
     ..aOM<$0.Timestamp>(9, _omitFieldNames ? '' : 'connectedAt',
-        subBuilder: $0.Timestamp.$_createMessage)
+        subBuilder: $0.Timestamp.create)
     ..pc<RelayTransport>(
         10, _omitFieldNames ? '' : 'transports', $pb.PbFieldType.KE,
         valueOf: RelayTransport.valueOf,
@@ -2232,15 +2182,12 @@ class RelaySessionSample extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated('Use RelaySessionSample() / RelaySessionSample.new instead')
   static RelaySessionSample create() => RelaySessionSample._();
-  static $pb.GeneratedMessage $_createMessage() => RelaySessionSample._();
   @$core.override
-  RelaySessionSample createEmptyInstance() => RelaySessionSample._();
+  RelaySessionSample createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
   static RelaySessionSample getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<RelaySessionSample>(
-          RelaySessionSample.$_createMessage);
+      $pb.GeneratedMessage.$_defaultFor<RelaySessionSample>(create);
   static RelaySessionSample? _defaultInstance;
 
   @$pb.TagNumber(1)
@@ -2340,7 +2287,7 @@ class RelayUsageBatch extends $pb.GeneratedMessage {
     $core.Iterable<RelaySessionSample>? relaySessions,
     $core.bool? relaySessionSnapshotComplete,
   }) {
-    final result = RelayUsageBatch._();
+    final result = create();
     if (batchSequence != null) result.batchSequence = batchSequence;
     if (samples != null) result.samples.addAll(samples);
     if (concurrencySamples != null)
@@ -2359,29 +2306,29 @@ class RelayUsageBatch extends $pb.GeneratedMessage {
 
   factory RelayUsageBatch.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      RelayUsageBatch()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory RelayUsageBatch.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      RelayUsageBatch()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'RelayUsageBatch',
       package:
           const $pb.PackageName(_omitMessageNames ? '' : 'anytty.cloud.v1'),
-      createEmptyInstance: RelayUsageBatch.$_createMessage)
+      createEmptyInstance: create)
     ..a<$fixnum.Int64>(
         1, _omitFieldNames ? '' : 'batchSequence', $pb.PbFieldType.OU6,
         defaultOrMaker: $fixnum.Int64.ZERO)
     ..pPM<RelayUsageSample>(2, _omitFieldNames ? '' : 'samples',
-        subBuilder: RelayUsageSample.$_createMessage)
+        subBuilder: RelayUsageSample.create)
     ..pPM<RelayConcurrencySample>(
         3, _omitFieldNames ? '' : 'concurrencySamples',
-        subBuilder: RelayConcurrencySample.$_createMessage)
+        subBuilder: RelayConcurrencySample.create)
     ..aOB(4, _omitFieldNames ? '' : 'concurrencySnapshotComplete')
     ..aOM<$0.Timestamp>(5, _omitFieldNames ? '' : 'concurrencySampledAt',
-        subBuilder: $0.Timestamp.$_createMessage)
+        subBuilder: $0.Timestamp.create)
     ..pPM<RelaySessionSample>(6, _omitFieldNames ? '' : 'relaySessions',
-        subBuilder: RelaySessionSample.$_createMessage)
+        subBuilder: RelaySessionSample.create)
     ..aOB(7, _omitFieldNames ? '' : 'relaySessionSnapshotComplete')
     ..hasRequiredFields = false;
 
@@ -2396,15 +2343,12 @@ class RelayUsageBatch extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated('Use RelayUsageBatch() / RelayUsageBatch.new instead')
   static RelayUsageBatch create() => RelayUsageBatch._();
-  static $pb.GeneratedMessage $_createMessage() => RelayUsageBatch._();
   @$core.override
-  RelayUsageBatch createEmptyInstance() => RelayUsageBatch._();
+  RelayUsageBatch createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
-  static RelayUsageBatch getDefault() =>
-      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<RelayUsageBatch>(
-          RelayUsageBatch.$_createMessage);
+  static RelayUsageBatch getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<RelayUsageBatch>(create);
   static RelayUsageBatch? _defaultInstance;
 
   @$pb.TagNumber(1)
@@ -2470,7 +2414,7 @@ class RelayAccountAction extends $pb.GeneratedMessage {
     $fixnum.Int64? policyRevision,
     $fixnum.Int64? accountRevision,
   }) {
-    final result = RelayAccountAction._();
+    final result = create();
     if (accountId != null) result.accountId = accountId;
     if (action != null) result.action = action;
     if (actionRevision != null) result.actionRevision = actionRevision;
@@ -2488,16 +2432,16 @@ class RelayAccountAction extends $pb.GeneratedMessage {
 
   factory RelayAccountAction.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      RelayAccountAction()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory RelayAccountAction.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      RelayAccountAction()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'RelayAccountAction',
       package:
           const $pb.PackageName(_omitMessageNames ? '' : 'anytty.cloud.v1'),
-      createEmptyInstance: RelayAccountAction.$_createMessage)
+      createEmptyInstance: create)
     ..aOS(1, _omitFieldNames ? '' : 'accountId')
     ..aE<RelayAccountActionType>(2, _omitFieldNames ? '' : 'action',
         enumValues: RelayAccountActionType.values)
@@ -2511,9 +2455,9 @@ class RelayAccountAction extends $pb.GeneratedMessage {
         5, _omitFieldNames ? '' : 'quotaBytes', $pb.PbFieldType.OU6,
         defaultOrMaker: $fixnum.Int64.ZERO)
     ..aOM<$0.Timestamp>(6, _omitFieldNames ? '' : 'periodStart',
-        subBuilder: $0.Timestamp.$_createMessage)
+        subBuilder: $0.Timestamp.create)
     ..aOM<$0.Timestamp>(7, _omitFieldNames ? '' : 'periodEnd',
-        subBuilder: $0.Timestamp.$_createMessage)
+        subBuilder: $0.Timestamp.create)
     ..aOS(8, _omitFieldNames ? '' : 'reason')
     ..a<$fixnum.Int64>(
         9, _omitFieldNames ? '' : 'policyRevision', $pb.PbFieldType.OU6,
@@ -2534,15 +2478,12 @@ class RelayAccountAction extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated('Use RelayAccountAction() / RelayAccountAction.new instead')
   static RelayAccountAction create() => RelayAccountAction._();
-  static $pb.GeneratedMessage $_createMessage() => RelayAccountAction._();
   @$core.override
-  RelayAccountAction createEmptyInstance() => RelayAccountAction._();
+  RelayAccountAction createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
   static RelayAccountAction getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<RelayAccountAction>(
-          RelayAccountAction.$_createMessage);
+      $pb.GeneratedMessage.$_defaultFor<RelayAccountAction>(create);
   static RelayAccountAction? _defaultInstance;
 
   @$pb.TagNumber(1)
@@ -2646,7 +2587,7 @@ class RelayUsageAck extends $pb.GeneratedMessage {
     $core.Iterable<RelayAccountAction>? actions,
     $0.Timestamp? processedAt,
   }) {
-    final result = RelayUsageAck._();
+    final result = create();
     if (batchSequence != null) result.batchSequence = batchSequence;
     if (actions != null) result.actions.addAll(actions);
     if (processedAt != null) result.processedAt = processedAt;
@@ -2657,23 +2598,23 @@ class RelayUsageAck extends $pb.GeneratedMessage {
 
   factory RelayUsageAck.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      RelayUsageAck()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory RelayUsageAck.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      RelayUsageAck()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'RelayUsageAck',
       package:
           const $pb.PackageName(_omitMessageNames ? '' : 'anytty.cloud.v1'),
-      createEmptyInstance: RelayUsageAck.$_createMessage)
+      createEmptyInstance: create)
     ..a<$fixnum.Int64>(
         1, _omitFieldNames ? '' : 'batchSequence', $pb.PbFieldType.OU6,
         defaultOrMaker: $fixnum.Int64.ZERO)
     ..pPM<RelayAccountAction>(2, _omitFieldNames ? '' : 'actions',
-        subBuilder: RelayAccountAction.$_createMessage)
+        subBuilder: RelayAccountAction.create)
     ..aOM<$0.Timestamp>(3, _omitFieldNames ? '' : 'processedAt',
-        subBuilder: $0.Timestamp.$_createMessage)
+        subBuilder: $0.Timestamp.create)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -2687,15 +2628,12 @@ class RelayUsageAck extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated('Use RelayUsageAck() / RelayUsageAck.new instead')
   static RelayUsageAck create() => RelayUsageAck._();
-  static $pb.GeneratedMessage $_createMessage() => RelayUsageAck._();
   @$core.override
-  RelayUsageAck createEmptyInstance() => RelayUsageAck._();
+  RelayUsageAck createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
-  static RelayUsageAck getDefault() =>
-      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<RelayUsageAck>(
-          RelayUsageAck.$_createMessage);
+  static RelayUsageAck getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<RelayUsageAck>(create);
   static RelayUsageAck? _defaultInstance;
 
   @$pb.TagNumber(1)
@@ -2732,7 +2670,7 @@ class RelayICEConfig extends $pb.GeneratedMessage {
     $core.String? credential,
     $0.Timestamp? expiresAt,
   }) {
-    final result = RelayICEConfig._();
+    final result = create();
     if (reservationId != null) result.reservationId = reservationId;
     if (urls != null) result.urls.addAll(urls);
     if (username != null) result.username = username;
@@ -2745,22 +2683,22 @@ class RelayICEConfig extends $pb.GeneratedMessage {
 
   factory RelayICEConfig.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      RelayICEConfig()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory RelayICEConfig.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      RelayICEConfig()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'RelayICEConfig',
       package:
           const $pb.PackageName(_omitMessageNames ? '' : 'anytty.cloud.v1'),
-      createEmptyInstance: RelayICEConfig.$_createMessage)
+      createEmptyInstance: create)
     ..aOS(1, _omitFieldNames ? '' : 'reservationId')
     ..pPS(2, _omitFieldNames ? '' : 'urls')
     ..aOS(3, _omitFieldNames ? '' : 'username')
     ..aOS(4, _omitFieldNames ? '' : 'credential')
     ..aOM<$0.Timestamp>(5, _omitFieldNames ? '' : 'expiresAt',
-        subBuilder: $0.Timestamp.$_createMessage)
+        subBuilder: $0.Timestamp.create)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -2774,15 +2712,12 @@ class RelayICEConfig extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated('Use RelayICEConfig() / RelayICEConfig.new instead')
   static RelayICEConfig create() => RelayICEConfig._();
-  static $pb.GeneratedMessage $_createMessage() => RelayICEConfig._();
   @$core.override
-  RelayICEConfig createEmptyInstance() => RelayICEConfig._();
+  RelayICEConfig createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
-  static RelayICEConfig getDefault() =>
-      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<RelayICEConfig>(
-          RelayICEConfig.$_createMessage);
+  static RelayICEConfig getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<RelayICEConfig>(create);
   static RelayICEConfig? _defaultInstance;
 
   @$pb.TagNumber(1)
@@ -2837,7 +2772,7 @@ class RelayJournalRecord extends $pb.GeneratedMessage {
     $fixnum.Int64? pendingRenewSequence,
     RelaySettlement? settlement,
   }) {
-    final result = RelayJournalRecord._();
+    final result = create();
     if (schemaVersion != null) result.schemaVersion = schemaVersion;
     if (stage != null) result.stage = stage;
     if (reserveRequest != null) result.reserveRequest = reserveRequest;
@@ -2852,29 +2787,29 @@ class RelayJournalRecord extends $pb.GeneratedMessage {
 
   factory RelayJournalRecord.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      RelayJournalRecord()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory RelayJournalRecord.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      RelayJournalRecord()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'RelayJournalRecord',
       package:
           const $pb.PackageName(_omitMessageNames ? '' : 'anytty.cloud.v1'),
-      createEmptyInstance: RelayJournalRecord.$_createMessage)
+      createEmptyInstance: create)
     ..aI(1, _omitFieldNames ? '' : 'schemaVersion',
         fieldType: $pb.PbFieldType.OU3)
     ..aE<RelayJournalStage>(2, _omitFieldNames ? '' : 'stage',
         enumValues: RelayJournalStage.values)
     ..aOM<RelayReserveRequest>(3, _omitFieldNames ? '' : 'reserveRequest',
-        subBuilder: RelayReserveRequest.$_createMessage)
+        subBuilder: RelayReserveRequest.create)
     ..aOM<RelayGrant>(4, _omitFieldNames ? '' : 'grant',
-        subBuilder: RelayGrant.$_createMessage)
+        subBuilder: RelayGrant.create)
     ..a<$fixnum.Int64>(
         5, _omitFieldNames ? '' : 'pendingRenewSequence', $pb.PbFieldType.OU6,
         defaultOrMaker: $fixnum.Int64.ZERO)
     ..aOM<RelaySettlement>(6, _omitFieldNames ? '' : 'settlement',
-        subBuilder: RelaySettlement.$_createMessage)
+        subBuilder: RelaySettlement.create)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -2888,15 +2823,12 @@ class RelayJournalRecord extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated('Use RelayJournalRecord() / RelayJournalRecord.new instead')
   static RelayJournalRecord create() => RelayJournalRecord._();
-  static $pb.GeneratedMessage $_createMessage() => RelayJournalRecord._();
   @$core.override
-  RelayJournalRecord createEmptyInstance() => RelayJournalRecord._();
+  RelayJournalRecord createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
   static RelayJournalRecord getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<RelayJournalRecord>(
-          RelayJournalRecord.$_createMessage);
+      $pb.GeneratedMessage.$_defaultFor<RelayJournalRecord>(create);
   static RelayJournalRecord? _defaultInstance;
 
   @$pb.TagNumber(1)

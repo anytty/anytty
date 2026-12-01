@@ -33,7 +33,7 @@ class CellStyle extends $pb.GeneratedMessage {
     $core.bool? reverse,
     $core.bool? strikethrough,
   }) {
-    final result = CellStyle._();
+    final result = create();
     if (foreground != null) result.foreground = foreground;
     if (background != null) result.background = background;
     if (bold != null) result.bold = bold;
@@ -49,15 +49,15 @@ class CellStyle extends $pb.GeneratedMessage {
 
   factory CellStyle.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      CellStyle()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory CellStyle.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      CellStyle()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'CellStyle',
       package: const $pb.PackageName(_omitMessageNames ? '' : 'anytty.api.v1'),
-      createEmptyInstance: CellStyle.$_createMessage)
+      createEmptyInstance: create)
     ..aOS(1, _omitFieldNames ? '' : 'foreground')
     ..aOS(2, _omitFieldNames ? '' : 'background')
     ..aOB(3, _omitFieldNames ? '' : 'bold')
@@ -78,14 +78,12 @@ class CellStyle extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated('Use CellStyle() / CellStyle.new instead')
   static CellStyle create() => CellStyle._();
-  static $pb.GeneratedMessage $_createMessage() => CellStyle._();
   @$core.override
-  CellStyle createEmptyInstance() => CellStyle._();
+  CellStyle createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
-  static CellStyle getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<CellStyle>(CellStyle.$_createMessage);
+  static CellStyle getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<CellStyle>(create);
   static CellStyle? _defaultInstance;
 
   @$pb.TagNumber(1)
@@ -169,7 +167,7 @@ class ScreenCell extends $pb.GeneratedMessage {
     $core.String? linkUrl,
     $core.String? linkParams,
   }) {
-    final result = ScreenCell._();
+    final result = create();
     if (content != null) result.content = content;
     if (width != null) result.width = width;
     if (style != null) result.style = style;
@@ -182,19 +180,19 @@ class ScreenCell extends $pb.GeneratedMessage {
 
   factory ScreenCell.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      ScreenCell()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory ScreenCell.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      ScreenCell()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'ScreenCell',
       package: const $pb.PackageName(_omitMessageNames ? '' : 'anytty.api.v1'),
-      createEmptyInstance: ScreenCell.$_createMessage)
+      createEmptyInstance: create)
     ..aOS(1, _omitFieldNames ? '' : 'content')
     ..aI(2, _omitFieldNames ? '' : 'width')
     ..aOM<CellStyle>(3, _omitFieldNames ? '' : 'style',
-        subBuilder: CellStyle.$_createMessage)
+        subBuilder: CellStyle.create)
     ..aOS(4, _omitFieldNames ? '' : 'linkUrl')
     ..aOS(5, _omitFieldNames ? '' : 'linkParams')
     ..hasRequiredFields = false;
@@ -209,14 +207,12 @@ class ScreenCell extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated('Use ScreenCell() / ScreenCell.new instead')
   static ScreenCell create() => ScreenCell._();
-  static $pb.GeneratedMessage $_createMessage() => ScreenCell._();
   @$core.override
-  ScreenCell createEmptyInstance() => ScreenCell._();
+  ScreenCell createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
   static ScreenCell getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<ScreenCell>(ScreenCell.$_createMessage);
+      $pb.GeneratedMessage.$_defaultFor<ScreenCell>(create);
   static ScreenCell? _defaultInstance;
 
   @$pb.TagNumber(1)
@@ -273,7 +269,7 @@ class ScreenRow extends $pb.GeneratedMessage {
     CellStyle? tailFill,
     $core.bool? wrapped,
   }) {
-    final result = ScreenRow._();
+    final result = create();
     if (cells != null) result.cells.addAll(cells);
     if (tailFill != null) result.tailFill = tailFill;
     if (wrapped != null) result.wrapped = wrapped;
@@ -284,19 +280,19 @@ class ScreenRow extends $pb.GeneratedMessage {
 
   factory ScreenRow.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      ScreenRow()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory ScreenRow.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      ScreenRow()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'ScreenRow',
       package: const $pb.PackageName(_omitMessageNames ? '' : 'anytty.api.v1'),
-      createEmptyInstance: ScreenRow.$_createMessage)
+      createEmptyInstance: create)
     ..pPM<ScreenCell>(1, _omitFieldNames ? '' : 'cells',
-        subBuilder: ScreenCell.$_createMessage)
+        subBuilder: ScreenCell.create)
     ..aOM<CellStyle>(2, _omitFieldNames ? '' : 'tailFill',
-        subBuilder: CellStyle.$_createMessage)
+        subBuilder: CellStyle.create)
     ..aOB(3, _omitFieldNames ? '' : 'wrapped')
     ..hasRequiredFields = false;
 
@@ -310,14 +306,12 @@ class ScreenRow extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated('Use ScreenRow() / ScreenRow.new instead')
   static ScreenRow create() => ScreenRow._();
-  static $pb.GeneratedMessage $_createMessage() => ScreenRow._();
   @$core.override
-  ScreenRow createEmptyInstance() => ScreenRow._();
+  ScreenRow createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
-  static ScreenRow getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<ScreenRow>(ScreenRow.$_createMessage);
+  static ScreenRow getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<ScreenRow>(create);
   static ScreenRow? _defaultInstance;
 
   @$pb.TagNumber(1)
@@ -353,7 +347,7 @@ class TerminalCursor extends $pb.GeneratedMessage {
     CursorShape? shape,
     $core.bool? blink,
   }) {
-    final result = TerminalCursor._();
+    final result = create();
     if (row != null) result.row = row;
     if (col != null) result.col = col;
     if (visible != null) result.visible = visible;
@@ -366,15 +360,15 @@ class TerminalCursor extends $pb.GeneratedMessage {
 
   factory TerminalCursor.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      TerminalCursor()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory TerminalCursor.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      TerminalCursor()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'TerminalCursor',
       package: const $pb.PackageName(_omitMessageNames ? '' : 'anytty.api.v1'),
-      createEmptyInstance: TerminalCursor.$_createMessage)
+      createEmptyInstance: create)
     ..aI(1, _omitFieldNames ? '' : 'row')
     ..aI(2, _omitFieldNames ? '' : 'col')
     ..aOB(3, _omitFieldNames ? '' : 'visible')
@@ -394,15 +388,12 @@ class TerminalCursor extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated('Use TerminalCursor() / TerminalCursor.new instead')
   static TerminalCursor create() => TerminalCursor._();
-  static $pb.GeneratedMessage $_createMessage() => TerminalCursor._();
   @$core.override
-  TerminalCursor createEmptyInstance() => TerminalCursor._();
+  TerminalCursor createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
-  static TerminalCursor getDefault() =>
-      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<TerminalCursor>(
-          TerminalCursor.$_createMessage);
+  static TerminalCursor getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<TerminalCursor>(create);
   static TerminalCursor? _defaultInstance;
 
   @$pb.TagNumber(1)
@@ -465,7 +456,7 @@ class TerminalModes extends $pb.GeneratedMessage {
     $core.bool? applicationCursor,
     $core.bool? autoWrap,
   }) {
-    final result = TerminalModes._();
+    final result = create();
     if (alternateScreen != null) result.alternateScreen = alternateScreen;
     if (alternateScroll != null) result.alternateScroll = alternateScroll;
     if (mouseTracking != null) result.mouseTracking = mouseTracking;
@@ -484,15 +475,15 @@ class TerminalModes extends $pb.GeneratedMessage {
 
   factory TerminalModes.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      TerminalModes()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory TerminalModes.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      TerminalModes()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'TerminalModes',
       package: const $pb.PackageName(_omitMessageNames ? '' : 'anytty.api.v1'),
-      createEmptyInstance: TerminalModes.$_createMessage)
+      createEmptyInstance: create)
     ..aOB(1, _omitFieldNames ? '' : 'alternateScreen')
     ..aOB(2, _omitFieldNames ? '' : 'alternateScroll')
     ..aOB(3, _omitFieldNames ? '' : 'mouseTracking')
@@ -517,15 +508,12 @@ class TerminalModes extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated('Use TerminalModes() / TerminalModes.new instead')
   static TerminalModes create() => TerminalModes._();
-  static $pb.GeneratedMessage $_createMessage() => TerminalModes._();
   @$core.override
-  TerminalModes createEmptyInstance() => TerminalModes._();
+  TerminalModes createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
-  static TerminalModes getDefault() =>
-      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<TerminalModes>(
-          TerminalModes.$_createMessage);
+  static TerminalModes getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<TerminalModes>(create);
   static TerminalModes? _defaultInstance;
 
   @$pb.TagNumber(1)
@@ -634,7 +622,7 @@ class HistoryCursor extends $pb.GeneratedMessage {
     $core.int? rowInLine,
     HistoryCursorSegment? segment,
   }) {
-    final result = HistoryCursor._();
+    final result = create();
     if (lineId != null) result.lineId = lineId;
     if (rowInLine != null) result.rowInLine = rowInLine;
     if (segment != null) result.segment = segment;
@@ -645,15 +633,15 @@ class HistoryCursor extends $pb.GeneratedMessage {
 
   factory HistoryCursor.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      HistoryCursor()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory HistoryCursor.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      HistoryCursor()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'HistoryCursor',
       package: const $pb.PackageName(_omitMessageNames ? '' : 'anytty.api.v1'),
-      createEmptyInstance: HistoryCursor.$_createMessage)
+      createEmptyInstance: create)
     ..a<$fixnum.Int64>(1, _omitFieldNames ? '' : 'lineId', $pb.PbFieldType.OU6,
         defaultOrMaker: $fixnum.Int64.ZERO)
     ..aI(2, _omitFieldNames ? '' : 'rowInLine')
@@ -672,15 +660,12 @@ class HistoryCursor extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated('Use HistoryCursor() / HistoryCursor.new instead')
   static HistoryCursor create() => HistoryCursor._();
-  static $pb.GeneratedMessage $_createMessage() => HistoryCursor._();
   @$core.override
-  HistoryCursor createEmptyInstance() => HistoryCursor._();
+  HistoryCursor createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
-  static HistoryCursor getDefault() =>
-      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<HistoryCursor>(
-          HistoryCursor.$_createMessage);
+  static HistoryCursor getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<HistoryCursor>(create);
   static HistoryCursor? _defaultInstance;
 
   @$pb.TagNumber(1)
@@ -718,7 +703,7 @@ class HistoryRange extends $pb.GeneratedMessage {
     $fixnum.Int64? endLineId,
     $core.int? endCol,
   }) {
-    final result = HistoryRange._();
+    final result = create();
     if (startLineId != null) result.startLineId = startLineId;
     if (startCol != null) result.startCol = startCol;
     if (endLineId != null) result.endLineId = endLineId;
@@ -730,15 +715,15 @@ class HistoryRange extends $pb.GeneratedMessage {
 
   factory HistoryRange.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      HistoryRange()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory HistoryRange.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      HistoryRange()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'HistoryRange',
       package: const $pb.PackageName(_omitMessageNames ? '' : 'anytty.api.v1'),
-      createEmptyInstance: HistoryRange.$_createMessage)
+      createEmptyInstance: create)
     ..a<$fixnum.Int64>(
         1, _omitFieldNames ? '' : 'startLineId', $pb.PbFieldType.OU6,
         defaultOrMaker: $fixnum.Int64.ZERO)
@@ -760,15 +745,12 @@ class HistoryRange extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated('Use HistoryRange() / HistoryRange.new instead')
   static HistoryRange create() => HistoryRange._();
-  static $pb.GeneratedMessage $_createMessage() => HistoryRange._();
   @$core.override
-  HistoryRange createEmptyInstance() => HistoryRange._();
+  HistoryRange createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
-  static HistoryRange getDefault() =>
-      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<HistoryRange>(
-          HistoryRange.$_createMessage);
+  static HistoryRange getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<HistoryRange>(create);
   static HistoryRange? _defaultInstance;
 
   @$pb.TagNumber(1)
@@ -822,7 +804,7 @@ class HistoryWindowCommand extends $pb.GeneratedMessage {
     $fixnum.Int64? boundaryLastLineId,
     HistoryRange? range,
   }) {
-    final result = HistoryWindowCommand._();
+    final result = create();
     if (terminal != null) result.terminal = terminal;
     if (mode != null) result.mode = mode;
     if (limit != null) result.limit = limit;
@@ -843,17 +825,17 @@ class HistoryWindowCommand extends $pb.GeneratedMessage {
 
   factory HistoryWindowCommand.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      HistoryWindowCommand()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory HistoryWindowCommand.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      HistoryWindowCommand()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'HistoryWindowCommand',
       package: const $pb.PackageName(_omitMessageNames ? '' : 'anytty.api.v1'),
-      createEmptyInstance: HistoryWindowCommand.$_createMessage)
+      createEmptyInstance: create)
     ..aOM<$0.TerminalRef>(2, _omitFieldNames ? '' : 'terminal',
-        subBuilder: $0.TerminalRef.$_createMessage)
+        subBuilder: $0.TerminalRef.create)
     ..aE<HistoryWindowMode>(3, _omitFieldNames ? '' : 'mode',
         enumValues: HistoryWindowMode.values)
     ..aI(5, _omitFieldNames ? '' : 'limit')
@@ -863,9 +845,9 @@ class HistoryWindowCommand extends $pb.GeneratedMessage {
         8, _omitFieldNames ? '' : 'historyGeneration', $pb.PbFieldType.OU6,
         defaultOrMaker: $fixnum.Int64.ZERO)
     ..aOM<HistoryCursor>(9, _omitFieldNames ? '' : 'beforeCursor',
-        subBuilder: HistoryCursor.$_createMessage)
+        subBuilder: HistoryCursor.create)
     ..aOM<HistoryCursor>(10, _omitFieldNames ? '' : 'afterCursor',
-        subBuilder: HistoryCursor.$_createMessage)
+        subBuilder: HistoryCursor.create)
     ..a<$fixnum.Int64>(
         11, _omitFieldNames ? '' : 'boundaryFirstLineId', $pb.PbFieldType.OU6,
         defaultOrMaker: $fixnum.Int64.ZERO)
@@ -873,7 +855,7 @@ class HistoryWindowCommand extends $pb.GeneratedMessage {
         12, _omitFieldNames ? '' : 'boundaryLastLineId', $pb.PbFieldType.OU6,
         defaultOrMaker: $fixnum.Int64.ZERO)
     ..aOM<HistoryRange>(13, _omitFieldNames ? '' : 'range',
-        subBuilder: HistoryRange.$_createMessage)
+        subBuilder: HistoryRange.create)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -887,16 +869,12 @@ class HistoryWindowCommand extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated(
-      'Use HistoryWindowCommand() / HistoryWindowCommand.new instead')
   static HistoryWindowCommand create() => HistoryWindowCommand._();
-  static $pb.GeneratedMessage $_createMessage() => HistoryWindowCommand._();
   @$core.override
-  HistoryWindowCommand createEmptyInstance() => HistoryWindowCommand._();
+  HistoryWindowCommand createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
   static HistoryWindowCommand getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<HistoryWindowCommand>(
-          HistoryWindowCommand.$_createMessage);
+      $pb.GeneratedMessage.$_defaultFor<HistoryWindowCommand>(create);
   static HistoryWindowCommand? _defaultInstance;
 
   @$pb.TagNumber(2)
@@ -1014,7 +992,7 @@ class HistoryCopyCommand extends $pb.GeneratedMessage {
     $core.int? maxLines,
     $core.int? maxBytes,
   }) {
-    final result = HistoryCopyCommand._();
+    final result = create();
     if (terminal != null) result.terminal = terminal;
     if (window != null) result.window = window;
     if (maxLines != null) result.maxLines = maxLines;
@@ -1026,19 +1004,19 @@ class HistoryCopyCommand extends $pb.GeneratedMessage {
 
   factory HistoryCopyCommand.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      HistoryCopyCommand()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory HistoryCopyCommand.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      HistoryCopyCommand()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'HistoryCopyCommand',
       package: const $pb.PackageName(_omitMessageNames ? '' : 'anytty.api.v1'),
-      createEmptyInstance: HistoryCopyCommand.$_createMessage)
+      createEmptyInstance: create)
     ..aOM<$0.TerminalRef>(2, _omitFieldNames ? '' : 'terminal',
-        subBuilder: $0.TerminalRef.$_createMessage)
+        subBuilder: $0.TerminalRef.create)
     ..aOM<HistoryWindowCommand>(3, _omitFieldNames ? '' : 'window',
-        subBuilder: HistoryWindowCommand.$_createMessage)
+        subBuilder: HistoryWindowCommand.create)
     ..aI(4, _omitFieldNames ? '' : 'maxLines')
     ..aI(5, _omitFieldNames ? '' : 'maxBytes')
     ..hasRequiredFields = false;
@@ -1054,15 +1032,12 @@ class HistoryCopyCommand extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated('Use HistoryCopyCommand() / HistoryCopyCommand.new instead')
   static HistoryCopyCommand create() => HistoryCopyCommand._();
-  static $pb.GeneratedMessage $_createMessage() => HistoryCopyCommand._();
   @$core.override
-  HistoryCopyCommand createEmptyInstance() => HistoryCopyCommand._();
+  HistoryCopyCommand createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
   static HistoryCopyCommand getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<HistoryCopyCommand>(
-          HistoryCopyCommand.$_createMessage);
+      $pb.GeneratedMessage.$_defaultFor<HistoryCopyCommand>(create);
   static HistoryCopyCommand? _defaultInstance;
 
   @$pb.TagNumber(2)
@@ -1111,7 +1086,7 @@ class HistoryTextPosition extends $pb.GeneratedMessage {
     $fixnum.Int64? lineId,
     $core.int? col,
   }) {
-    final result = HistoryTextPosition._();
+    final result = create();
     if (lineId != null) result.lineId = lineId;
     if (col != null) result.col = col;
     return result;
@@ -1121,15 +1096,15 @@ class HistoryTextPosition extends $pb.GeneratedMessage {
 
   factory HistoryTextPosition.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      HistoryTextPosition()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory HistoryTextPosition.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      HistoryTextPosition()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'HistoryTextPosition',
       package: const $pb.PackageName(_omitMessageNames ? '' : 'anytty.api.v1'),
-      createEmptyInstance: HistoryTextPosition.$_createMessage)
+      createEmptyInstance: create)
     ..a<$fixnum.Int64>(1, _omitFieldNames ? '' : 'lineId', $pb.PbFieldType.OU6,
         defaultOrMaker: $fixnum.Int64.ZERO)
     ..aI(2, _omitFieldNames ? '' : 'col')
@@ -1146,16 +1121,12 @@ class HistoryTextPosition extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core
-      .Deprecated('Use HistoryTextPosition() / HistoryTextPosition.new instead')
   static HistoryTextPosition create() => HistoryTextPosition._();
-  static $pb.GeneratedMessage $_createMessage() => HistoryTextPosition._();
   @$core.override
-  HistoryTextPosition createEmptyInstance() => HistoryTextPosition._();
+  HistoryTextPosition createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
   static HistoryTextPosition getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<HistoryTextPosition>(
-          HistoryTextPosition.$_createMessage);
+      $pb.GeneratedMessage.$_defaultFor<HistoryTextPosition>(create);
   static HistoryTextPosition? _defaultInstance;
 
   @$pb.TagNumber(1)
@@ -1192,7 +1163,7 @@ class HistorySearchCommand extends $pb.GeneratedMessage {
     $core.bool? scan,
     $core.int? maxMatches,
   }) {
-    final result = HistorySearchCommand._();
+    final result = create();
     if (terminal != null) result.terminal = terminal;
     if (token != null) result.token = token;
     if (historyGeneration != null) result.historyGeneration = historyGeneration;
@@ -1212,17 +1183,17 @@ class HistorySearchCommand extends $pb.GeneratedMessage {
 
   factory HistorySearchCommand.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      HistorySearchCommand()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory HistorySearchCommand.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      HistorySearchCommand()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'HistorySearchCommand',
       package: const $pb.PackageName(_omitMessageNames ? '' : 'anytty.api.v1'),
-      createEmptyInstance: HistorySearchCommand.$_createMessage)
+      createEmptyInstance: create)
     ..aOM<$0.TerminalRef>(2, _omitFieldNames ? '' : 'terminal',
-        subBuilder: $0.TerminalRef.$_createMessage)
+        subBuilder: $0.TerminalRef.create)
     ..aOS(3, _omitFieldNames ? '' : 'token')
     ..a<$fixnum.Int64>(
         4, _omitFieldNames ? '' : 'historyGeneration', $pb.PbFieldType.OU6,
@@ -1233,7 +1204,7 @@ class HistorySearchCommand extends $pb.GeneratedMessage {
     ..aI(7, _omitFieldNames ? '' : 'cols')
     ..aI(8, _omitFieldNames ? '' : 'limit')
     ..aOM<HistoryTextPosition>(9, _omitFieldNames ? '' : 'start',
-        subBuilder: HistoryTextPosition.$_createMessage)
+        subBuilder: HistoryTextPosition.create)
     ..aE<HistorySearchMode>(10, _omitFieldNames ? '' : 'mode',
         enumValues: HistorySearchMode.values)
     ..aI(11, _omitFieldNames ? '' : 'contextBefore')
@@ -1252,16 +1223,12 @@ class HistorySearchCommand extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated(
-      'Use HistorySearchCommand() / HistorySearchCommand.new instead')
   static HistorySearchCommand create() => HistorySearchCommand._();
-  static $pb.GeneratedMessage $_createMessage() => HistorySearchCommand._();
   @$core.override
-  HistorySearchCommand createEmptyInstance() => HistorySearchCommand._();
+  HistorySearchCommand createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
   static HistorySearchCommand getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<HistorySearchCommand>(
-          HistorySearchCommand.$_createMessage);
+      $pb.GeneratedMessage.$_defaultFor<HistorySearchCommand>(create);
   static HistorySearchCommand? _defaultInstance;
 
   @$pb.TagNumber(2)
@@ -1384,7 +1351,7 @@ class HistoryReleaseCommand extends $pb.GeneratedMessage {
     $core.String? token,
     $fixnum.Int64? historyGeneration,
   }) {
-    final result = HistoryReleaseCommand._();
+    final result = create();
     if (terminal != null) result.terminal = terminal;
     if (token != null) result.token = token;
     if (historyGeneration != null) result.historyGeneration = historyGeneration;
@@ -1395,17 +1362,17 @@ class HistoryReleaseCommand extends $pb.GeneratedMessage {
 
   factory HistoryReleaseCommand.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      HistoryReleaseCommand()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory HistoryReleaseCommand.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      HistoryReleaseCommand()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'HistoryReleaseCommand',
       package: const $pb.PackageName(_omitMessageNames ? '' : 'anytty.api.v1'),
-      createEmptyInstance: HistoryReleaseCommand.$_createMessage)
+      createEmptyInstance: create)
     ..aOM<$0.TerminalRef>(2, _omitFieldNames ? '' : 'terminal',
-        subBuilder: $0.TerminalRef.$_createMessage)
+        subBuilder: $0.TerminalRef.create)
     ..aOS(3, _omitFieldNames ? '' : 'token')
     ..a<$fixnum.Int64>(
         4, _omitFieldNames ? '' : 'historyGeneration', $pb.PbFieldType.OU6,
@@ -1424,16 +1391,12 @@ class HistoryReleaseCommand extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated(
-      'Use HistoryReleaseCommand() / HistoryReleaseCommand.new instead')
   static HistoryReleaseCommand create() => HistoryReleaseCommand._();
-  static $pb.GeneratedMessage $_createMessage() => HistoryReleaseCommand._();
   @$core.override
-  HistoryReleaseCommand createEmptyInstance() => HistoryReleaseCommand._();
+  HistoryReleaseCommand createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
   static HistoryReleaseCommand getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<HistoryReleaseCommand>(
-          HistoryReleaseCommand.$_createMessage);
+      $pb.GeneratedMessage.$_defaultFor<HistoryReleaseCommand>(create);
   static HistoryReleaseCommand? _defaultInstance;
 
   @$pb.TagNumber(2)
@@ -1470,7 +1433,7 @@ class HistoryBacklogStatusCommand extends $pb.GeneratedMessage {
   factory HistoryBacklogStatusCommand({
     $0.TerminalRef? terminal,
   }) {
-    final result = HistoryBacklogStatusCommand._();
+    final result = create();
     if (terminal != null) result.terminal = terminal;
     return result;
   }
@@ -1479,17 +1442,17 @@ class HistoryBacklogStatusCommand extends $pb.GeneratedMessage {
 
   factory HistoryBacklogStatusCommand.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      HistoryBacklogStatusCommand()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory HistoryBacklogStatusCommand.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      HistoryBacklogStatusCommand()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'HistoryBacklogStatusCommand',
       package: const $pb.PackageName(_omitMessageNames ? '' : 'anytty.api.v1'),
-      createEmptyInstance: HistoryBacklogStatusCommand.$_createMessage)
+      createEmptyInstance: create)
     ..aOM<$0.TerminalRef>(2, _omitFieldNames ? '' : 'terminal',
-        subBuilder: $0.TerminalRef.$_createMessage)
+        subBuilder: $0.TerminalRef.create)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -1505,19 +1468,13 @@ class HistoryBacklogStatusCommand extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated(
-      'Use HistoryBacklogStatusCommand() / HistoryBacklogStatusCommand.new instead')
   static HistoryBacklogStatusCommand create() =>
       HistoryBacklogStatusCommand._();
-  static $pb.GeneratedMessage $_createMessage() =>
-      HistoryBacklogStatusCommand._();
   @$core.override
-  HistoryBacklogStatusCommand createEmptyInstance() =>
-      HistoryBacklogStatusCommand._();
+  HistoryBacklogStatusCommand createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
   static HistoryBacklogStatusCommand getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<HistoryBacklogStatusCommand>(
-          HistoryBacklogStatusCommand.$_createMessage);
+      $pb.GeneratedMessage.$_defaultFor<HistoryBacklogStatusCommand>(create);
   static HistoryBacklogStatusCommand? _defaultInstance;
 
   @$pb.TagNumber(2)
@@ -1547,7 +1504,7 @@ class HistoryLineSpan extends $pb.GeneratedMessage {
     $core.bool? clippedBefore,
     $core.bool? clippedAfter,
   }) {
-    final result = HistoryLineSpan._();
+    final result = create();
     if (startRow != null) result.startRow = startRow;
     if (endRow != null) result.endRow = endRow;
     if (rowKind != null) result.rowKind = rowKind;
@@ -1569,15 +1526,15 @@ class HistoryLineSpan extends $pb.GeneratedMessage {
 
   factory HistoryLineSpan.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      HistoryLineSpan()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory HistoryLineSpan.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      HistoryLineSpan()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'HistoryLineSpan',
       package: const $pb.PackageName(_omitMessageNames ? '' : 'anytty.api.v1'),
-      createEmptyInstance: HistoryLineSpan.$_createMessage)
+      createEmptyInstance: create)
     ..aI(1, _omitFieldNames ? '' : 'startRow')
     ..aI(2, _omitFieldNames ? '' : 'endRow')
     ..aOS(3, _omitFieldNames ? '' : 'rowKind')
@@ -1608,15 +1565,12 @@ class HistoryLineSpan extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated('Use HistoryLineSpan() / HistoryLineSpan.new instead')
   static HistoryLineSpan create() => HistoryLineSpan._();
-  static $pb.GeneratedMessage $_createMessage() => HistoryLineSpan._();
   @$core.override
-  HistoryLineSpan createEmptyInstance() => HistoryLineSpan._();
+  HistoryLineSpan createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
-  static HistoryLineSpan getDefault() =>
-      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<HistoryLineSpan>(
-          HistoryLineSpan.$_createMessage);
+  static HistoryLineSpan getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<HistoryLineSpan>(create);
   static HistoryLineSpan? _defaultInstance;
 
   @$pb.TagNumber(1)
@@ -1745,7 +1699,7 @@ class HistoryRow extends $pb.GeneratedMessage {
     $fixnum.Int64? logicalLineId,
     $core.int? rowInLine,
   }) {
-    final result = HistoryRow._();
+    final result = create();
     if (row != null) result.row = row;
     if (timestampUnixNano != null) result.timestampUnixNano = timestampUnixNano;
     if (rowKind != null) result.rowKind = rowKind;
@@ -1767,17 +1721,17 @@ class HistoryRow extends $pb.GeneratedMessage {
 
   factory HistoryRow.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      HistoryRow()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory HistoryRow.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      HistoryRow()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'HistoryRow',
       package: const $pb.PackageName(_omitMessageNames ? '' : 'anytty.api.v1'),
-      createEmptyInstance: HistoryRow.$_createMessage)
+      createEmptyInstance: create)
     ..aOM<ScreenRow>(1, _omitFieldNames ? '' : 'row',
-        subBuilder: ScreenRow.$_createMessage)
+        subBuilder: ScreenRow.create)
     ..aInt64(2, _omitFieldNames ? '' : 'timestampUnixNano')
     ..aOS(3, _omitFieldNames ? '' : 'rowKind')
     ..aOB(4, _omitFieldNames ? '' : 'wrapped')
@@ -1810,14 +1764,12 @@ class HistoryRow extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated('Use HistoryRow() / HistoryRow.new instead')
   static HistoryRow create() => HistoryRow._();
-  static $pb.GeneratedMessage $_createMessage() => HistoryRow._();
   @$core.override
-  HistoryRow createEmptyInstance() => HistoryRow._();
+  HistoryRow createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
   static HistoryRow getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<HistoryRow>(HistoryRow.$_createMessage);
+      $pb.GeneratedMessage.$_defaultFor<HistoryRow>(create);
   static HistoryRow? _defaultInstance;
 
   @$pb.TagNumber(1)
@@ -1957,7 +1909,7 @@ class HistoryViewportAnchor extends $pb.GeneratedMessage {
     $core.int? screenCols,
     $core.int? screenRows,
   }) {
-    final result = HistoryViewportAnchor._();
+    final result = create();
     if (topLineId != null) result.topLineId = topLineId;
     if (topCellOffset != null) result.topCellOffset = topCellOffset;
     if (atEnd != null) result.atEnd = atEnd;
@@ -1970,15 +1922,15 @@ class HistoryViewportAnchor extends $pb.GeneratedMessage {
 
   factory HistoryViewportAnchor.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      HistoryViewportAnchor()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory HistoryViewportAnchor.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      HistoryViewportAnchor()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'HistoryViewportAnchor',
       package: const $pb.PackageName(_omitMessageNames ? '' : 'anytty.api.v1'),
-      createEmptyInstance: HistoryViewportAnchor.$_createMessage)
+      createEmptyInstance: create)
     ..a<$fixnum.Int64>(
         1, _omitFieldNames ? '' : 'topLineId', $pb.PbFieldType.OU6,
         defaultOrMaker: $fixnum.Int64.ZERO)
@@ -2000,16 +1952,12 @@ class HistoryViewportAnchor extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated(
-      'Use HistoryViewportAnchor() / HistoryViewportAnchor.new instead')
   static HistoryViewportAnchor create() => HistoryViewportAnchor._();
-  static $pb.GeneratedMessage $_createMessage() => HistoryViewportAnchor._();
   @$core.override
-  HistoryViewportAnchor createEmptyInstance() => HistoryViewportAnchor._();
+  HistoryViewportAnchor createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
   static HistoryViewportAnchor getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<HistoryViewportAnchor>(
-          HistoryViewportAnchor.$_createMessage);
+      $pb.GeneratedMessage.$_defaultFor<HistoryViewportAnchor>(create);
   static HistoryViewportAnchor? _defaultInstance;
 
   @$pb.TagNumber(1)
@@ -2080,7 +2028,7 @@ class HistoryWindowResult extends $pb.GeneratedMessage {
     $fixnum.Int64? timestampUnixNano,
     HistoryViewportAnchor? viewportAnchor,
   }) {
-    final result = HistoryWindowResult._();
+    final result = create();
     if (terminal != null) result.terminal = terminal;
     if (token != null) result.token = token;
     if (operation != null) result.operation = operation;
@@ -2107,26 +2055,26 @@ class HistoryWindowResult extends $pb.GeneratedMessage {
 
   factory HistoryWindowResult.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      HistoryWindowResult()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory HistoryWindowResult.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      HistoryWindowResult()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'HistoryWindowResult',
       package: const $pb.PackageName(_omitMessageNames ? '' : 'anytty.api.v1'),
-      createEmptyInstance: HistoryWindowResult.$_createMessage)
+      createEmptyInstance: create)
     ..aOM<$0.TerminalRef>(1, _omitFieldNames ? '' : 'terminal',
-        subBuilder: $0.TerminalRef.$_createMessage)
+        subBuilder: $0.TerminalRef.create)
     ..aOS(2, _omitFieldNames ? '' : 'token')
     ..aE<HistoryWindowOperation>(3, _omitFieldNames ? '' : 'operation',
         enumValues: HistoryWindowOperation.values)
     ..aOM<$0.TerminalSize>(4, _omitFieldNames ? '' : 'size',
-        subBuilder: $0.TerminalSize.$_createMessage)
+        subBuilder: $0.TerminalSize.create)
     ..pPM<HistoryRow>(5, _omitFieldNames ? '' : 'rows',
-        subBuilder: HistoryRow.$_createMessage)
+        subBuilder: HistoryRow.create)
     ..pPM<HistoryLineSpan>(6, _omitFieldNames ? '' : 'lines',
-        subBuilder: HistoryLineSpan.$_createMessage)
+        subBuilder: HistoryLineSpan.create)
     ..aI(8, _omitFieldNames ? '' : 'loadedRows')
     ..aI(9, _omitFieldNames ? '' : 'totalRows')
     ..aI(10, _omitFieldNames ? '' : 'loadedLines')
@@ -2148,10 +2096,10 @@ class HistoryWindowResult extends $pb.GeneratedMessage {
         17, _omitFieldNames ? '' : 'lastLineId', $pb.PbFieldType.OU6,
         defaultOrMaker: $fixnum.Int64.ZERO)
     ..aOM<HistoryCursor>(18, _omitFieldNames ? '' : 'cursor',
-        subBuilder: HistoryCursor.$_createMessage)
+        subBuilder: HistoryCursor.create)
     ..aInt64(19, _omitFieldNames ? '' : 'timestampUnixNano')
     ..aOM<HistoryViewportAnchor>(20, _omitFieldNames ? '' : 'viewportAnchor',
-        subBuilder: HistoryViewportAnchor.$_createMessage)
+        subBuilder: HistoryViewportAnchor.create)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -2165,16 +2113,12 @@ class HistoryWindowResult extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core
-      .Deprecated('Use HistoryWindowResult() / HistoryWindowResult.new instead')
   static HistoryWindowResult create() => HistoryWindowResult._();
-  static $pb.GeneratedMessage $_createMessage() => HistoryWindowResult._();
   @$core.override
-  HistoryWindowResult createEmptyInstance() => HistoryWindowResult._();
+  HistoryWindowResult createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
   static HistoryWindowResult getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<HistoryWindowResult>(
-          HistoryWindowResult.$_createMessage);
+      $pb.GeneratedMessage.$_defaultFor<HistoryWindowResult>(create);
   static HistoryWindowResult? _defaultInstance;
 
   @$pb.TagNumber(1)
@@ -2351,7 +2295,7 @@ class HistoryCopyResult extends $pb.GeneratedMessage {
     HistoryTextPosition? next,
     $core.bool? done,
   }) {
-    final result = HistoryCopyResult._();
+    final result = create();
     if (text != null) result.text = text;
     if (next != null) result.next = next;
     if (done != null) result.done = done;
@@ -2362,18 +2306,18 @@ class HistoryCopyResult extends $pb.GeneratedMessage {
 
   factory HistoryCopyResult.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      HistoryCopyResult()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory HistoryCopyResult.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      HistoryCopyResult()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'HistoryCopyResult',
       package: const $pb.PackageName(_omitMessageNames ? '' : 'anytty.api.v1'),
-      createEmptyInstance: HistoryCopyResult.$_createMessage)
+      createEmptyInstance: create)
     ..aOS(1, _omitFieldNames ? '' : 'text')
     ..aOM<HistoryTextPosition>(2, _omitFieldNames ? '' : 'next',
-        subBuilder: HistoryTextPosition.$_createMessage)
+        subBuilder: HistoryTextPosition.create)
     ..aOB(3, _omitFieldNames ? '' : 'done')
     ..hasRequiredFields = false;
 
@@ -2388,15 +2332,12 @@ class HistoryCopyResult extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated('Use HistoryCopyResult() / HistoryCopyResult.new instead')
   static HistoryCopyResult create() => HistoryCopyResult._();
-  static $pb.GeneratedMessage $_createMessage() => HistoryCopyResult._();
   @$core.override
-  HistoryCopyResult createEmptyInstance() => HistoryCopyResult._();
+  HistoryCopyResult createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
-  static HistoryCopyResult getDefault() =>
-      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<HistoryCopyResult>(
-          HistoryCopyResult.$_createMessage);
+  static HistoryCopyResult getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<HistoryCopyResult>(create);
   static HistoryCopyResult? _defaultInstance;
 
   @$pb.TagNumber(1)
@@ -2439,7 +2380,7 @@ class HistorySearchResult extends $pb.GeneratedMessage {
     HistoryTextPosition? scanNext,
     $core.bool? scanDone,
   }) {
-    final result = HistorySearchResult._();
+    final result = create();
     if (found != null) result.found = found;
     if (match != null) result.match = match;
     if (window != null) result.window = window;
@@ -2454,25 +2395,25 @@ class HistorySearchResult extends $pb.GeneratedMessage {
 
   factory HistorySearchResult.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      HistorySearchResult()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory HistorySearchResult.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      HistorySearchResult()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'HistorySearchResult',
       package: const $pb.PackageName(_omitMessageNames ? '' : 'anytty.api.v1'),
-      createEmptyInstance: HistorySearchResult.$_createMessage)
+      createEmptyInstance: create)
     ..aOB(1, _omitFieldNames ? '' : 'found')
     ..aOM<HistoryRange>(2, _omitFieldNames ? '' : 'match',
-        subBuilder: HistoryRange.$_createMessage)
+        subBuilder: HistoryRange.create)
     ..aOM<HistoryWindowResult>(3, _omitFieldNames ? '' : 'window',
-        subBuilder: HistoryWindowResult.$_createMessage)
+        subBuilder: HistoryWindowResult.create)
     ..aOB(4, _omitFieldNames ? '' : 'wrapped')
     ..pPM<HistoryRange>(5, _omitFieldNames ? '' : 'scanMatches',
-        subBuilder: HistoryRange.$_createMessage)
+        subBuilder: HistoryRange.create)
     ..aOM<HistoryTextPosition>(6, _omitFieldNames ? '' : 'scanNext',
-        subBuilder: HistoryTextPosition.$_createMessage)
+        subBuilder: HistoryTextPosition.create)
     ..aOB(7, _omitFieldNames ? '' : 'scanDone')
     ..hasRequiredFields = false;
 
@@ -2487,16 +2428,12 @@ class HistorySearchResult extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core
-      .Deprecated('Use HistorySearchResult() / HistorySearchResult.new instead')
   static HistorySearchResult create() => HistorySearchResult._();
-  static $pb.GeneratedMessage $_createMessage() => HistorySearchResult._();
   @$core.override
-  HistorySearchResult createEmptyInstance() => HistorySearchResult._();
+  HistorySearchResult createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
   static HistorySearchResult getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<HistorySearchResult>(
-          HistorySearchResult.$_createMessage);
+      $pb.GeneratedMessage.$_defaultFor<HistorySearchResult>(create);
   static HistorySearchResult? _defaultInstance;
 
   @$pb.TagNumber(1)
@@ -2579,7 +2516,7 @@ class HistoryBacklogStatusResult extends $pb.GeneratedMessage {
     $core.String? unavailableReason,
     $core.bool? closed,
   }) {
-    final result = HistoryBacklogStatusResult._();
+    final result = create();
     if (terminal != null) result.terminal = terminal;
     if (historyEnabled != null) result.historyEnabled = historyEnabled;
     if (outputBufferPolicy != null)
@@ -2605,17 +2542,17 @@ class HistoryBacklogStatusResult extends $pb.GeneratedMessage {
 
   factory HistoryBacklogStatusResult.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      HistoryBacklogStatusResult()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory HistoryBacklogStatusResult.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      HistoryBacklogStatusResult()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'HistoryBacklogStatusResult',
       package: const $pb.PackageName(_omitMessageNames ? '' : 'anytty.api.v1'),
-      createEmptyInstance: HistoryBacklogStatusResult.$_createMessage)
+      createEmptyInstance: create)
     ..aOM<$0.TerminalRef>(1, _omitFieldNames ? '' : 'terminal',
-        subBuilder: $0.TerminalRef.$_createMessage)
+        subBuilder: $0.TerminalRef.create)
     ..aOB(2, _omitFieldNames ? '' : 'historyEnabled')
     ..aOS(3, _omitFieldNames ? '' : 'outputBufferPolicy')
     ..aInt64(4, _omitFieldNames ? '' : 'bufferCapacityBytes')
@@ -2647,18 +2584,12 @@ class HistoryBacklogStatusResult extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated(
-      'Use HistoryBacklogStatusResult() / HistoryBacklogStatusResult.new instead')
   static HistoryBacklogStatusResult create() => HistoryBacklogStatusResult._();
-  static $pb.GeneratedMessage $_createMessage() =>
-      HistoryBacklogStatusResult._();
   @$core.override
-  HistoryBacklogStatusResult createEmptyInstance() =>
-      HistoryBacklogStatusResult._();
+  HistoryBacklogStatusResult createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
   static HistoryBacklogStatusResult getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<HistoryBacklogStatusResult>(
-          HistoryBacklogStatusResult.$_createMessage);
+      $pb.GeneratedMessage.$_defaultFor<HistoryBacklogStatusResult>(create);
   static HistoryBacklogStatusResult? _defaultInstance;
 
   @$pb.TagNumber(1)
@@ -2786,7 +2717,7 @@ class LiveScreenNextCommand extends $pb.GeneratedMessage {
     $0.TerminalRef? terminal,
     $fixnum.Int64? observedRevision,
   }) {
-    final result = LiveScreenNextCommand._();
+    final result = create();
     if (terminal != null) result.terminal = terminal;
     if (observedRevision != null) result.observedRevision = observedRevision;
     return result;
@@ -2796,17 +2727,17 @@ class LiveScreenNextCommand extends $pb.GeneratedMessage {
 
   factory LiveScreenNextCommand.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      LiveScreenNextCommand()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory LiveScreenNextCommand.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      LiveScreenNextCommand()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'LiveScreenNextCommand',
       package: const $pb.PackageName(_omitMessageNames ? '' : 'anytty.api.v1'),
-      createEmptyInstance: LiveScreenNextCommand.$_createMessage)
+      createEmptyInstance: create)
     ..aOM<$0.TerminalRef>(2, _omitFieldNames ? '' : 'terminal',
-        subBuilder: $0.TerminalRef.$_createMessage)
+        subBuilder: $0.TerminalRef.create)
     ..a<$fixnum.Int64>(
         3, _omitFieldNames ? '' : 'observedRevision', $pb.PbFieldType.OU6,
         defaultOrMaker: $fixnum.Int64.ZERO)
@@ -2824,16 +2755,12 @@ class LiveScreenNextCommand extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated(
-      'Use LiveScreenNextCommand() / LiveScreenNextCommand.new instead')
   static LiveScreenNextCommand create() => LiveScreenNextCommand._();
-  static $pb.GeneratedMessage $_createMessage() => LiveScreenNextCommand._();
   @$core.override
-  LiveScreenNextCommand createEmptyInstance() => LiveScreenNextCommand._();
+  LiveScreenNextCommand createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
   static LiveScreenNextCommand getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<LiveScreenNextCommand>(
-          LiveScreenNextCommand.$_createMessage);
+      $pb.GeneratedMessage.$_defaultFor<LiveScreenNextCommand>(create);
   static LiveScreenNextCommand? _defaultInstance;
 
   @$pb.TagNumber(2)
@@ -2863,7 +2790,7 @@ class ScreenRowCopy extends $pb.GeneratedMessage {
     $core.int? destinationRow,
     $core.int? count,
   }) {
-    final result = ScreenRowCopy._();
+    final result = create();
     if (sourceRow != null) result.sourceRow = sourceRow;
     if (destinationRow != null) result.destinationRow = destinationRow;
     if (count != null) result.count = count;
@@ -2874,15 +2801,15 @@ class ScreenRowCopy extends $pb.GeneratedMessage {
 
   factory ScreenRowCopy.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      ScreenRowCopy()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory ScreenRowCopy.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      ScreenRowCopy()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'ScreenRowCopy',
       package: const $pb.PackageName(_omitMessageNames ? '' : 'anytty.api.v1'),
-      createEmptyInstance: ScreenRowCopy.$_createMessage)
+      createEmptyInstance: create)
     ..aI(1, _omitFieldNames ? '' : 'sourceRow')
     ..aI(2, _omitFieldNames ? '' : 'destinationRow')
     ..aI(3, _omitFieldNames ? '' : 'count')
@@ -2899,15 +2826,12 @@ class ScreenRowCopy extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated('Use ScreenRowCopy() / ScreenRowCopy.new instead')
   static ScreenRowCopy create() => ScreenRowCopy._();
-  static $pb.GeneratedMessage $_createMessage() => ScreenRowCopy._();
   @$core.override
-  ScreenRowCopy createEmptyInstance() => ScreenRowCopy._();
+  ScreenRowCopy createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
-  static ScreenRowCopy getDefault() =>
-      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<ScreenRowCopy>(
-          ScreenRowCopy.$_createMessage);
+  static ScreenRowCopy getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<ScreenRowCopy>(create);
   static ScreenRowCopy? _defaultInstance;
 
   @$pb.TagNumber(1)
@@ -2943,7 +2867,7 @@ class ScreenRowReplace extends $pb.GeneratedMessage {
     $core.int? rowIndex,
     ScreenRow? row,
   }) {
-    final result = ScreenRowReplace._();
+    final result = create();
     if (rowIndex != null) result.rowIndex = rowIndex;
     if (row != null) result.row = row;
     return result;
@@ -2953,18 +2877,18 @@ class ScreenRowReplace extends $pb.GeneratedMessage {
 
   factory ScreenRowReplace.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      ScreenRowReplace()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory ScreenRowReplace.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      ScreenRowReplace()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'ScreenRowReplace',
       package: const $pb.PackageName(_omitMessageNames ? '' : 'anytty.api.v1'),
-      createEmptyInstance: ScreenRowReplace.$_createMessage)
+      createEmptyInstance: create)
     ..aI(1, _omitFieldNames ? '' : 'rowIndex')
     ..aOM<ScreenRow>(2, _omitFieldNames ? '' : 'row',
-        subBuilder: ScreenRow.$_createMessage)
+        subBuilder: ScreenRow.create)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -2978,15 +2902,12 @@ class ScreenRowReplace extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated('Use ScreenRowReplace() / ScreenRowReplace.new instead')
   static ScreenRowReplace create() => ScreenRowReplace._();
-  static $pb.GeneratedMessage $_createMessage() => ScreenRowReplace._();
   @$core.override
-  ScreenRowReplace createEmptyInstance() => ScreenRowReplace._();
+  ScreenRowReplace createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
-  static ScreenRowReplace getDefault() =>
-      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<ScreenRowReplace>(
-          ScreenRowReplace.$_createMessage);
+  static ScreenRowReplace getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<ScreenRowReplace>(create);
   static ScreenRowReplace? _defaultInstance;
 
   @$pb.TagNumber(1)
@@ -3024,7 +2945,7 @@ class NativeScreenResult extends $pb.GeneratedMessage {
     $core.Iterable<ScreenRowCopy>? rowCopies,
     $core.bool? fullReplace,
   }) {
-    final result = NativeScreenResult._();
+    final result = create();
     if (terminal != null) result.terminal = terminal;
     if (liveRevision != null) result.liveRevision = liveRevision;
     if (size != null) result.size = size;
@@ -3043,35 +2964,35 @@ class NativeScreenResult extends $pb.GeneratedMessage {
 
   factory NativeScreenResult.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      NativeScreenResult()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory NativeScreenResult.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      NativeScreenResult()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'NativeScreenResult',
       package: const $pb.PackageName(_omitMessageNames ? '' : 'anytty.api.v1'),
-      createEmptyInstance: NativeScreenResult.$_createMessage)
+      createEmptyInstance: create)
     ..aOM<$0.TerminalRef>(1, _omitFieldNames ? '' : 'terminal',
-        subBuilder: $0.TerminalRef.$_createMessage)
+        subBuilder: $0.TerminalRef.create)
     ..a<$fixnum.Int64>(
         2, _omitFieldNames ? '' : 'liveRevision', $pb.PbFieldType.OU6,
         defaultOrMaker: $fixnum.Int64.ZERO)
     ..aOM<$0.TerminalSize>(3, _omitFieldNames ? '' : 'size',
-        subBuilder: $0.TerminalSize.$_createMessage)
+        subBuilder: $0.TerminalSize.create)
     ..pPM<ScreenRowReplace>(4, _omitFieldNames ? '' : 'rowReplacements',
-        subBuilder: ScreenRowReplace.$_createMessage)
+        subBuilder: ScreenRowReplace.create)
     ..aOB(5, _omitFieldNames ? '' : 'alternateScreen')
     ..aOM<TerminalCursor>(6, _omitFieldNames ? '' : 'cursor',
-        subBuilder: TerminalCursor.$_createMessage)
+        subBuilder: TerminalCursor.create)
     ..aOM<TerminalModes>(7, _omitFieldNames ? '' : 'modes',
-        subBuilder: TerminalModes.$_createMessage)
+        subBuilder: TerminalModes.create)
     ..aInt64(8, _omitFieldNames ? '' : 'timestampUnixNano')
     ..a<$fixnum.Int64>(
         9, _omitFieldNames ? '' : 'baseRevision', $pb.PbFieldType.OU6,
         defaultOrMaker: $fixnum.Int64.ZERO)
     ..pPM<ScreenRowCopy>(10, _omitFieldNames ? '' : 'rowCopies',
-        subBuilder: ScreenRowCopy.$_createMessage)
+        subBuilder: ScreenRowCopy.create)
     ..aOB(11, _omitFieldNames ? '' : 'fullReplace')
     ..hasRequiredFields = false;
 
@@ -3086,15 +3007,12 @@ class NativeScreenResult extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated('Use NativeScreenResult() / NativeScreenResult.new instead')
   static NativeScreenResult create() => NativeScreenResult._();
-  static $pb.GeneratedMessage $_createMessage() => NativeScreenResult._();
   @$core.override
-  NativeScreenResult createEmptyInstance() => NativeScreenResult._();
+  NativeScreenResult createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
   static NativeScreenResult getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<NativeScreenResult>(
-          NativeScreenResult.$_createMessage);
+      $pb.GeneratedMessage.$_defaultFor<NativeScreenResult>(create);
   static NativeScreenResult? _defaultInstance;
 
   @$pb.TagNumber(1)

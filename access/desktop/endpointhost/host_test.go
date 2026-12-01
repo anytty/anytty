@@ -24,7 +24,7 @@ func newInputTestHost(t *testing.T, viewOnly bool, inject func([]byte)) *Host {
 			inject(message)
 			return nil
 		},
-		CaptureCommand: func(int, int, int) *exec.Cmd {
+		CaptureCommand: func(int, int, int, int) *exec.Cmd {
 			return exec.Command("true")
 		},
 	})

@@ -28,6 +28,7 @@ func accessRunCommand(socket, logFile *string) *cobra.Command {
 	var desktopWidth int
 	var desktopHeight int
 	var desktopFPS int
+	var desktopBitrateKbps int
 	var desktopScreenHelper string
 	var desktopInject bool
 	var desktopViewOnly bool
@@ -87,6 +88,7 @@ func accessRunCommand(socket, logFile *string) *cobra.Command {
 					Width:        desktopWidth,
 					Height:       desktopHeight,
 					FPS:          desktopFPS,
+					BitrateKbps:  desktopBitrateKbps,
 					ScreenHelper: desktopScreenHelper,
 					Inject:       desktopInject,
 					ViewOnly:     desktopViewOnly,
@@ -111,6 +113,7 @@ func accessRunCommand(socket, logFile *string) *cobra.Command {
 	command.Flags().IntVar(&desktopWidth, "desktop-width", 1280, "desktop capture width")
 	command.Flags().IntVar(&desktopHeight, "desktop-height", 720, "desktop capture height (screen sources preserve display aspect)")
 	command.Flags().IntVar(&desktopFPS, "desktop-fps", 30, "desktop capture frame rate")
+	command.Flags().IntVar(&desktopBitrateKbps, "desktop-bitrate", 8000, "desktop capture bitrate (kbps)")
 	command.Flags().StringVar(&desktopScreenHelper, "desktop-screen-helper", "", "ScreenCaptureKit helper path (default .artifacts/anytty-screen-capture)")
 	command.Flags().BoolVar(&desktopInject, "desktop-inject", true, "inject endpoint desktop pointer/keyboard input")
 	command.Flags().BoolVar(&desktopViewOnly, "desktop-view-only", false, "force every endpoint desktop session view-only")

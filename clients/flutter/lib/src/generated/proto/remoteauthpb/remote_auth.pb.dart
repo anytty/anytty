@@ -28,7 +28,7 @@ class ChannelBinding extends $pb.GeneratedMessage {
     ChannelBindingKind? kind,
     $core.List<$core.int>? bindingHash,
   }) {
-    final result = ChannelBinding._();
+    final result = create();
     if (kind != null) result.kind = kind;
     if (bindingHash != null) result.bindingHash = bindingHash;
     return result;
@@ -38,16 +38,16 @@ class ChannelBinding extends $pb.GeneratedMessage {
 
   factory ChannelBinding.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      ChannelBinding()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory ChannelBinding.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      ChannelBinding()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'ChannelBinding',
       package: const $pb.PackageName(
           _omitMessageNames ? '' : 'anytty.remote.auth.v1'),
-      createEmptyInstance: ChannelBinding.$_createMessage)
+      createEmptyInstance: create)
     ..aE<ChannelBindingKind>(1, _omitFieldNames ? '' : 'kind',
         enumValues: ChannelBindingKind.values)
     ..a<$core.List<$core.int>>(
@@ -65,15 +65,12 @@ class ChannelBinding extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated('Use ChannelBinding() / ChannelBinding.new instead')
   static ChannelBinding create() => ChannelBinding._();
-  static $pb.GeneratedMessage $_createMessage() => ChannelBinding._();
   @$core.override
-  ChannelBinding createEmptyInstance() => ChannelBinding._();
+  ChannelBinding createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
-  static ChannelBinding getDefault() =>
-      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<ChannelBinding>(
-          ChannelBinding.$_createMessage);
+  static ChannelBinding getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<ChannelBinding>(create);
   static ChannelBinding? _defaultInstance;
 
   @$pb.TagNumber(1)
@@ -119,7 +116,7 @@ class AuthEnvelope extends $pb.GeneratedMessage {
     PairingOpen? pairingOpen,
     PairingAccepted? pairingAccepted,
   }) {
-    final result = AuthEnvelope._();
+    final result = create();
     if (protocol != null) result.protocol = protocol;
     if (version != null) result.version = version;
     if (authSessionId != null) result.authSessionId = authSessionId;
@@ -138,10 +135,10 @@ class AuthEnvelope extends $pb.GeneratedMessage {
 
   factory AuthEnvelope.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      AuthEnvelope()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory AuthEnvelope.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      AuthEnvelope()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static const $core.Map<$core.int, AuthEnvelope_Payload>
       _AuthEnvelope_PayloadByTag = {
@@ -157,23 +154,23 @@ class AuthEnvelope extends $pb.GeneratedMessage {
       _omitMessageNames ? '' : 'AuthEnvelope',
       package: const $pb.PackageName(
           _omitMessageNames ? '' : 'anytty.remote.auth.v1'),
-      createEmptyInstance: AuthEnvelope.$_createMessage)
+      createEmptyInstance: create)
     ..oo(0, [4, 5, 6, 7, 8, 9])
     ..aOS(1, _omitFieldNames ? '' : 'protocol')
     ..aI(2, _omitFieldNames ? '' : 'version', fieldType: $pb.PbFieldType.OU3)
     ..aOS(3, _omitFieldNames ? '' : 'authSessionId')
     ..aOM<DeviceHello>(4, _omitFieldNames ? '' : 'deviceHello',
-        subBuilder: DeviceHello.$_createMessage)
+        subBuilder: DeviceHello.create)
     ..aOM<CapabilityOpen>(5, _omitFieldNames ? '' : 'capabilityOpen',
-        subBuilder: CapabilityOpen.$_createMessage)
+        subBuilder: CapabilityOpen.create)
     ..aOM<CapabilityAccepted>(6, _omitFieldNames ? '' : 'capabilityAccepted',
-        subBuilder: CapabilityAccepted.$_createMessage)
+        subBuilder: CapabilityAccepted.create)
     ..aOM<CapabilityRejected>(7, _omitFieldNames ? '' : 'capabilityRejected',
-        subBuilder: CapabilityRejected.$_createMessage)
+        subBuilder: CapabilityRejected.create)
     ..aOM<PairingOpen>(8, _omitFieldNames ? '' : 'pairingOpen',
-        subBuilder: PairingOpen.$_createMessage)
+        subBuilder: PairingOpen.create)
     ..aOM<PairingAccepted>(9, _omitFieldNames ? '' : 'pairingAccepted',
-        subBuilder: PairingAccepted.$_createMessage)
+        subBuilder: PairingAccepted.create)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -187,15 +184,12 @@ class AuthEnvelope extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated('Use AuthEnvelope() / AuthEnvelope.new instead')
   static AuthEnvelope create() => AuthEnvelope._();
-  static $pb.GeneratedMessage $_createMessage() => AuthEnvelope._();
   @$core.override
-  AuthEnvelope createEmptyInstance() => AuthEnvelope._();
+  AuthEnvelope createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
-  static AuthEnvelope getDefault() =>
-      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<AuthEnvelope>(
-          AuthEnvelope.$_createMessage);
+  static AuthEnvelope getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<AuthEnvelope>(create);
   static AuthEnvelope? _defaultInstance;
 
   @$pb.TagNumber(4)
@@ -319,7 +313,7 @@ class DeviceHello extends $pb.GeneratedMessage {
     $fixnum.Int64? issuedAtUnixNano,
     $core.List<$core.int>? signature,
   }) {
-    final result = DeviceHello._();
+    final result = create();
     if (deviceId != null) result.deviceId = deviceId;
     if (devicePublicKey != null) result.devicePublicKey = devicePublicKey;
     if (deviceFingerprint != null) result.deviceFingerprint = deviceFingerprint;
@@ -334,16 +328,16 @@ class DeviceHello extends $pb.GeneratedMessage {
 
   factory DeviceHello.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      DeviceHello()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory DeviceHello.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      DeviceHello()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'DeviceHello',
       package: const $pb.PackageName(
           _omitMessageNames ? '' : 'anytty.remote.auth.v1'),
-      createEmptyInstance: DeviceHello.$_createMessage)
+      createEmptyInstance: create)
     ..aOS(1, _omitFieldNames ? '' : 'deviceId')
     ..a<$core.List<$core.int>>(
         2, _omitFieldNames ? '' : 'devicePublicKey', $pb.PbFieldType.OY)
@@ -351,7 +345,7 @@ class DeviceHello extends $pb.GeneratedMessage {
     ..a<$core.List<$core.int>>(
         4, _omitFieldNames ? '' : 'serverNonce', $pb.PbFieldType.OY)
     ..aOM<ChannelBinding>(5, _omitFieldNames ? '' : 'channelBinding',
-        subBuilder: ChannelBinding.$_createMessage)
+        subBuilder: ChannelBinding.create)
     ..aInt64(6, _omitFieldNames ? '' : 'issuedAtUnixNano')
     ..a<$core.List<$core.int>>(
         7, _omitFieldNames ? '' : 'signature', $pb.PbFieldType.OY)
@@ -368,15 +362,12 @@ class DeviceHello extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated('Use DeviceHello() / DeviceHello.new instead')
   static DeviceHello create() => DeviceHello._();
-  static $pb.GeneratedMessage $_createMessage() => DeviceHello._();
   @$core.override
-  DeviceHello createEmptyInstance() => DeviceHello._();
+  DeviceHello createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
-  static DeviceHello getDefault() =>
-      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<DeviceHello>(
-          DeviceHello.$_createMessage);
+  static DeviceHello getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<DeviceHello>(create);
   static DeviceHello? _defaultInstance;
 
   @$pb.TagNumber(1)
@@ -454,7 +445,7 @@ class CapabilityOpen extends $pb.GeneratedMessage {
     $core.List<$core.int>? clientNonce,
     $core.List<$core.int>? proof,
   }) {
-    final result = CapabilityOpen._();
+    final result = create();
     if (grant != null) result.grant = grant;
     if (clientPublicKey != null) result.clientPublicKey = clientPublicKey;
     if (clientNonce != null) result.clientNonce = clientNonce;
@@ -466,16 +457,16 @@ class CapabilityOpen extends $pb.GeneratedMessage {
 
   factory CapabilityOpen.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      CapabilityOpen()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory CapabilityOpen.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      CapabilityOpen()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'CapabilityOpen',
       package: const $pb.PackageName(
           _omitMessageNames ? '' : 'anytty.remote.auth.v1'),
-      createEmptyInstance: CapabilityOpen.$_createMessage)
+      createEmptyInstance: create)
     ..aOS(1, _omitFieldNames ? '' : 'grant')
     ..a<$core.List<$core.int>>(
         2, _omitFieldNames ? '' : 'clientPublicKey', $pb.PbFieldType.OY)
@@ -496,15 +487,12 @@ class CapabilityOpen extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated('Use CapabilityOpen() / CapabilityOpen.new instead')
   static CapabilityOpen create() => CapabilityOpen._();
-  static $pb.GeneratedMessage $_createMessage() => CapabilityOpen._();
   @$core.override
-  CapabilityOpen createEmptyInstance() => CapabilityOpen._();
+  CapabilityOpen createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
-  static CapabilityOpen getDefault() =>
-      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<CapabilityOpen>(
-          CapabilityOpen.$_createMessage);
+  static CapabilityOpen getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<CapabilityOpen>(create);
   static CapabilityOpen? _defaultInstance;
 
   @$pb.TagNumber(1)
@@ -555,7 +543,7 @@ class PairingOpen extends $pb.GeneratedMessage {
     $core.List<$core.int>? proof,
     $core.int? clientProduct,
   }) {
-    final result = PairingOpen._();
+    final result = create();
     if (pairingClaimOffer != null) result.pairingClaimOffer = pairingClaimOffer;
     if (clientPublicKey != null) result.clientPublicKey = clientPublicKey;
     if (clientLabel != null) result.clientLabel = clientLabel;
@@ -569,16 +557,16 @@ class PairingOpen extends $pb.GeneratedMessage {
 
   factory PairingOpen.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      PairingOpen()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory PairingOpen.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      PairingOpen()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'PairingOpen',
       package: const $pb.PackageName(
           _omitMessageNames ? '' : 'anytty.remote.auth.v1'),
-      createEmptyInstance: PairingOpen.$_createMessage)
+      createEmptyInstance: create)
     ..a<$core.List<$core.int>>(
         1, _omitFieldNames ? '' : 'pairingClaimOffer', $pb.PbFieldType.OY)
     ..a<$core.List<$core.int>>(
@@ -603,15 +591,12 @@ class PairingOpen extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated('Use PairingOpen() / PairingOpen.new instead')
   static PairingOpen create() => PairingOpen._();
-  static $pb.GeneratedMessage $_createMessage() => PairingOpen._();
   @$core.override
-  PairingOpen createEmptyInstance() => PairingOpen._();
+  PairingOpen createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
-  static PairingOpen getDefault() =>
-      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<PairingOpen>(
-          PairingOpen.$_createMessage);
+  static PairingOpen getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<PairingOpen>(create);
   static PairingOpen? _defaultInstance;
 
   @$pb.TagNumber(1)
@@ -676,7 +661,7 @@ class ScopeSummary extends $pb.GeneratedMessage {
     $core.String? terminalId,
     $core.bool? manageClientAccess,
   }) {
-    final result = ScopeSummary._();
+    final result = create();
     if (kind != null) result.kind = kind;
     if (terminalId != null) result.terminalId = terminalId;
     if (manageClientAccess != null)
@@ -688,16 +673,16 @@ class ScopeSummary extends $pb.GeneratedMessage {
 
   factory ScopeSummary.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      ScopeSummary()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory ScopeSummary.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      ScopeSummary()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'ScopeSummary',
       package: const $pb.PackageName(
           _omitMessageNames ? '' : 'anytty.remote.auth.v1'),
-      createEmptyInstance: ScopeSummary.$_createMessage)
+      createEmptyInstance: create)
     ..aE<ScopeKind>(1, _omitFieldNames ? '' : 'kind',
         enumValues: ScopeKind.values)
     ..aOS(2, _omitFieldNames ? '' : 'terminalId')
@@ -715,15 +700,12 @@ class ScopeSummary extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated('Use ScopeSummary() / ScopeSummary.new instead')
   static ScopeSummary create() => ScopeSummary._();
-  static $pb.GeneratedMessage $_createMessage() => ScopeSummary._();
   @$core.override
-  ScopeSummary createEmptyInstance() => ScopeSummary._();
+  ScopeSummary createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
-  static ScopeSummary getDefault() =>
-      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<ScopeSummary>(
-          ScopeSummary.$_createMessage);
+  static ScopeSummary getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<ScopeSummary>(create);
   static ScopeSummary? _defaultInstance;
 
   @$pb.TagNumber(1)
@@ -767,7 +749,7 @@ class ClientAccessScope extends $pb.GeneratedMessage {
     $core.bool? fileMutate,
     $core.bool? manageClientAccess,
   }) {
-    final result = ClientAccessScope._();
+    final result = create();
     if (allowDaemon != null) result.allowDaemon = allowDaemon;
     if (terminalId != null) result.terminalId = terminalId;
     if (machineEventsOnly != null) result.machineEventsOnly = machineEventsOnly;
@@ -784,16 +766,16 @@ class ClientAccessScope extends $pb.GeneratedMessage {
 
   factory ClientAccessScope.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      ClientAccessScope()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory ClientAccessScope.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      ClientAccessScope()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'ClientAccessScope',
       package: const $pb.PackageName(
           _omitMessageNames ? '' : 'anytty.remote.auth.v1'),
-      createEmptyInstance: ClientAccessScope.$_createMessage)
+      createEmptyInstance: create)
     ..aOB(1, _omitFieldNames ? '' : 'allowDaemon')
     ..aOS(2, _omitFieldNames ? '' : 'terminalId')
     ..aOB(3, _omitFieldNames ? '' : 'machineEventsOnly')
@@ -815,15 +797,12 @@ class ClientAccessScope extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated('Use ClientAccessScope() / ClientAccessScope.new instead')
   static ClientAccessScope create() => ClientAccessScope._();
-  static $pb.GeneratedMessage $_createMessage() => ClientAccessScope._();
   @$core.override
-  ClientAccessScope createEmptyInstance() => ClientAccessScope._();
+  ClientAccessScope createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
-  static ClientAccessScope getDefault() =>
-      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<ClientAccessScope>(
-          ClientAccessScope.$_createMessage);
+  static ClientAccessScope getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<ClientAccessScope>(create);
   static ClientAccessScope? _defaultInstance;
 
   @$pb.TagNumber(1)
@@ -905,7 +884,7 @@ class ClientAccessIdentityResult extends $pb.GeneratedMessage {
     $core.String? deviceFingerprint,
     $core.List<$core.int>? devicePublicKey,
   }) {
-    final result = ClientAccessIdentityResult._();
+    final result = create();
     if (deviceId != null) result.deviceId = deviceId;
     if (deviceFingerprint != null) result.deviceFingerprint = deviceFingerprint;
     if (devicePublicKey != null) result.devicePublicKey = devicePublicKey;
@@ -916,16 +895,16 @@ class ClientAccessIdentityResult extends $pb.GeneratedMessage {
 
   factory ClientAccessIdentityResult.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      ClientAccessIdentityResult()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory ClientAccessIdentityResult.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      ClientAccessIdentityResult()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'ClientAccessIdentityResult',
       package: const $pb.PackageName(
           _omitMessageNames ? '' : 'anytty.remote.auth.v1'),
-      createEmptyInstance: ClientAccessIdentityResult.$_createMessage)
+      createEmptyInstance: create)
     ..aOS(1, _omitFieldNames ? '' : 'deviceId')
     ..aOS(2, _omitFieldNames ? '' : 'deviceFingerprint')
     ..a<$core.List<$core.int>>(
@@ -945,18 +924,12 @@ class ClientAccessIdentityResult extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated(
-      'Use ClientAccessIdentityResult() / ClientAccessIdentityResult.new instead')
   static ClientAccessIdentityResult create() => ClientAccessIdentityResult._();
-  static $pb.GeneratedMessage $_createMessage() =>
-      ClientAccessIdentityResult._();
   @$core.override
-  ClientAccessIdentityResult createEmptyInstance() =>
-      ClientAccessIdentityResult._();
+  ClientAccessIdentityResult createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
   static ClientAccessIdentityResult getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<ClientAccessIdentityResult>(
-          ClientAccessIdentityResult.$_createMessage);
+      $pb.GeneratedMessage.$_defaultFor<ClientAccessIdentityResult>(create);
   static ClientAccessIdentityResult? _defaultInstance;
 
   @$pb.TagNumber(1)
@@ -997,7 +970,7 @@ class DeviceIdentityProofInput extends $pb.GeneratedMessage {
     $core.String? deviceFingerprint,
     $core.List<$core.int>? devicePublicKey,
   }) {
-    final result = DeviceIdentityProofInput._();
+    final result = create();
     if (domain != null) result.domain = domain;
     if (challenge != null) result.challenge = challenge;
     if (deviceId != null) result.deviceId = deviceId;
@@ -1010,16 +983,16 @@ class DeviceIdentityProofInput extends $pb.GeneratedMessage {
 
   factory DeviceIdentityProofInput.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      DeviceIdentityProofInput()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory DeviceIdentityProofInput.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      DeviceIdentityProofInput()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'DeviceIdentityProofInput',
       package: const $pb.PackageName(
           _omitMessageNames ? '' : 'anytty.remote.auth.v1'),
-      createEmptyInstance: DeviceIdentityProofInput.$_createMessage)
+      createEmptyInstance: create)
     ..aOS(1, _omitFieldNames ? '' : 'domain')
     ..a<$core.List<$core.int>>(
         2, _omitFieldNames ? '' : 'challenge', $pb.PbFieldType.OY)
@@ -1041,17 +1014,12 @@ class DeviceIdentityProofInput extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated(
-      'Use DeviceIdentityProofInput() / DeviceIdentityProofInput.new instead')
   static DeviceIdentityProofInput create() => DeviceIdentityProofInput._();
-  static $pb.GeneratedMessage $_createMessage() => DeviceIdentityProofInput._();
   @$core.override
-  DeviceIdentityProofInput createEmptyInstance() =>
-      DeviceIdentityProofInput._();
+  DeviceIdentityProofInput createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
   static DeviceIdentityProofInput getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<DeviceIdentityProofInput>(
-          DeviceIdentityProofInput.$_createMessage);
+      $pb.GeneratedMessage.$_defaultFor<DeviceIdentityProofInput>(create);
   static DeviceIdentityProofInput? _defaultInstance;
 
   @$pb.TagNumber(1)
@@ -1109,7 +1077,7 @@ class ClientAccessTicketCreateRequest extends $pb.GeneratedMessage {
     $core.Iterable<EndpointRouteConfigV1>? routes,
     $core.String? accessLabel,
   }) {
-    final result = ClientAccessTicketCreateRequest._();
+    final result = create();
     if (label != null) result.label = label;
     if (scope != null) result.scope = scope;
     if (ticketTtlSeconds != null) result.ticketTtlSeconds = ticketTtlSeconds;
@@ -1124,23 +1092,23 @@ class ClientAccessTicketCreateRequest extends $pb.GeneratedMessage {
 
   factory ClientAccessTicketCreateRequest.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      ClientAccessTicketCreateRequest()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory ClientAccessTicketCreateRequest.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      ClientAccessTicketCreateRequest()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'ClientAccessTicketCreateRequest',
       package: const $pb.PackageName(
           _omitMessageNames ? '' : 'anytty.remote.auth.v1'),
-      createEmptyInstance: ClientAccessTicketCreateRequest.$_createMessage)
+      createEmptyInstance: create)
     ..aOS(1, _omitFieldNames ? '' : 'label')
     ..aOM<ClientAccessScope>(2, _omitFieldNames ? '' : 'scope',
-        subBuilder: ClientAccessScope.$_createMessage)
+        subBuilder: ClientAccessScope.create)
     ..aInt64(3, _omitFieldNames ? '' : 'ticketTtlSeconds')
     ..aInt64(4, _omitFieldNames ? '' : 'grantLifetimeSeconds')
     ..pPM<EndpointRouteConfigV1>(5, _omitFieldNames ? '' : 'routes',
-        subBuilder: EndpointRouteConfigV1.$_createMessage)
+        subBuilder: EndpointRouteConfigV1.create)
     ..aOS(6, _omitFieldNames ? '' : 'accessLabel')
     ..hasRequiredFields = false;
 
@@ -1157,19 +1125,14 @@ class ClientAccessTicketCreateRequest extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated(
-      'Use ClientAccessTicketCreateRequest() / ClientAccessTicketCreateRequest.new instead')
   static ClientAccessTicketCreateRequest create() =>
       ClientAccessTicketCreateRequest._();
-  static $pb.GeneratedMessage $_createMessage() =>
-      ClientAccessTicketCreateRequest._();
   @$core.override
-  ClientAccessTicketCreateRequest createEmptyInstance() =>
-      ClientAccessTicketCreateRequest._();
+  ClientAccessTicketCreateRequest createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
   static ClientAccessTicketCreateRequest getDefault() => _defaultInstance ??=
       $pb.GeneratedMessage.$_defaultFor<ClientAccessTicketCreateRequest>(
-          ClientAccessTicketCreateRequest.$_createMessage);
+          create);
   static ClientAccessTicketCreateRequest? _defaultInstance;
 
   @$pb.TagNumber(1)
@@ -1231,7 +1194,7 @@ class ClientAccessTicketCreateResult extends $pb.GeneratedMessage {
     $core.List<$core.int>? claimOffer,
     $core.String? claimCode,
   }) {
-    final result = ClientAccessTicketCreateResult._();
+    final result = create();
     if (ticketId != null) result.ticketId = ticketId;
     if (expiresAtUnixNano != null) result.expiresAtUnixNano = expiresAtUnixNano;
     if (claimOffer != null) result.claimOffer = claimOffer;
@@ -1243,16 +1206,16 @@ class ClientAccessTicketCreateResult extends $pb.GeneratedMessage {
 
   factory ClientAccessTicketCreateResult.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      ClientAccessTicketCreateResult()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory ClientAccessTicketCreateResult.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      ClientAccessTicketCreateResult()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'ClientAccessTicketCreateResult',
       package: const $pb.PackageName(
           _omitMessageNames ? '' : 'anytty.remote.auth.v1'),
-      createEmptyInstance: ClientAccessTicketCreateResult.$_createMessage)
+      createEmptyInstance: create)
     ..aOS(1, _omitFieldNames ? '' : 'ticketId')
     ..aInt64(2, _omitFieldNames ? '' : 'expiresAtUnixNano')
     ..a<$core.List<$core.int>>(
@@ -1273,19 +1236,13 @@ class ClientAccessTicketCreateResult extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated(
-      'Use ClientAccessTicketCreateResult() / ClientAccessTicketCreateResult.new instead')
   static ClientAccessTicketCreateResult create() =>
       ClientAccessTicketCreateResult._();
-  static $pb.GeneratedMessage $_createMessage() =>
-      ClientAccessTicketCreateResult._();
   @$core.override
-  ClientAccessTicketCreateResult createEmptyInstance() =>
-      ClientAccessTicketCreateResult._();
+  ClientAccessTicketCreateResult createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
   static ClientAccessTicketCreateResult getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<ClientAccessTicketCreateResult>(
-          ClientAccessTicketCreateResult.$_createMessage);
+      $pb.GeneratedMessage.$_defaultFor<ClientAccessTicketCreateResult>(create);
   static ClientAccessTicketCreateResult? _defaultInstance;
 
   @$pb.TagNumber(1)
@@ -1329,7 +1286,7 @@ class ClientAccessRevokeRequest extends $pb.GeneratedMessage {
   factory ClientAccessRevokeRequest({
     $core.String? grantId,
   }) {
-    final result = ClientAccessRevokeRequest._();
+    final result = create();
     if (grantId != null) result.grantId = grantId;
     return result;
   }
@@ -1338,16 +1295,16 @@ class ClientAccessRevokeRequest extends $pb.GeneratedMessage {
 
   factory ClientAccessRevokeRequest.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      ClientAccessRevokeRequest()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory ClientAccessRevokeRequest.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      ClientAccessRevokeRequest()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'ClientAccessRevokeRequest',
       package: const $pb.PackageName(
           _omitMessageNames ? '' : 'anytty.remote.auth.v1'),
-      createEmptyInstance: ClientAccessRevokeRequest.$_createMessage)
+      createEmptyInstance: create)
     ..aOS(1, _omitFieldNames ? '' : 'grantId')
     ..hasRequiredFields = false;
 
@@ -1363,18 +1320,12 @@ class ClientAccessRevokeRequest extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated(
-      'Use ClientAccessRevokeRequest() / ClientAccessRevokeRequest.new instead')
   static ClientAccessRevokeRequest create() => ClientAccessRevokeRequest._();
-  static $pb.GeneratedMessage $_createMessage() =>
-      ClientAccessRevokeRequest._();
   @$core.override
-  ClientAccessRevokeRequest createEmptyInstance() =>
-      ClientAccessRevokeRequest._();
+  ClientAccessRevokeRequest createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
   static ClientAccessRevokeRequest getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<ClientAccessRevokeRequest>(
-          ClientAccessRevokeRequest.$_createMessage);
+      $pb.GeneratedMessage.$_defaultFor<ClientAccessRevokeRequest>(create);
   static ClientAccessRevokeRequest? _defaultInstance;
 
   @$pb.TagNumber(1)
@@ -1399,7 +1350,7 @@ class ClientAccessRecord extends $pb.GeneratedMessage {
     $fixnum.Int64? revokedAtUnixNano,
     $core.String? accessLabel,
   }) {
-    final result = ClientAccessRecord._();
+    final result = create();
     if (grantId != null) result.grantId = grantId;
     if (revocationId != null) result.revocationId = revocationId;
     if (subjectKeyFingerprint != null)
@@ -1417,22 +1368,22 @@ class ClientAccessRecord extends $pb.GeneratedMessage {
 
   factory ClientAccessRecord.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      ClientAccessRecord()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory ClientAccessRecord.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      ClientAccessRecord()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'ClientAccessRecord',
       package: const $pb.PackageName(
           _omitMessageNames ? '' : 'anytty.remote.auth.v1'),
-      createEmptyInstance: ClientAccessRecord.$_createMessage)
+      createEmptyInstance: create)
     ..aOS(1, _omitFieldNames ? '' : 'grantId')
     ..aOS(2, _omitFieldNames ? '' : 'revocationId')
     ..aOS(3, _omitFieldNames ? '' : 'subjectKeyFingerprint')
     ..aOS(4, _omitFieldNames ? '' : 'clientLabel')
     ..aOM<ClientAccessScope>(5, _omitFieldNames ? '' : 'scope',
-        subBuilder: ClientAccessScope.$_createMessage)
+        subBuilder: ClientAccessScope.create)
     ..aInt64(6, _omitFieldNames ? '' : 'issuedAtUnixNano')
     ..aInt64(7, _omitFieldNames ? '' : 'expiresAtUnixNano')
     ..aInt64(8, _omitFieldNames ? '' : 'revokedAtUnixNano')
@@ -1450,15 +1401,12 @@ class ClientAccessRecord extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated('Use ClientAccessRecord() / ClientAccessRecord.new instead')
   static ClientAccessRecord create() => ClientAccessRecord._();
-  static $pb.GeneratedMessage $_createMessage() => ClientAccessRecord._();
   @$core.override
-  ClientAccessRecord createEmptyInstance() => ClientAccessRecord._();
+  ClientAccessRecord createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
   static ClientAccessRecord getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<ClientAccessRecord>(
-          ClientAccessRecord.$_createMessage);
+      $pb.GeneratedMessage.$_defaultFor<ClientAccessRecord>(create);
   static ClientAccessRecord? _defaultInstance;
 
   @$pb.TagNumber(1)
@@ -1550,7 +1498,7 @@ class ClientAccessListResult extends $pb.GeneratedMessage {
   factory ClientAccessListResult({
     $core.Iterable<ClientAccessRecord>? records,
   }) {
-    final result = ClientAccessListResult._();
+    final result = create();
     if (records != null) result.records.addAll(records);
     return result;
   }
@@ -1559,18 +1507,18 @@ class ClientAccessListResult extends $pb.GeneratedMessage {
 
   factory ClientAccessListResult.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      ClientAccessListResult()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory ClientAccessListResult.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      ClientAccessListResult()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'ClientAccessListResult',
       package: const $pb.PackageName(
           _omitMessageNames ? '' : 'anytty.remote.auth.v1'),
-      createEmptyInstance: ClientAccessListResult.$_createMessage)
+      createEmptyInstance: create)
     ..pPM<ClientAccessRecord>(1, _omitFieldNames ? '' : 'records',
-        subBuilder: ClientAccessRecord.$_createMessage)
+        subBuilder: ClientAccessRecord.create)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -1585,16 +1533,12 @@ class ClientAccessListResult extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated(
-      'Use ClientAccessListResult() / ClientAccessListResult.new instead')
   static ClientAccessListResult create() => ClientAccessListResult._();
-  static $pb.GeneratedMessage $_createMessage() => ClientAccessListResult._();
   @$core.override
-  ClientAccessListResult createEmptyInstance() => ClientAccessListResult._();
+  ClientAccessListResult createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
   static ClientAccessListResult getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<ClientAccessListResult>(
-          ClientAccessListResult.$_createMessage);
+      $pb.GeneratedMessage.$_defaultFor<ClientAccessListResult>(create);
   static ClientAccessListResult? _defaultInstance;
 
   @$pb.TagNumber(1)
@@ -1608,7 +1552,7 @@ class CapabilityAccepted extends $pb.GeneratedMessage {
     ScopeSummary? scope,
     $core.String? subjectKeyFingerprint,
   }) {
-    final result = CapabilityAccepted._();
+    final result = create();
     if (grantId != null) result.grantId = grantId;
     if (scope != null) result.scope = scope;
     if (subjectKeyFingerprint != null)
@@ -1620,19 +1564,19 @@ class CapabilityAccepted extends $pb.GeneratedMessage {
 
   factory CapabilityAccepted.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      CapabilityAccepted()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory CapabilityAccepted.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      CapabilityAccepted()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'CapabilityAccepted',
       package: const $pb.PackageName(
           _omitMessageNames ? '' : 'anytty.remote.auth.v1'),
-      createEmptyInstance: CapabilityAccepted.$_createMessage)
+      createEmptyInstance: create)
     ..aOS(1, _omitFieldNames ? '' : 'grantId')
     ..aOM<ScopeSummary>(2, _omitFieldNames ? '' : 'scope',
-        subBuilder: ScopeSummary.$_createMessage)
+        subBuilder: ScopeSummary.create)
     ..aOS(3, _omitFieldNames ? '' : 'subjectKeyFingerprint')
     ..hasRequiredFields = false;
 
@@ -1647,15 +1591,12 @@ class CapabilityAccepted extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated('Use CapabilityAccepted() / CapabilityAccepted.new instead')
   static CapabilityAccepted create() => CapabilityAccepted._();
-  static $pb.GeneratedMessage $_createMessage() => CapabilityAccepted._();
   @$core.override
-  CapabilityAccepted createEmptyInstance() => CapabilityAccepted._();
+  CapabilityAccepted createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
   static CapabilityAccepted getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<CapabilityAccepted>(
-          CapabilityAccepted.$_createMessage);
+      $pb.GeneratedMessage.$_defaultFor<CapabilityAccepted>(create);
   static CapabilityAccepted? _defaultInstance;
 
   @$pb.TagNumber(1)
@@ -1700,7 +1641,7 @@ class PairingAccepted extends $pb.GeneratedMessage {
     $core.List<$core.int>? cloudRouteGrant,
     $core.List<$core.int>? cloudEdgeLocator,
   }) {
-    final result = PairingAccepted._();
+    final result = create();
     if (grant != null) result.grant = grant;
     if (deliveryReceipt != null) result.deliveryReceipt = deliveryReceipt;
     if (subjectKeyFingerprint != null)
@@ -1716,21 +1657,21 @@ class PairingAccepted extends $pb.GeneratedMessage {
 
   factory PairingAccepted.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      PairingAccepted()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory PairingAccepted.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      PairingAccepted()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'PairingAccepted',
       package: const $pb.PackageName(
           _omitMessageNames ? '' : 'anytty.remote.auth.v1'),
-      createEmptyInstance: PairingAccepted.$_createMessage)
+      createEmptyInstance: create)
     ..aOS(1, _omitFieldNames ? '' : 'grant')
     ..aOS(2, _omitFieldNames ? '' : 'deliveryReceipt')
     ..aOS(3, _omitFieldNames ? '' : 'subjectKeyFingerprint')
     ..aOM<ScopeSummary>(4, _omitFieldNames ? '' : 'scope',
-        subBuilder: ScopeSummary.$_createMessage)
+        subBuilder: ScopeSummary.create)
     ..a<$core.List<$core.int>>(
         5, _omitFieldNames ? '' : 'pairingBundle', $pb.PbFieldType.OY)
     ..a<$core.List<$core.int>>(
@@ -1750,15 +1691,12 @@ class PairingAccepted extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated('Use PairingAccepted() / PairingAccepted.new instead')
   static PairingAccepted create() => PairingAccepted._();
-  static $pb.GeneratedMessage $_createMessage() => PairingAccepted._();
   @$core.override
-  PairingAccepted createEmptyInstance() => PairingAccepted._();
+  PairingAccepted createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
-  static PairingAccepted getDefault() =>
-      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<PairingAccepted>(
-          PairingAccepted.$_createMessage);
+  static PairingAccepted getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<PairingAccepted>(create);
   static PairingAccepted? _defaultInstance;
 
   @$pb.TagNumber(1)
@@ -1833,7 +1771,7 @@ class CapabilityRejected extends $pb.GeneratedMessage {
     AuthErrorCode? code,
     $core.String? message,
   }) {
-    final result = CapabilityRejected._();
+    final result = create();
     if (code != null) result.code = code;
     if (message != null) result.message = message;
     return result;
@@ -1843,16 +1781,16 @@ class CapabilityRejected extends $pb.GeneratedMessage {
 
   factory CapabilityRejected.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      CapabilityRejected()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory CapabilityRejected.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      CapabilityRejected()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'CapabilityRejected',
       package: const $pb.PackageName(
           _omitMessageNames ? '' : 'anytty.remote.auth.v1'),
-      createEmptyInstance: CapabilityRejected.$_createMessage)
+      createEmptyInstance: create)
     ..aE<AuthErrorCode>(1, _omitFieldNames ? '' : 'code',
         enumValues: AuthErrorCode.values)
     ..aOS(2, _omitFieldNames ? '' : 'message')
@@ -1869,15 +1807,12 @@ class CapabilityRejected extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated('Use CapabilityRejected() / CapabilityRejected.new instead')
   static CapabilityRejected create() => CapabilityRejected._();
-  static $pb.GeneratedMessage $_createMessage() => CapabilityRejected._();
   @$core.override
-  CapabilityRejected createEmptyInstance() => CapabilityRejected._();
+  CapabilityRejected createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
   static CapabilityRejected getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<CapabilityRejected>(
-          CapabilityRejected.$_createMessage);
+      $pb.GeneratedMessage.$_defaultFor<CapabilityRejected>(create);
   static CapabilityRejected? _defaultInstance;
 
   @$pb.TagNumber(1)
@@ -1913,7 +1848,7 @@ class DeviceHelloSignatureInput extends $pb.GeneratedMessage {
     ChannelBinding? channelBinding,
     $fixnum.Int64? issuedAtUnixNano,
   }) {
-    final result = DeviceHelloSignatureInput._();
+    final result = create();
     if (protocol != null) result.protocol = protocol;
     if (version != null) result.version = version;
     if (authSessionId != null) result.authSessionId = authSessionId;
@@ -1930,16 +1865,16 @@ class DeviceHelloSignatureInput extends $pb.GeneratedMessage {
 
   factory DeviceHelloSignatureInput.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      DeviceHelloSignatureInput()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory DeviceHelloSignatureInput.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      DeviceHelloSignatureInput()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'DeviceHelloSignatureInput',
       package: const $pb.PackageName(
           _omitMessageNames ? '' : 'anytty.remote.auth.v1'),
-      createEmptyInstance: DeviceHelloSignatureInput.$_createMessage)
+      createEmptyInstance: create)
     ..aOS(1, _omitFieldNames ? '' : 'protocol')
     ..aI(2, _omitFieldNames ? '' : 'version', fieldType: $pb.PbFieldType.OU3)
     ..aOS(3, _omitFieldNames ? '' : 'authSessionId')
@@ -1950,7 +1885,7 @@ class DeviceHelloSignatureInput extends $pb.GeneratedMessage {
     ..a<$core.List<$core.int>>(
         7, _omitFieldNames ? '' : 'serverNonce', $pb.PbFieldType.OY)
     ..aOM<ChannelBinding>(8, _omitFieldNames ? '' : 'channelBinding',
-        subBuilder: ChannelBinding.$_createMessage)
+        subBuilder: ChannelBinding.create)
     ..aInt64(9, _omitFieldNames ? '' : 'issuedAtUnixNano')
     ..hasRequiredFields = false;
 
@@ -1966,18 +1901,12 @@ class DeviceHelloSignatureInput extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated(
-      'Use DeviceHelloSignatureInput() / DeviceHelloSignatureInput.new instead')
   static DeviceHelloSignatureInput create() => DeviceHelloSignatureInput._();
-  static $pb.GeneratedMessage $_createMessage() =>
-      DeviceHelloSignatureInput._();
   @$core.override
-  DeviceHelloSignatureInput createEmptyInstance() =>
-      DeviceHelloSignatureInput._();
+  DeviceHelloSignatureInput createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
   static DeviceHelloSignatureInput getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<DeviceHelloSignatureInput>(
-          DeviceHelloSignatureInput.$_createMessage);
+      $pb.GeneratedMessage.$_defaultFor<DeviceHelloSignatureInput>(create);
   static DeviceHelloSignatureInput? _defaultInstance;
 
   @$pb.TagNumber(1)
@@ -2078,7 +2007,7 @@ class ClientProofInput extends $pb.GeneratedMessage {
     $core.List<$core.int>? clientPublicKey,
     AuthOpenKind? openKind,
   }) {
-    final result = ClientProofInput._();
+    final result = create();
     if (protocol != null) result.protocol = protocol;
     if (version != null) result.version = version;
     if (authSessionId != null) result.authSessionId = authSessionId;
@@ -2095,16 +2024,16 @@ class ClientProofInput extends $pb.GeneratedMessage {
 
   factory ClientProofInput.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      ClientProofInput()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory ClientProofInput.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      ClientProofInput()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'ClientProofInput',
       package: const $pb.PackageName(
           _omitMessageNames ? '' : 'anytty.remote.auth.v1'),
-      createEmptyInstance: ClientProofInput.$_createMessage)
+      createEmptyInstance: create)
     ..aOS(1, _omitFieldNames ? '' : 'protocol')
     ..aI(2, _omitFieldNames ? '' : 'version', fieldType: $pb.PbFieldType.OU3)
     ..aOS(3, _omitFieldNames ? '' : 'authSessionId')
@@ -2113,7 +2042,7 @@ class ClientProofInput extends $pb.GeneratedMessage {
     ..a<$core.List<$core.int>>(
         5, _omitFieldNames ? '' : 'clientNonce', $pb.PbFieldType.OY)
     ..aOM<ChannelBinding>(6, _omitFieldNames ? '' : 'channelBinding',
-        subBuilder: ChannelBinding.$_createMessage)
+        subBuilder: ChannelBinding.create)
     ..a<$core.List<$core.int>>(
         7, _omitFieldNames ? '' : 'credentialSha256', $pb.PbFieldType.OY)
     ..a<$core.List<$core.int>>(
@@ -2133,15 +2062,12 @@ class ClientProofInput extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated('Use ClientProofInput() / ClientProofInput.new instead')
   static ClientProofInput create() => ClientProofInput._();
-  static $pb.GeneratedMessage $_createMessage() => ClientProofInput._();
   @$core.override
-  ClientProofInput createEmptyInstance() => ClientProofInput._();
+  ClientProofInput createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
-  static ClientProofInput getDefault() =>
-      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<ClientProofInput>(
-          ClientProofInput.$_createMessage);
+  static ClientProofInput getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<ClientProofInput>(create);
   static ClientProofInput? _defaultInstance;
 
   @$pb.TagNumber(1)
@@ -2237,7 +2163,7 @@ class DirectIceCandidate extends $pb.GeneratedMessage {
     $core.int? sdpMlineIndex,
     $core.String? usernameFragment,
   }) {
-    final result = DirectIceCandidate._();
+    final result = create();
     if (candidate != null) result.candidate = candidate;
     if (sdpMid != null) result.sdpMid = sdpMid;
     if (sdpMlineIndex != null) result.sdpMlineIndex = sdpMlineIndex;
@@ -2249,16 +2175,16 @@ class DirectIceCandidate extends $pb.GeneratedMessage {
 
   factory DirectIceCandidate.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      DirectIceCandidate()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory DirectIceCandidate.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      DirectIceCandidate()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'DirectIceCandidate',
       package: const $pb.PackageName(
           _omitMessageNames ? '' : 'anytty.remote.auth.v1'),
-      createEmptyInstance: DirectIceCandidate.$_createMessage)
+      createEmptyInstance: create)
     ..aOS(1, _omitFieldNames ? '' : 'candidate')
     ..aOS(2, _omitFieldNames ? '' : 'sdpMid')
     ..aI(3, _omitFieldNames ? '' : 'sdpMlineIndex',
@@ -2277,15 +2203,12 @@ class DirectIceCandidate extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated('Use DirectIceCandidate() / DirectIceCandidate.new instead')
   static DirectIceCandidate create() => DirectIceCandidate._();
-  static $pb.GeneratedMessage $_createMessage() => DirectIceCandidate._();
   @$core.override
-  DirectIceCandidate createEmptyInstance() => DirectIceCandidate._();
+  DirectIceCandidate createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
   static DirectIceCandidate getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<DirectIceCandidate>(
-          DirectIceCandidate.$_createMessage);
+      $pb.GeneratedMessage.$_defaultFor<DirectIceCandidate>(create);
   static DirectIceCandidate? _defaultInstance;
 
   @$pb.TagNumber(1)
@@ -2342,7 +2265,7 @@ class DirectSignalingRequestV2 extends $pb.GeneratedMessage {
     $core.List<$core.int>? pairingClientPublicKey,
     $fixnum.Int64? pairingExpiresAtUnixNano,
   }) {
-    final result = DirectSignalingRequestV2._();
+    final result = create();
     if (schemaVersion != null) result.schemaVersion = schemaVersion;
     if (requestId != null) result.requestId = requestId;
     if (expectedDeviceId != null) result.expectedDeviceId = expectedDeviceId;
@@ -2367,16 +2290,16 @@ class DirectSignalingRequestV2 extends $pb.GeneratedMessage {
 
   factory DirectSignalingRequestV2.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      DirectSignalingRequestV2()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory DirectSignalingRequestV2.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      DirectSignalingRequestV2()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'DirectSignalingRequestV2',
       package: const $pb.PackageName(
           _omitMessageNames ? '' : 'anytty.remote.auth.v1'),
-      createEmptyInstance: DirectSignalingRequestV2.$_createMessage)
+      createEmptyInstance: create)
     ..aI(1, _omitFieldNames ? '' : 'schemaVersion',
         fieldType: $pb.PbFieldType.OU3)
     ..aOS(2, _omitFieldNames ? '' : 'requestId')
@@ -2406,17 +2329,12 @@ class DirectSignalingRequestV2 extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated(
-      'Use DirectSignalingRequestV2() / DirectSignalingRequestV2.new instead')
   static DirectSignalingRequestV2 create() => DirectSignalingRequestV2._();
-  static $pb.GeneratedMessage $_createMessage() => DirectSignalingRequestV2._();
   @$core.override
-  DirectSignalingRequestV2 createEmptyInstance() =>
-      DirectSignalingRequestV2._();
+  DirectSignalingRequestV2 createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
   static DirectSignalingRequestV2 getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<DirectSignalingRequestV2>(
-          DirectSignalingRequestV2.$_createMessage);
+      $pb.GeneratedMessage.$_defaultFor<DirectSignalingRequestV2>(create);
   static DirectSignalingRequestV2? _defaultInstance;
 
   @$pb.TagNumber(1)
@@ -2542,7 +2460,7 @@ class DirectSignalingAnswerV2 extends $pb.GeneratedMessage {
     $fixnum.Int64? expiresAtUnixNano,
     $core.List<$core.int>? signature,
   }) {
-    final result = DirectSignalingAnswerV2._();
+    final result = create();
     if (schemaVersion != null) result.schemaVersion = schemaVersion;
     if (requestId != null) result.requestId = requestId;
     if (identity != null) result.identity = identity;
@@ -2558,24 +2476,24 @@ class DirectSignalingAnswerV2 extends $pb.GeneratedMessage {
 
   factory DirectSignalingAnswerV2.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      DirectSignalingAnswerV2()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory DirectSignalingAnswerV2.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      DirectSignalingAnswerV2()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'DirectSignalingAnswerV2',
       package: const $pb.PackageName(
           _omitMessageNames ? '' : 'anytty.remote.auth.v1'),
-      createEmptyInstance: DirectSignalingAnswerV2.$_createMessage)
+      createEmptyInstance: create)
     ..aI(1, _omitFieldNames ? '' : 'schemaVersion',
         fieldType: $pb.PbFieldType.OU3)
     ..aOS(2, _omitFieldNames ? '' : 'requestId')
     ..aOM<EndpointDaemonIdentity>(3, _omitFieldNames ? '' : 'identity',
-        subBuilder: EndpointDaemonIdentity.$_createMessage)
+        subBuilder: EndpointDaemonIdentity.create)
     ..aOS(4, _omitFieldNames ? '' : 'answerSdp')
     ..pPM<DirectIceCandidate>(5, _omitFieldNames ? '' : 'candidates',
-        subBuilder: DirectIceCandidate.$_createMessage)
+        subBuilder: DirectIceCandidate.create)
     ..aInt64(6, _omitFieldNames ? '' : 'issuedAtUnixNano')
     ..aInt64(7, _omitFieldNames ? '' : 'expiresAtUnixNano')
     ..a<$core.List<$core.int>>(
@@ -2594,16 +2512,12 @@ class DirectSignalingAnswerV2 extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated(
-      'Use DirectSignalingAnswerV2() / DirectSignalingAnswerV2.new instead')
   static DirectSignalingAnswerV2 create() => DirectSignalingAnswerV2._();
-  static $pb.GeneratedMessage $_createMessage() => DirectSignalingAnswerV2._();
   @$core.override
-  DirectSignalingAnswerV2 createEmptyInstance() => DirectSignalingAnswerV2._();
+  DirectSignalingAnswerV2 createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
   static DirectSignalingAnswerV2 getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<DirectSignalingAnswerV2>(
-          DirectSignalingAnswerV2.$_createMessage);
+      $pb.GeneratedMessage.$_defaultFor<DirectSignalingAnswerV2>(create);
   static DirectSignalingAnswerV2? _defaultInstance;
 
   @$pb.TagNumber(1)
@@ -2683,7 +2597,7 @@ class DirectSignalingAnswerSignatureInput extends $pb.GeneratedMessage {
     $core.int? version,
     DirectSignalingAnswerV2? answer,
   }) {
-    final result = DirectSignalingAnswerSignatureInput._();
+    final result = create();
     if (protocol != null) result.protocol = protocol;
     if (version != null) result.version = version;
     if (answer != null) result.answer = answer;
@@ -2695,20 +2609,20 @@ class DirectSignalingAnswerSignatureInput extends $pb.GeneratedMessage {
   factory DirectSignalingAnswerSignatureInput.fromBuffer(
           $core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      DirectSignalingAnswerSignatureInput()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory DirectSignalingAnswerSignatureInput.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      DirectSignalingAnswerSignatureInput()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'DirectSignalingAnswerSignatureInput',
       package: const $pb.PackageName(
           _omitMessageNames ? '' : 'anytty.remote.auth.v1'),
-      createEmptyInstance: DirectSignalingAnswerSignatureInput.$_createMessage)
+      createEmptyInstance: create)
     ..aOS(1, _omitFieldNames ? '' : 'protocol')
     ..aI(2, _omitFieldNames ? '' : 'version', fieldType: $pb.PbFieldType.OU3)
     ..aOM<DirectSignalingAnswerV2>(3, _omitFieldNames ? '' : 'answer',
-        subBuilder: DirectSignalingAnswerV2.$_createMessage)
+        subBuilder: DirectSignalingAnswerV2.create)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -2724,20 +2638,14 @@ class DirectSignalingAnswerSignatureInput extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated(
-      'Use DirectSignalingAnswerSignatureInput() / DirectSignalingAnswerSignatureInput.new instead')
   static DirectSignalingAnswerSignatureInput create() =>
       DirectSignalingAnswerSignatureInput._();
-  static $pb.GeneratedMessage $_createMessage() =>
-      DirectSignalingAnswerSignatureInput._();
   @$core.override
-  DirectSignalingAnswerSignatureInput createEmptyInstance() =>
-      DirectSignalingAnswerSignatureInput._();
+  DirectSignalingAnswerSignatureInput createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
   static DirectSignalingAnswerSignatureInput getDefault() =>
       _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<
-              DirectSignalingAnswerSignatureInput>(
-          DirectSignalingAnswerSignatureInput.$_createMessage);
+          DirectSignalingAnswerSignatureInput>(create);
   static DirectSignalingAnswerSignatureInput? _defaultInstance;
 
   @$pb.TagNumber(1)
@@ -2776,7 +2684,7 @@ class DirectSignalingErrorV2 extends $pb.GeneratedMessage {
     DirectSignalingErrorCode? code,
     $core.String? message,
   }) {
-    final result = DirectSignalingErrorV2._();
+    final result = create();
     if (code != null) result.code = code;
     if (message != null) result.message = message;
     return result;
@@ -2786,16 +2694,16 @@ class DirectSignalingErrorV2 extends $pb.GeneratedMessage {
 
   factory DirectSignalingErrorV2.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      DirectSignalingErrorV2()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory DirectSignalingErrorV2.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      DirectSignalingErrorV2()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'DirectSignalingErrorV2',
       package: const $pb.PackageName(
           _omitMessageNames ? '' : 'anytty.remote.auth.v1'),
-      createEmptyInstance: DirectSignalingErrorV2.$_createMessage)
+      createEmptyInstance: create)
     ..aE<DirectSignalingErrorCode>(1, _omitFieldNames ? '' : 'code',
         enumValues: DirectSignalingErrorCode.values)
     ..aOS(2, _omitFieldNames ? '' : 'message')
@@ -2813,16 +2721,12 @@ class DirectSignalingErrorV2 extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated(
-      'Use DirectSignalingErrorV2() / DirectSignalingErrorV2.new instead')
   static DirectSignalingErrorV2 create() => DirectSignalingErrorV2._();
-  static $pb.GeneratedMessage $_createMessage() => DirectSignalingErrorV2._();
   @$core.override
-  DirectSignalingErrorV2 createEmptyInstance() => DirectSignalingErrorV2._();
+  DirectSignalingErrorV2 createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
   static DirectSignalingErrorV2 getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<DirectSignalingErrorV2>(
-          DirectSignalingErrorV2.$_createMessage);
+      $pb.GeneratedMessage.$_defaultFor<DirectSignalingErrorV2>(create);
   static DirectSignalingErrorV2? _defaultInstance;
 
   @$pb.TagNumber(1)
@@ -2852,7 +2756,7 @@ class DirectSignalingResponseV2 extends $pb.GeneratedMessage {
     DirectSignalingAnswerV2? answer,
     DirectSignalingErrorV2? error,
   }) {
-    final result = DirectSignalingResponseV2._();
+    final result = create();
     if (answer != null) result.answer = answer;
     if (error != null) result.error = error;
     return result;
@@ -2862,10 +2766,10 @@ class DirectSignalingResponseV2 extends $pb.GeneratedMessage {
 
   factory DirectSignalingResponseV2.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      DirectSignalingResponseV2()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory DirectSignalingResponseV2.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      DirectSignalingResponseV2()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static const $core.Map<$core.int, DirectSignalingResponseV2_Payload>
       _DirectSignalingResponseV2_PayloadByTag = {
@@ -2877,12 +2781,12 @@ class DirectSignalingResponseV2 extends $pb.GeneratedMessage {
       _omitMessageNames ? '' : 'DirectSignalingResponseV2',
       package: const $pb.PackageName(
           _omitMessageNames ? '' : 'anytty.remote.auth.v1'),
-      createEmptyInstance: DirectSignalingResponseV2.$_createMessage)
+      createEmptyInstance: create)
     ..oo(0, [1, 2])
     ..aOM<DirectSignalingAnswerV2>(1, _omitFieldNames ? '' : 'answer',
-        subBuilder: DirectSignalingAnswerV2.$_createMessage)
+        subBuilder: DirectSignalingAnswerV2.create)
     ..aOM<DirectSignalingErrorV2>(2, _omitFieldNames ? '' : 'error',
-        subBuilder: DirectSignalingErrorV2.$_createMessage)
+        subBuilder: DirectSignalingErrorV2.create)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -2897,18 +2801,12 @@ class DirectSignalingResponseV2 extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated(
-      'Use DirectSignalingResponseV2() / DirectSignalingResponseV2.new instead')
   static DirectSignalingResponseV2 create() => DirectSignalingResponseV2._();
-  static $pb.GeneratedMessage $_createMessage() =>
-      DirectSignalingResponseV2._();
   @$core.override
-  DirectSignalingResponseV2 createEmptyInstance() =>
-      DirectSignalingResponseV2._();
+  DirectSignalingResponseV2 createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
   static DirectSignalingResponseV2 getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<DirectSignalingResponseV2>(
-          DirectSignalingResponseV2.$_createMessage);
+      $pb.GeneratedMessage.$_defaultFor<DirectSignalingResponseV2>(create);
   static DirectSignalingResponseV2? _defaultInstance;
 
   @$pb.TagNumber(1)
@@ -2950,7 +2848,7 @@ class EndpointDaemonIdentity extends $pb.GeneratedMessage {
     $core.List<$core.int>? devicePublicKey,
     $core.String? deviceFingerprint,
   }) {
-    final result = EndpointDaemonIdentity._();
+    final result = create();
     if (deviceId != null) result.deviceId = deviceId;
     if (devicePublicKey != null) result.devicePublicKey = devicePublicKey;
     if (deviceFingerprint != null) result.deviceFingerprint = deviceFingerprint;
@@ -2961,16 +2859,16 @@ class EndpointDaemonIdentity extends $pb.GeneratedMessage {
 
   factory EndpointDaemonIdentity.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      EndpointDaemonIdentity()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory EndpointDaemonIdentity.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      EndpointDaemonIdentity()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'EndpointDaemonIdentity',
       package: const $pb.PackageName(
           _omitMessageNames ? '' : 'anytty.remote.auth.v1'),
-      createEmptyInstance: EndpointDaemonIdentity.$_createMessage)
+      createEmptyInstance: create)
     ..aOS(1, _omitFieldNames ? '' : 'deviceId')
     ..a<$core.List<$core.int>>(
         2, _omitFieldNames ? '' : 'devicePublicKey', $pb.PbFieldType.OY)
@@ -2989,16 +2887,12 @@ class EndpointDaemonIdentity extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated(
-      'Use EndpointDaemonIdentity() / EndpointDaemonIdentity.new instead')
   static EndpointDaemonIdentity create() => EndpointDaemonIdentity._();
-  static $pb.GeneratedMessage $_createMessage() => EndpointDaemonIdentity._();
   @$core.override
-  EndpointDaemonIdentity createEmptyInstance() => EndpointDaemonIdentity._();
+  EndpointDaemonIdentity createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
   static EndpointDaemonIdentity getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<EndpointDaemonIdentity>(
-          EndpointDaemonIdentity.$_createMessage);
+      $pb.GeneratedMessage.$_defaultFor<EndpointDaemonIdentity>(create);
   static EndpointDaemonIdentity? _defaultInstance;
 
   @$pb.TagNumber(1)
@@ -3036,7 +2930,7 @@ class EndpointSelectionPolicy extends $pb.GeneratedMessage {
     $fixnum.Int64? hedgeDelayMillis,
     EndpointRoutePreference? routePreference,
   }) {
-    final result = EndpointSelectionPolicy._();
+    final result = create();
     if (hedgeDelayConfigured != null)
       result.hedgeDelayConfigured = hedgeDelayConfigured;
     if (hedgeDelayMillis != null) result.hedgeDelayMillis = hedgeDelayMillis;
@@ -3048,16 +2942,16 @@ class EndpointSelectionPolicy extends $pb.GeneratedMessage {
 
   factory EndpointSelectionPolicy.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      EndpointSelectionPolicy()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory EndpointSelectionPolicy.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      EndpointSelectionPolicy()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'EndpointSelectionPolicy',
       package: const $pb.PackageName(
           _omitMessageNames ? '' : 'anytty.remote.auth.v1'),
-      createEmptyInstance: EndpointSelectionPolicy.$_createMessage)
+      createEmptyInstance: create)
     ..aOB(1, _omitFieldNames ? '' : 'hedgeDelayConfigured')
     ..a<$fixnum.Int64>(
         2, _omitFieldNames ? '' : 'hedgeDelayMillis', $pb.PbFieldType.OU6,
@@ -3078,16 +2972,12 @@ class EndpointSelectionPolicy extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated(
-      'Use EndpointSelectionPolicy() / EndpointSelectionPolicy.new instead')
   static EndpointSelectionPolicy create() => EndpointSelectionPolicy._();
-  static $pb.GeneratedMessage $_createMessage() => EndpointSelectionPolicy._();
   @$core.override
-  EndpointSelectionPolicy createEmptyInstance() => EndpointSelectionPolicy._();
+  EndpointSelectionPolicy createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
   static EndpointSelectionPolicy getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<EndpointSelectionPolicy>(
-          EndpointSelectionPolicy.$_createMessage);
+      $pb.GeneratedMessage.$_defaultFor<EndpointSelectionPolicy>(create);
   static EndpointSelectionPolicy? _defaultInstance;
 
   @$pb.TagNumber(1)
@@ -3125,7 +3015,7 @@ class EndpointCredentialDescriptor extends $pb.GeneratedMessage {
     EndpointCredentialKind? kind,
     $core.bool? exportable,
   }) {
-    final result = EndpointCredentialDescriptor._();
+    final result = create();
     if (descriptorId != null) result.descriptorId = descriptorId;
     if (kind != null) result.kind = kind;
     if (exportable != null) result.exportable = exportable;
@@ -3136,16 +3026,16 @@ class EndpointCredentialDescriptor extends $pb.GeneratedMessage {
 
   factory EndpointCredentialDescriptor.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      EndpointCredentialDescriptor()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory EndpointCredentialDescriptor.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      EndpointCredentialDescriptor()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'EndpointCredentialDescriptor',
       package: const $pb.PackageName(
           _omitMessageNames ? '' : 'anytty.remote.auth.v1'),
-      createEmptyInstance: EndpointCredentialDescriptor.$_createMessage)
+      createEmptyInstance: create)
     ..aOS(1, _omitFieldNames ? '' : 'descriptorId')
     ..aE<EndpointCredentialKind>(2, _omitFieldNames ? '' : 'kind',
         enumValues: EndpointCredentialKind.values)
@@ -3165,19 +3055,13 @@ class EndpointCredentialDescriptor extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated(
-      'Use EndpointCredentialDescriptor() / EndpointCredentialDescriptor.new instead')
   static EndpointCredentialDescriptor create() =>
       EndpointCredentialDescriptor._();
-  static $pb.GeneratedMessage $_createMessage() =>
-      EndpointCredentialDescriptor._();
   @$core.override
-  EndpointCredentialDescriptor createEmptyInstance() =>
-      EndpointCredentialDescriptor._();
+  EndpointCredentialDescriptor createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
   static EndpointCredentialDescriptor getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<EndpointCredentialDescriptor>(
-          EndpointCredentialDescriptor.$_createMessage);
+      $pb.GeneratedMessage.$_defaultFor<EndpointCredentialDescriptor>(create);
   static EndpointCredentialDescriptor? _defaultInstance;
 
   @$pb.TagNumber(1)
@@ -3213,7 +3097,7 @@ class LocalUnixRouteConfig extends $pb.GeneratedMessage {
   factory LocalUnixRouteConfig({
     $core.String? socket,
   }) {
-    final result = LocalUnixRouteConfig._();
+    final result = create();
     if (socket != null) result.socket = socket;
     return result;
   }
@@ -3222,16 +3106,16 @@ class LocalUnixRouteConfig extends $pb.GeneratedMessage {
 
   factory LocalUnixRouteConfig.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      LocalUnixRouteConfig()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory LocalUnixRouteConfig.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      LocalUnixRouteConfig()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'LocalUnixRouteConfig',
       package: const $pb.PackageName(
           _omitMessageNames ? '' : 'anytty.remote.auth.v1'),
-      createEmptyInstance: LocalUnixRouteConfig.$_createMessage)
+      createEmptyInstance: create)
     ..aOS(1, _omitFieldNames ? '' : 'socket')
     ..hasRequiredFields = false;
 
@@ -3246,16 +3130,12 @@ class LocalUnixRouteConfig extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated(
-      'Use LocalUnixRouteConfig() / LocalUnixRouteConfig.new instead')
   static LocalUnixRouteConfig create() => LocalUnixRouteConfig._();
-  static $pb.GeneratedMessage $_createMessage() => LocalUnixRouteConfig._();
   @$core.override
-  LocalUnixRouteConfig createEmptyInstance() => LocalUnixRouteConfig._();
+  LocalUnixRouteConfig createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
   static LocalUnixRouteConfig getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<LocalUnixRouteConfig>(
-          LocalUnixRouteConfig.$_createMessage);
+      $pb.GeneratedMessage.$_defaultFor<LocalUnixRouteConfig>(create);
   static LocalUnixRouteConfig? _defaultInstance;
 
   @$pb.TagNumber(1)
@@ -3277,7 +3157,7 @@ class DirectWebRTCTCPRouteConfig extends $pb.GeneratedMessage {
     $core.Iterable<$core.String>? advertisedAddresses,
     $core.String? serverName,
   }) {
-    final result = DirectWebRTCTCPRouteConfig._();
+    final result = create();
     if (signalingAddresses != null)
       result.signalingAddresses.addAll(signalingAddresses);
     if (iceTcpAddresses != null) result.iceTcpAddresses.addAll(iceTcpAddresses);
@@ -3291,16 +3171,16 @@ class DirectWebRTCTCPRouteConfig extends $pb.GeneratedMessage {
 
   factory DirectWebRTCTCPRouteConfig.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      DirectWebRTCTCPRouteConfig()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory DirectWebRTCTCPRouteConfig.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      DirectWebRTCTCPRouteConfig()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'DirectWebRTCTCPRouteConfig',
       package: const $pb.PackageName(
           _omitMessageNames ? '' : 'anytty.remote.auth.v1'),
-      createEmptyInstance: DirectWebRTCTCPRouteConfig.$_createMessage)
+      createEmptyInstance: create)
     ..pPS(1, _omitFieldNames ? '' : 'signalingAddresses')
     ..pPS(2, _omitFieldNames ? '' : 'iceTcpAddresses')
     ..pPS(3, _omitFieldNames ? '' : 'advertisedAddresses')
@@ -3320,18 +3200,12 @@ class DirectWebRTCTCPRouteConfig extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated(
-      'Use DirectWebRTCTCPRouteConfig() / DirectWebRTCTCPRouteConfig.new instead')
   static DirectWebRTCTCPRouteConfig create() => DirectWebRTCTCPRouteConfig._();
-  static $pb.GeneratedMessage $_createMessage() =>
-      DirectWebRTCTCPRouteConfig._();
   @$core.override
-  DirectWebRTCTCPRouteConfig createEmptyInstance() =>
-      DirectWebRTCTCPRouteConfig._();
+  DirectWebRTCTCPRouteConfig createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
   static DirectWebRTCTCPRouteConfig getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<DirectWebRTCTCPRouteConfig>(
-          DirectWebRTCTCPRouteConfig.$_createMessage);
+      $pb.GeneratedMessage.$_defaultFor<DirectWebRTCTCPRouteConfig>(create);
   static DirectWebRTCTCPRouteConfig? _defaultInstance;
 
   @$pb.TagNumber(1)
@@ -3367,7 +3241,7 @@ class SSHWebRTCTCPRouteConfig extends $pb.GeneratedMessage {
     $core.String? remoteIceTcpAddress,
     $core.String? sshCredentialRef,
   }) {
-    final result = SSHWebRTCTCPRouteConfig._();
+    final result = create();
     if (host != null) result.host = host;
     if (port != null) result.port = port;
     if (user != null) result.user = user;
@@ -3388,16 +3262,16 @@ class SSHWebRTCTCPRouteConfig extends $pb.GeneratedMessage {
 
   factory SSHWebRTCTCPRouteConfig.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      SSHWebRTCTCPRouteConfig()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory SSHWebRTCTCPRouteConfig.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      SSHWebRTCTCPRouteConfig()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'SSHWebRTCTCPRouteConfig',
       package: const $pb.PackageName(
           _omitMessageNames ? '' : 'anytty.remote.auth.v1'),
-      createEmptyInstance: SSHWebRTCTCPRouteConfig.$_createMessage)
+      createEmptyInstance: create)
     ..aOS(1, _omitFieldNames ? '' : 'host')
     ..aI(2, _omitFieldNames ? '' : 'port', fieldType: $pb.PbFieldType.OU3)
     ..aOS(3, _omitFieldNames ? '' : 'user')
@@ -3405,7 +3279,7 @@ class SSHWebRTCTCPRouteConfig extends $pb.GeneratedMessage {
     ..aOS(5, _omitFieldNames ? '' : 'proxyJump')
     ..aOM<EndpointCredentialDescriptor>(
         6, _omitFieldNames ? '' : 'credentialDescriptor',
-        subBuilder: EndpointCredentialDescriptor.$_createMessage)
+        subBuilder: EndpointCredentialDescriptor.create)
     ..aOS(7, _omitFieldNames ? '' : 'remoteSignalingAddress')
     ..aOS(8, _omitFieldNames ? '' : 'remoteIceTcpAddress')
     ..aOS(9, _omitFieldNames ? '' : 'sshCredentialRef')
@@ -3423,16 +3297,12 @@ class SSHWebRTCTCPRouteConfig extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated(
-      'Use SSHWebRTCTCPRouteConfig() / SSHWebRTCTCPRouteConfig.new instead')
   static SSHWebRTCTCPRouteConfig create() => SSHWebRTCTCPRouteConfig._();
-  static $pb.GeneratedMessage $_createMessage() => SSHWebRTCTCPRouteConfig._();
   @$core.override
-  SSHWebRTCTCPRouteConfig createEmptyInstance() => SSHWebRTCTCPRouteConfig._();
+  SSHWebRTCTCPRouteConfig createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
   static SSHWebRTCTCPRouteConfig getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<SSHWebRTCTCPRouteConfig>(
-          SSHWebRTCTCPRouteConfig.$_createMessage);
+      $pb.GeneratedMessage.$_defaultFor<SSHWebRTCTCPRouteConfig>(create);
   static SSHWebRTCTCPRouteConfig? _defaultInstance;
 
   @$pb.TagNumber(1)
@@ -3522,7 +3392,7 @@ class ManagedWebRTCRouteConfig extends $pb.GeneratedMessage {
     ManagedWebRTCRelayMode? relayMode,
     ManagedWebRTCRelayTransport? relayTransport,
   }) {
-    final result = ManagedWebRTCRouteConfig._();
+    final result = create();
     if (targetDeviceId != null) result.targetDeviceId = targetDeviceId;
     if (accountProfileRef != null) result.accountProfileRef = accountProfileRef;
     if (relayMode != null) result.relayMode = relayMode;
@@ -3534,16 +3404,16 @@ class ManagedWebRTCRouteConfig extends $pb.GeneratedMessage {
 
   factory ManagedWebRTCRouteConfig.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      ManagedWebRTCRouteConfig()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory ManagedWebRTCRouteConfig.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      ManagedWebRTCRouteConfig()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'ManagedWebRTCRouteConfig',
       package: const $pb.PackageName(
           _omitMessageNames ? '' : 'anytty.remote.auth.v1'),
-      createEmptyInstance: ManagedWebRTCRouteConfig.$_createMessage)
+      createEmptyInstance: create)
     ..aOS(1, _omitFieldNames ? '' : 'targetDeviceId')
     ..aOS(2, _omitFieldNames ? '' : 'accountProfileRef')
     ..aE<ManagedWebRTCRelayMode>(3, _omitFieldNames ? '' : 'relayMode',
@@ -3565,17 +3435,12 @@ class ManagedWebRTCRouteConfig extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated(
-      'Use ManagedWebRTCRouteConfig() / ManagedWebRTCRouteConfig.new instead')
   static ManagedWebRTCRouteConfig create() => ManagedWebRTCRouteConfig._();
-  static $pb.GeneratedMessage $_createMessage() => ManagedWebRTCRouteConfig._();
   @$core.override
-  ManagedWebRTCRouteConfig createEmptyInstance() =>
-      ManagedWebRTCRouteConfig._();
+  ManagedWebRTCRouteConfig createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
   static ManagedWebRTCRouteConfig getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<ManagedWebRTCRouteConfig>(
-          ManagedWebRTCRouteConfig.$_createMessage);
+      $pb.GeneratedMessage.$_defaultFor<ManagedWebRTCRouteConfig>(create);
   static ManagedWebRTCRouteConfig? _defaultInstance;
 
   @$pb.TagNumber(1)
@@ -3641,7 +3506,7 @@ class EndpointRouteConfigV1 extends $pb.GeneratedMessage {
     SSHWebRTCTCPRouteConfig? sshWebrtcTcp,
     ManagedWebRTCRouteConfig? managedWebrtc,
   }) {
-    final result = EndpointRouteConfigV1._();
+    final result = create();
     if (schemaVersion != null) result.schemaVersion = schemaVersion;
     if (routeId != null) result.routeId = routeId;
     if (enabled != null) result.enabled = enabled;
@@ -3662,10 +3527,10 @@ class EndpointRouteConfigV1 extends $pb.GeneratedMessage {
 
   factory EndpointRouteConfigV1.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      EndpointRouteConfigV1()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory EndpointRouteConfigV1.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      EndpointRouteConfigV1()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static const $core.Map<$core.int, EndpointRouteConfigV1_Route>
       _EndpointRouteConfigV1_RouteByTag = {
@@ -3679,7 +3544,7 @@ class EndpointRouteConfigV1 extends $pb.GeneratedMessage {
       _omitMessageNames ? '' : 'EndpointRouteConfigV1',
       package: const $pb.PackageName(
           _omitMessageNames ? '' : 'anytty.remote.auth.v1'),
-      createEmptyInstance: EndpointRouteConfigV1.$_createMessage)
+      createEmptyInstance: create)
     ..oo(0, [20, 21, 22, 23])
     ..aI(1, _omitFieldNames ? '' : 'schemaVersion',
         fieldType: $pb.PbFieldType.OU3)
@@ -3694,14 +3559,14 @@ class EndpointRouteConfigV1 extends $pb.GeneratedMessage {
         enumValues: EndpointSource.values)
     ..aOS(9, _omitFieldNames ? '' : 'displayName')
     ..aOM<LocalUnixRouteConfig>(20, _omitFieldNames ? '' : 'localUnix',
-        subBuilder: LocalUnixRouteConfig.$_createMessage)
+        subBuilder: LocalUnixRouteConfig.create)
     ..aOM<DirectWebRTCTCPRouteConfig>(
         21, _omitFieldNames ? '' : 'directWebrtcTcp',
-        subBuilder: DirectWebRTCTCPRouteConfig.$_createMessage)
+        subBuilder: DirectWebRTCTCPRouteConfig.create)
     ..aOM<SSHWebRTCTCPRouteConfig>(22, _omitFieldNames ? '' : 'sshWebrtcTcp',
-        subBuilder: SSHWebRTCTCPRouteConfig.$_createMessage)
+        subBuilder: SSHWebRTCTCPRouteConfig.create)
     ..aOM<ManagedWebRTCRouteConfig>(23, _omitFieldNames ? '' : 'managedWebrtc',
-        subBuilder: ManagedWebRTCRouteConfig.$_createMessage)
+        subBuilder: ManagedWebRTCRouteConfig.create)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -3716,16 +3581,12 @@ class EndpointRouteConfigV1 extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated(
-      'Use EndpointRouteConfigV1() / EndpointRouteConfigV1.new instead')
   static EndpointRouteConfigV1 create() => EndpointRouteConfigV1._();
-  static $pb.GeneratedMessage $_createMessage() => EndpointRouteConfigV1._();
   @$core.override
-  EndpointRouteConfigV1 createEmptyInstance() => EndpointRouteConfigV1._();
+  EndpointRouteConfigV1 createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
   static EndpointRouteConfigV1 getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<EndpointRouteConfigV1>(
-          EndpointRouteConfigV1.$_createMessage);
+      $pb.GeneratedMessage.$_defaultFor<EndpointRouteConfigV1>(create);
   static EndpointRouteConfigV1? _defaultInstance;
 
   @$pb.TagNumber(20)
@@ -3875,7 +3736,7 @@ class PairingDirectRouteSeed extends $pb.GeneratedMessage {
     $core.String? iceTcpAddress,
     $core.String? serverName,
   }) {
-    final result = PairingDirectRouteSeed._();
+    final result = create();
     if (signalingAddress != null) result.signalingAddress = signalingAddress;
     if (iceTcpAddress != null) result.iceTcpAddress = iceTcpAddress;
     if (serverName != null) result.serverName = serverName;
@@ -3886,16 +3747,16 @@ class PairingDirectRouteSeed extends $pb.GeneratedMessage {
 
   factory PairingDirectRouteSeed.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      PairingDirectRouteSeed()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory PairingDirectRouteSeed.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      PairingDirectRouteSeed()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'PairingDirectRouteSeed',
       package: const $pb.PackageName(
           _omitMessageNames ? '' : 'anytty.remote.auth.v1'),
-      createEmptyInstance: PairingDirectRouteSeed.$_createMessage)
+      createEmptyInstance: create)
     ..aOS(1, _omitFieldNames ? '' : 'signalingAddress')
     ..aOS(2, _omitFieldNames ? '' : 'iceTcpAddress')
     ..aOS(3, _omitFieldNames ? '' : 'serverName')
@@ -3913,16 +3774,12 @@ class PairingDirectRouteSeed extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated(
-      'Use PairingDirectRouteSeed() / PairingDirectRouteSeed.new instead')
   static PairingDirectRouteSeed create() => PairingDirectRouteSeed._();
-  static $pb.GeneratedMessage $_createMessage() => PairingDirectRouteSeed._();
   @$core.override
-  PairingDirectRouteSeed createEmptyInstance() => PairingDirectRouteSeed._();
+  PairingDirectRouteSeed createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
   static PairingDirectRouteSeed getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<PairingDirectRouteSeed>(
-          PairingDirectRouteSeed.$_createMessage);
+      $pb.GeneratedMessage.$_defaultFor<PairingDirectRouteSeed>(create);
   static PairingDirectRouteSeed? _defaultInstance;
 
   @$pb.TagNumber(1)
@@ -3963,7 +3820,7 @@ class PairingManagedRouteSeed extends $pb.GeneratedMessage {
     $core.String? serverName,
     $core.List<$core.int>? caCertificateDerSha256,
   }) {
-    final result = PairingManagedRouteSeed._();
+    final result = create();
     if (daemonId != null) result.daemonId = daemonId;
     if (edgeId != null) result.edgeId = edgeId;
     if (publicEndpoint != null) result.publicEndpoint = publicEndpoint;
@@ -3977,16 +3834,16 @@ class PairingManagedRouteSeed extends $pb.GeneratedMessage {
 
   factory PairingManagedRouteSeed.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      PairingManagedRouteSeed()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory PairingManagedRouteSeed.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      PairingManagedRouteSeed()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'PairingManagedRouteSeed',
       package: const $pb.PackageName(
           _omitMessageNames ? '' : 'anytty.remote.auth.v1'),
-      createEmptyInstance: PairingManagedRouteSeed.$_createMessage)
+      createEmptyInstance: create)
     ..aOS(1, _omitFieldNames ? '' : 'daemonId')
     ..aOS(2, _omitFieldNames ? '' : 'edgeId')
     ..aOS(3, _omitFieldNames ? '' : 'publicEndpoint')
@@ -4007,16 +3864,12 @@ class PairingManagedRouteSeed extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated(
-      'Use PairingManagedRouteSeed() / PairingManagedRouteSeed.new instead')
   static PairingManagedRouteSeed create() => PairingManagedRouteSeed._();
-  static $pb.GeneratedMessage $_createMessage() => PairingManagedRouteSeed._();
   @$core.override
-  PairingManagedRouteSeed createEmptyInstance() => PairingManagedRouteSeed._();
+  PairingManagedRouteSeed createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
   static PairingManagedRouteSeed getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<PairingManagedRouteSeed>(
-          PairingManagedRouteSeed.$_createMessage);
+      $pb.GeneratedMessage.$_defaultFor<PairingManagedRouteSeed>(create);
   static PairingManagedRouteSeed? _defaultInstance;
 
   @$pb.TagNumber(1)
@@ -4079,7 +3932,7 @@ class PairingSSHRouteSeed extends $pb.GeneratedMessage {
     $core.String? remoteIceTcpAddress,
     EndpointCredentialKind? credentialKind,
   }) {
-    final result = PairingSSHRouteSeed._();
+    final result = create();
     if (host != null) result.host = host;
     if (port != null) result.port = port;
     if (user != null) result.user = user;
@@ -4098,16 +3951,16 @@ class PairingSSHRouteSeed extends $pb.GeneratedMessage {
 
   factory PairingSSHRouteSeed.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      PairingSSHRouteSeed()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory PairingSSHRouteSeed.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      PairingSSHRouteSeed()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'PairingSSHRouteSeed',
       package: const $pb.PackageName(
           _omitMessageNames ? '' : 'anytty.remote.auth.v1'),
-      createEmptyInstance: PairingSSHRouteSeed.$_createMessage)
+      createEmptyInstance: create)
     ..aOS(1, _omitFieldNames ? '' : 'host')
     ..aI(2, _omitFieldNames ? '' : 'port', fieldType: $pb.PbFieldType.OU3)
     ..aOS(3, _omitFieldNames ? '' : 'user')
@@ -4130,16 +3983,12 @@ class PairingSSHRouteSeed extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core
-      .Deprecated('Use PairingSSHRouteSeed() / PairingSSHRouteSeed.new instead')
   static PairingSSHRouteSeed create() => PairingSSHRouteSeed._();
-  static $pb.GeneratedMessage $_createMessage() => PairingSSHRouteSeed._();
   @$core.override
-  PairingSSHRouteSeed createEmptyInstance() => PairingSSHRouteSeed._();
+  PairingSSHRouteSeed createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
   static PairingSSHRouteSeed getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<PairingSSHRouteSeed>(
-          PairingSSHRouteSeed.$_createMessage);
+      $pb.GeneratedMessage.$_defaultFor<PairingSSHRouteSeed>(create);
   static PairingSSHRouteSeed? _defaultInstance;
 
   @$pb.TagNumber(1)
@@ -4226,7 +4075,7 @@ class PairingRouteSeed extends $pb.GeneratedMessage {
     $core.String? displayName,
     $core.int? priority,
   }) {
-    final result = PairingRouteSeed._();
+    final result = create();
     if (directWebrtcTcp != null) result.directWebrtcTcp = directWebrtcTcp;
     if (managedWebrtc != null) result.managedWebrtc = managedWebrtc;
     if (sshWebrtcTcp != null) result.sshWebrtcTcp = sshWebrtcTcp;
@@ -4240,10 +4089,10 @@ class PairingRouteSeed extends $pb.GeneratedMessage {
 
   factory PairingRouteSeed.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      PairingRouteSeed()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory PairingRouteSeed.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      PairingRouteSeed()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static const $core.Map<$core.int, PairingRouteSeed_Route>
       _PairingRouteSeed_RouteByTag = {
@@ -4256,14 +4105,14 @@ class PairingRouteSeed extends $pb.GeneratedMessage {
       _omitMessageNames ? '' : 'PairingRouteSeed',
       package: const $pb.PackageName(
           _omitMessageNames ? '' : 'anytty.remote.auth.v1'),
-      createEmptyInstance: PairingRouteSeed.$_createMessage)
+      createEmptyInstance: create)
     ..oo(0, [1, 2, 3])
     ..aOM<PairingDirectRouteSeed>(1, _omitFieldNames ? '' : 'directWebrtcTcp',
-        subBuilder: PairingDirectRouteSeed.$_createMessage)
+        subBuilder: PairingDirectRouteSeed.create)
     ..aOM<PairingManagedRouteSeed>(2, _omitFieldNames ? '' : 'managedWebrtc',
-        subBuilder: PairingManagedRouteSeed.$_createMessage)
+        subBuilder: PairingManagedRouteSeed.create)
     ..aOM<PairingSSHRouteSeed>(3, _omitFieldNames ? '' : 'sshWebrtcTcp',
-        subBuilder: PairingSSHRouteSeed.$_createMessage)
+        subBuilder: PairingSSHRouteSeed.create)
     ..aOS(4, _omitFieldNames ? '' : 'routeId')
     ..aOS(5, _omitFieldNames ? '' : 'displayName')
     ..aI(6, _omitFieldNames ? '' : 'priority')
@@ -4280,15 +4129,12 @@ class PairingRouteSeed extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated('Use PairingRouteSeed() / PairingRouteSeed.new instead')
   static PairingRouteSeed create() => PairingRouteSeed._();
-  static $pb.GeneratedMessage $_createMessage() => PairingRouteSeed._();
   @$core.override
-  PairingRouteSeed createEmptyInstance() => PairingRouteSeed._();
+  PairingRouteSeed createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
-  static PairingRouteSeed getDefault() =>
-      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<PairingRouteSeed>(
-          PairingRouteSeed.$_createMessage);
+  static PairingRouteSeed getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<PairingRouteSeed>(create);
   static PairingRouteSeed? _defaultInstance;
 
   @$pb.TagNumber(1)
@@ -4373,7 +4219,7 @@ class PairingClaimOffer extends $pb.GeneratedMessage {
     $fixnum.Int64? expiresAtUnixNano,
     $core.Iterable<PairingRouteSeed>? routes,
   }) {
-    final result = PairingClaimOffer._();
+    final result = create();
     if (schemaVersion != null) result.schemaVersion = schemaVersion;
     if (claim != null) result.claim = claim;
     if (deviceId != null) result.deviceId = deviceId;
@@ -4387,16 +4233,16 @@ class PairingClaimOffer extends $pb.GeneratedMessage {
 
   factory PairingClaimOffer.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      PairingClaimOffer()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory PairingClaimOffer.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      PairingClaimOffer()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'PairingClaimOffer',
       package: const $pb.PackageName(
           _omitMessageNames ? '' : 'anytty.remote.auth.v1'),
-      createEmptyInstance: PairingClaimOffer.$_createMessage)
+      createEmptyInstance: create)
     ..aI(1, _omitFieldNames ? '' : 'schemaVersion',
         fieldType: $pb.PbFieldType.OU3)
     ..a<$core.List<$core.int>>(
@@ -4406,7 +4252,7 @@ class PairingClaimOffer extends $pb.GeneratedMessage {
         4, _omitFieldNames ? '' : 'devicePublicKey', $pb.PbFieldType.OY)
     ..aInt64(5, _omitFieldNames ? '' : 'expiresAtUnixNano')
     ..pPM<PairingRouteSeed>(6, _omitFieldNames ? '' : 'routes',
-        subBuilder: PairingRouteSeed.$_createMessage)
+        subBuilder: PairingRouteSeed.create)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -4420,15 +4266,12 @@ class PairingClaimOffer extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated('Use PairingClaimOffer() / PairingClaimOffer.new instead')
   static PairingClaimOffer create() => PairingClaimOffer._();
-  static $pb.GeneratedMessage $_createMessage() => PairingClaimOffer._();
   @$core.override
-  PairingClaimOffer createEmptyInstance() => PairingClaimOffer._();
+  PairingClaimOffer createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
-  static PairingClaimOffer getDefault() =>
-      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<PairingClaimOffer>(
-          PairingClaimOffer.$_createMessage);
+  static PairingClaimOffer getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<PairingClaimOffer>(create);
   static PairingClaimOffer? _defaultInstance;
 
   @$pb.TagNumber(1)
@@ -4494,7 +4337,7 @@ class EndpointConfigV1 extends $pb.GeneratedMessage {
     $core.Iterable<EndpointRouteConfigV1>? routes,
     $core.String? platform,
   }) {
-    final result = EndpointConfigV1._();
+    final result = create();
     if (schemaVersion != null) result.schemaVersion = schemaVersion;
     if (endpointId != null) result.endpointId = endpointId;
     if (label != null) result.label = label;
@@ -4512,16 +4355,16 @@ class EndpointConfigV1 extends $pb.GeneratedMessage {
 
   factory EndpointConfigV1.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      EndpointConfigV1()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory EndpointConfigV1.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      EndpointConfigV1()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'EndpointConfigV1',
       package: const $pb.PackageName(
           _omitMessageNames ? '' : 'anytty.remote.auth.v1'),
-      createEmptyInstance: EndpointConfigV1.$_createMessage)
+      createEmptyInstance: create)
     ..aI(1, _omitFieldNames ? '' : 'schemaVersion',
         fieldType: $pb.PbFieldType.OU3)
     ..aOS(2, _omitFieldNames ? '' : 'endpointId')
@@ -4529,14 +4372,14 @@ class EndpointConfigV1 extends $pb.GeneratedMessage {
     ..aE<EndpointSource>(4, _omitFieldNames ? '' : 'labelSource',
         enumValues: EndpointSource.values)
     ..aOM<EndpointDaemonIdentity>(5, _omitFieldNames ? '' : 'identity',
-        subBuilder: EndpointDaemonIdentity.$_createMessage)
+        subBuilder: EndpointDaemonIdentity.create)
     ..aE<EndpointConnectMode>(6, _omitFieldNames ? '' : 'connectMode',
         enumValues: EndpointConnectMode.values)
     ..aOB(7, _omitFieldNames ? '' : 'enabled')
     ..aOM<EndpointSelectionPolicy>(8, _omitFieldNames ? '' : 'selectionPolicy',
-        subBuilder: EndpointSelectionPolicy.$_createMessage)
+        subBuilder: EndpointSelectionPolicy.create)
     ..pPM<EndpointRouteConfigV1>(9, _omitFieldNames ? '' : 'routes',
-        subBuilder: EndpointRouteConfigV1.$_createMessage)
+        subBuilder: EndpointRouteConfigV1.create)
     ..aOS(10, _omitFieldNames ? '' : 'platform')
     ..hasRequiredFields = false;
 
@@ -4551,15 +4394,12 @@ class EndpointConfigV1 extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated('Use EndpointConfigV1() / EndpointConfigV1.new instead')
   static EndpointConfigV1 create() => EndpointConfigV1._();
-  static $pb.GeneratedMessage $_createMessage() => EndpointConfigV1._();
   @$core.override
-  EndpointConfigV1 createEmptyInstance() => EndpointConfigV1._();
+  EndpointConfigV1 createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
-  static EndpointConfigV1 getDefault() =>
-      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<EndpointConfigV1>(
-          EndpointConfigV1.$_createMessage);
+  static EndpointConfigV1 getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<EndpointConfigV1>(create);
   static EndpointConfigV1? _defaultInstance;
 
   @$pb.TagNumber(1)
@@ -4659,7 +4499,7 @@ class EndpointRegistryV1 extends $pb.GeneratedMessage {
     $core.String? defaultEndpointId,
     $core.Iterable<EndpointConfigV1>? endpoints,
   }) {
-    final result = EndpointRegistryV1._();
+    final result = create();
     if (schemaVersion != null) result.schemaVersion = schemaVersion;
     if (defaultEndpointId != null) result.defaultEndpointId = defaultEndpointId;
     if (endpoints != null) result.endpoints.addAll(endpoints);
@@ -4670,21 +4510,21 @@ class EndpointRegistryV1 extends $pb.GeneratedMessage {
 
   factory EndpointRegistryV1.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      EndpointRegistryV1()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory EndpointRegistryV1.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      EndpointRegistryV1()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'EndpointRegistryV1',
       package: const $pb.PackageName(
           _omitMessageNames ? '' : 'anytty.remote.auth.v1'),
-      createEmptyInstance: EndpointRegistryV1.$_createMessage)
+      createEmptyInstance: create)
     ..aI(1, _omitFieldNames ? '' : 'schemaVersion',
         fieldType: $pb.PbFieldType.OU3)
     ..aOS(2, _omitFieldNames ? '' : 'defaultEndpointId')
     ..pPM<EndpointConfigV1>(3, _omitFieldNames ? '' : 'endpoints',
-        subBuilder: EndpointConfigV1.$_createMessage)
+        subBuilder: EndpointConfigV1.create)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -4698,15 +4538,12 @@ class EndpointRegistryV1 extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated('Use EndpointRegistryV1() / EndpointRegistryV1.new instead')
   static EndpointRegistryV1 create() => EndpointRegistryV1._();
-  static $pb.GeneratedMessage $_createMessage() => EndpointRegistryV1._();
   @$core.override
-  EndpointRegistryV1 createEmptyInstance() => EndpointRegistryV1._();
+  EndpointRegistryV1 createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
   static EndpointRegistryV1 getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<EndpointRegistryV1>(
-          EndpointRegistryV1.$_createMessage);
+      $pb.GeneratedMessage.$_defaultFor<EndpointRegistryV1>(create);
   static EndpointRegistryV1? _defaultInstance;
 
   @$pb.TagNumber(1)
@@ -4743,7 +4580,7 @@ class PairingTicketDescriptor extends $pb.GeneratedMessage {
     $fixnum.Int64? issuedAtUnixNano,
     $fixnum.Int64? grantLifetimeSeconds,
   }) {
-    final result = PairingTicketDescriptor._();
+    final result = create();
     if (ticketId != null) result.ticketId = ticketId;
     if (scopeCeiling != null) result.scopeCeiling.addAll(scopeCeiling);
     if (expiresAtUnixNano != null) result.expiresAtUnixNano = expiresAtUnixNano;
@@ -4760,16 +4597,16 @@ class PairingTicketDescriptor extends $pb.GeneratedMessage {
 
   factory PairingTicketDescriptor.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      PairingTicketDescriptor()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory PairingTicketDescriptor.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      PairingTicketDescriptor()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'PairingTicketDescriptor',
       package: const $pb.PackageName(
           _omitMessageNames ? '' : 'anytty.remote.auth.v1'),
-      createEmptyInstance: PairingTicketDescriptor.$_createMessage)
+      createEmptyInstance: create)
     ..aOS(1, _omitFieldNames ? '' : 'ticketId')
     ..pPS(2, _omitFieldNames ? '' : 'scopeCeiling')
     ..aInt64(3, _omitFieldNames ? '' : 'expiresAtUnixNano')
@@ -4795,16 +4632,12 @@ class PairingTicketDescriptor extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated(
-      'Use PairingTicketDescriptor() / PairingTicketDescriptor.new instead')
   static PairingTicketDescriptor create() => PairingTicketDescriptor._();
-  static $pb.GeneratedMessage $_createMessage() => PairingTicketDescriptor._();
   @$core.override
-  PairingTicketDescriptor createEmptyInstance() => PairingTicketDescriptor._();
+  PairingTicketDescriptor createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
   static PairingTicketDescriptor getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<PairingTicketDescriptor>(
-          PairingTicketDescriptor.$_createMessage);
+      $pb.GeneratedMessage.$_defaultFor<PairingTicketDescriptor>(create);
   static PairingTicketDescriptor? _defaultInstance;
 
   @$pb.TagNumber(1)
@@ -4886,7 +4719,7 @@ class EndpointAuthorizationBootstrap extends $pb.GeneratedMessage {
     PairingTicketDescriptor? pairingTicket,
     $core.List<$core.int>? boundGrant,
   }) {
-    final result = EndpointAuthorizationBootstrap._();
+    final result = create();
     if (pairingTicket != null) result.pairingTicket = pairingTicket;
     if (boundGrant != null) result.boundGrant = boundGrant;
     return result;
@@ -4896,10 +4729,10 @@ class EndpointAuthorizationBootstrap extends $pb.GeneratedMessage {
 
   factory EndpointAuthorizationBootstrap.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      EndpointAuthorizationBootstrap()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory EndpointAuthorizationBootstrap.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      EndpointAuthorizationBootstrap()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static const $core.Map<$core.int, EndpointAuthorizationBootstrap_Payload>
       _EndpointAuthorizationBootstrap_PayloadByTag = {
@@ -4911,10 +4744,10 @@ class EndpointAuthorizationBootstrap extends $pb.GeneratedMessage {
       _omitMessageNames ? '' : 'EndpointAuthorizationBootstrap',
       package: const $pb.PackageName(
           _omitMessageNames ? '' : 'anytty.remote.auth.v1'),
-      createEmptyInstance: EndpointAuthorizationBootstrap.$_createMessage)
+      createEmptyInstance: create)
     ..oo(0, [1, 2])
     ..aOM<PairingTicketDescriptor>(1, _omitFieldNames ? '' : 'pairingTicket',
-        subBuilder: PairingTicketDescriptor.$_createMessage)
+        subBuilder: PairingTicketDescriptor.create)
     ..a<$core.List<$core.int>>(
         2, _omitFieldNames ? '' : 'boundGrant', $pb.PbFieldType.OY)
     ..hasRequiredFields = false;
@@ -4932,19 +4765,13 @@ class EndpointAuthorizationBootstrap extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated(
-      'Use EndpointAuthorizationBootstrap() / EndpointAuthorizationBootstrap.new instead')
   static EndpointAuthorizationBootstrap create() =>
       EndpointAuthorizationBootstrap._();
-  static $pb.GeneratedMessage $_createMessage() =>
-      EndpointAuthorizationBootstrap._();
   @$core.override
-  EndpointAuthorizationBootstrap createEmptyInstance() =>
-      EndpointAuthorizationBootstrap._();
+  EndpointAuthorizationBootstrap createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
   static EndpointAuthorizationBootstrap getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<EndpointAuthorizationBootstrap>(
-          EndpointAuthorizationBootstrap.$_createMessage);
+      $pb.GeneratedMessage.$_defaultFor<EndpointAuthorizationBootstrap>(create);
   static EndpointAuthorizationBootstrap? _defaultInstance;
 
   @$pb.TagNumber(1)
@@ -4991,7 +4818,7 @@ class EndpointBootstrapBundleV2 extends $pb.GeneratedMessage {
     $core.List<$core.int>? bundleSignature,
     $core.String? platform,
   }) {
-    final result = EndpointBootstrapBundleV2._();
+    final result = create();
     if (schemaVersion != null) result.schemaVersion = schemaVersion;
     if (bundleId != null) result.bundleId = bundleId;
     if (identity != null) result.identity = identity;
@@ -5009,27 +4836,27 @@ class EndpointBootstrapBundleV2 extends $pb.GeneratedMessage {
 
   factory EndpointBootstrapBundleV2.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      EndpointBootstrapBundleV2()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory EndpointBootstrapBundleV2.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      EndpointBootstrapBundleV2()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'EndpointBootstrapBundleV2',
       package: const $pb.PackageName(
           _omitMessageNames ? '' : 'anytty.remote.auth.v1'),
-      createEmptyInstance: EndpointBootstrapBundleV2.$_createMessage)
+      createEmptyInstance: create)
     ..aI(1, _omitFieldNames ? '' : 'schemaVersion',
         fieldType: $pb.PbFieldType.OU3)
     ..aOS(2, _omitFieldNames ? '' : 'bundleId')
     ..aOM<EndpointDaemonIdentity>(3, _omitFieldNames ? '' : 'identity',
-        subBuilder: EndpointDaemonIdentity.$_createMessage)
+        subBuilder: EndpointDaemonIdentity.create)
     ..aOS(4, _omitFieldNames ? '' : 'suggestedLabel')
     ..pPM<EndpointRouteConfigV1>(5, _omitFieldNames ? '' : 'routes',
-        subBuilder: EndpointRouteConfigV1.$_createMessage)
+        subBuilder: EndpointRouteConfigV1.create)
     ..aOM<EndpointAuthorizationBootstrap>(
         6, _omitFieldNames ? '' : 'authorization',
-        subBuilder: EndpointAuthorizationBootstrap.$_createMessage)
+        subBuilder: EndpointAuthorizationBootstrap.create)
     ..aInt64(7, _omitFieldNames ? '' : 'issuedAtUnixNano')
     ..aInt64(8, _omitFieldNames ? '' : 'expiresAtUnixNano')
     ..a<$core.List<$core.int>>(
@@ -5049,18 +4876,12 @@ class EndpointBootstrapBundleV2 extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated(
-      'Use EndpointBootstrapBundleV2() / EndpointBootstrapBundleV2.new instead')
   static EndpointBootstrapBundleV2 create() => EndpointBootstrapBundleV2._();
-  static $pb.GeneratedMessage $_createMessage() =>
-      EndpointBootstrapBundleV2._();
   @$core.override
-  EndpointBootstrapBundleV2 createEmptyInstance() =>
-      EndpointBootstrapBundleV2._();
+  EndpointBootstrapBundleV2 createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
   static EndpointBootstrapBundleV2 getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<EndpointBootstrapBundleV2>(
-          EndpointBootstrapBundleV2.$_createMessage);
+      $pb.GeneratedMessage.$_defaultFor<EndpointBootstrapBundleV2>(create);
   static EndpointBootstrapBundleV2? _defaultInstance;
 
   @$pb.TagNumber(1)
@@ -5163,7 +4984,7 @@ class PairingTicketSignatureInput extends $pb.GeneratedMessage {
     $core.String? issuerDeviceFingerprint,
     PairingTicketDescriptor? ticket,
   }) {
-    final result = PairingTicketSignatureInput._();
+    final result = create();
     if (protocol != null) result.protocol = protocol;
     if (version != null) result.version = version;
     if (issuerDeviceId != null) result.issuerDeviceId = issuerDeviceId;
@@ -5177,22 +4998,22 @@ class PairingTicketSignatureInput extends $pb.GeneratedMessage {
 
   factory PairingTicketSignatureInput.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      PairingTicketSignatureInput()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory PairingTicketSignatureInput.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      PairingTicketSignatureInput()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'PairingTicketSignatureInput',
       package: const $pb.PackageName(
           _omitMessageNames ? '' : 'anytty.remote.auth.v1'),
-      createEmptyInstance: PairingTicketSignatureInput.$_createMessage)
+      createEmptyInstance: create)
     ..aOS(1, _omitFieldNames ? '' : 'protocol')
     ..aI(2, _omitFieldNames ? '' : 'version', fieldType: $pb.PbFieldType.OU3)
     ..aOS(3, _omitFieldNames ? '' : 'issuerDeviceId')
     ..aOS(4, _omitFieldNames ? '' : 'issuerDeviceFingerprint')
     ..aOM<PairingTicketDescriptor>(5, _omitFieldNames ? '' : 'ticket',
-        subBuilder: PairingTicketDescriptor.$_createMessage)
+        subBuilder: PairingTicketDescriptor.create)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -5208,19 +5029,13 @@ class PairingTicketSignatureInput extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated(
-      'Use PairingTicketSignatureInput() / PairingTicketSignatureInput.new instead')
   static PairingTicketSignatureInput create() =>
       PairingTicketSignatureInput._();
-  static $pb.GeneratedMessage $_createMessage() =>
-      PairingTicketSignatureInput._();
   @$core.override
-  PairingTicketSignatureInput createEmptyInstance() =>
-      PairingTicketSignatureInput._();
+  PairingTicketSignatureInput createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
   static PairingTicketSignatureInput getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<PairingTicketSignatureInput>(
-          PairingTicketSignatureInput.$_createMessage);
+      $pb.GeneratedMessage.$_defaultFor<PairingTicketSignatureInput>(create);
   static PairingTicketSignatureInput? _defaultInstance;
 
   @$pb.TagNumber(1)
@@ -5279,7 +5094,7 @@ class EndpointBootstrapSignatureInput extends $pb.GeneratedMessage {
     $core.int? version,
     EndpointBootstrapBundleV2? bundle,
   }) {
-    final result = EndpointBootstrapSignatureInput._();
+    final result = create();
     if (protocol != null) result.protocol = protocol;
     if (version != null) result.version = version;
     if (bundle != null) result.bundle = bundle;
@@ -5290,20 +5105,20 @@ class EndpointBootstrapSignatureInput extends $pb.GeneratedMessage {
 
   factory EndpointBootstrapSignatureInput.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      EndpointBootstrapSignatureInput()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory EndpointBootstrapSignatureInput.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      EndpointBootstrapSignatureInput()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'EndpointBootstrapSignatureInput',
       package: const $pb.PackageName(
           _omitMessageNames ? '' : 'anytty.remote.auth.v1'),
-      createEmptyInstance: EndpointBootstrapSignatureInput.$_createMessage)
+      createEmptyInstance: create)
     ..aOS(1, _omitFieldNames ? '' : 'protocol')
     ..aI(2, _omitFieldNames ? '' : 'version', fieldType: $pb.PbFieldType.OU3)
     ..aOM<EndpointBootstrapBundleV2>(3, _omitFieldNames ? '' : 'bundle',
-        subBuilder: EndpointBootstrapBundleV2.$_createMessage)
+        subBuilder: EndpointBootstrapBundleV2.create)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -5319,19 +5134,14 @@ class EndpointBootstrapSignatureInput extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated(
-      'Use EndpointBootstrapSignatureInput() / EndpointBootstrapSignatureInput.new instead')
   static EndpointBootstrapSignatureInput create() =>
       EndpointBootstrapSignatureInput._();
-  static $pb.GeneratedMessage $_createMessage() =>
-      EndpointBootstrapSignatureInput._();
   @$core.override
-  EndpointBootstrapSignatureInput createEmptyInstance() =>
-      EndpointBootstrapSignatureInput._();
+  EndpointBootstrapSignatureInput createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
   static EndpointBootstrapSignatureInput getDefault() => _defaultInstance ??=
       $pb.GeneratedMessage.$_defaultFor<EndpointBootstrapSignatureInput>(
-          EndpointBootstrapSignatureInput.$_createMessage);
+          create);
   static EndpointBootstrapSignatureInput? _defaultInstance;
 
   @$pb.TagNumber(1)
@@ -5381,7 +5191,7 @@ class ClientEndpointShareBundleV1 extends $pb.GeneratedMessage {
     $fixnum.Int64? expiresAtUnixNano,
     $core.String? platform,
   }) {
-    final result = ClientEndpointShareBundleV1._();
+    final result = create();
     if (schemaVersion != null) result.schemaVersion = schemaVersion;
     if (transferId != null) result.transferId = transferId;
     if (identity != null) result.identity = identity;
@@ -5402,31 +5212,31 @@ class ClientEndpointShareBundleV1 extends $pb.GeneratedMessage {
 
   factory ClientEndpointShareBundleV1.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      ClientEndpointShareBundleV1()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory ClientEndpointShareBundleV1.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      ClientEndpointShareBundleV1()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'ClientEndpointShareBundleV1',
       package: const $pb.PackageName(
           _omitMessageNames ? '' : 'anytty.remote.auth.v1'),
-      createEmptyInstance: ClientEndpointShareBundleV1.$_createMessage)
+      createEmptyInstance: create)
     ..aI(1, _omitFieldNames ? '' : 'schemaVersion',
         fieldType: $pb.PbFieldType.OU3)
     ..aOS(2, _omitFieldNames ? '' : 'transferId')
     ..aOM<EndpointDaemonIdentity>(3, _omitFieldNames ? '' : 'identity',
-        subBuilder: EndpointDaemonIdentity.$_createMessage)
+        subBuilder: EndpointDaemonIdentity.create)
     ..aOS(4, _omitFieldNames ? '' : 'suggestedLabel')
     ..pPM<EndpointRouteConfigV1>(5, _omitFieldNames ? '' : 'routes',
-        subBuilder: EndpointRouteConfigV1.$_createMessage)
+        subBuilder: EndpointRouteConfigV1.create)
     ..aE<EndpointConnectMode>(6, _omitFieldNames ? '' : 'connectMode',
         enumValues: EndpointConnectMode.values)
     ..aOM<EndpointSelectionPolicy>(7, _omitFieldNames ? '' : 'selectionPolicy',
-        subBuilder: EndpointSelectionPolicy.$_createMessage)
+        subBuilder: EndpointSelectionPolicy.create)
     ..pPM<EndpointCredentialDescriptor>(
         8, _omitFieldNames ? '' : 'credentialDescriptors',
-        subBuilder: EndpointCredentialDescriptor.$_createMessage)
+        subBuilder: EndpointCredentialDescriptor.create)
     ..a<$core.List<$core.int>>(
         9, _omitFieldNames ? '' : 'boundGrant', $pb.PbFieldType.OY)
     ..aInt64(10, _omitFieldNames ? '' : 'issuedAtUnixNano')
@@ -5447,19 +5257,13 @@ class ClientEndpointShareBundleV1 extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated(
-      'Use ClientEndpointShareBundleV1() / ClientEndpointShareBundleV1.new instead')
   static ClientEndpointShareBundleV1 create() =>
       ClientEndpointShareBundleV1._();
-  static $pb.GeneratedMessage $_createMessage() =>
-      ClientEndpointShareBundleV1._();
   @$core.override
-  ClientEndpointShareBundleV1 createEmptyInstance() =>
-      ClientEndpointShareBundleV1._();
+  ClientEndpointShareBundleV1 createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
   static ClientEndpointShareBundleV1 getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<ClientEndpointShareBundleV1>(
-          ClientEndpointShareBundleV1.$_createMessage);
+      $pb.GeneratedMessage.$_defaultFor<ClientEndpointShareBundleV1>(create);
   static ClientEndpointShareBundleV1? _defaultInstance;
 
   @$pb.TagNumber(1)
@@ -5576,7 +5380,7 @@ class ShareSessionOffer extends $pb.GeneratedMessage {
     $core.List<$core.int>? oneTimeSessionSecret,
     $fixnum.Int64? expiresAtUnixNano,
   }) {
-    final result = ShareSessionOffer._();
+    final result = create();
     if (schemaVersion != null) result.schemaVersion = schemaVersion;
     if (transferId != null) result.transferId = transferId;
     if (listenerAddresses != null)
@@ -5593,16 +5397,16 @@ class ShareSessionOffer extends $pb.GeneratedMessage {
 
   factory ShareSessionOffer.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      ShareSessionOffer()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory ShareSessionOffer.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      ShareSessionOffer()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'ShareSessionOffer',
       package: const $pb.PackageName(
           _omitMessageNames ? '' : 'anytty.remote.auth.v1'),
-      createEmptyInstance: ShareSessionOffer.$_createMessage)
+      createEmptyInstance: create)
     ..aI(1, _omitFieldNames ? '' : 'schemaVersion',
         fieldType: $pb.PbFieldType.OU3)
     ..aOS(2, _omitFieldNames ? '' : 'transferId')
@@ -5624,15 +5428,12 @@ class ShareSessionOffer extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated('Use ShareSessionOffer() / ShareSessionOffer.new instead')
   static ShareSessionOffer create() => ShareSessionOffer._();
-  static $pb.GeneratedMessage $_createMessage() => ShareSessionOffer._();
   @$core.override
-  ShareSessionOffer createEmptyInstance() => ShareSessionOffer._();
+  ShareSessionOffer createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
-  static ShareSessionOffer getDefault() =>
-      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<ShareSessionOffer>(
-          ShareSessionOffer.$_createMessage);
+  static ShareSessionOffer getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<ShareSessionOffer>(create);
   static ShareSessionOffer? _defaultInstance;
 
   @$pb.TagNumber(1)
@@ -5693,7 +5494,7 @@ class ShareReceiverHello extends $pb.GeneratedMessage {
     $core.List<$core.int>? receiverPublicKey,
     $core.List<$core.int>? receiverNonce,
   }) {
-    final result = ShareReceiverHello._();
+    final result = create();
     if (schemaVersion != null) result.schemaVersion = schemaVersion;
     if (transferId != null) result.transferId = transferId;
     if (oneTimeSessionSecret != null)
@@ -5707,16 +5508,16 @@ class ShareReceiverHello extends $pb.GeneratedMessage {
 
   factory ShareReceiverHello.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      ShareReceiverHello()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory ShareReceiverHello.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      ShareReceiverHello()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'ShareReceiverHello',
       package: const $pb.PackageName(
           _omitMessageNames ? '' : 'anytty.remote.auth.v1'),
-      createEmptyInstance: ShareReceiverHello.$_createMessage)
+      createEmptyInstance: create)
     ..aI(1, _omitFieldNames ? '' : 'schemaVersion',
         fieldType: $pb.PbFieldType.OU3)
     ..aOS(2, _omitFieldNames ? '' : 'transferId')
@@ -5739,15 +5540,12 @@ class ShareReceiverHello extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated('Use ShareReceiverHello() / ShareReceiverHello.new instead')
   static ShareReceiverHello create() => ShareReceiverHello._();
-  static $pb.GeneratedMessage $_createMessage() => ShareReceiverHello._();
   @$core.override
-  ShareReceiverHello createEmptyInstance() => ShareReceiverHello._();
+  ShareReceiverHello createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
   static ShareReceiverHello getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<ShareReceiverHello>(
-          ShareReceiverHello.$_createMessage);
+      $pb.GeneratedMessage.$_defaultFor<ShareReceiverHello>(create);
   static ShareReceiverHello? _defaultInstance;
 
   @$pb.TagNumber(1)
@@ -5805,7 +5603,7 @@ class ShareSenderChallenge extends $pb.GeneratedMessage {
     $core.List<$core.int>? senderNonce,
     $fixnum.Int64? expiresAtUnixNano,
   }) {
-    final result = ShareSenderChallenge._();
+    final result = create();
     if (schemaVersion != null) result.schemaVersion = schemaVersion;
     if (transferId != null) result.transferId = transferId;
     if (receiverNonce != null) result.receiverNonce = receiverNonce;
@@ -5818,16 +5616,16 @@ class ShareSenderChallenge extends $pb.GeneratedMessage {
 
   factory ShareSenderChallenge.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      ShareSenderChallenge()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory ShareSenderChallenge.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      ShareSenderChallenge()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'ShareSenderChallenge',
       package: const $pb.PackageName(
           _omitMessageNames ? '' : 'anytty.remote.auth.v1'),
-      createEmptyInstance: ShareSenderChallenge.$_createMessage)
+      createEmptyInstance: create)
     ..aI(1, _omitFieldNames ? '' : 'schemaVersion',
         fieldType: $pb.PbFieldType.OU3)
     ..aOS(2, _omitFieldNames ? '' : 'transferId')
@@ -5849,16 +5647,12 @@ class ShareSenderChallenge extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated(
-      'Use ShareSenderChallenge() / ShareSenderChallenge.new instead')
   static ShareSenderChallenge create() => ShareSenderChallenge._();
-  static $pb.GeneratedMessage $_createMessage() => ShareSenderChallenge._();
   @$core.override
-  ShareSenderChallenge createEmptyInstance() => ShareSenderChallenge._();
+  ShareSenderChallenge createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
   static ShareSenderChallenge getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<ShareSenderChallenge>(
-          ShareSenderChallenge.$_createMessage);
+      $pb.GeneratedMessage.$_defaultFor<ShareSenderChallenge>(create);
   static ShareSenderChallenge? _defaultInstance;
 
   @$pb.TagNumber(1)
@@ -5918,7 +5712,7 @@ class ShareReceiverProofInput extends $pb.GeneratedMessage {
     $core.String? ephemeralCertificateSha256,
     $core.List<$core.int>? oneTimeSessionSecretSha256,
   }) {
-    final result = ShareReceiverProofInput._();
+    final result = create();
     if (protocol != null) result.protocol = protocol;
     if (version != null) result.version = version;
     if (transferId != null) result.transferId = transferId;
@@ -5935,16 +5729,16 @@ class ShareReceiverProofInput extends $pb.GeneratedMessage {
 
   factory ShareReceiverProofInput.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      ShareReceiverProofInput()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory ShareReceiverProofInput.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      ShareReceiverProofInput()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'ShareReceiverProofInput',
       package: const $pb.PackageName(
           _omitMessageNames ? '' : 'anytty.remote.auth.v1'),
-      createEmptyInstance: ShareReceiverProofInput.$_createMessage)
+      createEmptyInstance: create)
     ..aOS(1, _omitFieldNames ? '' : 'protocol')
     ..aI(2, _omitFieldNames ? '' : 'version', fieldType: $pb.PbFieldType.OU3)
     ..aOS(3, _omitFieldNames ? '' : 'transferId')
@@ -5969,16 +5763,12 @@ class ShareReceiverProofInput extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated(
-      'Use ShareReceiverProofInput() / ShareReceiverProofInput.new instead')
   static ShareReceiverProofInput create() => ShareReceiverProofInput._();
-  static $pb.GeneratedMessage $_createMessage() => ShareReceiverProofInput._();
   @$core.override
-  ShareReceiverProofInput createEmptyInstance() => ShareReceiverProofInput._();
+  ShareReceiverProofInput createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
   static ShareReceiverProofInput getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<ShareReceiverProofInput>(
-          ShareReceiverProofInput.$_createMessage);
+      $pb.GeneratedMessage.$_defaultFor<ShareReceiverProofInput>(create);
   static ShareReceiverProofInput? _defaultInstance;
 
   @$pb.TagNumber(1)
@@ -6053,7 +5843,7 @@ class ShareReceiverProof extends $pb.GeneratedMessage {
     $core.String? transferId,
     $core.List<$core.int>? signature,
   }) {
-    final result = ShareReceiverProof._();
+    final result = create();
     if (schemaVersion != null) result.schemaVersion = schemaVersion;
     if (transferId != null) result.transferId = transferId;
     if (signature != null) result.signature = signature;
@@ -6064,16 +5854,16 @@ class ShareReceiverProof extends $pb.GeneratedMessage {
 
   factory ShareReceiverProof.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      ShareReceiverProof()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory ShareReceiverProof.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      ShareReceiverProof()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'ShareReceiverProof',
       package: const $pb.PackageName(
           _omitMessageNames ? '' : 'anytty.remote.auth.v1'),
-      createEmptyInstance: ShareReceiverProof.$_createMessage)
+      createEmptyInstance: create)
     ..aI(1, _omitFieldNames ? '' : 'schemaVersion',
         fieldType: $pb.PbFieldType.OU3)
     ..aOS(2, _omitFieldNames ? '' : 'transferId')
@@ -6092,15 +5882,12 @@ class ShareReceiverProof extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated('Use ShareReceiverProof() / ShareReceiverProof.new instead')
   static ShareReceiverProof create() => ShareReceiverProof._();
-  static $pb.GeneratedMessage $_createMessage() => ShareReceiverProof._();
   @$core.override
-  ShareReceiverProof createEmptyInstance() => ShareReceiverProof._();
+  ShareReceiverProof createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
   static ShareReceiverProof getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<ShareReceiverProof>(
-          ShareReceiverProof.$_createMessage);
+      $pb.GeneratedMessage.$_defaultFor<ShareReceiverProof>(create);
   static ShareReceiverProof? _defaultInstance;
 
   @$pb.TagNumber(1)
@@ -6139,7 +5926,7 @@ class ShareSessionClientEnvelope extends $pb.GeneratedMessage {
     ShareReceiverHello? hello,
     ShareReceiverProof? proof,
   }) {
-    final result = ShareSessionClientEnvelope._();
+    final result = create();
     if (hello != null) result.hello = hello;
     if (proof != null) result.proof = proof;
     return result;
@@ -6149,10 +5936,10 @@ class ShareSessionClientEnvelope extends $pb.GeneratedMessage {
 
   factory ShareSessionClientEnvelope.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      ShareSessionClientEnvelope()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory ShareSessionClientEnvelope.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      ShareSessionClientEnvelope()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static const $core.Map<$core.int, ShareSessionClientEnvelope_Message>
       _ShareSessionClientEnvelope_MessageByTag = {
@@ -6164,12 +5951,12 @@ class ShareSessionClientEnvelope extends $pb.GeneratedMessage {
       _omitMessageNames ? '' : 'ShareSessionClientEnvelope',
       package: const $pb.PackageName(
           _omitMessageNames ? '' : 'anytty.remote.auth.v1'),
-      createEmptyInstance: ShareSessionClientEnvelope.$_createMessage)
+      createEmptyInstance: create)
     ..oo(0, [1, 2])
     ..aOM<ShareReceiverHello>(1, _omitFieldNames ? '' : 'hello',
-        subBuilder: ShareReceiverHello.$_createMessage)
+        subBuilder: ShareReceiverHello.create)
     ..aOM<ShareReceiverProof>(2, _omitFieldNames ? '' : 'proof',
-        subBuilder: ShareReceiverProof.$_createMessage)
+        subBuilder: ShareReceiverProof.create)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -6185,18 +5972,12 @@ class ShareSessionClientEnvelope extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated(
-      'Use ShareSessionClientEnvelope() / ShareSessionClientEnvelope.new instead')
   static ShareSessionClientEnvelope create() => ShareSessionClientEnvelope._();
-  static $pb.GeneratedMessage $_createMessage() =>
-      ShareSessionClientEnvelope._();
   @$core.override
-  ShareSessionClientEnvelope createEmptyInstance() =>
-      ShareSessionClientEnvelope._();
+  ShareSessionClientEnvelope createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
   static ShareSessionClientEnvelope getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<ShareSessionClientEnvelope>(
-          ShareSessionClientEnvelope.$_createMessage);
+      $pb.GeneratedMessage.$_defaultFor<ShareSessionClientEnvelope>(create);
   static ShareSessionClientEnvelope? _defaultInstance;
 
   @$pb.TagNumber(1)
@@ -6236,7 +6017,7 @@ class ShareSessionError extends $pb.GeneratedMessage {
     $core.String? code,
     $core.String? message,
   }) {
-    final result = ShareSessionError._();
+    final result = create();
     if (code != null) result.code = code;
     if (message != null) result.message = message;
     return result;
@@ -6246,16 +6027,16 @@ class ShareSessionError extends $pb.GeneratedMessage {
 
   factory ShareSessionError.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      ShareSessionError()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory ShareSessionError.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      ShareSessionError()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'ShareSessionError',
       package: const $pb.PackageName(
           _omitMessageNames ? '' : 'anytty.remote.auth.v1'),
-      createEmptyInstance: ShareSessionError.$_createMessage)
+      createEmptyInstance: create)
     ..aOS(1, _omitFieldNames ? '' : 'code')
     ..aOS(2, _omitFieldNames ? '' : 'message')
     ..hasRequiredFields = false;
@@ -6271,15 +6052,12 @@ class ShareSessionError extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated('Use ShareSessionError() / ShareSessionError.new instead')
   static ShareSessionError create() => ShareSessionError._();
-  static $pb.GeneratedMessage $_createMessage() => ShareSessionError._();
   @$core.override
-  ShareSessionError createEmptyInstance() => ShareSessionError._();
+  ShareSessionError createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
-  static ShareSessionError getDefault() =>
-      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<ShareSessionError>(
-          ShareSessionError.$_createMessage);
+  static ShareSessionError getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<ShareSessionError>(create);
   static ShareSessionError? _defaultInstance;
 
   @$pb.TagNumber(1)
@@ -6310,7 +6088,7 @@ class ShareSessionServerEnvelope extends $pb.GeneratedMessage {
     ClientEndpointShareBundleV1? bundle,
     ShareSessionError? error,
   }) {
-    final result = ShareSessionServerEnvelope._();
+    final result = create();
     if (challenge != null) result.challenge = challenge;
     if (bundle != null) result.bundle = bundle;
     if (error != null) result.error = error;
@@ -6321,10 +6099,10 @@ class ShareSessionServerEnvelope extends $pb.GeneratedMessage {
 
   factory ShareSessionServerEnvelope.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      ShareSessionServerEnvelope()..mergeFromBuffer(data, registry);
+      create()..mergeFromBuffer(data, registry);
   factory ShareSessionServerEnvelope.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      ShareSessionServerEnvelope()..mergeFromJson(json, registry);
+      create()..mergeFromJson(json, registry);
 
   static const $core.Map<$core.int, ShareSessionServerEnvelope_Message>
       _ShareSessionServerEnvelope_MessageByTag = {
@@ -6337,14 +6115,14 @@ class ShareSessionServerEnvelope extends $pb.GeneratedMessage {
       _omitMessageNames ? '' : 'ShareSessionServerEnvelope',
       package: const $pb.PackageName(
           _omitMessageNames ? '' : 'anytty.remote.auth.v1'),
-      createEmptyInstance: ShareSessionServerEnvelope.$_createMessage)
+      createEmptyInstance: create)
     ..oo(0, [1, 2, 3])
     ..aOM<ShareSenderChallenge>(1, _omitFieldNames ? '' : 'challenge',
-        subBuilder: ShareSenderChallenge.$_createMessage)
+        subBuilder: ShareSenderChallenge.create)
     ..aOM<ClientEndpointShareBundleV1>(2, _omitFieldNames ? '' : 'bundle',
-        subBuilder: ClientEndpointShareBundleV1.$_createMessage)
+        subBuilder: ClientEndpointShareBundleV1.create)
     ..aOM<ShareSessionError>(3, _omitFieldNames ? '' : 'error',
-        subBuilder: ShareSessionError.$_createMessage)
+        subBuilder: ShareSessionError.create)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -6360,18 +6138,12 @@ class ShareSessionServerEnvelope extends $pb.GeneratedMessage {
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated(
-      'Use ShareSessionServerEnvelope() / ShareSessionServerEnvelope.new instead')
   static ShareSessionServerEnvelope create() => ShareSessionServerEnvelope._();
-  static $pb.GeneratedMessage $_createMessage() =>
-      ShareSessionServerEnvelope._();
   @$core.override
-  ShareSessionServerEnvelope createEmptyInstance() =>
-      ShareSessionServerEnvelope._();
+  ShareSessionServerEnvelope createEmptyInstance() => create();
   @$core.pragma('dart2js:noInline')
   static ShareSessionServerEnvelope getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<ShareSessionServerEnvelope>(
-          ShareSessionServerEnvelope.$_createMessage);
+      $pb.GeneratedMessage.$_defaultFor<ShareSessionServerEnvelope>(create);
   static ShareSessionServerEnvelope? _defaultInstance;
 
   @$pb.TagNumber(1)

@@ -15,6 +15,19 @@ func ValidateDesktopCommand(command *apipb.CommandEnvelope) error {
 	}
 	switch value := command.GetCommand().(type) {
 	case *apipb.CommandEnvelope_DesktopSessionOpen:
+		open := value.DesktopSessionOpen
+		if open.GetWidth() > 3840 {
+			return validation("desktop_session_open.width", "must not exceed 3840")
+		}
+		if open.GetHeight() > 2160 {
+			return validation("desktop_session_open.height", "must not exceed 2160")
+		}
+		if open.GetFps() > 60 {
+			return validation("desktop_session_open.fps", "must not exceed 60")
+		}
+		if open.GetBitrateKbps() > 30000 {
+			return validation("desktop_session_open.bitrate_kbps", "must not exceed 30000")
+		}
 		return nil
 	case *apipb.CommandEnvelope_DesktopSessionAnswer:
 		if err := validateDesktopResource(value.DesktopSessionAnswer.GetResource(), command.GetContext().GetSession()); err != nil {

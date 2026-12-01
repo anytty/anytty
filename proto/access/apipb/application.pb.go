@@ -186,7 +186,13 @@ func (x *BrowserProxyOpenCommand) GetSendWindowBytes() uint32 {
 type DesktopSessionOpenCommand struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Client-requested initial mode. The endpoint may force view-only.
-	ViewOnly      bool `protobuf:"varint,1,opt,name=view_only,json=viewOnly,proto3" json:"view_only,omitempty"`
+	ViewOnly bool `protobuf:"varint,1,opt,name=view_only,json=viewOnly,proto3" json:"view_only,omitempty"`
+	// Optional per-session capture request. Zero means use the endpoint default.
+	// The endpoint clamps and preserves the screen aspect for screen sources.
+	Width         uint32 `protobuf:"varint,2,opt,name=width,proto3" json:"width,omitempty"`
+	Height        uint32 `protobuf:"varint,3,opt,name=height,proto3" json:"height,omitempty"`
+	Fps           uint32 `protobuf:"varint,4,opt,name=fps,proto3" json:"fps,omitempty"`
+	BitrateKbps   uint32 `protobuf:"varint,5,opt,name=bitrate_kbps,json=bitrateKbps,proto3" json:"bitrate_kbps,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -226,6 +232,34 @@ func (x *DesktopSessionOpenCommand) GetViewOnly() bool {
 		return x.ViewOnly
 	}
 	return false
+}
+
+func (x *DesktopSessionOpenCommand) GetWidth() uint32 {
+	if x != nil {
+		return x.Width
+	}
+	return 0
+}
+
+func (x *DesktopSessionOpenCommand) GetHeight() uint32 {
+	if x != nil {
+		return x.Height
+	}
+	return 0
+}
+
+func (x *DesktopSessionOpenCommand) GetFps() uint32 {
+	if x != nil {
+		return x.Fps
+	}
+	return 0
+}
+
+func (x *DesktopSessionOpenCommand) GetBitrateKbps() uint32 {
+	if x != nil {
+		return x.BitrateKbps
+	}
+	return 0
 }
 
 type DesktopSessionOpenResult struct {
@@ -2486,9 +2520,13 @@ const file_apipb_application_proto_rawDesc = "" +
 	"\x04host\x18\x01 \x01(\tR\x04host\x12\x12\n" +
 	"\x04port\x18\x02 \x01(\rR\x04port\x120\n" +
 	"\x14receive_window_bytes\x18\x03 \x01(\rR\x12receiveWindowBytes\x12*\n" +
-	"\x11send_window_bytes\x18\x04 \x01(\rR\x0fsendWindowBytes\"8\n" +
+	"\x11send_window_bytes\x18\x04 \x01(\rR\x0fsendWindowBytes\"\x9b\x01\n" +
 	"\x19DesktopSessionOpenCommand\x12\x1b\n" +
-	"\tview_only\x18\x01 \x01(\bR\bviewOnly\"\xb6\x01\n" +
+	"\tview_only\x18\x01 \x01(\bR\bviewOnly\x12\x14\n" +
+	"\x05width\x18\x02 \x01(\rR\x05width\x12\x16\n" +
+	"\x06height\x18\x03 \x01(\rR\x06height\x12\x10\n" +
+	"\x03fps\x18\x04 \x01(\rR\x03fps\x12!\n" +
+	"\fbitrate_kbps\x18\x05 \x01(\rR\vbitrateKbps\"\xb6\x01\n" +
 	"\x18DesktopSessionOpenResult\x129\n" +
 	"\bresource\x18\x01 \x01(\v2\x1d.anytty.api.v1.ResourceHandleR\bresource\x12\x14\n" +
 	"\x05offer\x18\x02 \x01(\tR\x05offer\x12\x14\n" +

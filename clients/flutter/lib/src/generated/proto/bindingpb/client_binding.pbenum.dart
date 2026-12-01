@@ -87,8 +87,9 @@ class ResourceStreamFrameType extends $pb.ProtobufEnum {
       RESOURCE_STREAM_FRAME_TYPE_BROWSER_CLOSED = ResourceStreamFrameType._(11,
           _omitEnumNames ? '' : 'RESOURCE_STREAM_FRAME_TYPE_BROWSER_CLOSED');
 
-  /// SCREEN payload 是 serialized apipb.NativeScreenResult：Go 引擎已经应用了
-  /// delta，这里只携带发生变化的整行替换（没有 row_copies）。
+  /// SCREEN payload 是 serialized apipb.NativeScreenResult：Go 引擎已经把
+  /// delta 应用进共享 screenmodel，这里只携带发生变化的行为完整行替换
+  /// （没有 row_copies），UI 侧只需替换这些行。
   static const ResourceStreamFrameType RESOURCE_STREAM_FRAME_TYPE_SCREEN =
       ResourceStreamFrameType._(
           12, _omitEnumNames ? '' : 'RESOURCE_STREAM_FRAME_TYPE_SCREEN');
