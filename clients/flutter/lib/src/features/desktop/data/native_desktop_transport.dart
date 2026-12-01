@@ -29,7 +29,8 @@ final class NativeDesktopTransport implements DesktopTransport {
     this.statsPollInterval = const Duration(seconds: 1),
     this.frameStallTimeout = const Duration(seconds: 8),
   }) : _platform =
-           platform ?? createDesktopTexturePlatform(engineHandle: engineHandle) {
+           platform ??
+           createDesktopTexturePlatform(engineHandle: engineHandle) {
     if (_platform case final DesktopTextureMetrics metrics) {
       metrics.setEventHandler(_onPlatformEvent);
     }
@@ -190,8 +191,11 @@ final class NativeDesktopTransport implements DesktopTransport {
   @override
   Future<void> dispose() async {
     if (_disposed) return;
-    await disconnect();
+    // Mark the transport dead before awaiting teardown. A pending input event
+    // or stats callback from the popped desktop route must not touch the
+    // ValueNotifier after dispose.
     _disposed = true;
+    await disconnect();
     final cleanup = _cleanup;
     if (cleanup != null) await cleanup;
     _metrics?.setEventHandler(null);
@@ -200,7 +204,7 @@ final class NativeDesktopTransport implements DesktopTransport {
 
   @override
   Future<void> sendInput(DesktopInputEvent event) async {
-    if (!_state.value.canControl) return;
+    if (_disposed || !_state.value.canControl) return;
     final payload = Uint8List.fromList(utf8.encode(jsonEncode(event.toJson())));
     try {
       await _platform.sendInput(payload);
@@ -211,7 +215,7 @@ final class NativeDesktopTransport implements DesktopTransport {
 
   @override
   Future<void> sendText(String text) async {
-    if (!_state.value.canControl || text.isEmpty) return;
+    if (_disposed || !_state.value.canControl || text.isEmpty) return;
     await sendInput(DesktopTextEvent(text));
   }
 

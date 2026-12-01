@@ -42,14 +42,15 @@ final class AndroidDesktopTexturePlatform
   Completer<SendPort>? _framePumpReady;
   Completer<void>? _framePumpDone;
   SendPort? _framePumpStop;
-  Future<void>? _decodeTask;
   bool _started = false;
   bool _closed = false;
-  bool _loggedDecodeError = false;
   DesktopTextureEventHandler? _eventHandler;
   int _decodedFrames = 0;
   int _receivedBytes = 0;
   DateTime? _lastFrameAt;
+  int _lastSourceFrameCount = 0;
+  int _lastDecodedFrameCount = 0;
+  DateTime? _lastStatsSampleAt;
   int _frameWidth = 1280;
   int _frameHeight = 720;
 
@@ -136,15 +137,6 @@ final class AndroidDesktopTexturePlatform
     _closed = true;
 
     await _stopFramePump();
-    final decodeTask = _decodeTask;
-    if (decodeTask != null) {
-      try {
-        await decodeTask.timeout(const Duration(seconds: 1));
-      } catch (_) {
-        // The decoder may already be gone; stopping it is still required.
-      }
-    }
-
     try {
       await _channel.invokeMethod<void>('stop');
     } catch (error) {
@@ -177,6 +169,7 @@ final class AndroidDesktopTexturePlatform
           engineHandle: engineHandle,
           events: events.sendPort,
           pollTimeoutMillis: _framePollTimeoutMillis,
+          rootIsolateToken: ServicesBinding.rootIsolateToken,
         ),
       );
     } catch (error) {
@@ -226,11 +219,10 @@ final class AndroidDesktopTexturePlatform
       if (ready != null && !ready.isCompleted) ready.complete(event.stop);
       return;
     }
-    if (event is _FramePumpFrame) {
-      _decodedFrames += 1;
-      _receivedBytes += event.bytes.length;
+    if (event is _FramePumpStats) {
+      _decodedFrames += event.frames;
+      _receivedBytes += event.bytes;
       _lastFrameAt = DateTime.now();
-      _decodeFrame(event.bytes);
       return;
     }
     if (event is _FramePumpFailure) {
@@ -264,13 +256,39 @@ final class AndroidDesktopTexturePlatform
   @override
   Future<DesktopTextureStats?> readStats() async {
     if (_closed) return null;
+    var decodedFrames = _decodedFrames;
+    try {
+      final raw = await _channel.invokeMethod<Object?>('stats');
+      if (raw is Map && raw['decodedFrames'] is int) {
+        decodedFrames = raw['decodedFrames'] as int;
+      }
+    } catch (_) {
+      // The native bridge may be between sessions; source counts still work
+      // as a fallback for the diagnostics overlay.
+    }
+    final now = DateTime.now();
+    final previousAt = _lastStatsSampleAt;
+    if (previousAt != null) {
+      final seconds = now.difference(previousAt).inMicroseconds / 1000000;
+      if (seconds >= 0.5) {
+        final source = _decodedFrames - _lastSourceFrameCount;
+        final decoded = decodedFrames - _lastDecodedFrameCount;
+        debugPrint(
+          'Android desktop pipeline source=${(source / seconds).round()}fps '
+          'decoded=${(decoded / seconds).round()}fps',
+        );
+      }
+    }
+    _lastSourceFrameCount = _decodedFrames;
+    _lastDecodedFrameCount = decodedFrames;
+    _lastStatsSampleAt = now;
     final last = _lastFrameAt;
     return DesktopTextureStats(
-      decodedFrames: _decodedFrames,
+      decodedFrames: decodedFrames,
       receivedBytes: _receivedBytes,
-      width: _decodedFrames > 0 ? _frameWidth : null,
-      height: _decodedFrames > 0 ? _frameHeight : null,
-      lastFrameAge: last == null ? null : DateTime.now().difference(last),
+      width: decodedFrames > 0 ? _frameWidth : null,
+      height: decodedFrames > 0 ? _frameHeight : null,
+      lastFrameAge: last == null ? null : now.difference(last),
     );
   }
 
@@ -278,25 +296,6 @@ final class AndroidDesktopTexturePlatform
   Future<void> dispose() async {
     _eventHandler = null;
     await close();
-  }
-
-  void _decodeFrame(Uint8List frame) {
-    if (_closed || frame.isEmpty) return;
-    // Keep latency bounded: if the platform channel is still delivering the
-    // previous frame, drop this one rather than building a queue in Dart.
-    if (_decodeTask != null) return;
-    _decodeTask = _channel
-        .invokeMethod<void>('decodeFrame', frame)
-        .then<void>((_) {})
-        .catchError((Object error) {
-          if (!_loggedDecodeError) {
-            _loggedDecodeError = true;
-            debugPrint('Android desktop decodeFrame failed: $error');
-          }
-        })
-        .whenComplete(() {
-          _decodeTask = null;
-        });
   }
 }
 
@@ -314,11 +313,13 @@ final class _FramePumpRequest {
     required this.engineHandle,
     required this.events,
     required this.pollTimeoutMillis,
+    required this.rootIsolateToken,
   });
 
   final int engineHandle;
   final SendPort events;
   final int pollTimeoutMillis;
+  final RootIsolateToken? rootIsolateToken;
 }
 
 final class _FramePumpReady {
@@ -331,10 +332,11 @@ final class _FramePumpStop {
   const _FramePumpStop();
 }
 
-final class _FramePumpFrame {
-  const _FramePumpFrame(this.bytes);
+final class _FramePumpStats {
+  const _FramePumpStats(this.frames, this.bytes);
 
-  final Uint8List bytes;
+  final int frames;
+  final int bytes;
 }
 
 final class _FramePumpFailure {
@@ -347,13 +349,44 @@ final class _FramePumpDone {
   const _FramePumpDone();
 }
 
-void _desktopFramePump(_FramePumpRequest request) {
+Future<void> _desktopFramePump(_FramePumpRequest request) async {
   final stop = ReceivePort();
   var stopped = false;
   stop.listen((message) {
     if (message is _FramePumpStop) stopped = true;
   });
   request.events.send(_FramePumpReady(stop.sendPort));
+
+  final token = request.rootIsolateToken;
+  if (token != null) {
+    BackgroundIsolateBinaryMessenger.ensureInitialized(token);
+  }
+  final channel = MethodChannel('com.anytty.app/desktop-texture');
+  final batch = <Uint8List>[];
+  var statsFrames = 0;
+  var statsBytes = 0;
+  var statsAt = DateTime.now();
+
+  void sendStats() {
+    if (statsFrames == 0 && statsBytes == 0) return;
+    request.events.send(_FramePumpStats(statsFrames, statsBytes));
+    statsFrames = 0;
+    statsBytes = 0;
+    statsAt = DateTime.now();
+  }
+
+  void sendBatch() {
+    if (batch.isEmpty) return;
+    final frames = List<Uint8List>.unmodifiable(batch);
+    batch.clear();
+    unawaited(
+      channel.invokeMethod<void>('decodeFrames', frames).catchError((
+        Object error,
+      ) {
+        request.events.send(_FramePumpFailure(error.toString()));
+      }),
+    );
+  }
 
   try {
     final engine = AnyttyClientEngine.attach(request.engineHandle);
@@ -362,10 +395,29 @@ void _desktopFramePump(_FramePumpRequest request) {
         timeoutMillis: request.pollTimeoutMillis,
       );
       if (stopped) break;
-      if (frame.isNotEmpty) {
-        request.events.send(_FramePumpFrame(frame));
+      if (frame.isEmpty) {
+        sendBatch();
+        sendStats();
+        continue;
+      }
+      batch.add(frame);
+      statsFrames += 1;
+      statsBytes += frame.length;
+      if (batch.length == 1 && !stopped) {
+        final next = engine.nextDesktopVideo(timeoutMillis: 20);
+        if (!stopped && next.isNotEmpty) {
+          batch.add(next);
+          statsFrames += 1;
+          statsBytes += next.length;
+        }
+      }
+      sendBatch();
+      if (DateTime.now().difference(statsAt) >= const Duration(seconds: 1)) {
+        sendStats();
       }
     }
+    sendBatch();
+    sendStats();
   } catch (error) {
     request.events.send(_FramePumpFailure(error.toString()));
   } finally {

@@ -8,6 +8,7 @@ import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
 import io.flutter.view.TextureRegistry
+import java.util.concurrent.atomic.AtomicLong
 
 /**
  * Flutter texture + MediaCodec bridge for the Android desktop client.
@@ -25,12 +26,15 @@ class DesktopTextureBridge(
     private val mainHandler = Handler(Looper.getMainLooper())
     private val lock = Any()
 
+    @Volatile
     private var producer: TextureRegistry.SurfaceProducer? = null
     private var decoder: H264SurfaceDecoder? = null
     private var decoderRequested = false
     private var frameWidth = 1280
     private var frameHeight = 720
+    @Volatile
     private var released = false
+    private val decodedFrames = AtomicLong(0)
 
     init {
         channel.setMethodCallHandler(this)
@@ -41,6 +45,10 @@ class DesktopTextureBridge(
             "createTexture" -> createTexture(call, result)
             "startDecoder" -> startDecoder(call, result)
             "decodeFrame" -> decodeFrame(call, result)
+            "decodeFrames" -> decodeFrames(call, result)
+            "stats" -> result.success(
+                mapOf("decodedFrames" to decodedFrames.get()),
+            )
             "stop" -> {
                 releaseSession()
                 result.success(null)
@@ -81,6 +89,7 @@ class DesktopTextureBridge(
         releaseSession()
         frameWidth = width
         frameHeight = height
+        decodedFrames.set(0)
 
         val created = textures.createSurfaceProducer()
         created.setSize(width, height)
@@ -132,12 +141,37 @@ class DesktopTextureBridge(
             width = frameWidth,
             height = frameHeight,
         ) {
+            // FlutterJNI.scheduleFrame is annotated @UiThread; calling it from
+            // the MediaCodec thread throws (and killed the release decoder).
+            // Keep the schedule on the Android main thread.
             mainHandler.post {
-                if (!released) producer?.scheduleFrame()
+                if (!released) {
+                    decodedFrames.incrementAndGet()
+                    producer?.scheduleFrame()
+                }
             }
         }
         decoder = currentDecoder
         currentDecoder.start()
+    }
+
+    private fun decodeFrames(call: MethodCall, result: MethodChannel.Result) {
+        val frames = call.arguments as? List<*>
+        if (frames == null) {
+            result.error(
+                "desktop_frames_invalid",
+                "decodeFrames requires a list of byte payloads",
+                null,
+            )
+            return
+        }
+        for (item in frames) {
+            val frame = item as? ByteArray
+            if (frame != null && frame.isNotEmpty()) {
+                decoder?.offer(frame)
+            }
+        }
+        result.success(null)
     }
 
     private fun decodeFrame(call: MethodCall, result: MethodChannel.Result) {

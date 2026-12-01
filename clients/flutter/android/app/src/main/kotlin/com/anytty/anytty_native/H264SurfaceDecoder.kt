@@ -1,7 +1,9 @@
 package com.anytty.app
 
 import android.media.MediaCodec
+import android.media.MediaCodecList
 import android.media.MediaFormat
+import android.os.Build
 import android.os.SystemClock
 import android.util.Log
 import android.view.Surface
@@ -23,7 +25,8 @@ internal class H264SurfaceDecoder(
     private val height: Int,
     private val onFrameAvailable: () -> Unit,
 ) {
-    private val queue = LinkedBlockingQueue<ByteArray>(MAX_QUEUED_FRAMES)
+    private val queue = LinkedBlockingQueue<Frame>(MAX_QUEUED_FRAMES)
+    private var lastPresentationTimeUs = 0L
     private var thread: Thread? = null
 
     @Volatile
@@ -41,14 +44,22 @@ internal class H264SurfaceDecoder(
      */
     fun offer(frame: ByteArray) {
         if (!running || frame.isEmpty()) return
+        val now = SystemClock.elapsedRealtimeNanos() / 1_000L
+        val presentationTimeUs = if (now > lastPresentationTimeUs) {
+            now
+        } else {
+            lastPresentationTimeUs + 1L
+        }
+        lastPresentationTimeUs = presentationTimeUs
+        val queued = Frame(frame, presentationTimeUs)
         if (containsIdr(frame)) {
             queue.clear()
-            queue.offer(frame)
+            queue.offer(queued)
             return
         }
-        if (queue.offer(frame)) return
+        if (queue.offer(queued)) return
         queue.poll()
-        queue.offer(frame)
+        queue.offer(queued)
     }
 
     fun stop() {
@@ -68,7 +79,6 @@ internal class H264SurfaceDecoder(
 
     private fun runDecoder() {
         var codec: MediaCodec? = null
-        var presentationTimeUs = 0L
         var codecStartedAt = 0L
         var lastOutputAt = 0L
         var waitingForKeyframe = true
@@ -92,11 +102,12 @@ internal class H264SurfaceDecoder(
                 }
 
                 if (!running) break
-                val accessUnit = try {
+                val queuedFrame = try {
                     queue.poll(POLL_TIMEOUT_MILLIS, TimeUnit.MILLISECONDS)
                 } catch (error: InterruptedException) {
                     null
                 } ?: continue
+                val accessUnit = queuedFrame.data
 
                 val isKeyframe = containsIdr(accessUnit)
                 if (codec == null) {
@@ -105,7 +116,6 @@ internal class H264SurfaceDecoder(
                     codecStartedAt = SystemClock.elapsedRealtime()
                     lastOutputAt = codecStartedAt
                     waitingForKeyframe = false
-                    presentationTimeUs = 0L
                 } else if (waitingForKeyframe) {
                     if (!isKeyframe) continue
                     waitingForKeyframe = false
@@ -125,14 +135,10 @@ internal class H264SurfaceDecoder(
                     index,
                     0,
                     accessUnit.size,
-                    presentationTimeUs,
+                    queuedFrame.presentationTimeUs,
                     if (isKeyframe) MediaCodec.BUFFER_FLAG_KEY_FRAME else 0,
                 )
-                presentationTimeUs += FRAME_DURATION_US
                 drainOutput(active, info)
-                if (presentationTimeUs > RESET_PTS_AFTER_US) {
-                    presentationTimeUs = 0L
-                }
             }
         } catch (error: Throwable) {
             if (running) {
@@ -144,6 +150,17 @@ internal class H264SurfaceDecoder(
     }
 
     private fun createCodec(): MediaCodec? {
+        for (name in codecCandidates()) {
+            val started = tryStartCodec(name)
+            if (started != null) return started
+        }
+        // createDecoderByType is the last resort, including on vendors whose
+        // MediaCodecList is incomplete.
+        return tryStartCodec(null)
+    }
+
+    private fun tryStartCodec(name: String?): MediaCodec? {
+        var codec: MediaCodec? = null
         return try {
             val format = MediaFormat.createVideoFormat(
                 MediaFormat.MIMETYPE_VIDEO_AVC,
@@ -151,14 +168,71 @@ internal class H264SurfaceDecoder(
                 height,
             )
             format.setInteger(MediaFormat.KEY_MAX_INPUT_SIZE, MAX_INPUT_BYTES)
-            val codec = MediaCodec.createDecoderByType(MediaFormat.MIMETYPE_VIDEO_AVC)
-            codec.configure(format, surface, null, 0)
-            codec.start()
-            codec
+            val created = if (name == null) {
+                MediaCodec.createDecoderByType(MediaFormat.MIMETYPE_VIDEO_AVC)
+            } else {
+                MediaCodec.createByCodecName(name)
+            }
+            codec = created
+            created.configure(format, surface, null, 0)
+            created.start()
+            Log.i(
+                TAG,
+                "decoder=${created.name} hardware=${isHardware(created.name, name)}",
+            )
+            created
         } catch (error: Throwable) {
-            Log.e(TAG, "MediaCodec configure failed", error)
+            try {
+                codec?.release()
+            } catch (_: Throwable) {}
+            Log.w(TAG, "decoder candidate ${name ?: "default"} failed: ${error.message}")
             null
         }
+    }
+
+    private fun codecCandidates(): List<String> {
+        val infos = try {
+            MediaCodecList(MediaCodecList.REGULAR_CODECS).codecInfos.filter { info ->
+                !info.isEncoder && info.supportedTypes.any {
+                    it.equals(MediaFormat.MIMETYPE_VIDEO_AVC, true)
+                }
+            }
+        } catch (error: Throwable) {
+            return emptyList()
+        }
+        val names = LinkedHashSet<String>()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            infos.filter { info ->
+                try {
+                    info.isHardwareAccelerated
+                } catch (_: Throwable) {
+                    false
+                }
+            }.forEach { names.add(it.name) }
+        }
+        infos.filter { info -> VENDOR_MARKERS.any { info.name.contains(it, true) } }
+            .forEach { names.add(it.name) }
+        infos.filterNot { info -> SOFTWARE_MARKERS.any { info.name.contains(it, true) } }
+            .forEach { names.add(it.name) }
+        infos.forEach { names.add(it.name) }
+        return names.toList()
+    }
+
+    private fun isHardware(name: String, requested: String?): Boolean {
+        if (name.contains("software", true) ||
+            SOFTWARE_MARKERS.any { name.contains(it, true) }
+        ) {
+            return false
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            return try {
+                MediaCodecList(MediaCodecList.REGULAR_CODECS).codecInfos
+                    .firstOrNull { it.name == name }?.isHardwareAccelerated == true
+            } catch (_: Throwable) {
+                false
+            }
+        }
+        return requested != null
     }
 
     private fun release(codec: MediaCodec): MediaCodec? {
@@ -243,16 +317,25 @@ internal class H264SurfaceDecoder(
         return false
     }
 
+    private data class Frame(
+        val data: ByteArray,
+        val presentationTimeUs: Long,
+    )
+
     companion object {
         private const val TAG = "AnyTTYDesktopDecoder"
         private const val MAX_QUEUED_FRAMES = 12
         private const val MAX_INPUT_BYTES = 6 * 1024 * 1024
         private const val POLL_TIMEOUT_MILLIS = 8L
         private const val DEQUEUE_TIMEOUT_US = 10_000L
-        private const val FRAME_DURATION_US = 33_333L
-        private const val RESET_PTS_AFTER_US = 24L * 60L * 60L * 1_000_000L
         private const val OUTPUT_STALL_MILLIS = 2_000L
         private const val OUTPUT_STALL_GRACE_MILLIS = 3_000L
         private const val STOP_TIMEOUT_MILLIS = 2_000L
+        private val VENDOR_MARKERS = listOf(
+            "qti", "qcom", "mtk", "mediatek", "exynos", "hisi", "kirin", "nvidia", "intel",
+        )
+        private val SOFTWARE_MARKERS = listOf(
+            "c2.android", "omx.google", "software", "sw.decoder", "ffmpeg",
+        )
     }
 }
