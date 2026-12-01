@@ -340,6 +340,30 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
+  testWidgets('desktop settings sheet exposes display and stream state', (
+    tester,
+  ) async {
+    await _pumpScreen(tester);
+    await tester.tap(find.byKey(const ValueKey('desktop-settings')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 350));
+    expect(find.text('Desktop settings'), findsOneWidget);
+    expect(find.text('Landscape'), findsOneWidget);
+    expect(find.text('Portrait'), findsOneWidget);
+    expect(
+      find.textContaining('Capture size, fps and bitrate'),
+      findsOneWidget,
+    );
+    await tester.tap(find.text('Portrait'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(tester.takeException(), isNull);
+    await tester.tap(find.byTooltip('Close'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 350));
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets('two-finger pinch zooms and the reset badge restores fit', (
     tester,
   ) async {
