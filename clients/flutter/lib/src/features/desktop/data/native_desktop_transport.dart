@@ -303,6 +303,9 @@ final class NativeDesktopTransport
         bitrateMbps: bitrate ?? current.bitrateMbps,
         width: sample.width ?? current.width,
         height: sample.height ?? current.height,
+        p95FrameIntervalMs: sample.p95FrameIntervalMs,
+        maxFrameIntervalMs: sample.maxFrameIntervalMs,
+        jankFrames: sample.jankFrames,
       ),
     );
 

@@ -19,6 +19,9 @@ final class DesktopTextureStats {
     this.width,
     this.height,
     this.lastFrameAge,
+    this.p95FrameIntervalMs = 0,
+    this.maxFrameIntervalMs = 0,
+    this.jankFrames = 0,
   });
 
   /// Frames delivered to the Flutter texture since the session started.
@@ -33,6 +36,13 @@ final class DesktopTextureStats {
 
   /// Time since the last decoded frame, or `null` before the first frame.
   final Duration? lastFrameAge;
+
+  /// Recent decoded-frame pacing. p95/max are milliseconds between frames
+  /// presented on the platform thread; jank counts intervals above 50ms in
+  /// the recent ring buffer.
+  final int p95FrameIntervalMs;
+  final int maxFrameIntervalMs;
+  final int jankFrames;
 }
 
 enum DesktopTextureEndReason { closed, failed }

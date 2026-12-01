@@ -998,6 +998,17 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
                       state.stats.summary,
                       style: TextStyle(color: palette.text, fontSize: 12),
                     ),
+                    const SizedBox(height: 4),
+                    Text(
+                      'p95 frame ${state.stats.p95FrameIntervalMs ?? '—'} ms · '
+                      'max ${state.stats.maxFrameIntervalMs ?? '—'} ms · '
+                      'jank ${state.stats.jankFrames ?? '—'}',
+                      style: TextStyle(
+                        color: palette.muted,
+                        fontFamily: 'JetBrainsMonoNerd',
+                        fontSize: 10,
+                      ),
+                    ),
                     const SizedBox(height: 6),
                     Text(
                       anyttyText(

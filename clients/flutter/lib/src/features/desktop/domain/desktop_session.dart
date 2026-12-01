@@ -120,6 +120,9 @@ final class DesktopSessionStats {
     this.bitrateMbps,
     this.width,
     this.height,
+    this.p95FrameIntervalMs,
+    this.maxFrameIntervalMs,
+    this.jankFrames,
   });
 
   final int? fps;
@@ -127,6 +130,9 @@ final class DesktopSessionStats {
   final double? bitrateMbps;
   final int? width;
   final int? height;
+  final int? p95FrameIntervalMs;
+  final int? maxFrameIntervalMs;
+  final int? jankFrames;
 
   bool get hasResolution =>
       width != null && height != null && width! > 0 && height! > 0;
@@ -151,12 +157,18 @@ final class DesktopSessionStats {
     double? bitrateMbps,
     int? width,
     int? height,
+    int? p95FrameIntervalMs,
+    int? maxFrameIntervalMs,
+    int? jankFrames,
   }) => DesktopSessionStats(
     fps: fps ?? this.fps,
     latencyMs: latencyMs ?? this.latencyMs,
     bitrateMbps: bitrateMbps ?? this.bitrateMbps,
     width: width ?? this.width,
     height: height ?? this.height,
+    p95FrameIntervalMs: p95FrameIntervalMs ?? this.p95FrameIntervalMs,
+    maxFrameIntervalMs: maxFrameIntervalMs ?? this.maxFrameIntervalMs,
+    jankFrames: jankFrames ?? this.jankFrames,
   );
 
   @override

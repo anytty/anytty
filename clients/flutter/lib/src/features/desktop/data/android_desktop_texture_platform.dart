@@ -262,10 +262,24 @@ final class AndroidDesktopTexturePlatform
   Future<DesktopTextureStats?> readStats() async {
     if (_closed) return null;
     var decodedFrames = _decodedFrames;
+    var p95FrameIntervalMs = 0;
+    var maxFrameIntervalMs = 0;
+    var jankFrames = 0;
     try {
       final raw = await _channel.invokeMethod<Object?>('stats');
-      if (raw is Map && raw['decodedFrames'] is int) {
-        decodedFrames = raw['decodedFrames'] as int;
+      if (raw is Map) {
+        if (raw['decodedFrames'] is int) {
+          decodedFrames = raw['decodedFrames'] as int;
+        }
+        if (raw['p95FrameIntervalMs'] is int) {
+          p95FrameIntervalMs = raw['p95FrameIntervalMs'] as int;
+        }
+        if (raw['maxFrameIntervalMs'] is int) {
+          maxFrameIntervalMs = raw['maxFrameIntervalMs'] as int;
+        }
+        if (raw['jankFrames'] is int) {
+          jankFrames = raw['jankFrames'] as int;
+        }
       }
     } catch (_) {
       // The native bridge may be between sessions; source counts still work
@@ -294,6 +308,9 @@ final class AndroidDesktopTexturePlatform
       width: decodedFrames > 0 ? _frameWidth : null,
       height: decodedFrames > 0 ? _frameHeight : null,
       lastFrameAge: last == null ? null : now.difference(last),
+      p95FrameIntervalMs: p95FrameIntervalMs,
+      maxFrameIntervalMs: maxFrameIntervalMs,
+      jankFrames: jankFrames,
     );
   }
 

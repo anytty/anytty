@@ -233,6 +233,27 @@ Enable the endpoint desktop source explicitly. The device action sheet opens
 authenticated `EndpointSessionClient` and mounts the same texture.
 `--desktop-view-only` forces every endpoint session to view-only.
 
+
+### Frame-pacing diagnostics
+
+The desktop settings sheet exposes a small, objective measurement instead of
+relying on "it feels smooth":
+
+- `p95 frame` — 95th percentile interval between decoded frames presented on
+  the platform thread (recent 120-frame window).
+- `max` — largest interval in that window.
+- `jank` — number of intervals above 50 ms.
+
+For a 30 fps source, `p95` should be near 33 ms; for 60 fps, near 17 ms. A
+periodic spike (for example once per keyframe) shows up as a high `max` and
+`jank` even when average fps looks fine. The client also logs source/decoded
+fps and the Android bridge logs the selected hardware codec. Compare a static
+window, a scrolling page and a locally playing video; use `-source test` on the
+dev host for a deterministic moving pattern.
+
+The 30 fps Bilibili content cannot become true 60 fps. The remaining 60 fps
+work is native surface/overlay presentation, not the H.264 transport.
+
 ## Known limitations
 
 - The access Cloud/relay ICE/TURN configuration is not projected onto the

@@ -9,6 +9,7 @@ import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
 import io.flutter.view.TextureRegistry
 import java.util.concurrent.atomic.AtomicLong
+import java.util.Arrays
 
 /**
  * Flutter texture + MediaCodec bridge for the Android desktop client.
@@ -35,6 +36,11 @@ class DesktopTextureBridge(
     @Volatile
     private var released = false
     private val decodedFrames = AtomicLong(0)
+    private val frameIntervals = LongArray(MAX_FRAME_INTERVALS)
+    private var frameIntervalCount = 0
+    private var frameIntervalIndex = 0
+    @Volatile
+    private var lastFrameAtMs = 0L
 
     init {
         channel.setMethodCallHandler(this)
@@ -47,7 +53,24 @@ class DesktopTextureBridge(
             "decodeFrame" -> decodeFrame(call, result)
             "decodeFrames" -> decodeFrames(call, result)
             "stats" -> result.success(
-                mapOf("decodedFrames" to decodedFrames.get()),
+                synchronized(frameIntervals) {
+                    val intervals = LongArray(frameIntervalCount)
+                    for (index in 0 until frameIntervalCount) {
+                        intervals[index] = frameIntervals[index]
+                    }
+                    Arrays.sort(intervals)
+                    val p95 = if (intervals.isEmpty()) {
+                        0L
+                    } else {
+                        intervals[(intervals.size * 95 / 100).coerceAtMost(intervals.size - 1)]
+                    }
+                    mapOf(
+                        "decodedFrames" to decodedFrames.get(),
+                        "p95FrameIntervalMs" to p95,
+                        "maxFrameIntervalMs" to (intervals.lastOrNull() ?: 0L),
+                        "jankFrames" to intervals.count { it > JANK_INTERVAL_MS },
+                    )
+                },
             )
             "stop" -> {
                 releaseSession()
@@ -90,6 +113,11 @@ class DesktopTextureBridge(
         frameWidth = width
         frameHeight = height
         decodedFrames.set(0)
+        synchronized(frameIntervals) {
+            frameIntervalCount = 0
+            frameIntervalIndex = 0
+            lastFrameAtMs = 0L
+        }
 
         val created = textures.createSurfaceProducer()
         created.setSize(width, height)
@@ -146,6 +174,20 @@ class DesktopTextureBridge(
             // Keep the schedule on the Android main thread.
             mainHandler.post {
                 if (!released) {
+                    val now = android.os.SystemClock.elapsedRealtime()
+                    val previous = lastFrameAtMs
+                    if (previous > 0) {
+                        val gap = now - previous
+                        synchronized(frameIntervals) {
+                            frameIntervals[frameIntervalIndex] = gap
+                            frameIntervalIndex =
+                                (frameIntervalIndex + 1) % frameIntervals.size
+                            if (frameIntervalCount < frameIntervals.size) {
+                                frameIntervalCount += 1
+                            }
+                        }
+                    }
+                    lastFrameAtMs = now
                     decodedFrames.incrementAndGet()
                     producer?.scheduleFrame()
                 }
@@ -208,5 +250,7 @@ class DesktopTextureBridge(
     companion object {
         private const val TAG = "AnyTTYDesktopTexture"
         private const val CHANNEL_NAME = "com.anytty.app/desktop-texture"
+        private const val MAX_FRAME_INTERVALS = 120
+        private const val JANK_INTERVAL_MS = 50L
     }
 }
