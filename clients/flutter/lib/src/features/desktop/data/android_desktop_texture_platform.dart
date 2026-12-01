@@ -15,11 +15,14 @@ import 'desktop_texture_platform.dart';
 ///
 /// * SDP start/close run in short-lived worker isolates.
 /// * A long-lived worker isolates the blocking `nextDesktopVideo` poll loop.
+/// * A second long-lived worker owns input FFI, so pointer/keyboard events do
+///   not execute on the Flutter UI isolate while video frames are scheduled.
 /// * Annex-B frames are handed to Kotlin, which decodes them with MediaCodec
 ///   into a Flutter `SurfaceProducer`.
 ///
-/// Pointer input stays on the Go data channel: [sendInput] calls
-/// `anytty_desktop_send_input` directly, not a platform channel.
+/// Pointer input stays on the Go data channel: [sendInput] posts to the input
+/// worker, which calls `anytty_desktop_send_input`; no platform channel is
+/// involved.
 final class AndroidDesktopTexturePlatform
     implements
         DesktopTexturePlatform,
@@ -40,6 +43,12 @@ final class AndroidDesktopTexturePlatform
   final AnyttyClientEngine Function(int handle) _attachEngine;
 
   AnyttyClientEngine? _inputEngine;
+  Isolate? _inputPump;
+  ReceivePort? _inputEvents;
+  Completer<_InputPumpEndpoints>? _inputPumpReady;
+  Completer<void>? _inputPumpDone;
+  SendPort? _inputSendPort;
+  SendPort? _inputPumpStop;
   Isolate? _framePump;
   ReceivePort? _frameEvents;
   Completer<SendPort>? _framePumpReady;
@@ -120,6 +129,11 @@ final class AndroidDesktopTexturePlatform
         throw StateError('Android desktop texture platform was closed');
       }
 
+      final inputPump = await _startInputPump();
+      if (!inputPump) {
+        throw StateError('Android desktop input pump did not start');
+      }
+
       final framePump = await _startFramePump();
       if (!framePump) {
         throw StateError('Android desktop frame pump did not start');
@@ -150,6 +164,13 @@ final class AndroidDesktopTexturePlatform
     if (_closed) {
       throw StateError('Android desktop texture platform is closed');
     }
+    final port = _inputSendPort;
+    if (port != null) {
+      port.send(Uint8List.fromList(message));
+      return;
+    }
+    // Very early input (before the worker starts) still works, but is rare:
+    // the transport sends its control frame after the platform start returns.
     final engine = _inputEngine ??= _attachEngine(engineHandle);
     engine.sendDesktopInput(message);
   }
@@ -160,6 +181,7 @@ final class AndroidDesktopTexturePlatform
     _closed = true;
     _started = false;
 
+    await _stopInputPump();
     await _stopFramePump();
     try {
       await _channel.invokeMethod<void>('stop');
@@ -175,6 +197,88 @@ final class AndroidDesktopTexturePlatform
       debugPrint('Android desktop session close failed: $error');
     }
     _inputEngine = null;
+  }
+
+  Future<bool> _startInputPump() async {
+    final events = ReceivePort();
+    final ready = Completer<_InputPumpEndpoints>();
+    final done = Completer<void>();
+    _inputEvents = events;
+    _inputPumpReady = ready;
+    _inputPumpDone = done;
+    events.listen(_handleInputEvent);
+
+    try {
+      _inputPump = await Isolate.spawn(
+        _desktopInputPump,
+        _InputPumpRequest(engineHandle: engineHandle, events: events.sendPort),
+      );
+    } catch (error) {
+      events.close();
+      _inputEvents = null;
+      _inputPumpReady = null;
+      _inputPumpDone = null;
+      debugPrint('Android desktop input pump failed to start: $error');
+      return false;
+    }
+
+    try {
+      final endpoints = await ready.future.timeout(const Duration(seconds: 2));
+      _inputSendPort = endpoints.commands;
+      _inputPumpStop = endpoints.stop;
+      return true;
+    } catch (error) {
+      debugPrint('Android desktop input pump did not become ready: $error');
+      return false;
+    }
+  }
+
+  void _handleInputEvent(Object? event) {
+    if (event is _InputPumpReady) {
+      final ready = _inputPumpReady;
+      if (ready != null && !ready.isCompleted) {
+        ready.complete(
+          _InputPumpEndpoints(commands: event.commands, stop: event.stop),
+        );
+      }
+      return;
+    }
+    if (event is _InputPumpFailure) {
+      debugPrint('Android desktop input send failed: ${event.message}');
+      return;
+    }
+    if (event is _InputPumpDone) {
+      final done = _inputPumpDone;
+      if (done != null && !done.isCompleted) done.complete();
+    }
+  }
+
+  Future<void> _stopInputPump() async {
+    final ready = _inputPumpReady;
+    if (ready != null && !ready.isCompleted) {
+      try {
+        final endpoints = await ready.future.timeout(
+          const Duration(seconds: 1),
+        );
+        _inputSendPort = endpoints.commands;
+        _inputPumpStop = endpoints.stop;
+      } catch (_) {}
+    }
+    _inputPumpStop?.send(const _InputPumpStop());
+    final done = _inputPumpDone;
+    if (done != null) {
+      try {
+        await done.future.timeout(const Duration(seconds: 2));
+      } catch (_) {}
+    }
+    _inputPump?.kill(priority: Isolate.immediate);
+    _inputPump = null;
+    _inputSendPort = null;
+    _inputPumpStop = null;
+    _inputPumpReady = null;
+    _inputPumpDone = null;
+    _inputEvents?.close();
+    _inputEvents = null;
   }
 
   Future<bool> _startFramePump() async {
@@ -370,6 +474,74 @@ String _startDesktopSession(int engineHandle, String offer) {
 
 void _closeDesktopSession(int engineHandle) {
   AnyttyClientEngine.attach(engineHandle).closeDesktop();
+}
+
+final class _InputPumpRequest {
+  const _InputPumpRequest({required this.engineHandle, required this.events});
+
+  final int engineHandle;
+  final SendPort events;
+}
+
+final class _InputPumpReady {
+  const _InputPumpReady({required this.commands, required this.stop});
+
+  final SendPort commands;
+  final SendPort stop;
+}
+
+final class _InputPumpEndpoints {
+  const _InputPumpEndpoints({required this.commands, required this.stop});
+
+  final SendPort commands;
+  final SendPort stop;
+}
+
+final class _InputPumpStop {
+  const _InputPumpStop();
+}
+
+final class _InputPumpFailure {
+  const _InputPumpFailure(this.message);
+
+  final String message;
+}
+
+final class _InputPumpDone {
+  const _InputPumpDone();
+}
+
+Future<void> _desktopInputPump(_InputPumpRequest request) async {
+  final commands = ReceivePort();
+  final stop = ReceivePort();
+  request.events.send(
+    _InputPumpReady(commands: commands.sendPort, stop: stop.sendPort),
+  );
+  try {
+    final engine = AnyttyClientEngine.attach(request.engineHandle);
+    var stopped = false;
+    stop.listen((message) {
+      if (message is _InputPumpStop) {
+        stopped = true;
+        commands.close();
+        stop.close();
+        request.events.send(const _InputPumpDone());
+      }
+    });
+    commands.listen((message) {
+      if (stopped || message is! Uint8List || message.isEmpty) return;
+      try {
+        engine.sendDesktopInput(message);
+      } catch (error) {
+        request.events.send(_InputPumpFailure(error.toString()));
+      }
+    });
+  } catch (error) {
+    request.events.send(_InputPumpFailure(error.toString()));
+    commands.close();
+    stop.close();
+    request.events.send(const _InputPumpDone());
+  }
 }
 
 final class _FramePumpRequest {
