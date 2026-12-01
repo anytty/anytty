@@ -340,6 +340,39 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
+  testWidgets('two-finger pinch zooms and the reset badge restores fit', (
+    tester,
+  ) async {
+    await _pumpScreen(tester);
+    expect(find.byKey(const ValueKey('desktop-orientation')), findsOneWidget);
+    final center = tester.getCenter(
+      find.byKey(const ValueKey('fake-desktop-video')),
+    );
+    final first = await tester.startGesture(
+      center - const Offset(40, 0),
+      pointer: 11,
+    );
+    final second = await tester.startGesture(
+      center + const Offset(40, 0),
+      pointer: 12,
+    );
+    await tester.pump();
+    await first.moveTo(center - const Offset(100, 0));
+    await second.moveTo(center + const Offset(100, 0));
+    await tester.pump();
+    expect(find.byKey(const ValueKey('desktop-zoom-reset')), findsOneWidget);
+
+    await first.up();
+    await second.up();
+    await tester.pump();
+    expect(find.byKey(const ValueKey('desktop-zoom-reset')), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('desktop-zoom-reset')));
+    await tester.pump();
+    expect(find.byKey(const ValueKey('desktop-zoom-reset')), findsNothing);
+
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets('failed connection offers Retry and reconnects', (tester) async {
     final fake = await _pumpScreen(tester, failConnects: 1);
 

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
@@ -54,7 +55,15 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
   BoxFit _fit = BoxFit.contain;
   Size _videoViewport = Size.zero;
   bool _immersive = false;
+  bool _landscape = true;
   _DesktopTouchMode _touchMode = _DesktopTouchMode.direct;
+
+  double _zoom = 1.0;
+  Offset _pan = Offset.zero;
+  final Map<int, Offset> _zoomPointers = <int, Offset>{};
+  Map<int, Offset>? _zoomStartPositions;
+  double _zoomStartScale = 1.0;
+  Offset _zoomStartPan = Offset.zero;
 
   /// Last absolute cursor position in normalized video coordinates. Direct
   /// taps update it; trackpad movement advances it.
@@ -74,6 +83,12 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
 
   BoxFit get _effectiveFit => _immersive ? BoxFit.contain : _fit;
 
+  static const _landscapeOrientations = [
+    DeviceOrientation.landscapeLeft,
+    DeviceOrientation.landscapeRight,
+  ];
+  static const _portraitOrientations = [DeviceOrientation.portraitUp];
+
   @override
   void initState() {
     super.initState();
@@ -81,13 +96,10 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
     // The desktop is the one screen that is useful in landscape. Allow the
     // normal app chrome to rotate with it; restore portrait when leaving so
     // terminal/device-list screens keep their existing behavior.
-    unawaited(
-      SystemChrome.setPreferredOrientations(const [
-        DeviceOrientation.portraitUp,
-        DeviceOrientation.landscapeLeft,
-        DeviceOrientation.landscapeRight,
-      ]),
-    );
+    // A desktop is almost always wider than a phone. Enter landscape by
+    // default, even when the OS rotation lock is enabled, and expose an
+    // explicit rotate button for portrait.
+    unawaited(SystemChrome.setPreferredOrientations(_landscapeOrientations));
     _controller = DesktopSessionController(widget.transport)
       ..addListener(_onState);
     if (widget.autoConnect) {
@@ -133,22 +145,31 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
     return Size(stats.width!.toDouble(), stats.height!.toDouble());
   }
 
+  Offset _untransformedPoint(Offset local) {
+    if (_zoom == 1.0 && _pan == Offset.zero) return local;
+    final center = _videoViewport.center(Offset.zero);
+    return center + (local - _pan - center) / _zoom;
+  }
+
   Offset? _normalized(Offset local) {
     if (_videoViewport.isEmpty) return null;
     final video = _videoSize;
     final fitted = applyBoxFit(_effectiveFit, video, _videoViewport);
+    final untransformed = _untransformedPoint(local);
     final destination = Alignment.center.inscribe(
       fitted.destination,
       Offset.zero & _videoViewport,
     );
-    if (!destination.contains(local)) return null;
+    if (!destination.contains(untransformed)) return null;
     final sourceOffset = Offset(
       (video.width - fitted.source.width) / 2,
       (video.height - fitted.source.height) / 2,
     );
     final sourceX =
         sourceOffset.dx +
-        (local.dx - destination.left) / destination.width * fitted.source.width;
+        (untransformed.dx - destination.left) /
+            destination.width *
+            fitted.source.width;
     final sourceY =
         sourceOffset.dy +
         (local.dy - destination.top) /
@@ -172,7 +193,113 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
     final width = fitted.destination.width;
     final height = fitted.destination.height;
     if (width <= 0 || height <= 0) return Offset.zero;
-    return Offset(delta.dx / width, delta.dy / height);
+    final effectiveZoom = _zoom <= 0 ? 1.0 : _zoom;
+    return Offset(
+      delta.dx / width / effectiveZoom,
+      delta.dy / height / effectiveZoom,
+    );
+  }
+
+  Offset _clampPan(Offset value) {
+    if (_videoViewport.isEmpty) return Offset.zero;
+    final fitted = applyBoxFit(_effectiveFit, _videoSize, _videoViewport);
+    final scaledWidth = fitted.destination.width * _zoom;
+    final scaledHeight = fitted.destination.height * _zoom;
+    final maxX = math.max(0.0, (scaledWidth - _videoViewport.width) / 2);
+    final maxY = math.max(0.0, (scaledHeight - _videoViewport.height) / 2);
+    return Offset(value.dx.clamp(-maxX, maxX), value.dy.clamp(-maxY, maxY));
+  }
+
+  void _resetZoom() {
+    if (_zoom == 1.0 && _pan == Offset.zero) return;
+    setState(() {
+      _zoom = 1.0;
+      _pan = Offset.zero;
+    });
+  }
+
+  void _beginZoomGesture(PointerDownEvent event) {
+    final first = _touchPointer;
+    final firstPosition = _touchCurrentPosition;
+    if (first == null || firstPosition == null) return;
+    // A second finger is a view gesture, not a remote click. Release any
+    // already-held remote button without emitting a pending tap.
+    final heldButton = _touchButton;
+    if (heldButton != null) {
+      final normalized = _touchMode == _DesktopTouchMode.trackpad
+          ? _cursor
+          : _normalized(firstPosition);
+      if (normalized != null) {
+        _sendPointerAt(
+          normalized,
+          down: false,
+          move: false,
+          button: heldButton,
+        );
+      }
+    }
+    _longPressTimer?.cancel();
+    _longPressTimer = null;
+    _touchButton = null;
+    _touchPointer = null;
+    _touchDownPosition = null;
+    _touchCurrentPosition = null;
+    _touchMoved = false;
+    _scrollPointer = null;
+    _scrollLastPosition = null;
+
+    _zoomPointers[first] = firstPosition;
+    _zoomPointers[event.pointer] = event.localPosition;
+    _zoomStartPositions = Map<int, Offset>.from(_zoomPointers);
+    _zoomStartScale = _zoom;
+    _zoomStartPan = _pan;
+  }
+
+  void _updateZoomGesture() {
+    final start = _zoomStartPositions;
+    if (start == null || start.length < 2 || _zoomPointers.length < 2) return;
+    final startPoints = start.values.toList(growable: false);
+    final currentPoints = _zoomPointers.values.toList(growable: false);
+    if (startPoints.length < 2 || currentPoints.length < 2) return;
+    final startDistance = (startPoints[0] - startPoints[1]).distance;
+    final currentDistance = (currentPoints[0] - currentPoints[1]).distance;
+    if (startDistance <= 0) return;
+    final nextZoom = (_zoomStartScale * currentDistance / startDistance).clamp(
+      1.0,
+      5.0,
+    );
+    final startMidpoint = (startPoints[0] + startPoints[1]) / 2;
+    final currentMidpoint = (currentPoints[0] + currentPoints[1]) / 2;
+    final nextPan = _clampPan(
+      _zoomStartPan + (currentMidpoint - startMidpoint),
+    );
+    setState(() {
+      _zoom = nextZoom;
+      _pan = nextPan;
+    });
+  }
+
+  void _addZoomPointer(int pointer, Offset position) {
+    _zoomPointers[pointer] = position;
+    if (_zoomStartPositions == null) {
+      _zoomStartPositions = Map<int, Offset>.from(_zoomPointers);
+      _zoomStartScale = _zoom;
+      _zoomStartPan = _pan;
+    }
+    _updateZoomGesture();
+  }
+
+  bool _removeZoomPointer(int pointer) {
+    if (!_zoomPointers.containsKey(pointer)) return false;
+    _zoomPointers.remove(pointer);
+    if (_zoomPointers.length < 2) {
+      _zoomStartPositions = null;
+    } else {
+      _zoomStartPositions = Map<int, Offset>.from(_zoomPointers);
+      _zoomStartScale = _zoom;
+      _zoomStartPan = _pan;
+    }
+    return true;
   }
 
   void _moveTrackpadCursor(Offset delta) {
@@ -234,15 +361,12 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
       return;
     }
     if (event.kind != PointerDeviceKind.touch) return;
+    if (_zoomPointers.isNotEmpty) {
+      _addZoomPointer(event.pointer, event.localPosition);
+      return;
+    }
     if (_touchPointer != null) {
-      // A second finger in trackpad mode scrolls instead of moving the
-      // cursor. Direct touch keeps the simple single-pointer behavior.
-      if (_touchMode == _DesktopTouchMode.trackpad && _scrollPointer == null) {
-        _scrollPointer = event.pointer;
-        _scrollLastPosition = event.localPosition;
-        _touchMoved = true;
-        _longPressTimer?.cancel();
-      }
+      _beginZoomGesture(event);
       return;
     }
     _touchPointer = event.pointer;
@@ -284,6 +408,11 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
           _mouseButtons[event.pointer] ?? _mouseButtonFor(event.buttons);
       _mousePositions[event.pointer] = event.localPosition;
       _sendPointer(event, down: false, move: true, button: button);
+      return;
+    }
+    if (_zoomPointers.containsKey(event.pointer)) {
+      _zoomPointers[event.pointer] = event.localPosition;
+      _updateZoomGesture();
       return;
     }
     if (event.pointer == _scrollPointer) {
@@ -361,6 +490,7 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
   }
 
   void _handlePointerUp(PointerUpEvent event) {
+    if (_removeZoomPointer(event.pointer)) return;
     if (_isMouseLike(event)) {
       final button = _mouseButtons.remove(event.pointer);
       _mousePositions.remove(event.pointer);
@@ -429,6 +559,7 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
   }
 
   void _handlePointerCancel(PointerCancelEvent event) {
+    if (_removeZoomPointer(event.pointer)) return;
     if (_isMouseLike(event)) {
       final button = _mouseButtons.remove(event.pointer);
       _mousePositions.remove(event.pointer);
@@ -637,10 +768,197 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
     unawaited(_controller.toggleControlMode());
   }
 
-  void _toggleFit() {
-    setState(() {
-      _fit = _fit == BoxFit.contain ? BoxFit.cover : BoxFit.contain;
-    });
+  void _toggleFit() =>
+      _setFit(_fit == BoxFit.contain ? BoxFit.cover : BoxFit.contain);
+
+  Future<void> _openDesktopSettings() async {
+    final state = _state;
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      backgroundColor: Colors.transparent,
+      builder: (sheetContext) {
+        final palette = AnyttyPalette.of(sheetContext);
+        return StatefulBuilder(
+          builder: (context, setSheetState) {
+            void refresh(VoidCallback change) {
+              change();
+              setSheetState(() {});
+            }
+
+            return Container(
+              decoration: BoxDecoration(
+                color: palette.surface,
+                borderRadius: const BorderRadius.vertical(
+                  top: Radius.circular(20),
+                ),
+                border: Border.all(color: palette.border),
+              ),
+              padding: EdgeInsets.fromLTRB(
+                20,
+                10,
+                20,
+                20 + MediaQuery.viewInsetsOf(context).bottom,
+              ),
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(
+                      children: [
+                        Text(
+                          anyttyText(
+                            context,
+                            en: 'Desktop settings',
+                            zh: '桌面设置',
+                          ),
+                          style: TextStyle(
+                            color: palette.text,
+                            fontSize: 16,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        const Spacer(),
+                        IconButton(
+                          tooltip: anyttyText(context, en: 'Close', zh: '关闭'),
+                          onPressed: () => Navigator.of(context).pop(),
+                          icon: const Icon(Icons.close_rounded),
+                        ),
+                      ],
+                    ),
+                    Divider(height: 1, color: palette.border),
+                    const SizedBox(height: 16),
+                    Text(
+                      anyttyText(context, en: 'Display', zh: '显示'),
+                      style: TextStyle(
+                        color: palette.muted,
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    SegmentedButton<bool>(
+                      segments: [
+                        ButtonSegment(
+                          value: true,
+                          icon: const Icon(Icons.screen_rotation_rounded),
+                          label: Text(
+                            anyttyText(context, en: 'Landscape', zh: '横屏'),
+                          ),
+                        ),
+                        ButtonSegment(
+                          value: false,
+                          icon: const Icon(Icons.phone_android_rounded),
+                          label: Text(
+                            anyttyText(context, en: 'Portrait', zh: '竖屏'),
+                          ),
+                        ),
+                      ],
+                      selected: {_landscape},
+                      onSelectionChanged: (values) =>
+                          refresh(() => _setOrientation(values.first)),
+                    ),
+                    const SizedBox(height: 12),
+                    SegmentedButton<BoxFit>(
+                      segments: [
+                        ButtonSegment(
+                          value: BoxFit.contain,
+                          icon: const Icon(Icons.fit_screen_rounded),
+                          label: Text(anyttyText(context, en: 'Fit', zh: '适应')),
+                        ),
+                        ButtonSegment(
+                          value: BoxFit.cover,
+                          icon: const Icon(Icons.crop_rounded),
+                          label: Text(
+                            anyttyText(context, en: 'Crop', zh: '裁切'),
+                          ),
+                        ),
+                      ],
+                      selected: {_fit},
+                      onSelectionChanged: (values) =>
+                          refresh(() => _setFit(values.first)),
+                    ),
+                    const SizedBox(height: 12),
+                    SegmentedButton<_DesktopTouchMode>(
+                      segments: [
+                        ButtonSegment(
+                          value: _DesktopTouchMode.direct,
+                          icon: const Icon(Icons.touch_app_rounded),
+                          label: Text(anyttyText(context, en: 'Tap', zh: '点按')),
+                        ),
+                        ButtonSegment(
+                          value: _DesktopTouchMode.trackpad,
+                          icon: const Icon(Icons.swipe_rounded),
+                          label: Text(
+                            anyttyText(context, en: 'Trackpad', zh: '触控板'),
+                          ),
+                        ),
+                      ],
+                      selected: {_touchMode},
+                      onSelectionChanged: (values) =>
+                          refresh(() => _setTouchMode(values.first)),
+                    ),
+                    const SizedBox(height: 12),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            anyttyText(
+                              context,
+                              en: 'Zoom ${_zoom.toStringAsFixed(1)}×',
+                              zh: '缩放 ${_zoom.toStringAsFixed(1)}×',
+                            ),
+                            style: TextStyle(color: palette.text, fontSize: 13),
+                          ),
+                        ),
+                        TextButton(
+                          onPressed: _zoom > 1.01
+                              ? () => refresh(_resetZoom)
+                              : null,
+                          child: Text(
+                            anyttyText(context, en: 'Reset zoom', zh: '重置缩放'),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 16),
+                    Text(
+                      anyttyText(context, en: 'Stream', zh: '视频流'),
+                      style: TextStyle(
+                        color: palette.muted,
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      state.stats.summary,
+                      style: TextStyle(color: palette.text, fontSize: 12),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      anyttyText(
+                        context,
+                        en: 'Capture size, fps and bitrate are controlled by the endpoint desktop host. Pinch to zoom locally; two-finger drag to pan.',
+                        zh: '采集分辨率、帧率和码率由端点桌面 host 控制。可以双指捏合缩放、双指拖动平移画面。',
+                      ),
+                      style: TextStyle(
+                        color: palette.muted,
+                        fontSize: 11,
+                        height: 1.35,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
+    if (mounted) _videoFocus.requestFocus();
   }
 
   void _toggleFullscreen() {
@@ -654,14 +972,36 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
     if (!next) _videoFocus.requestFocus();
   }
 
-  void _toggleTouchMode() {
+  void _setOrientation(bool landscape) {
+    if (_landscape == landscape) return;
+    setState(() => _landscape = landscape);
+    unawaited(
+      SystemChrome.setPreferredOrientations(
+        landscape ? _landscapeOrientations : _portraitOrientations,
+      ),
+    );
+  }
+
+  void _toggleOrientation() => _setOrientation(!_landscape);
+
+  void _setFit(BoxFit fit) {
+    if (_fit == fit) return;
+    setState(() => _fit = fit);
+  }
+
+  void _setTouchMode(_DesktopTouchMode mode) {
+    if (_touchMode == mode) return;
     _releasePointers();
-    setState(() {
-      _touchMode = _touchMode == _DesktopTouchMode.direct
-          ? _DesktopTouchMode.trackpad
-          : _DesktopTouchMode.direct;
-    });
+    setState(() => _touchMode = mode);
     _videoFocus.requestFocus();
+  }
+
+  void _toggleTouchMode() {
+    _setTouchMode(
+      _touchMode == _DesktopTouchMode.direct
+          ? _DesktopTouchMode.trackpad
+          : _DesktopTouchMode.direct,
+    );
   }
 
   void _disconnect() {
@@ -709,6 +1049,8 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
             onBack: () => Navigator.of(context).maybePop(),
             onToggleControl: _toggleControl,
             onToggleFullscreen: _toggleFullscreen,
+            onToggleOrientation: _toggleOrientation,
+            onSettings: _openDesktopSettings,
           ),
           Expanded(child: _buildVideoStack(context, palette, state)),
           _Toolbar(
@@ -748,6 +1090,8 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
             onBack: () => Navigator.of(context).maybePop(),
             onToggleControl: _toggleControl,
             onToggleTouchMode: _toggleTouchMode,
+            onToggleOrientation: _toggleOrientation,
+            onSettings: _openDesktopSettings,
             onExitFullscreen: _toggleFullscreen,
           ),
         ),
@@ -779,13 +1123,19 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
                   onPointerCancel: _handlePointerCancel,
                   onPointerHover: _handlePointerHover,
                   onPointerSignal: _handlePointerSignal,
-                  child: FittedBox(
-                    fit: _effectiveFit,
+                  child: Transform(
                     alignment: Alignment.center,
-                    child: SizedBox(
-                      width: _videoSize.width,
-                      height: _videoSize.height,
-                      child: widget.transport.buildVideo(context),
+                    transform: Matrix4.identity()
+                      ..translateByDouble(_pan.dx, _pan.dy, 0, 1)
+                      ..scaleByDouble(_zoom, _zoom, 1, 1),
+                    child: FittedBox(
+                      fit: _effectiveFit,
+                      alignment: Alignment.center,
+                      child: SizedBox(
+                        width: _videoSize.width,
+                        height: _videoSize.height,
+                        child: widget.transport.buildVideo(context),
+                      ),
                     ),
                   ),
                 ),
@@ -870,6 +1220,12 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
             left: 10,
             child: _TouchModeBadge(mode: _touchMode, onTap: _toggleTouchMode),
           ),
+        if (_zoom > 1.01)
+          Positioned(
+            left: 16,
+            bottom: 16,
+            child: _ZoomBadge(zoom: _zoom, onTap: _resetZoom),
+          ),
         if (state.isConnected && state.canControl)
           Positioned(
             right: 16,
@@ -894,6 +1250,8 @@ final class _Header extends StatelessWidget {
     required this.onBack,
     required this.onToggleControl,
     required this.onToggleFullscreen,
+    required this.onToggleOrientation,
+    required this.onSettings,
   });
 
   final String title;
@@ -901,6 +1259,8 @@ final class _Header extends StatelessWidget {
   final VoidCallback onBack;
   final VoidCallback onToggleControl;
   final VoidCallback onToggleFullscreen;
+  final VoidCallback onToggleOrientation;
+  final VoidCallback onSettings;
 
   String _phaseLabel(BuildContext context) => switch (state.phase) {
     DesktopSessionPhase.idle => anyttyText(context, en: 'Ready', zh: '就绪'),
@@ -984,6 +1344,24 @@ final class _Header extends StatelessWidget {
           ),
           const SizedBox(width: 8),
           _ControlModeButton(state: state, onPressed: onToggleControl),
+          const SizedBox(width: 2),
+          IconButton(
+            key: const ValueKey('desktop-settings'),
+            tooltip: anyttyText(context, en: 'Desktop settings', zh: '桌面设置'),
+            onPressed: onSettings,
+            icon: const Icon(Icons.tune_rounded, size: 21),
+            padding: EdgeInsets.zero,
+            constraints: const BoxConstraints(minWidth: 40, minHeight: 40),
+          ),
+          const SizedBox(width: 2),
+          IconButton(
+            key: const ValueKey('desktop-orientation'),
+            tooltip: anyttyText(context, en: 'Rotate', zh: '旋转屏幕'),
+            onPressed: onToggleOrientation,
+            icon: const Icon(Icons.screen_rotation_rounded, size: 21),
+            padding: EdgeInsets.zero,
+            constraints: const BoxConstraints(minWidth: 40, minHeight: 40),
+          ),
           const SizedBox(width: 2),
           IconButton(
             key: const ValueKey('desktop-fullscreen'),
@@ -1131,6 +1509,8 @@ final class _ImmersiveBar extends StatelessWidget {
     required this.onBack,
     required this.onToggleControl,
     required this.onToggleTouchMode,
+    required this.onToggleOrientation,
+    required this.onSettings,
     required this.onExitFullscreen,
   });
 
@@ -1140,6 +1520,8 @@ final class _ImmersiveBar extends StatelessWidget {
   final VoidCallback onBack;
   final VoidCallback onToggleControl;
   final VoidCallback onToggleTouchMode;
+  final VoidCallback onToggleOrientation;
+  final VoidCallback onSettings;
   final VoidCallback onExitFullscreen;
 
   @override
@@ -1208,12 +1590,76 @@ final class _ImmersiveBar extends StatelessWidget {
               ),
               _ControlModeButton(state: state, onPressed: onToggleControl),
               IconButton(
+                tooltip: anyttyText(
+                  context,
+                  en: 'Desktop settings',
+                  zh: '桌面设置',
+                ),
+                onPressed: onSettings,
+                icon: const Icon(
+                  Icons.tune_rounded,
+                  color: Colors.white,
+                  size: 20,
+                ),
+              ),
+              IconButton(
+                tooltip: anyttyText(context, en: 'Rotate', zh: '旋转屏幕'),
+                onPressed: onToggleOrientation,
+                icon: const Icon(
+                  Icons.screen_rotation_rounded,
+                  color: Colors.white,
+                  size: 20,
+                ),
+              ),
+              IconButton(
                 key: const ValueKey('desktop-exit-fullscreen'),
                 tooltip: anyttyText(context, en: 'Exit fullscreen', zh: '退出全屏'),
                 onPressed: onExitFullscreen,
                 icon: const Icon(
                   Icons.fullscreen_exit_rounded,
                   color: Colors.white,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+final class _ZoomBadge extends StatelessWidget {
+  const _ZoomBadge({required this.zoom, required this.onTap});
+
+  final double zoom;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: Colors.black.withValues(alpha: 0.58),
+      borderRadius: BorderRadius.circular(18),
+      child: InkWell(
+        key: const ValueKey('desktop-zoom-reset'),
+        borderRadius: BorderRadius.circular(18),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(
+                Icons.zoom_out_map_rounded,
+                size: 15,
+                color: Colors.white,
+              ),
+              const SizedBox(width: 5),
+              Text(
+                '${zoom.toStringAsFixed(1)}×',
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 11,
+                  fontWeight: FontWeight.w600,
                 ),
               ),
             ],
