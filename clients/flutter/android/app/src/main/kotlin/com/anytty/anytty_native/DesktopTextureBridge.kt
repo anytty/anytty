@@ -131,7 +131,11 @@ class DesktopTextureBridge(
             surface = currentProducer.surface,
             width = frameWidth,
             height = frameHeight,
-        )
+        ) {
+            mainHandler.post {
+                if (!released) producer?.scheduleFrame()
+            }
+        }
         decoder = currentDecoder
         currentDecoder.start()
     }

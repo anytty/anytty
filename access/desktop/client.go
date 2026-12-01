@@ -182,7 +182,12 @@ func (c *Client) SendInput(message []byte) error {
 // readVideo depacketizes H.264 RTP into complete access units.
 func (c *Client) readVideo(track *webrtc.TrackRemote) {
 	builder := samplebuilder.New(
-		128,
+		// High-motion screen frames span many RTP packets. A small late
+		// window discards a whole P-frame (and corrupts every frame until the
+		// next IDR) for a single delayed packet. Allow enough reordering for
+		// NACK retransmission; the bounded receiver queue still drops stale
+		// frames upstream instead of growing latency without bound.
+		512,
 		&codecs.H264Packet{},
 		track.Codec().ClockRate,
 	)

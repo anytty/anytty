@@ -174,3 +174,51 @@ func TestSessionStreamsH264Pattern(t *testing.T) {
 		t.Fatal("timed out waiting for the H.264 RTP stream")
 	}
 }
+
+func TestAnnexBParserKeepsParameterSetsWithFollowingFrame(t *testing.T) {
+	start := []byte{0, 0, 0, 1}
+	sps := append(append([]byte{}, start...), 0x67, 0x64, 0x00, 0x20, 0xac)
+	pps := append(append([]byte{}, start...), 0x68, 0xee, 0x3c, 0xb0)
+	idr := append(append([]byte{}, start...), 0x65, 0x88, 0x84)
+	pframe := append(append([]byte{}, start...), 0x41, 0x9a, 0x20)
+	stream := bytes.Join([][]byte{
+		sps, pps, idr,
+		sps, pps, pframe,
+		sps, pps, pframe,
+	}, nil)
+
+	parser := newAnnexBParser()
+	units := parser.push(stream)
+	if tail := parser.flush(); len(tail) > 0 {
+		units = append(units, tail)
+	}
+	if len(units) != 3 {
+		t.Fatalf("access units = %d, want 3", len(units))
+	}
+	wantTypes := [][]byte{{7, 8, 5}, {7, 8, 1}, {7, 8, 1}}
+	for index, unit := range units {
+		var types []byte
+		for _, nal := range bytes.Split(unit, []byte{0, 0, 1}) {
+			if len(nal) == 0 {
+				continue
+			}
+			types = append(types, nal[0]&0x1f)
+		}
+		// bytes.Split treats the four-byte start code as a leading zero byte
+		// followed by a three-byte separator; ignore the zero prefix.
+		filtered := types[:0]
+		for _, typ := range types {
+			if typ != 0 {
+				filtered = append(filtered, typ)
+			}
+		}
+		if !bytes.Equal(filtered, wantTypes[index]) {
+			t.Fatalf("unit %d NAL types = %v, want %v", index, filtered, wantTypes[index])
+		}
+		// The parser normalizes four-byte start codes to three bytes; keep the
+		// payload comparison independent of that leading zero.
+		if !bytes.Contains(unit, sps[1:]) || !bytes.Contains(unit, pps[1:]) {
+			t.Fatalf("unit %d is missing SPS/PPS", index)
+		}
+	}
+}

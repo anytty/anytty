@@ -32,7 +32,8 @@ The feature lives in `lib/src/features/desktop`:
 - `presentation/desktop_session_controller.dart` — shared controller with no
   media policy, reusable by a desktop shell.
 - `presentation/desktop_session_screen.dart` — mobile touch/mouse/keyboard
-  chrome and the fitted video surface.
+  chrome, orientation-aware fitted video, immersive fullscreen, direct-touch
+  and trackpad modes, on-screen left/right buttons and a two-finger scroll.
 - `data/native_desktop_transport.dart` — Go/Pion signaling, stats and
   failure/retry transport.
 - `data/desktop_signaling.dart` — authenticated access signaling boundary.
@@ -55,10 +56,12 @@ The feature lives in `lib/src/features/desktop`:
 
 Routes:
 
-- `/desktop/:endpointId` — authenticated access route, opened from device
-  actions.
+- `/` — the normal product entry point; the device list.
+- `/desktop/:endpointId` — authenticated access route, opened from the device
+  action sheet. Product builds do not force a route with
+  `ANYTTY_INITIAL_ROUTE`.
 - `/desktop` — Phase 0 preview, or the explicit `ANYTTY_DESKTOP_HOST`
-  development harness.
+  development harness from Settings ("Remote desktop preview").
 
 ## Host pipeline
 
@@ -74,6 +77,27 @@ Pion WebRTC (video track + input data channel)
 Go/Pion client in AnyTTYClient → VideoToolbox/MediaCodec → Flutter texture
 ```
 
+## Video recovery and frame quality
+
+The mobile decoder is only useful if a lossy Wi-Fi link can recover without
+leaving gray macroblocks or stale frames:
+
+- ScreenCaptureKit forces an IDR every `fps/4` (about 250 ms at 30 fps), so a
+  client can recover quickly after packet/frame loss.
+- The helper emits SPS/PPS only with keyframes, not before every P frame.
+  Repeating identical parameter sets on every P frame makes some Android
+  MediaCodec implementations reinitialize the reference sequence.
+- The Go Annex-B parser attaches SPS/PPS/SEI to the *following* VCL frame, not
+  to the previous frame. This keeps timestamps and parameter sets consistent.
+- The H.264 samplebuilder allows a larger reordering window (512 packets) so a
+  delayed packet can be retransmitted rather than silently dropping a whole
+  P-frame and corrupting every subsequent frame until the next IDR.
+- Android waits for an IDR before starting MediaCodec, drops stale frames when
+  a keyframe arrives, schedules the `SurfaceProducer` after every decoded
+  frame, and rebuilds a stalled decoder at the next IDR.
+- The Android texture bridge implements `DesktopTextureMetrics`, so fps,
+  bitrate and the stall watchdog are active on Android as well as iOS.
+
 ## Input protocol
 
 The reliable ordered `input` data channel carries JSON:
@@ -84,10 +108,25 @@ The reliable ordered `input` data channel carries JSON:
 - `{type:"text", text}` — unicode IME/paste.
 - `{type:"control", mode:"control"|"viewOnly"}` — dev-host control hint.
 
-iOS/Android send text and key events; the host maps USB HID usages to macOS
-virtual key codes, tracks modifiers and releases held buttons/modifiers on
+iOS/Android send text, key and pointer events; the host maps USB HID usages to
+macOS virtual key codes, tracks modifiers and releases held buttons/modifiers on
 view-only or teardown. `view-only` is enforced by the endpoint (input dropped
 before the platform adapter), not only by the Flutter toggle.
+
+The Flutter input layer has two touch models plus native hardware mouse:
+
+- **Tap** — a touch clicks at the pressed point; drag becomes a left-button
+  drag, long press is a right click.
+- **Trackpad** — a touch moves an absolute cursor by its delta; tap-to-click,
+  long press right click, two-finger scroll, and visible L/R buttons at the
+  bottom-right.
+- A hardware mouse/stylus always uses absolute native pointer events, including
+  hover and right/middle buttons.
+
+Normal mode allows portrait and landscape. The fullscreen control hides the
+system bars and app chrome, fits the video with letterboxing (never cropping),
+and keeps a compact floating bar plus the L/R buttons visible. Leaving the
+screen restores portrait and the system bars.
 
 ## Stats, failure and reconnect
 
@@ -163,16 +202,23 @@ go run ./cmd/anytty-desktop-host \
   -width 1280 -height 720 -fps 30 -inject
 
 cd clients/flutter
-flutter build apk --debug \
-  --dart-define=ANYTTY_DESKTOP_HOST=http://10.0.2.2:8788 \
-  --dart-define=ANYTTY_DESKTOP_TOKEN=devtoken \
-  --dart-define=ANYTTY_INITIAL_ROUTE=/desktop
+# Product-shaped build: devices start at the device list; no forced route.
+flutter build apk --debug --build-number=3013
+
+# Optional on-device dev preview: no forced route either. The explicit dev
+# host is reachable from Settings -> Remote desktop preview.
+flutter build apk --debug --build-number=3013 \
+  --dart-define=ANYTTY_DESKTOP_HOST=http://<mac-lan-ip>:8788 \
+  --dart-define=ANYTTY_DESKTOP_TOKEN=devtoken
+
 adb install -r build/app/outputs/flutter-apk/app-debug.apk
 adb shell am start -n com.anytty.app/.MainActivity
 ```
 
 Debug cleartext HTTP is allowed only in the debug manifest. A physical device
-uses the Mac's LAN address instead of `10.0.2.2`.
+uses the Mac's LAN address instead of `10.0.2.2`. The old beta.15 APK is kept in
+`backups/anytty-beta15-arm64-release.apk`; both APKs use the debug signing key, so
+`adb install -r` preserves app data and `adb install -r -d` restores the backup.
 
 ### Authenticated access route
 
@@ -194,12 +240,14 @@ authenticated `EndpointSessionClient` and mounts the same texture.
 - Per-grant desktop view-only is not a remoteauth scope yet; operator policy
   and session control exist.
 - iOS `/desktop/:endpointId` has automated coverage but no on-device run yet.
-- Physical Android hardware-decoder verification is pending; the arm64 emulator
-  is verified.
+- The integrated debug APK (versionCode 3013) is installed on the physical
+  Android phone with existing app data preserved; the on-device video/access
+  route check is still pending. The emulator and the real phone's hardware
+  decoder are different code paths.
 - Capture uses the main display's aspect (e.g. 1280×832); multi-display and
   per-display scaling are not done.
 - Latency is not measured; fps/bitrate are client decoder/receive values.
-- No pinch/zoom, two-finger scroll, middle-click touch, or momentum scrolling.
+- No pinch/zoom, middle-click touch, or momentum scrolling.
 - Keyboard mapping targets ANSI/listed keys; dead keys, layout remapping and
   media keys are unsupported.
 - Android does not handle mid-session resolution changes or secure surfaces.
@@ -209,12 +257,15 @@ authenticated `EndpointSessionClient` and mounts the same texture.
 ## Verification
 
 - `flutter analyze`
-- `flutter test test/features/desktop` (21 tests in the integrated branch)
+- `flutter test test/features/desktop` (24 tests in the integrated branch)
 - `go test ./access/desktop ./access/desktop/endpointhost ./access/server ./access/engine/binding/enginehost ./cmd/anytty-desktop-host`
 - `./scripts/check-android-desktop-symbols.sh`
 - `flutter build apk --debug`
 - iOS simulator dev build of the integration branch; Android API 35 arm64
-  emulator showed the live macOS screen and pointer input.
+  emulator showed the live macOS screen, fullscreen/rotation and pointer input.
+- High-motion screen content was verified on the emulator after the keyframe,
+  parameter-set, parser and samplebuilder fixes; the Android debug APK with the
+  existing device list was installed on the phone (versionCode 3013).
 - `ANYTTY_TEST_SCREEN_CAPTURE=1 go test ./cmd/anytty-desktop-host -run 'TestHost(Native)?ScreenSourceProducesVideo'`.
 
 ## Roadmap

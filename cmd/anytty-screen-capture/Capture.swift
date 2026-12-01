@@ -163,8 +163,13 @@ private final class H264Encoder {
   private var pps: Data?
   private let outputLock = NSLock()
   private let startCode = Data([0x00, 0x00, 0x00, 0x01])
+  private let fps: Int64
+  private var frameCount: Int64 = 0
+  private var keyframeInterval: Int64 = 1
 
   init(width: Int32, height: Int32, fps: Int32) throws {
+    self.fps = Int64(max(fps, 1))
+    self.keyframeInterval = max(self.fps / 4, 1)
     let callback: VTCompressionOutputCallback = {
       refcon, sourceFrameRefCon, status, infoFlags, sampleBuffer in
       guard
@@ -226,6 +231,11 @@ private final class H264Encoder {
     )
     VTSessionSetProperty(
       created,
+      key: kVTCompressionPropertyKey_MaxKeyFrameIntervalDuration,
+      value: NSNumber(value: 1)
+    )
+    VTSessionSetProperty(
+      created,
       key: kVTCompressionPropertyKey_ExpectedFrameRate,
       value: NSNumber(value: fps)
     )
@@ -245,12 +255,22 @@ private final class H264Encoder {
 
   func encode(_ pixelBuffer: CVPixelBuffer, presentationTimeStamp: CMTime) {
     guard let session else { return }
+    // Intra refresh is not reliable on every VideoToolbox path. Force a
+    // periodic IDR so a lossy Wi-Fi client can recover instead of showing
+    // gray macroblocks until the next scene change.
+    var frameProperties: CFDictionary?
+    if frameCount % keyframeInterval == 0 {
+      frameProperties = [
+        kVTEncodeFrameOptionKey_ForceKeyFrame: true,
+      ] as CFDictionary
+    }
+    frameCount += 1
     VTCompressionSessionEncodeFrame(
       session,
       imageBuffer: pixelBuffer,
       presentationTimeStamp: presentationTimeStamp,
       duration: .invalid,
-      frameProperties: nil,
+      frameProperties: frameProperties,
       sourceFrameRefcon: nil,
       infoFlagsOut: nil
     )
@@ -289,8 +309,12 @@ private final class H264Encoder {
     }
     guard copyStatus == noErr else { return }
 
+    // Repeat SPS/PPS only on keyframes. Emitting identical parameter sets
+    // before every P frame makes some Android MediaCodec implementations
+    // reinitialize the sequence and corrupt high-motion frames.
+    let keyframe = containsIDR(bytes)
     var output = Data()
-    if let sps, let pps {
+    if keyframe, let sps, let pps {
       output.append(startCode)
       output.append(sps)
       output.append(startCode)
@@ -313,6 +337,22 @@ private final class H264Encoder {
     outputLock.lock()
     FileHandle.standardOutput.write(output)
     outputLock.unlock()
+  }
+
+  private func containsIDR(_ bytes: [UInt8]) -> Bool {
+    var offset = 0
+    while offset + 5 <= bytes.count {
+      let length =
+        (Int(bytes[offset]) << 24)
+        | (Int(bytes[offset + 1]) << 16)
+        | (Int(bytes[offset + 2]) << 8)
+        | Int(bytes[offset + 3])
+      offset += 4
+      guard length > 0, length <= bytes.count - offset else { return false }
+      if (bytes[offset] & 0x1F) == 5 { return true }
+      offset += length
+    }
+    return false
   }
 
   private func updateParameterSets(_ format: CMFormatDescription) {

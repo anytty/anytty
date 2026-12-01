@@ -20,7 +20,8 @@ import 'desktop_texture_platform.dart';
 ///
 /// Pointer input stays on the Go data channel: [sendInput] calls
 /// `anytty_desktop_send_input` directly, not a platform channel.
-final class AndroidDesktopTexturePlatform implements DesktopTexturePlatform {
+final class AndroidDesktopTexturePlatform
+    implements DesktopTexturePlatform, DesktopTextureMetrics {
   AndroidDesktopTexturePlatform(
     this.engineHandle, {
     MethodChannel? channel,
@@ -45,6 +46,12 @@ final class AndroidDesktopTexturePlatform implements DesktopTexturePlatform {
   bool _started = false;
   bool _closed = false;
   bool _loggedDecodeError = false;
+  DesktopTextureEventHandler? _eventHandler;
+  int _decodedFrames = 0;
+  int _receivedBytes = 0;
+  DateTime? _lastFrameAt;
+  int _frameWidth = 1280;
+  int _frameHeight = 720;
 
   @override
   Future<DesktopTextureStart> start({
@@ -60,6 +67,11 @@ final class AndroidDesktopTexturePlatform implements DesktopTexturePlatform {
       throw StateError('Android desktop texture platform is already started');
     }
     _started = true;
+    _frameWidth = width;
+    _frameHeight = height;
+    _decodedFrames = 0;
+    _receivedBytes = 0;
+    _lastFrameAt = null;
 
     try {
       final raw = await _channel.invokeMethod<Object?>('createTexture', {
@@ -215,17 +227,57 @@ final class AndroidDesktopTexturePlatform implements DesktopTexturePlatform {
       return;
     }
     if (event is _FramePumpFrame) {
+      _decodedFrames += 1;
+      _receivedBytes += event.bytes.length;
+      _lastFrameAt = DateTime.now();
       _decodeFrame(event.bytes);
       return;
     }
     if (event is _FramePumpFailure) {
       debugPrint('Android desktop video poll failed: ${event.message}');
+      if (!_closed) {
+        _eventHandler?.call(
+          DesktopTextureEvent(
+            DesktopTextureEndReason.failed,
+            message: event.message,
+          ),
+        );
+      }
       return;
     }
     if (event is _FramePumpDone) {
       final done = _framePumpDone;
       if (done != null && !done.isCompleted) done.complete();
+      if (!_closed) {
+        _eventHandler?.call(
+          const DesktopTextureEvent(DesktopTextureEndReason.closed),
+        );
+      }
     }
+  }
+
+  @override
+  void setEventHandler(DesktopTextureEventHandler? handler) {
+    _eventHandler = handler;
+  }
+
+  @override
+  Future<DesktopTextureStats?> readStats() async {
+    if (_closed) return null;
+    final last = _lastFrameAt;
+    return DesktopTextureStats(
+      decodedFrames: _decodedFrames,
+      receivedBytes: _receivedBytes,
+      width: _decodedFrames > 0 ? _frameWidth : null,
+      height: _decodedFrames > 0 ? _frameHeight : null,
+      lastFrameAge: last == null ? null : DateTime.now().difference(last),
+    );
+  }
+
+  @override
+  Future<void> dispose() async {
+    _eventHandler = null;
+    await close();
   }
 
   void _decodeFrame(Uint8List frame) {

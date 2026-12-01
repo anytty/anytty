@@ -131,13 +131,26 @@ func (p *annexBParser) push(chunk []byte) [][]byte {
 		next += start + 3
 		nal := p.buffer[start:next]
 		p.buffer = p.buffer[next:]
-		if isVCL(nal) && p.hasVCL {
+		vcl := isVCL(nal)
+		if p.hasVCL && !vcl {
+			// The capture helper repeats SPS/PPS (and VideoToolbox emits SEI)
+			// before every frame. Those parameter sets start the next access
+			// unit; flush the completed VCL first so they are not appended to
+			// the previous frame. Sending them with the wrong frame timestamp
+			// makes MediaCodec treat the trailing SPS/PPS as a new sequence.
+			out = append(out, p.current)
+			p.current = nil
+			p.hasVCL = false
+		}
+		if vcl && p.hasVCL {
+			// A second VCL without an intervening parameter set is a new
+			// frame in this stream (VideoToolbox emits one slice per frame).
 			out = append(out, p.current)
 			p.current = nil
 			p.hasVCL = false
 		}
 		p.current = append(p.current, nal...)
-		if isVCL(nal) {
+		if vcl {
 			p.hasVCL = true
 		}
 	}

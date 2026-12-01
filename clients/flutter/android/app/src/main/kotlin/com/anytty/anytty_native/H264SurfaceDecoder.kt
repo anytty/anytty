@@ -2,7 +2,7 @@ package com.anytty.app
 
 import android.media.MediaCodec
 import android.media.MediaFormat
-import android.os.Build
+import android.os.SystemClock
 import android.util.Log
 import android.view.Surface
 import java.util.concurrent.LinkedBlockingQueue
@@ -11,14 +11,17 @@ import java.util.concurrent.TimeUnit
 /**
  * Decodes Annex-B H.264 access units with MediaCodec into a Flutter surface.
  *
- * The Dart frame pump only enqueues complete access units; a dedicated thread
- * owns all MediaCodec calls. Frames are dropped when the decoder falls behind
- * so latency stays bounded, matching the Go engine's own frame queue policy.
+ * The Go/Pion stream repeats SPS/PPS on every access unit, so Annex-B input is
+ * self-describing: the decoder configures only after it sees an IDR, feeds the
+ * complete access unit, and relies on the host's periodic IDR to recover from
+ * packet loss. A codec that stops producing output is torn down and rebuilt at
+ * the next IDR instead of leaving a frozen or gray texture on screen.
  */
 internal class H264SurfaceDecoder(
     private val surface: Surface,
     private val width: Int,
     private val height: Int,
+    private val onFrameAvailable: () -> Unit,
 ) {
     private val queue = LinkedBlockingQueue<ByteArray>(MAX_QUEUED_FRAMES)
     private var thread: Thread? = null
@@ -32,9 +35,17 @@ internal class H264SurfaceDecoder(
         thread = worker
     }
 
-    /** Enqueues one Annex-B access unit, dropping the oldest frame if full. */
+    /**
+     * Enqueues one Annex-B access unit. A keyframe clears older frames so a
+     * recovery IDR can never be dropped behind a backlog of stale P frames.
+     */
     fun offer(frame: ByteArray) {
         if (!running || frame.isEmpty()) return
+        if (containsIdr(frame)) {
+            queue.clear()
+            queue.offer(frame)
+            return
+        }
         if (queue.offer(frame)) return
         queue.poll()
         queue.offer(frame)
@@ -57,77 +68,126 @@ internal class H264SurfaceDecoder(
 
     private fun runDecoder() {
         var codec: MediaCodec? = null
-        val info = MediaCodec.BufferInfo()
         var presentationTimeUs = 0L
+        var codecStartedAt = 0L
+        var lastOutputAt = 0L
+        var waitingForKeyframe = true
+        val info = MediaCodec.BufferInfo()
         try {
-            val format = MediaFormat.createVideoFormat(
-                MediaFormat.MIMETYPE_VIDEO_AVC,
-                width,
-                height,
-            )
-            format.setInteger(MediaFormat.KEY_MAX_INPUT_SIZE, MAX_INPUT_BYTES)
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                format.setInteger(MediaFormat.KEY_LOW_LATENCY, 1)
-            }
-            codec = MediaCodec.createDecoderByType(MediaFormat.MIMETYPE_VIDEO_AVC)
-            codec.configure(format, surface, null, 0)
-            codec.start()
-
             while (running) {
-                drainOutput(codec, info)
+                val current = codec
+                if (current != null) {
+                    val rendered = drainOutput(current, info)
+                    val now = SystemClock.elapsedRealtime()
+                    if (rendered > 0) lastOutputAt = now
+                    if (now - lastOutputAt > OUTPUT_STALL_MILLIS &&
+                        now - codecStartedAt > OUTPUT_STALL_GRACE_MILLIS
+                    ) {
+                        Log.w(TAG, "decoder produced no frames; waiting for next IDR")
+                        codec = release(current)
+                        waitingForKeyframe = true
+                        queue.clear()
+                        continue
+                    }
+                }
+
                 if (!running) break
-                val frame = try {
+                val accessUnit = try {
                     queue.poll(POLL_TIMEOUT_MILLIS, TimeUnit.MILLISECONDS)
                 } catch (error: InterruptedException) {
                     null
                 } ?: continue
 
-                val index = codec.dequeueInputBuffer(DEQUEUE_TIMEOUT_US)
+                val isKeyframe = containsIdr(accessUnit)
+                if (codec == null) {
+                    if (!isKeyframe) continue
+                    codec = createCodec() ?: continue
+                    codecStartedAt = SystemClock.elapsedRealtime()
+                    lastOutputAt = codecStartedAt
+                    waitingForKeyframe = false
+                    presentationTimeUs = 0L
+                } else if (waitingForKeyframe) {
+                    if (!isKeyframe) continue
+                    waitingForKeyframe = false
+                }
+
+                val active = codec ?: continue
+                val index = active.dequeueInputBuffer(DEQUEUE_TIMEOUT_US)
                 if (index < 0) {
-                    // The codec is briefly full. Drop this access unit instead
-                    // of building latency; the next keyframe recovers.
+                    // Input buffers are exhausted while the codec is stalled.
+                    // The stall timer above will rebuild it if output stops.
                     continue
                 }
-                val buffer = codec.getInputBuffer(index)
-                if (buffer == null) continue
+                val buffer = active.getInputBuffer(index) ?: continue
                 buffer.clear()
-                buffer.put(frame)
-                codec.queueInputBuffer(
+                buffer.put(accessUnit)
+                active.queueInputBuffer(
                     index,
                     0,
-                    frame.size,
+                    accessUnit.size,
                     presentationTimeUs,
-                    0,
+                    if (isKeyframe) MediaCodec.BUFFER_FLAG_KEY_FRAME else 0,
                 )
                 presentationTimeUs += FRAME_DURATION_US
-                drainOutput(codec, info)
+                drainOutput(active, info)
+                if (presentationTimeUs > RESET_PTS_AFTER_US) {
+                    presentationTimeUs = 0L
+                }
             }
         } catch (error: Throwable) {
             if (running) {
                 Log.e(TAG, "MediaCodec decode loop failed", error)
             }
         } finally {
-            try {
-                codec?.stop()
-            } catch (error: Throwable) {
-                if (running) Log.w(TAG, "MediaCodec stop failed", error)
-            }
-            try {
-                codec?.release()
-            } catch (error: Throwable) {
-                Log.w(TAG, "MediaCodec release failed", error)
-            }
+            codec?.let { release(it) }
         }
     }
 
-    private fun drainOutput(codec: MediaCodec, info: MediaCodec.BufferInfo) {
+    private fun createCodec(): MediaCodec? {
+        return try {
+            val format = MediaFormat.createVideoFormat(
+                MediaFormat.MIMETYPE_VIDEO_AVC,
+                width,
+                height,
+            )
+            format.setInteger(MediaFormat.KEY_MAX_INPUT_SIZE, MAX_INPUT_BYTES)
+            val codec = MediaCodec.createDecoderByType(MediaFormat.MIMETYPE_VIDEO_AVC)
+            codec.configure(format, surface, null, 0)
+            codec.start()
+            codec
+        } catch (error: Throwable) {
+            Log.e(TAG, "MediaCodec configure failed", error)
+            null
+        }
+    }
+
+    private fun release(codec: MediaCodec): MediaCodec? {
+        try {
+            codec.stop()
+        } catch (error: Throwable) {
+            Log.w(TAG, "MediaCodec stop failed", error)
+        }
+        try {
+            codec.release()
+        } catch (error: Throwable) {
+            Log.w(TAG, "MediaCodec release failed", error)
+        }
+        return null
+    }
+
+    private fun drainOutput(codec: MediaCodec, info: MediaCodec.BufferInfo): Int {
+        var rendered = 0
         while (true) {
             val index = codec.dequeueOutputBuffer(info, 0)
             when {
                 index >= 0 -> {
-                    codec.releaseOutputBuffer(index, info.size > 0)
+                    // A surface output should always be rendered: info.size is
+                    // not a reliable "has a frame" signal for all decoders.
+                    codec.releaseOutputBuffer(index, true)
+                    onFrameAvailable()
+                    rendered += 1
                     if ((info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0) {
-                        return
+                        return rendered
                     }
                 }
                 index == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED -> {
@@ -138,18 +198,61 @@ internal class H264SurfaceDecoder(
                             "${output.getInteger(MediaFormat.KEY_HEIGHT)}",
                     )
                 }
-                else -> return
+                else -> return rendered
             }
         }
+    }
+
+    /** Returns NAL unit payloads (without Annex-B start codes). */
+    private fun annexBNals(data: ByteArray): List<ByteArray> {
+        val starts = ArrayList<IntArray>()
+        var index = 0
+        while (index + 3 < data.size) {
+            if (data[index] == 0.toByte() &&
+                data[index + 1] == 0.toByte() &&
+                data[index + 2] == 0.toByte() &&
+                data[index + 3] == 1.toByte()
+            ) {
+                starts.add(intArrayOf(index, 4))
+                index += 4
+            } else if (data[index] == 0.toByte() &&
+                data[index + 1] == 0.toByte() &&
+                data[index + 2] == 1.toByte()
+            ) {
+                starts.add(intArrayOf(index, 3))
+                index += 3
+            } else {
+                index += 1
+            }
+        }
+        val nals = ArrayList<ByteArray>(starts.size)
+        for (position in starts.indices) {
+            val start = starts[position][0] + starts[position][1]
+            val end = if (position + 1 < starts.size) starts[position + 1][0] else data.size
+            if (start < end) {
+                nals.add(data.copyOfRange(start, end))
+            }
+        }
+        return nals
+    }
+
+    private fun containsIdr(data: ByteArray): Boolean {
+        for (nal in annexBNals(data)) {
+            if (nal.isNotEmpty() && (nal[0].toInt() and 0x1F) == 5) return true
+        }
+        return false
     }
 
     companion object {
         private const val TAG = "AnyTTYDesktopDecoder"
         private const val MAX_QUEUED_FRAMES = 12
-        private const val MAX_INPUT_BYTES = 2 * 1024 * 1024
+        private const val MAX_INPUT_BYTES = 6 * 1024 * 1024
         private const val POLL_TIMEOUT_MILLIS = 8L
         private const val DEQUEUE_TIMEOUT_US = 10_000L
         private const val FRAME_DURATION_US = 33_333L
+        private const val RESET_PTS_AFTER_US = 24L * 60L * 60L * 1_000_000L
+        private const val OUTPUT_STALL_MILLIS = 2_000L
+        private const val OUTPUT_STALL_GRACE_MILLIS = 3_000L
         private const val STOP_TIMEOUT_MILLIS = 2_000L
     }
 }

@@ -252,6 +252,94 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
+  testWidgets('fullscreen hides chrome and restores it on exit', (
+    tester,
+  ) async {
+    await _pumpScreen(tester);
+
+    await tester.tap(find.byKey(const ValueKey('desktop-fullscreen')));
+    await tester.pump();
+    expect(
+      find.byKey(const ValueKey('desktop-exit-fullscreen')),
+      findsOneWidget,
+    );
+    expect(find.byKey(const ValueKey('desktop-touch-mode')), findsNothing);
+    expect(find.byKey(const ValueKey('fake-desktop-video')), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('desktop-exit-fullscreen')));
+    await tester.pump();
+    expect(find.byKey(const ValueKey('desktop-fullscreen')), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets(
+    'trackpad mode moves relatively and does not click after a drag',
+    (tester) async {
+      final fake = await _pumpScreen(tester);
+      expect(find.text('Tap'), findsOneWidget);
+      expect(find.byKey(const ValueKey('desktop-aux-left')), findsOneWidget);
+      expect(find.byKey(const ValueKey('desktop-aux-right')), findsOneWidget);
+
+      await tester.tap(find.byKey(const ValueKey('desktop-touch-mode')));
+      await tester.pump();
+      expect(find.text('Trackpad'), findsOneWidget);
+
+      final center = tester.getCenter(
+        find.byKey(const ValueKey('fake-desktop-video')),
+      );
+      final gesture = await tester.startGesture(center);
+      await gesture.moveBy(const Offset(50, 25));
+      await tester.pump();
+      await gesture.up();
+      await tester.pump();
+
+      final events = fake.inputs.whereType<DesktopPointerEvent>().toList();
+      expect(events, isNotEmpty);
+      expect(events.where((event) => event.down), isEmpty);
+      expect(events.where((event) => event.move), isNotEmpty);
+      expect(events.where((event) => event.down && event.move), isEmpty);
+
+      await tester.pumpWidget(const SizedBox());
+    },
+  );
+
+  testWidgets('trackpad tap and on-screen buttons send left/right clicks', (
+    tester,
+  ) async {
+    final fake = await _pumpScreen(tester);
+    await tester.tap(find.byKey(const ValueKey('desktop-touch-mode')));
+    await tester.pump();
+
+    final center = tester.getCenter(
+      find.byKey(const ValueKey('fake-desktop-video')),
+    );
+    await tester.tapAt(center);
+    await tester.pump();
+
+    var events = fake.inputs.whereType<DesktopPointerEvent>().toList();
+    expect(events.map((event) => event.button), [
+      DesktopPointerButton.left,
+      DesktopPointerButton.left,
+    ]);
+    expect(events.first.down, isTrue);
+    expect(events.last.down, isFalse);
+
+    await tester.tap(find.byKey(const ValueKey('desktop-aux-left')));
+    await tester.pump();
+    events = fake.inputs.whereType<DesktopPointerEvent>().toList();
+    expect(events.last.button, DesktopPointerButton.left);
+    expect(events.last.down, isFalse);
+
+    await tester.tap(find.byKey(const ValueKey('desktop-aux-right')));
+    await tester.pump();
+    events = fake.inputs.whereType<DesktopPointerEvent>().toList();
+    expect(events.last.button, DesktopPointerButton.right);
+    expect(events.last.down, isFalse);
+
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets('failed connection offers Retry and reconnects', (tester) async {
     final fake = await _pumpScreen(tester, failConnects: 1);
 

@@ -10,6 +10,14 @@ import '../domain/desktop_session.dart';
 import '../domain/desktop_transport.dart';
 import 'desktop_session_controller.dart';
 
+/// Touch input model for the remote desktop.
+///
+/// [direct] sends a click at the touched point (the default mobile model).
+/// [trackpad] moves an absolute cursor by the touch delta, with tap-to-click
+/// and the on-screen left/right buttons. A hardware mouse always stays native
+/// and bypasses this mode.
+enum _DesktopTouchMode { direct, trackpad }
+
 /// Mobile remote-desktop session screen.
 ///
 /// The media/session abstraction lives in [DesktopTransport]; this widget only
@@ -45,19 +53,41 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
 
   BoxFit _fit = BoxFit.contain;
   Size _videoViewport = Size.zero;
+  bool _immersive = false;
+  _DesktopTouchMode _touchMode = _DesktopTouchMode.direct;
+
+  /// Last absolute cursor position in normalized video coordinates. Direct
+  /// taps update it; trackpad movement advances it.
+  Offset _cursor = const Offset(0.5, 0.5);
 
   int? _touchPointer;
   Offset? _touchDownPosition;
   Offset? _touchCurrentPosition;
   DesktopPointerButton? _touchButton;
   Timer? _longPressTimer;
+  bool _touchMoved = false;
+  int? _scrollPointer;
+  Offset? _scrollLastPosition;
+  DesktopPointerButton? _auxButton;
 
   DesktopSessionState get _state => _controller.state;
+
+  BoxFit get _effectiveFit => _immersive ? BoxFit.contain : _fit;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    // The desktop is the one screen that is useful in landscape. Allow the
+    // normal app chrome to rotate with it; restore portrait when leaving so
+    // terminal/device-list screens keep their existing behavior.
+    unawaited(
+      SystemChrome.setPreferredOrientations(const [
+        DeviceOrientation.portraitUp,
+        DeviceOrientation.landscapeLeft,
+        DeviceOrientation.landscapeRight,
+      ]),
+    );
     _controller = DesktopSessionController(widget.transport)
       ..addListener(_onState);
     if (widget.autoConnect) {
@@ -86,6 +116,14 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
     _controller.removeListener(_onState);
     _controller.dispose();
     _videoFocus.dispose();
+    // Do not leave the next screen rotated or hiding the status/navigation
+    // bars after the desktop route is popped.
+    unawaited(SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge));
+    unawaited(
+      SystemChrome.setPreferredOrientations(const [
+        DeviceOrientation.portraitUp,
+      ]),
+    );
     super.dispose();
   }
 
@@ -98,7 +136,7 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
   Offset? _normalized(Offset local) {
     if (_videoViewport.isEmpty) return null;
     final video = _videoSize;
-    final fitted = applyBoxFit(_fit, video, _videoViewport);
+    final fitted = applyBoxFit(_effectiveFit, video, _videoViewport);
     final destination = Alignment.center.inscribe(
       fitted.destination,
       Offset.zero & _videoViewport,
@@ -120,6 +158,25 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
       (sourceX / video.width).clamp(0.0, 1.0),
       (sourceY / video.height).clamp(0.0, 1.0),
     );
+  }
+
+  Offset _clampCursor(Offset value) =>
+      Offset(value.dx.clamp(0.0, 1.0), value.dy.clamp(0.0, 1.0));
+
+  /// Converts a touch delta in video-viewport pixels into normalized video
+  /// coordinates. BoxFit letterboxing means viewport pixels and video pixels
+  /// are not interchangeable.
+  Offset _normalizedDelta(Offset delta) {
+    if (_videoViewport.isEmpty) return Offset.zero;
+    final fitted = applyBoxFit(_effectiveFit, _videoSize, _videoViewport);
+    final width = fitted.destination.width;
+    final height = fitted.destination.height;
+    if (width <= 0 || height <= 0) return Offset.zero;
+    return Offset(delta.dx / width, delta.dy / height);
+  }
+
+  void _moveTrackpadCursor(Offset delta) {
+    _cursor = _clampCursor(_cursor + _normalizedDelta(delta));
   }
 
   void _sendPointerAt(
@@ -176,11 +233,27 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
       _sendPointer(event, down: true, move: false, button: button);
       return;
     }
-    if (event.kind != PointerDeviceKind.touch || _touchPointer != null) return;
+    if (event.kind != PointerDeviceKind.touch) return;
+    if (_touchPointer != null) {
+      // A second finger in trackpad mode scrolls instead of moving the
+      // cursor. Direct touch keeps the simple single-pointer behavior.
+      if (_touchMode == _DesktopTouchMode.trackpad && _scrollPointer == null) {
+        _scrollPointer = event.pointer;
+        _scrollLastPosition = event.localPosition;
+        _touchMoved = true;
+        _longPressTimer?.cancel();
+      }
+      return;
+    }
     _touchPointer = event.pointer;
     _touchDownPosition = event.localPosition;
     _touchCurrentPosition = event.localPosition;
     _touchButton = null;
+    _touchMoved = false;
+    if (_touchMode == _DesktopTouchMode.direct) {
+      final normalized = _normalized(event.localPosition);
+      if (normalized != null) _cursor = normalized;
+    }
     _longPressTimer?.cancel();
     _longPressTimer = Timer(_longPressDelay, _startTouchRightClick);
   }
@@ -188,9 +261,14 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
   void _startTouchRightClick() {
     if (!mounted || !_state.canControl) return;
     final current = _touchCurrentPosition;
-    if (current == null || _touchButton != null) return;
-    final position = _normalized(current);
+    if (_touchButton != null) return;
+    final position = _touchMode == _DesktopTouchMode.trackpad
+        ? _cursor
+        : (current == null ? null : _normalized(current));
     if (position == null) return;
+    if (_touchMode == _DesktopTouchMode.direct) {
+      _cursor = position;
+    }
     _touchButton = DesktopPointerButton.right;
     _sendPointerAt(
       position,
@@ -208,21 +286,65 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
       _sendPointer(event, down: false, move: true, button: button);
       return;
     }
-    if (event.pointer != _touchPointer) return;
-    _touchCurrentPosition = event.localPosition;
-    if (_touchButton != null) {
-      _sendPointer(event, down: false, move: true, button: _touchButton!);
+    if (event.pointer == _scrollPointer) {
+      final last = _scrollLastPosition;
+      _scrollLastPosition = event.localPosition;
+      if (last != null && _state.canControl) {
+        final delta = (event.localPosition.dy - last.dy) / 20.0;
+        if (delta.abs() >= 0.05) {
+          unawaited(
+            _controller.sendInput(
+              DesktopWheelEvent(position: _cursor, delta: delta),
+            ),
+          );
+        }
+      }
       return;
     }
+    if (event.pointer != _touchPointer) return;
+    if (_scrollPointer != null) return;
+    _touchCurrentPosition = event.localPosition;
+
+    if (_touchButton != null) {
+      if (_touchMode == _DesktopTouchMode.trackpad) {
+        _moveTrackpadCursor(event.delta);
+        _sendPointerAt(_cursor, down: false, move: true, button: _touchButton!);
+      } else {
+        final position = _normalized(event.localPosition);
+        if (position != null) _cursor = position;
+        _sendPointer(event, down: false, move: true, button: _touchButton!);
+      }
+      return;
+    }
+
+    if (_touchMode == _DesktopTouchMode.trackpad) {
+      final downAt = _touchDownPosition;
+      if (downAt != null &&
+          (event.localPosition - downAt).distance > kTouchSlop) {
+        _longPressTimer?.cancel();
+        _touchMoved = true;
+      }
+      _moveTrackpadCursor(event.delta);
+      _sendPointerAt(
+        _cursor,
+        down: false,
+        move: true,
+        button: DesktopPointerButton.left,
+      );
+      return;
+    }
+
     final downAt = _touchDownPosition;
     if (downAt == null) return;
     if ((event.localPosition - downAt).distance <= kTouchSlop) return;
     // A touch that moves before the long-press delay becomes a left-button
     // drag. Press at the original point so the host sees a complete sequence.
     _longPressTimer?.cancel();
+    _touchMoved = true;
     final position = _normalized(downAt);
     if (position != null) {
       _touchButton = DesktopPointerButton.left;
+      _cursor = position;
       _sendPointerAt(
         position,
         down: true,
@@ -250,11 +372,40 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
       );
       return;
     }
+    if (event.pointer == _scrollPointer) {
+      _scrollPointer = null;
+      _scrollLastPosition = null;
+      return;
+    }
     if (event.pointer != _touchPointer) return;
     _longPressTimer?.cancel();
-    final position = _normalized(event.localPosition);
     final button = _touchButton;
+
+    if (_touchMode == _DesktopTouchMode.trackpad) {
+      if (button != null) {
+        _sendPointerAt(_cursor, down: false, move: false, button: button);
+      } else if (!_touchMoved) {
+        // Tap-to-click in trackpad mode.
+        _sendPointerAt(
+          _cursor,
+          down: true,
+          move: false,
+          button: DesktopPointerButton.left,
+        );
+        _sendPointerAt(
+          _cursor,
+          down: false,
+          move: false,
+          button: DesktopPointerButton.left,
+        );
+      }
+      _resetTouch();
+      return;
+    }
+
+    final position = _normalized(event.localPosition);
     if (position != null) {
+      _cursor = position;
       if (button == null) {
         // A short touch is a click. Sending down and up at the release point
         // avoids the initial down of a long press leaking a stray left click.
@@ -286,14 +437,25 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
       }
       return;
     }
+    if (event.pointer == _scrollPointer) {
+      _scrollPointer = null;
+      _scrollLastPosition = null;
+      return;
+    }
     if (event.pointer != _touchPointer) return;
     _longPressTimer?.cancel();
     final button = _touchButton;
-    final position = _touchCurrentPosition;
-    if (button != null && position != null) {
-      final normalized = _normalized(position);
-      if (normalized != null) {
-        _sendPointerAt(normalized, down: false, move: false, button: button);
+    if (_touchMode == _DesktopTouchMode.trackpad) {
+      if (button != null) {
+        _sendPointerAt(_cursor, down: false, move: false, button: button);
+      }
+    } else {
+      final position = _touchCurrentPosition;
+      if (button != null && position != null) {
+        final normalized = _normalized(position);
+        if (normalized != null) {
+          _sendPointerAt(normalized, down: false, move: false, button: button);
+        }
       }
     }
     _resetTouch();
@@ -317,6 +479,21 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
     _touchDownPosition = null;
     _touchCurrentPosition = null;
     _touchButton = null;
+    _touchMoved = false;
+    _scrollPointer = null;
+    _scrollLastPosition = null;
+  }
+
+  void _auxDown(DesktopPointerButton button) {
+    if (!_state.canControl || _auxButton != null) return;
+    _auxButton = button;
+    _sendPointerAt(_cursor, down: true, move: false, button: button);
+  }
+
+  void _auxUp(DesktopPointerButton button) {
+    if (_auxButton != button) return;
+    _auxButton = null;
+    _sendPointerAt(_cursor, down: false, move: false, button: button);
   }
 
   void _handlePointerSignal(PointerSignalEvent event) {
@@ -426,9 +603,12 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
       }
     }
     final touchButton = _touchButton;
-    final touchPosition = _touchCurrentPosition;
-    if (touchButton != null && touchPosition != null) {
-      final normalized = _normalized(touchPosition);
+    if (touchButton != null) {
+      final normalized = _touchMode == _DesktopTouchMode.trackpad
+          ? _cursor
+          : (_touchCurrentPosition == null
+                ? null
+                : _normalized(_touchCurrentPosition!));
       if (normalized != null) {
         _sendPointerAt(
           normalized,
@@ -437,6 +617,11 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
           button: touchButton,
         );
       }
+    }
+    final auxButton = _auxButton;
+    if (auxButton != null) {
+      _auxButton = null;
+      _sendPointerAt(_cursor, down: false, move: false, button: auxButton);
     }
     _mouseButtons.clear();
     _mousePositions.clear();
@@ -458,8 +643,33 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
     });
   }
 
+  void _toggleFullscreen() {
+    final next = !_immersive;
+    setState(() => _immersive = next);
+    unawaited(
+      SystemChrome.setEnabledSystemUIMode(
+        next ? SystemUiMode.immersiveSticky : SystemUiMode.edgeToEdge,
+      ),
+    );
+    if (!next) _videoFocus.requestFocus();
+  }
+
+  void _toggleTouchMode() {
+    _releasePointers();
+    setState(() {
+      _touchMode = _touchMode == _DesktopTouchMode.direct
+          ? _DesktopTouchMode.trackpad
+          : _DesktopTouchMode.direct;
+    });
+    _videoFocus.requestFocus();
+  }
+
   void _disconnect() {
     _releasePointers();
+    if (_immersive) {
+      setState(() => _immersive = false);
+      unawaited(SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge));
+    }
     unawaited(_controller.disconnect());
   }
 
@@ -467,151 +677,212 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
   Widget build(BuildContext context) {
     final palette = AnyttyPalette.of(context);
     final state = _state;
-    return Scaffold(
-      backgroundColor: palette.background,
-      body: SafeArea(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            _Header(
-              title:
-                  widget.title ??
-                  anyttyText(context, en: 'Remote desktop', zh: '远程桌面'),
-              state: state,
-              onBack: () => Navigator.of(context).maybePop(),
-              onToggleControl: _toggleControl,
-            ),
-            Expanded(
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
-                  LayoutBuilder(
-                    builder: (context, constraints) {
-                      _videoViewport = constraints.biggest;
-                      return Focus(
-                        focusNode: _videoFocus,
-                        autofocus: true,
-                        onKeyEvent: _handleKeyEvent,
-                        child: ClipRect(
-                          child: Listener(
-                            behavior: HitTestBehavior.opaque,
-                            onPointerDown: _handlePointerDown,
-                            onPointerMove: _handlePointerMove,
-                            onPointerUp: _handlePointerUp,
-                            onPointerCancel: _handlePointerCancel,
-                            onPointerHover: _handlePointerHover,
-                            onPointerSignal: _handlePointerSignal,
-                            child: FittedBox(
-                              fit: _fit,
-                              alignment: Alignment.center,
-                              child: SizedBox(
-                                width: _videoSize.width,
-                                height: _videoSize.height,
-                                child: widget.transport.buildVideo(context),
-                              ),
-                            ),
-                          ),
-                        ),
-                      );
-                    },
-                  ),
-                  if (state.isBusy)
-                    _CenteredSurface(
-                      palette: palette,
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const CircularProgressIndicator(),
-                          const SizedBox(height: 16),
-                          Text(
-                            state.phase == DesktopSessionPhase.reconnecting
-                                ? anyttyText(
-                                    context,
-                                    en: 'Reconnecting…',
-                                    zh: '正在重连…',
-                                  )
-                                : anyttyText(
-                                    context,
-                                    en: 'Connecting to desktop…',
-                                    zh: '正在连接桌面…',
-                                  ),
-                            style: TextStyle(color: palette.muted),
-                          ),
-                        ],
-                      ),
-                    ),
-                  if (state.phase == DesktopSessionPhase.failed)
-                    _CenteredSurface(
-                      palette: palette,
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(
-                            Icons.warning_amber_rounded,
-                            color: palette.warning,
-                            size: 32,
-                          ),
-                          const SizedBox(height: 12),
-                          Text(
-                            state.error ??
-                                anyttyText(
-                                  context,
-                                  en: 'The desktop session failed.',
-                                  zh: '桌面会话失败。',
-                                ),
-                            textAlign: TextAlign.center,
-                            style: TextStyle(color: palette.text),
-                          ),
-                          const SizedBox(height: 16),
-                          FilledButton.icon(
-                            onPressed: () => unawaited(_controller.connect()),
-                            icon: const Icon(Icons.refresh_rounded, size: 18),
-                            label: Text(
-                              anyttyText(context, en: 'Retry', zh: '重试'),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  if (state.phase == DesktopSessionPhase.closed)
-                    _CenteredSurface(
-                      palette: palette,
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(
-                            anyttyText(
-                              context,
-                              en: 'Session closed.',
-                              zh: '会话已关闭。',
-                            ),
-                            style: TextStyle(color: palette.text),
-                          ),
-                          const SizedBox(height: 16),
-                          OutlinedButton.icon(
-                            onPressed: () => unawaited(_controller.connect()),
-                            icon: const Icon(Icons.refresh_rounded, size: 18),
-                            label: Text(
-                              anyttyText(context, en: 'Reconnect', zh: '重新连接'),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                ],
-              ),
-            ),
-            _Toolbar(
-              state: state,
-              fit: _fit,
-              onKeyboard: _state.canControl ? _openKeyboard : null,
-              onToggleControl: _toggleControl,
-              onToggleFit: _toggleFit,
-              onDisconnect: _disconnect,
-            ),
-          ],
-        ),
+    final content = _immersive
+        ? _buildImmersiveBody(context, palette, state)
+        : _buildWindowedBody(context, palette, state);
+    return PopScope(
+      canPop: !_immersive,
+      onPopInvokedWithResult: (didPop, result) {
+        if (!didPop && _immersive) _toggleFullscreen();
+      },
+      child: Scaffold(
+        backgroundColor: _immersive ? Colors.black : palette.background,
+        body: content,
       ),
+    );
+  }
+
+  Widget _buildWindowedBody(
+    BuildContext context,
+    AnyttyPalette palette,
+    DesktopSessionState state,
+  ) {
+    return SafeArea(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _Header(
+            title:
+                widget.title ??
+                anyttyText(context, en: 'Remote desktop', zh: '远程桌面'),
+            state: state,
+            onBack: () => Navigator.of(context).maybePop(),
+            onToggleControl: _toggleControl,
+            onToggleFullscreen: _toggleFullscreen,
+          ),
+          Expanded(child: _buildVideoStack(context, palette, state)),
+          _Toolbar(
+            state: state,
+            fit: _fit,
+            touchMode: _touchMode,
+            onKeyboard: _state.canControl ? _openKeyboard : null,
+            onToggleControl: _toggleControl,
+            onToggleTouchMode: _toggleTouchMode,
+            onToggleFit: _toggleFit,
+            onDisconnect: _disconnect,
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildImmersiveBody(
+    BuildContext context,
+    AnyttyPalette palette,
+    DesktopSessionState state,
+  ) {
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        _buildVideoStack(context, palette, state),
+        Positioned(
+          top: 0,
+          left: 0,
+          right: 0,
+          child: _ImmersiveBar(
+            title:
+                widget.title ??
+                anyttyText(context, en: 'Remote desktop', zh: '远程桌面'),
+            state: state,
+            touchMode: _touchMode,
+            onBack: () => Navigator.of(context).maybePop(),
+            onToggleControl: _toggleControl,
+            onToggleTouchMode: _toggleTouchMode,
+            onExitFullscreen: _toggleFullscreen,
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildVideoStack(
+    BuildContext context,
+    AnyttyPalette palette,
+    DesktopSessionState state,
+  ) {
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        LayoutBuilder(
+          builder: (context, constraints) {
+            _videoViewport = constraints.biggest;
+            return Focus(
+              focusNode: _videoFocus,
+              autofocus: true,
+              onKeyEvent: _handleKeyEvent,
+              child: ClipRect(
+                child: Listener(
+                  behavior: HitTestBehavior.opaque,
+                  onPointerDown: _handlePointerDown,
+                  onPointerMove: _handlePointerMove,
+                  onPointerUp: _handlePointerUp,
+                  onPointerCancel: _handlePointerCancel,
+                  onPointerHover: _handlePointerHover,
+                  onPointerSignal: _handlePointerSignal,
+                  child: FittedBox(
+                    fit: _effectiveFit,
+                    alignment: Alignment.center,
+                    child: SizedBox(
+                      width: _videoSize.width,
+                      height: _videoSize.height,
+                      child: widget.transport.buildVideo(context),
+                    ),
+                  ),
+                ),
+              ),
+            );
+          },
+        ),
+        if (state.isBusy)
+          _CenteredSurface(
+            palette: palette,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const CircularProgressIndicator(),
+                const SizedBox(height: 16),
+                Text(
+                  state.phase == DesktopSessionPhase.reconnecting
+                      ? anyttyText(context, en: 'Reconnecting…', zh: '正在重连…')
+                      : anyttyText(
+                          context,
+                          en: 'Connecting to desktop…',
+                          zh: '正在连接桌面…',
+                        ),
+                  style: TextStyle(color: palette.muted),
+                ),
+              ],
+            ),
+          ),
+        if (state.phase == DesktopSessionPhase.failed)
+          _CenteredSurface(
+            palette: palette,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  Icons.warning_amber_rounded,
+                  color: palette.warning,
+                  size: 32,
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  state.error ??
+                      anyttyText(
+                        context,
+                        en: 'The desktop session failed.',
+                        zh: '桌面会话失败。',
+                      ),
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: palette.text),
+                ),
+                const SizedBox(height: 16),
+                FilledButton.icon(
+                  onPressed: () => unawaited(_controller.connect()),
+                  icon: const Icon(Icons.refresh_rounded, size: 18),
+                  label: Text(anyttyText(context, en: 'Retry', zh: '重试')),
+                ),
+              ],
+            ),
+          ),
+        if (state.phase == DesktopSessionPhase.closed)
+          _CenteredSurface(
+            palette: palette,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  anyttyText(context, en: 'Session closed.', zh: '会话已关闭。'),
+                  style: TextStyle(color: palette.text),
+                ),
+                const SizedBox(height: 16),
+                OutlinedButton.icon(
+                  onPressed: () => unawaited(_controller.connect()),
+                  icon: const Icon(Icons.refresh_rounded, size: 18),
+                  label: Text(anyttyText(context, en: 'Reconnect', zh: '重新连接')),
+                ),
+              ],
+            ),
+          ),
+        if (!_immersive && state.isConnected && !state.isBusy)
+          Positioned(
+            top: 10,
+            left: 10,
+            child: _TouchModeBadge(mode: _touchMode, onTap: _toggleTouchMode),
+          ),
+        if (state.isConnected && state.canControl)
+          Positioned(
+            right: 16,
+            bottom: 16,
+            child: _AuxButtons(
+              palette: palette,
+              onLeftDown: () => _auxDown(DesktopPointerButton.left),
+              onLeftUp: () => _auxUp(DesktopPointerButton.left),
+              onRightDown: () => _auxDown(DesktopPointerButton.right),
+              onRightUp: () => _auxUp(DesktopPointerButton.right),
+            ),
+          ),
+      ],
     );
   }
 }
@@ -622,12 +893,14 @@ final class _Header extends StatelessWidget {
     required this.state,
     required this.onBack,
     required this.onToggleControl,
+    required this.onToggleFullscreen,
   });
 
   final String title;
   final DesktopSessionState state;
   final VoidCallback onBack;
   final VoidCallback onToggleControl;
+  final VoidCallback onToggleFullscreen;
 
   String _phaseLabel(BuildContext context) => switch (state.phase) {
     DesktopSessionPhase.idle => anyttyText(context, en: 'Ready', zh: '就绪'),
@@ -711,6 +984,15 @@ final class _Header extends StatelessWidget {
           ),
           const SizedBox(width: 8),
           _ControlModeButton(state: state, onPressed: onToggleControl),
+          const SizedBox(width: 2),
+          IconButton(
+            key: const ValueKey('desktop-fullscreen'),
+            tooltip: anyttyText(context, en: 'Fullscreen', zh: '全屏'),
+            onPressed: onToggleFullscreen,
+            icon: const Icon(Icons.fullscreen_rounded, size: 22),
+            padding: EdgeInsets.zero,
+            constraints: const BoxConstraints(minWidth: 40, minHeight: 40),
+          ),
         ],
       ),
     );
@@ -753,16 +1035,20 @@ final class _Toolbar extends StatelessWidget {
   const _Toolbar({
     required this.state,
     required this.fit,
+    required this.touchMode,
     required this.onKeyboard,
     required this.onToggleControl,
+    required this.onToggleTouchMode,
     required this.onToggleFit,
     required this.onDisconnect,
   });
 
   final DesktopSessionState state;
   final BoxFit fit;
+  final _DesktopTouchMode touchMode;
   final Future<void> Function()? onKeyboard;
   final VoidCallback onToggleControl;
+  final VoidCallback onToggleTouchMode;
   final VoidCallback onToggleFit;
   final VoidCallback onDisconnect;
 
@@ -790,6 +1076,23 @@ final class _Toolbar extends StatelessWidget {
             icon: const Icon(Icons.keyboard_rounded, size: 20),
           ),
           IconButton(
+            key: const ValueKey('desktop-touch-mode'),
+            tooltip: touchMode == _DesktopTouchMode.direct
+                ? anyttyText(context, en: 'Tap where you touch', zh: '点按定位')
+                : anyttyText(
+                    context,
+                    en: 'Trackpad (relative movement)',
+                    zh: '触控板（相对移动）',
+                  ),
+            onPressed: onToggleTouchMode,
+            icon: Icon(
+              touchMode == _DesktopTouchMode.direct
+                  ? Icons.touch_app_rounded
+                  : Icons.swipe_rounded,
+              size: 20,
+            ),
+          ),
+          IconButton(
             tooltip: anyttyText(context, en: 'Control mode', zh: '控制模式'),
             onPressed: onToggleControl,
             icon: Icon(
@@ -815,6 +1118,244 @@ final class _Toolbar extends StatelessWidget {
             icon: const Icon(Icons.logout_rounded, size: 20),
           ),
         ],
+      ),
+    );
+  }
+}
+
+final class _ImmersiveBar extends StatelessWidget {
+  const _ImmersiveBar({
+    required this.title,
+    required this.state,
+    required this.touchMode,
+    required this.onBack,
+    required this.onToggleControl,
+    required this.onToggleTouchMode,
+    required this.onExitFullscreen,
+  });
+
+  final String title;
+  final DesktopSessionState state;
+  final _DesktopTouchMode touchMode;
+  final VoidCallback onBack;
+  final VoidCallback onToggleControl;
+  final VoidCallback onToggleTouchMode;
+  final VoidCallback onExitFullscreen;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: Colors.black.withValues(alpha: 0.62),
+      child: SafeArea(
+        bottom: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(4, 2, 4, 2),
+          child: Row(
+            children: [
+              IconButton(
+                tooltip: anyttyText(context, en: 'Back', zh: '返回'),
+                onPressed: onBack,
+                icon: const Icon(
+                  Icons.chevron_left_rounded,
+                  color: Colors.white,
+                ),
+              ),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    Text(
+                      state.isConnected
+                          ? state.stats.summary
+                          : state.phase.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: Colors.white.withValues(alpha: 0.7),
+                        fontSize: 10,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              IconButton(
+                tooltip: touchMode == _DesktopTouchMode.direct
+                    ? anyttyText(context, en: 'Tap where you touch', zh: '点按定位')
+                    : anyttyText(
+                        context,
+                        en: 'Trackpad (relative movement)',
+                        zh: '触控板（相对移动）',
+                      ),
+                onPressed: onToggleTouchMode,
+                icon: Icon(
+                  touchMode == _DesktopTouchMode.direct
+                      ? Icons.touch_app_rounded
+                      : Icons.swipe_rounded,
+                  color: Colors.white,
+                  size: 20,
+                ),
+              ),
+              _ControlModeButton(state: state, onPressed: onToggleControl),
+              IconButton(
+                key: const ValueKey('desktop-exit-fullscreen'),
+                tooltip: anyttyText(context, en: 'Exit fullscreen', zh: '退出全屏'),
+                onPressed: onExitFullscreen,
+                icon: const Icon(
+                  Icons.fullscreen_exit_rounded,
+                  color: Colors.white,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+final class _TouchModeBadge extends StatelessWidget {
+  const _TouchModeBadge({required this.mode, required this.onTap});
+
+  final _DesktopTouchMode mode;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final direct = mode == _DesktopTouchMode.direct;
+    return Material(
+      color: Colors.black.withValues(alpha: 0.58),
+      borderRadius: BorderRadius.circular(18),
+      child: InkWell(
+        key: const ValueKey('desktop-touch-mode-badge'),
+        borderRadius: BorderRadius.circular(18),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                direct ? Icons.touch_app_rounded : Icons.swipe_rounded,
+                size: 16,
+                color: Colors.white,
+              ),
+              const SizedBox(width: 6),
+              Text(
+                direct
+                    ? anyttyText(context, en: 'Tap', zh: '点按')
+                    : anyttyText(context, en: 'Trackpad', zh: '触控板'),
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 11,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+final class _AuxButtons extends StatelessWidget {
+  const _AuxButtons({
+    required this.palette,
+    required this.onLeftDown,
+    required this.onLeftUp,
+    required this.onRightDown,
+    required this.onRightUp,
+  });
+
+  final AnyttyPalette palette;
+  final VoidCallback onLeftDown;
+  final VoidCallback onLeftUp;
+  final VoidCallback onRightDown;
+  final VoidCallback onRightUp;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        _AuxButton(
+          key: const ValueKey('desktop-aux-left'),
+          label: 'L',
+          semanticLabel: anyttyText(context, en: 'Left click', zh: '左键'),
+          palette: palette,
+          onDown: onLeftDown,
+          onUp: onLeftUp,
+        ),
+        const SizedBox(width: 10),
+        _AuxButton(
+          key: const ValueKey('desktop-aux-right'),
+          label: 'R',
+          semanticLabel: anyttyText(context, en: 'Right click', zh: '右键'),
+          palette: palette,
+          onDown: onRightDown,
+          onUp: onRightUp,
+        ),
+      ],
+    );
+  }
+}
+
+final class _AuxButton extends StatelessWidget {
+  const _AuxButton({
+    super.key,
+    required this.label,
+    required this.semanticLabel,
+    required this.palette,
+    required this.onDown,
+    required this.onUp,
+  });
+
+  final String label;
+  final String semanticLabel;
+  final AnyttyPalette palette;
+  final VoidCallback onDown;
+  final VoidCallback onUp;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      label: semanticLabel,
+      child: Listener(
+        behavior: HitTestBehavior.opaque,
+        onPointerDown: (_) => onDown(),
+        onPointerUp: (_) => onUp(),
+        onPointerCancel: (_) => onUp(),
+        child: Material(
+          color: palette.surface.withValues(alpha: 0.78),
+          elevation: 4,
+          shape: const CircleBorder(),
+          child: SizedBox(
+            width: 54,
+            height: 54,
+            child: Center(
+              child: Text(
+                label,
+                style: TextStyle(
+                  color: palette.text,
+                  fontSize: 18,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }
