@@ -106,6 +106,13 @@ final class _TerminalWorkspaceScreenState
     });
   }
 
+  void _openRemoteDesktop(BuildContext context, String endpointLabel) {
+    final location =
+        '/desktop/${Uri.encodeComponent(widget.endpointId)}'
+        '?label=${Uri.encodeQueryComponent(endpointLabel)}';
+    unawaited(context.push(location));
+  }
+
   Future<void> _openBrowserUrl(Uri uri) async {
     if (!mounted) return;
     FocusManager.instance.primaryFocus?.unfocus();
@@ -371,6 +378,18 @@ final class _TerminalWorkspaceScreenState
                 padding: const EdgeInsets.all(9),
                 onPressed: _showBrowser,
                 icon: const Icon(Icons.language_rounded, size: 17),
+              ),
+            if (selectedTerminal == null)
+              IconButton(
+                key: const ValueKey('terminal-list-remote-desktop'),
+                tooltip: anyttyText(context, en: 'Remote desktop', zh: '远程桌面'),
+                constraints: const BoxConstraints.tightFor(
+                  width: 38,
+                  height: 36,
+                ),
+                padding: const EdgeInsets.all(9),
+                onPressed: () => _openRemoteDesktop(context, endpointLabel),
+                icon: const Icon(Icons.desktop_windows_outlined, size: 17),
               ),
             if (selectedTerminal == null)
               IconButton(
