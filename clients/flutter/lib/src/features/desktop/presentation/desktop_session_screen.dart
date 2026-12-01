@@ -55,7 +55,9 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
 
   BoxFit _fit = BoxFit.contain;
   Size _videoViewport = Size.zero;
-  bool _immersive = false;
+  bool _immersive = true;
+  bool _chromeVisible = true;
+  Timer? _chromeTimer;
   bool _landscape = true;
   _DesktopTouchMode _touchMode = _DesktopTouchMode.direct;
   DesktopStreamSettings _streamSettings = const DesktopStreamSettings();
@@ -102,6 +104,10 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
     // default, even when the OS rotation lock is enabled, and expose an
     // explicit rotate button for portrait.
     unawaited(SystemChrome.setPreferredOrientations(_landscapeOrientations));
+    unawaited(
+      SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky),
+    );
+    _scheduleChromeHide();
     _controller = DesktopSessionController(widget.transport)
       ..addListener(_onState);
     if (widget.autoConnect) {
@@ -127,6 +133,7 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _longPressTimer?.cancel();
+    _chromeTimer?.cancel();
     _controller.removeListener(_onState);
     _controller.dispose();
     _videoFocus.dispose();
@@ -774,6 +781,8 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
       _setFit(_fit == BoxFit.contain ? BoxFit.cover : BoxFit.contain);
 
   Future<void> _openDesktopSettings() async {
+    _chromeTimer?.cancel();
+    _showChrome();
     final state = _state;
     await showModalBottomSheet<void>(
       context: context,
@@ -1040,6 +1049,21 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
     if (mounted) _videoFocus.requestFocus();
   }
 
+  void _showChrome() {
+    if (!mounted) return;
+    if (!_chromeVisible) setState(() => _chromeVisible = true);
+    _scheduleChromeHide();
+  }
+
+  void _scheduleChromeHide() {
+    _chromeTimer?.cancel();
+    _chromeTimer = Timer(const Duration(seconds: 3), () {
+      if (mounted && _immersive && _chromeVisible) {
+        setState(() => _chromeVisible = false);
+      }
+    });
+  }
+
   void _toggleFullscreen() {
     final next = !_immersive;
     setState(() => _immersive = next);
@@ -1100,10 +1124,7 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
         ? _buildImmersiveBody(context, palette, state)
         : _buildWindowedBody(context, palette, state);
     return PopScope(
-      canPop: !_immersive,
-      onPopInvokedWithResult: (didPop, result) {
-        if (!didPop && _immersive) _toggleFullscreen();
-      },
+      canPop: true,
       child: Scaffold(
         backgroundColor: _immersive ? Colors.black : palette.background,
         body: content,
@@ -1156,22 +1177,52 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
       fit: StackFit.expand,
       children: [
         _buildVideoStack(context, palette, state),
+        if (!_chromeVisible)
+          Positioned(
+            top: 0,
+            left: 0,
+            right: 0,
+            height: 28,
+            child: GestureDetector(
+              key: const ValueKey('desktop-chrome-reveal'),
+              behavior: HitTestBehavior.opaque,
+              onTap: _showChrome,
+              child: Align(
+                alignment: Alignment.topCenter,
+                child: Container(
+                  margin: const EdgeInsets.only(top: 7),
+                  width: 38,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: Colors.white.withValues(alpha: 0.55),
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
+              ),
+            ),
+          ),
         Positioned(
           top: 0,
           left: 0,
           right: 0,
-          child: _ImmersiveBar(
-            title:
-                widget.title ??
-                anyttyText(context, en: 'Remote desktop', zh: '远程桌面'),
-            state: state,
-            touchMode: _touchMode,
-            onBack: () => Navigator.of(context).maybePop(),
-            onToggleControl: _toggleControl,
-            onToggleTouchMode: _toggleTouchMode,
-            onToggleOrientation: _toggleOrientation,
-            onSettings: _openDesktopSettings,
-            onExitFullscreen: _toggleFullscreen,
+          child: IgnorePointer(
+            ignoring: !_chromeVisible,
+            child: AnimatedOpacity(
+              opacity: _chromeVisible ? 1 : 0,
+              duration: const Duration(milliseconds: 180),
+              child: _ImmersiveBar(
+                title:
+                    widget.title ??
+                    anyttyText(context, en: 'Remote desktop', zh: '远程桌面'),
+                state: state,
+                touchMode: _touchMode,
+                onBack: () => Navigator.of(context).maybePop(),
+                onToggleControl: _toggleControl,
+                onToggleTouchMode: _toggleTouchMode,
+                onToggleOrientation: _toggleOrientation,
+                onSettings: _openDesktopSettings,
+              ),
+            ),
           ),
         ),
       ],
@@ -1293,7 +1344,7 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
               ],
             ),
           ),
-        if (!_immersive && state.isConnected && !state.isBusy)
+        if (state.isConnected && !state.isBusy)
           Positioned(
             top: 10,
             left: 10,
@@ -1590,7 +1641,6 @@ final class _ImmersiveBar extends StatelessWidget {
     required this.onToggleTouchMode,
     required this.onToggleOrientation,
     required this.onSettings,
-    required this.onExitFullscreen,
   });
 
   final String title;
@@ -1601,7 +1651,6 @@ final class _ImmersiveBar extends StatelessWidget {
   final VoidCallback onToggleTouchMode;
   final VoidCallback onToggleOrientation;
   final VoidCallback onSettings;
-  final VoidCallback onExitFullscreen;
 
   @override
   Widget build(BuildContext context) {
@@ -1651,6 +1700,7 @@ final class _ImmersiveBar extends StatelessWidget {
                 ),
               ),
               IconButton(
+                key: const ValueKey('desktop-touch-mode'),
                 tooltip: touchMode == _DesktopTouchMode.direct
                     ? anyttyText(context, en: 'Tap where you touch', zh: '点按定位')
                     : anyttyText(
@@ -1669,6 +1719,7 @@ final class _ImmersiveBar extends StatelessWidget {
               ),
               _ControlModeButton(state: state, onPressed: onToggleControl),
               IconButton(
+                key: const ValueKey('desktop-settings'),
                 tooltip: anyttyText(
                   context,
                   en: 'Desktop settings',
@@ -1682,21 +1733,13 @@ final class _ImmersiveBar extends StatelessWidget {
                 ),
               ),
               IconButton(
+                key: const ValueKey('desktop-orientation'),
                 tooltip: anyttyText(context, en: 'Rotate', zh: '旋转屏幕'),
                 onPressed: onToggleOrientation,
                 icon: const Icon(
                   Icons.screen_rotation_rounded,
                   color: Colors.white,
                   size: 20,
-                ),
-              ),
-              IconButton(
-                key: const ValueKey('desktop-exit-fullscreen'),
-                tooltip: anyttyText(context, en: 'Exit fullscreen', zh: '退出全屏'),
-                onPressed: onExitFullscreen,
-                icon: const Icon(
-                  Icons.fullscreen_exit_rounded,
-                  color: Colors.white,
                 ),
               ),
             ],

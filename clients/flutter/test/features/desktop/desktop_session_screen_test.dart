@@ -252,24 +252,18 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
-  testWidgets('fullscreen hides chrome and restores it on exit', (
+  testWidgets('desktop opens immersive and the header auto-hides', (
     tester,
   ) async {
     await _pumpScreen(tester);
-
-    await tester.tap(find.byKey(const ValueKey('desktop-fullscreen')));
+    expect(find.byKey(const ValueKey('desktop-fullscreen')), findsNothing);
+    expect(find.byKey(const ValueKey('desktop-settings')), findsOneWidget);
+    expect(find.byKey(const ValueKey('desktop-chrome-reveal')), findsNothing);
+    await tester.pump(const Duration(seconds: 4));
+    expect(find.byKey(const ValueKey('desktop-chrome-reveal')), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('desktop-chrome-reveal')));
     await tester.pump();
-    expect(
-      find.byKey(const ValueKey('desktop-exit-fullscreen')),
-      findsOneWidget,
-    );
-    expect(find.byKey(const ValueKey('desktop-touch-mode')), findsNothing);
-    expect(find.byKey(const ValueKey('fake-desktop-video')), findsOneWidget);
-
-    await tester.tap(find.byKey(const ValueKey('desktop-exit-fullscreen')));
-    await tester.pump();
-    expect(find.byKey(const ValueKey('desktop-fullscreen')), findsOneWidget);
-
+    expect(find.byKey(const ValueKey('desktop-chrome-reveal')), findsNothing);
     await tester.pumpWidget(const SizedBox());
   });
 
@@ -409,7 +403,7 @@ void main() {
 
     expect(fake.state.value.phase, DesktopSessionPhase.connected);
     expect(find.text('Retry'), findsNothing);
-    expect(find.text('Connected'), findsOneWidget);
+    expect(find.textContaining('60 fps'), findsOneWidget);
 
     await tester.pumpWidget(const SizedBox());
   });

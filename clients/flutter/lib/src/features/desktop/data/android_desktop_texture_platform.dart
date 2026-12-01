@@ -44,6 +44,7 @@ final class AndroidDesktopTexturePlatform
   SendPort? _framePumpStop;
   bool _started = false;
   bool _closed = false;
+  bool _disposed = false;
   DesktopTextureEventHandler? _eventHandler;
   int _decodedFrames = 0;
   int _receivedBytes = 0;
@@ -61,12 +62,15 @@ final class AndroidDesktopTexturePlatform
     int width = 1280,
     int height = 720,
   }) async {
-    if (_closed) {
-      throw StateError('Android desktop texture platform is closed');
+    if (_disposed) {
+      throw StateError('Android desktop texture platform is disposed');
     }
     if (_started) {
       throw StateError('Android desktop texture platform is already started');
     }
+    // close() tears down one session so the transport can reconnect after a
+    // settings change; only dispose() makes the platform unusable.
+    _closed = false;
     _started = true;
     _frameWidth = width;
     _frameHeight = height;
@@ -135,6 +139,7 @@ final class AndroidDesktopTexturePlatform
   Future<void> close() async {
     if (_closed) return;
     _closed = true;
+    _started = false;
 
     await _stopFramePump();
     try {
@@ -294,6 +299,8 @@ final class AndroidDesktopTexturePlatform
 
   @override
   Future<void> dispose() async {
+    if (_disposed) return;
+    _disposed = true;
     _eventHandler = null;
     await close();
   }
