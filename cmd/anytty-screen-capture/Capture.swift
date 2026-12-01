@@ -92,7 +92,9 @@ struct AnyTTYScreenCapture {
       )
       configuration.pixelFormat = kCVPixelFormatType_420YpCbCr8BiPlanarFullRange
       configuration.showsCursor = true
-      configuration.queueDepth = 5
+      // Keep the capture queue short. Five 60 fps buffers alone add up to
+      // ~83 ms of latency and make keyframe bursts look like stutter.
+      configuration.queueDepth = 2
       configuration.capturesAudio = false
 
       let encoder = try H264Encoder(
@@ -166,7 +168,8 @@ private final class ScreenOutput: NSObject, SCStreamOutput {
     guard let pixelBuffer = CMSampleBufferGetImageBuffer(sampleBuffer) else { return }
     encoder.encode(
       pixelBuffer,
-      presentationTimeStamp: CMSampleBufferGetPresentationTimeStamp(sampleBuffer)
+      presentationTimeStamp: CMSampleBufferGetPresentationTimeStamp(sampleBuffer),
+      captureWall: Date().timeIntervalSince1970
     )
   }
 }
@@ -191,13 +194,18 @@ private final class H264Encoder {
   private var frameCount: Int64 = 0
   private var keyframeInterval: Int64 = 1
   private let bitrateKbps: Int32
+  private var emittedParameterSets = false
+  private let timingLock = NSLock()
+  private var captureWallByPTS: [Int64: Double] = [:]
+  private let timingUUID = Data("AnyTTYDESKTOP01".utf8)
 
   init(width: Int32, height: Int32, fps: Int32, bitrateKbps: Int32) throws {
     self.fps = Int64(max(fps, 1))
     self.bitrateKbps = max(bitrateKbps, 1)
-    // One IDR per second is enough for recovery on a LAN and avoids the
-    // periodic bitrate spikes caused by 4x/sec keyframes at high resolution.
-    self.keyframeInterval = max(self.fps, 1)
+    // Five seconds between IDRs keeps recovery available without making a
+    // high-resolution keyframe spike visible every second. The client requests
+    // a fresh session (and therefore a new IDR) on reconnect.
+    self.keyframeInterval = max(self.fps * 5, 1)
     let callback: VTCompressionOutputCallback = {
       refcon, sourceFrameRefCon, status, infoFlags, sampleBuffer in
       guard
@@ -260,7 +268,7 @@ private final class H264Encoder {
     VTSessionSetProperty(
       created,
       key: kVTCompressionPropertyKey_MaxKeyFrameIntervalDuration,
-      value: NSNumber(value: 1)
+      value: NSNumber(value: 5)
     )
     VTSessionSetProperty(
       created,
@@ -270,7 +278,7 @@ private final class H264Encoder {
     VTSessionSetProperty(
       created,
       key: kVTCompressionPropertyKey_MaxFrameDelayCount,
-      value: NSNumber(value: 1)
+      value: NSNumber(value: 0)
     )
     VTCompressionSessionPrepareToEncodeFrames(created)
   }
@@ -281,8 +289,15 @@ private final class H264Encoder {
     }
   }
 
-  func encode(_ pixelBuffer: CVPixelBuffer, presentationTimeStamp: CMTime) {
+  func encode(
+    _ pixelBuffer: CVPixelBuffer,
+    presentationTimeStamp: CMTime,
+    captureWall: TimeInterval
+  ) {
     guard let session else { return }
+    timingLock.lock()
+    captureWallByPTS[presentationTimeStamp.value] = captureWall
+    timingLock.unlock()
     // Intra refresh is not reliable on every VideoToolbox path. Force a
     // periodic IDR so a lossy Wi-Fi client can recover instead of showing
     // gray macroblocks until the next scene change.
@@ -341,12 +356,34 @@ private final class H264Encoder {
     // before every P frame makes some Android MediaCodec implementations
     // reinitialize the sequence and corrupt high-motion frames.
     let keyframe = containsIDR(bytes)
+    let presentationTime = CMSampleBufferGetPresentationTimeStamp(sampleBuffer)
+    timingLock.lock()
+    let captureWall = captureWallByPTS.removeValue(forKey: presentationTime.value)
+    timingLock.unlock()
+    let encodeWall = Date().timeIntervalSince1970
     var output = Data()
-    if keyframe, let sps, let pps {
+    if keyframe, !emittedParameterSets, let sps, let pps {
       output.append(startCode)
       output.append(sps)
       output.append(startCode)
       output.append(pps)
+      emittedParameterSets = true
+    }
+    if let captureWall {
+      // Unregistered SEI user data lets the mobile client report capture and
+      // encode duration without a second signaling channel. Format:
+      // 16-byte UUID + big-endian uint64 captureUs + uint64 encodeUs.
+      var payload = Data(timingUUID)
+      var captureUs = UInt64(max(0, captureWall * 1_000_000)).bigEndian
+      var encodeUs = UInt64(max(0, encodeWall * 1_000_000)).bigEndian
+      withUnsafeBytes(of: &captureUs) { payload.append(contentsOf: $0) }
+      withUnsafeBytes(of: &encodeUs) { payload.append(contentsOf: $0) }
+      output.append(startCode)
+      output.append(UInt8(0x06))
+      output.append(UInt8(0x05))
+      output.append(UInt8(payload.count))
+      output.append(payload)
+      output.append(UInt8(0x80))
     }
     var offset = 0
     while offset + 4 <= bytes.count {

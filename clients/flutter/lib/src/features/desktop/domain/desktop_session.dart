@@ -116,6 +116,7 @@ final class DesktopTextEvent extends DesktopInputEvent {
 final class DesktopSessionStats {
   const DesktopSessionStats({
     this.fps,
+    this.sourceFps,
     this.latencyMs,
     this.bitrateMbps,
     this.width,
@@ -123,9 +124,13 @@ final class DesktopSessionStats {
     this.p95FrameIntervalMs,
     this.maxFrameIntervalMs,
     this.jankFrames,
+    this.decodeMs,
+    this.hostEncodeMs,
+    this.transportMs,
   });
 
   final int? fps;
+  final int? sourceFps;
   final int? latencyMs;
   final double? bitrateMbps;
   final int? width;
@@ -133,6 +138,9 @@ final class DesktopSessionStats {
   final int? p95FrameIntervalMs;
   final int? maxFrameIntervalMs;
   final int? jankFrames;
+  final int? decodeMs;
+  final int? hostEncodeMs;
+  final int? transportMs;
 
   bool get hasResolution =>
       width != null && height != null && width! > 0 && height! > 0;
@@ -141,6 +149,8 @@ final class DesktopSessionStats {
       hasResolution ? '${width!}×${height!}' : 'resolution —';
 
   String get fpsLabel => fps == null ? 'fps —' : '$fps fps';
+
+  String get sourceFpsLabel => sourceFps == null ? 'src —' : 'src $sourceFps';
 
   String get latencyLabel => latencyMs == null ? 'latency —' : '$latencyMs ms';
 
@@ -153,6 +163,7 @@ final class DesktopSessionStats {
 
   DesktopSessionStats copyWith({
     int? fps,
+    int? sourceFps,
     int? latencyMs,
     double? bitrateMbps,
     int? width,
@@ -160,8 +171,12 @@ final class DesktopSessionStats {
     int? p95FrameIntervalMs,
     int? maxFrameIntervalMs,
     int? jankFrames,
+    int? decodeMs,
+    int? hostEncodeMs,
+    int? transportMs,
   }) => DesktopSessionStats(
     fps: fps ?? this.fps,
+    sourceFps: sourceFps ?? this.sourceFps,
     latencyMs: latencyMs ?? this.latencyMs,
     bitrateMbps: bitrateMbps ?? this.bitrateMbps,
     width: width ?? this.width,
@@ -169,6 +184,9 @@ final class DesktopSessionStats {
     p95FrameIntervalMs: p95FrameIntervalMs ?? this.p95FrameIntervalMs,
     maxFrameIntervalMs: maxFrameIntervalMs ?? this.maxFrameIntervalMs,
     jankFrames: jankFrames ?? this.jankFrames,
+    decodeMs: decodeMs ?? this.decodeMs,
+    hostEncodeMs: hostEncodeMs ?? this.hostEncodeMs,
+    transportMs: transportMs ?? this.transportMs,
   );
 
   @override

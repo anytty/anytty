@@ -244,10 +244,10 @@ void main() {
       simulateMetrics: false,
     );
 
-    expect(find.textContaining('1280×832'), findsOneWidget);
-    expect(find.textContaining('fps —'), findsOneWidget);
-    expect(find.textContaining('latency —'), findsOneWidget);
-    expect(find.textContaining('bitrate —'), findsOneWidget);
+    expect(find.textContaining('1280×832'), findsWidgets);
+    expect(find.textContaining('fps —'), findsWidgets);
+    expect(find.textContaining('latency —'), findsWidgets);
+    expect(find.textContaining('bitrate —'), findsWidgets);
 
     await tester.pumpWidget(const SizedBox());
   });
@@ -345,9 +345,9 @@ void main() {
     expect(find.text('Landscape'), findsOneWidget);
     expect(find.text('Portrait'), findsOneWidget);
     expect(find.textContaining('The endpoint clamps'), findsOneWidget);
-    expect(find.text('1280px'), findsOneWidget);
+    expect(find.text('1280px'), findsWidgets);
     expect(find.text('60 fps'), findsWidgets);
-    expect(find.text('8 Mbps'), findsOneWidget);
+    expect(find.text('8 Mbps'), findsWidgets);
     await tester.tap(find.text('Portrait'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 200));
@@ -403,7 +403,7 @@ void main() {
 
     expect(fake.state.value.phase, DesktopSessionPhase.connected);
     expect(find.text('Retry'), findsNothing);
-    expect(find.textContaining('60 fps'), findsOneWidget);
+    expect(find.textContaining('60 fps'), findsWidgets);
 
     await tester.pumpWidget(const SizedBox());
   });

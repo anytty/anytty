@@ -280,13 +280,16 @@ final class NativeDesktopTransport
     final previous = _lastPlatformStats;
     final previousAt = _lastStatsAt;
     int? fps;
+    int? sourceFps;
     double? bitrate;
     if (previous != null && previousAt != null) {
       final seconds = now.difference(previousAt).inMicroseconds / 1000000;
       if (seconds > 0) {
         final frameDelta = sample.decodedFrames - previous.decodedFrames;
+        final sourceDelta = sample.sourceFrames - previous.sourceFrames;
         final byteDelta = sample.receivedBytes - previous.receivedBytes;
         if (frameDelta >= 0) fps = (frameDelta / seconds).round();
+        if (sourceDelta >= 0) sourceFps = (sourceDelta / seconds).round();
         if (byteDelta >= 0) {
           bitrate = byteDelta * 8 / seconds / 1000000;
         }
@@ -299,6 +302,7 @@ final class NativeDesktopTransport
     _state.value = _state.value.copyWith(
       stats: DesktopSessionStats(
         fps: fps ?? current.fps,
+        sourceFps: sourceFps ?? current.sourceFps,
         latencyMs: current.latencyMs,
         bitrateMbps: bitrate ?? current.bitrateMbps,
         width: sample.width ?? current.width,
@@ -306,6 +310,9 @@ final class NativeDesktopTransport
         p95FrameIntervalMs: sample.p95FrameIntervalMs,
         maxFrameIntervalMs: sample.maxFrameIntervalMs,
         jankFrames: sample.jankFrames,
+        decodeMs: sample.decodeMs,
+        hostEncodeMs: sample.hostEncodeMs,
+        transportMs: sample.transportMs,
       ),
     );
 

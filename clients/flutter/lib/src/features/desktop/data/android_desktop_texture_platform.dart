@@ -265,6 +265,9 @@ final class AndroidDesktopTexturePlatform
     var p95FrameIntervalMs = 0;
     var maxFrameIntervalMs = 0;
     var jankFrames = 0;
+    var decodeMs = -1;
+    var hostEncodeMs = -1;
+    var transportMs = -1;
     try {
       final raw = await _channel.invokeMethod<Object?>('stats');
       if (raw is Map) {
@@ -279,6 +282,15 @@ final class AndroidDesktopTexturePlatform
         }
         if (raw['jankFrames'] is int) {
           jankFrames = raw['jankFrames'] as int;
+        }
+        if (raw['decodeMs'] is int) {
+          decodeMs = raw['decodeMs'] as int;
+        }
+        if (raw['hostEncodeMs'] is int) {
+          hostEncodeMs = raw['hostEncodeMs'] as int;
+        }
+        if (raw['transportMs'] is int) {
+          transportMs = raw['transportMs'] as int;
         }
       }
     } catch (_) {
@@ -304,6 +316,7 @@ final class AndroidDesktopTexturePlatform
     final last = _lastFrameAt;
     return DesktopTextureStats(
       decodedFrames: decodedFrames,
+      sourceFrames: _decodedFrames,
       receivedBytes: _receivedBytes,
       width: decodedFrames > 0 ? _frameWidth : null,
       height: decodedFrames > 0 ? _frameHeight : null,
@@ -311,6 +324,9 @@ final class AndroidDesktopTexturePlatform
       p95FrameIntervalMs: p95FrameIntervalMs,
       maxFrameIntervalMs: maxFrameIntervalMs,
       jankFrames: jankFrames,
+      decodeMs: decodeMs,
+      hostEncodeMs: hostEncodeMs,
+      transportMs: transportMs,
     );
   }
 

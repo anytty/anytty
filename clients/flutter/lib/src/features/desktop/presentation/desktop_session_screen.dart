@@ -57,6 +57,7 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
   Size _videoViewport = Size.zero;
   bool _immersive = true;
   bool _chromeVisible = true;
+  bool _debugOverlay = true;
   Timer? _chromeTimer;
   bool _landscape = true;
   _DesktopTouchMode _touchMode = _DesktopTouchMode.direct;
@@ -934,7 +935,47 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
                         ),
                       ],
                     ),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: 8),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                anyttyText(
+                                  context,
+                                  en: 'Debug overlay',
+                                  zh: '调试浮窗',
+                                ),
+                                style: TextStyle(
+                                  color: palette.text,
+                                  fontSize: 13,
+                                ),
+                              ),
+                              Text(
+                                anyttyText(
+                                  context,
+                                  en: 'Show encode, transport, decode and pacing stats.',
+                                  zh: '显示编码、传输、解码和帧间隔统计。',
+                                ),
+                                style: TextStyle(
+                                  color: palette.muted,
+                                  fontSize: 10,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        Switch(
+                          value: _debugOverlay,
+                          onChanged: (value) =>
+                              refresh(() => _debugOverlay = value),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
                     Text(
                       anyttyText(context, en: 'Stream quality', zh: '视频质量'),
                       style: TextStyle(
@@ -1361,6 +1402,14 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
             left: 10,
             child: _TouchModeBadge(mode: _touchMode, onTap: _toggleTouchMode),
           ),
+        if (_debugOverlay && state.isConnected)
+          Positioned(
+            top: _chromeVisible ? 78 : 10,
+            right: 10,
+            child: IgnorePointer(
+              child: _DesktopDebugOverlay(stats: state.stats),
+            ),
+          ),
         if (_zoom > 1.01)
           Positioned(
             left: 16,
@@ -1755,6 +1804,54 @@ final class _ImmersiveBar extends StatelessWidget {
               ),
             ],
           ),
+        ),
+      ),
+    );
+  }
+}
+
+final class _DesktopDebugOverlay extends StatelessWidget {
+  const _DesktopDebugOverlay({required this.stats});
+
+  final DesktopSessionStats stats;
+
+  String _ms(int? value) => value == null || value < 0 ? '—' : '$value';
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 7),
+      decoration: BoxDecoration(
+        color: Colors.black.withValues(alpha: 0.62),
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.12)),
+      ),
+      child: DefaultTextStyle(
+        style: const TextStyle(
+          color: Colors.white,
+          fontFamily: 'JetBrainsMonoNerd',
+          fontSize: 9,
+          height: 1.45,
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              'enc ${_ms(stats.hostEncodeMs)}ms  '
+              'net* ${_ms(stats.transportMs)}ms',
+            ),
+            Text(
+              'dec ${_ms(stats.decodeMs)}ms  '
+              'p95 ${_ms(stats.p95FrameIntervalMs)} '
+              'max ${_ms(stats.maxFrameIntervalMs)} '
+              'jank ${_ms(stats.jankFrames)}',
+            ),
+            Text(
+              '${stats.sourceFpsLabel}  ${stats.fpsLabel}  '
+              '${stats.bitrateLabel}',
+            ),
+          ],
         ),
       ),
     );

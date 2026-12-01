@@ -16,16 +16,21 @@ final class DesktopTextureStats {
   const DesktopTextureStats({
     required this.decodedFrames,
     required this.receivedBytes,
+    this.sourceFrames = 0,
     this.width,
     this.height,
     this.lastFrameAge,
     this.p95FrameIntervalMs = 0,
     this.maxFrameIntervalMs = 0,
     this.jankFrames = 0,
+    this.decodeMs = -1,
+    this.hostEncodeMs = -1,
+    this.transportMs = -1,
   });
 
   /// Frames delivered to the Flutter texture since the session started.
   final int decodedFrames;
+  final int sourceFrames;
 
   /// Encoded H.264 bytes received from the Go/Pion client since start.
   final int receivedBytes;
@@ -43,6 +48,12 @@ final class DesktopTextureStats {
   final int p95FrameIntervalMs;
   final int maxFrameIntervalMs;
   final int jankFrames;
+
+  /// Last measured client decode / host encode / transport latency in ms.
+  /// -1 means unavailable.
+  final int decodeMs;
+  final int hostEncodeMs;
+  final int transportMs;
 }
 
 enum DesktopTextureEndReason { closed, failed }

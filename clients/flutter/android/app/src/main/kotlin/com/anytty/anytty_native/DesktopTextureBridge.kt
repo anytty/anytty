@@ -41,6 +41,14 @@ class DesktopTextureBridge(
     private var frameIntervalIndex = 0
     @Volatile
     private var lastFrameAtMs = 0L
+    @Volatile
+    private var decodeStartedAtMs = 0L
+    @Volatile
+    private var lastDecodeMs = -1L
+    @Volatile
+    private var lastHostEncodeMs = -1L
+    @Volatile
+    private var lastTransportMs = -1L
 
     init {
         channel.setMethodCallHandler(this)
@@ -69,6 +77,9 @@ class DesktopTextureBridge(
                         "p95FrameIntervalMs" to p95,
                         "maxFrameIntervalMs" to (intervals.lastOrNull() ?: 0L),
                         "jankFrames" to intervals.count { it > JANK_INTERVAL_MS },
+                        "decodeMs" to lastDecodeMs,
+                        "hostEncodeMs" to lastHostEncodeMs,
+                        "transportMs" to lastTransportMs,
                     )
                 },
             )
@@ -188,6 +199,16 @@ class DesktopTextureBridge(
                         }
                     }
                     lastFrameAtMs = now
+                    if (decodeStartedAtMs > 0) {
+                        lastDecodeMs = now - decodeStartedAtMs
+                        decodeStartedAtMs = 0
+                    }
+                    decoder?.lastHostTiming?.let { timing ->
+                        lastHostEncodeMs =
+                            (timing.encodeWallUs - timing.captureWallUs) / 1000
+                        lastTransportMs =
+                            System.currentTimeMillis() * 1000 - timing.encodeWallUs
+                    }
                     decodedFrames.incrementAndGet()
                     producer?.scheduleFrame()
                 }
@@ -206,6 +227,9 @@ class DesktopTextureBridge(
                 null,
             )
             return
+        }
+        if (frames.isNotEmpty()) {
+            decodeStartedAtMs = android.os.SystemClock.elapsedRealtime()
         }
         for (item in frames) {
             val frame = item as? ByteArray
