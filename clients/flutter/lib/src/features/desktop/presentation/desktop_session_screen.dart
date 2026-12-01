@@ -85,6 +85,7 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
   DesktopPointerButton? _auxButton;
 
   DesktopSessionState get _state => _controller.state;
+  DesktopSessionState? _lastNotifiedState;
 
   BoxFit get _effectiveFit => _immersive ? BoxFit.contain : _fit;
 
@@ -127,7 +128,21 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
   }
 
   void _onState() {
-    if (mounted) setState(() {});
+    if (!mounted) return;
+    final state = _controller.state;
+    final previous = _lastNotifiedState;
+    _lastNotifiedState = state;
+    // fps/p95/bitrate change every second. Rebuilding the video tree for
+    // diagnostic stats causes a visible hitch on its own; the HUD subscribes
+    // to the ValueListenable directly. Only structural changes rebuild here.
+    final structural =
+        previous == null ||
+        previous.phase != state.phase ||
+        previous.controlMode != state.controlMode ||
+        previous.error != state.error ||
+        previous.stats.width != state.stats.width ||
+        previous.stats.height != state.stats.height;
+    if (structural) setState(() {});
   }
 
   @override
@@ -898,19 +913,34 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
                         ButtonSegment(
                           value: _DesktopTouchMode.direct,
                           icon: const Icon(Icons.touch_app_rounded),
-                          label: Text(anyttyText(context, en: 'Tap', zh: '点按')),
+                          label: Text(
+                            anyttyText(context, en: 'Absolute', zh: '绝对鼠标'),
+                          ),
                         ),
                         ButtonSegment(
                           value: _DesktopTouchMode.trackpad,
                           icon: const Icon(Icons.swipe_rounded),
                           label: Text(
-                            anyttyText(context, en: 'Trackpad', zh: '触控板'),
+                            anyttyText(context, en: 'Smart', zh: '智能鼠标'),
                           ),
                         ),
                       ],
                       selected: {_touchMode},
                       onSelectionChanged: (values) =>
                           refresh(() => _setTouchMode(values.first)),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      anyttyText(
+                        context,
+                        en: 'Absolute mouse maps taps to the screen; Smart mouse moves relatively like a trackpad. A physical mouse is always native.',
+                        zh: '绝对鼠标按点按位置定位；智能鼠标像触控板一样相对移动。外接物理鼠标始终走原生事件。',
+                      ),
+                      style: TextStyle(
+                        color: palette.muted,
+                        fontSize: 10,
+                        height: 1.35,
+                      ),
                     ),
                     const SizedBox(height: 12),
                     Row(
@@ -1406,8 +1436,11 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
           Positioned(
             top: _chromeVisible ? 78 : 10,
             right: 10,
-            child: IgnorePointer(
-              child: _DesktopDebugOverlay(stats: state.stats),
+            child: ValueListenableBuilder<DesktopSessionState>(
+              valueListenable: widget.transport.state,
+              builder: (context, liveState, _) => IgnorePointer(
+                child: _DesktopDebugOverlay(stats: liveState.stats),
+              ),
             ),
           ),
         if (_zoom > 1.01)
@@ -1646,7 +1679,11 @@ final class _Toolbar extends StatelessWidget {
           IconButton(
             key: const ValueKey('desktop-touch-mode'),
             tooltip: touchMode == _DesktopTouchMode.direct
-                ? anyttyText(context, en: 'Tap where you touch', zh: '点按定位')
+                ? anyttyText(
+                    context,
+                    en: 'Absolute mouse (tap position)',
+                    zh: '绝对鼠标（点按定位）',
+                  )
                 : anyttyText(
                     context,
                     en: 'Trackpad (relative movement)',
@@ -1762,7 +1799,11 @@ final class _ImmersiveBar extends StatelessWidget {
               IconButton(
                 key: const ValueKey('desktop-touch-mode'),
                 tooltip: touchMode == _DesktopTouchMode.direct
-                    ? anyttyText(context, en: 'Tap where you touch', zh: '点按定位')
+                    ? anyttyText(
+                        context,
+                        en: 'Absolute mouse (tap position)',
+                        zh: '绝对鼠标（点按定位）',
+                      )
                     : anyttyText(
                         context,
                         en: 'Trackpad (relative movement)',
@@ -1845,7 +1886,8 @@ final class _DesktopDebugOverlay extends StatelessWidget {
               'dec ${_ms(stats.decodeMs)}ms  '
               'p95 ${_ms(stats.p95FrameIntervalMs)} '
               'max ${_ms(stats.maxFrameIntervalMs)} '
-              'jank ${_ms(stats.jankFrames)}',
+              'jank ${_ms(stats.jankFrames)} '
+              'drop ${_ms(stats.droppedFrames)}',
             ),
             Text(
               '${stats.sourceFpsLabel}  ${stats.fpsLabel}  '
@@ -1929,8 +1971,8 @@ final class _TouchModeBadge extends StatelessWidget {
               const SizedBox(width: 6),
               Text(
                 direct
-                    ? anyttyText(context, en: 'Tap', zh: '点按')
-                    : anyttyText(context, en: 'Trackpad', zh: '触控板'),
+                    ? anyttyText(context, en: 'Absolute', zh: '绝对鼠标')
+                    : anyttyText(context, en: 'Smart', zh: '智能鼠标'),
                 style: const TextStyle(
                   color: Colors.white,
                   fontSize: 11,

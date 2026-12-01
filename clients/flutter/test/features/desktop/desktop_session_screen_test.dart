@@ -271,13 +271,13 @@ void main() {
     'trackpad mode moves relatively and does not click after a drag',
     (tester) async {
       final fake = await _pumpScreen(tester);
-      expect(find.text('Tap'), findsOneWidget);
+      expect(find.text('Absolute'), findsOneWidget);
       expect(find.byKey(const ValueKey('desktop-aux-left')), findsOneWidget);
       expect(find.byKey(const ValueKey('desktop-aux-right')), findsOneWidget);
 
       await tester.tap(find.byKey(const ValueKey('desktop-touch-mode')));
       await tester.pump();
-      expect(find.text('Trackpad'), findsOneWidget);
+      expect(find.text('Smart'), findsOneWidget);
 
       final center = tester.getCenter(
         find.byKey(const ValueKey('fake-desktop-video')),
