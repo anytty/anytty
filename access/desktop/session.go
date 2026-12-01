@@ -86,7 +86,8 @@ func NewSession(options SessionOptions) (*Session, error) {
 		_ = peer.Close()
 		return nil, fmt.Errorf("desktop: create video track: %w", err)
 	}
-	if _, err := peer.AddTrack(video); err != nil {
+	sender, err := peer.AddTrack(video)
+	if err != nil {
 		_ = peer.Close()
 		return nil, fmt.Errorf("desktop: add video track: %w", err)
 	}
@@ -120,7 +121,23 @@ func NewSession(options SessionOptions) (*Session, error) {
 			session.onConnectionState(state)
 		}
 	})
+	// Pion only runs the sender-side RTCP interceptor chain while the
+	// application reads RTCP from the RTPSender. Without this drain loop,
+	// NACK/PLI packets sit unread and a single lost keyframe fragment stalls
+	// the receiver until its assembler watchdog fires.
+	go session.readRTCP(sender)
 	return session, nil
+}
+
+// readRTCP keeps the sender-side RTCP interceptor chain (NACK responder,
+// receiver reports) active. The packets themselves are consumed by the
+// interceptors; nothing above the desktop session needs them.
+func (s *Session) readRTCP(sender *webrtc.RTPSender) {
+	for {
+		if _, _, err := sender.ReadRTCP(); err != nil {
+			return
+		}
+	}
 }
 
 // Peer exposes the underlying peer connection for tests and transport wiring.

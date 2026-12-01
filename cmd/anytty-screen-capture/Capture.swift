@@ -229,7 +229,8 @@ private final class StreamDelegate: NSObject, SCStreamDelegate {
 }
 
 private func helperLog(_ message: String) {
-  FileHandle.standardError.write(Data("anytty-screen-capture: \(message)\n".utf8))
+  let timestamp = String(format: "%.3f", Date().timeIntervalSince1970)
+  FileHandle.standardError.write(Data("anytty-screen-capture: [\(timestamp)] \(message)\n".utf8))
 }
 
 private final class VideoEncoder {

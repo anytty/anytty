@@ -3,6 +3,7 @@ package enginehost
 import (
 	"context"
 	"errors"
+	"log"
 	"strings"
 	"sync"
 
@@ -168,6 +169,7 @@ func enqueueDesktopFrame(frames chan []byte, data []byte) {
 		// Keep latency bounded: drop the oldest frame, then retry once. The
 		// decoder receives in-band SPS/PPS with keyframes, so a later keyframe
 		// recovers a dropped parameter set.
+		log.Printf("anytty desktop engine video queue full; dropping oldest frame")
 		select {
 		case <-frames:
 		default:

@@ -408,6 +408,9 @@ func (s *hostServer) startVideo(id string, entry *hostSession) {
 			cancel()
 			return
 		}
+		// Surface capture-helper diagnostics. ScreenCaptureKit/VideoToolbox
+		// failures otherwise look like a silent video source stall.
+		cmd.Stderr = os.Stderr
 		stdin, err := cmd.StdinPipe()
 		if err != nil {
 			log.Printf("desktop %s: stdin pipe: %v", id, err)
@@ -431,7 +434,8 @@ func (s *hostServer) startVideo(id string, entry *hostSession) {
 		if err := desktop.StreamVideo(ctx, stdout, entry.session, s.fps, entry.codec); err != nil && !errors.Is(err, context.Canceled) {
 			log.Printf("desktop %s: stream: %v", id, err)
 		}
-		_ = cmd.Wait()
+		waitErr := cmd.Wait()
+		log.Printf("desktop %s: %s video process exited: %v", id, s.source, waitErr)
 		cancel()
 	}()
 }

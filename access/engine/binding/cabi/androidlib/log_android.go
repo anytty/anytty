@@ -40,6 +40,7 @@ var (
 	connectTracePrefix           = []byte("anytty connect ")
 	cloudTransportPrefix         = []byte("anytty cloud transport ")
 	endpointSupervisorPrefix     = []byte("anytty endpoint_supervisor ")
+	desktopDiagnosticPrefix      = []byte("anytty desktop ")
 )
 
 type androidTimingWriter struct{}
@@ -69,7 +70,8 @@ func (androidTimingWriter) Write(payload []byte) (int, error) {
 		!bytes.HasPrefix(payload, networkDiagnosticPrefix) &&
 		!bytes.HasPrefix(payload, connectTracePrefix) &&
 		!bytes.HasPrefix(payload, cloudTransportPrefix) &&
-		!bytes.HasPrefix(payload, endpointSupervisorPrefix) {
+		!bytes.HasPrefix(payload, endpointSupervisorPrefix) &&
+		!bytes.HasPrefix(payload, desktopDiagnosticPrefix) {
 		return len(payload), nil
 	}
 	privatePayload := sanitizeAndroidDiagnostic(payload)

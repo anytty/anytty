@@ -4,9 +4,12 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log"
 	"sync"
+	"sync/atomic"
 	"time"
 
+	"github.com/pion/rtcp"
 	"github.com/pion/rtp"
 	"github.com/pion/rtp/codecs"
 	"github.com/pion/webrtc/v4"
@@ -52,6 +55,9 @@ type Client struct {
 
 	mu     sync.Mutex
 	closed bool
+
+	packetsRead atomic.Uint64
+	samplesRead atomic.Uint64
 }
 
 // NewClient creates the answering peer. OnDataChannel and OnTrack stay
@@ -72,6 +78,7 @@ func NewClient(options ClientOptions) (*Client, error) {
 		ready:             make(chan struct{}),
 		done:              make(chan struct{}),
 	}
+	go client.reportReceiveStats()
 
 	peer.OnDataChannel(func(channel *webrtc.DataChannel) {
 		if channel.Label() != InputDataChannel {
@@ -208,40 +215,153 @@ func (c *Client) readVideo(track *webrtc.TrackRemote) {
 		lastSequence   uint16
 		haveSequence   bool
 		lastKeyframeAt time.Time
+		lastSampleAt   = time.Now()
+		packetsWaiting int
 	)
 	for {
 		packet, _, err := track.ReadRTP()
 		if err != nil {
+			log.Printf("anytty desktop client video reader stopped: %v", err)
 			return
 		}
-		// NACK/RTX usually repairs a lost RTP packet, but a persistent gap means
-		// a reference frame is damaged. Ask the endpoint for an IDR immediately
-		// instead of leaving visible macroblocks until the periodic keyframe.
-		// Throttle so a burst cannot turn into a keyframe storm.
-		if haveSequence && packet.SequenceNumber != lastSequence+1 {
+		c.packetsRead.Add(1)
+		// A gap means a reference frame is damaged. Ask for the exact missing
+		// RTP packets immediately instead of waiting for the periodic IDR. The
+		// Pion samplebuilder cannot repair the hole by itself, and a lost
+		// 270 KB screen IDR otherwise buffers every later frame behind it.
+		delta := packet.SequenceNumber - lastSequence
+		if haveSequence && int16(delta) > 0 {
+			if missing := int(delta - 1); missing > 0 {
+				log.Printf(
+					"anytty desktop client rtp gap missing=%d seq=%d->%d",
+					missing,
+					lastSequence,
+					packet.SequenceNumber,
+				)
+				if missing <= 256 {
+					c.sendNACK(track.SSRC(), lastSequence+1, uint16(missing))
+				} else if time.Since(lastKeyframeAt) >= 500*time.Millisecond {
+					// A large burst loss is cheaper to repair with one IDR than
+					// with hundreds of retransmissions.
+					_ = c.SendInput([]byte(`{"type":"keyframe"}`))
+					lastKeyframeAt = time.Now()
+				}
+			}
+			lastSequence = packet.SequenceNumber
+		}
+		if !haveSequence {
+			lastSequence = packet.SequenceNumber
+			haveSequence = true
+		}
+		builder.Push(packet)
+		packetsWaiting++
+		if c.popSamples(builder) {
+			lastSampleAt = time.Now()
+			packetsWaiting = 0
+			continue
+		}
+		// A single missing RTP packet can wedge the samplebuilder: it waits for
+		// that exact sequence number, so every subsequent frame stays buffered
+		// behind the hole even while NACK retransmissions are in flight. Keep
+		// the large maxLate window for keyframe assembly, but recover stalled
+		// streams promptly. Flush drops the incomplete sample, then the IDR
+		// requested below gives the decoder a fresh self-contained reference.
+		if packetsWaiting > 0 && time.Since(lastSampleAt) >= time.Second {
+			log.Printf(
+				"anytty desktop client samplebuilder stalled for %s with %d packets buffered; flushing",
+				time.Since(lastSampleAt).Round(time.Millisecond),
+				packetsWaiting,
+			)
+			builder.Flush()
+			_ = c.popSamples(builder)
+			lastSampleAt = time.Now()
+			packetsWaiting = 0
 			if time.Since(lastKeyframeAt) >= 500*time.Millisecond {
 				_ = c.SendInput([]byte(`{"type":"keyframe"}`))
 				lastKeyframeAt = time.Now()
 			}
 		}
-		lastSequence = packet.SequenceNumber
-		haveSequence = true
-		builder.Push(packet)
-		for {
-			sample := builder.Pop()
-			if sample == nil {
-				break
-			}
-			c.mu.Lock()
-			closed := c.closed
-			c.mu.Unlock()
-			if closed {
-				return
-			}
-			if c.onVideo != nil {
-				c.onVideo(*sample)
+	}
+}
+
+// sendNACK asks the endpoint to retransmit a contiguous run of missing RTP
+// sequence numbers. Pion's default NACK generator is registered, but on the
+// mobile path it does not always repair large keyframe bursts; sending the
+// NACK from the video reader keeps recovery tied to the sequence gap we
+// actually observe.
+func (c *Client) sendNACK(mediaSSRC webrtc.SSRC, start, count uint16) {
+	if count == 0 || count > 256 {
+		return
+	}
+	sequences := make([]uint16, count)
+	for index := range sequences {
+		sequences[index] = start + uint16(index)
+	}
+	nack := &rtcp.TransportLayerNack{
+		SenderSSRC: 1,
+		MediaSSRC:  uint32(mediaSSRC),
+		Nacks:      rtcp.NackPairsFromSequenceNumbers(sequences),
+	}
+	if err := c.peer.WriteRTCP([]rtcp.Packet{nack}); err != nil {
+		log.Printf("anytty desktop client nack failed: %v", err)
+	}
+}
+
+// reportReceiveStats periodically logs the receiver-side RTP counters. The
+// desktop client has no UI for WebRTC stats, and a silent NACK/packet-loss
+// problem otherwise looks identical to a decoder stall.
+func (c *Client) reportReceiveStats() {
+	ticker := time.NewTicker(5 * time.Second)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-c.done:
+			return
+		case <-ticker.C:
+			for _, entry := range c.peer.GetStats() {
+				inbound, ok := entry.(webrtc.InboundRTPStreamStats)
+				if !ok || inbound.Kind != "video" {
+					continue
+				}
+				log.Printf(
+					"anytty desktop client stats ssrc=%d received=%d lost=%d nack=%d repaired=%d jitter=%.3f frames=%d dropped=%d rtp_packets=%d samples=%d",
+					inbound.SSRC,
+					inbound.PacketsReceived,
+					inbound.PacketsLost,
+					inbound.NACKCount,
+					inbound.PacketsRepaired,
+					inbound.Jitter,
+					inbound.FramesDecoded,
+					inbound.FramesDropped,
+					c.packetsRead.Load(),
+					c.samplesRead.Load(),
+				)
 			}
 		}
+	}
+}
+
+// popSamples drains every complete sample currently available. It reports
+// whether at least one sample was delivered so the caller can reset its
+// stall timer.
+func (c *Client) popSamples(builder *samplebuilder.SampleBuilder) bool {
+	delivered := false
+	for {
+		sample := builder.Pop()
+		if sample == nil {
+			return delivered
+		}
+		c.mu.Lock()
+		closed := c.closed
+		c.mu.Unlock()
+		if closed {
+			return delivered
+		}
+		c.samplesRead.Add(1)
+		if c.onVideo != nil {
+			c.onVideo(*sample)
+		}
+		delivered = true
 	}
 }
 

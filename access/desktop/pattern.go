@@ -5,6 +5,7 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"log"
 	"os/exec"
 	"runtime"
 	"time"
@@ -109,11 +110,19 @@ func StreamVideo(ctx context.Context, input io.Reader, session *Session, fps int
 					return ctx.Err()
 				default:
 				}
+				writeStarted := time.Now()
 				if err := session.WriteSample(media.Sample{
 					Data:     unit,
 					Duration: duration,
 				}); err != nil {
 					return err
+				}
+				if blocked := time.Since(writeStarted); blocked > 100*time.Millisecond {
+					log.Printf(
+						"anytty desktop stream write blocked for %s size=%d",
+						blocked.Round(time.Millisecond),
+						len(unit),
+					)
 				}
 			}
 		}
