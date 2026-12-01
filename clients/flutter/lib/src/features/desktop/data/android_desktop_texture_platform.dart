@@ -597,7 +597,10 @@ Future<void> _desktopFramePump(_FramePumpRequest request) async {
   if (token != null) {
     BackgroundIsolateBinaryMessenger.ensureInitialized(token);
   }
-  final channel = MethodChannel('com.anytty.app/desktop-texture');
+  // Decode frames travel on a separate channel whose Android handler runs on
+  // a background task queue. The main-thread channel is still used for
+  // texture/decoder setup, stats and teardown.
+  final channel = MethodChannel('com.anytty.app/desktop-texture-frames');
   final batch = <Uint8List>[];
   var statsFrames = 0;
   var statsBytes = 0;

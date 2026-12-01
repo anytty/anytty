@@ -56,13 +56,15 @@ internal class H264SurfaceDecoder(
     }
 
     /**
-     * Enqueues one Annex-B access unit. A keyframe clears older frames so a
-     * recovery IDR can never be dropped behind a backlog of stale P frames.
+     * Enqueues one Annex-B access unit without parsing it.
+     *
+     * This runs on the Android platform thread. Parameter-set caching and SEI
+     * parsing walk the whole access unit (a screen IDR is ~270 KB), so doing
+     * that work here blocks frame scheduling for every keyframe. The decoder
+     * worker parses the unit instead.
      */
     fun offer(frame: ByteArray) {
         if (!running || frame.isEmpty()) return
-        cacheParameterSets(frame)
-        parseHostTiming(frame)
         val now = SystemClock.elapsedRealtimeNanos() / 1_000L
         val presentationTimeUs = if (now > lastPresentationTimeUs) {
             now
@@ -71,15 +73,6 @@ internal class H264SurfaceDecoder(
         }
         lastPresentationTimeUs = presentationTimeUs
         val queued = Frame(frame, presentationTimeUs)
-        if (containsIdr(frame)) {
-            Log.d(TAG, "keyframe received queued=${queue.size}")
-            // Never flush healthy queued frames for every periodic IDR; that
-            // creates a visible hitch at the keyframe cadence. Only make room
-            // when the bounded queue is actually full.
-            if (queue.remainingCapacity() == 0) queue.clear()
-            queue.offer(queued)
-            return
-        }
         if (queue.offer(queued)) return
         droppedFrames += 1
         queue.poll()
@@ -102,6 +95,9 @@ internal class H264SurfaceDecoder(
     }
 
     private fun runDecoder() {
+        android.os.Process.setThreadPriority(
+            android.os.Process.THREAD_PRIORITY_DISPLAY,
+        )
         var codec: MediaCodec? = null
         var codecStartedAt = 0L
         var lastOutputAt = 0L
@@ -132,6 +128,8 @@ internal class H264SurfaceDecoder(
                     null
                 } ?: continue
                 val accessUnit = queuedFrame.data
+                cacheParameterSets(accessUnit)
+                parseHostTiming(accessUnit)
 
                 val isKeyframe = containsIdr(accessUnit)
                 var createdCodec = false
@@ -206,6 +204,7 @@ internal class H264SurfaceDecoder(
                 height,
             )
             format.setInteger(MediaFormat.KEY_MAX_INPUT_SIZE, MAX_INPUT_BYTES)
+            addCodecSpecificData(format)
             val created = if (name == null) {
                 MediaCodec.createDecoderByType(mimeType())
             } else {
@@ -226,6 +225,32 @@ internal class H264SurfaceDecoder(
             Log.w(TAG, "decoder candidate ${name ?: "default"} failed: ${error.message}")
             null
         }
+    }
+
+    /**
+     * Supplies VPS/SPS/PPS as codec-specific data when the first keyframe has
+     * already been parsed. Some vendor decoders otherwise re-run sequence
+     * setup for every in-band parameter-set repeat, which shows up as a
+     * periodic output pause at the keyframe cadence.
+     */
+    private fun addCodecSpecificData(format: MediaFormat) {
+        val (vps, sps, pps) = synchronized(parameterSetLock) {
+            Triple(cachedVps, cachedSps, cachedPps)
+        }
+        if (sps == null || pps == null || (hevc && vps == null)) return
+        val sets = if (hevc) listOfNotNull(vps, sps, pps) else listOf(sps, pps)
+        val size = sets.sumOf { 4 + it.size }
+        val data = ByteBuffer.allocateDirect(size)
+        for (set in sets) {
+            data.put(0)
+            data.put(0)
+            data.put(0)
+            data.put(1)
+            data.put(set)
+        }
+        data.flip()
+        format.setByteBuffer("csd-0", data)
+        Log.i(TAG, "MediaFormat csd-0 hevc=$hevc bytes=$size")
     }
 
     private fun codecCandidates(): List<String> {
@@ -374,7 +399,6 @@ internal class H264SurfaceDecoder(
             val encode = buffer.long
             if (capture > 0 && encode > 0) {
                 lastHostTiming = HostTiming(capture, encode)
-                Log.d(TAG, "host timing capture=$capture encode=$encode")
             }
         }
     }
@@ -471,7 +495,7 @@ internal class H264SurfaceDecoder(
 
     companion object {
         private const val TAG = "AnyTTYDesktopDecoder"
-        private const val MAX_QUEUED_FRAMES = 6
+        private const val MAX_QUEUED_FRAMES = 12
         private const val MAX_INPUT_BYTES = 6 * 1024 * 1024
         private const val POLL_TIMEOUT_MILLIS = 8L
         private const val DEQUEUE_TIMEOUT_US = 10_000L

@@ -379,18 +379,24 @@ final class NativeDesktopTransport
       _forceH264 = true;
       await _fail(
         'H.265 decoder is dropping frames; switching to H.264 for stability.',
+        switchCodec: true,
       );
       return;
     }
 
-    // A decoder-queue drop breaks the P-frame reference chain. Waiting for the
-    // five-second periodic IDR leaves a visible block patch; ask the host for
-    // an immediate self-contained keyframe over the input data channel.
-    if (sample.droppedFrames > previousDroppedFrames &&
+    // A single decoder-queue drop is usually a transient scheduling hiccup,
+    // not a transport hole: the Go reader already asks for an IDR when RTP
+    // packets are missing. Requesting a new 270 KB keyframe for every dropped
+    // P-frame creates a keyframe storm that feeds the queue it is trying to
+    // repair. Only a burst of drops justifies a fresh reference frame, and the
+    // cooldown keeps the recovery from repeating during one slow keyframe.
+    final droppedDelta = sample.droppedFrames - previousDroppedFrames;
+    if (droppedDelta >= 10 &&
+        sample.maxFrameIntervalMs >= 200 &&
         _state.value.isConnected) {
       final lastRequest = _lastKeyframeRequestAt;
       if (lastRequest == null ||
-          now.difference(lastRequest) >= const Duration(milliseconds: 500)) {
+          now.difference(lastRequest) >= const Duration(seconds: 5)) {
         _lastKeyframeRequestAt = now;
         unawaited(_requestKeyframe());
       }
@@ -421,6 +427,7 @@ final class NativeDesktopTransport
         age > frameStallTimeout) {
       await _fail(
         'Desktop video stalled for ${age.inSeconds}s; the host may be gone.',
+        switchCodec: true,
       );
     }
   }
@@ -442,18 +449,21 @@ final class NativeDesktopTransport
     unawaited(_fail(event.message ?? 'The host closed the desktop session.'));
   }
 
-  Future<void> _fail(String message) {
+  Future<void> _fail(String message, {bool switchCodec = false}) {
     if (_disposed) return Future<void>.value();
     final pending = _cleanup;
     if (pending != null) return pending;
-    final cleanup = _finishFailure(message);
+    final cleanup = _finishFailure(message, switchCodec: switchCodec);
     _cleanup = cleanup;
     return cleanup.whenComplete(() {
       if (identical(_cleanup, cleanup)) _cleanup = null;
     });
   }
 
-  Future<void> _finishFailure(String message) async {
+  Future<void> _finishFailure(
+    String message, {
+    bool switchCodec = false,
+  }) async {
     // Invalidate an in-flight connect so a late answer cannot resurrect a
     // session that has already failed.
     _generation += 1;
@@ -467,8 +477,11 @@ final class NativeDesktopTransport
     _textureId = null;
     final offer = _offer;
     _offer = null;
-    if (offer?.codec == 'h265' || _state.value.codec == 'h265') {
+    if (switchCodec &&
+        (offer?.codec == 'h265' || _state.value.codec == 'h265')) {
       // Do not keep retrying a codec/decoder combination that just failed.
+      // A peer close or transport disconnect is not a decoder failure and
+      // should reconnect with H.265 when the host still offers it.
       _forceH264 = true;
     }
     if (!_disposed) {
