@@ -16,6 +16,7 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"io"
 	"log"
 	"math"
 	"net/http"
@@ -40,6 +41,21 @@ type hostSession struct {
 	codec   string
 	cancel  context.CancelFunc
 	cmd     *exec.Cmd
+
+	stdinMu sync.Mutex
+	stdin   io.WriteCloser
+}
+
+func (entry *hostSession) requestKeyframe() {
+	entry.stdinMu.Lock()
+	stdin := entry.stdin
+	entry.stdinMu.Unlock()
+	if stdin == nil {
+		return
+	}
+	if _, err := io.WriteString(stdin, "keyframe\n"); err == nil {
+		log.Printf("desktop capture keyframe requested")
+	}
 }
 
 type hostServer struct {
@@ -54,6 +70,7 @@ type hostServer struct {
 	control      atomic.Bool
 	mu           sync.Mutex
 	sessions     map[string]*hostSession
+	active       *hostSession
 }
 
 type offerResponse struct {
@@ -270,8 +287,10 @@ func (s *hostServer) handleOffer(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
 	}
+	entry := &hostSession{session: session, codec: codec}
 	s.mu.Lock()
-	s.sessions[id] = &hostSession{session: session, codec: codec}
+	s.sessions[id] = entry
+	s.active = entry
 	s.mu.Unlock()
 	log.Printf("desktop %s: offer created codec=%s", id, codec)
 	writeJSON(w, http.StatusOK, offerResponse{
@@ -292,6 +311,15 @@ type desktopControlMessage struct {
 // control toggle is only a UI hint; the endpoint must drop input itself.
 func (s *hostServer) handleDesktopInput(message []byte) {
 	var control desktopControlMessage
+	if err := json.Unmarshal(message, &control); err == nil && control.Type == "keyframe" {
+		s.mu.Lock()
+		entry := s.active
+		s.mu.Unlock()
+		if entry != nil {
+			entry.requestKeyframe()
+		}
+		return
+	}
 	if err := json.Unmarshal(message, &control); err == nil && control.Type == "control" {
 		enabled := control.Mode != "viewOnly"
 		if !enabled {
@@ -368,15 +396,21 @@ func (s *hostServer) startVideo(id string, entry *hostSession) {
 		var cmd *exec.Cmd
 		switch s.source {
 		case "screen":
-			cmd = endpointhost.NativeScreenCaptureCommand(s.screenHelper, width, height, s.fps, 8000, entry.codec)
+			cmd = endpointhost.NativeScreenCaptureCommand(s.screenHelper, width, height, s.fps, 16000, entry.codec)
 		case "ffmpeg-screen":
-			cmd = endpointhost.FFmpegScreenCaptureCommand(width, height, s.fps, 8000, entry.codec)
+			cmd = endpointhost.FFmpegScreenCaptureCommand(width, height, s.fps, 16000, entry.codec)
 		default:
 			cmd = desktop.TestPatternCommandForCodec(width, height, s.fps, entry.codec)
 		}
 		stdout, err := cmd.StdoutPipe()
 		if err != nil {
 			log.Printf("desktop %s: stdout pipe: %v", id, err)
+			cancel()
+			return
+		}
+		stdin, err := cmd.StdinPipe()
+		if err != nil {
+			log.Printf("desktop %s: stdin pipe: %v", id, err)
 			cancel()
 			return
 		}
@@ -388,6 +422,9 @@ func (s *hostServer) startVideo(id string, entry *hostSession) {
 		s.mu.Lock()
 		if current := s.sessions[id]; current == entry {
 			entry.cmd = cmd
+			entry.stdinMu.Lock()
+			entry.stdin = stdin
+			entry.stdinMu.Unlock()
 		}
 		s.mu.Unlock()
 		log.Printf("desktop %s: %s video started codec=%s", id, s.source, entry.codec)
@@ -431,6 +468,9 @@ func (s *hostServer) handleSession(w http.ResponseWriter, r *http.Request) {
 	s.mu.Lock()
 	entry := s.sessions[id]
 	delete(s.sessions, id)
+	if s.active == entry {
+		s.active = nil
+	}
 	s.mu.Unlock()
 	if entry == nil {
 		http.Error(w, "unknown session", http.StatusNotFound)
@@ -447,6 +487,7 @@ func (s *hostServer) closeAll() {
 		delete(s.sessions, id)
 		sessions = append(sessions, entry)
 	}
+	s.active = nil
 	s.mu.Unlock()
 	for _, entry := range sessions {
 		closeHostSession(entry)
@@ -457,6 +498,13 @@ func closeHostSession(entry *hostSession) {
 	endpointhost.ReleaseHeldInput()
 	if entry.cancel != nil {
 		entry.cancel()
+	}
+	entry.stdinMu.Lock()
+	stdin := entry.stdin
+	entry.stdin = nil
+	entry.stdinMu.Unlock()
+	if stdin != nil {
+		_ = stdin.Close()
 	}
 	if entry.cmd != nil && entry.cmd.Process != nil {
 		_ = entry.cmd.Process.Kill()

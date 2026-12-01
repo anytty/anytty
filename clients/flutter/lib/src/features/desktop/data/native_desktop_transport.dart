@@ -61,6 +61,7 @@ final class NativeDesktopTransport
   Timer? _statsTimer;
   DesktopTextureStats? _lastPlatformStats;
   DateTime? _lastStatsAt;
+  DateTime? _lastKeyframeRequestAt;
   Future<void>? _cleanup;
   bool _disposed = false;
   int _generation = 0;
@@ -90,6 +91,7 @@ final class NativeDesktopTransport
     _statsTimer = null;
     _lastPlatformStats = null;
     _lastStatsAt = null;
+    _lastKeyframeRequestAt = null;
     _textureId = null;
     final previous = _offer;
     _offer = null;
@@ -181,6 +183,7 @@ final class NativeDesktopTransport
     _statsTimer = null;
     _lastPlatformStats = null;
     _lastStatsAt = null;
+    _lastKeyframeRequestAt = null;
     _textureId = null;
     final previous = _offer;
     _offer = null;
@@ -334,8 +337,22 @@ final class NativeDesktopTransport
         }
       }
     }
+    final previousDroppedFrames = previous?.droppedFrames ?? 0;
     _lastPlatformStats = sample;
     _lastStatsAt = now;
+
+    // A decoder-queue drop breaks the P-frame reference chain. Waiting for the
+    // five-second periodic IDR leaves a visible block patch; ask the host for
+    // an immediate self-contained keyframe over the input data channel.
+    if (sample.droppedFrames > previousDroppedFrames &&
+        _state.value.isConnected) {
+      final lastRequest = _lastKeyframeRequestAt;
+      if (lastRequest == null ||
+          now.difference(lastRequest) >= const Duration(milliseconds: 500)) {
+        _lastKeyframeRequestAt = now;
+        unawaited(_requestKeyframe());
+      }
+    }
 
     final current = _state.value.stats;
     _state.value = _state.value.copyWith(
@@ -402,6 +419,7 @@ final class NativeDesktopTransport
     _statsTimer = null;
     _lastPlatformStats = null;
     _lastStatsAt = null;
+    _lastKeyframeRequestAt = null;
     // Drop the texture before notifying listeners so the next frame can never
     // paint the last image of a dead session under a "connected" header.
     _textureId = null;
@@ -416,6 +434,20 @@ final class NativeDesktopTransport
     await _closeNativeSession();
     if (offer != null) {
       await signaling.close(offer);
+    }
+  }
+
+  Future<void> _requestKeyframe() async {
+    if (_disposed || !_state.value.isConnected) return;
+    final payload = Uint8List.fromList(
+      utf8.encode(jsonEncode({'type': 'keyframe'})),
+    );
+    try {
+      await _platform.sendInput(payload);
+      debugPrint('desktop decoder drop: requested keyframe');
+    } catch (_) {
+      // The data channel may be reconnecting; the native decoder's stall
+      // watchdog still prevents a permanently frozen texture.
     }
   }
 

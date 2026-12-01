@@ -6,8 +6,10 @@ package endpointhost
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"log/slog"
 	"os/exec"
 	"sync"
@@ -79,7 +81,7 @@ func New(cfg Config) (*Host, error) {
 		cfg.FPS = 30
 	}
 	if cfg.BitrateKbps <= 0 {
-		cfg.BitrateKbps = 8000
+		cfg.BitrateKbps = 16000
 	}
 	if cfg.ScreenHelper == "" {
 		cfg.ScreenHelper = defaultScreenHelper
@@ -278,6 +280,7 @@ type Session struct {
 	captureOnce sync.Once
 	captureMu   sync.Mutex
 	captureCmd  *exec.Cmd
+	captureIn   io.WriteCloser
 	closeOnce   sync.Once
 }
 
@@ -356,8 +359,13 @@ func (session *Session) Close() error {
 		session.cancel()
 		session.captureMu.Lock()
 		cmd := session.captureCmd
+		stdin := session.captureIn
 		session.captureCmd = nil
+		session.captureIn = nil
 		session.captureMu.Unlock()
+		if stdin != nil {
+			_ = stdin.Close()
+		}
 		if cmd != nil && cmd.Process != nil {
 			_ = cmd.Process.Kill()
 		}
@@ -407,12 +415,18 @@ func (session *Session) runCapture() {
 		session.logger.Warn("desktop endpoint stdout pipe failed", "error", err)
 		return
 	}
+	stdin, err := cmd.StdinPipe()
+	if err != nil {
+		session.logger.Warn("desktop endpoint stdin pipe failed", "error", err)
+		return
+	}
 	if err := cmd.Start(); err != nil {
 		session.logger.Warn("desktop endpoint capture failed to start", "error", err, "source", session.host.cfg.Source)
 		return
 	}
 	session.captureMu.Lock()
 	session.captureCmd = cmd
+	session.captureIn = stdin
 	session.captureMu.Unlock()
 	session.logger.Info(
 		"desktop endpoint capture started",
@@ -426,12 +440,42 @@ func (session *Session) runCapture() {
 
 	streamErr := desktop.StreamVideo(session.ctx, stdout, session.peer, session.fps, session.codec)
 	_ = cmd.Wait()
+	session.captureMu.Lock()
+	if session.captureCmd == cmd {
+		session.captureCmd = nil
+		session.captureIn = nil
+	}
+	session.captureMu.Unlock()
 	if streamErr != nil && session.ctx.Err() == nil {
 		session.logger.Warn("desktop endpoint capture stopped", "error", streamErr)
 	}
 }
 
+// requestKeyframe asks the capture helper to emit an IDR on its next frame.
+// It is deliberately independent of view-only mode: decoder recovery is not
+// user input and must work while a session is view-only.
+func (session *Session) requestKeyframe() {
+	session.captureMu.Lock()
+	stdin := session.captureIn
+	session.captureMu.Unlock()
+	if stdin == nil {
+		return
+	}
+	if _, err := io.WriteString(stdin, "keyframe\n"); err != nil {
+		session.logger.Debug("desktop endpoint keyframe request failed", "error", err)
+		return
+	}
+	session.logger.Info("desktop endpoint keyframe requested")
+}
+
 func (session *Session) handleInput(message []byte) {
+	var control struct {
+		Type string `json:"type"`
+	}
+	if err := json.Unmarshal(message, &control); err == nil && control.Type == "keyframe" {
+		session.requestKeyframe()
+		return
+	}
 	if session.viewOnly.Load() {
 		releaseHeldInput()
 		return

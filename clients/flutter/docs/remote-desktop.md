@@ -83,8 +83,11 @@ Go/Pion client in AnyTTYClient → VideoToolbox/MediaCodec → Flutter texture
 The mobile decoder is only useful if a lossy Wi-Fi link can recover without
 leaving gray macroblocks or stale frames:
 
-- ScreenCaptureKit forces an IDR every five seconds. The client can request a
-  fresh session immediately; on-demand keyframes are the next recovery step.
+- ScreenCaptureKit forces an IDR every five seconds. In addition, when the
+  Android decoder queue drops a reference frame, the transport sends
+  `{"type":"keyframe"}` over the input channel; the endpoint writes
+  `keyframe\n` to the helper stdin and the next encoded frame is an IDR with
+  VPS/SPS/PPS. Recovery no longer waits for the periodic five-second IDR.
 - The helper emits VPS/SPS/PPS (HEVC) or SPS/PPS (H.264) with keyframes, not
   before every P frame. Repeating identical parameter sets on every P frame
   makes some Android MediaCodec implementations reinitialize the reference
@@ -180,13 +183,14 @@ make desktop-host
 # equivalent:
 # go run ./cmd/anytty-desktop-host \
 #   -listen 0.0.0.0:8787 -token devtoken -source screen \
-#   -width 1280 -height 720 -fps 60 -codec auto -inject
+#   -width 1280 -height 720 -fps 60 -bitrate 16000 -codec auto -inject
 ```
 
 `-source screen` uses ScreenCaptureKit; `-source ffmpeg-screen` is the
 avfoundation fallback; `-source test` is the deterministic test pattern.
 `-codec auto` prefers H.265 and falls back to H.264; `-codec h264` forces the
-compatibility path.
+compatibility path. The desktop settings expose 8/16/24/30 Mbps with 16 Mbps
+as the default; the endpoint clamps the request to 30 Mbps.
 Screen capture needs macOS Screen Recording permission; input injection needs
 Accessibility permission. The host keeps the display awake with `caffeinate`.
 
@@ -237,8 +241,8 @@ uses the Mac's LAN address instead of `10.0.2.2`. The old beta.15 APK is kept in
 ```bash
 anytty access run --route 0.0.0.0:7331 \
   --desktop-source screen --desktop-width 1280 --desktop-fps 60 \
-  --desktop-codec auto
-# optional: --desktop-bitrate 8000, --desktop-view-only, --desktop-inject
+  --desktop-codec auto --desktop-bitrate 16000
+# optional: --desktop-view-only, --desktop-inject
 ```
 
 Enable the endpoint desktop source explicitly. The device action sheet opens
@@ -256,6 +260,10 @@ relying on "it feels smooth":
   the platform thread (recent 120-frame window).
 - `max` — largest interval in that window.
 - `jank` — number of intervals above 50 ms.
+- `drop` — decoder-queue drops; each one triggers an on-demand keyframe.
+- Bitrate is the average encoded payload received in the last stats interval,
+  not the configured encoder cap. A static page can legitimately show ~2 Mbps
+  even when the session cap is 16 Mbps; motion fills the cap.
 
 For a 30 fps source, `p95` should be near 33 ms; for 60 fps, near 17 ms. A
 periodic spike (for example once per keyframe) shows up as a high `max` and
@@ -274,12 +282,14 @@ work is native surface/overlay presentation, not the H.264 transport.
 - Per-grant desktop view-only is not a remoteauth scope yet; operator policy
   and session control exist.
 - iOS `/desktop/:endpointId` has automated coverage but no on-device run yet.
-- The integrated release APK (versionCode 3044) is installed on the physical
-  Android phone with existing app data preserved. The authenticated access
-  route selected H.265 (`codec=h265`) and decoded on the phone hardware at
-  `p95 26–34 ms / max 41–45 ms / jank 0` on 1280×832 60 fps (about 2.7 Mbps
-  on terminal/text content). The emulator has no hardware HEVC and
-  advertises only H.264, which exercises the client fallback path.
+- The integrated release APK is installed on physical Android test phones.
+  The authenticated access route selected H.265 (`codec=h265`) and decoded on
+  the first phone at `p95 26–34 ms / max 41–45 ms / jank 0` on 1280×832 60 fps.
+  The second phone uses the H.265 dev route and reports decoder drops; the
+  keyframe-request path was verified in the dev-host log
+  (`desktop capture keyframe requested`) while moving the remote pointer.
+  The emulator has no hardware HEVC and advertises only H.264, which exercises
+  the client fallback path.
 - iOS currently advertises H.264 only and therefore falls back from the
   endpoint's H.265 preference. The iOS HEVC VideoToolbox path is not implemented
   in this slice.
@@ -316,9 +326,9 @@ work is native surface/overlay presentation, not the H.264 transport.
 1. Phase 0 (done): preview, fake transport, input/control UI, tests.
 2. Phase 1 (done): Go/Pion host/client, C ABI v7, iOS H.264 VideoToolbox,
    Android H.264/H.265 MediaCodec/SurfaceProducer, authenticated access
-   signaling, ScreenCaptureKit, input and metrics/retry. H.265 Auto/fallback
-   and the physical Android access route are verified. Next: on-demand
-   keyframe, Cloud TURN and iOS HEVC.
+   signaling, ScreenCaptureKit, input and metrics/retry. H.265 Auto/fallback,
+   on-demand keyframe recovery and the physical Android access route are
+   verified. Next: Cloud TURN and iOS HEVC.
 3. Phase 2: multi-display/per-display scaling, 1080p60, end-to-end latency,
    secure surfaces.
 4. Phase 3: Windows/Linux host capture, audio, gamepad, HDR/4:4:4, TURN tuning.

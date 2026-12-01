@@ -1051,7 +1051,7 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
                               );
                             }),
                           ),
-                        for (final mbps in const [4, 8, 12])
+                        for (final mbps in const [8, 16, 24, 30])
                           ChoiceChip(
                             label: Text('$mbps Mbps'),
                             selected:

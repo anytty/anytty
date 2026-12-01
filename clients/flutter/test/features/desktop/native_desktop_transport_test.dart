@@ -76,6 +76,7 @@ final class _FakeDesktopTexturePlatform
       width: sample.width,
       height: sample.height,
       lastFrameAge: sample.lastFrameAge,
+      droppedFrames: sample.droppedFrames,
     );
   }
 
@@ -439,6 +440,43 @@ void main() {
       await transport.connect();
       expect(transport.state.value.phase, DesktopSessionPhase.connected);
       expect(platform.startCount, 2);
+      await transport.dispose();
+    },
+  );
+
+  test(
+    'requests a keyframe when the decoder drops a reference frame',
+    () async {
+      final requests = <http.Request>[];
+      final platform = _FakeDesktopTexturePlatform()
+        ..stats = const DesktopTextureStats(
+          decodedFrames: 0,
+          receivedBytes: 0,
+          lastFrameAge: Duration.zero,
+        );
+      final transport = NativeDesktopTransport(
+        engineHandle: 13,
+        signaling: DevHttpDesktopSignaling(
+          host: Uri.parse('http://127.0.0.1:8787'),
+          httpClient: _signalingClient(requests),
+        ),
+        platform: platform,
+        statsPollInterval: const Duration(milliseconds: 10),
+      );
+
+      await transport.connect();
+      platform.stats = const DesktopTextureStats(
+        decodedFrames: 0,
+        receivedBytes: 0,
+        lastFrameAge: Duration.zero,
+        droppedFrames: 1,
+      );
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      final keyframe = platform.messages.where((message) {
+        final decoded = jsonDecode(utf8.decode(message));
+        return decoded is Map && decoded['type'] == 'keyframe';
+      });
+      expect(keyframe, isNotEmpty);
       await transport.dispose();
     },
   );

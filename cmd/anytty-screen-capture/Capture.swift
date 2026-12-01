@@ -137,6 +137,7 @@ struct AnyTTYScreenCapture {
         bitrateKbps: options.bitrateKbps,
         codec: options.codec
       )
+      startKeyframeReader(encoder)
       let output = ScreenOutput(encoder: encoder)
       let delegate = StreamDelegate()
       let stream = SCStream(
@@ -169,6 +170,19 @@ struct AnyTTYScreenCapture {
 
   static func log(_ message: String) {
     FileHandle.standardError.write(Data("anytty-screen-capture: \(message)\n".utf8))
+  }
+}
+
+// The endpoint writes "keyframe\n" to stdin when the mobile decoder reports a
+// damaged/dropped reference frame. The next encoded frame is an IDR with
+// parameter sets, so recovery does not wait for the five-second periodic IDR.
+private func startKeyframeReader(_ encoder: VideoEncoder) {
+  Thread.detachNewThread {
+    while let line = readLine(strippingNewline: true) {
+      if line.trimmingCharacters(in: .whitespacesAndNewlines) == "keyframe" {
+        encoder.requestKeyframe()
+      }
+    }
   }
 }
 
@@ -232,6 +246,8 @@ private final class VideoEncoder {
   private let bitrateKbps: Int32
   private let timingLock = NSLock()
   private var lastCaptureWall: TimeInterval?
+  private let keyframeLock = NSLock()
+  private var keyframeRequested = false
   private let timingUUID = Data("AnyTTYDESKTOP01\0".utf8)
 
   init(width: Int32, height: Int32, fps: Int32, bitrateKbps: Int32, codec: VideoCodec) throws {
@@ -325,6 +341,12 @@ private final class VideoEncoder {
     }
   }
 
+  func requestKeyframe() {
+    keyframeLock.lock()
+    keyframeRequested = true
+    keyframeLock.unlock()
+  }
+
   func encode(
     _ pixelBuffer: CVPixelBuffer,
     presentationTimeStamp: CMTime,
@@ -336,9 +358,15 @@ private final class VideoEncoder {
     timingLock.unlock()
     // Intra refresh is not reliable on every VideoToolbox path. Force a
     // periodic IDR so a lossy Wi-Fi client can recover instead of showing
-    // gray macroblocks until the next scene change.
+    // gray macroblocks until the next scene change. A client-reported decoder
+    // drop forces the next frame immediately; waiting for the periodic IDR is
+    // what makes a lost reference frame look like a persistent block patch.
+    keyframeLock.lock()
+    let requested = keyframeRequested
+    keyframeRequested = false
+    keyframeLock.unlock()
     var frameProperties: CFDictionary?
-    if frameCount % keyframeInterval == 0 {
+    if requested || frameCount % keyframeInterval == 0 {
       frameProperties = [
         kVTEncodeFrameOptionKey_ForceKeyFrame: true,
       ] as CFDictionary

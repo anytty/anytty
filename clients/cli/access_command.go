@@ -115,7 +115,7 @@ func accessRunCommand(socket, logFile *string) *cobra.Command {
 	command.Flags().IntVar(&desktopWidth, "desktop-width", 1280, "desktop capture width")
 	command.Flags().IntVar(&desktopHeight, "desktop-height", 720, "desktop capture height (screen sources preserve display aspect)")
 	command.Flags().IntVar(&desktopFPS, "desktop-fps", 30, "desktop capture frame rate")
-	command.Flags().IntVar(&desktopBitrateKbps, "desktop-bitrate", 8000, "desktop capture bitrate (kbps)")
+	command.Flags().IntVar(&desktopBitrateKbps, "desktop-bitrate", 16000, "desktop capture bitrate (kbps)")
 	command.Flags().StringVar(&desktopScreenHelper, "desktop-screen-helper", "", "ScreenCaptureKit helper path (default .artifacts/anytty-screen-capture)")
 	command.Flags().StringVar(&desktopCodec, "desktop-codec", "auto", "desktop codec: auto (H.265 preferred, H.264 fallback), h264, or h265")
 	command.Flags().BoolVar(&desktopInject, "desktop-inject", true, "inject endpoint desktop pointer/keyboard input")

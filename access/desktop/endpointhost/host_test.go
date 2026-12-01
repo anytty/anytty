@@ -3,7 +3,9 @@ package endpointhost
 import (
 	"bytes"
 	"context"
+	"os"
 	"os/exec"
+	"path/filepath"
 	"runtime"
 	"testing"
 	"time"
@@ -139,6 +141,42 @@ func TestEndpointViewOnlyPolicyOverridesClientControl(t *testing.T) {
 		t.Fatalf("view-only policy was bypassed: %q", message)
 	case <-time.After(400 * time.Millisecond):
 	}
+}
+
+func TestEndpointForwardsDecoderKeyframeRequestsToCapture(t *testing.T) {
+	target := filepath.Join(t.TempDir(), "keyframe")
+	command := exec.Command(
+		"sh", "-c",
+		`read line; printf '%s' "$line" > "$1"`,
+		"sh", target,
+	)
+	host, err := New(Config{
+		Source: "test", Width: 320, Height: 180, FPS: 30,
+		CaptureCommandForCodec: func(int, int, int, int, string) *exec.Cmd {
+			return command
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = host.Close() }()
+
+	_, client, _ := connectTestDesktop(t, host, desktop.EndpointOpenRequest{})
+	if err := client.SendInput([]byte(`{"type":"keyframe"}`)); err != nil {
+		t.Fatal(err)
+	}
+	deadline := time.Now().Add(5 * time.Second)
+	for time.Now().Before(deadline) {
+		payload, err := os.ReadFile(target)
+		if err == nil {
+			if string(payload) != "keyframe" {
+				t.Fatalf("capture helper stdin = %q, want keyframe", payload)
+			}
+			return
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	t.Fatal("keyframe request did not reach the capture helper stdin")
 }
 
 func TestEndpointStartsOnlyOneDesktopSession(t *testing.T) {
