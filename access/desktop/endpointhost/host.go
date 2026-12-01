@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"os"
 	"os/exec"
 	"sync"
 	"sync/atomic"
@@ -410,6 +411,7 @@ func (session *Session) runCapture() {
 		return
 	}
 	cmd := command(session.width, session.height, session.fps, session.bitrateKbps, session.codec)
+	cmd.Stderr = os.Stderr
 	stdout, err := cmd.StdoutPipe()
 	if err != nil {
 		session.logger.Warn("desktop endpoint stdout pipe failed", "error", err)

@@ -72,6 +72,7 @@ internal class H264SurfaceDecoder(
         lastPresentationTimeUs = presentationTimeUs
         val queued = Frame(frame, presentationTimeUs)
         if (containsIdr(frame)) {
+            Log.d(TAG, "keyframe received queued=${queue.size}")
             // Never flush healthy queued frames for every periodic IDR; that
             // creates a visible hitch at the keyframe cadence. Only make room
             // when the bounded queue is actually full.

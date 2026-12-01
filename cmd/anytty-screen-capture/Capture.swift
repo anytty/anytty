@@ -315,7 +315,7 @@ private final class VideoEncoder {
     VTSessionSetProperty(
       created,
       key: kVTCompressionPropertyKey_MaxKeyFrameInterval,
-      value: NSNumber(value: fps)
+      value: NSNumber(value: Int(fps) * 5)
     )
     VTSessionSetProperty(
       created,
@@ -345,6 +345,7 @@ private final class VideoEncoder {
     keyframeLock.lock()
     keyframeRequested = true
     keyframeLock.unlock()
+    helperLog("client keyframe request received")
   }
 
   func encode(
@@ -365,6 +366,9 @@ private final class VideoEncoder {
     let requested = keyframeRequested
     keyframeRequested = false
     keyframeLock.unlock()
+    if requested {
+      helperLog("forcing client-requested keyframe at frame \(frameCount)")
+    }
     var frameProperties: CFDictionary?
     if requested || frameCount % keyframeInterval == 0 {
       frameProperties = [
@@ -422,6 +426,9 @@ private final class VideoEncoder {
     // frames. Keyframe repetition lets a decoder recover when the first IDR
     // was lost, and is required for an on-demand keyframe to be self-contained.
     let keyframe = containsKeyframe(bytes)
+    if keyframe {
+      helperLog("keyframe output at frame \(frameCount)")
+    }
     timingLock.lock()
     let captureWall = lastCaptureWall
     timingLock.unlock()

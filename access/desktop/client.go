@@ -189,13 +189,18 @@ func (c *Client) readVideo(track *webrtc.TrackRemote) {
 	default:
 		depacketizer = &codecs.H264Packet{}
 	}
+	// H.265 intra frames are much larger than H.264 IDRs.  At desktop
+	// resolutions a detailed browser/video keyframe can exceed a few hundred
+	// RTP packets; a 256-packet ring silently discarded every later keyframe,
+	// leaving the decoder stuck on P-frame corruption.  Keep a generous
+	// keyframe-assembly window (the stream is still bounded by the decoder
+	// queue and latest-frame policies).
+	maxPackets := 1024
+	if NormalizeVideoCodec(track.Codec().MimeType) == VideoCodecH265 {
+		maxPackets = 4096
+	}
 	builder := samplebuilder.New(
-		// Keep enough room for an IDR plus a burst of high-motion packets.
-		// Below ~256 the samplebuilder can discard a complete P-frame under
-		// ordinary LAN reordering, which corrupts every reference frame until
-		// the next IDR (the "花屏" regression). 256 is still a strict latency
-		// bound compared with the old 512.
-		256,
+		uint16(maxPackets),
 		depacketizer,
 		track.Codec().ClockRate,
 	)
