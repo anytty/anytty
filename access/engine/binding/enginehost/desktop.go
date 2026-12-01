@@ -12,7 +12,7 @@ import (
 	"github.com/pion/webrtc/v4/pkg/media"
 )
 
-const desktopVideoQueueDepth = 64
+const desktopVideoQueueDepth = 4
 
 // desktopState is the per-engine desktop client. The native wrapper polls
 // NextDesktopVideo and hands Annex-B access units to VideoToolbox/MediaCodec;

@@ -60,8 +60,8 @@ class DesktopTextureBridge(
             "startDecoder" -> startDecoder(call, result)
             "decodeFrame" -> decodeFrame(call, result)
             "decodeFrames" -> decodeFrames(call, result)
-            "stats" -> result.success(
-                synchronized(frameIntervals) {
+            "stats" -> {
+                val stats = synchronized(frameIntervals) {
                     val intervals = LongArray(frameIntervalCount)
                     for (index in 0 until frameIntervalCount) {
                         intervals[index] = frameIntervals[index]
@@ -81,8 +81,19 @@ class DesktopTextureBridge(
                         "hostEncodeMs" to lastHostEncodeMs,
                         "transportMs" to lastTransportMs,
                     )
-                },
-            )
+                }
+                Log.i(
+                    TAG,
+                    "stats p95=${stats["p95FrameIntervalMs"]} " +
+                        "max=${stats["maxFrameIntervalMs"]} " +
+                        "jank=${stats["jankFrames"]} " +
+                        "decode=${stats["decodeMs"]} " +
+                        "hostEnc=${stats["hostEncodeMs"]} " +
+                        "transport=${stats["transportMs"]} " +
+                        "decoded=${stats["decodedFrames"]}",
+                )
+                result.success(stats)
+            }
             "stop" -> {
                 releaseSession()
                 result.success(null)

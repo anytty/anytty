@@ -358,6 +358,7 @@ internal class H264SurfaceDecoder(
             val encode = buffer.long
             if (capture > 0 && encode >= capture) {
                 lastHostTiming = HostTiming(capture, encode)
+                Log.d(TAG, "host timing capture=$capture encode=$encode")
             }
         }
     }
@@ -432,7 +433,7 @@ internal class H264SurfaceDecoder(
 
     companion object {
         private const val TAG = "AnyTTYDesktopDecoder"
-        private const val MAX_QUEUED_FRAMES = 12
+        private const val MAX_QUEUED_FRAMES = 3
         private const val MAX_INPUT_BYTES = 6 * 1024 * 1024
         private const val POLL_TIMEOUT_MILLIS = 8L
         private const val DEQUEUE_TIMEOUT_US = 10_000L

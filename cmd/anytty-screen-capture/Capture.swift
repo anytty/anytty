@@ -196,7 +196,7 @@ private final class H264Encoder {
   private let bitrateKbps: Int32
   private var emittedParameterSets = false
   private let timingLock = NSLock()
-  private var captureWallByPTS: [Int64: Double] = [:]
+  private var lastCaptureWall: TimeInterval?
   private let timingUUID = Data("AnyTTYDESKTOP01".utf8)
 
   init(width: Int32, height: Int32, fps: Int32, bitrateKbps: Int32) throws {
@@ -296,7 +296,7 @@ private final class H264Encoder {
   ) {
     guard let session else { return }
     timingLock.lock()
-    captureWallByPTS[presentationTimeStamp.value] = captureWall
+    lastCaptureWall = captureWall
     timingLock.unlock()
     // Intra refresh is not reliable on every VideoToolbox path. Force a
     // periodic IDR so a lossy Wi-Fi client can recover instead of showing
@@ -356,9 +356,8 @@ private final class H264Encoder {
     // before every P frame makes some Android MediaCodec implementations
     // reinitialize the sequence and corrupt high-motion frames.
     let keyframe = containsIDR(bytes)
-    let presentationTime = CMSampleBufferGetPresentationTimeStamp(sampleBuffer)
     timingLock.lock()
-    let captureWall = captureWallByPTS.removeValue(forKey: presentationTime.value)
+    let captureWall = lastCaptureWall
     timingLock.unlock()
     let encodeWall = Date().timeIntervalSince1970
     var output = Data()
