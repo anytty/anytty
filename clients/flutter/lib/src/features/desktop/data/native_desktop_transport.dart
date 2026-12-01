@@ -373,8 +373,9 @@ final class NativeDesktopTransport
     // looping through keyframe requests and visible mosaic.
     if (_state.value.codec == 'h265' &&
         !_forceH264 &&
-        sample.droppedFrames >= 30 &&
-        sample.droppedFrames > previousDroppedFrames) {
+        sample.droppedFrames >= 120 &&
+        sample.droppedFrames > previousDroppedFrames &&
+        (sample.p95FrameIntervalMs >= 50 || sample.maxFrameIntervalMs >= 200)) {
       _forceH264 = true;
       await _fail(
         'H.265 decoder is dropping frames; switching to H.264 for stability.',
