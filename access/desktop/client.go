@@ -199,11 +199,28 @@ func (c *Client) readVideo(track *webrtc.TrackRemote) {
 		depacketizer,
 		track.Codec().ClockRate,
 	)
+	var (
+		lastSequence   uint16
+		haveSequence   bool
+		lastKeyframeAt time.Time
+	)
 	for {
 		packet, _, err := track.ReadRTP()
 		if err != nil {
 			return
 		}
+		// NACK/RTX usually repairs a lost RTP packet, but a persistent gap means
+		// a reference frame is damaged. Ask the endpoint for an IDR immediately
+		// instead of leaving visible macroblocks until the periodic keyframe.
+		// Throttle so a burst cannot turn into a keyframe storm.
+		if haveSequence && packet.SequenceNumber != lastSequence+1 {
+			if time.Since(lastKeyframeAt) >= 500*time.Millisecond {
+				_ = c.SendInput([]byte(`{"type":"keyframe"}`))
+				lastKeyframeAt = time.Now()
+			}
+		}
+		lastSequence = packet.SequenceNumber
+		haveSequence = true
 		builder.Push(packet)
 		for {
 			sample := builder.Pop()
