@@ -29,6 +29,7 @@ final class NativeDesktopTransport
     DesktopTexturePlatform? platform,
     this.statsPollInterval = const Duration(seconds: 1),
     this.frameStallTimeout = const Duration(seconds: 8),
+    this.autoReconnect = false,
   }) : _platform =
            platform ??
            createDesktopTexturePlatform(engineHandle: engineHandle) {
@@ -46,6 +47,11 @@ final class NativeDesktopTransport
   /// without firing a native event. Set to [Duration.zero] to disable.
   final Duration frameStallTimeout;
 
+  /// Re-open the endpoint session after a peer/decoder failure. Production
+  /// routes enable this; widget tests keep it off so they can assert a stable
+  /// failed state.
+  final bool autoReconnect;
+
   final DesktopTexturePlatform _platform;
 
   DesktopTextureMetrics? get _metrics => _platform is DesktopTextureMetrics
@@ -59,6 +65,9 @@ final class NativeDesktopTransport
   DesktopSignalingOffer? _offer;
   DesktopStreamSettings _streamSettings = const DesktopStreamSettings();
   Timer? _statsTimer;
+  Timer? _reconnectTimer;
+  int _reconnectAttempts = 0;
+  bool _forceH264 = false;
   DesktopTextureStats? _lastPlatformStats;
   DateTime? _lastStatsAt;
   DateTime? _lastKeyframeRequestAt;
@@ -83,8 +92,16 @@ final class NativeDesktopTransport
   @override
   Future<void> connect() async {
     if (_disposed) return;
+    _reconnectTimer?.cancel();
+    _reconnectTimer = null;
     final cleanup = _cleanup;
-    if (cleanup != null) await cleanup;
+    if (cleanup != null) {
+      try {
+        await cleanup;
+      } catch (_) {
+        // A failed teardown must not prevent the reconnect attempt.
+      }
+    }
     if (_state.value.isConnected || _state.value.isBusy) return;
 
     _statsTimer?.cancel();
@@ -155,6 +172,7 @@ final class NativeDesktopTransport
         codec: offer.codec,
         clearError: true,
       );
+      _reconnectAttempts = 0;
       _startStatsPolling(generation);
       await _sendControlMode(_state.value.controlMode);
     } catch (error) {
@@ -179,6 +197,8 @@ final class NativeDesktopTransport
   @override
   Future<void> disconnect() async {
     _generation += 1;
+    _reconnectTimer?.cancel();
+    _reconnectTimer = null;
     _statsTimer?.cancel();
     _statsTimer = null;
     _lastPlatformStats = null;
@@ -206,6 +226,8 @@ final class NativeDesktopTransport
     // or stats callback from the popped desktop route must not touch the
     // ValueNotifier after dispose.
     _disposed = true;
+    _reconnectTimer?.cancel();
+    _reconnectTimer = null;
     await disconnect();
     final cleanup = _cleanup;
     if (cleanup != null) await cleanup;
@@ -216,6 +238,9 @@ final class NativeDesktopTransport
   @override
   void setStreamSettings(DesktopStreamSettings settings) {
     _streamSettings = settings;
+    // An explicit settings change is a fresh codec choice. Allow Auto to try
+    // H.265 again after an automatic fallback.
+    _forceH264 = false;
   }
 
   Future<List<String>> _supportedCodecs() async {
@@ -232,7 +257,8 @@ final class NativeDesktopTransport
   }
 
   List<String> _requestedCodecs(List<String> supported) {
-    if (_streamSettings.codecPreference == DesktopVideoCodecPreference.h264) {
+    if (_forceH264 ||
+        _streamSettings.codecPreference == DesktopVideoCodecPreference.h264) {
       return const <String>['h264'];
     }
     final ordered = <String>[];
@@ -341,6 +367,21 @@ final class NativeDesktopTransport
     _lastPlatformStats = sample;
     _lastStatsAt = now;
 
+    // The H.265 hardware decoder on some devices cannot sustain 60 fps at
+    // desktop resolution. Once it has dropped a meaningful number of frames,
+    // prefer the stable H.264 hardware path for the next session instead of
+    // looping through keyframe requests and visible mosaic.
+    if (_state.value.codec == 'h265' &&
+        !_forceH264 &&
+        sample.droppedFrames >= 30 &&
+        sample.droppedFrames > previousDroppedFrames) {
+      _forceH264 = true;
+      await _fail(
+        'H.265 decoder is dropping frames; switching to H.264 for stability.',
+      );
+      return;
+    }
+
     // A decoder-queue drop breaks the P-frame reference chain. Waiting for the
     // five-second periodic IDR leaves a visible block patch; ask the host for
     // an immediate self-contained keyframe over the input data channel.
@@ -425,16 +466,46 @@ final class NativeDesktopTransport
     _textureId = null;
     final offer = _offer;
     _offer = null;
+    if (offer?.codec == 'h265' || _state.value.codec == 'h265') {
+      // Do not keep retrying a codec/decoder combination that just failed.
+      _forceH264 = true;
+    }
     if (!_disposed) {
       _state.value = _state.value.copyWith(
         phase: DesktopSessionPhase.failed,
         error: message,
       );
     }
+    // Schedule before awaiting best-effort teardown. Some platform close
+    // paths can block for seconds; the reconnect must not depend on them.
+    _scheduleReconnect();
     await _closeNativeSession();
     if (offer != null) {
-      await signaling.close(offer);
+      try {
+        await signaling.close(offer);
+      } catch (_) {
+        // The access session may already be gone.
+      }
     }
+  }
+
+  void _scheduleReconnect() {
+    if (!autoReconnect || _disposed) return;
+    _reconnectTimer?.cancel();
+    _reconnectAttempts += 1;
+    final delay = switch (_reconnectAttempts) {
+      1 => const Duration(seconds: 1),
+      2 => const Duration(seconds: 2),
+      3 => const Duration(seconds: 5),
+      _ => const Duration(seconds: 10),
+    };
+    debugPrint(
+      'desktop reconnect scheduled in ${delay.inSeconds}s '
+      '(attempt $_reconnectAttempts, h264=$_forceH264)',
+    );
+    _reconnectTimer = Timer(delay, () {
+      if (!_disposed) unawaited(connect());
+    });
   }
 
   Future<void> _requestKeyframe() async {

@@ -25,6 +25,7 @@ final desktopEndpointTransportProvider = FutureProvider.autoDispose
       final transport = NativeDesktopTransport(
         engineHandle: runtime.nativeEngineHandle,
         signaling: EndpointDesktopSignaling(executor: session.execute),
+        autoReconnect: true,
       );
       var disposed = false;
       ref.onDispose(() {
@@ -61,6 +62,7 @@ final class DesktopSessionRoute extends ConsumerWidget {
             host: Uri.parse(_devHost),
             token: _devToken,
           ),
+          autoReconnect: true,
         ),
         title: anyttyText(context, en: 'Remote desktop (dev)', zh: '远程桌面（开发）'),
       ),
