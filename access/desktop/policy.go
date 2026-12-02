@@ -137,7 +137,7 @@ type RecoveryPolicy struct {
 func DefaultRecoveryPolicy() RecoveryPolicy {
 	return RecoveryPolicy{
 		KeyframeMinInterval: 500 * time.Millisecond,
-		SamplebuilderStall:  time.Second,
+		SamplebuilderStall:  250 * time.Millisecond,
 		DecoderStall:        2 * time.Second,
 		FrameStall:          8 * time.Second,
 		FallbackDropFrames:  120,

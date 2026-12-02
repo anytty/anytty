@@ -441,7 +441,7 @@ func (c *Client) readVideo(track *webrtc.TrackRemote) {
 		// the large maxLate window for keyframe assembly, but recover stalled
 		// streams promptly. Flush drops the incomplete sample, then the IDR
 		// requested below gives the decoder a fresh self-contained reference.
-		if packetsWaiting > 0 && time.Since(lastSampleAt) >= time.Second {
+		if packetsWaiting > 0 && time.Since(lastSampleAt) >= 250*time.Millisecond {
 			log.Printf(
 				"anytty desktop client samplebuilder stalled for %s with %d packets buffered; flushing",
 				time.Since(lastSampleAt).Round(time.Millisecond),
