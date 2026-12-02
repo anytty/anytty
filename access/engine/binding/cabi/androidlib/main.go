@@ -33,21 +33,24 @@ import (
 	"time"
 	"unsafe"
 
+	"github.com/anytty/anytty/access/desktop"
 	"github.com/anytty/anytty/access/engine/binding"
 	"github.com/anytty/anytty/access/engine/binding/loopback"
 )
 
 var androidLibrary = struct {
 	sync.Mutex
-	registry   *binding.Registry
-	hosts      map[uint64]androidHost
-	platforms  map[uint64]*binding.PlatformBroker
-	bridges    map[uint64]*loopback.Server
-	buffers    map[uint64]unsafe.Pointer
-	nextBuffer uint64
+	registry     *binding.Registry
+	hosts        map[uint64]androidHost
+	platforms    map[uint64]*binding.PlatformBroker
+	bridges      map[uint64]*loopback.Server
+	buffers      map[uint64]unsafe.Pointer
+	desktopInput map[uint64]*desktop.InputPolicy
+	nextBuffer   uint64
 }{
 	registry: binding.NewRegistry(), hosts: make(map[uint64]androidHost),
 	platforms: make(map[uint64]*binding.PlatformBroker), bridges: make(map[uint64]*loopback.Server), buffers: make(map[uint64]unsafe.Pointer),
+	desktopInput: make(map[uint64]*desktop.InputPolicy),
 }
 
 type androidHost interface {
@@ -341,6 +344,9 @@ func anytty_desktop_start(engine C.anytty_handle_t, offerData *C.uint8_t, offerL
 	if err != nil {
 		return status(err)
 	}
+	androidLibrary.Lock()
+	androidLibrary.desktopInput[uint64(engine)] = desktop.NewInputPolicy(desktop.InputRelative, 0.5, 0.5)
+	androidLibrary.Unlock()
 	return allocateBuffer([]byte(answer), out)
 }
 
@@ -452,6 +458,7 @@ func anytty_engine_close(engine C.anytty_handle_t) C.anytty_status_v1 {
 	delete(androidLibrary.hosts, handle)
 	broker := androidLibrary.platforms[handle]
 	delete(androidLibrary.platforms, handle)
+	delete(androidLibrary.desktopInput, handle)
 	androidLibrary.Unlock()
 	if bridge != nil {
 		bridge.Stop()

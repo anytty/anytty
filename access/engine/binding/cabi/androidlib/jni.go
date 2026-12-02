@@ -21,14 +21,38 @@ static void anytty_throw_desktop_closed(JNIEnv *env) {
 		(*env)->ThrowNew(env, cls, "desktop video closed");
 	}
 }
+
+static const char *anytty_get_utf(JNIEnv *env, jstring value) {
+	if (value == NULL) {
+		return NULL;
+	}
+	return (*env)->GetStringUTFChars(env, value, NULL);
+}
+
+static void anytty_release_utf(JNIEnv *env, jstring value, const char *chars) {
+	if (value != NULL && chars != NULL) {
+		(*env)->ReleaseStringUTFChars(env, value, chars);
+	}
+}
+
+static jstring anytty_new_utf(JNIEnv *env, const char *value) {
+	if (value == NULL) {
+		return NULL;
+	}
+	return (*env)->NewStringUTF(env, value);
+}
 */
 import "C"
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"strings"
 	"time"
 	"unsafe"
+
+	"github.com/anytty/anytty/access/desktop"
 )
 
 // Java_com_anytty_app_DesktopTextureBridge_nativeNextDesktopVideo is the JNI
@@ -72,4 +96,90 @@ func Java_com_anytty_app_DesktopTextureBridge_nativeNextDesktopVideo(
 func emptyJByteArray() C.jbyteArray {
 	var value C.jbyteArray
 	return value
+}
+
+// Java_com_anytty_app_DesktopTextureBridge_nativeCodecPreferences applies the
+// shared Go codec ordering policy to a native decoder capability list.
+//
+//export Java_com_anytty_app_DesktopTextureBridge_nativeCodecPreferences
+func Java_com_anytty_app_DesktopTextureBridge_nativeCodecPreferences(
+	env *C.JNIEnv,
+	thiz C.jobject,
+	engineHandle C.jlong,
+	capabilities C.jstring,
+) C.jstring {
+	_ = thiz
+	_ = engineHandle
+	chars := C.anytty_get_utf(env, capabilities)
+	if chars == nil {
+		fallback := C.CString("h264")
+		defer C.free(unsafe.Pointer(fallback))
+		return C.anytty_new_utf(env, fallback)
+	}
+	defer C.anytty_release_utf(env, capabilities, chars)
+	ordered := desktop.OrderClientCodecs(
+		desktop.ParseDecoderCapabilities(C.GoString(chars)),
+	)
+	value := C.CString(strings.Join(ordered, ","))
+	defer C.free(unsafe.Pointer(value))
+	return C.anytty_new_utf(env, value)
+}
+
+// Java_com_anytty_app_DesktopTextureBridge_nativePlayoutTarget returns the
+// bounded Go playout policy target for the negotiated frame rate.
+//
+//export Java_com_anytty_app_DesktopTextureBridge_nativePlayoutTarget
+func Java_com_anytty_app_DesktopTextureBridge_nativePlayoutTarget(
+	env *C.JNIEnv,
+	thiz C.jobject,
+	engineHandle C.jlong,
+	codecName C.jstring,
+	fps C.jint,
+) C.jint {
+	_ = env
+	_ = thiz
+	_ = engineHandle
+	_ = codecName
+	return C.jint(desktop.NewPlayoutPolicy(int(fps)).TargetFrames)
+}
+
+// Java_com_anytty_app_DesktopTextureBridge_nativePointerEvent applies the Go
+// relative/absolute input model and returns whether the event was sent.
+//
+//export Java_com_anytty_app_DesktopTextureBridge_nativePointerEvent
+func Java_com_anytty_app_DesktopTextureBridge_nativePointerEvent(
+	env *C.JNIEnv,
+	thiz C.jobject,
+	engine C.jlong,
+	payload C.jstring,
+) C.jboolean {
+	_ = thiz
+	host := androidEngineHost(uint64(engine))
+	if host == nil {
+		return C.jboolean(0)
+	}
+	chars := C.anytty_get_utf(env, payload)
+	if chars == nil {
+		return C.jboolean(0)
+	}
+	defer C.anytty_release_utf(env, payload, chars)
+	var event desktop.InputEvent
+	if err := json.Unmarshal([]byte(C.GoString(chars)), &event); err != nil {
+		return C.jboolean(0)
+	}
+	androidLibrary.Lock()
+	policy := androidLibrary.desktopInput[uint64(engine)]
+	if policy == nil {
+		policy = desktop.NewInputPolicy(desktop.InputRelative, 0.5, 0.5)
+		androidLibrary.desktopInput[uint64(engine)] = policy
+	}
+	androidLibrary.Unlock()
+	message, send := policy.Apply(event)
+	if !send {
+		return C.jboolean(0)
+	}
+	if err := host.SendDesktopInput(message); err != nil {
+		return C.jboolean(0)
+	}
+	return C.jboolean(1)
 }
