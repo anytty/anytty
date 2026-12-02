@@ -87,21 +87,22 @@ type PlayoutPolicy struct {
 	LateFrameMillis int
 }
 
-// NewPlayoutPolicy returns the baseline cushions. 60 fps uses 20 frames
-// (~333 ms); 30 fps uses 10 frames (~333 ms), so the latency target is stable
-// across frame rates. The native adapter caps the live queue at TargetFrames.
+// NewPlayoutPolicy returns the low-latency cushion. The user-visible target
+// is 1-2 frames (~16-33 ms at 60 fps), not a multi-hundred-ms stability
+// buffer. The native adapter may grow the live queue only as a last resort;
+// drops/freezes are preferable to adding hundreds of ms of playout delay.
 func NewPlayoutPolicy(fps int) PlayoutPolicy {
 	if fps <= 0 {
 		fps = 60
 	}
-	target := 20
+	target := 2
 	if fps < 50 {
-		target = 10
+		target = 1
 	}
 	return PlayoutPolicy{
 		TargetFrames:    target,
-		MaxFrames:       60,
-		LateFrameMillis: 100,
+		MaxFrames:       6,
+		LateFrameMillis: 50,
 	}
 }
 
@@ -110,14 +111,11 @@ func NewPlayoutPolicy(fps int) PlayoutPolicy {
 // below half the baseline target, preventing the old unbounded-backlog latency.
 func (p PlayoutPolicy) Rebalance(sourceGapMillis, currentDepth int) int {
 	target := p.TargetFrames
-	if sourceGapMillis > 180 && currentDepth > target/2 {
-		target += 2
+	if sourceGapMillis > 180 && currentDepth > target {
+		target += 1
 	}
-	if target > 24 {
-		target = 24
-	}
-	if target < 10 {
-		target = 10
+	if target < 1 {
+		target = 1
 	}
 	if target > p.MaxFrames {
 		target = p.MaxFrames

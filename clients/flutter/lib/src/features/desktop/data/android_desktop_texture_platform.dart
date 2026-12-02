@@ -447,6 +447,7 @@ final class AndroidDesktopTexturePlatform
     var transportMs = -1;
     var droppedFrames = 0;
     var lateDrops = 0;
+    var jitterDepth = 0;
     var codecName = '';
     try {
       final raw = await _channel.invokeMethod<Object?>('stats');
@@ -486,6 +487,9 @@ final class AndroidDesktopTexturePlatform
         }
         if (raw['lateDrops'] is int) {
           lateDrops = raw['lateDrops'] as int;
+        }
+        if (raw['jitterDepth'] is int) {
+          jitterDepth = raw['jitterDepth'] as int;
         }
         if (raw['codecName'] is String) {
           codecName = raw['codecName'] as String;
@@ -529,6 +533,7 @@ final class AndroidDesktopTexturePlatform
       transportMs: transportMs,
       droppedFrames: droppedFrames,
       lateDrops: lateDrops,
+      jitterDepth: jitterDepth,
       codecName: codecName,
     );
   }

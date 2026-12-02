@@ -46,13 +46,13 @@ func TestParseDecoderCapabilities(t *testing.T) {
 
 func TestPlayoutPolicyIsBounded(t *testing.T) {
 	policy := NewPlayoutPolicy(60)
-	if policy.TargetFrames != 20 || policy.MaxFrames != 60 {
+	if policy.TargetFrames != 2 || policy.MaxFrames != 6 {
 		t.Fatalf("policy = %+v", policy)
 	}
-	if got := policy.Rebalance(250, 20); got > 24 {
+	if got := policy.Rebalance(250, 20); got != 3 {
 		t.Fatalf("rebounded target = %d", got)
 	}
-	if got := NewPlayoutPolicy(30).TargetFrames; got != 10 {
+	if got := NewPlayoutPolicy(30).TargetFrames; got != 1 {
 		t.Fatalf("30 fps target = %d", got)
 	}
 }

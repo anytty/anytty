@@ -442,6 +442,7 @@ final class NativeDesktopTransport
         transportMs: sample.transportMs,
         droppedFrames: sample.droppedFrames,
         lateDrops: sample.lateDrops,
+        jitterDepth: sample.jitterDepth,
         codecName: sample.codecName,
       ),
     );

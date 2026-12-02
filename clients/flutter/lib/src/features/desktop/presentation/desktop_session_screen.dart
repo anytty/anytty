@@ -1984,7 +1984,7 @@ final class _DesktopDebugOverlay extends StatelessWidget {
             Text(
               '${(stats.codecName?.isNotEmpty ?? false) ? stats.codecName : codec?.toUpperCase() ?? '—'}  '
               'enc ${_ms(stats.hostEncodeMs)}ms  '
-              'net* ${_ms(stats.transportMs)}ms',
+              'buf ${_ms(stats.jitterDepth)}f',
             ),
             Text(
               'dec ${_ms(stats.decodeMs)}ms  '

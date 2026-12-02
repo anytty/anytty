@@ -28,6 +28,7 @@ final class DesktopTextureStats {
     this.transportMs = -1,
     this.droppedFrames = 0,
     this.lateDrops = 0,
+    this.jitterDepth = 0,
     this.codecName = '',
   });
 
@@ -59,6 +60,7 @@ final class DesktopTextureStats {
   final int transportMs;
   final int droppedFrames;
   final int lateDrops;
+  final int jitterDepth;
   final String codecName;
 }
 

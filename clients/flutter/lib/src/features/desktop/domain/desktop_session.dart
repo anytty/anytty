@@ -129,6 +129,7 @@ final class DesktopSessionStats {
     this.transportMs,
     this.droppedFrames,
     this.lateDrops,
+    this.jitterDepth,
     this.codecName,
   });
 
@@ -146,6 +147,7 @@ final class DesktopSessionStats {
   final int? transportMs;
   final int? droppedFrames;
   final int? lateDrops;
+  final int? jitterDepth;
   final String? codecName;
 
   bool get hasResolution =>
@@ -182,6 +184,7 @@ final class DesktopSessionStats {
     int? transportMs,
     int? droppedFrames,
     int? lateDrops,
+    int? jitterDepth,
     String? codecName,
   }) => DesktopSessionStats(
     fps: fps ?? this.fps,
@@ -198,6 +201,7 @@ final class DesktopSessionStats {
     transportMs: transportMs ?? this.transportMs,
     droppedFrames: droppedFrames ?? this.droppedFrames,
     lateDrops: lateDrops ?? this.lateDrops,
+    jitterDepth: jitterDepth ?? this.jitterDepth,
     codecName: codecName ?? this.codecName,
   );
 

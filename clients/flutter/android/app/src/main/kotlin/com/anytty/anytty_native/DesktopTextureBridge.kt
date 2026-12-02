@@ -246,7 +246,7 @@ class DesktopTextureBridge(
         nativeEngineHandle = engineHandle
         jitterTargetFrames = try {
             nativePlayoutTarget(engineHandle, decoderCodec, 60)
-                .coerceIn(6, JITTER_QUEUE_CAPACITY)
+                .coerceIn(2, JITTER_QUEUE_CAPACITY)
         } catch (error: Throwable) {
             Log.w(TAG, "playout policy failed, using default: ${error.message}")
             JITTER_TARGET_FRAMES
@@ -911,7 +911,7 @@ class DesktopTextureBridge(
         private const val FRAME_CHANNEL_NAME = "com.anytty.app/desktop-texture-frames"
         private const val MAX_FRAME_INTERVALS = 120
         private const val JANK_INTERVAL_MS = 50L
-        private const val JITTER_TARGET_FRAMES = 20
+        private const val JITTER_TARGET_FRAMES = 2
         private const val JITTER_QUEUE_CAPACITY = 60
         private const val JITTER_PRIME_TIMEOUT_MILLIS = 1500L
         private val SOFTWARE_CODEC_MARKERS = listOf(
