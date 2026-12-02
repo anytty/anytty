@@ -42,6 +42,9 @@ type hostSession struct {
 	codec   string
 	cancel  context.CancelFunc
 	cmd     *exec.Cmd
+	width   int
+	height  int
+	fps     int
 	bitrate int
 
 	stdinMu sync.Mutex
@@ -127,7 +130,11 @@ type offerResponse struct {
 }
 
 type offerRequest struct {
-	Codecs []string `json:"codecs"`
+	Codecs      []string `json:"codecs"`
+	Width       int      `json:"width"`
+	Height      int      `json:"height"`
+	FPS         int      `json:"fps"`
+	BitrateKbps int      `json:"bitrateKbps"`
 }
 
 type answerRequest struct {
@@ -142,6 +149,7 @@ func main() {
 	height := flag.Int("height", 832, "capture/test-pattern height")
 	fps := flag.Int("fps", 30, "video frame rate")
 	bitrate := flag.Int("bitrate", 8000, "capture bitrate (kbps)")
+	pcapPath := flag.String("pcap", "", "write paced outgoing RTP to this pcap path")
 	source := flag.String("source", "test", "video source: test, screen, or ffmpeg-screen")
 	codec := flag.String("codec", "auto", "video codec: auto (H.265 preferred, H.264 fallback), h264, or h265")
 	screenHelper := flag.String("screen-helper", ".artifacts/anytty-screen-capture", "ScreenCaptureKit helper path")
@@ -164,6 +172,11 @@ func main() {
 	if *source == "ffmpeg-screen" {
 		if _, err := exec.LookPath("ffmpeg"); err != nil {
 			log.Fatalf("ffmpeg screen capture requires ffmpeg: %v", err)
+		}
+	}
+	if *pcapPath != "" {
+		if err := os.Setenv("ANYTTY_DESKTOP_RTP_PCAP", *pcapPath); err != nil {
+			log.Fatalf("configure RTP pcap: %v", err)
 		}
 	}
 	if *inject {
@@ -220,6 +233,9 @@ func main() {
 
 	log.Printf("AnyTTY desktop dev host listening on %s", *listen)
 	log.Printf("token: %s", *token)
+	if *pcapPath != "" {
+		log.Printf("paced RTP pcap: %s", *pcapPath)
+	}
 	if *source == "screen" || *source == "ffmpeg-screen" {
 		videoWidth, videoHeight := server.videoSize()
 		log.Printf("%s capture: %dx%d @ %d fps, %d kbps", *source, videoWidth, videoHeight, *fps, *bitrate)
@@ -312,33 +328,41 @@ func (s *hostServer) handleOffer(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "no supported video codec", http.StatusUnavailableForLegalReasons)
 		return
 	}
+	width, height, fps, bitrateKbps := s.sessionVideoSettings(request)
 	s.closeAll()
 	s.control.Store(true)
+	entry := &hostSession{
+		codec:           codec,
+		width:           width,
+		height:          height,
+		fps:             fps,
+		bitrate:         bitrateKbps,
+		lastBitrateKbps: bitrateKbps,
+	}
 	session, err := desktop.NewSession(desktop.SessionOptions{
 		Codec:                 codec,
 		OnInput:               s.handleDesktopInput,
 		Logger:                slog.Default(),
-		InitialSendBitrateBPS: s.bitrate * 1000,
+		InitialSendBitrateBPS: bitrateKbps * 1000,
 		OnTargetBitrate:       s.applyTargetBitrate,
 	})
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
 	}
+	entry.session = session
 	offer, err := session.Offer()
 	if err != nil {
 		_ = session.Close()
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
 	}
-	width, height := s.videoSize()
 	id, err := randomHex(12)
 	if err != nil {
 		_ = session.Close()
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
 	}
-	entry := &hostSession{session: session, codec: codec, bitrate: s.bitrate, lastBitrateKbps: s.bitrate}
 	s.mu.Lock()
 	s.sessions[id] = entry
 	s.active = entry
@@ -455,15 +479,14 @@ func (s *hostServer) startVideo(id string, entry *hostSession) {
 			cancel()
 			return
 		}
-		width, height := s.videoSize()
 		var cmd *exec.Cmd
 		switch s.source {
 		case "screen":
-			cmd = endpointhost.NativeScreenCaptureCommand(s.screenHelper, width, height, s.fps, s.bitrate, entry.codec)
+			cmd = endpointhost.NativeScreenCaptureCommand(s.screenHelper, entry.width, entry.height, entry.fps, entry.bitrate, entry.codec)
 		case "ffmpeg-screen":
-			cmd = endpointhost.FFmpegScreenCaptureCommand(width, height, s.fps, s.bitrate, entry.codec)
+			cmd = endpointhost.FFmpegScreenCaptureCommand(entry.width, entry.height, entry.fps, entry.bitrate, entry.codec)
 		default:
-			cmd = desktop.TestPatternCommandForCodecRate(width, height, s.fps, s.bitrate, entry.codec)
+			cmd = desktop.TestPatternCommandForCodecRate(entry.width, entry.height, entry.fps, entry.bitrate, entry.codec)
 		}
 		stdout, err := cmd.StdoutPipe()
 		if err != nil {
@@ -493,14 +516,51 @@ func (s *hostServer) startVideo(id string, entry *hostSession) {
 			entry.stdinMu.Unlock()
 		}
 		s.mu.Unlock()
-		log.Printf("desktop %s: %s video started codec=%s", id, s.source, entry.codec)
-		if err := desktop.StreamVideo(ctx, stdout, entry.session, s.fps, entry.codec); err != nil && !errors.Is(err, context.Canceled) {
+		log.Printf(
+			"desktop %s: %s video started codec=%s width=%d height=%d fps=%d bitrate_kbps=%d",
+			id, s.source, entry.codec, entry.width, entry.height, entry.fps, entry.bitrate,
+		)
+		if err := desktop.StreamVideo(ctx, stdout, entry.session, entry.fps, entry.codec); err != nil && !errors.Is(err, context.Canceled) {
 			log.Printf("desktop %s: stream: %v", id, err)
 		}
 		waitErr := cmd.Wait()
 		log.Printf("desktop %s: %s video process exited: %v", id, s.source, waitErr)
 		cancel()
 	}()
+}
+
+func (s *hostServer) sessionVideoSettings(request offerRequest) (int, int, int, int) {
+	width, height := s.width, s.height
+	if request.Width > 0 {
+		width = request.Width
+	}
+	if request.Height > 0 {
+		height = request.Height
+	}
+	if s.source == "screen" || s.source == "ffmpeg-screen" {
+		if screenWidth, screenHeight := endpointhost.ScreenVideoSize(width); screenHeight > 0 {
+			width, height = screenWidth, screenHeight
+		}
+	}
+	fps := s.fps
+	if request.FPS > 0 {
+		fps = clampInt(request.FPS, 1, 60)
+	}
+	bitrate := s.bitrate
+	if request.BitrateKbps > 0 {
+		bitrate = clampInt(request.BitrateKbps, 500, 30000)
+	}
+	return clampInt(width, 320, 3840), clampInt(height, 180, 2160), fps, bitrate
+}
+
+func clampInt(value, minimum, maximum int) int {
+	if value < minimum {
+		return minimum
+	}
+	if value > maximum {
+		return maximum
+	}
+	return value
 }
 
 func (s *hostServer) videoSize() (int, int) {

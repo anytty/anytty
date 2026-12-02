@@ -138,7 +138,17 @@ struct AnyTTYScreenCapture {
         codec: options.codec
       )
       startKeyframeReader(encoder)
-      let output = ScreenOutput(encoder: encoder)
+      let output = ScreenOutput(encoder: encoder, fps: options.fps)
+      do {
+        let seed = try await SCScreenshotManager.captureSampleBuffer(
+          contentFilter: filter,
+          configuration: configuration
+        )
+        output.seed(seed)
+      } catch {
+        // A live SCStream frame will seed the cadence shortly after start.
+        log("initial screenshot unavailable: \(error)")
+      }
       let delegate = StreamDelegate()
       let stream = SCStream(
         filter: filter,
@@ -196,9 +206,44 @@ private func startKeyframeReader(_ encoder: VideoEncoder) {
 
 private final class ScreenOutput: NSObject, SCStreamOutput {
   private let encoder: VideoEncoder
+  private let fps: Int32
+  private var timer: DispatchSourceTimer?
+  private var latestPixelBuffer: CVPixelBuffer?
+  private var latestCaptureWall: TimeInterval = 0
+  private var hasNewFrame = false
+  private var frameIndex: Int64 = 0
+  private var loggedLiveFormat = false
 
-  init(encoder: VideoEncoder) {
+  init(encoder: VideoEncoder, fps: Int32) {
     self.encoder = encoder
+    self.fps = max(fps, 1)
+    super.init()
+    let intervalNanos = max(1_000_000, Int(1_000_000_000 / Double(self.fps)))
+    let timer = DispatchSource.makeTimerSource(queue: activeSampleQueue)
+    timer.schedule(
+      deadline: .now(),
+      repeating: .nanoseconds(intervalNanos),
+      leeway: .milliseconds(1)
+    )
+    timer.setEventHandler { [weak self] in
+      self?.encodeLatestFrame()
+    }
+    self.timer = timer
+    timer.resume()
+  }
+
+  deinit {
+    timer?.cancel()
+  }
+
+  func seed(_ sampleBuffer: CMSampleBuffer?) {
+    guard let sampleBuffer, let pixelBuffer = CMSampleBufferGetImageBuffer(sampleBuffer) else {
+      return
+    }
+    helperLog("seed pixel format=\(CVPixelBufferGetPixelFormatType(pixelBuffer))")
+    latestPixelBuffer = pixelBuffer
+    latestCaptureWall = Date().timeIntervalSince1970
+    hasNewFrame = true
   }
 
   @objc(stream:didOutputSampleBuffer:ofType:)
@@ -208,10 +253,10 @@ private final class ScreenOutput: NSObject, SCStreamOutput {
     of type: SCStreamOutputType
   ) {
     guard type == .screen, CMSampleBufferIsValid(sampleBuffer) else { return }
-    // ScreenCaptureKit emits idle/blank sample buffers even when the display
-    // has not changed. Encoding and transmitting those duplicates wastes
-    // bandwidth and causes frame-pacing jitter. Only complete (damaged) frames
-    // reach the encoder, giving us damage-driven/dynamic frame delivery.
+    // ScreenCaptureKit emits idle/blank sample buffers when the display has not
+    // changed. Keep only complete images, but run the chosen cadence from a
+    // timer so a static desktop still emits cheap P-frames instead of dropping
+    // to 0 fps and tripping the receiver's source-gap recovery.
     if let attachments = CMSampleBufferGetSampleAttachmentsArray(
       sampleBuffer,
       createIfNecessary: false
@@ -222,10 +267,33 @@ private final class ScreenOutput: NSObject, SCStreamOutput {
       return
     }
     guard let pixelBuffer = CMSampleBufferGetImageBuffer(sampleBuffer) else { return }
+    if !loggedLiveFormat {
+      loggedLiveFormat = true
+      helperLog("live pixel format=\(CVPixelBufferGetPixelFormatType(pixelBuffer))")
+    }
+    latestPixelBuffer = pixelBuffer
+    latestCaptureWall = Date().timeIntervalSince1970
+    hasNewFrame = true
+  }
+
+  private func encodeLatestFrame() {
+    guard let pixelBuffer = latestPixelBuffer else { return }
+    let captureWall: TimeInterval
+    if hasNewFrame {
+      captureWall = latestCaptureWall
+      hasNewFrame = false
+    } else {
+      // A repeated frame is captured now even though its pixels are unchanged.
+      // Reporting the repeat time keeps the latency SEI meaningful instead of
+      // accumulating the age of the last real screen update.
+      captureWall = Date().timeIntervalSince1970
+    }
+    let presentationTime = CMTime(value: frameIndex, timescale: fps)
+    frameIndex += 1
     encoder.encode(
       pixelBuffer,
-      presentationTimeStamp: CMSampleBufferGetPresentationTimeStamp(sampleBuffer),
-      captureWall: Date().timeIntervalSince1970
+      presentationTimeStamp: presentationTime,
+      captureWall: captureWall
     )
   }
 }
@@ -251,7 +319,12 @@ private final class VideoEncoder {
   private let startCode = Data([0x00, 0x00, 0x00, 0x01])
   private let fps: Int64
   private var frameCount: Int64 = 0
-  private var keyframeInterval: Int64 = 1
+  private var outputFrames: Int64 = 0
+  private var statsBytes: Int64 = 0
+  private var statsMaxBytes: Int = 0
+  private var statsKeyframes: Int64 = 0
+  private var statsKeyBytes: Int64 = 0
+  private var statsKeyMaxBytes: Int = 0
   private var bitrateKbps: Int32
   private let bitrateLock = NSLock()
   private let timingLock = NSLock()
@@ -267,7 +340,6 @@ private final class VideoEncoder {
     // Five seconds between IDRs keeps recovery available without making a
     // high-resolution keyframe spike visible every second. The client requests
     // a fresh session (and therefore a new IDR) on reconnect.
-    self.keyframeInterval = max(self.fps * 5, 1)
     let callback: VTCompressionOutputCallback = {
       refcon, sourceFrameRefCon, status, infoFlags, sampleBuffer in
       guard
@@ -317,20 +389,22 @@ private final class VideoEncoder {
       key: kVTCompressionPropertyKey_ProfileLevel,
       value: codec.profileLevel
     )
-    VTSessionSetProperty(
-      created,
-      key: kVTCompressionPropertyKey_AverageBitRate,
-      value: NSNumber(value: Int(bitrateKbps) * 1000)
-    )
+    let rateStatus = applyRateProperties(created, bitrateKbps: bitrateKbps)
+    if rateStatus != noErr {
+      helperLog("encoder rate properties failed: \(rateStatus)")
+    }
+    // Do not rely on the encoder's implicit ~4 s GOP. Low-latency desktop
+    // recovery is driven by the client's loss/decoder feedback; a periodic
+    // 40-120 KB IDR only disturbs the GCC pacing loop.
     VTSessionSetProperty(
       created,
       key: kVTCompressionPropertyKey_MaxKeyFrameInterval,
-      value: NSNumber(value: Int(fps) * 5)
+      value: NSNumber(value: Int(fps) * 3600)
     )
     VTSessionSetProperty(
       created,
       key: kVTCompressionPropertyKey_MaxKeyFrameIntervalDuration,
-      value: NSNumber(value: 5)
+      value: NSNumber(value: 3600)
     )
     VTSessionSetProperty(
       created,
@@ -364,16 +438,34 @@ private final class VideoEncoder {
     bitrateKbps = clamped
     bitrateLock.unlock()
     guard let session else { return }
-    let status = VTSessionSetProperty(
-      session,
-      key: kVTCompressionPropertyKey_AverageBitRate,
-      value: NSNumber(value: Int(clamped) * 1000)
-    )
+    let status = applyRateProperties(session, bitrateKbps: clamped)
     if status == noErr {
       helperLog("encoder bitrate -> \(clamped) kbps")
     } else {
       helperLog("encoder bitrate update failed: \(status)")
     }
+  }
+
+  // AverageBitRate alone is a soft long-term target; VideoToolbox can emit a
+  // 100-200 KB IDR in one burst. A 100 ms hard data-rate window keeps a
+  // keyframe near the pacer's achievable burst instead of stalling the queue
+  // for hundreds of milliseconds at a reduced GCC target.
+  private func applyRateProperties(
+    _ session: VTCompressionSession,
+    bitrateKbps: Int32
+  ) -> OSStatus {
+    VTSessionSetProperty(
+      session,
+      key: kVTCompressionPropertyKey_AverageBitRate,
+      value: NSNumber(value: Int(bitrateKbps) * 1000)
+    )
+    let windowSeconds = 0.1
+    let windowBytes = Double(bitrateKbps) * 1000.0 / 8.0 * windowSeconds
+    return VTSessionSetProperty(
+      session,
+      key: kVTCompressionPropertyKey_DataRateLimits,
+      value: [NSNumber(value: Int(windowBytes)), NSNumber(value: windowSeconds)] as CFArray
+    )
   }
 
   func encode(
@@ -398,7 +490,9 @@ private final class VideoEncoder {
       helperLog("forcing client-requested keyframe at frame \(frameCount)")
     }
     var frameProperties: CFDictionary?
-    if requested || frameCount % keyframeInterval == 0 {
+    if requested {
+      // Low-latency mode keeps an infinite GOP. Recovery IDRs are driven by the
+      // authenticated client's loss/decoder feedback, never a periodic timer.
       frameProperties = [
         kVTEncodeFrameOptionKey_ForceKeyFrame: true,
       ] as CFDictionary
@@ -454,9 +548,6 @@ private final class VideoEncoder {
     // frames. Keyframe repetition lets a decoder recover when the first IDR
     // was lost, and is required for an on-demand keyframe to be self-contained.
     let keyframe = containsKeyframe(bytes)
-    if keyframe {
-      helperLog("keyframe output at frame \(frameCount)")
-    }
     timingLock.lock()
     let captureWall = lastCaptureWall
     timingLock.unlock()
@@ -517,6 +608,30 @@ private final class VideoEncoder {
     outputLock.lock()
     FileHandle.standardOutput.write(output)
     outputLock.unlock()
+
+    outputFrames += 1
+    statsBytes += Int64(output.count)
+    statsMaxBytes = max(statsMaxBytes, output.count)
+    if keyframe {
+      statsKeyframes += 1
+      statsKeyBytes += Int64(output.count)
+      statsKeyMaxBytes = max(statsKeyMaxBytes, output.count)
+      helperLog("keyframe output at frame \(frameCount) bytes=\(output.count)")
+    }
+    let reportEvery = max(fps * 2, 1)
+    if outputFrames % reportEvery == 0 {
+      let keyAvg = statsKeyframes > 0 ? statsKeyBytes / statsKeyframes : 0
+      helperLog(
+        "encode stats frames=\(outputFrames) avg_bytes=\(statsBytes / outputFrames) "
+          + "max_bytes=\(statsMaxBytes) keyframes=\(statsKeyframes) "
+          + "key_avg=\(keyAvg) key_max=\(statsKeyMaxBytes)"
+      )
+      statsBytes = 0
+      statsMaxBytes = 0
+      statsKeyframes = 0
+      statsKeyBytes = 0
+      statsKeyMaxBytes = 0
+    }
   }
 
   private func containsKeyframe(_ bytes: [UInt8]) -> Bool {

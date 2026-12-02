@@ -59,10 +59,11 @@ func TestPlayoutPolicyIsBounded(t *testing.T) {
 
 func TestRecoveryFallbackThresholds(t *testing.T) {
 	policy := DefaultRecoveryPolicy()
-	if policy.KeyframeMinInterval != 500*time.Millisecond ||
-		policy.SamplebuilderStall != 120*time.Millisecond ||
+	if policy.KeyframeMinInterval != 1500*time.Millisecond ||
+		policy.SamplebuilderStall != 200*time.Millisecond ||
+		policy.KeyframeStall != 600*time.Millisecond ||
 		policy.NACKRetry != 30*time.Millisecond ||
-		policy.SourceGap != 100*time.Millisecond ||
+		policy.SourceGap != 500*time.Millisecond ||
 		policy.DecoderStall != 2*time.Second {
 		t.Fatalf("policy = %+v", policy)
 	}

@@ -190,7 +190,8 @@ make desktop-host
 # equivalent:
 # go run ./cmd/anytty-desktop-host \
 #   -listen 0.0.0.0:8787 -token devtoken -source screen \
-#   -width 1280 -height 832 -fps 30 -bitrate 8000 -codec auto -inject
+#   -width 1280 -height 832 -fps 30 -bitrate 8000 -codec auto -inject \
+#   -pcap /tmp/anytty-video.pcap
 ```
 
 `-source screen` uses ScreenCaptureKit; `-source ffmpeg-screen` is the
@@ -202,6 +203,21 @@ The host starts ScreenCaptureKit at the selected bitrate and GCC can reduce it
 at runtime through the helper stdin `bitrate <kbps>` control path.
 Screen capture needs macOS Screen Recording permission; input injection needs
 Accessibility permission. The host keeps the display awake with `caffeinate`.
+`-pcap` writes paced outgoing RTP packets (pre-SRTP) to a classic pcap file; no
+VPN or PCAPdroid capture is needed. Summarize it with:
+
+```bash
+python3 scripts/analyze-desktop-pcap.py /tmp/anytty-video.pcap \
+  --codec h265 --start 10 --duration 15 --json
+```
+
+The helper holds the latest ScreenCaptureKit image and re-encodes it at the
+selected cadence when the display is static or irregular. It does not use a
+periodic GOP: the stream starts with an IDR and creates a new IDR only when the
+client reports a lost reference/dropped decoder frame. The client throttles
+those requests to one per 1.5 s and flushes an incomplete keyframe only after
+600 ms. A 60 fps profile is available; the 30 fps / 8 Mbps profile remains the
+default.
 
 ### iOS
 

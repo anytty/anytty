@@ -87,10 +87,28 @@ func newSenderControl(opts DesktopPeerOptions) (*senderControl, error) {
 		opts.InitialBitrateBPS = defaultSenderBitrateBPS
 	}
 	if opts.MinBitrateBPS <= 0 {
-		opts.MinBitrateBPS = defaultSenderMinBPS
+		// Low-motion desktop content reports a very small received rate even
+		// when the path is healthy. A 2 Mbps-floor estimate would therefore
+		// collapse on every delay sample. Keep a profile-relative floor while
+		// still allowing real down-adaptation on a poor link.
+		opts.MinBitrateBPS = opts.InitialBitrateBPS / 2
+		if opts.MinBitrateBPS < defaultSenderMinBPS {
+			opts.MinBitrateBPS = defaultSenderMinBPS
+		}
+		if opts.MinBitrateBPS > 6_000_000 {
+			opts.MinBitrateBPS = 6_000_000
+		}
 	}
 	if opts.MaxBitrateBPS <= 0 {
-		opts.MaxBitrateBPS = defaultSenderMaxBPS
+		// The encoder cannot produce more than the selected profile. Probing
+		// far above it only makes GCC overshoot and collapse on Wi-Fi.
+		opts.MaxBitrateBPS = opts.InitialBitrateBPS * 3 / 2
+		if opts.MaxBitrateBPS < opts.InitialBitrateBPS {
+			opts.MaxBitrateBPS = opts.InitialBitrateBPS
+		}
+		if opts.MaxBitrateBPS > defaultSenderMaxBPS {
+			opts.MaxBitrateBPS = defaultSenderMaxBPS
+		}
 	}
 	if opts.MinBitrateBPS > opts.InitialBitrateBPS {
 		opts.MinBitrateBPS = opts.InitialBitrateBPS
@@ -191,6 +209,7 @@ func (c *senderControl) logCongestionControl(id string, estimator *recordingEsti
 			if reports > 0 {
 				snapshot.TWCCFeedbackAge = time.Since(lastFeedback)
 			}
+			gccStats := estimator.GetStats()
 			c.opts.Logger.Info("desktop sender congestion control",
 				"peer_id", id,
 				"target_bps", snapshot.TargetBitrateBPS,
@@ -200,6 +219,13 @@ func (c *senderControl) logCongestionControl(id string, estimator *recordingEsti
 				"twcc_reports", snapshot.TWCCReports,
 				"twcc_acked_packets", snapshot.TWCCAckedPackets,
 				"twcc_feedback_age_ms", snapshot.TWCCFeedbackAge.Milliseconds(),
+				"gcc_loss_target_bps", gccStats["lossTargetBitrate"],
+				"gcc_delay_target_bps", gccStats["delayTargetBitrate"],
+				"gcc_delay_measurement_ms", gccStats["delayMeasurement"],
+				"gcc_delay_estimate_ms", gccStats["delayEstimate"],
+				"gcc_delay_threshold_ms", gccStats["delayThreshold"],
+				"gcc_usage", gccStats["usage"],
+				"gcc_state", gccStats["state"],
 			)
 			if c.opts.OnCongestionControl != nil {
 				c.opts.OnCongestionControl(snapshot)

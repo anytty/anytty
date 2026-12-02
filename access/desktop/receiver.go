@@ -24,6 +24,10 @@ type videoReceiverConfig struct {
 	// FlushAfter bounds how long an incomplete sample may wedge the
 	// samplebuilder. It must stay below the accepted end-to-end latency budget.
 	FlushAfter time.Duration
+	// KeyframeFlushAfter gives a large IDR enough time to drain through the
+	// pacer before the receiver flushes it. Flushing an incomplete keyframe
+	// cannot display anything anyway; it only creates another IDR request.
+	KeyframeFlushAfter time.Duration
 	// NACKRetryAfter re-sends a NACK for a still-missing short burst.
 	NACKRetryAfter   time.Duration
 	MaxNACKRetries   int
@@ -76,6 +80,11 @@ type videoReceiver struct {
 	keyframeGap     bool
 	lastWasKeyframe bool
 	packetsWaiting  int
+
+	hasSample                bool
+	startupKeyframeRequested bool
+	currentTimestamp         uint32
+	currentFrameKeyframe     bool
 }
 
 func newVideoReceiver(cfg videoReceiverConfig) *videoReceiver {
@@ -84,6 +93,9 @@ func newVideoReceiver(cfg videoReceiverConfig) *videoReceiver {
 	}
 	if cfg.FlushAfter <= 0 {
 		cfg.FlushAfter = 100 * time.Millisecond
+	}
+	if cfg.KeyframeFlushAfter <= 0 {
+		cfg.KeyframeFlushAfter = 600 * time.Millisecond
 	}
 	if cfg.NACKRetryAfter <= 0 {
 		cfg.NACKRetryAfter = 60 * time.Millisecond
@@ -183,6 +195,12 @@ func (r *videoReceiver) Push(packet *rtp.Packet) {
 
 func (r *videoReceiver) handleMedia(packet *rtp.Packet, now time.Time) {
 	currentKeyframe := isKeyframePayload(packet.Payload, r.cfg.mimeType)
+	if packet.Timestamp != r.currentTimestamp {
+		r.currentTimestamp = packet.Timestamp
+		r.currentFrameKeyframe = currentKeyframe
+	} else if currentKeyframe {
+		r.currentFrameKeyframe = true
+	}
 	delta := int16(packet.SequenceNumber - r.lastSequence)
 	if r.haveSequence && delta > 0 {
 		if missing := int(delta - 1); missing > 0 {
@@ -286,6 +304,8 @@ func (r *videoReceiver) popSamples(now time.Time) {
 		r.nackRetries = 0
 		r.nackCount = 0
 		r.keyframeGap = false
+		r.hasSample = true
+		r.currentFrameKeyframe = false
 		clear(r.missingSeqs)
 		if r.cfg.OnSample != nil {
 			r.cfg.OnSample(*sample)
@@ -322,13 +342,24 @@ func (r *videoReceiver) Tick(now time.Time) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if r.packetsWaiting == 0 {
-		if now.Sub(r.lastSample) >= r.cfg.SourceGapAfter {
+		// A source gap after a sample has already rendered is not a decoder
+		// reference loss: the last frame is still valid. Requesting an IDR here
+		// made an idle/static screen ask for a huge keyframe every second.
+		// Only initial startup gets one bounded request so the first frame does
+		// not wait for a natural scene cut.
+		if !r.hasSample && !r.startupKeyframeRequested &&
+			now.Sub(r.lastSample) >= r.cfg.SourceGapAfter {
+			r.startupKeyframeRequested = true
 			r.requestKeyframe(now)
 		}
 		return
 	}
 	stalled := now.Sub(r.lastSample)
-	if stalled >= r.cfg.FlushAfter {
+	flushAfter := r.cfg.FlushAfter
+	if r.currentFrameKeyframe {
+		flushAfter = r.cfg.KeyframeFlushAfter
+	}
+	if stalled >= flushAfter {
 		buffered := r.packetsWaiting
 		r.builder.Flush()
 		r.popSamples(now)

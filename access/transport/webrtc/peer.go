@@ -158,6 +158,13 @@ func newDesktopPeerConnectionAPI(settingEngine pion.SettingEngine, sender *sende
 	if size := fecGroupSize(); size > 0 {
 		registry.Add(fecFactory{size: size})
 	}
+	if dump, err := newRTPDumpFactoryFromEnv(); err != nil {
+		return nil, err
+	} else if dump != nil {
+		// Dump before pacing in the chain so we record the packets as the pacer
+		// actually sends them, not the submission burst from the encoder.
+		registry.Add(dump)
+	}
 	sender.addPacing(registry)
 	// Keep the custom responder outermost so retransmissions also receive TWCC
 	// sequence numbers and pass through the pacer.

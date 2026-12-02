@@ -314,17 +314,18 @@ func TestReceiverKeyframeFragmentLossRequestsIDR(t *testing.T) {
 	t.Logf("keyframe requests=%d flushes=%v max_gap=%s", sim.keyframes, sim.flushAt, sim.maxGap())
 }
 
-func TestReceiverSourceGapBound(t *testing.T) {
+func TestReceiverSourceGapDoesNotRequestKeyframe(t *testing.T) {
 	frames := syntheticH264Frames(45)
 	// Model the observed 80-125 ms native source gap by delaying the frames
-	// after the sixth by 120 ms.
+	// after the sixth by 120 ms. This is an idle source, not a decoder loss;
+	// asking for an IDR here creates the static-screen keyframe storm.
 	for index := 6; index < len(frames); index++ {
 		frames[index].at += 120 * time.Millisecond
 	}
 	sim := newReceiverSim(120*time.Millisecond, nil)
 	sim.run(frames, 1200*time.Millisecond)
-	if sim.keyframes == 0 {
-		t.Fatal("source gap did not request a keyframe")
+	if sim.keyframes != 0 {
+		t.Fatalf("normal source gap requested %d unnecessary keyframes", sim.keyframes)
 	}
 	if sim.maxGap() >= 250*time.Millisecond {
 		t.Fatalf("source gap exceeded the synthetic bound: %s", sim.maxGap())
@@ -371,14 +372,13 @@ func TestReceiverNACKRetrySurvivesLostRepair(t *testing.T) {
 	t.Logf("nacks=%d max_gap=%s flushes=%d", len(sim.nacks), sim.maxGap(), sim.flushes)
 }
 
-func TestReceiverSourceGapRequestsKeyframe(t *testing.T) {
-	frames := syntheticH264Frames(45)
+func TestReceiverStartupRequestsKeyframeOnce(t *testing.T) {
 	sim := newReceiverSim(100*time.Millisecond, nil)
-	sim.run(frames[:3], 300*time.Millisecond)
-	if sim.keyframes == 0 {
-		t.Fatal("source gap did not request a keyframe")
+	sim.run(nil, 3500*time.Millisecond)
+	if sim.keyframes != 1 {
+		t.Fatalf("startup keyframe requests = %d, want exactly 1", sim.keyframes)
 	}
-	t.Logf("keyframe requests=%d flushes=%d samples=%d", sim.keyframes, sim.flushes, len(sim.samples))
+	t.Logf("startup keyframe requests=%d flushes=%d samples=%d", sim.keyframes, sim.flushes, len(sim.samples))
 }
 
 func TestReceiverDeterministicLossBursts(t *testing.T) {

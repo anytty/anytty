@@ -114,6 +114,7 @@ func StreamVideo(ctx context.Context, input io.Reader, session *Session, fps int
 
 	parser := newAnnexBParser(codec)
 	buffer := make([]byte, 32*1024)
+	stats := newStreamStats(codec, fps)
 	for {
 		n, readErr := input.Read(buffer)
 		if n > 0 {
@@ -130,6 +131,7 @@ func StreamVideo(ctx context.Context, input io.Reader, session *Session, fps int
 				}); err != nil {
 					return err
 				}
+				stats.observe(unit)
 				if blocked := time.Since(writeStarted); blocked > 100*time.Millisecond {
 					log.Printf(
 						"anytty desktop stream write blocked for %s size=%d",
@@ -149,6 +151,96 @@ func StreamVideo(ctx context.Context, input io.Reader, session *Session, fps int
 			return readErr
 		}
 	}
+}
+
+type streamStats struct {
+	codec string
+	fps   int
+
+	started   time.Time
+	lastLog   time.Time
+	frames    int
+	bytes     int
+	maxFrame  int
+	keyframes int
+	keyBytes  int
+	maxKey    int
+}
+
+func newStreamStats(codec string, fps int) *streamStats {
+	now := time.Now()
+	return &streamStats{codec: codec, fps: fps, started: now, lastLog: now}
+}
+
+func (s *streamStats) observe(unit []byte) {
+	size := len(unit)
+	s.frames++
+	s.bytes += size
+	if size > s.maxFrame {
+		s.maxFrame = size
+	}
+	if annexBContainsKeyframe(s.codec, unit) {
+		s.keyframes++
+		s.keyBytes += size
+		if size > s.maxKey {
+			s.maxKey = size
+		}
+		log.Printf("anytty desktop encoded keyframe size=%d codec=%s", size, s.codec)
+	}
+	now := time.Now()
+	if now.Sub(s.lastLog) < 2*time.Second {
+		return
+	}
+	elapsed := now.Sub(s.started).Seconds()
+	if elapsed <= 0 {
+		elapsed = 1
+	}
+	keyAvg := 0
+	if s.keyframes > 0 {
+		keyAvg = s.keyBytes / s.keyframes
+	}
+	log.Printf(
+		"anytty desktop stream stats codec=%s target_fps=%d avg_fps=%.1f avg_bytes=%d max_frame=%d keyframes=%d key_avg=%d key_max=%d",
+		s.codec,
+		s.fps,
+		float64(s.frames)/elapsed,
+		s.bytes/max(s.frames, 1),
+		s.maxFrame,
+		s.keyframes,
+		keyAvg,
+		s.maxKey,
+	)
+	s.frames = 0
+	s.bytes = 0
+	s.maxFrame = 0
+	s.keyframes = 0
+	s.keyBytes = 0
+	s.maxKey = 0
+	s.started = now
+	s.lastLog = now
+}
+
+func annexBContainsKeyframe(codec string, unit []byte) bool {
+	for offset := 0; offset+4 < len(unit); {
+		index := bytes.Index(unit[offset:], []byte{0, 0, 1})
+		if index < 0 {
+			return false
+		}
+		nal := offset + index + 3
+		if nal+2 >= len(unit) {
+			return false
+		}
+		if NormalizeVideoCodec(codec) == VideoCodecH265 {
+			typ := (unit[nal] >> 1) & 0x3f
+			if typ >= 16 && typ <= 21 {
+				return true
+			}
+		} else if unit[nal]&0x1f == 5 {
+			return true
+		}
+		offset = nal + 1
+	}
+	return false
 }
 
 // annexBParser groups NAL units into access units. A VCL NAL (or the first VCL

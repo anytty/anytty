@@ -240,14 +240,15 @@ func (c *Client) readVideo(track *webrtc.TrackRemote) {
 	policy := DefaultRecoveryPolicy()
 	var receiver *videoReceiver
 	receiver = newVideoReceiver(videoReceiverConfig{
-		mimeType:         track.Codec().MimeType,
-		clockRate:        track.Codec().ClockRate,
-		FlushAfter:       policy.SamplebuilderStall,
-		NACKRetryAfter:   policy.NACKRetry,
-		MaxNACKRetries:   policy.MaxNACKRetries,
-		KeyframeCooldown: policy.KeyframeMinInterval,
-		SourceGapAfter:   policy.SourceGap,
-		TickInterval:     10 * time.Millisecond,
+		mimeType:           track.Codec().MimeType,
+		clockRate:          track.Codec().ClockRate,
+		FlushAfter:         policy.SamplebuilderStall,
+		KeyframeFlushAfter: policy.KeyframeStall,
+		NACKRetryAfter:     policy.NACKRetry,
+		MaxNACKRetries:     policy.MaxNACKRetries,
+		KeyframeCooldown:   policy.KeyframeMinInterval,
+		SourceGapAfter:     policy.SourceGap,
+		TickInterval:       10 * time.Millisecond,
 		OnSample: func(sample media.Sample) {
 			c.mu.Lock()
 			closed := c.closed
