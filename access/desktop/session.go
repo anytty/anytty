@@ -7,6 +7,7 @@ package desktop
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"strings"
@@ -51,6 +52,7 @@ type Session struct {
 	codec string
 
 	onInput           func([]byte)
+	userInput         func([]byte)
 	onConnectionState func(webrtc.PeerConnectionState)
 
 	ready     chan struct{}
@@ -103,15 +105,15 @@ func NewSession(options SessionOptions) (*Session, error) {
 		video:             video,
 		input:             input,
 		codec:             codec,
-		onInput:           options.OnInput,
+		onInput:           nil,
+		userInput:         options.OnInput,
 		onConnectionState: options.OnConnectionState,
 		ready:             make(chan struct{}),
 		done:              make(chan struct{}),
 	}
+	session.onInput = session.handleInput
 	input.OnMessage(func(message webrtc.DataChannelMessage) {
-		if session.onInput != nil {
-			session.onInput(message.Data)
-		}
+		session.onInput(message.Data)
 	})
 	peer.OnConnectionStateChange(func(state webrtc.PeerConnectionState) {
 		if state == webrtc.PeerConnectionStateConnected {
@@ -127,6 +129,32 @@ func NewSession(options SessionOptions) (*Session, error) {
 	// the receiver until its assembler watchdog fires.
 	go session.readRTCP(sender)
 	return session, nil
+}
+
+// handleInput owns the small reliable-channel clock exchange before forwarding
+// user input to the platform adapter. t1/t2 are host wall-clock microseconds;
+// the client computes the NTP offset and RTT from t0/t3.
+func (s *Session) handleInput(message []byte) {
+	var control struct {
+		Type string `json:"type"`
+		T0   int64  `json:"t0"`
+	}
+	if json.Unmarshal(message, &control) == nil && control.Type == "clockSync" {
+		t1 := time.Now().UnixMicro()
+		response, err := json.Marshal(map[string]any{
+			"type": "clockSync",
+			"t0":   control.T0,
+			"t1":   t1,
+			"t2":   time.Now().UnixMicro(),
+		})
+		if err == nil {
+			_ = s.SendInput(response)
+		}
+		return
+	}
+	if s.userInput != nil {
+		s.userInput(message)
+	}
 }
 
 // readRTCP keeps the sender-side RTCP interceptor chain (NACK responder,

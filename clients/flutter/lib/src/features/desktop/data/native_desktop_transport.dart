@@ -444,6 +444,18 @@ final class NativeDesktopTransport
         lateDrops: sample.lateDrops,
         jitterDepth: sample.jitterDepth,
         codecName: sample.codecName,
+        netCaptureMs: sample.netCaptureMs,
+        netEncodeMs: sample.netEncodeMs,
+        netRttMs: sample.netRttMs,
+        packetLossPercent: sample.packetLossPercent,
+        packetLossTenths: sample.packetLossTenths,
+        nackCount: sample.nackCount,
+        fecRecovered: sample.fecRecovered,
+        jitterMs: sample.jitterMs,
+        bufferMs: sample.bufferMs,
+        duplicatePackets: sample.duplicatePackets,
+        duplicateRecovered: sample.duplicateRecovered,
+        recoveredPackets: sample.recoveredPackets,
       ),
     );
 

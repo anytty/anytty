@@ -449,6 +449,18 @@ final class AndroidDesktopTexturePlatform
     var lateDrops = 0;
     var jitterDepth = 0;
     var codecName = '';
+    var netCaptureMs = -1;
+    var netEncodeMs = -1;
+    var netRttMs = -1;
+    var packetLossPercent = 0;
+    var packetLossTenths = 0;
+    var nackCount = 0;
+    var fecRecovered = 0;
+    var jitterMs = 0;
+    var bufferMs = 0;
+    var duplicatePackets = 0;
+    var duplicateRecovered = 0;
+    var recoveredPackets = 0;
     try {
       final raw = await _channel.invokeMethod<Object?>('stats');
       if (raw is Map) {
@@ -494,6 +506,42 @@ final class AndroidDesktopTexturePlatform
         if (raw['codecName'] is String) {
           codecName = raw['codecName'] as String;
         }
+        if (raw['captureToLocalMs'] is int) {
+          netCaptureMs = raw['captureToLocalMs'] as int;
+        }
+        if (raw['encodeToLocalMs'] is int) {
+          netEncodeMs = raw['encodeToLocalMs'] as int;
+        }
+        if (raw['clockRttMs'] is int) {
+          netRttMs = raw['clockRttMs'] as int;
+        }
+        if (raw['packetLossPercent'] is int) {
+          packetLossPercent = raw['packetLossPercent'] as int;
+        }
+        if (raw['packetLossTenths'] is int) {
+          packetLossTenths = raw['packetLossTenths'] as int;
+        }
+        if (raw['nackRequests'] is int) {
+          nackCount = raw['nackRequests'] as int;
+        }
+        if (raw['fecRecovered'] is int) {
+          fecRecovered = raw['fecRecovered'] as int;
+        }
+        if (raw['jitterMs'] is int) {
+          jitterMs = raw['jitterMs'] as int;
+        }
+        if (raw['bufferMs'] is int) {
+          bufferMs = raw['bufferMs'] as int;
+        }
+        if (raw['duplicatePackets'] is int) {
+          duplicatePackets = raw['duplicatePackets'] as int;
+        }
+        if (raw['duplicateRecovered'] is int) {
+          duplicateRecovered = raw['duplicateRecovered'] as int;
+        }
+        if (raw['recoveredPackets'] is int) {
+          recoveredPackets = raw['recoveredPackets'] as int;
+        }
       }
     } catch (_) {
       // The native bridge may be between sessions; source counts still work
@@ -535,6 +583,18 @@ final class AndroidDesktopTexturePlatform
       lateDrops: lateDrops,
       jitterDepth: jitterDepth,
       codecName: codecName,
+      netCaptureMs: netCaptureMs,
+      netEncodeMs: netEncodeMs,
+      netRttMs: netRttMs,
+      packetLossPercent: packetLossPercent,
+      packetLossTenths: packetLossTenths,
+      nackCount: nackCount,
+      fecRecovered: fecRecovered,
+      jitterMs: jitterMs,
+      bufferMs: bufferMs,
+      duplicatePackets: duplicatePackets,
+      duplicateRecovered: duplicateRecovered,
+      recoveredPackets: recoveredPackets,
     );
   }
 

@@ -183,3 +183,38 @@ func Java_com_anytty_app_DesktopTextureBridge_nativePointerEvent(
 	}
 	return C.jboolean(1)
 }
+
+// Java_com_anytty_app_DesktopTextureBridge_nativeDesktopMetrics returns the
+// latest Go client metrics (clock sync, Pion loss/NACK/jitter, sample count) as
+// JSON. The native HUD consumes it once per stats poll, not per frame.
+//
+//export Java_com_anytty_app_DesktopTextureBridge_nativeDesktopMetrics
+func Java_com_anytty_app_DesktopTextureBridge_nativeDesktopMetrics(
+	env *C.JNIEnv,
+	thiz C.jobject,
+	engine C.jlong,
+) C.jstring {
+	_ = thiz
+	host := androidEngineHost(uint64(engine))
+	if host == nil {
+		value := C.CString("{}")
+		defer C.free(unsafe.Pointer(value))
+		return C.anytty_new_utf(env, value)
+	}
+	type metricsHost interface {
+		DesktopMetrics() desktop.ClientMetrics
+	}
+	provider, ok := host.(metricsHost)
+	if !ok {
+		value := C.CString("{}")
+		defer C.free(unsafe.Pointer(value))
+		return C.anytty_new_utf(env, value)
+	}
+	payload, err := json.Marshal(provider.DesktopMetrics())
+	if err != nil {
+		payload = []byte("{}")
+	}
+	value := C.CString(string(payload))
+	defer C.free(unsafe.Pointer(value))
+	return C.anytty_new_utf(env, value)
+}

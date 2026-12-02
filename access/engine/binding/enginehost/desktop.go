@@ -116,6 +116,18 @@ func (host *Host) NextDesktopVideo(ctx context.Context) ([]byte, error) {
 	}
 }
 
+// DesktopMetrics returns the latest Go/Pion receiver metrics for the active
+// desktop peer. The native HUD polls this at its normal stats cadence.
+func (host *Host) DesktopMetrics() desktop.ClientMetrics {
+	host.desktop.mu.Lock()
+	client := host.desktop.client
+	host.desktop.mu.Unlock()
+	if client == nil {
+		return desktop.ClientMetrics{}
+	}
+	return client.Metrics()
+}
+
 // SendDesktopInput forwards one input event to the endpoint over the input
 // data channel.
 func (host *Host) SendDesktopInput(message []byte) error {

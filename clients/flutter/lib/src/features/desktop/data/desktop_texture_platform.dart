@@ -30,6 +30,18 @@ final class DesktopTextureStats {
     this.lateDrops = 0,
     this.jitterDepth = 0,
     this.codecName = '',
+    this.netCaptureMs = -1,
+    this.netEncodeMs = -1,
+    this.netRttMs = -1,
+    this.packetLossPercent = 0,
+    this.packetLossTenths = 0,
+    this.nackCount = 0,
+    this.fecRecovered = 0,
+    this.jitterMs = 0,
+    this.bufferMs = 0,
+    this.duplicatePackets = 0,
+    this.duplicateRecovered = 0,
+    this.recoveredPackets = 0,
   });
 
   /// Frames delivered to the Flutter texture since the session started.
@@ -62,6 +74,18 @@ final class DesktopTextureStats {
   final int lateDrops;
   final int jitterDepth;
   final String codecName;
+  final int netCaptureMs;
+  final int netEncodeMs;
+  final int netRttMs;
+  final int packetLossPercent;
+  final int packetLossTenths;
+  final int nackCount;
+  final int fecRecovered;
+  final int jitterMs;
+  final int bufferMs;
+  final int duplicatePackets;
+  final int duplicateRecovered;
+  final int recoveredPackets;
 }
 
 enum DesktopTextureEndReason { closed, failed }

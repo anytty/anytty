@@ -2,6 +2,7 @@ package desktop
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"log"
@@ -35,6 +36,31 @@ type ClientOptions struct {
 	OnConnectionState func(webrtc.PeerConnectionState)
 }
 
+// ClientMetrics is the transport-facing network/decoder snapshot. It is
+// deliberately independent of Android so the desktop/iOS clients can expose the
+// same fields through their own adapters.
+type ClientMetrics struct {
+	PacketsReceived    uint32  `json:"packetsReceived"`
+	PacketsLost        int32   `json:"packetsLost"`
+	NACKRequests       uint64  `json:"nackRequests"`
+	NACKPackets        uint64  `json:"nackPackets"`
+	PacketsRepaired    uint32  `json:"packetsRepaired"`
+	FECRecovered       uint64  `json:"fecRecovered"`
+	FECPackets         uint64  `json:"fecPackets"`
+	NACKRecovered      uint64  `json:"nackRecovered"`
+	RTPGapPackets      uint64  `json:"rtpGapPackets"`
+	DuplicatePackets   uint64  `json:"duplicatePackets"`
+	DuplicateRecovered uint64  `json:"duplicateRecovered"`
+	RecoveredPackets   uint64  `json:"recoveredPackets"`
+	JitterMillis       float64 `json:"jitterMillis"`
+	FramesDecoded      uint32  `json:"framesDecoded"`
+	FramesDropped      uint32  `json:"framesDropped"`
+	Samples            uint64  `json:"samples"`
+	ClockOffsetUs      int64   `json:"clockOffsetUs"`
+	ClockRTTUs         int64   `json:"clockRttUs"`
+	ClockSynced        bool    `json:"clockSynced"`
+}
+
 // Client is the receiving desktop peer. The endpoint offers the video track and
 // input channel; this client answers, selects the H.264/H.265 depacketizer from
 // the SDP, and hands Annex-B access units to the platform decoder.
@@ -58,6 +84,25 @@ type Client struct {
 
 	packetsRead atomic.Uint64
 	samplesRead atomic.Uint64
+
+	clockOnce          sync.Once
+	clockPendingT0     atomic.Int64
+	clockOffsetUs      atomic.Int64
+	clockRTTUs         atomic.Int64
+	clockBestOffset    atomic.Int64
+	clockBestRTT       atomic.Int64
+	clockSynced        atomic.Bool
+	nackRequests       atomic.Uint64
+	nackPackets        atomic.Uint64
+	rtpGapPackets      atomic.Uint64
+	duplicatePackets   atomic.Uint64
+	duplicateRecovered atomic.Uint64
+	fecPackets         atomic.Uint64
+	fecRecovered       atomic.Uint64
+	nackRecovered      atomic.Uint64
+	recoveredPackets   atomic.Uint64
+	metricsMu          sync.Mutex
+	metrics            ClientMetrics
 }
 
 // NewClient creates the answering peer. OnDataChannel and OnTrack stay
@@ -88,12 +133,16 @@ func NewClient(options ClientOptions) (*Client, error) {
 		client.input = channel
 		client.mu.Unlock()
 		channel.OnMessage(func(message webrtc.DataChannelMessage) {
+			if client.handleHostMessage(message.Data) {
+				return
+			}
 			if client.onHostMessage != nil {
 				client.onHostMessage(message.Data)
 			}
 		})
 		channel.OnOpen(func() {
 			client.inputOnce.Do(func() { close(client.inputReady) })
+			client.clockOnce.Do(func() { go client.clockSyncLoop() })
 		})
 		if channel.ReadyState() == webrtc.DataChannelStateOpen {
 			client.inputOnce.Do(func() { close(client.inputReady) })
@@ -211,13 +260,65 @@ func (c *Client) readVideo(track *webrtc.TrackRemote) {
 		depacketizer,
 		track.Codec().ClockRate,
 	)
+	type fecGroup struct {
+		base    uint16
+		lengths []uint16
+		parity  []byte
+	}
 	var (
 		lastSequence   uint16
 		haveSequence   bool
+		missingSeqs    = make(map[uint16]struct{})
+		recentRaw      = make(map[uint16][]byte)
+		recentOrder    = make([]uint16, 0, 2048)
+		fecGroups      = make(map[uint16]fecGroup)
+		fecOrder       = make([]uint16, 0, 256)
 		lastKeyframeAt time.Time
 		lastSampleAt   = time.Now()
 		packetsWaiting int
 	)
+	cacheRaw := func(sequence uint16, raw []byte) {
+		if _, exists := recentRaw[sequence]; !exists {
+			recentOrder = append(recentOrder, sequence)
+		}
+		recentRaw[sequence] = raw
+		for len(recentOrder) > 2048 {
+			oldest := recentOrder[0]
+			recentOrder = recentOrder[1:]
+			delete(recentRaw, oldest)
+		}
+	}
+	pushFECRecovered := func(raw []byte) bool {
+		var recovered rtp.Packet
+		if err := recovered.Unmarshal(raw); err != nil {
+			return false
+		}
+		sequence := recovered.SequenceNumber
+		cacheRaw(sequence, append([]byte(nil), raw...))
+		delete(missingSeqs, sequence)
+		builder.Push(&recovered)
+		packetsWaiting++
+		c.fecRecovered.Add(1)
+		c.recoveredPackets.Add(1)
+		if c.popSamples(builder) {
+			lastSampleAt = time.Now()
+			packetsWaiting = 0
+		}
+		return true
+	}
+	tryFECRecover := func(sequence uint16) bool {
+		for base, group := range fecGroups {
+			if sequence < base || sequence >= base+uint16(len(group.lengths)) {
+				continue
+			}
+			if raw, ok := transportwebrtc.RecoverFECPacket(
+				group.base, group.lengths, group.parity, recentRaw,
+			); ok {
+				return pushFECRecovered(raw)
+			}
+		}
+		return false
+	}
 	for {
 		packet, _, err := track.ReadRTP()
 		if err != nil {
@@ -225,20 +326,81 @@ func (c *Client) readVideo(track *webrtc.TrackRemote) {
 			return
 		}
 		c.packetsRead.Add(1)
+		if base, lengths, parity, repair := transportwebrtc.ParseFECPayload(packet.Payload); repair {
+			c.fecPackets.Add(1)
+			fecGroups[base] = fecGroup{
+				base:    base,
+				lengths: append([]uint16(nil), lengths...),
+				parity:  append([]byte(nil), parity...),
+			}
+			fecOrder = append(fecOrder, base)
+			for len(fecOrder) > 256 {
+				oldest := fecOrder[0]
+				fecOrder = fecOrder[1:]
+				delete(fecGroups, oldest)
+			}
+			if raw, ok := transportwebrtc.RecoverFECPacket(
+				base, lengths, parity, recentRaw,
+			); ok {
+				pushFECRecovered(raw)
+			}
+			continue
+		}
+		if originalSequence, repairPayload, repair := transportwebrtc.ParseNACKRepairPayload(packet.Payload); repair {
+			if _, alreadyPresent := recentRaw[originalSequence]; !alreadyPresent {
+				repaired := &rtp.Packet{
+					Header:  packet.Header,
+					Payload: append([]byte(nil), repairPayload...),
+				}
+				repaired.Header.SequenceNumber = originalSequence
+				if raw, err := repaired.Marshal(); err == nil {
+					cacheRaw(originalSequence, raw)
+					builder.Push(repaired)
+					delete(missingSeqs, originalSequence)
+					c.nackRecovered.Add(1)
+					c.recoveredPackets.Add(1)
+					packetsWaiting++
+					if c.popSamples(builder) {
+						lastSampleAt = time.Now()
+						packetsWaiting = 0
+					}
+				}
+			}
+			continue
+		}
+		if raw, err := (&rtp.Packet{Header: packet.Header, Payload: packet.Payload}).Marshal(); err == nil {
+			cacheRaw(packet.SequenceNumber, raw)
+		}
 		// A gap means a reference frame is damaged. Ask for the exact missing
 		// RTP packets immediately instead of waiting for the periodic IDR. The
 		// Pion samplebuilder cannot repair the hole by itself, and a lost
 		// 270 KB screen IDR otherwise buffers every later frame behind it.
-		delta := packet.SequenceNumber - lastSequence
-		if haveSequence && int16(delta) > 0 {
+		delta := int16(packet.SequenceNumber - lastSequence)
+		if haveSequence && delta > 0 {
 			if missing := int(delta - 1); missing > 0 {
+				c.rtpGapPackets.Add(uint64(missing))
 				log.Printf(
 					"anytty desktop client rtp gap missing=%d seq=%d->%d",
 					missing,
 					lastSequence,
 					packet.SequenceNumber,
 				)
-				if missing <= 256 {
+				for offset := 1; offset <= missing && offset <= 1024; offset++ {
+					missingSeqs[lastSequence+uint16(offset)] = struct{}{}
+				}
+				if len(missingSeqs) > 4096 {
+					clear(missingSeqs)
+				}
+				// Fill holes from the FEC cache before pushing the newer packet
+				// into samplebuilder.
+				for offset := 1; offset <= missing && offset <= 256; offset++ {
+					sequence := lastSequence + uint16(offset)
+					tryFECRecover(sequence)
+				}
+				// Retransmitting a large burst competes with the video stream
+				// and commonly makes the outage worse. Repair only short gaps;
+				// a large gap gets one fresh IDR instead.
+				if missing <= 64 {
 					c.sendNACK(track.SSRC(), lastSequence+1, uint16(missing))
 				} else if time.Since(lastKeyframeAt) >= 500*time.Millisecond {
 					// A large burst loss is cheaper to repair with one IDR than
@@ -247,7 +409,20 @@ func (c *Client) readVideo(track *webrtc.TrackRemote) {
 					lastKeyframeAt = time.Now()
 				}
 			}
+			if _, repaired := missingSeqs[packet.SequenceNumber]; repaired {
+				delete(missingSeqs, packet.SequenceNumber)
+				c.recoveredPackets.Add(1)
+			}
 			lastSequence = packet.SequenceNumber
+		} else if haveSequence && delta == 0 {
+			c.duplicatePackets.Add(1)
+		} else if haveSequence && delta < 0 {
+			if _, repaired := missingSeqs[packet.SequenceNumber]; repaired {
+				delete(missingSeqs, packet.SequenceNumber)
+				c.recoveredPackets.Add(1)
+			} else {
+				c.duplicatePackets.Add(1)
+			}
 		}
 		if !haveSequence {
 			lastSequence = packet.SequenceNumber
@@ -290,13 +465,15 @@ func (c *Client) readVideo(track *webrtc.TrackRemote) {
 // NACK from the video reader keeps recovery tied to the sequence gap we
 // actually observe.
 func (c *Client) sendNACK(mediaSSRC webrtc.SSRC, start, count uint16) {
-	if count == 0 || count > 256 {
+	if count == 0 || count > 64 {
 		return
 	}
 	sequences := make([]uint16, count)
 	for index := range sequences {
 		sequences[index] = start + uint16(index)
 	}
+	c.nackRequests.Add(1)
+	c.nackPackets.Add(uint64(count))
 	nack := &rtcp.TransportLayerNack{
 		SenderSSRC: 1,
 		MediaSSRC:  uint32(mediaSSRC),
@@ -310,33 +487,168 @@ func (c *Client) sendNACK(mediaSSRC webrtc.SSRC, start, count uint16) {
 // reportReceiveStats periodically logs the receiver-side RTP counters. The
 // desktop client has no UI for WebRTC stats, and a silent NACK/packet-loss
 // problem otherwise looks identical to a decoder stall.
-func (c *Client) reportReceiveStats() {
-	ticker := time.NewTicker(5 * time.Second)
+func (c *Client) clockSyncLoop() {
+	c.sendClockSync()
+	ticker := time.NewTicker(2 * time.Second)
 	defer ticker.Stop()
 	for {
 		select {
 		case <-c.done:
 			return
 		case <-ticker.C:
-			for _, entry := range c.peer.GetStats() {
-				inbound, ok := entry.(webrtc.InboundRTPStreamStats)
-				if !ok || inbound.Kind != "video" {
-					continue
-				}
-				log.Printf(
-					"anytty desktop client stats ssrc=%d received=%d lost=%d nack=%d repaired=%d jitter=%.3f frames=%d dropped=%d rtp_packets=%d samples=%d",
-					inbound.SSRC,
-					inbound.PacketsReceived,
-					inbound.PacketsLost,
-					inbound.NACKCount,
-					inbound.PacketsRepaired,
-					inbound.Jitter,
-					inbound.FramesDecoded,
-					inbound.FramesDropped,
-					c.packetsRead.Load(),
-					c.samplesRead.Load(),
-				)
+			c.sendClockSync()
+		}
+	}
+}
+
+func (c *Client) sendClockSync() {
+	c.mu.Lock()
+	channel := c.input
+	c.mu.Unlock()
+	if channel == nil || channel.ReadyState() != webrtc.DataChannelStateOpen {
+		return
+	}
+	t0 := time.Now().UnixMicro()
+	c.clockPendingT0.Store(t0)
+	payload, err := json.Marshal(map[string]any{
+		"type": "clockSync",
+		"t0":   t0,
+	})
+	if err == nil {
+		_ = channel.Send(payload)
+	}
+}
+
+func (c *Client) handleHostMessage(message []byte) bool {
+	var response struct {
+		Type string `json:"type"`
+		T0   int64  `json:"t0"`
+		T1   int64  `json:"t1"`
+		T2   int64  `json:"t2"`
+	}
+	if json.Unmarshal(message, &response) != nil || response.Type != "clockSync" {
+		return false
+	}
+	pending := c.clockPendingT0.Load()
+	if pending == 0 || response.T0 != pending {
+		return true
+	}
+	t3 := time.Now().UnixMicro()
+	if response.T1 <= 0 || response.T2 < response.T1 {
+		return true
+	}
+	offset := ((response.T1 - response.T0) + (response.T2 - t3)) / 2
+	rtt := (t3 - response.T0) - (response.T2 - response.T1)
+	if rtt < 0 {
+		rtt = 0
+	}
+	c.clockOffsetUs.Store(offset)
+	c.clockRTTUs.Store(rtt)
+	bestRTT := c.clockBestRTT.Load()
+	if bestRTT == 0 || rtt < bestRTT {
+		c.clockBestRTT.Store(rtt)
+		c.clockBestOffset.Store(offset)
+	}
+	c.clockSynced.Store(true)
+	c.clockPendingT0.Store(0)
+	return true
+}
+
+// Metrics returns the latest cached Pion/decoder/clock snapshot. It never
+// blocks the video path.
+func (c *Client) Metrics() ClientMetrics {
+	c.metricsMu.Lock()
+	defer c.metricsMu.Unlock()
+	m := c.metrics
+	m.ClockOffsetUs = c.clockBestOffset.Load()
+	m.ClockRTTUs = c.clockBestRTT.Load()
+	if m.ClockOffsetUs == 0 {
+		m.ClockOffsetUs = c.clockOffsetUs.Load()
+	}
+	if m.ClockRTTUs == 0 {
+		m.ClockRTTUs = c.clockRTTUs.Load()
+	}
+	m.ClockSynced = c.clockSynced.Load()
+	m.NACKRequests = c.nackRequests.Load()
+	m.NACKPackets = c.nackPackets.Load()
+	m.RTPGapPackets = c.rtpGapPackets.Load()
+	m.FECPackets = c.fecPackets.Load()
+	m.FECRecovered = c.fecRecovered.Load()
+	m.NACKRecovered = c.nackRecovered.Load()
+	m.DuplicatePackets = c.duplicatePackets.Load()
+	m.DuplicateRecovered = c.duplicateRecovered.Load()
+	m.RecoveredPackets = c.recoveredPackets.Load()
+	m.Samples = c.samplesRead.Load()
+	return m
+}
+
+func (c *Client) refreshMetrics() {
+	metrics := ClientMetrics{
+		ClockOffsetUs:      c.clockBestOffset.Load(),
+		ClockRTTUs:         c.clockBestRTT.Load(),
+		ClockSynced:        c.clockSynced.Load(),
+		NACKRequests:       c.nackRequests.Load(),
+		NACKPackets:        c.nackPackets.Load(),
+		RTPGapPackets:      c.rtpGapPackets.Load(),
+		FECPackets:         c.fecPackets.Load(),
+		FECRecovered:       c.fecRecovered.Load(),
+		NACKRecovered:      c.nackRecovered.Load(),
+		DuplicatePackets:   c.duplicatePackets.Load(),
+		DuplicateRecovered: c.duplicateRecovered.Load(),
+		RecoveredPackets:   c.recoveredPackets.Load(),
+		Samples:            c.samplesRead.Load(),
+	}
+	for _, entry := range c.peer.GetStats() {
+		inbound, ok := entry.(webrtc.InboundRTPStreamStats)
+		if !ok || inbound.Kind != "video" {
+			continue
+		}
+		metrics.PacketsReceived = inbound.PacketsReceived
+		metrics.PacketsLost = inbound.PacketsLost
+		metrics.NACKRequests = max(metrics.NACKRequests, uint64(inbound.NACKCount))
+		metrics.PacketsRepaired = inbound.PacketsRepaired
+		metrics.JitterMillis = inbound.Jitter * 1000
+		metrics.FramesDecoded = inbound.FramesDecoded
+		metrics.FramesDropped = inbound.FramesDropped
+		break
+	}
+	c.metricsMu.Lock()
+	c.metrics = metrics
+	c.metricsMu.Unlock()
+}
+
+func (c *Client) reportReceiveStats() {
+	ticker := time.NewTicker(time.Second)
+	defer ticker.Stop()
+	logTicks := 0
+	for {
+		select {
+		case <-c.done:
+			return
+		case <-ticker.C:
+			c.refreshMetrics()
+			logTicks++
+			if logTicks%5 != 0 {
+				continue
 			}
+			metrics := c.Metrics()
+			log.Printf(
+				"anytty desktop client stats received=%d lost=%d gap_packets=%d nack=%d nack_packets=%d repaired=%d fec_packets=%d fec_recovered=%d nack_recovered=%d jitter=%.1fms samples=%d clock_offset_us=%d clock_rtt_us=%d synced=%t",
+				metrics.PacketsReceived,
+				metrics.PacketsLost,
+				metrics.RTPGapPackets,
+				metrics.NACKRequests,
+				metrics.NACKPackets,
+				metrics.PacketsRepaired,
+				metrics.FECPackets,
+				metrics.FECRecovered,
+				metrics.NACKRecovered,
+				metrics.JitterMillis,
+				metrics.Samples,
+				metrics.ClockOffsetUs,
+				metrics.ClockRTTUs,
+				metrics.ClockSynced,
+			)
 		}
 	}
 }

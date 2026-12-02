@@ -131,6 +131,18 @@ final class DesktopSessionStats {
     this.lateDrops,
     this.jitterDepth,
     this.codecName,
+    this.netCaptureMs,
+    this.netEncodeMs,
+    this.netRttMs,
+    this.packetLossPercent,
+    this.packetLossTenths,
+    this.nackCount,
+    this.fecRecovered,
+    this.jitterMs,
+    this.bufferMs,
+    this.duplicatePackets,
+    this.duplicateRecovered,
+    this.recoveredPackets,
   });
 
   final int? fps;
@@ -149,6 +161,18 @@ final class DesktopSessionStats {
   final int? lateDrops;
   final int? jitterDepth;
   final String? codecName;
+  final int? netCaptureMs;
+  final int? netEncodeMs;
+  final int? netRttMs;
+  final int? packetLossPercent;
+  final int? packetLossTenths;
+  final int? nackCount;
+  final int? fecRecovered;
+  final int? jitterMs;
+  final int? bufferMs;
+  final int? duplicatePackets;
+  final int? duplicateRecovered;
+  final int? recoveredPackets;
 
   bool get hasResolution =>
       width != null && height != null && width! > 0 && height! > 0;
@@ -186,6 +210,18 @@ final class DesktopSessionStats {
     int? lateDrops,
     int? jitterDepth,
     String? codecName,
+    int? netCaptureMs,
+    int? netEncodeMs,
+    int? netRttMs,
+    int? packetLossPercent,
+    int? packetLossTenths,
+    int? nackCount,
+    int? fecRecovered,
+    int? jitterMs,
+    int? bufferMs,
+    int? duplicatePackets,
+    int? duplicateRecovered,
+    int? recoveredPackets,
   }) => DesktopSessionStats(
     fps: fps ?? this.fps,
     sourceFps: sourceFps ?? this.sourceFps,
@@ -203,6 +239,18 @@ final class DesktopSessionStats {
     lateDrops: lateDrops ?? this.lateDrops,
     jitterDepth: jitterDepth ?? this.jitterDepth,
     codecName: codecName ?? this.codecName,
+    netCaptureMs: netCaptureMs ?? this.netCaptureMs,
+    netEncodeMs: netEncodeMs ?? this.netEncodeMs,
+    netRttMs: netRttMs ?? this.netRttMs,
+    packetLossPercent: packetLossPercent ?? this.packetLossPercent,
+    packetLossTenths: packetLossTenths ?? this.packetLossTenths,
+    nackCount: nackCount ?? this.nackCount,
+    fecRecovered: fecRecovered ?? this.fecRecovered,
+    jitterMs: jitterMs ?? this.jitterMs,
+    bufferMs: bufferMs ?? this.bufferMs,
+    duplicatePackets: duplicatePackets ?? this.duplicatePackets,
+    duplicateRecovered: duplicateRecovered ?? this.duplicateRecovered,
+    recoveredPackets: recoveredPackets ?? this.recoveredPackets,
   );
 
   @override

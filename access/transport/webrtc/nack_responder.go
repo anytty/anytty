@@ -3,6 +3,7 @@ package webrtc
 import (
 	"log"
 	"sync"
+	"sync/atomic"
 
 	"github.com/pion/interceptor"
 	"github.com/pion/rtcp"
@@ -24,8 +25,9 @@ type desktopNACKResponder struct {
 }
 
 type desktopNACKStream struct {
-	mu     sync.Mutex
-	writer interceptor.RTPWriter
+	mu      sync.Mutex
+	writer  interceptor.RTPWriter
+	nextSeq atomic.Uint32
 	// packets is indexed by RTP sequence number; the sliding window is
 	// enforced by deleting seq-windowSize on every insert.
 	packets map[uint16]*desktopNACKPacket
@@ -123,7 +125,14 @@ func (r *desktopNACKResponder) resend(nack *rtcp.TransportLayerNack) {
 			if packet == nil {
 				return true
 			}
-			if _, err := stream.writer.Write(packet.header, packet.payload, interceptor.Attributes{}); err != nil {
+			repair := make([]byte, 6+len(packet.payload))
+			copy(repair, nackRepairPrefix[:])
+			repair[4] = byte(packet.header.SequenceNumber >> 8)
+			repair[5] = byte(packet.header.SequenceNumber)
+			copy(repair[6:], packet.payload)
+			header := packet.header.Clone()
+			header.SequenceNumber = uint16(0x4000 + (stream.nextSeq.Add(1) & 0x3fff))
+			if _, err := stream.writer.Write(&header, repair, interceptor.Attributes{}); err != nil {
 				log.Printf("anytty webrtc nack responder resend failed: %v", err)
 			}
 			return true

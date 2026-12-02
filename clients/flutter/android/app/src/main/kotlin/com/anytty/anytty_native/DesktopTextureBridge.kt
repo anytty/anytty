@@ -514,6 +514,8 @@ class DesktopTextureBridge(
         payload: String,
     ): Boolean
 
+    private external fun nativeDesktopMetrics(engineHandle: Long): String
+
     private fun decodeFrames(call: MethodCall, result: MethodChannel.Result) {
         val frames = call.arguments as? List<*>
         if (frames == null) {
@@ -549,6 +551,16 @@ class DesktopTextureBridge(
         result.success(null)
     }
 
+    private fun readDesktopMetrics(): JSONObject? {
+        val handle = nativeEngineHandle
+        if (handle == 0L) return null
+        return try {
+            JSONObject(nativeDesktopMetrics(handle))
+        } catch (_: Throwable) {
+            null
+        }
+    }
+
     private fun buildStats(): Map<String, Any> = synchronized(frameIntervals) {
         val intervals = LongArray(frameIntervalCount)
         for (index in 0 until frameIntervalCount) {
@@ -560,6 +572,48 @@ class DesktopTextureBridge(
         } else {
             intervals[(intervals.size * 95 / 100).coerceAtMost(intervals.size - 1)]
         }
+        val network = readDesktopMetrics()
+        val timing = decoder?.lastHostTiming
+        val clockOffsetUs = network?.optLong("clockOffsetUs", 0L) ?: 0L
+        val clockSynced = network?.optBoolean("clockSynced", false) ?: false
+        val nowWallUs = System.currentTimeMillis() * 1000L
+        var captureToLocalMs = -1
+        var encodeToLocalMs = -1
+        if (timing != null && clockSynced &&
+            timing.captureWallUs > 0 && timing.encodeWallUs > 0
+        ) {
+            captureToLocalMs = (
+                (nowWallUs - (timing.captureWallUs - clockOffsetUs)) / 1000L
+                ).toInt().coerceAtLeast(0)
+            encodeToLocalMs = (
+                (nowWallUs - (timing.encodeWallUs - clockOffsetUs)) / 1000L
+                ).toInt().coerceAtLeast(0)
+        }
+        val packetsReceived = network?.optLong("packetsReceived", 0L) ?: 0L
+        val packetsLost = network?.optLong("packetsLost", 0L) ?: 0L
+        val rtpGapPackets = network?.optLong("rtpGapPackets", 0L) ?: 0L
+        val duplicatePackets = network?.optLong("duplicatePackets", 0L) ?: 0L
+        val fecPackets = network?.optLong("fecPackets", 0L) ?: 0L
+        // Pion's PacketsLost is RTCP-derived and can stay at zero for a whole
+        // session. The sequence-gap counter is what the video reader actually
+        // observed and is the useful HUD loss estimate.
+        // FEC and duplicate packets use remapped sequence numbers, so Pion's
+        // RTCP-derived PacketsLost is not the media loss estimate here. Use the
+        // exact sequence gaps observed by the video reader.
+        val lossPackets = rtpGapPackets
+        val mediaReceived = (packetsReceived - duplicatePackets - fecPackets).coerceAtLeast(0L)
+        val totalPackets = mediaReceived + lossPackets
+        val lossTenths = if (totalPackets > 0) {
+            ((lossPackets * 1000L + totalPackets / 2) / totalPackets).toInt()
+        } else {
+            0
+        }
+        val clockRttMs = (
+            (network?.optLong("clockRttUs", 0L) ?: 0L) / 1000L
+            ).toInt()
+        val jitterMs = (
+            network?.optDouble("jitterMillis", 0.0) ?: 0.0
+            ).toInt()
         mapOf(
             "decodedFrames" to decodedFrames.get(),
             "p95FrameIntervalMs" to p95,
@@ -576,6 +630,25 @@ class DesktopTextureBridge(
             "sourceFrames" to nativeSourceFrames.get(),
             "sourceBytes" to nativeSourceBytes.get(),
             "jitterDepth" to (nativeJitterQueue?.size ?: 0),
+            "packetLossTenths" to lossTenths,
+            "packetsReceived" to packetsReceived,
+            "packetsLost" to packetsLost,
+            "rtpGapPackets" to rtpGapPackets,
+            "duplicatePackets" to duplicatePackets,
+            "fecPackets" to fecPackets,
+            "duplicateRecovered" to (network?.optLong("duplicateRecovered", 0L) ?: 0L),
+            "recoveredPackets" to (network?.optLong("recoveredPackets", 0L) ?: 0L),
+            "nackRequests" to (network?.optLong("nackRequests", 0L) ?: 0L),
+            "nackPackets" to (network?.optLong("nackPackets", 0L) ?: 0L),
+            "fecRecovered" to (network?.optLong("fecRecovered", 0L) ?: 0L),
+            "jitterMs" to jitterMs,
+            "clockRttMs" to clockRttMs,
+            "clockOffsetMs" to (clockOffsetUs / 1000L).toInt(),
+            "captureToLocalMs" to captureToLocalMs,
+            "encodeToLocalMs" to encodeToLocalMs,
+            "bufferMs" to (nativeJitterQueue?.size ?: 0) * 1000 / 60,
+            "decoderFrames" to (decoder?.decoderFrames ?: 0L),
+            "renderedFrames" to decodedFrames.get(),
             "lastFrameAgeMs" to if (lastFrameAtMs > 0) {
                 android.os.SystemClock.elapsedRealtime() - lastFrameAtMs
             } else {

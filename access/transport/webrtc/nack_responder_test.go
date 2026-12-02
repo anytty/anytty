@@ -11,12 +11,14 @@ import (
 func TestDesktopNACKResponderResendsCachedPacket(t *testing.T) {
 	responder := newDesktopNACKResponder()
 	var writes [][]byte
+	var writeHeaders []rtp.Header
 	writer := interceptor.RTPWriterFunc(func(
-		_ *rtp.Header,
+		header *rtp.Header,
 		payload []byte,
 		_ interceptor.Attributes,
 	) (int, error) {
 		writes = append(writes, append([]byte(nil), payload...))
+		writeHeaders = append(writeHeaders, *header)
 		return len(payload), nil
 	})
 	const mediaSSRC = 1234
@@ -58,8 +60,12 @@ func TestDesktopNACKResponderResendsCachedPacket(t *testing.T) {
 	if len(writes) != 2 {
 		t.Fatalf("writes = %d, want original plus retransmission", len(writes))
 	}
-	if string(writes[1]) != "frame" {
-		t.Fatalf("retransmitted payload = %q", writes[1])
+	sequence, payload, ok := ParseNACKRepairPayload(writes[1])
+	if !ok || sequence != 10 || string(payload) != "frame" {
+		t.Fatalf("retransmitted repair = %x seq=%d", writes[1], sequence)
+	}
+	if writeHeaders[1].SequenceNumber == 10 {
+		t.Fatal("repair must use a fresh RTP sequence number to avoid SRTP replay rejection")
 	}
 }
 

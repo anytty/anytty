@@ -71,11 +71,19 @@ func newPeerConnectionAPI(settingEngine pion.SettingEngine) *pion.API {
 		pion.WithNackGeneratorOptions(
 			nack.GeneratorSize(4096),
 			nack.GeneratorInterval(50*time.Millisecond),
+			// The desktop reader sends NACKs from the exact gap it observes.
+			// Leaving Pion's generator enabled would also react to the
+			// sequence-remapped FEC/NACK repair packets and create spurious
+			// NACKs for the repair sequence space.
+			nack.GeneratorStreamsFilter(func(*interceptor.StreamInfo) bool { return false }),
 		),
 	); err != nil {
 		log.Printf("anytty webrtc default interceptors: %v", err)
 	}
 	registry.Add(desktopNACKResponderFactory{})
+	if size := fecGroupSize(); size > 0 {
+		registry.Add(fecFactory{size: size})
+	}
 	return pion.NewAPI(
 		pion.WithSettingEngine(settingEngine),
 		pion.WithMediaEngine(mediaEngine),
