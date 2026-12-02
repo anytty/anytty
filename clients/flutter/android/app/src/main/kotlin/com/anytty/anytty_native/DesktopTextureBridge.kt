@@ -395,6 +395,13 @@ class DesktopTextureBridge(
                             jitter.poll()
                             jitter.offer(frame)
                         }
+                        // The reader can drain the Go queue faster than the
+                        // paced feeder. Never let the cushion grow into a
+                        // one-second playout delay; keep only the newest
+                        // target-sized window.
+                        while (jitter.size > JITTER_TARGET_FRAMES) {
+                            jitter.poll()
+                        }
                     }
                 } catch (error: Throwable) {
                     if (!released && nativeReaderClosed.compareAndSet(false, true)) {
