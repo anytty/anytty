@@ -83,11 +83,13 @@ Go/Pion client in AnyTTYClient → VideoToolbox/MediaCodec → Flutter texture
 The mobile decoder is only useful if a lossy Wi-Fi link can recover without
 leaving gray macroblocks or stale frames:
 
-- ScreenCaptureKit forces an IDR every five seconds. In addition, when the
-  Android decoder queue drops a reference frame, the transport sends
-  `{"type":"keyframe"}` over the input channel; the endpoint writes
-  `keyframe\n` to the helper stdin and the next encoded frame is an IDR with
-  VPS/SPS/PPS. Recovery is on demand and no longer waits for a periodic IDR.
+- The stream starts with an IDR, and a reconnect starts a new helper process
+  with a fresh IDR. When the Android decoder queue drops a reference frame, the
+  transport sends `{"type":"keyframe"}` over the input channel; the endpoint
+  writes `keyframe\n` to the helper stdin and the next encoded frame is an IDR
+  with VPS/SPS/PPS. There is deliberately no periodic safety IDR: on a static
+  desktop a timer-driven keyframe can be paced over hundreds of milliseconds
+  and looks like a freeze. Recovery is entirely on demand.
 - The helper emits VPS/SPS/PPS (HEVC) or SPS/PPS (H.264) with keyframes, not
   before every P frame. Repeating identical parameter sets on every P frame
   makes some Android MediaCodec implementations reinitialize the reference
@@ -211,13 +213,15 @@ python3 scripts/analyze-desktop-pcap.py /tmp/anytty-video.pcap \
   --codec h265 --start 10 --duration 15 --json
 ```
 
-The helper holds the latest ScreenCaptureKit image and re-encodes it at the
-selected cadence when the display is static or irregular. It does not use a
-periodic GOP: the stream starts with an IDR and creates a new IDR only when the
-client reports a lost reference/dropped decoder frame. The client throttles
-those requests to one per 1.5 s and flushes an incomplete keyframe only after
-600 ms. A 60 fps profile is available; the 30 fps / 8 Mbps profile remains the
-default.
+The helper holds the latest ScreenCaptureKit image and emits a low-bitrate
+20 fps residual heartbeat while the display is unchanged. It deliberately does
+not drop to 1 fps: the client's sample builder flushes incomplete frames after
+200 ms, so a 1 fps heartbeat caused repeated recovery-IDR storms. It does not
+use a periodic GOP either: the stream starts with an IDR and creates a new IDR
+only when the client reports a lost reference/dropped decoder frame. The client
+throttles those requests to one per 1.5 s and flushes an incomplete keyframe
+only after 600 ms. A 60 fps profile is available; the 30 fps / 8 Mbps profile
+remains the default.
 
 ### iOS
 
@@ -287,8 +291,9 @@ relying on "it feels smooth":
 - `jank` — number of intervals above 50 ms.
 - `drop` — decoder-queue drops; each one triggers an on-demand keyframe.
 - Bitrate is the average encoded payload received in the last stats interval,
-  not the configured encoder cap. A static page can legitimately show ~2 Mbps
-  even when the session cap is 8 Mbps; motion fills the cap.
+  not the configured encoder cap. A static page can legitimately show well
+  under 0.1 Mbps; motion fills the cap. The HUD labels a low-rate residual
+  stream as `idle` instead of presenting its spacing as full-rate jank.
 
 For a 30 fps source, `p95` should be near 33 ms; for 60 fps, near 17 ms. A
 periodic spike (for example once per keyframe) shows up as a high `max` and
