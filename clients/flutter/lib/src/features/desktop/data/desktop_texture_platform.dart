@@ -42,6 +42,19 @@ final class DesktopTextureStats {
     this.duplicatePackets = 0,
     this.duplicateRecovered = 0,
     this.recoveredPackets = 0,
+    this.engineVideoDrops = 0,
+    this.jitterDrops = 0,
+    this.decoderInputFrames = 0,
+    this.decoderInputDrops = 0,
+    this.decoderInputTimeouts = 0,
+    this.decoderQueueDepth = 0,
+    this.presentationDepth = 0,
+    this.presentationDrops = 0,
+    this.presentedFrames = 0,
+    this.keyframeCount = 0,
+    this.lastKeyframeAgeMs = -1,
+    this.bufferFrames = 0,
+    this.frameFps = 30,
   });
 
   /// Frames delivered to the Flutter texture since the session started.
@@ -86,6 +99,19 @@ final class DesktopTextureStats {
   final int duplicatePackets;
   final int duplicateRecovered;
   final int recoveredPackets;
+  final int engineVideoDrops;
+  final int jitterDrops;
+  final int decoderInputFrames;
+  final int decoderInputDrops;
+  final int decoderInputTimeouts;
+  final int decoderQueueDepth;
+  final int presentationDepth;
+  final int presentationDrops;
+  final int presentedFrames;
+  final int keyframeCount;
+  final int lastKeyframeAgeMs;
+  final int bufferFrames;
+  final int frameFps;
 }
 
 enum DesktopTextureEndReason { closed, failed }
@@ -116,6 +142,7 @@ abstract interface class DesktopTexturePlatform {
     required String offer,
     int width = 1280,
     int height = 720,
+    int fps = 30,
     String codec = 'h264',
   });
 
@@ -264,6 +291,7 @@ final class MethodChannelDesktopTexturePlatform
     required String offer,
     int width = 1280,
     int height = 720,
+    int fps = 30,
     String codec = 'h264',
   }) async {
     final raw = await _channel.invokeMethod<Object?>('start', {

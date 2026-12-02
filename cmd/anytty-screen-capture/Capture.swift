@@ -9,7 +9,9 @@ import VideoToolbox
 private var activeEncoder: VideoEncoder?
 private var activeOutput: ScreenOutput?
 private var activeStream: SCStream?
+private var activeConfiguration: SCStreamConfiguration?
 private var activeDelegate: StreamDelegate?
+private var cursorVisible = true
 private let activeSampleQueue = DispatchQueue(
   label: "com.anytty.screen.capture"
 )
@@ -41,6 +43,7 @@ struct CaptureOptions {
   let fps: Int32
   let bitrateKbps: Int32
   let codec: VideoCodec
+  let framed: Bool
 
   static func parse() -> CaptureOptions? {
     var width: Int32 = 1280
@@ -48,9 +51,14 @@ struct CaptureOptions {
     var fps: Int32 = 30
     var bitrateKbps: Int32 = 8000
     var codec: VideoCodec = .h264
+    var framed = false
     var arguments = Array(CommandLine.arguments.dropFirst())
     while !arguments.isEmpty {
       let key = arguments.removeFirst()
+      if key == "-framed" {
+        framed = true
+        continue
+      }
       guard !arguments.isEmpty else { return nil }
       let value = arguments.removeFirst()
       switch key {
@@ -84,7 +92,8 @@ struct CaptureOptions {
       height: height,
       fps: fps,
       bitrateKbps: bitrateKbps,
-      codec: codec
+      codec: codec,
+      framed: framed
     )
   }
 }
@@ -93,7 +102,7 @@ struct CaptureOptions {
 struct AnyTTYScreenCapture {
   static func main() async {
     guard let options = CaptureOptions.parse() else {
-      fail("usage: anytty-screen-capture -width W -height H -fps F -bitrate KBPS [-codec h264|hevc]")
+      fail("usage: anytty-screen-capture -width W -height H -fps F -bitrate KBPS [-codec h264|hevc] [-framed]")
       return
     }
     do {
@@ -124,7 +133,7 @@ struct AnyTTYScreenCapture {
         timescale: options.fps
       )
       configuration.pixelFormat = kCVPixelFormatType_420YpCbCr8BiPlanarFullRange
-      configuration.showsCursor = true
+      configuration.showsCursor = cursorVisible
       // Keep the capture queue short. Five 60 fps buffers alone add up to
       // ~83 ms of latency and make keyframe bursts look like stutter.
       configuration.queueDepth = 2
@@ -135,7 +144,8 @@ struct AnyTTYScreenCapture {
         height: options.height,
         fps: options.fps,
         bitrateKbps: options.bitrateKbps,
-        codec: options.codec
+        codec: options.codec,
+        framed: options.framed
       )
       startKeyframeReader(encoder)
       let output = ScreenOutput(encoder: encoder, fps: options.fps)
@@ -157,6 +167,7 @@ struct AnyTTYScreenCapture {
       )
       activeEncoder = encoder
       activeOutput = output
+      activeConfiguration = configuration
       activeDelegate = delegate
       activeStream = stream
       try stream.addStreamOutput(
@@ -194,6 +205,10 @@ private func startKeyframeReader(_ encoder: VideoEncoder) {
       let trimmed = line.trimmingCharacters(in: .whitespacesAndNewlines)
       if trimmed == "keyframe" {
         encoder.requestKeyframe()
+        continue
+      }
+      if trimmed == "cursor off" || trimmed == "cursor on" {
+        setCursorVisible(trimmed == "cursor on")
         continue
       }
       let parts = trimmed.split(separator: " ", maxSplits: 1)
@@ -304,6 +319,21 @@ private final class StreamDelegate: NSObject, SCStreamDelegate {
   }
 }
 
+private func setCursorVisible(_ visible: Bool) {
+  cursorVisible = visible
+  guard let configuration = activeConfiguration else { return }
+  configuration.showsCursor = visible
+  guard let stream = activeStream else { return }
+  Task {
+    do {
+      try await stream.updateConfiguration(configuration)
+      helperLog("cursor visible=\(visible)")
+    } catch {
+      helperLog("cursor update failed: \(error)")
+    }
+  }
+}
+
 private func helperLog(_ message: String) {
   let timestamp = String(format: "%.3f", Date().timeIntervalSince1970)
   FileHandle.standardError.write(Data("anytty-screen-capture: [\(timestamp)] \(message)\n".utf8))
@@ -315,11 +345,16 @@ private final class VideoEncoder {
   private var sps: Data?
   private var pps: Data?
   private let codec: VideoCodec
+  private let framed: Bool
+  private var framedHeaderWritten = false
   private let outputLock = NSLock()
   private let startCode = Data([0x00, 0x00, 0x00, 0x01])
   private let fps: Int64
+  private let safetyKeyframeInterval: Int64
+  private var lastKeyframeRequestWall: TimeInterval = 0
   private var frameCount: Int64 = 0
   private var outputFrames: Int64 = 0
+  private var statsFrames: Int64 = 0
   private var statsBytes: Int64 = 0
   private var statsMaxBytes: Int = 0
   private var statsKeyframes: Int64 = 0
@@ -333,10 +368,19 @@ private final class VideoEncoder {
   private var keyframeRequested = false
   private let timingUUID = Data("AnyTTYDESKTOP01\0".utf8)
 
-  init(width: Int32, height: Int32, fps: Int32, bitrateKbps: Int32, codec: VideoCodec) throws {
+  init(
+    width: Int32,
+    height: Int32,
+    fps: Int32,
+    bitrateKbps: Int32,
+    codec: VideoCodec,
+    framed: Bool
+  ) throws {
     self.fps = Int64(max(fps, 1))
     self.codec = codec
+    self.framed = framed
     self.bitrateKbps = max(bitrateKbps, 1)
+    self.safetyKeyframeInterval = max(Int64(fps) * 5, 1)
     // Five seconds between IDRs keeps recovery available without making a
     // high-resolution keyframe spike visible every second. The client requests
     // a fresh session (and therefore a new IDR) on reconnect.
@@ -426,7 +470,13 @@ private final class VideoEncoder {
   }
 
   func requestKeyframe() {
+    let now = Date().timeIntervalSince1970
     keyframeLock.lock()
+    if now - lastKeyframeRequestWall < 0.5 {
+      keyframeLock.unlock()
+      return
+    }
+    lastKeyframeRequestWall = now
     keyframeRequested = true
     keyframeLock.unlock()
     helperLog("client keyframe request received")
@@ -459,7 +509,7 @@ private final class VideoEncoder {
       key: kVTCompressionPropertyKey_AverageBitRate,
       value: NSNumber(value: Int(bitrateKbps) * 1000)
     )
-    let windowSeconds = 0.1
+    let windowSeconds = 1.0
     let windowBytes = Double(bitrateKbps) * 1000.0 / 8.0 * windowSeconds
     return VTSessionSetProperty(
       session,
@@ -485,13 +535,14 @@ private final class VideoEncoder {
     let requested = keyframeRequested
     keyframeRequested = false
     keyframeLock.unlock()
+    let safetyKeyframe = frameCount > 0 && frameCount % safetyKeyframeInterval == 0
     if requested {
       helperLog("forcing client-requested keyframe at frame \(frameCount)")
+    } else if safetyKeyframe {
+      helperLog("forcing 5s safety keyframe at frame \(frameCount)")
     }
     var frameProperties: CFDictionary?
-    if requested {
-      // The encoder GOP is effectively infinite. Recovery IDRs are driven by
-      // the authenticated client's loss/decoder feedback, never a timer.
+    if requested || safetyKeyframe {
       frameProperties = [
         kVTEncodeFrameOptionKey_ForceKeyFrame: true,
       ] as CFDictionary
@@ -605,10 +656,21 @@ private final class VideoEncoder {
     }
     guard !output.isEmpty else { return }
     outputLock.lock()
+    if framed {
+      if !framedHeaderWritten {
+        FileHandle.standardOutput.write(Data("ATF1".utf8))
+        framedHeaderWritten = true
+      }
+      var length = UInt32(output.count).bigEndian
+      withUnsafeBytes(of: &length) { bytes in
+        FileHandle.standardOutput.write(Data(bytes))
+      }
+    }
     FileHandle.standardOutput.write(output)
     outputLock.unlock()
 
     outputFrames += 1
+    statsFrames += 1
     statsBytes += Int64(output.count)
     statsMaxBytes = max(statsMaxBytes, output.count)
     if keyframe {
@@ -621,10 +683,11 @@ private final class VideoEncoder {
     if outputFrames % reportEvery == 0 {
       let keyAvg = statsKeyframes > 0 ? statsKeyBytes / statsKeyframes : 0
       helperLog(
-        "encode stats frames=\(outputFrames) avg_bytes=\(statsBytes / outputFrames) "
+        "encode stats frames=\(statsFrames) avg_bytes=\(statsBytes / statsFrames) "
           + "max_bytes=\(statsMaxBytes) keyframes=\(statsKeyframes) "
           + "key_avg=\(keyAvg) key_max=\(statsKeyMaxBytes)"
       )
+      statsFrames = 0
       statsBytes = 0
       statsMaxBytes = 0
       statsKeyframes = 0

@@ -25,6 +25,7 @@ func NativeScreenCaptureCommand(helper string, width, height, fps, bitrateKbps i
 		"-fps", strconv.Itoa(fps),
 		"-bitrate", strconv.Itoa(bitrateKbps),
 		"-codec", helperCodec,
+		"-framed",
 	)
 }
 

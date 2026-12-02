@@ -59,6 +59,14 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
   bool _immersive = true;
   bool _chromeVisible = true;
   bool _debugOverlay = true;
+  bool _localCursorEnabled = true;
+  bool _cursorModeSent = false;
+  int _cursorModeAttempts = 0;
+  Timer? _cursorModeTimer;
+  final ValueNotifier<Offset?> _localCursor = ValueNotifier(null);
+  DesktopPointerEvent? _pendingMove;
+  Timer? _moveTimer;
+  DateTime? _lastMoveSentAt;
   bool _nativePointerCapture = false;
   int _pointerCaptureGeneration = 0;
   Timer? _chromeTimer;
@@ -113,8 +121,15 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
       SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky),
     );
     _scheduleChromeHide();
-    _controller = DesktopSessionController(widget.transport)
-      ..addListener(_onState);
+    final transport = widget.transport;
+    if (transport is DesktopStreamSettingsTransport) {
+      // The transport owns the initial offer settings; the screen only holds
+      // the editable copy. Keep them in sync before the first offer.
+      (transport as DesktopStreamSettingsTransport).setStreamSettings(
+        _streamSettings,
+      );
+    }
+    _controller = DesktopSessionController(transport)..addListener(_onState);
     if (widget.autoConnect) {
       unawaited(_controller.connect());
     }
@@ -138,6 +153,15 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
     // fps/p95/bitrate change every second. Rebuilding the video tree for
     // diagnostic stats causes a visible hitch on its own; the HUD subscribes
     // to the ValueListenable directly. Only structural changes rebuild here.
+    if (!state.isConnected) {
+      _cursorModeSent = false;
+      _cursorModeAttempts = 0;
+      _cursorModeTimer?.cancel();
+      _cursorModeTimer = null;
+      _localCursor.value = null;
+    } else if (state.canControl && !_cursorModeSent) {
+      unawaited(_sendLocalCursorMode());
+    }
     final structural =
         previous == null ||
         previous.phase != state.phase ||
@@ -170,6 +194,9 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
         if (!mounted || generation != _pointerCaptureGeneration) return;
         if (_nativePointerCapture != captured) {
           setState(() => _nativePointerCapture = captured);
+          if (captured) _localCursor.value = null;
+          _cursorModeSent = false;
+          unawaited(_sendLocalCursorMode());
         }
       }),
     );
@@ -186,8 +213,14 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
     }
     _longPressTimer?.cancel();
     _chromeTimer?.cancel();
+    _moveTimer?.cancel();
+    _moveTimer = null;
+    _pendingMove = null;
+    _cursorModeTimer?.cancel();
+    _cursorModeTimer = null;
     _controller.removeListener(_onState);
     _controller.dispose();
+    _localCursor.dispose();
     _videoFocus.dispose();
     // Do not leave the next screen rotated or hiding the status/navigation
     // bars after the desktop route is popped.
@@ -374,16 +407,80 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
     required DesktopPointerButton button,
   }) {
     if (!_state.canControl) return;
-    unawaited(
-      _controller.sendInput(
-        DesktopPointerEvent(
-          position: position,
-          button: button,
-          down: down,
-          move: move,
-        ),
-      ),
+    _localCursor.value = position;
+    if (!_cursorModeSent) {
+      unawaited(_sendLocalCursorMode());
+    }
+    final event = DesktopPointerEvent(
+      position: position,
+      button: button,
+      down: down,
+      move: move,
     );
+    if (move && !down) {
+      _pendingMove = event;
+      final now = DateTime.now();
+      final last = _lastMoveSentAt;
+      if (last == null ||
+          now.difference(last) >= const Duration(milliseconds: 8)) {
+        _flushPendingMove();
+      } else {
+        _moveTimer ??= Timer(const Duration(milliseconds: 8), () {
+          _moveTimer = null;
+          _flushPendingMove();
+        });
+      }
+      return;
+    }
+    _flushPendingMove();
+    unawaited(_controller.sendInput(event));
+  }
+
+  void _flushPendingMove() {
+    final pending = _pendingMove;
+    _pendingMove = null;
+    if (pending == null || !_state.canControl) return;
+    _lastMoveSentAt = DateTime.now();
+    unawaited(_controller.sendInput(pending));
+  }
+
+  Future<void> _sendLocalCursorMode() async {
+    if (!_state.isConnected || !_state.canControl || _cursorModeSent) return;
+    if (_cursorModeAttempts >= 2) return;
+    _cursorModeSent = true;
+    _cursorModeAttempts += 1;
+    try {
+      await _controller.sendInput(
+        DesktopCursorModeEvent(
+          localCursor: _localCursorEnabled && !_nativePointerCapture,
+        ),
+      );
+    } catch (_) {
+      _cursorModeSent = false;
+    }
+    // The input data channel can accept a buffered event before it is actually
+    // live. Retry once with the final mode; the host handles the duplicate.
+    if (!mounted) return;
+    if (_cursorModeAttempts < 2 && _state.isConnected) {
+      _cursorModeTimer?.cancel();
+      _cursorModeTimer = Timer(const Duration(seconds: 1), () {
+        _cursorModeTimer = null;
+        if (!mounted || !_state.isConnected) return;
+        _cursorModeSent = false;
+        unawaited(_sendLocalCursorMode());
+      });
+    }
+  }
+
+  void _setLocalCursor(bool enabled) {
+    _localCursorEnabled = enabled;
+    _localCursor.value = enabled ? _cursor : null;
+    _cursorModeSent = false;
+    _cursorModeAttempts = 0;
+    _cursorModeTimer?.cancel();
+    _cursorModeTimer = null;
+    unawaited(_sendLocalCursorMode());
+    setState(() {});
   }
 
   void _sendPointer(
@@ -438,7 +535,10 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
     _touchMoved = false;
     if (_touchMode == _DesktopTouchMode.direct) {
       final normalized = _normalized(event.localPosition);
-      if (normalized != null) _cursor = normalized;
+      if (normalized != null) {
+        _cursor = normalized;
+        _localCursor.value = normalized;
+      }
     }
     _longPressTimer?.cancel();
     _longPressTimer = Timer(_longPressDelay, _startTouchRightClick);
@@ -1044,6 +1144,28 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
                         ),
                       ],
                     ),
+                    Material(
+                      type: MaterialType.transparency,
+                      child: SwitchListTile(
+                        contentPadding: EdgeInsets.zero,
+                        dense: true,
+                        title: Text(
+                          anyttyText(context, en: 'Local cursor', zh: '本地光标'),
+                          style: TextStyle(color: palette.text, fontSize: 13),
+                        ),
+                        subtitle: Text(
+                          anyttyText(
+                            context,
+                            en: 'Draw the pointer locally and ask the host to hide its captured cursor.',
+                            zh: '本地绘制指针，并请求主机隐藏采集到的光标。',
+                          ),
+                          style: TextStyle(color: palette.muted, fontSize: 10),
+                        ),
+                        value: _localCursorEnabled,
+                        onChanged: (value) =>
+                            refresh(() => _setLocalCursor(value)),
+                      ),
+                    ),
                     const SizedBox(height: 8),
                     Text(
                       anyttyText(context, en: 'Stream quality', zh: '视频质量'),
@@ -1445,7 +1567,53 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
                       child: SizedBox(
                         width: _videoSize.width,
                         height: _videoSize.height,
-                        child: widget.transport.buildVideo(context),
+                        child: Stack(
+                          fit: StackFit.expand,
+                          children: [
+                            widget.transport.buildVideo(context),
+                            if (_localCursorEnabled &&
+                                !_nativePointerCapture &&
+                                _state.isConnected &&
+                                _state.canControl)
+                              Positioned.fill(
+                                child: IgnorePointer(
+                                  child: ValueListenableBuilder<Offset?>(
+                                    valueListenable: _localCursor,
+                                    builder: (context, cursor, _) {
+                                      if (cursor == null) {
+                                        return const SizedBox.shrink();
+                                      }
+                                      return Stack(
+                                        children: [
+                                          Positioned(
+                                            left:
+                                                cursor.dx * _videoSize.width -
+                                                9,
+                                            top:
+                                                cursor.dy * _videoSize.height -
+                                                9,
+                                            child: Icon(
+                                              Icons.near_me_rounded,
+                                              size: 18,
+                                              color: Colors.white.withValues(
+                                                alpha: 0.95,
+                                              ),
+                                              shadows: const [
+                                                Shadow(
+                                                  color: Colors.black87,
+                                                  blurRadius: 3,
+                                                ),
+                                              ],
+                                            ),
+                                          ),
+                                        ],
+                                      );
+                                    },
+                                  ),
+                                ),
+                              ),
+                          ],
+                        ),
                       ),
                     ),
                   ),
@@ -1984,7 +2152,9 @@ final class _DesktopDebugOverlay extends StatelessWidget {
             Text(
               '${(stats.codecName?.isNotEmpty ?? false) ? stats.codecName : codec?.toUpperCase() ?? '—'}  '
               'enc ${_ms(stats.hostEncodeMs)}ms  '
-              'buf ${_ms(stats.jitterDepth)}f/${_ms(stats.bufferMs)}ms',
+              'buf ${_ms(stats.bufferFrames)}f/${_ms(stats.bufferMs)}ms '
+              '(j${_ms(stats.jitterDepth)} d${_ms(stats.decoderQueueDepth)} '
+              'p${_ms(stats.presentationDepth)})',
             ),
             Text(
               'net cap ${_ms(stats.netCaptureMs)} enc ${_ms(stats.netEncodeMs)} '
@@ -1993,15 +2163,18 @@ final class _DesktopDebugOverlay extends StatelessWidget {
             Text(
               'loss ${((stats.packetLossTenths ?? 0) / 10).toStringAsFixed(1)}%  '
               'nack ${_ms(stats.nackCount)}  fec ${_ms(stats.fecRecovered)}  '
-              'jit ${_ms(stats.jitterMs)}ms',
+              'jit ${_ms(stats.jitterMs)}ms  '
+              'dropIn ${_ms(stats.decoderInputDrops)} '
+              'eng ${_ms(stats.engineVideoDrops)} '
+              'jdrop ${_ms(stats.jitterDrops)}',
             ),
             Text(
               'dec ${_ms(stats.decodeMs)}ms  '
-              'p95 ${_ms(stats.p95FrameIntervalMs)} '
+              'iv p95 ${_ms(stats.p95FrameIntervalMs)} '
               'max ${_ms(stats.maxFrameIntervalMs)} '
               'jank ${_ms(stats.jankFrames)} '
-              'drop ${_ms(stats.droppedFrames)} '
-              'late ${_ms(stats.lateDrops)}',
+              'late ${_ms(stats.lateDrops)}  '
+              'kf ${_ms(stats.keyframeCount)}/${_ms(stats.lastKeyframeAgeMs)}ms',
             ),
             Text(
               '${stats.sourceFpsLabel}  ${stats.fpsLabel}  '

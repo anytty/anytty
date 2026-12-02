@@ -55,6 +55,17 @@ type hostSession struct {
 	lastBitrateAt   time.Time
 }
 
+func (entry *hostSession) writeCommand(command string) error {
+	entry.stdinMu.Lock()
+	stdin := entry.stdin
+	entry.stdinMu.Unlock()
+	if stdin == nil {
+		return errors.New("desktop capture stdin is not ready")
+	}
+	_, err := io.WriteString(stdin, command)
+	return err
+}
+
 func (entry *hostSession) applyTargetBitrate(bitrateBPS int) {
 	kbps := bitrateBPS / 1000
 	if kbps < 2000 {
@@ -342,6 +353,7 @@ func (s *hostServer) handleOffer(w http.ResponseWriter, r *http.Request) {
 	session, err := desktop.NewSession(desktop.SessionOptions{
 		Codec:                 codec,
 		OnInput:               s.handleDesktopInput,
+		OnCursorMode:          s.applyCursorMode,
 		Logger:                slog.Default(),
 		InitialSendBitrateBPS: bitrateKbps * 1000,
 		OnTargetBitrate:       s.applyTargetBitrate,
@@ -380,6 +392,28 @@ func (s *hostServer) handleOffer(w http.ResponseWriter, r *http.Request) {
 type desktopControlMessage struct {
 	Type string `json:"type"`
 	Mode string `json:"mode"`
+}
+
+func (s *hostServer) applyCursorMode(localCursor bool) {
+	if s.source != "screen" {
+		return
+	}
+	s.mu.Lock()
+	entry := s.active
+	s.mu.Unlock()
+	log.Printf("desktop cursor mode received local=%t entry=%t", localCursor, entry != nil)
+	if entry == nil {
+		return
+	}
+	command := "cursor on\n"
+	if localCursor {
+		command = "cursor off\n"
+	}
+	if err := entry.writeCommand(command); err != nil {
+		log.Printf("desktop cursor mode failed: %v", err)
+		return
+	}
+	log.Printf("desktop cursor mode local=%t", localCursor)
 }
 
 func (s *hostServer) applyTargetBitrate(bitrateBPS int) {

@@ -6,6 +6,8 @@ import (
 	"log"
 	"strings"
 	"sync"
+	"sync/atomic"
+	"time"
 
 	"github.com/anytty/anytty/access/desktop"
 	"github.com/anytty/anytty/access/engine/binding"
@@ -13,7 +15,13 @@ import (
 	"github.com/pion/webrtc/v4/pkg/media"
 )
 
-const desktopVideoQueueDepth = 60
+const desktopVideoQueueDepth = 12
+
+// desktopVideoDamageMarker is delivered through the compressed-frame queue
+// when backpressure has forced the engine to drop a reference frame. The
+// native reader marks the decoder damaged and waits for an IDR instead of
+// feeding a broken reference chain into MediaCodec.
+const desktopVideoDamageMarker = "ATDR"
 
 // desktopState is the per-engine desktop client. The native wrapper polls
 // NextDesktopVideo and hands Annex-B access units to VideoToolbox/MediaCodec;
@@ -23,6 +31,9 @@ type desktopState struct {
 	client *desktop.Client
 	frames chan []byte
 	done   chan struct{}
+
+	engineDrops        atomic.Uint64
+	lastKeyframeAtUnix atomic.Int64
 }
 
 // StartDesktop answers an endpoint SDP offer. The caller transports the
@@ -43,6 +54,8 @@ func (host *Host) StartDesktop(ctx context.Context, offer string) (string, error
 	host.desktop.frames = frames
 	host.desktop.done = done
 	host.desktop.client = nil
+	host.desktop.engineDrops.Store(0)
+	host.desktop.lastKeyframeAtUnix.Store(0)
 	host.desktop.mu.Unlock()
 
 	// Close the old peer outside the lock: Pion may invoke its state callback
@@ -53,7 +66,9 @@ func (host *Host) StartDesktop(ctx context.Context, offer string) (string, error
 
 	client, err := desktop.NewClient(desktop.ClientOptions{
 		OnVideo: func(sample media.Sample) {
-			enqueueDesktopFrame(frames, sample.Data)
+			if !enqueueDesktopFrame(frames, sample.Data) {
+				host.noteDesktopFrameDrop(done)
+			}
 		},
 		OnConnectionState: func(state webrtc.PeerConnectionState) {
 			switch state {
@@ -125,7 +140,37 @@ func (host *Host) DesktopMetrics() desktop.ClientMetrics {
 	if client == nil {
 		return desktop.ClientMetrics{}
 	}
-	return client.Metrics()
+	metrics := client.Metrics()
+	metrics.EngineVideoDrops = host.desktop.engineDrops.Load()
+	return metrics
+}
+
+// noteDesktopFrameDrop records a compressed-frame loss and asks the host for a
+// recovery IDR. Requests are coalesced so a transient stall cannot create a
+// keyframe storm. A dropped P-frame breaks the reference chain; the IDR is what
+// makes the stream recover instead of showing persistent mosaic.
+func (host *Host) noteDesktopFrameDrop(done chan struct{}) {
+	host.desktop.mu.Lock()
+	if host.desktop.done != done {
+		host.desktop.mu.Unlock()
+		return
+	}
+	host.desktop.engineDrops.Add(1)
+	client := host.desktop.client
+	now := time.Now().UnixMilli()
+	request := now-host.desktop.lastKeyframeAtUnix.Load() >= 2000
+	if request {
+		host.desktop.lastKeyframeAtUnix.Store(now)
+	}
+	host.desktop.mu.Unlock()
+	if !request || client == nil {
+		return
+	}
+	go func() {
+		if err := client.SendInput([]byte(`{"type":"keyframe"}`)); err != nil {
+			log.Printf("anytty desktop engine drop keyframe request failed: %v", err)
+		}
+	}()
 }
 
 // SendDesktopInput forwards one input event to the endpoint over the input
@@ -170,25 +215,36 @@ func signalDesktopDoneLocked(done chan struct{}) {
 	}
 }
 
-func enqueueDesktopFrame(frames chan []byte, data []byte) {
+func enqueueDesktopFrame(frames chan []byte, data []byte) bool {
 	if len(data) == 0 {
-		return
+		return true
 	}
 	frame := append([]byte(nil), data...)
 	select {
 	case frames <- frame:
+		return true
 	default:
-		// Keep latency bounded: drop the oldest frame, then retry once. The
-		// decoder receives in-band SPS/PPS with keyframes, so a later keyframe
-		// recovers a dropped parameter set.
-		log.Printf("anytty desktop engine video queue full; dropping oldest frame")
+		// Keep latency bounded, but make the loss explicit and recoverable.
+		// Discard the stale encoded backlog and put a damage marker ahead of
+		// the newest frame. The native decoder then drops non-keyframes until
+		// an IDR arrives instead of displaying a broken reference chain.
+		log.Printf("anytty desktop engine video queue full; dropping stale backlog")
+		for {
+			select {
+			case <-frames:
+				continue
+			default:
+			}
+			break
+		}
 		select {
-		case <-frames:
+		case frames <- []byte(desktopVideoDamageMarker):
 		default:
 		}
 		select {
 		case frames <- frame:
 		default:
 		}
+		return false
 	}
 }

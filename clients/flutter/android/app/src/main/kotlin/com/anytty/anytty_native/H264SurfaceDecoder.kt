@@ -31,6 +31,7 @@ internal class H264SurfaceDecoder(
     private val width: Int,
     private val height: Int,
     private val codec: String,
+    private val onRecoveryNeeded: () -> Unit = {},
     private val onFrameAvailable: () -> Unit,
 ) {
     private val hevc = codec.equals("h265", ignoreCase = true) ||
@@ -60,9 +61,32 @@ internal class H264SurfaceDecoder(
     @Volatile
     var decoderFrames: Long = 0L
         private set
+    @Volatile
+    var decoderInputFrames: Long = 0L
+        private set
+    @Volatile
+    var decoderInputDrops: Long = 0L
+        private set
+    @Volatile
+    var decoderInputTimeouts: Long = 0L
+        private set
+    @Volatile
+    var keyframeCount: Long = 0L
+        private set
+    @Volatile
+    var lastKeyframeAtMs: Long = 0L
+        private set
+    @Volatile
+    var presentedFrames: Long = 0L
+        private set
+    @Volatile
+    var presentationDrops: Long = 0L
+        private set
 
     val queuedFrames: Int
         get() = queue.size
+    val presentationDepth: Int
+        get() = synchronized(presentationLock) { pendingPresentation.size }
     private var thread: Thread? = null
 
     private val presentationLock = Any()
@@ -71,7 +95,6 @@ internal class H264SurfaceDecoder(
     private var presentationScheduled = false
     @Volatile
     private var presentationPacingEnabled = true
-    private var presentedFrames = 0L
     private val mainHandler = Handler(Looper.getMainLooper())
     private val choreographer: Choreographer? = try {
         Choreographer.getInstance()
@@ -83,6 +106,8 @@ internal class H264SurfaceDecoder(
     private var running = true
     @Volatile
     private var lowLatencyConfigsEnabled = true
+    @Volatile
+    private var damageRequested = false
 
     private data class PendingFrame(
         val index: Int,
@@ -93,6 +118,12 @@ internal class H264SurfaceDecoder(
         override fun doFrame(frameTimeNanos: Long) {
             present(frameTimeNanos)
         }
+    }
+
+    fun markDamaged(reason: String) {
+        damageRequested = true
+        Log.w(TAG, "decoder damage requested: $reason")
+        onRecoveryNeeded()
     }
 
     fun start() {
@@ -121,10 +152,16 @@ internal class H264SurfaceDecoder(
         }
         lastPresentationTimeUs = presentationTimeUs
         val queued = Frame(frame, presentationTimeUs)
-        if (queue.offer(queued)) return
-        droppedFrames += 1
-        queue.poll()
-        queue.offer(queued)
+        // Backpressure, never trim an encoded reference frame. The feeder
+        // thread may block here while MediaCodec drains; the Go queue then
+        // forces an IDR only if the whole bounded pipeline is genuinely stuck.
+        try {
+            while (running) {
+                if (queue.offer(queued, 50, TimeUnit.MILLISECONDS)) return
+            }
+        } catch (_: InterruptedException) {
+            Thread.currentThread().interrupt()
+        }
     }
 
     fun stop() {
@@ -147,6 +184,7 @@ internal class H264SurfaceDecoder(
             android.os.Process.THREAD_PRIORITY_DISPLAY,
         )
         var codec: MediaCodec? = null
+        var pending: Frame? = null
         var codecStartedAt = 0L
         var lastOutputAt = 0L
         var waitingForKeyframe = true
@@ -154,6 +192,35 @@ internal class H264SurfaceDecoder(
         val info = MediaCodec.BufferInfo()
         try {
             while (running) {
+                if (damageRequested) {
+                    damageRequested = false
+                    val dropped = queue.size
+                    queue.clear()
+                    pending = null
+                    decoderInputDrops += dropped.toLong()
+                    droppedFrames += dropped
+                    val active = codec
+                    if (active != null) {
+                        synchronized(presentationLock) {
+                            for (frame in pendingPresentation) {
+                                try {
+                                    active.releaseOutputBuffer(frame.index, false)
+                                } catch (_: Throwable) {
+                                    // The codec is stopping.
+                                }
+                            }
+                            pendingPresentation.clear()
+                            presentationScheduled = false
+                        }
+                        codec = release(active)
+                    }
+                    waitingForKeyframe = true
+                    Log.w(
+                        TAG,
+                        "decoder marked damaged; dropped=$dropped waiting for IDR",
+                    )
+                    continue
+                }
                 val current = codec
                 if (current != null) {
                     val rendered = drainOutput(current, info)
@@ -178,47 +245,75 @@ internal class H264SurfaceDecoder(
                         lowLatencyConfigsEnabled = false
                         codec = release(current)
                         waitingForKeyframe = true
-                        queue.clear()
+                        pending = null
+                        onRecoveryNeeded()
                         continue
                     }
                 }
 
                 if (!running) break
-                val queuedFrame = try {
+                val queuedFrame = pending ?: try {
                     queue.poll(POLL_TIMEOUT_MILLIS, TimeUnit.MILLISECONDS)
                 } catch (error: InterruptedException) {
                     null
                 } ?: continue
+                pending = queuedFrame
                 val accessUnit = queuedFrame.data
                 cacheParameterSets(accessUnit)
                 parseHostTiming(accessUnit)
 
                 val isKeyframe = containsIdr(accessUnit)
+                if (isKeyframe) {
+                    keyframeCount += 1
+                    lastKeyframeAtMs = SystemClock.elapsedRealtime()
+                }
                 if (isKeyframe && hasParameterSets(accessUnit)) {
                     fusedKeyframes += 1
                     Log.d(TAG, "fused IDR/config access unit")
                 }
                 var createdCodec = false
                 if (codec == null) {
-                    if (!isKeyframe) continue
-                    codec = createCodec() ?: continue
+                    if (!isKeyframe) {
+                        dropInputFrame("non-keyframe before decoder")
+                        pending = null
+                        continue
+                    }
+                    val created = createCodec()
+                    if (created == null) {
+                        dropInputFrame("decoder unavailable")
+                        pending = null
+                        continue
+                    }
+                    codec = created
                     createdCodec = true
                     codecStartedAt = SystemClock.elapsedRealtime()
                     lastOutputAt = codecStartedAt
                     waitingForKeyframe = false
                 } else if (waitingForKeyframe) {
-                    if (!isKeyframe) continue
+                    if (!isKeyframe) {
+                        dropInputFrame("waiting for recovery IDR")
+                        pending = null
+                        continue
+                    }
                     waitingForKeyframe = false
                 }
 
                 val active = codec ?: continue
                 val index = active.dequeueInputBuffer(DEQUEUE_TIMEOUT_US)
                 if (index < 0) {
-                    // Input buffers are exhausted while the codec is stalled.
-                    // The stall timer above will rebuild it if output stops.
+                    // Keep the access unit pending. A short vendor input
+                    // timeout must not silently discard a reference frame.
+                    decoderInputTimeouts += 1
+                    if (decoderInputTimeouts % 50 == 0L) {
+                        onRecoveryNeeded()
+                    }
                     continue
                 }
-                val buffer = active.getInputBuffer(index) ?: continue
+                val buffer = active.getInputBuffer(index)
+                if (buffer == null) {
+                    decoderInputTimeouts += 1
+                    continue
+                }
                 buffer.clear()
                 val input = if (
                     createdCodec &&
@@ -229,24 +324,43 @@ internal class H264SurfaceDecoder(
                 } else {
                     accessUnit
                 }
-                buffer.put(input)
-                active.queueInputBuffer(
-                    index,
-                    0,
-                    input.size,
-                    queuedFrame.presentationTimeUs,
-                    if (isKeyframe) MediaCodec.BUFFER_FLAG_KEY_FRAME else 0,
-                )
+                try {
+                    buffer.put(input)
+                    active.queueInputBuffer(
+                        index,
+                        0,
+                        input.size,
+                        queuedFrame.presentationTimeUs,
+                        if (isKeyframe) MediaCodec.BUFFER_FLAG_KEY_FRAME else 0,
+                    )
+                    decoderInputFrames += 1
+                    pending = null
+                } catch (error: Throwable) {
+                    Log.w(TAG, "MediaCodec input rejected: ${error.message}")
+                    dropInputFrame("input buffer rejected")
+                    pending = null
+                    codec = release(active)
+                    waitingForKeyframe = true
+                    continue
+                }
                 drainOutput(active, info)
             }
         } catch (error: Throwable) {
             if (running) {
                 Log.e(TAG, "MediaCodec decode loop failed", error)
                 lowLatencyConfigsEnabled = false
+                onRecoveryNeeded()
             }
         } finally {
             codec?.let { release(it) }
         }
+    }
+
+    private fun dropInputFrame(reason: String) {
+        decoderInputDrops += 1
+        droppedFrames += 1
+        Log.w(TAG, "decoder input drop: $reason")
+        onRecoveryNeeded()
     }
 
     private data class CodecConfig(
@@ -445,6 +559,7 @@ internal class H264SurfaceDecoder(
                 try {
                     codec.releaseOutputBuffer(dropped.index, false)
                     lateDrops += 1
+                    presentationDrops += 1
                 } catch (_: Throwable) {
                     // The codec may be stopping; the next IDR rebuilds.
                 }
@@ -741,6 +856,10 @@ internal class H264SurfaceDecoder(
     companion object {
         private const val TAG = "AnyTTYDesktopDecoder"
         private const val MAX_QUEUED_FRAMES = 24
+        // One pending frame was measured to drop roughly 2.5 decoded frames
+        // per second at 30 fps because MediaCodec can emit just ahead of the
+        // next vsync. Keep the measured-safe 2-frame cushion (never the old
+        // 20-frame buffer) until a per-frame scanout clock proves 1 is safe.
         private const val MAX_PRESENTATION_QUEUE = 2
         private const val LATE_FRAME_NANOS = 100_000_000L
         private const val MAX_INPUT_BYTES = 6 * 1024 * 1024

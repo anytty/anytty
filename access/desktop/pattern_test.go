@@ -319,3 +319,39 @@ func TestAnnexBParserKeepsParameterSetsWithFollowingFrame(t *testing.T) {
 		}
 	}
 }
+
+func TestFramedStreamEmitsEachAccessUnitImmediately(t *testing.T) {
+	frames := [][]byte{
+		{0, 0, 0, 1, 0x67, 0x64, 0, 0, 0, 1, 0x68, 0xee, 0, 0, 0, 1, 0x65, 0x88},
+		{0, 0, 0, 1, 0x41, 0x9a},
+		{0, 0, 0, 1, 0x41, 0x9b, 0x02},
+	}
+	var stream bytes.Buffer
+	stream.WriteString(framedStreamMagic)
+	for _, frame := range frames {
+		var length [4]byte
+		length[0] = byte(len(frame) >> 24)
+		length[1] = byte(len(frame) >> 16)
+		length[2] = byte(len(frame) >> 8)
+		length[3] = byte(len(frame))
+		stream.Write(length[:])
+		stream.Write(frame)
+	}
+
+	var got [][]byte
+	framed := bytes.NewReader(stream.Bytes()[len(framedStreamMagic):])
+	if err := readFramedAccessUnits(context.Background(), framed, func(unit []byte) error {
+		got = append(got, append([]byte(nil), unit...))
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != len(frames) {
+		t.Fatalf("framed access units = %d, want %d", len(got), len(frames))
+	}
+	for index := range frames {
+		if !bytes.Equal(got[index], frames[index]) {
+			t.Fatalf("framed unit %d changed", index)
+		}
+	}
+}

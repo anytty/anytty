@@ -148,6 +148,7 @@ final class NativeDesktopTransport
         offer: offer.sdp,
         width: offer.width,
         height: offer.height,
+        fps: _streamSettings.fps,
         codec: offer.codec,
       );
       started = true;
@@ -456,6 +457,19 @@ final class NativeDesktopTransport
         duplicatePackets: sample.duplicatePackets,
         duplicateRecovered: sample.duplicateRecovered,
         recoveredPackets: sample.recoveredPackets,
+        engineVideoDrops: sample.engineVideoDrops,
+        jitterDrops: sample.jitterDrops,
+        decoderInputFrames: sample.decoderInputFrames,
+        decoderInputDrops: sample.decoderInputDrops,
+        decoderInputTimeouts: sample.decoderInputTimeouts,
+        decoderQueueDepth: sample.decoderQueueDepth,
+        presentationDepth: sample.presentationDepth,
+        presentationDrops: sample.presentationDrops,
+        presentedFrames: sample.presentedFrames,
+        keyframeCount: sample.keyframeCount,
+        lastKeyframeAgeMs: sample.lastKeyframeAgeMs,
+        bufferFrames: sample.bufferFrames,
+        frameFps: sample.frameFps,
       ),
     );
 

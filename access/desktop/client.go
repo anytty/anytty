@@ -53,6 +53,7 @@ type ClientMetrics struct {
 	FramesDecoded      uint32  `json:"framesDecoded"`
 	FramesDropped      uint32  `json:"framesDropped"`
 	Samples            uint64  `json:"samples"`
+	EngineVideoDrops   uint64  `json:"engineVideoDrops"`
 	ClockOffsetUs      int64   `json:"clockOffsetUs"`
 	ClockRTTUs         int64   `json:"clockRttUs"`
 	ClockSynced        bool    `json:"clockSynced"`

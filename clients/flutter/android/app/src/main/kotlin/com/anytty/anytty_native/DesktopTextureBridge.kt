@@ -96,8 +96,14 @@ class DesktopTextureBridge(
     @Volatile
     private var lastHostEncodeMs = -1L
     @Volatile
-    private var lastTransportMs = -1L
     private var nativeEngineHandle = 0L
+    @Volatile
+    private var frameFPS = 30
+    @Volatile
+    private var jitterDrops = 0L
+    @Volatile
+    private var lastKeyframeRequestAtMs = 0L
+    private val keyframeRequestLock = Any()
     @Volatile
     private var jitterTargetFrames = JITTER_TARGET_FRAMES
     private var nativeReader: Thread? = null
@@ -244,9 +250,12 @@ class DesktopTextureBridge(
         frameHeight = height
         decoderRequested = true
         nativeEngineHandle = engineHandle
+        frameFPS = (call.argument<Number>("fps")?.toInt() ?: 60)
+            .coerceIn(1, 120)
+        nativeSourceIntervalNanos = 1_000_000_000L / frameFPS
         jitterTargetFrames = try {
-            nativePlayoutTarget(engineHandle, decoderCodec, 60)
-                .coerceIn(2, JITTER_QUEUE_CAPACITY)
+            nativePlayoutTarget(engineHandle, decoderCodec, frameFPS)
+                .coerceIn(1, JITTER_QUEUE_CAPACITY)
         } catch (error: Throwable) {
             Log.w(TAG, "playout policy failed, using default: ${error.message}")
             JITTER_TARGET_FRAMES
@@ -275,6 +284,7 @@ class DesktopTextureBridge(
             width = frameWidth,
             height = frameHeight,
             codec = decoderCodec,
+            onRecoveryNeeded = { requestKeyframe("decoder input") },
         ) {
             // Measure pacing on the decoder thread. Posting the whole stats
             // update to the UI thread made ordinary Flutter main-thread work
@@ -302,8 +312,6 @@ class DesktopTextureBridge(
                     0L,
                     (timing.encodeWallUs - timing.captureWallUs) / 1000,
                 )
-                lastTransportMs =
-                    System.currentTimeMillis() * 1000 - timing.encodeWallUs
             }
             decodedFrames.incrementAndGet()
             mainHandler.post {
@@ -387,15 +395,17 @@ class DesktopTextureBridge(
                 }
                 decodeStartedAtMs = android.os.SystemClock.elapsedRealtime()
                 decoder?.offer(frame)
-                // Pace to the measured source rate. A fixed 16 ms feed is
-                // 62.5 fps and drains the jitter cushion against a 60 fps
-                // source; over ~12 s that alone causes a 150 ms underrun.
-                val interval = nativeSourceIntervalNanos.coerceIn(
-                    10_000_000L,
-                    40_000_000L,
-                )
-                nextFeedAtNanos =
+                // Pace at the negotiated rate, not at a rate inferred from
+                // bursty Wi-Fi arrivals. If the encoded cushion is above its
+                // target, feed immediately until it drains; this removes
+                // latency without ever trimming a reference frame.
+                val interval = (1_000_000_000L / frameFPS.coerceAtLeast(1))
+                    .coerceIn(8_000_000L, 40_000_000L)
+                nextFeedAtNanos = if (jitter.size > jitterTargetFrames) {
+                    android.os.SystemClock.elapsedRealtimeNanos()
+                } else {
                     android.os.SystemClock.elapsedRealtimeNanos() + interval
+                }
             }
         }, "anytty-desktop-feeder").apply {
             isDaemon = true
@@ -411,36 +421,57 @@ class DesktopTextureBridge(
             while (!released && !nativeReaderClosed.get()) {
                 try {
                     val frame = nativeNextDesktopVideo(handle, 50)
+                    if (frame != null &&
+                        frame.size == 4 &&
+                        frame[0] == 'A'.code.toByte() &&
+                        frame[1] == 'T'.code.toByte() &&
+                        frame[2] == 'D'.code.toByte() &&
+                        frame[3] == 'R'.code.toByte()
+                    ) {
+                        Log.w(TAG, "encoded pipeline damaged; waiting for IDR")
+                        // The Go queue was full, which usually means this
+                        // cushion is full too. Drop the stale encoded backlog
+                        // explicitly and request an IDR; keeping it would keep
+                        // the reader blocked and cause repeated engine drops.
+                        val stale = ArrayList<ByteArray>()
+                        jitter.drainTo(stale)
+                        if (stale.isNotEmpty()) {
+                            jitterDrops += stale.size
+                            Log.w(
+                                TAG,
+                                "cleared ${stale.size} stale encoded frames " +
+                                    "after engine drop",
+                            )
+                        }
+                        decoder?.markDamaged("engine queue drop")
+                        requestKeyframe("engine queue drop")
+                        continue
+                    }
                     if (frame != null && frame.isNotEmpty()) {
                         val now = android.os.SystemClock.elapsedRealtime()
                         val nowNanos = android.os.SystemClock.elapsedRealtimeNanos()
                         if (lastSourceAt > 0 && now - lastSourceAt > 80) {
                             Log.w(TAG, "native source gap ${now - lastSourceAt}ms")
                         }
-                        if (lastSourceAtNanos > 0) {
-                            val delta = nowNanos - lastSourceAtNanos
-                            // Ignore network stalls when estimating the
-                            // steady-state source cadence.
-                            if (delta in 1_000_000L..100_000_000L) {
-                                nativeSourceIntervalNanos =
-                                    (nativeSourceIntervalNanos * 7 + delta * 3) / 10
-                            }
-                        }
                         lastSourceAt = now
                         lastSourceAtNanos = nowNanos
                         nativeSourceFrames.incrementAndGet()
                         nativeSourceBytes.addAndGet(frame.size.toLong())
-                        if (!jitter.offer(frame)) {
-                            // Keep the newest frames when the upstream bursts.
-                            jitter.poll()
-                            jitter.offer(frame)
+                        // Encoded access units are never trimmed: dropping a
+                        // compressed P-frame breaks the reference chain and
+                        // produces persistent mosaic. Block this reader when
+                        // the bound is full; the Go queue drop path requests an
+                        // IDR if backpressure reaches it.
+                        var accepted = false
+                        while (!released && !nativeReaderClosed.get()) {
+                            if (jitter.offer(frame, 50, TimeUnit.MILLISECONDS)) {
+                                accepted = true
+                                break
+                            }
                         }
-                        // The reader can drain the Go queue faster than the
-                        // paced feeder. Never let the cushion grow into a
-                        // one-second playout delay; keep only the newest
-                        // target-sized window.
-                        while (jitter.size > jitterTargetFrames) {
-                            jitter.poll()
+                        if (!accepted) {
+                            jitterDrops += 1
+                            return@Thread
                         }
                     }
                 } catch (error: Throwable) {
@@ -515,6 +546,25 @@ class DesktopTextureBridge(
     ): Boolean
 
     private external fun nativeDesktopMetrics(engineHandle: Long): String
+
+    private external fun nativeRequestKeyframe(engineHandle: Long): Boolean
+
+    private fun requestKeyframe(reason: String) {
+        val handle = nativeEngineHandle
+        if (handle == 0L) return
+        val now = android.os.SystemClock.elapsedRealtime()
+        synchronized(keyframeRequestLock) {
+            if (now - lastKeyframeRequestAtMs < 500) return
+            lastKeyframeRequestAtMs = now
+        }
+        val accepted = try {
+            nativeRequestKeyframe(handle)
+        } catch (error: Throwable) {
+            Log.w(TAG, "keyframe request failed: ${error.message}")
+            false
+        }
+        if (accepted) Log.i(TAG, "keyframe requested: $reason")
+    }
 
     private fun decodeFrames(call: MethodCall, result: MethodChannel.Result) {
         val frames = call.arguments as? List<*>
@@ -611,6 +661,18 @@ class DesktopTextureBridge(
         val clockRttMs = (
             (network?.optLong("clockRttUs", 0L) ?: 0L) / 1000L
             ).toInt()
+        val transportMs = if (timing != null && clockSynced) {
+            ((nowWallUs - (timing.encodeWallUs - clockOffsetUs)) / 1000L)
+                .toInt().coerceAtLeast(0)
+        } else {
+            -1
+        }
+        val decoderQueueDepth = decoder?.queuedFrames ?: 0
+        val presentationDepth = decoder?.presentationDepth ?: 0
+        val bufferFrames = (nativeJitterQueue?.size ?: 0) +
+            decoderQueueDepth + presentationDepth
+        val bufferMs = bufferFrames * 1000 / frameFPS.coerceAtLeast(1)
+        val engineDrops = network?.optLong("engineVideoDrops", 0L) ?: 0L
         val jitterMs = (
             network?.optDouble("jitterMillis", 0.0) ?: 0.0
             ).toInt()
@@ -621,7 +683,7 @@ class DesktopTextureBridge(
             "jankFrames" to intervals.count { it > JANK_INTERVAL_MS },
             "decodeMs" to lastDecodeMs,
             "hostEncodeMs" to lastHostEncodeMs,
-            "transportMs" to lastTransportMs,
+            "transportMs" to transportMs,
             "droppedFrames" to (decoder?.droppedFrames ?: 0L),
             "fusedKeyframes" to (decoder?.fusedKeyframes ?: 0L),
             "lateDrops" to (decoder?.lateDrops ?: 0L),
@@ -646,7 +708,25 @@ class DesktopTextureBridge(
             "clockOffsetMs" to (clockOffsetUs / 1000L).toInt(),
             "captureToLocalMs" to captureToLocalMs,
             "encodeToLocalMs" to encodeToLocalMs,
-            "bufferMs" to (nativeJitterQueue?.size ?: 0) * 1000 / 60,
+            "bufferMs" to bufferMs,
+            "bufferFrames" to bufferFrames,
+            "frameFps" to frameFPS,
+            "jitterDrops" to jitterDrops,
+            "decoderInputFrames" to (decoder?.decoderInputFrames ?: 0L),
+            "decoderInputDrops" to (decoder?.decoderInputDrops ?: 0L),
+            "decoderInputTimeouts" to (decoder?.decoderInputTimeouts ?: 0L),
+            "decoderQueueDepth" to decoderQueueDepth,
+            "presentationDepth" to presentationDepth,
+            "presentationDrops" to (decoder?.presentationDrops ?: 0L),
+            "engineVideoDrops" to engineDrops,
+            "presentedFrames" to (decoder?.presentedFrames ?: 0L),
+            "keyframeCount" to (decoder?.keyframeCount ?: 0L),
+            "lastKeyframeAgeMs" to if ((decoder?.keyframeCount ?: 0L) > 0) {
+                android.os.SystemClock.elapsedRealtime() -
+                    (decoder?.lastKeyframeAtMs ?: 0L)
+            } else {
+                -1L
+            },
             "decoderFrames" to (decoder?.decoderFrames ?: 0L),
             "renderedFrames" to decodedFrames.get(),
             "lastFrameAgeMs" to if (lastFrameAtMs > 0) {
@@ -669,6 +749,12 @@ class DesktopTextureBridge(
             "jitter=${stats["jitterDepth"]} " +
             "late=${stats["lateDrops"]} " +
             "dframes=${stats["decoderFrames"]} " +
+            "dinput=${stats["decoderInputFrames"]} " +
+            "dropIn=${stats["decoderInputDrops"]} " +
+            "inTimeout=${stats["decoderInputTimeouts"]} " +
+            "jdrop=${stats["jitterDrops"]} " +
+            "edrop=${stats["engineVideoDrops"]} " +
+            "kf=${stats["keyframeCount"]}/${stats["lastKeyframeAgeMs"]}ms " +
             "codec=${stats["codecName"]} fused=${stats["fusedKeyframes"]}"
 
     private fun setPointerCapture(
@@ -985,7 +1071,7 @@ class DesktopTextureBridge(
         private const val MAX_FRAME_INTERVALS = 120
         private const val JANK_INTERVAL_MS = 50L
         private const val JITTER_TARGET_FRAMES = 2
-        private const val JITTER_QUEUE_CAPACITY = 60
+        private const val JITTER_QUEUE_CAPACITY = 8
         private const val JITTER_PRIME_TIMEOUT_MILLIS = 1500L
         private val SOFTWARE_CODEC_MARKERS = listOf(
             "c2.android.", "omx.google.", "goldfish", "software", "sw.decoder",

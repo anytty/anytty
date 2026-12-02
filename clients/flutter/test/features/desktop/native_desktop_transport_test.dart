@@ -40,6 +40,7 @@ final class _FakeDesktopTexturePlatform
     required String offer,
     int width = 1280,
     int height = 720,
+    int fps = 30,
     String codec = 'h264',
   }) async {
     this.engineHandle = engineHandle;

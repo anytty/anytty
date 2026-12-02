@@ -76,6 +76,7 @@ final class AndroidDesktopTexturePlatform
     required String offer,
     int width = 1280,
     int height = 720,
+    int fps = 30,
     String codec = 'h264',
   }) async {
     if (_disposed) {
@@ -126,6 +127,7 @@ final class AndroidDesktopTexturePlatform
         'textureId': textureId,
         'width': width,
         'height': height,
+        'fps': fps,
         'codec': codec,
         'engineHandle': engineHandle,
       });
@@ -461,6 +463,19 @@ final class AndroidDesktopTexturePlatform
     var duplicatePackets = 0;
     var duplicateRecovered = 0;
     var recoveredPackets = 0;
+    var engineVideoDrops = 0;
+    var jitterDrops = 0;
+    var decoderInputFrames = 0;
+    var decoderInputDrops = 0;
+    var decoderInputTimeouts = 0;
+    var decoderQueueDepth = 0;
+    var presentationDepth = 0;
+    var presentationDrops = 0;
+    var presentedFrames = 0;
+    var keyframeCount = 0;
+    var lastKeyframeAgeMs = -1;
+    var bufferFrames = 0;
+    var frameFps = 30;
     try {
       final raw = await _channel.invokeMethod<Object?>('stats');
       if (raw is Map) {
@@ -542,6 +557,45 @@ final class AndroidDesktopTexturePlatform
         if (raw['recoveredPackets'] is int) {
           recoveredPackets = raw['recoveredPackets'] as int;
         }
+        if (raw['engineVideoDrops'] is int) {
+          engineVideoDrops = raw['engineVideoDrops'] as int;
+        }
+        if (raw['jitterDrops'] is int) {
+          jitterDrops = raw['jitterDrops'] as int;
+        }
+        if (raw['decoderInputFrames'] is int) {
+          decoderInputFrames = raw['decoderInputFrames'] as int;
+        }
+        if (raw['decoderInputDrops'] is int) {
+          decoderInputDrops = raw['decoderInputDrops'] as int;
+        }
+        if (raw['decoderInputTimeouts'] is int) {
+          decoderInputTimeouts = raw['decoderInputTimeouts'] as int;
+        }
+        if (raw['decoderQueueDepth'] is int) {
+          decoderQueueDepth = raw['decoderQueueDepth'] as int;
+        }
+        if (raw['presentationDepth'] is int) {
+          presentationDepth = raw['presentationDepth'] as int;
+        }
+        if (raw['presentationDrops'] is int) {
+          presentationDrops = raw['presentationDrops'] as int;
+        }
+        if (raw['presentedFrames'] is int) {
+          presentedFrames = raw['presentedFrames'] as int;
+        }
+        if (raw['keyframeCount'] is int) {
+          keyframeCount = raw['keyframeCount'] as int;
+        }
+        if (raw['lastKeyframeAgeMs'] is int) {
+          lastKeyframeAgeMs = raw['lastKeyframeAgeMs'] as int;
+        }
+        if (raw['bufferFrames'] is int) {
+          bufferFrames = raw['bufferFrames'] as int;
+        }
+        if (raw['frameFps'] is int) {
+          frameFps = raw['frameFps'] as int;
+        }
       }
     } catch (_) {
       // The native bridge may be between sessions; source counts still work
@@ -595,6 +649,19 @@ final class AndroidDesktopTexturePlatform
       duplicatePackets: duplicatePackets,
       duplicateRecovered: duplicateRecovered,
       recoveredPackets: recoveredPackets,
+      engineVideoDrops: engineVideoDrops,
+      jitterDrops: jitterDrops,
+      decoderInputFrames: decoderInputFrames,
+      decoderInputDrops: decoderInputDrops,
+      decoderInputTimeouts: decoderInputTimeouts,
+      decoderQueueDepth: decoderQueueDepth,
+      presentationDepth: presentationDepth,
+      presentationDrops: presentationDrops,
+      presentedFrames: presentedFrames,
+      keyframeCount: keyframeCount,
+      lastKeyframeAgeMs: lastKeyframeAgeMs,
+      bufferFrames: bufferFrames,
+      frameFps: frameFps,
     );
   }
 

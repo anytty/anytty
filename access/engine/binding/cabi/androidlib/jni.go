@@ -98,6 +98,26 @@ func emptyJByteArray() C.jbyteArray {
 	return value
 }
 
+// Java_com_anytty_app_DesktopTextureBridge_nativeRequestKeyframe asks the
+// host for one recovery IDR. Kotlin coalesces these requests before calling
+// JNI so a dropped encoded frame cannot create a keyframe storm.
+//
+//export Java_com_anytty_app_DesktopTextureBridge_nativeRequestKeyframe
+func Java_com_anytty_app_DesktopTextureBridge_nativeRequestKeyframe(
+	env *C.JNIEnv,
+	_ C.jobject,
+	engine C.jlong,
+) C.jboolean {
+	host := androidEngineHost(uint64(engine))
+	if host == nil {
+		return C.jboolean(0)
+	}
+	if err := host.SendDesktopInput([]byte(`{"type":"keyframe"}`)); err != nil {
+		return C.jboolean(0)
+	}
+	return C.jboolean(1)
+}
+
 // Java_com_anytty_app_DesktopTextureBridge_nativeCodecPreferences applies the
 // shared Go codec ordering policy to a native decoder capability list.
 //

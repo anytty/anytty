@@ -1,8 +1,11 @@
 package desktop
 
 import (
+	"bufio"
 	"bytes"
 	"context"
+	"encoding/binary"
+	"errors"
 	"fmt"
 	"io"
 	"log"
@@ -11,6 +14,12 @@ import (
 	"time"
 
 	"github.com/pion/webrtc/v4/pkg/media"
+)
+
+const (
+	framedStreamMagic     = "ATF1"
+	maxFramedAccessUnit   = 8 << 20
+	framedLengthPrefixLen = 4
 )
 
 // TestPatternCommand is a development-only H.264 test pattern. Production
@@ -111,44 +120,100 @@ func StreamVideo(ctx context.Context, input io.Reader, session *Session, fps int
 		fps = 30
 	}
 	duration := time.Second / time.Duration(fps)
+	stats := newStreamStats(codec, fps)
+	write := func(unit []byte) error {
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		default:
+		}
+		writeStarted := time.Now()
+		if err := session.WriteSample(media.Sample{
+			Data:     unit,
+			Duration: duration,
+		}); err != nil {
+			return err
+		}
+		stats.observe(unit)
+		if blocked := time.Since(writeStarted); blocked > 100*time.Millisecond {
+			log.Printf(
+				"anytty desktop stream write blocked for %s size=%d",
+				blocked.Round(time.Millisecond),
+				len(unit),
+			)
+		}
+		return nil
+	}
+
+	reader := bufio.NewReader(input)
+	prefix := make([]byte, len(framedStreamMagic))
+	n, readErr := io.ReadFull(reader, prefix)
+	if readErr != nil && !errors.Is(readErr, io.EOF) && !errors.Is(readErr, io.ErrUnexpectedEOF) {
+		return readErr
+	}
+	if n == len(framedStreamMagic) && string(prefix) == framedStreamMagic {
+		return readFramedAccessUnits(ctx, reader, write)
+	}
+	// The capture helper can emit the original Annex-B stream (or a caller may
+	// use ffmpeg/test patterns). Feed the prefix back into the legacy parser.
+	input = io.MultiReader(bytes.NewReader(prefix[:n]), reader)
 
 	parser := newAnnexBParser(codec)
 	buffer := make([]byte, 32*1024)
-	stats := newStreamStats(codec, fps)
 	for {
 		n, readErr := input.Read(buffer)
 		if n > 0 {
 			for _, unit := range parser.push(buffer[:n]) {
-				select {
-				case <-ctx.Done():
-					return ctx.Err()
-				default:
-				}
-				writeStarted := time.Now()
-				if err := session.WriteSample(media.Sample{
-					Data:     unit,
-					Duration: duration,
-				}); err != nil {
+				if err := write(unit); err != nil {
 					return err
-				}
-				stats.observe(unit)
-				if blocked := time.Since(writeStarted); blocked > 100*time.Millisecond {
-					log.Printf(
-						"anytty desktop stream write blocked for %s size=%d",
-						blocked.Round(time.Millisecond),
-						len(unit),
-					)
 				}
 			}
 		}
 		if readErr != nil {
 			if readErr == io.EOF {
 				if tail := parser.flush(); len(tail) > 0 {
-					_ = session.WriteSample(media.Sample{Data: tail, Duration: duration})
+					if err := session.WriteSample(media.Sample{Data: tail, Duration: duration}); err != nil {
+						return err
+					}
+					stats.observe(tail)
 				}
 				return nil
 			}
 			return readErr
+		}
+	}
+}
+
+// readFramedAccessUnits consumes the helper's length-prefixed stream. The
+// helper emits each complete access unit immediately, so the host does not
+// have to wait for the next frame's start code (the old Annex-B parser hold).
+func readFramedAccessUnits(ctx context.Context, reader io.Reader, write func([]byte) error) error {
+	var length [framedLengthPrefixLen]byte
+	for {
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		default:
+		}
+		if _, err := io.ReadFull(reader, length[:]); err != nil {
+			if errors.Is(err, io.EOF) {
+				return nil
+			}
+			if errors.Is(err, io.ErrUnexpectedEOF) {
+				return fmt.Errorf("desktop: truncated framed stream header: %w", err)
+			}
+			return err
+		}
+		size := binary.BigEndian.Uint32(length[:])
+		if size == 0 || size > maxFramedAccessUnit {
+			return fmt.Errorf("desktop: invalid framed access unit size %d", size)
+		}
+		unit := make([]byte, size)
+		if _, err := io.ReadFull(reader, unit); err != nil {
+			return fmt.Errorf("desktop: truncated framed access unit: %w", err)
+		}
+		if err := write(unit); err != nil {
+			return err
 		}
 	}
 }

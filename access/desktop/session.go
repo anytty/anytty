@@ -51,6 +51,10 @@ type SessionOptions struct {
 	// OnTargetBitrate receives sender-side GCC target changes in bits per
 	// second. The host may use it to adapt the capture encoder.
 	OnTargetBitrate func(bitrateBPS int)
+	// OnCursorMode tells the capture adapter whether the client renders its
+	// own pointer overlay. The host can then hide the captured hardware cursor
+	// so there is no duplicate cursor in the video.
+	OnCursorMode func(localCursor bool)
 }
 
 // Session is one WebRTC desktop peer: a video track from the capture/encode
@@ -64,6 +68,7 @@ type Session struct {
 	onInput           func([]byte)
 	userInput         func([]byte)
 	onConnectionState func(webrtc.PeerConnectionState)
+	onCursorMode      func(localCursor bool)
 
 	ready     chan struct{}
 	readyOnce sync.Once
@@ -122,6 +127,7 @@ func NewSession(options SessionOptions) (*Session, error) {
 		onInput:           nil,
 		userInput:         options.OnInput,
 		onConnectionState: options.OnConnectionState,
+		onCursorMode:      options.OnCursorMode,
 		ready:             make(chan struct{}),
 		done:              make(chan struct{}),
 	}
@@ -151,7 +157,14 @@ func NewSession(options SessionOptions) (*Session, error) {
 func (s *Session) handleInput(message []byte) {
 	var control struct {
 		Type string `json:"type"`
+		Mode string `json:"mode"`
 		T0   int64  `json:"t0"`
+	}
+	if json.Unmarshal(message, &control) == nil && control.Type == "cursor" {
+		if s.onCursorMode != nil {
+			s.onCursorMode(strings.EqualFold(control.Mode, "local"))
+		}
+		return
 	}
 	if json.Unmarshal(message, &control) == nil && control.Type == "clockSync" {
 		t1 := time.Now().UnixMicro()

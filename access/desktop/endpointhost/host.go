@@ -265,6 +265,7 @@ func (host *Host) newSession(request desktop.EndpointOpenRequest) (*Session, err
 		Codec:                 codec,
 		OnInput:               session.handleInput,
 		OnConnectionState:     session.handleConnectionState,
+		OnCursorMode:          session.handleCursorMode,
 		Logger:                host.cfg.Logger,
 		InitialSendBitrateBPS: bitrateKbps * 1000,
 		OnTargetBitrate:       session.handleTargetBitrate,
@@ -501,6 +502,21 @@ func (session *Session) requestKeyframe() {
 // ScreenCaptureKit helper has a runtime bitrate control path; the ffmpeg
 // fallback keeps its launch bitrate and the pacer/GCC still protect the
 // network. GCC updates are intentionally coarse so the encoder does not thrash.
+func (session *Session) handleCursorMode(localCursor bool) {
+	if !session.adaptiveBitrate {
+		return
+	}
+	command := "cursor on\n"
+	if localCursor {
+		command = "cursor off\n"
+	}
+	if err := session.writeCaptureCommand(command); err != nil {
+		session.logger.Debug("desktop endpoint cursor mode failed", "error", err)
+		return
+	}
+	session.logger.Info("desktop endpoint cursor mode", "local_cursor", localCursor)
+}
+
 func (session *Session) handleTargetBitrate(bitrateBPS int) {
 	if !session.adaptiveBitrate || bitrateBPS <= 0 {
 		return

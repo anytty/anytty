@@ -58,6 +58,21 @@ final class DesktopPointerEvent extends DesktopInputEvent {
       '@ ${position.dx.toStringAsFixed(2)},${position.dy.toStringAsFixed(2)}';
 }
 
+final class DesktopCursorModeEvent extends DesktopInputEvent {
+  const DesktopCursorModeEvent({required this.localCursor});
+
+  final bool localCursor;
+
+  @override
+  Map<String, Object?> toJson() => {
+    'type': 'cursor',
+    'mode': localCursor ? 'local' : 'host',
+  };
+
+  @override
+  String toString() => 'cursor ${localCursor ? 'local' : 'host'}';
+}
+
 final class DesktopWheelEvent extends DesktopInputEvent {
   const DesktopWheelEvent({required this.position, required this.delta});
 
@@ -143,6 +158,19 @@ final class DesktopSessionStats {
     this.duplicatePackets,
     this.duplicateRecovered,
     this.recoveredPackets,
+    this.engineVideoDrops,
+    this.jitterDrops,
+    this.decoderInputFrames,
+    this.decoderInputDrops,
+    this.decoderInputTimeouts,
+    this.decoderQueueDepth,
+    this.presentationDepth,
+    this.presentationDrops,
+    this.presentedFrames,
+    this.keyframeCount,
+    this.lastKeyframeAgeMs,
+    this.bufferFrames,
+    this.frameFps,
   });
 
   final int? fps;
@@ -173,6 +201,19 @@ final class DesktopSessionStats {
   final int? duplicatePackets;
   final int? duplicateRecovered;
   final int? recoveredPackets;
+  final int? engineVideoDrops;
+  final int? jitterDrops;
+  final int? decoderInputFrames;
+  final int? decoderInputDrops;
+  final int? decoderInputTimeouts;
+  final int? decoderQueueDepth;
+  final int? presentationDepth;
+  final int? presentationDrops;
+  final int? presentedFrames;
+  final int? keyframeCount;
+  final int? lastKeyframeAgeMs;
+  final int? bufferFrames;
+  final int? frameFps;
 
   bool get hasResolution =>
       width != null && height != null && width! > 0 && height! > 0;
@@ -222,6 +263,19 @@ final class DesktopSessionStats {
     int? duplicatePackets,
     int? duplicateRecovered,
     int? recoveredPackets,
+    int? engineVideoDrops,
+    int? jitterDrops,
+    int? decoderInputFrames,
+    int? decoderInputDrops,
+    int? decoderInputTimeouts,
+    int? decoderQueueDepth,
+    int? presentationDepth,
+    int? presentationDrops,
+    int? presentedFrames,
+    int? keyframeCount,
+    int? lastKeyframeAgeMs,
+    int? bufferFrames,
+    int? frameFps,
   }) => DesktopSessionStats(
     fps: fps ?? this.fps,
     sourceFps: sourceFps ?? this.sourceFps,
@@ -251,6 +305,19 @@ final class DesktopSessionStats {
     duplicatePackets: duplicatePackets ?? this.duplicatePackets,
     duplicateRecovered: duplicateRecovered ?? this.duplicateRecovered,
     recoveredPackets: recoveredPackets ?? this.recoveredPackets,
+    engineVideoDrops: engineVideoDrops ?? this.engineVideoDrops,
+    jitterDrops: jitterDrops ?? this.jitterDrops,
+    decoderInputFrames: decoderInputFrames ?? this.decoderInputFrames,
+    decoderInputDrops: decoderInputDrops ?? this.decoderInputDrops,
+    decoderInputTimeouts: decoderInputTimeouts ?? this.decoderInputTimeouts,
+    decoderQueueDepth: decoderQueueDepth ?? this.decoderQueueDepth,
+    presentationDepth: presentationDepth ?? this.presentationDepth,
+    presentationDrops: presentationDrops ?? this.presentationDrops,
+    presentedFrames: presentedFrames ?? this.presentedFrames,
+    keyframeCount: keyframeCount ?? this.keyframeCount,
+    lastKeyframeAgeMs: lastKeyframeAgeMs ?? this.lastKeyframeAgeMs,
+    bufferFrames: bufferFrames ?? this.bufferFrames,
+    frameFps: frameFps ?? this.frameFps,
   );
 
   @override
