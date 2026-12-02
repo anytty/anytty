@@ -44,6 +44,9 @@ internal class H264SurfaceDecoder(
     @Volatile
     var droppedFrames: Long = 0L
         private set
+
+    val queuedFrames: Int
+        get() = queue.size
     private var thread: Thread? = null
 
     @Volatile
@@ -58,10 +61,10 @@ internal class H264SurfaceDecoder(
     /**
      * Enqueues one Annex-B access unit without parsing it.
      *
-     * This runs on the Android platform thread. Parameter-set caching and SEI
+     * This runs on the native JNI feeder thread. Parameter-set caching and SEI
      * parsing walk the whole access unit (a screen IDR is ~270 KB), so doing
-     * that work here blocks frame scheduling for every keyframe. The decoder
-     * worker parses the unit instead.
+     * that work on the UI/platform thread would block frame scheduling. The
+     * decoder worker parses the unit instead.
      */
     fun offer(frame: ByteArray) {
         if (!running || frame.isEmpty()) return
@@ -102,6 +105,7 @@ internal class H264SurfaceDecoder(
         var codecStartedAt = 0L
         var lastOutputAt = 0L
         var waitingForKeyframe = true
+        var lastBackpressureLogAt = 0L
         val info = MediaCodec.BufferInfo()
         try {
             while (running) {
@@ -110,6 +114,18 @@ internal class H264SurfaceDecoder(
                     val rendered = drainOutput(current, info)
                     val now = SystemClock.elapsedRealtime()
                     if (rendered > 0) lastOutputAt = now
+                    if (rendered == 0 &&
+                        queue.isNotEmpty() &&
+                        now - lastOutputAt > 100 &&
+                        now - lastBackpressureLogAt > 500
+                    ) {
+                        lastBackpressureLogAt = now
+                        Log.w(
+                            TAG,
+                            "decoder backpressure: queue=${queue.size} " +
+                                "sinceOutput=${now - lastOutputAt}ms",
+                        )
+                    }
                     if (now - lastOutputAt > OUTPUT_STALL_MILLIS &&
                         now - codecStartedAt > OUTPUT_STALL_GRACE_MILLIS
                     ) {
@@ -204,6 +220,13 @@ internal class H264SurfaceDecoder(
                 height,
             )
             format.setInteger(MediaFormat.KEY_MAX_INPUT_SIZE, MAX_INPUT_BYTES)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                // Tell the vendor decoder this is a live 60 fps surface, not a
+                // batch transcode. Without an operating-rate hint some QTI
+                // decoders enter a low-power cadence and pause output briefly.
+                format.setInteger(MediaFormat.KEY_OPERATING_RATE, 60)
+                format.setInteger(MediaFormat.KEY_PRIORITY, 0)
+            }
             addCodecSpecificData(format)
             val created = if (name == null) {
                 MediaCodec.createDecoderByType(mimeType())
@@ -320,7 +343,12 @@ internal class H264SurfaceDecoder(
                 index >= 0 -> {
                     // A surface output should always be rendered: info.size is
                     // not a reliable "has a frame" signal for all decoders.
+                    val releaseStarted = SystemClock.elapsedRealtime()
                     codec.releaseOutputBuffer(index, true)
+                    val releaseBlocked = SystemClock.elapsedRealtime() - releaseStarted
+                    if (releaseBlocked > 20) {
+                        Log.w(TAG, "releaseOutputBuffer blocked ${releaseBlocked}ms")
+                    }
                     onFrameAvailable()
                     rendered += 1
                     if ((info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0) {
@@ -495,7 +523,7 @@ internal class H264SurfaceDecoder(
 
     companion object {
         private const val TAG = "AnyTTYDesktopDecoder"
-        private const val MAX_QUEUED_FRAMES = 12
+        private const val MAX_QUEUED_FRAMES = 24
         private const val MAX_INPUT_BYTES = 6 * 1024 * 1024
         private const val POLL_TIMEOUT_MILLIS = 8L
         private const val DEQUEUE_TIMEOUT_US = 10_000L

@@ -14,11 +14,11 @@ import 'desktop_texture_platform.dart';
 /// channel. This class talks to the Go engine through Dart FFI:
 ///
 /// * SDP start/close run in short-lived worker isolates.
-/// * A long-lived worker isolates the blocking `nextDesktopVideo` poll loop.
-/// * A second long-lived worker owns input FFI, so pointer/keyboard events do
-///   not execute on the Flutter UI isolate while video frames are scheduled.
-/// * Annex-B frames are handed to Kotlin, which decodes them with MediaCodec
-///   into a Flutter `SurfaceProducer`.
+/// * A long-lived worker owns input FFI, so pointer/keyboard events do not
+///   execute on the Flutter UI isolate while video frames are scheduled.
+/// * Kotlin's JNI reader pulls Annex-B frames directly from the Go queue and
+///   decodes them with MediaCodec into a Flutter `SurfaceProducer`; the Dart
+///   per-frame frame pump is not used.
 ///
 /// Pointer input stays on the Go data channel: [sendInput] posts to the input
 /// worker, which calls `anytty_desktop_send_input`; no platform channel is
@@ -33,7 +33,9 @@ final class AndroidDesktopTexturePlatform
     MethodChannel? channel,
     AnyttyClientEngine Function(int handle)? attachEngine,
   }) : _channel = channel ?? const MethodChannel(_channelName),
-       _attachEngine = attachEngine ?? AnyttyClientEngine.attach;
+       _attachEngine = attachEngine ?? AnyttyClientEngine.attach {
+    _channel.setMethodCallHandler(_handleNativeMethod);
+  }
 
   static const _channelName = 'com.anytty.app/desktop-texture';
   static const _framePollTimeoutMillis = 50;
@@ -124,6 +126,7 @@ final class AndroidDesktopTexturePlatform
         'width': width,
         'height': height,
         'codec': codec,
+        'engineHandle': engineHandle,
       });
       if (_closed) {
         throw StateError('Android desktop texture platform was closed');
@@ -134,10 +137,9 @@ final class AndroidDesktopTexturePlatform
         throw StateError('Android desktop input pump did not start');
       }
 
-      final framePump = await _startFramePump();
-      if (!framePump) {
-        throw StateError('Android desktop frame pump did not start');
-      }
+      // Android consumes frames on the native JNI reader thread started by
+      // startDecoder. Do not start the Dart frame pump: a per-frame MethodChannel
+      // hop is exactly the source of the 150-250 ms delivery stalls.
       return DesktopTextureStart(textureId: textureId, answer: answer);
     } catch (_) {
       await close();
@@ -281,6 +283,9 @@ final class AndroidDesktopTexturePlatform
     _inputEvents = null;
   }
 
+  // Kept as a diagnostic fallback for platforms without the native JNI reader;
+  // the Android path no longer starts it.
+  // ignore: unused_element
   Future<bool> _startFramePump() async {
     final events = ReceivePort();
     final ready = Completer<SendPort>();
@@ -381,10 +386,35 @@ final class AndroidDesktopTexturePlatform
     _eventHandler = handler;
   }
 
+  Future<Object?> _handleNativeMethod(MethodCall call) async {
+    if (call.method != 'nativeEvent') return null;
+    var reason = 'closed';
+    String? message;
+    final arguments = call.arguments;
+    if (arguments is Map) {
+      final rawReason = arguments['reason'];
+      if (rawReason is String) reason = rawReason;
+      final rawMessage = arguments['message'];
+      if (rawMessage is String) message = rawMessage;
+    }
+    _eventHandler?.call(
+      DesktopTextureEvent(
+        reason == 'failed'
+            ? DesktopTextureEndReason.failed
+            : DesktopTextureEndReason.closed,
+        message: message,
+      ),
+    );
+    return null;
+  }
+
   @override
   Future<DesktopTextureStats?> readStats() async {
     if (_closed) return null;
     var decodedFrames = _decodedFrames;
+    var sourceFrames = _decodedFrames;
+    var sourceBytes = _receivedBytes;
+    var lastFrameAgeMs = -1;
     var p95FrameIntervalMs = 0;
     var maxFrameIntervalMs = 0;
     var jankFrames = 0;
@@ -397,6 +427,15 @@ final class AndroidDesktopTexturePlatform
       if (raw is Map) {
         if (raw['decodedFrames'] is int) {
           decodedFrames = raw['decodedFrames'] as int;
+        }
+        if (raw['sourceFrames'] is int) {
+          sourceFrames = raw['sourceFrames'] as int;
+        }
+        if (raw['sourceBytes'] is int) {
+          sourceBytes = raw['sourceBytes'] as int;
+        }
+        if (raw['lastFrameAgeMs'] is int) {
+          lastFrameAgeMs = raw['lastFrameAgeMs'] as int;
         }
         if (raw['p95FrameIntervalMs'] is int) {
           p95FrameIntervalMs = raw['p95FrameIntervalMs'] as int;
@@ -429,7 +468,7 @@ final class AndroidDesktopTexturePlatform
     if (previousAt != null) {
       final seconds = now.difference(previousAt).inMicroseconds / 1000000;
       if (seconds >= 0.5) {
-        final source = _decodedFrames - _lastSourceFrameCount;
+        final source = sourceFrames - _lastSourceFrameCount;
         final decoded = decodedFrames - _lastDecodedFrameCount;
         debugPrint(
           'Android desktop pipeline source=${(source / seconds).round()}fps '
@@ -437,17 +476,19 @@ final class AndroidDesktopTexturePlatform
         );
       }
     }
-    _lastSourceFrameCount = _decodedFrames;
+    _lastSourceFrameCount = sourceFrames;
     _lastDecodedFrameCount = decodedFrames;
     _lastStatsSampleAt = now;
-    final last = _lastFrameAt;
+    final lastFrameAge = lastFrameAgeMs >= 0
+        ? Duration(milliseconds: lastFrameAgeMs)
+        : (_lastFrameAt == null ? null : now.difference(_lastFrameAt!));
     return DesktopTextureStats(
       decodedFrames: decodedFrames,
-      sourceFrames: _decodedFrames,
-      receivedBytes: _receivedBytes,
+      sourceFrames: sourceFrames,
+      receivedBytes: sourceBytes,
       width: decodedFrames > 0 ? _frameWidth : null,
       height: decodedFrames > 0 ? _frameHeight : null,
-      lastFrameAge: last == null ? null : now.difference(last),
+      lastFrameAge: lastFrameAge,
       p95FrameIntervalMs: p95FrameIntervalMs,
       maxFrameIntervalMs: maxFrameIntervalMs,
       jankFrames: jankFrames,

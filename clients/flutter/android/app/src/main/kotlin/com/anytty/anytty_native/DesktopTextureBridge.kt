@@ -14,6 +14,9 @@ import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
 import io.flutter.plugin.common.StandardMethodCodec
 import io.flutter.view.TextureRegistry
+import java.util.concurrent.LinkedBlockingQueue
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
 import java.util.Arrays
 
@@ -21,9 +24,10 @@ import java.util.Arrays
  * Flutter texture + MediaCodec bridge for the Android desktop client.
  *
  * The Go/Pion engine owns signaling, ICE, the video RTP stream and the input
- * data channel. Dart polls Annex-B access units through FFI and sends each one
- * to [decodeFrame]. This class only decodes into a `SurfaceProducer`; input is
- * deliberately not handled here because it must stay on the Go data channel.
+ * data channel. On Android a native JNI reader thread pulls Annex-B access
+ * units directly from the Go queue and feeds [H264SurfaceDecoder]; there is no
+ * per-frame Dart/MethodChannel hop. This class only decodes into a
+ * `SurfaceProducer`; input deliberately stays on the Go data channel.
  */
 class DesktopTextureBridge(
     private val textures: TextureRegistry,
@@ -69,6 +73,16 @@ class DesktopTextureBridge(
     private var lastHostEncodeMs = -1L
     @Volatile
     private var lastTransportMs = -1L
+    private var nativeEngineHandle = 0L
+    private var nativeReader: Thread? = null
+    private var nativeFeeder: Thread? = null
+    private var nativeJitterQueue: LinkedBlockingQueue<ByteArray>? = null
+    private val nativeReaderClosed = AtomicBoolean(false)
+    private val nativeSourceFrames = AtomicLong(0)
+    private val nativeSourceBytes = AtomicLong(0)
+    @Volatile
+    private var nativeSourceIntervalNanos = 16_666_667L
+    private val nativeCloseNotified = AtomicBoolean(false)
 
     init {
         channel.setMethodCallHandler(this)
@@ -184,13 +198,31 @@ class DesktopTextureBridge(
             "h265", "hevc" -> "h265"
             else -> "h264"
         }
+        val engineHandle = call.argument<Number>("engineHandle")?.toLong() ?: 0L
+        if (engineHandle == 0L) {
+            result.error(
+                "desktop_engine_missing",
+                "Desktop decoder requires the native engine handle",
+                null,
+            )
+            return
+        }
         frameWidth = width
         frameHeight = height
         decoderRequested = true
+        nativeEngineHandle = engineHandle
         releaseDecoderLocked()
         startDecoderInternal()
         if (decoder == null) {
             result.error("desktop_decoder_unavailable", "MediaCodec could not be started", null)
+            return
+        }
+        if (nativeReader == null) {
+            result.error(
+                "desktop_native_reader_unavailable",
+                "Native desktop frame reader did not start",
+                null,
+            )
             return
         }
         result.success(null)
@@ -240,7 +272,184 @@ class DesktopTextureBridge(
         }
         decoder = currentDecoder
         currentDecoder.start()
+        startNativeReader()
     }
+
+    /**
+     * Polls the Go/Pion desktop queue directly through JNI on a dedicated
+     * thread. This replaces the Dart frame-pump MethodChannel for Android:
+     * platform-channel delivery was periodically delayed 150-250 ms even
+     * though the Go receiver produced 60 samples/s.
+     */
+    private fun startNativeReader() {
+        stopNativeReader()
+        val handle = nativeEngineHandle
+        if (released || handle == 0L) return
+        nativeReaderClosed.set(false)
+        nativeCloseNotified.set(false)
+        nativeSourceFrames.set(0)
+        nativeSourceBytes.set(0)
+        val jitter = LinkedBlockingQueue<ByteArray>(JITTER_QUEUE_CAPACITY)
+        nativeJitterQueue = jitter
+
+        val feeder = Thread({
+            android.os.Process.setThreadPriority(
+                android.os.Process.THREAD_PRIORITY_DISPLAY,
+            )
+            var primed = false
+            var primeStartedAt = 0L
+            var nextFeedAtNanos = 0L
+            var lastFedAt = 0L
+            while (!released && !nativeReaderClosed.get()) {
+                val now = android.os.SystemClock.elapsedRealtime()
+                if (!primed) {
+                    if (primeStartedAt == 0L) primeStartedAt = now
+                    if (jitter.size < JITTER_TARGET_FRAMES &&
+                        now - primeStartedAt < JITTER_PRIME_TIMEOUT_MILLIS
+                    ) {
+                        try {
+                            Thread.sleep(5)
+                        } catch (_: InterruptedException) {
+                            return@Thread
+                        }
+                        continue
+                    }
+                    primed = true
+                }
+                val frame = try {
+                    jitter.poll(50, TimeUnit.MILLISECONDS)
+                } catch (_: InterruptedException) {
+                    return@Thread
+                }
+                val fedAt = android.os.SystemClock.elapsedRealtime()
+                if (frame == null) {
+                    if (lastFedAt > 0 && fedAt - lastFedAt > 80) {
+                        Log.w(
+                            TAG,
+                            "feeder underrun ${fedAt - lastFedAt}ms " +
+                                "jitter=${jitter.size}",
+                        )
+                    }
+                    continue
+                }
+                if (lastFedAt > 0 && fedAt - lastFedAt > 80) {
+                    Log.w(
+                        TAG,
+                        "feeder gap ${fedAt - lastFedAt}ms jitter=${jitter.size}",
+                    )
+                }
+                lastFedAt = fedAt
+                val feedNowNanos = android.os.SystemClock.elapsedRealtimeNanos()
+                if (nextFeedAtNanos > feedNowNanos) {
+                    java.util.concurrent.locks.LockSupport.parkNanos(
+                        nextFeedAtNanos - feedNowNanos,
+                    )
+                }
+                decodeStartedAtMs = android.os.SystemClock.elapsedRealtime()
+                decoder?.offer(frame)
+                // Pace to the measured source rate. A fixed 16 ms feed is
+                // 62.5 fps and drains the jitter cushion against a 60 fps
+                // source; over ~12 s that alone causes a 150 ms underrun.
+                val interval = nativeSourceIntervalNanos.coerceIn(
+                    10_000_000L,
+                    40_000_000L,
+                )
+                nextFeedAtNanos =
+                    android.os.SystemClock.elapsedRealtimeNanos() + interval
+            }
+        }, "anytty-desktop-feeder").apply {
+            isDaemon = true
+            start()
+        }
+
+        var lastSourceAt = 0L
+        var lastSourceAtNanos = 0L
+        val worker = Thread({
+            android.os.Process.setThreadPriority(
+                android.os.Process.THREAD_PRIORITY_DISPLAY,
+            )
+            while (!released && !nativeReaderClosed.get()) {
+                try {
+                    val frame = nativeNextDesktopVideo(handle, 50)
+                    if (frame != null && frame.isNotEmpty()) {
+                        val now = android.os.SystemClock.elapsedRealtime()
+                        val nowNanos = android.os.SystemClock.elapsedRealtimeNanos()
+                        if (lastSourceAt > 0 && now - lastSourceAt > 80) {
+                            Log.w(TAG, "native source gap ${now - lastSourceAt}ms")
+                        }
+                        if (lastSourceAtNanos > 0) {
+                            val delta = nowNanos - lastSourceAtNanos
+                            // Ignore network stalls when estimating the
+                            // steady-state source cadence.
+                            if (delta in 1_000_000L..100_000_000L) {
+                                nativeSourceIntervalNanos =
+                                    (nativeSourceIntervalNanos * 7 + delta * 3) / 10
+                            }
+                        }
+                        lastSourceAt = now
+                        lastSourceAtNanos = nowNanos
+                        nativeSourceFrames.incrementAndGet()
+                        nativeSourceBytes.addAndGet(frame.size.toLong())
+                        if (!jitter.offer(frame)) {
+                            // Keep the newest frames when the upstream bursts.
+                            jitter.poll()
+                            jitter.offer(frame)
+                        }
+                    }
+                } catch (error: Throwable) {
+                    if (!released && nativeReaderClosed.compareAndSet(false, true)) {
+                        Log.i(TAG, "native desktop reader closed: ${error.message}")
+                        mainHandler.post { notifyNativeClosed() }
+                    }
+                    return@Thread
+                }
+            }
+        }, "anytty-desktop-native-reader").apply {
+            isDaemon = true
+            start()
+        }
+        nativeReader = worker
+        nativeFeeder = feeder
+        Log.i(TAG, "native desktop frame reader started")
+    }
+
+    private fun stopNativeReader() {
+        nativeReaderClosed.set(true)
+        val worker = nativeReader
+        val feeder = nativeFeeder
+        nativeReader = null
+        nativeFeeder = null
+        nativeJitterQueue?.clear()
+        nativeJitterQueue = null
+        worker?.interrupt()
+        feeder?.interrupt()
+        try {
+            worker?.join(200)
+            feeder?.join(200)
+        } catch (_: InterruptedException) {
+            Thread.currentThread().interrupt()
+        }
+    }
+
+    private fun notifyNativeClosed() {
+        if (released || !nativeCloseNotified.compareAndSet(false, true)) return
+        try {
+            channel.invokeMethod(
+                "nativeEvent",
+                mapOf(
+                    "reason" to "closed",
+                    "message" to "The host closed the desktop session.",
+                ),
+            )
+        } catch (error: Throwable) {
+            Log.w(TAG, "native desktop close event failed: ${error.message}")
+        }
+    }
+
+    private external fun nativeNextDesktopVideo(
+        engineHandle: Long,
+        timeoutMillis: Int,
+    ): ByteArray?
 
     private fun decodeFrames(call: MethodCall, result: MethodChannel.Result) {
         val frames = call.arguments as? List<*>
@@ -297,6 +506,14 @@ class DesktopTextureBridge(
             "hostEncodeMs" to lastHostEncodeMs,
             "transportMs" to lastTransportMs,
             "droppedFrames" to (decoder?.droppedFrames ?: 0L),
+            "sourceFrames" to nativeSourceFrames.get(),
+            "sourceBytes" to nativeSourceBytes.get(),
+            "jitterDepth" to (nativeJitterQueue?.size ?: 0),
+            "lastFrameAgeMs" to if (lastFrameAtMs > 0) {
+                android.os.SystemClock.elapsedRealtime() - lastFrameAtMs
+            } else {
+                -1L
+            },
         )
     }
 
@@ -308,7 +525,8 @@ class DesktopTextureBridge(
             "hostEnc=${stats["hostEncodeMs"]} " +
             "transport=${stats["transportMs"]} " +
             "decoded=${stats["decodedFrames"]} " +
-            "drop=${stats["droppedFrames"]}"
+            "drop=${stats["droppedFrames"]} " +
+            "jitter=${stats["jitterDepth"]}"
 
     private fun releaseSession() {
         synchronized(lock) {
@@ -358,6 +576,7 @@ class DesktopTextureBridge(
     }
 
     private fun releaseDecoderLocked() {
+        stopNativeReader()
         decoder?.stop()
         decoder = null
     }
@@ -401,11 +620,18 @@ class DesktopTextureBridge(
     }
 
     companion object {
+        init {
+            System.loadLibrary("anytty_client")
+        }
+
         private const val TAG = "AnyTTYDesktopTexture"
         private const val CHANNEL_NAME = "com.anytty.app/desktop-texture"
         private const val FRAME_CHANNEL_NAME = "com.anytty.app/desktop-texture-frames"
         private const val MAX_FRAME_INTERVALS = 120
         private const val JANK_INTERVAL_MS = 50L
+        private const val JITTER_TARGET_FRAMES = 20
+        private const val JITTER_QUEUE_CAPACITY = 60
+        private const val JITTER_PRIME_TIMEOUT_MILLIS = 1500L
         private val SOFTWARE_CODEC_MARKERS = listOf(
             "c2.android.", "omx.google.", "goldfish", "software", "sw.decoder",
         )
