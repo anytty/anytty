@@ -18,6 +18,7 @@ import (
 	"fmt"
 	"io"
 	"log"
+	"log/slog"
 	"math"
 	"net/http"
 	"os"
@@ -41,9 +42,52 @@ type hostSession struct {
 	codec   string
 	cancel  context.CancelFunc
 	cmd     *exec.Cmd
+	bitrate int
 
 	stdinMu sync.Mutex
 	stdin   io.WriteCloser
+
+	bitrateMu       sync.Mutex
+	lastBitrateKbps int
+	lastBitrateAt   time.Time
+}
+
+func (entry *hostSession) applyTargetBitrate(bitrateBPS int) {
+	kbps := bitrateBPS / 1000
+	if kbps < 2000 {
+		kbps = 2000
+	}
+	if kbps > 30000 {
+		kbps = 30000
+	}
+	if entry.bitrate > 0 && kbps > entry.bitrate {
+		kbps = entry.bitrate
+	}
+	now := time.Now()
+	entry.bitrateMu.Lock()
+	defer entry.bitrateMu.Unlock()
+	last := entry.lastBitrateKbps
+	lastAt := entry.lastBitrateAt
+	delta := kbps - last
+	if delta < 0 {
+		delta = -delta
+	}
+	if last > 0 && (delta*100 < last*15 || (!lastAt.IsZero() && now.Sub(lastAt) < 2*time.Second)) {
+		return
+	}
+	entry.stdinMu.Lock()
+	stdin := entry.stdin
+	entry.stdinMu.Unlock()
+	if stdin == nil {
+		return
+	}
+	if _, err := fmt.Fprintf(stdin, "bitrate %d\n", kbps); err != nil {
+		log.Printf("desktop encoder bitrate update failed: %v", err)
+		return
+	}
+	entry.lastBitrateKbps = kbps
+	entry.lastBitrateAt = now
+	log.Printf("desktop encoder bitrate adapted to %d kbps", kbps)
 }
 
 func (entry *hostSession) requestKeyframe() {
@@ -63,6 +107,7 @@ type hostServer struct {
 	width        int
 	height       int
 	fps          int
+	bitrate      int
 	source       string
 	inject       bool
 	screenHelper string
@@ -94,8 +139,9 @@ func main() {
 	listen := flag.String("listen", "0.0.0.0:8787", "HTTP listen address")
 	token := flag.String("token", "", "bearer token (generated when empty)")
 	width := flag.Int("width", 1280, "capture/test-pattern width")
-	height := flag.Int("height", 720, "capture/test-pattern height")
+	height := flag.Int("height", 832, "capture/test-pattern height")
 	fps := flag.Int("fps", 30, "video frame rate")
+	bitrate := flag.Int("bitrate", 8000, "capture bitrate (kbps)")
 	source := flag.String("source", "test", "video source: test, screen, or ffmpeg-screen")
 	codec := flag.String("codec", "auto", "video codec: auto (H.265 preferred, H.264 fallback), h264, or h265")
 	screenHelper := flag.String("screen-helper", ".artifacts/anytty-screen-capture", "ScreenCaptureKit helper path")
@@ -151,6 +197,7 @@ func main() {
 	}
 
 	server := newHostServerWithOptions(*token, *width, *height, *fps, *source, *inject, *screenHelper)
+	server.bitrate = *bitrate
 	codecs, err := devHostCodecs(*codec)
 	if err != nil {
 		log.Fatalf("%v", err)
@@ -175,9 +222,9 @@ func main() {
 	log.Printf("token: %s", *token)
 	if *source == "screen" || *source == "ffmpeg-screen" {
 		videoWidth, videoHeight := server.videoSize()
-		log.Printf("%s capture: %dx%d @ %d fps", *source, videoWidth, videoHeight, *fps)
+		log.Printf("%s capture: %dx%d @ %d fps, %d kbps", *source, videoWidth, videoHeight, *fps, *bitrate)
 	} else {
-		log.Printf("test pattern: %dx%d @ %d fps", *width, *height, *fps)
+		log.Printf("test pattern: %dx%d @ %d fps, %d kbps", *width, *height, *fps, *bitrate)
 	}
 	if err := httpServer.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
 		log.Fatalf("serve: %v", err)
@@ -195,6 +242,7 @@ func newHostServerWithOptions(token string, width, height, fps int, source strin
 		width:        width,
 		height:       height,
 		fps:          fps,
+		bitrate:      8000,
 		source:       source,
 		inject:       inject,
 		screenHelper: screenHelper,
@@ -267,8 +315,11 @@ func (s *hostServer) handleOffer(w http.ResponseWriter, r *http.Request) {
 	s.closeAll()
 	s.control.Store(true)
 	session, err := desktop.NewSession(desktop.SessionOptions{
-		Codec:   codec,
-		OnInput: s.handleDesktopInput,
+		Codec:                 codec,
+		OnInput:               s.handleDesktopInput,
+		Logger:                slog.Default(),
+		InitialSendBitrateBPS: s.bitrate * 1000,
+		OnTargetBitrate:       s.applyTargetBitrate,
 	})
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
@@ -287,7 +338,7 @@ func (s *hostServer) handleOffer(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
 	}
-	entry := &hostSession{session: session, codec: codec}
+	entry := &hostSession{session: session, codec: codec, bitrate: s.bitrate, lastBitrateKbps: s.bitrate}
 	s.mu.Lock()
 	s.sessions[id] = entry
 	s.active = entry
@@ -305,6 +356,18 @@ func (s *hostServer) handleOffer(w http.ResponseWriter, r *http.Request) {
 type desktopControlMessage struct {
 	Type string `json:"type"`
 	Mode string `json:"mode"`
+}
+
+func (s *hostServer) applyTargetBitrate(bitrateBPS int) {
+	if s.source != "screen" {
+		return
+	}
+	s.mu.Lock()
+	entry := s.active
+	s.mu.Unlock()
+	if entry != nil {
+		entry.applyTargetBitrate(bitrateBPS)
+	}
 }
 
 // handleDesktopInput enforces control/view-only on the host. The Flutter
@@ -396,11 +459,11 @@ func (s *hostServer) startVideo(id string, entry *hostSession) {
 		var cmd *exec.Cmd
 		switch s.source {
 		case "screen":
-			cmd = endpointhost.NativeScreenCaptureCommand(s.screenHelper, width, height, s.fps, 16000, entry.codec)
+			cmd = endpointhost.NativeScreenCaptureCommand(s.screenHelper, width, height, s.fps, s.bitrate, entry.codec)
 		case "ffmpeg-screen":
-			cmd = endpointhost.FFmpegScreenCaptureCommand(width, height, s.fps, 16000, entry.codec)
+			cmd = endpointhost.FFmpegScreenCaptureCommand(width, height, s.fps, s.bitrate, entry.codec)
 		default:
-			cmd = desktop.TestPatternCommandForCodec(width, height, s.fps, entry.codec)
+			cmd = desktop.TestPatternCommandForCodecRate(width, height, s.fps, s.bitrate, entry.codec)
 		}
 		stdout, err := cmd.StdoutPipe()
 		if err != nil {

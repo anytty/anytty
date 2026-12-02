@@ -3,6 +3,8 @@ package endpointhost
 import (
 	"bytes"
 	"context"
+	"io"
+	"log/slog"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -14,6 +16,77 @@ import (
 	"github.com/pion/webrtc/v4"
 	"github.com/pion/webrtc/v4/pkg/media"
 )
+
+type testBufferWriteCloser struct {
+	*bytes.Buffer
+}
+
+func (testBufferWriteCloser) Close() error { return nil }
+
+func TestEndpointDefaultsMatchLowLatencyProfile(t *testing.T) {
+	host, err := New(Config{Source: "test"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if host.cfg.Width != 1280 || host.cfg.Height != 832 {
+		t.Fatalf("desktop defaults = %dx%d, want 1280x832", host.cfg.Width, host.cfg.Height)
+	}
+	if host.cfg.FPS != 30 {
+		t.Fatalf("desktop default fps = %d, want 30", host.cfg.FPS)
+	}
+	if host.cfg.BitrateKbps != 8000 {
+		t.Fatalf("desktop default bitrate = %d kbps, want 8000", host.cfg.BitrateKbps)
+	}
+}
+
+func TestAdaptiveEncoderBitratePolicy(t *testing.T) {
+	now := time.Unix(1000, 0)
+	if got := shouldApplyEncoderBitrate(now, 8000, time.Time{}, 7000, 8000); got != 0 {
+		t.Fatalf("12.5%% change = %d, want throttled", got)
+	}
+	if got := shouldApplyEncoderBitrate(now, 8000, time.Time{}, 6000, 8000); got != 6000 {
+		t.Fatalf("25%% change = %d, want 6000", got)
+	}
+	if got := shouldApplyEncoderBitrate(now.Add(time.Second), 6000, now, 12000, 30000); got != 0 {
+		t.Fatalf("change inside the rate limit = %d, want throttled", got)
+	}
+	if got := shouldApplyEncoderBitrate(now.Add(3*time.Second), 6000, now, 12000, 30000); got != 12000 {
+		t.Fatalf("change after the rate limit = %d, want 12000", got)
+	}
+	if got := shouldApplyEncoderBitrate(now, 8000, time.Time{}, 1000, 8000); got != minAdaptiveEncoderKbps {
+		t.Fatalf("low target = %d, want clamp %d", got, minAdaptiveEncoderKbps)
+	}
+	if got := shouldApplyEncoderBitrate(now, 4000, time.Time{}, 90000, 8000); got != 8000 {
+		t.Fatalf("high target = %d, want selected-profile ceiling 8000", got)
+	}
+}
+
+func TestAdaptiveBitrateWritesOnlyForNativeScreenSource(t *testing.T) {
+	var output bytes.Buffer
+	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
+	session := &Session{
+		adaptiveBitrate:        true,
+		bitrateKbps:            8000,
+		lastEncoderBitrateKbps: 8000,
+		captureIn:              testBufferWriteCloser{&output},
+		logger:                 logger,
+	}
+	session.handleTargetBitrate(1_000_000)
+	if got := output.String(); got != "bitrate 2000\n" {
+		t.Fatalf("adaptive bitrate command = %q, want clamped 2000 kbps", got)
+	}
+
+	output.Reset()
+	fixed := &Session{
+		adaptiveBitrate: false,
+		captureIn:       testBufferWriteCloser{&output},
+		logger:          logger,
+	}
+	fixed.handleTargetBitrate(4_000_000)
+	if output.Len() != 0 {
+		t.Fatalf("fixed-profile source wrote adaptive command %q", output.String())
+	}
+}
 
 func newInputTestHost(t *testing.T, viewOnly bool, inject func([]byte)) *Host {
 	t.Helper()

@@ -10,6 +10,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"strings"
 	"sync"
 	"time"
@@ -41,6 +42,15 @@ type SessionOptions struct {
 	// Codec is the normalized video codec for this peer. Empty keeps the
 	// original H.264 behavior for callers that do not negotiate.
 	Codec string
+	// Logger receives sender congestion-control diagnostics. Nil is silent for
+	// Pion internals and uses slog.Default for periodic GCC stats.
+	Logger *slog.Logger
+	// InitialSendBitrateBPS seeds sender-side GCC and the pacer. It should match
+	// the capture encoder's requested bitrate; zero uses 8 Mbps.
+	InitialSendBitrateBPS int
+	// OnTargetBitrate receives sender-side GCC target changes in bits per
+	// second. The host may use it to adapt the capture encoder.
+	OnTargetBitrate func(bitrateBPS int)
 }
 
 // Session is one WebRTC desktop peer: a video track from the capture/encode
@@ -74,7 +84,11 @@ func NewSession(options SessionOptions) (*Session, error) {
 		}
 	}
 
-	peer, err := transportwebrtc.NewPeerConnection(options.WebRTC)
+	peer, err := transportwebrtc.NewDesktopPeerConnection(options.WebRTC, transportwebrtc.DesktopPeerOptions{
+		Logger:            options.Logger,
+		InitialBitrateBPS: options.InitialSendBitrateBPS,
+		OnTargetBitrate:   options.OnTargetBitrate,
+	})
 	if err != nil {
 		return nil, fmt.Errorf("desktop: create peer: %w", err)
 	}

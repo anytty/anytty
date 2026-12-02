@@ -15,12 +15,22 @@ import (
 	"os/exec"
 	"sync"
 	"sync/atomic"
+	"time"
 
 	"github.com/anytty/anytty/access/desktop"
 	"github.com/pion/webrtc/v4"
 )
 
-const defaultScreenHelper = ".artifacts/anytty-screen-capture"
+const (
+	defaultScreenHelper = ".artifacts/anytty-screen-capture"
+
+	minAdaptiveEncoderKbps  = 2000
+	maxAdaptiveEncoderKbps  = 30000
+	adaptiveBitrateInterval = 2 * time.Second
+	adaptiveBitratePercent  = 15
+)
+
+var errCaptureControlNotReady = errors.New("desktop: capture control is not ready")
 
 // Config configures the endpoint desktop service.
 type Config struct {
@@ -76,13 +86,13 @@ func New(cfg Config) (*Host, error) {
 		cfg.Width = 1280
 	}
 	if cfg.Height <= 0 {
-		cfg.Height = 720
+		cfg.Height = 832
 	}
 	if cfg.FPS <= 0 {
 		cfg.FPS = 30
 	}
 	if cfg.BitrateKbps <= 0 {
-		cfg.BitrateKbps = 16000
+		cfg.BitrateKbps = 8000
 	}
 	if cfg.ScreenHelper == "" {
 		cfg.ScreenHelper = defaultScreenHelper
@@ -235,24 +245,29 @@ func (host *Host) newSession(request desktop.EndpointOpenRequest) (*Session, err
 	viewOnly := request.ViewOnly || host.cfg.ViewOnly
 	ctx, cancel := context.WithCancel(context.Background())
 	session := &Session{
-		host:          host,
-		ctx:           ctx,
-		cancel:        cancel,
-		width:         width,
-		height:        height,
-		fps:           fps,
-		bitrateKbps:   bitrateKbps,
-		codec:         codec,
-		forceViewOnly: host.cfg.ViewOnly,
-		logger:        host.cfg.Logger,
-		done:          make(chan struct{}),
+		host:                   host,
+		ctx:                    ctx,
+		cancel:                 cancel,
+		width:                  width,
+		height:                 height,
+		fps:                    fps,
+		bitrateKbps:            bitrateKbps,
+		codec:                  codec,
+		forceViewOnly:          host.cfg.ViewOnly,
+		logger:                 host.cfg.Logger,
+		adaptiveBitrate:        host.cfg.Source == "screen",
+		lastEncoderBitrateKbps: bitrateKbps,
+		done:                   make(chan struct{}),
 	}
 	session.viewOnly.Store(viewOnly)
 	peer, err := desktop.NewSession(desktop.SessionOptions{
-		WebRTC:            host.cfg.WebRTC,
-		Codec:             codec,
-		OnInput:           session.handleInput,
-		OnConnectionState: session.handleConnectionState,
+		WebRTC:                host.cfg.WebRTC,
+		Codec:                 codec,
+		OnInput:               session.handleInput,
+		OnConnectionState:     session.handleConnectionState,
+		Logger:                host.cfg.Logger,
+		InitialSendBitrateBPS: bitrateKbps * 1000,
+		OnTargetBitrate:       session.handleTargetBitrate,
 	})
 	if err != nil {
 		cancel()
@@ -277,12 +292,19 @@ type Session struct {
 	forceViewOnly      bool
 	viewOnly           atomic.Bool
 	logger             *slog.Logger
+	adaptiveBitrate    bool
 
-	captureOnce sync.Once
-	captureMu   sync.Mutex
-	captureCmd  *exec.Cmd
-	captureIn   io.WriteCloser
-	closeOnce   sync.Once
+	bitrateMu              sync.Mutex
+	lastEncoderBitrateKbps int
+	lastBitrateChangeAt    time.Time
+
+	captureOnce     sync.Once
+	captureMu       sync.Mutex
+	captureIOMu     sync.Mutex
+	captureCmd      *exec.Cmd
+	captureIn       io.WriteCloser
+	pendingKeyframe atomic.Bool
+	closeOnce       sync.Once
 }
 
 func (session *Session) offer() (desktop.EndpointOffer, error) {
@@ -430,6 +452,11 @@ func (session *Session) runCapture() {
 	session.captureCmd = cmd
 	session.captureIn = stdin
 	session.captureMu.Unlock()
+	if session.pendingKeyframe.Swap(false) {
+		if err := session.writeCaptureCommand("keyframe\n"); err != nil {
+			session.logger.Debug("desktop endpoint pending keyframe request failed", "error", err)
+		}
+	}
 	session.logger.Info(
 		"desktop endpoint capture started",
 		"source", session.host.cfg.Source,
@@ -457,17 +484,97 @@ func (session *Session) runCapture() {
 // It is deliberately independent of view-only mode: decoder recovery is not
 // user input and must work while a session is view-only.
 func (session *Session) requestKeyframe() {
-	session.captureMu.Lock()
-	stdin := session.captureIn
-	session.captureMu.Unlock()
-	if stdin == nil {
-		return
-	}
-	if _, err := io.WriteString(stdin, "keyframe\n"); err != nil {
+	if err := session.writeCaptureCommand("keyframe\n"); err != nil {
+		if errors.Is(err, errCaptureControlNotReady) {
+			// The data channel can open before the capture helper has started.
+			// Keep the request for runCapture instead of silently dropping it.
+			session.pendingKeyframe.Store(true)
+			return
+		}
 		session.logger.Debug("desktop endpoint keyframe request failed", "error", err)
 		return
 	}
 	session.logger.Info("desktop endpoint keyframe requested")
+}
+
+// handleTargetBitrate applies a bounded, rate-limited encoder policy. Only the
+// ScreenCaptureKit helper has a runtime bitrate control path; the ffmpeg
+// fallback keeps its launch bitrate and the pacer/GCC still protect the
+// network. GCC updates are intentionally coarse so the encoder does not thrash.
+func (session *Session) handleTargetBitrate(bitrateBPS int) {
+	if !session.adaptiveBitrate || bitrateBPS <= 0 {
+		return
+	}
+	targetKbps := bitrateBPS / 1000
+	now := time.Now()
+
+	// Serialize decision and write: GCC may invoke the target callback from
+	// more than one goroutine when estimates change quickly.
+	session.bitrateMu.Lock()
+	defer session.bitrateMu.Unlock()
+
+	lastKbps := session.lastEncoderBitrateKbps
+	lastAt := session.lastBitrateChangeAt
+	apply := shouldApplyEncoderBitrate(now, lastKbps, lastAt, targetKbps, session.bitrateKbps)
+	if apply <= 0 {
+		return
+	}
+	if err := session.writeCaptureCommand(fmt.Sprintf("bitrate %d\n", apply)); err != nil {
+		session.logger.Warn("desktop endpoint encoder bitrate update failed", "error", err)
+		return
+	}
+	session.lastEncoderBitrateKbps = apply
+	session.lastBitrateChangeAt = now
+	session.logger.Info(
+		"desktop endpoint encoder bitrate adapted",
+		"bitrate_kbps", apply,
+		"sender_target_kbps", bitrateBPS/1000,
+	)
+}
+
+func shouldApplyEncoderBitrate(
+	now time.Time,
+	lastKbps int,
+	lastAt time.Time,
+	targetKbps int,
+	ceilingKbps int,
+) int {
+	if ceilingKbps <= 0 || ceilingKbps > maxAdaptiveEncoderKbps {
+		ceilingKbps = maxAdaptiveEncoderKbps
+	}
+	if targetKbps < minAdaptiveEncoderKbps {
+		targetKbps = minAdaptiveEncoderKbps
+	}
+	if targetKbps > ceilingKbps {
+		targetKbps = ceilingKbps
+	}
+	if lastKbps <= 0 {
+		return targetKbps
+	}
+	delta := targetKbps - lastKbps
+	if delta < 0 {
+		delta = -delta
+	}
+	if delta*100 < lastKbps*adaptiveBitratePercent {
+		return 0
+	}
+	if !lastAt.IsZero() && now.Sub(lastAt) < adaptiveBitrateInterval {
+		return 0
+	}
+	return targetKbps
+}
+
+func (session *Session) writeCaptureCommand(command string) error {
+	session.captureMu.Lock()
+	stdin := session.captureIn
+	session.captureMu.Unlock()
+	if stdin == nil {
+		return errCaptureControlNotReady
+	}
+	session.captureIOMu.Lock()
+	defer session.captureIOMu.Unlock()
+	_, err := io.WriteString(stdin, command)
+	return err
 }
 
 func (session *Session) handleInput(message []byte) {

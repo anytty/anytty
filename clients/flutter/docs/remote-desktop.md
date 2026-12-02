@@ -109,6 +109,13 @@ leaving gray macroblocks or stale frames:
   rebuilds a stalled decoder at the next keyframe.
 - The Android texture bridge implements `DesktopTextureMetrics`, so fps,
   bitrate and the stall watchdog are active on Android as well as iOS.
+- The desktop host enables Pion send-side GCC, the TWCC RTP header extension,
+  and a bounded pacer. The default profile is 1280×832 at 30 fps / 8 Mbps.
+  GCC lowers the ScreenCaptureKit encoder bitrate when TWCC feedback indicates
+  congestion and never exceeds the profile selected by the user. The ffmpeg
+  fallback keeps its launch bitrate; the pacer still shapes its output. The
+  pacer admits at most ~80 ms of queued bytes, so a rate drop cannot turn into
+  the old multi-second send backlog.
 
 ## Input protocol
 
@@ -183,14 +190,16 @@ make desktop-host
 # equivalent:
 # go run ./cmd/anytty-desktop-host \
 #   -listen 0.0.0.0:8787 -token devtoken -source screen \
-#   -width 1280 -height 720 -fps 60 -bitrate 16000 -codec auto -inject
+#   -width 1280 -height 832 -fps 30 -bitrate 8000 -codec auto -inject
 ```
 
 `-source screen` uses ScreenCaptureKit; `-source ffmpeg-screen` is the
 avfoundation fallback; `-source test` is the deterministic test pattern.
 `-codec auto` prefers H.265 and falls back to H.264; `-codec h264` forces the
-compatibility path. The desktop settings expose 8/16/24/30 Mbps with 16 Mbps
-as the default; the endpoint clamps the request to 30 Mbps.
+compatibility path. The desktop settings expose 4/6/8/16/24/30 Mbps with
+30 fps / 8 Mbps as the default; the endpoint clamps the request to 30 Mbps.
+The host starts ScreenCaptureKit at the selected bitrate and GCC can reduce it
+at runtime through the helper stdin `bitrate <kbps>` control path.
 Screen capture needs macOS Screen Recording permission; input injection needs
 Accessibility permission. The host keeps the display awake with `caffeinate`.
 
@@ -215,7 +224,7 @@ $ANDROID_SDK_ROOT/emulator/emulator -avd anytty-android -no-window \
 
 go run ./cmd/anytty-desktop-host \
   -listen 0.0.0.0:8788 -token devtoken -source screen \
-  -width 1280 -height 720 -fps 30 -inject
+  -width 1280 -height 832 -fps 30 -bitrate 8000 -inject
 
 cd clients/flutter
 # Product-shaped build: devices start at the device list; no forced route.
@@ -240,8 +249,8 @@ uses the Mac's LAN address instead of `10.0.2.2`. The old beta.15 APK is kept in
 
 ```bash
 anytty access run --route 0.0.0.0:7331 \
-  --desktop-source screen --desktop-width 1280 --desktop-fps 60 \
-  --desktop-codec auto --desktop-bitrate 16000
+  --desktop-source screen --desktop-width 1280 --desktop-fps 30 \
+  --desktop-codec auto --desktop-bitrate 8000
 # optional: --desktop-view-only, --desktop-inject
 ```
 
@@ -263,7 +272,7 @@ relying on "it feels smooth":
 - `drop` — decoder-queue drops; each one triggers an on-demand keyframe.
 - Bitrate is the average encoded payload received in the last stats interval,
   not the configured encoder cap. A static page can legitimately show ~2 Mbps
-  even when the session cap is 16 Mbps; motion fills the cap.
+  even when the session cap is 8 Mbps; motion fills the cap.
 
 For a 30 fps source, `p95` should be near 33 ms; for 60 fps, near 17 ms. A
 periodic spike (for example once per keyframe) shows up as a high `max` and
@@ -284,7 +293,9 @@ work is native surface/overlay presentation, not the H.264 transport.
 - iOS `/desktop/:endpointId` has automated coverage but no on-device run yet.
 - The integrated release APK is installed on physical Android test phones.
   The authenticated access route selected H.265 (`codec=h265`) and decoded on
-  the first phone at `p95 26–34 ms / max 41–45 ms / jank 0` on 1280×832 60 fps.
+  the first phone at `p95 26–34 ms / max 41–45 ms / jank 0` on the earlier
+  1280×832 60 fps profile. That observation predates the 30 fps / 8 Mbps
+default and the sender GCC/pacer changes.
   The second phone uses the H.265 dev route and reports decoder drops; the
   keyframe-request path was verified in the dev-host log
   (`desktop capture keyframe requested`) while moving the remote pointer.

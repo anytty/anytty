@@ -17,6 +17,31 @@ import (
 	"github.com/pion/webrtc/v4/pkg/media"
 )
 
+type testHostWriteCloser struct {
+	*bytes.Buffer
+}
+
+func (testHostWriteCloser) Close() error { return nil }
+
+func TestHostDefaultsToLowLatencyProfile(t *testing.T) {
+	server := newHostServer("secret", 1280, 832, 30)
+	if server.bitrate != 8000 {
+		t.Fatalf("dev host default bitrate = %d kbps, want 8000", server.bitrate)
+	}
+	var output bytes.Buffer
+	entry := &hostSession{
+		bitrate:         8000,
+		lastBitrateKbps: 8000,
+		stdin:           testHostWriteCloser{&output},
+	}
+	server.source = "screen"
+	server.active = entry
+	server.applyTargetBitrate(1_000_000)
+	if got := output.String(); got != "bitrate 2000\n" {
+		t.Fatalf("dev host bitrate command = %q, want clamped 2000 kbps", got)
+	}
+}
+
 func TestHostOfferRequiresTokenAndReturnsSDP(t *testing.T) {
 	server := newHostServer("secret", 320, 180, 30)
 	t.Cleanup(server.closeAll)

@@ -176,11 +176,19 @@ struct AnyTTYScreenCapture {
 // The endpoint writes "keyframe\n" to stdin when the mobile decoder reports a
 // damaged/dropped reference frame. The next encoded frame is an IDR with
 // parameter sets, so recovery does not wait for the five-second periodic IDR.
+// "bitrate <kbps>\n" is the bounded sender-congestion-control control path; it
+// only changes the VideoToolbox average bitrate and never touches capture.
 private func startKeyframeReader(_ encoder: VideoEncoder) {
   Thread.detachNewThread {
     while let line = readLine(strippingNewline: true) {
-      if line.trimmingCharacters(in: .whitespacesAndNewlines) == "keyframe" {
+      let trimmed = line.trimmingCharacters(in: .whitespacesAndNewlines)
+      if trimmed == "keyframe" {
         encoder.requestKeyframe()
+        continue
+      }
+      let parts = trimmed.split(separator: " ", maxSplits: 1)
+      if parts.count == 2, parts[0] == "bitrate", let kbps = Int32(parts[1]) {
+        encoder.setBitrate(kbps)
       }
     }
   }
@@ -244,7 +252,8 @@ private final class VideoEncoder {
   private let fps: Int64
   private var frameCount: Int64 = 0
   private var keyframeInterval: Int64 = 1
-  private let bitrateKbps: Int32
+  private var bitrateKbps: Int32
+  private let bitrateLock = NSLock()
   private let timingLock = NSLock()
   private var lastCaptureWall: TimeInterval?
   private let keyframeLock = NSLock()
@@ -347,6 +356,24 @@ private final class VideoEncoder {
     keyframeRequested = true
     keyframeLock.unlock()
     helperLog("client keyframe request received")
+  }
+
+  func setBitrate(_ kbps: Int32) {
+    let clamped = max(1, min(kbps, 30_000))
+    bitrateLock.lock()
+    bitrateKbps = clamped
+    bitrateLock.unlock()
+    guard let session else { return }
+    let status = VTSessionSetProperty(
+      session,
+      key: kVTCompressionPropertyKey_AverageBitRate,
+      value: NSNumber(value: Int(clamped) * 1000)
+    )
+    if status == noErr {
+      helperLog("encoder bitrate -> \(clamped) kbps")
+    } else {
+      helperLog("encoder bitrate update failed: \(status)")
+    }
   }
 
   func encode(

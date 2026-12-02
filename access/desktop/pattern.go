@@ -27,6 +27,13 @@ func TestPatternCommand(width, height, fps int) *exec.Cmd {
 // production ScreenCaptureKit helper; other platforms use an ffmpeg software
 // encoder for unit tests only.
 func TestPatternCommandForCodec(width, height, fps int, codec string) *exec.Cmd {
+	return TestPatternCommandForCodecRate(width, height, fps, 0, codec)
+}
+
+// TestPatternCommandForCodecRate adds an explicit encoder bitrate for the
+// development host so its default 30 fps / 8 Mbps profile is exercised by the
+// synthetic source as well as the screen helper.
+func TestPatternCommandForCodecRate(width, height, fps, bitrateKbps int, codec string) *exec.Cmd {
 	args := []string{
 		"-hide_banner",
 		"-loglevel", "error",
@@ -51,6 +58,9 @@ func TestPatternCommandForCodec(width, height, fps int, codec string) *exec.Cmd 
 				"-x265-params", "repeat-headers=1:keyint=60:min-keyint=60:scenecut=0",
 			)
 		}
+		if bitrateKbps > 0 {
+			args = append(args, "-b:v", fmt.Sprintf("%dk", bitrateKbps))
+		}
 		args = append(args, "-f", "hevc", "-")
 		return exec.Command("ffmpeg", args...)
 	}
@@ -67,6 +77,9 @@ func TestPatternCommandForCodec(width, height, fps int, codec string) *exec.Cmd 
 			"-tune", "zerolatency",
 			"-profile:v", "baseline",
 		)
+	}
+	if bitrateKbps > 0 {
+		args = append(args, "-b:v", fmt.Sprintf("%dk", bitrateKbps))
 	}
 	args = append(args, "-f", "h264", "-")
 	return exec.Command("ffmpeg", args...)

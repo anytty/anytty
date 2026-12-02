@@ -49,7 +49,7 @@ final class DevHttpDesktopSignaling implements DesktopSignaling {
       sessionId: sessionId,
       sdp: offer,
       width: rawWidth is int && rawWidth > 0 ? rawWidth : 1280,
-      height: rawHeight is int && rawHeight > 0 ? rawHeight : 720,
+      height: rawHeight is int && rawHeight > 0 ? rawHeight : 832,
       codec:
           payload['codec'] is String && (payload['codec'] as String).isNotEmpty
           ? payload['codec'] as String

@@ -11,6 +11,7 @@ DESKTOP_LISTEN ?= 0.0.0.0:8787
 DESKTOP_TOKEN ?= devtoken
 DESKTOP_SOURCE ?= screen
 DESKTOP_FPS ?= 30
+DESKTOP_BITRATE ?= 8000
 
 .PHONY: build release sync-version test test-clients test-android test-release local-web-bundle public-check clean desktop-helper desktop-host
 
@@ -53,6 +54,7 @@ desktop-host: desktop-helper
 		-token "$(DESKTOP_TOKEN)" \
 		-source "$(DESKTOP_SOURCE)" \
 		-fps "$(DESKTOP_FPS)" \
+		-bitrate "$(DESKTOP_BITRATE)" \
 		-inject
 
 test-android:

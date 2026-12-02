@@ -13,8 +13,8 @@ final class DesktopStreamSettings {
   const DesktopStreamSettings({
     this.width = 1280,
     this.height = 832,
-    this.fps = 60,
-    this.bitrateKbps = 16000,
+    this.fps = 30,
+    this.bitrateKbps = 8000,
     this.codecPreference = DesktopVideoCodecPreference.auto,
   });
 

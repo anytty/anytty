@@ -187,10 +187,12 @@ void main() {
       final offer = requests.firstWhere(
         (request) => request.url.path == '/v1/desktop/offer',
       );
-      expect(
-        (jsonDecode(offer.body) as Map<String, Object?>)['codecs'],
-        <String>['h265', 'h264'],
-      );
+      final offerBody = jsonDecode(offer.body) as Map<String, Object?>;
+      expect(offerBody['codecs'], <String>['h265', 'h264']);
+      expect(offerBody['width'], 1280);
+      expect(offerBody['height'], 832);
+      expect(offerBody['fps'], 30);
+      expect(offerBody['bitrateKbps'], 8000);
       await transport.dispose();
     },
   );

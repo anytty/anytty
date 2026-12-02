@@ -61,7 +61,7 @@ final class EndpointDesktopSignaling implements DesktopSignaling {
       resource: opened.resource.deepCopy(),
       sdp: opened.offer,
       width: opened.width > 0 ? opened.width : 1280,
-      height: opened.height > 0 ? opened.height : 720,
+      height: opened.height > 0 ? opened.height : 832,
       viewOnly: opened.viewOnly,
       codec: opened.codec.isEmpty ? 'h264' : opened.codec,
     );

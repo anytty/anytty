@@ -1,6 +1,7 @@
 package webrtc
 
 import (
+	"fmt"
 	"log"
 	"log/slog"
 	"net"
@@ -28,6 +29,25 @@ func NewPeerConnection(configuration pion.Configuration) (*pion.PeerConnection, 
 // NewPeerConnectionWithLogger creates a public WebRTC primitive whose Pion
 // diagnostics are owned by the supplied process logger instead of stderr.
 func NewPeerConnectionWithLogger(configuration pion.Configuration, logger *slog.Logger) (*pion.PeerConnection, error) {
+	return newPeerConnectionAPI(newTrustedSettingEngine(configuration, logger)).NewPeerConnection(configuration)
+}
+
+// NewDesktopPeerConnection creates the desktop host peer with sender-side GCC,
+// TWCC header extensions and a bounded pacer. Receiver recovery (NACK/FEC) is
+// unchanged; the NACK responder stays outermost so repairs are paced too.
+func NewDesktopPeerConnection(configuration pion.Configuration, options DesktopPeerOptions) (*pion.PeerConnection, error) {
+	sender, err := newSenderControl(options)
+	if err != nil {
+		return nil, err
+	}
+	api, err := newDesktopPeerConnectionAPI(newTrustedSettingEngine(configuration, options.Logger), sender)
+	if err != nil {
+		return nil, err
+	}
+	return api.NewPeerConnection(configuration)
+}
+
+func newTrustedSettingEngine(configuration pion.Configuration, logger *slog.Logger) pion.SettingEngine {
 	settingEngine := pion.SettingEngine{}
 	EnsureLoggerFactory(&settingEngine, logger)
 	if containsLoopbackTURN(configuration.ICEServers) {
@@ -35,7 +55,7 @@ func NewPeerConnectionWithLogger(configuration pion.Configuration, logger *slog.
 	} else if network, err := netpath.NewICENetwork(); err == nil {
 		settingEngine.SetNet(network)
 	}
-	return newPeerConnectionAPI(settingEngine).NewPeerConnection(configuration)
+	return settingEngine
 }
 
 func newPeerConnectionAPI(settingEngine pion.SettingEngine) *pion.API {
@@ -89,6 +109,64 @@ func newPeerConnectionAPI(settingEngine pion.SettingEngine) *pion.API {
 		pion.WithMediaEngine(mediaEngine),
 		pion.WithInterceptorRegistry(registry),
 	)
+}
+
+// newDesktopPeerConnectionAPI mirrors the shared trusted transport settings and
+// adds the sender control chain only on the desktop host. Interceptor order is
+// load-bearing:
+//
+//	cc -> twcc header extension -> default NACK/report/stats -> FEC ->
+//	bounded pacing -> desktop NACK responder
+//
+// The outermost NACK responder sees every media packet first and its
+// retransmissions flow back through pacing, TWCC numbering and GCC. The TWCC
+// header extension is outside cc so GCC records the transport-wide sequence
+// that was actually transmitted. The pacing interceptor is outside cc's video
+// writer and uses a no-op internal GCC pacer, avoiding a second queue.
+func newDesktopPeerConnectionAPI(settingEngine pion.SettingEngine, sender *senderControl) (*pion.API, error) {
+	if sender == nil {
+		return nil, fmt.Errorf("desktop sender control is required")
+	}
+	EnsureLoggerFactory(&settingEngine, nil)
+	settingEngine.SetSCTPMaxMessageSize(wire.MaxEncodedFrameSize)
+	settingEngine.SetSCTPMinCwnd(19200)
+	settingEngine.SetSCTPRTOMax(2 * time.Second)
+	settingEngine.SetICETimeouts(2*time.Second, 5*time.Second, 500*time.Millisecond)
+	settingEngine.SetSRTPReplayProtectionWindow(32768)
+
+	mediaEngine := &pion.MediaEngine{}
+	if err := mediaEngine.RegisterDefaultCodecs(); err != nil {
+		return nil, fmt.Errorf("desktop media codecs: %w", err)
+	}
+	registry := &interceptor.Registry{}
+	sender.addCongestionControl(registry)
+	if err := pion.ConfigureTWCCHeaderExtensionSender(mediaEngine, registry); err != nil {
+		return nil, fmt.Errorf("desktop TWCC header extension: %w", err)
+	}
+	if err := pion.RegisterDefaultInterceptorsWithOptions(mediaEngine, registry,
+		pion.WithNackResponderOptions(nack.ResponderStreamsFilter(
+			func(*interceptor.StreamInfo) bool { return false },
+		)),
+		pion.WithNackGeneratorOptions(
+			nack.GeneratorSize(4096),
+			nack.GeneratorInterval(50*time.Millisecond),
+			nack.GeneratorStreamsFilter(func(*interceptor.StreamInfo) bool { return false }),
+		),
+	); err != nil {
+		return nil, fmt.Errorf("desktop default interceptors: %w", err)
+	}
+	if size := fecGroupSize(); size > 0 {
+		registry.Add(fecFactory{size: size})
+	}
+	sender.addPacing(registry)
+	// Keep the custom responder outermost so retransmissions also receive TWCC
+	// sequence numbers and pass through the pacer.
+	registry.Add(desktopNACKResponderFactory{})
+	return pion.NewAPI(
+		pion.WithSettingEngine(settingEngine),
+		pion.WithMediaEngine(mediaEngine),
+		pion.WithInterceptorRegistry(registry),
+	), nil
 }
 
 // NewAnswererPeerConnection 是 daemon 侧（answering）的默认工厂。

@@ -91,8 +91,8 @@ type captureCommandForCodec func(width, height, fps, bitrateKbps int, codec stri
 func defaultCaptureCommand(source, helper string) captureCommandForCodec {
 	switch source {
 	case "test":
-		return func(width, height, fps, _ int, codec string) *exec.Cmd {
-			return desktop.TestPatternCommandForCodec(width, height, fps, codec)
+		return func(width, height, fps, bitrateKbps int, codec string) *exec.Cmd {
+			return desktop.TestPatternCommandForCodecRate(width, height, fps, bitrateKbps, codec)
 		}
 	case "screen":
 		return func(width, height, fps, bitrateKbps int, codec string) *exec.Cmd {
