@@ -185,7 +185,7 @@ struct AnyTTYScreenCapture {
 
 // The endpoint writes "keyframe\n" to stdin when the mobile decoder reports a
 // damaged/dropped reference frame. The next encoded frame is an IDR with
-// parameter sets, so recovery does not wait for the five-second periodic IDR.
+// parameter sets; the stream has no periodic GOP and this IDR is created on demand.
 // "bitrate <kbps>\n" is the bounded sender-congestion-control control path; it
 // only changes the VideoToolbox average bitrate and never touches capture.
 private func startKeyframeReader(_ encoder: VideoEncoder) {
@@ -477,11 +477,10 @@ private final class VideoEncoder {
     timingLock.lock()
     lastCaptureWall = captureWall
     timingLock.unlock()
-    // Intra refresh is not reliable on every VideoToolbox path. Force a
-    // periodic IDR so a lossy Wi-Fi client can recover instead of showing
-    // gray macroblocks until the next scene change. A client-reported decoder
-    // drop forces the next frame immediately; waiting for the periodic IDR is
-    // what makes a lost reference frame look like a persistent block patch.
+    // Intra refresh is not reliable on every VideoToolbox path. A
+    // client-reported decoder drop forces the next frame immediately; the
+    // normal GOP is otherwise infinite so a healthy desktop does not pay a
+    // periodic keyframe burst.
     keyframeLock.lock()
     let requested = keyframeRequested
     keyframeRequested = false
@@ -491,8 +490,8 @@ private final class VideoEncoder {
     }
     var frameProperties: CFDictionary?
     if requested {
-      // Low-latency mode keeps an infinite GOP. Recovery IDRs are driven by the
-      // authenticated client's loss/decoder feedback, never a periodic timer.
+      // The encoder GOP is effectively infinite. Recovery IDRs are driven by
+      // the authenticated client's loss/decoder feedback, never a timer.
       frameProperties = [
         kVTEncodeFrameOptionKey_ForceKeyFrame: true,
       ] as CFDictionary

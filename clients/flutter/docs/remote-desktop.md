@@ -87,7 +87,7 @@ leaving gray macroblocks or stale frames:
   Android decoder queue drops a reference frame, the transport sends
   `{"type":"keyframe"}` over the input channel; the endpoint writes
   `keyframe\n` to the helper stdin and the next encoded frame is an IDR with
-  VPS/SPS/PPS. Recovery no longer waits for the periodic five-second IDR.
+  VPS/SPS/PPS. Recovery is on demand and no longer waits for a periodic IDR.
 - The helper emits VPS/SPS/PPS (HEVC) or SPS/PPS (H.264) with keyframes, not
   before every P frame. Repeating identical parameter sets on every P frame
   makes some Android MediaCodec implementations reinitialize the reference
