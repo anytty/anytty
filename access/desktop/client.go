@@ -11,11 +11,8 @@ import (
 	"time"
 
 	"github.com/pion/rtcp"
-	"github.com/pion/rtp"
-	"github.com/pion/rtp/codecs"
 	"github.com/pion/webrtc/v4"
 	"github.com/pion/webrtc/v4/pkg/media"
-	"github.com/pion/webrtc/v4/pkg/media/samplebuilder"
 
 	transportwebrtc "github.com/anytty/anytty/access/transport/webrtc"
 )
@@ -237,88 +234,77 @@ func (c *Client) SendInput(message []byte) error {
 }
 
 // readVideo depacketizes H.264 or H.265 RTP into complete Annex-B access units.
+// The recovery state lives in videoReceiver so deterministic loss tests can
+// exercise the same FEC, NACK, flush and keyframe path without a phone.
 func (c *Client) readVideo(track *webrtc.TrackRemote) {
-	var depacketizer rtp.Depacketizer
-	switch NormalizeVideoCodec(track.Codec().MimeType) {
-	case VideoCodecH265:
-		depacketizer = &codecs.H265Depacketizer{}
-	default:
-		depacketizer = &codecs.H264Packet{}
-	}
-	// H.265 intra frames are much larger than H.264 IDRs.  At desktop
-	// resolutions a detailed browser/video keyframe can exceed a few hundred
-	// RTP packets; a 256-packet ring silently discarded every later keyframe,
-	// leaving the decoder stuck on P-frame corruption.  Keep a generous
-	// keyframe-assembly window (the stream is still bounded by the decoder
-	// queue and latest-frame policies).
-	maxPackets := 1024
-	if NormalizeVideoCodec(track.Codec().MimeType) == VideoCodecH265 {
-		maxPackets = 4096
-	}
-	builder := samplebuilder.New(
-		uint16(maxPackets),
-		depacketizer,
-		track.Codec().ClockRate,
-	)
-	type fecGroup struct {
-		base    uint16
-		lengths []uint16
-		parity  []byte
-	}
-	var (
-		lastSequence   uint16
-		haveSequence   bool
-		missingSeqs    = make(map[uint16]struct{})
-		recentRaw      = make(map[uint16][]byte)
-		recentOrder    = make([]uint16, 0, 2048)
-		fecGroups      = make(map[uint16]fecGroup)
-		fecOrder       = make([]uint16, 0, 256)
-		lastKeyframeAt time.Time
-		lastSampleAt   = time.Now()
-		packetsWaiting int
-	)
-	cacheRaw := func(sequence uint16, raw []byte) {
-		if _, exists := recentRaw[sequence]; !exists {
-			recentOrder = append(recentOrder, sequence)
-		}
-		recentRaw[sequence] = raw
-		for len(recentOrder) > 2048 {
-			oldest := recentOrder[0]
-			recentOrder = recentOrder[1:]
-			delete(recentRaw, oldest)
-		}
-	}
-	pushFECRecovered := func(raw []byte) bool {
-		var recovered rtp.Packet
-		if err := recovered.Unmarshal(raw); err != nil {
-			return false
-		}
-		sequence := recovered.SequenceNumber
-		cacheRaw(sequence, append([]byte(nil), raw...))
-		delete(missingSeqs, sequence)
-		builder.Push(&recovered)
-		packetsWaiting++
-		c.fecRecovered.Add(1)
-		c.recoveredPackets.Add(1)
-		if c.popSamples(builder) {
-			lastSampleAt = time.Now()
-			packetsWaiting = 0
-		}
-		return true
-	}
-	tryFECRecover := func(sequence uint16) bool {
-		for base, group := range fecGroups {
-			if sequence < base || sequence >= base+uint16(len(group.lengths)) {
-				continue
+	policy := DefaultRecoveryPolicy()
+	var receiver *videoReceiver
+	receiver = newVideoReceiver(videoReceiverConfig{
+		mimeType:         track.Codec().MimeType,
+		clockRate:        track.Codec().ClockRate,
+		FlushAfter:       policy.SamplebuilderStall,
+		NACKRetryAfter:   policy.NACKRetry,
+		MaxNACKRetries:   policy.MaxNACKRetries,
+		KeyframeCooldown: policy.KeyframeMinInterval,
+		SourceGapAfter:   policy.SourceGap,
+		TickInterval:     10 * time.Millisecond,
+		OnSample: func(sample media.Sample) {
+			c.mu.Lock()
+			closed := c.closed
+			c.mu.Unlock()
+			if closed {
+				return
 			}
-			if raw, ok := transportwebrtc.RecoverFECPacket(
-				group.base, group.lengths, group.parity, recentRaw,
-			); ok {
-				return pushFECRecovered(raw)
+			c.samplesRead.Add(1)
+			if c.onVideo != nil {
+				c.onVideo(sample)
 			}
-		}
-		return false
-	}
+		},
+		OnNACK: func(start, count uint16) {
+			c.nackRequests.Add(1)
+			c.nackPackets.Add(uint64(count))
+			sequences := make([]uint16, count)
+			for index := range sequences {
+				sequences[index] = start + uint16(index)
+			}
+			nack := &rtcp.TransportLayerNack{
+				SenderSSRC: 1,
+				MediaSSRC:  uint32(track.SSRC()),
+				Nacks:      rtcp.NackPairsFromSequenceNumbers(sequences),
+			}
+			if err := c.peer.WriteRTCP([]rtcp.Packet{nack}); err != nil {
+				log.Printf("anytty desktop client nack failed: %v", err)
+			}
+		},
+		OnKeyframeRequest: func() {
+			if err := c.SendInput([]byte(`{"type":"keyframe"}`)); err != nil {
+				log.Printf("anytty desktop keyframe request failed: %v", err)
+			}
+		},
+		OnGap: func(missing int) {
+			c.rtpGapPackets.Add(uint64(missing))
+			log.Printf("anytty desktop client rtp gap missing=%d", missing)
+		},
+		OnFECPacket: func() { c.fecPackets.Add(1) },
+		OnFECRecovered: func() {
+			c.fecRecovered.Add(1)
+			c.recoveredPackets.Add(1)
+		},
+		OnNACKRecovered: func() {
+			c.nackRecovered.Add(1)
+			c.recoveredPackets.Add(1)
+		},
+		OnFlush: func(stalled time.Duration, buffered int) {
+			log.Printf(
+				"anytty desktop client samplebuilder stalled for %s with %d packets buffered; flushing",
+				stalled.Round(time.Millisecond),
+				buffered,
+			)
+		},
+	})
+	done := make(chan struct{})
+	defer close(done)
+	go receiver.RunTicker(done)
 	for {
 		packet, _, err := track.ReadRTP()
 		if err != nil {
@@ -326,161 +312,7 @@ func (c *Client) readVideo(track *webrtc.TrackRemote) {
 			return
 		}
 		c.packetsRead.Add(1)
-		if base, lengths, parity, repair := transportwebrtc.ParseFECPayload(packet.Payload); repair {
-			c.fecPackets.Add(1)
-			fecGroups[base] = fecGroup{
-				base:    base,
-				lengths: append([]uint16(nil), lengths...),
-				parity:  append([]byte(nil), parity...),
-			}
-			fecOrder = append(fecOrder, base)
-			for len(fecOrder) > 256 {
-				oldest := fecOrder[0]
-				fecOrder = fecOrder[1:]
-				delete(fecGroups, oldest)
-			}
-			if raw, ok := transportwebrtc.RecoverFECPacket(
-				base, lengths, parity, recentRaw,
-			); ok {
-				pushFECRecovered(raw)
-			}
-			continue
-		}
-		if originalSequence, repairPayload, repair := transportwebrtc.ParseNACKRepairPayload(packet.Payload); repair {
-			if _, alreadyPresent := recentRaw[originalSequence]; !alreadyPresent {
-				repaired := &rtp.Packet{
-					Header:  packet.Header,
-					Payload: append([]byte(nil), repairPayload...),
-				}
-				repaired.Header.SequenceNumber = originalSequence
-				if raw, err := repaired.Marshal(); err == nil {
-					cacheRaw(originalSequence, raw)
-					builder.Push(repaired)
-					delete(missingSeqs, originalSequence)
-					c.nackRecovered.Add(1)
-					c.recoveredPackets.Add(1)
-					packetsWaiting++
-					if c.popSamples(builder) {
-						lastSampleAt = time.Now()
-						packetsWaiting = 0
-					}
-				}
-			}
-			continue
-		}
-		if raw, err := (&rtp.Packet{Header: packet.Header, Payload: packet.Payload}).Marshal(); err == nil {
-			cacheRaw(packet.SequenceNumber, raw)
-		}
-		// A gap means a reference frame is damaged. Ask for the exact missing
-		// RTP packets immediately instead of waiting for the periodic IDR. The
-		// Pion samplebuilder cannot repair the hole by itself, and a lost
-		// 270 KB screen IDR otherwise buffers every later frame behind it.
-		delta := int16(packet.SequenceNumber - lastSequence)
-		if haveSequence && delta > 0 {
-			if missing := int(delta - 1); missing > 0 {
-				c.rtpGapPackets.Add(uint64(missing))
-				log.Printf(
-					"anytty desktop client rtp gap missing=%d seq=%d->%d",
-					missing,
-					lastSequence,
-					packet.SequenceNumber,
-				)
-				for offset := 1; offset <= missing && offset <= 1024; offset++ {
-					missingSeqs[lastSequence+uint16(offset)] = struct{}{}
-				}
-				if len(missingSeqs) > 4096 {
-					clear(missingSeqs)
-				}
-				// Fill holes from the FEC cache before pushing the newer packet
-				// into samplebuilder.
-				for offset := 1; offset <= missing && offset <= 256; offset++ {
-					sequence := lastSequence + uint16(offset)
-					tryFECRecover(sequence)
-				}
-				// Retransmitting a large burst competes with the video stream
-				// and commonly makes the outage worse. Repair only short gaps;
-				// a large gap gets one fresh IDR instead.
-				if missing <= 64 {
-					c.sendNACK(track.SSRC(), lastSequence+1, uint16(missing))
-				} else if time.Since(lastKeyframeAt) >= 500*time.Millisecond {
-					// A large burst loss is cheaper to repair with one IDR than
-					// with hundreds of retransmissions.
-					_ = c.SendInput([]byte(`{"type":"keyframe"}`))
-					lastKeyframeAt = time.Now()
-				}
-			}
-			if _, repaired := missingSeqs[packet.SequenceNumber]; repaired {
-				delete(missingSeqs, packet.SequenceNumber)
-				c.recoveredPackets.Add(1)
-			}
-			lastSequence = packet.SequenceNumber
-		} else if haveSequence && delta == 0 {
-			c.duplicatePackets.Add(1)
-		} else if haveSequence && delta < 0 {
-			if _, repaired := missingSeqs[packet.SequenceNumber]; repaired {
-				delete(missingSeqs, packet.SequenceNumber)
-				c.recoveredPackets.Add(1)
-			} else {
-				c.duplicatePackets.Add(1)
-			}
-		}
-		if !haveSequence {
-			lastSequence = packet.SequenceNumber
-			haveSequence = true
-		}
-		builder.Push(packet)
-		packetsWaiting++
-		if c.popSamples(builder) {
-			lastSampleAt = time.Now()
-			packetsWaiting = 0
-			continue
-		}
-		// A single missing RTP packet can wedge the samplebuilder: it waits for
-		// that exact sequence number, so every subsequent frame stays buffered
-		// behind the hole even while NACK retransmissions are in flight. Keep
-		// the large maxLate window for keyframe assembly, but recover stalled
-		// streams promptly. Flush drops the incomplete sample, then the IDR
-		// requested below gives the decoder a fresh self-contained reference.
-		if packetsWaiting > 0 && time.Since(lastSampleAt) >= 250*time.Millisecond {
-			log.Printf(
-				"anytty desktop client samplebuilder stalled for %s with %d packets buffered; flushing",
-				time.Since(lastSampleAt).Round(time.Millisecond),
-				packetsWaiting,
-			)
-			builder.Flush()
-			_ = c.popSamples(builder)
-			lastSampleAt = time.Now()
-			packetsWaiting = 0
-			if time.Since(lastKeyframeAt) >= 500*time.Millisecond {
-				_ = c.SendInput([]byte(`{"type":"keyframe"}`))
-				lastKeyframeAt = time.Now()
-			}
-		}
-	}
-}
-
-// sendNACK asks the endpoint to retransmit a contiguous run of missing RTP
-// sequence numbers. Pion's default NACK generator is registered, but on the
-// mobile path it does not always repair large keyframe bursts; sending the
-// NACK from the video reader keeps recovery tied to the sequence gap we
-// actually observe.
-func (c *Client) sendNACK(mediaSSRC webrtc.SSRC, start, count uint16) {
-	if count == 0 || count > 64 {
-		return
-	}
-	sequences := make([]uint16, count)
-	for index := range sequences {
-		sequences[index] = start + uint16(index)
-	}
-	c.nackRequests.Add(1)
-	c.nackPackets.Add(uint64(count))
-	nack := &rtcp.TransportLayerNack{
-		SenderSSRC: 1,
-		MediaSSRC:  uint32(mediaSSRC),
-		Nacks:      rtcp.NackPairsFromSequenceNumbers(sequences),
-	}
-	if err := c.peer.WriteRTCP([]rtcp.Packet{nack}); err != nil {
-		log.Printf("anytty desktop client nack failed: %v", err)
+		receiver.Push(packet)
 	}
 }
 
@@ -633,7 +465,7 @@ func (c *Client) reportReceiveStats() {
 			}
 			metrics := c.Metrics()
 			log.Printf(
-				"anytty desktop client stats received=%d lost=%d gap_packets=%d nack=%d nack_packets=%d repaired=%d fec_packets=%d fec_recovered=%d nack_recovered=%d jitter=%.1fms samples=%d clock_offset_us=%d clock_rtt_us=%d synced=%t",
+				"anytty desktop client stats source=real received=%d lost=%d gap_packets=%d nack=%d nack_packets=%d repaired=%d fec_packets=%d fec_recovered=%d nack_recovered=%d jitter=%.1fms samples=%d clock_offset_us=%d clock_rtt_us=%d synced=%t",
 				metrics.PacketsReceived,
 				metrics.PacketsLost,
 				metrics.RTPGapPackets,
@@ -650,30 +482,6 @@ func (c *Client) reportReceiveStats() {
 				metrics.ClockSynced,
 			)
 		}
-	}
-}
-
-// popSamples drains every complete sample currently available. It reports
-// whether at least one sample was delivered so the caller can reset its
-// stall timer.
-func (c *Client) popSamples(builder *samplebuilder.SampleBuilder) bool {
-	delivered := false
-	for {
-		sample := builder.Pop()
-		if sample == nil {
-			return delivered
-		}
-		c.mu.Lock()
-		closed := c.closed
-		c.mu.Unlock()
-		if closed {
-			return delivered
-		}
-		c.samplesRead.Add(1)
-		if c.onVideo != nil {
-			c.onVideo(*sample)
-		}
-		delivered = true
 	}
 }
 

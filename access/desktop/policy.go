@@ -127,6 +127,9 @@ func (p PlayoutPolicy) Rebalance(sourceGapMillis, currentDepth int) int {
 type RecoveryPolicy struct {
 	KeyframeMinInterval time.Duration
 	SamplebuilderStall  time.Duration
+	NACKRetry           time.Duration
+	MaxNACKRetries      int
+	SourceGap           time.Duration
 	DecoderStall        time.Duration
 	FrameStall          time.Duration
 	FallbackDropFrames  int64
@@ -137,7 +140,10 @@ type RecoveryPolicy struct {
 func DefaultRecoveryPolicy() RecoveryPolicy {
 	return RecoveryPolicy{
 		KeyframeMinInterval: 500 * time.Millisecond,
-		SamplebuilderStall:  250 * time.Millisecond,
+		SamplebuilderStall:  120 * time.Millisecond,
+		NACKRetry:           30 * time.Millisecond,
+		MaxNACKRetries:      2,
+		SourceGap:           100 * time.Millisecond,
 		DecoderStall:        2 * time.Second,
 		FrameStall:          8 * time.Second,
 		FallbackDropFrames:  120,
