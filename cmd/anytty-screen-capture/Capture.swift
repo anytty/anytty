@@ -447,9 +447,9 @@ private final class VideoEncoder {
   }
 
   // AverageBitRate alone is a soft long-term target; VideoToolbox can emit a
-  // 100-200 KB IDR in one burst. A 100 ms hard data-rate window keeps a
-  // keyframe near the pacer's achievable burst instead of stalling the queue
-  // for hundreds of milliseconds at a reduced GCC target.
+  // 100-200 KB IDR in one burst. DataRateLimits is a best-effort secondary
+  // bound: some hardware encoders ignore it for this profile. Keyframe
+  // frequency is controlled by the on-demand GOP above, not by this property.
   private func applyRateProperties(
     _ session: VTCompressionSession,
     bitrateKbps: Int32
