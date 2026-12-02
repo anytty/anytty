@@ -27,6 +27,8 @@ final class DesktopTextureStats {
     this.hostEncodeMs = -1,
     this.transportMs = -1,
     this.droppedFrames = 0,
+    this.lateDrops = 0,
+    this.codecName = '',
   });
 
   /// Frames delivered to the Flutter texture since the session started.
@@ -56,6 +58,8 @@ final class DesktopTextureStats {
   final int hostEncodeMs;
   final int transportMs;
   final int droppedFrames;
+  final int lateDrops;
+  final String codecName;
 }
 
 enum DesktopTextureEndReason { closed, failed }
@@ -100,6 +104,16 @@ abstract interface class DesktopTexturePlatform {
 /// Android returns ["h265", "h264"] when MediaCodec has a hardware HEVC
 /// decoder, while platforms without HEVC return only ["h264"]. The endpoint
 /// selects the first mutually supported codec and reports it in the offer.
+/// Optional native pointer-capture capability. Android can request captured
+/// relative mouse input on the Flutter view; other platforms return false.
+abstract interface class DesktopPointerCapture {
+  Future<bool> setPointerCapture({
+    required bool enabled,
+    String mode = 'relative',
+    double sensitivity = 1.0,
+  });
+}
+
 abstract interface class DesktopTextureCodecs {
   Future<List<String>> supportedVideoCodecs();
 }

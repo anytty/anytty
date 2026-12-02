@@ -4,10 +4,14 @@ import android.media.MediaCodec
 import android.media.MediaCodecList
 import android.media.MediaFormat
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.os.SystemClock
 import android.util.Log
+import android.view.Choreographer
 import android.view.Surface
 import java.nio.ByteBuffer
+import java.util.ArrayDeque
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
 
@@ -44,13 +48,52 @@ internal class H264SurfaceDecoder(
     @Volatile
     var droppedFrames: Long = 0L
         private set
+    @Volatile
+    var codecName: String? = null
+        private set
+    @Volatile
+    var fusedKeyframes: Long = 0L
+        private set
+    @Volatile
+    var lateDrops: Long = 0L
+        private set
+    @Volatile
+    var decoderFrames: Long = 0L
+        private set
 
     val queuedFrames: Int
         get() = queue.size
     private var thread: Thread? = null
 
+    private val presentationLock = Any()
+    private val pendingPresentation = ArrayDeque<PendingFrame>()
+    private var presentationCodec: MediaCodec? = null
+    private var presentationScheduled = false
+    @Volatile
+    private var presentationPacingEnabled = true
+    private var presentedFrames = 0L
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private val choreographer: Choreographer? = try {
+        Choreographer.getInstance()
+    } catch (_: Throwable) {
+        null
+    }
+
     @Volatile
     private var running = true
+    @Volatile
+    private var lowLatencyConfigsEnabled = true
+
+    private data class PendingFrame(
+        val index: Int,
+        val presentationTimeUs: Long,
+    )
+
+    private val frameCallback = object : Choreographer.FrameCallback {
+        override fun doFrame(frameTimeNanos: Long) {
+            present(frameTimeNanos)
+        }
+    }
 
     fun start() {
         val worker = Thread({ runDecoder() }, "anytty-desktop-decoder")
@@ -68,7 +111,9 @@ internal class H264SurfaceDecoder(
      */
     fun offer(frame: ByteArray) {
         if (!running || frame.isEmpty()) return
-        val now = SystemClock.elapsedRealtimeNanos() / 1_000L
+        // Use the Choreographer/releaseOutputBuffer clock for presentation
+        // timestamps so the pacer can compare against frameTimeNanos.
+        val now = System.nanoTime() / 1_000L
         val presentationTimeUs = if (now > lastPresentationTimeUs) {
             now
         } else {
@@ -130,6 +175,7 @@ internal class H264SurfaceDecoder(
                         now - codecStartedAt > OUTPUT_STALL_GRACE_MILLIS
                     ) {
                         Log.w(TAG, "decoder produced no frames; waiting for next IDR")
+                        lowLatencyConfigsEnabled = false
                         codec = release(current)
                         waitingForKeyframe = true
                         queue.clear()
@@ -148,6 +194,10 @@ internal class H264SurfaceDecoder(
                 parseHostTiming(accessUnit)
 
                 val isKeyframe = containsIdr(accessUnit)
+                if (isKeyframe && hasParameterSets(accessUnit)) {
+                    fusedKeyframes += 1
+                    Log.d(TAG, "fused IDR/config access unit")
+                }
                 var createdCodec = false
                 if (codec == null) {
                     if (!isKeyframe) continue
@@ -192,26 +242,64 @@ internal class H264SurfaceDecoder(
         } catch (error: Throwable) {
             if (running) {
                 Log.e(TAG, "MediaCodec decode loop failed", error)
+                lowLatencyConfigsEnabled = false
             }
         } finally {
             codec?.let { release(it) }
         }
     }
 
+    private data class CodecConfig(
+        val label: String,
+        val lowLatency: Boolean = false,
+        val mtkLowLatency: Boolean = false,
+        val qtiLowLatency: Boolean = false,
+        val operatingRate: Boolean = false,
+        val includeCsd: Boolean = true,
+    )
+
     private fun createCodec(): MediaCodec? {
         for (name in codecCandidates()) {
-            val started = tryStartCodec(name)
-            if (started != null) return started
+            for (config in codecConfigs(name)) {
+                val started = tryStartCodec(name, config)
+                if (started != null) return started
+            }
         }
         // createDecoderByType is the last resort, including on vendors whose
         // MediaCodecList is incomplete.
-        return tryStartCodec(null)
+        return tryStartCodec(null, CodecConfig("default"))
+    }
+
+    private fun codecConfigs(name: String?): List<CodecConfig> {
+        val lower = name?.lowercase().orEmpty()
+        val mtk = lower.contains("mtk") || lower.contains("mediatek")
+        val qti = lower.contains("qti") || lower.contains("qcom")
+        val hardware = name != null && isHardware(name, name)
+        val configs = mutableListOf<CodecConfig>()
+        // Ordered Moonlight-style fallback. Each attempt creates a fresh codec,
+        // so an unsupported vendor key cannot poison the next configuration.
+        // A codec that starts but stalls disables these hints for the rebuild.
+        if (lowLatencyConfigsEnabled) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                configs += CodecConfig("key-low-latency", lowLatency = true)
+            }
+            if (mtk) configs += CodecConfig("mtk-vdec-lowlatency", mtkLowLatency = true)
+            if (qti) configs += CodecConfig("qti-low-latency", qtiLowLatency = true)
+            if (hardware) {
+                configs += CodecConfig("operating-rate-high-priority", operatingRate = true)
+            }
+        }
+        configs += CodecConfig("base")
+        // Some vendor decoders reject csd-0 even though they accept in-band
+        // parameter sets. Retry the same codec without CSD before moving on.
+        configs += CodecConfig("in-band", includeCsd = false)
+        return configs
     }
 
     private fun mimeType(): String =
         if (hevc) MediaFormat.MIMETYPE_VIDEO_HEVC else MediaFormat.MIMETYPE_VIDEO_AVC
 
-    private fun tryStartCodec(name: String?): MediaCodec? {
+    private fun tryStartCodec(name: String?, config: CodecConfig): MediaCodec? {
         var codec: MediaCodec? = null
         return try {
             val format = MediaFormat.createVideoFormat(
@@ -220,14 +308,24 @@ internal class H264SurfaceDecoder(
                 height,
             )
             format.setInteger(MediaFormat.KEY_MAX_INPUT_SIZE, MAX_INPUT_BYTES)
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                // Tell the vendor decoder this is a live 60 fps surface, not a
-                // batch transcode. Without an operating-rate hint some QTI
-                // decoders enter a low-power cadence and pause output briefly.
-                format.setInteger(MediaFormat.KEY_OPERATING_RATE, 60)
+            if (config.lowLatency && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                format.setInteger(MediaFormat.KEY_LOW_LATENCY, 1)
+            }
+            if (config.mtkLowLatency) {
+                format.setInteger("vdec-lowlatency", 1)
+            }
+            if (config.qtiLowLatency) {
+                // Known Qualcomm extension. A driver that does not support it
+                // rejects this attempt and the next config is tried.
+                format.setInteger("vendor.qti-ext-dec-low-latency.enable", 1)
+            }
+            if (config.operatingRate) {
+                format.setInteger(MediaFormat.KEY_OPERATING_RATE, Short.MAX_VALUE.toInt())
                 format.setInteger(MediaFormat.KEY_PRIORITY, 0)
             }
-            addCodecSpecificData(format)
+            if (config.includeCsd) {
+                addCodecSpecificData(format)
+            }
             val created = if (name == null) {
                 MediaCodec.createDecoderByType(mimeType())
             } else {
@@ -236,16 +334,22 @@ internal class H264SurfaceDecoder(
             codec = created
             created.configure(format, surface, null, 0)
             created.start()
+            codecName = created.name
             Log.i(
                 TAG,
-                "decoder=${created.name} hardware=${isHardware(created.name, name)}",
+                "decoder=${created.name} hardware=${isHardware(created.name, name)} " +
+                    "config=${config.label}",
             )
             created
         } catch (error: Throwable) {
             try {
                 codec?.release()
             } catch (_: Throwable) {}
-            Log.w(TAG, "decoder candidate ${name ?: "default"} failed: ${error.message}")
+            Log.w(
+                TAG,
+                "decoder candidate ${name ?: "default"} config=${config.label} " +
+                    "failed: ${error.message}",
+            )
             null
         }
     }
@@ -279,9 +383,11 @@ internal class H264SurfaceDecoder(
     private fun codecCandidates(): List<String> {
         val infos = try {
             MediaCodecList(MediaCodecList.REGULAR_CODECS).codecInfos.filter { info ->
-                !info.isEncoder && info.supportedTypes.any {
-                    it.equals(mimeType(), true)
-                }
+                !info.isEncoder &&
+                    !info.name.contains("low_latency", true) &&
+                    info.supportedTypes.any {
+                        it.equals(mimeType(), true)
+                    }
             }
         } catch (error: Throwable) {
             return emptyList()
@@ -321,7 +427,122 @@ internal class H264SurfaceDecoder(
         return requested != null
     }
 
+    private fun enqueuePresentation(
+        codec: MediaCodec,
+        index: Int,
+        presentationTimeUs: Long,
+    ) {
+        val scheduler = choreographer
+        if (scheduler == null || !presentationPacingEnabled) {
+            codec.releaseOutputBuffer(index, true)
+            onFrameAvailable()
+            return
+        }
+        synchronized(presentationLock) {
+            presentationCodec = codec
+            while (pendingPresentation.size >= MAX_PRESENTATION_QUEUE) {
+                val dropped = pendingPresentation.removeFirst()
+                try {
+                    codec.releaseOutputBuffer(dropped.index, false)
+                    lateDrops += 1
+                } catch (_: Throwable) {
+                    // The codec may be stopping; the next IDR rebuilds.
+                }
+            }
+            pendingPresentation.addLast(PendingFrame(index, presentationTimeUs))
+            if (presentationScheduled) return
+            presentationScheduled = true
+        }
+        mainHandler.post { scheduler.postFrameCallback(frameCallback) }
+    }
+
+    private fun present(frameTimeNanos: Long) {
+        var codec: MediaCodec?
+        var frame: PendingFrame?
+        synchronized(presentationLock) {
+            codec = presentationCodec
+            frame = pendingPresentation.pollFirst()
+            if (codec == null || frame == null) {
+                presentationScheduled = false
+                return
+            }
+        }
+        val activeCodec = codec ?: return
+        val pending = frame ?: return
+        val late = pending.presentationTimeUs * 1_000L <
+            frameTimeNanos - LATE_FRAME_NANOS
+        try {
+            if (late) {
+                activeCodec.releaseOutputBuffer(pending.index, false)
+                lateDrops += 1
+            } else {
+                activeCodec.releaseOutputBuffer(pending.index, frameTimeNanos)
+                onFrameAvailable()
+                presentedFrames += 1
+            }
+        } catch (error: Throwable) {
+            Log.w(TAG, "present release failed: ${error.message}")
+            synchronized(presentationLock) {
+                presentationScheduled = false
+            }
+            return
+        }
+        // If the display cannot keep up, stop adding presentation latency
+        // and fall back to immediate release. This keeps the stable 3112 path
+        // available on devices whose SurfaceFlinger cadence is unknown.
+        if (lateDrops >= 10 && lateDrops * 3 > presentedFrames) {
+            disablePresentationPacing()
+            return
+        }
+        var more = false
+        synchronized(presentationLock) {
+            more = pendingPresentation.isNotEmpty()
+            if (!more) presentationScheduled = false
+        }
+        if (more) {
+            mainHandler.post { choreographer?.postFrameCallback(frameCallback) }
+        }
+    }
+
+    private fun disablePresentationPacing() {
+        val frames: List<PendingFrame>
+        val activeCodec: MediaCodec?
+        synchronized(presentationLock) {
+            if (!presentationPacingEnabled) return
+            presentationPacingEnabled = false
+            presentationScheduled = false
+            activeCodec = presentationCodec
+            frames = ArrayList(pendingPresentation)
+            pendingPresentation.clear()
+        }
+        Log.w(TAG, "presentation pacing disabled after ${lateDrops} late frames")
+        if (activeCodec != null) {
+            for (frame in frames) {
+                try {
+                    activeCodec.releaseOutputBuffer(frame.index, true)
+                    onFrameAvailable()
+                } catch (_: Throwable) {
+                    // The codec is stopping.
+                }
+            }
+        }
+    }
+
     private fun release(codec: MediaCodec): MediaCodec? {
+        synchronized(presentationLock) {
+            if (presentationCodec === codec) {
+                presentationCodec = null
+                presentationScheduled = false
+                while (pendingPresentation.isNotEmpty()) {
+                    val frame = pendingPresentation.removeFirst()
+                    try {
+                        codec.releaseOutputBuffer(frame.index, false)
+                    } catch (_: Throwable) {
+                        // The codec may already be stopping.
+                    }
+                }
+            }
+        }
         try {
             codec.stop()
         } catch (error: Throwable) {
@@ -341,15 +562,11 @@ internal class H264SurfaceDecoder(
             val index = codec.dequeueOutputBuffer(info, 0)
             when {
                 index >= 0 -> {
-                    // A surface output should always be rendered: info.size is
-                    // not a reliable "has a frame" signal for all decoders.
-                    val releaseStarted = SystemClock.elapsedRealtime()
-                    codec.releaseOutputBuffer(index, true)
-                    val releaseBlocked = SystemClock.elapsedRealtime() - releaseStarted
-                    if (releaseBlocked > 20) {
-                        Log.w(TAG, "releaseOutputBuffer blocked ${releaseBlocked}ms")
-                    }
-                    onFrameAvailable()
+                    decoderFrames += 1
+                    // Keep at most two decoded buffers pending and release
+                    // them on Choreographer vsync. Late buffers are dropped
+                    // instead of accumulating an unbounded presentation queue.
+                    enqueuePresentation(codec, index, info.presentationTimeUs)
                     rendered += 1
                     if ((info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0) {
                         return rendered
@@ -524,6 +741,8 @@ internal class H264SurfaceDecoder(
     companion object {
         private const val TAG = "AnyTTYDesktopDecoder"
         private const val MAX_QUEUED_FRAMES = 24
+        private const val MAX_PRESENTATION_QUEUE = 2
+        private const val LATE_FRAME_NANOS = 100_000_000L
         private const val MAX_INPUT_BYTES = 6 * 1024 * 1024
         private const val POLL_TIMEOUT_MILLIS = 8L
         private const val DEQUEUE_TIMEOUT_US = 10_000L

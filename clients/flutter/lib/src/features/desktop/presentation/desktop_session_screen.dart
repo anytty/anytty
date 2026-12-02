@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 import '../../../app/anytty_localizations.dart';
 import '../../../app/anytty_theme.dart';
 import '../data/desktop_signaling.dart';
+import '../data/desktop_texture_platform.dart';
 import '../domain/desktop_session.dart';
 import '../domain/desktop_transport.dart';
 import 'desktop_session_controller.dart';
@@ -58,6 +59,8 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
   bool _immersive = true;
   bool _chromeVisible = true;
   bool _debugOverlay = true;
+  bool _nativePointerCapture = false;
+  int _pointerCaptureGeneration = 0;
   Timer? _chromeTimer;
   bool _landscape = true;
   _DesktopTouchMode _touchMode = _DesktopTouchMode.direct;
@@ -142,12 +145,45 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
         previous.error != state.error ||
         previous.stats.width != state.stats.width ||
         previous.stats.height != state.stats.height;
-    if (structural) setState(() {});
+    if (structural) {
+      setState(() {});
+      _syncNativePointerCapture();
+    }
+  }
+
+  void _syncNativePointerCapture() {
+    final transport = widget.transport;
+    final capture = transport is DesktopPointerCapture
+        ? transport as DesktopPointerCapture
+        : null;
+    if (capture == null) {
+      _nativePointerCapture = false;
+      return;
+    }
+    final enabled =
+        _state.isConnected &&
+        _state.canControl &&
+        _touchMode == _DesktopTouchMode.trackpad;
+    final generation = ++_pointerCaptureGeneration;
+    unawaited(
+      capture.setPointerCapture(enabled: enabled).then((captured) {
+        if (!mounted || generation != _pointerCaptureGeneration) return;
+        if (_nativePointerCapture != captured) {
+          setState(() => _nativePointerCapture = captured);
+        }
+      }),
+    );
   }
 
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    final transport = widget.transport;
+    if (transport is DesktopPointerCapture) {
+      unawaited(
+        (transport as DesktopPointerCapture).setPointerCapture(enabled: false),
+      );
+    }
     _longPressTimer?.cancel();
     _chromeTimer?.cancel();
     _controller.removeListener(_onState);
@@ -379,6 +415,7 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
     _videoFocus.requestFocus();
     if (!_state.canControl) return;
     if (_isMouseLike(event)) {
+      if (_nativePointerCapture) return;
       final button = _mouseButtonFor(event.buttons);
       _mouseButtons[event.pointer] = button;
       _mousePositions[event.pointer] = event.localPosition;
@@ -429,6 +466,7 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
 
   void _handlePointerMove(PointerMoveEvent event) {
     if (_isMouseLike(event)) {
+      if (_nativePointerCapture) return;
       final button =
           _mouseButtons[event.pointer] ?? _mouseButtonFor(event.buttons);
       _mousePositions[event.pointer] = event.localPosition;
@@ -618,7 +656,7 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
   }
 
   void _handlePointerHover(PointerHoverEvent event) {
-    if (!_isMouseLike(event)) return;
+    if (!_isMouseLike(event) || _nativePointerCapture) return;
     _mousePositions[event.pointer] = event.localPosition;
     _sendPointer(
       event,
@@ -653,7 +691,8 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
   }
 
   void _handlePointerSignal(PointerSignalEvent event) {
-    if (!_state.canControl || event is! PointerScrollEvent) return;
+    if (!_state.canControl || _nativePointerCapture) return;
+    if (event is! PointerScrollEvent) return;
     final position = _normalized(event.localPosition);
     if (position == null) return;
     unawaited(
@@ -1237,6 +1276,7 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
     if (_touchMode == mode) return;
     _releasePointers();
     setState(() => _touchMode = mode);
+    _syncNativePointerCapture();
     _videoFocus.requestFocus();
   }
 
@@ -1942,7 +1982,7 @@ final class _DesktopDebugOverlay extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             Text(
-              '${codec?.toUpperCase() ?? '—'}  '
+              '${(stats.codecName?.isNotEmpty ?? false) ? stats.codecName : codec?.toUpperCase() ?? '—'}  '
               'enc ${_ms(stats.hostEncodeMs)}ms  '
               'net* ${_ms(stats.transportMs)}ms',
             ),
@@ -1951,7 +1991,8 @@ final class _DesktopDebugOverlay extends StatelessWidget {
               'p95 ${_ms(stats.p95FrameIntervalMs)} '
               'max ${_ms(stats.maxFrameIntervalMs)} '
               'jank ${_ms(stats.jankFrames)} '
-              'drop ${_ms(stats.droppedFrames)}',
+              'drop ${_ms(stats.droppedFrames)} '
+              'late ${_ms(stats.lateDrops)}',
             ),
             Text(
               '${stats.sourceFpsLabel}  ${stats.fpsLabel}  '

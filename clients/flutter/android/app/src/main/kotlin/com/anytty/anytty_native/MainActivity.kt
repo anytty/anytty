@@ -96,7 +96,7 @@ class MainActivity : FlutterActivity() {
         desktopTextureBridge = DesktopTextureBridge(
             flutterEngine.renderer,
             flutterEngine.dartExecutor.binaryMessenger,
-            applicationContext,
+            this,
         )
         AnyttyBackgroundBridge.attach(applicationContext, flutterEngine.dartExecutor.binaryMessenger)
         AnyttyBackgroundBridge.attachActivity(this)

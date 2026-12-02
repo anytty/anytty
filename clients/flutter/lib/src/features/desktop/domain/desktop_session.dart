@@ -128,6 +128,8 @@ final class DesktopSessionStats {
     this.hostEncodeMs,
     this.transportMs,
     this.droppedFrames,
+    this.lateDrops,
+    this.codecName,
   });
 
   final int? fps;
@@ -143,6 +145,8 @@ final class DesktopSessionStats {
   final int? hostEncodeMs;
   final int? transportMs;
   final int? droppedFrames;
+  final int? lateDrops;
+  final String? codecName;
 
   bool get hasResolution =>
       width != null && height != null && width! > 0 && height! > 0;
@@ -177,6 +181,8 @@ final class DesktopSessionStats {
     int? hostEncodeMs,
     int? transportMs,
     int? droppedFrames,
+    int? lateDrops,
+    String? codecName,
   }) => DesktopSessionStats(
     fps: fps ?? this.fps,
     sourceFps: sourceFps ?? this.sourceFps,
@@ -191,6 +197,8 @@ final class DesktopSessionStats {
     hostEncodeMs: hostEncodeMs ?? this.hostEncodeMs,
     transportMs: transportMs ?? this.transportMs,
     droppedFrames: droppedFrames ?? this.droppedFrames,
+    lateDrops: lateDrops ?? this.lateDrops,
+    codecName: codecName ?? this.codecName,
   );
 
   @override

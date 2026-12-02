@@ -27,7 +27,8 @@ final class AndroidDesktopTexturePlatform
     implements
         DesktopTexturePlatform,
         DesktopTextureCodecs,
-        DesktopTextureMetrics {
+        DesktopTextureMetrics,
+        DesktopPointerCapture {
   AndroidDesktopTexturePlatform(
     this.engineHandle, {
     MethodChannel? channel,
@@ -150,7 +151,9 @@ final class AndroidDesktopTexturePlatform
   @override
   Future<List<String>> supportedVideoCodecs() async {
     try {
-      final raw = await _channel.invokeMethod<Object?>('supportedCodecs');
+      final raw = await _channel.invokeMethod<Object?>('supportedCodecs', {
+        'engineHandle': engineHandle,
+      });
       if (raw is List) {
         final codecs = raw.whereType<String>().toList(growable: false);
         if (codecs.isNotEmpty) return codecs;
@@ -159,6 +162,27 @@ final class AndroidDesktopTexturePlatform
       // Keep the baseline H.264 path working on an older bridge.
     }
     return const <String>['h264'];
+  }
+
+  @override
+  Future<bool> setPointerCapture({
+    required bool enabled,
+    String mode = 'relative',
+    double sensitivity = 1.0,
+  }) async {
+    if (_closed) return false;
+    try {
+      final captured = await _channel.invokeMethod<bool>('setPointerCapture', {
+        'enabled': enabled,
+        'engineHandle': engineHandle,
+        'mode': mode,
+        'sensitivity': sensitivity,
+      });
+      return captured ?? false;
+    } catch (error) {
+      debugPrint('Android pointer capture failed: $error');
+      return false;
+    }
   }
 
   @override
@@ -422,6 +446,8 @@ final class AndroidDesktopTexturePlatform
     var hostEncodeMs = -1;
     var transportMs = -1;
     var droppedFrames = 0;
+    var lateDrops = 0;
+    var codecName = '';
     try {
       final raw = await _channel.invokeMethod<Object?>('stats');
       if (raw is Map) {
@@ -457,6 +483,12 @@ final class AndroidDesktopTexturePlatform
         }
         if (raw['droppedFrames'] is int) {
           droppedFrames = raw['droppedFrames'] as int;
+        }
+        if (raw['lateDrops'] is int) {
+          lateDrops = raw['lateDrops'] as int;
+        }
+        if (raw['codecName'] is String) {
+          codecName = raw['codecName'] as String;
         }
       }
     } catch (_) {
@@ -496,6 +528,8 @@ final class AndroidDesktopTexturePlatform
       hostEncodeMs: hostEncodeMs,
       transportMs: transportMs,
       droppedFrames: droppedFrames,
+      lateDrops: lateDrops,
+      codecName: codecName,
     );
   }
 

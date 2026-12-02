@@ -1,6 +1,8 @@
 package com.anytty.app
 
+import android.app.Activity
 import android.content.Context
+import android.hardware.input.InputManager
 import android.media.MediaCodecList
 import android.media.MediaFormat
 import android.net.wifi.WifiManager
@@ -8,12 +10,20 @@ import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
+import android.view.InputDevice
+import android.view.MotionEvent
+import android.view.PointerIcon
 import android.view.Surface
+import android.view.View
+import io.flutter.embedding.android.FlutterView
 import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
 import io.flutter.plugin.common.StandardMethodCodec
+import org.json.JSONObject
 import io.flutter.view.TextureRegistry
+import java.util.concurrent.ExecutorService
+import java.util.concurrent.Executors
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
@@ -32,7 +42,7 @@ import java.util.Arrays
 class DesktopTextureBridge(
     private val textures: TextureRegistry,
     messenger: BinaryMessenger,
-    context: Context,
+    private val activity: Activity,
 ) : MethodChannel.MethodCallHandler {
     private val channel = MethodChannel(messenger, CHANNEL_NAME)
     // Frame delivery must not share the Android main thread with Flutter's
@@ -47,8 +57,22 @@ class DesktopTextureBridge(
     private val mainHandler = Handler(Looper.getMainLooper())
     private val lock = Any()
     private val wifiManager =
-        context.applicationContext.getSystemService(Context.WIFI_SERVICE) as? WifiManager
+        activity.applicationContext.getSystemService(Context.WIFI_SERVICE) as? WifiManager
     private var wifiLock: WifiManager.WifiLock? = null
+    private val pointerExecutor: ExecutorService =
+        Executors.newSingleThreadExecutor { runnable ->
+            Thread(runnable, "anytty-desktop-pointer")
+        }
+    private var pointerView: View? = null
+    private var pointerEnabled = false
+    private var pointerEngineHandle = 0L
+    private var pointerSensitivity = 1.0
+    private var pointerInputManager: InputManager? = null
+    private val pointerInputListener = object : InputManager.InputDeviceListener {
+        override fun onInputDeviceAdded(deviceId: Int) = refreshPointerCapture()
+        override fun onInputDeviceRemoved(deviceId: Int) = refreshPointerCapture()
+        override fun onInputDeviceChanged(deviceId: Int) = refreshPointerCapture()
+    }
 
     @Volatile
     private var producer: TextureRegistry.SurfaceProducer? = null
@@ -74,6 +98,8 @@ class DesktopTextureBridge(
     @Volatile
     private var lastTransportMs = -1L
     private var nativeEngineHandle = 0L
+    @Volatile
+    private var jitterTargetFrames = JITTER_TARGET_FRAMES
     private var nativeReader: Thread? = null
     private var nativeFeeder: Thread? = null
     private var nativeJitterQueue: LinkedBlockingQueue<ByteArray>? = null
@@ -103,7 +129,11 @@ class DesktopTextureBridge(
 
     override fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
         when (call.method) {
-            "supportedCodecs" -> result.success(supportedCodecs())
+            "supportedCodecs" -> result.success(
+                supportedCodecs(
+                    call.argument<Number>("engineHandle")?.toLong() ?: 0L,
+                ),
+            )
             "createTexture" -> createTexture(call, result)
             "startDecoder" -> startDecoder(call, result)
             "decodeFrame" -> decodeFrame(call, result)
@@ -117,6 +147,7 @@ class DesktopTextureBridge(
                 releaseSession()
                 result.success(null)
             }
+            "setPointerCapture" -> setPointerCapture(call, result)
             "sendInput" -> result.error(
                 "desktop_input_unsupported",
                 "Android desktop input is sent over the Go data channel",
@@ -136,6 +167,8 @@ class DesktopTextureBridge(
      */
     fun close() {
         released = true
+        releasePointerCapture()
+        pointerExecutor.shutdownNow()
         releaseSession()
         frameChannel.setMethodCallHandler(null)
     }
@@ -211,6 +244,13 @@ class DesktopTextureBridge(
         frameHeight = height
         decoderRequested = true
         nativeEngineHandle = engineHandle
+        jitterTargetFrames = try {
+            nativePlayoutTarget(engineHandle, decoderCodec, 60)
+                .coerceIn(6, JITTER_QUEUE_CAPACITY)
+        } catch (error: Throwable) {
+            Log.w(TAG, "playout policy failed, using default: ${error.message}")
+            JITTER_TARGET_FRAMES
+        }
         releaseDecoderLocked()
         startDecoderInternal()
         if (decoder == null) {
@@ -304,7 +344,7 @@ class DesktopTextureBridge(
                 val now = android.os.SystemClock.elapsedRealtime()
                 if (!primed) {
                     if (primeStartedAt == 0L) primeStartedAt = now
-                    if (jitter.size < JITTER_TARGET_FRAMES &&
+                    if (jitter.size < jitterTargetFrames &&
                         now - primeStartedAt < JITTER_PRIME_TIMEOUT_MILLIS
                     ) {
                         try {
@@ -399,7 +439,7 @@ class DesktopTextureBridge(
                         // paced feeder. Never let the cushion grow into a
                         // one-second playout delay; keep only the newest
                         // target-sized window.
-                        while (jitter.size > JITTER_TARGET_FRAMES) {
+                        while (jitter.size > jitterTargetFrames) {
                             jitter.poll()
                         }
                     }
@@ -458,6 +498,22 @@ class DesktopTextureBridge(
         timeoutMillis: Int,
     ): ByteArray?
 
+    private external fun nativeCodecPreferences(
+        engineHandle: Long,
+        capabilities: String,
+    ): String
+
+    private external fun nativePlayoutTarget(
+        engineHandle: Long,
+        codec: String,
+        fps: Int,
+    ): Int
+
+    private external fun nativePointerEvent(
+        engineHandle: Long,
+        payload: String,
+    ): Boolean
+
     private fun decodeFrames(call: MethodCall, result: MethodChannel.Result) {
         val frames = call.arguments as? List<*>
         if (frames == null) {
@@ -513,6 +569,10 @@ class DesktopTextureBridge(
             "hostEncodeMs" to lastHostEncodeMs,
             "transportMs" to lastTransportMs,
             "droppedFrames" to (decoder?.droppedFrames ?: 0L),
+            "fusedKeyframes" to (decoder?.fusedKeyframes ?: 0L),
+            "lateDrops" to (decoder?.lateDrops ?: 0L),
+            "decoderFrames" to (decoder?.decoderFrames ?: 0L),
+            "codecName" to (decoder?.codecName ?: ""),
             "sourceFrames" to nativeSourceFrames.get(),
             "sourceBytes" to nativeSourceBytes.get(),
             "jitterDepth" to (nativeJitterQueue?.size ?: 0),
@@ -533,7 +593,210 @@ class DesktopTextureBridge(
             "transport=${stats["transportMs"]} " +
             "decoded=${stats["decodedFrames"]} " +
             "drop=${stats["droppedFrames"]} " +
-            "jitter=${stats["jitterDepth"]}"
+            "jitter=${stats["jitterDepth"]} " +
+            "late=${stats["lateDrops"]} " +
+            "dframes=${stats["decoderFrames"]} " +
+            "codec=${stats["codecName"]} fused=${stats["fusedKeyframes"]}"
+
+    private fun setPointerCapture(
+        call: MethodCall,
+        result: MethodChannel.Result,
+    ) {
+        val enabled = call.argument<Boolean>("enabled") ?: false
+        if (!enabled || Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
+            releasePointerCapture()
+            result.success(false)
+            return
+        }
+        val engineHandle = call.argument<Number>("engineHandle")?.toLong()
+            ?: nativeEngineHandle
+        if (engineHandle == 0L) {
+            result.success(false)
+            return
+        }
+        val view = findFlutterView(activity.window.decorView)
+            ?: activity.window.decorView
+        try {
+            pointerEngineHandle = engineHandle
+            pointerSensitivity = call.argument<Double>("sensitivity")
+                ?.coerceIn(0.1, 4.0) ?: 1.0
+            pointerEnabled = true
+            pointerView = view
+            view.isFocusableInTouchMode = true
+            view.requestFocus()
+            view.setOnCapturedPointerListener { _, event ->
+                handleCapturedPointer(event)
+            }
+            view.setOnFocusChangeListener { focusedView, hasFocus ->
+                if (hasFocus && pointerEnabled) {
+                    focusedView.post { focusedView.requestPointerCapture() }
+                }
+            }
+            view.requestPointerCapture()
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
+                !view.hasPointerCapture()
+            ) {
+                releasePointerCapture()
+                result.success(false)
+                return
+            }
+            view.pointerIcon = PointerIcon.getSystemIcon(
+                view.context,
+                PointerIcon.TYPE_NULL,
+            )
+            pointerInputManager = activity.getSystemService(Context.INPUT_SERVICE)
+                as? InputManager
+            pointerInputManager?.registerInputDeviceListener(
+                pointerInputListener,
+                mainHandler,
+            )
+            Log.i(TAG, "native relative pointer capture enabled")
+            result.success(true)
+        } catch (error: Throwable) {
+            Log.w(TAG, "pointer capture failed: ${error.message}")
+            releasePointerCapture()
+            result.success(false)
+        }
+    }
+
+    private fun refreshPointerCapture() {
+        if (!pointerEnabled) return
+        val manager = pointerInputManager ?: return
+        val hasMouse = manager.inputDeviceIds.any { id ->
+            manager.getInputDevice(id)?.supportsSource(InputDevice.SOURCE_MOUSE) == true
+        }
+        if (!hasMouse) {
+            releasePointerCapture()
+        }
+    }
+
+    private fun releasePointerCapture() {
+        pointerEnabled = false
+        pointerInputManager?.unregisterInputDeviceListener(pointerInputListener)
+        pointerInputManager = null
+        val view = pointerView
+        pointerView = null
+        if (view == null) return
+        try {
+            view.setOnCapturedPointerListener(null)
+            view.setOnFocusChangeListener(null)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                view.releasePointerCapture()
+            }
+            view.pointerIcon = PointerIcon.getSystemIcon(
+                view.context,
+                PointerIcon.TYPE_DEFAULT,
+            )
+        } catch (error: Throwable) {
+            Log.w(TAG, "release pointer capture failed: ${error.message}")
+        }
+    }
+
+    private fun findFlutterView(view: View): View? {
+        if (view is FlutterView) return view
+        if (view is android.view.ViewGroup) {
+            for (index in 0 until view.childCount) {
+                findFlutterView(view.getChildAt(index))?.let { return it }
+            }
+        }
+        return null
+    }
+
+    private fun handleCapturedPointer(event: MotionEvent): Boolean {
+        if (!pointerEnabled || pointerEngineHandle == 0L) return false
+        val view = pointerView ?: return false
+        val viewportWidth = view.width.toDouble()
+        val viewportHeight = view.height.toDouble()
+        if (viewportWidth <= 0 || viewportHeight <= 0) return false
+        when (event.actionMasked) {
+            MotionEvent.ACTION_MOVE, MotionEvent.ACTION_HOVER_MOVE -> {
+                for (index in 0 until event.historySize) {
+                    sendRelativePointer(
+                        event.getHistoricalAxisValue(
+                            MotionEvent.AXIS_RELATIVE_X,
+                            index,
+                        ),
+                        event.getHistoricalAxisValue(
+                            MotionEvent.AXIS_RELATIVE_Y,
+                            index,
+                        ),
+                        viewportWidth,
+                        viewportHeight,
+                        move = true,
+                    )
+                }
+                sendRelativePointer(
+                    event.getAxisValue(MotionEvent.AXIS_RELATIVE_X),
+                    event.getAxisValue(MotionEvent.AXIS_RELATIVE_Y),
+                    viewportWidth,
+                    viewportHeight,
+                    move = true,
+                )
+            }
+            MotionEvent.ACTION_BUTTON_PRESS, MotionEvent.ACTION_BUTTON_RELEASE -> {
+                sendRelativePointer(
+                    0f,
+                    0f,
+                    viewportWidth,
+                    viewportHeight,
+                    move = false,
+                    button = pointerButtonName(event.actionButton),
+                    down = event.actionMasked == MotionEvent.ACTION_BUTTON_PRESS,
+                )
+            }
+            MotionEvent.ACTION_SCROLL -> {
+                sendPointerPayload(
+                    JSONObject()
+                        .put("mode", "relative")
+                        .put("wheel", event.getAxisValue(MotionEvent.AXIS_VSCROLL))
+                        .toString(),
+                )
+            }
+        }
+        return true
+    }
+
+    private fun sendRelativePointer(
+        dx: Float,
+        dy: Float,
+        viewportWidth: Double,
+        viewportHeight: Double,
+        move: Boolean,
+        button: String = "left",
+        down: Boolean = false,
+    ) {
+        if (!move && dx == 0f && dy == 0f && !down) return
+        sendPointerPayload(
+            JSONObject()
+                .put("mode", "relative")
+                .put("dx", dx.toDouble() * pointerSensitivity)
+                .put("dy", dy.toDouble() * pointerSensitivity)
+                .put("viewportW", viewportWidth)
+                .put("viewportH", viewportHeight)
+                .put("button", button)
+                .put("down", down)
+                .put("move", move)
+                .toString(),
+        )
+    }
+
+    private fun sendPointerPayload(payload: String) {
+        val handle = pointerEngineHandle
+        if (handle == 0L) return
+        pointerExecutor.execute {
+            try {
+                nativePointerEvent(handle, payload)
+            } catch (error: Throwable) {
+                Log.w(TAG, "native pointer event failed: ${error.message}")
+            }
+        }
+    }
+
+    private fun pointerButtonName(button: Int): String = when {
+        button and MotionEvent.BUTTON_SECONDARY != 0 -> "right"
+        button and MotionEvent.BUTTON_TERTIARY != 0 -> "middle"
+        else -> "left"
+    }
 
     private fun releaseSession() {
         synchronized(lock) {
@@ -588,16 +851,28 @@ class DesktopTextureBridge(
         decoder = null
     }
 
-    private fun supportedCodecs(): List<String> {
-        val codecs = mutableListOf<String>()
-        if (hasVideoDecoder(MediaFormat.MIMETYPE_VIDEO_HEVC)) {
-            codecs.add("h265")
+    private fun supportedCodecs(engineHandle: Long): List<String> {
+        val hevc = hasVideoDecoder(MediaFormat.MIMETYPE_VIDEO_HEVC)
+        val capabilities = buildString {
+            append("h265:")
+            append(if (hevc) "1" else "0")
+            append(":0:0,h264:1:0:0")
+        }
+        if (engineHandle != 0L) {
+            try {
+                val ordered = nativeCodecPreferences(engineHandle, capabilities)
+                    .split(",")
+                    .map { it.trim() }
+                    .filter { it == "h265" || it == "h264" }
+                if (ordered.isNotEmpty()) return ordered
+            } catch (error: Throwable) {
+                Log.w(TAG, "codec policy failed, using local defaults: ${error.message}")
+            }
         }
         // H.264 is the baseline fallback; keep it even if the codec list is
         // incomplete on a vendor device. The decoder start will surface a
         // real failure instead of hiding it behind capability probing.
-        codecs.add("h264")
-        return codecs
+        return if (hevc) listOf("h265", "h264") else listOf("h264")
     }
 
     private fun hasVideoDecoder(mimeType: String): Boolean {

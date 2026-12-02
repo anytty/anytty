@@ -22,7 +22,10 @@ import 'desktop_texture_platform.dart';
 /// meters once a second, hides the texture as soon as the session stops, and
 /// turns peer close/failure into a retryable [DesktopSessionPhase.failed] state.
 final class NativeDesktopTransport
-    implements DesktopTransport, DesktopStreamSettingsTransport {
+    implements
+        DesktopTransport,
+        DesktopStreamSettingsTransport,
+        DesktopPointerCapture {
   NativeDesktopTransport({
     required this.engineHandle,
     required this.signaling,
@@ -279,6 +282,26 @@ final class NativeDesktopTransport
   }
 
   @override
+  Future<bool> setPointerCapture({
+    required bool enabled,
+    String mode = 'relative',
+    double sensitivity = 1.0,
+  }) async {
+    final platform = _platform;
+    final capture = platform is DesktopPointerCapture
+        ? platform as DesktopPointerCapture
+        : null;
+    if (capture != null) {
+      return capture.setPointerCapture(
+        enabled: enabled,
+        mode: mode,
+        sensitivity: sensitivity,
+      );
+    }
+    return false;
+  }
+
+  @override
   Future<void> sendInput(DesktopInputEvent event) async {
     if (_disposed || !_state.value.canControl) return;
     final payload = Uint8List.fromList(utf8.encode(jsonEncode(event.toJson())));
@@ -418,6 +441,8 @@ final class NativeDesktopTransport
         hostEncodeMs: sample.hostEncodeMs,
         transportMs: sample.transportMs,
         droppedFrames: sample.droppedFrames,
+        lateDrops: sample.lateDrops,
+        codecName: sample.codecName,
       ),
     );
 
