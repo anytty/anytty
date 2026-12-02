@@ -226,7 +226,12 @@ private final class ScreenOutput: NSObject, SCStreamOutput {
   private var latestPixelBuffer: CVPixelBuffer?
   private var latestCaptureWall: TimeInterval = 0
   private var hasNewFrame = false
+  private var lastFrameSignature: UInt64 = 0
   private var frameIndex: Int64 = 0
+  private var cursorPollTicks: Int64 = 0
+  private var lastLiveFrameWall: TimeInterval = 0
+  private var lastEncodedWall: TimeInterval = 0
+  private var streamStartWall: TimeInterval = 0
   private var loggedLiveFormat = false
 
   init(encoder: VideoEncoder, fps: Int32) {
@@ -258,6 +263,7 @@ private final class ScreenOutput: NSObject, SCStreamOutput {
     helperLog("seed pixel format=\(CVPixelBufferGetPixelFormatType(pixelBuffer))")
     latestPixelBuffer = pixelBuffer
     latestCaptureWall = Date().timeIntervalSince1970
+    lastFrameSignature = pixelSignature(pixelBuffer)
     hasNewFrame = true
   }
 
@@ -286,24 +292,112 @@ private final class ScreenOutput: NSObject, SCStreamOutput {
       loggedLiveFormat = true
       helperLog("live pixel format=\(CVPixelBufferGetPixelFormatType(pixelBuffer))")
     }
+    // ScreenCaptureKit can mark frames complete even when the pixels are
+    // unchanged (for example while a cursor is blinking or the display is
+    // idle). Hash a small luma grid here so the cadence timer can really enter
+    // static mode instead of treating every complete sample as new content.
+    let signature = pixelSignature(pixelBuffer)
+    if signature != 0, signature == lastFrameSignature {
+      return
+    }
+    lastFrameSignature = signature
     latestPixelBuffer = pixelBuffer
     latestCaptureWall = Date().timeIntervalSince1970
     hasNewFrame = true
   }
 
+  /// A cheap content-change fingerprint over a fixed sample grid. The encoder
+  /// still sees full-resolution frames; this only decides whether a frame is
+  /// new enough to leave the static heartbeat.
+  private func pixelSignature(_ pixelBuffer: CVPixelBuffer) -> UInt64 {
+    guard CVPixelBufferLockBaseAddress(pixelBuffer, .readOnly) == kCVReturnSuccess else {
+      return 0
+    }
+    defer { CVPixelBufferUnlockBaseAddress(pixelBuffer, .readOnly) }
+    var hash: UInt64 = 14_695_981_039_346_656_037
+    if CVPixelBufferGetPlaneCount(pixelBuffer) > 0 {
+      guard let base = CVPixelBufferGetBaseAddressOfPlane(pixelBuffer, 0) else {
+        return 0
+      }
+      let width = CVPixelBufferGetWidthOfPlane(pixelBuffer, 0)
+      let height = CVPixelBufferGetHeightOfPlane(pixelBuffer, 0)
+      let rowStride = CVPixelBufferGetBytesPerRowOfPlane(pixelBuffer, 0)
+      let stepX = max(1, width / 160)
+      let stepY = max(1, height / 120)
+      let bytes = base.assumingMemoryBound(to: UInt8.self)
+      for y in stride(from: 0, to: height, by: stepY) {
+        let row = bytes.advanced(by: y * rowStride)
+        for x in stride(from: 0, to: width, by: stepX) {
+          hash = (hash ^ UInt64(row[x])) &* 1_099_511_628_211
+        }
+      }
+      return hash
+    }
+    guard let base = CVPixelBufferGetBaseAddress(pixelBuffer) else { return 0 }
+    let width = CVPixelBufferGetWidth(pixelBuffer)
+    let height = CVPixelBufferGetHeight(pixelBuffer)
+    let rowStride = CVPixelBufferGetBytesPerRow(pixelBuffer)
+    let stepX = max(1, width / 160)
+    let stepY = max(1, height / 120)
+    let bytes = base.assumingMemoryBound(to: UInt8.self)
+    for y in stride(from: 0, to: height, by: stepY) {
+      let row = bytes.advanced(by: y * rowStride)
+      for x in stride(from: 0, to: width, by: stepX) {
+        hash = (hash ^ UInt64(row[x * 4])) &* 1_099_511_628_211
+      }
+    }
+    return hash
+  }
+
   private func encodeLatestFrame() {
+    // Cursor shape changes at human speed. Poll independently of output
+    // cadence: during a static desktop the video timer intentionally drops to
+    // a heartbeat, but the pointer artwork should still follow the host.
+    cursorPollTicks += 1
+    if cursorPollTicks % Int64(max(fps / 2, 1)) == 0 {
+      encoder.sendCursorStyleIfChanged()
+    }
+
     guard let pixelBuffer = latestPixelBuffer else { return }
+    let now = Date().timeIntervalSince1970
+    let isNewFrame = hasNewFrame
+    if isNewFrame {
+      lastLiveFrameWall = now
+    } else if now - lastLiveFrameWall > 0.2 {
+      // Keep a 20 fps residual-refresh cadence while the desktop is idle. A
+      // 1 fps heartbeat looks attractive for bandwidth, but it exceeds the
+      // client's 200 ms sample-builder stall threshold: the receiver flushes
+      // fragments and starts requesting recovery IDRs, which looks like a
+      // multi-second freeze followed by one-frame-at-a-time video. Twenty
+      // frames per second leaves headroom for Wi-Fi jitter, still cuts encode
+      // work by 3x on a 60 fps session, and sends only tiny P frames.
+      let interval = 0.05
+      if now - lastEncodedWall < interval {
+        return
+      }
+    }
+
     let captureWall: TimeInterval
-    if hasNewFrame {
+    if isNewFrame {
       captureWall = latestCaptureWall
       hasNewFrame = false
     } else {
       // A repeated frame is captured now even though its pixels are unchanged.
       // Reporting the repeat time keeps the latency SEI meaningful instead of
       // accumulating the age of the last real screen update.
-      captureWall = Date().timeIntervalSince1970
+      captureWall = now
     }
-    let presentationTime = CMTime(value: frameIndex, timescale: fps)
+    if streamStartWall == 0 {
+      streamStartWall = captureWall
+    }
+    lastEncodedWall = now
+    // Use the capture clock for encoder presentation time. The fixed-index PTS
+    // claimed 30/60 fps even while the static heartbeat was slower; this keeps
+    // encoder cadence honest and leaves room for variable-rate capture later.
+    let presentationTime = CMTime(
+      seconds: max(0, captureWall - streamStartWall),
+      preferredTimescale: 90_000
+    )
     frameIndex += 1
     encoder.encode(
       pixelBuffer,
@@ -350,7 +444,6 @@ private final class VideoEncoder {
   private let outputLock = NSLock()
   private let startCode = Data([0x00, 0x00, 0x00, 0x01])
   private let fps: Int64
-  private let safetyKeyframeInterval: Int64
   private var lastKeyframeRequestWall: TimeInterval = 0
   private var frameCount: Int64 = 0
   private var outputFrames: Int64 = 0
@@ -366,6 +459,9 @@ private final class VideoEncoder {
   private var lastCaptureWall: TimeInterval?
   private let keyframeLock = NSLock()
   private var keyframeRequested = false
+  private var lastCursorSignature = 0
+  private var lastCursorSentAt: TimeInterval = 0
+  private var cursorProbeLogged = false
   private let timingUUID = Data("AnyTTYDESKTOP01\0".utf8)
 
   init(
@@ -380,10 +476,10 @@ private final class VideoEncoder {
     self.codec = codec
     self.framed = framed
     self.bitrateKbps = max(bitrateKbps, 1)
-    self.safetyKeyframeInterval = max(Int64(fps) * 5, 1)
-    // Five seconds between IDRs keeps recovery available without making a
-    // high-resolution keyframe spike visible every second. The client requests
-    // a fresh session (and therefore a new IDR) on reconnect.
+    // IDRs are on demand: the first frame, a reconnect, or an explicit client
+    // recovery request. A periodic high-resolution keyframe spike adds no
+    // recovery value on a reliable ordered channel and causes visible hitches
+    // when the sender pacer has adapted to a static desktop.
     let callback: VTCompressionOutputCallback = {
       refcon, sourceFrameRefCon, status, infoFlags, sampleBuffer in
       guard
@@ -535,14 +631,16 @@ private final class VideoEncoder {
     let requested = keyframeRequested
     keyframeRequested = false
     keyframeLock.unlock()
-    let safetyKeyframe = frameCount > 0 && frameCount % safetyKeyframeInterval == 0
     if requested {
       helperLog("forcing client-requested keyframe at frame \(frameCount)")
-    } else if safetyKeyframe {
-      helperLog("forcing 5s safety keyframe at frame \(frameCount)")
     }
+    // Do not inject a periodic safety IDR. The first frame is an IDR, every
+    // reconnect starts a new session with one, and the client asks for a fresh
+    // IDR when it detects loss/damage. A timer-driven keyframe on a static
+    // desktop can be paced over hundreds of milliseconds when GCC has adapted
+    // to the tiny residual bitrate, which looks like a periodic freeze.
     var frameProperties: CFDictionary?
-    if requested || safetyKeyframe {
+    if requested {
       frameProperties = [
         kVTEncodeFrameOptionKey_ForceKeyFrame: true,
       ] as CFDictionary
@@ -694,6 +792,93 @@ private final class VideoEncoder {
       statsKeyBytes = 0
       statsKeyMaxBytes = 0
     }
+  }
+
+  /// Mirror the host's current cursor artwork to the client. The local
+  /// pointer overlay keeps input latency low; this message only supplies its
+  /// appearance. Send when the image/hotspot changes, and refresh slowly even
+  /// when unchanged so a message lost before the data channel opens is retried.
+  func sendCursorStyleIfChanged() {
+    guard framed else { return }
+    // currentSystem is the actual cursor displayed at the host pointer. The
+    // app-local `current` cursor is only the helper's own default and would
+    // miss colour/size overrides and shape changes in other applications.
+    let cursor: NSCursor = NSCursor.currentSystem ?? NSCursor.current
+    let image = cursor.image
+    let size = image.size
+    // Hiding the host cursor for local-overlay mode can make currentSystem
+    // expose a transparent 1x1 placeholder. Keeping the last real artwork is
+    // essential; otherwise the client pointer blinks between visible and
+    // invisible while the helper polls.
+    guard size.width >= 2, size.height >= 2,
+          let tiff = image.tiffRepresentation
+    else {
+      if !cursorProbeLogged {
+        cursorProbeLogged = true
+        helperLog(
+          "cursor probe unavailable size=\(size.width)x\(size.height) "
+            + "tiff=\(image.tiffRepresentation == nil ? "nil" : "ok")"
+        )
+      }
+      return
+    }
+    if !cursorProbeLogged {
+      cursorProbeLogged = true
+      helperLog(
+        "cursor probe size=\(size.width)x\(size.height) tiff=\(tiff.count)B "
+          + "hotspot=\(cursor.hotSpot.x),\(cursor.hotSpot.y)"
+      )
+    }
+
+    var hasher = Hasher()
+    hasher.combine(tiff)
+    hasher.combine(size.width)
+    hasher.combine(size.height)
+    hasher.combine(cursor.hotSpot.x)
+    hasher.combine(cursor.hotSpot.y)
+    let signature = hasher.finalize()
+    let now = Date().timeIntervalSince1970
+    if signature == lastCursorSignature, now - lastCursorSentAt < 3 {
+      return
+    }
+    guard
+      let bitmap = NSBitmapImageRep(data: tiff),
+      let png = bitmap.representation(using: .png, properties: [:])
+    else { return }
+    let payload: [String: Any] = [
+      "type": "cursorStyle",
+      "width": Double(size.width),
+      "height": Double(size.height),
+      "hotspotX": Double(cursor.hotSpot.x),
+      "hotspotY": Double(cursor.hotSpot.y),
+      "image": png.base64EncodedString(),
+    ]
+    guard let json = try? JSONSerialization.data(withJSONObject: payload) else {
+      return
+    }
+    writeCursorStyle(json)
+    lastCursorSignature = signature
+    lastCursorSentAt = now
+    helperLog(
+      "cursor style sent size=\(Int(size.width))x\(Int(size.height)) "
+        + "hotspot=\(cursor.hotSpot.x),\(cursor.hotSpot.y) png=\(png.count)B"
+    )
+  }
+
+  private func writeCursorStyle(_ json: Data) {
+    let magic = Data("ATCU".utf8)
+    outputLock.lock()
+    defer { outputLock.unlock() }
+    if !framedHeaderWritten {
+      FileHandle.standardOutput.write(Data("ATF1".utf8))
+      framedHeaderWritten = true
+    }
+    var length = UInt32(magic.count + json.count).bigEndian
+    withUnsafeBytes(of: &length) { bytes in
+      FileHandle.standardOutput.write(Data(bytes))
+    }
+    FileHandle.standardOutput.write(magic)
+    FileHandle.standardOutput.write(json)
   }
 
   private func containsKeyframe(_ bytes: [UInt8]) -> Bool {

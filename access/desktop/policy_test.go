@@ -87,6 +87,7 @@ func TestInputPolicyRelativeAccumulation(t *testing.T) {
 		ViewportW: 1280,
 		ViewportH: 720,
 		Move:      true,
+		SentAt:    1_700_000_000_000,
 	})
 	if !send {
 		t.Fatal("relative move was not sent")
@@ -97,6 +98,9 @@ func TestInputPolicyRelativeAccumulation(t *testing.T) {
 	}
 	if wire.Type != "pointer" || !wire.Move || wire.Down {
 		t.Fatalf("wire = %+v", wire)
+	}
+	if wire.SentAt != 1_700_000_000_000 {
+		t.Fatalf("sentAt = %d", wire.SentAt)
 	}
 	if wire.X <= 0.5 || wire.Y >= 0.5 {
 		t.Fatalf("cursor = %f,%f", wire.X, wire.Y)

@@ -231,7 +231,19 @@ final class DesktopSessionStats {
       ? 'bitrate —'
       : '${bitrateMbps!.toStringAsFixed(1)} Mbps';
 
+  /// The host deliberately drops to a low residual cadence when the desktop
+  /// is unchanged. Those frames are real, but their 50–120 ms spacing is not
+  /// jank and must not be presented as a stalled full-rate stream.
+  bool get isIdleResidual {
+    final source = sourceFps;
+    final measured = fps;
+    final interval = p95FrameIntervalMs;
+    if (source == null || measured == null || interval == null) return false;
+    return source <= 20 && measured <= 20 && interval >= 50;
+  }
+
   String get summary =>
+      '${isIdleResidual ? 'idle · ' : ''}'
       '$resolutionLabel · $fpsLabel · $latencyLabel · $bitrateLabel';
 
   DesktopSessionStats copyWith({

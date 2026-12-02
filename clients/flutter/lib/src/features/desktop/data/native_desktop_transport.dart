@@ -25,6 +25,7 @@ final class NativeDesktopTransport
     implements
         DesktopTransport,
         DesktopStreamSettingsTransport,
+        DesktopCursorStyleSource,
         DesktopPointerCapture {
   NativeDesktopTransport({
     required this.engineHandle,
@@ -56,6 +57,17 @@ final class NativeDesktopTransport
   final bool autoReconnect;
 
   final DesktopTexturePlatform _platform;
+  final ValueNotifier<DesktopCursorStyle?> _fallbackCursorStyle =
+      ValueNotifier<DesktopCursorStyle?>(null);
+
+  @override
+  ValueListenable<DesktopCursorStyle?> get cursorStyle {
+    final platform = _platform;
+    if (platform is DesktopCursorStyleSource) {
+      return (platform as DesktopCursorStyleSource).cursorStyle;
+    }
+    return _fallbackCursorStyle;
+  }
 
   DesktopTextureMetrics? get _metrics => _platform is DesktopTextureMetrics
       ? _platform as DesktopTextureMetrics
@@ -236,6 +248,7 @@ final class NativeDesktopTransport
     final cleanup = _cleanup;
     if (cleanup != null) await cleanup;
     _metrics?.setEventHandler(null);
+    _fallbackCursorStyle.dispose();
     _state.dispose();
   }
 
@@ -305,7 +318,9 @@ final class NativeDesktopTransport
   @override
   Future<void> sendInput(DesktopInputEvent event) async {
     if (_disposed || !_state.value.canControl) return;
-    final payload = Uint8List.fromList(utf8.encode(jsonEncode(event.toJson())));
+    final wire = event.toJson()
+      ..['sentAt'] = DateTime.now().millisecondsSinceEpoch;
+    final payload = Uint8List.fromList(utf8.encode(jsonEncode(wire)));
     try {
       await _platform.sendInput(payload);
     } catch (error) {

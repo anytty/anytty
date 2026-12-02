@@ -400,3 +400,24 @@ func waitConnected(t *testing.T, peer *pion.PeerConnection) {
 func testLogger() *slog.Logger {
 	return slog.New(slog.NewTextHandler(io.Discard, nil))
 }
+
+func TestSenderTargetBitrateHonorsConfiguredFloor(t *testing.T) {
+	var got int
+	sender, err := newSenderControl(DesktopPeerOptions{
+		InitialBitrateBPS: 8_000_000,
+		MinBitrateBPS:     4_000_000,
+		MaxBitrateBPS:     12_000_000,
+		OnTargetBitrate:   func(rate int) { got = rate },
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	sender.onTargetBitrate("synthetic", 500_000)
+	if got != 4_000_000 {
+		t.Fatalf("clamped target = %d, want 4000000", got)
+	}
+	sender.onTargetBitrate("synthetic", 20_000_000)
+	if got != 12_000_000 {
+		t.Fatalf("clamped max target = %d, want 12000000", got)
+	}
+}

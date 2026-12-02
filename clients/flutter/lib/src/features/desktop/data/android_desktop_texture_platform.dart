@@ -28,6 +28,7 @@ final class AndroidDesktopTexturePlatform
         DesktopTexturePlatform,
         DesktopTextureCodecs,
         DesktopTextureMetrics,
+        DesktopCursorStyleSource,
         DesktopPointerCapture {
   AndroidDesktopTexturePlatform(
     this.engineHandle, {
@@ -40,6 +41,9 @@ final class AndroidDesktopTexturePlatform
 
   static const _channelName = 'com.anytty.app/desktop-texture';
   static const _framePollTimeoutMillis = 50;
+
+  @override
+  ValueListenable<DesktopCursorStyle?> get cursorStyle => _cursorStyle;
 
   final int engineHandle;
   final MethodChannel _channel;
@@ -60,6 +64,8 @@ final class AndroidDesktopTexturePlatform
   bool _started = false;
   bool _closed = false;
   bool _disposed = false;
+  final ValueNotifier<DesktopCursorStyle?> _cursorStyle =
+      ValueNotifier<DesktopCursorStyle?>(null);
   DesktopTextureEventHandler? _eventHandler;
   int _decodedFrames = 0;
   int _receivedBytes = 0;
@@ -208,6 +214,7 @@ final class AndroidDesktopTexturePlatform
     if (_closed) return;
     _closed = true;
     _started = false;
+    _cursorStyle.value = null;
 
     await _stopInputPump();
     await _stopFramePump();
@@ -413,6 +420,10 @@ final class AndroidDesktopTexturePlatform
   }
 
   Future<Object?> _handleNativeMethod(MethodCall call) async {
+    if (call.method == 'cursorStyle') {
+      _applyCursorStyle(call.arguments);
+      return null;
+    }
     if (call.method != 'nativeEvent') return null;
     var reason = 'closed';
     String? message;
@@ -432,6 +443,28 @@ final class AndroidDesktopTexturePlatform
       ),
     );
     return null;
+  }
+
+  void _applyCursorStyle(Object? arguments) {
+    if (arguments is! String || arguments.isEmpty) return;
+    try {
+      final decoded = jsonDecode(arguments);
+      if (decoded is! Map) return;
+      final image = decoded['image'];
+      if (image is! String || image.isEmpty) return;
+      final width = (decoded['width'] as num?)?.toDouble() ?? 0;
+      final height = (decoded['height'] as num?)?.toDouble() ?? 0;
+      if (width <= 0 || height <= 0) return;
+      _cursorStyle.value = DesktopCursorStyle(
+        image: Uint8List.fromList(base64Decode(image)),
+        width: width,
+        height: height,
+        hotspotX: (decoded['hotspotX'] as num?)?.toDouble() ?? 0,
+        hotspotY: (decoded['hotspotY'] as num?)?.toDouble() ?? 0,
+      );
+    } catch (error) {
+      debugPrint('Android desktop cursor style ignored: $error');
+    }
   }
 
   @override
@@ -671,6 +704,7 @@ final class AndroidDesktopTexturePlatform
     _disposed = true;
     _eventHandler = null;
     await close();
+    _cursorStyle.dispose();
   }
 }
 

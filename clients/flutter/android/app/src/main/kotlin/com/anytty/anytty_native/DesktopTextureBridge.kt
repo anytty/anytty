@@ -109,6 +109,9 @@ class DesktopTextureBridge(
     private var nativeReader: Thread? = null
     private var nativeFeeder: Thread? = null
     private var nativeJitterQueue: LinkedBlockingQueue<ByteArray>? = null
+    private var cursorStylePoller: Thread? = null
+    @Volatile
+    private var lastCursorStyleJson: String? = null
     private val nativeReaderClosed = AtomicBoolean(false)
     private val nativeSourceFrames = AtomicLong(0)
     private val nativeSourceBytes = AtomicLong(0)
@@ -321,6 +324,7 @@ class DesktopTextureBridge(
         decoder = currentDecoder
         currentDecoder.start()
         startNativeReader()
+        startCursorStylePoller()
     }
 
     /**
@@ -371,7 +375,10 @@ class DesktopTextureBridge(
                 }
                 val fedAt = android.os.SystemClock.elapsedRealtime()
                 if (frame == null) {
-                    if (lastFedAt > 0 && fedAt - lastFedAt > 80) {
+                    // A static desktop intentionally falls back to a 1 fps
+                    // heartbeat, so sub-second gaps are expected. Only report
+                    // gaps that are long enough to indicate a real stall.
+                    if (lastFedAt > 0 && fedAt - lastFedAt > 1_500) {
                         Log.w(
                             TAG,
                             "feeder underrun ${fedAt - lastFedAt}ms " +
@@ -380,7 +387,7 @@ class DesktopTextureBridge(
                     }
                     continue
                 }
-                if (lastFedAt > 0 && fedAt - lastFedAt > 80) {
+                if (lastFedAt > 0 && fedAt - lastFedAt > 1_500) {
                     Log.w(
                         TAG,
                         "feeder gap ${fedAt - lastFedAt}ms jitter=${jitter.size}",
@@ -450,7 +457,7 @@ class DesktopTextureBridge(
                     if (frame != null && frame.isNotEmpty()) {
                         val now = android.os.SystemClock.elapsedRealtime()
                         val nowNanos = android.os.SystemClock.elapsedRealtimeNanos()
-                        if (lastSourceAt > 0 && now - lastSourceAt > 80) {
+                        if (lastSourceAt > 0 && now - lastSourceAt > 1_500) {
                             Log.w(TAG, "native source gap ${now - lastSourceAt}ms")
                         }
                         lastSourceAt = now
@@ -493,6 +500,7 @@ class DesktopTextureBridge(
 
     private fun stopNativeReader() {
         nativeReaderClosed.set(true)
+        stopCursorStylePoller()
         val worker = nativeReader
         val feeder = nativeFeeder
         nativeReader = null
@@ -507,6 +515,54 @@ class DesktopTextureBridge(
         } catch (_: InterruptedException) {
             Thread.currentThread().interrupt()
         }
+    }
+
+    /**
+     * Cursor artwork changes at human speed, so a 200 ms poll is enough. Keep
+     * it off the video reader: base64 parsing on the frame path would add
+     * jitter for a purely cosmetic update.
+     */
+    private fun startCursorStylePoller() {
+        stopCursorStylePoller()
+        val handle = nativeEngineHandle
+        if (released || handle == 0L) return
+        lastCursorStyleJson = null
+        cursorStylePoller = Thread({
+            while (!released && !nativeReaderClosed.get()) {
+                val json = try {
+                    nativeDesktopCursorStyle(handle)
+                } catch (error: Throwable) {
+                    Log.w(TAG, "native cursor style poll failed: ${error.message}")
+                    null
+                }
+                if (!json.isNullOrEmpty() && json != "{}" && json != lastCursorStyleJson) {
+                    lastCursorStyleJson = json
+                    mainHandler.post {
+                        if (!released) {
+                            try {
+                                channel.invokeMethod("cursorStyle", json)
+                            } catch (error: Throwable) {
+                                Log.w(TAG, "cursor style dispatch failed: ${error.message}")
+                            }
+                        }
+                    }
+                }
+                try {
+                    Thread.sleep(200)
+                } catch (_: InterruptedException) {
+                    return@Thread
+                }
+            }
+        }, "anytty-desktop-cursor").apply {
+            isDaemon = true
+            start()
+        }
+    }
+
+    private fun stopCursorStylePoller() {
+        val poller = cursorStylePoller
+        cursorStylePoller = null
+        poller?.interrupt()
     }
 
     private fun notifyNativeClosed() {
@@ -546,6 +602,8 @@ class DesktopTextureBridge(
     ): Boolean
 
     private external fun nativeDesktopMetrics(engineHandle: Long): String
+
+    private external fun nativeDesktopCursorStyle(engineHandle: Long): String
 
     private external fun nativeRequestKeyframe(engineHandle: Long): Boolean
 
@@ -942,9 +1000,19 @@ class DesktopTextureBridge(
     private fun sendPointerPayload(payload: String) {
         val handle = pointerEngineHandle
         if (handle == 0L) return
+        // Stamp at capture time, before the executor/network can queue it. The
+        // host expires stale mouse/key input after a wireless stall instead of
+        // replaying a delayed burst.
+        val timed = try {
+            JSONObject(payload)
+                .put("sentAt", System.currentTimeMillis())
+                .toString()
+        } catch (_: Throwable) {
+            payload
+        }
         pointerExecutor.execute {
             try {
-                nativePointerEvent(handle, payload)
+                nativePointerEvent(handle, timed)
             } catch (error: Throwable) {
                 Log.w(TAG, "native pointer event failed: ${error.message}")
             }

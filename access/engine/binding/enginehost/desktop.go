@@ -2,6 +2,7 @@ package enginehost
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"log"
 	"strings"
@@ -34,6 +35,7 @@ type desktopState struct {
 
 	engineDrops        atomic.Uint64
 	lastKeyframeAtUnix atomic.Int64
+	cursorStyleJSON    []byte
 }
 
 // StartDesktop answers an endpoint SDP offer. The caller transports the
@@ -56,6 +58,7 @@ func (host *Host) StartDesktop(ctx context.Context, offer string) (string, error
 	host.desktop.client = nil
 	host.desktop.engineDrops.Store(0)
 	host.desktop.lastKeyframeAtUnix.Store(0)
+	host.desktop.cursorStyleJSON = nil
 	host.desktop.mu.Unlock()
 
 	// Close the old peer outside the lock: Pion may invoke its state callback
@@ -69,6 +72,9 @@ func (host *Host) StartDesktop(ctx context.Context, offer string) (string, error
 			if !enqueueDesktopFrame(frames, sample.Data) {
 				host.noteDesktopFrameDrop(done)
 			}
+		},
+		OnHostMessage: func(message []byte) {
+			host.noteDesktopHostMessage(done, message)
 		},
 		OnConnectionState: func(state webrtc.PeerConnectionState) {
 			switch state {
@@ -143,6 +149,32 @@ func (host *Host) DesktopMetrics() desktop.ClientMetrics {
 	metrics := client.Metrics()
 	metrics.EngineVideoDrops = host.desktop.engineDrops.Load()
 	return metrics
+}
+
+// DesktopCursorStyle returns the latest host-provided cursor artwork JSON.
+// The native Android bridge polls this at a low rate; no cursor bytes travel
+// on the per-frame video path.
+func (host *Host) DesktopCursorStyle() []byte {
+	host.desktop.mu.Lock()
+	defer host.desktop.mu.Unlock()
+	if len(host.desktop.cursorStyleJSON) == 0 {
+		return nil
+	}
+	return append([]byte(nil), host.desktop.cursorStyleJSON...)
+}
+
+func (host *Host) noteDesktopHostMessage(done chan struct{}, message []byte) {
+	var control struct {
+		Type string `json:"type"`
+	}
+	if json.Unmarshal(message, &control) != nil || control.Type != "cursorStyle" {
+		return
+	}
+	host.desktop.mu.Lock()
+	if host.desktop.done == done {
+		host.desktop.cursorStyleJSON = append([]byte(nil), message...)
+	}
+	host.desktop.mu.Unlock()
 }
 
 // noteDesktopFrameDrop records a compressed-frame loss and asks the host for a

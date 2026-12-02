@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"math"
+	"time"
 	"unicode/utf16"
 )
 
@@ -21,6 +22,28 @@ type desktopInputEvent struct {
 	Move    bool    `json:"move"`
 	Text    string  `json:"text"`
 	KeyCode uint32  `json:"keyCode"`
+	// SentAt is the client wall-clock time in Unix milliseconds. Input that
+	// has been stuck behind a network stall must be discarded and any held
+	// buttons/keys released, otherwise the host replays old movement.
+	SentAt int64 `json:"sentAt"`
+}
+
+const inputMaxAge = 2500 * time.Millisecond
+
+// inputIsStale reports whether an input event should be discarded because it
+// is too old. The clock-skew guard deliberately ignores implausible clocks:
+// freshness is a latency optimization, not a reason to break a device whose
+// wall clock is wrong.
+func inputIsStale(message []byte, now time.Time) bool {
+	var event desktopInputEvent
+	if json.Unmarshal(message, &event) != nil || event.SentAt <= 0 {
+		return false
+	}
+	sentAt := time.UnixMilli(event.SentAt)
+	if sentAt.Before(now.Add(-10*time.Minute)) || sentAt.After(now.Add(time.Minute)) {
+		return false
+	}
+	return now.Sub(sentAt) > inputMaxAge
 }
 
 type pointerState struct {

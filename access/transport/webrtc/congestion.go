@@ -90,13 +90,15 @@ func newSenderControl(opts DesktopPeerOptions) (*senderControl, error) {
 		// Low-motion desktop content reports a very small received rate even
 		// when the path is healthy. A 2 Mbps-floor estimate would therefore
 		// collapse on every delay sample. Keep a profile-relative floor while
-		// still allowing real down-adaptation on a poor link.
+		// still allowing real down-adaptation on a poor link. The cap must stay
+		// high enough that a 2560-wide IDR (roughly 250 KB) clears the pacer in
+		// well under the receiver's 200 ms sample-builder stall window.
 		opts.MinBitrateBPS = opts.InitialBitrateBPS / 2
 		if opts.MinBitrateBPS < defaultSenderMinBPS {
 			opts.MinBitrateBPS = defaultSenderMinBPS
 		}
-		if opts.MinBitrateBPS > 6_000_000 {
-			opts.MinBitrateBPS = 6_000_000
+		if opts.MinBitrateBPS > defaultSenderMaxBPS/2 {
+			opts.MinBitrateBPS = defaultSenderMaxBPS / 2
 		}
 	}
 	if opts.MaxBitrateBPS <= 0 {
@@ -178,6 +180,19 @@ func (c *senderControl) onNewPeerConnection(id string, estimator cc.BandwidthEst
 func (c *senderControl) onTargetBitrate(id string, bitrate int) {
 	if bitrate <= 0 {
 		return
+	}
+	// Pion's loss controller has its own 100 kbps floor and its estimate is
+	// combined with the delay controller before it reaches us. A low-motion
+	// desktop can therefore report a rate far below the profile floor even on a
+	// healthy Wi-Fi link. If that value reaches the bounded pacer, the next
+	// keyframe is stretched over seconds and the user sees a freeze. Enforce the
+	// configured floor at the only point that owns both the pacer and encoder
+	// adaptation.
+	if c.opts.MinBitrateBPS > 0 && bitrate < c.opts.MinBitrateBPS {
+		bitrate = c.opts.MinBitrateBPS
+	}
+	if c.opts.MaxBitrateBPS > 0 && bitrate > c.opts.MaxBitrateBPS {
+		bitrate = c.opts.MaxBitrateBPS
 	}
 	c.pacing.SetRate(id, bitrate)
 	if c.opts.OnTargetBitrate != nil {

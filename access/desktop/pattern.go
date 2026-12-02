@@ -18,6 +18,7 @@ import (
 
 const (
 	framedStreamMagic     = "ATF1"
+	framedCursorMagic     = "ATCU"
 	maxFramedAccessUnit   = 8 << 20
 	framedLengthPrefixLen = 4
 )
@@ -121,16 +122,44 @@ func StreamVideo(ctx context.Context, input io.Reader, session *Session, fps int
 	}
 	duration := time.Second / time.Duration(fps)
 	stats := newStreamStats(codec, fps)
+	var previousWrite time.Time
 	write := func(unit []byte) error {
 		select {
 		case <-ctx.Done():
 			return ctx.Err()
 		default:
 		}
+		// The capture helper multiplexes cursor-style messages into the
+		// length-prefixed stream. They are control data on the input data
+		// channel, not video samples: the client renders its own low-latency
+		// pointer but uses the host's artwork.
+		if bytes.HasPrefix(unit, []byte(framedCursorMagic)) {
+			payload := unit[len(framedCursorMagic):]
+			if len(payload) > 0 {
+				if err := session.SendInput(payload); err != nil {
+					// A cursor-style message can race the data-channel open.
+					// Never let it kill the video stream; the helper retries.
+					log.Printf("anytty desktop cursor style send failed: %v", err)
+				}
+			}
+			return nil
+		}
 		writeStarted := time.Now()
+		sampleDuration := duration
+		if !previousWrite.IsZero() {
+			// The encoder emits a low-rate residual heartbeat while the desktop
+			// is idle and a normal 30/60 fps cadence while it changes. Advancing
+			// the RTP timestamp by the actual interval keeps the receiver's
+			// timeline honest instead of pretending the heartbeat is 60 fps.
+			if elapsed := writeStarted.Sub(previousWrite); elapsed >= time.Millisecond &&
+				elapsed <= 2*time.Second {
+				sampleDuration = elapsed
+			}
+		}
+		previousWrite = writeStarted
 		if err := session.WriteSample(media.Sample{
 			Data:     unit,
-			Duration: duration,
+			Duration: sampleDuration,
 		}); err != nil {
 			return err
 		}

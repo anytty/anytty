@@ -114,6 +114,33 @@ final class DesktopTextureStats {
   final int frameFps;
 }
 
+/// Host-rendered pointer artwork used by the local overlay.
+///
+/// The remote desktop client still positions the pointer locally for latency;
+/// only its pixels come from the host. [width]/[height]/[hotspotX]/[hotspotY]
+/// are in host cursor points, which match the captured desktop's coordinate
+/// space on macOS.
+final class DesktopCursorStyle {
+  const DesktopCursorStyle({
+    required this.image,
+    required this.width,
+    required this.height,
+    required this.hotspotX,
+    required this.hotspotY,
+  });
+
+  final Uint8List image;
+  final double width;
+  final double height;
+  final double hotspotX;
+  final double hotspotY;
+}
+
+/// Optional native capability for mirroring the host cursor artwork.
+abstract interface class DesktopCursorStyleSource {
+  ValueListenable<DesktopCursorStyle?> get cursorStyle;
+}
+
 enum DesktopTextureEndReason { closed, failed }
 
 /// Reported when the native reader/peer stops without Flutter asking it to.

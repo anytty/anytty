@@ -601,6 +601,14 @@ func (session *Session) handleInput(message []byte) {
 		session.requestKeyframe()
 		return
 	}
+	if inputIsStale(message, time.Now()) {
+		// Ordered SCTP input can arrive as a burst after a Wi-Fi stall. Replaying
+		// it would create visible cursor lag and possibly leave a button held,
+		// so expire it and clear any synthetic state still down on the host.
+		releaseHeldInput()
+		session.logger.Warn("desktop endpoint dropped stale input")
+		return
+	}
 	if session.viewOnly.Load() {
 		releaseHeldInput()
 		return

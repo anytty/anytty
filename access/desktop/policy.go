@@ -186,6 +186,10 @@ type InputEvent struct {
 	Move        bool      `json:"move"`
 	Wheel       float64   `json:"wheel"`
 	Sensitivity float64   `json:"sensitivity"`
+	// SentAt is the client wall-clock time in Unix milliseconds. The endpoint
+	// uses it to discard input that was queued through a network stall; stale
+	// events must not move the cursor or leave a button latched.
+	SentAt int64 `json:"sentAt,omitempty"`
 }
 
 type inputWireEvent struct {
@@ -196,6 +200,7 @@ type inputWireEvent struct {
 	Button string  `json:"button"`
 	Down   bool    `json:"down"`
 	Move   bool    `json:"move"`
+	SentAt int64   `json:"sentAt,omitempty"`
 }
 
 // InputPolicy is the shared cursor/relative-mouse model. A native capture
@@ -239,10 +244,11 @@ func (p *InputPolicy) Apply(event InputEvent) ([]byte, bool) {
 	}
 	if event.Wheel != 0 {
 		wire := inputWireEvent{
-			Type:  "wheel",
-			X:     p.CursorX,
-			Y:     p.CursorY,
-			Delta: event.Wheel,
+			Type:   "wheel",
+			X:      p.CursorX,
+			Y:      p.CursorY,
+			Delta:  event.Wheel,
+			SentAt: event.SentAt,
 		}
 		data, _ := json.Marshal(wire)
 		return data, true
@@ -286,6 +292,7 @@ func (p *InputPolicy) Apply(event InputEvent) ([]byte, bool) {
 		Button: p.Button,
 		Down:   p.Down,
 		Move:   event.Move || (!event.Down && p.Down),
+		SentAt: event.SentAt,
 	}
 	data, _ := json.Marshal(wire)
 	return data, true

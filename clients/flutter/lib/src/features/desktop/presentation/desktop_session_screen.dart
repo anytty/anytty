@@ -1532,6 +1532,62 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
     );
   }
 
+  Widget _buildLocalCursorOverlay() {
+    final transport = widget.transport;
+    final styleSource = transport is DesktopCursorStyleSource
+        ? transport as DesktopCursorStyleSource
+        : null;
+    return Positioned.fill(
+      child: IgnorePointer(
+        child: ValueListenableBuilder<Offset?>(
+          valueListenable: _localCursor,
+          builder: (context, cursor, _) {
+            if (cursor == null) return const SizedBox.shrink();
+            if (styleSource == null) {
+              return _cursorAt(cursor, null);
+            }
+            return ValueListenableBuilder<DesktopCursorStyle?>(
+              valueListenable: styleSource.cursorStyle,
+              builder: (context, style, _) => _cursorAt(cursor, style),
+            );
+          },
+        ),
+      ),
+    );
+  }
+
+  Widget _cursorAt(Offset cursor, DesktopCursorStyle? style) {
+    // Fall back to the previous glyph until the host sends its cursor
+    // artwork. The host image already includes its own outline/shadow.
+    final width = style?.width ?? 18.0;
+    final height = style?.height ?? 18.0;
+    final hotspotX = style?.hotspotX ?? width / 2;
+    final hotspotY = style?.hotspotY ?? height / 2;
+    final child = style == null
+        ? Icon(
+            Icons.near_me_rounded,
+            size: 18,
+            color: Colors.white.withValues(alpha: 0.95),
+            shadows: const [Shadow(color: Colors.black87, blurRadius: 3)],
+          )
+        : Image.memory(
+            style.image,
+            width: width,
+            height: height,
+            filterQuality: FilterQuality.medium,
+            gaplessPlayback: true,
+          );
+    return Stack(
+      children: [
+        Positioned(
+          left: cursor.dx * _videoSize.width - hotspotX,
+          top: cursor.dy * _videoSize.height - hotspotY,
+          child: child,
+        ),
+      ],
+    );
+  }
+
   Widget _buildVideoStack(
     BuildContext context,
     AnyttyPalette palette,
@@ -1575,43 +1631,7 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
                                 !_nativePointerCapture &&
                                 _state.isConnected &&
                                 _state.canControl)
-                              Positioned.fill(
-                                child: IgnorePointer(
-                                  child: ValueListenableBuilder<Offset?>(
-                                    valueListenable: _localCursor,
-                                    builder: (context, cursor, _) {
-                                      if (cursor == null) {
-                                        return const SizedBox.shrink();
-                                      }
-                                      return Stack(
-                                        children: [
-                                          Positioned(
-                                            left:
-                                                cursor.dx * _videoSize.width -
-                                                9,
-                                            top:
-                                                cursor.dy * _videoSize.height -
-                                                9,
-                                            child: Icon(
-                                              Icons.near_me_rounded,
-                                              size: 18,
-                                              color: Colors.white.withValues(
-                                                alpha: 0.95,
-                                              ),
-                                              shadows: const [
-                                                Shadow(
-                                                  color: Colors.black87,
-                                                  blurRadius: 3,
-                                                ),
-                                              ],
-                                            ),
-                                          ),
-                                        ],
-                                      );
-                                    },
-                                  ),
-                                ),
-                              ),
+                              _buildLocalCursorOverlay(),
                           ],
                         ),
                       ),
@@ -2169,14 +2189,21 @@ final class _DesktopDebugOverlay extends StatelessWidget {
               'jdrop ${_ms(stats.jitterDrops)}',
             ),
             Text(
-              'dec ${_ms(stats.decodeMs)}ms  '
-              'iv p95 ${_ms(stats.p95FrameIntervalMs)} '
-              'max ${_ms(stats.maxFrameIntervalMs)} '
-              'jank ${_ms(stats.jankFrames)} '
-              'late ${_ms(stats.lateDrops)}  '
-              'kf ${_ms(stats.keyframeCount)}/${_ms(stats.lastKeyframeAgeMs)}ms',
+              stats.isIdleResidual
+                  ? 'idle residual  ${stats.fpsLabel}  '
+                      'dec ${_ms(stats.decodeMs)}ms  '
+                      'kf ${_ms(stats.keyframeCount)}/'
+                      '${_ms(stats.lastKeyframeAgeMs)}ms'
+                  : 'dec ${_ms(stats.decodeMs)}ms  '
+                      'iv p95 ${_ms(stats.p95FrameIntervalMs)} '
+                      'max ${_ms(stats.maxFrameIntervalMs)} '
+                      'jank ${_ms(stats.jankFrames)} '
+                      'late ${_ms(stats.lateDrops)}  '
+                      'kf ${_ms(stats.keyframeCount)}/'
+                      '${_ms(stats.lastKeyframeAgeMs)}ms',
             ),
             Text(
+              '${stats.isIdleResidual ? 'idle · ' : ''}'
               '${stats.sourceFpsLabel}  ${stats.fpsLabel}  '
               '${stats.bitrateLabel}',
             ),

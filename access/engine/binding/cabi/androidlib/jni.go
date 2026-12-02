@@ -204,6 +204,31 @@ func Java_com_anytty_app_DesktopTextureBridge_nativePointerEvent(
 	return C.jboolean(1)
 }
 
+// Java_com_anytty_app_DesktopTextureBridge_nativeDesktopCursorStyle returns
+// the latest host cursor artwork as JSON. It is polled by a low-rate native
+// thread, separately from the video path and the HUD stats.
+//
+//export Java_com_anytty_app_DesktopTextureBridge_nativeDesktopCursorStyle
+func Java_com_anytty_app_DesktopTextureBridge_nativeDesktopCursorStyle(
+	env *C.JNIEnv,
+	_ C.jobject,
+	engine C.jlong,
+) C.jstring {
+	host := androidEngineHost(uint64(engine))
+	payload := []byte(nil)
+	if host != nil {
+		type cursorHost interface {
+			DesktopCursorStyle() []byte
+		}
+		if provider, ok := host.(cursorHost); ok {
+			payload = provider.DesktopCursorStyle()
+		}
+	}
+	value := C.CString(string(payload))
+	defer C.free(unsafe.Pointer(value))
+	return C.anytty_new_utf(env, value)
+}
+
 // Java_com_anytty_app_DesktopTextureBridge_nativeDesktopMetrics returns the
 // latest Go client metrics (clock sync, Pion loss/NACK/jitter, sample count) as
 // JSON. The native HUD consumes it once per stats poll, not per frame.

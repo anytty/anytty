@@ -1,11 +1,33 @@
 package endpointhost
 
 import (
+	"fmt"
 	"math"
 	"reflect"
 	"testing"
+	"time"
 	"unicode/utf16"
 )
+
+func TestInputIsStale(t *testing.T) {
+	now := time.UnixMilli(1_700_000_000_000)
+	fresh := fmt.Sprintf(`{"type":"pointer","sentAt":%d}`, now.Add(-100*time.Millisecond).UnixMilli())
+	if inputIsStale([]byte(fresh), now) {
+		t.Fatal("fresh input was marked stale")
+	}
+	old := fmt.Sprintf(`{"type":"pointer","sentAt":%d}`, now.Add(-inputMaxAge-time.Second).UnixMilli())
+	if !inputIsStale([]byte(old), now) {
+		t.Fatal("expired input was accepted")
+	}
+	if inputIsStale([]byte(`{"type":"pointer"}`), now) {
+		t.Fatal("missing timestamp was marked stale")
+	}
+	// A badly skewed wall clock must not disable the input path.
+	skewed := fmt.Sprintf(`{"type":"pointer","sentAt":%d}`, now.Add(-time.Hour).UnixMilli())
+	if inputIsStale([]byte(skewed), now) {
+		t.Fatal("implausible clock skew was treated as stale")
+	}
+}
 
 func TestPointerTransitionReleasesHeldButton(t *testing.T) {
 	rightDown := desktopInputEvent{Type: "pointer", X: 0.5, Y: 0.5, Button: "right", Down: true}
