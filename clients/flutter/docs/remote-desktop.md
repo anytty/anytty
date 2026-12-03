@@ -489,7 +489,9 @@ for playback verification.
    Notification Center.
 4. Three fingers up/down: Mission Control / App Exposé. Left/right: Spaces.
    The gesture must not click or scroll the remote. Three-finger tap should
-   trigger Look Up in a supporting app.
+   trigger Look Up in a supporting app. If the downward gesture is ignored,
+   enable **System Settings > Mission Control > App Exposé**; macOS treats it
+   as a no-op while that option is off.
 5. Four fingers: repeat up/down/left/right; pinch in for Launchpad and spread
    out for Show Desktop.
 6. On Xiaomi/HyperOS, if three-finger down takes a screenshot instead, use the
