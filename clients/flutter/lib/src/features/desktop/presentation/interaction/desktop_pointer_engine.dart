@@ -8,6 +8,7 @@ import 'package:flutter/gestures.dart' show kTouchSlop;
 import '../../domain/desktop_session.dart';
 import 'desktop_interaction_layout.dart';
 import 'desktop_interaction_types.dart';
+import 'desktop_trackpad_engine.dart';
 
 /// Behaviour knobs for [DesktopPointerEngine].
 final class DesktopPointerEngineConfig {
@@ -21,6 +22,7 @@ final class DesktopPointerEngineConfig {
     this.dragLock = false,
     this.longPressRightClick = true,
     this.twoFingerTapRightClick = true,
+    this.threeFingerDrag = false,
     this.longPressDelay = const Duration(milliseconds: 500),
     this.twoFingerTapWindow = const Duration(milliseconds: 350),
   });
@@ -37,6 +39,10 @@ final class DesktopPointerEngineConfig {
 
   final bool longPressRightClick;
   final bool twoFingerTapRightClick;
+
+  /// When enabled, three fingers move the cursor while holding the left
+  /// button instead of opening Mission Control.
+  final bool threeFingerDrag;
   final Duration longPressDelay;
   final Duration twoFingerTapWindow;
 
@@ -50,6 +56,7 @@ final class DesktopPointerEngineConfig {
     bool? dragLock,
     bool? longPressRightClick,
     bool? twoFingerTapRightClick,
+    bool? threeFingerDrag,
     Duration? longPressDelay,
     Duration? twoFingerTapWindow,
   }) => DesktopPointerEngineConfig(
@@ -63,6 +70,7 @@ final class DesktopPointerEngineConfig {
     longPressRightClick: longPressRightClick ?? this.longPressRightClick,
     twoFingerTapRightClick:
         twoFingerTapRightClick ?? this.twoFingerTapRightClick,
+    threeFingerDrag: threeFingerDrag ?? this.threeFingerDrag,
     longPressDelay: longPressDelay ?? this.longPressDelay,
     twoFingerTapWindow: twoFingerTapWindow ?? this.twoFingerTapWindow,
   );
@@ -92,16 +100,16 @@ final class _Finger {
 /// [DesktopWheelEvent] values, and forwards them over the existing input data
 /// channel. The same engine can therefore back a future desktop GUI or tests.
 ///
-/// Supported gestures:
-/// * relative movement with per-event acceleration and sensitivity (trackpad)
-/// * absolute cursor mapping (direct)
-/// * tap to left click, long press to right click
-/// * two-finger tap to right click
-/// * two-finger scroll with natural/traditional direction and inertia
-/// * two-finger pinch reported through [onScaleStart]/[onScaleUpdate]
-/// * three-finger vertical swipe reported through [onThreeFingerSwipe]
+/// Direct mode keeps the original absolute/tap behavior. Trackpad mode is
+/// delegated to [DesktopTrackpadEngine], which emits native scroll, magnify,
+/// rotate and dock-swipe frames through [onTrackpad]. Its gesture set includes
+/// tap/click counts, tap-drag, two-finger scroll/pinch/rotate, right-edge
+/// Notification Center, three/four/five-finger system swipes and optional
+/// three-finger drag.
 ///
-/// Hardware mouse input bypasses this engine and stays native.
+/// [onThreeFingerSwipe] remains for the legacy direct-mode path and non-macOS
+/// shortcut fallbacks. Hardware mouse input bypasses this engine and stays
+/// native.
 final class DesktopPointerEngine {
   DesktopPointerEngine({
     DesktopPointerEngineConfig? config,
@@ -112,9 +120,19 @@ final class DesktopPointerEngine {
     this.onScaleStart,
     this.onScaleUpdate,
     this.onScaleEnd,
+    this.onTrackpad,
     this.onThreeFingerSwipe,
     this.onThreeFingerCanceled,
-  }) : _config = config ?? const DesktopPointerEngineConfig();
+  }) : _config = config ?? const DesktopPointerEngineConfig() {
+    _trackpad = DesktopTrackpadEngine(
+      surface: surface,
+      onPointer: onPointer,
+      onCursor: onCursor,
+      onTrackpad: onTrackpad ?? (_) {},
+      onThreeFingerCanceled: onThreeFingerCanceled,
+      config: _trackpadConfig(_config),
+    );
+  }
 
   final DesktopPointerSurface Function() surface;
   final DesktopPointerSink onPointer;
@@ -124,14 +142,19 @@ final class DesktopPointerEngine {
   final DesktopScaleSink? onScaleUpdate;
   final VoidCallback? onScaleEnd;
 
+  /// Native scroll/magnify/rotate/dock-swipe frames used by trackpad mode.
+  final DesktopTrackpadSink? onTrackpad;
+
   /// Reports a completed three-finger vertical swipe. The screen maps this to
-  /// the remote OS shortcut (Mission Control, Task View, ...).
+  /// the remote OS shortcut for non-macOS hosts.
   final ValueChanged<DesktopThreeFingerSwipe>? onThreeFingerSwipe;
 
   /// Reports a three-finger touch that the platform canceled before it
   /// completed. On Xiaomi/HyperOS this is commonly the system screenshot
   /// gesture taking over the touch stream.
   final VoidCallback? onThreeFingerCanceled;
+
+  late final DesktopTrackpadEngine _trackpad;
 
   DesktopPointerEngineConfig _config;
   _Finger? _primary;
@@ -164,16 +187,51 @@ final class DesktopPointerEngine {
 
   DesktopPointerEngineConfig get config => _config;
 
-  Offset get cursor => _cursor;
+  Offset get cursor =>
+      _config.mode == DesktopTouchMode.trackpad ? _trackpad.cursor : _cursor;
 
   bool get anchorLocked => _anchorLocked;
 
+  static DesktopTrackpadConfig _trackpadConfig(
+    DesktopPointerEngineConfig config,
+  ) => DesktopTrackpadConfig(
+    naturalScroll: config.naturalScroll,
+    scrollInertia: config.scrollInertia,
+    movementAcceleration: config.movementAcceleration,
+    sensitivity: config.sensitivity,
+    scrollSensitivity: config.scrollSensitivity,
+    dragLock: config.dragLock,
+    longPressRightClick: config.longPressRightClick,
+    twoFingerTapRightClick: config.twoFingerTapRightClick,
+    threeFingerDrag: config.threeFingerDrag,
+    longPressDelay: config.longPressDelay,
+    twoFingerTapWindow: config.twoFingerTapWindow,
+  );
+
   void setConfig(DesktopPointerEngineConfig value) {
+    final switchingToTrackpad =
+        value.mode == DesktopTouchMode.trackpad &&
+        _config.mode != DesktopTouchMode.trackpad;
+    final switchingToDirect =
+        value.mode == DesktopTouchMode.direct &&
+        _config.mode == DesktopTouchMode.trackpad;
     final releaseDragLock =
         _config.dragLock &&
         !value.dragLock &&
         _heldButton == DesktopPointerButton.left;
+    if (switchingToTrackpad || switchingToDirect) {
+      // Do not leave a synthetic button held when the touch model changes
+      // between two pointer events.
+      releaseAll();
+    }
     _config = value;
+    _trackpad.setConfig(_trackpadConfig(value));
+    if (switchingToTrackpad) {
+      _trackpad.setCursor(_cursor);
+    } else if (switchingToDirect) {
+      _cursor = _trackpad.cursor;
+      onCursor(_cursor);
+    }
     if (releaseDragLock) {
       _releaseHeldButton(_cursor);
     }
@@ -181,6 +239,7 @@ final class DesktopPointerEngine {
 
   void setAnchorLocked(bool value) {
     _anchorLocked = value;
+    _trackpad.setAnchorLocked(value);
     if (value) {
       _cancelLongPress();
     }
@@ -188,13 +247,23 @@ final class DesktopPointerEngine {
 
   /// Places the cursor without emitting a pointer event, used when restoring a
   /// session or synchronizing with a host-provided position.
-  void setCursor(Offset position) => _setCursor(_clamp(position));
+  void setCursor(Offset position) {
+    if (_config.mode == DesktopTouchMode.trackpad) {
+      _trackpad.setCursor(position);
+      return;
+    }
+    _setCursor(_clamp(position));
+  }
 
   void pointerDown(
     int pointer,
     Offset localPosition, {
     Duration timeStamp = Duration.zero,
   }) {
+    if (_config.mode == DesktopTouchMode.trackpad) {
+      _trackpad.pointerDown(pointer, localPosition, timeStamp: timeStamp);
+      return;
+    }
     if (_suppressedPointers.contains(pointer)) return;
     if (_suppressedPointers.isNotEmpty) return;
     if (_ignoredPointer == pointer) return;
@@ -283,6 +352,10 @@ final class DesktopPointerEngine {
     Offset localPosition, {
     Duration timeStamp = Duration.zero,
   }) {
+    if (_config.mode == DesktopTouchMode.trackpad) {
+      _trackpad.pointerMove(pointer, localPosition, timeStamp: timeStamp);
+      return;
+    }
     if (_suppressedPointers.contains(pointer)) return;
     if (_ignoredPointer == pointer) return;
     if (_tertiary != null && _secondary != null && _primary != null) {
@@ -330,6 +403,10 @@ final class DesktopPointerEngine {
     Offset localPosition, {
     Duration timeStamp = Duration.zero,
   }) {
+    if (_config.mode == DesktopTouchMode.trackpad) {
+      _trackpad.pointerUp(pointer, localPosition, timeStamp: timeStamp);
+      return;
+    }
     if (_suppressedPointers.remove(pointer)) return;
     if (_ignoredPointer == pointer) {
       _ignoredPointer = null;
@@ -409,6 +486,10 @@ final class DesktopPointerEngine {
   }
 
   void pointerCancel(int pointer) {
+    if (_config.mode == DesktopTouchMode.trackpad) {
+      _trackpad.pointerCancel(pointer);
+      return;
+    }
     if (_suppressedPointers.remove(pointer)) return;
     if (_ignoredPointer == pointer) {
       _ignoredPointer = null;
@@ -452,6 +533,7 @@ final class DesktopPointerEngine {
 
   /// Releases any synthetic button and forgets in-flight touches/scroll.
   void releaseAll() {
+    _trackpad.releaseAll();
     _cancelLongPress();
     _stopInertia();
     _releaseHeldButton(_cursor);
@@ -469,6 +551,7 @@ final class DesktopPointerEngine {
   }
 
   void dispose() {
+    _trackpad.dispose();
     _cancelLongPress();
     _stopInertia();
     _primary = null;

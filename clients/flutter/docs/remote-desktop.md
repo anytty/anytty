@@ -41,7 +41,11 @@ The feature lives in `lib/src/features/desktop`:
   media policy, reusable by a desktop shell.
 - `presentation/desktop_session_screen.dart` — mobile touch/mouse/keyboard
   chrome, orientation-aware fitted video, immersive fullscreen, direct-touch
-  and trackpad modes, on-screen left/right buttons and a two-finger scroll.
+  and trackpad modes.
+- `presentation/interaction/desktop_trackpad_engine.dart` — five-contact
+  trackpad state machine: tap/click counts, tap-drag, scroll/inertia,
+  magnify/rotate, page-edge swipes, three/four/five-finger dock swipes and
+  optional three-finger drag.
 - `data/native_desktop_transport.dart` — Go/Pion signaling, stats and
   failure/retry transport.
 - `data/desktop_signaling.dart` — authenticated access signaling boundary.
@@ -213,8 +217,12 @@ leaving gray macroblocks or stale frames:
 
 The reliable ordered `input` data channel carries JSON:
 
-- `{type:"pointer", x, y, button, down, move}` — normalized 0..1 coordinates.
-- `{type:"wheel", x, y, delta}` — pixel delta.
+- `{type:"pointer", x, y, button, down, move, clickCount}` — normalized 0..1 coordinates.
+- `{type:"wheel", x, y, delta}` — physical mouse wheel pixel delta.
+- `{type:"trackpad", gesture, phase, x, y, dx?, dy?, magnification?, rotation?, axis?, progress?}`
+  — native trackpad frames. `gesture` is `scroll`, `magnify`, `rotate`,
+  `dockSwipe`, `notificationCenter` or `lookUp`; `phase` is `began`, `changed`,
+  `ended`, `cancelled`, `momentumBegan`, `momentumChanged` or `momentumEnded`.
 - `{type:"key", keyCode, down, text?}` — `keyCode` is the USB HID usage.
 - `{type:"text", text}` — unicode IME/paste.
 - `{type:"control", mode:"control"|"viewOnly"}` — dev-host control hint.
@@ -228,20 +236,26 @@ The Flutter input layer has two touch models plus native hardware mouse:
 
 - **Tap** — a touch clicks at the pressed point; drag becomes a left-button
   drag, long press is a right click.
-- **Trackpad** — a touch moves an absolute cursor by its delta; tap-to-click,
-  long press right click, two-finger scroll, three-finger up/down for the
-  remote OS overview, and visible L/R buttons at the bottom-right. On macOS,
-  three-finger up opens Mission Control and three-finger down presses Escape;
-  on Windows they map to Task View and Show Desktop. These are shortcuts, not
-  synthetic host trackpad gestures.
+- **Trackpad** — full Mac-style multi-touch. One finger moves the cursor;
+  tap clicks, double/triple tap sets the native click count, long press is a
+  right click, and tap-then-drag holds the left button. Two fingers scroll with
+  inertia, pinch to magnify, rotate, tap for a right click, or swipe in from the
+  right edge for Notification Center. Three fingers swipe for Mission Control,
+  App Exposé and Spaces, or tap for Look Up; three-finger drag is an optional
+  input-panel switch. Four fingers provide the same system swipes plus
+  pinch/spread for Launchpad/Show Desktop. On macOS these are injected as native
+  CoreGraphics scroll, magnify, rotate and dock-swipe event phases, including
+  the page-swipe gesture stream Safari uses for back/forward. On Windows the
+  vertical three/four-finger swipe falls back to Task View/Show Desktop
+  shortcuts.
 - A hardware mouse/stylus always uses absolute native pointer events, including
   hover and right/middle buttons.
 
 Xiaomi/HyperOS consumes three-finger down as a system screenshot before the app
 can see it. The setting is independent of AnyTTY and cannot be overridden by an
-app: turn off **Settings > Additional settings > Gesture shortcuts > Take a
-screenshot > Slide 3 fingers down** while using three-finger trackpad gestures.
-A canceled three-finger touch shows a one-time hint in the session.
+app. Use the equivalent four-finger system swipe, or turn off **Settings >
+Additional settings > Gesture shortcuts > Take a screenshot > Slide 3 fingers
+down**. A canceled three-finger touch shows a one-time hint in the session.
 
 Normal mode allows portrait and landscape. The fullscreen control hides the
 system bars and app chrome, fits the video with letterboxing (never cropping),
@@ -465,16 +479,25 @@ for playback verification.
    audio. On a permission failure, video must continue and the logs must show
    the explicit no-audio warning instead of a supposedly-working silent track.
 
-#### Manual three-finger trackpad check (Mac host + Android phone)
+#### Manual trackpad check (Mac host + Android phone)
 
 1. Select **Trackpad**, **macOS**, and close the input panel.
-2. Swipe three fingers up over the video. Mission Control should open on the
-   Mac; swipe three fingers down to dismiss it. The gesture must not click or
-   scroll the remote.
-3. On Xiaomi/HyperOS, if three-finger down takes a screenshot instead, open
-   **Settings > Additional settings > Gesture shortcuts > Take a screenshot**
-   and turn off **Slide 3 fingers down**, then retry. The app cannot disable that
-   system gesture itself; it can only show the one-time interception hint.
+2. One finger: move the cursor; tap a target; double-tap to open it; long press
+   for a right click; tap then immediately drag to drag a window.
+3. Two fingers: scroll a long page and check inertia; pinch a map/photo; rotate
+   a photo; tap for a right click; swipe in from the right edge to open
+   Notification Center.
+4. Three fingers up/down: Mission Control / App Exposé. Left/right: Spaces.
+   The gesture must not click or scroll the remote. Three-finger tap should
+   trigger Look Up in a supporting app.
+5. Four fingers: repeat up/down/left/right; pinch in for Launchpad and spread
+   out for Show Desktop.
+6. On Xiaomi/HyperOS, if three-finger down takes a screenshot instead, use the
+   four-finger equivalent or open **Settings > Additional settings > Gesture
+   shortcuts > Take a screenshot** and turn off **Slide 3 fingers down**.
+7. Toggle **Three-finger drag** in the input panel and verify three fingers move
+   the cursor while holding the left button; system three-finger swipes are
+   disabled while this is on.
 
 For throughput/latency benchmarks the initial offer can be changed at build
 time without changing the production default:
@@ -564,10 +587,15 @@ default and the sender GCC/pacer changes.
   still not implemented, and the ffmpeg/avfoundation fallback remains
   single-display.
 - Latency is not measured; fps/bitrate are client decoder/receive values.
-- No momentum scrolling; pinch/zoom and middle-click touch are implemented.
-- Three-finger gestures are mapped to remote shortcuts, not injected as native
-  host trackpad gestures. Xiaomi/HyperOS users must disable the system
-  three-finger screenshot gesture; Android offers no app-level override.
+- Native trackpad gestures use private CoreGraphics event fields (validated on
+  macOS 15). A future macOS may require the IOHIDEvent path; the public
+  `CGEvent` API alone cannot create a virtual multi-touch device.
+- Notification Center opens by clicking the captured display's menu-bar clock;
+  unusual menu-bar layouts may need a different target.
+- Three-finger Look Up is sent as Cmd+Ctrl+D rather than a force-click event.
+  Smart Zoom (two-finger double tap) is not implemented yet.
+- Xiaomi/HyperOS users may need the four-finger alternate or must disable the
+  system three-finger screenshot gesture; Android offers no app-level override.
 - Keyboard mapping targets ANSI/listed keys; dead keys, layout remapping and
   media keys are unsupported.
 - Android does not handle mid-session resolution changes or secure surfaces.
@@ -661,3 +689,32 @@ rebuild against the AnyTTY implementation. Those ideas are reflected in the
 existing backpressure/input/cursor behavior where the WebRTC transport allows
 them; no Airhand source code is vendored or copied. AnyTTY continues to use
 Pion/WebRTC plus the native Android decoder and screen-capture helper.
+
+## Trackpad implementation references
+
+macOS does not expose a public API for creating a virtual multi-touch device:
+`IOHIDUserDevice` digitizers are gated behind an Apple-issued entitlement. The
+shipping path is therefore the same one used by other remote-trackpad projects:
+recognize touches on the client, then synthesize the private CoreGraphics
+gesture events a real trackpad would send. The host needs Accessibility
+permission, but no additional entitlement.
+
+Public projects studied for event layout and gesture arbitration:
+
+- [`theofanisv/touch-bridge`](https://github.com/theofanisv/touch-bridge)
+  (MIT) — trackpad recognizer, scroll/pinch/rotate phases, dock-swipe and
+  page-swipe CoreGraphics fields.
+- [`oomol-lab/dockswipe`](https://github.com/oomol-lab/dockswipe) (MIT) —
+  standalone DockControl/companion event pair for Mission Control, Spaces,
+  Launchpad and Show Desktop.
+- [`Gojaehyeon/trackphone`](https://github.com/Gojaehyeon/trackphone) —
+  iPhone-to-Mac touch stream, gesture engine and event injector.
+- [`Kyome22/OpenMultitouchSupport`](https://github.com/Kyome22/OpenMultitouchSupport)
+  (MIT) — reading raw built-in trackpad contacts through the private
+  `MultitouchSupport` framework; useful for future host-side diagnostics.
+- [`koshi545/HIDTouch`](https://github.com/koshi545/HIDTouch) — documents why a
+  virtual HID digitizer is blocked without an Apple entitlement, and why the
+  CGEvent gesture path is the practical one.
+
+The implementation here is independent; the projects above are references for
+event field numbers and recognizer behavior.

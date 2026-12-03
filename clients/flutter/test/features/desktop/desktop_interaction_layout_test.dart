@@ -156,6 +156,7 @@ void main() {
   group('DesktopPointerEngine', () {
     late List<DesktopPointerEvent> pointers;
     late List<DesktopWheelEvent> wheels;
+    late List<DesktopTrackpadEvent> trackpad;
     late List<Offset> cursors;
     late List<double> scales;
     late List<DesktopThreeFingerSwipe> swipes;
@@ -169,6 +170,7 @@ void main() {
       bool naturalScroll = true,
       bool scrollInertia = true,
       bool dragLock = false,
+      bool threeFingerDrag = false,
     }) {
       return DesktopPointerEngine(
         config: DesktopPointerEngineConfig(
@@ -176,11 +178,13 @@ void main() {
           naturalScroll: naturalScroll,
           scrollInertia: scrollInertia,
           dragLock: dragLock,
+          threeFingerDrag: threeFingerDrag,
         ),
         surface: () => surface,
         onPointer: pointers.add,
         onWheel: wheels.add,
         onCursor: cursors.add,
+        onTrackpad: trackpad.add,
         onScaleStart: (scale, focal) {},
         onScaleUpdate: (scale, focal) => scales.add(scale),
         onThreeFingerSwipe: swipes.add,
@@ -191,6 +195,7 @@ void main() {
     setUp(() {
       pointers = [];
       wheels = [];
+      trackpad = [];
       cursors = [];
       scales = [];
       swipes = [];
@@ -299,24 +304,130 @@ void main() {
     ) async {
       final engine = buildEngine();
       addTearDown(engine.dispose);
-      engine.pointerDown(1, const Offset(300, 250));
-      engine.pointerDown(2, const Offset(380, 250));
-      engine.pointerMove(1, const Offset(300, 210));
-      engine.pointerMove(2, const Offset(380, 210));
-      engine.pointerMove(1, const Offset(300, 180));
-      engine.pointerMove(2, const Offset(380, 180));
-      expect(wheels, isNotEmpty);
-      expect(wheels.first.delta, greaterThan(0));
+      engine.pointerDown(1, const Offset(300, 250), timeStamp: Duration.zero);
+      engine.pointerDown(
+        2,
+        const Offset(380, 250),
+        timeStamp: const Duration(milliseconds: 4),
+      );
+      engine.pointerMove(
+        1,
+        const Offset(300, 210),
+        timeStamp: const Duration(milliseconds: 16),
+      );
+      engine.pointerMove(
+        2,
+        const Offset(380, 210),
+        timeStamp: const Duration(milliseconds: 20),
+      );
+      engine.pointerMove(
+        1,
+        const Offset(300, 180),
+        timeStamp: const Duration(milliseconds: 32),
+      );
+      engine.pointerMove(
+        2,
+        const Offset(380, 180),
+        timeStamp: const Duration(milliseconds: 36),
+      );
+      expect(trackpad, isNotEmpty);
+      final began = trackpad.firstWhere(
+        (event) => event.phase == DesktopTrackpadPhase.began,
+      );
+      expect(began.gesture, DesktopTrackpadGesture.scroll);
+      expect(began.dy, lessThan(0));
 
-      final beforeInertia = wheels.length;
-      engine.pointerUp(2, const Offset(380, 180));
-      engine.pointerUp(1, const Offset(300, 180));
+      final beforeInertia = trackpad.length;
+      engine.pointerUp(
+        2,
+        const Offset(380, 180),
+        timeStamp: const Duration(milliseconds: 48),
+      );
+      engine.pointerUp(
+        1,
+        const Offset(300, 180),
+        timeStamp: const Duration(milliseconds: 48),
+      );
       await tester.pump(const Duration(milliseconds: 200));
-      expect(wheels.length, greaterThan(beforeInertia));
+      expect(trackpad.length, greaterThan(beforeInertia));
+      expect(
+        trackpad.any(
+          (event) => event.phase == DesktopTrackpadPhase.momentumBegan,
+        ),
+        isTrue,
+      );
       engine.dispose();
     });
 
-    testWidgets('traditional scroll reverses the wheel direction', (
+    testWidgets('a new touch closes an active scroll momentum phase', (
+      tester,
+    ) async {
+      final engine = buildEngine();
+      addTearDown(engine.dispose);
+      engine.pointerDown(1, const Offset(300, 250), timeStamp: Duration.zero);
+      engine.pointerDown(
+        2,
+        const Offset(380, 250),
+        timeStamp: const Duration(milliseconds: 4),
+      );
+      engine.pointerMove(
+        1,
+        const Offset(300, 210),
+        timeStamp: const Duration(milliseconds: 16),
+      );
+      engine.pointerMove(
+        2,
+        const Offset(380, 210),
+        timeStamp: const Duration(milliseconds: 20),
+      );
+      engine.pointerMove(
+        1,
+        const Offset(300, 180),
+        timeStamp: const Duration(milliseconds: 32),
+      );
+      engine.pointerMove(
+        2,
+        const Offset(380, 180),
+        timeStamp: const Duration(milliseconds: 36),
+      );
+      engine.pointerUp(
+        2,
+        const Offset(380, 180),
+        timeStamp: const Duration(milliseconds: 48),
+      );
+      engine.pointerUp(
+        1,
+        const Offset(300, 180),
+        timeStamp: const Duration(milliseconds: 48),
+      );
+      await tester.pump(const Duration(milliseconds: 40));
+      expect(
+        trackpad.any(
+          (event) => event.phase == DesktopTrackpadPhase.momentumBegan,
+        ),
+        isTrue,
+      );
+
+      final before = trackpad.length;
+      engine.pointerDown(
+        3,
+        const Offset(400, 250),
+        timeStamp: const Duration(milliseconds: 96),
+      );
+      expect(
+        trackpad
+            .skip(before)
+            .any((event) => event.phase == DesktopTrackpadPhase.momentumEnded),
+        isTrue,
+      );
+      engine.pointerUp(
+        3,
+        const Offset(400, 250),
+        timeStamp: const Duration(milliseconds: 120),
+      );
+    });
+
+    testWidgets('traditional scroll reverses the scroll direction', (
       tester,
     ) async {
       final engine = buildEngine(naturalScroll: false, scrollInertia: false);
@@ -327,11 +438,14 @@ void main() {
       engine.pointerMove(2, const Offset(380, 210));
       engine.pointerMove(1, const Offset(300, 180));
       engine.pointerMove(2, const Offset(380, 180));
-      expect(wheels, isNotEmpty);
-      expect(wheels.first.delta, lessThan(0));
+      expect(trackpad, isNotEmpty);
+      final began = trackpad.firstWhere(
+        (event) => event.phase == DesktopTrackpadPhase.began,
+      );
+      expect(began.dy, greaterThan(0));
     });
 
-    testWidgets('pinch reports a local scale factor', (tester) async {
+    testWidgets('pinch sends a native magnify gesture', (tester) async {
       final engine = buildEngine();
       addTearDown(engine.dispose);
       engine.pointerDown(1, const Offset(400, 250));
@@ -339,8 +453,17 @@ void main() {
       engine.pointerMove(1, const Offset(350, 250));
       engine.pointerMove(2, const Offset(550, 250));
 
-      expect(scales, isNotEmpty);
-      expect(scales.last, greaterThan(1.5));
+      expect(scales, isEmpty, reason: 'trackpad pinch goes to the remote app');
+      final magnify = trackpad.where(
+        (event) => event.gesture == DesktopTrackpadGesture.magnify,
+      );
+      expect(magnify, isNotEmpty);
+      expect(
+        magnify
+            .firstWhere((event) => event.phase == DesktopTrackpadPhase.began)
+            .magnification,
+        greaterThan(0.5),
+      );
     });
 
     testWidgets('drag lock holds left for trackpad drags', (tester) async {
@@ -354,7 +477,9 @@ void main() {
       expect(pointers.last.down, isFalse);
     });
 
-    testWidgets('three-finger swipe up reports one gesture', (tester) async {
+    testWidgets('three-finger swipe up starts Mission Control dock swipe', (
+      tester,
+    ) async {
       final engine = buildEngine();
       addTearDown(engine.dispose);
       engine.pointerDown(1, const Offset(300, 300));
@@ -367,12 +492,44 @@ void main() {
       engine.pointerUp(2, const Offset(380, 200));
       engine.pointerUp(3, const Offset(460, 200));
 
-      expect(swipes, [DesktopThreeFingerSwipe.up]);
+      final dock = trackpad
+          .where((event) => event.gesture == DesktopTrackpadGesture.dockSwipe)
+          .toList();
+      expect(dock, isNotEmpty);
+      expect(dock.first.axis, DesktopDockSwipeAxis.vertical);
+      expect(dock.first.progress, greaterThan(0));
+      expect(dock.last.phase, DesktopTrackpadPhase.ended);
       expect(pointers, isEmpty, reason: 'a swipe is not a click');
-      expect(wheels, isEmpty, reason: 'a swipe is not a two-finger scroll');
+      expect(
+        trackpad.any((e) => e.gesture == DesktopTrackpadGesture.scroll),
+        isFalse,
+      );
     });
 
-    testWidgets('three-finger swipe down reports one gesture', (tester) async {
+    testWidgets('cancelled three-finger swipe cancels the host gesture', (
+      tester,
+    ) async {
+      final engine = buildEngine();
+      addTearDown(engine.dispose);
+      engine.pointerDown(1, const Offset(300, 300));
+      engine.pointerDown(2, const Offset(380, 300));
+      engine.pointerDown(3, const Offset(460, 300));
+      engine.pointerMove(1, const Offset(300, 200));
+      engine.pointerMove(2, const Offset(380, 200));
+      engine.pointerMove(3, const Offset(460, 200));
+      engine.pointerCancel(1);
+
+      final dock = trackpad.where(
+        (event) => event.gesture == DesktopTrackpadGesture.dockSwipe,
+      );
+      expect(dock, isNotEmpty);
+      expect(dock.last.phase, DesktopTrackpadPhase.cancelled);
+      expect(pointers, isEmpty);
+    });
+
+    testWidgets('three-finger swipe down starts App Expose dock swipe', (
+      tester,
+    ) async {
       final engine = buildEngine();
       addTearDown(engine.dispose);
       engine.pointerDown(1, const Offset(300, 200));
@@ -385,12 +542,16 @@ void main() {
       engine.pointerUp(2, const Offset(380, 300));
       engine.pointerUp(3, const Offset(460, 300));
 
-      expect(swipes, [DesktopThreeFingerSwipe.down]);
+      final dock = trackpad
+          .where((event) => event.gesture == DesktopTrackpadGesture.dockSwipe)
+          .toList();
+      expect(dock, isNotEmpty);
+      expect(dock.first.axis, DesktopDockSwipeAxis.vertical);
+      expect(dock.first.progress, lessThan(0));
       expect(pointers, isEmpty);
-      expect(wheels, isEmpty);
     });
 
-    testWidgets('small or horizontal three-finger motion is ignored', (
+    testWidgets('three-finger horizontal swipe switches Spaces', (
       tester,
     ) async {
       final engine = buildEngine();
@@ -398,16 +559,35 @@ void main() {
       engine.pointerDown(1, const Offset(300, 200));
       engine.pointerDown(2, const Offset(380, 200));
       engine.pointerDown(3, const Offset(460, 200));
-      engine.pointerMove(1, const Offset(340, 205));
-      engine.pointerMove(2, const Offset(420, 205));
-      engine.pointerMove(3, const Offset(500, 205));
-      engine.pointerUp(1, const Offset(340, 205));
-      engine.pointerUp(2, const Offset(420, 205));
-      engine.pointerUp(3, const Offset(500, 205));
+      engine.pointerMove(1, const Offset(200, 200));
+      engine.pointerMove(2, const Offset(280, 200));
+      engine.pointerMove(3, const Offset(360, 200));
+      engine.pointerUp(1, const Offset(200, 200));
+      engine.pointerUp(2, const Offset(280, 200));
+      engine.pointerUp(3, const Offset(360, 200));
 
-      expect(swipes, isEmpty);
+      final dock = trackpad.where(
+        (event) => event.gesture == DesktopTrackpadGesture.dockSwipe,
+      );
+      expect(dock.first.axis, DesktopDockSwipeAxis.horizontal);
+      expect(dock.first.progress, greaterThan(0));
+    });
+
+    testWidgets('small three-finger motion is ignored', (tester) async {
+      final engine = buildEngine();
+      addTearDown(engine.dispose);
+      engine.pointerDown(1, const Offset(300, 200));
+      engine.pointerDown(2, const Offset(380, 200));
+      engine.pointerDown(3, const Offset(460, 200));
+      engine.pointerMove(1, const Offset(305, 203));
+      engine.pointerMove(2, const Offset(385, 203));
+      engine.pointerMove(3, const Offset(465, 203));
+      engine.pointerUp(1, const Offset(305, 203));
+      engine.pointerUp(2, const Offset(385, 203));
+      engine.pointerUp(3, const Offset(465, 203));
+
+      expect(trackpad, isEmpty);
       expect(pointers, isEmpty);
-      expect(wheels, isEmpty);
     });
 
     testWidgets('third finger suppresses the two-finger tap right click', (
@@ -441,6 +621,182 @@ void main() {
       expect(threeFingerCanceled, 1);
       expect(pointers, isEmpty);
       expect(swipes, isEmpty);
+    });
+
+    testWidgets('two-finger rotation sends a native rotate gesture', (
+      tester,
+    ) async {
+      final engine = buildEngine();
+      addTearDown(engine.dispose);
+      engine.pointerDown(1, const Offset(400, 250));
+      engine.pointerDown(2, const Offset(500, 250));
+      engine.pointerMove(1, const Offset(400, 200));
+      engine.pointerMove(2, const Offset(500, 300));
+
+      final rotate = trackpad.where(
+        (event) => event.gesture == DesktopTrackpadGesture.rotate,
+      );
+      expect(rotate, isNotEmpty);
+      expect(
+        rotate
+            .firstWhere((event) => event.phase == DesktopTrackpadPhase.began)
+            .rotation
+            .abs(),
+        greaterThan(20),
+      );
+    });
+
+    testWidgets('two fingers from the right edge open Notification Center', (
+      tester,
+    ) async {
+      final engine = buildEngine();
+      addTearDown(engine.dispose);
+      engine.pointerDown(1, const Offset(760, 250));
+      engine.pointerDown(2, const Offset(790, 250));
+      engine.pointerMove(1, const Offset(680, 250));
+      engine.pointerMove(2, const Offset(710, 250));
+
+      expect(
+        trackpad.any(
+          (event) => event.gesture == DesktopTrackpadGesture.notificationCenter,
+        ),
+        isTrue,
+      );
+      expect(pointers, isEmpty);
+    });
+
+    testWidgets('four-finger vertical swipe opens Mission Control', (
+      tester,
+    ) async {
+      final engine = buildEngine();
+      addTearDown(engine.dispose);
+      for (var i = 0; i < 4; i++) {
+        engine.pointerDown(i + 1, Offset(300 + i * 80, 300));
+      }
+      for (var i = 0; i < 4; i++) {
+        engine.pointerMove(i + 1, Offset(300 + i * 80, 200));
+      }
+
+      final dock = trackpad.where(
+        (event) => event.gesture == DesktopTrackpadGesture.dockSwipe,
+      );
+      expect(dock.first.axis, DesktopDockSwipeAxis.vertical);
+      expect(dock.first.progress, greaterThan(0));
+    });
+
+    testWidgets('four-finger horizontal swipe switches Spaces', (tester) async {
+      final engine = buildEngine();
+      addTearDown(engine.dispose);
+      for (var i = 0; i < 4; i++) {
+        engine.pointerDown(i + 1, Offset(300 + i * 80, 300));
+      }
+      for (var i = 0; i < 4; i++) {
+        engine.pointerMove(i + 1, Offset(220 + i * 80, 300));
+      }
+
+      final dock = trackpad.where(
+        (event) => event.gesture == DesktopTrackpadGesture.dockSwipe,
+      );
+      expect(dock.first.axis, DesktopDockSwipeAxis.horizontal);
+      expect(dock.first.progress, greaterThan(0));
+    });
+
+    testWidgets('four-finger pinch opens Launchpad', (tester) async {
+      final engine = buildEngine();
+      addTearDown(engine.dispose);
+      const starts = [
+        Offset(350, 200),
+        Offset(450, 200),
+        Offset(350, 300),
+        Offset(450, 300),
+      ];
+      const ends = [
+        Offset(375, 225),
+        Offset(425, 225),
+        Offset(375, 275),
+        Offset(425, 275),
+      ];
+      for (var i = 0; i < 4; i++) {
+        engine.pointerDown(i + 1, starts[i]);
+      }
+      for (var i = 0; i < 4; i++) {
+        engine.pointerMove(i + 1, ends[i]);
+      }
+
+      final dock = trackpad.where(
+        (event) => event.gesture == DesktopTrackpadGesture.dockSwipe,
+      );
+      expect(dock.first.axis, DesktopDockSwipeAxis.pinch);
+      expect(dock.first.progress, greaterThan(0));
+    });
+
+    testWidgets('tap then touch-drag holds the left button', (tester) async {
+      final engine = buildEngine();
+      addTearDown(engine.dispose);
+      engine.pointerDown(1, const Offset(400, 250));
+      engine.pointerUp(1, const Offset(400, 250));
+      pointers.clear();
+      engine.pointerDown(
+        2,
+        const Offset(400, 250),
+        timeStamp: const Duration(milliseconds: 120),
+      );
+      engine.pointerMove(
+        2,
+        const Offset(480, 250),
+        timeStamp: const Duration(milliseconds: 160),
+      );
+      engine.pointerUp(
+        2,
+        const Offset(480, 250),
+        timeStamp: const Duration(milliseconds: 200),
+      );
+
+      expect(pointers.first.down, isTrue);
+      expect(pointers.first.button, DesktopPointerButton.left);
+      expect(pointers.any((event) => event.move), isTrue);
+      expect(pointers.last.down, isFalse);
+    });
+
+    testWidgets('double tap reports click count two', (tester) async {
+      final engine = buildEngine();
+      addTearDown(engine.dispose);
+      engine.pointerDown(1, const Offset(400, 250));
+      engine.pointerUp(1, const Offset(400, 250));
+      engine.pointerDown(
+        2,
+        const Offset(400, 250),
+        timeStamp: const Duration(milliseconds: 160),
+      );
+      engine.pointerUp(
+        2,
+        const Offset(400, 250),
+        timeStamp: const Duration(milliseconds: 180),
+      );
+
+      final downs = pointers.where((event) => event.down).toList();
+      expect(downs.map((event) => event.clickCount), [1, 2]);
+    });
+
+    testWidgets('three-finger drag mode holds left while moving', (
+      tester,
+    ) async {
+      final engine = buildEngine(threeFingerDrag: true);
+      addTearDown(engine.dispose);
+      engine.pointerDown(1, const Offset(300, 250));
+      engine.pointerDown(2, const Offset(380, 250));
+      engine.pointerDown(3, const Offset(460, 250));
+      engine.pointerMove(1, const Offset(300, 200));
+      engine.pointerMove(2, const Offset(380, 200));
+      engine.pointerMove(3, const Offset(460, 200));
+      engine.pointerUp(1, const Offset(300, 200));
+      engine.pointerUp(2, const Offset(380, 200));
+      engine.pointerUp(3, const Offset(460, 200));
+
+      expect(pointers.first.down, isTrue);
+      expect(pointers.first.button, DesktopPointerButton.left);
+      expect(pointers.last.down, isFalse);
+      expect(trackpad, isEmpty);
     });
   });
 

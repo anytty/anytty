@@ -31,6 +31,7 @@ final class DesktopContextPanel extends StatelessWidget {
     required this.remoteOsProfile,
     required this.anchorBehavior,
     required this.naturalScroll,
+    required this.threeFingerDrag,
     required this.controlMode,
     required this.fullscreen,
     required this.zoom,
@@ -47,6 +48,7 @@ final class DesktopContextPanel extends StatelessWidget {
     required this.onRemoteOsProfileChanged,
     required this.onAnchorBehaviorChanged,
     required this.onNaturalScrollChanged,
+    required this.onThreeFingerDragChanged,
     required this.onControlModeChanged,
     required this.onFullscreenChanged,
     required this.onResetZoom,
@@ -61,6 +63,7 @@ final class DesktopContextPanel extends StatelessWidget {
   final DesktopRemoteOsProfile remoteOsProfile;
   final DesktopAnchorBehavior anchorBehavior;
   final bool naturalScroll;
+  final bool threeFingerDrag;
   final DesktopControlMode controlMode;
   final bool fullscreen;
   final double zoom;
@@ -77,6 +80,7 @@ final class DesktopContextPanel extends StatelessWidget {
   final ValueChanged<DesktopRemoteOsProfile> onRemoteOsProfileChanged;
   final ValueChanged<DesktopAnchorBehavior> onAnchorBehaviorChanged;
   final ValueChanged<bool> onNaturalScrollChanged;
+  final ValueChanged<bool> onThreeFingerDragChanged;
   final ValueChanged<DesktopControlMode> onControlModeChanged;
   final ValueChanged<bool> onFullscreenChanged;
   final VoidCallback onResetZoom;
@@ -194,6 +198,7 @@ final class DesktopContextPanel extends StatelessWidget {
                                     remoteOsProfile: remoteOsProfile,
                                     anchorBehavior: anchorBehavior,
                                     naturalScroll: naturalScroll,
+                                    threeFingerDrag: threeFingerDrag,
                                     controlMode: controlMode,
                                     zoom: zoom,
                                     onTouchModeChanged: onTouchModeChanged,
@@ -203,6 +208,8 @@ final class DesktopContextPanel extends StatelessWidget {
                                         onAnchorBehaviorChanged,
                                     onNaturalScrollChanged:
                                         onNaturalScrollChanged,
+                                    onThreeFingerDragChanged:
+                                        onThreeFingerDragChanged,
                                     onControlModeChanged: onControlModeChanged,
                                     onResetZoom: onResetZoom,
                                   ),
@@ -589,12 +596,14 @@ final class _InputTab extends StatelessWidget {
     required this.remoteOsProfile,
     required this.anchorBehavior,
     required this.naturalScroll,
+    required this.threeFingerDrag,
     required this.controlMode,
     required this.zoom,
     required this.onTouchModeChanged,
     required this.onRemoteOsProfileChanged,
     required this.onAnchorBehaviorChanged,
     required this.onNaturalScrollChanged,
+    required this.onThreeFingerDragChanged,
     required this.onControlModeChanged,
     required this.onResetZoom,
   });
@@ -603,12 +612,14 @@ final class _InputTab extends StatelessWidget {
   final DesktopRemoteOsProfile remoteOsProfile;
   final DesktopAnchorBehavior anchorBehavior;
   final bool naturalScroll;
+  final bool threeFingerDrag;
   final DesktopControlMode controlMode;
   final double zoom;
   final ValueChanged<DesktopTouchMode> onTouchModeChanged;
   final ValueChanged<DesktopRemoteOsProfile> onRemoteOsProfileChanged;
   final ValueChanged<DesktopAnchorBehavior> onAnchorBehaviorChanged;
   final ValueChanged<bool> onNaturalScrollChanged;
+  final ValueChanged<bool> onThreeFingerDragChanged;
   final ValueChanged<DesktopControlMode> onControlModeChanged;
   final VoidCallback onResetZoom;
 
@@ -616,27 +627,33 @@ final class _InputTab extends StatelessWidget {
   Widget build(BuildContext context) {
     final mapping = switch (remoteOsProfile) {
       DesktopRemoteOsProfile.macOS => const [
-        ('Two-finger drag', 'Pixel scroll + inertia'),
+        ('One finger', 'Move / tap click / hold right click'),
+        ('Tap, then drag', 'Hold left and drag'),
+        ('Two fingers', 'Scroll + inertia'),
+        ('Pinch / rotate', 'Zoom / rotate'),
         ('Two-finger tap', 'Right click'),
-        ('Three-finger up', 'Mission Control'),
-        ('Three-finger down', 'Exit Mission Control'),
-        ('Pinch', 'Local zoom'),
-        ('Long press', 'Right click'),
+        ('Right-edge swipe', 'Notification Center'),
+        ('Three-finger up/down', 'Mission Control / App Expose'),
+        ('Three-finger left/right', 'Spaces'),
+        ('Three-finger tap', 'Look Up'),
+        ('Four-finger up/down', 'Mission Control / App Expose'),
+        ('Four-finger left/right', 'Spaces'),
+        ('Four-finger pinch', 'Launchpad / Show Desktop'),
       ],
       DesktopRemoteOsProfile.windows => const [
-        ('Two-finger drag', 'Wheel (system direction)'),
+        ('One finger', 'Move / tap click / drag'),
+        ('Two fingers', 'Scroll'),
         ('Two-finger tap', 'Right click'),
-        ('Three-finger up', 'Task View'),
-        ('Three-finger down', 'Show desktop'),
-        ('Pinch', 'Local zoom'),
-        ('Long press', 'Right click'),
+        ('Three-finger up/down', 'Task View / Show desktop'),
+        ('Three-finger left/right', 'Not mapped'),
+        ('Pinch', 'Not mapped'),
       ],
       DesktopRemoteOsProfile.custom => const [
-        ('Two-finger drag', 'Wheel'),
+        ('One finger', 'Move / tap click / drag'),
+        ('Two fingers', 'Scroll'),
         ('Two-finger tap', 'Right click'),
-        ('Three-finger up/down', 'Not mapped'),
-        ('Pinch', 'Local zoom'),
-        ('Long press', 'Right click'),
+        ('Three-finger gestures', 'Not mapped'),
+        ('Pinch / rotate', 'Not mapped'),
       ],
     };
     return Column(
@@ -741,6 +758,17 @@ final class _InputTab extends StatelessWidget {
           onChanged: onNaturalScrollChanged,
         ),
         _SwitchRow(
+          controlKey: const ValueKey('desktop-three-finger-drag-toggle'),
+          title: anyttyText(context, en: 'Three-finger drag', zh: '三指拖拽'),
+          description: anyttyText(
+            context,
+            en: 'Moves the cursor with the left button held; disables three-finger swipes',
+            zh: '三指移动并按住左键；关闭三指系统滑动',
+          ),
+          value: threeFingerDrag,
+          onChanged: onThreeFingerDragChanged,
+        ),
+        _SwitchRow(
           controlKey: const ValueKey('desktop-control-mode-toggle'),
           title: anyttyText(context, en: 'Remote control', zh: '远程控制'),
           description: anyttyText(
@@ -803,12 +831,13 @@ final class _InputTab extends StatelessWidget {
             anyttyText(
               context,
               en:
-                  'Three-finger gestures must reach the app. On Xiaomi/HyperOS, turn off '
-                  'Settings > Additional settings > Gesture shortcuts > Take a screenshot > '
-                  'Slide 3 fingers down, otherwise the system captures the screen first.',
+                  'Three- and four-finger gestures use the same native screen. On Xiaomi/HyperOS, '
+                  'the system may intercept three-finger down for a screenshot; use the four-finger '
+                  'equivalent, or turn off Settings > Additional settings > Gesture shortcuts > '
+                  'Take a screenshot > Slide 3 fingers down.',
               zh:
-                  '三指手势必须先由系统交给应用。小米/澎湃 OS 请到 设置 → 更多设置 → 快捷手势 → 截屏，'
-                  '关闭“三指下滑”，否则系统会先截屏，应用收不到三指下滑。',
+                  '三指和四指手势都使用同一套原生事件。小米/澎湃 OS 可能把三指下滑截屏拦在前面；'
+                  '可直接改用四指等效手势，或到 设置 → 更多设置 → 快捷手势 → 截屏，关闭“三指下滑”。',
             ),
             style: const TextStyle(height: 1.45),
           ),
@@ -1048,18 +1077,26 @@ final class _MappingTable extends StatelessWidget {
               child: Row(
                 children: [
                   Expanded(
+                    flex: 4,
                     child: Text(
                       rows[index].$1,
                       style: TextStyle(color: colors.muted, fontSize: 12),
                     ),
                   ),
                   const SizedBox(width: 12),
-                  Text(
-                    rows[index].$2,
-                    style: TextStyle(
-                      color: colors.text,
-                      fontFamily: 'JetBrainsMonoNerd',
-                      fontSize: 11.5,
+                  Expanded(
+                    flex: 5,
+                    child: Text(
+                      rows[index].$2,
+                      textAlign: TextAlign.right,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: colors.text,
+                        fontFamily: 'JetBrainsMonoNerd',
+                        fontSize: 11.5,
+                        height: 1.35,
+                      ),
                     ),
                   ),
                 ],

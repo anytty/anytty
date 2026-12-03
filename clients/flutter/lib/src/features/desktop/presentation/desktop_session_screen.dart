@@ -88,6 +88,7 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
   DesktopRemoteOsProfile _remoteOsProfile = DesktopRemoteOsProfile.macOS;
   DesktopAnchorBehavior _anchorBehavior = DesktopAnchorBehavior.freezeCursor;
   bool _naturalScroll = true;
+  bool _threeFingerDrag = false;
   bool _dragLock = false;
   bool _anchorLocked = false;
   bool _anchorHoldsLeft = false;
@@ -112,6 +113,7 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
   DesktopPointerEngineConfig get _engineConfig => DesktopPointerEngineConfig(
     mode: _touchMode,
     naturalScroll: _naturalScroll,
+    threeFingerDrag: _threeFingerDrag,
     dragLock: _dragLock,
   );
 
@@ -158,6 +160,7 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
         _zoomStartFocal = focalPoint;
       },
       onScaleUpdate: _onEngineScale,
+      onTrackpad: _onTrackpad,
       onThreeFingerSwipe: _onThreeFingerSwipe,
       onThreeFingerCanceled: _onThreeFingerCanceled,
     );
@@ -172,6 +175,7 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
       down: event.down,
       move: event.move,
       button: event.button,
+      clickCount: event.clickCount,
     );
   }
 
@@ -186,11 +190,53 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
   }
 
   void _onEngineScale(double scale, Offset focalPoint) {
-    if (!mounted) return;
+    if (!mounted || _touchMode != DesktopTouchMode.direct) return;
     setState(() {
       _zoom = (_zoomStartScale * scale).clamp(1.0, 5.0).toDouble();
       _pan = _clampPan(_zoomStartPan + (focalPoint - _zoomStartFocal));
     });
+  }
+
+  double _dockSwipeProgress = 0;
+  DesktopDockSwipeAxis? _dockSwipeAxis;
+
+  void _onTrackpad(DesktopTrackpadEvent event) {
+    if (!_state.canControl) return;
+    if (event.gesture == DesktopTrackpadGesture.dockSwipe) {
+      if (event.phase == DesktopTrackpadPhase.began) {
+        _dockSwipeProgress = event.progress;
+        _dockSwipeAxis = event.axis;
+      } else if (event.phase == DesktopTrackpadPhase.changed) {
+        _dockSwipeProgress += event.progress;
+      } else if (event.phase == DesktopTrackpadPhase.ended ||
+          event.phase == DesktopTrackpadPhase.cancelled) {
+        final axis = event.axis ?? _dockSwipeAxis;
+        final progress = _dockSwipeProgress;
+        _dockSwipeProgress = 0;
+        _dockSwipeAxis = null;
+        if (_remoteOsProfile != DesktopRemoteOsProfile.macOS) {
+          if (axis == DesktopDockSwipeAxis.vertical && progress.abs() > 0.35) {
+            final swipe = progress > 0
+                ? DesktopThreeFingerSwipe.up
+                : DesktopThreeFingerSwipe.down;
+            final shortcut = desktopThreeFingerShortcut(
+              _remoteOsProfile,
+              swipe,
+            );
+            if (shortcut != null) {
+              unawaited(_sendRemoteShortcut(shortcut));
+            }
+          }
+          return;
+        }
+      }
+      if (_remoteOsProfile != DesktopRemoteOsProfile.macOS) return;
+    }
+    if (_remoteOsProfile != DesktopRemoteOsProfile.macOS &&
+        event.gesture != DesktopTrackpadGesture.scroll) {
+      return;
+    }
+    unawaited(_controller.sendInput(event));
   }
 
   void _onThreeFingerSwipe(DesktopThreeFingerSwipe swipe) {
@@ -387,6 +433,7 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
     required bool down,
     required bool move,
     required DesktopPointerButton button,
+    int clickCount = 1,
   }) {
     if (!_state.canControl) return;
     _localCursor.value = position;
@@ -398,6 +445,7 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
       button: button,
       down: down,
       move: move,
+      clickCount: clickCount,
     );
     if (move && !down) {
       _pendingMove = event;
@@ -1173,6 +1221,12 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
     _pointerEngine.setConfig(_engineConfig);
   }
 
+  void _setThreeFingerDrag(bool value) {
+    if (_threeFingerDrag == value) return;
+    setState(() => _threeFingerDrag = value);
+    _pointerEngine.setConfig(_engineConfig);
+  }
+
   void _setControlMode(DesktopControlMode mode) {
     if (_state.controlMode == mode) return;
     if (mode == DesktopControlMode.viewOnly) _releasePointers();
@@ -1657,6 +1711,7 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
                   remoteOsProfile: _remoteOsProfile,
                   anchorBehavior: _anchorBehavior,
                   naturalScroll: _naturalScroll,
+                  threeFingerDrag: _threeFingerDrag,
                   controlMode: state.controlMode,
                   fullscreen: _immersive,
                   zoom: _zoom,
@@ -1678,6 +1733,7 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
                   onRemoteOsProfileChanged: _setRemoteOsProfile,
                   onAnchorBehaviorChanged: _setAnchorBehavior,
                   onNaturalScrollChanged: _setNaturalScroll,
+                  onThreeFingerDragChanged: _setThreeFingerDrag,
                   onControlModeChanged: _setControlMode,
                   onFullscreenChanged: _setFullscreen,
                   onResetZoom: _resetZoom,

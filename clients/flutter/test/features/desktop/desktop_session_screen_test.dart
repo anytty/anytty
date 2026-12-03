@@ -323,7 +323,7 @@ void main() {
     },
   );
 
-  testWidgets('three-finger swipe sends the remote Mission Control shortcut', (
+  testWidgets('three-finger swipe sends a native Mission Control gesture', (
     tester,
   ) async {
     final fake = await _pumpScreen(tester);
@@ -355,13 +355,14 @@ void main() {
     await third.up();
     await tester.pump();
 
-    final keys = fake.inputs.whereType<DesktopKeyEvent>().toList();
-    expect(keys.map((event) => '${event.keyCode}:${event.down}'), [
-      '224:true',
-      '82:true',
-      '82:false',
-      '224:false',
-    ]);
+    final gestures = fake.inputs.whereType<DesktopTrackpadEvent>().toList();
+    expect(gestures, isNotEmpty);
+    expect(gestures.first.gesture, DesktopTrackpadGesture.dockSwipe);
+    expect(gestures.first.axis, DesktopDockSwipeAxis.vertical);
+    expect(gestures.first.phase, DesktopTrackpadPhase.began);
+    expect(gestures.first.progress, greaterThan(0));
+    expect(gestures.last.phase, DesktopTrackpadPhase.ended);
+    expect(fake.inputs.whereType<DesktopKeyEvent>(), isEmpty);
 
     await tester.pumpWidget(const SizedBox());
   });
@@ -394,6 +395,30 @@ void main() {
       DesktopPointerButton.left,
     ]);
     expect(events.first.position.dx, greaterThan(0.52));
+
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('double tap carries the native click count', (tester) async {
+    final fake = await _pumpScreen(tester);
+    await _openInputPanel(tester);
+    await tester.tap(find.byKey(const ValueKey('desktop-input-mode-trackpad')));
+    await tester.pump();
+    await _closeContextPanel(tester);
+
+    final center = tester.getCenter(
+      find.byKey(const ValueKey('fake-desktop-video')),
+    );
+    await tester.tapAt(center);
+    await tester.pump();
+    await tester.tapAt(center);
+    await tester.pump();
+
+    final downs = fake.inputs
+        .whereType<DesktopPointerEvent>()
+        .where((event) => event.down)
+        .toList();
+    expect(downs.map((event) => event.clickCount), [1, 2]);
 
     await tester.pumpWidget(const SizedBox());
   });

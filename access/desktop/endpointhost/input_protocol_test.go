@@ -213,3 +213,72 @@ func TestParseDesktopInput(t *testing.T) {
 		t.Fatal("invalid JSON must fail")
 	}
 }
+
+func TestTrackpadPhaseMapping(t *testing.T) {
+	cases := []struct {
+		name             string
+		phase            string
+		scroll, momentum int
+		gesture          int
+	}{
+		{"began", "began", 1, 0, 1},
+		{"changed", "changed", 2, 0, 2},
+		{"ended", "ended", 4, 0, 4},
+		{"cancelled", "cancelled", 8, 0, 8},
+		{"momentum began", "momentumBegan", 0, 1, 0},
+		{"momentum changed", "momentumChanged", 0, 2, 0},
+		{"momentum ended", "momentumEnded", 0, 3, 0},
+		{"unknown", "nope", 0, 0, 0},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			scroll, momentum := scrollPhase(tc.phase)
+			if scroll != tc.scroll || momentum != tc.momentum {
+				t.Fatalf("scrollPhase(%q) = (%d,%d), want (%d,%d)", tc.phase, scroll, momentum, tc.scroll, tc.momentum)
+			}
+			if got := gesturePhase(tc.phase); got != tc.gesture {
+				t.Fatalf("gesturePhase(%q) = %d, want %d", tc.phase, got, tc.gesture)
+			}
+		})
+	}
+}
+
+func TestDockSwipeAxisMapping(t *testing.T) {
+	for name, want := range map[string]int{
+		"horizontal": 1,
+		"vertical":   2,
+		"pinch":      3,
+		"":           0,
+		"unknown":    0,
+	} {
+		if got := dockSwipeAxis(name); got != want {
+			t.Fatalf("dockSwipeAxis(%q) = %d, want %d", name, got, want)
+		}
+	}
+}
+
+func TestTrackpadEventParses(t *testing.T) {
+	event, err := parseDesktopInput([]byte(`{
+		"type":"trackpad","gesture":"dockSwipe","phase":"changed",
+		"x":0.5,"y":0.5,"axis":"vertical","progress":0.12,
+		"dx":1.5,"dy":-2.5,"magnification":0.1,"rotation":3
+	}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if event.Type != "trackpad" || event.Gesture != "dockSwipe" ||
+		event.Phase != "changed" || event.Axis != "vertical" ||
+		event.Progress != 0.12 || event.DX != 1.5 || event.DY != -2.5 ||
+		event.Magnification != 0.1 || event.Rotation != 3 {
+		t.Fatalf("unexpected parsed event: %+v", event)
+	}
+}
+
+func TestClickStateDefaultsToOne(t *testing.T) {
+	if got := clickState(0); got != 1 {
+		t.Fatalf("clickState(0) = %d, want 1", got)
+	}
+	if got := clickState(3); got != 3 {
+		t.Fatalf("clickState(3) = %d, want 3", got)
+	}
+}

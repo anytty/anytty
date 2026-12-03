@@ -22,6 +22,19 @@ type desktopInputEvent struct {
 	Move    bool    `json:"move"`
 	Text    string  `json:"text"`
 	KeyCode uint32  `json:"keyCode"`
+	// ClickCount is the native click state for double/triple clicks.
+	ClickCount int `json:"clickCount"`
+	// Trackpad gesture frames use these fields. They are separate from the
+	// legacy mouse wheel so a physical wheel and a two-finger scroll can have
+	// different native phases.
+	Gesture       string  `json:"gesture"`
+	Phase         string  `json:"phase"`
+	DX            float64 `json:"dx"`
+	DY            float64 `json:"dy"`
+	Magnification float64 `json:"magnification"`
+	Rotation      float64 `json:"rotation"`
+	Axis          string  `json:"axis"`
+	Progress      float64 `json:"progress"`
 	// SentAt is the client wall-clock time in Unix milliseconds. Input that
 	// has been stuck behind a network stall must be discarded and any held
 	// buttons/keys released, otherwise the host replays old movement.
@@ -75,9 +88,10 @@ func mapNormalizedPoint(bounds DisplayBounds, x, y float64) (float64, float64) {
 }
 
 type pointerState struct {
-	down   bool
-	button int
-	x, y   float64
+	down       bool
+	button     int
+	x, y       float64
+	clickCount int
 }
 
 type pointerAction int
@@ -113,6 +127,75 @@ func pointerButton(name string) int {
 		return 1
 	case "middle":
 		return 2
+	default:
+		return 0
+	}
+}
+
+func clickState(value int) int {
+	if value < 1 {
+		return 1
+	}
+	return value
+}
+
+// CoreGraphics IOHIDEventPhaseBits.
+const (
+	gesturePhaseBegan     = 1
+	gesturePhaseChanged   = 2
+	gesturePhaseEnded     = 4
+	gesturePhaseCancelled = 8
+)
+
+// scrollPhase returns the kCGScrollWheelEventScrollPhase value and the
+// kCGScrollWheelEventMomentumPhase value for a client phase. Momentum phases
+// are deliberately distinct: using the normal "ended" bit for momentum leaves
+// apps with an open momentum session.
+func scrollPhase(name string) (phase, momentum int) {
+	switch name {
+	case "began":
+		return gesturePhaseBegan, 0
+	case "changed":
+		return gesturePhaseChanged, 0
+	case "ended":
+		return gesturePhaseEnded, 0
+	case "cancelled":
+		return gesturePhaseCancelled, 0
+	case "momentumBegan":
+		return 0, 1
+	case "momentumChanged":
+		return 0, 2
+	case "momentumEnded":
+		return 0, 3
+	default:
+		return 0, 0
+	}
+}
+
+func gesturePhase(name string) int {
+	switch name {
+	case "began":
+		return gesturePhaseBegan
+	case "changed":
+		return gesturePhaseChanged
+	case "ended":
+		return gesturePhaseEnded
+	case "cancelled":
+		return gesturePhaseCancelled
+	default:
+		return 0
+	}
+}
+
+// dockSwipeAxis matches MFDockSwipeType: 1 horizontal, 2 vertical, 3 pinch.
+func dockSwipeAxis(name string) int {
+	switch name {
+	case "horizontal":
+		return 1
+	case "vertical":
+		return 2
+	case "pinch":
+		return 3
 	default:
 		return 0
 	}

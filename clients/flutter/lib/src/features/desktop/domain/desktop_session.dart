@@ -19,6 +19,31 @@ enum DesktopControlMode { viewOnly, control }
 
 enum DesktopPointerButton { left, middle, right }
 
+/// Native trackpad gesture channels. These are not shortcuts: the macOS host
+/// posts the same CoreGraphics gesture events a Magic Trackpad produces, so
+/// apps receive real scroll/magnify/rotate/swipe phases.
+enum DesktopTrackpadGesture {
+  scroll,
+  magnify,
+  rotate,
+  dockSwipe,
+  notificationCenter,
+  lookUp,
+}
+
+enum DesktopTrackpadPhase {
+  began,
+  changed,
+  ended,
+  cancelled,
+  momentumBegan,
+  momentumChanged,
+  momentumEnded,
+}
+
+/// Axis used by macOS dock-swipe gestures.
+enum DesktopDockSwipeAxis { horizontal, vertical, pinch }
+
 /// One input action sent to the host. Coordinates are normalized to 0..1 so
 /// the same event works for any client viewport and any host resolution.
 sealed class DesktopInputEvent {
@@ -33,12 +58,17 @@ final class DesktopPointerEvent extends DesktopInputEvent {
     this.button = DesktopPointerButton.left,
     this.down = false,
     this.move = false,
+    this.clickCount = 1,
   });
 
   final Offset position;
   final DesktopPointerButton button;
   final bool down;
   final bool move;
+
+  /// Native click count for double/triple clicks. macOS reads this from
+  /// kCGMouseEventClickState; without it two fast taps are just two clicks.
+  final int clickCount;
 
   @override
   Map<String, Object?> toJson() => {
@@ -48,6 +78,7 @@ final class DesktopPointerEvent extends DesktopInputEvent {
     'button': button.name,
     'down': down,
     'move': move,
+    'clickCount': clickCount,
   };
 
   @override
@@ -91,6 +122,72 @@ final class DesktopWheelEvent extends DesktopInputEvent {
 
   @override
   String toString() => 'wheel $delta @ ${position.dx.toStringAsFixed(2)}';
+}
+
+/// A native trackpad gesture frame.
+///
+/// The client recognizes the physical gesture (finger count, movement,
+/// pinch/rotate geometry) and sends semantic phases. The macOS host maps each
+/// frame to CoreGraphics scroll/gesture/dock-swipe events, so apps see the
+/// same NSEvent phases as a built-in trackpad.
+final class DesktopTrackpadEvent extends DesktopInputEvent {
+  const DesktopTrackpadEvent({
+    required this.gesture,
+    required this.phase,
+    required this.position,
+    this.dx = 0,
+    this.dy = 0,
+    this.magnification = 0,
+    this.rotation = 0,
+    this.axis,
+    this.progress = 0,
+  });
+
+  final DesktopTrackpadGesture gesture;
+  final DesktopTrackpadPhase phase;
+
+  /// Focal point in normalized video coordinates. macOS routes scroll/gesture
+  /// events to the window under the current cursor, so this is diagnostic and
+  /// used for the notification-center edge click.
+  final Offset position;
+
+  /// Scroll movement in screen pixels, positive when content follows the
+  /// fingers (natural scrolling).
+  final double dx;
+  final double dy;
+
+  /// Incremental magnification (`0.1` = ten percent larger).
+  final double magnification;
+
+  /// Incremental rotation in degrees, positive counter-clockwise.
+  final double rotation;
+
+  /// Dock-swipe axis for Mission Control / Spaces / Launchpad.
+  final DesktopDockSwipeAxis? axis;
+
+  /// Incremental dock-swipe progress. The host accumulates it and commits the
+  /// gesture on [DesktopTrackpadPhase.ended].
+  final double progress;
+
+  @override
+  Map<String, Object?> toJson() => {
+    'type': 'trackpad',
+    'gesture': gesture.name,
+    'phase': phase.name,
+    'x': position.dx,
+    'y': position.dy,
+    if (dx != 0) 'dx': dx,
+    if (dy != 0) 'dy': dy,
+    if (magnification != 0) 'magnification': magnification,
+    if (rotation != 0) 'rotation': rotation,
+    if (axis != null) 'axis': axis!.name,
+    if (progress != 0) 'progress': progress,
+  };
+
+  @override
+  String toString() =>
+      'trackpad ${gesture.name} ${phase.name} '
+      '@ ${position.dx.toStringAsFixed(2)},${position.dy.toStringAsFixed(2)}';
 }
 
 final class DesktopKeyEvent extends DesktopInputEvent {
