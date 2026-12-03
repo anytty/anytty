@@ -71,6 +71,16 @@ func TestClientBindingDescriptorBaseline(t *testing.T) {
 	current := &descriptorpb.FileDescriptorSet{File: []*descriptorpb.FileDescriptorProto{
 		protodesc.ToFileDescriptorProto(File_bindingpb_client_binding_proto),
 	}}
+	if os.Getenv("UPDATE_CLIENT_BINDING_DESCRIPTOR") == "1" {
+		payload, err := proto.MarshalOptions{Deterministic: true}.Marshal(current)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile("testdata/client-binding-v1.pb", payload, 0o644); err != nil {
+			t.Fatal(err)
+		}
+		return
+	}
 	if !proto.Equal(baseline, current) {
 		t.Fatal("client binding descriptor differs from testdata/client-binding-v1.pb")
 	}
