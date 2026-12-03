@@ -5,6 +5,17 @@
 /// [h264] is the diagnostic/fallback override.
 enum DesktopVideoCodecPreference { auto, h264 }
 
+// Dev/benchmark overrides. Production keeps the documented 30 fps / 8 Mbps
+// profile unless a build explicitly asks for another starting offer.
+const _defaultDesktopFps = int.fromEnvironment(
+  'ANYTTY_DESKTOP_FPS',
+  defaultValue: 30,
+);
+const _defaultDesktopBitrateKbps = int.fromEnvironment(
+  'ANYTTY_DESKTOP_BITRATE_KBPS',
+  defaultValue: 8000,
+);
+
 /// Signaling contract used by [NativeDesktopTransport].
 ///
 /// Implementations move only the SDP offer/answer and control mode. Media and
@@ -13,8 +24,8 @@ final class DesktopStreamSettings {
   const DesktopStreamSettings({
     this.width = 1280,
     this.height = 832,
-    this.fps = 30,
-    this.bitrateKbps = 8000,
+    this.fps = _defaultDesktopFps,
+    this.bitrateKbps = _defaultDesktopBitrateKbps,
     this.codecPreference = DesktopVideoCodecPreference.auto,
   });
 
