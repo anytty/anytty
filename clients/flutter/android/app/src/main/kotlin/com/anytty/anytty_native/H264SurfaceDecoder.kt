@@ -93,8 +93,13 @@ internal class H264SurfaceDecoder(
     private val pendingPresentation = ArrayDeque<PendingFrame>()
     private var presentationCodec: MediaCodec? = null
     private var presentationScheduled = false
+    // Release decoded frames immediately. The old Choreographer queue waited
+    // for the next display vsync on the UI thread and then let Flutter schedule
+    // another frame, which added a full extra composition cycle to every frame.
+    // The SurfaceTexture/Flutter pipeline already presents at vsync; only fall
+    // back to explicit pacing if a device proves it cannot keep up.
     @Volatile
-    private var presentationPacingEnabled = true
+    private var presentationPacingEnabled = false
     private val mainHandler = Handler(Looper.getMainLooper())
     private val choreographer: Choreographer? = try {
         Choreographer.getInstance()
@@ -498,7 +503,6 @@ internal class H264SurfaceDecoder(
         val infos = try {
             MediaCodecList(MediaCodecList.REGULAR_CODECS).codecInfos.filter { info ->
                 !info.isEncoder &&
-                    !info.name.contains("low_latency", true) &&
                     info.supportedTypes.any {
                         it.equals(mimeType(), true)
                     }
@@ -508,6 +512,17 @@ internal class H264SurfaceDecoder(
         }
         val names = LinkedHashSet<String>()
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            // Qualcomm's low-latency HEVC decoder is the variant UURemote
+            // selects on this class of device. Try it before the generic
+            // hardware decoder; configuration failures fall through cleanly.
+            infos.filter { info ->
+                info.name.contains("low_latency", true) &&
+                    try {
+                        info.isHardwareAccelerated
+                    } catch (_: Throwable) {
+                        false
+                    }
+            }.forEach { names.add(it.name) }
             infos.filter { info ->
                 try {
                     info.isHardwareAccelerated
@@ -521,7 +536,9 @@ internal class H264SurfaceDecoder(
         infos.filterNot { info -> SOFTWARE_MARKERS.any { info.name.contains(it, true) } }
             .forEach { names.add(it.name) }
         infos.forEach { names.add(it.name) }
-        return names.toList()
+        return names.toList().also { candidates ->
+            Log.i(TAG, "decoder candidates for ${mimeType()}: ${candidates.joinToString()}")
+        }
     }
 
     private fun isHardware(name: String, requested: String?): Boolean {
