@@ -1042,8 +1042,8 @@ final class _AudioSection extends StatelessWidget {
             child: Text(
               anyttyText(
                 context,
-                en: 'This host offer has no audio track. Video-only sources stay silent.',
-                zh: '当前主机 offer 没有音频轨，纯视频源会保持静音。',
+                en: 'No audio output is available for this host/session. It may be a video-only source, or this platform has no audio sink.',
+                zh: '当前主机/会话没有可用音频输出：可能是纯视频源，或本平台没有音频输出。',
               ),
             ),
           );
