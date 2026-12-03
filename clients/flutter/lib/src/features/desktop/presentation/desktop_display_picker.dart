@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../app/anytty_localizations.dart';
 import '../domain/desktop_display.dart';
@@ -29,80 +30,163 @@ final class DesktopDisplayPicker extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (displays.isEmpty) return const SizedBox.shrink();
-    final theme = Theme.of(context);
-    final muted = theme.colorScheme.onSurfaceVariant;
+    final colors = Theme.of(context).colorScheme;
     // A stale/unknown id (the display was unplugged) shows as Automatic. The
     // endpoint performs the same primary-display fallback.
     final knownSelection =
         selectedDisplayId == 0 ||
         displays.any((display) => display.id == selectedDisplayId);
     final groupValue = knownSelection ? selectedDisplayId : 0;
+    final selected = groupValue == 0
+        ? null
+        : displays.firstWhere((display) => display.id == groupValue);
+    final fieldLabel =
+        selected?.label ??
+        anyttyText(context, en: 'Automatic (primary display)', zh: '自动（主显示器）');
+
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
       children: [
-        Text(
-          anyttyText(context, en: 'Display', zh: '显示器'),
-          style: TextStyle(
-            color: muted,
-            fontSize: 11,
-            fontWeight: FontWeight.w600,
-          ),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.baseline,
+          textBaseline: TextBaseline.alphabetic,
+          children: [
+            Text(
+              anyttyText(context, en: 'Display', zh: '显示器'),
+              style: TextStyle(
+                color: colors.onSurface,
+                fontSize: 13,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                anyttyText(context, en: 'Applied on reconnect', zh: '应用后重连'),
+                textAlign: TextAlign.right,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(color: colors.onSurfaceVariant, fontSize: 11),
+              ),
+            ),
+          ],
         ),
-        const SizedBox(height: 2),
-        Text(
-          anyttyText(
-            context,
-            en: 'Choose which host display this session captures. Applying reconnects the desktop; input follows the selected screen.',
-            zh: '选择本次会话采集的主机显示器。应用后会重新连接，鼠标输入会映射到所选屏幕。',
-          ),
-          style: TextStyle(color: muted, fontSize: 10, height: 1.35),
-        ),
-        const SizedBox(height: 4),
-        IgnorePointer(
-          ignoring: !enabled,
-          // ListTile paints its ink on the nearest Material. The context panel
-          // uses a decorated Container for the sheet, which would otherwise
-          // trigger the "ink splashes may be invisible" assertion.
-          child: Material(
-            type: MaterialType.transparency,
-            child: RadioGroup<int>(
-              groupValue: groupValue,
-              onChanged: (value) => onSelected(value ?? 0),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  RadioListTile<int>(
-                    key: const ValueKey('desktop-display-default'),
-                    value: 0,
-                    dense: true,
-                    contentPadding: EdgeInsets.zero,
-                    visualDensity: VisualDensity.compact,
-                    title: Text(
-                      anyttyText(
-                        context,
-                        en: 'Automatic (primary display)',
-                        zh: '自动（主显示器）',
+        const SizedBox(height: 6),
+        Material(
+          type: MaterialType.transparency,
+          child: PopupMenuButton<int>(
+            key: const ValueKey('desktop-display-picker'),
+            enabled: enabled,
+            initialValue: groupValue,
+            tooltip: anyttyText(context, en: 'Choose display', zh: '选择显示器'),
+            color: colors.surfaceContainerHigh,
+            surfaceTintColor: Colors.transparent,
+            elevation: 8,
+            constraints: const BoxConstraints(minWidth: 280, maxWidth: 320),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(8),
+              side: BorderSide(color: colors.outlineVariant),
+            ),
+            onSelected: onSelected,
+            itemBuilder: (context) => [
+              PopupMenuItem<int>(
+                key: const ValueKey('desktop-display-default'),
+                value: 0,
+                height: 48,
+                child: Text(
+                  anyttyText(
+                    context,
+                    en: 'Automatic (primary display)',
+                    zh: '自动（主显示器）',
+                  ),
+                  style: const TextStyle(fontSize: 13),
+                ),
+              ),
+              for (final display in displays)
+                PopupMenuItem<int>(
+                  key: ValueKey('desktop-display-${display.id}'),
+                  value: display.id,
+                  height: 56,
+                  child: Row(
+                    children: [
+                      Icon(
+                        LucideIcons.monitor,
+                        size: 17,
+                        color: colors.onSurfaceVariant,
                       ),
-                      style: const TextStyle(fontSize: 12),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              display.label,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(fontSize: 13),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              '${display.resolutionLabel} · '
+                              '${display.width}×${display.height} pt',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                color: colors.onSurfaceVariant,
+                                fontFamily: 'JetBrainsMonoNerd',
+                                fontSize: 10.5,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      if (display.id == groupValue) ...[
+                        const SizedBox(width: 8),
+                        Icon(
+                          Icons.check_rounded,
+                          size: 17,
+                          color: colors.primary,
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+            ],
+            child: Container(
+              height: 44,
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              decoration: BoxDecoration(
+                color: colors.surfaceContainerHigh,
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(color: colors.outlineVariant),
+              ),
+              child: Row(
+                children: [
+                  Icon(
+                    LucideIcons.monitor,
+                    size: 17,
+                    color: colors.onSurfaceVariant,
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      fieldLabel,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: colors.onSurface,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w500,
+                      ),
                     ),
                   ),
-                  for (final display in displays)
-                    RadioListTile<int>(
-                      key: ValueKey('desktop-display-${display.id}'),
-                      value: display.id,
-                      dense: true,
-                      contentPadding: EdgeInsets.zero,
-                      visualDensity: VisualDensity.compact,
-                      title: Text(
-                        display.label,
-                        style: const TextStyle(fontSize: 12),
-                      ),
-                      subtitle: Text(
-                        '${display.resolutionLabel} · ${display.width}×${display.height} pt',
-                        style: TextStyle(color: muted, fontSize: 10),
-                      ),
-                    ),
+                  Icon(
+                    LucideIcons.chevronDown,
+                    size: 17,
+                    color: colors.onSurfaceVariant,
+                  ),
                 ],
               ),
             ),

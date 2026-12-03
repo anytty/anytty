@@ -53,33 +53,47 @@ Future<List<int>> _pumpPicker(
   return selections;
 }
 
+Finder get _picker => find.byKey(const ValueKey('desktop-display-picker'));
+
 void main() {
   testWidgets('lists host displays and reports a selection', (tester) async {
     final selections = await _pumpPicker(tester);
 
-    expect(find.byKey(const ValueKey('desktop-display-default')), findsOneWidget);
+    await tester.tap(_picker);
+    await tester.pumpAndSettle();
+    expect(
+      find.byKey(const ValueKey('desktop-display-default')),
+      findsOneWidget,
+    );
     expect(find.text('Built-in Retina Display · Primary'), findsOneWidget);
     expect(find.text('DELL S2722QC'), findsOneWidget);
     expect(find.text('2304×1296 · 2304×1296 pt'), findsOneWidget);
 
     await tester.tap(find.byKey(const ValueKey('desktop-display-2')));
-    await tester.pump();
+    await tester.pumpAndSettle();
     expect(selections, <int>[2]);
+    expect(find.text('DELL S2722QC'), findsOneWidget);
 
+    await tester.tap(_picker);
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('desktop-display-default')));
-    await tester.pump();
+    await tester.pumpAndSettle();
     expect(selections, <int>[2, 0]);
   });
 
   testWidgets('selection comes from the supplied value', (tester) async {
     await _pumpPicker(tester, selectedDisplayId: 2);
 
-    final group = tester.widget<RadioGroup<int>>(find.byType(RadioGroup<int>));
-    expect(group.groupValue, 2);
-    final tile = tester.widget<RadioListTile<int>>(
-      find.byKey(const ValueKey('desktop-display-2')),
+    expect(find.text('DELL S2722QC'), findsOneWidget);
+    await tester.tap(_picker);
+    await tester.pumpAndSettle();
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('desktop-display-2')),
+        matching: find.byIcon(Icons.check_rounded),
+      ),
+      findsOneWidget,
     );
-    expect(tile.value, 2);
   });
 
   testWidgets('renders nothing when the endpoint has no catalog', (
@@ -87,6 +101,6 @@ void main() {
   ) async {
     await _pumpPicker(tester, displays: const <DesktopDisplay>[]);
     expect(find.byType(DesktopDisplayPicker), findsOneWidget);
-    expect(find.byKey(const ValueKey('desktop-display-default')), findsNothing);
+    expect(_picker, findsNothing);
   });
 }

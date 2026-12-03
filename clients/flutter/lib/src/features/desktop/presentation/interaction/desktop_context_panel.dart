@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../../app/anytty_localizations.dart';
 import '../../data/desktop_signaling.dart';
@@ -86,16 +87,24 @@ final class DesktopContextPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    return Theme(
+      data: DesktopInteractionTheme.of(context),
+      child: Builder(builder: _buildPanel),
+    );
+  }
+
+  Widget _buildPanel(BuildContext context) {
+    final colors = DesktopInteractionColors.of(context);
     final safe = layout.safeRect;
-    final width = _portrait ? safe.width : math.min(380.0, safe.width * 0.46);
+    final width = _portrait ? safe.width : math.min(380.0, safe.width * 0.48);
     final height = _portrait
-        ? math.min(safe.height * 0.78, 640.0)
+        ? math.min(safe.height * 0.82, 680.0)
         : safe.height;
     final left = _portrait ? safe.left : safe.right - width;
     final top = _portrait ? safe.bottom - height : safe.top;
     final radius = _portrait
-        ? const BorderRadius.vertical(top: Radius.circular(22))
-        : const BorderRadius.horizontal(left: Radius.circular(18));
+        ? const BorderRadius.vertical(top: Radius.circular(16))
+        : const BorderRadius.horizontal(left: Radius.circular(16));
 
     return Stack(
       fit: StackFit.expand,
@@ -108,7 +117,7 @@ final class DesktopContextPanel extends StatelessWidget {
             behavior: HitTestBehavior.opaque,
             onTap: onClose,
             child: ColoredBox(
-              color: Colors.black.withValues(alpha: 0.5 * value),
+              color: colors.scrim.withValues(alpha: colors.scrim.a * value),
             ),
           ),
         ),
@@ -130,14 +139,14 @@ final class DesktopContextPanel extends StatelessWidget {
             child: Container(
               key: const ValueKey('desktop-context-panel'),
               decoration: BoxDecoration(
-                color: DesktopInteractionColors.panel,
+                color: colors.panel,
                 borderRadius: radius,
-                border: Border.all(color: DesktopInteractionColors.line),
+                border: Border.all(color: colors.line),
                 boxShadow: [
                   BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.55),
-                    blurRadius: 40,
-                    spreadRadius: 2,
+                    color: Colors.black.withValues(alpha: 0.42),
+                    blurRadius: 28,
+                    offset: const Offset(0, 10),
                   ),
                 ],
               ),
@@ -151,7 +160,7 @@ final class DesktopContextPanel extends StatelessWidget {
                         width: 38,
                         height: 4,
                         decoration: BoxDecoration(
-                          color: Colors.white.withValues(alpha: 0.18),
+                          color: colors.lineStrong,
                           borderRadius: BorderRadius.circular(4),
                         ),
                       ),
@@ -162,44 +171,73 @@ final class DesktopContextPanel extends StatelessWidget {
                     onClose: onClose,
                   ),
                   Expanded(
-                    child: SingleChildScrollView(
-                      padding: const EdgeInsets.fromLTRB(16, 14, 16, 18),
-                      child: tab == DesktopContextTab.stream
-                          ? _StreamTab(
-                              settings: streamSettings,
-                              fullscreen: fullscreen,
-                              stats: stats,
-                              codec: codec,
-                              audio: audio,
-                              displays: displays,
-                              selectedDisplayId: selectedDisplayId,
-                              onDisplaySelected: onDisplaySelected,
-                              onChanged: onStreamSettingsChanged,
-                              onFullscreenChanged: onFullscreenChanged,
-                            )
-                          : _InputTab(
-                              touchMode: touchMode,
-                              remoteOsProfile: remoteOsProfile,
-                              anchorBehavior: anchorBehavior,
-                              naturalScroll: naturalScroll,
-                              controlMode: controlMode,
-                              zoom: zoom,
-                              onTouchModeChanged: onTouchModeChanged,
-                              onRemoteOsProfileChanged:
-                                  onRemoteOsProfileChanged,
-                              onAnchorBehaviorChanged: onAnchorBehaviorChanged,
-                              onNaturalScrollChanged: onNaturalScrollChanged,
-                              onControlModeChanged: onControlModeChanged,
-                              onResetZoom: onResetZoom,
+                    child: Stack(
+                      children: [
+                        Positioned.fill(
+                          child: SingleChildScrollView(
+                            padding: const EdgeInsets.fromLTRB(18, 14, 18, 20),
+                            child: tab == DesktopContextTab.stream
+                                ? _StreamTab(
+                                    settings: streamSettings,
+                                    fullscreen: fullscreen,
+                                    stats: stats,
+                                    codec: codec,
+                                    audio: audio,
+                                    displays: displays,
+                                    selectedDisplayId: selectedDisplayId,
+                                    onDisplaySelected: onDisplaySelected,
+                                    onChanged: onStreamSettingsChanged,
+                                    onFullscreenChanged: onFullscreenChanged,
+                                  )
+                                : _InputTab(
+                                    touchMode: touchMode,
+                                    remoteOsProfile: remoteOsProfile,
+                                    anchorBehavior: anchorBehavior,
+                                    naturalScroll: naturalScroll,
+                                    controlMode: controlMode,
+                                    zoom: zoom,
+                                    onTouchModeChanged: onTouchModeChanged,
+                                    onRemoteOsProfileChanged:
+                                        onRemoteOsProfileChanged,
+                                    onAnchorBehaviorChanged:
+                                        onAnchorBehaviorChanged,
+                                    onNaturalScrollChanged:
+                                        onNaturalScrollChanged,
+                                    onControlModeChanged: onControlModeChanged,
+                                    onResetZoom: onResetZoom,
+                                  ),
+                          ),
+                        ),
+                        Positioned(
+                          left: 0,
+                          right: 0,
+                          bottom: 0,
+                          height: 8,
+                          child: IgnorePointer(
+                            child: DecoratedBox(
+                              decoration: BoxDecoration(
+                                gradient: LinearGradient(
+                                  begin: Alignment.topCenter,
+                                  end: Alignment.bottomCenter,
+                                  colors: [
+                                    colors.panel.withValues(alpha: 0),
+                                    colors.panel,
+                                  ],
+                                ),
+                              ),
                             ),
+                          ),
+                        ),
+                      ],
                     ),
                   ),
-                  _Footer(
-                    tab: tab,
-                    onOpenAdvancedSettings: onOpenAdvancedSettings,
-                    onApplyStreamSettings: onApplyStreamSettings,
-                    onClose: onClose,
-                  ),
+                  if (tab == DesktopContextTab.stream)
+                    _Footer(
+                      tab: tab,
+                      onOpenAdvancedSettings: onOpenAdvancedSettings,
+                      onApplyStreamSettings: onApplyStreamSettings,
+                      onClose: onClose,
+                    ),
                 ],
               ),
             ),
@@ -223,8 +261,12 @@ final class _Header extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 12, 12, 10),
+    final colors = DesktopInteractionColors.of(context);
+    return Container(
+      padding: const EdgeInsets.fromLTRB(18, 12, 12, 10),
+      decoration: BoxDecoration(
+        border: Border(bottom: BorderSide(color: colors.line)),
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -232,11 +274,12 @@ final class _Header extends StatelessWidget {
             children: [
               Expanded(
                 child: Text(
-                  anyttyText(context, en: 'Stream & input', zh: '串流与输入'),
-                  style: const TextStyle(
-                    color: DesktopInteractionColors.text,
-                    fontSize: 14,
-                    fontWeight: FontWeight.w600,
+                  anyttyText(context, en: 'Desktop controls', zh: '桌面控制'),
+                  style: TextStyle(
+                    color: colors.text,
+                    fontSize: 17,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 0,
                   ),
                 ),
               ),
@@ -244,39 +287,52 @@ final class _Header extends StatelessWidget {
                 key: const ValueKey('desktop-context-close'),
                 tooltip: anyttyText(context, en: 'Close', zh: '关闭'),
                 onPressed: onClose,
-                icon: const Icon(
-                  Icons.close_rounded,
-                  size: 18,
-                  color: DesktopInteractionColors.muted,
-                ),
+                icon: Icon(LucideIcons.x, size: 17, color: colors.muted),
                 style: IconButton.styleFrom(
-                  backgroundColor: Colors.white.withValues(alpha: 0.06),
-                  minimumSize: const Size(32, 32),
+                  backgroundColor: colors.panelRaised,
+                  side: BorderSide(color: colors.line),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(7),
+                  ),
+                  minimumSize: const Size(34, 34),
                   padding: EdgeInsets.zero,
+                ).copyWith(tapTargetSize: MaterialTapTargetSize.shrinkWrap),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Container(
+            height: 36,
+            padding: const EdgeInsets.all(3),
+            decoration: BoxDecoration(
+              color: colors.panelRaised,
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(color: colors.line),
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: _TabButton(
+                    key: const ValueKey('desktop-context-tab-stream'),
+                    selected: tab == DesktopContextTab.stream,
+                    label: anyttyText(context, en: 'Stream', zh: '串流'),
+                    colors: colors,
+                    onTap: () => onTabChanged(DesktopContextTab.stream),
+                  ),
                 ),
-              ),
-            ],
+                const SizedBox(width: 3),
+                Expanded(
+                  child: _TabButton(
+                    key: const ValueKey('desktop-context-tab-input'),
+                    selected: tab == DesktopContextTab.input,
+                    label: anyttyText(context, en: 'Input', zh: '输入'),
+                    colors: colors,
+                    onTap: () => onTabChanged(DesktopContextTab.input),
+                  ),
+                ),
+              ],
+            ),
           ),
-          const SizedBox(height: 10),
-          Row(
-            children: [
-              _TabButton(
-                key: const ValueKey('desktop-context-tab-stream'),
-                selected: tab == DesktopContextTab.stream,
-                label: anyttyText(context, en: 'Stream', zh: '串流'),
-                onTap: () => onTabChanged(DesktopContextTab.stream),
-              ),
-              const SizedBox(width: 4),
-              _TabButton(
-                key: const ValueKey('desktop-context-tab-input'),
-                selected: tab == DesktopContextTab.input,
-                label: anyttyText(context, en: 'Input', zh: '输入'),
-                onTap: () => onTabChanged(DesktopContextTab.input),
-              ),
-            ],
-          ),
-          const SizedBox(height: 10),
-          Divider(height: 1, color: DesktopInteractionColors.line),
         ],
       ),
     );
@@ -288,33 +344,32 @@ final class _TabButton extends StatelessWidget {
     super.key,
     required this.selected,
     required this.label,
+    required this.colors,
     required this.onTap,
   });
 
   final bool selected;
   final String label;
+  final DesktopInteractionColors colors;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: selected
-          ? DesktopInteractionColors.accent
-          : Colors.white.withValues(alpha: 0.035),
-      borderRadius: BorderRadius.circular(8),
+      color: selected ? colors.accent : Colors.transparent,
+      borderRadius: BorderRadius.circular(6),
       child: InkWell(
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.circular(6),
         onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+        child: Center(
           child: Text(
             label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
             style: TextStyle(
-              color: selected
-                  ? DesktopInteractionColors.accentText
-                  : DesktopInteractionColors.muted,
-              fontSize: 10.5,
-              fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+              color: selected ? colors.accentText : colors.muted,
+              fontSize: 12.5,
+              fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
             ),
           ),
         ),
@@ -363,7 +418,7 @@ final class _StreamTab extends StatelessWidget {
             selectedDisplayId: selectedDisplayId,
             onSelected: onDisplaySelected,
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: 20),
         ],
         _SectionLabel(
           title: anyttyText(context, en: 'Bitrate', zh: '码率'),
@@ -377,13 +432,7 @@ final class _StreamTab extends StatelessWidget {
           children: [
             Expanded(
               child: SliderTheme(
-                data: SliderThemeData(
-                  activeTrackColor: DesktopInteractionColors.accent,
-                  inactiveTrackColor: Colors.white.withValues(alpha: 0.08),
-                  thumbColor: DesktopInteractionColors.accent,
-                  overlayColor: DesktopInteractionColors.accentSoft,
-                  trackHeight: 3,
-                ),
+                data: _sliderTheme(context),
                 child: Slider(
                   key: const ValueKey('desktop-stream-bitrate'),
                   min: 2,
@@ -396,21 +445,22 @@ final class _StreamTab extends StatelessWidget {
                 ),
               ),
             ),
+            const SizedBox(width: 8),
             SizedBox(
-              width: 70,
+              width: 76,
               child: Text(
                 '${settings.bitrateKbps ~/ 1000} Mbps',
                 textAlign: TextAlign.right,
-                style: const TextStyle(
-                  color: DesktopInteractionColors.accent,
+                style: TextStyle(
+                  color: DesktopInteractionColors.of(context).accent,
                   fontFamily: 'JetBrainsMonoNerd',
-                  fontSize: 11,
+                  fontSize: 12,
                 ),
               ),
             ),
           ],
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 18),
         _SectionLabel(
           title: anyttyText(context, en: 'Codec', zh: '编码格式'),
           hint: anyttyText(
@@ -445,7 +495,7 @@ final class _StreamTab extends StatelessWidget {
             ),
           ],
         ),
-        const SizedBox(height: 14),
+        const SizedBox(height: 18),
         _SectionLabel(
           title: anyttyText(context, en: 'Resolution', zh: '分辨率'),
           hint: anyttyText(
@@ -474,7 +524,7 @@ final class _StreamTab extends StatelessWidget {
               ),
           ],
         ),
-        const SizedBox(height: 14),
+        const SizedBox(height: 18),
         _SectionLabel(
           title: anyttyText(context, en: 'Frame rate', zh: '帧率'),
           hint: anyttyText(context, en: '30 fps production', zh: '30 fps 默认'),
@@ -491,10 +541,10 @@ final class _StreamTab extends StatelessWidget {
           ],
         ),
         if (audio != null) ...[
-          const SizedBox(height: 14),
+          const SizedBox(height: 20),
           _AudioSection(audio: audio!),
         ],
-        const SizedBox(height: 8),
+        const SizedBox(height: 12),
         _SwitchRow(
           controlKey: const ValueKey('desktop-fullscreen-toggle'),
           title: anyttyText(context, en: 'Fullscreen', zh: '全屏'),
@@ -506,7 +556,7 @@ final class _StreamTab extends StatelessWidget {
           value: fullscreen,
           onChanged: onFullscreenChanged,
         ),
-        const SizedBox(height: 10),
+        const SizedBox(height: 12),
         _Note(
           child: Text.rich(
             TextSpan(
@@ -611,7 +661,7 @@ final class _InputTab extends StatelessWidget {
             ),
           ],
         ),
-        const SizedBox(height: 14),
+        const SizedBox(height: 18),
         _SectionLabel(
           title: anyttyText(context, en: 'Remote OS', zh: '远端系统'),
           hint: anyttyText(
@@ -646,7 +696,7 @@ final class _InputTab extends StatelessWidget {
             ),
           ],
         ),
-        const SizedBox(height: 14),
+        const SizedBox(height: 18),
         _SectionLabel(
           title: anyttyText(context, en: 'Anchor behavior', zh: '锚点行为'),
           hint: anyttyText(
@@ -673,7 +723,7 @@ final class _InputTab extends StatelessWidget {
             ),
           ],
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: 12),
         _SwitchRow(
           controlKey: const ValueKey('desktop-natural-scroll-toggle'),
           title: anyttyText(context, en: 'Natural scrolling', zh: '自然滚动方向'),
@@ -698,24 +748,24 @@ final class _InputTab extends StatelessWidget {
             value ? DesktopControlMode.control : DesktopControlMode.viewOnly,
           ),
         ),
-        const SizedBox(height: 6),
+        const SizedBox(height: 8),
         Row(
           children: [
             Expanded(
               child: Text(
                 anyttyText(context, en: 'Local zoom', zh: '本地缩放'),
-                style: const TextStyle(
-                  color: DesktopInteractionColors.text,
-                  fontSize: 11,
+                style: TextStyle(
+                  color: DesktopInteractionColors.of(context).text,
+                  fontSize: 13,
                 ),
               ),
             ),
             Text(
               '${zoom.toStringAsFixed(1)}×',
-              style: const TextStyle(
-                color: DesktopInteractionColors.accent,
+              style: TextStyle(
+                color: DesktopInteractionColors.of(context).accent,
                 fontFamily: 'JetBrainsMonoNerd',
-                fontSize: 11,
+                fontSize: 12,
               ),
             ),
             TextButton(
@@ -723,12 +773,12 @@ final class _InputTab extends StatelessWidget {
               onPressed: zoom > 1.01 ? onResetZoom : null,
               child: Text(
                 anyttyText(context, en: 'Reset', zh: '重置'),
-                style: const TextStyle(fontSize: 10.5),
+                style: const TextStyle(fontSize: 12.5),
               ),
             ),
           ],
         ),
-        const SizedBox(height: 10),
+        const SizedBox(height: 14),
         _SectionLabel(
           title: anyttyText(context, en: 'Gesture mapping', zh: '手势映射'),
           hint: switch (remoteOsProfile) {
@@ -742,7 +792,7 @@ final class _InputTab extends StatelessWidget {
           },
         ),
         _MappingTable(rows: mapping),
-        const SizedBox(height: 10),
+        const SizedBox(height: 14),
         _Note(
           child: Text(
             anyttyText(
@@ -752,11 +802,7 @@ final class _InputTab extends StatelessWidget {
                   'Only the puck handles a local long press; a long press on video is sent to the remote.',
               zh: '锚点保持光标不动，另一只手仍可滚动或点击。只有锚点处理本地长按；视频长按会发送到远端。',
             ),
-            style: const TextStyle(
-              color: DesktopInteractionColors.faint,
-              fontSize: 9,
-              height: 1.5,
-            ),
+            style: const TextStyle(height: 1.45),
           ),
         ),
       ],
@@ -799,13 +845,13 @@ final class _OptionRow extends StatelessWidget {
       return Row(
         children: [
           for (var index = 0; index < children.length; index++) ...[
-            if (index > 0) const SizedBox(width: 4),
+            if (index > 0) const SizedBox(width: 8),
             Expanded(child: children[index]),
           ],
         ],
       );
     }
-    return Wrap(spacing: 5, runSpacing: 5, children: children);
+    return Wrap(spacing: 8, runSpacing: 8, children: children);
   }
 }
 
@@ -823,27 +869,29 @@ final class _OptionChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = DesktopInteractionColors.of(context);
     return Material(
-      color: selected
-          ? DesktopInteractionColors.accent
-          : Colors.white.withValues(alpha: 0.04),
-      borderRadius: BorderRadius.circular(8),
+      color: selected ? colors.accentSoft : colors.panelRaised,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(7),
+        side: BorderSide(
+          color: selected ? colors.accent.withValues(alpha: 0.72) : colors.line,
+        ),
+      ),
       child: InkWell(
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.circular(7),
         onTap: onTap,
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 7),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
           child: Text(
             label,
             textAlign: TextAlign.center,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: TextStyle(
-              color: selected
-                  ? DesktopInteractionColors.accentText
-                  : DesktopInteractionColors.muted,
-              fontSize: 10,
-              fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+              color: selected ? colors.accent : colors.muted,
+              fontSize: 12.5,
+              fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
             ),
           ),
         ),
@@ -860,18 +908,20 @@ final class _SectionLabel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = DesktopInteractionColors.of(context);
     return Padding(
-      padding: const EdgeInsets.only(bottom: 7),
+      padding: const EdgeInsets.only(bottom: 9),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.baseline,
         textBaseline: TextBaseline.alphabetic,
         children: [
           Text(
             title,
-            style: const TextStyle(
-              color: DesktopInteractionColors.text,
-              fontSize: 10.5,
-              fontWeight: FontWeight.w600,
+            style: TextStyle(
+              color: colors.text,
+              fontSize: 13,
+              fontWeight: FontWeight.w700,
+              letterSpacing: 0,
             ),
           ),
           if (hint != null) ...[
@@ -882,10 +932,7 @@ final class _SectionLabel extends StatelessWidget {
                 textAlign: TextAlign.right,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  color: DesktopInteractionColors.faint,
-                  fontSize: 8.5,
-                ),
+                style: TextStyle(color: colors.faint, fontSize: 11),
               ),
             ),
           ],
@@ -912,8 +959,9 @@ final class _SwitchRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = DesktopInteractionColors.of(context);
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 5),
+      padding: const EdgeInsets.symmetric(vertical: 7),
       child: Row(
         children: [
           Expanded(
@@ -922,32 +970,29 @@ final class _SwitchRow extends StatelessWidget {
               children: [
                 Text(
                   title,
-                  style: const TextStyle(
-                    color: DesktopInteractionColors.text,
-                    fontSize: 10.5,
+                  style: TextStyle(
+                    color: colors.text,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w500,
                   ),
                 ),
-                const SizedBox(height: 1),
+                const SizedBox(height: 2),
                 Text(
                   description,
-                  style: const TextStyle(
-                    color: DesktopInteractionColors.faint,
-                    fontSize: 8.5,
-                  ),
+                  style: TextStyle(color: colors.faint, fontSize: 11.5),
                 ),
               ],
             ),
           ),
-          Switch(
+          const SizedBox(width: 12),
+          Switch.adaptive(
             key: controlKey,
             value: value,
             onChanged: onChanged,
-            activeTrackColor: DesktopInteractionColors.accent.withValues(
-              alpha: 0.55,
-            ),
-            activeThumbColor: DesktopInteractionColors.accent,
-            inactiveThumbColor: DesktopInteractionColors.muted,
-            inactiveTrackColor: Colors.white.withValues(alpha: 0.08),
+            activeTrackColor: colors.accent,
+            activeThumbColor: colors.accentText,
+            inactiveThumbColor: colors.muted,
+            inactiveTrackColor: colors.panelRaised,
           ),
         ],
       ),
@@ -962,34 +1007,38 @@ final class _MappingTable extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = DesktopInteractionColors.of(context);
     return Container(
       decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.025),
+        color: colors.panelRaised,
         borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: DesktopInteractionColors.line),
+        border: Border.all(color: colors.line),
       ),
       child: Column(
         children: [
           for (var index = 0; index < rows.length; index++)
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              decoration: BoxDecoration(
+                border: index == 0
+                    ? null
+                    : Border(top: BorderSide(color: colors.line)),
+              ),
               child: Row(
                 children: [
                   Expanded(
                     child: Text(
                       rows[index].$1,
-                      style: const TextStyle(
-                        color: DesktopInteractionColors.muted,
-                        fontSize: 9,
-                      ),
+                      style: TextStyle(color: colors.muted, fontSize: 12),
                     ),
                   ),
+                  const SizedBox(width: 12),
                   Text(
                     rows[index].$2,
-                    style: const TextStyle(
-                      color: DesktopInteractionColors.text,
+                    style: TextStyle(
+                      color: colors.text,
                       fontFamily: 'JetBrainsMonoNerd',
-                      fontSize: 8.5,
+                      fontSize: 11.5,
                     ),
                   ),
                 ],
@@ -1008,19 +1057,16 @@ final class _Note extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = DesktopInteractionColors.of(context);
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.025),
+        color: colors.panelRaised,
         borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: DesktopInteractionColors.line),
+        border: Border.all(color: colors.line),
       ),
       child: DefaultTextStyle(
-        style: const TextStyle(
-          color: DesktopInteractionColors.muted,
-          fontSize: 9,
-          height: 1.5,
-        ),
+        style: TextStyle(color: colors.muted, fontSize: 11.5, height: 1.45),
         child: child,
       ),
     );
@@ -1037,6 +1083,7 @@ final class _AudioSection extends StatelessWidget {
     return ValueListenableBuilder<DesktopAudioState>(
       valueListenable: audio.audioState,
       builder: (context, state, _) {
+        final colors = DesktopInteractionColors.of(context);
         if (!state.supported) {
           return _Note(
             child: Text(
@@ -1088,25 +1135,14 @@ final class _AudioSection extends StatelessWidget {
               onChanged: (value) => unawaited(audio.setAudioMuted(value)),
             ),
             Padding(
-              padding: const EdgeInsets.only(top: 2),
+              padding: const EdgeInsets.only(top: 4),
               child: Row(
                 children: [
-                  const Icon(
-                    Icons.volume_down_rounded,
-                    size: 16,
-                    color: DesktopInteractionColors.muted,
-                  ),
+                  Icon(LucideIcons.volume2, size: 17, color: colors.muted),
+                  const SizedBox(width: 2),
                   Expanded(
                     child: SliderTheme(
-                      data: SliderThemeData(
-                        activeTrackColor: DesktopInteractionColors.accent,
-                        inactiveTrackColor: Colors.white.withValues(
-                          alpha: 0.08,
-                        ),
-                        thumbColor: DesktopInteractionColors.accent,
-                        overlayColor: DesktopInteractionColors.accentSoft,
-                        trackHeight: 3,
-                      ),
+                      data: _sliderTheme(context),
                       child: Slider(
                         key: const ValueKey('desktop-audio-volume'),
                         value: state.volume.clamp(0.0, 1.0).toDouble(),
@@ -1116,14 +1152,14 @@ final class _AudioSection extends StatelessWidget {
                     ),
                   ),
                   SizedBox(
-                    width: 38,
+                    width: 42,
                     child: Text(
                       '${(state.volume * 100).round()}%',
                       textAlign: TextAlign.right,
-                      style: const TextStyle(
-                        color: DesktopInteractionColors.muted,
+                      style: TextStyle(
+                        color: colors.muted,
                         fontFamily: 'JetBrainsMonoNerd',
-                        fontSize: 9,
+                        fontSize: 11.5,
                       ),
                     ),
                   ),
@@ -1135,10 +1171,8 @@ final class _AudioSection extends StatelessWidget {
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
-                color: state.hasError
-                    ? Colors.orangeAccent
-                    : DesktopInteractionColors.faint,
-                fontSize: 8.5,
+                color: state.hasError ? colors.warning : colors.faint,
+                fontSize: 11,
                 height: 1.35,
               ),
             ),
@@ -1164,8 +1198,12 @@ final class _Footer extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 10, 16, 14),
+    final colors = DesktopInteractionColors.of(context);
+    return Container(
+      padding: const EdgeInsets.fromLTRB(18, 10, 18, 12),
+      decoration: BoxDecoration(
+        border: Border(top: BorderSide(color: colors.line)),
+      ),
       child: Row(
         children: [
           Expanded(
@@ -1173,19 +1211,18 @@ final class _Footer extends StatelessWidget {
               key: const ValueKey('desktop-open-advanced-settings'),
               onPressed: onOpenAdvancedSettings,
               style: OutlinedButton.styleFrom(
-                foregroundColor: DesktopInteractionColors.muted,
-                side: const BorderSide(
-                  color: DesktopInteractionColors.lineStrong,
-                ),
-                padding: const EdgeInsets.symmetric(vertical: 10),
-              ),
+                foregroundColor: colors.text,
+                side: BorderSide(color: colors.lineStrong),
+                minimumSize: const Size(0, 40),
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+              ).copyWith(tapTargetSize: MaterialTapTargetSize.shrinkWrap),
               child: Text(
                 anyttyText(context, en: 'Advanced', zh: '更多设置'),
-                style: const TextStyle(fontSize: 10.5),
+                style: const TextStyle(fontSize: 12.5),
               ),
             ),
           ),
-          const SizedBox(width: 8),
+          const SizedBox(width: 10),
           Expanded(
             flex: 2,
             child: FilledButton(
@@ -1194,17 +1231,20 @@ final class _Footer extends StatelessWidget {
                   ? onApplyStreamSettings
                   : onClose,
               style: FilledButton.styleFrom(
-                backgroundColor: DesktopInteractionColors.accent,
-                foregroundColor: DesktopInteractionColors.accentText,
-                padding: const EdgeInsets.symmetric(vertical: 10),
-              ),
+                backgroundColor: colors.accent,
+                foregroundColor: colors.accentText,
+                minimumSize: const Size(0, 40),
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+              ).copyWith(tapTargetSize: MaterialTapTargetSize.shrinkWrap),
               child: Text(
                 tab == DesktopContextTab.stream
                     ? anyttyText(context, en: 'Apply & reconnect', zh: '应用并重连')
                     : anyttyText(context, en: 'Done', zh: '完成'),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
                 style: const TextStyle(
-                  fontSize: 10.5,
-                  fontWeight: FontWeight.w600,
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w700,
                 ),
               ),
             ),
@@ -1213,4 +1253,16 @@ final class _Footer extends StatelessWidget {
       ),
     );
   }
+}
+
+SliderThemeData _sliderTheme(BuildContext context) {
+  final colors = DesktopInteractionColors.of(context);
+  return SliderThemeData(
+    activeTrackColor: colors.accent,
+    inactiveTrackColor: colors.panelRaised,
+    thumbColor: colors.accent,
+    overlayColor: colors.accentSoft,
+    trackHeight: 4,
+    thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 8),
+  );
 }

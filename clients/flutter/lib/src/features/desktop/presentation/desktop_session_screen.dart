@@ -1636,32 +1636,44 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
                 left: layout.safeRect.left + 16,
                 right: layout.viewport.width - layout.safeRect.right + 16,
                 bottom: layout.viewport.height - layout.safeRect.bottom + 14,
-                child: IgnorePointer(
-                  child: Center(
-                    child: Container(
-                      key: const ValueKey('desktop-toast'),
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 7,
-                      ),
-                      decoration: BoxDecoration(
-                        color: const Color(0xF2070C0E),
-                        borderRadius: BorderRadius.circular(9),
-                        border: Border.all(
-                          color: DesktopInteractionColors.accent.withValues(
-                            alpha: 0.25,
+                child: Theme(
+                  data: DesktopInteractionTheme.of(context),
+                  child: Builder(
+                    builder: (context) {
+                      final colors = DesktopInteractionColors.of(context);
+                      return IgnorePointer(
+                        child: Center(
+                          child: Container(
+                            key: const ValueKey('desktop-toast'),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 14,
+                              vertical: 9,
+                            ),
+                            decoration: BoxDecoration(
+                              color: colors.panel,
+                              borderRadius: BorderRadius.circular(8),
+                              border: Border.all(color: colors.line),
+                              boxShadow: [
+                                BoxShadow(
+                                  color: Colors.black.withValues(alpha: 0.3),
+                                  blurRadius: 12,
+                                  offset: const Offset(0, 4),
+                                ),
+                              ],
+                            ),
+                            child: Text(
+                              message,
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                color: colors.text,
+                                fontSize: 12,
+                                fontWeight: FontWeight.w500,
+                              ),
+                            ),
                           ),
                         ),
-                      ),
-                      child: Text(
-                        message,
-                        textAlign: TextAlign.center,
-                        style: const TextStyle(
-                          color: DesktopInteractionColors.accent,
-                          fontSize: 10,
-                        ),
-                      ),
-                    ),
+                      );
+                    },
                   ),
                 ),
               ),

@@ -6,10 +6,10 @@ import 'package:flutter/widgets.dart';
 const double kDesktopAnchorDiameter = 54;
 
 /// Petal button diameter.
-const double kDesktopPetalDiameter = 58;
+const double kDesktopPetalDiameter = 64;
 
 /// Radius of the petal arc around the anchor puck.
-const double kDesktopPetalRadius = 112;
+const double kDesktopPetalRadius = 124;
 
 /// Android system-gesture bands that local controls must never occupy.
 ///

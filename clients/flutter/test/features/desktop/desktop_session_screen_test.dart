@@ -392,7 +392,12 @@ void main() {
   ) async {
     final fake = await _pumpScreen(tester);
     await _openInputPanel(tester);
-    await tester.tap(find.byKey(const ValueKey('desktop-control-mode-toggle')));
+    final controlToggle = find.byKey(
+      const ValueKey('desktop-control-mode-toggle'),
+    );
+    await tester.ensureVisible(controlToggle);
+    await tester.pump();
+    await tester.tap(controlToggle);
     await tester.pump();
     await _closeContextPanel(tester);
     expect(fake.state.value.controlMode, DesktopControlMode.viewOnly);

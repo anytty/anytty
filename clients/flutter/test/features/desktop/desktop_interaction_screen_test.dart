@@ -252,6 +252,12 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 320));
 
+    final picker = find.byKey(const ValueKey('desktop-display-picker'));
+    expect(picker, findsOneWidget);
+    await tester.tap(picker);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 320));
+
     expect(
       find.byKey(const ValueKey('desktop-display-default')),
       findsOneWidget,
@@ -261,6 +267,8 @@ void main() {
 
     await tester.tap(find.byKey(const ValueKey('desktop-display-2')));
     await tester.pump();
+    await tester.pump(const Duration(milliseconds: 320));
+    expect(find.text('DELL S2722QC'), findsOneWidget);
 
     await tester.pumpWidget(const SizedBox());
   });
@@ -297,6 +305,29 @@ void main() {
     expect(fake.audioState.value.muted, isTrue);
 
     await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('action menu stays in the safe area and clear of the anchor', (
+    tester,
+  ) async {
+    for (final surface in const [Size(1000, 500), Size(420, 900)]) {
+      await _pumpScreen(tester, surface);
+      final safe = _safeRect(surface);
+      final anchor = tester.getRect(_anchor);
+      await _openPetals(tester);
+
+      final menu = tester.getRect(
+        find.byKey(const ValueKey('desktop-petal-menu')),
+      );
+      _expectInside(menu, safe, reason: 'menu respects gesture insets');
+      expect(
+        menu.overlaps(anchor),
+        isFalse,
+        reason: 'menu never covers the anchor puck',
+      );
+
+      await tester.pumpWidget(const SizedBox());
+    }
   });
 
   testWidgets('anchor and petals stay inside landscape safe letterbox', (

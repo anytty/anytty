@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../../app/anytty_localizations.dart';
 import 'desktop_interaction_layout.dart';
@@ -162,9 +163,10 @@ final class _DesktopAnchorPuckState extends State<DesktopAnchorPuck>
   @override
   Widget build(BuildContext context) {
     final diameter = widget.diameter;
+    final colors = DesktopInteractionColors.of(context);
     final ringColor = _active || widget.dragLock
-        ? DesktopInteractionColors.warning
-        : DesktopInteractionColors.accent;
+        ? colors.warning
+        : colors.accent;
     final label = anyttyText(
       context,
       en: 'Anchor. Tap for the petal menu, hold to freeze the cursor, drag to move.',
@@ -183,7 +185,7 @@ final class _DesktopAnchorPuckState extends State<DesktopAnchorPuck>
           width: diameter,
           height: diameter,
           child: AnimatedScale(
-            scale: _dragging ? 1.08 : 1,
+            scale: _dragging ? 1.06 : 1,
             duration: const Duration(milliseconds: 110),
             child: Stack(
               alignment: Alignment.center,
@@ -202,73 +204,49 @@ final class _DesktopAnchorPuckState extends State<DesktopAnchorPuck>
                   ),
                 ),
                 AnimatedOpacity(
-                  opacity: _active || widget.dragLock ? 1 : 0.58,
+                  opacity: _active || widget.dragLock ? 1 : 0.76,
                   duration: const Duration(milliseconds: 160),
-                  child: Container(
+                  child: AnimatedContainer(
                     key: widget.anchorEngaged
                         ? const ValueKey('desktop-anchor-locked')
                         : null,
-                    width: diameter - 4,
-                    height: diameter - 4,
+                    duration: const Duration(milliseconds: 140),
+                    width: diameter - 6,
+                    height: diameter - 6,
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
+                      color: _active
+                          ? colors.warningSoft
+                          : colors.panel.withValues(alpha: 0.94),
                       border: Border.all(
-                        color: ringColor.withValues(alpha: 0.62),
-                        width: 1.2,
-                      ),
-                      gradient: RadialGradient(
-                        center: const Alignment(-0.35, -0.45),
-                        colors: [
-                          ringColor.withValues(alpha: 0.24),
-                          const Color(0xF20B1518),
-                        ],
+                        color: _active || widget.dragLock
+                            ? ringColor.withValues(alpha: 0.82)
+                            : colors.lineStrong,
+                        width: _active ? 1.6 : 1.1,
                       ),
                       boxShadow: [
                         BoxShadow(
-                          color: Colors.black.withValues(alpha: 0.48),
-                          blurRadius: 18,
-                          offset: const Offset(0, 8),
-                        ),
-                        if (_active || widget.dragLock)
-                          BoxShadow(
-                            color: ringColor.withValues(alpha: 0.2),
-                            blurRadius: 18,
-                          ),
-                      ],
-                    ),
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Icon(Icons.anchor_rounded, size: 18, color: ringColor),
-                        const SizedBox(height: 1),
-                        Text(
-                          anyttyText(context, en: 'ANCHOR', zh: '锚点'),
-                          style: TextStyle(
-                            color: ringColor.withValues(alpha: 0.82),
-                            fontSize: 6.5,
-                            height: 1,
-                            fontWeight: FontWeight.w600,
-                            letterSpacing: 0.7,
-                          ),
+                          color: Colors.black.withValues(alpha: 0.38),
+                          blurRadius: 14,
+                          offset: const Offset(0, 6),
                         ),
                       ],
                     ),
+                    child: Icon(LucideIcons.anchor, size: 20, color: ringColor),
                   ),
                 ),
                 if (widget.dragLock)
                   Positioned(
-                    right: 4,
-                    bottom: 5,
+                    right: 3,
+                    bottom: 4,
                     child: Container(
                       key: const ValueKey('desktop-anchor-draglock'),
-                      width: 9,
-                      height: 9,
+                      width: 10,
+                      height: 10,
                       decoration: BoxDecoration(
                         shape: BoxShape.circle,
-                        color: DesktopInteractionColors.warning,
-                        border: Border.all(
-                          color: Colors.black.withValues(alpha: 0.5),
-                        ),
+                        color: colors.warning,
+                        border: Border.all(color: colors.panel, width: 1.5),
                       ),
                     ),
                   ),
