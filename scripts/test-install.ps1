@@ -40,8 +40,10 @@ try {
             throw "Installed binary $BinaryName does not match the release archive"
         }
     }
-    if (-not (Select-String -LiteralPath $InstalledConfig -Pattern 'profile: coralline-candy' -Quiet)) {
-        throw 'Recommended configuration was not installed'
+    $InstalledConfigHash = (Get-FileHash -LiteralPath $InstalledConfig -Algorithm SHA256).Hash
+    $SourceConfigHash = (Get-FileHash -LiteralPath (Join-Path $PackageDir 'tui-v3.yaml') -Algorithm SHA256).Hash
+    if ($InstalledConfigHash -ne $SourceConfigHash) {
+        throw 'Recommended configuration does not match the packaged configuration'
     }
 
     Set-Content -LiteralPath $InstalledConfig -Value "version: 1`ntui:`n  profile: keep-user-config`n"
