@@ -15,7 +15,9 @@ func LookupDisplayBounds(uint32) (DisplayBounds, bool) { return DisplayBounds{},
 func EnsureInputAccess() bool { return false }
 
 // ReleaseHeldInput is a no-op on unsupported hosts.
-func ReleaseHeldInput() {}
+func ReleaseHeldInput() { releaseHeldInput() }
+
+func releaseHeldInput() {}
 
 // ApplyInput is a no-op on unsupported hosts; desktop video can still be
 // streamed and input is logged/dropped by the endpoint host.
