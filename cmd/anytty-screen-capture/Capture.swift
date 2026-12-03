@@ -1,7 +1,9 @@
 import AppKit
+import AVFoundation
 import CoreGraphics
 import CoreMedia
 import CoreVideo
+import Darwin
 import Foundation
 import IOKit.pwr_mgt
 import ScreenCaptureKit
@@ -14,6 +16,7 @@ import VideoToolbox
 private var activeEncoder: VideoEncoder?
 private var activeOutput: ScreenOutput?
 private var activeStream: SCStream?
+private var activeAudioOutput: AudioCaptureOutput?
 private var activeFilter: SCContentFilter?
 private var activeConfiguration: SCStreamConfiguration?
 private var activeDelegate: StreamDelegate?
@@ -37,6 +40,17 @@ private let captureWatchdogEnabled =
 private let activeSampleQueue = DispatchQueue(
   label: "com.anytty.screen.capture"
 )
+// System audio is written to child fd 3, never to the video stdout stream.
+// The pipe protocol is [uint32 BE length]["ATAU"][uint32 BE frames][PCM].
+private let audioSampleQueue = DispatchQueue(
+  label: "com.anytty.screen.audio"
+)
+private let audioOutputWriteLock = NSLock()
+private var audioOutputFile: FileHandle?
+private let audioOutputSampleRate = 48_000
+private let audioOutputChannels = 2
+private let audioOutputFrameSamples = 960
+private let audioFrameMagic = Data("ATAU".utf8)
 private let captureRestartQueue = DispatchQueue(
   label: "com.anytty.screen.restart"
 )
@@ -205,6 +219,7 @@ struct CaptureOptions {
   let codec: VideoCodec
   let framed: Bool
   let displayID: UInt32
+  let audio: Bool
 
   static func parse() -> CaptureOptions? {
     var width: Int32 = 1280
@@ -214,11 +229,16 @@ struct CaptureOptions {
     var codec: VideoCodec = .h264
     var framed = false
     var displayID: UInt32 = 0
+    var audio = false
     var arguments = Array(CommandLine.arguments.dropFirst())
     while !arguments.isEmpty {
       let key = arguments.removeFirst()
       if key == "-framed" {
         framed = true
+        continue
+      }
+      if key == "-audio" {
+        audio = true
         continue
       }
       guard !arguments.isEmpty else { return nil }
@@ -259,7 +279,8 @@ struct CaptureOptions {
       bitrateKbps: bitrateKbps,
       codec: codec,
       framed: framed,
-      displayID: displayID
+      displayID: displayID,
+      audio: audio
     )
   }
 }
@@ -276,7 +297,7 @@ struct AnyTTYScreenCapture {
       exit(1)
     }
     guard let options = CaptureOptions.parse() else {
-      fail("usage: anytty-screen-capture -width W -height H -fps F -bitrate KBPS [-codec h264|hevc] [-framed] [-display-id ID] | -list-displays")
+      fail("usage: anytty-screen-capture -width W -height H -fps F -bitrate KBPS [-codec h264|hevc] [-framed] [-display-id ID] [-audio] | -list-displays")
       return
     }
     requestedCaptureDisplayID = CGDirectDisplayID(options.displayID)
@@ -340,7 +361,35 @@ struct AnyTTYScreenCapture {
       // newest frame. Measured at 30 fps: callback -> encoder submit p50 0.1 ms
       // / p95 6 ms; seven queued frames would be 233 ms and is not observed.
       configuration.queueDepth = 7
-      configuration.capturesAudio = false
+
+      // System audio is opt-in from the endpoint command. It uses a separate
+      // child pipe (fd 3) so audio writes can never block the video stdout
+      // path. A missing fd or a missing permission is logged explicitly and
+      // leaves video capture running.
+      var audioOutput: AudioCaptureOutput?
+      if options.audio {
+        if !options.framed {
+          log("audio capture disabled: -framed is required for the fd 3 frame protocol")
+        } else if fcntl(3, F_GETFD) == -1 {
+          log("audio capture disabled: child fd 3 is not connected")
+        } else {
+          audioOutputFile = FileHandle(fileDescriptor: 3, closeOnDealloc: false)
+          let output = AudioCaptureOutput()
+          activeAudioOutput = output
+          audioOutput = output
+          configuration.capturesAudio = true
+          configuration.excludesCurrentProcessAudio = true
+          configuration.sampleRate = audioOutputSampleRate
+          configuration.channelCount = audioOutputChannels
+          log(
+            "audio capture enabled: 48000 Hz stereo s16, 20 ms frames, " +
+              "excludesCurrentProcessAudio=true"
+          )
+        }
+      }
+      if audioOutput == nil {
+        configuration.capturesAudio = false
+      }
 
       let encoder = try VideoEncoder(
         width: options.width,
@@ -381,7 +430,21 @@ struct AnyTTYScreenCapture {
         type: .screen,
         sampleHandlerQueue: activeSampleQueue
       )
+      if let audioOutput {
+        audioOutput.setStream(stream)
+        do {
+          try stream.addStreamOutput(
+            audioOutput,
+            type: .audio,
+            sampleHandlerQueue: audioSampleQueue
+          )
+        } catch {
+          log("audio output unavailable: \(error)")
+          audioOutput.disable("addStreamOutput failed: \(error)")
+        }
+      }
       try await stream.startCapture()
+      audioOutput?.expectBuffers(for: stream)
       installCaptureRecoveryObservers()
       startCaptureWatchdog()
       let application = NSApplication.shared
@@ -736,6 +799,8 @@ private func restartCapture(_ reason: String) async {
     // From this point on the old stream's late callbacks are ignored, so a
     // seed or a new live frame cannot be overwritten by the previous surface.
     activeSampleQueue.sync { output.setStream(stream) }
+    let audioOutput = activeAudioOutput
+    audioOutput?.setStream(stream)
     // Seed the cadence from the current compositor image before starting the
     // new stream. If ScreenCaptureKit starts on a blank/old surface (common
     // immediately after a display wake or Space switch), the client gets a
@@ -756,7 +821,20 @@ private func restartCapture(_ reason: String) async {
       type: .screen,
       sampleHandlerQueue: activeSampleQueue
     )
+    if let audioOutput {
+      do {
+        try stream.addStreamOutput(
+          audioOutput,
+          type: .audio,
+          sampleHandlerQueue: audioSampleQueue
+        )
+      } catch {
+        helperLog("audio output unavailable after restart: \(error)")
+        audioOutput.disable("addStreamOutput after restart failed: \(error)")
+      }
+    }
     try await stream.startCapture()
+    audioOutput?.expectBuffers(for: stream)
     activeStream = stream
     captureRestartAttempts = 0
     // A restarted stream has no reference picture history on the client. Ask
@@ -1435,6 +1513,232 @@ private func captureScreenshot(
 private func helperLog(_ message: String) {
   let timestamp = String(format: "%.3f", Date().timeIntervalSince1970)
   FileHandle.standardError.write(Data("anytty-screen-capture: [\(timestamp)] \(message)\n".utf8))
+}
+
+/// Converts ScreenCaptureKit system-audio sample buffers to the host's fixed
+/// 20 ms / 48 kHz / stereo signed-16 format and writes them to child fd 3.
+///
+/// ScreenCaptureKit may deliver float32 PCM (interleaved or planar) and buffer
+/// sizes that are not multiples of 960 frames, so this class owns both the
+/// AVAudioConverter format conversion and the partial-frame accumulator. All
+/// mutable state is confined to `audioSampleQueue`.
+private final class AudioCaptureOutput: NSObject, SCStreamOutput {
+  private let targetFormat = AVAudioFormat(
+    commonFormat: .pcmFormatInt16,
+    sampleRate: Double(audioOutputSampleRate),
+    channels: AVAudioChannelCount(audioOutputChannels),
+    interleaved: true
+  )!
+  private var currentStream: SCStream?
+  private var converter: AVAudioConverter?
+  private var converterSourceFormat: AVAudioFormat?
+  private var pending: [Int16] = []
+  private var bufferCount: Int64 = 0
+  private var framesEmitted: Int64 = 0
+  private var bytesEmitted: Int64 = 0
+  private var lastLogWall: TimeInterval = 0
+  private var loggedFirstBuffer = false
+  private var disabledReason: String?
+
+  func setStream(_ stream: SCStream?) {
+    audioSampleQueue.sync {
+      currentStream = stream
+      pending.removeAll(keepingCapacity: true)
+      converter = nil
+      converterSourceFormat = nil
+      bufferCount = 0
+      loggedFirstBuffer = false
+      disabledReason = nil
+    }
+  }
+
+  /// Must already be running on `audioSampleQueue`.
+  private func disableOnQueue(_ reason: String) {
+    guard disabledReason == nil else { return }
+    disabledReason = reason
+    helperLog("audio capture disabled: \(reason)")
+  }
+
+  func disable(_ reason: String) {
+    audioSampleQueue.sync { disableOnQueue(reason) }
+  }
+
+  /// ScreenCaptureKit can start successfully but deliver no audio buffers when
+  /// the process lacks System Audio Recording permission. Make that failure
+  /// explicit instead of leaving the phone silently muted.
+  func expectBuffers(for stream: SCStream) {
+    var baseline: Int64 = 0
+    audioSampleQueue.sync { baseline = bufferCount }
+    audioSampleQueue.asyncAfter(deadline: .now() + 3.0) { [weak self, weak stream] in
+      guard let self, let stream else { return }
+      guard self.currentStream === stream else { return }
+      guard self.bufferCount == baseline else { return }
+      helperLog(
+        "audio capture: no audio buffers after 3s; grant System Audio Recording " +
+          "permission in System Settings > Privacy & Security (screen recording " +
+          "alone may not include system audio)"
+      )
+    }
+  }
+
+  @objc(stream:didOutputSampleBuffer:ofType:)
+  func stream(
+    _ stream: SCStream,
+    didOutputSampleBuffer sampleBuffer: CMSampleBuffer,
+    of type: SCStreamOutputType
+  ) {
+    guard type == .audio else { return }
+    guard stream === currentStream else { return }
+    guard disabledReason == nil else { return }
+    guard CMSampleBufferIsValid(sampleBuffer),
+          CMSampleBufferDataIsReady(sampleBuffer)
+    else { return }
+    let frameCount = CMSampleBufferGetNumSamples(sampleBuffer)
+    guard frameCount > 0,
+          frameCount <= Int(Int32.max),
+          let formatDescription = CMSampleBufferGetFormatDescription(sampleBuffer)
+    else { return }
+    let sourceFormat = AVAudioFormat(cmAudioFormatDescription: formatDescription)
+    guard sourceFormat.channelCount > 0, sourceFormat.sampleRate > 0 else {
+      return
+    }
+    guard let input = AVAudioPCMBuffer(
+      pcmFormat: sourceFormat,
+      frameCapacity: AVAudioFrameCount(frameCount)
+    ) else {
+      helperLog("audio capture: could not allocate input PCM buffer")
+      return
+    }
+    input.frameLength = AVAudioFrameCount(frameCount)
+    let copyStatus = CMSampleBufferCopyPCMDataIntoAudioBufferList(
+      sampleBuffer,
+      at: 0,
+      frameCount: Int32(frameCount),
+      into: input.mutableAudioBufferList
+    )
+    guard copyStatus == noErr else {
+      helperLog("audio capture: PCM copy failed status=\(copyStatus)")
+      return
+    }
+
+    if sourceFormat.commonFormat == .pcmFormatInt16,
+       sourceFormat.sampleRate == Double(audioOutputSampleRate),
+       sourceFormat.channelCount == AVAudioChannelCount(audioOutputChannels),
+       sourceFormat.isInterleaved,
+       let data = input.int16ChannelData?[0] {
+      appendSamples(data, count: Int(input.frameLength) * audioOutputChannels)
+    } else {
+      guard convertAndAppend(input, sourceFormat: sourceFormat) else { return }
+    }
+
+    bufferCount += 1
+    if !loggedFirstBuffer {
+      loggedFirstBuffer = true
+      helperLog(
+        "audio capture active format=\(sourceFormat.commonFormat.rawValue) " +
+          "rate=\(Int(sourceFormat.sampleRate)) " +
+          "channels=\(sourceFormat.channelCount) " +
+          "interleaved=\(sourceFormat.isInterleaved) " +
+          "frames=\(frameCount)"
+      )
+    }
+    logStatsIfDue()
+  }
+
+  private func convertAndAppend(
+    _ input: AVAudioPCMBuffer,
+    sourceFormat: AVAudioFormat
+  ) -> Bool {
+    if converter == nil || converterSourceFormat?.isEqual(sourceFormat) != true {
+      guard let created = AVAudioConverter(from: sourceFormat, to: targetFormat) else {
+        disableOnQueue("AVAudioConverter could not convert \(sourceFormat) to 48 kHz stereo s16")
+        return false
+      }
+      converter = created
+      converterSourceFormat = sourceFormat
+      helperLog("audio capture converter created for \(sourceFormat)")
+    }
+    guard let converter else { return false }
+    let ratio = targetFormat.sampleRate / sourceFormat.sampleRate
+    let capacity = AVAudioFrameCount(
+      (Double(input.frameLength) * ratio).rounded(.up)
+    ) + 64
+    guard let output = AVAudioPCMBuffer(
+      pcmFormat: targetFormat,
+      frameCapacity: capacity
+    ) else {
+      helperLog("audio capture: could not allocate converted PCM buffer")
+      return false
+    }
+    var supplied = false
+    var conversionError: NSError?
+    let status = converter.convert(to: output, error: &conversionError) { _, outStatus in
+      if supplied {
+        outStatus.pointee = .noDataNow
+        return nil
+      }
+      supplied = true
+      outStatus.pointee = .haveData
+      return input
+    }
+    if status == .error || conversionError != nil {
+      helperLog(
+        "audio capture conversion failed: " +
+          (conversionError?.localizedDescription ?? "\(status)")
+      )
+      return false
+    }
+    guard output.frameLength > 0, let data = output.int16ChannelData?[0] else {
+      return false
+    }
+    appendSamples(data, count: Int(output.frameLength) * audioOutputChannels)
+    return true
+  }
+
+  private func appendSamples(_ data: UnsafePointer<Int16>, count: Int) {
+    guard count > 0 else { return }
+    pending.append(contentsOf: UnsafeBufferPointer(start: data, count: count))
+    let frameInterleaved = audioOutputFrameSamples * audioOutputChannels
+    while pending.count >= frameInterleaved {
+      let chunk = Array(pending[0..<frameInterleaved])
+      pending.removeFirst(frameInterleaved)
+      writeFrame(chunk)
+    }
+  }
+
+  private func writeFrame(_ samples: [Int16]) {
+    guard let file = audioOutputFile, disabledReason == nil else { return }
+    var payload = audioFrameMagic
+    var frames = UInt32(audioOutputFrameSamples).bigEndian
+    withUnsafeBytes(of: &frames) { payload.append(contentsOf: $0) }
+    var pcm = Data(count: samples.count * MemoryLayout<Int16>.size)
+    pcm.withUnsafeMutableBytes { destination in
+      samples.withUnsafeBytes { source in
+        destination.copyBytes(from: source)
+      }
+    }
+    payload.append(pcm)
+
+    var length = UInt32(payload.count).bigEndian
+    var framed = Data()
+    withUnsafeBytes(of: &length) { framed.append(contentsOf: $0) }
+    framed.append(payload)
+    audioOutputWriteLock.lock()
+    file.write(framed)
+    audioOutputWriteLock.unlock()
+    framesEmitted += 1
+    bytesEmitted += Int64(payload.count)
+  }
+
+  private func logStatsIfDue() {
+    let now = Date().timeIntervalSince1970
+    guard now - lastLogWall >= 5 else { return }
+    lastLogWall = now
+    helperLog(
+      "audio stats buffers=\(bufferCount) frames=\(framesEmitted) " +
+        "bytes=\(bytesEmitted) pending_samples=\(pending.count)"
+    )
+  }
 }
 
 private final class VideoEncoder {

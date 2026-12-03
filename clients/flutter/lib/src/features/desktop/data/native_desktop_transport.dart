@@ -27,7 +27,8 @@ final class NativeDesktopTransport
         DesktopTransport,
         DesktopStreamSettingsTransport,
         DesktopCursorStyleSource,
-        DesktopPointerCapture {
+        DesktopPointerCapture,
+        DesktopAudioControls {
   NativeDesktopTransport({
     required this.engineHandle,
     required this.signaling,
@@ -74,9 +75,22 @@ final class NativeDesktopTransport
       ? _platform as DesktopTextureMetrics
       : null;
 
+  DesktopAudioSink? get _audioSink =>
+      _platform is DesktopAudioSink ? _platform as DesktopAudioSink : null;
+
+  @override
+  ValueListenable<DesktopAudioState> get audioState => _audioState;
+
   final ValueNotifier<DesktopSessionState> _state = ValueNotifier(
     const DesktopSessionState(),
   );
+  final ValueNotifier<DesktopAudioState> _audioState = ValueNotifier(
+    const DesktopAudioState(),
+  );
+  bool _audioMuted = false;
+  double _audioVolume = 1.0;
+  bool _audioSupported = false;
+  String _audioStartError = '';
   int? _textureId;
   DesktopSignalingOffer? _offer;
   DesktopStreamSettings _streamSettings = const DesktopStreamSettings();
@@ -126,6 +140,8 @@ final class NativeDesktopTransport
     _lastStatsAt = null;
     _lastKeyframeRequestAt = null;
     _textureId = null;
+    _audioSupported = false;
+    _resetAudioState();
     final previous = _offer;
     _offer = null;
     if (previous != null) {
@@ -176,6 +192,51 @@ final class NativeDesktopTransport
         await signaling.close(offer);
         return;
       }
+
+      // Negotiate audio from the host offer, not from a device capability:
+      // `test` and `ffmpeg-screen` sources deliberately have no audio m-line.
+      // The m-line is authoritative even before the first RTP packet, so the
+      // AudioTrack can be ready when the Opus stream starts.
+      final audioSink = _audioSink;
+      final hasAudio = RegExp(
+        r'^m=audio ',
+        multiLine: true,
+      ).hasMatch(offer.sdp);
+      if (audioSink != null && hasAudio) {
+        _audioSupported = true;
+        final startedAudio = await audioSink.startAudio(
+          engineHandle: engineHandle,
+        );
+        if (startedAudio) {
+          // AudioTrack starts at full volume/unmuted; re-apply the user's
+          // preferences so mute/volume survive reconnects and codec fallback.
+          await audioSink.setAudioMuted(_audioMuted);
+          await audioSink.setAudioVolume(_audioVolume);
+        }
+        if (_disposed || generation != _generation) {
+          await audioSink.stopAudio();
+          await _closeNativeSession();
+          await signaling.close(offer);
+          return;
+        }
+        _audioStartError = startedAudio
+            ? ''
+            : 'Android audio output could not be started.';
+        _audioState.value = DesktopAudioState(
+          supported: true,
+          active: startedAudio,
+          playing: startedAudio,
+          muted: _audioMuted,
+          volume: _audioVolume,
+          outputError: _audioStartError,
+        );
+        debugPrint(
+          startedAudio
+              ? 'desktop audio sink started'
+              : 'desktop audio sink failed to start',
+        );
+      }
+
       _textureId = startedTexture.textureId;
       _state.value = _state.value.copyWith(
         phase: DesktopSessionPhase.connected,
@@ -224,6 +285,8 @@ final class NativeDesktopTransport
     _lastStatsAt = null;
     _lastKeyframeRequestAt = null;
     _textureId = null;
+    _audioSupported = false;
+    _resetAudioState();
     final previous = _offer;
     _offer = null;
     if (!_disposed) {
@@ -253,6 +316,7 @@ final class NativeDesktopTransport
     _metrics?.setEventHandler(null);
     _fallbackCursorStyle.dispose();
     _state.dispose();
+    _audioState.dispose();
   }
 
   @override
@@ -492,6 +556,39 @@ final class NativeDesktopTransport
       ),
     );
 
+    if (_audioSupported) {
+      final audioTotal = sample.audioPacketsReceived + sample.audioPacketsLost;
+      final audioLossPercent = audioTotal > 0
+          ? (sample.audioPacketsLost * 100 / audioTotal).round()
+          : 0;
+      _audioState.value = DesktopAudioState(
+        supported: true,
+        active: sample.audioActive,
+        playing: sample.audioPlaying,
+        muted: _audioMuted,
+        volume: _audioVolume,
+        trackReceived: sample.audioTrackReceived,
+        bitrateKbps: sample.audioBitrateKbps,
+        jitterBufferMs: sample.audioJitterMs,
+        jitterDepth: sample.audioJitterDepth,
+        framesDecoded: sample.audioFramesDecoded,
+        framesPlayed: sample.audioFramesPlayed,
+        packetsReceived: sample.audioPacketsReceived,
+        packetsLost: sample.audioPacketsLost,
+        packetsLate: sample.audioPacketsLate,
+        packetsDropped: sample.audioPacketsDropped,
+        packetLossPercent: audioLossPercent,
+        plcFrames: sample.audioPlcFrames,
+        decodeErrors: sample.audioDecodeErrors,
+        engineDrops: sample.engineAudioDrops,
+        writeErrors: sample.audioWriteErrors,
+        clientError: sample.audioClientError,
+        outputError: sample.audioOutputError.isNotEmpty
+            ? sample.audioOutputError
+            : _audioStartError,
+      );
+    }
+
     final age = sample.lastFrameAge;
     if (frameStallTimeout > Duration.zero &&
         age != null &&
@@ -546,6 +643,8 @@ final class NativeDesktopTransport
     // Drop the texture before notifying listeners so the next frame can never
     // paint the last image of a dead session under a "connected" header.
     _textureId = null;
+    _audioSupported = false;
+    _resetAudioState();
     final offer = _offer;
     _offer = null;
     if (switchCodec &&
@@ -607,6 +706,48 @@ final class NativeDesktopTransport
     }
   }
 
+  @override
+  Future<void> setAudioMuted(bool muted) async {
+    if (_disposed || _audioMuted == muted) return;
+    _audioMuted = muted;
+    _audioState.value = _audioState.value.copyWith(muted: muted);
+    try {
+      await _audioSink?.setAudioMuted(muted);
+    } catch (error) {
+      debugPrint('desktop audio mute failed: $error');
+      _audioState.value = _audioState.value.copyWith(
+        outputError: 'Android audio mute failed: $error',
+      );
+    }
+  }
+
+  @override
+  Future<void> setAudioVolume(double volume) async {
+    if (_disposed) return;
+    final clamped = volume.clamp(0.0, 1.0);
+    if ((_audioVolume - clamped).abs() < 0.001) return;
+    _audioVolume = clamped;
+    _audioState.value = _audioState.value.copyWith(volume: clamped);
+    try {
+      await _audioSink?.setAudioVolume(clamped);
+    } catch (error) {
+      debugPrint('desktop audio volume failed: $error');
+      _audioState.value = _audioState.value.copyWith(
+        outputError: 'Android audio volume failed: $error',
+      );
+    }
+  }
+
+  /// Returns audio to its unsupported/idle state while preserving the user's
+  /// mute/volume preference for the next session.
+  void _resetAudioState() {
+    _audioStartError = '';
+    _audioState.value = DesktopAudioState(
+      muted: _audioMuted,
+      volume: _audioVolume,
+    );
+  }
+
   Future<void> _sendControlMode(DesktopControlMode mode) async {
     final payload = Uint8List.fromList(
       utf8.encode(
@@ -625,6 +766,11 @@ final class NativeDesktopTransport
   }
 
   Future<void> _closeNativeSession() async {
+    try {
+      await _audioSink?.stopAudio();
+    } catch (_) {
+      // The output device may already be gone after a peer failure.
+    }
     try {
       await _platform.close();
     } catch (_) {

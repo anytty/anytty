@@ -17,6 +17,16 @@ final class DesktopSessionController extends ChangeNotifier {
 
   DesktopSessionState get state => transport.state.value;
 
+  /// Audio controls when the transport has an audio sink (Android today).
+  /// Null lets the screen hide audio UI instead of inventing a stream.
+  DesktopAudioControls? get audio {
+    final current = transport;
+    if (current is DesktopAudioControls) {
+      return current as DesktopAudioControls;
+    }
+    return null;
+  }
+
   Future<void> connect() => transport.connect();
 
   Future<void> disconnect() => transport.disconnect();
@@ -33,6 +43,12 @@ final class DesktopSessionController extends ChangeNotifier {
         ? DesktopControlMode.viewOnly
         : DesktopControlMode.control,
   );
+
+  Future<void> setAudioMuted(bool muted) =>
+      audio?.setAudioMuted(muted) ?? Future<void>.value();
+
+  Future<void> setAudioVolume(double volume) =>
+      audio?.setAudioVolume(volume) ?? Future<void>.value();
 
   void _onTransportState() => notifyListeners();
 

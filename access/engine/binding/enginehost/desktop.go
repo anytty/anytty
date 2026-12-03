@@ -16,7 +16,12 @@ import (
 	"github.com/pion/webrtc/v4/pkg/media"
 )
 
-const desktopVideoQueueDepth = 12
+const (
+	desktopVideoQueueDepth = 12
+	// Keep the native audio queue to ~100 ms. Audio that cannot be delivered
+	// in real time must be dropped, not accumulated behind a paused AudioTrack.
+	desktopAudioQueueDepth = 5
+)
 
 // desktopVideoDamageMarker is delivered through the compressed-frame queue
 // when backpressure has forced the engine to drop a reference frame. The
@@ -31,9 +36,11 @@ type desktopState struct {
 	mu     sync.Mutex
 	client *desktop.Client
 	frames chan []byte
+	audio  chan []byte
 	done   chan struct{}
 
 	engineDrops        atomic.Uint64
+	engineAudioDrops   atomic.Uint64
 	lastKeyframeAtUnix atomic.Int64
 	cursorStyleJSON    []byte
 }
@@ -52,11 +59,14 @@ func (host *Host) StartDesktop(ctx context.Context, offer string) (string, error
 	previousClient := host.desktop.client
 	signalDesktopDoneLocked(host.desktop.done)
 	frames := make(chan []byte, desktopVideoQueueDepth)
+	audio := make(chan []byte, desktopAudioQueueDepth)
 	done := make(chan struct{})
 	host.desktop.frames = frames
+	host.desktop.audio = audio
 	host.desktop.done = done
 	host.desktop.client = nil
 	host.desktop.engineDrops.Store(0)
+	host.desktop.engineAudioDrops.Store(0)
 	host.desktop.lastKeyframeAtUnix.Store(0)
 	host.desktop.cursorStyleJSON = nil
 	host.desktop.mu.Unlock()
@@ -71,6 +81,11 @@ func (host *Host) StartDesktop(ctx context.Context, offer string) (string, error
 		OnVideo: func(sample media.Sample) {
 			if !enqueueDesktopFrame(frames, sample.Data) {
 				host.noteDesktopFrameDrop(done)
+			}
+		},
+		OnAudio: func(sample desktop.AudioSample) {
+			if !enqueueDesktopAudio(audio, sample.PCM) {
+				host.noteDesktopAudioDrop(done)
 			}
 		},
 		OnHostMessage: func(message []byte) {
@@ -137,6 +152,26 @@ func (host *Host) NextDesktopVideo(ctx context.Context) ([]byte, error) {
 	}
 }
 
+// NextDesktopAudio waits for the next decoded 20 ms PCM frame. It is polled by
+// the native AudioTrack writer through JNI; a deadline is a normal timeout.
+func (host *Host) NextDesktopAudio(ctx context.Context) ([]byte, error) {
+	host.desktop.mu.Lock()
+	audio := host.desktop.audio
+	done := host.desktop.done
+	host.desktop.mu.Unlock()
+	if audio == nil || done == nil {
+		return nil, binding.ErrClosed
+	}
+	select {
+	case frame := <-audio:
+		return frame, nil
+	case <-done:
+		return nil, binding.ErrClosed
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	}
+}
+
 // DesktopMetrics returns the latest Go/Pion receiver metrics for the active
 // desktop peer. The native HUD polls this at its normal stats cadence.
 func (host *Host) DesktopMetrics() desktop.ClientMetrics {
@@ -148,6 +183,7 @@ func (host *Host) DesktopMetrics() desktop.ClientMetrics {
 	}
 	metrics := client.Metrics()
 	metrics.EngineVideoDrops = host.desktop.engineDrops.Load()
+	metrics.EngineAudioDrops = host.desktop.engineAudioDrops.Load()
 	return metrics
 }
 
@@ -224,6 +260,7 @@ func (host *Host) CloseDesktop() error {
 	signalDesktopDoneLocked(host.desktop.done)
 	host.desktop.client = nil
 	host.desktop.frames = nil
+	host.desktop.audio = nil
 	host.desktop.done = nil
 	host.desktop.mu.Unlock()
 	if client != nil {
@@ -244,6 +281,44 @@ func signalDesktopDoneLocked(done chan struct{}) {
 		return
 	default:
 		close(done)
+	}
+}
+
+func enqueueDesktopAudio(audio chan []byte, pcm []byte) bool {
+	if len(pcm) == 0 {
+		return true
+	}
+	frame := append([]byte(nil), pcm...)
+	select {
+	case audio <- frame:
+		return true
+	default:
+	}
+	// Audio latency, not completeness, is what matters. Keep only the newest
+	// frames; an AudioTrack resuming after an interruption should not replay a
+	// stale second of remote sound.
+	select {
+	case <-audio:
+	default:
+	}
+	select {
+	case audio <- frame:
+		return false
+	default:
+		return false
+	}
+}
+
+func (host *Host) noteDesktopAudioDrop(done chan struct{}) {
+	host.desktop.mu.Lock()
+	if host.desktop.done != done {
+		host.desktop.mu.Unlock()
+		return
+	}
+	drops := host.desktop.engineAudioDrops.Add(1)
+	host.desktop.mu.Unlock()
+	if drops == 1 || drops%100 == 0 {
+		log.Printf("anytty desktop engine audio queue full; dropped=%d", drops)
 	}
 }
 

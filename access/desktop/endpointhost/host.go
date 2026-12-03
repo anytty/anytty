@@ -72,6 +72,10 @@ type Config struct {
 	// WebRTC is passed to the Pion desktop peer. The zero value uses the shared
 	// trusted ICE defaults.
 	WebRTC webrtc.Configuration
+	// DisableAudio keeps the endpoint video-only. Screen capture offers a
+	// 48 kHz stereo Opus track by default; test/ffmpeg sources have no audio
+	// capture path and are always video-only.
+	DisableAudio bool
 }
 
 // Host is one endpoint desktop service. The first release allows one active
@@ -291,6 +295,11 @@ func (host *Host) newSession(request desktop.EndpointOpenRequest) (*Session, err
 		selectedDisplayID = selectedDisplay.ID
 		inputBounds = displayInputBounds(selectedDisplay)
 	}
+	// Only the ScreenCaptureKit source has a system-audio capture path today.
+	// ffmpeg-screen is intentionally launched with -an and the test source is
+	// synthetic video, so both stay video-only instead of advertising a track
+	// that can never produce samples.
+	audioEnabled := !host.cfg.DisableAudio && host.cfg.Source == "screen"
 	ctx, cancel := context.WithCancel(context.Background())
 	session := &Session{
 		host:                   host,
@@ -304,6 +313,7 @@ func (host *Host) newSession(request desktop.EndpointOpenRequest) (*Session, err
 		displays:               append([]desktop.DisplayInfo(nil), displays...),
 		selectedDisplayID:      selectedDisplayID,
 		inputBounds:            inputBounds,
+		audioEnabled:           audioEnabled,
 		forceViewOnly:          host.cfg.ViewOnly,
 		logger:                 host.cfg.Logger,
 		adaptiveBitrate:        host.cfg.Source == "screen",
@@ -320,6 +330,7 @@ func (host *Host) newSession(request desktop.EndpointOpenRequest) (*Session, err
 		Logger:                host.cfg.Logger,
 		InitialSendBitrateBPS: bitrateKbps * 1000,
 		OnTargetBitrate:       session.handleTargetBitrate,
+		DisableAudio:          !audioEnabled,
 	})
 	if err != nil {
 		cancel()
@@ -348,6 +359,7 @@ type Session struct {
 	// display can have a non-zero origin; ignoring it sends clicks to the wrong
 	// screen even though the video looks correct.
 	inputBounds     DisplayBounds
+	audioEnabled    bool
 	forceViewOnly   bool
 	viewOnly        atomic.Bool
 	logger          *slog.Logger
@@ -362,6 +374,8 @@ type Session struct {
 	captureIOMu     sync.Mutex
 	captureCmd      *exec.Cmd
 	captureIn       io.WriteCloser
+	audioMu         sync.Mutex
+	audioPipe       *AudioPipe
 	pendingKeyframe atomic.Bool
 	closeOnce       sync.Once
 }
@@ -423,6 +437,14 @@ func (session *Session) SetViewOnly(viewOnly bool) error {
 	return nil
 }
 
+// AudioStats returns the host-side system-audio capture/encode diagnostics.
+func (session *Session) AudioStats() desktop.HostAudioStats {
+	if session == nil || session.peer == nil {
+		return desktop.HostAudioStats{}
+	}
+	return session.peer.AudioStats()
+}
+
 // Done closes when the peer or capture pipeline has terminated.
 func (session *Session) Done() <-chan struct{} {
 	if session == nil {
@@ -452,6 +474,13 @@ func (session *Session) Close() error {
 		}
 		if cmd != nil && cmd.Process != nil {
 			_ = cmd.Process.Kill()
+		}
+		session.audioMu.Lock()
+		audioPipe := session.audioPipe
+		session.audioPipe = nil
+		session.audioMu.Unlock()
+		if audioPipe != nil {
+			audioPipe.Close()
 		}
 		err := session.peer.Close()
 		close(session.done)
@@ -490,7 +519,11 @@ func (session *Session) runCapture() {
 				return legacy(width, height, fps, bitrateKbps)
 			}
 		} else {
-			command = defaultCaptureCommand(session.host.cfg.Source, session.host.cfg.ScreenHelper)
+			command = defaultCaptureCommand(
+				session.host.cfg.Source,
+				session.host.cfg.ScreenHelper,
+				session.audioEnabled,
+			)
 		}
 	}
 	if command == nil {
@@ -509,9 +542,40 @@ func (session *Session) runCapture() {
 		session.logger.Warn("desktop endpoint stdin pipe failed", "error", err)
 		return
 	}
+	var audioPipe *AudioPipe
+	if session.audioEnabled {
+		audioPipe, err = NewAudioPipe()
+		if err != nil {
+			session.logger.Warn(
+				"desktop endpoint audio pipe failed; continuing video-only",
+				"error", err,
+			)
+			session.audioEnabled = false
+		} else {
+			audioPipe.Attach(cmd)
+		}
+	}
 	if err := cmd.Start(); err != nil {
+		if audioPipe != nil {
+			audioPipe.Close()
+		}
 		session.logger.Warn("desktop endpoint capture failed to start", "error", err, "source", session.host.cfg.Source)
 		return
+	}
+	if audioPipe != nil {
+		// The child owns the write side now. Closing the parent copy is what
+		// makes the audio reader see EOF when the helper exits.
+		audioPipe.CloseWrite()
+		session.audioMu.Lock()
+		session.audioPipe = audioPipe
+		session.audioMu.Unlock()
+		go func() {
+			if streamErr := StreamAudio(session.ctx, audioPipe.Read, session.peer); streamErr != nil &&
+				session.ctx.Err() == nil &&
+				!errors.Is(streamErr, os.ErrClosed) {
+				session.logger.Warn("desktop endpoint audio capture stopped", "error", streamErr)
+			}
+		}()
 	}
 	session.captureMu.Lock()
 	session.captureCmd = cmd
@@ -531,7 +595,36 @@ func (session *Session) runCapture() {
 		"bitrate_kbps", session.bitrateKbps,
 		"codec", session.codec,
 		"display_id", session.selectedDisplayID,
+		"audio", session.audioEnabled,
 	)
+	if session.audioEnabled {
+		session.logger.Info(
+			"desktop endpoint audio capture started",
+			"sample_rate", desktop.AudioSampleRate,
+			"channels", desktop.AudioChannels,
+			"frame_ms", desktop.AudioFrameDuration.Milliseconds(),
+			"codec", "opus",
+		)
+		// Make a missing macOS System Audio Recording permission visible even
+		// when ScreenCaptureKit starts successfully but emits no audio buffers.
+		go func() {
+			timer := time.NewTimer(3 * time.Second)
+			defer timer.Stop()
+			select {
+			case <-session.ctx.Done():
+				return
+			case <-timer.C:
+			}
+			stats := session.peer.AudioStats()
+			if !stats.Capturing {
+				session.logger.Warn(
+					"desktop endpoint audio inactive: no sample buffers received; "+
+						"grant System Audio Recording permission to the capture helper",
+					"stats", stats,
+				)
+			}
+		}()
+	}
 
 	streamErr := desktop.StreamVideo(session.ctx, stdout, session.peer, session.fps, session.codec)
 	_ = cmd.Wait()

@@ -57,6 +57,7 @@ type androidHost interface {
 	binding.Host
 	StartDesktop(context.Context, string) (string, error)
 	NextDesktopVideo(context.Context) ([]byte, error)
+	NextDesktopAudio(context.Context) ([]byte, error)
 	SendDesktopInput([]byte) error
 	CloseDesktop() error
 	close() error

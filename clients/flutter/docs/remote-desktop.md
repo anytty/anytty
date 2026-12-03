@@ -6,6 +6,8 @@ depacketization. The endpoint prefers H.265 and falls back to H.264 per
 session. iOS decodes H.264 with VideoToolbox (H.265 currently falls back);
 Android decodes H.264/H.265 with MediaCodec into a Flutter texture. The endpoint captures with ScreenCaptureKit (ffmpeg
 avfoundation fallback) and injects pointer/keyboard/text through CGEvent.
+macOS screen sessions also carry a 48 kHz stereo Opus system-audio track,
+decoded by the Go/Pion client and played by a low-latency Android `AudioTrack`.
 Production signaling is a typed desktop resource on the authenticated access
 session; the HTTP bearer-token host is development-only.
 
@@ -15,6 +17,7 @@ Bring a low-latency remote desktop to AnyTTY:
 
 - hardware capture and video encoding on the endpoint;
 - WebRTC media and a reliable input channel between endpoint and client;
+- host system audio over Opus with a bounded 60-120 ms client playout buffer;
 - touch, mouse and keyboard input over the data channel;
 - view-only/control permissions through the existing access layer;
 - mobile first, with a session layer reusable by a future desktop GUI.
@@ -30,6 +33,10 @@ The feature lives in `lib/src/features/desktop`:
   nullable stats and control mode.
 - `domain/desktop_transport.dart` — the media/session boundary. A transport
   owns connect/close, the video surface, stats and input delivery.
+- `domain/desktop_audio.dart` — `DesktopAudioState` diagnostics plus the
+  optional `DesktopAudioControls` mute/volume interface. It is exported from
+  `desktop_transport.dart`; transports without audio simply do not implement
+  the controls.
 - `presentation/desktop_session_controller.dart` — shared controller with no
   media policy, reusable by a desktop shell.
 - `presentation/desktop_session_screen.dart` — mobile touch/mouse/keyboard
@@ -49,11 +56,14 @@ The feature lives in `lib/src/features/desktop`:
 - iOS/macOS: `MethodChannelDesktopTexturePlatform` + `DesktopTextureBridge.swift`
   (VideoToolbox; native start/poll/close, stats and session-ended events).
 - Android: `AndroidDesktopTexturePlatform` (Dart FFI for the Go engine/input;
-  method channel only for MediaCodec). A worker isolate polls
-  `anytty_desktop_next_video`, sends Annex-B access units to Kotlin, and Kotlin
-  owns a `TextureRegistry.SurfaceProducer` + MediaCodec decoder thread. Pointer
-  input calls `anytty_desktop_send_input`; the Go/Pion data channel remains the
-  only input path.
+  method channel only for MediaCodec and the audio device). Kotlin's JNI reader
+  pulls Annex-B access units directly from the Go queue and owns a
+  `TextureRegistry.SurfaceProducer` + MediaCodec decoder thread. A separate
+  `DesktopAudioPlayer` thread pulls decoded 20 ms PCM through
+  `Java_com_anytty_app_DesktopAudioPlayer_nativeNextDesktopAudio` and writes it
+  to a low-latency `AudioTrack`. Pointer input calls
+  `anytty_desktop_send_input`; the Go/Pion data channel remains the only input
+  path.
 
 Routes:
 
@@ -68,15 +78,95 @@ Routes:
 
 ```
 ScreenCaptureKit / Graphics Capture / PipeWire
-        │ IOSurface / D3D11 / PipeWire buffers
+        │ IOSurface / D3D11 / PipeWire buffers        │ system audio
+        ▼                                             ▼
+VideoToolbox / NVENC / AMF / VAAPI             48 kHz stereo s16 PCM
+        │ Annex-B / AVCC access units                │ 20 ms frames on fd 3
+        │                                             ▼
+        │                                       Opus CELT encoder (Go)
+        ▼                                             │ 96 kbps CBR
+Pion WebRTC (video track + Opus track + input data channel)
         ▼
-VideoToolbox / NVENC / AMF / VAAPI (H.264/HEVC/AV1)
-        │ Annex-B / AVCC access units
-        ▼
-Pion WebRTC (video track + input data channel)
-        ▼
-Go/Pion client in AnyTTYClient → VideoToolbox/MediaCodec → Flutter texture
+Go/Pion client in AnyTTYClient
+        ├─ video → VideoToolbox/MediaCodec → Flutter texture
+        └─ audio → 60-120 ms jitter buffer + Opus decode → Android AudioTrack
 ```
+
+## System audio
+
+Audio is negotiated as a second `TrackLocalStaticSample` on the same Pion peer;
+video and the input data channel are unchanged. Only `-source screen`
+(ScreenCaptureKit) offers it. The deterministic `test` and `ffmpeg-screen`
+sources stay video-only, and `endpointhost.Config.DisableAudio` can keep a
+screen endpoint audio-free for diagnostics. The Android transport starts its
+`AudioTrack` only when the host SDP actually contains an `m=audio` line, so a
+video-only session never takes audio focus.
+
+Host path:
+
+- `SCStreamConfiguration.capturesAudio = true` and
+  `excludesCurrentProcessAudio = true`, so the helper does not echo AnyTTY's own
+  sounds back into the session.
+- ScreenCaptureKit's native float/planar buffers are converted with
+  `AVAudioConverter` to 48 kHz, stereo, interleaved signed-16 PCM and
+  accumulated into exact 960-sample (20 ms) frames.
+- Audio travels on child fd 3, not stdout. Each frame is
+  `uint32 BE length | "ATAU" | uint32 BE frames | 3840 bytes PCM`. Keeping it
+  separate means a slow video sender or a stalled network writer cannot delay
+  audio, and vice versa.
+- The Go host encodes one Opus packet per 20 ms RTP timestamp with
+  `github.com/tphakala/go-opus` 1.1.0 (pure Go, cgo-free CELT encoder, BSD-3),
+  CBR 96 kbps at complexity 5. A bounded six-frame queue drops the oldest frame
+  instead of accumulating latency; capture/send/drop/encode-error/bitrate
+  counters are logged every five seconds as `desktop audio stats`.
+- A 3-second no-buffer check logs
+  `audio inactive: no sample buffers received` when ScreenCaptureKit starts but
+  produces no audio (the usual missing-permission symptom).
+
+Client path:
+
+- The Go/Pion receiver depacketizes Opus, reorders by RTP timestamp, and keeps a
+  3-packet (60 ms) startup cushion. The hard bound is 6 packets (120 ms); above
+  it the playout cursor skips forward to the 40 ms target. The playout deadline
+  advances by exactly one 20 ms frame per play (not by the ticker wake-up
+  time), so ordinary scheduler jitter cannot make playout slower than the RTP
+  clock and grow the buffer. Small gaps use Opus packet-loss concealment for at
+  most four frames, and a completely empty buffer stops playout instead of
+  generating endless concealment.
+- Decoded PCM is queued to Kotlin in 20 ms frames. `DesktopAudioPlayer` uses an
+  `AudioTrack` in `PERFORMANCE_MODE_LOW_LATENCY` with a three-frame native
+  buffer (about 60 ms), `USAGE_MEDIA` / `CONTENT_TYPE_MOVIE` and minimal audio
+  focus handling. Focus loss pauses and flushes; focus gain resumes from the
+  newest queued frame. Mute is applied with `AudioTrack.setVolume` so the queue
+  keeps draining; user volume is 0..1 and ducking uses 20%.
+- `DesktopAudioControls` exposes `audioState` plus `setAudioMuted` and
+  `setAudioVolume`. `DesktopAudioState` reports supported/active/playing,
+  track-received, bitrate, jitter depth/ms, decoded/played frames, packets
+  lost/late/dropped, PLC/decode errors, engine-queue drops, write errors and
+  separate `clientError`/`outputError` fields. A host that offers audio but
+  never sends RTP shows `trackReceived == false` rather than pretending to play.
+
+### macOS permissions
+
+Screen capture and system audio are separate grants on current macOS:
+
+1. Open **System Settings → Privacy & Security → Screen & System Audio
+   Recording**.
+2. Enable the app that launches the capture helper (Terminal/iTerm for
+   `anytty-desktop-host`, or the installed AnyTTY endpoint app). On macOS 15+
+   this pane explicitly covers system audio; on older releases the UI may call
+   it **Screen Recording**, and a screen-only grant can still produce silent
+   audio.
+3. Quit and restart the host/helper after changing the grant. TCC permissions
+   are evaluated when the capture process starts.
+4. Input injection still needs **Accessibility**; screen recording does not
+   imply it.
+
+A missing audio grant is not fatal to video: the session continues, the helper
+logs `audio capture: no audio buffers after 3s`, and the host logs the same
+condition with its `HostAudioStats` snapshot. Check `audioTrackReceived` in the
+client stats to distinguish "host never sent audio" from an Android output
+failure.
 
 ## Video recovery and frame quality
 
@@ -194,6 +284,10 @@ Manual verification on a Mac with two displays:
 - fps is measured from decoded frames; bitrate from received H.264/H.265
   bytes; resolution from the decoder/endpoint. The negotiated codec (`H264` or
   `H265`) is shown in the HUD. Latency is `—` until an end-to-end clock exists.
+- Audio diagnostics are exposed separately through `DesktopAudioControls`, not
+  mixed into the video HUD. The Android bridge also logs an `audio=playing/muted
+  abit=... adec=... aplay=... ajit=... aloss=... aerr=...` summary with each
+  stats sample.
 - An unexpected peer/decoder close hides the texture immediately and transitions
   to a retryable `failed` state; Retry starts a new offer/answer.
 - A post-first-frame stall watchdog (8s by default) covers silent peers.
@@ -243,8 +337,9 @@ compatibility path. The desktop settings expose 4/6/8/16/24/30 Mbps with
 30 fps / 8 Mbps as the default; the endpoint clamps the request to 30 Mbps.
 The host starts ScreenCaptureKit at the selected bitrate and GCC can reduce it
 at runtime through the helper stdin `bitrate <kbps>` control path.
-Screen capture needs macOS Screen Recording permission; input injection needs
-Accessibility permission. The dev host keeps the display awake with
+Screen capture needs macOS Screen & System Audio Recording permission (screen
+recording alone may not include audio); input injection needs Accessibility
+permission. The dev host keeps the display awake with
 `caffeinate`; the capture helper additionally holds
 `PreventUserIdleDisplaySleep`, `PreventUserIdleSystemSleep` and
 `PreventSystemSleep` assertions and periodically declares user activity. This
@@ -332,6 +427,33 @@ flutter build apk --debug --build-number=3013 \
 adb install -r build/app/outputs/flutter-apk/app-debug.apk
 adb shell am start -n com.anytty.app/.MainActivity
 ```
+
+The emulator command above uses `-no-audio`, so use a physical Android phone
+for playback verification.
+
+#### Manual system-audio check (Mac host + Android phone)
+
+1. Build and re-sign nothing: run `./scripts/build-screen-capture.sh` so the
+   helper contains the audio path, then grant the host terminal/AnyTTY endpoint
+   **Screen & System Audio Recording** and **Accessibility** permissions and
+   restart it.
+2. Start `go run ./cmd/anytty-desktop-host -listen 0.0.0.0:8788 -token devtoken
+   -source screen -width 1280 -height 832 -fps 30 -bitrate 8000 -inject`, open
+   the desktop in the phone app, and confirm video still connects.
+3. Play music or a video **on the Mac**. The phone should hear it within roughly
+   60-160 ms. Confirm the host logs `desktop audio encoder ready`,
+   `audio capture active format=...`, and `desktop audio stats` with
+   `frames_sent` increasing. The phone's `adb logcat -s AnyTTYDesktopAudio`
+   should show `audio output started` and the bridge stats should show
+   `audioTrackReceived=true`, `audioFramesDecoded`/`audioFramesPlayed`
+   increasing and `audioJitterMs` mostly 40-80.
+4. Use a `DesktopAudioControls` implementation (or temporary debug buttons) to
+   mute/unmute and change volume; verify mute silences the phone while
+   `audioFramesPlayed` keeps increasing (the queue must keep draining).
+5. Start a call or another media app to steal audio focus: playback should pause;
+   when focus returns it should resume from the newest frame, not replay old
+   audio. On a permission failure, video must continue and the logs must show
+   the explicit no-audio warning instead of a supposedly-working silent track.
 
 For throughput/latency benchmarks the initial offer can be changed at build
 time without changing the production default:
@@ -425,20 +547,48 @@ default and the sender GCC/pacer changes.
 - Keyboard mapping targets ANSI/listed keys; dead keys, layout remapping and
   media keys are unsupported.
 - Android does not handle mid-session resolution changes or secure surfaces.
-- No clipboard, file transfer, audio, gamepad, HDR/4:4:4 or Windows/Linux host
+- System audio is implemented for macOS ScreenCaptureKit + Android AudioTrack.
+  iOS has no audio sink yet, and Windows/Linux host capture is still future
+  work.
+- The audio focus/mute/volume API and diagnostics are wired into
+  `NativeDesktopTransport`; the shared desktop screen still needs the small
+  mute/volume HUD hook owned by the presentation agent.
+- Audio captures the system mix, not per-application streams. The endpoint's
+  own process audio is excluded to prevent feedback.
+- No clipboard, file transfer, gamepad, HDR/4:4:4 or Windows/Linux host
   capture in this slice.
 
 ## Verification
 
 - `flutter analyze`
-- `flutter test test/features/desktop` (29 tests in this slice)
-- `go test ./access/desktop ./access/desktop/endpointhost ./access/server ./access/engine/binding/enginehost ./cmd/anytty-desktop-host`
+- `flutter test test/features/desktop` (includes the native transport audio
+  state/control and video-only-offer tests)
+- `go test ./access/desktop ./access/desktop/endpointhost ./access/engine/binding/enginehost ./access/engine/binding/cabi/androidlib ./cmd/anytty-desktop-host`
+- `go test ./access/desktop -run 'Audio|Opus' -v` (host encode/decode, Opus
+  offer, audio E2E over Pion, jitter/PLC/underrun)
+- `go test ./access/desktop/endpointhost -run Audio -v` (fd 3 framing and
+  malformed/truncated input)
 - `go test ./access/desktop -run TestSessionStreamsH265Pattern` (Pion H.265 track/depacketizer)
 - `go test ./access/desktop/endpointhost -run TestEndpointStreamsH265TestPattern`
+- `./scripts/build-screen-capture.sh` (Swift helper with AVFoundation)
 - `./scripts/check-android-desktop-symbols.sh`
-- `flutter build apk --debug`
+- `cd clients/flutter/android && ./gradlew :app:compileDebugKotlin -x buildAnyttyNative`
+  (Kotlin compile only; the full APK build needs the Ghostty submodule)
+- `flutter build apk --debug` when `third_party/ghostty` is initialized
 - iOS simulator dev build of the integration branch; Android API 35 arm64
   emulator showed the live macOS screen, fullscreen/rotation and pointer input.
+- System audio was verified end-to-end on JAD-AL00 (Android 12): the dev host
+  logged `desktop audio stats capture_active=true frames_sent=218
+  frames_dropped=0 encode_errors=0 bitrate_kbps=95`; the phone logged
+  `audio output started ... lowLatency=true` and stats showed
+  `audioTrackReceived=true`, `audioFramesDecoded`/`audioFramesPlayed` increasing
+  at 50 frames/s, `audioBitrateKbps≈95`, and `audioJitterMs` settling at
+  40-80 ms with zero packet loss. A direct helper run on the Mac wrote 430
+  valid `ATAU` frames (154 non-silent while a system sound played). The APK was
+  assembled locally from the arm64 Go JNI library plus the previous terminal
+  library because `third_party/ghostty` is not initialized in this worktree;
+  the normal `scripts/build-flutter-android-native.sh` path still requires that
+  submodule.
 - High-motion screen content and H.265 were verified on the physical Android
   phone through the authenticated access route. The HUD reported `H265`,
   `enc 5–7 ms`, `dec 9–10 ms`, and the pacing above after reconnecting with
@@ -460,9 +610,11 @@ default and the sender GCC/pacer changes.
    signaling, ScreenCaptureKit, input and metrics/retry. H.265 Auto/fallback,
    on-demand keyframe recovery and the physical Android access route are
    verified. Next: Cloud TURN and iOS HEVC.
-3. Phase 2: in-place display switching without reconnect, per-display scaling
-   controls, 1080p60, end-to-end latency, secure surfaces.
-4. Phase 3: Windows/Linux host capture, audio, gamepad, HDR/4:4:4, TURN tuning.
+3. Phase 2: macOS system audio (done in this slice), in-place display switching
+   without reconnect, per-display scaling controls, 1080p60, end-to-end
+   latency, secure surfaces.
+4. Phase 3: Windows/Linux host capture, iOS audio output, gamepad, HDR/4:4:4,
+   TURN tuning.
 5. Phase 4: optional Moonlight/GameStream compatibility or a desktop GUI shell.
 
 ## Open-source options

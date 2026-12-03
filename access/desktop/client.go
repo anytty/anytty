@@ -27,6 +27,9 @@ type ClientOptions struct {
 	// The slice is only valid for the duration of the callback; a decoder that
 	// queues it must copy the bytes.
 	OnVideo func(media.Sample)
+	// OnAudio receives decoded 48 kHz stereo signed-16 interleaved PCM in
+	// 20 ms frames. The slice is only valid for the duration of the callback.
+	OnAudio func(AudioSample)
 	// OnHostMessage receives host-to-client messages on the input channel.
 	OnHostMessage func([]byte)
 	// OnConnectionState observes peer state changes.
@@ -57,6 +60,24 @@ type ClientMetrics struct {
 	ClockOffsetUs      int64   `json:"clockOffsetUs"`
 	ClockRTTUs         int64   `json:"clockRttUs"`
 	ClockSynced        bool    `json:"clockSynced"`
+
+	// Audio receiver diagnostics. These stay zero when the host does not offer
+	// or send an audio track; AudioTrackReceived is the authoritative signal
+	// that Opus was negotiated and OnTrack fired.
+	AudioTrackReceived  bool   `json:"audioTrackReceived"`
+	AudioPackets        uint64 `json:"audioPacketsReceived"`
+	AudioPacketsLost    uint64 `json:"audioPacketsLost"`
+	AudioPacketsLate    uint64 `json:"audioPacketsLate"`
+	AudioPacketsDropped uint64 `json:"audioPacketsDropped"`
+	AudioFramesDecoded  uint64 `json:"audioFramesDecoded"`
+	AudioPLCFrames      uint64 `json:"audioPlcFrames"`
+	AudioDecodeErrors   uint64 `json:"audioDecodeErrors"`
+	AudioJitterDepth    int    `json:"audioJitterDepth"`
+	AudioJitterMs       int    `json:"audioJitterMs"`
+	AudioBytes          uint64 `json:"audioBytes"`
+	AudioBitrateKbps    int    `json:"audioBitrateKbps"`
+	AudioError          string `json:"audioError,omitempty"`
+	EngineAudioDrops    uint64 `json:"engineAudioDrops"`
 }
 
 // Client is the receiving desktop peer. The endpoint offers the video track and
@@ -66,8 +87,12 @@ type Client struct {
 	peer *webrtc.PeerConnection
 
 	onVideo           func(media.Sample)
+	onAudio           func(AudioSample)
 	onHostMessage     func([]byte)
 	onConnectionState func(webrtc.PeerConnectionState)
+
+	audioTrackReceived atomic.Bool
+	audioReceiver      atomic.Pointer[audioReceiver]
 
 	input      *webrtc.DataChannel
 	inputReady chan struct{}
@@ -115,6 +140,7 @@ func NewClient(options ClientOptions) (*Client, error) {
 	client := &Client{
 		peer:              peer,
 		onVideo:           options.OnVideo,
+		onAudio:           options.OnAudio,
 		onHostMessage:     options.OnHostMessage,
 		onConnectionState: options.OnConnectionState,
 		inputReady:        make(chan struct{}),
@@ -148,10 +174,19 @@ func NewClient(options ClientOptions) (*Client, error) {
 	})
 
 	peer.OnTrack(func(track *webrtc.TrackRemote, _ *webrtc.RTPReceiver) {
-		if track.Kind() != webrtc.RTPCodecTypeVideo {
-			return
+		switch track.Kind() {
+		case webrtc.RTPCodecTypeVideo:
+			go client.readVideo(track)
+		case webrtc.RTPCodecTypeAudio:
+			client.audioTrackReceived.Store(true)
+			log.Printf(
+				"anytty desktop client audio track received codec=%s clock_rate=%d channels=%d",
+				track.Codec().MimeType,
+				track.Codec().ClockRate,
+				track.Codec().Channels,
+			)
+			go client.readAudio(track)
 		}
-		go client.readVideo(track)
 	})
 
 	peer.OnConnectionStateChange(func(state webrtc.PeerConnectionState) {
@@ -413,6 +448,10 @@ func (c *Client) Metrics() ClientMetrics {
 	m.DuplicateRecovered = c.duplicateRecovered.Load()
 	m.RecoveredPackets = c.recoveredPackets.Load()
 	m.Samples = c.samplesRead.Load()
+	m.AudioTrackReceived = c.audioTrackReceived.Load()
+	if receiver := c.audioReceiver.Load(); receiver != nil {
+		receiver.applyMetrics(&m)
+	}
 	return m
 }
 

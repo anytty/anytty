@@ -11,17 +11,55 @@ import (
 	"github.com/anytty/anytty/access/desktop"
 )
 
-// NativeScreenCaptureCommand builds the legacy ScreenCaptureKit helper command
-// for the primary display. The helper emits Annex-B H.264 or H.265 on stdout.
+// NativeScreenCaptureCommand builds the legacy video-only ScreenCaptureKit
+// helper command for the primary display. The helper emits Annex-B H.264 or
+// H.265 on stdout.
 func NativeScreenCaptureCommand(helper string, width, height, fps, bitrateKbps int, codec string) *exec.Cmd {
-	return NativeScreenCaptureCommandForDisplay(helper, width, height, fps, bitrateKbps, codec, 0)
+	return NativeScreenCaptureCommandForDisplayWithAudio(
+		helper, width, height, fps, bitrateKbps, codec, 0, false,
+	)
+}
+
+// NativeScreenCaptureCommandWithAudio builds the primary-display command with
+// optional system audio. With audio enabled the helper captures system audio
+// and writes 20 ms 48 kHz stereo s16 PCM frames to fd 3; video remains Annex-B
+// H.264 or H.265 on stdout.
+func NativeScreenCaptureCommandWithAudio(
+	helper string,
+	width, height, fps, bitrateKbps int,
+	codec string,
+	audio bool,
+) *exec.Cmd {
+	return NativeScreenCaptureCommandForDisplayWithAudio(
+		helper, width, height, fps, bitrateKbps, codec, 0, audio,
+	)
 }
 
 // NativeScreenCaptureCommandForDisplay adds an explicit display selection.
 // displayID 0 preserves the legacy "capture the main display" behavior; the
 // helper resolves the id to an SCContentFilter at startup and after every
 // stream restart.
-func NativeScreenCaptureCommandForDisplay(helper string, width, height, fps, bitrateKbps int, codec string, displayID uint32) *exec.Cmd {
+func NativeScreenCaptureCommandForDisplay(
+	helper string,
+	width, height, fps, bitrateKbps int,
+	codec string,
+	displayID uint32,
+) *exec.Cmd {
+	return NativeScreenCaptureCommandForDisplayWithAudio(
+		helper, width, height, fps, bitrateKbps, codec, displayID, false,
+	)
+}
+
+// NativeScreenCaptureCommandForDisplayWithAudio combines a selected display
+// with the optional audio pipe. Both are resolved by the helper at startup and
+// after every capture restart.
+func NativeScreenCaptureCommandForDisplayWithAudio(
+	helper string,
+	width, height, fps, bitrateKbps int,
+	codec string,
+	displayID uint32,
+	audio bool,
+) *exec.Cmd {
 	helperCodec := "h264"
 	if desktop.NormalizeVideoCodec(codec) == desktop.VideoCodecH265 {
 		helperCodec = "hevc"
@@ -36,6 +74,9 @@ func NativeScreenCaptureCommandForDisplay(helper string, width, height, fps, bit
 	}
 	if displayID != 0 {
 		args = append(args, "-display-id", strconv.FormatUint(uint64(displayID), 10))
+	}
+	if audio {
+		args = append(args, "-audio")
 	}
 	return exec.Command(helper, args...)
 }
@@ -115,7 +156,7 @@ func fitVideoSize(requestedWidth, displayWidth, displayHeight int) (int, int) {
 
 type captureCommandForCodec func(width, height, fps, bitrateKbps int, codec string, displayID uint32) *exec.Cmd
 
-func defaultCaptureCommand(source, helper string) captureCommandForCodec {
+func defaultCaptureCommand(source, helper string, audio bool) captureCommandForCodec {
 	switch source {
 	case "test":
 		return func(width, height, fps, bitrateKbps int, codec string, _ uint32) *exec.Cmd {
@@ -123,7 +164,9 @@ func defaultCaptureCommand(source, helper string) captureCommandForCodec {
 		}
 	case "screen":
 		return func(width, height, fps, bitrateKbps int, codec string, displayID uint32) *exec.Cmd {
-			return NativeScreenCaptureCommandForDisplay(helper, width, height, fps, bitrateKbps, codec, displayID)
+			return NativeScreenCaptureCommandForDisplayWithAudio(
+				helper, width, height, fps, bitrateKbps, codec, displayID, audio,
+			)
 		}
 	case "ffmpeg-screen":
 		// avfoundation has no display-id selector; it remains the single-display

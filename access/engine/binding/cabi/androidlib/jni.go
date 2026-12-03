@@ -18,7 +18,7 @@ static jbyteArray anytty_make_byte_array(JNIEnv *env, const void *data, jsize le
 static void anytty_throw_desktop_closed(JNIEnv *env) {
 	jclass cls = (*env)->FindClass(env, "java/lang/IllegalStateException");
 	if (cls != NULL) {
-		(*env)->ThrowNew(env, cls, "desktop video closed");
+		(*env)->ThrowNew(env, cls, "desktop session closed");
 	}
 }
 
@@ -91,6 +91,44 @@ func Java_com_anytty_app_DesktopTextureBridge_nativeNextDesktopVideo(
 		return emptyJByteArray()
 	}
 	return C.anytty_make_byte_array(env, unsafe.Pointer(&frame[0]), C.jsize(len(frame)))
+}
+
+// Java_com_anytty_app_DesktopAudioPlayer_nativeNextDesktopAudio is the JNI
+// entry point used by the Android AudioTrack writer. It blocks for at most
+// timeoutMillis and returns one decoded 20 ms stereo s16 PCM frame (or null on
+// timeout). Audio decoding happens in the Go/Pion client so the native side
+// only owns the low-latency output device.
+//
+//export Java_com_anytty_app_DesktopAudioPlayer_nativeNextDesktopAudio
+func Java_com_anytty_app_DesktopAudioPlayer_nativeNextDesktopAudio(
+	env *C.JNIEnv,
+	_ C.jobject,
+	engine C.jlong,
+	timeoutMillis C.jint,
+) C.jbyteArray {
+	host := androidEngineHost(uint64(engine))
+	if host == nil {
+		C.anytty_throw_desktop_closed(env)
+		return emptyJByteArray()
+	}
+	ctx := context.Background()
+	cancel := func() {}
+	if timeoutMillis > 0 {
+		ctx, cancel = context.WithTimeout(ctx, time.Duration(timeoutMillis)*time.Millisecond)
+	}
+	defer cancel()
+	pcm, err := host.NextDesktopAudio(ctx)
+	if err != nil {
+		if errors.Is(err, context.DeadlineExceeded) {
+			return emptyJByteArray()
+		}
+		C.anytty_throw_desktop_closed(env)
+		return emptyJByteArray()
+	}
+	if len(pcm) == 0 {
+		return emptyJByteArray()
+	}
+	return C.anytty_make_byte_array(env, unsafe.Pointer(&pcm[0]), C.jsize(len(pcm)))
 }
 
 func emptyJByteArray() C.jbyteArray {
