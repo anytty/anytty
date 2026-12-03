@@ -11,6 +11,7 @@ import '../data/desktop_signaling.dart';
 import '../data/desktop_texture_platform.dart';
 import '../domain/desktop_session.dart';
 import '../domain/desktop_transport.dart';
+import 'desktop_display_picker.dart';
 import 'desktop_session_controller.dart';
 import 'interaction/desktop_anchor_puck.dart';
 import 'interaction/desktop_context_panel.dart';
@@ -860,6 +861,15 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
                         onChanged: (value) =>
                             refresh(() => _setLocalCursor(value)),
                       ),
+                    ),
+                    DesktopDisplayPicker(
+                      displays: _state.displays,
+                      selectedDisplayId: _streamSettings.displayId,
+                      onSelected: (displayId) => refresh(() {
+                        _streamSettings = _streamSettings.copyWith(
+                          displayId: displayId,
+                        );
+                      }),
                     ),
                     const SizedBox(height: 8),
                     Text(

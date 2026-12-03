@@ -1,5 +1,6 @@
 import '../../../generated/proto/apipb/application.pb.dart';
 import '../../../generated/proto/apipb/common.pb.dart';
+import '../domain/desktop_display.dart';
 import 'desktop_signaling.dart';
 
 /// Executes one generated access application command.
@@ -15,6 +16,8 @@ final class EndpointDesktopSignalingOffer extends DesktopSignalingOffer {
     required super.height,
     required super.viewOnly,
     required super.codec,
+    super.displays,
+    super.selectedDisplayId,
   }) : super(sessionId: '');
 
   final ResourceHandle resource;
@@ -45,6 +48,7 @@ final class EndpointDesktopSignaling implements DesktopSignaling {
           fps: requested.fps,
           bitrateKbps: requested.bitrateKbps,
           codecs: codecs,
+          displayId: requested.displayId,
         ),
       ),
     );
@@ -64,6 +68,24 @@ final class EndpointDesktopSignaling implements DesktopSignaling {
       height: opened.height > 0 ? opened.height : 832,
       viewOnly: opened.viewOnly,
       codec: opened.codec.isEmpty ? 'h264' : opened.codec,
+      displays: [
+        for (final display in opened.displays)
+          DesktopDisplay(
+            id: display.id,
+            name: display.name.isEmpty
+                ? 'Display ${display.id}'
+                : display.name,
+            x: display.x,
+            y: display.y,
+            width: display.width,
+            height: display.height,
+            pixelWidth: display.pixelWidth,
+            pixelHeight: display.pixelHeight,
+            primary: display.primary,
+            scale: display.scale,
+          ),
+      ],
+      selectedDisplayId: opened.selectedDisplayId,
     );
   }
 

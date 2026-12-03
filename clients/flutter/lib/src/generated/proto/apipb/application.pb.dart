@@ -249,6 +249,7 @@ class DesktopSessionOpenCommand extends $pb.GeneratedMessage {
     $core.int? fps,
     $core.int? bitrateKbps,
     $core.Iterable<$core.String>? codecs,
+    $core.int? displayId,
   }) {
     final result = create();
     if (viewOnly != null) result.viewOnly = viewOnly;
@@ -257,6 +258,7 @@ class DesktopSessionOpenCommand extends $pb.GeneratedMessage {
     if (fps != null) result.fps = fps;
     if (bitrateKbps != null) result.bitrateKbps = bitrateKbps;
     if (codecs != null) result.codecs.addAll(codecs);
+    if (displayId != null) result.displayId = displayId;
     return result;
   }
 
@@ -280,6 +282,7 @@ class DesktopSessionOpenCommand extends $pb.GeneratedMessage {
     ..aI(5, _omitFieldNames ? '' : 'bitrateKbps',
         fieldType: $pb.PbFieldType.OU3)
     ..pPS(6, _omitFieldNames ? '' : 'codecs')
+    ..aI(7, _omitFieldNames ? '' : 'displayId', fieldType: $pb.PbFieldType.OU3)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -354,6 +357,16 @@ class DesktopSessionOpenCommand extends $pb.GeneratedMessage {
   /// H.264-only behavior; Auto clients send ["h265", "h264"].
   @$pb.TagNumber(6)
   $pb.PbList<$core.String> get codecs => $_getList(5);
+
+  /// Host display to capture. Zero preserves legacy behavior (primary display).
+  @$pb.TagNumber(7)
+  $core.int get displayId => $_getIZ(6);
+  @$pb.TagNumber(7)
+  set displayId($core.int value) => $_setUnsignedInt32(6, value);
+  @$pb.TagNumber(7)
+  $core.bool hasDisplayId() => $_has(6);
+  @$pb.TagNumber(7)
+  void clearDisplayId() => $_clearField(7);
 }
 
 class DesktopSessionOpenResult extends $pb.GeneratedMessage {
@@ -364,6 +377,8 @@ class DesktopSessionOpenResult extends $pb.GeneratedMessage {
     $core.int? height,
     $core.bool? viewOnly,
     $core.String? codec,
+    $core.Iterable<DesktopDisplayInfo>? displays,
+    $core.int? selectedDisplayId,
   }) {
     final result = create();
     if (resource != null) result.resource = resource;
@@ -372,6 +387,8 @@ class DesktopSessionOpenResult extends $pb.GeneratedMessage {
     if (height != null) result.height = height;
     if (viewOnly != null) result.viewOnly = viewOnly;
     if (codec != null) result.codec = codec;
+    if (displays != null) result.displays.addAll(displays);
+    if (selectedDisplayId != null) result.selectedDisplayId = selectedDisplayId;
     return result;
   }
 
@@ -395,6 +412,10 @@ class DesktopSessionOpenResult extends $pb.GeneratedMessage {
     ..aI(4, _omitFieldNames ? '' : 'height', fieldType: $pb.PbFieldType.OU3)
     ..aOB(5, _omitFieldNames ? '' : 'viewOnly')
     ..aOS(6, _omitFieldNames ? '' : 'codec')
+    ..pPM<DesktopDisplayInfo>(7, _omitFieldNames ? '' : 'displays',
+        subBuilder: DesktopDisplayInfo.create)
+    ..aI(8, _omitFieldNames ? '' : 'selectedDisplayId',
+        fieldType: $pb.PbFieldType.OU3)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -474,6 +495,21 @@ class DesktopSessionOpenResult extends $pb.GeneratedMessage {
   $core.bool hasCodec() => $_has(5);
   @$pb.TagNumber(6)
   void clearCodec() => $_clearField(6);
+
+  /// Display catalog observed when this offer was created. Empty means the
+  /// source has no display selection (test pattern/unsupported host).
+  @$pb.TagNumber(7)
+  $pb.PbList<DesktopDisplayInfo> get displays => $_getList(6);
+
+  /// Display captured by this offer. Zero means legacy/platform default.
+  @$pb.TagNumber(8)
+  $core.int get selectedDisplayId => $_getIZ(7);
+  @$pb.TagNumber(8)
+  set selectedDisplayId($core.int value) => $_setUnsignedInt32(7, value);
+  @$pb.TagNumber(8)
+  $core.bool hasSelectedDisplayId() => $_has(7);
+  @$pb.TagNumber(8)
+  void clearSelectedDisplayId() => $_clearField(8);
 }
 
 /// DesktopSessionAnswerCommand applies the client answer to the endpoint offer.
@@ -3332,6 +3368,172 @@ class EventEnvelope extends $pb.GeneratedMessage {
   void clearFileTransferCompleted() => $_clearField(40);
   @$pb.TagNumber(40)
   $4.FileTransferCompletedEvent ensureFileTransferCompleted() => $_ensure(9);
+}
+
+/// DesktopDisplayInfo describes one display the endpoint can capture. Bounds
+/// are host points (global CoreGraphics coordinates); pixel_* is the capture
+/// aspect ratio. Clients use id in a later DesktopSessionOpenCommand.
+class DesktopDisplayInfo extends $pb.GeneratedMessage {
+  factory DesktopDisplayInfo({
+    $core.int? id,
+    $core.String? name,
+    $core.int? x,
+    $core.int? y,
+    $core.int? width,
+    $core.int? height,
+    $core.int? pixelWidth,
+    $core.int? pixelHeight,
+    $core.bool? primary,
+    $core.double? scale,
+  }) {
+    final result = create();
+    if (id != null) result.id = id;
+    if (name != null) result.name = name;
+    if (x != null) result.x = x;
+    if (y != null) result.y = y;
+    if (width != null) result.width = width;
+    if (height != null) result.height = height;
+    if (pixelWidth != null) result.pixelWidth = pixelWidth;
+    if (pixelHeight != null) result.pixelHeight = pixelHeight;
+    if (primary != null) result.primary = primary;
+    if (scale != null) result.scale = scale;
+    return result;
+  }
+
+  DesktopDisplayInfo._();
+
+  factory DesktopDisplayInfo.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      create()..mergeFromBuffer(data, registry);
+  factory DesktopDisplayInfo.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      create()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'DesktopDisplayInfo',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'anytty.api.v1'),
+      createEmptyInstance: create)
+    ..aI(1, _omitFieldNames ? '' : 'id', fieldType: $pb.PbFieldType.OU3)
+    ..aOS(2, _omitFieldNames ? '' : 'name')
+    ..aI(3, _omitFieldNames ? '' : 'x')
+    ..aI(4, _omitFieldNames ? '' : 'y')
+    ..aI(5, _omitFieldNames ? '' : 'width', fieldType: $pb.PbFieldType.OU3)
+    ..aI(6, _omitFieldNames ? '' : 'height', fieldType: $pb.PbFieldType.OU3)
+    ..aI(7, _omitFieldNames ? '' : 'pixelWidth', fieldType: $pb.PbFieldType.OU3)
+    ..aI(8, _omitFieldNames ? '' : 'pixelHeight',
+        fieldType: $pb.PbFieldType.OU3)
+    ..aOB(9, _omitFieldNames ? '' : 'primary')
+    ..aD(10, _omitFieldNames ? '' : 'scale')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  DesktopDisplayInfo clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  DesktopDisplayInfo copyWith(void Function(DesktopDisplayInfo) updates) =>
+      super.copyWith((message) => updates(message as DesktopDisplayInfo))
+          as DesktopDisplayInfo;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  static DesktopDisplayInfo create() => DesktopDisplayInfo._();
+  @$core.override
+  DesktopDisplayInfo createEmptyInstance() => create();
+  @$core.pragma('dart2js:noInline')
+  static DesktopDisplayInfo getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<DesktopDisplayInfo>(create);
+  static DesktopDisplayInfo? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.int get id => $_getIZ(0);
+  @$pb.TagNumber(1)
+  set id($core.int value) => $_setUnsignedInt32(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearId() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.String get name => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set name($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasName() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearName() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.int get x => $_getIZ(2);
+  @$pb.TagNumber(3)
+  set x($core.int value) => $_setSignedInt32(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasX() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearX() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $core.int get y => $_getIZ(3);
+  @$pb.TagNumber(4)
+  set y($core.int value) => $_setSignedInt32(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasY() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearY() => $_clearField(4);
+
+  @$pb.TagNumber(5)
+  $core.int get width => $_getIZ(4);
+  @$pb.TagNumber(5)
+  set width($core.int value) => $_setUnsignedInt32(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasWidth() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearWidth() => $_clearField(5);
+
+  @$pb.TagNumber(6)
+  $core.int get height => $_getIZ(5);
+  @$pb.TagNumber(6)
+  set height($core.int value) => $_setUnsignedInt32(5, value);
+  @$pb.TagNumber(6)
+  $core.bool hasHeight() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearHeight() => $_clearField(6);
+
+  @$pb.TagNumber(7)
+  $core.int get pixelWidth => $_getIZ(6);
+  @$pb.TagNumber(7)
+  set pixelWidth($core.int value) => $_setUnsignedInt32(6, value);
+  @$pb.TagNumber(7)
+  $core.bool hasPixelWidth() => $_has(6);
+  @$pb.TagNumber(7)
+  void clearPixelWidth() => $_clearField(7);
+
+  @$pb.TagNumber(8)
+  $core.int get pixelHeight => $_getIZ(7);
+  @$pb.TagNumber(8)
+  set pixelHeight($core.int value) => $_setUnsignedInt32(7, value);
+  @$pb.TagNumber(8)
+  $core.bool hasPixelHeight() => $_has(7);
+  @$pb.TagNumber(8)
+  void clearPixelHeight() => $_clearField(8);
+
+  @$pb.TagNumber(9)
+  $core.bool get primary => $_getBF(8);
+  @$pb.TagNumber(9)
+  set primary($core.bool value) => $_setBool(8, value);
+  @$pb.TagNumber(9)
+  $core.bool hasPrimary() => $_has(8);
+  @$pb.TagNumber(9)
+  void clearPrimary() => $_clearField(9);
+
+  @$pb.TagNumber(10)
+  $core.double get scale => $_getN(9);
+  @$pb.TagNumber(10)
+  set scale($core.double value) => $_setDouble(9, value);
+  @$pb.TagNumber(10)
+  $core.bool hasScale() => $_has(9);
+  @$pb.TagNumber(10)
+  void clearScale() => $_clearField(10);
 }
 
 const $core.bool _omitFieldNames =

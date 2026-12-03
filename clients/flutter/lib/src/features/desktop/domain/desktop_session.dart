@@ -1,5 +1,7 @@
 import 'dart:ui';
 
+import 'desktop_display.dart';
+
 /// Transport-independent remote desktop session model.
 ///
 /// The mobile app and a future desktop GUI both consume this layer; only the
@@ -347,6 +349,8 @@ final class DesktopSessionState {
     this.stats = const DesktopSessionStats(),
     this.error,
     this.codec,
+    this.displays = const <DesktopDisplay>[],
+    this.selectedDisplayId,
   });
 
   final DesktopSessionPhase phase;
@@ -356,6 +360,22 @@ final class DesktopSessionState {
 
   /// Negotiated codec reported by the endpoint ("h264" or "h265").
   final String? codec;
+
+  /// Host display catalog from the last offer. Empty means the endpoint has no
+  /// display selection (test pattern, unsupported host, or older endpoint).
+  final List<DesktopDisplay> displays;
+
+  /// Display the current offer captures. Null/0 means the platform default.
+  final int? selectedDisplayId;
+
+  DesktopDisplay? get selectedDisplay {
+    final selected = selectedDisplayId;
+    if (selected == null) return null;
+    for (final display in displays) {
+      if (display.id == selected) return display;
+    }
+    return null;
+  }
 
   bool get isConnected => phase == DesktopSessionPhase.connected;
   bool get isBusy =>
@@ -371,11 +391,15 @@ final class DesktopSessionState {
     String? error,
     bool clearError = false,
     String? codec,
+    List<DesktopDisplay>? displays,
+    int? selectedDisplayId,
   }) => DesktopSessionState(
     phase: phase ?? this.phase,
     controlMode: controlMode ?? this.controlMode,
     stats: stats ?? this.stats,
     error: clearError ? null : (error ?? this.error),
     codec: codec ?? this.codec,
+    displays: displays ?? this.displays,
+    selectedDisplayId: selectedDisplayId ?? this.selectedDisplayId,
   );
 }

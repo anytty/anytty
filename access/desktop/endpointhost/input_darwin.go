@@ -16,12 +16,27 @@ static int anytty_request_input_access(void) {
   return CGRequestPostEventAccess() ? 1 : 0;
 }
 
-static double anytty_screen_width(void) {
-  return CGDisplayBounds(CGMainDisplayID()).size.width;
+static int anytty_bounds_for_display(uint32_t display_id, double *x, double *y,
+                                     double *width, double *height) {
+  CGDirectDisplayID id = (CGDirectDisplayID)display_id;
+  if (id == 0 || CGDisplayIsOnline(id) == 0) {
+    return 0;
+  }
+  CGRect bounds = CGDisplayBounds(id);
+  if (bounds.size.width <= 0 || bounds.size.height <= 0) {
+    return 0;
+  }
+  *x = bounds.origin.x;
+  *y = bounds.origin.y;
+  *width = bounds.size.width;
+  *height = bounds.size.height;
+  return 1;
 }
 
-static double anytty_screen_height(void) {
-  return CGDisplayBounds(CGMainDisplayID()).size.height;
+static int anytty_main_display_bounds(double *x, double *y, double *width,
+                                      double *height) {
+  return anytty_bounds_for_display((uint32_t)CGMainDisplayID(), x, y, width,
+                                   height);
 }
 
 static void anytty_post(CGEventRef event) {
@@ -114,7 +129,41 @@ var (
 
 // ScreenDisplaySize returns the main display bounds in points.
 func ScreenDisplaySize() (int, int) {
-	return int(C.anytty_screen_width()), int(C.anytty_screen_height())
+	bounds := MainDisplayBounds()
+	return int(bounds.Width), int(bounds.Height)
+}
+
+// MainDisplayBounds returns the main display's point rectangle. This is the
+// legacy single-display input target.
+func MainDisplayBounds() DisplayBounds {
+	bounds, _ := cDisplayBounds(0, true)
+	return bounds
+}
+
+// LookupDisplayBounds returns one online display's point rectangle. The
+// endpoint stores this at offer time so input follows the selected display even
+// if the main display changes.
+func LookupDisplayBounds(displayID uint32) (DisplayBounds, bool) {
+	return cDisplayBounds(C.uint32_t(displayID), false)
+}
+
+func cDisplayBounds(displayID C.uint32_t, main bool) (DisplayBounds, bool) {
+	var x, y, width, height C.double
+	var ok C.int
+	if main {
+		ok = C.anytty_main_display_bounds(&x, &y, &width, &height)
+	} else {
+		ok = C.anytty_bounds_for_display(displayID, &x, &y, &width, &height)
+	}
+	if ok == 0 {
+		return DisplayBounds{}, false
+	}
+	return DisplayBounds{
+		X:      float64(x),
+		Y:      float64(y),
+		Width:  float64(width),
+		Height: float64(height),
+	}, true
 }
 
 // EnsureInputAccess asks macOS for Accessibility permission when needed.
@@ -125,19 +174,33 @@ func EnsureInputAccess() bool {
 	return C.anytty_request_input_access() == 1
 }
 
-// ApplyInput maps one normalized pointer/key/text message to CGEvent.
+// ApplyInput maps one normalized pointer/key/text message to CGEvent using the
+// main display, preserving the legacy single-display contract.
 func ApplyInput(message []byte) error {
+	return ApplyInputAt(message, MainDisplayBounds())
+}
+
+// ApplyInputAt maps normalized pointer/wheel coordinates into the captured
+// display's point bounds, then posts the event globally.
+//
+// INVARIANT: every normalized coordinate is display-relative. A secondary
+// display may start at a non-zero global origin, so input must add that origin
+// and use that display's size. Mapping to CGMainDisplayID looks correct in the
+// client video but lands the pointer on the wrong physical screen.
+func ApplyInputAt(message []byte, bounds DisplayBounds) error {
 	event, err := parseDesktopInput(message)
 	if err != nil {
 		return err
+	}
+	if !bounds.valid() {
+		bounds = MainDisplayBounds()
 	}
 	inputMu.Lock()
 	defer inputMu.Unlock()
 
 	switch event.Type {
 	case "pointer":
-		x := clamp01(event.X) * float64(C.anytty_screen_width())
-		y := clamp01(event.Y) * float64(C.anytty_screen_height())
+		x, y := mapNormalizedPoint(bounds, event.X, event.Y)
 		action, button := pointerTransition(event, currentPointer)
 		switch action {
 		case pointerDown:
@@ -154,8 +217,7 @@ func ApplyInput(message []byte) error {
 			C.anytty_mouse_up(C.double(x), C.double(y), C.int(button))
 		}
 	case "wheel":
-		x := clamp01(event.X) * float64(C.anytty_screen_width())
-		y := clamp01(event.Y) * float64(C.anytty_screen_height())
+		x, y := mapNormalizedPoint(bounds, event.X, event.Y)
 		if delta := scrollPixels(event.Delta); delta != 0 {
 			C.anytty_scroll_at(C.double(x), C.double(y), C.int32_t(delta))
 		}

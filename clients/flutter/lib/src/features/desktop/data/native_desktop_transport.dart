@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 
+import '../domain/desktop_display.dart';
 import '../domain/desktop_session.dart';
 import '../domain/desktop_transport.dart';
 import 'desktop_signaling.dart';
@@ -186,6 +187,8 @@ final class NativeDesktopTransport
         // stay unknown instead of showing invented defaults.
         stats: DesktopSessionStats(width: offer.width, height: offer.height),
         codec: offer.codec,
+        displays: List<DesktopDisplay>.unmodifiable(offer.displays),
+        selectedDisplayId: offer.selectedDisplayId,
         clearError: true,
       );
       _reconnectAttempts = 0;

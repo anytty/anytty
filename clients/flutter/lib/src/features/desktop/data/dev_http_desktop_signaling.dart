@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 
+import '../domain/desktop_display.dart';
 import 'desktop_signaling.dart';
 
 /// Development-only HTTP signaling harness.
@@ -37,6 +38,7 @@ final class DevHttpDesktopSignaling implements DesktopSignaling {
       'bitrateKbps': requested.bitrateKbps,
       'viewOnly': viewOnly,
       'codecs': codecs,
+      'displayId': requested.displayId,
     });
     final sessionId = payload['sessionId'];
     final offer = payload['offer'];
@@ -45,6 +47,14 @@ final class DevHttpDesktopSignaling implements DesktopSignaling {
     }
     final rawWidth = payload['width'];
     final rawHeight = payload['height'];
+    final rawDisplays = payload['displays'];
+    final displays = <DesktopDisplay>[
+      if (rawDisplays is List)
+        for (final entry in rawDisplays)
+          if (entry is Map)
+            DesktopDisplay.fromJson(entry.cast<String, Object?>()),
+    ];
+    final rawSelected = payload['selectedDisplayId'];
     return DesktopSignalingOffer(
       sessionId: sessionId,
       sdp: offer,
@@ -54,6 +64,8 @@ final class DevHttpDesktopSignaling implements DesktopSignaling {
           payload['codec'] is String && (payload['codec'] as String).isNotEmpty
           ? payload['codec'] as String
           : 'h264',
+      displays: displays,
+      selectedDisplayId: rawSelected is int && rawSelected > 0 ? rawSelected : 0,
     );
   }
 

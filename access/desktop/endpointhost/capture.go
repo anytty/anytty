@@ -11,22 +11,33 @@ import (
 	"github.com/anytty/anytty/access/desktop"
 )
 
-// NativeScreenCaptureCommand builds the ScreenCaptureKit helper command used by
-// the macOS endpoint. The helper emits Annex-B H.264 or H.265 on stdout.
+// NativeScreenCaptureCommand builds the legacy ScreenCaptureKit helper command
+// for the primary display. The helper emits Annex-B H.264 or H.265 on stdout.
 func NativeScreenCaptureCommand(helper string, width, height, fps, bitrateKbps int, codec string) *exec.Cmd {
+	return NativeScreenCaptureCommandForDisplay(helper, width, height, fps, bitrateKbps, codec, 0)
+}
+
+// NativeScreenCaptureCommandForDisplay adds an explicit display selection.
+// displayID 0 preserves the legacy "capture the main display" behavior; the
+// helper resolves the id to an SCContentFilter at startup and after every
+// stream restart.
+func NativeScreenCaptureCommandForDisplay(helper string, width, height, fps, bitrateKbps int, codec string, displayID uint32) *exec.Cmd {
 	helperCodec := "h264"
 	if desktop.NormalizeVideoCodec(codec) == desktop.VideoCodecH265 {
 		helperCodec = "hevc"
 	}
-	return exec.Command(
-		helper,
+	args := []string{
 		"-width", strconv.Itoa(width),
 		"-height", strconv.Itoa(height),
 		"-fps", strconv.Itoa(fps),
 		"-bitrate", strconv.Itoa(bitrateKbps),
 		"-codec", helperCodec,
 		"-framed",
-	)
+	}
+	if displayID != 0 {
+		args = append(args, "-display-id", strconv.FormatUint(uint64(displayID), 10))
+	}
+	return exec.Command(helper, args...)
 }
 
 // FFmpegScreenCaptureCommand is the avfoundation fallback for bring-up.
@@ -71,9 +82,24 @@ func FFmpegScreenCaptureCommand(width, height, fps, bitrateKbps int, codec strin
 }
 
 // ScreenVideoSize preserves the main display aspect for the requested width,
-// matching the dev host's fitted-video input mapping.
+// matching the legacy single-display behavior.
 func ScreenVideoSize(requestedWidth int) (int, int) {
 	displayWidth, displayHeight := ScreenDisplaySize()
+	return fitVideoSize(requestedWidth, displayWidth, displayHeight)
+}
+
+// ScreenVideoSizeForDisplay preserves the selected display's pixel aspect. The
+// video dimensions must follow the display being captured, not the main
+// display; normalized input then maps onto the same display's point bounds.
+func ScreenVideoSizeForDisplay(requestedWidth int, display desktop.DisplayInfo) (int, int) {
+	displayWidth, displayHeight := display.PixelWidth, display.PixelHeight
+	if displayWidth <= 0 || displayHeight <= 0 {
+		displayWidth, displayHeight = display.Width, display.Height
+	}
+	return fitVideoSize(requestedWidth, displayWidth, displayHeight)
+}
+
+func fitVideoSize(requestedWidth, displayWidth, displayHeight int) (int, int) {
 	if requestedWidth <= 0 || displayWidth <= 0 || displayHeight <= 0 {
 		return requestedWidth, 0
 	}
@@ -87,20 +113,24 @@ func ScreenVideoSize(requestedWidth int) (int, int) {
 	return requestedWidth, height
 }
 
-type captureCommandForCodec func(width, height, fps, bitrateKbps int, codec string) *exec.Cmd
+type captureCommandForCodec func(width, height, fps, bitrateKbps int, codec string, displayID uint32) *exec.Cmd
 
 func defaultCaptureCommand(source, helper string) captureCommandForCodec {
 	switch source {
 	case "test":
-		return func(width, height, fps, bitrateKbps int, codec string) *exec.Cmd {
+		return func(width, height, fps, bitrateKbps int, codec string, _ uint32) *exec.Cmd {
 			return desktop.TestPatternCommandForCodecRate(width, height, fps, bitrateKbps, codec)
 		}
 	case "screen":
-		return func(width, height, fps, bitrateKbps int, codec string) *exec.Cmd {
-			return NativeScreenCaptureCommand(helper, width, height, fps, bitrateKbps, codec)
+		return func(width, height, fps, bitrateKbps int, codec string, displayID uint32) *exec.Cmd {
+			return NativeScreenCaptureCommandForDisplay(helper, width, height, fps, bitrateKbps, codec, displayID)
 		}
 	case "ffmpeg-screen":
-		return FFmpegScreenCaptureCommand
+		// avfoundation has no display-id selector; it remains the single-display
+		// bring-up fallback.
+		return func(width, height, fps, bitrateKbps int, codec string, _ uint32) *exec.Cmd {
+			return FFmpegScreenCaptureCommand(width, height, fps, bitrateKbps, codec)
+		}
 	default:
 		return nil
 	}

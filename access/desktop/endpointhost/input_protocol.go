@@ -51,6 +51,29 @@ func inputIsStale(message []byte, now time.Time) bool {
 	return now.Sub(sentAt) > inputMaxAge
 }
 
+// DisplayBounds is one display's point rectangle in CoreGraphics global
+// coordinates. The origin can be negative or non-zero; normalizing against the
+// main display (0,0,W,H) is only correct when the captured display is primary.
+type DisplayBounds struct {
+	X      float64
+	Y      float64
+	Width  float64
+	Height float64
+}
+
+func (bounds DisplayBounds) valid() bool {
+	return bounds.Width > 0 && bounds.Height > 0
+}
+
+// mapNormalizedPoint converts a 0..1 video coordinate to a global host point.
+// INVARIANT: x/y are scaled by the captured display's width/height and then
+// offset by its origin. Do not simplify this to width*x/height*y; secondary
+// displays commonly start at a non-zero origin.
+func mapNormalizedPoint(bounds DisplayBounds, x, y float64) (float64, float64) {
+	return bounds.X + clamp01(x)*bounds.Width,
+		bounds.Y + clamp01(y)*bounds.Height
+}
+
 type pointerState struct {
 	down   bool
 	button int

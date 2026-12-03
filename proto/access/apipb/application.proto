@@ -47,6 +47,8 @@ message DesktopSessionOpenCommand {
   // Ordered client video-codec capabilities. Empty preserves the legacy
   // H.264-only behavior; Auto clients send ["h265", "h264"].
   repeated string codecs = 6;
+  // Host display to capture. Zero preserves legacy behavior (primary display).
+  uint32 display_id = 7;
 }
 
 message DesktopSessionOpenResult {
@@ -58,6 +60,11 @@ message DesktopSessionOpenResult {
   bool view_only = 5;
   // Negotiated normalized video codec ("h265" or "h264").
   string codec = 6;
+  // Display catalog observed when this offer was created. Empty means the
+  // source has no display selection (test pattern/unsupported host).
+  repeated DesktopDisplayInfo displays = 7;
+  // Display captured by this offer. Zero means legacy/platform default.
+  uint32 selected_display_id = 8;
 }
 
 // DesktopSessionAnswerCommand applies the client answer to the endpoint offer.
@@ -219,4 +226,20 @@ message EventEnvelope {
     StorageChangedEvent storage_changed = 30;
     FileTransferCompletedEvent file_transfer_completed = 40;
   }
+}
+
+// DesktopDisplayInfo describes one display the endpoint can capture. Bounds
+// are host points (global CoreGraphics coordinates); pixel_* is the capture
+// aspect ratio. Clients use id in a later DesktopSessionOpenCommand.
+message DesktopDisplayInfo {
+  uint32 id = 1;
+  string name = 2;
+  int32 x = 3;
+  int32 y = 4;
+  uint32 width = 5;
+  uint32 height = 6;
+  uint32 pixel_width = 7;
+  uint32 pixel_height = 8;
+  bool primary = 9;
+  double scale = 10;
 }

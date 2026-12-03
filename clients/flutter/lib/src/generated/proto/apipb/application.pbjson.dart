@@ -102,6 +102,7 @@ const DesktopSessionOpenCommand$json = {
     {'1': 'fps', '3': 4, '4': 1, '5': 13, '10': 'fps'},
     {'1': 'bitrate_kbps', '3': 5, '4': 1, '5': 13, '10': 'bitrateKbps'},
     {'1': 'codecs', '3': 6, '4': 3, '5': 9, '10': 'codecs'},
+    {'1': 'display_id', '3': 7, '4': 1, '5': 13, '10': 'displayId'},
   ],
 };
 
@@ -110,7 +111,7 @@ final $typed_data.Uint8List desktopSessionOpenCommandDescriptor = $convert.base6
     'ChlEZXNrdG9wU2Vzc2lvbk9wZW5Db21tYW5kEhsKCXZpZXdfb25seRgBIAEoCFIIdmlld09ubH'
     'kSFAoFd2lkdGgYAiABKA1SBXdpZHRoEhYKBmhlaWdodBgDIAEoDVIGaGVpZ2h0EhAKA2ZwcxgE'
     'IAEoDVIDZnBzEiEKDGJpdHJhdGVfa2JwcxgFIAEoDVILYml0cmF0ZUticHMSFgoGY29kZWNzGA'
-    'YgAygJUgZjb2RlY3M=');
+    'YgAygJUgZjb2RlY3MSHQoKZGlzcGxheV9pZBgHIAEoDVIJZGlzcGxheUlk');
 
 @$core.Deprecated('Use desktopSessionOpenResultDescriptor instead')
 const DesktopSessionOpenResult$json = {
@@ -129,6 +130,21 @@ const DesktopSessionOpenResult$json = {
     {'1': 'height', '3': 4, '4': 1, '5': 13, '10': 'height'},
     {'1': 'view_only', '3': 5, '4': 1, '5': 8, '10': 'viewOnly'},
     {'1': 'codec', '3': 6, '4': 1, '5': 9, '10': 'codec'},
+    {
+      '1': 'displays',
+      '3': 7,
+      '4': 3,
+      '5': 11,
+      '6': '.anytty.api.v1.DesktopDisplayInfo',
+      '10': 'displays'
+    },
+    {
+      '1': 'selected_display_id',
+      '3': 8,
+      '4': 1,
+      '5': 13,
+      '10': 'selectedDisplayId'
+    },
   ],
 };
 
@@ -137,7 +153,9 @@ final $typed_data.Uint8List desktopSessionOpenResultDescriptor = $convert.base64
     'ChhEZXNrdG9wU2Vzc2lvbk9wZW5SZXN1bHQSOQoIcmVzb3VyY2UYASABKAsyHS5hbnl0dHkuYX'
     'BpLnYxLlJlc291cmNlSGFuZGxlUghyZXNvdXJjZRIUCgVvZmZlchgCIAEoCVIFb2ZmZXISFAoF'
     'd2lkdGgYAyABKA1SBXdpZHRoEhYKBmhlaWdodBgEIAEoDVIGaGVpZ2h0EhsKCXZpZXdfb25seR'
-    'gFIAEoCFIIdmlld09ubHkSFAoFY29kZWMYBiABKAlSBWNvZGVj');
+    'gFIAEoCFIIdmlld09ubHkSFAoFY29kZWMYBiABKAlSBWNvZGVjEj0KCGRpc3BsYXlzGAcgAygL'
+    'MiEuYW55dHR5LmFwaS52MS5EZXNrdG9wRGlzcGxheUluZm9SCGRpc3BsYXlzEi4KE3NlbGVjdG'
+    'VkX2Rpc3BsYXlfaWQYCCABKA1SEXNlbGVjdGVkRGlzcGxheUlk');
 
 @$core.Deprecated('Use desktopSessionAnswerCommandDescriptor instead')
 const DesktopSessionAnswerCommand$json = {
@@ -1454,3 +1472,28 @@ final $typed_data.Uint8List eventEnvelopeDescriptor = $convert.base64Decode(
     'dlZEV2ZW50SABSDnN0b3JhZ2VDaGFuZ2VkEmMKF2ZpbGVfdHJhbnNmZXJfY29tcGxldGVkGCgg'
     'ASgLMikuYW55dHR5LmFwaS52MS5GaWxlVHJhbnNmZXJDb21wbGV0ZWRFdmVudEgAUhVmaWxlVH'
     'JhbnNmZXJDb21wbGV0ZWRCBwoFZXZlbnRKBAgVEBZKBAgWEBdKBAgXEBg=');
+
+@$core.Deprecated('Use desktopDisplayInfoDescriptor instead')
+const DesktopDisplayInfo$json = {
+  '1': 'DesktopDisplayInfo',
+  '2': [
+    {'1': 'id', '3': 1, '4': 1, '5': 13, '10': 'id'},
+    {'1': 'name', '3': 2, '4': 1, '5': 9, '10': 'name'},
+    {'1': 'x', '3': 3, '4': 1, '5': 5, '10': 'x'},
+    {'1': 'y', '3': 4, '4': 1, '5': 5, '10': 'y'},
+    {'1': 'width', '3': 5, '4': 1, '5': 13, '10': 'width'},
+    {'1': 'height', '3': 6, '4': 1, '5': 13, '10': 'height'},
+    {'1': 'pixel_width', '3': 7, '4': 1, '5': 13, '10': 'pixelWidth'},
+    {'1': 'pixel_height', '3': 8, '4': 1, '5': 13, '10': 'pixelHeight'},
+    {'1': 'primary', '3': 9, '4': 1, '5': 8, '10': 'primary'},
+    {'1': 'scale', '3': 10, '4': 1, '5': 1, '10': 'scale'},
+  ],
+};
+
+/// Descriptor for `DesktopDisplayInfo`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List desktopDisplayInfoDescriptor = $convert.base64Decode(
+    'ChJEZXNrdG9wRGlzcGxheUluZm8SDgoCaWQYASABKA1SAmlkEhIKBG5hbWUYAiABKAlSBG5hbW'
+    'USDAoBeBgDIAEoBVIBeBIMCgF5GAQgASgFUgF5EhQKBXdpZHRoGAUgASgNUgV3aWR0aBIWCgZo'
+    'ZWlnaHQYBiABKA1SBmhlaWdodBIfCgtwaXhlbF93aWR0aBgHIAEoDVIKcGl4ZWxXaWR0aBIhCg'
+    'xwaXhlbF9oZWlnaHQYCCABKA1SC3BpeGVsSGVpZ2h0EhgKB3ByaW1hcnkYCSABKAhSB3ByaW1h'
+    'cnkSFAoFc2NhbGUYCiABKAFSBXNjYWxl');
