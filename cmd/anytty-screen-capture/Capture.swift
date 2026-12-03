@@ -11,9 +11,15 @@ private var activeOutput: ScreenOutput?
 private var activeStream: SCStream?
 private var activeConfiguration: SCStreamConfiguration?
 private var activeDelegate: StreamDelegate?
+private var captureRestartScheduled = false
+private var captureRestartAttempts = 0
+private var captureWakePollScheduled = false
 private var cursorVisible = true
 private let activeSampleQueue = DispatchQueue(
   label: "com.anytty.screen.capture"
+)
+private let captureRestartQueue = DispatchQueue(
+  label: "com.anytty.screen.restart"
 )
 
 enum VideoCodec: String {
@@ -176,6 +182,7 @@ struct AnyTTYScreenCapture {
         sampleHandlerQueue: activeSampleQueue
       )
       try await stream.startCapture()
+      installCaptureRecoveryObservers()
       let application = NSApplication.shared
       application.setActivationPolicy(.accessory)
       application.run()
@@ -191,6 +198,124 @@ struct AnyTTYScreenCapture {
 
   static func log(_ message: String) {
     FileHandle.standardError.write(Data("anytty-screen-capture: \(message)\n".utf8))
+  }
+}
+
+// ScreenCaptureKit can keep a stale display stream after the login session is
+// locked or the display wakes. The stream may not report an error: it simply
+// stops delivering complete frames while our cadence timer keeps repeating the
+// last image. Restart the stream on session/display wake so the phone cannot be
+// left looking at a lock-screen still frame indefinitely.
+private func installCaptureRecoveryObservers() {
+  let center = NSWorkspace.shared.notificationCenter
+  let wakeNames: [NSNotification.Name] = [
+    NSWorkspace.screensDidWakeNotification,
+    NSWorkspace.didWakeNotification,
+    NSWorkspace.sessionDidBecomeActiveNotification,
+  ]
+  for name in wakeNames {
+    center.addObserver(forName: name, object: nil, queue: nil) { note in
+      requestCaptureRestart("workspace \(note.name.rawValue)")
+    }
+  }
+  CGDisplayRegisterReconfigurationCallback(displayReconfigured, nil)
+}
+
+private let displayReconfigured: CGDisplayReconfigurationCallBack = { _, flags, _ in
+  if flags.contains(.addFlag) || flags.contains(.removeFlag) {
+    requestCaptureRestart("display reconfiguration")
+  }
+}
+
+private func requestCaptureRestart(_ reason: String) {
+  captureRestartQueue.async {
+    guard activeOutput != nil else { return }
+    // While the display is asleep SCShareableContent can fail or block for the
+    // whole sleep interval. Poll for wake instead of occupying the restart
+    // slot with a task that cannot create a display filter yet.
+    if CGDisplayIsAsleep(CGMainDisplayID()) != 0 {
+      if !captureWakePollScheduled {
+        captureWakePollScheduled = true
+        helperLog("capture restart deferred: display asleep")
+        captureRestartQueue.asyncAfter(deadline: .now() + 0.5) {
+          captureWakePollScheduled = false
+          requestCaptureRestart("display wake poll")
+        }
+      }
+      return
+    }
+    guard !captureRestartScheduled else { return }
+    captureRestartScheduled = true
+    Task { await restartCapture(reason) }
+  }
+}
+
+private func scheduleCaptureRestartRetry() {
+  captureRestartQueue.asyncAfter(deadline: .now() + 1.0) {
+    requestCaptureRestart("retry")
+  }
+}
+
+private func restartCapture(_ reason: String) async {
+  defer {
+    captureRestartQueue.async {
+      captureRestartScheduled = false
+    }
+  }
+  guard
+    let output = activeOutput,
+    let configuration = activeConfiguration,
+    let delegate = activeDelegate
+  else { return }
+  if CGDisplayIsAsleep(CGMainDisplayID()) != 0 {
+    helperLog("capture restart deferred during restart: display asleep")
+    scheduleCaptureRestartRetry()
+    return
+  }
+  do {
+    if let old = activeStream {
+      // Do not await stopCapture here. After a display wake it can block until
+      // the next state transition, which is exactly how the stale lock-screen
+      // frame used to survive. Stop the old stream best-effort in the
+      // background and bring up the new one immediately.
+      activeStream = nil
+      Task { try? await old.stopCapture() }
+    }
+    let content = try await SCShareableContent.current
+    let mainDisplayID = CGMainDisplayID()
+    guard
+      let display = content.displays.first(where: { $0.displayID == mainDisplayID })
+        ?? content.displays.first
+    else {
+      helperLog("capture restart skipped: no display")
+      return
+    }
+    let filter = SCContentFilter(display: display, excludingWindows: [])
+    let stream = SCStream(
+      filter: filter,
+      configuration: configuration,
+      delegate: delegate
+    )
+    try stream.addStreamOutput(
+      output,
+      type: .screen,
+      sampleHandlerQueue: activeSampleQueue
+    )
+    try await stream.startCapture()
+    activeStream = stream
+    captureRestartAttempts = 0
+    // A restarted stream has no reference picture history on the client. Ask
+    // for one IDR instead of waiting for the next natural recovery request.
+    activeEncoder?.requestKeyframe()
+    helperLog("capture restarted: \(reason)")
+  } catch {
+    captureRestartAttempts += 1
+    helperLog(
+      "capture restart failed (attempt \(captureRestartAttempts)): \(error)"
+    )
+    if captureRestartAttempts < 5 {
+      scheduleCaptureRestartRetry()
+    }
   }
 }
 
@@ -410,6 +535,7 @@ private final class ScreenOutput: NSObject, SCStreamOutput {
 private final class StreamDelegate: NSObject, SCStreamDelegate {
   func stream(_ stream: SCStream, didStopWithError error: Error) {
     helperLog("stream stopped: \(error)")
+    requestCaptureRestart("stream stopped")
   }
 }
 
