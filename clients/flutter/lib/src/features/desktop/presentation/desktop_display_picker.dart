@@ -61,44 +61,50 @@ final class DesktopDisplayPicker extends StatelessWidget {
         const SizedBox(height: 4),
         IgnorePointer(
           ignoring: !enabled,
-          child: RadioGroup<int>(
-            groupValue: groupValue,
-            onChanged: (value) => onSelected(value ?? 0),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                RadioListTile<int>(
-                  key: const ValueKey('desktop-display-default'),
-                  value: 0,
-                  dense: true,
-                  contentPadding: EdgeInsets.zero,
-                  visualDensity: VisualDensity.compact,
-                  title: Text(
-                    anyttyText(
-                      context,
-                      en: 'Automatic (primary display)',
-                      zh: '自动（主显示器）',
-                    ),
-                    style: const TextStyle(fontSize: 12),
-                  ),
-                ),
-                for (final display in displays)
+          // ListTile paints its ink on the nearest Material. The context panel
+          // uses a decorated Container for the sheet, which would otherwise
+          // trigger the "ink splashes may be invisible" assertion.
+          child: Material(
+            type: MaterialType.transparency,
+            child: RadioGroup<int>(
+              groupValue: groupValue,
+              onChanged: (value) => onSelected(value ?? 0),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
                   RadioListTile<int>(
-                    key: ValueKey('desktop-display-${display.id}'),
-                    value: display.id,
+                    key: const ValueKey('desktop-display-default'),
+                    value: 0,
                     dense: true,
                     contentPadding: EdgeInsets.zero,
                     visualDensity: VisualDensity.compact,
                     title: Text(
-                      display.label,
+                      anyttyText(
+                        context,
+                        en: 'Automatic (primary display)',
+                        zh: '自动（主显示器）',
+                      ),
                       style: const TextStyle(fontSize: 12),
                     ),
-                    subtitle: Text(
-                      '${display.resolutionLabel} · ${display.width}×${display.height} pt',
-                      style: TextStyle(color: muted, fontSize: 10),
-                    ),
                   ),
-              ],
+                  for (final display in displays)
+                    RadioListTile<int>(
+                      key: ValueKey('desktop-display-${display.id}'),
+                      value: display.id,
+                      dense: true,
+                      contentPadding: EdgeInsets.zero,
+                      visualDensity: VisualDensity.compact,
+                      title: Text(
+                        display.label,
+                        style: const TextStyle(fontSize: 12),
+                      ),
+                      subtitle: Text(
+                        '${display.resolutionLabel} · ${display.width}×${display.height} pt',
+                        style: TextStyle(color: muted, fontSize: 10),
+                      ),
+                    ),
+                ],
+              ),
             ),
           ),
         ),

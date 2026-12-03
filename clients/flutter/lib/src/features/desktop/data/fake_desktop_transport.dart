@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 
+import '../domain/desktop_display.dart';
 import '../domain/desktop_session.dart';
 import '../domain/desktop_transport.dart';
 import '../presentation/fake_desktop_video.dart';
@@ -18,10 +19,21 @@ final class FakeDesktopTransport implements DesktopTransport {
     this.stats = const DesktopSessionStats(fps: 60, width: 1920, height: 1080),
     this.failConnects = 0,
     this.simulateMetrics = true,
+    this.displays = const <DesktopDisplay>[],
   });
 
   final Duration connectDelay;
   final DesktopSessionStats stats;
+
+  /// Optional host display catalog for previewing the multi-display picker.
+  final List<DesktopDisplay> displays;
+
+  int? get _defaultDisplayId {
+    if (displays.isEmpty) return null;
+    return displays
+        .firstWhere((display) => display.primary, orElse: () => displays.first)
+        .id;
+  }
 
   /// Whether the preview invents latency/bitrate values. Set to `false` to
   /// exercise the UI's explicit "unknown" stats state.
@@ -58,6 +70,8 @@ final class FakeDesktopTransport implements DesktopTransport {
     _state.value = _state.value.copyWith(
       phase: DesktopSessionPhase.connecting,
       clearError: true,
+      displays: displays,
+      selectedDisplayId: _defaultDisplayId,
     );
     await Future<void>.delayed(connectDelay);
     if (_disposed) return;
@@ -85,6 +99,8 @@ final class FakeDesktopTransport implements DesktopTransport {
                 height: stats.height,
               )
             : stats,
+        displays: displays,
+        selectedDisplayId: _defaultDisplayId,
       );
     });
     _state.value = _state.value.copyWith(
@@ -93,6 +109,8 @@ final class FakeDesktopTransport implements DesktopTransport {
           ? stats.copyWith(latencyMs: 16, bitrateMbps: 12.2)
           : stats,
       clearError: true,
+      displays: displays,
+      selectedDisplayId: _defaultDisplayId,
     );
   }
 

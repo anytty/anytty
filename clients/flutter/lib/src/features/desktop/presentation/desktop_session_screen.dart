@@ -1602,6 +1602,13 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
                   zoom: _zoom,
                   stats: state.stats,
                   codec: state.codec,
+                  displays: state.displays,
+                  selectedDisplayId: _streamSettings.displayId,
+                  onDisplaySelected: (displayId) => setState(() {
+                    _streamSettings = _streamSettings.copyWith(
+                      displayId: displayId,
+                    );
+                  }),
                   onTabChanged: (value) => setState(() => _contextTab = value),
                   onClose: _closeContextPanel,
                   onStreamSettingsChanged: (value) =>

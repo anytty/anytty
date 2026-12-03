@@ -4,7 +4,9 @@ import 'package:flutter/material.dart';
 
 import '../../../../app/anytty_localizations.dart';
 import '../../data/desktop_signaling.dart';
+import '../../domain/desktop_display.dart';
 import '../../domain/desktop_session.dart';
+import '../desktop_display_picker.dart';
 import 'desktop_interaction_layout.dart';
 import 'desktop_interaction_style.dart';
 import 'desktop_interaction_types.dart';
@@ -31,6 +33,9 @@ final class DesktopContextPanel extends StatelessWidget {
     required this.zoom,
     required this.stats,
     required this.codec,
+    required this.displays,
+    required this.selectedDisplayId,
+    required this.onDisplaySelected,
     required this.onTabChanged,
     required this.onClose,
     required this.onStreamSettingsChanged,
@@ -57,6 +62,9 @@ final class DesktopContextPanel extends StatelessWidget {
   final double zoom;
   final DesktopSessionStats stats;
   final String? codec;
+  final List<DesktopDisplay> displays;
+  final int selectedDisplayId;
+  final ValueChanged<int> onDisplaySelected;
   final ValueChanged<DesktopContextTab> onTabChanged;
   final VoidCallback onClose;
   final ValueChanged<DesktopStreamSettings> onStreamSettingsChanged;
@@ -158,6 +166,9 @@ final class DesktopContextPanel extends StatelessWidget {
                               fullscreen: fullscreen,
                               stats: stats,
                               codec: codec,
+                              displays: displays,
+                              selectedDisplayId: selectedDisplayId,
+                              onDisplaySelected: onDisplaySelected,
                               onChanged: onStreamSettingsChanged,
                               onFullscreenChanged: onFullscreenChanged,
                             )
@@ -313,6 +324,9 @@ final class _StreamTab extends StatelessWidget {
     required this.fullscreen,
     required this.stats,
     required this.codec,
+    required this.displays,
+    required this.selectedDisplayId,
+    required this.onDisplaySelected,
     required this.onChanged,
     required this.onFullscreenChanged,
   });
@@ -321,6 +335,9 @@ final class _StreamTab extends StatelessWidget {
   final bool fullscreen;
   final DesktopSessionStats stats;
   final String? codec;
+  final List<DesktopDisplay> displays;
+  final int selectedDisplayId;
+  final ValueChanged<int> onDisplaySelected;
   final ValueChanged<DesktopStreamSettings> onChanged;
   final ValueChanged<bool> onFullscreenChanged;
 
@@ -333,6 +350,14 @@ final class _StreamTab extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        if (displays.isNotEmpty) ...[
+          DesktopDisplayPicker(
+            displays: displays,
+            selectedDisplayId: selectedDisplayId,
+            onSelected: onDisplaySelected,
+          ),
+          const SizedBox(height: 14),
+        ],
         _SectionLabel(
           title: anyttyText(context, en: 'Bitrate', zh: '码率'),
           hint: anyttyText(

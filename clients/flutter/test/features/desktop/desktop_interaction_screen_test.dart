@@ -1,4 +1,5 @@
 import 'package:anytty_native/src/features/desktop/data/fake_desktop_transport.dart';
+import 'package:anytty_native/src/features/desktop/domain/desktop_display.dart';
 import 'package:anytty_native/src/features/desktop/domain/desktop_session.dart';
 import 'package:anytty_native/src/features/desktop/presentation/desktop_session_screen.dart';
 import 'package:flutter/material.dart';
@@ -8,8 +9,9 @@ const _videoSize = Size(1280, 832);
 
 Future<FakeDesktopTransport> _pumpScreen(
   WidgetTester tester,
-  Size surface,
-) async {
+  Size surface, {
+  List<DesktopDisplay> displays = const <DesktopDisplay>[],
+}) async {
   tester.view.physicalSize = surface;
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.resetPhysicalSize);
@@ -17,6 +19,7 @@ Future<FakeDesktopTransport> _pumpScreen(
   final fake = FakeDesktopTransport(
     connectDelay: Duration.zero,
     stats: const DesktopSessionStats(fps: 60, width: 1280, height: 832),
+    displays: displays,
   );
   await tester.pumpWidget(
     MaterialApp(home: DesktopSessionScreen(transport: fake)),
@@ -159,6 +162,44 @@ void main() {
       find.byKey(const ValueKey('desktop-input-mode-trackpad')),
       findsOneWidget,
     );
+
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('stream panel can choose a host display', (tester) async {
+    const displays = <DesktopDisplay>[
+      DesktopDisplay(
+        id: 1,
+        name: 'Built-in Retina Display',
+        width: 1710,
+        height: 1112,
+        primary: true,
+      ),
+      DesktopDisplay(
+        id: 2,
+        name: 'DELL S2722QC',
+        x: -224,
+        y: -1296,
+        width: 2304,
+        height: 1296,
+      ),
+    ];
+    await _pumpScreen(tester, const Size(1000, 500), displays: displays);
+
+    await _openPetals(tester);
+    await tester.tap(find.byKey(const ValueKey('desktop-petal-stream')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 320));
+
+    expect(
+      find.byKey(const ValueKey('desktop-display-default')),
+      findsOneWidget,
+    );
+    expect(find.byKey(const ValueKey('desktop-display-1')), findsOneWidget);
+    expect(find.byKey(const ValueKey('desktop-display-2')), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('desktop-display-2')));
+    await tester.pump();
 
     await tester.pumpWidget(const SizedBox());
   });
