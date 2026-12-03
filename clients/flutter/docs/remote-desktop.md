@@ -251,9 +251,10 @@ The macOS helper enumerates displays without Screen Recording permission:
 The endpoint probes that catalog while creating the offer and returns
 `displays[]` plus `selected_display_id` in `DesktopSessionOpenResult`. The
 client's `DesktopSessionOpenCommand.display_id` selects a display; zero keeps
-the legacy primary-display behavior. The Flutter settings sheet inserts a
-standalone `DesktopDisplayPicker`; applying a new display reconnects the
-session (mid-session capture switching is deliberately not attempted).
+the legacy primary-display behavior. The Flutter stream panel and the advanced
+settings sheet show the standalone `DesktopDisplayPicker`; applying a new
+display reconnects the session (mid-session capture switching is deliberately
+not attempted).
 
 Capture, encoder aspect and input mapping all use the selected display:
 `-display-id` picks the `SCContentFilter`, `ScreenVideoSizeForDisplay` derives
@@ -551,8 +552,8 @@ default and the sender GCC/pacer changes.
   iOS has no audio sink yet, and Windows/Linux host capture is still future
   work.
 - The audio focus/mute/volume API and diagnostics are wired into
-  `NativeDesktopTransport`; the shared desktop screen still needs the small
-  mute/volume HUD hook owned by the presentation agent.
+  `NativeDesktopTransport`; the stream panel exposes mute, volume and the
+  playing/jitter/error status through `DesktopAudioControls`.
 - Audio captures the system mix, not per-application streams. The endpoint's
   own process audio is excluded to prevent feedback.
 - No clipboard, file transfer, gamepad, HDR/4:4:4 or Windows/Linux host
