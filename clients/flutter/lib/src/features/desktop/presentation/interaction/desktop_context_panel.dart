@@ -1,9 +1,11 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
 import '../../../../app/anytty_localizations.dart';
 import '../../data/desktop_signaling.dart';
+import '../../domain/desktop_audio.dart';
 import '../../domain/desktop_display.dart';
 import '../../domain/desktop_session.dart';
 import '../desktop_display_picker.dart';
@@ -33,6 +35,7 @@ final class DesktopContextPanel extends StatelessWidget {
     required this.zoom,
     required this.stats,
     required this.codec,
+    required this.audio,
     required this.displays,
     required this.selectedDisplayId,
     required this.onDisplaySelected,
@@ -62,6 +65,7 @@ final class DesktopContextPanel extends StatelessWidget {
   final double zoom;
   final DesktopSessionStats stats;
   final String? codec;
+  final DesktopAudioControls? audio;
   final List<DesktopDisplay> displays;
   final int selectedDisplayId;
   final ValueChanged<int> onDisplaySelected;
@@ -166,6 +170,7 @@ final class DesktopContextPanel extends StatelessWidget {
                               fullscreen: fullscreen,
                               stats: stats,
                               codec: codec,
+                              audio: audio,
                               displays: displays,
                               selectedDisplayId: selectedDisplayId,
                               onDisplaySelected: onDisplaySelected,
@@ -324,6 +329,7 @@ final class _StreamTab extends StatelessWidget {
     required this.fullscreen,
     required this.stats,
     required this.codec,
+    required this.audio,
     required this.displays,
     required this.selectedDisplayId,
     required this.onDisplaySelected,
@@ -335,6 +341,7 @@ final class _StreamTab extends StatelessWidget {
   final bool fullscreen;
   final DesktopSessionStats stats;
   final String? codec;
+  final DesktopAudioControls? audio;
   final List<DesktopDisplay> displays;
   final int selectedDisplayId;
   final ValueChanged<int> onDisplaySelected;
@@ -483,6 +490,10 @@ final class _StreamTab extends StatelessWidget {
               ),
           ],
         ),
+        if (audio != null) ...[
+          const SizedBox(height: 14),
+          _AudioSection(audio: audio!),
+        ],
         const SizedBox(height: 8),
         _SwitchRow(
           controlKey: const ValueKey('desktop-fullscreen-toggle'),
@@ -1012,6 +1023,128 @@ final class _Note extends StatelessWidget {
         ),
         child: child,
       ),
+    );
+  }
+}
+
+final class _AudioSection extends StatelessWidget {
+  const _AudioSection({required this.audio});
+
+  final DesktopAudioControls audio;
+
+  @override
+  Widget build(BuildContext context) {
+    return ValueListenableBuilder<DesktopAudioState>(
+      valueListenable: audio.audioState,
+      builder: (context, state, _) {
+        if (!state.supported) {
+          return _Note(
+            child: Text(
+              anyttyText(
+                context,
+                en: 'This host offer has no audio track. Video-only sources stay silent.',
+                zh: '当前主机 offer 没有音频轨，纯视频源会保持静音。',
+              ),
+            ),
+          );
+        }
+        final metrics = [
+          if (state.bitrateKbps > 0) '${state.bitrateKbps} kbps',
+          if (state.jitterBufferMs > 0) '${state.jitterBufferMs} ms',
+        ].join(' · ');
+        final status = state.hasError
+            ? state.error
+            : state.muted
+            ? anyttyText(context, en: 'Muted', zh: '已静音')
+            : state.trackReceived && state.playing
+            ? anyttyText(
+                context,
+                en: metrics.isEmpty ? 'Playing' : 'Playing · $metrics',
+                zh: metrics.isEmpty ? '播放中' : '播放中 · $metrics',
+              )
+            : state.active
+            ? anyttyText(context, en: 'Waiting for host audio…', zh: '等待主机音频…')
+            : anyttyText(
+                context,
+                en: 'Audio output is not running',
+                zh: '音频输出未启动',
+              );
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _SectionLabel(
+              title: anyttyText(context, en: 'System audio', zh: '系统音频'),
+              hint: 'Opus · 48 kHz stereo',
+            ),
+            _SwitchRow(
+              controlKey: const ValueKey('desktop-audio-mute'),
+              title: anyttyText(context, en: 'Mute', zh: '静音'),
+              description: anyttyText(
+                context,
+                en: 'Keeps receiving so unmuting is instant',
+                zh: '静音时仍继续接收，取消静音立即恢复',
+              ),
+              value: state.muted,
+              onChanged: (value) => unawaited(audio.setAudioMuted(value)),
+            ),
+            Padding(
+              padding: const EdgeInsets.only(top: 2),
+              child: Row(
+                children: [
+                  const Icon(
+                    Icons.volume_down_rounded,
+                    size: 16,
+                    color: DesktopInteractionColors.muted,
+                  ),
+                  Expanded(
+                    child: SliderTheme(
+                      data: SliderThemeData(
+                        activeTrackColor: DesktopInteractionColors.accent,
+                        inactiveTrackColor: Colors.white.withValues(
+                          alpha: 0.08,
+                        ),
+                        thumbColor: DesktopInteractionColors.accent,
+                        overlayColor: DesktopInteractionColors.accentSoft,
+                        trackHeight: 3,
+                      ),
+                      child: Slider(
+                        key: const ValueKey('desktop-audio-volume'),
+                        value: state.volume.clamp(0.0, 1.0).toDouble(),
+                        onChanged: (value) =>
+                            unawaited(audio.setAudioVolume(value)),
+                      ),
+                    ),
+                  ),
+                  SizedBox(
+                    width: 38,
+                    child: Text(
+                      '${(state.volume * 100).round()}%',
+                      textAlign: TextAlign.right,
+                      style: const TextStyle(
+                        color: DesktopInteractionColors.muted,
+                        fontFamily: 'JetBrainsMonoNerd',
+                        fontSize: 9,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Text(
+              status,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                color: state.hasError
+                    ? Colors.orangeAccent
+                    : DesktopInteractionColors.faint,
+                fontSize: 8.5,
+                height: 1.35,
+              ),
+            ),
+          ],
+        );
+      },
     );
   }
 }

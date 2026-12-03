@@ -1,7 +1,9 @@
 import 'package:anytty_native/src/features/desktop/data/fake_desktop_transport.dart';
 import 'package:anytty_native/src/features/desktop/domain/desktop_display.dart';
 import 'package:anytty_native/src/features/desktop/domain/desktop_session.dart';
+import 'package:anytty_native/src/features/desktop/domain/desktop_transport.dart';
 import 'package:anytty_native/src/features/desktop/presentation/desktop_session_screen.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -27,6 +29,65 @@ Future<FakeDesktopTransport> _pumpScreen(
   await tester.pump();
   await tester.pump(const Duration(milliseconds: 20));
   return fake;
+}
+
+final class _AudioTransport implements DesktopTransport, DesktopAudioControls {
+  _AudioTransport(this._delegate);
+
+  final FakeDesktopTransport _delegate;
+  final ValueNotifier<DesktopAudioState> _audio = ValueNotifier(
+    const DesktopAudioState(
+      supported: true,
+      active: true,
+      playing: true,
+      trackReceived: true,
+      bitrateKbps: 96,
+      jitterBufferMs: 60,
+      framesDecoded: 500,
+      framesPlayed: 480,
+    ),
+  );
+
+  @override
+  ValueListenable<DesktopSessionState> get state => _delegate.state;
+
+  @override
+  ValueListenable<DesktopAudioState> get audioState => _audio;
+
+  @override
+  Widget buildVideo(BuildContext context) => _delegate.buildVideo(context);
+
+  @override
+  Future<void> connect() => _delegate.connect();
+
+  @override
+  Future<void> disconnect() => _delegate.disconnect();
+
+  @override
+  Future<void> dispose() async {
+    _audio.dispose();
+    await _delegate.dispose();
+  }
+
+  @override
+  Future<void> sendInput(DesktopInputEvent event) => _delegate.sendInput(event);
+
+  @override
+  Future<void> sendText(String text) => _delegate.sendText(text);
+
+  @override
+  Future<void> setControlMode(DesktopControlMode mode) =>
+      _delegate.setControlMode(mode);
+
+  @override
+  Future<void> setAudioMuted(bool muted) async {
+    _audio.value = _audio.value.copyWith(muted: muted);
+  }
+
+  @override
+  Future<void> setAudioVolume(double volume) async {
+    _audio.value = _audio.value.copyWith(volume: volume);
+  }
 }
 
 Finder get _anchor => find.byKey(const ValueKey('desktop-anchor-puck'));
@@ -200,6 +261,40 @@ void main() {
 
     await tester.tap(find.byKey(const ValueKey('desktop-display-2')));
     await tester.pump();
+
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('stream panel exposes system audio controls', (tester) async {
+    tester.view.physicalSize = const Size(1000, 500);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final fake = _AudioTransport(
+      FakeDesktopTransport(
+        connectDelay: Duration.zero,
+        stats: const DesktopSessionStats(fps: 30, width: 1280, height: 832),
+      ),
+    );
+    await tester.pumpWidget(
+      MaterialApp(home: DesktopSessionScreen(transport: fake)),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 20));
+
+    await _openPetals(tester);
+    await tester.tap(find.byKey(const ValueKey('desktop-petal-stream')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 320));
+
+    final mute = find.byKey(const ValueKey('desktop-audio-mute'));
+    expect(mute, findsOneWidget);
+    expect(find.byKey(const ValueKey('desktop-audio-volume')), findsOneWidget);
+    await tester.ensureVisible(mute);
+    await tester.pump();
+    await tester.tap(mute);
+    await tester.pump();
+    expect(fake.audioState.value.muted, isTrue);
 
     await tester.pumpWidget(const SizedBox());
   });

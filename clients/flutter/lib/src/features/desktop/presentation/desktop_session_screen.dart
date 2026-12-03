@@ -1602,6 +1602,7 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
                   zoom: _zoom,
                   stats: state.stats,
                   codec: state.codec,
+                  audio: _controller.audio,
                   displays: state.displays,
                   selectedDisplayId: _streamSettings.displayId,
                   onDisplaySelected: (displayId) => setState(() {
