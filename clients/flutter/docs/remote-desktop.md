@@ -205,6 +205,10 @@ The host starts ScreenCaptureKit at the selected bitrate and GCC can reduce it
 at runtime through the helper stdin `bitrate <kbps>` control path.
 Screen capture needs macOS Screen Recording permission; input injection needs
 Accessibility permission. The host keeps the display awake with `caffeinate`.
+The ScreenCaptureKit helper also watches session/display wake notifications and
+restarts its stream (with a fresh IDR) if the old stream stopped while the
+display was asleep; this prevents a lock-screen still frame from surviving an
+unlock indefinitely.
 `-pcap` writes paced outgoing RTP packets (pre-SRTP) to a classic pcap file; no
 VPN or PCAPdroid capture is needed. Summarize it with:
 
@@ -260,6 +264,22 @@ adb install -r build/app/outputs/flutter-apk/app-debug.apk
 adb shell am start -n com.anytty.app/.MainActivity
 ```
 
+For throughput/latency benchmarks the initial offer can be changed at build
+time without changing the production default:
+
+```bash
+flutter build apk --debug --build-number=3013 \
+  --dart-define=ANYTTY_DESKTOP_HOST=http://<mac-lan-ip>:8788 \
+  --dart-define=ANYTTY_DESKTOP_TOKEN=devtoken \
+  --dart-define=ANYTTY_DESKTOP_FPS=60 \
+  --dart-define=ANYTTY_DESKTOP_BITRATE_KBPS=16000
+```
+
+The default remains 30 fps / 8 Mbps. The Android decoder prefers a hardware
+`*.low_latency` codec when the vendor exposes one and releases output frames
+immediately; the old Choreographer presentation queue is only a fallback for
+devices that cannot keep up.
+
 Debug cleartext HTTP is allowed only in the debug manifest. A physical device
 uses the Mac's LAN address instead of `10.0.2.2`. The old beta.15 APK is kept in
 `backups/anytty-beta15-arm64-release.apk`; both APKs use the debug signing key, so
@@ -302,8 +322,11 @@ fps and the Android bridge logs the selected hardware codec. Compare a static
 window, a scrolling page and a locally playing video; use `-source test` on the
 dev host for a deterministic moving pattern.
 
-The 30 fps Bilibili content cannot become true 60 fps. The remaining 60 fps
-work is native surface/overlay presentation, not the H.264 transport.
+The 30 fps Bilibili content cannot become true 60 fps. A 1280×832 60 fps
+ScreenCaptureKit stream was verified on the physical phone at `p95 21 ms /
+max 28 ms / jank 0`, about `7.6 Mbps`, using the vendor low-latency decoder.
+Higher-resolution 60 fps and a native surface/overlay presentation path remain
+future work; the 30 fps / 8 Mbps profile is still the default.
 
 ## Known limitations
 
@@ -351,6 +374,12 @@ default and the sender GCC/pacer changes.
   `enc 5–7 ms`, `dec 9–10 ms`, and the pacing above after reconnecting with
   parameter sets on keyframes. The emulator (software HEVC, filtered by the
   capability probe) verifies the H.264 fallback path.
+- On JAD-AL00 the vendor `c2.qti.hevc.decoder.low_latency` codec with immediate
+  output release measured `dec 11–16 ms` at 60 fps and `p95 21–24 ms / jank 0`;
+  the 30 fps profile measured `p95 37–42 ms / jank 0`. A simulated display sleep
+  caused the expected ScreenCaptureKit stop; the helper deferred the restart
+  until wake, rebuilt the stream, and the phone resumed a live frame without a
+  host restart.
 - `ANYTTY_TEST_SCREEN_CAPTURE=1 go test ./cmd/anytty-desktop-host -run 'TestHost(Native)?ScreenSourceProducesVideo'`.
 
 ## Roadmap
