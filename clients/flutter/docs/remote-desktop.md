@@ -536,6 +536,23 @@ Enable the endpoint desktop source explicitly. The device action sheet opens
 authenticated `EndpointSessionClient` and mounts the same texture.
 `--desktop-view-only` forces every endpoint session to view-only.
 
+On macOS, the managed access process auto-enables the `screen` source when the
+ScreenCaptureKit helper is installed beside the `anytty` executable, or one
+directory above it (the development `.artifacts/bin` layout):
+
+```bash
+make desktop-helper
+cp .artifacts/anytty-screen-capture ~/.local/bin/
+anytty access restart
+```
+
+`ANYTTY_DESKTOP_SOURCE=test` selects another source, `ANYTTY_DESKTOP_SOURCE=off`
+disables the managed endpoint, and `ANYTTY_DESKTOP_SCREEN_HELPER` points at a
+helper outside the binary directory. Upgrading the access binary and running
+`anytty access restart` is also required when an older host returns
+`Command is unsupported or missing`; rebuilding only the Android client is not
+enough.
+
 
 ### Frame-pacing diagnostics
 
