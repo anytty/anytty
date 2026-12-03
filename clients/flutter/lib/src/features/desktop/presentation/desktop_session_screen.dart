@@ -85,6 +85,18 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
   Offset _zoomStartPan = Offset.zero;
   Offset _zoomStartFocal = Offset.zero;
 
+  /// Video-surface touches that are currently down. The anchor hold needs to
+  /// take over fingers that were already on the video when it engaged.
+  final Map<int, Offset> _activeTouchPointers = <int, Offset>{};
+
+  /// Touch pointers owned by the temporary local viewport while the anchor is
+  /// held. They never reach the pointer engine or the remote host.
+  final Map<int, Offset> _localViewPointers = <int, Offset>{};
+  double _localViewStartZoom = 1.0;
+  Offset _localViewStartPan = Offset.zero;
+  Offset _localViewStartFocal = Offset.zero;
+  double _localViewStartDistance = 0;
+
   DesktopRemoteOsProfile _remoteOsProfile = DesktopRemoteOsProfile.macOS;
   DesktopAnchorBehavior _anchorBehavior = DesktopAnchorBehavior.freezeCursor;
   bool _naturalScroll = true;
@@ -194,6 +206,64 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
     setState(() {
       _zoom = (_zoomStartScale * scale).clamp(1.0, 5.0).toDouble();
       _pan = _clampPan(_zoomStartPan + (focalPoint - _zoomStartFocal));
+    });
+  }
+
+  bool get _localViewActive => _localViewPointers.isNotEmpty;
+
+  /// While the anchor is held, touches on the video are owned by a temporary
+  /// local viewport. This keeps local pan/zoom available in trackpad mode,
+  /// where two fingers normally go to the remote application.
+  bool get _localViewCapturesTouch => _anchorLocked || _localViewActive;
+
+  void _beginLocalViewFromActivePointers() {
+    _localViewPointers
+      ..clear()
+      ..addAll(_activeTouchPointers);
+    _resetLocalViewOrigin();
+  }
+
+  void _resetLocalViewOrigin() {
+    _localViewStartZoom = _zoom;
+    _localViewStartPan = _pan;
+    final points = _localViewPointers.values.toList(growable: false);
+    if (points.isEmpty) {
+      _localViewStartFocal = Offset.zero;
+      _localViewStartDistance = 0;
+      return;
+    }
+    if (points.length == 1) {
+      _localViewStartFocal = points.first;
+      _localViewStartDistance = 0;
+      return;
+    }
+    final first = points[0];
+    final second = points[1];
+    _localViewStartFocal = (first + second) / 2;
+    _localViewStartDistance = (first - second).distance;
+  }
+
+  void _updateLocalView() {
+    final points = _localViewPointers.values.take(2).toList(growable: false);
+    if (points.isEmpty) return;
+    if (points.length == 1) {
+      final focal = points.first;
+      setState(() {
+        _pan = _clampPan(_localViewStartPan + focal - _localViewStartFocal);
+      });
+      return;
+    }
+    final first = points[0];
+    final second = points[1];
+    final midpoint = (first + second) / 2;
+    final distance = (first - second).distance;
+    final scale = _localViewStartDistance <= 0
+        ? 1.0
+        : distance / _localViewStartDistance;
+    final nextZoom = (_localViewStartZoom * scale).clamp(1.0, 5.0).toDouble();
+    setState(() {
+      _zoom = nextZoom;
+      _pan = _clampPan(_localViewStartPan + midpoint - _localViewStartFocal);
     });
   }
 
@@ -319,6 +389,8 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
       _cursorModeTimer = null;
       _localCursor.value = null;
       _pointerEngine.releaseAll();
+      _activeTouchPointers.clear();
+      _localViewPointers.clear();
       _anchorLocked = false;
       _anchorHoldsLeft = false;
       _petalsOpen = false;
@@ -329,6 +401,8 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
     }
     if (previous != null && previous.canControl && !state.canControl) {
       _pointerEngine.releaseAll();
+      _activeTouchPointers.clear();
+      _localViewPointers.clear();
     }
     final structural =
         previous == null ||
@@ -545,6 +619,12 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
       return;
     }
     if (event.kind != PointerDeviceKind.touch) return;
+    _activeTouchPointers[event.pointer] = event.localPosition;
+    if (_localViewCapturesTouch) {
+      _localViewPointers[event.pointer] = event.localPosition;
+      _resetLocalViewOrigin();
+      return;
+    }
     _pointerEngine.pointerDown(
       event.pointer,
       event.localPosition,
@@ -564,6 +644,12 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
       return;
     }
     if (event.kind != PointerDeviceKind.touch) return;
+    _activeTouchPointers[event.pointer] = event.localPosition;
+    if (_localViewActive && _localViewPointers.containsKey(event.pointer)) {
+      _localViewPointers[event.pointer] = event.localPosition;
+      _updateLocalView();
+      return;
+    }
     _pointerEngine.pointerMove(
       event.pointer,
       event.localPosition,
@@ -586,6 +672,12 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
       return;
     }
     if (event.kind != PointerDeviceKind.touch) return;
+    _activeTouchPointers.remove(event.pointer);
+    if (_localViewActive && _localViewPointers.containsKey(event.pointer)) {
+      _localViewPointers.remove(event.pointer);
+      _resetLocalViewOrigin();
+      return;
+    }
     _pointerEngine.pointerUp(
       event.pointer,
       event.localPosition,
@@ -604,6 +696,12 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
       return;
     }
     if (event.kind != PointerDeviceKind.touch) return;
+    _activeTouchPointers.remove(event.pointer);
+    if (_localViewActive && _localViewPointers.containsKey(event.pointer)) {
+      _localViewPointers.remove(event.pointer);
+      _resetLocalViewOrigin();
+      return;
+    }
     _pointerEngine.pointerCancel(event.pointer);
   }
 
@@ -728,6 +826,8 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
       }
     }
     _pointerEngine.releaseAll();
+    _activeTouchPointers.clear();
+    _localViewPointers.clear();
     _mouseButtons.clear();
     _mousePositions.clear();
   }
@@ -1338,6 +1438,9 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
     final holdsLeft =
         _anchorBehavior == DesktopAnchorBehavior.holdLeftButton &&
         _state.canControl;
+    // A remote gesture may already be in flight when the anchor engages.
+    // Cancel it before switching the video surface into local-view mode.
+    _pointerEngine.releaseAll();
     if (holdsLeft) {
       _sendPointerAt(
         _pointerEngine.cursor,
@@ -1352,14 +1455,15 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
       _petalsOpen = false;
     });
     _pointerEngine.setAnchorLocked(true);
+    if (!holdsLeft) _beginLocalViewFromActivePointers();
     unawaited(HapticFeedback.mediumImpact());
     _showToast(
       anyttyText(
         context,
         en: holdsLeft
             ? 'Anchor holds the left button'
-            : 'Anchor freezes the cursor',
-        zh: holdsLeft ? '锚点按住 · 左键' : '锚点按住 · 光标冻结',
+            : 'Anchor held · drag to pan, pinch to zoom',
+        zh: holdsLeft ? '锚点按住 · 左键' : '锚点按住 · 拖动平移，双指缩放',
       ),
     );
   }
@@ -1556,6 +1660,7 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
                   onPointerHover: _handlePointerHover,
                   onPointerSignal: _handlePointerSignal,
                   child: Transform(
+                    key: const ValueKey('desktop-video-transform'),
                     alignment: Alignment.center,
                     transform: Matrix4.identity()
                       ..translateByDouble(_pan.dx, _pan.dy, 0, 1)

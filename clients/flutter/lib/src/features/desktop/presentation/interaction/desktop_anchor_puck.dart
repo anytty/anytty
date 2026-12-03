@@ -169,8 +169,8 @@ final class _DesktopAnchorPuckState extends State<DesktopAnchorPuck>
         : colors.accent;
     final label = anyttyText(
       context,
-      en: 'Anchor. Tap for the petal menu, hold to freeze the cursor, drag to move.',
-      zh: '锚点。点击打开花瓣菜单，长按冻结光标，拖动可移动位置。',
+      en: 'Anchor. Tap for the petal menu, hold to freeze the cursor and use the local view, drag to move.',
+      zh: '锚点。点击打开花瓣菜单，长按冻结光标并进入本地视图，拖动可移动位置。',
     );
     return Semantics(
       button: true,
