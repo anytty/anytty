@@ -29,7 +29,8 @@ final class AndroidDesktopTexturePlatform
         DesktopTextureCodecs,
         DesktopTextureMetrics,
         DesktopCursorStyleSource,
-        DesktopPointerCapture {
+        DesktopPointerCapture,
+        DesktopAudioSink {
   AndroidDesktopTexturePlatform(
     this.engineHandle, {
     MethodChannel? channel,
@@ -190,6 +191,52 @@ final class AndroidDesktopTexturePlatform
     } catch (error) {
       debugPrint('Android pointer capture failed: $error');
       return false;
+    }
+  }
+
+  @override
+  Future<bool> startAudio({required int engineHandle}) async {
+    if (_closed) return false;
+    try {
+      final started = await _channel.invokeMethod<bool>('startAudio', {
+        'engineHandle': engineHandle,
+      });
+      return started ?? false;
+    } on PlatformException catch (error) {
+      debugPrint('Android desktop audio start failed: ${error.message}');
+      return false;
+    } catch (error) {
+      debugPrint('Android desktop audio start failed: $error');
+      return false;
+    }
+  }
+
+  @override
+  Future<void> stopAudio() async {
+    try {
+      await _channel.invokeMethod<void>('stopAudio');
+    } catch (error) {
+      debugPrint('Android desktop audio stop failed: $error');
+    }
+  }
+
+  @override
+  Future<void> setAudioMuted(bool muted) async {
+    try {
+      await _channel.invokeMethod<void>('setAudioMuted', {'muted': muted});
+    } catch (error) {
+      debugPrint('Android desktop audio mute failed: $error');
+    }
+  }
+
+  @override
+  Future<void> setAudioVolume(double volume) async {
+    try {
+      await _channel.invokeMethod<void>('setAudioVolume', {
+        'volume': volume.clamp(0.0, 1.0),
+      });
+    } catch (error) {
+      debugPrint('Android desktop audio volume failed: $error');
     }
   }
 
@@ -510,6 +557,28 @@ final class AndroidDesktopTexturePlatform
     var lastKeyframeAgeMs = -1;
     var bufferFrames = 0;
     var frameFps = 30;
+    var audioActive = false;
+    var audioPlaying = false;
+    var audioMuted = false;
+    var audioVolume = 1.0;
+    var audioTrackReceived = false;
+    var audioPacketsReceived = 0;
+    var audioPacketsLost = 0;
+    var audioPacketsLate = 0;
+    var audioPacketsDropped = 0;
+    var audioFramesDecoded = 0;
+    var audioFramesPlayed = 0;
+    var audioPlcFrames = 0;
+    var audioDecodeErrors = 0;
+    var audioJitterDepth = 0;
+    var audioJitterMs = 0;
+    var audioBytes = 0;
+    var audioBitrateKbps = 0;
+    var audioWriteErrors = 0;
+    var audioSawPCM = false;
+    var engineAudioDrops = 0;
+    var audioClientError = '';
+    var audioOutputError = '';
     try {
       final raw = await _channel.invokeMethod<Object?>('stats');
       if (raw is Map) {
@@ -633,6 +702,72 @@ final class AndroidDesktopTexturePlatform
         if (raw['frameFps'] is int) {
           frameFps = raw['frameFps'] as int;
         }
+        if (raw['audioStarted'] is bool) {
+          audioActive = raw['audioStarted'] as bool;
+        }
+        if (raw['audioPlaying'] is bool) {
+          audioPlaying = raw['audioPlaying'] as bool;
+        }
+        if (raw['audioMuted'] is bool) {
+          audioMuted = raw['audioMuted'] as bool;
+        }
+        if (raw['audioVolume'] is num) {
+          audioVolume = (raw['audioVolume'] as num).toDouble();
+        }
+        if (raw['audioTrackReceived'] is bool) {
+          audioTrackReceived = raw['audioTrackReceived'] as bool;
+        }
+        if (raw['audioPacketsReceived'] is int) {
+          audioPacketsReceived = raw['audioPacketsReceived'] as int;
+        }
+        if (raw['audioPacketsLost'] is int) {
+          audioPacketsLost = raw['audioPacketsLost'] as int;
+        }
+        if (raw['audioPacketsLate'] is int) {
+          audioPacketsLate = raw['audioPacketsLate'] as int;
+        }
+        if (raw['audioPacketsDropped'] is int) {
+          audioPacketsDropped = raw['audioPacketsDropped'] as int;
+        }
+        if (raw['audioFramesDecoded'] is int) {
+          audioFramesDecoded = raw['audioFramesDecoded'] as int;
+        }
+        if (raw['audioFramesPlayed'] is int) {
+          audioFramesPlayed = raw['audioFramesPlayed'] as int;
+        }
+        if (raw['audioPlcFrames'] is int) {
+          audioPlcFrames = raw['audioPlcFrames'] as int;
+        }
+        if (raw['audioDecodeErrors'] is int) {
+          audioDecodeErrors = raw['audioDecodeErrors'] as int;
+        }
+        if (raw['audioJitterDepth'] is int) {
+          audioJitterDepth = raw['audioJitterDepth'] as int;
+        }
+        if (raw['audioJitterMs'] is int) {
+          audioJitterMs = raw['audioJitterMs'] as int;
+        }
+        if (raw['audioBytes'] is int) {
+          audioBytes = raw['audioBytes'] as int;
+        }
+        if (raw['audioBitrateKbps'] is int) {
+          audioBitrateKbps = raw['audioBitrateKbps'] as int;
+        }
+        if (raw['audioWriteErrors'] is int) {
+          audioWriteErrors = raw['audioWriteErrors'] as int;
+        }
+        if (raw['audioSawPCM'] is bool) {
+          audioSawPCM = raw['audioSawPCM'] as bool;
+        }
+        if (raw['engineAudioDrops'] is int) {
+          engineAudioDrops = raw['engineAudioDrops'] as int;
+        }
+        if (raw['audioClientError'] is String) {
+          audioClientError = raw['audioClientError'] as String;
+        }
+        if (raw['audioOutputError'] is String) {
+          audioOutputError = raw['audioOutputError'] as String;
+        }
       }
     } catch (_) {
       // The native bridge may be between sessions; source counts still work
@@ -700,6 +835,28 @@ final class AndroidDesktopTexturePlatform
       lastKeyframeAgeMs: lastKeyframeAgeMs,
       bufferFrames: bufferFrames,
       frameFps: frameFps,
+      audioActive: audioActive,
+      audioPlaying: audioPlaying,
+      audioMuted: audioMuted,
+      audioVolume: audioVolume,
+      audioTrackReceived: audioTrackReceived,
+      audioPacketsReceived: audioPacketsReceived,
+      audioPacketsLost: audioPacketsLost,
+      audioPacketsLate: audioPacketsLate,
+      audioPacketsDropped: audioPacketsDropped,
+      audioFramesDecoded: audioFramesDecoded,
+      audioFramesPlayed: audioFramesPlayed,
+      audioPlcFrames: audioPlcFrames,
+      audioDecodeErrors: audioDecodeErrors,
+      audioJitterDepth: audioJitterDepth,
+      audioJitterMs: audioJitterMs,
+      audioBytes: audioBytes,
+      audioBitrateKbps: audioBitrateKbps,
+      audioWriteErrors: audioWriteErrors,
+      audioSawPCM: audioSawPCM,
+      engineAudioDrops: engineAudioDrops,
+      audioClientError: audioClientError,
+      audioOutputError: audioOutputError,
     );
   }
 

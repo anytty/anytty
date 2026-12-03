@@ -50,6 +50,9 @@ type hostSession struct {
 	stdinMu sync.Mutex
 	stdin   io.WriteCloser
 
+	audioMu   sync.Mutex
+	audioPipe *endpointhost.AudioPipe
+
 	bitrateMu       sync.Mutex
 	lastBitrateKbps int
 	lastBitrateAt   time.Time
@@ -516,7 +519,15 @@ func (s *hostServer) startVideo(id string, entry *hostSession) {
 		var cmd *exec.Cmd
 		switch s.source {
 		case "screen":
-			cmd = endpointhost.NativeScreenCaptureCommand(s.screenHelper, entry.width, entry.height, entry.fps, entry.bitrate, entry.codec)
+			cmd = endpointhost.NativeScreenCaptureCommandWithAudio(
+				s.screenHelper,
+				entry.width,
+				entry.height,
+				entry.fps,
+				entry.bitrate,
+				entry.codec,
+				true,
+			)
 		case "ffmpeg-screen":
 			cmd = endpointhost.FFmpegScreenCaptureCommand(entry.width, entry.height, entry.fps, entry.bitrate, entry.codec)
 		default:
@@ -537,10 +548,56 @@ func (s *hostServer) startVideo(id string, entry *hostSession) {
 			cancel()
 			return
 		}
+		var audioPipe *endpointhost.AudioPipe
+		if s.source == "screen" {
+			audioPipe, err = endpointhost.NewAudioPipe()
+			if err != nil {
+				log.Printf("desktop %s: audio pipe: %v (continuing video-only)", id, err)
+				audioPipe = nil
+			} else {
+				audioPipe.Attach(cmd)
+			}
+		}
 		if err := cmd.Start(); err != nil {
+			if audioPipe != nil {
+				audioPipe.Close()
+			}
 			log.Printf("desktop %s: start %s capture: %v", id, s.source, err)
 			cancel()
 			return
+		}
+		if audioPipe != nil {
+			audioPipe.CloseWrite()
+			entry.audioMu.Lock()
+			entry.audioPipe = audioPipe
+			entry.audioMu.Unlock()
+			go func() {
+				if err := endpointhost.StreamAudio(ctx, audioPipe.Read, entry.session); err != nil &&
+					!errors.Is(err, context.Canceled) {
+					log.Printf("desktop %s: audio stream: %v", id, err)
+				}
+			}()
+			go func() {
+				// ScreenCaptureKit can start without System Audio Recording
+				// permission and simply never emit audio buffers. Make that
+				// visible instead of leaving the phone silently muted.
+				timer := time.NewTimer(3 * time.Second)
+				defer timer.Stop()
+				select {
+				case <-ctx.Done():
+					return
+				case <-timer.C:
+				}
+				stats := entry.session.AudioStats()
+				if !stats.Capturing {
+					log.Printf(
+						"desktop %s: audio inactive: no sample buffers received; "+
+							"grant System Audio Recording permission to the capture helper (%+v)",
+						id,
+						stats,
+					)
+				}
+			}()
 		}
 		s.mu.Lock()
 		if current := s.sessions[id]; current == entry {
@@ -669,6 +726,13 @@ func closeHostSession(entry *hostSession) {
 	}
 	if entry.cmd != nil && entry.cmd.Process != nil {
 		_ = entry.cmd.Process.Kill()
+	}
+	entry.audioMu.Lock()
+	audioPipe := entry.audioPipe
+	entry.audioPipe = nil
+	entry.audioMu.Unlock()
+	if audioPipe != nil {
+		audioPipe.Close()
 	}
 	_ = entry.session.Close()
 }

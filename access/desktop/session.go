@@ -55,6 +55,9 @@ type SessionOptions struct {
 	// own pointer overlay. The host can then hide the captured hardware cursor
 	// so there is no duplicate cursor in the video.
 	OnCursorMode func(localCursor bool)
+	// DisableAudio keeps the peer video-only. By default NewSession offers a
+	// negotiated 48 kHz stereo Opus track in addition to video and input.
+	DisableAudio bool
 }
 
 // Session is one WebRTC desktop peer: a video track from the capture/encode
@@ -62,8 +65,11 @@ type SessionOptions struct {
 type Session struct {
 	peer  *webrtc.PeerConnection
 	video *webrtc.TrackLocalStaticSample
+	audio *webrtc.TrackLocalStaticSample
 	input *webrtc.DataChannel
 	codec string
+
+	audioPipeline *audioPipeline
 
 	onInput           func([]byte)
 	userInput         func([]byte)
@@ -113,8 +119,34 @@ func NewSession(options SessionOptions) (*Session, error) {
 		return nil, fmt.Errorf("desktop: add video track: %w", err)
 	}
 
+	var audioTrack *webrtc.TrackLocalStaticSample
+	var audioSender *webrtc.RTPSender
+	var audioPipeline *audioPipeline
+	if !options.DisableAudio {
+		audioTrack, err = webrtc.NewTrackLocalStaticSample(
+			OpusAudioCapability(),
+			AudioTrackLabel,
+			"anytty-desktop",
+		)
+		if err != nil {
+			_ = peer.Close()
+			return nil, fmt.Errorf("desktop: create audio track: %w", err)
+		}
+		audioSender, err = peer.AddTrack(audioTrack)
+		if err != nil {
+			_ = peer.Close()
+			return nil, fmt.Errorf("desktop: add audio track: %w", err)
+		}
+		audioPipeline, err = newAudioPipeline(audioTrack.WriteSample, options.Logger)
+		if err != nil {
+			_ = peer.Close()
+			return nil, err
+		}
+	}
+
 	input, err := peer.CreateDataChannel(InputDataChannel, nil)
 	if err != nil {
+		audioPipeline.Close()
 		_ = peer.Close()
 		return nil, fmt.Errorf("desktop: create input channel: %w", err)
 	}
@@ -122,6 +154,8 @@ func NewSession(options SessionOptions) (*Session, error) {
 	session := &Session{
 		peer:              peer,
 		video:             video,
+		audio:             audioTrack,
+		audioPipeline:     audioPipeline,
 		input:             input,
 		codec:             codec,
 		onInput:           nil,
@@ -148,6 +182,9 @@ func NewSession(options SessionOptions) (*Session, error) {
 	// NACK/PLI packets sit unread and a single lost keyframe fragment stalls
 	// the receiver until its assembler watchdog fires.
 	go session.readRTCP(sender)
+	if audioSender != nil {
+		go session.readRTCP(audioSender)
+	}
 	return session, nil
 }
 
@@ -216,8 +253,21 @@ func (s *Session) WaitReady(ctx context.Context) error {
 // VideoTrack exposes the encoded desktop track.
 func (s *Session) VideoTrack() *webrtc.TrackLocalStaticSample { return s.video }
 
+// AudioTrack exposes the Opus system-audio track, or nil when audio is
+// disabled for this session.
+func (s *Session) AudioTrack() *webrtc.TrackLocalStaticSample { return s.audio }
+
 // Codec returns the negotiated, normalized video codec for this session.
 func (s *Session) Codec() string { return s.codec }
+
+// AudioStats returns capture/encode/send diagnostics for the system-audio
+// path. It is safe to call while the session is active and never blocks.
+func (s *Session) AudioStats() HostAudioStats {
+	if s == nil {
+		return HostAudioStats{}
+	}
+	return s.audioPipeline.Stats()
+}
 
 // InputChannel exposes the input data channel.
 func (s *Session) InputChannel() *webrtc.DataChannel { return s.input }
@@ -282,6 +332,23 @@ func (s *Session) WriteSample(sample media.Sample) error {
 	return s.video.WriteSample(sample)
 }
 
+// WriteAudioPCM queues one 20 ms 48 kHz stereo signed-16 interleaved frame for
+// Opus encoding and transmission. It never blocks on the network path. A
+// malformed frame is rejected; a disabled/unnegotiated audio track is a no-op
+// so a video session can keep running without audio.
+func (s *Session) WriteAudioPCM(pcm []byte) error {
+	s.mu.Lock()
+	closed := s.closed
+	s.mu.Unlock()
+	if closed {
+		return errors.New("desktop: session is closed")
+	}
+	if s.audioPipeline == nil {
+		return errors.New("desktop: audio is not enabled for this session")
+	}
+	return s.audioPipeline.PushPCM(pcm)
+}
+
 // SendInput forwards one input message to the client (used for acknowledgements
 // or future host-driven events).
 func (s *Session) SendInput(message []byte) error {
@@ -304,5 +371,6 @@ func (s *Session) Close() error {
 	s.closed = true
 	close(s.done)
 	s.mu.Unlock()
+	s.audioPipeline.Close()
 	return s.peer.Close()
 }

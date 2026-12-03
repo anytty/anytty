@@ -56,6 +56,28 @@ final class DesktopTextureStats {
     this.lastKeyframeAgeMs = -1,
     this.bufferFrames = 0,
     this.frameFps = 30,
+    this.audioActive = false,
+    this.audioPlaying = false,
+    this.audioMuted = false,
+    this.audioVolume = 1.0,
+    this.audioTrackReceived = false,
+    this.audioPacketsReceived = 0,
+    this.audioPacketsLost = 0,
+    this.audioPacketsLate = 0,
+    this.audioPacketsDropped = 0,
+    this.audioFramesDecoded = 0,
+    this.audioFramesPlayed = 0,
+    this.audioPlcFrames = 0,
+    this.audioDecodeErrors = 0,
+    this.audioJitterDepth = 0,
+    this.audioJitterMs = 0,
+    this.audioBytes = 0,
+    this.audioBitrateKbps = 0,
+    this.audioWriteErrors = 0,
+    this.audioSawPCM = false,
+    this.engineAudioDrops = 0,
+    this.audioClientError = '',
+    this.audioOutputError = '',
   });
 
   /// Frames delivered to the Flutter texture since the session started.
@@ -118,6 +140,33 @@ final class DesktopTextureStats {
   final int lastKeyframeAgeMs;
   final int bufferFrames;
   final int frameFps;
+
+  /// Audio diagnostics. These stay zero when the host did not offer audio;
+  /// [audioTrackReceived] is the authoritative signal that the Opus track is
+  /// producing decoded PCM. [audioClientError]/[audioOutputError] describe
+  /// failures in the Go receiver and the native output device respectively.
+  final bool audioActive;
+  final bool audioPlaying;
+  final bool audioMuted;
+  final double audioVolume;
+  final bool audioTrackReceived;
+  final int audioPacketsReceived;
+  final int audioPacketsLost;
+  final int audioPacketsLate;
+  final int audioPacketsDropped;
+  final int audioFramesDecoded;
+  final int audioFramesPlayed;
+  final int audioPlcFrames;
+  final int audioDecodeErrors;
+  final int audioJitterDepth;
+  final int audioJitterMs;
+  final int audioBytes;
+  final int audioBitrateKbps;
+  final int audioWriteErrors;
+  final bool audioSawPCM;
+  final int engineAudioDrops;
+  final String audioClientError;
+  final String audioOutputError;
 }
 
 /// Host-rendered pointer artwork used by the local overlay.
@@ -202,6 +251,26 @@ abstract interface class DesktopPointerCapture {
 
 abstract interface class DesktopTextureCodecs {
   Future<List<String>> supportedVideoCodecs();
+}
+
+/// Optional native system-audio output implemented by platforms that can play
+/// decoded 48 kHz stereo PCM.
+///
+/// The Go/Pion client owns RTP, Opus decoding and the jitter buffer; the
+/// platform owns only the output device and audio focus. The transport starts
+/// the sink only when the host SDP contains an audio m-line, so video-only
+/// sessions never request audio focus.
+abstract interface class DesktopAudioSink {
+  /// Starts the output device. Returns false when no usable device could be
+  /// opened; the failure is also reported through the stats error fields.
+  Future<bool> startAudio({required int engineHandle});
+
+  Future<void> stopAudio();
+
+  Future<void> setAudioMuted(bool muted);
+
+  /// Sets gain in the range 0..1.
+  Future<void> setAudioVolume(double volume);
 }
 
 /// Optional capabilities implemented by platforms that can meter the decoder

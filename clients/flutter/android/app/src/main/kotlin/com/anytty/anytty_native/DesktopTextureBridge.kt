@@ -77,6 +77,7 @@ class DesktopTextureBridge(
     @Volatile
     private var producer: TextureRegistry.SurfaceProducer? = null
     private var decoder: H264SurfaceDecoder? = null
+    private var audioPlayer: DesktopAudioPlayer? = null
     private var decoderRequested = false
     private var decoderCodec = "h264"
     private var frameWidth = 1280
@@ -145,6 +146,21 @@ class DesktopTextureBridge(
             )
             "createTexture" -> createTexture(call, result)
             "startDecoder" -> startDecoder(call, result)
+            "startAudio" -> startAudio(call, result)
+            "stopAudio" -> {
+                stopAudio()
+                result.success(null)
+            }
+            "setAudioMuted" -> {
+                val muted = call.argument<Boolean>("muted") ?: false
+                audioPlayer?.setMuted(muted)
+                result.success(null)
+            }
+            "setAudioVolume" -> {
+                val volume = (call.argument<Number>("volume") ?: 1.0).toFloat()
+                audioPlayer?.setVolume(volume)
+                result.success(null)
+            }
             "decodeFrame" -> decodeFrame(call, result)
             "decodeFrames" -> decodeFrames(call, result)
             "stats" -> {
@@ -278,6 +294,45 @@ class DesktopTextureBridge(
             return
         }
         result.success(null)
+    }
+
+    /**
+     * Starts the AudioTrack writer for the negotiated Opus track.
+     *
+     * Audio decoding, RTP depacketization and the jitter buffer live in the
+     * Go/Pion client; this thread only pulls 20 ms PCM frames through JNI. The
+     * caller starts it only when the host offer contains an audio m-line, so a
+     * video-only `test`/`ffmpeg-screen` session does not take audio focus.
+     */
+    private fun startAudio(call: MethodCall, result: MethodChannel.Result) {
+        if (released) {
+            result.error("desktop_audio_closed", "Desktop bridge is closed", null)
+            return
+        }
+        val handle = call.argument<Number>("engineHandle")?.toLong()
+            ?: nativeEngineHandle
+        if (handle == 0L) {
+            result.error(
+                "desktop_audio_engine_missing",
+                "Desktop audio requires the native engine handle",
+                null,
+            )
+            return
+        }
+        stopAudio()
+        val player = DesktopAudioPlayer(activity, handle)
+        if (!player.start()) {
+            result.success(false)
+            return
+        }
+        audioPlayer = player
+        result.success(true)
+    }
+
+    private fun stopAudio() {
+        val player = audioPlayer
+        audioPlayer = null
+        player?.stop()
     }
 
     private fun startDecoderInternal() {
@@ -734,6 +789,7 @@ class DesktopTextureBridge(
         val jitterMs = (
             network?.optDouble("jitterMillis", 0.0) ?: 0.0
             ).toInt()
+        val audioStats = readAudioStats(network)
         mapOf(
             "decodedFrames" to decodedFrames.get(),
             "p95FrameIntervalMs" to p95,
@@ -794,7 +850,45 @@ class DesktopTextureBridge(
             } else {
                 -1L
             },
-        )
+        ) + audioStats
+    }
+
+    private fun readAudioStats(network: JSONObject?): Map<String, Any> {
+        val player = audioPlayer?.stats() ?: emptyMap()
+        val received = network?.optLong("audioPacketsReceived", 0L) ?: 0L
+        val lost = network?.optLong("audioPacketsLost", 0L) ?: 0L
+        return mapOf(
+            "audioTrackReceived" to (
+                network?.optBoolean("audioTrackReceived", false) ?: false
+                ),
+            "audioPacketsReceived" to received,
+            "audioPacketsLost" to lost,
+            "audioPacketsLate" to (network?.optLong("audioPacketsLate", 0L) ?: 0L),
+            "audioPacketsDropped" to (
+                network?.optLong("audioPacketsDropped", 0L) ?: 0L
+                ),
+            "audioFramesDecoded" to (
+                network?.optLong("audioFramesDecoded", 0L) ?: 0L
+                ),
+            "audioPlcFrames" to (network?.optLong("audioPlcFrames", 0L) ?: 0L),
+            "audioDecodeErrors" to (
+                network?.optLong("audioDecodeErrors", 0L) ?: 0L
+                ),
+            "audioJitterDepth" to (
+                network?.optInt("audioJitterDepth", 0) ?: 0
+                ),
+            "audioJitterMs" to (network?.optInt("audioJitterMs", 0) ?: 0),
+            "audioBytes" to (network?.optLong("audioBytes", 0L) ?: 0L),
+            "audioBitrateKbps" to (
+                network?.optInt("audioBitrateKbps", 0) ?: 0
+                ),
+            "audioClientError" to (
+                network?.optString("audioError", "") ?: ""
+                ),
+            "engineAudioDrops" to (
+                network?.optLong("engineAudioDrops", 0L) ?: 0L
+                ),
+        ) + player
     }
 
     private fun statsSummary(stats: Map<String, Any?>): String =
@@ -817,7 +911,14 @@ class DesktopTextureBridge(
             "jdrop=${stats["jitterDrops"]} " +
             "edrop=${stats["engineVideoDrops"]} " +
             "kf=${stats["keyframeCount"]}/${stats["lastKeyframeAgeMs"]}ms " +
-            "codec=${stats["codecName"]} fused=${stats["fusedKeyframes"]}"
+            "codec=${stats["codecName"]} fused=${stats["fusedKeyframes"]} " +
+            "audio=${stats["audioPlaying"]}/${stats["audioMuted"]} " +
+            "abit=${stats["audioBitrateKbps"]}kbps " +
+            "adec=${stats["audioFramesDecoded"]} " +
+            "aplay=${stats["audioFramesPlayed"]} " +
+            "ajit=${stats["audioJitterMs"]}ms/${stats["audioJitterDepth"]} " +
+            "aloss=${stats["audioPacketsLost"]} " +
+            "aerr=${stats["audioClientError"]}|${stats["audioOutputError"]}"
 
     private fun setPointerCapture(
         call: MethodCall,
@@ -1034,6 +1135,7 @@ class DesktopTextureBridge(
             val hadSession = producer != null || decoder != null
             decoderRequested = false
             releaseDecoderLocked()
+            stopAudio()
             producer?.release()
             producer = null
             releaseWifiLock()

@@ -6,7 +6,6 @@ go 1.26.7
 replace github.com/pion/ice/v4 => ./third_party/pion-ice
 
 require (
-	charm.land/lipgloss/v2 v2.0.6
 	github.com/charmbracelet/ultraviolet v0.0.0-20260811164956-006e29f97886
 	github.com/charmbracelet/x/ansi v0.11.8
 	github.com/charmbracelet/x/exp/ordered v0.1.0
@@ -17,7 +16,6 @@ require (
 	github.com/grandcat/zeroconf v1.0.0
 	github.com/klauspost/compress v1.19.2
 	github.com/mozillazg/go-pinyin v0.21.0
-	github.com/muesli/cancelreader v0.2.2
 	github.com/pion/ice/v4 v4.2.1
 	github.com/pion/interceptor v0.1.44
 	github.com/pion/logging v0.2.4
@@ -29,6 +27,7 @@ require (
 	github.com/rivo/uniseg v0.4.7
 	github.com/skip2/go-qrcode v0.0.0-20200617195104-da1b6568686e
 	github.com/spf13/cobra v1.10.2
+	github.com/tphakala/go-opus v1.1.0
 	go.opentelemetry.io/otel v1.44.0
 	golang.org/x/crypto v0.55.0
 	golang.org/x/mod v0.38.0
@@ -54,7 +53,7 @@ require (
 	github.com/lucasb-eyer/go-colorful v1.4.1 // indirect
 	github.com/mattn/go-runewidth v0.0.24 // indirect
 	github.com/miekg/dns v1.1.27 // indirect
-	github.com/pelletier/go-toml/v2 v2.2.3 // indirect
+	github.com/muesli/cancelreader v0.2.2 // indirect
 	github.com/pion/datachannel v1.6.0 // indirect
 	github.com/pion/dtls/v3 v3.1.4 // indirect
 	github.com/pion/mdns/v2 v2.1.0 // indirect
@@ -65,6 +64,7 @@ require (
 	github.com/pion/turn/v4 v4.1.4 // indirect
 	github.com/rogpeppe/go-internal v1.15.0 // indirect
 	github.com/spf13/pflag v1.0.9 // indirect
+	github.com/tphakala/simd v1.8.0 // indirect
 	github.com/wlynxg/anet v0.0.5 // indirect
 	github.com/xo/terminfo v0.0.0-20220910002029-abceb7e1c41e // indirect
 	go.opentelemetry.io/auto/sdk v1.2.1 // indirect

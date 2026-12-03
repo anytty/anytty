@@ -11,22 +11,38 @@ import (
 	"github.com/anytty/anytty/access/desktop"
 )
 
-// NativeScreenCaptureCommand builds the ScreenCaptureKit helper command used by
-// the macOS endpoint. The helper emits Annex-B H.264 or H.265 on stdout.
+// NativeScreenCaptureCommand builds the video-only ScreenCaptureKit helper
+// command used by the macOS endpoint.
 func NativeScreenCaptureCommand(helper string, width, height, fps, bitrateKbps int, codec string) *exec.Cmd {
+	return NativeScreenCaptureCommandWithAudio(helper, width, height, fps, bitrateKbps, codec, false)
+}
+
+// NativeScreenCaptureCommandWithAudio builds the ScreenCaptureKit helper
+// command. With audio enabled the helper captures system audio and writes
+// 20 ms 48 kHz stereo s16 PCM frames to fd 3; video remains Annex-B H.264 or
+// H.265 on stdout.
+func NativeScreenCaptureCommandWithAudio(
+	helper string,
+	width, height, fps, bitrateKbps int,
+	codec string,
+	audio bool,
+) *exec.Cmd {
 	helperCodec := "h264"
 	if desktop.NormalizeVideoCodec(codec) == desktop.VideoCodecH265 {
 		helperCodec = "hevc"
 	}
-	return exec.Command(
-		helper,
+	args := []string{
 		"-width", strconv.Itoa(width),
 		"-height", strconv.Itoa(height),
 		"-fps", strconv.Itoa(fps),
 		"-bitrate", strconv.Itoa(bitrateKbps),
 		"-codec", helperCodec,
 		"-framed",
-	)
+	}
+	if audio {
+		args = append(args, "-audio")
+	}
+	return exec.Command(helper, args...)
 }
 
 // FFmpegScreenCaptureCommand is the avfoundation fallback for bring-up.
@@ -89,7 +105,7 @@ func ScreenVideoSize(requestedWidth int) (int, int) {
 
 type captureCommandForCodec func(width, height, fps, bitrateKbps int, codec string) *exec.Cmd
 
-func defaultCaptureCommand(source, helper string) captureCommandForCodec {
+func defaultCaptureCommand(source, helper string, audio bool) captureCommandForCodec {
 	switch source {
 	case "test":
 		return func(width, height, fps, bitrateKbps int, codec string) *exec.Cmd {
@@ -97,7 +113,7 @@ func defaultCaptureCommand(source, helper string) captureCommandForCodec {
 		}
 	case "screen":
 		return func(width, height, fps, bitrateKbps int, codec string) *exec.Cmd {
-			return NativeScreenCaptureCommand(helper, width, height, fps, bitrateKbps, codec)
+			return NativeScreenCaptureCommandWithAudio(helper, width, height, fps, bitrateKbps, codec, audio)
 		}
 	case "ffmpeg-screen":
 		return FFmpegScreenCaptureCommand

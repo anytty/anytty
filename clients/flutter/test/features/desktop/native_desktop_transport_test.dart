@@ -20,7 +20,8 @@ final class _FakeDesktopTexturePlatform
     implements
         DesktopTexturePlatform,
         DesktopTextureCodecs,
-        DesktopTextureMetrics {
+        DesktopTextureMetrics,
+        DesktopAudioSink {
   int? engineHandle;
   String? offer;
   int? width;
@@ -33,6 +34,10 @@ final class _FakeDesktopTexturePlatform
   DesktopTextureStats? stats;
   DesktopTextureEventHandler? _eventHandler;
   int statsReads = 0;
+  int audioStarts = 0;
+  int audioStops = 0;
+  bool? audioMuted;
+  double? audioVolume;
 
   @override
   Future<DesktopTextureStart> start({
@@ -85,7 +90,50 @@ final class _FakeDesktopTexturePlatform
       hostEncodeMs: sample.hostEncodeMs,
       transportMs: sample.transportMs,
       droppedFrames: sample.droppedFrames,
+      audioActive: sample.audioActive,
+      audioPlaying: sample.audioPlaying,
+      audioMuted: sample.audioMuted,
+      audioVolume: sample.audioVolume,
+      audioTrackReceived: sample.audioTrackReceived,
+      audioPacketsReceived: sample.audioPacketsReceived,
+      audioPacketsLost: sample.audioPacketsLost,
+      audioPacketsLate: sample.audioPacketsLate,
+      audioPacketsDropped: sample.audioPacketsDropped,
+      audioFramesDecoded: sample.audioFramesDecoded,
+      audioFramesPlayed: sample.audioFramesPlayed,
+      audioPlcFrames: sample.audioPlcFrames,
+      audioDecodeErrors: sample.audioDecodeErrors,
+      audioJitterDepth: sample.audioJitterDepth,
+      audioJitterMs: sample.audioJitterMs,
+      audioBytes: sample.audioBytes,
+      audioBitrateKbps: sample.audioBitrateKbps,
+      audioWriteErrors: sample.audioWriteErrors,
+      audioSawPCM: sample.audioSawPCM,
+      engineAudioDrops: sample.engineAudioDrops,
+      audioClientError: sample.audioClientError,
+      audioOutputError: sample.audioOutputError,
     );
+  }
+
+  @override
+  Future<bool> startAudio({required int engineHandle}) async {
+    audioStarts += 1;
+    return true;
+  }
+
+  @override
+  Future<void> stopAudio() async {
+    audioStops += 1;
+  }
+
+  @override
+  Future<void> setAudioMuted(bool muted) async {
+    audioMuted = muted;
+  }
+
+  @override
+  Future<void> setAudioVolume(double volume) async {
+    audioVolume = volume;
   }
 
   @override
@@ -106,6 +154,7 @@ final class _FakeDesktopTexturePlatform
 http.Client _signalingClient(
   List<http.Request> requests, {
   String codec = 'h264',
+  String offerSdp = 'v=0\r\nm=video 9 UDP/TLS/RTP/SAVPF 96\r\nm=audio 9 UDP/TLS/RTP/SAVPF 111',
 }) {
   return MockClient((request) async {
     requests.add(request);
@@ -114,7 +163,7 @@ http.Client _signalingClient(
         return http.Response(
           jsonEncode({
             'sessionId': 'session-1',
-            'offer': 'v=0\r\noffer',
+            'offer': offerSdp,
             'width': 1280,
             'height': 832,
             'codec': codec,
@@ -248,7 +297,8 @@ void main() {
       await transport.connect();
       expect(transport.state.value.phase, DesktopSessionPhase.connected);
       expect(platform.engineHandle, 7);
-      expect(platform.offer, 'v=0\r\noffer');
+      expect(platform.offer, contains('m=video'));
+      expect(platform.offer, contains('m=audio'));
       expect(platform.width, 1280);
       expect(platform.height, 832);
       expect(requests.first.headers['Authorization'], 'Bearer secret');
@@ -525,6 +575,119 @@ void main() {
       await transport.dispose();
     },
   );
+
+  test('starts audio only when the host offer has an audio m-line', () async {
+    final withAudio = _FakeDesktopTexturePlatform();
+    final audioTransport = NativeDesktopTransport(
+      engineHandle: 20,
+      signaling: DevHttpDesktopSignaling(
+        host: Uri.parse('http://127.0.0.1:8787'),
+        httpClient: _signalingClient(<http.Request>[]),
+      ),
+      platform: withAudio,
+      statsPollInterval: Duration.zero,
+    );
+
+    await audioTransport.connect();
+    expect(withAudio.audioStarts, 1);
+    expect(audioTransport.audioState.value.supported, isTrue);
+    expect(audioTransport.audioState.value.active, isTrue);
+
+    await audioTransport.setAudioMuted(true);
+    await audioTransport.setAudioVolume(0.4);
+    expect(withAudio.audioMuted, isTrue);
+    expect(withAudio.audioVolume, closeTo(0.4, 0.0001));
+    expect(audioTransport.audioState.value.muted, isTrue);
+    expect(audioTransport.audioState.value.volume, closeTo(0.4, 0.0001));
+
+    await audioTransport.disconnect();
+    expect(withAudio.audioStops, 1);
+    expect(audioTransport.audioState.value.supported, isFalse);
+    // The user preference survives a session teardown and is re-applied to
+    // the fresh AudioTrack, which otherwise starts unmuted at full volume.
+    expect(audioTransport.audioState.value.muted, isTrue);
+    expect(audioTransport.audioState.value.volume, closeTo(0.4, 0.0001));
+    await audioTransport.connect();
+    expect(withAudio.audioStarts, 2);
+    expect(withAudio.audioMuted, isTrue);
+    expect(withAudio.audioVolume, closeTo(0.4, 0.0001));
+    await audioTransport.dispose();
+
+    final videoOnly = _FakeDesktopTexturePlatform();
+    final videoTransport = NativeDesktopTransport(
+      engineHandle: 21,
+      signaling: DevHttpDesktopSignaling(
+        host: Uri.parse('http://127.0.0.1:8787'),
+        httpClient: _signalingClient(
+          <http.Request>[],
+          offerSdp: 'v=0\r\nm=video 9 UDP/TLS/RTP/SAVPF 96',
+        ),
+      ),
+      platform: videoOnly,
+      statsPollInterval: Duration.zero,
+    );
+    await videoTransport.connect();
+    expect(videoOnly.audioStarts, 0);
+    expect(videoTransport.audioState.value.supported, isFalse);
+    await videoTransport.dispose();
+  });
+
+  test('polls audio diagnostics without overwriting user controls', () async {
+    final platform = _FakeDesktopTexturePlatform()
+      ..stats = const DesktopTextureStats(
+        decodedFrames: 0,
+        receivedBytes: 0,
+        lastFrameAge: Duration.zero,
+        audioActive: true,
+        audioPlaying: true,
+        audioTrackReceived: true,
+        audioBitrateKbps: 96,
+        audioJitterMs: 60,
+        audioJitterDepth: 3,
+        audioFramesDecoded: 500,
+        audioFramesPlayed: 480,
+        audioPacketsReceived: 900,
+        audioPacketsLost: 100,
+        audioPacketsLate: 2,
+        audioPacketsDropped: 4,
+        audioPlcFrames: 7,
+        audioDecodeErrors: 1,
+        engineAudioDrops: 2,
+        audioWriteErrors: 3,
+        audioClientError: '',
+        audioOutputError: '',
+      );
+    final transport = NativeDesktopTransport(
+      engineHandle: 22,
+      signaling: DevHttpDesktopSignaling(
+        host: Uri.parse('http://127.0.0.1:8787'),
+        httpClient: _signalingClient(<http.Request>[]),
+      ),
+      platform: platform,
+      statsPollInterval: const Duration(milliseconds: 10),
+    );
+
+    await transport.connect();
+    await transport.setAudioMuted(true);
+    await Future<void>.delayed(const Duration(milliseconds: 40));
+    final audio = transport.audioState.value;
+    expect(audio.supported, isTrue);
+    expect(audio.trackReceived, isTrue);
+    expect(audio.bitrateKbps, 96);
+    expect(audio.jitterBufferMs, 60);
+    expect(audio.jitterDepth, 3);
+    expect(audio.framesDecoded, 500);
+    expect(audio.framesPlayed, 480);
+    expect(audio.packetsLost, 100);
+    expect(audio.packetLossPercent, 10);
+    expect(audio.plcFrames, 7);
+    expect(audio.decodeErrors, 1);
+    expect(audio.engineDrops, 2);
+    expect(audio.writeErrors, 3);
+    expect(audio.muted, isTrue);
+    expect(audio.hasError, isFalse);
+    await transport.dispose();
+  });
 
   testWidgets('renders a Texture once connected', (tester) async {
     final requests = <http.Request>[];
