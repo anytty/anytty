@@ -28,6 +28,11 @@ type desktopInputEvent struct {
 	SentAt int64 `json:"sentAt"`
 }
 
+// GATE: input older than this is discarded and held buttons/keys are released
+// instead of being replayed. Replaying a backlog after a Wi-Fi stall makes the
+// pointer jump and re-clicks stale targets once video recovers. This is an
+// outer staleness bound, not a latency target; do not raise it to "keep"
+// input through a stall.
 const inputMaxAge = 2500 * time.Millisecond
 
 // inputIsStale reports whether an input event should be discarded because it

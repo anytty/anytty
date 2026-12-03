@@ -204,11 +204,15 @@ compatibility path. The desktop settings expose 4/6/8/16/24/30 Mbps with
 The host starts ScreenCaptureKit at the selected bitrate and GCC can reduce it
 at runtime through the helper stdin `bitrate <kbps>` control path.
 Screen capture needs macOS Screen Recording permission; input injection needs
-Accessibility permission. The host keeps the display awake with `caffeinate`.
-The ScreenCaptureKit helper also watches session/display wake notifications and
-restarts its stream (with a fresh IDR) if the old stream stopped while the
-display was asleep; this prevents a lock-screen still frame from surviving an
-unlock indefinitely.
+Accessibility permission. The dev host keeps the display awake with
+`caffeinate`; the capture helper additionally holds
+`PreventUserIdleDisplaySleep`, `PreventUserIdleSystemSleep` and
+`PreventSystemSleep` assertions and periodically declares user activity. This
+prevents an idle display-sleep timer from locking the session during a long
+remote view, and wakes a sleeping display when capture is opened. The helper
+checks the lock and display state once a second, and rebuilds `SCStream` on a
+lock/unlock or sleep/wake transition instead of waiting for the old surface to
+resume. The helper's assertions are released when the capture process exits.
 `-pcap` writes paced outgoing RTP packets (pre-SRTP) to a classic pcap file; no
 VPN or PCAPdroid capture is needed. Summarize it with:
 
@@ -226,6 +230,31 @@ only when the client reports a lost reference/dropped decoder frame. The client
 throttles those requests to one per 1.5 s and flushes an incomplete keyframe
 only after 600 ms. A 60 fps profile is available; the 30 fps / 8 Mbps profile
 remains the default.
+
+`SCStreamConfiguration.queueDepth` is 7, not 2. VideoToolbox keeps captured
+sample buffers alive asynchronously while it encodes; with a depth of two the
+compositor can run out of free buffers after an idle period and then stops
+calling the stream output entirely. The pool is capacity, not a queue of
+delay: the helper keeps only the latest frame, encodes it as soon as the
+capture callback arrives, and the timer supplies just the idle heartbeat.
+Measured on a 1280x832 H.265 session, capture-callback to encoder submission
+is p50 0.1 ms / p95 6 ms at 30 fps (p50 0.6-4.8 ms / p95 9-15 ms at 60 fps),
+and callback to compressed sample is p50 6 ms / p95 10 ms at 30 fps. Seven
+frames would be 117-233 ms; nothing close is observed. The pool costs about
+11 MB of IOSurface memory at this resolution, not latency.
+
+The raw-frame path is zero-copy. ScreenCaptureKit hands over an
+IOSurface-backed `CVPixelBuffer`; the helper passes that same buffer to
+`VTCompressionSessionEncodeFrame` with no scaling, pixel-format conversion, or
+`CVPixelBuffer` copy. The only copy is the compressed bitstream (tens of KB)
+into `Data` so the helper can prepend VPS/SPS/PPS and the timing SEI;
+eliminating it would save microseconds, not milliseconds. A complete sample is
+never discarded by a sampled pixel hash: `Complete` is the only signal
+ScreenCaptureKit gives that the display changed, and a small terminal line or
+scrollbar can fall between hash samples. Static mode is inferred from the
+absence of complete samples; the encoder timer supplies the residual
+heartbeat. The screenshot watchdog remains a last-resort fallback for a stream
+that has already gone silent.
 
 ### iOS
 
@@ -409,8 +438,9 @@ closed/private parts.
 
 [Airhand](https://github.com/sqlpxc/airhand) 0.4.1 is MIT-licensed and was
 reviewed while building this desktop path. We compared its latest-frame-only
-policy, locally drawn pointer, timestamped input expiry, and capture-time video
-pacing against the AnyTTY implementation. Those ideas are reflected in the
+policy, locally drawn pointer, timestamped input expiry, capture-time video
+pacing, power assertions, ScreenCaptureKit buffer depth, and lock-state stream
+rebuild against the AnyTTY implementation. Those ideas are reflected in the
 existing backpressure/input/cursor behavior where the WebRTC transport allows
 them; no Airhand source code is vendored or copied. AnyTTY continues to use
 Pion/WebRTC plus the native Android decoder and screen-capture helper.

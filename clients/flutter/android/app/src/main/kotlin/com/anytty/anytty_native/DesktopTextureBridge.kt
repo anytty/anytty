@@ -464,11 +464,11 @@ class DesktopTextureBridge(
                         lastSourceAtNanos = nowNanos
                         nativeSourceFrames.incrementAndGet()
                         nativeSourceBytes.addAndGet(frame.size.toLong())
-                        // Encoded access units are never trimmed: dropping a
-                        // compressed P-frame breaks the reference chain and
-                        // produces persistent mosaic. Block this reader when
-                        // the bound is full; the Go queue drop path requests an
-                        // IDR if backpressure reaches it.
+                        // INVARIANT: encoded access units are never trimmed.
+                        // Dropping a compressed P-frame breaks the reference
+                        // chain and produces persistent mosaic. Block this
+                        // reader when the bound is full; the Go queue drop path
+                        // requests an IDR if backpressure reaches it.
                         var accepted = false
                         while (!released && !nativeReaderClosed.get()) {
                             if (jitter.offer(frame, 50, TimeUnit.MILLISECONDS)) {
@@ -740,6 +740,8 @@ class DesktopTextureBridge(
             "maxFrameIntervalMs" to (intervals.lastOrNull() ?: 0L),
             "jankFrames" to intervals.count { it > JANK_INTERVAL_MS },
             "decodeMs" to lastDecodeMs,
+            "codecDecodeMs" to (decoder?.lastCodecDecodeMs ?: -1L),
+            "releaseMs" to (decoder?.lastReleaseMs ?: -1L),
             "hostEncodeMs" to lastHostEncodeMs,
             "transportMs" to transportMs,
             "droppedFrames" to (decoder?.droppedFrames ?: 0L),
@@ -800,6 +802,8 @@ class DesktopTextureBridge(
             "max=${stats["maxFrameIntervalMs"]} " +
             "jank=${stats["jankFrames"]} " +
             "decode=${stats["decodeMs"]} " +
+            "codecDec=${stats["codecDecodeMs"]} " +
+            "rel=${stats["releaseMs"]} " +
             "hostEnc=${stats["hostEncodeMs"]} " +
             "transport=${stats["transportMs"]} " +
             "decoded=${stats["decodedFrames"]} " +
@@ -1138,6 +1142,11 @@ class DesktopTextureBridge(
         private const val FRAME_CHANNEL_NAME = "com.anytty.app/desktop-texture-frames"
         private const val MAX_FRAME_INTERVALS = 120
         private const val JANK_INTERVAL_MS = 50L
+        // INVARIANT: playout target is 1-2 frames (Go's NewPlayoutPolicy
+        // returns 1 at 30 fps and 2 at 60 fps). Never restore the old 20-frame
+        // stability buffer: drops/freezes are preferable to hundreds of ms of
+        // added latency. The capacity below is Wi-Fi burst headroom, not a
+        // playout delay; the feeder drains immediately above the target.
         private const val JITTER_TARGET_FRAMES = 2
         private const val JITTER_QUEUE_CAPACITY = 8
         private const val JITTER_PRIME_TIMEOUT_MILLIS = 1500L

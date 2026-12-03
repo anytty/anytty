@@ -24,6 +24,7 @@ final class DesktopTextureStats {
     this.maxFrameIntervalMs = 0,
     this.jankFrames = 0,
     this.decodeMs = -1,
+    this.codecDecodeMs = -1,
     this.hostEncodeMs = -1,
     this.transportMs = -1,
     this.droppedFrames = 0,
@@ -81,6 +82,11 @@ final class DesktopTextureStats {
   /// Last measured client decode / host encode / transport latency in ms.
   /// -1 means unavailable.
   final int decodeMs;
+
+  /// MediaCodec queue -> output portion only. Keep this separate from
+  /// [decodeMs]: the difference is release and platform handoff, and collapsing
+  /// the two hid the 8 ms output-poll regression during latency tuning.
+  final int codecDecodeMs;
   final int hostEncodeMs;
   final int transportMs;
   final int droppedFrames;

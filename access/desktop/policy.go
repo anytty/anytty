@@ -91,6 +91,11 @@ type PlayoutPolicy struct {
 // is 1-2 frames (~16-33 ms at 60 fps), not a multi-hundred-ms stability
 // buffer. The native adapter may grow the live queue only as a last resort;
 // drops/freezes are preferable to adding hundreds of ms of playout delay.
+//
+// INVARIANT: keep TargetFrames at 1-2 and keep Rebalance bounded by MaxFrames.
+// The HUD's buf line and the Android presentation queue are tuned against this
+// policy; restoring the old 20-frame buffer adds hundreds of ms and is not an
+// acceptable stability fallback. Guarded by TestPlayoutPolicyIsBounded.
 func NewPlayoutPolicy(fps int) PlayoutPolicy {
 	if fps <= 0 {
 		fps = 60

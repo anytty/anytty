@@ -2149,6 +2149,16 @@ final class _DesktopDebugOverlay extends StatelessWidget {
 
   String _ms(int? value) => value == null || value < 0 ? '—' : '$value';
 
+  /// Keep codec time separate from total decode. The delta is release and
+  /// platform handoff; collapsing them previously hid an 8 ms output-poll
+  /// regression that only appeared in the total.
+  String get _decodeLabel {
+    final total = _ms(stats.decodeMs);
+    final codec = _ms(stats.codecDecodeMs);
+    if (codec == '—' || codec == total) return 'dec ${total}ms';
+    return 'dec ${total}ms (codec ${codec}ms)';
+  }
+
   @override
   Widget build(BuildContext context) {
     return Container(
@@ -2191,16 +2201,16 @@ final class _DesktopDebugOverlay extends StatelessWidget {
             Text(
               stats.isIdleResidual
                   ? 'idle residual  ${stats.fpsLabel}  '
-                      'dec ${_ms(stats.decodeMs)}ms  '
-                      'kf ${_ms(stats.keyframeCount)}/'
-                      '${_ms(stats.lastKeyframeAgeMs)}ms'
-                  : 'dec ${_ms(stats.decodeMs)}ms  '
-                      'iv p95 ${_ms(stats.p95FrameIntervalMs)} '
-                      'max ${_ms(stats.maxFrameIntervalMs)} '
-                      'jank ${_ms(stats.jankFrames)} '
-                      'late ${_ms(stats.lateDrops)}  '
-                      'kf ${_ms(stats.keyframeCount)}/'
-                      '${_ms(stats.lastKeyframeAgeMs)}ms',
+                        '$_decodeLabel  '
+                        'kf ${_ms(stats.keyframeCount)}/'
+                        '${_ms(stats.lastKeyframeAgeMs)}ms'
+                  : '$_decodeLabel  '
+                        'iv p95 ${_ms(stats.p95FrameIntervalMs)} '
+                        'max ${_ms(stats.maxFrameIntervalMs)} '
+                        'jank ${_ms(stats.jankFrames)} '
+                        'late ${_ms(stats.lateDrops)}  '
+                        'kf ${_ms(stats.keyframeCount)}/'
+                        '${_ms(stats.lastKeyframeAgeMs)}ms',
             ),
             Text(
               '${stats.isIdleResidual ? 'idle · ' : ''}'

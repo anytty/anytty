@@ -140,6 +140,7 @@ final class DesktopSessionStats {
     this.maxFrameIntervalMs,
     this.jankFrames,
     this.decodeMs,
+    this.codecDecodeMs,
     this.hostEncodeMs,
     this.transportMs,
     this.droppedFrames,
@@ -183,6 +184,7 @@ final class DesktopSessionStats {
   final int? maxFrameIntervalMs;
   final int? jankFrames;
   final int? decodeMs;
+  final int? codecDecodeMs;
   final int? hostEncodeMs;
   final int? transportMs;
   final int? droppedFrames;
@@ -257,6 +259,7 @@ final class DesktopSessionStats {
     int? maxFrameIntervalMs,
     int? jankFrames,
     int? decodeMs,
+    int? codecDecodeMs,
     int? hostEncodeMs,
     int? transportMs,
     int? droppedFrames,
@@ -299,6 +302,7 @@ final class DesktopSessionStats {
     maxFrameIntervalMs: maxFrameIntervalMs ?? this.maxFrameIntervalMs,
     jankFrames: jankFrames ?? this.jankFrames,
     decodeMs: decodeMs ?? this.decodeMs,
+    codecDecodeMs: codecDecodeMs ?? this.codecDecodeMs,
     hostEncodeMs: hostEncodeMs ?? this.hostEncodeMs,
     transportMs: transportMs ?? this.transportMs,
     droppedFrames: droppedFrames ?? this.droppedFrames,

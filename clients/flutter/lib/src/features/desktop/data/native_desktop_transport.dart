@@ -423,12 +423,12 @@ final class NativeDesktopTransport
       return;
     }
 
-    // A single decoder-queue drop is usually a transient scheduling hiccup,
-    // not a transport hole: the Go reader already asks for an IDR when RTP
-    // packets are missing. Requesting a new 270 KB keyframe for every dropped
-    // P-frame creates a keyframe storm that feeds the queue it is trying to
-    // repair. Only a burst of drops justifies a fresh reference frame, and the
-    // cooldown keeps the recovery from repeating during one slow keyframe.
+    // GATE: request a keyframe only for a drop burst (10+), only after a
+    // 200 ms+ frame gap, and at most once per 5 s. A single decoder-queue drop
+    // is usually a scheduling hiccup, not a transport hole; the Go reader
+    // already asks for an IDR when RTP packets are missing. Requesting a new
+    // 270 KB keyframe for every dropped P-frame creates a keyframe storm that
+    // feeds the queue it is trying to repair.
     final droppedDelta = sample.droppedFrames - previousDroppedFrames;
     if (droppedDelta >= 10 &&
         sample.maxFrameIntervalMs >= 200 &&
@@ -454,6 +454,7 @@ final class NativeDesktopTransport
         maxFrameIntervalMs: sample.maxFrameIntervalMs,
         jankFrames: sample.jankFrames,
         decodeMs: sample.decodeMs,
+        codecDecodeMs: sample.codecDecodeMs,
         hostEncodeMs: sample.hostEncodeMs,
         transportMs: sample.transportMs,
         droppedFrames: sample.droppedFrames,

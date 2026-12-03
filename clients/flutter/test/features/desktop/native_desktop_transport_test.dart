@@ -81,6 +81,7 @@ final class _FakeDesktopTexturePlatform
       maxFrameIntervalMs: sample.maxFrameIntervalMs,
       jankFrames: sample.jankFrames,
       decodeMs: sample.decodeMs,
+      codecDecodeMs: sample.codecDecodeMs,
       hostEncodeMs: sample.hostEncodeMs,
       transportMs: sample.transportMs,
       droppedFrames: sample.droppedFrames,

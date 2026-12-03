@@ -37,6 +37,7 @@ internal class H264SurfaceDecoder(
     private val hevc = codec.equals("h265", ignoreCase = true) ||
         codec.equals("hevc", ignoreCase = true)
     private val queue = LinkedBlockingQueue<Frame>(MAX_QUEUED_FRAMES)
+    private val inputTimes = HashMap<Long, Long>()
     private var lastPresentationTimeUs = 0L
     private val parameterSetLock = Any()
     private var cachedVps: ByteArray? = null
@@ -82,6 +83,12 @@ internal class H264SurfaceDecoder(
     @Volatile
     var presentationDrops: Long = 0L
         private set
+    @Volatile
+    var lastCodecDecodeMs: Long = -1L
+        private set
+    @Volatile
+    var lastReleaseMs: Long = -1L
+        private set
 
     val queuedFrames: Int
         get() = queue.size
@@ -93,11 +100,12 @@ internal class H264SurfaceDecoder(
     private val pendingPresentation = ArrayDeque<PendingFrame>()
     private var presentationCodec: MediaCodec? = null
     private var presentationScheduled = false
-    // Release decoded frames immediately. The old Choreographer queue waited
-    // for the next display vsync on the UI thread and then let Flutter schedule
-    // another frame, which added a full extra composition cycle to every frame.
-    // The SurfaceTexture/Flutter pipeline already presents at vsync; only fall
-    // back to explicit pacing if a device proves it cannot keep up.
+    // INVARIANT: release decoded frames immediately. The old Choreographer
+    // queue waited for the next display vsync on the UI thread and then let
+    // Flutter schedule another frame, which added a full extra composition
+    // cycle to every frame. The SurfaceTexture/Flutter pipeline already
+    // presents at vsync; only fall back to explicit pacing if a device proves
+    // it cannot keep up, and measure glass-to-photon before enabling it.
     @Volatile
     private var presentationPacingEnabled = false
     private val mainHandler = Handler(Looper.getMainLooper())
@@ -157,9 +165,11 @@ internal class H264SurfaceDecoder(
         }
         lastPresentationTimeUs = presentationTimeUs
         val queued = Frame(frame, presentationTimeUs)
-        // Backpressure, never trim an encoded reference frame. The feeder
-        // thread may block here while MediaCodec drains; the Go queue then
-        // forces an IDR only if the whole bounded pipeline is genuinely stuck.
+        // INVARIANT: backpressure, never trim an encoded reference frame.
+        // Dropping a compressed P-frame breaks the reference chain and leaves
+        // persistent mosaic. The feeder thread may block here while MediaCodec
+        // drains; the Go queue then forces an IDR only if the whole bounded
+        // pipeline is genuinely stuck.
         try {
             while (running) {
                 if (queue.offer(queued, 50, TimeUnit.MILLISECONDS)) return
@@ -202,6 +212,7 @@ internal class H264SurfaceDecoder(
                     val dropped = queue.size
                     queue.clear()
                     pending = null
+                    inputTimes.clear()
                     decoderInputDrops += dropped.toLong()
                     droppedFrames += dropped
                     val active = codec
@@ -251,6 +262,7 @@ internal class H264SurfaceDecoder(
                         codec = release(current)
                         waitingForKeyframe = true
                         pending = null
+                        inputTimes.clear()
                         onRecoveryNeeded()
                         continue
                     }
@@ -330,6 +342,7 @@ internal class H264SurfaceDecoder(
                     accessUnit
                 }
                 try {
+                    val inputAt = SystemClock.elapsedRealtime()
                     buffer.put(input)
                     active.queueInputBuffer(
                         index,
@@ -338,6 +351,7 @@ internal class H264SurfaceDecoder(
                         queuedFrame.presentationTimeUs,
                         if (isKeyframe) MediaCodec.BUFFER_FLAG_KEY_FRAME else 0,
                     )
+                    inputTimes[queuedFrame.presentationTimeUs] = inputAt
                     decoderInputFrames += 1
                     pending = null
                 } catch (error: Throwable) {
@@ -565,7 +579,13 @@ internal class H264SurfaceDecoder(
     ) {
         val scheduler = choreographer
         if (scheduler == null || !presentationPacingEnabled) {
+            val outputAt = SystemClock.elapsedRealtime()
+            inputTimes.remove(presentationTimeUs)?.let { queuedAt ->
+                lastCodecDecodeMs = outputAt - queuedAt
+            }
+            val releaseAt = SystemClock.elapsedRealtime()
             codec.releaseOutputBuffer(index, true)
+            lastReleaseMs = SystemClock.elapsedRealtime() - releaseAt
             onFrameAvailable()
             return
         }
@@ -873,14 +893,21 @@ internal class H264SurfaceDecoder(
     companion object {
         private const val TAG = "AnyTTYDesktopDecoder"
         private const val MAX_QUEUED_FRAMES = 24
-        // One pending frame was measured to drop roughly 2.5 decoded frames
-        // per second at 30 fps because MediaCodec can emit just ahead of the
-        // next vsync. Keep the measured-safe 2-frame cushion (never the old
-        // 20-frame buffer) until a per-frame scanout clock proves 1 is safe.
+        // INVARIANT: 1-2 frame playout, never the old 20-frame buffer. One
+        // pending frame was measured to drop roughly 2.5 decoded frames per
+        // second at 30 fps because MediaCodec can emit just ahead of the next
+        // vsync. Keep the measured-safe 2-frame cushion until a per-frame
+        // scanout clock proves 1 is safe.
         private const val MAX_PRESENTATION_QUEUE = 2
         private const val LATE_FRAME_NANOS = 100_000_000L
         private const val MAX_INPUT_BYTES = 6 * 1024 * 1024
-        private const val POLL_TIMEOUT_MILLIS = 8L
+        // INVARIANT: keep the output-drain cadence shorter than one display
+        // refresh. The decoder worker blocks in queue.poll() when no new access
+        // unit is pending; an 8 ms timeout added up to 8 ms to every decoded
+        // frame even though the codec had already produced it (Airhand's async
+        // callback path reports ~7 ms, our 8 ms sync poll reported 11-15 ms).
+        // 1 ms closed the gap; raising it reintroduces that latency.
+        private const val POLL_TIMEOUT_MILLIS = 1L
         private const val DEQUEUE_TIMEOUT_US = 10_000L
         private const val OUTPUT_STALL_MILLIS = 2_000L
         private const val OUTPUT_STALL_GRACE_MILLIS = 3_000L

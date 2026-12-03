@@ -478,6 +478,7 @@ final class AndroidDesktopTexturePlatform
     var maxFrameIntervalMs = 0;
     var jankFrames = 0;
     var decodeMs = -1;
+    var codecDecodeMs = -1;
     var hostEncodeMs = -1;
     var transportMs = -1;
     var droppedFrames = 0;
@@ -535,6 +536,9 @@ final class AndroidDesktopTexturePlatform
         }
         if (raw['decodeMs'] is int) {
           decodeMs = raw['decodeMs'] as int;
+        }
+        if (raw['codecDecodeMs'] is int) {
+          codecDecodeMs = raw['codecDecodeMs'] as int;
         }
         if (raw['hostEncodeMs'] is int) {
           hostEncodeMs = raw['hostEncodeMs'] as int;
@@ -664,6 +668,7 @@ final class AndroidDesktopTexturePlatform
       maxFrameIntervalMs: maxFrameIntervalMs,
       jankFrames: jankFrames,
       decodeMs: decodeMs,
+      codecDecodeMs: codecDecodeMs,
       hostEncodeMs: hostEncodeMs,
       transportMs: transportMs,
       droppedFrames: droppedFrames,
