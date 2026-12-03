@@ -149,6 +149,45 @@ system bars and app chrome, fits the video with letterboxing (never cropping),
 and keeps a compact floating bar plus the L/R buttons visible. Leaving the
 screen restores portrait and the system bars.
 
+## Multi-display
+
+The macOS helper enumerates displays without Screen Recording permission:
+
+```sh
+.artifacts/anytty-screen-capture -list-displays
+# {"displays":[{"id":1,"name":"Built-in Retina Display",...}, ...]}
+```
+
+The endpoint probes that catalog while creating the offer and returns
+`displays[]` plus `selected_display_id` in `DesktopSessionOpenResult`. The
+client's `DesktopSessionOpenCommand.display_id` selects a display; zero keeps
+the legacy primary-display behavior. The Flutter settings sheet inserts a
+standalone `DesktopDisplayPicker`; applying a new display reconnects the
+session (mid-session capture switching is deliberately not attempted).
+
+Capture, encoder aspect and input mapping all use the selected display:
+`-display-id` picks the `SCContentFilter`, `ScreenVideoSizeForDisplay` derives
+the video aspect from its pixel size, and `ApplyInputAt` scales normalized
+coordinates into its point bounds including a non-zero origin. If the selected
+display disappears, the helper keeps retrying instead of silently capturing the
+main display with mismatched input coordinates.
+
+Manual verification on a Mac with two displays:
+
+1. Build the helper (`make desktop-helper`) and start the endpoint/dev host.
+2. Open a desktop session on a phone or the Flutter test harness. The settings
+   sheet must list both displays with names/resolutions.
+3. Select the secondary display and apply. Video must show the secondary
+   desktop, and the reported resolution/aspect must follow that display.
+4. Click/tap near each corner and verify the host pointer lands at the same
+   relative point on the secondary display, including a display placed above
+   or left of the main one (negative origin).
+5. Unplug the secondary display while connected. The last frame may remain;
+   the helper log shows deferred restarts. Reconnect it and verify capture
+   resumes without restarting the endpoint.
+6. Send an unknown/stale display id. The endpoint must fall back to the primary
+   display and still open a usable session.
+
 ## Stats, failure and reconnect
 
 - The transport polls optional `DesktopTextureMetrics` once a second.
@@ -165,9 +204,10 @@ screen restores portrait and the system bars.
 
 `proto/access/apipb/application.proto` adds:
 
-- `desktop_session_open` — sends ordered codec capabilities and returns the
-  endpoint SDP offer, dimensions, selected `codec`, effective view-only mode
-  and a `ResourceHandle`;
+- `desktop_session_open` — sends ordered codec capabilities plus an optional
+  `display_id`, and returns the endpoint SDP offer, dimensions, selected
+  `codec`, effective view-only mode, the display catalog/selection and a
+  `ResourceHandle`;
 - `desktop_session_answer` — applies the client answer;
 - `desktop_session_control` — changes view-only;
 - `desktop_session_close` / `release_resource` — tears down capture and peer.
@@ -377,8 +417,9 @@ default and the sender GCC/pacer changes.
 - iOS currently advertises H.264 only and therefore falls back from the
   endpoint's H.265 preference. The iOS HEVC VideoToolbox path is not implemented
   in this slice.
-- Capture uses the main display's aspect (e.g. 1280×832); multi-display and
-  per-display scaling are not done.
+- macOS display selection is implemented. Windows/Linux capture helpers are
+  still not implemented, and the ffmpeg/avfoundation fallback remains
+  single-display.
 - Latency is not measured; fps/bitrate are client decoder/receive values.
 - No momentum scrolling; pinch/zoom and middle-click touch are implemented.
 - Keyboard mapping targets ANSI/listed keys; dead keys, layout remapping and
@@ -419,8 +460,8 @@ default and the sender GCC/pacer changes.
    signaling, ScreenCaptureKit, input and metrics/retry. H.265 Auto/fallback,
    on-demand keyframe recovery and the physical Android access route are
    verified. Next: Cloud TURN and iOS HEVC.
-3. Phase 2: multi-display/per-display scaling, 1080p60, end-to-end latency,
-   secure surfaces.
+3. Phase 2: in-place display switching without reconnect, per-display scaling
+   controls, 1080p60, end-to-end latency, secure surfaces.
 4. Phase 3: Windows/Linux host capture, audio, gamepad, HDR/4:4:4, TURN tuning.
 5. Phase 4: optional Moonlight/GameStream compatibility or a desktop GUI shell.
 

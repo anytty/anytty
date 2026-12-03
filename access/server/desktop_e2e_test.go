@@ -27,12 +27,14 @@ import (
 )
 
 type fakeDesktopService struct {
-	mu       sync.Mutex
-	opened   []desktop.EndpointOpenRequest
-	session  *fakeDesktopSession
-	openErr  error
-	answer   string
-	viewOnly bool
+	mu                sync.Mutex
+	opened            []desktop.EndpointOpenRequest
+	session           *fakeDesktopSession
+	openErr           error
+	answer            string
+	viewOnly          bool
+	displays          []desktop.DisplayInfo
+	selectedDisplayID uint32
 }
 
 func (service *fakeDesktopService) Open(_ context.Context, request desktop.EndpointOpenRequest) (desktop.EndpointSession, desktop.EndpointOffer, error) {
@@ -44,8 +46,12 @@ func (service *fakeDesktopService) Open(_ context.Context, request desktop.Endpo
 	}
 	service.session = &fakeDesktopSession{service: service, done: make(chan struct{})}
 	return service.session, desktop.EndpointOffer{
-		SDP:   "v=0\r\no=- 1 1 IN IP4 127.0.0.1\r\nm=video 9 UDP/TLS/RTP/SAVPF 96\r\n",
-		Width: 1280, Height: 832, ViewOnly: request.ViewOnly,
+		SDP:               "v=0\r\no=- 1 1 IN IP4 127.0.0.1\r\nm=video 9 UDP/TLS/RTP/SAVPF 96\r\n",
+		Width:             1280,
+		Height:            832,
+		ViewOnly:          request.ViewOnly,
+		Displays:          append([]desktop.DisplayInfo(nil), service.displays...),
+		SelectedDisplayID: service.selectedDisplayID,
 	}, nil
 }
 
@@ -188,6 +194,56 @@ func TestDesktopSignalingOverAccessSessionAndGrantRevoke(t *testing.T) {
 	case <-session.Done():
 	case <-time.After(5 * time.Second):
 		t.Fatal("desktop peer was not closed after grant revoke")
+	}
+}
+
+func TestDesktopDisplayCatalogRoundTripsThroughAccessSession(t *testing.T) {
+	t.Parallel()
+	service := &fakeDesktopService{
+		displays: []desktop.DisplayInfo{
+			{
+				ID: 7, Name: "Studio Display", X: -2560, Y: 0,
+				Width: 2560, Height: 1440, PixelWidth: 5120, PixelHeight: 2880,
+				Scale: 2,
+			},
+			{
+				ID: 1, Name: "Built-in", Width: 1710, Height: 1112,
+				PixelWidth: 3420, PixelHeight: 2224, Primary: true, Scale: 2,
+			},
+		},
+		selectedDisplayID: 7,
+	}
+	registry := sessions.NewRegistry()
+	t.Cleanup(registry.CloseAll)
+	server := newDesktopTestAccessServer(t, service, registry)
+	application, _, _, _ := openDesktopTestApplication(t, server, registry, "grant-desktop-displays")
+
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	opened, err := application.DesktopSessionOpen(ctx, &apipb.DesktopSessionOpenCommand{
+		DisplayId: 7,
+		Width:     1600,
+		Height:    900,
+	})
+	if err != nil {
+		t.Fatalf("desktop session open: %v", err)
+	}
+	if opened.GetSelectedDisplayId() != 7 {
+		t.Fatalf("selected display = %d, want 7", opened.GetSelectedDisplayId())
+	}
+	if len(opened.GetDisplays()) != 2 {
+		t.Fatalf("display catalog = %+v", opened.GetDisplays())
+	}
+	display := opened.GetDisplays()[0]
+	if display.GetId() != 7 || display.GetName() != "Studio Display" ||
+		display.GetX() != -2560 || display.GetPixelWidth() != 5120 || display.GetScale() != 2 {
+		t.Fatalf("display info = %+v", display)
+	}
+	service.mu.Lock()
+	openedRequests := append([]desktop.EndpointOpenRequest(nil), service.opened...)
+	service.mu.Unlock()
+	if len(openedRequests) != 1 || openedRequests[0].DisplayID != 7 {
+		t.Fatalf("endpoint open requests = %+v", openedRequests)
 	}
 }
 

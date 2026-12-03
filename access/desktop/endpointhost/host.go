@@ -49,14 +49,26 @@ type Config struct {
 	// ViewOnly forces every session to view-only regardless of client control.
 	ViewOnly bool
 	Logger   *slog.Logger
-	// InputInjector replaces the platform input adapter (tests).
+	// InputInjector replaces the platform input adapter (tests). It receives the
+	// raw input message and ignores display bounds.
 	InputInjector func([]byte) error
+	// InputInjectorAt injects into an explicit display bounds. Production uses
+	// ApplyInputAt so a secondary display's origin/size is honored. Tests can
+	// replace it to observe the selected bounds.
+	InputInjectorAt func([]byte, DisplayBounds) error
+	// DisplayLister enumerates host displays at offer creation time (tests).
+	// Nil uses the native helper for the screen source, or no catalog for other
+	// sources.
+	DisplayLister func() ([]desktop.DisplayInfo, error)
 	// CaptureCommand replaces the source command (tests). It is the legacy
 	// H.264-shaped fixture and is used when CaptureCommandForCodec is nil.
 	CaptureCommand func(width, height, fps, bitrateKbps int) *exec.Cmd
 	// CaptureCommandForCodec replaces the source command and receives the
 	// negotiated codec. Tests that exercise H.265 should set this.
 	CaptureCommandForCodec func(width, height, fps, bitrateKbps int, codec string) *exec.Cmd
+	// CaptureCommandForDisplay replaces the source command and receives the
+	// selected display id. It takes precedence over CaptureCommandForCodec.
+	CaptureCommandForDisplay func(width, height, fps, bitrateKbps int, codec string, displayID uint32) *exec.Cmd
 	// WebRTC is passed to the Pion desktop peer. The zero value uses the shared
 	// trusted ICE defaults.
 	WebRTC webrtc.Configuration
@@ -109,7 +121,10 @@ func New(cfg Config) (*Host, error) {
 		normalizedCodecs = append(normalizedCodecs, codec)
 	}
 	cfg.Codecs = normalizedCodecs
-	if cfg.CaptureCommand == nil {
+	if cfg.DisplayLister == nil {
+		cfg.DisplayLister = defaultDisplayLister(cfg.Source, cfg.ScreenHelper)
+	}
+	if cfg.CaptureCommand == nil && cfg.CaptureCommandForDisplay == nil {
 		if err := validateSource(cfg.Source, cfg.ScreenHelper); err != nil {
 			return nil, err
 		}
@@ -119,11 +134,12 @@ func New(cfg Config) (*Host, error) {
 			}
 		}
 	}
-	if cfg.Inject && cfg.InputInjector == nil {
-		cfg.InputInjector = ApplyInput
+	if cfg.Inject && cfg.InputInjector == nil && cfg.InputInjectorAt == nil {
+		cfg.InputInjectorAt = ApplyInputAt
 	}
 	if !cfg.Inject {
 		cfg.InputInjector = nil
+		cfg.InputInjectorAt = nil
 	}
 	return &Host{cfg: cfg}, nil
 }
@@ -213,7 +229,29 @@ func clamp(value, minimum, maximum int) int {
 	return value
 }
 
+// listDisplays probes the host catalog at offer creation time. Discovery
+// failure is non-fatal: the offer keeps the legacy single-display shape and
+// capture/input fall back to the main display.
+func (host *Host) listDisplays() ([]desktop.DisplayInfo, error) {
+	if host == nil || host.cfg.DisplayLister == nil {
+		return nil, nil
+	}
+	return host.cfg.DisplayLister()
+}
+
 func (host *Host) newSession(request desktop.EndpointOpenRequest) (*Session, error) {
+	displays, err := host.listDisplays()
+	if err != nil {
+		host.cfg.Logger.Warn("desktop display enumeration failed", "error", err)
+	}
+	selectedDisplay, hasDisplay := selectDisplay(displays, request.DisplayID)
+	if hasDisplay && request.DisplayID != 0 && selectedDisplay.ID != request.DisplayID {
+		host.cfg.Logger.Warn(
+			"desktop requested display is unavailable; falling back",
+			"requested_display_id", request.DisplayID,
+			"selected_display_id", selectedDisplay.ID,
+		)
+	}
 	width, height := host.cfg.Width, host.cfg.Height
 	if request.Width > 0 {
 		width = request.Width
@@ -224,7 +262,11 @@ func (host *Host) newSession(request desktop.EndpointOpenRequest) (*Session, err
 	width = clamp(width, 320, 3840)
 	height = clamp(height, 180, 2160)
 	if host.cfg.Source == "screen" || host.cfg.Source == "ffmpeg-screen" {
-		if screenWidth, screenHeight := ScreenVideoSize(width); screenHeight > 0 {
+		if hasDisplay {
+			if screenWidth, screenHeight := ScreenVideoSizeForDisplay(width, selectedDisplay); screenHeight > 0 {
+				width, height = screenWidth, screenHeight
+			}
+		} else if screenWidth, screenHeight := ScreenVideoSize(width); screenHeight > 0 {
 			width, height = screenWidth, screenHeight
 		}
 	}
@@ -243,6 +285,12 @@ func (host *Host) newSession(request desktop.EndpointOpenRequest) (*Session, err
 		return nil, desktop.ErrEndpointUnavailable
 	}
 	viewOnly := request.ViewOnly || host.cfg.ViewOnly
+	inputBounds := MainDisplayBounds()
+	selectedDisplayID := uint32(0)
+	if hasDisplay {
+		selectedDisplayID = selectedDisplay.ID
+		inputBounds = displayInputBounds(selectedDisplay)
+	}
 	ctx, cancel := context.WithCancel(context.Background())
 	session := &Session{
 		host:                   host,
@@ -253,6 +301,9 @@ func (host *Host) newSession(request desktop.EndpointOpenRequest) (*Session, err
 		fps:                    fps,
 		bitrateKbps:            bitrateKbps,
 		codec:                  codec,
+		displays:               append([]desktop.DisplayInfo(nil), displays...),
+		selectedDisplayID:      selectedDisplayID,
+		inputBounds:            inputBounds,
 		forceViewOnly:          host.cfg.ViewOnly,
 		logger:                 host.cfg.Logger,
 		adaptiveBitrate:        host.cfg.Source == "screen",
@@ -290,10 +341,17 @@ type Session struct {
 	width, height, fps int
 	bitrateKbps        int
 	codec              string
-	forceViewOnly      bool
-	viewOnly           atomic.Bool
-	logger             *slog.Logger
-	adaptiveBitrate    bool
+	displays           []desktop.DisplayInfo
+	selectedDisplayID  uint32
+	// inputBounds is the selected display's point bounds. INVARIANT: pointer
+	// and wheel coordinates map here, never to the main display. A secondary
+	// display can have a non-zero origin; ignoring it sends clicks to the wrong
+	// screen even though the video looks correct.
+	inputBounds     DisplayBounds
+	forceViewOnly   bool
+	viewOnly        atomic.Bool
+	logger          *slog.Logger
+	adaptiveBitrate bool
 
 	bitrateMu              sync.Mutex
 	lastEncoderBitrateKbps int
@@ -314,11 +372,13 @@ func (session *Session) offer() (desktop.EndpointOffer, error) {
 		return desktop.EndpointOffer{}, err
 	}
 	return desktop.EndpointOffer{
-		SDP:      offer.SDP,
-		Width:    session.width,
-		Height:   session.height,
-		ViewOnly: session.viewOnly.Load(),
-		Codec:    session.codec,
+		SDP:               offer.SDP,
+		Width:             session.width,
+		Height:            session.height,
+		ViewOnly:          session.viewOnly.Load(),
+		Codec:             session.codec,
+		Displays:          append([]desktop.DisplayInfo(nil), session.displays...),
+		SelectedDisplayID: session.selectedDisplayID,
 	}, nil
 }
 
@@ -419,10 +479,14 @@ func (session *Session) runCapture() {
 	if err := session.peer.WaitReady(session.ctx); err != nil {
 		return
 	}
-	command := session.host.cfg.CaptureCommandForCodec
+	command := session.host.cfg.CaptureCommandForDisplay
 	if command == nil {
-		if legacy := session.host.cfg.CaptureCommand; legacy != nil {
-			command = func(width, height, fps, bitrateKbps int, _ string) *exec.Cmd {
+		if withCodec := session.host.cfg.CaptureCommandForCodec; withCodec != nil {
+			command = func(width, height, fps, bitrateKbps int, codec string, _ uint32) *exec.Cmd {
+				return withCodec(width, height, fps, bitrateKbps, codec)
+			}
+		} else if legacy := session.host.cfg.CaptureCommand; legacy != nil {
+			command = func(width, height, fps, bitrateKbps int, _ string, _ uint32) *exec.Cmd {
 				return legacy(width, height, fps, bitrateKbps)
 			}
 		} else {
@@ -433,7 +497,7 @@ func (session *Session) runCapture() {
 		session.logger.Warn("desktop endpoint has no capture command", "source", session.host.cfg.Source)
 		return
 	}
-	cmd := command(session.width, session.height, session.fps, session.bitrateKbps, session.codec)
+	cmd := command(session.width, session.height, session.fps, session.bitrateKbps, session.codec, session.selectedDisplayID)
 	cmd.Stderr = os.Stderr
 	stdout, err := cmd.StdoutPipe()
 	if err != nil {
@@ -466,6 +530,7 @@ func (session *Session) runCapture() {
 		"fps", session.fps,
 		"bitrate_kbps", session.bitrateKbps,
 		"codec", session.codec,
+		"display_id", session.selectedDisplayID,
 	)
 
 	streamErr := desktop.StreamVideo(session.ctx, stdout, session.peer, session.fps, session.codec)
@@ -593,6 +658,17 @@ func (session *Session) writeCaptureCommand(command string) error {
 	return err
 }
 
+// inputBounds resolves the target rectangle for this session. A display-backed
+// session pins the bounds selected at offer time. The legacy zero-display path
+// re-reads the main display so a primary-display change cannot leave input
+// mapped to the previous screen.
+func (session *Session) inputTargetBounds() DisplayBounds {
+	if session.selectedDisplayID == 0 {
+		return MainDisplayBounds()
+	}
+	return session.inputBounds
+}
+
 func (session *Session) handleInput(message []byte) {
 	var control struct {
 		Type string `json:"type"`
@@ -611,6 +687,17 @@ func (session *Session) handleInput(message []byte) {
 	}
 	if session.viewOnly.Load() {
 		releaseHeldInput()
+		return
+	}
+	// INVARIANT: normalized client coordinates are relative to the captured
+	// display, not to the main display. Pass this session's selected point
+	// bounds into the injector so a secondary display's origin and size are
+	// honored. Using CGMainDisplayID here silently misplaces every click on a
+	// secondary screen.
+	if injectAt := session.host.cfg.InputInjectorAt; injectAt != nil {
+		if err := injectAt(message, session.inputTargetBounds()); err != nil {
+			session.logger.Warn("desktop endpoint input injection failed", "error", err)
+		}
 		return
 	}
 	inject := session.host.cfg.InputInjector

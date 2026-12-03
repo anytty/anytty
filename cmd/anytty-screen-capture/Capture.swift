@@ -48,6 +48,133 @@ private var capturePower: CapturePowerAssertions?
 private var captureStateMonitor: DispatchSourceTimer?
 private var lastCaptureScreenLocked: Bool?
 private var captureDisplayWasAsleep = false
+// requestedCaptureDisplayID is the client's selection (0 keeps the legacy
+// main-display behavior). captureDisplayID is the concrete display currently
+// feeding the stream; it is re-resolved on every restart.
+private var requestedCaptureDisplayID: CGDirectDisplayID = 0
+private var captureDisplayID: CGDirectDisplayID = 0
+private var captureDisplayBounds: CGRect = .zero
+private var lastMissingDisplayLogWall: TimeInterval = 0
+
+struct DisplayDescriptor: Codable {
+  let id: UInt32
+  let name: String
+  let x: Int32
+  let y: Int32
+  let width: Int32
+  let height: Int32
+  let pixelWidth: Int32
+  let pixelHeight: Int32
+  let primary: Bool
+  let scale: Double
+}
+
+struct DisplayListPayload: Codable {
+  let displays: [DisplayDescriptor]
+}
+
+/// Enumerate displays with CoreGraphics (available without Screen Recording
+/// permission) and enrich them with AppKit's localized name/scale. CG bounds
+/// are global points with the main display's top-left origin, which is also the
+/// coordinate space CGEvent uses for input.
+private func listDisplays() -> [DisplayDescriptor] {
+  var screensByID: [CGDirectDisplayID: NSScreen] = [:]
+  for screen in NSScreen.screens {
+    guard
+      let number = screen.deviceDescription[
+        NSDeviceDescriptionKey("NSScreenNumber")
+      ] as? NSNumber
+    else { continue }
+    screensByID[CGDirectDisplayID(number.uint32Value)] = screen
+  }
+
+  var count: UInt32 = 0
+  guard
+    CGGetOnlineDisplayList(0, nil, &count) == .success,
+    count > 0
+  else { return [] }
+  var displayIDs = [CGDirectDisplayID](repeating: 0, count: Int(count))
+  guard CGGetOnlineDisplayList(count, &displayIDs, &count) == .success else {
+    return []
+  }
+
+  var result: [DisplayDescriptor] = []
+  result.reserveCapacity(Int(count))
+  for displayID in displayIDs.prefix(Int(count)) {
+    let screen = screensByID[displayID]
+    let bounds = CGDisplayBounds(displayID)
+    var pixelWidth = CGDisplayPixelsWide(displayID)
+    var pixelHeight = CGDisplayPixelsHigh(displayID)
+    if pixelWidth == 0 || pixelHeight == 0, let screen {
+      pixelWidth = Int((screen.frame.width * screen.backingScaleFactor).rounded())
+      pixelHeight = Int((screen.frame.height * screen.backingScaleFactor).rounded())
+    }
+    guard bounds.width > 0, bounds.height > 0 else { continue }
+    let name: String
+    if #available(macOS 10.15, *), let localized = screen?.localizedName,
+      !localized.isEmpty
+    {
+      name = localized
+    } else {
+      name = "Display \(displayID)"
+    }
+    result.append(
+      DisplayDescriptor(
+        id: displayID,
+        name: name,
+        x: Int32(bounds.origin.x.rounded()),
+        y: Int32(bounds.origin.y.rounded()),
+        width: Int32(bounds.width.rounded()),
+        height: Int32(bounds.height.rounded()),
+        pixelWidth: Int32(pixelWidth),
+        pixelHeight: Int32(pixelHeight),
+        primary: CGDisplayIsMain(displayID) != 0,
+        scale: Double(screen?.backingScaleFactor ?? 1)
+      )
+    )
+  }
+  return result
+}
+
+private func emitDisplayList() -> Bool {
+  do {
+    let payload = DisplayListPayload(displays: listDisplays())
+    let encoder = JSONEncoder()
+    encoder.outputFormatting = [.sortedKeys]
+    var data = try encoder.encode(payload)
+    data.append(0x0A)
+    FileHandle.standardOutput.write(data)
+    return true
+  } catch {
+    helperLog("display list encoding failed: \(error)")
+    return false
+  }
+}
+
+/// Resolve the requested display against ScreenCaptureKit's current catalog.
+/// A zero request preserves the legacy main-display path. A non-zero request
+/// that is missing returns nil so restart can wait for reconnection instead of
+/// silently capturing a different display with mismatched input coordinates.
+private func resolveCaptureDisplay(
+  _ content: SCShareableContent,
+  requested: CGDirectDisplayID
+) -> SCDisplay? {
+  if requested != 0 {
+    return content.displays.first(where: { $0.displayID == requested })
+  }
+  let mainDisplayID = CGMainDisplayID()
+  return content.displays.first(where: { $0.displayID == mainDisplayID })
+    ?? content.displays.first
+}
+
+private func activeCaptureDisplayID() -> CGDirectDisplayID {
+  if captureDisplayID != 0 {
+    return captureDisplayID
+  }
+  return requestedCaptureDisplayID != 0
+    ? requestedCaptureDisplayID
+    : CGMainDisplayID()
+}
 
 enum VideoCodec: String {
   case h264
@@ -77,6 +204,7 @@ struct CaptureOptions {
   let bitrateKbps: Int32
   let codec: VideoCodec
   let framed: Bool
+  let displayID: UInt32
 
   static func parse() -> CaptureOptions? {
     var width: Int32 = 1280
@@ -85,6 +213,7 @@ struct CaptureOptions {
     var bitrateKbps: Int32 = 8000
     var codec: VideoCodec = .h264
     var framed = false
+    var displayID: UInt32 = 0
     var arguments = Array(CommandLine.arguments.dropFirst())
     while !arguments.isEmpty {
       let key = arguments.removeFirst()
@@ -107,6 +236,9 @@ struct CaptureOptions {
       case "-bitrate":
         guard let parsed = Int32(value), parsed > 0 else { return nil }
         bitrateKbps = parsed
+      case "-display-id":
+        guard let parsed = UInt32(value), parsed > 0 else { return nil }
+        displayID = parsed
       case "-codec":
         switch value.lowercased() {
         case "h264", "avc":
@@ -126,7 +258,8 @@ struct CaptureOptions {
       fps: fps,
       bitrateKbps: bitrateKbps,
       codec: codec,
-      framed: framed
+      framed: framed,
+      displayID: displayID
     )
   }
 }
@@ -134,10 +267,19 @@ struct CaptureOptions {
 @main
 struct AnyTTYScreenCapture {
   static func main() async {
+    // Display discovery must not require Screen Recording permission or start
+    // a capture stream: the endpoint calls it while building its SDP offer.
+    if CommandLine.arguments.contains("-list-displays") {
+      if emitDisplayList() {
+        return
+      }
+      exit(1)
+    }
     guard let options = CaptureOptions.parse() else {
-      fail("usage: anytty-screen-capture -width W -height H -fps F -bitrate KBPS [-codec h264|hevc] [-framed]")
+      fail("usage: anytty-screen-capture -width W -height H -fps F -bitrate KBPS [-codec h264|hevc] [-framed] [-display-id ID] | -list-displays")
       return
     }
+    requestedCaptureDisplayID = CGDirectDisplayID(options.displayID)
     do {
       let preflight = CGPreflightScreenCaptureAccess()
       if !preflight {
@@ -159,14 +301,26 @@ struct AnyTTYScreenCapture {
       helperLog("capture state: screenLocked=\(lastCaptureScreenLocked == true)")
       startCaptureStateMonitor()
       let content = try await SCShareableContent.current
-      let mainDisplayID = CGMainDisplayID()
       guard
-        let display = content.displays.first(where: { $0.displayID == mainDisplayID })
-          ?? content.displays.first
+        let display = resolveCaptureDisplay(
+          content,
+          requested: requestedCaptureDisplayID
+        )
       else {
-        fail("no display is available for capture")
+        if requestedCaptureDisplayID != 0 {
+          fail("selected display \(requestedCaptureDisplayID) is not available")
+        } else {
+          fail("no display is available for capture")
+        }
         return
       }
+      captureDisplayID = display.displayID
+      captureDisplayBounds = CGDisplayBounds(display.displayID)
+      helperLog(
+        "capturing display id=\(captureDisplayID) bounds=" +
+          "\(Int(captureDisplayBounds.width))x\(Int(captureDisplayBounds.height)) " +
+          "origin=\(Int(captureDisplayBounds.minX)),\(Int(captureDisplayBounds.minY))"
+      )
 
       let filter = SCContentFilter(display: display, excludingWindows: [])
       let configuration = SCStreamConfiguration()
@@ -345,7 +499,7 @@ private func startCaptureStateMonitor() {
 }
 
 private func captureStateTick() {
-  let displayID = CGMainDisplayID()
+  let displayID = activeCaptureDisplayID()
   if CGDisplayIsAsleep(displayID) != 0 {
     if !captureDisplayWasAsleep {
       captureDisplayWasAsleep = true
@@ -400,7 +554,7 @@ private func startCaptureWatchdog() {
 }
 
 private func captureWatchdogTick() {
-  guard CGDisplayIsAsleep(CGMainDisplayID()) == 0 else { return }
+  guard CGDisplayIsAsleep(activeCaptureDisplayID()) == 0 else { return }
   guard let output = activeOutput else { return }
   let now = Date().timeIntervalSince1970
   // GATE: a healthy static desktop can be silent for seconds. Only a frame
@@ -482,7 +636,14 @@ private func captureWatchdogTick() {
 }
 
 private let displayReconfigured: CGDisplayReconfigurationCallBack = { _, flags, _ in
-  if flags.contains(.addFlag) || flags.contains(.removeFlag) {
+  // A moved/resized/retargeted display changes the SCContentFilter surface and
+  // the input point bounds. Restart for geometry changes too, not just for
+  // plug/unplug; otherwise the stream can keep a stale compositor surface.
+  let relevant: CGDisplayChangeSummaryFlags = [
+    .addFlag, .removeFlag, .movedFlag, .setMainFlag, .setModeFlag,
+    .desktopShapeChangedFlag,
+  ]
+  if !flags.intersection(relevant).isEmpty {
     requestCaptureRestart("display reconfiguration")
   }
 }
@@ -493,7 +654,7 @@ private func requestCaptureRestart(_ reason: String) {
     // While the display is asleep SCShareableContent can fail or block for the
     // whole sleep interval. Poll for wake instead of occupying the restart
     // slot with a task that cannot create a display filter yet.
-    if CGDisplayIsAsleep(CGMainDisplayID()) != 0 {
+    if CGDisplayIsAsleep(activeCaptureDisplayID()) != 0 {
       if !captureWakePollScheduled {
         captureWakePollScheduled = true
         helperLog("capture restart deferred: display asleep")
@@ -527,7 +688,7 @@ private func restartCapture(_ reason: String) async {
     let configuration = activeConfiguration,
     let delegate = activeDelegate
   else { return }
-  if CGDisplayIsAsleep(CGMainDisplayID()) != 0 {
+  if CGDisplayIsAsleep(activeCaptureDisplayID()) != 0 {
     helperLog("capture restart deferred during restart: display asleep")
     scheduleCaptureRestartRetry()
     return
@@ -542,14 +703,29 @@ private func restartCapture(_ reason: String) async {
       Task { try? await old.stopCapture() }
     }
     let content = try await SCShareableContent.current
-    let mainDisplayID = CGMainDisplayID()
+    // A selected display can disappear between offer creation and a restart.
+    // Keep the last frame and retry; silently switching to the main display
+    // would stream a different screen while input still maps to the selected
+    // display's bounds.
     guard
-      let display = content.displays.first(where: { $0.displayID == mainDisplayID })
-        ?? content.displays.first
+      let display = resolveCaptureDisplay(
+        content,
+        requested: requestedCaptureDisplayID
+      )
     else {
-      helperLog("capture restart skipped: no display")
+      let now = Date().timeIntervalSince1970
+      if now - lastMissingDisplayLogWall >= 5 {
+        lastMissingDisplayLogWall = now
+        helperLog(
+          "capture restart deferred: selected display " +
+            "\(requestedCaptureDisplayID) is unavailable"
+        )
+      }
+      scheduleCaptureRestartRetry()
       return
     }
+    captureDisplayID = display.displayID
+    captureDisplayBounds = CGDisplayBounds(display.displayID)
     let filter = SCContentFilter(display: display, excludingWindows: [])
     activeFilter = filter
     let stream = SCStream(
@@ -915,7 +1091,12 @@ private final class ScreenOutput: NSObject, SCStreamOutput {
   /// This is deliberately coarse: the watchdog only needs to distinguish a
   /// real desktop update from cursor/clock noise before spending a keyframe.
   private func captureCursorPoint(for pixelBuffer: CVPixelBuffer) -> CGPoint? {
-    let bounds = CGDisplayBounds(CGMainDisplayID())
+    // The cursor point is in capture pixels, so use the bounds of the display
+    // actually feeding this stream. Using the main display would misplace the
+    // masked cursor region (and the watchdog comparison) on a secondary screen.
+    let bounds = captureDisplayBounds.width > 0 && captureDisplayBounds.height > 0
+      ? captureDisplayBounds
+      : CGDisplayBounds(CGMainDisplayID())
     guard bounds.width > 0, bounds.height > 0,
           let event = CGEvent(source: nil)
     else {

@@ -14,6 +14,23 @@ var (
 	ErrEndpointUnavailable = errors.New("desktop: endpoint desktop service is unavailable")
 )
 
+// DisplayInfo describes one capturable host display. ID is a platform display
+// identifier (CGDirectDisplayID on macOS); zero means "let the endpoint choose
+// the primary display". Width/Height are point bounds used for input mapping;
+// PixelWidth/PixelHeight are the capture aspect used for the video size.
+type DisplayInfo struct {
+	ID          uint32  `json:"id"`
+	Name        string  `json:"name"`
+	X           int     `json:"x"`
+	Y           int     `json:"y"`
+	Width       int     `json:"width"`
+	Height      int     `json:"height"`
+	PixelWidth  int     `json:"pixelWidth"`
+	PixelHeight int     `json:"pixelHeight"`
+	Primary     bool    `json:"primary"`
+	Scale       float64 `json:"scale"`
+}
+
 // EndpointOpenRequest is the authenticated access-session request for one
 // endpoint desktop peer. ViewOnly is the client's initial UI mode; the
 // endpoint may force it to view-only.
@@ -28,6 +45,10 @@ type EndpointOpenRequest struct {
 	// Codecs is the client's ordered capability list (for example
 	// ["h265", "h264"]). Empty is the legacy H.264-only request.
 	Codecs []string
+	// DisplayID selects the host display to capture. Zero keeps the legacy
+	// behavior: the endpoint captures the primary display. The value is a
+	// DisplayInfo.ID from a previous offer.
+	DisplayID uint32
 }
 
 // EndpointOffer is the endpoint-produced SDP offer and capture metadata.
@@ -38,6 +59,14 @@ type EndpointOffer struct {
 	ViewOnly bool
 	// Codec is the normalized codec selected for this SDP offer.
 	Codec string
+	// Displays is the endpoint's display catalog at offer creation time.
+	// Empty means the source cannot enumerate displays (for example the test
+	// pattern or an unsupported host).
+	Displays []DisplayInfo
+	// SelectedDisplayID is the display used by this offer. Zero means the
+	// source is not display-backed or the client should use the platform
+	// default (legacy behavior).
+	SelectedDisplayID uint32
 }
 
 // EndpointSession is the endpoint side of one desktop peer. The access session

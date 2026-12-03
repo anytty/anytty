@@ -90,6 +90,7 @@ func (session *session) openDesktop(
 		FPS:         int(open.GetFps()),
 		BitrateKbps: int(open.GetBitrateKbps()),
 		Codecs:      append([]string(nil), open.GetCodecs()...),
+		DisplayID:   open.GetDisplayId(),
 	})
 	if err != nil {
 		return nil, desktopRouteError(err)
@@ -118,13 +119,37 @@ func (session *session) openDesktop(
 			Session:     cloneSessionStamp(command.GetContext().GetSession()),
 			Generation:  1,
 		},
-		Offer:    offer.SDP,
-		Width:    uint32(offer.Width),
-		Height:   uint32(offer.Height),
-		ViewOnly: offer.ViewOnly,
-		Codec:    offer.Codec,
+		Offer:             offer.SDP,
+		Width:             uint32(offer.Width),
+		Height:            uint32(offer.Height),
+		ViewOnly:          offer.ViewOnly,
+		Codec:             offer.Codec,
+		Displays:          desktopDisplayInfos(offer.Displays),
+		SelectedDisplayId: offer.SelectedDisplayID,
 	}}
 	return envelope, nil
+}
+
+func desktopDisplayInfos(displays []desktop.DisplayInfo) []*apipb.DesktopDisplayInfo {
+	if len(displays) == 0 {
+		return nil
+	}
+	result := make([]*apipb.DesktopDisplayInfo, 0, len(displays))
+	for _, display := range displays {
+		result = append(result, &apipb.DesktopDisplayInfo{
+			Id:          display.ID,
+			Name:        display.Name,
+			X:           int32(display.X),
+			Y:           int32(display.Y),
+			Width:       uint32(display.Width),
+			Height:      uint32(display.Height),
+			PixelWidth:  uint32(display.PixelWidth),
+			PixelHeight: uint32(display.PixelHeight),
+			Primary:     display.Primary,
+			Scale:       display.Scale,
+		})
+	}
+	return result
 }
 
 func (session *session) desktopBinding(token []byte) (*streamBinding, *desktopResource, error) {

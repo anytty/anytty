@@ -38,14 +38,16 @@ import (
 )
 
 type hostSession struct {
-	session *desktop.Session
-	codec   string
-	cancel  context.CancelFunc
-	cmd     *exec.Cmd
-	width   int
-	height  int
-	fps     int
-	bitrate int
+	session     *desktop.Session
+	codec       string
+	cancel      context.CancelFunc
+	cmd         *exec.Cmd
+	width       int
+	height      int
+	fps         int
+	bitrate     int
+	displayID   uint32
+	inputBounds endpointhost.DisplayBounds
 
 	stdinMu sync.Mutex
 	stdin   io.WriteCloser
@@ -133,11 +135,13 @@ type hostServer struct {
 }
 
 type offerResponse struct {
-	SessionID string `json:"sessionId"`
-	Offer     string `json:"offer"`
-	Width     int    `json:"width"`
-	Height    int    `json:"height"`
-	Codec     string `json:"codec"`
+	SessionID         string                `json:"sessionId"`
+	Offer             string                `json:"offer"`
+	Width             int                   `json:"width"`
+	Height            int                   `json:"height"`
+	Codec             string                `json:"codec"`
+	Displays          []desktop.DisplayInfo `json:"displays,omitempty"`
+	SelectedDisplayID uint32                `json:"selectedDisplayId,omitempty"`
 }
 
 type offerRequest struct {
@@ -146,6 +150,7 @@ type offerRequest struct {
 	Height      int      `json:"height"`
 	FPS         int      `json:"fps"`
 	BitrateKbps int      `json:"bitrateKbps"`
+	DisplayID   uint32   `json:"displayId"`
 }
 
 type answerRequest struct {
@@ -339,7 +344,15 @@ func (s *hostServer) handleOffer(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "no supported video codec", http.StatusUnavailableForLegalReasons)
 		return
 	}
-	width, height, fps, bitrateKbps := s.sessionVideoSettings(request)
+	displays, selectedDisplay, hasDisplay := s.offerDisplays(request.DisplayID)
+	if request.DisplayID != 0 && hasDisplay && selectedDisplay.ID != request.DisplayID {
+		log.Printf(
+			"desktop requested display %d is unavailable; falling back to %d",
+			request.DisplayID,
+			selectedDisplay.ID,
+		)
+	}
+	width, height, fps, bitrateKbps := s.sessionVideoSettings(request, selectedDisplay, hasDisplay)
 	s.closeAll()
 	s.control.Store(true)
 	entry := &hostSession{
@@ -349,6 +362,11 @@ func (s *hostServer) handleOffer(w http.ResponseWriter, r *http.Request) {
 		fps:             fps,
 		bitrate:         bitrateKbps,
 		lastBitrateKbps: bitrateKbps,
+		inputBounds:     endpointhost.MainDisplayBounds(),
+	}
+	if hasDisplay {
+		entry.displayID = selectedDisplay.ID
+		entry.inputBounds = endpointhost.DisplayInputBounds(selectedDisplay)
 	}
 	session, err := desktop.NewSession(desktop.SessionOptions{
 		Codec:                 codec,
@@ -381,11 +399,13 @@ func (s *hostServer) handleOffer(w http.ResponseWriter, r *http.Request) {
 	s.mu.Unlock()
 	log.Printf("desktop %s: offer created codec=%s", id, codec)
 	writeJSON(w, http.StatusOK, offerResponse{
-		SessionID: id,
-		Offer:     offer.SDP,
-		Width:     width,
-		Height:    height,
-		Codec:     codec,
+		SessionID:         id,
+		Offer:             offer.SDP,
+		Width:             width,
+		Height:            height,
+		Codec:             codec,
+		Displays:          displays,
+		SelectedDisplayID: entry.displayID,
 	})
 }
 
@@ -464,7 +484,14 @@ func (s *hostServer) handleDesktopInput(message []byte) {
 	if !s.inject {
 		return
 	}
-	if err := endpointhost.ApplyInput(message); err != nil {
+	s.mu.Lock()
+	entry := s.active
+	s.mu.Unlock()
+	bounds := endpointhost.MainDisplayBounds()
+	if entry != nil && entry.displayID != 0 {
+		bounds = entry.inputBounds
+	}
+	if err := endpointhost.ApplyInputAt(message, bounds); err != nil {
 		log.Printf("desktop input injection failed: %v", err)
 	}
 }
@@ -516,7 +543,11 @@ func (s *hostServer) startVideo(id string, entry *hostSession) {
 		var cmd *exec.Cmd
 		switch s.source {
 		case "screen":
-			cmd = endpointhost.NativeScreenCaptureCommand(s.screenHelper, entry.width, entry.height, entry.fps, entry.bitrate, entry.codec)
+			cmd = endpointhost.NativeScreenCaptureCommandForDisplay(
+				s.screenHelper,
+				entry.width, entry.height, entry.fps, entry.bitrate, entry.codec,
+				entry.displayID,
+			)
 		case "ffmpeg-screen":
 			cmd = endpointhost.FFmpegScreenCaptureCommand(entry.width, entry.height, entry.fps, entry.bitrate, entry.codec)
 		default:
@@ -563,7 +594,20 @@ func (s *hostServer) startVideo(id string, entry *hostSession) {
 	}()
 }
 
-func (s *hostServer) sessionVideoSettings(request offerRequest) (int, int, int, int) {
+func (s *hostServer) offerDisplays(requested uint32) ([]desktop.DisplayInfo, desktop.DisplayInfo, bool) {
+	if s.source != "screen" || runtime.GOOS != "darwin" {
+		return nil, desktop.DisplayInfo{}, false
+	}
+	displays, err := endpointhost.ListDisplays(s.screenHelper)
+	if err != nil {
+		log.Printf("desktop display probe failed: %v", err)
+		return nil, desktop.DisplayInfo{}, false
+	}
+	selected, ok := endpointhost.SelectDisplay(displays, requested)
+	return displays, selected, ok
+}
+
+func (s *hostServer) sessionVideoSettings(request offerRequest, selected desktop.DisplayInfo, hasDisplay bool) (int, int, int, int) {
 	width, height := s.width, s.height
 	if request.Width > 0 {
 		width = request.Width
@@ -572,7 +616,11 @@ func (s *hostServer) sessionVideoSettings(request offerRequest) (int, int, int, 
 		height = request.Height
 	}
 	if s.source == "screen" || s.source == "ffmpeg-screen" {
-		if screenWidth, screenHeight := endpointhost.ScreenVideoSize(width); screenHeight > 0 {
+		if hasDisplay {
+			if screenWidth, screenHeight := endpointhost.ScreenVideoSizeForDisplay(width, selected); screenHeight > 0 {
+				width, height = screenWidth, screenHeight
+			}
+		} else if screenWidth, screenHeight := endpointhost.ScreenVideoSize(width); screenHeight > 0 {
 			width, height = screenWidth, screenHeight
 		}
 	}
