@@ -545,6 +545,61 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
+  testWidgets('holding the anchor pans and zooms the local video', (
+    tester,
+  ) async {
+    final fake = await _pumpScreen(tester);
+    await _openInputPanel(tester);
+    await tester.tap(find.byKey(const ValueKey('desktop-input-mode-trackpad')));
+    await tester.pump();
+    await _closeContextPanel(tester);
+
+    final anchorHold = await tester.startGesture(tester.getCenter(_anchor));
+    await tester.pump(const Duration(milliseconds: 300));
+    fake.inputs.clear();
+
+    final center = tester.getCenter(
+      find.byKey(const ValueKey('fake-desktop-video')),
+    );
+    final first = await tester.startGesture(
+      center - const Offset(40, 0),
+      pointer: 21,
+    );
+    final second = await tester.startGesture(
+      center + const Offset(40, 0),
+      pointer: 22,
+    );
+    await tester.pump();
+    await first.moveTo(center - const Offset(100, 0));
+    await second.moveTo(center + const Offset(100, 0));
+    await tester.pump();
+    expect(
+      fake.inputs,
+      isEmpty,
+      reason: 'the held anchor owns touch input on the video surface',
+    );
+
+    await first.up();
+    await tester.pump();
+    await second.moveBy(const Offset(60, 0));
+    await tester.pump();
+
+    final transform = tester.widget<Transform>(
+      find.byKey(const ValueKey('desktop-video-transform')),
+    );
+    expect(transform.transform.storage[12], greaterThan(20));
+
+    await second.up();
+    await tester.pump();
+    await anchorHold.up();
+    await tester.pump();
+
+    await _openInputPanel(tester);
+    expect(find.text('2.5×'), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets('failed connection offers Retry and reconnects', (tester) async {
     final fake = await _pumpScreen(tester, failConnects: 1);
 

@@ -500,6 +500,34 @@ for playback verification.
 7. Toggle **Three-finger drag** in the input panel and verify three fingers move
    the cursor while holding the left button; system three-finger swipes are
    disabled while this is on.
+8. Hold the anchor for 260 ms in **Freeze cursor** mode and, while still
+   holding it, drag one finger on the video to pan and pinch with two fingers
+   to zoom the local viewport. These touches must not reach the remote app.
+   Release the anchor to return to remote input; **Reset zoom** clears the
+   local transform.
+
+### Troubleshooting FAQ
+
+- **Why does a three-finger swipe take a screenshot or open an OEM panel
+  instead of reaching macOS?** Android vendors handle some global gestures in
+  system services before any app receives the touch stream. AnyTTY cannot
+  disable those gestures with public Android APIs, and an overlay or
+  accessibility service cannot reliably consume them. Use the four-finger
+  equivalent, or turn off the vendor gesture in Settings. The app does not add
+  per-ROM gesture hacks; the semantic trackpad protocol is shared across
+  devices.
+- **Where is the vendor setting?** The path differs by ROM and version. Search
+  Settings for "three-finger" or "gesture shortcuts", or look under
+  **Additional settings > Gesture shortcuts**. For MIUI/HyperOS, the
+  screenshot entry is usually **Settings > Additional settings > Gesture
+  shortcuts > Take a screenshot > Slide 3 fingers down**.
+- **Why does holding the anchor zoom the local video instead of the remote
+  app?** That is the temporary local-view mode: the anchor freezes the remote
+  cursor, and the video surface becomes a local viewport. Two-finger pinch is
+  sent to the remote app only when the anchor is not held (in trackpad mode).
+- **Why is pan not moving at 1×?** The fitted video has no overflow at 1×, so
+  there is nothing to pan. Zoom in first; the pan is clamped to the scaled
+  content bounds.
 
 For throughput/latency benchmarks the initial offer can be changed at build
 time without changing the production default:
