@@ -15,7 +15,12 @@ Future<FakeDesktopTransport> _pumpScreen(
   ),
   int failConnects = 0,
   bool simulateMetrics = true,
+  Size surface = const Size(800, 600),
 }) async {
+  tester.view.physicalSize = surface;
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.resetPhysicalSize);
+  addTearDown(tester.view.resetDevicePixelRatio);
   final fake = FakeDesktopTransport(
     connectDelay: Duration.zero,
     stats: stats,
@@ -30,6 +35,34 @@ Future<FakeDesktopTransport> _pumpScreen(
   return fake;
 }
 
+Finder get _anchor => find.byKey(const ValueKey('desktop-anchor-puck'));
+
+Future<void> _openPetals(WidgetTester tester) async {
+  await tester.tap(_anchor);
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 240));
+}
+
+Future<void> _openStreamPanel(WidgetTester tester) async {
+  await _openPetals(tester);
+  await tester.tap(find.byKey(const ValueKey('desktop-petal-stream')));
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 320));
+}
+
+Future<void> _openInputPanel(WidgetTester tester) async {
+  await _openPetals(tester);
+  await tester.tap(find.byKey(const ValueKey('desktop-petal-input')));
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 320));
+}
+
+Future<void> _closeContextPanel(WidgetTester tester) async {
+  await tester.tap(find.byKey(const ValueKey('desktop-context-close')));
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 240));
+}
+
 void main() {
   testWidgets('desktop preview connects, renders and sends taps', (
     tester,
@@ -37,7 +70,8 @@ void main() {
     final fake = await _pumpScreen(tester);
 
     expect(find.byKey(const ValueKey('fake-desktop-video')), findsOneWidget);
-    expect(find.text('Control'), findsOneWidget);
+    expect(_anchor, findsOneWidget);
+    expect(find.byKey(const ValueKey('desktop-petal-ring')), findsNothing);
 
     await tester.tap(find.byKey(const ValueKey('fake-desktop-video')));
     await tester.pump();
@@ -49,15 +83,6 @@ void main() {
     ]);
     expect(tap.first.down, isTrue);
     expect(tap.last.down, isFalse);
-
-    await tester.tap(find.text('Control'));
-    await tester.pump();
-    expect(find.text('View only'), findsOneWidget);
-
-    final inputCount = fake.inputs.length;
-    await tester.tap(find.byKey(const ValueKey('fake-desktop-video')));
-    await tester.pump();
-    expect(fake.inputs.length, inputCount, reason: 'view-only drops taps');
 
     await tester.pumpWidget(const SizedBox());
   });
@@ -244,26 +269,27 @@ void main() {
       simulateMetrics: false,
     );
 
+    await _openStreamPanel(tester);
     expect(find.textContaining('1280×832'), findsWidgets);
     expect(find.textContaining('fps —'), findsWidgets);
-    expect(find.textContaining('latency —'), findsWidgets);
     expect(find.textContaining('bitrate —'), findsWidgets);
 
     await tester.pumpWidget(const SizedBox());
   });
 
-  testWidgets('desktop opens immersive and the header auto-hides', (
+  testWidgets('immersive session only keeps the anchor and no top chrome', (
     tester,
   ) async {
     await _pumpScreen(tester);
+    expect(find.byKey(const ValueKey('desktop-chrome-reveal')), findsNothing);
+    expect(find.byKey(const ValueKey('desktop-settings')), findsNothing);
     expect(find.byKey(const ValueKey('desktop-fullscreen')), findsNothing);
-    expect(find.byKey(const ValueKey('desktop-settings')), findsOneWidget);
-    expect(find.byKey(const ValueKey('desktop-chrome-reveal')), findsNothing);
+    expect(_anchor, findsOneWidget);
+
     await tester.pump(const Duration(seconds: 4));
-    expect(find.byKey(const ValueKey('desktop-chrome-reveal')), findsOneWidget);
-    await tester.tap(find.byKey(const ValueKey('desktop-chrome-reveal')));
-    await tester.pump();
     expect(find.byKey(const ValueKey('desktop-chrome-reveal')), findsNothing);
+    expect(_anchor, findsOneWidget);
+
     await tester.pumpWidget(const SizedBox());
   });
 
@@ -271,13 +297,12 @@ void main() {
     'trackpad mode moves relatively and does not click after a drag',
     (tester) async {
       final fake = await _pumpScreen(tester);
-      expect(find.text('Absolute'), findsOneWidget);
-      expect(find.byKey(const ValueKey('desktop-aux-left')), findsOneWidget);
-      expect(find.byKey(const ValueKey('desktop-aux-right')), findsOneWidget);
-
-      await tester.tap(find.byKey(const ValueKey('desktop-touch-mode')));
+      await _openInputPanel(tester);
+      await tester.tap(
+        find.byKey(const ValueKey('desktop-input-mode-trackpad')),
+      );
       await tester.pump();
-      expect(find.text('Smart'), findsOneWidget);
+      await _closeContextPanel(tester);
 
       final center = tester.getCenter(
         find.byKey(const ValueKey('fake-desktop-video')),
@@ -298,47 +323,100 @@ void main() {
     },
   );
 
-  testWidgets('trackpad tap and on-screen buttons send left/right clicks', (
+  testWidgets('trackpad tap clicks at the relative cursor position', (
     tester,
   ) async {
     final fake = await _pumpScreen(tester);
-    await tester.tap(find.byKey(const ValueKey('desktop-touch-mode')));
+    await _openInputPanel(tester);
+    await tester.tap(find.byKey(const ValueKey('desktop-input-mode-trackpad')));
     await tester.pump();
+    await _closeContextPanel(tester);
 
     final center = tester.getCenter(
       find.byKey(const ValueKey('fake-desktop-video')),
     );
+    final drag = await tester.startGesture(center);
+    await drag.moveBy(const Offset(70, 0));
+    await tester.pump();
+    await drag.up();
+    await tester.pump();
+
+    fake.inputs.clear();
     await tester.tapAt(center);
     await tester.pump();
 
-    var events = fake.inputs.whereType<DesktopPointerEvent>().toList();
+    final events = fake.inputs.whereType<DesktopPointerEvent>().toList();
     expect(events.map((event) => event.button), [
       DesktopPointerButton.left,
       DesktopPointerButton.left,
     ]);
+    expect(events.first.position.dx, greaterThan(0.52));
+
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('two-finger tap sends a right click in trackpad mode', (
+    tester,
+  ) async {
+    final fake = await _pumpScreen(tester);
+    await _openInputPanel(tester);
+    await tester.tap(find.byKey(const ValueKey('desktop-input-mode-trackpad')));
+    await tester.pump();
+    await _closeContextPanel(tester);
+
+    final center = tester.getCenter(
+      find.byKey(const ValueKey('fake-desktop-video')),
+    );
+    final first = await tester.startGesture(center, pointer: 21);
+    final second = await tester.startGesture(
+      center + const Offset(60, 0),
+      pointer: 22,
+    );
+    await tester.pump();
+    await first.up();
+    await second.up();
+    await tester.pump();
+
+    final events = fake.inputs.whereType<DesktopPointerEvent>().toList();
+    expect(events.map((event) => event.button).toSet(), {
+      DesktopPointerButton.right,
+    });
     expect(events.first.down, isTrue);
-    expect(events.last.down, isFalse);
-
-    await tester.tap(find.byKey(const ValueKey('desktop-aux-left')));
-    await tester.pump();
-    events = fake.inputs.whereType<DesktopPointerEvent>().toList();
-    expect(events.last.button, DesktopPointerButton.left);
-    expect(events.last.down, isFalse);
-
-    await tester.tap(find.byKey(const ValueKey('desktop-aux-right')));
-    await tester.pump();
-    events = fake.inputs.whereType<DesktopPointerEvent>().toList();
-    expect(events.last.button, DesktopPointerButton.right);
     expect(events.last.down, isFalse);
 
     await tester.pumpWidget(const SizedBox());
   });
 
-  testWidgets('desktop settings sheet exposes display and stream state', (
+  testWidgets('control mode toggle in the input panel stops remote input', (
+    tester,
+  ) async {
+    final fake = await _pumpScreen(tester);
+    await _openInputPanel(tester);
+    await tester.tap(find.byKey(const ValueKey('desktop-control-mode-toggle')));
+    await tester.pump();
+    await _closeContextPanel(tester);
+    expect(fake.state.value.controlMode, DesktopControlMode.viewOnly);
+
+    final before = fake.inputs.whereType<DesktopPointerEvent>().length;
+    await tester.tap(find.byKey(const ValueKey('fake-desktop-video')));
+    await tester.pump();
+    expect(
+      fake.inputs.whereType<DesktopPointerEvent>().length,
+      before,
+      reason: 'view-only drops taps',
+    );
+
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('desktop settings sheet is reachable from the stream panel', (
     tester,
   ) async {
     await _pumpScreen(tester);
-    await tester.tap(find.byKey(const ValueKey('desktop-settings')));
+    await _openStreamPanel(tester);
+    await tester.tap(
+      find.byKey(const ValueKey('desktop-open-advanced-settings')),
+    );
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 350));
     expect(find.text('Desktop settings'), findsOneWidget);
@@ -358,11 +436,10 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
-  testWidgets('two-finger pinch zooms and the reset badge restores fit', (
+  testWidgets('two-finger pinch zooms and the input panel resets it', (
     tester,
   ) async {
     await _pumpScreen(tester);
-    expect(find.byKey(const ValueKey('desktop-orientation')), findsOneWidget);
     final center = tester.getCenter(
       find.byKey(const ValueKey('fake-desktop-video')),
     );
@@ -378,15 +455,19 @@ void main() {
     await first.moveTo(center - const Offset(100, 0));
     await second.moveTo(center + const Offset(100, 0));
     await tester.pump();
-    expect(find.byKey(const ValueKey('desktop-zoom-reset')), findsOneWidget);
 
     await first.up();
     await second.up();
     await tester.pump();
-    expect(find.byKey(const ValueKey('desktop-zoom-reset')), findsOneWidget);
+    await _openInputPanel(tester);
+    expect(find.text('2.5×'), findsOneWidget);
+    await tester.ensureVisible(
+      find.byKey(const ValueKey('desktop-zoom-reset')),
+    );
+    await tester.pump();
     await tester.tap(find.byKey(const ValueKey('desktop-zoom-reset')));
     await tester.pump();
-    expect(find.byKey(const ValueKey('desktop-zoom-reset')), findsNothing);
+    expect(find.text('1.0×'), findsOneWidget);
 
     await tester.pumpWidget(const SizedBox());
   });
@@ -403,7 +484,7 @@ void main() {
 
     expect(fake.state.value.phase, DesktopSessionPhase.connected);
     expect(find.text('Retry'), findsNothing);
-    expect(find.textContaining('60 fps'), findsWidgets);
+    expect(_anchor, findsOneWidget);
 
     await tester.pumpWidget(const SizedBox());
   });
