@@ -375,3 +375,13 @@ flutter_webrtc (MIT), PipeWire (MIT), robotgo/enigo/libei (MIT), FreeRDP
 Reference only: Sunshine/Moonlight (GPLv3), RustDesk (AGPL-3.0), KasmVNC (GPL),
 Selkies/Neko (MPL-2.0 references). Do not statically link GPL/AGPL code into the
 closed/private parts.
+
+### Airhand design reference
+
+[Airhand](https://github.com/sqlpxc/airhand) 0.4.1 is MIT-licensed and was
+reviewed while building this desktop path. We compared its latest-frame-only
+policy, locally drawn pointer, timestamped input expiry, and capture-time video
+pacing against the AnyTTY implementation. Those ideas are reflected in the
+existing backpressure/input/cursor behavior where the WebRTC transport allows
+them; no Airhand source code is vendored or copied. AnyTTY continues to use
+Pion/WebRTC plus the native Android decoder and screen-capture helper.
