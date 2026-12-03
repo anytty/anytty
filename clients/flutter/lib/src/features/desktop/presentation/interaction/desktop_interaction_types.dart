@@ -10,6 +10,9 @@ enum DesktopTouchMode {
 /// Remote operating-system profile used for gesture documentation and defaults.
 enum DesktopRemoteOsProfile { macOS, windows, custom }
 
+/// Vertical swipe directions recognised when three fingers move together.
+enum DesktopThreeFingerSwipe { up, down }
+
 /// What a long-press on the anchor puck does while it is held.
 enum DesktopAnchorBehavior {
   /// Freeze the remote cursor in place and keep accepting clicks there.

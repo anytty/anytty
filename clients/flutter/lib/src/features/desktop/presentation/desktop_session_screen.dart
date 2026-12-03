@@ -20,6 +20,7 @@ import 'interaction/desktop_interaction_style.dart';
 import 'interaction/desktop_interaction_types.dart';
 import 'interaction/desktop_petal_ring.dart';
 import 'interaction/desktop_pointer_engine.dart';
+import 'interaction/desktop_remote_gestures.dart';
 
 /// Mobile remote-desktop session screen.
 ///
@@ -95,6 +96,7 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
   DesktopContextTab? _contextTab;
   Timer? _toastTimer;
   String? _toast;
+  bool _threeFingerCanceledNoticeShown = false;
 
   DesktopSessionState get _state => _controller.state;
   DesktopSessionState? _lastNotifiedState;
@@ -156,6 +158,8 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
         _zoomStartFocal = focalPoint;
       },
       onScaleUpdate: _onEngineScale,
+      onThreeFingerSwipe: _onThreeFingerSwipe,
+      onThreeFingerCanceled: _onThreeFingerCanceled,
     );
     if (widget.autoConnect) {
       unawaited(_controller.connect());
@@ -189,6 +193,61 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
     });
   }
 
+  void _onThreeFingerSwipe(DesktopThreeFingerSwipe swipe) {
+    if (!_state.canControl || _touchMode != DesktopTouchMode.trackpad) return;
+    final shortcut = desktopThreeFingerShortcut(_remoteOsProfile, swipe);
+    if (shortcut == null) return;
+    unawaited(HapticFeedback.lightImpact());
+    unawaited(_sendRemoteShortcut(shortcut));
+  }
+
+  void _onThreeFingerCanceled() {
+    if (!mounted ||
+        !_state.canControl ||
+        _touchMode != DesktopTouchMode.trackpad) {
+      return;
+    }
+    if (_threeFingerCanceledNoticeShown) return;
+    _threeFingerCanceledNoticeShown = true;
+    _showToast(
+      anyttyText(
+        context,
+        en: 'Three-finger gesture was intercepted. On Xiaomi, turn off Slide 3 fingers down in Gesture shortcuts.',
+        zh: '三指手势被系统拦截。小米请到 设置 > 更多设置 > 快捷手势 > 截屏 关闭“三指下滑”。',
+      ),
+    );
+  }
+
+  Future<void> _sendRemoteShortcut(DesktopRemoteShortcut shortcut) async {
+    if (!_state.canControl) return;
+    final pressed = <int>{};
+    try {
+      for (final modifier in shortcut.modifiers) {
+        pressed.add(modifier);
+        await _controller.sendInput(
+          DesktopKeyEvent(keyCode: modifier, down: true),
+        );
+      }
+      await _controller.sendInput(
+        DesktopKeyEvent(keyCode: shortcut.keyCode, down: true),
+      );
+      await _controller.sendInput(
+        DesktopKeyEvent(keyCode: shortcut.keyCode, down: false),
+      );
+    } finally {
+      for (final modifier in pressed.toList().reversed) {
+        try {
+          await _controller.sendInput(
+            DesktopKeyEvent(keyCode: modifier, down: false),
+          );
+        } catch (_) {
+          // The transport may already be gone; do not leave the remaining
+          // modifiers pressed because one release failed.
+        }
+      }
+    }
+  }
+
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     // A retained FlutterEngine can outlive the Activity. When the last view is
@@ -218,6 +277,7 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
       _anchorHoldsLeft = false;
       _petalsOpen = false;
       _contextTab = null;
+      _threeFingerCanceledNoticeShown = false;
     } else if (state.canControl && !_cursorModeSent) {
       unawaited(_sendLocalCursorMode());
     }

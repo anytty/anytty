@@ -2,6 +2,7 @@ import 'package:anytty_native/src/features/desktop/domain/desktop_session.dart';
 import 'package:anytty_native/src/features/desktop/presentation/interaction/desktop_interaction_layout.dart';
 import 'package:anytty_native/src/features/desktop/presentation/interaction/desktop_interaction_types.dart';
 import 'package:anytty_native/src/features/desktop/presentation/interaction/desktop_pointer_engine.dart';
+import 'package:anytty_native/src/features/desktop/presentation/interaction/desktop_remote_gestures.dart';
 import 'package:flutter/painting.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -157,6 +158,8 @@ void main() {
     late List<DesktopWheelEvent> wheels;
     late List<Offset> cursors;
     late List<double> scales;
+    late List<DesktopThreeFingerSwipe> swipes;
+    late int threeFingerCanceled;
     const surface = DesktopPointerSurface(
       contentRect: Rect.fromLTWH(0, 0, 800, 500),
     );
@@ -180,6 +183,8 @@ void main() {
         onCursor: cursors.add,
         onScaleStart: (scale, focal) {},
         onScaleUpdate: (scale, focal) => scales.add(scale),
+        onThreeFingerSwipe: swipes.add,
+        onThreeFingerCanceled: () => threeFingerCanceled += 1,
       );
     }
 
@@ -188,6 +193,8 @@ void main() {
       wheels = [];
       cursors = [];
       scales = [];
+      swipes = [];
+      threeFingerCanceled = 0;
     });
 
     testWidgets('direct tap maps to the absolute point', (tester) async {
@@ -345,6 +352,139 @@ void main() {
       expect(pointers.first.button.name, 'left');
       engine.pointerUp(1, const Offset(180, 100));
       expect(pointers.last.down, isFalse);
+    });
+
+    testWidgets('three-finger swipe up reports one gesture', (tester) async {
+      final engine = buildEngine();
+      addTearDown(engine.dispose);
+      engine.pointerDown(1, const Offset(300, 300));
+      engine.pointerDown(2, const Offset(380, 300));
+      engine.pointerDown(3, const Offset(460, 300));
+      engine.pointerMove(1, const Offset(300, 200));
+      engine.pointerMove(2, const Offset(380, 200));
+      engine.pointerMove(3, const Offset(460, 200));
+      engine.pointerUp(1, const Offset(300, 200));
+      engine.pointerUp(2, const Offset(380, 200));
+      engine.pointerUp(3, const Offset(460, 200));
+
+      expect(swipes, [DesktopThreeFingerSwipe.up]);
+      expect(pointers, isEmpty, reason: 'a swipe is not a click');
+      expect(wheels, isEmpty, reason: 'a swipe is not a two-finger scroll');
+    });
+
+    testWidgets('three-finger swipe down reports one gesture', (tester) async {
+      final engine = buildEngine();
+      addTearDown(engine.dispose);
+      engine.pointerDown(1, const Offset(300, 200));
+      engine.pointerDown(2, const Offset(380, 200));
+      engine.pointerDown(3, const Offset(460, 200));
+      engine.pointerMove(1, const Offset(300, 300));
+      engine.pointerMove(2, const Offset(380, 300));
+      engine.pointerMove(3, const Offset(460, 300));
+      engine.pointerUp(1, const Offset(300, 300));
+      engine.pointerUp(2, const Offset(380, 300));
+      engine.pointerUp(3, const Offset(460, 300));
+
+      expect(swipes, [DesktopThreeFingerSwipe.down]);
+      expect(pointers, isEmpty);
+      expect(wheels, isEmpty);
+    });
+
+    testWidgets('small or horizontal three-finger motion is ignored', (
+      tester,
+    ) async {
+      final engine = buildEngine();
+      addTearDown(engine.dispose);
+      engine.pointerDown(1, const Offset(300, 200));
+      engine.pointerDown(2, const Offset(380, 200));
+      engine.pointerDown(3, const Offset(460, 200));
+      engine.pointerMove(1, const Offset(340, 205));
+      engine.pointerMove(2, const Offset(420, 205));
+      engine.pointerMove(3, const Offset(500, 205));
+      engine.pointerUp(1, const Offset(340, 205));
+      engine.pointerUp(2, const Offset(420, 205));
+      engine.pointerUp(3, const Offset(500, 205));
+
+      expect(swipes, isEmpty);
+      expect(pointers, isEmpty);
+      expect(wheels, isEmpty);
+    });
+
+    testWidgets('third finger suppresses the two-finger tap right click', (
+      tester,
+    ) async {
+      final engine = buildEngine();
+      addTearDown(engine.dispose);
+      engine.pointerDown(1, const Offset(300, 200));
+      engine.pointerDown(2, const Offset(380, 200));
+      engine.pointerDown(3, const Offset(460, 200));
+      engine.pointerUp(3, const Offset(460, 200));
+      engine.pointerUp(2, const Offset(380, 200));
+      engine.pointerUp(1, const Offset(300, 200));
+
+      expect(pointers, isEmpty);
+      expect(swipes, isEmpty);
+    });
+
+    testWidgets('canceled three-finger gesture reports the platform takeover', (
+      tester,
+    ) async {
+      final engine = buildEngine();
+      addTearDown(engine.dispose);
+      engine.pointerDown(1, const Offset(300, 200));
+      engine.pointerDown(2, const Offset(380, 200));
+      engine.pointerDown(3, const Offset(460, 200));
+      engine.pointerCancel(1);
+      engine.pointerCancel(2);
+      engine.pointerCancel(3);
+
+      expect(threeFingerCanceled, 1);
+      expect(pointers, isEmpty);
+      expect(swipes, isEmpty);
+    });
+  });
+
+  group('desktopThreeFingerShortcut', () {
+    test('maps macOS vertical swipes to Mission Control and Escape', () {
+      final up = desktopThreeFingerShortcut(
+        DesktopRemoteOsProfile.macOS,
+        DesktopThreeFingerSwipe.up,
+      );
+      expect(up?.modifiers, [DesktopHidUsage.leftControl]);
+      expect(up?.keyCode, DesktopHidUsage.arrowUp);
+
+      final down = desktopThreeFingerShortcut(
+        DesktopRemoteOsProfile.macOS,
+        DesktopThreeFingerSwipe.down,
+      );
+      expect(down?.modifiers, isEmpty);
+      expect(down?.keyCode, DesktopHidUsage.escape);
+    });
+
+    test('maps Windows vertical swipes to Task View and Show desktop', () {
+      final up = desktopThreeFingerShortcut(
+        DesktopRemoteOsProfile.windows,
+        DesktopThreeFingerSwipe.up,
+      );
+      expect(up?.modifiers, [DesktopHidUsage.leftGui]);
+      expect(up?.keyCode, DesktopHidUsage.tab);
+
+      final down = desktopThreeFingerShortcut(
+        DesktopRemoteOsProfile.windows,
+        DesktopThreeFingerSwipe.down,
+      );
+      expect(down?.modifiers, [DesktopHidUsage.leftGui]);
+      expect(down?.keyCode, DesktopHidUsage.d);
+    });
+
+    test('custom profile has no implicit mapping', () {
+      expect(
+        desktopThreeFingerShortcut(
+          DesktopRemoteOsProfile.custom,
+          DesktopThreeFingerSwipe.up,
+        ),
+        isNull,
+      );
     });
   });
 }

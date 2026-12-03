@@ -229,10 +229,19 @@ The Flutter input layer has two touch models plus native hardware mouse:
 - **Tap** — a touch clicks at the pressed point; drag becomes a left-button
   drag, long press is a right click.
 - **Trackpad** — a touch moves an absolute cursor by its delta; tap-to-click,
-  long press right click, two-finger scroll, and visible L/R buttons at the
-  bottom-right.
+  long press right click, two-finger scroll, three-finger up/down for the
+  remote OS overview, and visible L/R buttons at the bottom-right. On macOS,
+  three-finger up opens Mission Control and three-finger down presses Escape;
+  on Windows they map to Task View and Show Desktop. These are shortcuts, not
+  synthetic host trackpad gestures.
 - A hardware mouse/stylus always uses absolute native pointer events, including
   hover and right/middle buttons.
+
+Xiaomi/HyperOS consumes three-finger down as a system screenshot before the app
+can see it. The setting is independent of AnyTTY and cannot be overridden by an
+app: turn off **Settings > Additional settings > Gesture shortcuts > Take a
+screenshot > Slide 3 fingers down** while using three-finger trackpad gestures.
+A canceled three-finger touch shows a one-time hint in the session.
 
 Normal mode allows portrait and landscape. The fullscreen control hides the
 system bars and app chrome, fits the video with letterboxing (never cropping),
@@ -456,6 +465,17 @@ for playback verification.
    audio. On a permission failure, video must continue and the logs must show
    the explicit no-audio warning instead of a supposedly-working silent track.
 
+#### Manual three-finger trackpad check (Mac host + Android phone)
+
+1. Select **Trackpad**, **macOS**, and close the input panel.
+2. Swipe three fingers up over the video. Mission Control should open on the
+   Mac; swipe three fingers down to dismiss it. The gesture must not click or
+   scroll the remote.
+3. On Xiaomi/HyperOS, if three-finger down takes a screenshot instead, open
+   **Settings > Additional settings > Gesture shortcuts > Take a screenshot**
+   and turn off **Slide 3 fingers down**, then retry. The app cannot disable that
+   system gesture itself; it can only show the one-time interception hint.
+
 For throughput/latency benchmarks the initial offer can be changed at build
 time without changing the production default:
 
@@ -545,6 +565,9 @@ default and the sender GCC/pacer changes.
   single-display.
 - Latency is not measured; fps/bitrate are client decoder/receive values.
 - No momentum scrolling; pinch/zoom and middle-click touch are implemented.
+- Three-finger gestures are mapped to remote shortcuts, not injected as native
+  host trackpad gestures. Xiaomi/HyperOS users must disable the system
+  three-finger screenshot gesture; Android offers no app-level override.
 - Keyboard mapping targets ANSI/listed keys; dead keys, layout remapping and
   media keys are unsupported.
 - Android does not handle mid-session resolution changes or secure surfaces.

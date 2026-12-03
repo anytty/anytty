@@ -618,18 +618,23 @@ final class _InputTab extends StatelessWidget {
       DesktopRemoteOsProfile.macOS => const [
         ('Two-finger drag', 'Pixel scroll + inertia'),
         ('Two-finger tap', 'Right click'),
+        ('Three-finger up', 'Mission Control'),
+        ('Three-finger down', 'Exit Mission Control'),
         ('Pinch', 'Local zoom'),
         ('Long press', 'Right click'),
       ],
       DesktopRemoteOsProfile.windows => const [
         ('Two-finger drag', 'Wheel (system direction)'),
         ('Two-finger tap', 'Right click'),
+        ('Three-finger up', 'Task View'),
+        ('Three-finger down', 'Show desktop'),
         ('Pinch', 'Local zoom'),
         ('Long press', 'Right click'),
       ],
       DesktopRemoteOsProfile.custom => const [
         ('Two-finger drag', 'Wheel'),
         ('Two-finger tap', 'Right click'),
+        ('Three-finger up/down', 'Not mapped'),
         ('Pinch', 'Local zoom'),
         ('Long press', 'Right click'),
       ],
@@ -792,6 +797,22 @@ final class _InputTab extends StatelessWidget {
           },
         ),
         _MappingTable(rows: mapping),
+        const SizedBox(height: 10),
+        _Note(
+          child: Text(
+            anyttyText(
+              context,
+              en:
+                  'Three-finger gestures must reach the app. On Xiaomi/HyperOS, turn off '
+                  'Settings > Additional settings > Gesture shortcuts > Take a screenshot > '
+                  'Slide 3 fingers down, otherwise the system captures the screen first.',
+              zh:
+                  '三指手势必须先由系统交给应用。小米/澎湃 OS 请到 设置 → 更多设置 → 快捷手势 → 截屏，'
+                  '关闭“三指下滑”，否则系统会先截屏，应用收不到三指下滑。',
+            ),
+            style: const TextStyle(height: 1.45),
+          ),
+        ),
         const SizedBox(height: 14),
         _Note(
           child: Text(

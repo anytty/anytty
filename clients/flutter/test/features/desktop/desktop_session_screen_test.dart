@@ -323,6 +323,49 @@ void main() {
     },
   );
 
+  testWidgets('three-finger swipe sends the remote Mission Control shortcut', (
+    tester,
+  ) async {
+    final fake = await _pumpScreen(tester);
+    await _openInputPanel(tester);
+    await tester.tap(find.byKey(const ValueKey('desktop-input-mode-trackpad')));
+    await tester.pump();
+    await _closeContextPanel(tester);
+    fake.inputs.clear();
+
+    final center = tester.getCenter(
+      find.byKey(const ValueKey('fake-desktop-video')),
+    );
+    final first = await tester.startGesture(
+      center + const Offset(-40, 0),
+      pointer: 31,
+    );
+    final second = await tester.startGesture(center, pointer: 32);
+    final third = await tester.startGesture(
+      center + const Offset(40, 0),
+      pointer: 33,
+    );
+    await tester.pump();
+    await first.moveBy(const Offset(0, -80));
+    await second.moveBy(const Offset(0, -80));
+    await third.moveBy(const Offset(0, -80));
+    await tester.pump();
+    await first.up();
+    await second.up();
+    await third.up();
+    await tester.pump();
+
+    final keys = fake.inputs.whereType<DesktopKeyEvent>().toList();
+    expect(keys.map((event) => '${event.keyCode}:${event.down}'), [
+      '224:true',
+      '82:true',
+      '82:false',
+      '224:false',
+    ]);
+
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets('trackpad tap clicks at the relative cursor position', (
     tester,
   ) async {

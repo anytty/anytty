@@ -2,7 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' show Offset;
 
-import 'package:flutter/foundation.dart' show VoidCallback;
+import 'package:flutter/foundation.dart' show ValueChanged, VoidCallback;
 import 'package:flutter/gestures.dart' show kTouchSlop;
 
 import '../../domain/desktop_session.dart';
@@ -99,6 +99,7 @@ final class _Finger {
 /// * two-finger tap to right click
 /// * two-finger scroll with natural/traditional direction and inertia
 /// * two-finger pinch reported through [onScaleStart]/[onScaleUpdate]
+/// * three-finger vertical swipe reported through [onThreeFingerSwipe]
 ///
 /// Hardware mouse input bypasses this engine and stays native.
 final class DesktopPointerEngine {
@@ -111,6 +112,8 @@ final class DesktopPointerEngine {
     this.onScaleStart,
     this.onScaleUpdate,
     this.onScaleEnd,
+    this.onThreeFingerSwipe,
+    this.onThreeFingerCanceled,
   }) : _config = config ?? const DesktopPointerEngineConfig();
 
   final DesktopPointerSurface Function() surface;
@@ -121,10 +124,23 @@ final class DesktopPointerEngine {
   final DesktopScaleSink? onScaleUpdate;
   final VoidCallback? onScaleEnd;
 
+  /// Reports a completed three-finger vertical swipe. The screen maps this to
+  /// the remote OS shortcut (Mission Control, Task View, ...).
+  final ValueChanged<DesktopThreeFingerSwipe>? onThreeFingerSwipe;
+
+  /// Reports a three-finger touch that the platform canceled before it
+  /// completed. On Xiaomi/HyperOS this is commonly the system screenshot
+  /// gesture taking over the touch stream.
+  final VoidCallback? onThreeFingerCanceled;
+
   DesktopPointerEngineConfig _config;
   _Finger? _primary;
   _Finger? _secondary;
+  _Finger? _tertiary;
   int? _ignoredPointer;
+  final Set<int> _suppressedPointers = <int>{};
+  bool _threeFingerArmed = false;
+  Offset _threeFingerStart = Offset.zero;
   Offset _cursor = const Offset(0.5, 0.5);
   bool _anchorLocked = false;
   bool _primaryMoved = false;
@@ -179,6 +195,8 @@ final class DesktopPointerEngine {
     Offset localPosition, {
     Duration timeStamp = Duration.zero,
   }) {
+    if (_suppressedPointers.contains(pointer)) return;
+    if (_suppressedPointers.isNotEmpty) return;
     if (_ignoredPointer == pointer) return;
     if (_ignoredPointer != null) return;
     if (_primary == null) {
@@ -193,6 +211,8 @@ final class DesktopPointerEngine {
       _multiTapPending = false;
       _primaryHoldsLongPress = false;
       _heldButton = null;
+      _tertiary = null;
+      _threeFingerArmed = false;
       _twoMode = _TwoFingerMode.none;
       _scrollRemainder = 0;
       if (_config.mode == DesktopTouchMode.direct && !_anchorLocked) {
@@ -202,28 +222,60 @@ final class DesktopPointerEngine {
       _scheduleLongPress();
       return;
     }
-    if (_secondary != null || _ignoredPointer != null) return;
-    _cancelLongPress();
-    // A second finger turns the gesture into scroll/pinch. If the long-press
-    // right click already started, release it before the two-finger gesture.
-    final heldLongPress = _primaryHoldsLongPress;
-    _releaseHeldButton(_cursor);
-    _primaryMoved = true;
-    _secondary = _Finger(
-      pointer: pointer,
-      start: localPosition,
-      position: localPosition,
-    );
-    _multiTapCandidate = !heldLongPress;
-    _twoMode = _TwoFingerMode.none;
-    _twoStartTimestamp = timeStamp;
-    _twoStartDistance = (_primary!.position - localPosition).distance;
-    _twoStartMidpoint = (_primary!.position + localPosition) / 2;
-    _twoLastMidpoint = _twoStartMidpoint;
-    _twoLastTimestamp = null;
-    _scaleStarted = false;
-    _scrollRemainder = 0;
-    _scrollVelocity = 0;
+    if (_secondary == null) {
+      _cancelLongPress();
+      // A second finger turns the gesture into scroll/pinch. If the long-press
+      // right click already started, release it before the two-finger gesture.
+      final heldLongPress = _primaryHoldsLongPress;
+      _releaseHeldButton(_cursor);
+      _primaryMoved = true;
+      _secondary = _Finger(
+        pointer: pointer,
+        start: localPosition,
+        position: localPosition,
+      );
+      _multiTapCandidate = !heldLongPress;
+      _twoMode = _TwoFingerMode.none;
+      _twoStartTimestamp = timeStamp;
+      _twoStartDistance = (_primary!.position - localPosition).distance;
+      _twoStartMidpoint = (_primary!.position + localPosition) / 2;
+      _twoLastMidpoint = _twoStartMidpoint;
+      _twoLastTimestamp = null;
+      _scaleStarted = false;
+      _scrollRemainder = 0;
+      _scrollVelocity = 0;
+      return;
+    }
+    if (_tertiary == null) {
+      _cancelLongPress();
+      // A third finger converts the gesture into a three-finger swipe. It is
+      // only valid before two-finger scrolling/pinching has started; otherwise
+      // the pointer stream is absorbed without emitting a misleading shortcut.
+      final heldLongPress = _primaryHoldsLongPress || _heldButton != null;
+      _releaseHeldButton(_cursor);
+      _primaryMoved = true;
+      _multiTapCandidate = false;
+      _multiTapPending = false;
+      _tertiary = _Finger(
+        pointer: pointer,
+        start: localPosition,
+        position: localPosition,
+      );
+      _threeFingerArmed = !heldLongPress && _twoMode == _TwoFingerMode.none;
+      _threeFingerStart = _threeFingerMidpoint();
+      if (_twoMode == _TwoFingerMode.pinch && _scaleStarted) {
+        onScaleEnd?.call();
+      }
+      _twoMode = _TwoFingerMode.none;
+      _scaleStarted = false;
+      _scrollRemainder = 0;
+      _scrollVelocity = 0;
+      _stopInertia();
+      return;
+    }
+    // Four or more fingers are not a supported trackpad gesture. Keep them
+    // from turning into clicks while the first three fingers are still down.
+    _threeFingerArmed = false;
   }
 
   void pointerMove(
@@ -231,7 +283,18 @@ final class DesktopPointerEngine {
     Offset localPosition, {
     Duration timeStamp = Duration.zero,
   }) {
+    if (_suppressedPointers.contains(pointer)) return;
     if (_ignoredPointer == pointer) return;
+    if (_tertiary != null && _secondary != null && _primary != null) {
+      if (_primary!.pointer == pointer) {
+        _primary!.position = localPosition;
+      } else if (_secondary!.pointer == pointer) {
+        _secondary!.position = localPosition;
+      } else if (_tertiary!.pointer == pointer) {
+        _tertiary!.position = localPosition;
+      }
+      return;
+    }
     if (_secondary != null && _primary != null) {
       if (_primary!.pointer == pointer) {
         _primary!.position = localPosition;
@@ -267,9 +330,28 @@ final class DesktopPointerEngine {
     Offset localPosition, {
     Duration timeStamp = Duration.zero,
   }) {
+    if (_suppressedPointers.remove(pointer)) return;
     if (_ignoredPointer == pointer) {
       _ignoredPointer = null;
       _finishMultiTap(localPosition);
+      return;
+    }
+    if (_tertiary != null && _secondary != null && _primary != null) {
+      final primary = _primary!;
+      final secondary = _secondary!;
+      final tertiary = _tertiary!;
+      if (pointer != primary.pointer &&
+          pointer != secondary.pointer &&
+          pointer != tertiary.pointer) {
+        return;
+      }
+      final swipe = _threeFingerArmed ? _threeFingerSwipe() : null;
+      _suppressedPointers.addAll(
+        <int>{primary.pointer, secondary.pointer, tertiary.pointer}
+          ..remove(pointer),
+      );
+      _resetPrimary();
+      if (swipe != null) onThreeFingerSwipe?.call(swipe);
       return;
     }
     if (_secondary != null && _primary != null) {
@@ -327,9 +409,28 @@ final class DesktopPointerEngine {
   }
 
   void pointerCancel(int pointer) {
+    if (_suppressedPointers.remove(pointer)) return;
     if (_ignoredPointer == pointer) {
       _ignoredPointer = null;
       _multiTapPending = false;
+      return;
+    }
+    if (_tertiary != null && _secondary != null && _primary != null) {
+      final primary = _primary!;
+      final secondary = _secondary!;
+      final tertiary = _tertiary!;
+      if (pointer != primary.pointer &&
+          pointer != secondary.pointer &&
+          pointer != tertiary.pointer) {
+        return;
+      }
+      final armed = _threeFingerArmed;
+      _suppressedPointers.addAll(
+        <int>{primary.pointer, secondary.pointer, tertiary.pointer}
+          ..remove(pointer),
+      );
+      _resetPrimary();
+      if (armed) onThreeFingerCanceled?.call();
       return;
     }
     if (_secondary != null && _primary != null) {
@@ -356,7 +457,10 @@ final class DesktopPointerEngine {
     _releaseHeldButton(_cursor);
     _primary = null;
     _secondary = null;
+    _tertiary = null;
     _ignoredPointer = null;
+    _suppressedPointers.clear();
+    _threeFingerArmed = false;
     _multiTapCandidate = false;
     _multiTapPending = false;
     _primaryHoldsLongPress = false;
@@ -369,7 +473,10 @@ final class DesktopPointerEngine {
     _stopInertia();
     _primary = null;
     _secondary = null;
+    _tertiary = null;
     _ignoredPointer = null;
+    _suppressedPointers.clear();
+    _threeFingerArmed = false;
   }
 
   void _moveDirect(_Finger primary, Offset localPosition) {
@@ -638,14 +745,42 @@ final class DesktopPointerEngine {
     value.dy.clamp(0.0, 1.0).toDouble(),
   );
 
+  Offset _threeFingerMidpoint() {
+    final primary = _primary!;
+    final secondary = _secondary!;
+    final tertiary = _tertiary!;
+    return (primary.position + secondary.position + tertiary.position) / 3;
+  }
+
+  DesktopThreeFingerSwipe? _threeFingerSwipe() {
+    if (_primary == null || _secondary == null || _tertiary == null) {
+      return null;
+    }
+    final delta = _threeFingerMidpoint() - _threeFingerStart;
+    // Keep the gesture deliberate: a small wiggle while resting three fingers
+    // must not toggle Mission Control. The dominant axis wins so a diagonal
+    // swipe still has an unambiguous action.
+    const threshold = 48.0;
+    if (delta.dy.abs() < threshold || delta.dy.abs() < delta.dx.abs()) {
+      return null;
+    }
+    return delta.dy < 0
+        ? DesktopThreeFingerSwipe.up
+        : DesktopThreeFingerSwipe.down;
+  }
+
   void _resetPrimary() {
     _cancelLongPress();
     _primary = null;
+    _secondary = null;
+    _tertiary = null;
     _primaryMoved = false;
     _multiTapCandidate = false;
     _multiTapPending = false;
     _primaryHoldsLongPress = false;
     _heldButton = null;
+    _threeFingerArmed = false;
+    _threeFingerStart = Offset.zero;
     _twoMode = _TwoFingerMode.none;
     _scrollRemainder = 0;
     _ignoredPointer = null;
