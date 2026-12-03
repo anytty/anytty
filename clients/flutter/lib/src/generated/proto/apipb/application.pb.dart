@@ -251,6 +251,515 @@ class BrowserProxyOpenCommand extends $pb.GeneratedMessage {
   void clearSendWindowBytes() => $_clearField(4);
 }
 
+/// DesktopSessionOpenCommand starts an endpoint-owned Pion desktop peer and
+/// returns its SDP offer over the authenticated access session.
+class DesktopSessionOpenCommand extends $pb.GeneratedMessage {
+  factory DesktopSessionOpenCommand({
+    $core.bool? viewOnly,
+    $core.int? width,
+    $core.int? height,
+    $core.int? fps,
+    $core.int? bitrateKbps,
+    $core.Iterable<$core.String>? codecs,
+    $core.int? displayId,
+  }) {
+    final result = DesktopSessionOpenCommand._();
+    if (viewOnly != null) result.viewOnly = viewOnly;
+    if (width != null) result.width = width;
+    if (height != null) result.height = height;
+    if (fps != null) result.fps = fps;
+    if (bitrateKbps != null) result.bitrateKbps = bitrateKbps;
+    if (codecs != null) result.codecs.addAll(codecs);
+    if (displayId != null) result.displayId = displayId;
+    return result;
+  }
+
+  DesktopSessionOpenCommand._();
+
+  factory DesktopSessionOpenCommand.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      DesktopSessionOpenCommand()..mergeFromBuffer(data, registry);
+  factory DesktopSessionOpenCommand.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      DesktopSessionOpenCommand()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'DesktopSessionOpenCommand',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'anytty.api.v1'),
+      createEmptyInstance: DesktopSessionOpenCommand.$_createMessage)
+    ..aOB(1, _omitFieldNames ? '' : 'viewOnly')
+    ..aI(2, _omitFieldNames ? '' : 'width', fieldType: $pb.PbFieldType.OU3)
+    ..aI(3, _omitFieldNames ? '' : 'height', fieldType: $pb.PbFieldType.OU3)
+    ..aI(4, _omitFieldNames ? '' : 'fps', fieldType: $pb.PbFieldType.OU3)
+    ..aI(5, _omitFieldNames ? '' : 'bitrateKbps',
+        fieldType: $pb.PbFieldType.OU3)
+    ..pPS(6, _omitFieldNames ? '' : 'codecs')
+    ..aI(7, _omitFieldNames ? '' : 'displayId', fieldType: $pb.PbFieldType.OU3)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  DesktopSessionOpenCommand clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  DesktopSessionOpenCommand copyWith(
+          void Function(DesktopSessionOpenCommand) updates) =>
+      super.copyWith((message) => updates(message as DesktopSessionOpenCommand))
+          as DesktopSessionOpenCommand;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use DesktopSessionOpenCommand() / DesktopSessionOpenCommand.new instead')
+  static DesktopSessionOpenCommand create() => DesktopSessionOpenCommand._();
+  static $pb.GeneratedMessage $_createMessage() =>
+      DesktopSessionOpenCommand._();
+  @$core.override
+  DesktopSessionOpenCommand createEmptyInstance() =>
+      DesktopSessionOpenCommand._();
+  @$core.pragma('dart2js:noInline')
+  static DesktopSessionOpenCommand getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<DesktopSessionOpenCommand>(
+          DesktopSessionOpenCommand.$_createMessage);
+  static DesktopSessionOpenCommand? _defaultInstance;
+
+  /// Client-requested initial mode. The endpoint may force view-only.
+  @$pb.TagNumber(1)
+  $core.bool get viewOnly => $_getBF(0);
+  @$pb.TagNumber(1)
+  set viewOnly($core.bool value) => $_setBool(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasViewOnly() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearViewOnly() => $_clearField(1);
+
+  /// Optional per-session capture request. Zero means use the endpoint default.
+  /// The endpoint clamps and preserves the screen aspect for screen sources.
+  @$pb.TagNumber(2)
+  $core.int get width => $_getIZ(1);
+  @$pb.TagNumber(2)
+  set width($core.int value) => $_setUnsignedInt32(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasWidth() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearWidth() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.int get height => $_getIZ(2);
+  @$pb.TagNumber(3)
+  set height($core.int value) => $_setUnsignedInt32(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasHeight() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearHeight() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $core.int get fps => $_getIZ(3);
+  @$pb.TagNumber(4)
+  set fps($core.int value) => $_setUnsignedInt32(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasFps() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearFps() => $_clearField(4);
+
+  @$pb.TagNumber(5)
+  $core.int get bitrateKbps => $_getIZ(4);
+  @$pb.TagNumber(5)
+  set bitrateKbps($core.int value) => $_setUnsignedInt32(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasBitrateKbps() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearBitrateKbps() => $_clearField(5);
+
+  /// Ordered client video-codec capabilities. Empty preserves the legacy
+  /// H.264-only behavior; Auto clients send ["h265", "h264"].
+  @$pb.TagNumber(6)
+  $pb.PbList<$core.String> get codecs => $_getList(5);
+
+  /// Host display to capture. Zero preserves legacy behavior (primary display).
+  @$pb.TagNumber(7)
+  $core.int get displayId => $_getIZ(6);
+  @$pb.TagNumber(7)
+  set displayId($core.int value) => $_setUnsignedInt32(6, value);
+  @$pb.TagNumber(7)
+  $core.bool hasDisplayId() => $_has(6);
+  @$pb.TagNumber(7)
+  void clearDisplayId() => $_clearField(7);
+}
+
+class DesktopSessionOpenResult extends $pb.GeneratedMessage {
+  factory DesktopSessionOpenResult({
+    $0.ResourceHandle? resource,
+    $core.String? offer,
+    $core.int? width,
+    $core.int? height,
+    $core.bool? viewOnly,
+    $core.String? codec,
+    $core.Iterable<DesktopDisplayInfo>? displays,
+    $core.int? selectedDisplayId,
+  }) {
+    final result = DesktopSessionOpenResult._();
+    if (resource != null) result.resource = resource;
+    if (offer != null) result.offer = offer;
+    if (width != null) result.width = width;
+    if (height != null) result.height = height;
+    if (viewOnly != null) result.viewOnly = viewOnly;
+    if (codec != null) result.codec = codec;
+    if (displays != null) result.displays.addAll(displays);
+    if (selectedDisplayId != null) result.selectedDisplayId = selectedDisplayId;
+    return result;
+  }
+
+  DesktopSessionOpenResult._();
+
+  factory DesktopSessionOpenResult.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      DesktopSessionOpenResult()..mergeFromBuffer(data, registry);
+  factory DesktopSessionOpenResult.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      DesktopSessionOpenResult()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'DesktopSessionOpenResult',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'anytty.api.v1'),
+      createEmptyInstance: DesktopSessionOpenResult.$_createMessage)
+    ..aOM<$0.ResourceHandle>(1, _omitFieldNames ? '' : 'resource',
+        subBuilder: $0.ResourceHandle.$_createMessage)
+    ..aOS(2, _omitFieldNames ? '' : 'offer')
+    ..aI(3, _omitFieldNames ? '' : 'width', fieldType: $pb.PbFieldType.OU3)
+    ..aI(4, _omitFieldNames ? '' : 'height', fieldType: $pb.PbFieldType.OU3)
+    ..aOB(5, _omitFieldNames ? '' : 'viewOnly')
+    ..aOS(6, _omitFieldNames ? '' : 'codec')
+    ..pPM<DesktopDisplayInfo>(7, _omitFieldNames ? '' : 'displays',
+        subBuilder: DesktopDisplayInfo.$_createMessage)
+    ..aI(8, _omitFieldNames ? '' : 'selectedDisplayId',
+        fieldType: $pb.PbFieldType.OU3)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  DesktopSessionOpenResult clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  DesktopSessionOpenResult copyWith(
+          void Function(DesktopSessionOpenResult) updates) =>
+      super.copyWith((message) => updates(message as DesktopSessionOpenResult))
+          as DesktopSessionOpenResult;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use DesktopSessionOpenResult() / DesktopSessionOpenResult.new instead')
+  static DesktopSessionOpenResult create() => DesktopSessionOpenResult._();
+  static $pb.GeneratedMessage $_createMessage() => DesktopSessionOpenResult._();
+  @$core.override
+  DesktopSessionOpenResult createEmptyInstance() =>
+      DesktopSessionOpenResult._();
+  @$core.pragma('dart2js:noInline')
+  static DesktopSessionOpenResult getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<DesktopSessionOpenResult>(
+          DesktopSessionOpenResult.$_createMessage);
+  static DesktopSessionOpenResult? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $0.ResourceHandle get resource => $_getN(0);
+  @$pb.TagNumber(1)
+  set resource($0.ResourceHandle value) => $_setField(1, value);
+  @$pb.TagNumber(1)
+  $core.bool hasResource() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearResource() => $_clearField(1);
+  @$pb.TagNumber(1)
+  $0.ResourceHandle ensureResource() => $_ensure(0);
+
+  @$pb.TagNumber(2)
+  $core.String get offer => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set offer($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasOffer() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearOffer() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.int get width => $_getIZ(2);
+  @$pb.TagNumber(3)
+  set width($core.int value) => $_setUnsignedInt32(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasWidth() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearWidth() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $core.int get height => $_getIZ(3);
+  @$pb.TagNumber(4)
+  set height($core.int value) => $_setUnsignedInt32(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasHeight() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearHeight() => $_clearField(4);
+
+  /// Effective endpoint mode after applying the host policy.
+  @$pb.TagNumber(5)
+  $core.bool get viewOnly => $_getBF(4);
+  @$pb.TagNumber(5)
+  set viewOnly($core.bool value) => $_setBool(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasViewOnly() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearViewOnly() => $_clearField(5);
+
+  /// Negotiated normalized video codec ("h265" or "h264").
+  @$pb.TagNumber(6)
+  $core.String get codec => $_getSZ(5);
+  @$pb.TagNumber(6)
+  set codec($core.String value) => $_setString(5, value);
+  @$pb.TagNumber(6)
+  $core.bool hasCodec() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearCodec() => $_clearField(6);
+
+  /// Display catalog observed when this offer was created. Empty means the
+  /// source has no display selection (test pattern/unsupported host).
+  @$pb.TagNumber(7)
+  $pb.PbList<DesktopDisplayInfo> get displays => $_getList(6);
+
+  /// Display captured by this offer. Zero means legacy/platform default.
+  @$pb.TagNumber(8)
+  $core.int get selectedDisplayId => $_getIZ(7);
+  @$pb.TagNumber(8)
+  set selectedDisplayId($core.int value) => $_setUnsignedInt32(7, value);
+  @$pb.TagNumber(8)
+  $core.bool hasSelectedDisplayId() => $_has(7);
+  @$pb.TagNumber(8)
+  void clearSelectedDisplayId() => $_clearField(8);
+}
+
+/// DesktopSessionAnswerCommand applies the client answer to the endpoint offer.
+class DesktopSessionAnswerCommand extends $pb.GeneratedMessage {
+  factory DesktopSessionAnswerCommand({
+    $0.ResourceHandle? resource,
+    $core.String? answer,
+  }) {
+    final result = DesktopSessionAnswerCommand._();
+    if (resource != null) result.resource = resource;
+    if (answer != null) result.answer = answer;
+    return result;
+  }
+
+  DesktopSessionAnswerCommand._();
+
+  factory DesktopSessionAnswerCommand.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      DesktopSessionAnswerCommand()..mergeFromBuffer(data, registry);
+  factory DesktopSessionAnswerCommand.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      DesktopSessionAnswerCommand()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'DesktopSessionAnswerCommand',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'anytty.api.v1'),
+      createEmptyInstance: DesktopSessionAnswerCommand.$_createMessage)
+    ..aOM<$0.ResourceHandle>(1, _omitFieldNames ? '' : 'resource',
+        subBuilder: $0.ResourceHandle.$_createMessage)
+    ..aOS(2, _omitFieldNames ? '' : 'answer')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  DesktopSessionAnswerCommand clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  DesktopSessionAnswerCommand copyWith(
+          void Function(DesktopSessionAnswerCommand) updates) =>
+      super.copyWith(
+              (message) => updates(message as DesktopSessionAnswerCommand))
+          as DesktopSessionAnswerCommand;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use DesktopSessionAnswerCommand() / DesktopSessionAnswerCommand.new instead')
+  static DesktopSessionAnswerCommand create() =>
+      DesktopSessionAnswerCommand._();
+  static $pb.GeneratedMessage $_createMessage() =>
+      DesktopSessionAnswerCommand._();
+  @$core.override
+  DesktopSessionAnswerCommand createEmptyInstance() =>
+      DesktopSessionAnswerCommand._();
+  @$core.pragma('dart2js:noInline')
+  static DesktopSessionAnswerCommand getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<DesktopSessionAnswerCommand>(
+          DesktopSessionAnswerCommand.$_createMessage);
+  static DesktopSessionAnswerCommand? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $0.ResourceHandle get resource => $_getN(0);
+  @$pb.TagNumber(1)
+  set resource($0.ResourceHandle value) => $_setField(1, value);
+  @$pb.TagNumber(1)
+  $core.bool hasResource() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearResource() => $_clearField(1);
+  @$pb.TagNumber(1)
+  $0.ResourceHandle ensureResource() => $_ensure(0);
+
+  @$pb.TagNumber(2)
+  $core.String get answer => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set answer($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasAnswer() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearAnswer() => $_clearField(2);
+}
+
+/// DesktopSessionControlCommand changes the endpoint-enforced input mode.
+class DesktopSessionControlCommand extends $pb.GeneratedMessage {
+  factory DesktopSessionControlCommand({
+    $0.ResourceHandle? resource,
+    $core.bool? viewOnly,
+  }) {
+    final result = DesktopSessionControlCommand._();
+    if (resource != null) result.resource = resource;
+    if (viewOnly != null) result.viewOnly = viewOnly;
+    return result;
+  }
+
+  DesktopSessionControlCommand._();
+
+  factory DesktopSessionControlCommand.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      DesktopSessionControlCommand()..mergeFromBuffer(data, registry);
+  factory DesktopSessionControlCommand.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      DesktopSessionControlCommand()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'DesktopSessionControlCommand',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'anytty.api.v1'),
+      createEmptyInstance: DesktopSessionControlCommand.$_createMessage)
+    ..aOM<$0.ResourceHandle>(1, _omitFieldNames ? '' : 'resource',
+        subBuilder: $0.ResourceHandle.$_createMessage)
+    ..aOB(2, _omitFieldNames ? '' : 'viewOnly')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  DesktopSessionControlCommand clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  DesktopSessionControlCommand copyWith(
+          void Function(DesktopSessionControlCommand) updates) =>
+      super.copyWith(
+              (message) => updates(message as DesktopSessionControlCommand))
+          as DesktopSessionControlCommand;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use DesktopSessionControlCommand() / DesktopSessionControlCommand.new instead')
+  static DesktopSessionControlCommand create() =>
+      DesktopSessionControlCommand._();
+  static $pb.GeneratedMessage $_createMessage() =>
+      DesktopSessionControlCommand._();
+  @$core.override
+  DesktopSessionControlCommand createEmptyInstance() =>
+      DesktopSessionControlCommand._();
+  @$core.pragma('dart2js:noInline')
+  static DesktopSessionControlCommand getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<DesktopSessionControlCommand>(
+          DesktopSessionControlCommand.$_createMessage);
+  static DesktopSessionControlCommand? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $0.ResourceHandle get resource => $_getN(0);
+  @$pb.TagNumber(1)
+  set resource($0.ResourceHandle value) => $_setField(1, value);
+  @$pb.TagNumber(1)
+  $core.bool hasResource() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearResource() => $_clearField(1);
+  @$pb.TagNumber(1)
+  $0.ResourceHandle ensureResource() => $_ensure(0);
+
+  @$pb.TagNumber(2)
+  $core.bool get viewOnly => $_getBF(1);
+  @$pb.TagNumber(2)
+  set viewOnly($core.bool value) => $_setBool(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasViewOnly() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearViewOnly() => $_clearField(2);
+}
+
+/// DesktopSessionCloseCommand releases the desktop peer and its capture/input
+/// adapter. Releasing the resource or ending the access session does the same.
+class DesktopSessionCloseCommand extends $pb.GeneratedMessage {
+  factory DesktopSessionCloseCommand({
+    $0.ResourceHandle? resource,
+  }) {
+    final result = DesktopSessionCloseCommand._();
+    if (resource != null) result.resource = resource;
+    return result;
+  }
+
+  DesktopSessionCloseCommand._();
+
+  factory DesktopSessionCloseCommand.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      DesktopSessionCloseCommand()..mergeFromBuffer(data, registry);
+  factory DesktopSessionCloseCommand.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      DesktopSessionCloseCommand()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'DesktopSessionCloseCommand',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'anytty.api.v1'),
+      createEmptyInstance: DesktopSessionCloseCommand.$_createMessage)
+    ..aOM<$0.ResourceHandle>(1, _omitFieldNames ? '' : 'resource',
+        subBuilder: $0.ResourceHandle.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  DesktopSessionCloseCommand clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  DesktopSessionCloseCommand copyWith(
+          void Function(DesktopSessionCloseCommand) updates) =>
+      super.copyWith(
+              (message) => updates(message as DesktopSessionCloseCommand))
+          as DesktopSessionCloseCommand;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use DesktopSessionCloseCommand() / DesktopSessionCloseCommand.new instead')
+  static DesktopSessionCloseCommand create() => DesktopSessionCloseCommand._();
+  static $pb.GeneratedMessage $_createMessage() =>
+      DesktopSessionCloseCommand._();
+  @$core.override
+  DesktopSessionCloseCommand createEmptyInstance() =>
+      DesktopSessionCloseCommand._();
+  @$core.pragma('dart2js:noInline')
+  static DesktopSessionCloseCommand getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<DesktopSessionCloseCommand>(
+          DesktopSessionCloseCommand.$_createMessage);
+  static DesktopSessionCloseCommand? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $0.ResourceHandle get resource => $_getN(0);
+  @$pb.TagNumber(1)
+  set resource($0.ResourceHandle value) => $_setField(1, value);
+  @$pb.TagNumber(1)
+  $core.bool hasResource() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearResource() => $_clearField(1);
+  @$pb.TagNumber(1)
+  $0.ResourceHandle ensureResource() => $_ensure(0);
+}
+
 enum CommandEnvelope_Command {
   cancelOperation,
   releaseResource,
@@ -307,6 +816,10 @@ enum CommandEnvelope_Command {
   remoteCloudEnable,
   remoteCloudDisable,
   browserProxyOpen,
+  desktopSessionOpen,
+  desktopSessionAnswer,
+  desktopSessionControl,
+  desktopSessionClose,
   notSet
 }
 
@@ -368,6 +881,10 @@ class CommandEnvelope extends $pb.GeneratedMessage {
     $6.RemoteCloudEnableCommand? remoteCloudEnable,
     $6.RemoteCloudDisableCommand? remoteCloudDisable,
     BrowserProxyOpenCommand? browserProxyOpen,
+    DesktopSessionOpenCommand? desktopSessionOpen,
+    DesktopSessionAnswerCommand? desktopSessionAnswer,
+    DesktopSessionControlCommand? desktopSessionControl,
+    DesktopSessionCloseCommand? desktopSessionClose,
   }) {
     final result = CommandEnvelope._();
     if (context != null) result.context = context;
@@ -438,6 +955,14 @@ class CommandEnvelope extends $pb.GeneratedMessage {
     if (remoteCloudDisable != null)
       result.remoteCloudDisable = remoteCloudDisable;
     if (browserProxyOpen != null) result.browserProxyOpen = browserProxyOpen;
+    if (desktopSessionOpen != null)
+      result.desktopSessionOpen = desktopSessionOpen;
+    if (desktopSessionAnswer != null)
+      result.desktopSessionAnswer = desktopSessionAnswer;
+    if (desktopSessionControl != null)
+      result.desktopSessionControl = desktopSessionControl;
+    if (desktopSessionClose != null)
+      result.desktopSessionClose = desktopSessionClose;
     return result;
   }
 
@@ -507,6 +1032,10 @@ class CommandEnvelope extends $pb.GeneratedMessage {
     119: CommandEnvelope_Command.remoteCloudEnable,
     120: CommandEnvelope_Command.remoteCloudDisable,
     121: CommandEnvelope_Command.browserProxyOpen,
+    130: CommandEnvelope_Command.desktopSessionOpen,
+    131: CommandEnvelope_Command.desktopSessionAnswer,
+    132: CommandEnvelope_Command.desktopSessionControl,
+    133: CommandEnvelope_Command.desktopSessionClose,
     0: CommandEnvelope_Command.notSet
   };
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
@@ -568,7 +1097,11 @@ class CommandEnvelope extends $pb.GeneratedMessage {
       118,
       119,
       120,
-      121
+      121,
+      130,
+      131,
+      132,
+      133
     ])
     ..aOM<$0.RequestContext>(1, _omitFieldNames ? '' : 'context',
         subBuilder: $0.RequestContext.$_createMessage)
@@ -706,6 +1239,18 @@ class CommandEnvelope extends $pb.GeneratedMessage {
     ..aOM<BrowserProxyOpenCommand>(
         121, _omitFieldNames ? '' : 'browserProxyOpen',
         subBuilder: BrowserProxyOpenCommand.$_createMessage)
+    ..aOM<DesktopSessionOpenCommand>(
+        130, _omitFieldNames ? '' : 'desktopSessionOpen',
+        subBuilder: DesktopSessionOpenCommand.$_createMessage)
+    ..aOM<DesktopSessionAnswerCommand>(
+        131, _omitFieldNames ? '' : 'desktopSessionAnswer',
+        subBuilder: DesktopSessionAnswerCommand.$_createMessage)
+    ..aOM<DesktopSessionControlCommand>(
+        132, _omitFieldNames ? '' : 'desktopSessionControl',
+        subBuilder: DesktopSessionControlCommand.$_createMessage)
+    ..aOM<DesktopSessionCloseCommand>(
+        133, _omitFieldNames ? '' : 'desktopSessionClose',
+        subBuilder: DesktopSessionCloseCommand.$_createMessage)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -785,6 +1330,10 @@ class CommandEnvelope extends $pb.GeneratedMessage {
   @$pb.TagNumber(119)
   @$pb.TagNumber(120)
   @$pb.TagNumber(121)
+  @$pb.TagNumber(130)
+  @$pb.TagNumber(131)
+  @$pb.TagNumber(132)
+  @$pb.TagNumber(133)
   CommandEnvelope_Command whichCommand() =>
       _CommandEnvelope_CommandByTag[$_whichOneof(0)]!;
   @$pb.TagNumber(10)
@@ -842,6 +1391,10 @@ class CommandEnvelope extends $pb.GeneratedMessage {
   @$pb.TagNumber(119)
   @$pb.TagNumber(120)
   @$pb.TagNumber(121)
+  @$pb.TagNumber(130)
+  @$pb.TagNumber(131)
+  @$pb.TagNumber(132)
+  @$pb.TagNumber(133)
   void clearCommand() => $_clearField($_whichOneof(0));
 
   @$pb.TagNumber(1)
@@ -1482,6 +2035,54 @@ class CommandEnvelope extends $pb.GeneratedMessage {
   void clearBrowserProxyOpen() => $_clearField(121);
   @$pb.TagNumber(121)
   BrowserProxyOpenCommand ensureBrowserProxyOpen() => $_ensure(55);
+
+  @$pb.TagNumber(130)
+  DesktopSessionOpenCommand get desktopSessionOpen => $_getN(56);
+  @$pb.TagNumber(130)
+  set desktopSessionOpen(DesktopSessionOpenCommand value) =>
+      $_setField(130, value);
+  @$pb.TagNumber(130)
+  $core.bool hasDesktopSessionOpen() => $_has(56);
+  @$pb.TagNumber(130)
+  void clearDesktopSessionOpen() => $_clearField(130);
+  @$pb.TagNumber(130)
+  DesktopSessionOpenCommand ensureDesktopSessionOpen() => $_ensure(56);
+
+  @$pb.TagNumber(131)
+  DesktopSessionAnswerCommand get desktopSessionAnswer => $_getN(57);
+  @$pb.TagNumber(131)
+  set desktopSessionAnswer(DesktopSessionAnswerCommand value) =>
+      $_setField(131, value);
+  @$pb.TagNumber(131)
+  $core.bool hasDesktopSessionAnswer() => $_has(57);
+  @$pb.TagNumber(131)
+  void clearDesktopSessionAnswer() => $_clearField(131);
+  @$pb.TagNumber(131)
+  DesktopSessionAnswerCommand ensureDesktopSessionAnswer() => $_ensure(57);
+
+  @$pb.TagNumber(132)
+  DesktopSessionControlCommand get desktopSessionControl => $_getN(58);
+  @$pb.TagNumber(132)
+  set desktopSessionControl(DesktopSessionControlCommand value) =>
+      $_setField(132, value);
+  @$pb.TagNumber(132)
+  $core.bool hasDesktopSessionControl() => $_has(58);
+  @$pb.TagNumber(132)
+  void clearDesktopSessionControl() => $_clearField(132);
+  @$pb.TagNumber(132)
+  DesktopSessionControlCommand ensureDesktopSessionControl() => $_ensure(58);
+
+  @$pb.TagNumber(133)
+  DesktopSessionCloseCommand get desktopSessionClose => $_getN(59);
+  @$pb.TagNumber(133)
+  set desktopSessionClose(DesktopSessionCloseCommand value) =>
+      $_setField(133, value);
+  @$pb.TagNumber(133)
+  $core.bool hasDesktopSessionClose() => $_has(59);
+  @$pb.TagNumber(133)
+  void clearDesktopSessionClose() => $_clearField(133);
+  @$pb.TagNumber(133)
+  DesktopSessionCloseCommand ensureDesktopSessionClose() => $_ensure(59);
 }
 
 class AcknowledgeResult extends $pb.GeneratedMessage {
@@ -1562,6 +2163,7 @@ enum ResultEnvelope_Result {
   remoteCloudEdges,
   remoteCloudStatus,
   browserProxyOpen,
+  desktopSessionOpen,
   notSet
 }
 
@@ -1605,6 +2207,7 @@ class ResultEnvelope extends $pb.GeneratedMessage {
     $6.RemoteCloudEdgesResult? remoteCloudEdges,
     $6.RemoteCloudStatusResult? remoteCloudStatus,
     BrowserProxyOpenResult? browserProxyOpen,
+    DesktopSessionOpenResult? desktopSessionOpen,
   }) {
     final result = ResultEnvelope._();
     if (requestId != null) result.requestId = requestId;
@@ -1651,6 +2254,8 @@ class ResultEnvelope extends $pb.GeneratedMessage {
     if (remoteCloudEdges != null) result.remoteCloudEdges = remoteCloudEdges;
     if (remoteCloudStatus != null) result.remoteCloudStatus = remoteCloudStatus;
     if (browserProxyOpen != null) result.browserProxyOpen = browserProxyOpen;
+    if (desktopSessionOpen != null)
+      result.desktopSessionOpen = desktopSessionOpen;
     return result;
   }
 
@@ -1701,6 +2306,7 @@ class ResultEnvelope extends $pb.GeneratedMessage {
     113: ResultEnvelope_Result.remoteCloudEdges,
     114: ResultEnvelope_Result.remoteCloudStatus,
     115: ResultEnvelope_Result.browserProxyOpen,
+    130: ResultEnvelope_Result.desktopSessionOpen,
     0: ResultEnvelope_Result.notSet
   };
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
@@ -1743,7 +2349,8 @@ class ResultEnvelope extends $pb.GeneratedMessage {
       112,
       113,
       114,
-      115
+      115,
+      130
     ])
     ..aOS(1, _omitFieldNames ? '' : 'requestId')
     ..aOM<$0.EndpointSessionStamp>(2, _omitFieldNames ? '' : 'originSession',
@@ -1835,6 +2442,9 @@ class ResultEnvelope extends $pb.GeneratedMessage {
     ..aOM<BrowserProxyOpenResult>(
         115, _omitFieldNames ? '' : 'browserProxyOpen',
         subBuilder: BrowserProxyOpenResult.$_createMessage)
+    ..aOM<DesktopSessionOpenResult>(
+        130, _omitFieldNames ? '' : 'desktopSessionOpen',
+        subBuilder: DesktopSessionOpenResult.$_createMessage)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -1895,6 +2505,7 @@ class ResultEnvelope extends $pb.GeneratedMessage {
   @$pb.TagNumber(113)
   @$pb.TagNumber(114)
   @$pb.TagNumber(115)
+  @$pb.TagNumber(130)
   ResultEnvelope_Result whichResult() =>
       _ResultEnvelope_ResultByTag[$_whichOneof(0)]!;
   @$pb.TagNumber(10)
@@ -1933,6 +2544,7 @@ class ResultEnvelope extends $pb.GeneratedMessage {
   @$pb.TagNumber(113)
   @$pb.TagNumber(114)
   @$pb.TagNumber(115)
+  @$pb.TagNumber(130)
   void clearResult() => $_clearField($_whichOneof(0));
 
   @$pb.TagNumber(1)
@@ -2364,6 +2976,18 @@ class ResultEnvelope extends $pb.GeneratedMessage {
   void clearBrowserProxyOpen() => $_clearField(115);
   @$pb.TagNumber(115)
   BrowserProxyOpenResult ensureBrowserProxyOpen() => $_ensure(37);
+
+  @$pb.TagNumber(130)
+  DesktopSessionOpenResult get desktopSessionOpen => $_getN(38);
+  @$pb.TagNumber(130)
+  set desktopSessionOpen(DesktopSessionOpenResult value) =>
+      $_setField(130, value);
+  @$pb.TagNumber(130)
+  $core.bool hasDesktopSessionOpen() => $_has(38);
+  @$pb.TagNumber(130)
+  void clearDesktopSessionOpen() => $_clearField(130);
+  @$pb.TagNumber(130)
+  DesktopSessionOpenResult ensureDesktopSessionOpen() => $_ensure(38);
 }
 
 class BrowserProxyOpenResult extends $pb.GeneratedMessage {
@@ -2809,6 +3433,175 @@ class EventEnvelope extends $pb.GeneratedMessage {
   void clearFileTransferCompleted() => $_clearField(40);
   @$pb.TagNumber(40)
   $4.FileTransferCompletedEvent ensureFileTransferCompleted() => $_ensure(9);
+}
+
+/// DesktopDisplayInfo describes one display the endpoint can capture. Bounds
+/// are host points (global CoreGraphics coordinates); pixel_* is the capture
+/// aspect ratio. Clients use id in a later DesktopSessionOpenCommand.
+class DesktopDisplayInfo extends $pb.GeneratedMessage {
+  factory DesktopDisplayInfo({
+    $core.int? id,
+    $core.String? name,
+    $core.int? x,
+    $core.int? y,
+    $core.int? width,
+    $core.int? height,
+    $core.int? pixelWidth,
+    $core.int? pixelHeight,
+    $core.bool? primary,
+    $core.double? scale,
+  }) {
+    final result = DesktopDisplayInfo._();
+    if (id != null) result.id = id;
+    if (name != null) result.name = name;
+    if (x != null) result.x = x;
+    if (y != null) result.y = y;
+    if (width != null) result.width = width;
+    if (height != null) result.height = height;
+    if (pixelWidth != null) result.pixelWidth = pixelWidth;
+    if (pixelHeight != null) result.pixelHeight = pixelHeight;
+    if (primary != null) result.primary = primary;
+    if (scale != null) result.scale = scale;
+    return result;
+  }
+
+  DesktopDisplayInfo._();
+
+  factory DesktopDisplayInfo.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      DesktopDisplayInfo()..mergeFromBuffer(data, registry);
+  factory DesktopDisplayInfo.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      DesktopDisplayInfo()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'DesktopDisplayInfo',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'anytty.api.v1'),
+      createEmptyInstance: DesktopDisplayInfo.$_createMessage)
+    ..aI(1, _omitFieldNames ? '' : 'id', fieldType: $pb.PbFieldType.OU3)
+    ..aOS(2, _omitFieldNames ? '' : 'name')
+    ..aI(3, _omitFieldNames ? '' : 'x')
+    ..aI(4, _omitFieldNames ? '' : 'y')
+    ..aI(5, _omitFieldNames ? '' : 'width', fieldType: $pb.PbFieldType.OU3)
+    ..aI(6, _omitFieldNames ? '' : 'height', fieldType: $pb.PbFieldType.OU3)
+    ..aI(7, _omitFieldNames ? '' : 'pixelWidth', fieldType: $pb.PbFieldType.OU3)
+    ..aI(8, _omitFieldNames ? '' : 'pixelHeight',
+        fieldType: $pb.PbFieldType.OU3)
+    ..aOB(9, _omitFieldNames ? '' : 'primary')
+    ..aD(10, _omitFieldNames ? '' : 'scale')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  DesktopDisplayInfo clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  DesktopDisplayInfo copyWith(void Function(DesktopDisplayInfo) updates) =>
+      super.copyWith((message) => updates(message as DesktopDisplayInfo))
+          as DesktopDisplayInfo;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use DesktopDisplayInfo() / DesktopDisplayInfo.new instead')
+  static DesktopDisplayInfo create() => DesktopDisplayInfo._();
+  static $pb.GeneratedMessage $_createMessage() => DesktopDisplayInfo._();
+  @$core.override
+  DesktopDisplayInfo createEmptyInstance() => DesktopDisplayInfo._();
+  @$core.pragma('dart2js:noInline')
+  static DesktopDisplayInfo getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<DesktopDisplayInfo>(
+          DesktopDisplayInfo.$_createMessage);
+  static DesktopDisplayInfo? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.int get id => $_getIZ(0);
+  @$pb.TagNumber(1)
+  set id($core.int value) => $_setUnsignedInt32(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearId() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.String get name => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set name($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasName() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearName() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.int get x => $_getIZ(2);
+  @$pb.TagNumber(3)
+  set x($core.int value) => $_setSignedInt32(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasX() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearX() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $core.int get y => $_getIZ(3);
+  @$pb.TagNumber(4)
+  set y($core.int value) => $_setSignedInt32(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasY() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearY() => $_clearField(4);
+
+  @$pb.TagNumber(5)
+  $core.int get width => $_getIZ(4);
+  @$pb.TagNumber(5)
+  set width($core.int value) => $_setUnsignedInt32(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasWidth() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearWidth() => $_clearField(5);
+
+  @$pb.TagNumber(6)
+  $core.int get height => $_getIZ(5);
+  @$pb.TagNumber(6)
+  set height($core.int value) => $_setUnsignedInt32(5, value);
+  @$pb.TagNumber(6)
+  $core.bool hasHeight() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearHeight() => $_clearField(6);
+
+  @$pb.TagNumber(7)
+  $core.int get pixelWidth => $_getIZ(6);
+  @$pb.TagNumber(7)
+  set pixelWidth($core.int value) => $_setUnsignedInt32(6, value);
+  @$pb.TagNumber(7)
+  $core.bool hasPixelWidth() => $_has(6);
+  @$pb.TagNumber(7)
+  void clearPixelWidth() => $_clearField(7);
+
+  @$pb.TagNumber(8)
+  $core.int get pixelHeight => $_getIZ(7);
+  @$pb.TagNumber(8)
+  set pixelHeight($core.int value) => $_setUnsignedInt32(7, value);
+  @$pb.TagNumber(8)
+  $core.bool hasPixelHeight() => $_has(7);
+  @$pb.TagNumber(8)
+  void clearPixelHeight() => $_clearField(8);
+
+  @$pb.TagNumber(9)
+  $core.bool get primary => $_getBF(8);
+  @$pb.TagNumber(9)
+  set primary($core.bool value) => $_setBool(8, value);
+  @$pb.TagNumber(9)
+  $core.bool hasPrimary() => $_has(8);
+  @$pb.TagNumber(9)
+  void clearPrimary() => $_clearField(9);
+
+  @$pb.TagNumber(10)
+  $core.double get scale => $_getN(9);
+  @$pb.TagNumber(10)
+  set scale($core.double value) => $_setDouble(9, value);
+  @$pb.TagNumber(10)
+  $core.bool hasScale() => $_has(9);
+  @$pb.TagNumber(10)
+  void clearScale() => $_clearField(10);
 }
 
 const $core.bool _omitFieldNames =

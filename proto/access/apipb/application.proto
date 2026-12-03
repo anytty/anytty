@@ -33,6 +33,58 @@ message BrowserProxyOpenCommand {
   uint32 send_window_bytes = 4;
 }
 
+// DesktopSessionOpenCommand starts an endpoint-owned Pion desktop peer and
+// returns its SDP offer over the authenticated access session.
+message DesktopSessionOpenCommand {
+  // Client-requested initial mode. The endpoint may force view-only.
+  bool view_only = 1;
+  // Optional per-session capture request. Zero means use the endpoint default.
+  // The endpoint clamps and preserves the screen aspect for screen sources.
+  uint32 width = 2;
+  uint32 height = 3;
+  uint32 fps = 4;
+  uint32 bitrate_kbps = 5;
+  // Ordered client video-codec capabilities. Empty preserves the legacy
+  // H.264-only behavior; Auto clients send ["h265", "h264"].
+  repeated string codecs = 6;
+  // Host display to capture. Zero preserves legacy behavior (primary display).
+  uint32 display_id = 7;
+}
+
+message DesktopSessionOpenResult {
+  ResourceHandle resource = 1;
+  string offer = 2;
+  uint32 width = 3;
+  uint32 height = 4;
+  // Effective endpoint mode after applying the host policy.
+  bool view_only = 5;
+  // Negotiated normalized video codec ("h265" or "h264").
+  string codec = 6;
+  // Display catalog observed when this offer was created. Empty means the
+  // source has no display selection (test pattern/unsupported host).
+  repeated DesktopDisplayInfo displays = 7;
+  // Display captured by this offer. Zero means legacy/platform default.
+  uint32 selected_display_id = 8;
+}
+
+// DesktopSessionAnswerCommand applies the client answer to the endpoint offer.
+message DesktopSessionAnswerCommand {
+  ResourceHandle resource = 1;
+  string answer = 2;
+}
+
+// DesktopSessionControlCommand changes the endpoint-enforced input mode.
+message DesktopSessionControlCommand {
+  ResourceHandle resource = 1;
+  bool view_only = 2;
+}
+
+// DesktopSessionCloseCommand releases the desktop peer and its capture/input
+// adapter. Releasing the resource or ending the access session does the same.
+message DesktopSessionCloseCommand {
+  ResourceHandle resource = 1;
+}
+
 message CommandEnvelope {
   RequestContext context = 1;
   oneof command {
@@ -91,6 +143,10 @@ message CommandEnvelope {
     RemoteCloudEnableCommand remote_cloud_enable = 119;
     RemoteCloudDisableCommand remote_cloud_disable = 120;
     BrowserProxyOpenCommand browser_proxy_open = 121;
+    DesktopSessionOpenCommand desktop_session_open = 130;
+    DesktopSessionAnswerCommand desktop_session_answer = 131;
+    DesktopSessionControlCommand desktop_session_control = 132;
+    DesktopSessionCloseCommand desktop_session_close = 133;
   }
 }
 
@@ -136,6 +192,7 @@ message ResultEnvelope {
     RemoteCloudEdgesResult remote_cloud_edges = 113;
     RemoteCloudStatusResult remote_cloud_status = 114;
     BrowserProxyOpenResult browser_proxy_open = 115;
+    DesktopSessionOpenResult desktop_session_open = 130;
     }
 }
 
@@ -169,4 +226,20 @@ message EventEnvelope {
     StorageChangedEvent storage_changed = 30;
     FileTransferCompletedEvent file_transfer_completed = 40;
   }
+}
+
+// DesktopDisplayInfo describes one display the endpoint can capture. Bounds
+// are host points (global CoreGraphics coordinates); pixel_* is the capture
+// aspect ratio. Clients use id in a later DesktopSessionOpenCommand.
+message DesktopDisplayInfo {
+  uint32 id = 1;
+  string name = 2;
+  int32 x = 3;
+  int32 y = 4;
+  uint32 width = 5;
+  uint32 height = 6;
+  uint32 pixel_width = 7;
+  uint32 pixel_height = 8;
+  bool primary = 9;
+  double scale = 10;
 }

@@ -2,9 +2,13 @@ package enginehost
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"log"
 	"strings"
 	"sync"
+	"sync/atomic"
+	"time"
 
 	"github.com/anytty/anytty/access/desktop"
 	"github.com/anytty/anytty/access/engine/binding"
@@ -12,7 +16,18 @@ import (
 	"github.com/pion/webrtc/v4/pkg/media"
 )
 
-const desktopVideoQueueDepth = 64
+const (
+	desktopVideoQueueDepth = 12
+	// Keep the native audio queue to ~100 ms. Audio that cannot be delivered
+	// in real time must be dropped, not accumulated behind a paused AudioTrack.
+	desktopAudioQueueDepth = 5
+)
+
+// desktopVideoDamageMarker is delivered through the compressed-frame queue
+// when backpressure has forced the engine to drop a reference frame. The
+// native reader marks the decoder damaged and waits for an IDR instead of
+// feeding a broken reference chain into MediaCodec.
+const desktopVideoDamageMarker = "ATDR"
 
 // desktopState is the per-engine desktop client. The native wrapper polls
 // NextDesktopVideo and hands Annex-B access units to VideoToolbox/MediaCodec;
@@ -21,7 +36,13 @@ type desktopState struct {
 	mu     sync.Mutex
 	client *desktop.Client
 	frames chan []byte
+	audio  chan []byte
 	done   chan struct{}
+
+	engineDrops        atomic.Uint64
+	engineAudioDrops   atomic.Uint64
+	lastKeyframeAtUnix atomic.Int64
+	cursorStyleJSON    []byte
 }
 
 // StartDesktop answers an endpoint SDP offer. The caller transports the
@@ -35,23 +56,55 @@ func (host *Host) StartDesktop(ctx context.Context, offer string) (string, error
 	}
 
 	host.desktop.mu.Lock()
-	defer host.desktop.mu.Unlock()
-
-	if host.desktop.done != nil {
-		close(host.desktop.done)
-	}
-	if host.desktop.client != nil {
-		_ = host.desktop.client.Close()
-	}
+	previousClient := host.desktop.client
+	signalDesktopDoneLocked(host.desktop.done)
 	frames := make(chan []byte, desktopVideoQueueDepth)
+	audio := make(chan []byte, desktopAudioQueueDepth)
 	done := make(chan struct{})
 	host.desktop.frames = frames
+	host.desktop.audio = audio
 	host.desktop.done = done
 	host.desktop.client = nil
+	host.desktop.engineDrops.Store(0)
+	host.desktop.engineAudioDrops.Store(0)
+	host.desktop.lastKeyframeAtUnix.Store(0)
+	host.desktop.cursorStyleJSON = nil
+	host.desktop.mu.Unlock()
+
+	// Close the old peer outside the lock: Pion may invoke its state callback
+	// synchronously, and that callback takes the same lock.
+	if previousClient != nil {
+		_ = previousClient.Close()
+	}
 
 	client, err := desktop.NewClient(desktop.ClientOptions{
 		OnVideo: func(sample media.Sample) {
-			enqueueDesktopFrame(frames, sample.Data)
+			if !enqueueDesktopFrame(frames, sample.Data) {
+				host.noteDesktopFrameDrop(done)
+			}
+		},
+		OnAudio: func(sample desktop.AudioSample) {
+			if !enqueueDesktopAudio(audio, sample.PCM) {
+				host.noteDesktopAudioDrop(done)
+			}
+		},
+		OnHostMessage: func(message []byte) {
+			host.noteDesktopHostMessage(done, message)
+		},
+		OnConnectionState: func(state webrtc.PeerConnectionState) {
+			switch state {
+			case webrtc.PeerConnectionStateFailed,
+				webrtc.PeerConnectionStateDisconnected,
+				webrtc.PeerConnectionStateClosed:
+				// Wake NextDesktopVideo so the native reader exits and Flutter
+				// can leave the connected state instead of showing a stale
+				// texture forever.
+				host.desktop.mu.Lock()
+				if host.desktop.done == done {
+					signalDesktopDoneLocked(done)
+				}
+				host.desktop.mu.Unlock()
+			}
 		},
 	})
 	if err != nil {
@@ -65,11 +118,21 @@ func (host *Host) StartDesktop(ctx context.Context, offer string) (string, error
 		_ = client.Close()
 		return "", err
 	}
-	host.desktop.client = client
+	host.desktop.mu.Lock()
+	keep := host.desktop.done == done
+	if keep {
+		host.desktop.client = client
+	}
+	host.desktop.mu.Unlock()
+	if !keep {
+		// A newer StartDesktop/CloseDesktop replaced this session while the
+		// answer was being created.
+		_ = client.Close()
+	}
 	return answer.SDP, nil
 }
 
-// NextDesktopVideo waits for the next complete H.264 access unit. A context
+// NextDesktopVideo waits for the next complete H.264/H.265 access unit. A context
 // deadline is a normal polling timeout for the native wrapper.
 func (host *Host) NextDesktopVideo(ctx context.Context) ([]byte, error) {
 	host.desktop.mu.Lock()
@@ -89,6 +152,95 @@ func (host *Host) NextDesktopVideo(ctx context.Context) ([]byte, error) {
 	}
 }
 
+// NextDesktopAudio waits for the next decoded 20 ms PCM frame. It is polled by
+// the native AudioTrack writer through JNI; a deadline is a normal timeout.
+func (host *Host) NextDesktopAudio(ctx context.Context) ([]byte, error) {
+	host.desktop.mu.Lock()
+	audio := host.desktop.audio
+	done := host.desktop.done
+	host.desktop.mu.Unlock()
+	if audio == nil || done == nil {
+		return nil, binding.ErrClosed
+	}
+	select {
+	case frame := <-audio:
+		return frame, nil
+	case <-done:
+		return nil, binding.ErrClosed
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	}
+}
+
+// DesktopMetrics returns the latest Go/Pion receiver metrics for the active
+// desktop peer. The native HUD polls this at its normal stats cadence.
+func (host *Host) DesktopMetrics() desktop.ClientMetrics {
+	host.desktop.mu.Lock()
+	client := host.desktop.client
+	host.desktop.mu.Unlock()
+	if client == nil {
+		return desktop.ClientMetrics{}
+	}
+	metrics := client.Metrics()
+	metrics.EngineVideoDrops = host.desktop.engineDrops.Load()
+	metrics.EngineAudioDrops = host.desktop.engineAudioDrops.Load()
+	return metrics
+}
+
+// DesktopCursorStyle returns the latest host-provided cursor artwork JSON.
+// The native Android bridge polls this at a low rate; no cursor bytes travel
+// on the per-frame video path.
+func (host *Host) DesktopCursorStyle() []byte {
+	host.desktop.mu.Lock()
+	defer host.desktop.mu.Unlock()
+	if len(host.desktop.cursorStyleJSON) == 0 {
+		return nil
+	}
+	return append([]byte(nil), host.desktop.cursorStyleJSON...)
+}
+
+func (host *Host) noteDesktopHostMessage(done chan struct{}, message []byte) {
+	var control struct {
+		Type string `json:"type"`
+	}
+	if json.Unmarshal(message, &control) != nil || control.Type != "cursorStyle" {
+		return
+	}
+	host.desktop.mu.Lock()
+	if host.desktop.done == done {
+		host.desktop.cursorStyleJSON = append([]byte(nil), message...)
+	}
+	host.desktop.mu.Unlock()
+}
+
+// noteDesktopFrameDrop records a compressed-frame loss and asks the host for a
+// recovery IDR. Requests are coalesced so a transient stall cannot create a
+// keyframe storm. A dropped P-frame breaks the reference chain; the IDR is what
+// makes the stream recover instead of showing persistent mosaic.
+func (host *Host) noteDesktopFrameDrop(done chan struct{}) {
+	host.desktop.mu.Lock()
+	if host.desktop.done != done {
+		host.desktop.mu.Unlock()
+		return
+	}
+	host.desktop.engineDrops.Add(1)
+	client := host.desktop.client
+	now := time.Now().UnixMilli()
+	request := now-host.desktop.lastKeyframeAtUnix.Load() >= 2000
+	if request {
+		host.desktop.lastKeyframeAtUnix.Store(now)
+	}
+	host.desktop.mu.Unlock()
+	if !request || client == nil {
+		return
+	}
+	go func() {
+		if err := client.SendInput([]byte(`{"type":"keyframe"}`)); err != nil {
+			log.Printf("anytty desktop engine drop keyframe request failed: %v", err)
+		}
+	}()
+}
+
 // SendDesktopInput forwards one input event to the endpoint over the input
 // data channel.
 func (host *Host) SendDesktopInput(message []byte) error {
@@ -105,38 +257,101 @@ func (host *Host) SendDesktopInput(message []byte) error {
 func (host *Host) CloseDesktop() error {
 	host.desktop.mu.Lock()
 	client := host.desktop.client
-	done := host.desktop.done
+	signalDesktopDoneLocked(host.desktop.done)
 	host.desktop.client = nil
 	host.desktop.frames = nil
+	host.desktop.audio = nil
 	host.desktop.done = nil
 	host.desktop.mu.Unlock()
-	if done != nil {
-		close(done)
-	}
 	if client != nil {
 		return client.Close()
 	}
 	return nil
 }
 
-func enqueueDesktopFrame(frames chan []byte, data []byte) {
-	if len(data) == 0 {
+// signalDesktopDoneLocked closes a session's done channel at most once.
+// Callers must hold state.mu: both the peer-state callback and CloseDesktop can
+// race to wake the same NextDesktopVideo call.
+func signalDesktopDoneLocked(done chan struct{}) {
+	if done == nil {
 		return
+	}
+	select {
+	case <-done:
+		return
+	default:
+		close(done)
+	}
+}
+
+func enqueueDesktopAudio(audio chan []byte, pcm []byte) bool {
+	if len(pcm) == 0 {
+		return true
+	}
+	frame := append([]byte(nil), pcm...)
+	select {
+	case audio <- frame:
+		return true
+	default:
+	}
+	// Audio latency, not completeness, is what matters. Keep only the newest
+	// frames; an AudioTrack resuming after an interruption should not replay a
+	// stale second of remote sound.
+	select {
+	case <-audio:
+	default:
+	}
+	select {
+	case audio <- frame:
+		return false
+	default:
+		return false
+	}
+}
+
+func (host *Host) noteDesktopAudioDrop(done chan struct{}) {
+	host.desktop.mu.Lock()
+	if host.desktop.done != done {
+		host.desktop.mu.Unlock()
+		return
+	}
+	drops := host.desktop.engineAudioDrops.Add(1)
+	host.desktop.mu.Unlock()
+	if drops == 1 || drops%100 == 0 {
+		log.Printf("anytty desktop engine audio queue full; dropped=%d", drops)
+	}
+}
+
+func enqueueDesktopFrame(frames chan []byte, data []byte) bool {
+	if len(data) == 0 {
+		return true
 	}
 	frame := append([]byte(nil), data...)
 	select {
 	case frames <- frame:
+		return true
 	default:
-		// Keep latency bounded: drop the oldest frame, then retry once. The
-		// decoder receives in-band SPS/PPS with keyframes, so a later keyframe
-		// recovers a dropped parameter set.
+		// Keep latency bounded, but make the loss explicit and recoverable.
+		// Discard the stale encoded backlog and put a damage marker ahead of
+		// the newest frame. The native decoder then drops non-keyframes until
+		// an IDR arrives instead of displaying a broken reference chain.
+		log.Printf("anytty desktop engine video queue full; dropping stale backlog")
+		for {
+			select {
+			case <-frames:
+				continue
+			default:
+			}
+			break
+		}
 		select {
-		case <-frames:
+		case frames <- []byte(desktopVideoDamageMarker):
 		default:
 		}
 		select {
 		case frames <- frame:
 		default:
 		}
+		return false
 	}
 }

@@ -667,3 +667,51 @@ func (session *ApplicationSession) RemoteCloudDisable(ctx context.Context, comma
 	}
 	return result.GetRemoteCloudStatus(), nil
 }
+
+// DesktopSessionOpen executes the desktop_session_open application command.
+func (session *ApplicationSession) DesktopSessionOpen(ctx context.Context, command *apipb.DesktopSessionOpenCommand) (*apipb.DesktopSessionOpenResult, error) {
+	result, err := session.ExecuteTerminal(ctx, &apipb.CommandEnvelope{Command: &apipb.CommandEnvelope_DesktopSessionOpen{DesktopSessionOpen: command}})
+	if err != nil {
+		return nil, err
+	}
+	if result.GetDesktopSessionOpen() == nil {
+		return nil, missingApplicationResult("desktop_session_open")
+	}
+	return result.GetDesktopSessionOpen(), nil
+}
+
+// DesktopSessionAnswer executes the desktop_session_answer application command.
+func (session *ApplicationSession) DesktopSessionAnswer(ctx context.Context, command *apipb.DesktopSessionAnswerCommand) error {
+	result, err := session.Execute(ctx, &apipb.CommandEnvelope{Command: &apipb.CommandEnvelope_DesktopSessionAnswer{DesktopSessionAnswer: command}})
+	if err != nil {
+		return err
+	}
+	if result.GetAcknowledge() == nil {
+		return missingApplicationResult("acknowledge")
+	}
+	return nil
+}
+
+// DesktopSessionControl executes the desktop_session_control application command.
+func (session *ApplicationSession) DesktopSessionControl(ctx context.Context, command *apipb.DesktopSessionControlCommand) error {
+	result, err := session.Execute(ctx, &apipb.CommandEnvelope{Command: &apipb.CommandEnvelope_DesktopSessionControl{DesktopSessionControl: command}})
+	if err != nil {
+		return err
+	}
+	if result.GetAcknowledge() == nil {
+		return missingApplicationResult("acknowledge")
+	}
+	return nil
+}
+
+// DesktopSessionClose executes the desktop_session_close application command.
+func (session *ApplicationSession) DesktopSessionClose(ctx context.Context, command *apipb.DesktopSessionCloseCommand) error {
+	result, err := session.Execute(ctx, &apipb.CommandEnvelope{Command: &apipb.CommandEnvelope_DesktopSessionClose{DesktopSessionClose: command}})
+	if err != nil {
+		return err
+	}
+	if result.GetAcknowledge() == nil {
+		return missingApplicationResult("acknowledge")
+	}
+	return nil
+}

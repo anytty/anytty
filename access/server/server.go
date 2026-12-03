@@ -15,6 +15,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/anytty/anytty/access/desktop"
 	"github.com/anytty/anytty/access/files"
 	terminalprovider "github.com/anytty/anytty/access/provider/terminal"
 	"github.com/anytty/anytty/access/proxy"
@@ -44,6 +45,9 @@ type Config struct {
 	// Auth 是 client_access.* / cloud.* 的直答服务（access/runtime）。
 	// nil 时 FamilyAuth 回退为 provider（过渡兼容）。
 	Auth *AuthServices
+	// Desktop 是 endpoint-owned Pion desktop peer 与 capture/input adapter。
+	// nil 时 desktop_session.* fail closed；默认 access 进程不启用。
+	Desktop desktop.EndpointService
 }
 
 // SessionTracker 登记已认证的远程会话，供撤销/过期踢线。

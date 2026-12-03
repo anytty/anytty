@@ -7,8 +7,11 @@ package desktop
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
+	"strings"
 	"sync"
 	"time"
 
@@ -36,6 +39,25 @@ type SessionOptions struct {
 	OnInput func([]byte)
 	// OnConnectionState logs/observes peer state changes.
 	OnConnectionState func(webrtc.PeerConnectionState)
+	// Codec is the normalized video codec for this peer. Empty keeps the
+	// original H.264 behavior for callers that do not negotiate.
+	Codec string
+	// Logger receives sender congestion-control diagnostics. Nil is silent for
+	// Pion internals and uses slog.Default for periodic GCC stats.
+	Logger *slog.Logger
+	// InitialSendBitrateBPS seeds sender-side GCC and the pacer. It should match
+	// the capture encoder's requested bitrate; zero uses 8 Mbps.
+	InitialSendBitrateBPS int
+	// OnTargetBitrate receives sender-side GCC target changes in bits per
+	// second. The host may use it to adapt the capture encoder.
+	OnTargetBitrate func(bitrateBPS int)
+	// OnCursorMode tells the capture adapter whether the client renders its
+	// own pointer overlay. The host can then hide the captured hardware cursor
+	// so there is no duplicate cursor in the video.
+	OnCursorMode func(localCursor bool)
+	// DisableAudio keeps the peer video-only. By default NewSession offers a
+	// negotiated 48 kHz stereo Opus track in addition to video and input.
+	DisableAudio bool
 }
 
 // Session is one WebRTC desktop peer: a video track from the capture/encode
@@ -43,10 +65,16 @@ type SessionOptions struct {
 type Session struct {
 	peer  *webrtc.PeerConnection
 	video *webrtc.TrackLocalStaticSample
+	audio *webrtc.TrackLocalStaticSample
 	input *webrtc.DataChannel
+	codec string
+
+	audioPipeline *audioPipeline
 
 	onInput           func([]byte)
+	userInput         func([]byte)
 	onConnectionState func(webrtc.PeerConnectionState)
+	onCursorMode      func(localCursor bool)
 
 	ready     chan struct{}
 	readyOnce sync.Once
@@ -59,13 +87,25 @@ type Session struct {
 // NewSession creates the peer, video track and input data channel. The caller
 // must call Close.
 func NewSession(options SessionOptions) (*Session, error) {
-	peer, err := transportwebrtc.NewPeerConnection(options.WebRTC)
+	codec := VideoCodecH264
+	if strings.TrimSpace(options.Codec) != "" {
+		codec = NormalizeVideoCodec(options.Codec)
+		if codec == "" {
+			return nil, fmt.Errorf("desktop: unsupported video codec %q", options.Codec)
+		}
+	}
+
+	peer, err := transportwebrtc.NewDesktopPeerConnection(options.WebRTC, transportwebrtc.DesktopPeerOptions{
+		Logger:            options.Logger,
+		InitialBitrateBPS: options.InitialSendBitrateBPS,
+		OnTargetBitrate:   options.OnTargetBitrate,
+	})
 	if err != nil {
 		return nil, fmt.Errorf("desktop: create peer: %w", err)
 	}
 
 	video, err := webrtc.NewTrackLocalStaticSample(
-		webrtc.RTPCodecCapability{MimeType: webrtc.MimeTypeH264},
+		webrtc.RTPCodecCapability{MimeType: VideoCodecMime(codec)},
 		VideoTrackLabel,
 		"anytty-desktop",
 	)
@@ -73,13 +113,40 @@ func NewSession(options SessionOptions) (*Session, error) {
 		_ = peer.Close()
 		return nil, fmt.Errorf("desktop: create video track: %w", err)
 	}
-	if _, err := peer.AddTrack(video); err != nil {
+	sender, err := peer.AddTrack(video)
+	if err != nil {
 		_ = peer.Close()
 		return nil, fmt.Errorf("desktop: add video track: %w", err)
 	}
 
+	var audioTrack *webrtc.TrackLocalStaticSample
+	var audioSender *webrtc.RTPSender
+	var audioPipeline *audioPipeline
+	if !options.DisableAudio {
+		audioTrack, err = webrtc.NewTrackLocalStaticSample(
+			OpusAudioCapability(),
+			AudioTrackLabel,
+			"anytty-desktop",
+		)
+		if err != nil {
+			_ = peer.Close()
+			return nil, fmt.Errorf("desktop: create audio track: %w", err)
+		}
+		audioSender, err = peer.AddTrack(audioTrack)
+		if err != nil {
+			_ = peer.Close()
+			return nil, fmt.Errorf("desktop: add audio track: %w", err)
+		}
+		audioPipeline, err = newAudioPipeline(audioTrack.WriteSample, options.Logger)
+		if err != nil {
+			_ = peer.Close()
+			return nil, err
+		}
+	}
+
 	input, err := peer.CreateDataChannel(InputDataChannel, nil)
 	if err != nil {
+		audioPipeline.Close()
 		_ = peer.Close()
 		return nil, fmt.Errorf("desktop: create input channel: %w", err)
 	}
@@ -87,16 +154,20 @@ func NewSession(options SessionOptions) (*Session, error) {
 	session := &Session{
 		peer:              peer,
 		video:             video,
+		audio:             audioTrack,
+		audioPipeline:     audioPipeline,
 		input:             input,
-		onInput:           options.OnInput,
+		codec:             codec,
+		onInput:           nil,
+		userInput:         options.OnInput,
 		onConnectionState: options.OnConnectionState,
+		onCursorMode:      options.OnCursorMode,
 		ready:             make(chan struct{}),
 		done:              make(chan struct{}),
 	}
+	session.onInput = session.handleInput
 	input.OnMessage(func(message webrtc.DataChannelMessage) {
-		if session.onInput != nil {
-			session.onInput(message.Data)
-		}
+		session.onInput(message.Data)
 	})
 	peer.OnConnectionStateChange(func(state webrtc.PeerConnectionState) {
 		if state == webrtc.PeerConnectionStateConnected {
@@ -106,7 +177,59 @@ func NewSession(options SessionOptions) (*Session, error) {
 			session.onConnectionState(state)
 		}
 	})
+	// Pion only runs the sender-side RTCP interceptor chain while the
+	// application reads RTCP from the RTPSender. Without this drain loop,
+	// NACK/PLI packets sit unread and a single lost keyframe fragment stalls
+	// the receiver until its assembler watchdog fires.
+	go session.readRTCP(sender)
+	if audioSender != nil {
+		go session.readRTCP(audioSender)
+	}
 	return session, nil
+}
+
+// handleInput owns the small reliable-channel clock exchange before forwarding
+// user input to the platform adapter. t1/t2 are host wall-clock microseconds;
+// the client computes the NTP offset and RTT from t0/t3.
+func (s *Session) handleInput(message []byte) {
+	var control struct {
+		Type string `json:"type"`
+		Mode string `json:"mode"`
+		T0   int64  `json:"t0"`
+	}
+	if json.Unmarshal(message, &control) == nil && control.Type == "cursor" {
+		if s.onCursorMode != nil {
+			s.onCursorMode(strings.EqualFold(control.Mode, "local"))
+		}
+		return
+	}
+	if json.Unmarshal(message, &control) == nil && control.Type == "clockSync" {
+		t1 := time.Now().UnixMicro()
+		response, err := json.Marshal(map[string]any{
+			"type": "clockSync",
+			"t0":   control.T0,
+			"t1":   t1,
+			"t2":   time.Now().UnixMicro(),
+		})
+		if err == nil {
+			_ = s.SendInput(response)
+		}
+		return
+	}
+	if s.userInput != nil {
+		s.userInput(message)
+	}
+}
+
+// readRTCP keeps the sender-side RTCP interceptor chain (NACK responder,
+// receiver reports) active. The packets themselves are consumed by the
+// interceptors; nothing above the desktop session needs them.
+func (s *Session) readRTCP(sender *webrtc.RTPSender) {
+	for {
+		if _, _, err := sender.ReadRTCP(); err != nil {
+			return
+		}
+	}
 }
 
 // Peer exposes the underlying peer connection for tests and transport wiring.
@@ -129,6 +252,22 @@ func (s *Session) WaitReady(ctx context.Context) error {
 
 // VideoTrack exposes the encoded desktop track.
 func (s *Session) VideoTrack() *webrtc.TrackLocalStaticSample { return s.video }
+
+// AudioTrack exposes the Opus system-audio track, or nil when audio is
+// disabled for this session.
+func (s *Session) AudioTrack() *webrtc.TrackLocalStaticSample { return s.audio }
+
+// Codec returns the negotiated, normalized video codec for this session.
+func (s *Session) Codec() string { return s.codec }
+
+// AudioStats returns capture/encode/send diagnostics for the system-audio
+// path. It is safe to call while the session is active and never blocks.
+func (s *Session) AudioStats() HostAudioStats {
+	if s == nil {
+		return HostAudioStats{}
+	}
+	return s.audioPipeline.Stats()
+}
 
 // InputChannel exposes the input data channel.
 func (s *Session) InputChannel() *webrtc.DataChannel { return s.input }
@@ -181,8 +320,8 @@ func (s *Session) SetAnswer(answer webrtc.SessionDescription) error {
 	return nil
 }
 
-// WriteSample sends one encoded access unit (for example an H.264 Annex-B
-// access unit from VideoToolbox or the capture adapter).
+// WriteSample sends one encoded access unit (H.264 or H.265 Annex-B from
+// VideoToolbox or another capture adapter).
 func (s *Session) WriteSample(sample media.Sample) error {
 	s.mu.Lock()
 	closed := s.closed
@@ -191,6 +330,23 @@ func (s *Session) WriteSample(sample media.Sample) error {
 		return errors.New("desktop: session is closed")
 	}
 	return s.video.WriteSample(sample)
+}
+
+// WriteAudioPCM queues one 20 ms 48 kHz stereo signed-16 interleaved frame for
+// Opus encoding and transmission. It never blocks on the network path. A
+// malformed frame is rejected; a disabled/unnegotiated audio track is a no-op
+// so a video session can keep running without audio.
+func (s *Session) WriteAudioPCM(pcm []byte) error {
+	s.mu.Lock()
+	closed := s.closed
+	s.mu.Unlock()
+	if closed {
+		return errors.New("desktop: session is closed")
+	}
+	if s.audioPipeline == nil {
+		return errors.New("desktop: audio is not enabled for this session")
+	}
+	return s.audioPipeline.PushPCM(pcm)
 }
 
 // SendInput forwards one input message to the client (used for acknowledgements
@@ -215,5 +371,6 @@ func (s *Session) Close() error {
 	s.closed = true
 	close(s.done)
 	s.mu.Unlock()
+	s.audioPipeline.Close()
 	return s.peer.Close()
 }

@@ -15,7 +15,11 @@ import 'dart:core' as $core;
 import 'package:fixnum/fixnum.dart' as $fixnum;
 import 'package:protobuf/protobuf.dart' as $pb;
 
+import 'terminal.pbenum.dart';
+
 export 'package:protobuf/protobuf.dart' show GeneratedMessageGenericExtensions;
+
+export 'terminal.pbenum.dart';
 
 /// wirepb 只拥有 DataChannel framing 与 file resource stream payload。
 /// application command/result/event 必须使用 apipb，不得在本包重新定义。
@@ -24,11 +28,13 @@ class Hello extends $pb.GeneratedMessage {
     $core.int? version,
     $core.String? client,
     $core.String? server,
+    $core.Iterable<$core.String>? capabilities,
   }) {
     final result = Hello._();
     if (version != null) result.version = version;
     if (client != null) result.client = client;
     if (server != null) result.server = server;
+    if (capabilities != null) result.capabilities.addAll(capabilities);
     return result;
   }
 
@@ -49,6 +55,7 @@ class Hello extends $pb.GeneratedMessage {
     ..aI(1, _omitFieldNames ? '' : 'version', fieldType: $pb.PbFieldType.OU3)
     ..aOS(2, _omitFieldNames ? '' : 'client')
     ..aOS(3, _omitFieldNames ? '' : 'server')
+    ..pPS(4, _omitFieldNames ? '' : 'capabilities')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -97,6 +104,10 @@ class Hello extends $pb.GeneratedMessage {
   $core.bool hasServer() => $_has(2);
   @$pb.TagNumber(3)
   void clearServer() => $_clearField(3);
+
+  /// 客户端能力位；老服务端忽略未知字段，因此可以安全共存。
+  @$pb.TagNumber(4)
+  $pb.PbList<$core.String> get capabilities => $_getList(3);
 }
 
 /// SessionClose 是已完成 Hello 的客户端主动结束当前 protocol session 的单向 control frame。
@@ -308,10 +319,12 @@ class ResponseEnvelope extends $pb.GeneratedMessage {
   factory ResponseEnvelope({
     $fixnum.Int64? id,
     $core.List<$core.int>? result,
+    ResponseEncoding? encoding,
   }) {
     final result$ = ResponseEnvelope._();
     if (id != null) result$.id = id;
     if (result != null) result$.result = result;
+    if (encoding != null) result$.encoding = encoding;
     return result$;
   }
 
@@ -333,6 +346,8 @@ class ResponseEnvelope extends $pb.GeneratedMessage {
         defaultOrMaker: $fixnum.Int64.ZERO)
     ..a<$core.List<$core.int>>(
         2, _omitFieldNames ? '' : 'result', $pb.PbFieldType.OY)
+    ..aE<ResponseEncoding>(3, _omitFieldNames ? '' : 'encoding',
+        enumValues: ResponseEncoding.values)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -374,6 +389,16 @@ class ResponseEnvelope extends $pb.GeneratedMessage {
   $core.bool hasResult() => $_has(1);
   @$pb.TagNumber(2)
   void clearResult() => $_clearField(2);
+
+  /// 只有客户端在 Hello.capabilities 声明 screen.compress.v1 时才会是 DEFLATE。
+  @$pb.TagNumber(3)
+  ResponseEncoding get encoding => $_getN(2);
+  @$pb.TagNumber(3)
+  set encoding(ResponseEncoding value) => $_setField(3, value);
+  @$pb.TagNumber(3)
+  $core.bool hasEncoding() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearEncoding() => $_clearField(3);
 }
 
 class ProtocolError extends $pb.GeneratedMessage {

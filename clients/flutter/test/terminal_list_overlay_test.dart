@@ -408,6 +408,12 @@ void main() {
     expect(find.byTooltip('Files'), findsOneWidget);
     final filesButton = find.widgetWithIcon(IconButton, Icons.folder_outlined);
     expect(tester.widget<IconButton>(filesButton).onPressed, isNotNull);
+    final remoteDesktop = find.byKey(
+      const ValueKey('terminal-list-remote-desktop'),
+    );
+    expect(remoteDesktop, findsOneWidget);
+    expect(find.byTooltip('Remote desktop'), findsOneWidget);
+    expect(tester.widget<IconButton>(remoteDesktop).onPressed, isNotNull);
     await tester.tap(find.byTooltip('Search terminals').first);
     await tester.pump();
     await tester.enterText(

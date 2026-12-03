@@ -181,6 +181,363 @@ func (x *BrowserProxyOpenCommand) GetSendWindowBytes() uint32 {
 	return 0
 }
 
+// DesktopSessionOpenCommand starts an endpoint-owned Pion desktop peer and
+// returns its SDP offer over the authenticated access session.
+type DesktopSessionOpenCommand struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Client-requested initial mode. The endpoint may force view-only.
+	ViewOnly bool `protobuf:"varint,1,opt,name=view_only,json=viewOnly,proto3" json:"view_only,omitempty"`
+	// Optional per-session capture request. Zero means use the endpoint default.
+	// The endpoint clamps and preserves the screen aspect for screen sources.
+	Width       uint32 `protobuf:"varint,2,opt,name=width,proto3" json:"width,omitempty"`
+	Height      uint32 `protobuf:"varint,3,opt,name=height,proto3" json:"height,omitempty"`
+	Fps         uint32 `protobuf:"varint,4,opt,name=fps,proto3" json:"fps,omitempty"`
+	BitrateKbps uint32 `protobuf:"varint,5,opt,name=bitrate_kbps,json=bitrateKbps,proto3" json:"bitrate_kbps,omitempty"`
+	// Ordered client video-codec capabilities. Empty preserves the legacy
+	// H.264-only behavior; Auto clients send ["h265", "h264"].
+	Codecs []string `protobuf:"bytes,6,rep,name=codecs,proto3" json:"codecs,omitempty"`
+	// Host display to capture. Zero preserves legacy behavior (primary display).
+	DisplayId     uint32 `protobuf:"varint,7,opt,name=display_id,json=displayId,proto3" json:"display_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DesktopSessionOpenCommand) Reset() {
+	*x = DesktopSessionOpenCommand{}
+	mi := &file_apipb_application_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DesktopSessionOpenCommand) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DesktopSessionOpenCommand) ProtoMessage() {}
+
+func (x *DesktopSessionOpenCommand) ProtoReflect() protoreflect.Message {
+	mi := &file_apipb_application_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DesktopSessionOpenCommand.ProtoReflect.Descriptor instead.
+func (*DesktopSessionOpenCommand) Descriptor() ([]byte, []int) {
+	return file_apipb_application_proto_rawDescGZIP(), []int{3}
+}
+
+func (x *DesktopSessionOpenCommand) GetViewOnly() bool {
+	if x != nil {
+		return x.ViewOnly
+	}
+	return false
+}
+
+func (x *DesktopSessionOpenCommand) GetWidth() uint32 {
+	if x != nil {
+		return x.Width
+	}
+	return 0
+}
+
+func (x *DesktopSessionOpenCommand) GetHeight() uint32 {
+	if x != nil {
+		return x.Height
+	}
+	return 0
+}
+
+func (x *DesktopSessionOpenCommand) GetFps() uint32 {
+	if x != nil {
+		return x.Fps
+	}
+	return 0
+}
+
+func (x *DesktopSessionOpenCommand) GetBitrateKbps() uint32 {
+	if x != nil {
+		return x.BitrateKbps
+	}
+	return 0
+}
+
+func (x *DesktopSessionOpenCommand) GetCodecs() []string {
+	if x != nil {
+		return x.Codecs
+	}
+	return nil
+}
+
+func (x *DesktopSessionOpenCommand) GetDisplayId() uint32 {
+	if x != nil {
+		return x.DisplayId
+	}
+	return 0
+}
+
+type DesktopSessionOpenResult struct {
+	state    protoimpl.MessageState `protogen:"open.v1"`
+	Resource *ResourceHandle        `protobuf:"bytes,1,opt,name=resource,proto3" json:"resource,omitempty"`
+	Offer    string                 `protobuf:"bytes,2,opt,name=offer,proto3" json:"offer,omitempty"`
+	Width    uint32                 `protobuf:"varint,3,opt,name=width,proto3" json:"width,omitempty"`
+	Height   uint32                 `protobuf:"varint,4,opt,name=height,proto3" json:"height,omitempty"`
+	// Effective endpoint mode after applying the host policy.
+	ViewOnly bool `protobuf:"varint,5,opt,name=view_only,json=viewOnly,proto3" json:"view_only,omitempty"`
+	// Negotiated normalized video codec ("h265" or "h264").
+	Codec string `protobuf:"bytes,6,opt,name=codec,proto3" json:"codec,omitempty"`
+	// Display catalog observed when this offer was created. Empty means the
+	// source has no display selection (test pattern/unsupported host).
+	Displays []*DesktopDisplayInfo `protobuf:"bytes,7,rep,name=displays,proto3" json:"displays,omitempty"`
+	// Display captured by this offer. Zero means legacy/platform default.
+	SelectedDisplayId uint32 `protobuf:"varint,8,opt,name=selected_display_id,json=selectedDisplayId,proto3" json:"selected_display_id,omitempty"`
+	unknownFields     protoimpl.UnknownFields
+	sizeCache         protoimpl.SizeCache
+}
+
+func (x *DesktopSessionOpenResult) Reset() {
+	*x = DesktopSessionOpenResult{}
+	mi := &file_apipb_application_proto_msgTypes[4]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DesktopSessionOpenResult) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DesktopSessionOpenResult) ProtoMessage() {}
+
+func (x *DesktopSessionOpenResult) ProtoReflect() protoreflect.Message {
+	mi := &file_apipb_application_proto_msgTypes[4]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DesktopSessionOpenResult.ProtoReflect.Descriptor instead.
+func (*DesktopSessionOpenResult) Descriptor() ([]byte, []int) {
+	return file_apipb_application_proto_rawDescGZIP(), []int{4}
+}
+
+func (x *DesktopSessionOpenResult) GetResource() *ResourceHandle {
+	if x != nil {
+		return x.Resource
+	}
+	return nil
+}
+
+func (x *DesktopSessionOpenResult) GetOffer() string {
+	if x != nil {
+		return x.Offer
+	}
+	return ""
+}
+
+func (x *DesktopSessionOpenResult) GetWidth() uint32 {
+	if x != nil {
+		return x.Width
+	}
+	return 0
+}
+
+func (x *DesktopSessionOpenResult) GetHeight() uint32 {
+	if x != nil {
+		return x.Height
+	}
+	return 0
+}
+
+func (x *DesktopSessionOpenResult) GetViewOnly() bool {
+	if x != nil {
+		return x.ViewOnly
+	}
+	return false
+}
+
+func (x *DesktopSessionOpenResult) GetCodec() string {
+	if x != nil {
+		return x.Codec
+	}
+	return ""
+}
+
+func (x *DesktopSessionOpenResult) GetDisplays() []*DesktopDisplayInfo {
+	if x != nil {
+		return x.Displays
+	}
+	return nil
+}
+
+func (x *DesktopSessionOpenResult) GetSelectedDisplayId() uint32 {
+	if x != nil {
+		return x.SelectedDisplayId
+	}
+	return 0
+}
+
+// DesktopSessionAnswerCommand applies the client answer to the endpoint offer.
+type DesktopSessionAnswerCommand struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Resource      *ResourceHandle        `protobuf:"bytes,1,opt,name=resource,proto3" json:"resource,omitempty"`
+	Answer        string                 `protobuf:"bytes,2,opt,name=answer,proto3" json:"answer,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DesktopSessionAnswerCommand) Reset() {
+	*x = DesktopSessionAnswerCommand{}
+	mi := &file_apipb_application_proto_msgTypes[5]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DesktopSessionAnswerCommand) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DesktopSessionAnswerCommand) ProtoMessage() {}
+
+func (x *DesktopSessionAnswerCommand) ProtoReflect() protoreflect.Message {
+	mi := &file_apipb_application_proto_msgTypes[5]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DesktopSessionAnswerCommand.ProtoReflect.Descriptor instead.
+func (*DesktopSessionAnswerCommand) Descriptor() ([]byte, []int) {
+	return file_apipb_application_proto_rawDescGZIP(), []int{5}
+}
+
+func (x *DesktopSessionAnswerCommand) GetResource() *ResourceHandle {
+	if x != nil {
+		return x.Resource
+	}
+	return nil
+}
+
+func (x *DesktopSessionAnswerCommand) GetAnswer() string {
+	if x != nil {
+		return x.Answer
+	}
+	return ""
+}
+
+// DesktopSessionControlCommand changes the endpoint-enforced input mode.
+type DesktopSessionControlCommand struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Resource      *ResourceHandle        `protobuf:"bytes,1,opt,name=resource,proto3" json:"resource,omitempty"`
+	ViewOnly      bool                   `protobuf:"varint,2,opt,name=view_only,json=viewOnly,proto3" json:"view_only,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DesktopSessionControlCommand) Reset() {
+	*x = DesktopSessionControlCommand{}
+	mi := &file_apipb_application_proto_msgTypes[6]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DesktopSessionControlCommand) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DesktopSessionControlCommand) ProtoMessage() {}
+
+func (x *DesktopSessionControlCommand) ProtoReflect() protoreflect.Message {
+	mi := &file_apipb_application_proto_msgTypes[6]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DesktopSessionControlCommand.ProtoReflect.Descriptor instead.
+func (*DesktopSessionControlCommand) Descriptor() ([]byte, []int) {
+	return file_apipb_application_proto_rawDescGZIP(), []int{6}
+}
+
+func (x *DesktopSessionControlCommand) GetResource() *ResourceHandle {
+	if x != nil {
+		return x.Resource
+	}
+	return nil
+}
+
+func (x *DesktopSessionControlCommand) GetViewOnly() bool {
+	if x != nil {
+		return x.ViewOnly
+	}
+	return false
+}
+
+// DesktopSessionCloseCommand releases the desktop peer and its capture/input
+// adapter. Releasing the resource or ending the access session does the same.
+type DesktopSessionCloseCommand struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Resource      *ResourceHandle        `protobuf:"bytes,1,opt,name=resource,proto3" json:"resource,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DesktopSessionCloseCommand) Reset() {
+	*x = DesktopSessionCloseCommand{}
+	mi := &file_apipb_application_proto_msgTypes[7]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DesktopSessionCloseCommand) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DesktopSessionCloseCommand) ProtoMessage() {}
+
+func (x *DesktopSessionCloseCommand) ProtoReflect() protoreflect.Message {
+	mi := &file_apipb_application_proto_msgTypes[7]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DesktopSessionCloseCommand.ProtoReflect.Descriptor instead.
+func (*DesktopSessionCloseCommand) Descriptor() ([]byte, []int) {
+	return file_apipb_application_proto_rawDescGZIP(), []int{7}
+}
+
+func (x *DesktopSessionCloseCommand) GetResource() *ResourceHandle {
+	if x != nil {
+		return x.Resource
+	}
+	return nil
+}
+
 type CommandEnvelope struct {
 	state   protoimpl.MessageState `protogen:"open.v1"`
 	Context *RequestContext        `protobuf:"bytes,1,opt,name=context,proto3" json:"context,omitempty"`
@@ -241,6 +598,10 @@ type CommandEnvelope struct {
 	//	*CommandEnvelope_RemoteCloudEnable
 	//	*CommandEnvelope_RemoteCloudDisable
 	//	*CommandEnvelope_BrowserProxyOpen
+	//	*CommandEnvelope_DesktopSessionOpen
+	//	*CommandEnvelope_DesktopSessionAnswer
+	//	*CommandEnvelope_DesktopSessionControl
+	//	*CommandEnvelope_DesktopSessionClose
 	Command       isCommandEnvelope_Command `protobuf_oneof:"command"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -248,7 +609,7 @@ type CommandEnvelope struct {
 
 func (x *CommandEnvelope) Reset() {
 	*x = CommandEnvelope{}
-	mi := &file_apipb_application_proto_msgTypes[3]
+	mi := &file_apipb_application_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -260,7 +621,7 @@ func (x *CommandEnvelope) String() string {
 func (*CommandEnvelope) ProtoMessage() {}
 
 func (x *CommandEnvelope) ProtoReflect() protoreflect.Message {
-	mi := &file_apipb_application_proto_msgTypes[3]
+	mi := &file_apipb_application_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -273,7 +634,7 @@ func (x *CommandEnvelope) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CommandEnvelope.ProtoReflect.Descriptor instead.
 func (*CommandEnvelope) Descriptor() ([]byte, []int) {
-	return file_apipb_application_proto_rawDescGZIP(), []int{3}
+	return file_apipb_application_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *CommandEnvelope) GetContext() *RequestContext {
@@ -785,6 +1146,42 @@ func (x *CommandEnvelope) GetBrowserProxyOpen() *BrowserProxyOpenCommand {
 	return nil
 }
 
+func (x *CommandEnvelope) GetDesktopSessionOpen() *DesktopSessionOpenCommand {
+	if x != nil {
+		if x, ok := x.Command.(*CommandEnvelope_DesktopSessionOpen); ok {
+			return x.DesktopSessionOpen
+		}
+	}
+	return nil
+}
+
+func (x *CommandEnvelope) GetDesktopSessionAnswer() *DesktopSessionAnswerCommand {
+	if x != nil {
+		if x, ok := x.Command.(*CommandEnvelope_DesktopSessionAnswer); ok {
+			return x.DesktopSessionAnswer
+		}
+	}
+	return nil
+}
+
+func (x *CommandEnvelope) GetDesktopSessionControl() *DesktopSessionControlCommand {
+	if x != nil {
+		if x, ok := x.Command.(*CommandEnvelope_DesktopSessionControl); ok {
+			return x.DesktopSessionControl
+		}
+	}
+	return nil
+}
+
+func (x *CommandEnvelope) GetDesktopSessionClose() *DesktopSessionCloseCommand {
+	if x != nil {
+		if x, ok := x.Command.(*CommandEnvelope_DesktopSessionClose); ok {
+			return x.DesktopSessionClose
+		}
+	}
+	return nil
+}
+
 type isCommandEnvelope_Command interface {
 	isCommandEnvelope_Command()
 }
@@ -1009,6 +1406,22 @@ type CommandEnvelope_BrowserProxyOpen struct {
 	BrowserProxyOpen *BrowserProxyOpenCommand `protobuf:"bytes,121,opt,name=browser_proxy_open,json=browserProxyOpen,proto3,oneof"`
 }
 
+type CommandEnvelope_DesktopSessionOpen struct {
+	DesktopSessionOpen *DesktopSessionOpenCommand `protobuf:"bytes,130,opt,name=desktop_session_open,json=desktopSessionOpen,proto3,oneof"`
+}
+
+type CommandEnvelope_DesktopSessionAnswer struct {
+	DesktopSessionAnswer *DesktopSessionAnswerCommand `protobuf:"bytes,131,opt,name=desktop_session_answer,json=desktopSessionAnswer,proto3,oneof"`
+}
+
+type CommandEnvelope_DesktopSessionControl struct {
+	DesktopSessionControl *DesktopSessionControlCommand `protobuf:"bytes,132,opt,name=desktop_session_control,json=desktopSessionControl,proto3,oneof"`
+}
+
+type CommandEnvelope_DesktopSessionClose struct {
+	DesktopSessionClose *DesktopSessionCloseCommand `protobuf:"bytes,133,opt,name=desktop_session_close,json=desktopSessionClose,proto3,oneof"`
+}
+
 func (*CommandEnvelope_CancelOperation) isCommandEnvelope_Command() {}
 
 func (*CommandEnvelope_ReleaseResource) isCommandEnvelope_Command() {}
@@ -1119,6 +1532,14 @@ func (*CommandEnvelope_RemoteCloudDisable) isCommandEnvelope_Command() {}
 
 func (*CommandEnvelope_BrowserProxyOpen) isCommandEnvelope_Command() {}
 
+func (*CommandEnvelope_DesktopSessionOpen) isCommandEnvelope_Command() {}
+
+func (*CommandEnvelope_DesktopSessionAnswer) isCommandEnvelope_Command() {}
+
+func (*CommandEnvelope_DesktopSessionControl) isCommandEnvelope_Command() {}
+
+func (*CommandEnvelope_DesktopSessionClose) isCommandEnvelope_Command() {}
+
 type AcknowledgeResult struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -1127,7 +1548,7 @@ type AcknowledgeResult struct {
 
 func (x *AcknowledgeResult) Reset() {
 	*x = AcknowledgeResult{}
-	mi := &file_apipb_application_proto_msgTypes[4]
+	mi := &file_apipb_application_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1139,7 +1560,7 @@ func (x *AcknowledgeResult) String() string {
 func (*AcknowledgeResult) ProtoMessage() {}
 
 func (x *AcknowledgeResult) ProtoReflect() protoreflect.Message {
-	mi := &file_apipb_application_proto_msgTypes[4]
+	mi := &file_apipb_application_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1152,7 +1573,7 @@ func (x *AcknowledgeResult) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AcknowledgeResult.ProtoReflect.Descriptor instead.
 func (*AcknowledgeResult) Descriptor() ([]byte, []int) {
-	return file_apipb_application_proto_rawDescGZIP(), []int{4}
+	return file_apipb_application_proto_rawDescGZIP(), []int{9}
 }
 
 type ResultEnvelope struct {
@@ -1197,6 +1618,7 @@ type ResultEnvelope struct {
 	//	*ResultEnvelope_RemoteCloudEdges
 	//	*ResultEnvelope_RemoteCloudStatus
 	//	*ResultEnvelope_BrowserProxyOpen
+	//	*ResultEnvelope_DesktopSessionOpen
 	Result        isResultEnvelope_Result `protobuf_oneof:"result"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -1204,7 +1626,7 @@ type ResultEnvelope struct {
 
 func (x *ResultEnvelope) Reset() {
 	*x = ResultEnvelope{}
-	mi := &file_apipb_application_proto_msgTypes[5]
+	mi := &file_apipb_application_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1216,7 +1638,7 @@ func (x *ResultEnvelope) String() string {
 func (*ResultEnvelope) ProtoMessage() {}
 
 func (x *ResultEnvelope) ProtoReflect() protoreflect.Message {
-	mi := &file_apipb_application_proto_msgTypes[5]
+	mi := &file_apipb_application_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1229,7 +1651,7 @@ func (x *ResultEnvelope) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ResultEnvelope.ProtoReflect.Descriptor instead.
 func (*ResultEnvelope) Descriptor() ([]byte, []int) {
-	return file_apipb_application_proto_rawDescGZIP(), []int{5}
+	return file_apipb_application_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *ResultEnvelope) GetRequestId() string {
@@ -1577,6 +1999,15 @@ func (x *ResultEnvelope) GetBrowserProxyOpen() *BrowserProxyOpenResult {
 	return nil
 }
 
+func (x *ResultEnvelope) GetDesktopSessionOpen() *DesktopSessionOpenResult {
+	if x != nil {
+		if x, ok := x.Result.(*ResultEnvelope_DesktopSessionOpen); ok {
+			return x.DesktopSessionOpen
+		}
+	}
+	return nil
+}
+
 type isResultEnvelope_Result interface {
 	isResultEnvelope_Result()
 }
@@ -1725,6 +2156,10 @@ type ResultEnvelope_BrowserProxyOpen struct {
 	BrowserProxyOpen *BrowserProxyOpenResult `protobuf:"bytes,115,opt,name=browser_proxy_open,json=browserProxyOpen,proto3,oneof"`
 }
 
+type ResultEnvelope_DesktopSessionOpen struct {
+	DesktopSessionOpen *DesktopSessionOpenResult `protobuf:"bytes,130,opt,name=desktop_session_open,json=desktopSessionOpen,proto3,oneof"`
+}
+
 func (*ResultEnvelope_Acknowledge) isResultEnvelope_Result() {}
 
 func (*ResultEnvelope_Error) isResultEnvelope_Result() {}
@@ -1797,6 +2232,8 @@ func (*ResultEnvelope_RemoteCloudStatus) isResultEnvelope_Result() {}
 
 func (*ResultEnvelope_BrowserProxyOpen) isResultEnvelope_Result() {}
 
+func (*ResultEnvelope_DesktopSessionOpen) isResultEnvelope_Result() {}
+
 type BrowserProxyOpenResult struct {
 	state    protoimpl.MessageState `protogen:"open.v1"`
 	Resource *ResourceHandle        `protobuf:"bytes,1,opt,name=resource,proto3" json:"resource,omitempty"`
@@ -1810,7 +2247,7 @@ type BrowserProxyOpenResult struct {
 
 func (x *BrowserProxyOpenResult) Reset() {
 	*x = BrowserProxyOpenResult{}
-	mi := &file_apipb_application_proto_msgTypes[6]
+	mi := &file_apipb_application_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1822,7 +2259,7 @@ func (x *BrowserProxyOpenResult) String() string {
 func (*BrowserProxyOpenResult) ProtoMessage() {}
 
 func (x *BrowserProxyOpenResult) ProtoReflect() protoreflect.Message {
-	mi := &file_apipb_application_proto_msgTypes[6]
+	mi := &file_apipb_application_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1835,7 +2272,7 @@ func (x *BrowserProxyOpenResult) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BrowserProxyOpenResult.ProtoReflect.Descriptor instead.
 func (*BrowserProxyOpenResult) Descriptor() ([]byte, []int) {
-	return file_apipb_application_proto_rawDescGZIP(), []int{6}
+	return file_apipb_application_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *BrowserProxyOpenResult) GetResource() *ResourceHandle {
@@ -1868,7 +2305,7 @@ type OperationCancelledEvent struct {
 
 func (x *OperationCancelledEvent) Reset() {
 	*x = OperationCancelledEvent{}
-	mi := &file_apipb_application_proto_msgTypes[7]
+	mi := &file_apipb_application_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1880,7 +2317,7 @@ func (x *OperationCancelledEvent) String() string {
 func (*OperationCancelledEvent) ProtoMessage() {}
 
 func (x *OperationCancelledEvent) ProtoReflect() protoreflect.Message {
-	mi := &file_apipb_application_proto_msgTypes[7]
+	mi := &file_apipb_application_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1893,7 +2330,7 @@ func (x *OperationCancelledEvent) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OperationCancelledEvent.ProtoReflect.Descriptor instead.
 func (*OperationCancelledEvent) Descriptor() ([]byte, []int) {
-	return file_apipb_application_proto_rawDescGZIP(), []int{7}
+	return file_apipb_application_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *OperationCancelledEvent) GetOperation() *OperationStamp {
@@ -1912,7 +2349,7 @@ type ResourceReleasedEvent struct {
 
 func (x *ResourceReleasedEvent) Reset() {
 	*x = ResourceReleasedEvent{}
-	mi := &file_apipb_application_proto_msgTypes[8]
+	mi := &file_apipb_application_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1924,7 +2361,7 @@ func (x *ResourceReleasedEvent) String() string {
 func (*ResourceReleasedEvent) ProtoMessage() {}
 
 func (x *ResourceReleasedEvent) ProtoReflect() protoreflect.Message {
-	mi := &file_apipb_application_proto_msgTypes[8]
+	mi := &file_apipb_application_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1937,7 +2374,7 @@ func (x *ResourceReleasedEvent) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ResourceReleasedEvent.ProtoReflect.Descriptor instead.
 func (*ResourceReleasedEvent) Descriptor() ([]byte, []int) {
-	return file_apipb_application_proto_rawDescGZIP(), []int{8}
+	return file_apipb_application_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *ResourceReleasedEvent) GetResource() *ResourceHandle {
@@ -1968,7 +2405,7 @@ type EventEnvelope struct {
 
 func (x *EventEnvelope) Reset() {
 	*x = EventEnvelope{}
-	mi := &file_apipb_application_proto_msgTypes[9]
+	mi := &file_apipb_application_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1980,7 +2417,7 @@ func (x *EventEnvelope) String() string {
 func (*EventEnvelope) ProtoMessage() {}
 
 func (x *EventEnvelope) ProtoReflect() protoreflect.Message {
-	mi := &file_apipb_application_proto_msgTypes[9]
+	mi := &file_apipb_application_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1993,7 +2430,7 @@ func (x *EventEnvelope) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EventEnvelope.ProtoReflect.Descriptor instead.
 func (*EventEnvelope) Descriptor() ([]byte, []int) {
-	return file_apipb_application_proto_rawDescGZIP(), []int{9}
+	return file_apipb_application_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *EventEnvelope) GetEventId() string {
@@ -2117,6 +2554,125 @@ func (*EventEnvelope_StorageChanged) isEventEnvelope_Event() {}
 
 func (*EventEnvelope_FileTransferCompleted) isEventEnvelope_Event() {}
 
+// DesktopDisplayInfo describes one display the endpoint can capture. Bounds
+// are host points (global CoreGraphics coordinates); pixel_* is the capture
+// aspect ratio. Clients use id in a later DesktopSessionOpenCommand.
+type DesktopDisplayInfo struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            uint32                 `protobuf:"varint,1,opt,name=id,proto3" json:"id,omitempty"`
+	Name          string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	X             int32                  `protobuf:"varint,3,opt,name=x,proto3" json:"x,omitempty"`
+	Y             int32                  `protobuf:"varint,4,opt,name=y,proto3" json:"y,omitempty"`
+	Width         uint32                 `protobuf:"varint,5,opt,name=width,proto3" json:"width,omitempty"`
+	Height        uint32                 `protobuf:"varint,6,opt,name=height,proto3" json:"height,omitempty"`
+	PixelWidth    uint32                 `protobuf:"varint,7,opt,name=pixel_width,json=pixelWidth,proto3" json:"pixel_width,omitempty"`
+	PixelHeight   uint32                 `protobuf:"varint,8,opt,name=pixel_height,json=pixelHeight,proto3" json:"pixel_height,omitempty"`
+	Primary       bool                   `protobuf:"varint,9,opt,name=primary,proto3" json:"primary,omitempty"`
+	Scale         float64                `protobuf:"fixed64,10,opt,name=scale,proto3" json:"scale,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DesktopDisplayInfo) Reset() {
+	*x = DesktopDisplayInfo{}
+	mi := &file_apipb_application_proto_msgTypes[15]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DesktopDisplayInfo) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DesktopDisplayInfo) ProtoMessage() {}
+
+func (x *DesktopDisplayInfo) ProtoReflect() protoreflect.Message {
+	mi := &file_apipb_application_proto_msgTypes[15]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DesktopDisplayInfo.ProtoReflect.Descriptor instead.
+func (*DesktopDisplayInfo) Descriptor() ([]byte, []int) {
+	return file_apipb_application_proto_rawDescGZIP(), []int{15}
+}
+
+func (x *DesktopDisplayInfo) GetId() uint32 {
+	if x != nil {
+		return x.Id
+	}
+	return 0
+}
+
+func (x *DesktopDisplayInfo) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *DesktopDisplayInfo) GetX() int32 {
+	if x != nil {
+		return x.X
+	}
+	return 0
+}
+
+func (x *DesktopDisplayInfo) GetY() int32 {
+	if x != nil {
+		return x.Y
+	}
+	return 0
+}
+
+func (x *DesktopDisplayInfo) GetWidth() uint32 {
+	if x != nil {
+		return x.Width
+	}
+	return 0
+}
+
+func (x *DesktopDisplayInfo) GetHeight() uint32 {
+	if x != nil {
+		return x.Height
+	}
+	return 0
+}
+
+func (x *DesktopDisplayInfo) GetPixelWidth() uint32 {
+	if x != nil {
+		return x.PixelWidth
+	}
+	return 0
+}
+
+func (x *DesktopDisplayInfo) GetPixelHeight() uint32 {
+	if x != nil {
+		return x.PixelHeight
+	}
+	return 0
+}
+
+func (x *DesktopDisplayInfo) GetPrimary() bool {
+	if x != nil {
+		return x.Primary
+	}
+	return false
+}
+
+func (x *DesktopDisplayInfo) GetScale() float64 {
+	if x != nil {
+		return x.Scale
+	}
+	return 0
+}
+
 var File_apipb_application_proto protoreflect.FileDescriptor
 
 const file_apipb_application_proto_rawDesc = "" +
@@ -2130,7 +2686,33 @@ const file_apipb_application_proto_rawDesc = "" +
 	"\x04host\x18\x01 \x01(\tR\x04host\x12\x12\n" +
 	"\x04port\x18\x02 \x01(\rR\x04port\x120\n" +
 	"\x14receive_window_bytes\x18\x03 \x01(\rR\x12receiveWindowBytes\x12*\n" +
-	"\x11send_window_bytes\x18\x04 \x01(\rR\x0fsendWindowBytes\"\xab$\n" +
+	"\x11send_window_bytes\x18\x04 \x01(\rR\x0fsendWindowBytes\"\xd2\x01\n" +
+	"\x19DesktopSessionOpenCommand\x12\x1b\n" +
+	"\tview_only\x18\x01 \x01(\bR\bviewOnly\x12\x14\n" +
+	"\x05width\x18\x02 \x01(\rR\x05width\x12\x16\n" +
+	"\x06height\x18\x03 \x01(\rR\x06height\x12\x10\n" +
+	"\x03fps\x18\x04 \x01(\rR\x03fps\x12!\n" +
+	"\fbitrate_kbps\x18\x05 \x01(\rR\vbitrateKbps\x12\x16\n" +
+	"\x06codecs\x18\x06 \x03(\tR\x06codecs\x12\x1d\n" +
+	"\n" +
+	"display_id\x18\a \x01(\rR\tdisplayId\"\xbb\x02\n" +
+	"\x18DesktopSessionOpenResult\x129\n" +
+	"\bresource\x18\x01 \x01(\v2\x1d.anytty.api.v1.ResourceHandleR\bresource\x12\x14\n" +
+	"\x05offer\x18\x02 \x01(\tR\x05offer\x12\x14\n" +
+	"\x05width\x18\x03 \x01(\rR\x05width\x12\x16\n" +
+	"\x06height\x18\x04 \x01(\rR\x06height\x12\x1b\n" +
+	"\tview_only\x18\x05 \x01(\bR\bviewOnly\x12\x14\n" +
+	"\x05codec\x18\x06 \x01(\tR\x05codec\x12=\n" +
+	"\bdisplays\x18\a \x03(\v2!.anytty.api.v1.DesktopDisplayInfoR\bdisplays\x12.\n" +
+	"\x13selected_display_id\x18\b \x01(\rR\x11selectedDisplayId\"p\n" +
+	"\x1bDesktopSessionAnswerCommand\x129\n" +
+	"\bresource\x18\x01 \x01(\v2\x1d.anytty.api.v1.ResourceHandleR\bresource\x12\x16\n" +
+	"\x06answer\x18\x02 \x01(\tR\x06answer\"v\n" +
+	"\x1cDesktopSessionControlCommand\x129\n" +
+	"\bresource\x18\x01 \x01(\v2\x1d.anytty.api.v1.ResourceHandleR\bresource\x12\x1b\n" +
+	"\tview_only\x18\x02 \x01(\bR\bviewOnly\"W\n" +
+	"\x1aDesktopSessionCloseCommand\x129\n" +
+	"\bresource\x18\x01 \x01(\v2\x1d.anytty.api.v1.ResourceHandleR\bresource\"\xb9'\n" +
 	"\x0fCommandEnvelope\x127\n" +
 	"\acontext\x18\x01 \x01(\v2\x1d.anytty.api.v1.RequestContextR\acontext\x12R\n" +
 	"\x10cancel_operation\x18\n" +
@@ -2193,9 +2775,13 @@ const file_apipb_application_proto_rawDesc = "" +
 	"\x13remote_cloud_status\x18v \x01(\v2'.anytty.api.v1.RemoteCloudStatusCommandH\x00R\x11remoteCloudStatus\x12Y\n" +
 	"\x13remote_cloud_enable\x18w \x01(\v2'.anytty.api.v1.RemoteCloudEnableCommandH\x00R\x11remoteCloudEnable\x12\\\n" +
 	"\x14remote_cloud_disable\x18x \x01(\v2(.anytty.api.v1.RemoteCloudDisableCommandH\x00R\x12remoteCloudDisable\x12V\n" +
-	"\x12browser_proxy_open\x18y \x01(\v2&.anytty.api.v1.BrowserProxyOpenCommandH\x00R\x10browserProxyOpenB\t\n" +
+	"\x12browser_proxy_open\x18y \x01(\v2&.anytty.api.v1.BrowserProxyOpenCommandH\x00R\x10browserProxyOpen\x12]\n" +
+	"\x14desktop_session_open\x18\x82\x01 \x01(\v2(.anytty.api.v1.DesktopSessionOpenCommandH\x00R\x12desktopSessionOpen\x12c\n" +
+	"\x16desktop_session_answer\x18\x83\x01 \x01(\v2*.anytty.api.v1.DesktopSessionAnswerCommandH\x00R\x14desktopSessionAnswer\x12f\n" +
+	"\x17desktop_session_control\x18\x84\x01 \x01(\v2+.anytty.api.v1.DesktopSessionControlCommandH\x00R\x15desktopSessionControl\x12`\n" +
+	"\x15desktop_session_close\x18\x85\x01 \x01(\v2).anytty.api.v1.DesktopSessionCloseCommandH\x00R\x13desktopSessionCloseB\t\n" +
 	"\acommand\"\x13\n" +
-	"\x11AcknowledgeResult\"\xbe\x17\n" +
+	"\x11AcknowledgeResult\"\x9c\x18\n" +
 	"\x0eResultEnvelope\x12\x1d\n" +
 	"\n" +
 	"request_id\x18\x01 \x01(\tR\trequestId\x12J\n" +
@@ -2240,7 +2826,8 @@ const file_apipb_application_proto_rawDesc = "" +
 	"\x13remote_local_status\x18p \x01(\v2&.anytty.api.v1.RemoteLocalStatusResultH\x00R\x11remoteLocalStatus\x12U\n" +
 	"\x12remote_cloud_edges\x18q \x01(\v2%.anytty.api.v1.RemoteCloudEdgesResultH\x00R\x10remoteCloudEdges\x12X\n" +
 	"\x13remote_cloud_status\x18r \x01(\v2&.anytty.api.v1.RemoteCloudStatusResultH\x00R\x11remoteCloudStatus\x12U\n" +
-	"\x12browser_proxy_open\x18s \x01(\v2%.anytty.api.v1.BrowserProxyOpenResultH\x00R\x10browserProxyOpenB\b\n" +
+	"\x12browser_proxy_open\x18s \x01(\v2%.anytty.api.v1.BrowserProxyOpenResultH\x00R\x10browserProxyOpen\x12\\\n" +
+	"\x14desktop_session_open\x18\x82\x01 \x01(\v2'.anytty.api.v1.DesktopSessionOpenResultH\x00R\x12desktopSessionOpenB\b\n" +
 	"\x06result\"\xb1\x01\n" +
 	"\x16BrowserProxyOpenResult\x129\n" +
 	"\bresource\x18\x01 \x01(\v2\x1d.anytty.api.v1.ResourceHandleR\bresource\x120\n" +
@@ -2263,7 +2850,20 @@ const file_apipb_application_proto_rawDesc = "" +
 	"\x12terminal_lifecycle\x18\x14 \x01(\v2%.anytty.api.v1.TerminalLifecycleEventH\x00R\x11terminalLifecycle\x12M\n" +
 	"\x0fstorage_changed\x18\x1e \x01(\v2\".anytty.api.v1.StorageChangedEventH\x00R\x0estorageChanged\x12c\n" +
 	"\x17file_transfer_completed\x18( \x01(\v2).anytty.api.v1.FileTransferCompletedEventH\x00R\x15fileTransferCompletedB\a\n" +
-	"\x05eventJ\x04\b\x15\x10\x16J\x04\b\x16\x10\x17J\x04\b\x17\x10\x18B-Z+github.com/anytty/anytty/proto/access/apipbb\x06proto3"
+	"\x05eventJ\x04\b\x15\x10\x16J\x04\b\x16\x10\x17J\x04\b\x17\x10\x18\"\xf6\x01\n" +
+	"\x12DesktopDisplayInfo\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\rR\x02id\x12\x12\n" +
+	"\x04name\x18\x02 \x01(\tR\x04name\x12\f\n" +
+	"\x01x\x18\x03 \x01(\x05R\x01x\x12\f\n" +
+	"\x01y\x18\x04 \x01(\x05R\x01y\x12\x14\n" +
+	"\x05width\x18\x05 \x01(\rR\x05width\x12\x16\n" +
+	"\x06height\x18\x06 \x01(\rR\x06height\x12\x1f\n" +
+	"\vpixel_width\x18\a \x01(\rR\n" +
+	"pixelWidth\x12!\n" +
+	"\fpixel_height\x18\b \x01(\rR\vpixelHeight\x12\x18\n" +
+	"\aprimary\x18\t \x01(\bR\aprimary\x12\x14\n" +
+	"\x05scale\x18\n" +
+	" \x01(\x01R\x05scaleB-Z+github.com/anytty/anytty/proto/access/apipbb\x06proto3"
 
 var (
 	file_apipb_application_proto_rawDescOnce sync.Once
@@ -2277,225 +2877,241 @@ func file_apipb_application_proto_rawDescGZIP() []byte {
 	return file_apipb_application_proto_rawDescData
 }
 
-var file_apipb_application_proto_msgTypes = make([]protoimpl.MessageInfo, 10)
+var file_apipb_application_proto_msgTypes = make([]protoimpl.MessageInfo, 16)
 var file_apipb_application_proto_goTypes = []any{
 	(*CancelOperationCommand)(nil),          // 0: anytty.api.v1.CancelOperationCommand
 	(*ReleaseResourceCommand)(nil),          // 1: anytty.api.v1.ReleaseResourceCommand
 	(*BrowserProxyOpenCommand)(nil),         // 2: anytty.api.v1.BrowserProxyOpenCommand
-	(*CommandEnvelope)(nil),                 // 3: anytty.api.v1.CommandEnvelope
-	(*AcknowledgeResult)(nil),               // 4: anytty.api.v1.AcknowledgeResult
-	(*ResultEnvelope)(nil),                  // 5: anytty.api.v1.ResultEnvelope
-	(*BrowserProxyOpenResult)(nil),          // 6: anytty.api.v1.BrowserProxyOpenResult
-	(*OperationCancelledEvent)(nil),         // 7: anytty.api.v1.OperationCancelledEvent
-	(*ResourceReleasedEvent)(nil),           // 8: anytty.api.v1.ResourceReleasedEvent
-	(*EventEnvelope)(nil),                   // 9: anytty.api.v1.EventEnvelope
-	(*OperationStamp)(nil),                  // 10: anytty.api.v1.OperationStamp
-	(*ResourceHandle)(nil),                  // 11: anytty.api.v1.ResourceHandle
-	(*RequestContext)(nil),                  // 12: anytty.api.v1.RequestContext
-	(*TerminalDefaultsCommand)(nil),         // 13: anytty.api.v1.TerminalDefaultsCommand
-	(*TerminalCreateCommand)(nil),           // 14: anytty.api.v1.TerminalCreateCommand
-	(*TerminalListCommand)(nil),             // 15: anytty.api.v1.TerminalListCommand
-	(*TerminalGetCommand)(nil),              // 16: anytty.api.v1.TerminalGetCommand
-	(*TerminalRestartCommand)(nil),          // 17: anytty.api.v1.TerminalRestartCommand
-	(*TerminalKillCommand)(nil),             // 18: anytty.api.v1.TerminalKillCommand
-	(*TerminalRemoveCommand)(nil),           // 19: anytty.api.v1.TerminalRemoveCommand
-	(*TerminalSetMetadataCommand)(nil),      // 20: anytty.api.v1.TerminalSetMetadataCommand
-	(*TerminalSetTagsCommand)(nil),          // 21: anytty.api.v1.TerminalSetTagsCommand
-	(*TerminalAttachCommand)(nil),           // 22: anytty.api.v1.TerminalAttachCommand
-	(*TerminalDetachCommand)(nil),           // 23: anytty.api.v1.TerminalDetachCommand
-	(*TerminalInputCommand)(nil),            // 24: anytty.api.v1.TerminalInputCommand
-	(*TerminalResizeCommand)(nil),           // 25: anytty.api.v1.TerminalResizeCommand
-	(*TerminalResizeLockCommand)(nil),       // 26: anytty.api.v1.TerminalResizeLockCommand
-	(*PathListDirectoriesCommand)(nil),      // 27: anytty.api.v1.PathListDirectoriesCommand
-	(*HistoryWindowCommand)(nil),            // 28: anytty.api.v1.HistoryWindowCommand
-	(*HistoryCopyCommand)(nil),              // 29: anytty.api.v1.HistoryCopyCommand
-	(*HistoryReleaseCommand)(nil),           // 30: anytty.api.v1.HistoryReleaseCommand
-	(*HistoryBacklogStatusCommand)(nil),     // 31: anytty.api.v1.HistoryBacklogStatusCommand
-	(*LiveScreenNextCommand)(nil),           // 32: anytty.api.v1.LiveScreenNextCommand
-	(*HistorySearchCommand)(nil),            // 33: anytty.api.v1.HistorySearchCommand
-	(*EventSubscribeCommand)(nil),           // 34: anytty.api.v1.EventSubscribeCommand
-	(*FileListCommand)(nil),                 // 35: anytty.api.v1.FileListCommand
-	(*FileStatCommand)(nil),                 // 36: anytty.api.v1.FileStatCommand
-	(*FilePreviewCommand)(nil),              // 37: anytty.api.v1.FilePreviewCommand
-	(*FileMkdirCommand)(nil),                // 38: anytty.api.v1.FileMkdirCommand
-	(*FileRenameCommand)(nil),               // 39: anytty.api.v1.FileRenameCommand
-	(*FileDeleteCommand)(nil),               // 40: anytty.api.v1.FileDeleteCommand
-	(*FileCopyCommand)(nil),                 // 41: anytty.api.v1.FileCopyCommand
-	(*FileMoveCommand)(nil),                 // 42: anytty.api.v1.FileMoveCommand
-	(*FileDownloadOpenCommand)(nil),         // 43: anytty.api.v1.FileDownloadOpenCommand
-	(*FileUploadOpenCommand)(nil),           // 44: anytty.api.v1.FileUploadOpenCommand
-	(*FileTransferCancelCommand)(nil),       // 45: anytty.api.v1.FileTransferCancelCommand
-	(*StorageGetCommand)(nil),               // 46: anytty.api.v1.StorageGetCommand
-	(*StoragePutCommand)(nil),               // 47: anytty.api.v1.StoragePutCommand
-	(*StorageDeleteCommand)(nil),            // 48: anytty.api.v1.StorageDeleteCommand
-	(*StorageListCommand)(nil),              // 49: anytty.api.v1.StorageListCommand
-	(*ClientAccessIdentityCommand)(nil),     // 50: anytty.api.v1.ClientAccessIdentityCommand
-	(*ClientAccessListCommand)(nil),         // 51: anytty.api.v1.ClientAccessListCommand
-	(*ClientAccessTicketCreateCommand)(nil), // 52: anytty.api.v1.ClientAccessTicketCreateCommand
-	(*ClientAccessRevokeCommand)(nil),       // 53: anytty.api.v1.ClientAccessRevokeCommand
-	(*RemoteStatusCommand)(nil),             // 54: anytty.api.v1.RemoteStatusCommand
-	(*RemotePairStartCommand)(nil),          // 55: anytty.api.v1.RemotePairStartCommand
-	(*RemoteLocalEnableCommand)(nil),        // 56: anytty.api.v1.RemoteLocalEnableCommand
-	(*RemoteLocalStatusCommand)(nil),        // 57: anytty.api.v1.RemoteLocalStatusCommand
-	(*RemoteLocalDisableCommand)(nil),       // 58: anytty.api.v1.RemoteLocalDisableCommand
-	(*RemoteCloudEdgesCommand)(nil),         // 59: anytty.api.v1.RemoteCloudEdgesCommand
-	(*RemoteCloudPreferEdgeCommand)(nil),    // 60: anytty.api.v1.RemoteCloudPreferEdgeCommand
-	(*RemoteCloudReselectEdgeCommand)(nil),  // 61: anytty.api.v1.RemoteCloudReselectEdgeCommand
-	(*RemoteCloudStatusCommand)(nil),        // 62: anytty.api.v1.RemoteCloudStatusCommand
-	(*RemoteCloudEnableCommand)(nil),        // 63: anytty.api.v1.RemoteCloudEnableCommand
-	(*RemoteCloudDisableCommand)(nil),       // 64: anytty.api.v1.RemoteCloudDisableCommand
-	(*EndpointSessionStamp)(nil),            // 65: anytty.api.v1.EndpointSessionStamp
-	(*ApiError)(nil),                        // 66: anytty.api.v1.ApiError
-	(*TerminalDefaultsResult)(nil),          // 67: anytty.api.v1.TerminalDefaultsResult
-	(*TerminalCreateResult)(nil),            // 68: anytty.api.v1.TerminalCreateResult
-	(*TerminalListResult)(nil),              // 69: anytty.api.v1.TerminalListResult
-	(*TerminalGetResult)(nil),               // 70: anytty.api.v1.TerminalGetResult
-	(*TerminalAttachResult)(nil),            // 71: anytty.api.v1.TerminalAttachResult
-	(*TerminalResizeResult)(nil),            // 72: anytty.api.v1.TerminalResizeResult
-	(*PathListDirectoriesResult)(nil),       // 73: anytty.api.v1.PathListDirectoriesResult
-	(*HistoryWindowResult)(nil),             // 74: anytty.api.v1.HistoryWindowResult
-	(*HistoryCopyResult)(nil),               // 75: anytty.api.v1.HistoryCopyResult
-	(*HistoryBacklogStatusResult)(nil),      // 76: anytty.api.v1.HistoryBacklogStatusResult
-	(*NativeScreenResult)(nil),              // 77: anytty.api.v1.NativeScreenResult
-	(*HistorySearchResult)(nil),             // 78: anytty.api.v1.HistorySearchResult
-	(*EventSubscriptionResult)(nil),         // 79: anytty.api.v1.EventSubscriptionResult
-	(*FileListResult)(nil),                  // 80: anytty.api.v1.FileListResult
-	(*FileStatResult)(nil),                  // 81: anytty.api.v1.FileStatResult
-	(*FilePreviewResult)(nil),               // 82: anytty.api.v1.FilePreviewResult
-	(*FileOperationResult)(nil),             // 83: anytty.api.v1.FileOperationResult
-	(*FileBatchResult)(nil),                 // 84: anytty.api.v1.FileBatchResult
-	(*FileTransferOpenResult)(nil),          // 85: anytty.api.v1.FileTransferOpenResult
-	(*FileTransferCancelResult)(nil),        // 86: anytty.api.v1.FileTransferCancelResult
-	(*StorageGetResult)(nil),                // 87: anytty.api.v1.StorageGetResult
-	(*StoragePutResult)(nil),                // 88: anytty.api.v1.StoragePutResult
-	(*StorageDeleteResult)(nil),             // 89: anytty.api.v1.StorageDeleteResult
-	(*StorageListResult)(nil),               // 90: anytty.api.v1.StorageListResult
-	(*ClientAccessIdentityResult)(nil),      // 91: anytty.api.v1.ClientAccessIdentityResult
-	(*ClientAccessListResult)(nil),          // 92: anytty.api.v1.ClientAccessListResult
-	(*ClientAccessTicketCreateResult)(nil),  // 93: anytty.api.v1.ClientAccessTicketCreateResult
-	(*ClientAccessRevokeResult)(nil),        // 94: anytty.api.v1.ClientAccessRevokeResult
-	(*RemoteStatusResult)(nil),              // 95: anytty.api.v1.RemoteStatusResult
-	(*RemotePairStartResult)(nil),           // 96: anytty.api.v1.RemotePairStartResult
-	(*RemoteLocalStatusResult)(nil),         // 97: anytty.api.v1.RemoteLocalStatusResult
-	(*RemoteCloudEdgesResult)(nil),          // 98: anytty.api.v1.RemoteCloudEdgesResult
-	(*RemoteCloudStatusResult)(nil),         // 99: anytty.api.v1.RemoteCloudStatusResult
-	(*ApiVersion)(nil),                      // 100: anytty.api.v1.ApiVersion
-	(*TerminalLifecycleEvent)(nil),          // 101: anytty.api.v1.TerminalLifecycleEvent
-	(*StorageChangedEvent)(nil),             // 102: anytty.api.v1.StorageChangedEvent
-	(*FileTransferCompletedEvent)(nil),      // 103: anytty.api.v1.FileTransferCompletedEvent
+	(*DesktopSessionOpenCommand)(nil),       // 3: anytty.api.v1.DesktopSessionOpenCommand
+	(*DesktopSessionOpenResult)(nil),        // 4: anytty.api.v1.DesktopSessionOpenResult
+	(*DesktopSessionAnswerCommand)(nil),     // 5: anytty.api.v1.DesktopSessionAnswerCommand
+	(*DesktopSessionControlCommand)(nil),    // 6: anytty.api.v1.DesktopSessionControlCommand
+	(*DesktopSessionCloseCommand)(nil),      // 7: anytty.api.v1.DesktopSessionCloseCommand
+	(*CommandEnvelope)(nil),                 // 8: anytty.api.v1.CommandEnvelope
+	(*AcknowledgeResult)(nil),               // 9: anytty.api.v1.AcknowledgeResult
+	(*ResultEnvelope)(nil),                  // 10: anytty.api.v1.ResultEnvelope
+	(*BrowserProxyOpenResult)(nil),          // 11: anytty.api.v1.BrowserProxyOpenResult
+	(*OperationCancelledEvent)(nil),         // 12: anytty.api.v1.OperationCancelledEvent
+	(*ResourceReleasedEvent)(nil),           // 13: anytty.api.v1.ResourceReleasedEvent
+	(*EventEnvelope)(nil),                   // 14: anytty.api.v1.EventEnvelope
+	(*DesktopDisplayInfo)(nil),              // 15: anytty.api.v1.DesktopDisplayInfo
+	(*OperationStamp)(nil),                  // 16: anytty.api.v1.OperationStamp
+	(*ResourceHandle)(nil),                  // 17: anytty.api.v1.ResourceHandle
+	(*RequestContext)(nil),                  // 18: anytty.api.v1.RequestContext
+	(*TerminalDefaultsCommand)(nil),         // 19: anytty.api.v1.TerminalDefaultsCommand
+	(*TerminalCreateCommand)(nil),           // 20: anytty.api.v1.TerminalCreateCommand
+	(*TerminalListCommand)(nil),             // 21: anytty.api.v1.TerminalListCommand
+	(*TerminalGetCommand)(nil),              // 22: anytty.api.v1.TerminalGetCommand
+	(*TerminalRestartCommand)(nil),          // 23: anytty.api.v1.TerminalRestartCommand
+	(*TerminalKillCommand)(nil),             // 24: anytty.api.v1.TerminalKillCommand
+	(*TerminalRemoveCommand)(nil),           // 25: anytty.api.v1.TerminalRemoveCommand
+	(*TerminalSetMetadataCommand)(nil),      // 26: anytty.api.v1.TerminalSetMetadataCommand
+	(*TerminalSetTagsCommand)(nil),          // 27: anytty.api.v1.TerminalSetTagsCommand
+	(*TerminalAttachCommand)(nil),           // 28: anytty.api.v1.TerminalAttachCommand
+	(*TerminalDetachCommand)(nil),           // 29: anytty.api.v1.TerminalDetachCommand
+	(*TerminalInputCommand)(nil),            // 30: anytty.api.v1.TerminalInputCommand
+	(*TerminalResizeCommand)(nil),           // 31: anytty.api.v1.TerminalResizeCommand
+	(*TerminalResizeLockCommand)(nil),       // 32: anytty.api.v1.TerminalResizeLockCommand
+	(*PathListDirectoriesCommand)(nil),      // 33: anytty.api.v1.PathListDirectoriesCommand
+	(*HistoryWindowCommand)(nil),            // 34: anytty.api.v1.HistoryWindowCommand
+	(*HistoryCopyCommand)(nil),              // 35: anytty.api.v1.HistoryCopyCommand
+	(*HistoryReleaseCommand)(nil),           // 36: anytty.api.v1.HistoryReleaseCommand
+	(*HistoryBacklogStatusCommand)(nil),     // 37: anytty.api.v1.HistoryBacklogStatusCommand
+	(*LiveScreenNextCommand)(nil),           // 38: anytty.api.v1.LiveScreenNextCommand
+	(*HistorySearchCommand)(nil),            // 39: anytty.api.v1.HistorySearchCommand
+	(*EventSubscribeCommand)(nil),           // 40: anytty.api.v1.EventSubscribeCommand
+	(*FileListCommand)(nil),                 // 41: anytty.api.v1.FileListCommand
+	(*FileStatCommand)(nil),                 // 42: anytty.api.v1.FileStatCommand
+	(*FilePreviewCommand)(nil),              // 43: anytty.api.v1.FilePreviewCommand
+	(*FileMkdirCommand)(nil),                // 44: anytty.api.v1.FileMkdirCommand
+	(*FileRenameCommand)(nil),               // 45: anytty.api.v1.FileRenameCommand
+	(*FileDeleteCommand)(nil),               // 46: anytty.api.v1.FileDeleteCommand
+	(*FileCopyCommand)(nil),                 // 47: anytty.api.v1.FileCopyCommand
+	(*FileMoveCommand)(nil),                 // 48: anytty.api.v1.FileMoveCommand
+	(*FileDownloadOpenCommand)(nil),         // 49: anytty.api.v1.FileDownloadOpenCommand
+	(*FileUploadOpenCommand)(nil),           // 50: anytty.api.v1.FileUploadOpenCommand
+	(*FileTransferCancelCommand)(nil),       // 51: anytty.api.v1.FileTransferCancelCommand
+	(*StorageGetCommand)(nil),               // 52: anytty.api.v1.StorageGetCommand
+	(*StoragePutCommand)(nil),               // 53: anytty.api.v1.StoragePutCommand
+	(*StorageDeleteCommand)(nil),            // 54: anytty.api.v1.StorageDeleteCommand
+	(*StorageListCommand)(nil),              // 55: anytty.api.v1.StorageListCommand
+	(*ClientAccessIdentityCommand)(nil),     // 56: anytty.api.v1.ClientAccessIdentityCommand
+	(*ClientAccessListCommand)(nil),         // 57: anytty.api.v1.ClientAccessListCommand
+	(*ClientAccessTicketCreateCommand)(nil), // 58: anytty.api.v1.ClientAccessTicketCreateCommand
+	(*ClientAccessRevokeCommand)(nil),       // 59: anytty.api.v1.ClientAccessRevokeCommand
+	(*RemoteStatusCommand)(nil),             // 60: anytty.api.v1.RemoteStatusCommand
+	(*RemotePairStartCommand)(nil),          // 61: anytty.api.v1.RemotePairStartCommand
+	(*RemoteLocalEnableCommand)(nil),        // 62: anytty.api.v1.RemoteLocalEnableCommand
+	(*RemoteLocalStatusCommand)(nil),        // 63: anytty.api.v1.RemoteLocalStatusCommand
+	(*RemoteLocalDisableCommand)(nil),       // 64: anytty.api.v1.RemoteLocalDisableCommand
+	(*RemoteCloudEdgesCommand)(nil),         // 65: anytty.api.v1.RemoteCloudEdgesCommand
+	(*RemoteCloudPreferEdgeCommand)(nil),    // 66: anytty.api.v1.RemoteCloudPreferEdgeCommand
+	(*RemoteCloudReselectEdgeCommand)(nil),  // 67: anytty.api.v1.RemoteCloudReselectEdgeCommand
+	(*RemoteCloudStatusCommand)(nil),        // 68: anytty.api.v1.RemoteCloudStatusCommand
+	(*RemoteCloudEnableCommand)(nil),        // 69: anytty.api.v1.RemoteCloudEnableCommand
+	(*RemoteCloudDisableCommand)(nil),       // 70: anytty.api.v1.RemoteCloudDisableCommand
+	(*EndpointSessionStamp)(nil),            // 71: anytty.api.v1.EndpointSessionStamp
+	(*ApiError)(nil),                        // 72: anytty.api.v1.ApiError
+	(*TerminalDefaultsResult)(nil),          // 73: anytty.api.v1.TerminalDefaultsResult
+	(*TerminalCreateResult)(nil),            // 74: anytty.api.v1.TerminalCreateResult
+	(*TerminalListResult)(nil),              // 75: anytty.api.v1.TerminalListResult
+	(*TerminalGetResult)(nil),               // 76: anytty.api.v1.TerminalGetResult
+	(*TerminalAttachResult)(nil),            // 77: anytty.api.v1.TerminalAttachResult
+	(*TerminalResizeResult)(nil),            // 78: anytty.api.v1.TerminalResizeResult
+	(*PathListDirectoriesResult)(nil),       // 79: anytty.api.v1.PathListDirectoriesResult
+	(*HistoryWindowResult)(nil),             // 80: anytty.api.v1.HistoryWindowResult
+	(*HistoryCopyResult)(nil),               // 81: anytty.api.v1.HistoryCopyResult
+	(*HistoryBacklogStatusResult)(nil),      // 82: anytty.api.v1.HistoryBacklogStatusResult
+	(*NativeScreenResult)(nil),              // 83: anytty.api.v1.NativeScreenResult
+	(*HistorySearchResult)(nil),             // 84: anytty.api.v1.HistorySearchResult
+	(*EventSubscriptionResult)(nil),         // 85: anytty.api.v1.EventSubscriptionResult
+	(*FileListResult)(nil),                  // 86: anytty.api.v1.FileListResult
+	(*FileStatResult)(nil),                  // 87: anytty.api.v1.FileStatResult
+	(*FilePreviewResult)(nil),               // 88: anytty.api.v1.FilePreviewResult
+	(*FileOperationResult)(nil),             // 89: anytty.api.v1.FileOperationResult
+	(*FileBatchResult)(nil),                 // 90: anytty.api.v1.FileBatchResult
+	(*FileTransferOpenResult)(nil),          // 91: anytty.api.v1.FileTransferOpenResult
+	(*FileTransferCancelResult)(nil),        // 92: anytty.api.v1.FileTransferCancelResult
+	(*StorageGetResult)(nil),                // 93: anytty.api.v1.StorageGetResult
+	(*StoragePutResult)(nil),                // 94: anytty.api.v1.StoragePutResult
+	(*StorageDeleteResult)(nil),             // 95: anytty.api.v1.StorageDeleteResult
+	(*StorageListResult)(nil),               // 96: anytty.api.v1.StorageListResult
+	(*ClientAccessIdentityResult)(nil),      // 97: anytty.api.v1.ClientAccessIdentityResult
+	(*ClientAccessListResult)(nil),          // 98: anytty.api.v1.ClientAccessListResult
+	(*ClientAccessTicketCreateResult)(nil),  // 99: anytty.api.v1.ClientAccessTicketCreateResult
+	(*ClientAccessRevokeResult)(nil),        // 100: anytty.api.v1.ClientAccessRevokeResult
+	(*RemoteStatusResult)(nil),              // 101: anytty.api.v1.RemoteStatusResult
+	(*RemotePairStartResult)(nil),           // 102: anytty.api.v1.RemotePairStartResult
+	(*RemoteLocalStatusResult)(nil),         // 103: anytty.api.v1.RemoteLocalStatusResult
+	(*RemoteCloudEdgesResult)(nil),          // 104: anytty.api.v1.RemoteCloudEdgesResult
+	(*RemoteCloudStatusResult)(nil),         // 105: anytty.api.v1.RemoteCloudStatusResult
+	(*ApiVersion)(nil),                      // 106: anytty.api.v1.ApiVersion
+	(*TerminalLifecycleEvent)(nil),          // 107: anytty.api.v1.TerminalLifecycleEvent
+	(*StorageChangedEvent)(nil),             // 108: anytty.api.v1.StorageChangedEvent
+	(*FileTransferCompletedEvent)(nil),      // 109: anytty.api.v1.FileTransferCompletedEvent
 }
 var file_apipb_application_proto_depIdxs = []int32{
-	10,  // 0: anytty.api.v1.CancelOperationCommand.operation:type_name -> anytty.api.v1.OperationStamp
-	11,  // 1: anytty.api.v1.ReleaseResourceCommand.resource:type_name -> anytty.api.v1.ResourceHandle
-	12,  // 2: anytty.api.v1.CommandEnvelope.context:type_name -> anytty.api.v1.RequestContext
-	0,   // 3: anytty.api.v1.CommandEnvelope.cancel_operation:type_name -> anytty.api.v1.CancelOperationCommand
-	1,   // 4: anytty.api.v1.CommandEnvelope.release_resource:type_name -> anytty.api.v1.ReleaseResourceCommand
-	13,  // 5: anytty.api.v1.CommandEnvelope.terminal_defaults:type_name -> anytty.api.v1.TerminalDefaultsCommand
-	14,  // 6: anytty.api.v1.CommandEnvelope.terminal_create:type_name -> anytty.api.v1.TerminalCreateCommand
-	15,  // 7: anytty.api.v1.CommandEnvelope.terminal_list:type_name -> anytty.api.v1.TerminalListCommand
-	16,  // 8: anytty.api.v1.CommandEnvelope.terminal_get:type_name -> anytty.api.v1.TerminalGetCommand
-	17,  // 9: anytty.api.v1.CommandEnvelope.terminal_restart:type_name -> anytty.api.v1.TerminalRestartCommand
-	18,  // 10: anytty.api.v1.CommandEnvelope.terminal_kill:type_name -> anytty.api.v1.TerminalKillCommand
-	19,  // 11: anytty.api.v1.CommandEnvelope.terminal_remove:type_name -> anytty.api.v1.TerminalRemoveCommand
-	20,  // 12: anytty.api.v1.CommandEnvelope.terminal_set_metadata:type_name -> anytty.api.v1.TerminalSetMetadataCommand
-	21,  // 13: anytty.api.v1.CommandEnvelope.terminal_set_tags:type_name -> anytty.api.v1.TerminalSetTagsCommand
-	22,  // 14: anytty.api.v1.CommandEnvelope.terminal_attach:type_name -> anytty.api.v1.TerminalAttachCommand
-	23,  // 15: anytty.api.v1.CommandEnvelope.terminal_detach:type_name -> anytty.api.v1.TerminalDetachCommand
-	24,  // 16: anytty.api.v1.CommandEnvelope.terminal_input:type_name -> anytty.api.v1.TerminalInputCommand
-	25,  // 17: anytty.api.v1.CommandEnvelope.terminal_resize:type_name -> anytty.api.v1.TerminalResizeCommand
-	26,  // 18: anytty.api.v1.CommandEnvelope.terminal_resize_lock:type_name -> anytty.api.v1.TerminalResizeLockCommand
-	27,  // 19: anytty.api.v1.CommandEnvelope.path_list_directories:type_name -> anytty.api.v1.PathListDirectoriesCommand
-	28,  // 20: anytty.api.v1.CommandEnvelope.history_window:type_name -> anytty.api.v1.HistoryWindowCommand
-	29,  // 21: anytty.api.v1.CommandEnvelope.history_copy:type_name -> anytty.api.v1.HistoryCopyCommand
-	30,  // 22: anytty.api.v1.CommandEnvelope.history_release:type_name -> anytty.api.v1.HistoryReleaseCommand
-	31,  // 23: anytty.api.v1.CommandEnvelope.history_backlog_status:type_name -> anytty.api.v1.HistoryBacklogStatusCommand
-	32,  // 24: anytty.api.v1.CommandEnvelope.live_screen_next:type_name -> anytty.api.v1.LiveScreenNextCommand
-	33,  // 25: anytty.api.v1.CommandEnvelope.history_search:type_name -> anytty.api.v1.HistorySearchCommand
-	34,  // 26: anytty.api.v1.CommandEnvelope.event_subscribe:type_name -> anytty.api.v1.EventSubscribeCommand
-	35,  // 27: anytty.api.v1.CommandEnvelope.file_list:type_name -> anytty.api.v1.FileListCommand
-	36,  // 28: anytty.api.v1.CommandEnvelope.file_stat:type_name -> anytty.api.v1.FileStatCommand
-	37,  // 29: anytty.api.v1.CommandEnvelope.file_preview:type_name -> anytty.api.v1.FilePreviewCommand
-	38,  // 30: anytty.api.v1.CommandEnvelope.file_mkdir:type_name -> anytty.api.v1.FileMkdirCommand
-	39,  // 31: anytty.api.v1.CommandEnvelope.file_rename:type_name -> anytty.api.v1.FileRenameCommand
-	40,  // 32: anytty.api.v1.CommandEnvelope.file_delete:type_name -> anytty.api.v1.FileDeleteCommand
-	41,  // 33: anytty.api.v1.CommandEnvelope.file_copy:type_name -> anytty.api.v1.FileCopyCommand
-	42,  // 34: anytty.api.v1.CommandEnvelope.file_move:type_name -> anytty.api.v1.FileMoveCommand
-	43,  // 35: anytty.api.v1.CommandEnvelope.file_download_open:type_name -> anytty.api.v1.FileDownloadOpenCommand
-	44,  // 36: anytty.api.v1.CommandEnvelope.file_upload_open:type_name -> anytty.api.v1.FileUploadOpenCommand
-	45,  // 37: anytty.api.v1.CommandEnvelope.file_transfer_cancel:type_name -> anytty.api.v1.FileTransferCancelCommand
-	46,  // 38: anytty.api.v1.CommandEnvelope.storage_get:type_name -> anytty.api.v1.StorageGetCommand
-	47,  // 39: anytty.api.v1.CommandEnvelope.storage_put:type_name -> anytty.api.v1.StoragePutCommand
-	48,  // 40: anytty.api.v1.CommandEnvelope.storage_delete:type_name -> anytty.api.v1.StorageDeleteCommand
-	49,  // 41: anytty.api.v1.CommandEnvelope.storage_list:type_name -> anytty.api.v1.StorageListCommand
-	50,  // 42: anytty.api.v1.CommandEnvelope.client_access_identity:type_name -> anytty.api.v1.ClientAccessIdentityCommand
-	51,  // 43: anytty.api.v1.CommandEnvelope.client_access_list:type_name -> anytty.api.v1.ClientAccessListCommand
-	52,  // 44: anytty.api.v1.CommandEnvelope.client_access_ticket_create:type_name -> anytty.api.v1.ClientAccessTicketCreateCommand
-	53,  // 45: anytty.api.v1.CommandEnvelope.client_access_revoke:type_name -> anytty.api.v1.ClientAccessRevokeCommand
-	54,  // 46: anytty.api.v1.CommandEnvelope.remote_status:type_name -> anytty.api.v1.RemoteStatusCommand
-	55,  // 47: anytty.api.v1.CommandEnvelope.remote_pair_start:type_name -> anytty.api.v1.RemotePairStartCommand
-	56,  // 48: anytty.api.v1.CommandEnvelope.remote_local_enable:type_name -> anytty.api.v1.RemoteLocalEnableCommand
-	57,  // 49: anytty.api.v1.CommandEnvelope.remote_local_status:type_name -> anytty.api.v1.RemoteLocalStatusCommand
-	58,  // 50: anytty.api.v1.CommandEnvelope.remote_local_disable:type_name -> anytty.api.v1.RemoteLocalDisableCommand
-	59,  // 51: anytty.api.v1.CommandEnvelope.remote_cloud_edges:type_name -> anytty.api.v1.RemoteCloudEdgesCommand
-	60,  // 52: anytty.api.v1.CommandEnvelope.remote_cloud_prefer_edge:type_name -> anytty.api.v1.RemoteCloudPreferEdgeCommand
-	61,  // 53: anytty.api.v1.CommandEnvelope.remote_cloud_reselect_edge:type_name -> anytty.api.v1.RemoteCloudReselectEdgeCommand
-	62,  // 54: anytty.api.v1.CommandEnvelope.remote_cloud_status:type_name -> anytty.api.v1.RemoteCloudStatusCommand
-	63,  // 55: anytty.api.v1.CommandEnvelope.remote_cloud_enable:type_name -> anytty.api.v1.RemoteCloudEnableCommand
-	64,  // 56: anytty.api.v1.CommandEnvelope.remote_cloud_disable:type_name -> anytty.api.v1.RemoteCloudDisableCommand
-	2,   // 57: anytty.api.v1.CommandEnvelope.browser_proxy_open:type_name -> anytty.api.v1.BrowserProxyOpenCommand
-	65,  // 58: anytty.api.v1.ResultEnvelope.origin_session:type_name -> anytty.api.v1.EndpointSessionStamp
-	4,   // 59: anytty.api.v1.ResultEnvelope.acknowledge:type_name -> anytty.api.v1.AcknowledgeResult
-	66,  // 60: anytty.api.v1.ResultEnvelope.error:type_name -> anytty.api.v1.ApiError
-	67,  // 61: anytty.api.v1.ResultEnvelope.terminal_defaults:type_name -> anytty.api.v1.TerminalDefaultsResult
-	68,  // 62: anytty.api.v1.ResultEnvelope.terminal_create:type_name -> anytty.api.v1.TerminalCreateResult
-	69,  // 63: anytty.api.v1.ResultEnvelope.terminal_list:type_name -> anytty.api.v1.TerminalListResult
-	70,  // 64: anytty.api.v1.ResultEnvelope.terminal_get:type_name -> anytty.api.v1.TerminalGetResult
-	71,  // 65: anytty.api.v1.ResultEnvelope.terminal_attach:type_name -> anytty.api.v1.TerminalAttachResult
-	72,  // 66: anytty.api.v1.ResultEnvelope.terminal_resize:type_name -> anytty.api.v1.TerminalResizeResult
-	73,  // 67: anytty.api.v1.ResultEnvelope.path_list_directories:type_name -> anytty.api.v1.PathListDirectoriesResult
-	74,  // 68: anytty.api.v1.ResultEnvelope.history_window:type_name -> anytty.api.v1.HistoryWindowResult
-	75,  // 69: anytty.api.v1.ResultEnvelope.history_copy:type_name -> anytty.api.v1.HistoryCopyResult
-	76,  // 70: anytty.api.v1.ResultEnvelope.history_backlog_status:type_name -> anytty.api.v1.HistoryBacklogStatusResult
-	77,  // 71: anytty.api.v1.ResultEnvelope.live_screen:type_name -> anytty.api.v1.NativeScreenResult
-	78,  // 72: anytty.api.v1.ResultEnvelope.history_search:type_name -> anytty.api.v1.HistorySearchResult
-	79,  // 73: anytty.api.v1.ResultEnvelope.event_subscription:type_name -> anytty.api.v1.EventSubscriptionResult
-	80,  // 74: anytty.api.v1.ResultEnvelope.file_list:type_name -> anytty.api.v1.FileListResult
-	81,  // 75: anytty.api.v1.ResultEnvelope.file_stat:type_name -> anytty.api.v1.FileStatResult
-	82,  // 76: anytty.api.v1.ResultEnvelope.file_preview:type_name -> anytty.api.v1.FilePreviewResult
-	83,  // 77: anytty.api.v1.ResultEnvelope.file_operation:type_name -> anytty.api.v1.FileOperationResult
-	84,  // 78: anytty.api.v1.ResultEnvelope.file_batch:type_name -> anytty.api.v1.FileBatchResult
-	85,  // 79: anytty.api.v1.ResultEnvelope.file_transfer_open:type_name -> anytty.api.v1.FileTransferOpenResult
-	86,  // 80: anytty.api.v1.ResultEnvelope.file_transfer_cancel:type_name -> anytty.api.v1.FileTransferCancelResult
-	87,  // 81: anytty.api.v1.ResultEnvelope.storage_get:type_name -> anytty.api.v1.StorageGetResult
-	88,  // 82: anytty.api.v1.ResultEnvelope.storage_put:type_name -> anytty.api.v1.StoragePutResult
-	89,  // 83: anytty.api.v1.ResultEnvelope.storage_delete:type_name -> anytty.api.v1.StorageDeleteResult
-	90,  // 84: anytty.api.v1.ResultEnvelope.storage_list:type_name -> anytty.api.v1.StorageListResult
-	91,  // 85: anytty.api.v1.ResultEnvelope.client_access_identity:type_name -> anytty.api.v1.ClientAccessIdentityResult
-	92,  // 86: anytty.api.v1.ResultEnvelope.client_access_list:type_name -> anytty.api.v1.ClientAccessListResult
-	93,  // 87: anytty.api.v1.ResultEnvelope.client_access_ticket_create:type_name -> anytty.api.v1.ClientAccessTicketCreateResult
-	94,  // 88: anytty.api.v1.ResultEnvelope.client_access_revoke:type_name -> anytty.api.v1.ClientAccessRevokeResult
-	95,  // 89: anytty.api.v1.ResultEnvelope.remote_status:type_name -> anytty.api.v1.RemoteStatusResult
-	96,  // 90: anytty.api.v1.ResultEnvelope.remote_pair_start:type_name -> anytty.api.v1.RemotePairStartResult
-	97,  // 91: anytty.api.v1.ResultEnvelope.remote_local_status:type_name -> anytty.api.v1.RemoteLocalStatusResult
-	98,  // 92: anytty.api.v1.ResultEnvelope.remote_cloud_edges:type_name -> anytty.api.v1.RemoteCloudEdgesResult
-	99,  // 93: anytty.api.v1.ResultEnvelope.remote_cloud_status:type_name -> anytty.api.v1.RemoteCloudStatusResult
-	6,   // 94: anytty.api.v1.ResultEnvelope.browser_proxy_open:type_name -> anytty.api.v1.BrowserProxyOpenResult
-	11,  // 95: anytty.api.v1.BrowserProxyOpenResult.resource:type_name -> anytty.api.v1.ResourceHandle
-	10,  // 96: anytty.api.v1.OperationCancelledEvent.operation:type_name -> anytty.api.v1.OperationStamp
-	11,  // 97: anytty.api.v1.ResourceReleasedEvent.resource:type_name -> anytty.api.v1.ResourceHandle
-	100, // 98: anytty.api.v1.EventEnvelope.api_version:type_name -> anytty.api.v1.ApiVersion
-	65,  // 99: anytty.api.v1.EventEnvelope.origin_session:type_name -> anytty.api.v1.EndpointSessionStamp
-	11,  // 100: anytty.api.v1.EventEnvelope.subscription:type_name -> anytty.api.v1.ResourceHandle
-	7,   // 101: anytty.api.v1.EventEnvelope.operation_cancelled:type_name -> anytty.api.v1.OperationCancelledEvent
-	8,   // 102: anytty.api.v1.EventEnvelope.resource_released:type_name -> anytty.api.v1.ResourceReleasedEvent
-	101, // 103: anytty.api.v1.EventEnvelope.terminal_lifecycle:type_name -> anytty.api.v1.TerminalLifecycleEvent
-	102, // 104: anytty.api.v1.EventEnvelope.storage_changed:type_name -> anytty.api.v1.StorageChangedEvent
-	103, // 105: anytty.api.v1.EventEnvelope.file_transfer_completed:type_name -> anytty.api.v1.FileTransferCompletedEvent
-	106, // [106:106] is the sub-list for method output_type
-	106, // [106:106] is the sub-list for method input_type
-	106, // [106:106] is the sub-list for extension type_name
-	106, // [106:106] is the sub-list for extension extendee
-	0,   // [0:106] is the sub-list for field type_name
+	16,  // 0: anytty.api.v1.CancelOperationCommand.operation:type_name -> anytty.api.v1.OperationStamp
+	17,  // 1: anytty.api.v1.ReleaseResourceCommand.resource:type_name -> anytty.api.v1.ResourceHandle
+	17,  // 2: anytty.api.v1.DesktopSessionOpenResult.resource:type_name -> anytty.api.v1.ResourceHandle
+	15,  // 3: anytty.api.v1.DesktopSessionOpenResult.displays:type_name -> anytty.api.v1.DesktopDisplayInfo
+	17,  // 4: anytty.api.v1.DesktopSessionAnswerCommand.resource:type_name -> anytty.api.v1.ResourceHandle
+	17,  // 5: anytty.api.v1.DesktopSessionControlCommand.resource:type_name -> anytty.api.v1.ResourceHandle
+	17,  // 6: anytty.api.v1.DesktopSessionCloseCommand.resource:type_name -> anytty.api.v1.ResourceHandle
+	18,  // 7: anytty.api.v1.CommandEnvelope.context:type_name -> anytty.api.v1.RequestContext
+	0,   // 8: anytty.api.v1.CommandEnvelope.cancel_operation:type_name -> anytty.api.v1.CancelOperationCommand
+	1,   // 9: anytty.api.v1.CommandEnvelope.release_resource:type_name -> anytty.api.v1.ReleaseResourceCommand
+	19,  // 10: anytty.api.v1.CommandEnvelope.terminal_defaults:type_name -> anytty.api.v1.TerminalDefaultsCommand
+	20,  // 11: anytty.api.v1.CommandEnvelope.terminal_create:type_name -> anytty.api.v1.TerminalCreateCommand
+	21,  // 12: anytty.api.v1.CommandEnvelope.terminal_list:type_name -> anytty.api.v1.TerminalListCommand
+	22,  // 13: anytty.api.v1.CommandEnvelope.terminal_get:type_name -> anytty.api.v1.TerminalGetCommand
+	23,  // 14: anytty.api.v1.CommandEnvelope.terminal_restart:type_name -> anytty.api.v1.TerminalRestartCommand
+	24,  // 15: anytty.api.v1.CommandEnvelope.terminal_kill:type_name -> anytty.api.v1.TerminalKillCommand
+	25,  // 16: anytty.api.v1.CommandEnvelope.terminal_remove:type_name -> anytty.api.v1.TerminalRemoveCommand
+	26,  // 17: anytty.api.v1.CommandEnvelope.terminal_set_metadata:type_name -> anytty.api.v1.TerminalSetMetadataCommand
+	27,  // 18: anytty.api.v1.CommandEnvelope.terminal_set_tags:type_name -> anytty.api.v1.TerminalSetTagsCommand
+	28,  // 19: anytty.api.v1.CommandEnvelope.terminal_attach:type_name -> anytty.api.v1.TerminalAttachCommand
+	29,  // 20: anytty.api.v1.CommandEnvelope.terminal_detach:type_name -> anytty.api.v1.TerminalDetachCommand
+	30,  // 21: anytty.api.v1.CommandEnvelope.terminal_input:type_name -> anytty.api.v1.TerminalInputCommand
+	31,  // 22: anytty.api.v1.CommandEnvelope.terminal_resize:type_name -> anytty.api.v1.TerminalResizeCommand
+	32,  // 23: anytty.api.v1.CommandEnvelope.terminal_resize_lock:type_name -> anytty.api.v1.TerminalResizeLockCommand
+	33,  // 24: anytty.api.v1.CommandEnvelope.path_list_directories:type_name -> anytty.api.v1.PathListDirectoriesCommand
+	34,  // 25: anytty.api.v1.CommandEnvelope.history_window:type_name -> anytty.api.v1.HistoryWindowCommand
+	35,  // 26: anytty.api.v1.CommandEnvelope.history_copy:type_name -> anytty.api.v1.HistoryCopyCommand
+	36,  // 27: anytty.api.v1.CommandEnvelope.history_release:type_name -> anytty.api.v1.HistoryReleaseCommand
+	37,  // 28: anytty.api.v1.CommandEnvelope.history_backlog_status:type_name -> anytty.api.v1.HistoryBacklogStatusCommand
+	38,  // 29: anytty.api.v1.CommandEnvelope.live_screen_next:type_name -> anytty.api.v1.LiveScreenNextCommand
+	39,  // 30: anytty.api.v1.CommandEnvelope.history_search:type_name -> anytty.api.v1.HistorySearchCommand
+	40,  // 31: anytty.api.v1.CommandEnvelope.event_subscribe:type_name -> anytty.api.v1.EventSubscribeCommand
+	41,  // 32: anytty.api.v1.CommandEnvelope.file_list:type_name -> anytty.api.v1.FileListCommand
+	42,  // 33: anytty.api.v1.CommandEnvelope.file_stat:type_name -> anytty.api.v1.FileStatCommand
+	43,  // 34: anytty.api.v1.CommandEnvelope.file_preview:type_name -> anytty.api.v1.FilePreviewCommand
+	44,  // 35: anytty.api.v1.CommandEnvelope.file_mkdir:type_name -> anytty.api.v1.FileMkdirCommand
+	45,  // 36: anytty.api.v1.CommandEnvelope.file_rename:type_name -> anytty.api.v1.FileRenameCommand
+	46,  // 37: anytty.api.v1.CommandEnvelope.file_delete:type_name -> anytty.api.v1.FileDeleteCommand
+	47,  // 38: anytty.api.v1.CommandEnvelope.file_copy:type_name -> anytty.api.v1.FileCopyCommand
+	48,  // 39: anytty.api.v1.CommandEnvelope.file_move:type_name -> anytty.api.v1.FileMoveCommand
+	49,  // 40: anytty.api.v1.CommandEnvelope.file_download_open:type_name -> anytty.api.v1.FileDownloadOpenCommand
+	50,  // 41: anytty.api.v1.CommandEnvelope.file_upload_open:type_name -> anytty.api.v1.FileUploadOpenCommand
+	51,  // 42: anytty.api.v1.CommandEnvelope.file_transfer_cancel:type_name -> anytty.api.v1.FileTransferCancelCommand
+	52,  // 43: anytty.api.v1.CommandEnvelope.storage_get:type_name -> anytty.api.v1.StorageGetCommand
+	53,  // 44: anytty.api.v1.CommandEnvelope.storage_put:type_name -> anytty.api.v1.StoragePutCommand
+	54,  // 45: anytty.api.v1.CommandEnvelope.storage_delete:type_name -> anytty.api.v1.StorageDeleteCommand
+	55,  // 46: anytty.api.v1.CommandEnvelope.storage_list:type_name -> anytty.api.v1.StorageListCommand
+	56,  // 47: anytty.api.v1.CommandEnvelope.client_access_identity:type_name -> anytty.api.v1.ClientAccessIdentityCommand
+	57,  // 48: anytty.api.v1.CommandEnvelope.client_access_list:type_name -> anytty.api.v1.ClientAccessListCommand
+	58,  // 49: anytty.api.v1.CommandEnvelope.client_access_ticket_create:type_name -> anytty.api.v1.ClientAccessTicketCreateCommand
+	59,  // 50: anytty.api.v1.CommandEnvelope.client_access_revoke:type_name -> anytty.api.v1.ClientAccessRevokeCommand
+	60,  // 51: anytty.api.v1.CommandEnvelope.remote_status:type_name -> anytty.api.v1.RemoteStatusCommand
+	61,  // 52: anytty.api.v1.CommandEnvelope.remote_pair_start:type_name -> anytty.api.v1.RemotePairStartCommand
+	62,  // 53: anytty.api.v1.CommandEnvelope.remote_local_enable:type_name -> anytty.api.v1.RemoteLocalEnableCommand
+	63,  // 54: anytty.api.v1.CommandEnvelope.remote_local_status:type_name -> anytty.api.v1.RemoteLocalStatusCommand
+	64,  // 55: anytty.api.v1.CommandEnvelope.remote_local_disable:type_name -> anytty.api.v1.RemoteLocalDisableCommand
+	65,  // 56: anytty.api.v1.CommandEnvelope.remote_cloud_edges:type_name -> anytty.api.v1.RemoteCloudEdgesCommand
+	66,  // 57: anytty.api.v1.CommandEnvelope.remote_cloud_prefer_edge:type_name -> anytty.api.v1.RemoteCloudPreferEdgeCommand
+	67,  // 58: anytty.api.v1.CommandEnvelope.remote_cloud_reselect_edge:type_name -> anytty.api.v1.RemoteCloudReselectEdgeCommand
+	68,  // 59: anytty.api.v1.CommandEnvelope.remote_cloud_status:type_name -> anytty.api.v1.RemoteCloudStatusCommand
+	69,  // 60: anytty.api.v1.CommandEnvelope.remote_cloud_enable:type_name -> anytty.api.v1.RemoteCloudEnableCommand
+	70,  // 61: anytty.api.v1.CommandEnvelope.remote_cloud_disable:type_name -> anytty.api.v1.RemoteCloudDisableCommand
+	2,   // 62: anytty.api.v1.CommandEnvelope.browser_proxy_open:type_name -> anytty.api.v1.BrowserProxyOpenCommand
+	3,   // 63: anytty.api.v1.CommandEnvelope.desktop_session_open:type_name -> anytty.api.v1.DesktopSessionOpenCommand
+	5,   // 64: anytty.api.v1.CommandEnvelope.desktop_session_answer:type_name -> anytty.api.v1.DesktopSessionAnswerCommand
+	6,   // 65: anytty.api.v1.CommandEnvelope.desktop_session_control:type_name -> anytty.api.v1.DesktopSessionControlCommand
+	7,   // 66: anytty.api.v1.CommandEnvelope.desktop_session_close:type_name -> anytty.api.v1.DesktopSessionCloseCommand
+	71,  // 67: anytty.api.v1.ResultEnvelope.origin_session:type_name -> anytty.api.v1.EndpointSessionStamp
+	9,   // 68: anytty.api.v1.ResultEnvelope.acknowledge:type_name -> anytty.api.v1.AcknowledgeResult
+	72,  // 69: anytty.api.v1.ResultEnvelope.error:type_name -> anytty.api.v1.ApiError
+	73,  // 70: anytty.api.v1.ResultEnvelope.terminal_defaults:type_name -> anytty.api.v1.TerminalDefaultsResult
+	74,  // 71: anytty.api.v1.ResultEnvelope.terminal_create:type_name -> anytty.api.v1.TerminalCreateResult
+	75,  // 72: anytty.api.v1.ResultEnvelope.terminal_list:type_name -> anytty.api.v1.TerminalListResult
+	76,  // 73: anytty.api.v1.ResultEnvelope.terminal_get:type_name -> anytty.api.v1.TerminalGetResult
+	77,  // 74: anytty.api.v1.ResultEnvelope.terminal_attach:type_name -> anytty.api.v1.TerminalAttachResult
+	78,  // 75: anytty.api.v1.ResultEnvelope.terminal_resize:type_name -> anytty.api.v1.TerminalResizeResult
+	79,  // 76: anytty.api.v1.ResultEnvelope.path_list_directories:type_name -> anytty.api.v1.PathListDirectoriesResult
+	80,  // 77: anytty.api.v1.ResultEnvelope.history_window:type_name -> anytty.api.v1.HistoryWindowResult
+	81,  // 78: anytty.api.v1.ResultEnvelope.history_copy:type_name -> anytty.api.v1.HistoryCopyResult
+	82,  // 79: anytty.api.v1.ResultEnvelope.history_backlog_status:type_name -> anytty.api.v1.HistoryBacklogStatusResult
+	83,  // 80: anytty.api.v1.ResultEnvelope.live_screen:type_name -> anytty.api.v1.NativeScreenResult
+	84,  // 81: anytty.api.v1.ResultEnvelope.history_search:type_name -> anytty.api.v1.HistorySearchResult
+	85,  // 82: anytty.api.v1.ResultEnvelope.event_subscription:type_name -> anytty.api.v1.EventSubscriptionResult
+	86,  // 83: anytty.api.v1.ResultEnvelope.file_list:type_name -> anytty.api.v1.FileListResult
+	87,  // 84: anytty.api.v1.ResultEnvelope.file_stat:type_name -> anytty.api.v1.FileStatResult
+	88,  // 85: anytty.api.v1.ResultEnvelope.file_preview:type_name -> anytty.api.v1.FilePreviewResult
+	89,  // 86: anytty.api.v1.ResultEnvelope.file_operation:type_name -> anytty.api.v1.FileOperationResult
+	90,  // 87: anytty.api.v1.ResultEnvelope.file_batch:type_name -> anytty.api.v1.FileBatchResult
+	91,  // 88: anytty.api.v1.ResultEnvelope.file_transfer_open:type_name -> anytty.api.v1.FileTransferOpenResult
+	92,  // 89: anytty.api.v1.ResultEnvelope.file_transfer_cancel:type_name -> anytty.api.v1.FileTransferCancelResult
+	93,  // 90: anytty.api.v1.ResultEnvelope.storage_get:type_name -> anytty.api.v1.StorageGetResult
+	94,  // 91: anytty.api.v1.ResultEnvelope.storage_put:type_name -> anytty.api.v1.StoragePutResult
+	95,  // 92: anytty.api.v1.ResultEnvelope.storage_delete:type_name -> anytty.api.v1.StorageDeleteResult
+	96,  // 93: anytty.api.v1.ResultEnvelope.storage_list:type_name -> anytty.api.v1.StorageListResult
+	97,  // 94: anytty.api.v1.ResultEnvelope.client_access_identity:type_name -> anytty.api.v1.ClientAccessIdentityResult
+	98,  // 95: anytty.api.v1.ResultEnvelope.client_access_list:type_name -> anytty.api.v1.ClientAccessListResult
+	99,  // 96: anytty.api.v1.ResultEnvelope.client_access_ticket_create:type_name -> anytty.api.v1.ClientAccessTicketCreateResult
+	100, // 97: anytty.api.v1.ResultEnvelope.client_access_revoke:type_name -> anytty.api.v1.ClientAccessRevokeResult
+	101, // 98: anytty.api.v1.ResultEnvelope.remote_status:type_name -> anytty.api.v1.RemoteStatusResult
+	102, // 99: anytty.api.v1.ResultEnvelope.remote_pair_start:type_name -> anytty.api.v1.RemotePairStartResult
+	103, // 100: anytty.api.v1.ResultEnvelope.remote_local_status:type_name -> anytty.api.v1.RemoteLocalStatusResult
+	104, // 101: anytty.api.v1.ResultEnvelope.remote_cloud_edges:type_name -> anytty.api.v1.RemoteCloudEdgesResult
+	105, // 102: anytty.api.v1.ResultEnvelope.remote_cloud_status:type_name -> anytty.api.v1.RemoteCloudStatusResult
+	11,  // 103: anytty.api.v1.ResultEnvelope.browser_proxy_open:type_name -> anytty.api.v1.BrowserProxyOpenResult
+	4,   // 104: anytty.api.v1.ResultEnvelope.desktop_session_open:type_name -> anytty.api.v1.DesktopSessionOpenResult
+	17,  // 105: anytty.api.v1.BrowserProxyOpenResult.resource:type_name -> anytty.api.v1.ResourceHandle
+	16,  // 106: anytty.api.v1.OperationCancelledEvent.operation:type_name -> anytty.api.v1.OperationStamp
+	17,  // 107: anytty.api.v1.ResourceReleasedEvent.resource:type_name -> anytty.api.v1.ResourceHandle
+	106, // 108: anytty.api.v1.EventEnvelope.api_version:type_name -> anytty.api.v1.ApiVersion
+	71,  // 109: anytty.api.v1.EventEnvelope.origin_session:type_name -> anytty.api.v1.EndpointSessionStamp
+	17,  // 110: anytty.api.v1.EventEnvelope.subscription:type_name -> anytty.api.v1.ResourceHandle
+	12,  // 111: anytty.api.v1.EventEnvelope.operation_cancelled:type_name -> anytty.api.v1.OperationCancelledEvent
+	13,  // 112: anytty.api.v1.EventEnvelope.resource_released:type_name -> anytty.api.v1.ResourceReleasedEvent
+	107, // 113: anytty.api.v1.EventEnvelope.terminal_lifecycle:type_name -> anytty.api.v1.TerminalLifecycleEvent
+	108, // 114: anytty.api.v1.EventEnvelope.storage_changed:type_name -> anytty.api.v1.StorageChangedEvent
+	109, // 115: anytty.api.v1.EventEnvelope.file_transfer_completed:type_name -> anytty.api.v1.FileTransferCompletedEvent
+	116, // [116:116] is the sub-list for method output_type
+	116, // [116:116] is the sub-list for method input_type
+	116, // [116:116] is the sub-list for extension type_name
+	116, // [116:116] is the sub-list for extension extendee
+	0,   // [0:116] is the sub-list for field type_name
 }
 
 func init() { file_apipb_application_proto_init() }
@@ -2510,7 +3126,7 @@ func file_apipb_application_proto_init() {
 	file_apipb_history_proto_init()
 	file_apipb_storage_proto_init()
 	file_apipb_terminal_proto_init()
-	file_apipb_application_proto_msgTypes[3].OneofWrappers = []any{
+	file_apipb_application_proto_msgTypes[8].OneofWrappers = []any{
 		(*CommandEnvelope_CancelOperation)(nil),
 		(*CommandEnvelope_ReleaseResource)(nil),
 		(*CommandEnvelope_TerminalDefaults)(nil),
@@ -2566,8 +3182,12 @@ func file_apipb_application_proto_init() {
 		(*CommandEnvelope_RemoteCloudEnable)(nil),
 		(*CommandEnvelope_RemoteCloudDisable)(nil),
 		(*CommandEnvelope_BrowserProxyOpen)(nil),
+		(*CommandEnvelope_DesktopSessionOpen)(nil),
+		(*CommandEnvelope_DesktopSessionAnswer)(nil),
+		(*CommandEnvelope_DesktopSessionControl)(nil),
+		(*CommandEnvelope_DesktopSessionClose)(nil),
 	}
-	file_apipb_application_proto_msgTypes[5].OneofWrappers = []any{
+	file_apipb_application_proto_msgTypes[10].OneofWrappers = []any{
 		(*ResultEnvelope_Acknowledge)(nil),
 		(*ResultEnvelope_Error)(nil),
 		(*ResultEnvelope_TerminalDefaults)(nil),
@@ -2604,8 +3224,9 @@ func file_apipb_application_proto_init() {
 		(*ResultEnvelope_RemoteCloudEdges)(nil),
 		(*ResultEnvelope_RemoteCloudStatus)(nil),
 		(*ResultEnvelope_BrowserProxyOpen)(nil),
+		(*ResultEnvelope_DesktopSessionOpen)(nil),
 	}
-	file_apipb_application_proto_msgTypes[9].OneofWrappers = []any{
+	file_apipb_application_proto_msgTypes[14].OneofWrappers = []any{
 		(*EventEnvelope_OperationCancelled)(nil),
 		(*EventEnvelope_ResourceReleased)(nil),
 		(*EventEnvelope_TerminalLifecycle)(nil),
@@ -2618,7 +3239,7 @@ func file_apipb_application_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_apipb_application_proto_rawDesc), len(file_apipb_application_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   10,
+			NumMessages:   16,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

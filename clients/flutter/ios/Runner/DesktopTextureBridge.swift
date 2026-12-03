@@ -19,6 +19,9 @@ final class DesktopTextureBridge: NSObject, FlutterTexture {
 
   private let frameLock = NSLock()
   private var latestPixelBuffer: CVPixelBuffer?
+  private var decodedFrameCount = 0
+  private var receivedByteCount: Int64 = 0
+  private var lastFrameAt: Date?
 
   private let readerQueue = DispatchQueue(
     label: "com.anytty.desktop.reader",
@@ -67,6 +70,8 @@ final class DesktopTextureBridge: NSObject, FlutterTexture {
       sendInput(call, result: result)
     case "close":
       close(result: result)
+    case "stats":
+      stats(result: result)
     default:
       result(FlutterMethodNotImplemented)
     }
@@ -130,6 +135,39 @@ final class DesktopTextureBridge: NSObject, FlutterTexture {
     stateLock.unlock()
     stopActiveSession()
     result(nil)
+  }
+
+  private func stats(result: @escaping FlutterResult) {
+    stateLock.lock()
+    let active = activeEngine != 0
+    stateLock.unlock()
+    guard active else {
+      result(nil)
+      return
+    }
+
+    frameLock.lock()
+    let frames = decodedFrameCount
+    let bytes = receivedByteCount
+    let lastFrame = lastFrameAt
+    let pixelBuffer = latestPixelBuffer
+    frameLock.unlock()
+
+    var payload: [String: Any] = [
+      "decodedFrames": frames,
+      "receivedBytes": bytes,
+    ]
+    if let pixelBuffer {
+      payload["width"] = CVPixelBufferGetWidth(pixelBuffer)
+      payload["height"] = CVPixelBufferGetHeight(pixelBuffer)
+    }
+    if let lastFrame {
+      payload["lastFrameAgeMs"] = max(
+        0,
+        Int(Date().timeIntervalSince(lastFrame) * 1000)
+      )
+    }
+    result(payload)
   }
 
   private func sendInput(_ call: FlutterMethodCall, result: @escaping FlutterResult) {
@@ -222,6 +260,7 @@ final class DesktopTextureBridge: NSObject, FlutterTexture {
         self?.handleFrame(pixelBuffer, generation: generation)
       }
       var loggedStatus = false
+      var endStatus: anytty_status_v1?
       while self.isActive(generation: generation) {
         var buffer = anytty_buffer_v1(
           buffer_handle: 0,
@@ -230,6 +269,7 @@ final class DesktopTextureBridge: NSObject, FlutterTexture {
         )
         let status = anytty_desktop_next_video(engine, 100, &buffer)
         if status.rawValue != 0 {
+          endStatus = status
           if !loggedStatus {
             loggedStatus = true
             NSLog("AnyTTYDesktop next_video status=%u", status.rawValue)
@@ -244,6 +284,7 @@ final class DesktopTextureBridge: NSObject, FlutterTexture {
           continue
         }
         if let data = buffer.data, buffer.length > 0 {
+          self.recordReceivedBytes(Int64(buffer.length))
           decoder.decode(Data(bytes: data, count: Int(buffer.length)))
         }
         if buffer.buffer_handle != 0 {
@@ -251,6 +292,32 @@ final class DesktopTextureBridge: NSObject, FlutterTexture {
         }
       }
       decoder.invalidate()
+      if let endStatus, endStatus.rawValue != 0 {
+        self.reportSessionEnded(generation: generation, status: endStatus)
+      }
+    }
+  }
+
+  /// The Go engine closes NextDesktopVideo when the peer fails or the host
+  /// closes the session. Tell Flutter so it can hide the stale texture and show
+  /// the retryable failure state instead of a dead "connected" session.
+  private func reportSessionEnded(
+    generation: UInt64,
+    status: anytty_status_v1
+  ) {
+    guard isActive(generation: generation) else { return }
+    clearLatestFrame()
+    let closed = status.rawValue == 3
+    let reason = closed ? "closed" : "failed"
+    let message = closed
+      ? "The host closed the desktop session."
+      : "The desktop video reader failed with status \(status.rawValue)."
+    DispatchQueue.main.async { [weak self] in
+      guard let self, self.isActive(generation: generation) else { return }
+      self.channel.invokeMethod(
+        "sessionEnded",
+        arguments: ["reason": reason, "message": message]
+      )
     }
   }
 
@@ -269,12 +336,15 @@ final class DesktopTextureBridge: NSObject, FlutterTexture {
       _ = anytty_desktop_close(engine)
     }
     clearLatestFrame()
+    resetMetrics()
   }
 
   private func handleFrame(_ pixelBuffer: CVPixelBuffer, generation: UInt64) {
     guard isActive(generation: generation) else { return }
     frameLock.lock()
     latestPixelBuffer = pixelBuffer
+    decodedFrameCount += 1
+    lastFrameAt = Date()
     frameLock.unlock()
     DispatchQueue.main.async { [weak self] in
       guard let self, self.isActive(generation: generation) else { return }
@@ -282,9 +352,23 @@ final class DesktopTextureBridge: NSObject, FlutterTexture {
     }
   }
 
+  private func recordReceivedBytes(_ count: Int64) {
+    frameLock.lock()
+    receivedByteCount += count
+    frameLock.unlock()
+  }
+
   private func clearLatestFrame() {
     frameLock.lock()
     latestPixelBuffer = nil
+    frameLock.unlock()
+  }
+
+  private func resetMetrics() {
+    frameLock.lock()
+    decodedFrameCount = 0
+    receivedByteCount = 0
+    lastFrameAt = nil
     frameLock.unlock()
   }
 

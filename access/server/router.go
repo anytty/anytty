@@ -25,6 +25,8 @@ const (
 	FamilyStorage
 	// FamilyAuth 表示 client_access.* / cloud.*（Phase 4 起 access 直答）。
 	FamilyAuth
+	// FamilyDesktop 表示 desktop_session.* 的 endpoint-owned Pion desktop peer。
+	FamilyDesktop
 )
 
 // String 返回稳定诊断标识。
@@ -40,6 +42,8 @@ func (family CommandFamily) String() string {
 		return "storage"
 	case FamilyAuth:
 		return "auth"
+	case FamilyDesktop:
+		return "desktop"
 	default:
 		return "unknown"
 	}
@@ -88,6 +92,11 @@ func familyOfCommand(command *apipb.CommandEnvelope) CommandFamily {
 		return FamilyFile
 	case *apipb.CommandEnvelope_BrowserProxyOpen:
 		return FamilyProxy
+	case *apipb.CommandEnvelope_DesktopSessionOpen,
+		*apipb.CommandEnvelope_DesktopSessionAnswer,
+		*apipb.CommandEnvelope_DesktopSessionControl,
+		*apipb.CommandEnvelope_DesktopSessionClose:
+		return FamilyDesktop
 	case *apipb.CommandEnvelope_StorageGet,
 		*apipb.CommandEnvelope_StoragePut,
 		*apipb.CommandEnvelope_StorageDelete,
@@ -146,6 +155,8 @@ func (session *session) routeCommand(ctx context.Context, command *apipb.Command
 		return nil, errUnsupportedCommand
 	case FamilyTerminal:
 		return session.executeTerminal(ctx, command)
+	case FamilyDesktop:
+		return session.executeDesktop(ctx, command)
 	default:
 		return nil, errUnsupportedCommand
 	}

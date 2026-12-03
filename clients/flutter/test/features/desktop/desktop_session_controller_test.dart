@@ -34,6 +34,38 @@ void main() {
     expect(fake.lastInput.value, isA<DesktopTextEvent>());
   });
 
+  test('unknown stats are rendered explicitly, not as placeholders', () {
+    const stats = DesktopSessionStats(width: 1280, height: 832);
+    expect(stats.summary, contains('1280×832'));
+    expect(stats.summary, contains('fps —'));
+    expect(stats.summary, contains('latency —'));
+    expect(stats.summary, contains('bitrate —'));
+    expect(const DesktopSessionStats().summary, contains('resolution —'));
+  });
+
+  test('idle residual stats are labeled and do not imply full-rate jank', () {
+    const idle = DesktopSessionStats(
+      width: 2560,
+      height: 1666,
+      fps: 17,
+      sourceFps: 18,
+      p95FrameIntervalMs: 111,
+      jankFrames: 79,
+    );
+    expect(idle.isIdleResidual, isTrue);
+    expect(idle.summary, startsWith('idle · '));
+
+    const live = DesktopSessionStats(
+      width: 2560,
+      height: 1666,
+      fps: 60,
+      sourceFps: 60,
+      p95FrameIntervalMs: 18,
+    );
+    expect(live.isIdleResidual, isFalse);
+    expect(live.summary, isNot(startsWith('idle · ')));
+  });
+
   test('toggleControlMode flips between view-only and control', () async {
     final fake = FakeDesktopTransport(connectDelay: Duration.zero);
     final controller = DesktopSessionController(fake);

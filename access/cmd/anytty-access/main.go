@@ -42,6 +42,15 @@ type options struct {
 	LogFile        string
 	Route          string
 	ShowVersion    bool
+
+	DesktopSource       string
+	DesktopWidth        int
+	DesktopHeight       int
+	DesktopFPS          int
+	DesktopScreenHelper string
+	DesktopCodec        string
+	DesktopInject       bool
+	DesktopViewOnly     bool
 }
 
 // fileConfig mirrors the optional --config JSON document. Flags override its
@@ -57,6 +66,15 @@ type fileConfig struct {
 	Allow          []string `json:"allow"`
 	PairTokenFile  string   `json:"pair_token_file"`
 	Route          string   `json:"route"`
+
+	DesktopSource       string `json:"desktop_source"`
+	DesktopWidth        *int   `json:"desktop_width"`
+	DesktopHeight       *int   `json:"desktop_height"`
+	DesktopFPS          *int   `json:"desktop_fps"`
+	DesktopScreenHelper string `json:"desktop_screen_helper"`
+	DesktopCodec        string `json:"desktop_codec"`
+	DesktopInject       *bool  `json:"desktop_inject"`
+	DesktopViewOnly     *bool  `json:"desktop_view_only"`
 }
 
 func run(args []string, stdout, stderr io.Writer) int {
@@ -86,6 +104,16 @@ func run(args []string, stdout, stderr io.Writer) int {
 		LogFile:        opts.LogFile,
 		FileRoots:      opts.FileRoots,
 		TransferDir:    opts.TransferDir,
+		Desktop: accessrun.DesktopOptions{
+			Source:       opts.DesktopSource,
+			Width:        opts.DesktopWidth,
+			Height:       opts.DesktopHeight,
+			FPS:          opts.DesktopFPS,
+			ScreenHelper: opts.DesktopScreenHelper,
+			Codec:        opts.DesktopCodec,
+			Inject:       opts.DesktopInject,
+			ViewOnly:     opts.DesktopViewOnly,
+		},
 	}); err != nil {
 		fmt.Fprintf(stderr, "anytty-access: %v\n", err)
 		return 1
@@ -117,10 +145,20 @@ func parseOptions(args []string) (options, error) {
 	flags.StringVar(&pairTokenFile, "pair-token-file", "", "optional file holding the pair token")
 	flags.StringVar(&logFile, "log-file", "", "log file path (default: $ANYTTY_ACCESS_LOG_FILE or XDG state dir)")
 	flags.StringVar(&opts.Route, "route", "", "Direct listen HOST:PORT; wildcard hosts enable paired-device LAN discovery")
+	flags.StringVar(&opts.DesktopSource, "desktop-source", "", "enable endpoint desktop signaling: test, screen, or ffmpeg-screen")
+	flags.IntVar(&opts.DesktopWidth, "desktop-width", 1280, "desktop capture width")
+	flags.IntVar(&opts.DesktopHeight, "desktop-height", 720, "desktop capture height (screen sources preserve display aspect)")
+	flags.IntVar(&opts.DesktopFPS, "desktop-fps", 30, "desktop capture frame rate")
+	flags.StringVar(&opts.DesktopScreenHelper, "desktop-screen-helper", "", "ScreenCaptureKit helper path (default .artifacts/anytty-screen-capture)")
+	flags.StringVar(&opts.DesktopCodec, "desktop-codec", "auto", "desktop codec: auto (H.265 preferred, H.264 fallback), h264, or h265")
+	flags.BoolVar(&opts.DesktopInject, "desktop-inject", true, "inject endpoint desktop pointer/keyboard input")
+	flags.BoolVar(&opts.DesktopViewOnly, "desktop-view-only", false, "force every endpoint desktop session view-only")
 	flags.BoolVar(&opts.ShowVersion, "version", false, "print version and exit")
 	if err := flags.Parse(args); err != nil {
 		return options{}, err
 	}
+	setFlags := make(map[string]bool)
+	flags.Visit(func(value *flag.Flag) { setFlags[value.Name] = true })
 	if flags.NArg() > 0 {
 		return options{}, fmt.Errorf("unexpected arguments: %s", strings.Join(flags.Args(), " "))
 	}
@@ -155,6 +193,34 @@ func parseOptions(args []string) (options, error) {
 	opts.Route = strings.TrimSpace(opts.Route)
 	if opts.Route == "" {
 		opts.Route = strings.TrimSpace(file.Route)
+	}
+	if !setFlags["desktop-source"] {
+		opts.DesktopSource = strings.TrimSpace(file.DesktopSource)
+	} else {
+		opts.DesktopSource = strings.TrimSpace(opts.DesktopSource)
+	}
+	if !setFlags["desktop-width"] && file.DesktopWidth != nil {
+		opts.DesktopWidth = *file.DesktopWidth
+	}
+	if !setFlags["desktop-height"] && file.DesktopHeight != nil {
+		opts.DesktopHeight = *file.DesktopHeight
+	}
+	if !setFlags["desktop-fps"] && file.DesktopFPS != nil {
+		opts.DesktopFPS = *file.DesktopFPS
+	}
+	if !setFlags["desktop-screen-helper"] {
+		opts.DesktopScreenHelper = strings.TrimSpace(file.DesktopScreenHelper)
+	} else {
+		opts.DesktopScreenHelper = strings.TrimSpace(opts.DesktopScreenHelper)
+	}
+	if !setFlags["desktop-codec"] && strings.TrimSpace(file.DesktopCodec) != "" {
+		opts.DesktopCodec = strings.TrimSpace(file.DesktopCodec)
+	}
+	if !setFlags["desktop-inject"] && file.DesktopInject != nil {
+		opts.DesktopInject = *file.DesktopInject
+	}
+	if !setFlags["desktop-view-only"] && file.DesktopViewOnly != nil {
+		opts.DesktopViewOnly = *file.DesktopViewOnly
 	}
 	listenSpecs := listenValues.values
 	if len(listenSpecs) == 0 {
@@ -204,6 +270,19 @@ func parseOptions(args []string) (options, error) {
 		}
 		if len(opts.Listeners) == 0 && !opts.directConfigured() {
 			return options{}, errors.New("at least one --listen or --route is required")
+		}
+		if opts.DesktopSource != "" {
+			switch opts.DesktopSource {
+			case "test", "screen", "ffmpeg-screen":
+			default:
+				return options{}, fmt.Errorf("unknown --desktop-source %q (want test, screen, or ffmpeg-screen)", opts.DesktopSource)
+			}
+			if opts.DesktopWidth <= 0 || opts.DesktopHeight <= 0 || opts.DesktopFPS <= 0 {
+				return options{}, errors.New("--desktop-width, --desktop-height and --desktop-fps must be positive")
+			}
+			if _, err := accessrun.DesktopCodecs(opts.DesktopCodec); err != nil {
+				return options{}, err
+			}
 		}
 	}
 	return opts, nil

@@ -3,6 +3,8 @@ import 'package:flutter/widgets.dart';
 
 import 'desktop_session.dart';
 
+export 'desktop_audio.dart';
+
 /// A remote desktop transport.
 ///
 /// Production implementations will own the WebRTC peer connection and the

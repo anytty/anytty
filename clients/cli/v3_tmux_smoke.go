@@ -402,15 +402,9 @@ func (harness *v3TmuxHarness) createTerminal(ctx context.Context) error {
 	return harness.waitForCapture(ctx, `bound local:`)
 }
 
-// quit 通过 host 确认框退出：Ctrl-Q 后 Enter。
+// quit 通过 host 保留的 Ctrl-Q 直接退出，并确认进程以 0 退出。
 func (harness *v3TmuxHarness) quit(ctx context.Context) error {
 	if err := harness.sendKeys(ctx, "C-q"); err != nil {
-		return err
-	}
-	if err := harness.waitForCapture(ctx, `Quit tui2`); err != nil {
-		return err
-	}
-	if err := harness.sendKeys(ctx, "Enter"); err != nil {
 		return err
 	}
 	return harness.waitForCapture(ctx, `ANYTTY-EXIT:0`)

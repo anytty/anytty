@@ -24,6 +24,15 @@ func accessRunCommand(socket, logFile *string) *cobra.Command {
 	var accessSocket string
 	var providerSocket string
 	var transferDir string
+	var desktopSource string
+	var desktopWidth int
+	var desktopHeight int
+	var desktopFPS int
+	var desktopBitrateKbps int
+	var desktopScreenHelper string
+	var desktopCodec string
+	var desktopInject bool
+	var desktopViewOnly bool
 	command := &cobra.Command{
 		Use:   "run",
 		Short: "Run the access protocol server in the foreground",
@@ -75,6 +84,17 @@ func accessRunCommand(socket, logFile *string) *cobra.Command {
 				LogFile:        resolveV3LogFilePath(*logFile),
 				FileRoots:      fileRoots,
 				TransferDir:    transferDir,
+				Desktop: accessrun.DesktopOptions{
+					Source:       desktopSource,
+					Width:        desktopWidth,
+					Height:       desktopHeight,
+					FPS:          desktopFPS,
+					BitrateKbps:  desktopBitrateKbps,
+					ScreenHelper: desktopScreenHelper,
+					Codec:        desktopCodec,
+					Inject:       desktopInject,
+					ViewOnly:     desktopViewOnly,
+				},
 			})
 			if runErr != nil && ctx.Err() == nil {
 				return runErr
@@ -91,6 +111,15 @@ func accessRunCommand(socket, logFile *string) *cobra.Command {
 	command.Flags().StringVar(&accessSocket, "access-socket", "", "access client protocol listener path (default: topology default)")
 	command.Flags().StringVar(&providerSocket, "provider-socket", "", "pool terminal provider socket path (default: topology default)")
 	command.Flags().StringVar(&transferDir, "transfer-dir", "", "durable file-transfer resume record directory")
+	command.Flags().StringVar(&desktopSource, "desktop-source", "", "enable endpoint desktop signaling: test, screen, or ffmpeg-screen")
+	command.Flags().IntVar(&desktopWidth, "desktop-width", 1280, "desktop capture width")
+	command.Flags().IntVar(&desktopHeight, "desktop-height", 832, "desktop capture height (screen sources preserve display aspect)")
+	command.Flags().IntVar(&desktopFPS, "desktop-fps", 30, "desktop capture frame rate")
+	command.Flags().IntVar(&desktopBitrateKbps, "desktop-bitrate", 8000, "desktop initial capture bitrate (kbps); GCC may adapt the ScreenCaptureKit encoder")
+	command.Flags().StringVar(&desktopScreenHelper, "desktop-screen-helper", "", "ScreenCaptureKit helper path (default .artifacts/anytty-screen-capture)")
+	command.Flags().StringVar(&desktopCodec, "desktop-codec", "auto", "desktop codec: auto (H.265 preferred, H.264 fallback), h264, or h265")
+	command.Flags().BoolVar(&desktopInject, "desktop-inject", true, "inject endpoint desktop pointer/keyboard input")
+	command.Flags().BoolVar(&desktopViewOnly, "desktop-view-only", false, "force every endpoint desktop session view-only")
 	return command
 }
 

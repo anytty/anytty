@@ -25,7 +25,7 @@ PTY read -> bounded shared payload nodes -> Live consumer -> screen projector
 - History consumer 失败会暴露错误并释放自己的 cursor，不能永久钉住 Live payload。
 - Seal、Flush、Close 和 consumer 退出都必须唤醒 waiter 并释放 budget。
 
-默认值和允许范围见 [tui-v3.example.yaml](../tui/docs/tui-v3.example.yaml)。
+默认值和允许范围见 [tui-v3.recommended.yaml](../clients/cli/tui-v3.recommended.yaml)。
 
 ## 3. Live revision
 

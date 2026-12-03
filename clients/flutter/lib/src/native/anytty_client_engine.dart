@@ -238,7 +238,14 @@ final class AnyttyClientEngine {
         out,
       );
       if (status == anytty_status_v1.ANYTTY_STATUS_CLOSED) {
-        return Uint8List(0);
+        // The desktop peer closed. A timeout is an empty frame, but a closed
+        // session must reach the frame pump as an error so the transport can
+        // reconnect immediately instead of waiting for the 8 s frame-stall
+        // safety net.
+        throw const AnyttyNativeException(
+          'desktop_next_video',
+          anytty_status_v1.ANYTTY_STATUS_CLOSED,
+        );
       }
       _check('desktop_next_video', status);
       return _copyAndRelease(out.ref);

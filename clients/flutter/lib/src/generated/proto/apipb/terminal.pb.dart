@@ -1856,6 +1856,8 @@ class TerminalAttachCommand extends $pb.GeneratedMessage {
   @$pb.TagNumber(7)
   $0.OperationStamp ensureOperation() => $_ensure(5);
 
+  /// screen_stream 请求服务端在 attachment channel 上推送行级屏幕 delta
+  /// （wire.TypeScreen），而不是原始 PTY 字节流。老服务端会忽略该字段。
   @$pb.TagNumber(8)
   $core.bool get screenStream => $_getBF(6);
   @$pb.TagNumber(8)

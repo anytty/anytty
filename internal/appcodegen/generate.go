@@ -196,10 +196,10 @@ func generateRuntime(rows []commandSpec) string {
 		if method == "" {
 			method = spec.ControllerMethod
 		}
-		// 与 checked-in 输出一致：只有 browser_proxy_open 使用 ExecuteTerminal；
-		// file/event/history 的 terminal-response 语义由 binding 层负责。
+		// 与 checked-in 输出一致：会创建远端资源且需要迟到清理的 open 命令使用
+		// ExecuteTerminal；file/event/history 的 terminal-response 语义由 binding 层负责。
 		executor := "Execute"
-		if spec.CommandOneof == "browser_proxy_open" {
+		if spec.CommandOneof == "browser_proxy_open" || spec.CommandOneof == "desktop_session_open" {
 			executor = "ExecuteTerminal"
 		}
 		valueLike := spec.ResponseKind != "ack"

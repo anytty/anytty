@@ -11,6 +11,7 @@ swiftc -O -parse-as-library \
   "${source_file}" \
   -framework ScreenCaptureKit \
   -framework VideoToolbox \
+  -framework AVFoundation \
   -framework CoreMedia \
   -framework CoreVideo \
   -framework CoreGraphics \

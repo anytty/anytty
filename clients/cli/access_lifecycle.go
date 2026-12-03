@@ -7,6 +7,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"time"
 
@@ -21,7 +22,69 @@ func accessRunArgs(socketPath, accessLogPath string) []string {
 	if route := strings.TrimSpace(os.Getenv("ANYTTY_DIRECT_LISTEN")); route != "" {
 		args = append(args, "--route", route)
 	}
-	return append(args, "access", "run")
+	args = append(args, "access", "run")
+	return append(args, defaultDesktopAccessArgs()...)
+}
+
+// defaultDesktopAccessArgs enables the endpoint desktop service for the
+// managed access process on macOS when the ScreenCaptureKit helper is
+// installed next to the anytty binary. The service does not start capture
+// until an authenticated desktop session opens, so this only advertises the
+// capability; macOS still enforces Screen Recording permission at open time.
+//
+// ANYTTY_DESKTOP_SOURCE overrides the source (for example "test"); "off"
+// disables the managed desktop endpoint. ANYTTY_DESKTOP_SCREEN_HELPER points
+// at a helper outside the binary directory.
+func defaultDesktopAccessArgs() []string {
+	if runtime.GOOS != "darwin" {
+		return nil
+	}
+	source := strings.ToLower(strings.TrimSpace(os.Getenv("ANYTTY_DESKTOP_SOURCE")))
+	if source == "off" || source == "none" || source == "disabled" {
+		return nil
+	}
+	if source == "" {
+		source = "screen"
+	}
+	args := []string{"--desktop-source", source}
+	if source == "screen" {
+		helper := desktopScreenHelperPath()
+		if helper == "" {
+			return nil
+		}
+		args = append(args, "--desktop-screen-helper", helper)
+	}
+	return args
+}
+
+// desktopScreenHelperPath finds the ScreenCaptureKit helper used by the
+// managed access process. It prefers an explicit environment path, then the
+// helper installed beside the executable and one directory above it (the
+// development .artifacts/bin -> .artifacts layout).
+func desktopScreenHelperPath() string {
+	if explicit := strings.TrimSpace(os.Getenv("ANYTTY_DESKTOP_SCREEN_HELPER")); explicit != "" {
+		if info, err := os.Stat(explicit); err == nil && !info.IsDir() {
+			return explicit
+		}
+		return ""
+	}
+	executable, err := os.Executable()
+	if err != nil {
+		return ""
+	}
+	if resolved, resolveErr := filepath.EvalSymlinks(executable); resolveErr == nil {
+		executable = resolved
+	}
+	dir := filepath.Dir(executable)
+	for _, candidate := range []string{
+		filepath.Join(dir, "anytty-screen-capture"),
+		filepath.Join(filepath.Dir(dir), "anytty-screen-capture"),
+	} {
+		if info, statErr := os.Stat(candidate); statErr == nil && !info.IsDir() {
+			return candidate
+		}
+	}
+	return ""
 }
 
 // accessLogPath 返回 access 进程日志路径；它始终与 pool 日志分开。

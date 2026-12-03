@@ -40,6 +40,7 @@ class MainActivity : FlutterActivity() {
     private var browserProxyOperationGeneration: Long = 0
     private var imeInsetsBridge: AndroidImeInsetsBridge? = null
     private var terminalInputBridge: AndroidTerminalInputBridge? = null
+    private var desktopTextureBridge: DesktopTextureBridge? = null
     private val sshCredentials = AndroidSSHCredentialStore()
     private val localDiscovery by lazy { AndroidLocalDiscoveryBridge(applicationContext) }
 
@@ -91,6 +92,12 @@ class MainActivity : FlutterActivity() {
             this,
             flutterEngine.dartExecutor.binaryMessenger,
         )
+        desktopTextureBridge?.close()
+        desktopTextureBridge = DesktopTextureBridge(
+            flutterEngine.renderer,
+            flutterEngine.dartExecutor.binaryMessenger,
+            this,
+        )
         AnyttyBackgroundBridge.attach(applicationContext, flutterEngine.dartExecutor.binaryMessenger)
         AnyttyBackgroundBridge.attachActivity(this)
     }
@@ -110,6 +117,8 @@ class MainActivity : FlutterActivity() {
         imeInsetsBridge = null
         terminalInputBridge?.close()
         terminalInputBridge = null
+        desktopTextureBridge?.close()
+        desktopTextureBridge = null
         localDiscovery.close()
         AnyttyBackgroundBridge.detachActivity(this)
         super.cleanUpFlutterEngine(flutterEngine)

@@ -15,6 +15,8 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/anytty/anytty/access/desktop"
+	"github.com/anytty/anytty/access/desktop/endpointhost"
 	"github.com/anytty/anytty/access/direct"
 	"github.com/anytty/anytty/access/files"
 	"github.com/anytty/anytty/access/gateway"
@@ -26,6 +28,22 @@ import (
 	"github.com/anytty/anytty/access/sessions"
 	"github.com/anytty/anytty/shared/userdirs"
 )
+
+// DesktopOptions configures the endpoint-owned access desktop service.
+// An empty Source keeps desktop signaling disabled (the default).
+type DesktopOptions struct {
+	Source       string
+	Width        int
+	Height       int
+	FPS          int
+	BitrateKbps  int
+	ScreenHelper string
+	// Codec is auto, h264 or h265. Empty/auto advertises H.265 first and
+	// falls back to H.264 when the client does not support it.
+	Codec    string
+	Inject   bool
+	ViewOnly bool
+}
 
 // Options 是一次 access 运行的全部输入。
 type Options struct {
@@ -51,8 +69,24 @@ type Options struct {
 	FileRoots []string
 	// TransferDir 是断点续传记录目录；空时用默认。
 	TransferDir string
+	// Desktop configures the endpoint desktop resource; empty Source disables it.
+	Desktop DesktopOptions
 	// Logger 可选；nil 时按 LogFile 打开文件日志。
 	Logger *slog.Logger
+}
+
+// DesktopCodecs turns the endpoint codec flag into the ordered capability list.
+func DesktopCodecs(value string) ([]string, error) {
+	switch strings.ToLower(strings.TrimSpace(value)) {
+	case "", "auto":
+		return []string{"h265", "h264"}, nil
+	case "h264", "avc":
+		return []string{"h264"}, nil
+	case "h265", "hevc":
+		return []string{"h265", "h264"}, nil
+	default:
+		return nil, fmt.Errorf("unknown desktop codec %q (want auto, h264 or h265)", value)
+	}
 }
 
 // DefaultAccessSocket 返回 access protocol server 的默认绑定路径。
@@ -143,6 +177,41 @@ func Run(ctx context.Context, opts Options) error {
 		Sessions: sessionRegistry,
 	}
 	cloudControl := &accessruntime.CloudControl{}
+	var desktopEndpoint desktop.EndpointService
+	var desktopHost *endpointhost.Host
+	if strings.TrimSpace(opts.Desktop.Source) != "" {
+		codecs, codecErr := DesktopCodecs(opts.Desktop.Codec)
+		if codecErr != nil {
+			return fmt.Errorf("access desktop endpoint: %w", codecErr)
+		}
+		desktopHost, err = endpointhost.New(endpointhost.Config{
+			Source:       opts.Desktop.Source,
+			Width:        opts.Desktop.Width,
+			Height:       opts.Desktop.Height,
+			FPS:          opts.Desktop.FPS,
+			BitrateKbps:  opts.Desktop.BitrateKbps,
+			ScreenHelper: opts.Desktop.ScreenHelper,
+			Codecs:       codecs,
+			Inject:       opts.Desktop.Inject,
+			ViewOnly:     opts.Desktop.ViewOnly,
+			Logger:       logger,
+		})
+		if err != nil {
+			logger.Error("access desktop endpoint failed", "error", err)
+			return fmt.Errorf("access desktop endpoint: %w", err)
+		}
+		desktopEndpoint = desktopHost
+		defer func() { _ = desktopHost.Close() }()
+		logger.Info("access desktop endpoint enabled",
+			"source", opts.Desktop.Source,
+			"width", opts.Desktop.Width,
+			"height", opts.Desktop.Height,
+			"fps", opts.Desktop.FPS,
+			"bitrate_kbps", opts.Desktop.BitrateKbps,
+			"codec", opts.Desktop.Codec,
+			"inject", opts.Desktop.Inject,
+			"view_only", opts.Desktop.ViewOnly)
+	}
 	accessServer, err := accessserver.New(accessserver.Config{
 		Socket:  opts.AccessSocket,
 		Tracker: sessionRegistry,
@@ -151,7 +220,8 @@ func Run(ctx context.Context, opts Options) error {
 			Resolver:    files.ResolverConfig{Roots: opts.FileRoots},
 			TransferDir: opts.TransferDir,
 		},
-		Auth: &accessserver.AuthServices{Access: accessService, Remote: cloudControl},
+		Auth:    &accessserver.AuthServices{Access: accessService, Remote: cloudControl},
+		Desktop: desktopEndpoint,
 		Provider: func(dialCtx context.Context) (terminalprovider.Provider, error) {
 			return poolprovider.DialTerminal(dialCtx, opts.ProviderSocket)
 		},

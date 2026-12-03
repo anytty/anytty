@@ -40,6 +40,7 @@ const (
 	ApiCapability_API_CAPABILITY_CLIENT_ACCESS          ApiCapability = 13
 	ApiCapability_API_CAPABILITY_REMOTE_CONTROL         ApiCapability = 14
 	ApiCapability_API_CAPABILITY_BROWSER_PROXY          ApiCapability = 15
+	ApiCapability_API_CAPABILITY_DESKTOP                ApiCapability = 17
 )
 
 // Enum value maps for ApiCapability.
@@ -61,6 +62,7 @@ var (
 		13: "API_CAPABILITY_CLIENT_ACCESS",
 		14: "API_CAPABILITY_REMOTE_CONTROL",
 		15: "API_CAPABILITY_BROWSER_PROXY",
+		17: "API_CAPABILITY_DESKTOP",
 	}
 	ApiCapability_value = map[string]int32{
 		"API_CAPABILITY_UNSPECIFIED":            0,
@@ -79,6 +81,7 @@ var (
 		"API_CAPABILITY_CLIENT_ACCESS":          13,
 		"API_CAPABILITY_REMOTE_CONTROL":         14,
 		"API_CAPABILITY_BROWSER_PROXY":          15,
+		"API_CAPABILITY_DESKTOP":                17,
 	}
 )
 
@@ -225,6 +228,7 @@ const (
 	ResourceKind_RESOURCE_KIND_HISTORY_WINDOW      ResourceKind = 4
 	ResourceKind_RESOURCE_KIND_FILE_TRANSFER       ResourceKind = 5
 	ResourceKind_RESOURCE_KIND_BROWSER_PROXY       ResourceKind = 6
+	ResourceKind_RESOURCE_KIND_DESKTOP_SESSION     ResourceKind = 7
 )
 
 // Enum value maps for ResourceKind.
@@ -237,6 +241,7 @@ var (
 		4: "RESOURCE_KIND_HISTORY_WINDOW",
 		5: "RESOURCE_KIND_FILE_TRANSFER",
 		6: "RESOURCE_KIND_BROWSER_PROXY",
+		7: "RESOURCE_KIND_DESKTOP_SESSION",
 	}
 	ResourceKind_value = map[string]int32{
 		"RESOURCE_KIND_UNSPECIFIED":         0,
@@ -246,6 +251,7 @@ var (
 		"RESOURCE_KIND_HISTORY_WINDOW":      4,
 		"RESOURCE_KIND_FILE_TRANSFER":       5,
 		"RESOURCE_KIND_BROWSER_PROXY":       6,
+		"RESOURCE_KIND_DESKTOP_SESSION":     7,
 	}
 )
 
@@ -997,7 +1003,7 @@ const file_apipb_common_proto_rawDesc = "" +
 	"\rstale_session\x18\v \x01(\v2&.anytty.api.v1.StaleSessionErrorDetailH\x00R\fstaleSession\x12@\n" +
 	"\bresource\x18\f \x01(\v2\".anytty.api.v1.ResourceErrorDetailH\x00R\bresource\x12T\n" +
 	"\x10output_sync_lost\x18\r \x01(\v2(.anytty.api.v1.OutputSyncLostErrorDetailH\x00R\x0eoutputSyncLostB\b\n" +
-	"\x06detail*\xc0\x04\n" +
+	"\x06detail*\xdc\x04\n" +
 	"\rApiCapability\x12\x1e\n" +
 	"\x1aAPI_CAPABILITY_UNSPECIFIED\x10\x00\x12\x1f\n" +
 	"\x1bAPI_CAPABILITY_TYPED_ERRORS\x10\x01\x12)\n" +
@@ -1015,7 +1021,8 @@ const file_apipb_common_proto_rawDesc = "" +
 	"!API_CAPABILITY_EVENT_SUBSCRIPTION\x10\f\x12 \n" +
 	"\x1cAPI_CAPABILITY_CLIENT_ACCESS\x10\r\x12!\n" +
 	"\x1dAPI_CAPABILITY_REMOTE_CONTROL\x10\x0e\x12 \n" +
-	"\x1cAPI_CAPABILITY_BROWSER_PROXY\x10\x0f\"\x04\b\x10\x10\x10*\xaa\x06\n" +
+	"\x1cAPI_CAPABILITY_BROWSER_PROXY\x10\x0f\x12\x1a\n" +
+	"\x16API_CAPABILITY_DESKTOP\x10\x11\"\x04\b\x10\x10\x10*\xaa\x06\n" +
 	"\fApiErrorCode\x12\x1e\n" +
 	"\x1aAPI_ERROR_CODE_UNSPECIFIED\x10\x00\x12\"\n" +
 	"\x1eAPI_ERROR_CODE_INVALID_REQUEST\x10\x01\x12&\n" +
@@ -1039,7 +1046,7 @@ const file_apipb_common_proto_rawDesc = "" +
 	"$API_ERROR_CODE_RELAY_QUOTA_EXHAUSTED\x10\x12\x12.\n" +
 	"*API_ERROR_CODE_RELAY_CONCURRENCY_EXHAUSTED\x10\x13\x12(\n" +
 	"$API_ERROR_CODE_SUBSCRIPTION_INACTIVE\x10\x14\x12+\n" +
-	"'API_ERROR_CODE_RELAY_REGION_UNAVAILABLE\x10\x15*\xf5\x01\n" +
+	"'API_ERROR_CODE_RELAY_REGION_UNAVAILABLE\x10\x15*\x98\x02\n" +
 	"\fResourceKind\x12\x1d\n" +
 	"\x19RESOURCE_KIND_UNSPECIFIED\x10\x00\x12\x1b\n" +
 	"\x17RESOURCE_KIND_OPERATION\x10\x01\x12\x1e\n" +
@@ -1047,7 +1054,8 @@ const file_apipb_common_proto_rawDesc = "" +
 	"!RESOURCE_KIND_TERMINAL_ATTACHMENT\x10\x03\x12 \n" +
 	"\x1cRESOURCE_KIND_HISTORY_WINDOW\x10\x04\x12\x1f\n" +
 	"\x1bRESOURCE_KIND_FILE_TRANSFER\x10\x05\x12\x1f\n" +
-	"\x1bRESOURCE_KIND_BROWSER_PROXY\x10\x06B-Z+github.com/anytty/anytty/proto/access/apipbb\x06proto3"
+	"\x1bRESOURCE_KIND_BROWSER_PROXY\x10\x06\x12!\n" +
+	"\x1dRESOURCE_KIND_DESKTOP_SESSION\x10\aB-Z+github.com/anytty/anytty/proto/access/apipbb\x06proto3"
 
 var (
 	file_apipb_common_proto_rawDescOnce sync.Once

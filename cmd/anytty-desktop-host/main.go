@@ -16,7 +16,9 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"io"
 	"log"
+	"log/slog"
 	"math"
 	"net/http"
 	"os"
@@ -31,13 +33,92 @@ import (
 	"time"
 
 	"github.com/anytty/anytty/access/desktop"
+	"github.com/anytty/anytty/access/desktop/endpointhost"
 	"github.com/pion/webrtc/v4"
 )
 
 type hostSession struct {
-	session *desktop.Session
-	cancel  context.CancelFunc
-	cmd     *exec.Cmd
+	session     *desktop.Session
+	codec       string
+	cancel      context.CancelFunc
+	cmd         *exec.Cmd
+	width       int
+	height      int
+	fps         int
+	bitrate     int
+	displayID   uint32
+	inputBounds endpointhost.DisplayBounds
+
+	stdinMu sync.Mutex
+	stdin   io.WriteCloser
+
+	audioMu   sync.Mutex
+	audioPipe *endpointhost.AudioPipe
+
+	bitrateMu       sync.Mutex
+	lastBitrateKbps int
+	lastBitrateAt   time.Time
+}
+
+func (entry *hostSession) writeCommand(command string) error {
+	entry.stdinMu.Lock()
+	stdin := entry.stdin
+	entry.stdinMu.Unlock()
+	if stdin == nil {
+		return errors.New("desktop capture stdin is not ready")
+	}
+	_, err := io.WriteString(stdin, command)
+	return err
+}
+
+func (entry *hostSession) applyTargetBitrate(bitrateBPS int) {
+	kbps := bitrateBPS / 1000
+	if kbps < 2000 {
+		kbps = 2000
+	}
+	if kbps > 30000 {
+		kbps = 30000
+	}
+	if entry.bitrate > 0 && kbps > entry.bitrate {
+		kbps = entry.bitrate
+	}
+	now := time.Now()
+	entry.bitrateMu.Lock()
+	defer entry.bitrateMu.Unlock()
+	last := entry.lastBitrateKbps
+	lastAt := entry.lastBitrateAt
+	delta := kbps - last
+	if delta < 0 {
+		delta = -delta
+	}
+	if last > 0 && (delta*100 < last*15 || (!lastAt.IsZero() && now.Sub(lastAt) < 2*time.Second)) {
+		return
+	}
+	entry.stdinMu.Lock()
+	stdin := entry.stdin
+	entry.stdinMu.Unlock()
+	if stdin == nil {
+		return
+	}
+	if _, err := fmt.Fprintf(stdin, "bitrate %d\n", kbps); err != nil {
+		log.Printf("desktop encoder bitrate update failed: %v", err)
+		return
+	}
+	entry.lastBitrateKbps = kbps
+	entry.lastBitrateAt = now
+	log.Printf("desktop encoder bitrate adapted to %d kbps", kbps)
+}
+
+func (entry *hostSession) requestKeyframe() {
+	entry.stdinMu.Lock()
+	stdin := entry.stdin
+	entry.stdinMu.Unlock()
+	if stdin == nil {
+		return
+	}
+	if _, err := io.WriteString(stdin, "keyframe\n"); err == nil {
+		log.Printf("desktop capture keyframe requested")
+	}
 }
 
 type hostServer struct {
@@ -45,19 +126,34 @@ type hostServer struct {
 	width        int
 	height       int
 	fps          int
+	bitrate      int
 	source       string
 	inject       bool
 	screenHelper string
+	codecs       []string
 	control      atomic.Bool
 	mu           sync.Mutex
 	sessions     map[string]*hostSession
+	active       *hostSession
 }
 
 type offerResponse struct {
-	SessionID string `json:"sessionId"`
-	Offer     string `json:"offer"`
-	Width     int    `json:"width"`
-	Height    int    `json:"height"`
+	SessionID         string                `json:"sessionId"`
+	Offer             string                `json:"offer"`
+	Width             int                   `json:"width"`
+	Height            int                   `json:"height"`
+	Codec             string                `json:"codec"`
+	Displays          []desktop.DisplayInfo `json:"displays,omitempty"`
+	SelectedDisplayID uint32                `json:"selectedDisplayId,omitempty"`
+}
+
+type offerRequest struct {
+	Codecs      []string `json:"codecs"`
+	Width       int      `json:"width"`
+	Height      int      `json:"height"`
+	FPS         int      `json:"fps"`
+	BitrateKbps int      `json:"bitrateKbps"`
+	DisplayID   uint32   `json:"displayId"`
 }
 
 type answerRequest struct {
@@ -69,9 +165,12 @@ func main() {
 	listen := flag.String("listen", "0.0.0.0:8787", "HTTP listen address")
 	token := flag.String("token", "", "bearer token (generated when empty)")
 	width := flag.Int("width", 1280, "capture/test-pattern width")
-	height := flag.Int("height", 720, "capture/test-pattern height")
+	height := flag.Int("height", 832, "capture/test-pattern height")
 	fps := flag.Int("fps", 30, "video frame rate")
+	bitrate := flag.Int("bitrate", 8000, "capture bitrate (kbps)")
+	pcapPath := flag.String("pcap", "", "write paced outgoing RTP to this pcap path")
 	source := flag.String("source", "test", "video source: test, screen, or ffmpeg-screen")
+	codec := flag.String("codec", "auto", "video codec: auto (H.265 preferred, H.264 fallback), h264, or h265")
 	screenHelper := flag.String("screen-helper", ".artifacts/anytty-screen-capture", "ScreenCaptureKit helper path")
 	inject := flag.Bool("inject", true, "inject pointer/keyboard events into macOS")
 	flag.Parse()
@@ -94,8 +193,13 @@ func main() {
 			log.Fatalf("ffmpeg screen capture requires ffmpeg: %v", err)
 		}
 	}
+	if *pcapPath != "" {
+		if err := os.Setenv("ANYTTY_DESKTOP_RTP_PCAP", *pcapPath); err != nil {
+			log.Fatalf("configure RTP pcap: %v", err)
+		}
+	}
 	if *inject {
-		if !ensureInputAccess() {
+		if !endpointhost.EnsureInputAccess() {
 			log.Printf("warning: macOS Accessibility permission is not granted; input will be logged but not injected")
 		}
 	}
@@ -125,6 +229,12 @@ func main() {
 	}
 
 	server := newHostServerWithOptions(*token, *width, *height, *fps, *source, *inject, *screenHelper)
+	server.bitrate = *bitrate
+	codecs, err := devHostCodecs(*codec)
+	if err != nil {
+		log.Fatalf("%v", err)
+	}
+	server.codecs = codecs
 	httpServer := &http.Server{
 		Addr:              *listen,
 		Handler:           server,
@@ -142,11 +252,14 @@ func main() {
 
 	log.Printf("AnyTTY desktop dev host listening on %s", *listen)
 	log.Printf("token: %s", *token)
+	if *pcapPath != "" {
+		log.Printf("paced RTP pcap: %s", *pcapPath)
+	}
 	if *source == "screen" || *source == "ffmpeg-screen" {
 		videoWidth, videoHeight := server.videoSize()
-		log.Printf("%s capture: %dx%d @ %d fps", *source, videoWidth, videoHeight, *fps)
+		log.Printf("%s capture: %dx%d @ %d fps, %d kbps", *source, videoWidth, videoHeight, *fps, *bitrate)
 	} else {
-		log.Printf("test pattern: %dx%d @ %d fps", *width, *height, *fps)
+		log.Printf("test pattern: %dx%d @ %d fps, %d kbps", *width, *height, *fps, *bitrate)
 	}
 	if err := httpServer.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
 		log.Fatalf("serve: %v", err)
@@ -164,13 +277,28 @@ func newHostServerWithOptions(token string, width, height, fps int, source strin
 		width:        width,
 		height:       height,
 		fps:          fps,
+		bitrate:      8000,
 		source:       source,
 		inject:       inject,
 		screenHelper: screenHelper,
+		codecs:       []string{desktop.VideoCodecH265, desktop.VideoCodecH264},
 		sessions:     make(map[string]*hostSession),
 	}
 	server.control.Store(true)
 	return server
+}
+
+func devHostCodecs(value string) ([]string, error) {
+	switch strings.ToLower(strings.TrimSpace(value)) {
+	case "", "auto":
+		return []string{desktop.VideoCodecH265, desktop.VideoCodecH264}, nil
+	case "h264", "avc":
+		return []string{desktop.VideoCodecH264}, nil
+	case "h265", "hevc":
+		return []string{desktop.VideoCodecH265, desktop.VideoCodecH264}, nil
+	default:
+		return nil, fmt.Errorf("unknown codec %q (want auto, h264 or h265)", value)
+	}
 }
 
 func (s *hostServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -207,22 +335,61 @@ func (s *hostServer) handleOffer(w http.ResponseWriter, r *http.Request) {
 	// This is a single-client development harness. A new offer replaces the
 	// previous session so stale clients cannot keep the screen-capture device
 	// (and its ffmpeg child) alive.
+	var request offerRequest
+	if r.ContentLength != 0 {
+		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<20)).Decode(&request); err != nil {
+			http.Error(w, "invalid offer request", http.StatusBadRequest)
+			return
+		}
+	}
+	codec := desktop.SelectVideoCodec(s.codecs, request.Codecs)
+	if codec == "" {
+		http.Error(w, "no supported video codec", http.StatusUnavailableForLegalReasons)
+		return
+	}
+	displays, selectedDisplay, hasDisplay := s.offerDisplays(request.DisplayID)
+	if request.DisplayID != 0 && hasDisplay && selectedDisplay.ID != request.DisplayID {
+		log.Printf(
+			"desktop requested display %d is unavailable; falling back to %d",
+			request.DisplayID,
+			selectedDisplay.ID,
+		)
+	}
+	width, height, fps, bitrateKbps := s.sessionVideoSettings(request, selectedDisplay, hasDisplay)
 	s.closeAll()
 	s.control.Store(true)
+	entry := &hostSession{
+		codec:           codec,
+		width:           width,
+		height:          height,
+		fps:             fps,
+		bitrate:         bitrateKbps,
+		lastBitrateKbps: bitrateKbps,
+		inputBounds:     endpointhost.MainDisplayBounds(),
+	}
+	if hasDisplay {
+		entry.displayID = selectedDisplay.ID
+		entry.inputBounds = endpointhost.DisplayInputBounds(selectedDisplay)
+	}
 	session, err := desktop.NewSession(desktop.SessionOptions{
-		OnInput: s.handleDesktopInput,
+		Codec:                 codec,
+		OnInput:               s.handleDesktopInput,
+		OnCursorMode:          s.applyCursorMode,
+		Logger:                slog.Default(),
+		InitialSendBitrateBPS: bitrateKbps * 1000,
+		OnTargetBitrate:       s.applyTargetBitrate,
 	})
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
 	}
+	entry.session = session
 	offer, err := session.Offer()
 	if err != nil {
 		_ = session.Close()
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
 	}
-	width, height := s.videoSize()
 	id, err := randomHex(12)
 	if err != nil {
 		_ = session.Close()
@@ -230,14 +397,18 @@ func (s *hostServer) handleOffer(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.mu.Lock()
-	s.sessions[id] = &hostSession{session: session}
+	s.sessions[id] = entry
+	s.active = entry
 	s.mu.Unlock()
-	log.Printf("desktop %s: offer created", id)
+	log.Printf("desktop %s: offer created codec=%s", id, codec)
 	writeJSON(w, http.StatusOK, offerResponse{
-		SessionID: id,
-		Offer:     offer.SDP,
-		Width:     width,
-		Height:    height,
+		SessionID:         id,
+		Offer:             offer.SDP,
+		Width:             width,
+		Height:            height,
+		Codec:             codec,
+		Displays:          displays,
+		SelectedDisplayID: entry.displayID,
 	})
 }
 
@@ -246,12 +417,60 @@ type desktopControlMessage struct {
 	Mode string `json:"mode"`
 }
 
+func (s *hostServer) applyCursorMode(localCursor bool) {
+	if s.source != "screen" {
+		return
+	}
+	s.mu.Lock()
+	entry := s.active
+	s.mu.Unlock()
+	log.Printf("desktop cursor mode received local=%t entry=%t", localCursor, entry != nil)
+	if entry == nil {
+		return
+	}
+	command := "cursor on\n"
+	if localCursor {
+		command = "cursor off\n"
+	}
+	if err := entry.writeCommand(command); err != nil {
+		log.Printf("desktop cursor mode failed: %v", err)
+		return
+	}
+	log.Printf("desktop cursor mode local=%t", localCursor)
+}
+
+func (s *hostServer) applyTargetBitrate(bitrateBPS int) {
+	if s.source != "screen" {
+		return
+	}
+	s.mu.Lock()
+	entry := s.active
+	s.mu.Unlock()
+	if entry != nil {
+		entry.applyTargetBitrate(bitrateBPS)
+	}
+}
+
 // handleDesktopInput enforces control/view-only on the host. The Flutter
 // control toggle is only a UI hint; the endpoint must drop input itself.
 func (s *hostServer) handleDesktopInput(message []byte) {
 	var control desktopControlMessage
+	if err := json.Unmarshal(message, &control); err == nil && control.Type == "keyframe" {
+		s.mu.Lock()
+		entry := s.active
+		s.mu.Unlock()
+		if entry != nil {
+			entry.requestKeyframe()
+		}
+		return
+	}
 	if err := json.Unmarshal(message, &control); err == nil && control.Type == "control" {
 		enabled := control.Mode != "viewOnly"
+		if !enabled {
+			// Release before dropping further input so a held mouse button or
+			// modifier key cannot stay latched on the host.
+			endpointhost.ReleaseHeldInput()
+		}
 		s.control.Store(enabled)
 		mode := "control"
 		if !enabled {
@@ -268,7 +487,14 @@ func (s *hostServer) handleDesktopInput(message []byte) {
 	if !s.inject {
 		return
 	}
-	if err := applyInput(message); err != nil {
+	s.mu.Lock()
+	entry := s.active
+	s.mu.Unlock()
+	bounds := endpointhost.MainDisplayBounds()
+	if entry != nil && entry.displayID != 0 {
+		bounds = entry.inputBounds
+	}
+	if err := endpointhost.ApplyInputAt(message, bounds); err != nil {
 		log.Printf("desktop input injection failed: %v", err)
 	}
 }
@@ -317,15 +543,23 @@ func (s *hostServer) startVideo(id string, entry *hostSession) {
 			cancel()
 			return
 		}
-		width, height := s.videoSize()
 		var cmd *exec.Cmd
 		switch s.source {
 		case "screen":
-			cmd = nativeScreenCaptureCommand(s.screenHelper, width, height, s.fps)
+			cmd = endpointhost.NativeScreenCaptureCommandForDisplayWithAudio(
+				s.screenHelper,
+				entry.width,
+				entry.height,
+				entry.fps,
+				entry.bitrate,
+				entry.codec,
+				entry.displayID,
+				true,
+			)
 		case "ffmpeg-screen":
-			cmd = ffmpegScreenCaptureCommand(width, height, s.fps)
+			cmd = endpointhost.FFmpegScreenCaptureCommand(entry.width, entry.height, entry.fps, entry.bitrate, entry.codec)
 		default:
-			cmd = desktop.TestPatternCommand(width, height, s.fps)
+			cmd = desktop.TestPatternCommandForCodecRate(entry.width, entry.height, entry.fps, entry.bitrate, entry.codec)
 		}
 		stdout, err := cmd.StdoutPipe()
 		if err != nil {
@@ -333,23 +567,136 @@ func (s *hostServer) startVideo(id string, entry *hostSession) {
 			cancel()
 			return
 		}
+		// Surface capture-helper diagnostics. ScreenCaptureKit/VideoToolbox
+		// failures otherwise look like a silent video source stall.
+		cmd.Stderr = os.Stderr
+		stdin, err := cmd.StdinPipe()
+		if err != nil {
+			log.Printf("desktop %s: stdin pipe: %v", id, err)
+			cancel()
+			return
+		}
+		var audioPipe *endpointhost.AudioPipe
+		if s.source == "screen" {
+			audioPipe, err = endpointhost.NewAudioPipe()
+			if err != nil {
+				log.Printf("desktop %s: audio pipe: %v (continuing video-only)", id, err)
+				audioPipe = nil
+			} else {
+				audioPipe.Attach(cmd)
+			}
+		}
 		if err := cmd.Start(); err != nil {
+			if audioPipe != nil {
+				audioPipe.Close()
+			}
 			log.Printf("desktop %s: start %s capture: %v", id, s.source, err)
 			cancel()
 			return
 		}
+		if audioPipe != nil {
+			audioPipe.CloseWrite()
+			entry.audioMu.Lock()
+			entry.audioPipe = audioPipe
+			entry.audioMu.Unlock()
+			go func() {
+				if err := endpointhost.StreamAudio(ctx, audioPipe.Read, entry.session); err != nil &&
+					!errors.Is(err, context.Canceled) {
+					log.Printf("desktop %s: audio stream: %v", id, err)
+				}
+			}()
+			go func() {
+				// ScreenCaptureKit can start without System Audio Recording
+				// permission and simply never emit audio buffers. Make that
+				// visible instead of leaving the phone silently muted.
+				timer := time.NewTimer(3 * time.Second)
+				defer timer.Stop()
+				select {
+				case <-ctx.Done():
+					return
+				case <-timer.C:
+				}
+				stats := entry.session.AudioStats()
+				if !stats.Capturing {
+					log.Printf(
+						"desktop %s: audio inactive: no sample buffers received; "+
+							"grant System Audio Recording permission to the capture helper (%+v)",
+						id,
+						stats,
+					)
+				}
+			}()
+		}
 		s.mu.Lock()
 		if current := s.sessions[id]; current == entry {
 			entry.cmd = cmd
+			entry.stdinMu.Lock()
+			entry.stdin = stdin
+			entry.stdinMu.Unlock()
 		}
 		s.mu.Unlock()
-		log.Printf("desktop %s: %s video started", id, s.source)
-		if err := desktop.StreamH264(ctx, stdout, entry.session, s.fps); err != nil && !errors.Is(err, context.Canceled) {
+		log.Printf(
+			"desktop %s: %s video started codec=%s width=%d height=%d fps=%d bitrate_kbps=%d",
+			id, s.source, entry.codec, entry.width, entry.height, entry.fps, entry.bitrate,
+		)
+		if err := desktop.StreamVideo(ctx, stdout, entry.session, entry.fps, entry.codec); err != nil && !errors.Is(err, context.Canceled) {
 			log.Printf("desktop %s: stream: %v", id, err)
 		}
-		_ = cmd.Wait()
+		waitErr := cmd.Wait()
+		log.Printf("desktop %s: %s video process exited: %v", id, s.source, waitErr)
 		cancel()
 	}()
+}
+
+func (s *hostServer) offerDisplays(requested uint32) ([]desktop.DisplayInfo, desktop.DisplayInfo, bool) {
+	if s.source != "screen" || runtime.GOOS != "darwin" {
+		return nil, desktop.DisplayInfo{}, false
+	}
+	displays, err := endpointhost.ListDisplays(s.screenHelper)
+	if err != nil {
+		log.Printf("desktop display probe failed: %v", err)
+		return nil, desktop.DisplayInfo{}, false
+	}
+	selected, ok := endpointhost.SelectDisplay(displays, requested)
+	return displays, selected, ok
+}
+
+func (s *hostServer) sessionVideoSettings(request offerRequest, selected desktop.DisplayInfo, hasDisplay bool) (int, int, int, int) {
+	width, height := s.width, s.height
+	if request.Width > 0 {
+		width = request.Width
+	}
+	if request.Height > 0 {
+		height = request.Height
+	}
+	if s.source == "screen" || s.source == "ffmpeg-screen" {
+		if hasDisplay {
+			if screenWidth, screenHeight := endpointhost.ScreenVideoSizeForDisplay(width, selected); screenHeight > 0 {
+				width, height = screenWidth, screenHeight
+			}
+		} else if screenWidth, screenHeight := endpointhost.ScreenVideoSize(width); screenHeight > 0 {
+			width, height = screenWidth, screenHeight
+		}
+	}
+	fps := s.fps
+	if request.FPS > 0 {
+		fps = clampInt(request.FPS, 1, 60)
+	}
+	bitrate := s.bitrate
+	if request.BitrateKbps > 0 {
+		bitrate = clampInt(request.BitrateKbps, 500, 30000)
+	}
+	return clampInt(width, 320, 3840), clampInt(height, 180, 2160), fps, bitrate
+}
+
+func clampInt(value, minimum, maximum int) int {
+	if value < minimum {
+		return minimum
+	}
+	if value > maximum {
+		return maximum
+	}
+	return value
 }
 
 func (s *hostServer) videoSize() (int, int) {
@@ -359,7 +706,7 @@ func (s *hostServer) videoSize() (int, int) {
 	if runtime.GOOS != "darwin" {
 		return s.width, s.height
 	}
-	displayWidth, displayHeight := screenDisplaySize()
+	displayWidth, displayHeight := endpointhost.ScreenDisplaySize()
 	if displayWidth <= 0 || displayHeight <= 0 {
 		return s.width, s.height
 	}
@@ -375,41 +722,6 @@ func (s *hostServer) videoSize() (int, int) {
 	return s.width, height
 }
 
-func nativeScreenCaptureCommand(helper string, width, height, fps int) *exec.Cmd {
-	return exec.Command(
-		helper,
-		"-width", strconv.Itoa(width),
-		"-height", strconv.Itoa(height),
-		"-fps", strconv.Itoa(fps),
-	)
-}
-
-func ffmpegScreenCaptureCommand(width, height, fps int) *exec.Cmd {
-	scale := fmt.Sprintf(
-		"scale=%d:%d:force_original_aspect_ratio=decrease,pad=%d:%d:(ow-iw)/2:(oh-ih)/2",
-		width, height, width, height,
-	)
-	return exec.Command(
-		"ffmpeg",
-		"-hide_banner",
-		"-loglevel", "error",
-		"-f", "avfoundation",
-		"-framerate", strconv.Itoa(fps),
-		"-pixel_format", "nv12",
-		"-capture_cursor", "1",
-		"-i", "1",
-		"-an",
-		"-vf", scale,
-		"-c:v", "h264_videotoolbox",
-		"-realtime", "1",
-		"-allow_sw", "1",
-		"-g", strconv.Itoa(fps),
-		"-b:v", "8M",
-		"-f", "h264",
-		"-",
-	)
-}
-
 func (s *hostServer) handleSession(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodDelete {
 		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
@@ -419,6 +731,9 @@ func (s *hostServer) handleSession(w http.ResponseWriter, r *http.Request) {
 	s.mu.Lock()
 	entry := s.sessions[id]
 	delete(s.sessions, id)
+	if s.active == entry {
+		s.active = nil
+	}
 	s.mu.Unlock()
 	if entry == nil {
 		http.Error(w, "unknown session", http.StatusNotFound)
@@ -435,6 +750,7 @@ func (s *hostServer) closeAll() {
 		delete(s.sessions, id)
 		sessions = append(sessions, entry)
 	}
+	s.active = nil
 	s.mu.Unlock()
 	for _, entry := range sessions {
 		closeHostSession(entry)
@@ -442,11 +758,26 @@ func (s *hostServer) closeAll() {
 }
 
 func closeHostSession(entry *hostSession) {
+	endpointhost.ReleaseHeldInput()
 	if entry.cancel != nil {
 		entry.cancel()
 	}
+	entry.stdinMu.Lock()
+	stdin := entry.stdin
+	entry.stdin = nil
+	entry.stdinMu.Unlock()
+	if stdin != nil {
+		_ = stdin.Close()
+	}
 	if entry.cmd != nil && entry.cmd.Process != nil {
 		_ = entry.cmd.Process.Kill()
+	}
+	entry.audioMu.Lock()
+	audioPipe := entry.audioPipe
+	entry.audioPipe = nil
+	entry.audioMu.Unlock()
+	if audioPipe != nil {
+		audioPipe.Close()
 	}
 	_ = entry.session.Close()
 }

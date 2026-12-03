@@ -4,4 +4,8 @@
          to allow setting breakpoints, to provide hot reload, etc.
     -->
     <uses-permission android:name="android.permission.INTERNET"/>
+    <!-- Dev-only signaling host: the emulator reaches the Mac at 10.0.2.2 and
+         physical devices use a LAN address, both over plain HTTP. Release
+         builds must use the authenticated access route instead. -->
+    <application android:usesCleartextTraffic="true" />
 </manifest>

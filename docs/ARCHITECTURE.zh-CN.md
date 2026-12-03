@@ -263,7 +263,7 @@ proto/                      access wire/apipb、provider/v1、ui(tui2)、cloud
 - 单元/契约：`pool/core`（终端真值）、`access/files`（路径/续传/窗口）、
   `access/provider/pool`（typed facade e2e）、`clients/tui/{runtime,kernel,endpoint}`。
 - e2e：`access/server`（terminal/file/storage/revoke）、`access/engine/adapter/
-  {direct,ssh}`、`access/cloud`（真实 Pion DataChannel + mock AgentGateway）、
+  {direct,ssh}`、`access/cloud`（真实 Pion DataChannel + mock 云端网关）、
   `clients/cli`（tmux smoke/cloud/生命周期隔离）。
 - 一致性：`tui2-sdk-verify` 三语言 14/14；`generate_application_api.go -check`
   与 `proto/ui` regen 幂等。

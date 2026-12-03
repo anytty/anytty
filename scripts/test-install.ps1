@@ -17,8 +17,10 @@ $ConfigHome = Join-Path $WorkDir 'config'
 
 try {
     New-Item -ItemType Directory -Force -Path $ReleaseDir, $PackageDir | Out-Null
-    Set-Content -LiteralPath (Join-Path $PackageDir 'anytty.exe') -Value 'test anytty binary' -NoNewline
-    Copy-Item -LiteralPath (Join-Path $RepositoryRoot 'tui\docs\tui-v3.recommended.yaml') -Destination (Join-Path $PackageDir 'tui-v3.yaml')
+    foreach ($BinaryName in @('anytty.exe', 'tui2.exe', 'tui2-shell.exe')) {
+        Set-Content -LiteralPath (Join-Path $PackageDir $BinaryName) -Value "test $BinaryName binary" -NoNewline
+    }
+    Copy-Item -LiteralPath (Join-Path $RepositoryRoot 'clients\cli\tui-v3.recommended.yaml') -Destination (Join-Path $PackageDir 'tui-v3.yaml')
 
     $ArchiveName = "$ArchiveBase.zip"
     $ArchivePath = Join-Path $ReleaseDir $ArchiveName
@@ -31,13 +33,17 @@ try {
     $env:XDG_CONFIG_HOME = $ConfigHome
     & (Join-Path $RepositoryRoot 'install.ps1') -InstallDir $InstallDir -NoModifyPath
 
-    $InstalledBinary = Join-Path $InstallDir 'anytty.exe'
     $InstalledConfig = Join-Path $ConfigHome 'anytty\tui-v3.yaml'
-    if ((Get-Content -LiteralPath $InstalledBinary -Raw) -ne 'test anytty binary') {
-        throw 'Installed binary does not match the release archive'
+    foreach ($BinaryName in @('anytty.exe', 'tui2.exe', 'tui2-shell.exe')) {
+        $InstalledBinary = Join-Path $InstallDir $BinaryName
+        if ((Get-Content -LiteralPath $InstalledBinary -Raw) -ne "test $BinaryName binary") {
+            throw "Installed binary $BinaryName does not match the release archive"
+        }
     }
-    if (-not (Select-String -LiteralPath $InstalledConfig -Pattern 'profile: coralline-candy' -Quiet)) {
-        throw 'Recommended configuration was not installed'
+    $InstalledConfigHash = (Get-FileHash -LiteralPath $InstalledConfig -Algorithm SHA256).Hash
+    $SourceConfigHash = (Get-FileHash -LiteralPath (Join-Path $PackageDir 'tui-v3.yaml') -Algorithm SHA256).Hash
+    if ($InstalledConfigHash -ne $SourceConfigHash) {
+        throw 'Recommended configuration does not match the packaged configuration'
     }
 
     Set-Content -LiteralPath $InstalledConfig -Value "version: 1`ntui:`n  profile: keep-user-config`n"

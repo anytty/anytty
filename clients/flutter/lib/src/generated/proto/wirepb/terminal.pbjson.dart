@@ -15,6 +15,21 @@ import 'dart:convert' as $convert;
 import 'dart:core' as $core;
 import 'dart:typed_data' as $typed_data;
 
+@$core.Deprecated('Use responseEncodingDescriptor instead')
+const ResponseEncoding$json = {
+  '1': 'ResponseEncoding',
+  '2': [
+    {'1': 'RESPONSE_ENCODING_RAW', '2': 0},
+    {'1': 'RESPONSE_ENCODING_DEFLATE', '2': 1},
+    {'1': 'RESPONSE_ENCODING_ZSTD', '2': 2},
+  ],
+};
+
+/// Descriptor for `ResponseEncoding`. Decode as a `google.protobuf.EnumDescriptorProto`.
+final $typed_data.Uint8List responseEncodingDescriptor = $convert.base64Decode(
+    'ChBSZXNwb25zZUVuY29kaW5nEhkKFVJFU1BPTlNFX0VOQ09ESU5HX1JBVxAAEh0KGVJFU1BPTl'
+    'NFX0VOQ09ESU5HX0RFRkxBVEUQARIaChZSRVNQT05TRV9FTkNPRElOR19aU1REEAI=');
+
 @$core.Deprecated('Use helloDescriptor instead')
 const Hello$json = {
   '1': 'Hello',
@@ -22,13 +37,15 @@ const Hello$json = {
     {'1': 'version', '3': 1, '4': 1, '5': 13, '10': 'version'},
     {'1': 'client', '3': 2, '4': 1, '5': 9, '10': 'client'},
     {'1': 'server', '3': 3, '4': 1, '5': 9, '10': 'server'},
+    {'1': 'capabilities', '3': 4, '4': 3, '5': 9, '10': 'capabilities'},
   ],
 };
 
 /// Descriptor for `Hello`. Decode as a `google.protobuf.DescriptorProto`.
 final $typed_data.Uint8List helloDescriptor = $convert.base64Decode(
     'CgVIZWxsbxIYCgd2ZXJzaW9uGAEgASgNUgd2ZXJzaW9uEhYKBmNsaWVudBgCIAEoCVIGY2xpZW'
-    '50EhYKBnNlcnZlchgDIAEoCVIGc2VydmVy');
+    '50EhYKBnNlcnZlchgDIAEoCVIGc2VydmVyEiIKDGNhcGFiaWxpdGllcxgEIAMoCVIMY2FwYWJp'
+    'bGl0aWVz');
 
 @$core.Deprecated('Use sessionCloseDescriptor instead')
 const SessionClose$json = {
@@ -75,13 +92,22 @@ const ResponseEnvelope$json = {
   '2': [
     {'1': 'id', '3': 1, '4': 1, '5': 4, '10': 'id'},
     {'1': 'result', '3': 2, '4': 1, '5': 12, '10': 'result'},
+    {
+      '1': 'encoding',
+      '3': 3,
+      '4': 1,
+      '5': 14,
+      '6': '.anytty.protocol.wirepb.ResponseEncoding',
+      '10': 'encoding'
+    },
   ],
 };
 
 /// Descriptor for `ResponseEnvelope`. Decode as a `google.protobuf.DescriptorProto`.
 final $typed_data.Uint8List responseEnvelopeDescriptor = $convert.base64Decode(
     'ChBSZXNwb25zZUVudmVsb3BlEg4KAmlkGAEgASgEUgJpZBIWCgZyZXN1bHQYAiABKAxSBnJlc3'
-    'VsdA==');
+    'VsdBJECghlbmNvZGluZxgDIAEoDjIoLmFueXR0eS5wcm90b2NvbC53aXJlcGIuUmVzcG9uc2VF'
+    'bmNvZGluZ1IIZW5jb2Rpbmc=');
 
 @$core.Deprecated('Use protocolErrorDescriptor instead')
 const ProtocolError$json = {

@@ -142,3 +142,24 @@ func TestRunRejectsMissingConfigurationOnStderr(t *testing.T) {
 		t.Fatalf("run(nil) code=%d stderr=%q", code, stderr.String())
 	}
 }
+
+func TestParseOptionsDesktopSource(t *testing.T) {
+	opts, err := parseOptions([]string{
+		"--socket", "/tmp/daemon.sock",
+		"--listen", "tcp:127.0.0.1:0",
+		"--desktop-source", "test",
+		"--desktop-width", "640",
+		"--desktop-height", "360",
+		"--desktop-fps", "15",
+		"--desktop-view-only",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if opts.DesktopSource != "test" || opts.DesktopWidth != 640 || opts.DesktopHeight != 360 || opts.DesktopFPS != 15 || !opts.DesktopViewOnly {
+		t.Fatalf("desktop options = %+v", opts)
+	}
+	if _, err := parseOptions([]string{"--socket", "/tmp/daemon.sock", "--listen", "tcp:127.0.0.1:0", "--desktop-source", "unknown"}); err == nil {
+		t.Fatal("unknown desktop source unexpectedly accepted")
+	}
+}

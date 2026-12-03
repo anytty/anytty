@@ -92,6 +92,138 @@ final $typed_data.Uint8List browserProxyOpenCommandDescriptor = $convert.base64D
     'ABKA1SBHBvcnQSMAoUcmVjZWl2ZV93aW5kb3dfYnl0ZXMYAyABKA1SEnJlY2VpdmVXaW5kb3dC'
     'eXRlcxIqChFzZW5kX3dpbmRvd19ieXRlcxgEIAEoDVIPc2VuZFdpbmRvd0J5dGVz');
 
+@$core.Deprecated('Use desktopSessionOpenCommandDescriptor instead')
+const DesktopSessionOpenCommand$json = {
+  '1': 'DesktopSessionOpenCommand',
+  '2': [
+    {'1': 'view_only', '3': 1, '4': 1, '5': 8, '10': 'viewOnly'},
+    {'1': 'width', '3': 2, '4': 1, '5': 13, '10': 'width'},
+    {'1': 'height', '3': 3, '4': 1, '5': 13, '10': 'height'},
+    {'1': 'fps', '3': 4, '4': 1, '5': 13, '10': 'fps'},
+    {'1': 'bitrate_kbps', '3': 5, '4': 1, '5': 13, '10': 'bitrateKbps'},
+    {'1': 'codecs', '3': 6, '4': 3, '5': 9, '10': 'codecs'},
+    {'1': 'display_id', '3': 7, '4': 1, '5': 13, '10': 'displayId'},
+  ],
+};
+
+/// Descriptor for `DesktopSessionOpenCommand`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List desktopSessionOpenCommandDescriptor = $convert.base64Decode(
+    'ChlEZXNrdG9wU2Vzc2lvbk9wZW5Db21tYW5kEhsKCXZpZXdfb25seRgBIAEoCFIIdmlld09ubH'
+    'kSFAoFd2lkdGgYAiABKA1SBXdpZHRoEhYKBmhlaWdodBgDIAEoDVIGaGVpZ2h0EhAKA2ZwcxgE'
+    'IAEoDVIDZnBzEiEKDGJpdHJhdGVfa2JwcxgFIAEoDVILYml0cmF0ZUticHMSFgoGY29kZWNzGA'
+    'YgAygJUgZjb2RlY3MSHQoKZGlzcGxheV9pZBgHIAEoDVIJZGlzcGxheUlk');
+
+@$core.Deprecated('Use desktopSessionOpenResultDescriptor instead')
+const DesktopSessionOpenResult$json = {
+  '1': 'DesktopSessionOpenResult',
+  '2': [
+    {
+      '1': 'resource',
+      '3': 1,
+      '4': 1,
+      '5': 11,
+      '6': '.anytty.api.v1.ResourceHandle',
+      '10': 'resource'
+    },
+    {'1': 'offer', '3': 2, '4': 1, '5': 9, '10': 'offer'},
+    {'1': 'width', '3': 3, '4': 1, '5': 13, '10': 'width'},
+    {'1': 'height', '3': 4, '4': 1, '5': 13, '10': 'height'},
+    {'1': 'view_only', '3': 5, '4': 1, '5': 8, '10': 'viewOnly'},
+    {'1': 'codec', '3': 6, '4': 1, '5': 9, '10': 'codec'},
+    {
+      '1': 'displays',
+      '3': 7,
+      '4': 3,
+      '5': 11,
+      '6': '.anytty.api.v1.DesktopDisplayInfo',
+      '10': 'displays'
+    },
+    {
+      '1': 'selected_display_id',
+      '3': 8,
+      '4': 1,
+      '5': 13,
+      '10': 'selectedDisplayId'
+    },
+  ],
+};
+
+/// Descriptor for `DesktopSessionOpenResult`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List desktopSessionOpenResultDescriptor = $convert.base64Decode(
+    'ChhEZXNrdG9wU2Vzc2lvbk9wZW5SZXN1bHQSOQoIcmVzb3VyY2UYASABKAsyHS5hbnl0dHkuYX'
+    'BpLnYxLlJlc291cmNlSGFuZGxlUghyZXNvdXJjZRIUCgVvZmZlchgCIAEoCVIFb2ZmZXISFAoF'
+    'd2lkdGgYAyABKA1SBXdpZHRoEhYKBmhlaWdodBgEIAEoDVIGaGVpZ2h0EhsKCXZpZXdfb25seR'
+    'gFIAEoCFIIdmlld09ubHkSFAoFY29kZWMYBiABKAlSBWNvZGVjEj0KCGRpc3BsYXlzGAcgAygL'
+    'MiEuYW55dHR5LmFwaS52MS5EZXNrdG9wRGlzcGxheUluZm9SCGRpc3BsYXlzEi4KE3NlbGVjdG'
+    'VkX2Rpc3BsYXlfaWQYCCABKA1SEXNlbGVjdGVkRGlzcGxheUlk');
+
+@$core.Deprecated('Use desktopSessionAnswerCommandDescriptor instead')
+const DesktopSessionAnswerCommand$json = {
+  '1': 'DesktopSessionAnswerCommand',
+  '2': [
+    {
+      '1': 'resource',
+      '3': 1,
+      '4': 1,
+      '5': 11,
+      '6': '.anytty.api.v1.ResourceHandle',
+      '10': 'resource'
+    },
+    {'1': 'answer', '3': 2, '4': 1, '5': 9, '10': 'answer'},
+  ],
+};
+
+/// Descriptor for `DesktopSessionAnswerCommand`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List desktopSessionAnswerCommandDescriptor =
+    $convert.base64Decode(
+        'ChtEZXNrdG9wU2Vzc2lvbkFuc3dlckNvbW1hbmQSOQoIcmVzb3VyY2UYASABKAsyHS5hbnl0dH'
+        'kuYXBpLnYxLlJlc291cmNlSGFuZGxlUghyZXNvdXJjZRIWCgZhbnN3ZXIYAiABKAlSBmFuc3dl'
+        'cg==');
+
+@$core.Deprecated('Use desktopSessionControlCommandDescriptor instead')
+const DesktopSessionControlCommand$json = {
+  '1': 'DesktopSessionControlCommand',
+  '2': [
+    {
+      '1': 'resource',
+      '3': 1,
+      '4': 1,
+      '5': 11,
+      '6': '.anytty.api.v1.ResourceHandle',
+      '10': 'resource'
+    },
+    {'1': 'view_only', '3': 2, '4': 1, '5': 8, '10': 'viewOnly'},
+  ],
+};
+
+/// Descriptor for `DesktopSessionControlCommand`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List desktopSessionControlCommandDescriptor =
+    $convert.base64Decode(
+        'ChxEZXNrdG9wU2Vzc2lvbkNvbnRyb2xDb21tYW5kEjkKCHJlc291cmNlGAEgASgLMh0uYW55dH'
+        'R5LmFwaS52MS5SZXNvdXJjZUhhbmRsZVIIcmVzb3VyY2USGwoJdmlld19vbmx5GAIgASgIUgh2'
+        'aWV3T25seQ==');
+
+@$core.Deprecated('Use desktopSessionCloseCommandDescriptor instead')
+const DesktopSessionCloseCommand$json = {
+  '1': 'DesktopSessionCloseCommand',
+  '2': [
+    {
+      '1': 'resource',
+      '3': 1,
+      '4': 1,
+      '5': 11,
+      '6': '.anytty.api.v1.ResourceHandle',
+      '10': 'resource'
+    },
+  ],
+};
+
+/// Descriptor for `DesktopSessionCloseCommand`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List desktopSessionCloseCommandDescriptor =
+    $convert.base64Decode(
+        'ChpEZXNrdG9wU2Vzc2lvbkNsb3NlQ29tbWFuZBI5CghyZXNvdXJjZRgBIAEoCzIdLmFueXR0eS'
+        '5hcGkudjEuUmVzb3VyY2VIYW5kbGVSCHJlc291cmNl');
+
 @$core.Deprecated('Use commandEnvelopeDescriptor instead')
 const CommandEnvelope$json = {
   '1': 'CommandEnvelope',
@@ -599,6 +731,42 @@ const CommandEnvelope$json = {
       '9': 0,
       '10': 'browserProxyOpen'
     },
+    {
+      '1': 'desktop_session_open',
+      '3': 130,
+      '4': 1,
+      '5': 11,
+      '6': '.anytty.api.v1.DesktopSessionOpenCommand',
+      '9': 0,
+      '10': 'desktopSessionOpen'
+    },
+    {
+      '1': 'desktop_session_answer',
+      '3': 131,
+      '4': 1,
+      '5': 11,
+      '6': '.anytty.api.v1.DesktopSessionAnswerCommand',
+      '9': 0,
+      '10': 'desktopSessionAnswer'
+    },
+    {
+      '1': 'desktop_session_control',
+      '3': 132,
+      '4': 1,
+      '5': 11,
+      '6': '.anytty.api.v1.DesktopSessionControlCommand',
+      '9': 0,
+      '10': 'desktopSessionControl'
+    },
+    {
+      '1': 'desktop_session_close',
+      '3': 133,
+      '4': 1,
+      '5': 11,
+      '6': '.anytty.api.v1.DesktopSessionCloseCommand',
+      '9': 0,
+      '10': 'desktopSessionClose'
+    },
   ],
   '8': [
     {'1': 'command'},
@@ -690,7 +858,14 @@ final $typed_data.Uint8List commandEnvelopeDescriptor = $convert.base64Decode(
     'EXJlbW90ZUNsb3VkRW5hYmxlElwKFHJlbW90ZV9jbG91ZF9kaXNhYmxlGHggASgLMiguYW55dH'
     'R5LmFwaS52MS5SZW1vdGVDbG91ZERpc2FibGVDb21tYW5kSABSEnJlbW90ZUNsb3VkRGlzYWJs'
     'ZRJWChJicm93c2VyX3Byb3h5X29wZW4YeSABKAsyJi5hbnl0dHkuYXBpLnYxLkJyb3dzZXJQcm'
-    '94eU9wZW5Db21tYW5kSABSEGJyb3dzZXJQcm94eU9wZW5CCQoHY29tbWFuZA==');
+    '94eU9wZW5Db21tYW5kSABSEGJyb3dzZXJQcm94eU9wZW4SXQoUZGVza3RvcF9zZXNzaW9uX29w'
+    'ZW4YggEgASgLMiguYW55dHR5LmFwaS52MS5EZXNrdG9wU2Vzc2lvbk9wZW5Db21tYW5kSABSEm'
+    'Rlc2t0b3BTZXNzaW9uT3BlbhJjChZkZXNrdG9wX3Nlc3Npb25fYW5zd2VyGIMBIAEoCzIqLmFu'
+    'eXR0eS5hcGkudjEuRGVza3RvcFNlc3Npb25BbnN3ZXJDb21tYW5kSABSFGRlc2t0b3BTZXNzaW'
+    '9uQW5zd2VyEmYKF2Rlc2t0b3Bfc2Vzc2lvbl9jb250cm9sGIQBIAEoCzIrLmFueXR0eS5hcGku'
+    'djEuRGVza3RvcFNlc3Npb25Db250cm9sQ29tbWFuZEgAUhVkZXNrdG9wU2Vzc2lvbkNvbnRyb2'
+    'wSYAoVZGVza3RvcF9zZXNzaW9uX2Nsb3NlGIUBIAEoCzIpLmFueXR0eS5hcGkudjEuRGVza3Rv'
+    'cFNlc3Npb25DbG9zZUNvbW1hbmRIAFITZGVza3RvcFNlc3Npb25DbG9zZUIJCgdjb21tYW5k');
 
 @$core.Deprecated('Use acknowledgeResultDescriptor instead')
 const AcknowledgeResult$json = {
@@ -1038,6 +1213,15 @@ const ResultEnvelope$json = {
       '9': 0,
       '10': 'browserProxyOpen'
     },
+    {
+      '1': 'desktop_session_open',
+      '3': 130,
+      '4': 1,
+      '5': 11,
+      '6': '.anytty.api.v1.DesktopSessionOpenResult',
+      '9': 0,
+      '10': 'desktopSessionOpen'
+    },
   ],
   '8': [
     {'1': 'result'},
@@ -1099,8 +1283,9 @@ final $typed_data.Uint8List resultEnvelopeDescriptor = $convert.base64Decode(
     'MS5SZW1vdGVDbG91ZEVkZ2VzUmVzdWx0SABSEHJlbW90ZUNsb3VkRWRnZXMSWAoTcmVtb3RlX2'
     'Nsb3VkX3N0YXR1cxhyIAEoCzImLmFueXR0eS5hcGkudjEuUmVtb3RlQ2xvdWRTdGF0dXNSZXN1'
     'bHRIAFIRcmVtb3RlQ2xvdWRTdGF0dXMSVQoSYnJvd3Nlcl9wcm94eV9vcGVuGHMgASgLMiUuYW'
-    '55dHR5LmFwaS52MS5Ccm93c2VyUHJveHlPcGVuUmVzdWx0SABSEGJyb3dzZXJQcm94eU9wZW5C'
-    'CAoGcmVzdWx0');
+    '55dHR5LmFwaS52MS5Ccm93c2VyUHJveHlPcGVuUmVzdWx0SABSEGJyb3dzZXJQcm94eU9wZW4S'
+    'XAoUZGVza3RvcF9zZXNzaW9uX29wZW4YggEgASgLMicuYW55dHR5LmFwaS52MS5EZXNrdG9wU2'
+    'Vzc2lvbk9wZW5SZXN1bHRIAFISZGVza3RvcFNlc3Npb25PcGVuQggKBnJlc3VsdA==');
 
 @$core.Deprecated('Use browserProxyOpenResultDescriptor instead')
 const BrowserProxyOpenResult$json = {
@@ -1287,3 +1472,28 @@ final $typed_data.Uint8List eventEnvelopeDescriptor = $convert.base64Decode(
     'dlZEV2ZW50SABSDnN0b3JhZ2VDaGFuZ2VkEmMKF2ZpbGVfdHJhbnNmZXJfY29tcGxldGVkGCgg'
     'ASgLMikuYW55dHR5LmFwaS52MS5GaWxlVHJhbnNmZXJDb21wbGV0ZWRFdmVudEgAUhVmaWxlVH'
     'JhbnNmZXJDb21wbGV0ZWRCBwoFZXZlbnRKBAgVEBZKBAgWEBdKBAgXEBg=');
+
+@$core.Deprecated('Use desktopDisplayInfoDescriptor instead')
+const DesktopDisplayInfo$json = {
+  '1': 'DesktopDisplayInfo',
+  '2': [
+    {'1': 'id', '3': 1, '4': 1, '5': 13, '10': 'id'},
+    {'1': 'name', '3': 2, '4': 1, '5': 9, '10': 'name'},
+    {'1': 'x', '3': 3, '4': 1, '5': 5, '10': 'x'},
+    {'1': 'y', '3': 4, '4': 1, '5': 5, '10': 'y'},
+    {'1': 'width', '3': 5, '4': 1, '5': 13, '10': 'width'},
+    {'1': 'height', '3': 6, '4': 1, '5': 13, '10': 'height'},
+    {'1': 'pixel_width', '3': 7, '4': 1, '5': 13, '10': 'pixelWidth'},
+    {'1': 'pixel_height', '3': 8, '4': 1, '5': 13, '10': 'pixelHeight'},
+    {'1': 'primary', '3': 9, '4': 1, '5': 8, '10': 'primary'},
+    {'1': 'scale', '3': 10, '4': 1, '5': 1, '10': 'scale'},
+  ],
+};
+
+/// Descriptor for `DesktopDisplayInfo`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List desktopDisplayInfoDescriptor = $convert.base64Decode(
+    'ChJEZXNrdG9wRGlzcGxheUluZm8SDgoCaWQYASABKA1SAmlkEhIKBG5hbWUYAiABKAlSBG5hbW'
+    'USDAoBeBgDIAEoBVIBeBIMCgF5GAQgASgFUgF5EhQKBXdpZHRoGAUgASgNUgV3aWR0aBIWCgZo'
+    'ZWlnaHQYBiABKA1SBmhlaWdodBIfCgtwaXhlbF93aWR0aBgHIAEoDVIKcGl4ZWxXaWR0aBIhCg'
+    'xwaXhlbF9oZWlnaHQYCCABKA1SC3BpeGVsSGVpZ2h0EhgKB3ByaW1hcnkYCSABKAhSB3ByaW1h'
+    'cnkSFAoFc2NhbGUYCiABKAFSBXNjYWxl');
