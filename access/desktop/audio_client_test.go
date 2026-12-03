@@ -91,25 +91,24 @@ func TestAudioReceiverConcealsGapAndRejectsLatePacket(t *testing.T) {
 		t.Fatalf("newAudioReceiver: %v", err)
 	}
 	start := time.Unix(2000, 0)
-	// Timestamps 0, 960, 1920 establish a normal 3-packet cushion.
-	for index, payload := range packets {
+	// Timestamps 0 and 960 establish the normal 2-packet cushion.
+	for index := 0; index < audioJitterTargetPackets; index++ {
 		receiver.push(&rtp.Packet{
 			Header:  rtp.Header{Timestamp: uint32(index * AudioFrameSamples)},
-			Payload: payload,
+			Payload: packets[index],
 		}, start)
 	}
 	receiver.playDue(start.Add(20 * time.Millisecond))
 	receiver.playDue(start.Add(40 * time.Millisecond))
-	// Skip timestamp 2880. The next packet arrives at 3840 while the receiver
-	// is still running, so 2880 must be concealed with Opus PLC.
+	// Skip timestamp 1920. The next packet arrives at 2880 while the receiver
+	// is still running, so 1920 must be concealed with Opus PLC.
 	receiver.push(&rtp.Packet{
-		Header:  rtp.Header{Timestamp: 4 * AudioFrameSamples},
+		Header:  rtp.Header{Timestamp: 3 * AudioFrameSamples},
 		Payload: packets[0],
 	}, start.Add(45*time.Millisecond))
-	receiver.playDue(start.Add(60 * time.Millisecond)) // timestamp 1920
-	receiver.playDue(start.Add(80 * time.Millisecond)) // PLC for 2880
-	receiver.playDue(start.Add(100 * time.Millisecond))
-	for index := 0; index < 5; index++ {
+	receiver.playDue(start.Add(60 * time.Millisecond)) // PLC for 1920
+	receiver.playDue(start.Add(80 * time.Millisecond)) // timestamp 2880
+	for index := 0; index < 4; index++ {
 		select {
 		case <-output:
 		case <-time.After(time.Second):
@@ -120,7 +119,7 @@ func TestAudioReceiverConcealsGapAndRejectsLatePacket(t *testing.T) {
 	receiver.push(&rtp.Packet{
 		Header:  rtp.Header{Timestamp: 0},
 		Payload: packets[0],
-	}, start.Add(110*time.Millisecond))
+	}, start.Add(90*time.Millisecond))
 
 	metrics := ClientMetrics{}
 	receiver.applyMetrics(&metrics)
@@ -133,8 +132,8 @@ func TestAudioReceiverConcealsGapAndRejectsLatePacket(t *testing.T) {
 	if metrics.AudioPacketsLate != 1 {
 		t.Fatalf("late packets = %d, want 1", metrics.AudioPacketsLate)
 	}
-	if metrics.AudioFramesDecoded != 4 {
-		t.Fatalf("decoded frames = %d, want 4", metrics.AudioFramesDecoded)
+	if metrics.AudioFramesDecoded != 3 {
+		t.Fatalf("decoded frames = %d, want 3", metrics.AudioFramesDecoded)
 	}
 }
 

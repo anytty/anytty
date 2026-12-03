@@ -118,7 +118,7 @@ func newAudioPipeline(
 		Channels:   AudioChannels,
 		Bitrate:    audioTargetBitrate,
 		// CBR keeps the 20 ms packet train predictable for the sender pacer
-		// and for the receiver's 60-120 ms audio jitter window.
+		// and for the receiver's 40-120 ms audio jitter window.
 		CBR:        true,
 		Complexity: 5,
 	})

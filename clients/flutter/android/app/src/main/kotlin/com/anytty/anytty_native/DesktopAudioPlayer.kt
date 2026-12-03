@@ -13,7 +13,7 @@ import android.util.Log
 /**
  * Low-latency Android playback for decoded desktop system audio.
  *
- * RTP depacketization, the 60 ms Opus jitter buffer and Opus decoding live in
+ * RTP depacketization, the 40 ms Opus jitter buffer and Opus decoding live in
  * the Go/Pion client. This class only pulls 20 ms 48 kHz stereo s16 PCM frames
  * through JNI and writes them to an [AudioTrack] built for low-latency output.
  *
@@ -111,10 +111,10 @@ class DesktopAudioPlayer(
             setError("AudioTrack.getMinBufferSize returned $minBuffer")
             return false
         }
-        // Three 20 ms frames of kernel buffer keeps the AudioTrack side near
-        // 60 ms. The Go jitter buffer contributes another ~60 ms; total playout
-        // stays in the intended 60-120 ms range instead of growing to seconds.
-        val bufferBytes = maxOf(minBuffer, PCM_FRAME_BYTES * 3)
+        // Two 20 ms frames keep the AudioTrack side near 40 ms. Together with
+        // the Go receiver's 40 ms jitter cushion this matches the video path's
+        // 1-2 frame playout instead of putting speech visibly behind motion.
+        val bufferBytes = maxOf(minBuffer, PCM_FRAME_BYTES * 2)
         return try {
             val builder = AudioTrack.Builder()
                 .setAudioAttributes(attributes)
@@ -139,10 +139,12 @@ class DesktopAudioPlayer(
                 isDaemon = true
                 start()
             }
+            val bufferMs = bufferBytes * 1000L / (SAMPLE_RATE * 4L)
             Log.i(
                 TAG,
                 "audio output started rate=$SAMPLE_RATE channels=2 " +
-                    "buffer=${bufferBytes}B lowLatency=${Build.VERSION.SDK_INT >= Build.VERSION_CODES.O}",
+                    "buffer=${bufferBytes}B bufferMs=$bufferMs " +
+                    "lowLatency=${Build.VERSION.SDK_INT >= Build.VERSION_CODES.O}",
             )
             true
         } catch (error: Throwable) {

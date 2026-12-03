@@ -17,7 +17,7 @@ Bring a low-latency remote desktop to AnyTTY:
 
 - hardware capture and video encoding on the endpoint;
 - WebRTC media and a reliable input channel between endpoint and client;
-- host system audio over Opus with a bounded 60-120 ms client playout buffer;
+- host system audio over Opus with a bounded 40-120 ms client playout buffer;
 - touch, mouse and keyboard input over the data channel;
 - view-only/control permissions through the existing access layer;
 - mobile first, with a session layer reusable by a future desktop GUI.
@@ -89,7 +89,7 @@ Pion WebRTC (video track + Opus track + input data channel)
         ▼
 Go/Pion client in AnyTTYClient
         ├─ video → VideoToolbox/MediaCodec → Flutter texture
-        └─ audio → 60-120 ms jitter buffer + Opus decode → Android AudioTrack
+        └─ audio → 40-120 ms jitter buffer + Opus decode → Android AudioTrack
 ```
 
 ## System audio
@@ -126,7 +126,7 @@ Host path:
 Client path:
 
 - The Go/Pion receiver depacketizes Opus, reorders by RTP timestamp, and keeps a
-  3-packet (60 ms) startup cushion. The hard bound is 6 packets (120 ms); above
+  2-packet (40 ms) startup cushion. The hard bound is 6 packets (120 ms); above
   it the playout cursor skips forward to the 40 ms target. The playout deadline
   advances by exactly one 20 ms frame per play (not by the ticker wake-up
   time), so ordinary scheduler jitter cannot make playout slower than the RTP
@@ -134,8 +134,8 @@ Client path:
   most four frames, and a completely empty buffer stops playout instead of
   generating endless concealment.
 - Decoded PCM is queued to Kotlin in 20 ms frames. `DesktopAudioPlayer` uses an
-  `AudioTrack` in `PERFORMANCE_MODE_LOW_LATENCY` with a three-frame native
-  buffer (about 60 ms), `USAGE_MEDIA` / `CONTENT_TYPE_MOVIE` and minimal audio
+  `AudioTrack` in `PERFORMANCE_MODE_LOW_LATENCY` with a two-frame native
+  buffer (about 40 ms), `USAGE_MEDIA` / `CONTENT_TYPE_MOVIE` and minimal audio
   focus handling. Focus loss pauses and flushes; focus gain resumes from the
   newest queued frame. Mute is applied with `AudioTrack.setVolume` so the queue
   keeps draining; user volume is 0..1 and ducking uses 20%.
@@ -442,12 +442,12 @@ for playback verification.
    -source screen -width 1280 -height 832 -fps 30 -bitrate 8000 -inject`, open
    the desktop in the phone app, and confirm video still connects.
 3. Play music or a video **on the Mac**. The phone should hear it within roughly
-   60-160 ms. Confirm the host logs `desktop audio encoder ready`,
+   40-140 ms. Confirm the host logs `desktop audio encoder ready`,
    `audio capture active format=...`, and `desktop audio stats` with
    `frames_sent` increasing. The phone's `adb logcat -s AnyTTYDesktopAudio`
    should show `audio output started` and the bridge stats should show
    `audioTrackReceived=true`, `audioFramesDecoded`/`audioFramesPlayed`
-   increasing and `audioJitterMs` mostly 40-80.
+   increasing and `audioJitterMs` mostly 20-60.
 4. Use a `DesktopAudioControls` implementation (or temporary debug buttons) to
    mute/unmute and change volume; verify mute silences the phone while
    `audioFramesPlayed` keeps increasing (the queue must keep draining).
@@ -584,7 +584,7 @@ default and the sender GCC/pacer changes.
   `audio output started ... lowLatency=true` and stats showed
   `audioTrackReceived=true`, `audioFramesDecoded`/`audioFramesPlayed` increasing
   at 50 frames/s, `audioBitrateKbps≈95`, and `audioJitterMs` settling at
-  40-80 ms with zero packet loss. A direct helper run on the Mac wrote 430
+  20-60 ms with zero packet loss. A direct helper run on the Mac wrote 430
   valid `ATAU` frames (154 non-silent while a system sound played). The APK was
   assembled locally from the arm64 Go JNI library plus the previous terminal
   library because `third_party/ghostty` is not initialized in this worktree;

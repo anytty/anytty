@@ -17,9 +17,16 @@ import (
 // Client-side audio playout policy. This is deliberately a small, fixed
 // real-time buffer, not the video jitter queue: system audio tolerates a 20 ms
 // gap far better than 200-400 ms of added delay.
+//
+// Keep the startup cushion at two packets (40 ms), not three. The video path
+// holds only 1-2 encoded frames plus a small presentation queue, so a 60 ms
+// audio cushion consistently placed speech slightly behind the remote
+// pointer/lip motion. Two packets still cover ordinary Wi-Fi reorder jitter,
+// while PLC and the hard bound handle the rest without adding perceptible
+// lip-sync error.
 const (
-	// audioJitterTargetPackets is the startup cushion: 3 * 20 ms = 60 ms.
-	audioJitterTargetPackets = 3
+	// audioJitterTargetPackets is the startup cushion: 2 * 20 ms = 40 ms.
+	audioJitterTargetPackets = 2
 	// audioJitterMaxPackets is a hard latency bound (6 * 20 ms = 120 ms).
 	// Above this the playout cursor skips forward, trading a tiny gap for
 	// bounded mouth-to-ear delay.
@@ -47,7 +54,7 @@ type audioPacket struct {
 	timestamp uint32
 }
 
-// audioReceiver decodes Opus RTP with a bounded 60-120 ms jitter buffer. It
+// audioReceiver decodes Opus RTP with a bounded 40-120 ms jitter buffer. It
 // is single-consumer: RTP pushes and the playout ticker both serialize through
 // mu, and only the playout path touches the stateful Opus decoder.
 type audioReceiver struct {
@@ -203,8 +210,8 @@ func (r *audioReceiver) startLocked(now time.Time) {
 	if len(r.packets) == 0 {
 		return
 	}
-	// Start two frames behind the newest packet so a full 60 ms cushion is
-	// available even if the network delivered a short burst.
+	// Start with two buffered frames (40 ms) so a short network burst does not
+	// immediately underrun, while staying close to the video playout latency.
 	leadFrames := audioJitterTargetPackets - 1
 	if len(r.packets) < audioJitterTargetPackets {
 		leadFrames = len(r.packets) - 1
@@ -270,7 +277,7 @@ func (r *audioReceiver) playDue(now time.Time) {
 	}
 
 	// Hard latency bound: if a burst pushed the cushion above 120 ms, skip
-	// forward to the normal 60 ms target instead of playing stale audio.
+	// forward to the normal 40 ms target instead of playing stale audio.
 	if len(r.packets) > audioJitterMaxPackets {
 		next := r.highestTimestamp - uint32((audioJitterTargetPackets-1)*AudioFrameSamples)
 		skipped := 0
