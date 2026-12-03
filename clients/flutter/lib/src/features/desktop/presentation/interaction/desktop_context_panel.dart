@@ -625,6 +625,18 @@ final class _InputTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = DesktopInteractionColors.of(context);
+    final modeHint = touchMode == DesktopTouchMode.direct
+        ? anyttyText(
+            context,
+            en: 'Direct touch: pinch zooms the local video. Hold the anchor in Freeze cursor mode to pan.',
+            zh: '直接触摸：双指缩放本地画面；长按锚点（冻结光标）可拖动平移。',
+          )
+        : anyttyText(
+            context,
+            en: 'Trackpad: two-finger gestures go to the remote app. Hold the anchor in Freeze cursor mode to zoom and pan locally.',
+            zh: '触摸板：双指手势发给远端；长按锚点（冻结光标）可缩放、平移本地画面。',
+          );
     final mapping = switch (remoteOsProfile) {
       DesktopRemoteOsProfile.macOS => const [
         ('One finger', 'Move / tap click / hold right click'),
@@ -682,6 +694,11 @@ final class _InputTab extends StatelessWidget {
               onTap: () => onTouchModeChanged(DesktopTouchMode.direct),
             ),
           ],
+        ),
+        const SizedBox(height: 6),
+        Text(
+          modeHint,
+          style: TextStyle(color: colors.muted, fontSize: 11.5, height: 1.45),
         ),
         const SizedBox(height: 18),
         _SectionLabel(

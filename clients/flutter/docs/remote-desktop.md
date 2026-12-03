@@ -523,8 +523,10 @@ for playback verification.
   shortcuts > Take a screenshot > Slide 3 fingers down**.
 - **Why does holding the anchor zoom the local video instead of the remote
   app?** That is the temporary local-view mode: the anchor freezes the remote
-  cursor, and the video surface becomes a local viewport. Two-finger pinch is
-  sent to the remote app only when the anchor is not held (in trackpad mode).
+  cursor, and the video surface becomes a local viewport. In **Trackpad** mode,
+  two-finger pinch is sent to the remote app only when the anchor is not held.
+  In **Direct** touch mode, pinch has always zoomed the local video; there the
+  anchor hold only adds one-finger pan and cursor freeze.
 - **Why is pan not moving at 1×?** The fitted video has no overflow at 1×, so
   there is nothing to pan. Zoom in first; the pan is clamped to the scaled
   content bounds.
