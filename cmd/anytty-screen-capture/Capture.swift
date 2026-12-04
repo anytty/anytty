@@ -1843,11 +1843,28 @@ private final class VideoEncoder {
       )
     }
     session = created
+    var usingHardware: CFTypeRef?
+    let hardwareStatus = VTSessionCopyProperty(
+      created,
+      key: kVTCompressionPropertyKey_UsingHardwareAcceleratedVideoEncoder,
+      allocator: kCFAllocatorDefault,
+      valueOut: &usingHardware
+    )
+    if hardwareStatus == noErr, let using = usingHardware as? Bool {
+      helperLog("encoder hardware accelerated=\(using)")
+    }
     // INVARIANT: real-time, no reordering, zero frame delay. These settings are
     // why callback -> compressed sample is ~6 ms p50; frame reordering or a
     // nonzero MaxFrameDelayCount adds a full frame of latency for no desktop
     // benefit.
     VTSessionSetProperty(created, key: kVTCompressionPropertyKey_RealTime, value: kCFBooleanTrue)
+    if #available(macOS 14.0, *) {
+      VTSessionSetProperty(
+        created,
+        key: kVTCompressionPropertyKey_PrioritizeEncodingSpeedOverQuality,
+        value: kCFBooleanTrue
+      )
+    }
     VTSessionSetProperty(
       created,
       key: kVTCompressionPropertyKey_AllowFrameReordering,

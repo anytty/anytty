@@ -126,7 +126,7 @@
     {
       "id": "04-macos-capture-encoder-audit",
       "title": "Audit and optimize macOS capture/encode",
-      "status": "in_progress",
+      "status": "done_with_concerns",
       "priority": 3,
       "scope": [
         "ScreenCaptureKit config",
@@ -149,12 +149,14 @@
         "agent": "general",
         "required": true,
         "status": "CONCERNS",
-        "notes": "P0 hard screenshot deadline and VT submit status check landed; P1/P2 audit items remain."
+        "notes": "P0 landed and hardware acceleration is now logged. Residual P1/P2: live ScreenCaptureKit run with permission, watchdog screenshot cadence, moving cursor work off encode queue, keyframe-size evidence at 2 Mbps, and a reproducible latency table."
       },
       "evidence": [
         "screen-capture helper build PASS",
         "audit report captured",
-        "P0 hard timeout + VT status check implemented"
+        "P0 hard screenshot timeout and VT submit status check implemented",
+        "encoder hardware-acceleration property logged",
+        "macOS 14+ PrioritizeEncodingSpeedOverQuality enabled"
       ]
     },
     {
