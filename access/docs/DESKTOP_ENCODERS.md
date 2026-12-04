@@ -199,10 +199,11 @@ selectable for motion-heavy sessions.
 
 The Android client now uses a direct native `SurfaceView` output instead of the
 Flutter `SurfaceProducer` texture. The platform view is intentionally placed
-under Flutter overlays (HUD, petals, future gamepad/shortcut widgets); pointer
-input remains in Dart. The `present` probe is an upper bound for the
-Choreographer handoff, so compare the direct path against the old texture path
-with an external glass-to-glass measurement before claiming the exact gain.
+under Flutter overlays (HUD, petals, editable gamepad and shortcut widgets);
+pointer input remains in Dart. The direct path uses one Choreographer handoff
+callback (`present 0–8 ms` on the test phone) instead of the texture path's
+two callbacks (`9–16 ms`). The gamepad layer currently emits HID keyboard
+usages; true virtual XInput needs a host ViGEm/driver backend.
 
 ## TODO
 

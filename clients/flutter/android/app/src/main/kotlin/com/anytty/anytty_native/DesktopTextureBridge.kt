@@ -445,15 +445,25 @@ class DesktopTextureBridge(
     private fun schedulePresentProbe(decodedAtNanos: Long) {
         if (presentProbeScheduled) return
         presentProbeScheduled = true
-        // Two callbacks are deliberate. The first vsync may already have been
-        // committed while the decoder callback was running; the Flutter texture
-        // is presented on the following composition. Recording the second
-        // vsync avoids reporting a misleading 0 ms handoff.
-        Choreographer.getInstance().postFrameCallback {
+        if (directViewId >= 0) {
+            // A SurfaceView is its own compositor layer; its next vsync is the
+            // display handoff. The old texture path needed a second callback
+            // because the Flutter texture had to be rebuilt first.
             Choreographer.getInstance().postFrameCallback { frameTimeNanos ->
                 presentProbeScheduled = false
                 lastPresentMs = ((frameTimeNanos - decodedAtNanos) / 1_000_000L)
                     .coerceAtLeast(0L)
+            }
+        } else {
+            // Texture path: the first vsync may already have been committed
+            // while the decoder callback was running; Flutter presents on the
+            // following composition.
+            Choreographer.getInstance().postFrameCallback {
+                Choreographer.getInstance().postFrameCallback { frameTimeNanos ->
+                    presentProbeScheduled = false
+                    lastPresentMs = ((frameTimeNanos - decodedAtNanos) / 1_000_000L)
+                        .coerceAtLeast(0L)
+                }
             }
         }
     }

@@ -24,8 +24,8 @@ func ValidateDesktopCommand(command *apipb.CommandEnvelope) error {
 		if open.GetHeight() > 2160 {
 			return validation("desktop_session_open.height", "must not exceed 2160")
 		}
-		if open.GetFps() > 60 {
-			return validation("desktop_session_open.fps", "must not exceed 60")
+		if open.GetFps() > 120 {
+			return validation("desktop_session_open.fps", "must not exceed 120")
 		}
 		if open.GetBitrateKbps() > 30000 {
 			return validation("desktop_session_open.bitrate_kbps", "must not exceed 30000")

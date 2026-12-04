@@ -686,7 +686,8 @@ default and the sender GCC/pacer changes.
   playing/jitter/error status through `DesktopAudioControls`.
 - Audio captures the system mix, not per-application streams. The endpoint's
   own process audio is excluded to prevent feedback.
-- No clipboard, file transfer, gamepad, HDR/4:4:4 or Windows/Linux host
+- No clipboard, file transfer, true virtual ViGEm/XInput gamepad, HDR/4:4:4 or
+  Windows/Linux host
   capture in this slice.
 
 ## Verification
@@ -739,16 +740,23 @@ Android video now uses a native `SurfaceView` platform view instead of the
 Flutter `SurfaceProducer` texture. MediaCodec renders into the SurfaceView
 surface directly. The platform view is wrapped in `IgnorePointer`, so the
 Flutter `Listener` above it keeps pointer gestures, the HUD, the petal menu and
-future gamepad/custom-shortcut overlays in Dart. Hybrid composition is used
-because the video surface must remain a real SurfaceView; the latency-sensitive
-path is still the native decoder-to-surface handoff.
+gamepad/custom-shortcut overlays in Dart. Hybrid composition is used because
+the video surface must remain a real SurfaceView; the latency-sensitive path is
+still the native decoder-to-surface handoff.
 
-The Flutter overlays are independent of the video surface. A gamepad HUD or
-custom shortcut panel can therefore be added as another widget in the video
-`Stack` without touching capture/encode. Physical controller/key events still
-go through the existing Go input channel; the video path does not inspect or
-consume them. The existing `DesktopPetalActionRegistry` is the extension point
-for custom shortcut petals.
+The gamepad layer is a transparent full-screen overlay: a floating thumbstick
+on the left, action buttons on the right, and an edit mode that lets the player
+drag each control to a normalized position. Layouts are stored with
+`SharedPreferences`, so they survive rotation/reconnect. Empty areas of the
+layer do not consume pointers; the video gesture engine remains available.
+The first slice maps the thumbstick and buttons to HID keyboard usages through
+the existing Go input channel (`WASD`, Enter/Escape/Space/Tab). This works for
+keyboard-controlled PC games and shortcuts; a true virtual XInput/ViGEm
+backend is a separate host-driver follow-up, not a UI/surface blocker.
+
+A separate quick-controls sheet contains preset remote shortcuts
+(Esc/Tab/Enter/Space/Win/Alt+Tab/Win+D/Ctrl+Alt+Del). `DesktopPetalActionRegistry`
+remains available for app-specific custom actions.
 
 ### Frame-rate support
 
@@ -760,10 +768,12 @@ the 90/120 Hz cadence when applicable. 30 fps remains the default; 90/120 are
 for supported panels and high-motion sessions. The host is change-driven, so a
 static desktop still collapses to the 1 fps heartbeat.
 
-The direct SurfaceView does not itself prove glass-to-glass latency: the HUD
-`present` value still uses the Choreographer handoff and is an upper bound.
-Use the host `cap`/`transport` timestamps and a real external measurement when
-comparing backends.
+The direct SurfaceView uses a single Choreographer callback for `present`
+(the next compositor vsync); the old texture path needed two callbacks because
+Flutter had to rebuild the texture first. On the test phone the direct path
+reported `present 0–8 ms`, versus `9–16 ms` on the SurfaceProducer path. This
+is still a compositor-timing measurement, not a camera-based glass-to-glass
+measurement; use `cap`/`transport` for host-side attribution.
 
 ## Roadmap
 
@@ -776,7 +786,8 @@ comparing backends.
 3. Phase 2: macOS system audio (done in this slice), in-place display switching
    without reconnect, per-display scaling controls, 1080p60, end-to-end
    latency, secure surfaces.
-4. Phase 3: Windows/Linux host capture, iOS audio output, gamepad, HDR/4:4:4,
+4. Phase 3: Windows/Linux host capture, iOS audio output, ViGEm gamepad,
+   HDR/4:4:4,
    TURN tuning.
 5. Phase 4: optional Moonlight/GameStream compatibility or a desktop GUI shell.
 

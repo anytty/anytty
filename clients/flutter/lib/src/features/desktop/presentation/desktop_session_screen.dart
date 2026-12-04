@@ -20,6 +20,8 @@ import 'interaction/desktop_interaction_style.dart';
 import 'interaction/desktop_interaction_types.dart';
 import 'interaction/desktop_petal_ring.dart';
 import 'interaction/desktop_pointer_engine.dart';
+import 'interaction/desktop_gamepad.dart';
+import 'interaction/desktop_quick_controls.dart';
 import 'interaction/desktop_remote_gestures.dart';
 
 /// Mobile remote-desktop session screen.
@@ -65,6 +67,12 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
   Size _videoViewport = Size.zero;
   bool _immersive = true;
   bool _debugOverlay = false;
+  bool _quickControlsOpen = false;
+  bool _gamepadOpen = false;
+  DesktopGamepadLayout _gamepadLayout = DesktopGamepadLayout.defaults;
+  final DesktopGamepadLayoutStore _gamepadLayoutStore =
+      DesktopGamepadLayoutStore();
+  final Set<int> _gamepadKeysDown = <int>{};
   bool _localCursorEnabled = true;
   bool _cursorModeSent = false;
   int _cursorModeAttempts = 0;
@@ -174,6 +182,7 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
     unawaited(
       SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky),
     );
+    unawaited(_loadGamepadLayout());
     final transport = widget.transport;
     unawaited(_loadSupportedFrameRates(transport));
     if (transport is DesktopStreamSettingsTransport) {
@@ -407,6 +416,8 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
     // diagnostic stats causes a visible hitch on its own; the HUD subscribes
     // to the ValueListenable directly. Only structural changes rebuild here.
     if (!state.isConnected) {
+      if (_gamepadKeysDown.isNotEmpty) _releaseGamepadKeys();
+      _gamepadOpen = false;
       _cursorModeSent = false;
       _cursorModeAttempts = 0;
       _cursorModeTimer?.cancel();
@@ -470,6 +481,7 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
 
   @override
   void dispose() {
+    _releaseGamepadKeys();
     WidgetsBinding.instance.removeObserver(this);
     final transport = widget.transport;
     if (transport is DesktopPointerCapture) {
@@ -1353,7 +1365,10 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
 
   void _setControlMode(DesktopControlMode mode) {
     if (_state.controlMode == mode) return;
-    if (mode == DesktopControlMode.viewOnly) _releasePointers();
+    if (mode == DesktopControlMode.viewOnly) {
+      _releasePointers();
+      _releaseGamepadKeys();
+    }
     unawaited(_controller.setControlMode(mode));
   }
 
@@ -1371,6 +1386,86 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
     );
   }
 
+  Future<void> _loadGamepadLayout() async {
+    final layout = await _gamepadLayoutStore.load();
+    if (mounted) setState(() => _gamepadLayout = layout);
+  }
+
+  void _saveGamepadLayout(DesktopGamepadLayout layout) {
+    setState(() => _gamepadLayout = layout);
+    unawaited(_gamepadLayoutStore.save(layout));
+  }
+
+  void _toggleGamepad() {
+    if (!_gamepadOpen) {
+      setState(() {
+        _gamepadOpen = true;
+        _quickControlsOpen = false;
+        _petalsOpen = false;
+        _contextTab = null;
+      });
+      unawaited(HapticFeedback.selectionClick());
+    } else {
+      _closeGamepad();
+    }
+  }
+
+  void _closeGamepad() {
+    if (!_gamepadOpen) return;
+    _releaseGamepadKeys();
+    setState(() => _gamepadOpen = false);
+    _videoFocus.requestFocus();
+  }
+
+  void _openShortcutsFromGamepad() {
+    _closeGamepad();
+    setState(() => _quickControlsOpen = true);
+  }
+
+  void _releaseGamepadKeys() {
+    final keys = _gamepadKeysDown.toList(growable: false);
+    _gamepadKeysDown.clear();
+    for (final key in keys) {
+      unawaited(
+        _controller.sendInput(DesktopKeyEvent(keyCode: key, down: false)),
+      );
+    }
+  }
+
+  void _onGamepadKey(int keyCode, bool down) {
+    if (!_state.canControl) return;
+    if (down) {
+      if (!_gamepadKeysDown.add(keyCode)) return;
+    } else if (!_gamepadKeysDown.remove(keyCode)) {
+      return;
+    }
+    unawaited(
+      _controller.sendInput(DesktopKeyEvent(keyCode: keyCode, down: down)),
+    );
+  }
+
+  void _onGamepadJoystick(Offset vector) {
+    if (!_state.canControl) return;
+    const deadZone = 0.28;
+    const keyW = 0x1a;
+    const keyA = 0x04;
+    const keyS = 0x16;
+    const keyD = 0x07;
+    final next = <int>{};
+    if (vector.dx < -deadZone) next.add(keyA);
+    if (vector.dx > deadZone) next.add(keyD);
+    if (vector.dy < -deadZone) next.add(keyW);
+    if (vector.dy > deadZone) next.add(keyS);
+    for (final key
+        in _gamepadKeysDown.difference(next).toList(growable: false)) {
+      _onGamepadKey(key, false);
+    }
+    for (final key
+        in next.difference(_gamepadKeysDown).toList(growable: false)) {
+      _onGamepadKey(key, true);
+    }
+  }
+
   void _togglePetals() {
     if (_contextTab != null) {
       setState(() => _contextTab = null);
@@ -1378,7 +1473,11 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
     }
     setState(() {
       _petalsOpen = !_petalsOpen;
-      if (_petalsOpen) _anchorLocked = false;
+      if (_petalsOpen) {
+        _anchorLocked = false;
+        _gamepadOpen = false;
+        _releaseGamepadKeys();
+      }
     });
     if (_petalsOpen) unawaited(HapticFeedback.selectionClick());
   }
@@ -1389,8 +1488,10 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
   }
 
   void _openContextPanel(DesktopContextTab tab) {
+    _releaseGamepadKeys();
     setState(() {
       _petalsOpen = false;
+      _gamepadOpen = false;
       _contextTab = tab;
     });
   }
@@ -1829,6 +1930,63 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
                   onDragEnd: _onAnchorDragEnd,
                   onHoldStart: _engageAnchor,
                   onHoldEnd: _releaseAnchor,
+                ),
+              ),
+            if (state.isConnected && state.canControl)
+              Positioned(
+                left: layout.safeRect.left + 12,
+                bottom: layout.viewport.height - layout.safeRect.bottom + 72,
+                child: Semantics(
+                  label: '手柄控制',
+                  button: true,
+                  child: Material(
+                    color: Colors.transparent,
+                    child: InkResponse(
+                      key: const ValueKey('desktop-quick-controls-toggle'),
+                      onTap: _toggleGamepad,
+                      radius: 24,
+                      child: Container(
+                        width: 42,
+                        height: 42,
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          color: Colors.black.withValues(alpha: 0.68),
+                          shape: BoxShape.circle,
+                          border: Border.all(
+                            color: Colors.white.withValues(alpha: 0.18),
+                          ),
+                        ),
+                        child: const Icon(
+                          Icons.sports_esports_outlined,
+                          color: Colors.white,
+                          size: 21,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            if (_gamepadOpen && state.isConnected && state.canControl)
+              Positioned.fill(
+                child: DesktopGamepadLayer(
+                  key: const ValueKey('desktop-gamepad-layer'),
+                  layout: _gamepadLayout,
+                  onLayoutChanged: _saveGamepadLayout,
+                  onKey: _onGamepadKey,
+                  onJoystick: _onGamepadJoystick,
+                  onClose: _closeGamepad,
+                  onShortcuts: _openShortcutsFromGamepad,
+                ),
+              ),
+            if (_quickControlsOpen && state.isConnected && state.canControl)
+              Positioned(
+                left: layout.safeRect.left + 12,
+                bottom: layout.viewport.height - layout.safeRect.bottom + 124,
+                child: DesktopQuickControls(
+                  key: const ValueKey('desktop-quick-controls'),
+                  onShortcut: (shortcut) =>
+                      unawaited(_sendRemoteShortcut(shortcut)),
+                  onClose: () => setState(() => _quickControlsOpen = false),
                 ),
               ),
             if (_contextTab case final tab?)
