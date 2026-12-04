@@ -11,7 +11,6 @@ import '../data/desktop_signaling.dart';
 import '../data/desktop_texture_platform.dart';
 import '../domain/desktop_session.dart';
 import '../domain/desktop_transport.dart';
-import 'desktop_display_picker.dart';
 import 'desktop_session_controller.dart';
 import 'interaction/desktop_anchor_puck.dart';
 import 'interaction/desktop_context_panel.dart';
@@ -139,7 +138,7 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
     dragLock: _dragLock,
   );
 
-  BoxFit get _effectiveFit => _immersive ? BoxFit.contain : _fit;
+  BoxFit get _effectiveFit => _fit;
 
   static const _landscapeOrientations = [
     DeviceOrientation.landscapeLeft,
@@ -881,429 +880,6 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
     unawaited(_controller.toggleControlMode());
   }
 
-  Future<void> _openDesktopSettings() async {
-    final state = _state;
-    await showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      backgroundColor: Colors.transparent,
-      builder: (sheetContext) {
-        final palette = AnyttyPalette.of(sheetContext);
-        return StatefulBuilder(
-          builder: (context, setSheetState) {
-            void refresh(VoidCallback change) {
-              change();
-              setSheetState(() {});
-            }
-
-            return Container(
-              decoration: BoxDecoration(
-                color: palette.surface,
-                borderRadius: const BorderRadius.vertical(
-                  top: Radius.circular(20),
-                ),
-                border: Border.all(color: palette.border),
-              ),
-              padding: EdgeInsets.fromLTRB(
-                20,
-                10,
-                20,
-                20 + MediaQuery.viewInsetsOf(context).bottom,
-              ),
-              child: SingleChildScrollView(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Row(
-                      children: [
-                        Text(
-                          anyttyText(
-                            context,
-                            en: 'Desktop settings',
-                            zh: '桌面设置',
-                          ),
-                          style: TextStyle(
-                            color: palette.text,
-                            fontSize: 16,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                        const Spacer(),
-                        IconButton(
-                          tooltip: anyttyText(context, en: 'Close', zh: '关闭'),
-                          onPressed: () => Navigator.of(context).pop(),
-                          icon: const Icon(Icons.close_rounded),
-                        ),
-                      ],
-                    ),
-                    Divider(height: 1, color: palette.border),
-                    const SizedBox(height: 16),
-                    Text(
-                      anyttyText(context, en: 'Display', zh: '显示'),
-                      style: TextStyle(
-                        color: palette.muted,
-                        fontSize: 11,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    SegmentedButton<bool>(
-                      segments: [
-                        ButtonSegment(
-                          value: true,
-                          icon: const Icon(Icons.screen_rotation_rounded),
-                          label: Text(
-                            anyttyText(context, en: 'Landscape', zh: '横屏'),
-                          ),
-                        ),
-                        ButtonSegment(
-                          value: false,
-                          icon: const Icon(Icons.phone_android_rounded),
-                          label: Text(
-                            anyttyText(context, en: 'Portrait', zh: '竖屏'),
-                          ),
-                        ),
-                      ],
-                      selected: {_landscape},
-                      onSelectionChanged: (values) =>
-                          refresh(() => _setOrientation(values.first)),
-                    ),
-                    const SizedBox(height: 12),
-                    SegmentedButton<BoxFit>(
-                      segments: [
-                        ButtonSegment(
-                          value: BoxFit.contain,
-                          icon: const Icon(Icons.fit_screen_rounded),
-                          label: Text(anyttyText(context, en: 'Fit', zh: '适应')),
-                        ),
-                        ButtonSegment(
-                          value: BoxFit.cover,
-                          icon: const Icon(Icons.crop_rounded),
-                          label: Text(
-                            anyttyText(context, en: 'Crop', zh: '裁切'),
-                          ),
-                        ),
-                      ],
-                      selected: {_fit},
-                      onSelectionChanged: (values) =>
-                          refresh(() => _setFit(values.first)),
-                    ),
-                    const SizedBox(height: 12),
-                    SegmentedButton<DesktopTouchMode>(
-                      segments: [
-                        ButtonSegment(
-                          value: DesktopTouchMode.direct,
-                          icon: const Icon(Icons.touch_app_rounded),
-                          label: Text(
-                            anyttyText(context, en: 'Direct touch', zh: '直接点击'),
-                          ),
-                        ),
-                        ButtonSegment(
-                          value: DesktopTouchMode.trackpad,
-                          icon: const Icon(Icons.swipe_rounded),
-                          label: Text(
-                            anyttyText(context, en: 'Touchpad', zh: '触摸板'),
-                          ),
-                        ),
-                      ],
-                      selected: {_touchMode},
-                      onSelectionChanged: (values) =>
-                          refresh(() => _setTouchMode(values.first)),
-                    ),
-                    const SizedBox(height: 6),
-                    Text(
-                      anyttyText(
-                        context,
-                        en: 'Direct touch maps taps to the screen; Touchpad moves the cursor relatively. A physical mouse is always native.',
-                        zh: '直接点击按点按位置定位；触摸板按触控板方式相对移动。外接物理鼠标始终走原生事件。',
-                      ),
-                      style: TextStyle(
-                        color: palette.muted,
-                        fontSize: 10,
-                        height: 1.35,
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            anyttyText(
-                              context,
-                              en: 'Zoom ${_zoom.toStringAsFixed(1)}×',
-                              zh: '缩放 ${_zoom.toStringAsFixed(1)}×',
-                            ),
-                            style: TextStyle(color: palette.text, fontSize: 13),
-                          ),
-                        ),
-                        TextButton(
-                          onPressed: _zoom > 1.01
-                              ? () => refresh(_resetZoom)
-                              : null,
-                          child: Text(
-                            anyttyText(context, en: 'Reset zoom', zh: '重置缩放'),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 8),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Text(
-                                anyttyText(
-                                  context,
-                                  en: 'Debug overlay',
-                                  zh: '调试浮窗',
-                                ),
-                                style: TextStyle(
-                                  color: palette.text,
-                                  fontSize: 13,
-                                ),
-                              ),
-                              Text(
-                                anyttyText(
-                                  context,
-                                  en: 'Show encode, transport, decode and pacing stats.',
-                                  zh: '显示编码、传输、解码和帧间隔统计。',
-                                ),
-                                style: TextStyle(
-                                  color: palette.muted,
-                                  fontSize: 10,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        Switch(
-                          value: _debugOverlay,
-                          onChanged: (value) =>
-                              refresh(() => _debugOverlay = value),
-                        ),
-                      ],
-                    ),
-                    Material(
-                      type: MaterialType.transparency,
-                      child: SwitchListTile(
-                        contentPadding: EdgeInsets.zero,
-                        dense: true,
-                        title: Text(
-                          anyttyText(context, en: 'Local cursor', zh: '本地光标'),
-                          style: TextStyle(color: palette.text, fontSize: 13),
-                        ),
-                        subtitle: Text(
-                          anyttyText(
-                            context,
-                            en: 'Draw the pointer locally and ask the host to hide its captured cursor.',
-                            zh: '本地绘制指针，并请求主机隐藏采集到的光标。',
-                          ),
-                          style: TextStyle(color: palette.muted, fontSize: 10),
-                        ),
-                        value: _localCursorEnabled,
-                        onChanged: (value) =>
-                            refresh(() => _setLocalCursor(value)),
-                      ),
-                    ),
-                    DesktopDisplayPicker(
-                      displays: _state.displays,
-                      selectedDisplayId: _streamSettings.displayId,
-                      onSelected: (displayId) => refresh(() {
-                        _streamSettings = _streamSettings.copyWith(
-                          displayId: displayId,
-                        );
-                      }),
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      anyttyText(context, en: 'Stream quality', zh: '视频质量'),
-                      style: TextStyle(
-                        color: palette.muted,
-                        fontSize: 11,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 6,
-                      children: [
-                        for (final option in const [
-                          (width: 1280, height: 832),
-                          (width: 1920, height: 1200),
-                          (width: 2560, height: 1600),
-                        ])
-                          ChoiceChip(
-                            label: Text('${option.width}px'),
-                            selected: _streamSettings.width == option.width,
-                            onSelected: (_) => refresh(() {
-                              _streamSettings = _streamSettings.copyWith(
-                                width: option.width,
-                                height: option.height,
-                              );
-                            }),
-                          ),
-                      ],
-                    ),
-                    const SizedBox(height: 8),
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 6,
-                      children: [
-                        for (final fps in _supportedFrameRates)
-                          ChoiceChip(
-                            label: Text('$fps fps'),
-                            selected: _streamSettings.fps == fps,
-                            onSelected: (_) => refresh(() {
-                              _streamSettings = _streamSettings.copyWith(
-                                fps: fps,
-                              );
-                            }),
-                          ),
-                        for (final mbps in const [4, 6, 8, 16, 24, 30])
-                          ChoiceChip(
-                            label: Text('$mbps Mbps'),
-                            selected:
-                                _streamSettings.bitrateKbps == mbps * 1000,
-                            onSelected: (_) => refresh(() {
-                              _streamSettings = _streamSettings.copyWith(
-                                bitrateKbps: mbps * 1000,
-                              );
-                            }),
-                          ),
-                      ],
-                    ),
-                    const SizedBox(height: 10),
-                    Text(
-                      anyttyText(context, en: 'Codec', zh: '编码'),
-                      style: TextStyle(
-                        color: palette.muted,
-                        fontSize: 11,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    SegmentedButton<DesktopVideoCodecPreference>(
-                      segments: [
-                        ButtonSegment(
-                          value: DesktopVideoCodecPreference.auto,
-                          icon: const Icon(
-                            Icons.auto_awesome_rounded,
-                            size: 16,
-                          ),
-                          label: Text(
-                            anyttyText(
-                              context,
-                              en: 'Auto (H.265)',
-                              zh: '自动（H.265）',
-                            ),
-                          ),
-                        ),
-                        ButtonSegment(
-                          value: DesktopVideoCodecPreference.h264,
-                          icon: const Icon(
-                            Icons.video_settings_rounded,
-                            size: 16,
-                          ),
-                          label: Text(
-                            anyttyText(context, en: 'H.264', zh: 'H.264'),
-                          ),
-                        ),
-                      ],
-                      selected: {_streamSettings.codecPreference},
-                      onSelectionChanged: (values) => refresh(() {
-                        _streamSettings = _streamSettings.copyWith(
-                          codecPreference: values.first,
-                        );
-                      }),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      anyttyText(
-                        context,
-                        en: 'Auto negotiates H.265 when both sides support it and falls back to H.264. H.264 forces the compatibility path.',
-                        zh: '自动模式在双方支持时优先 H.265，否则回退 H.264；选择 H.264 可强制兼容路径。',
-                      ),
-                      style: TextStyle(
-                        color: palette.muted,
-                        fontSize: 10,
-                        height: 1.35,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      state.codec == null
-                          ? state.stats.summary
-                          : '${state.codec!.toUpperCase()} · ${state.stats.summary}',
-                      style: TextStyle(color: palette.text, fontSize: 12),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      'p95 frame ${state.stats.p95FrameIntervalMs ?? '—'} ms · '
-                      'max ${state.stats.maxFrameIntervalMs ?? '—'} ms · '
-                      'jank ${state.stats.jankFrames ?? '—'}',
-                      style: TextStyle(
-                        color: palette.muted,
-                        fontFamily: 'JetBrainsMonoNerd',
-                        fontSize: 10,
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    Text(
-                      anyttyText(
-                        context,
-                        en: 'The endpoint clamps the request and preserves the screen aspect. Applying reconnects the desktop; pinch to zoom locally and two-finger drag to pan.',
-                        zh: '端点会限制请求范围并保持屏幕比例。应用后会重新连接桌面；可双指捏合缩放、双指拖动平移。',
-                      ),
-                      style: TextStyle(
-                        color: palette.muted,
-                        fontSize: 11,
-                        height: 1.35,
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    FilledButton.icon(
-                      onPressed:
-                          widget.transport is DesktopStreamSettingsTransport
-                          ? () {
-                              (widget.transport
-                                      as DesktopStreamSettingsTransport)
-                                  .setStreamSettings(_streamSettings);
-                              Navigator.of(context).pop();
-                              unawaited(
-                                _controller.disconnect().then((_) {
-                                  if (mounted) {
-                                    unawaited(_controller.connect());
-                                  }
-                                }),
-                              );
-                            }
-                          : null,
-                      icon: const Icon(Icons.refresh_rounded, size: 18),
-                      label: Text(
-                        anyttyText(
-                          context,
-                          en: 'Apply and reconnect',
-                          zh: '应用并重连',
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            );
-          },
-        );
-      },
-    );
-    if (mounted) _videoFocus.requestFocus();
-  }
-
   void _setFullscreen(bool fullscreen) {
     if (_immersive == fullscreen) return;
     setState(() => _immersive = fullscreen);
@@ -1707,7 +1283,7 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
             onToggleControl: _toggleControl,
             onToggleFullscreen: _toggleFullscreen,
             onToggleOrientation: _toggleOrientation,
-            onSettings: _openDesktopSettings,
+            onSettings: () => _openContextPanel(DesktopContextTab.display),
           ),
           Expanded(child: _buildVideoStack(context, palette, state)),
         ],
@@ -2015,6 +1591,7 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
               ),
             if (_contextTab case final tab?)
               Positioned.fill(
+                key: const ValueKey('desktop-context-panel-layer'),
                 child: DesktopContextPanel(
                   layout: layout,
                   tab: tab,
@@ -2026,6 +1603,10 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
                   threeFingerDrag: _threeFingerDrag,
                   controlMode: state.controlMode,
                   fullscreen: _immersive,
+                  landscape: _landscape,
+                  fit: _fit,
+                  debugOverlay: _debugOverlay,
+                  localCursorEnabled: _localCursorEnabled,
                   zoom: _zoom,
                   stats: state.stats,
                   codec: state.codec,
@@ -2049,15 +1630,20 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
                   onThreeFingerDragChanged: _setThreeFingerDrag,
                   onControlModeChanged: _setControlMode,
                   onFullscreenChanged: _setFullscreen,
+                  onLandscapeChanged: _setOrientation,
+                  onFitChanged: _setFit,
+                  onDebugOverlayChanged: (value) =>
+                      setState(() => _debugOverlay = value),
+                  onLocalCursorChanged: _setLocalCursor,
+                  onOpenGamepad: () {
+                    _closeContextPanel();
+                    _toggleGamepad();
+                  },
                   onResetZoom: _resetZoom,
                   onApplyStreamSettings:
                       widget.transport is DesktopStreamSettingsTransport
                       ? _applyStreamSettingsAndReconnect
                       : null,
-                  onOpenAdvancedSettings: () {
-                    _closeContextPanel();
-                    unawaited(_openDesktopSettings());
-                  },
                 ),
               ),
             if (_toast case final message?)

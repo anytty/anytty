@@ -610,6 +610,105 @@ struct MfxDirect {
     }
 };
 
+
+// Minimal cursor PNG encoder. Cursor bitmaps are small (typically <= 64x64),
+// so a stored-deflate PNG avoids pulling a full image codec into the helper.
+uint32_t Crc32(const uint8_t *data, size_t size) {
+    uint32_t crc = 0xffffffffu;
+    for (size_t i = 0; i < size; ++i) {
+        crc ^= data[i];
+        for (int bit = 0; bit < 8; ++bit) {
+            crc = (crc >> 1) ^ (0xedb88320u & (0u - (crc & 1u)));
+        }
+    }
+    return crc ^ 0xffffffffu;
+}
+
+uint32_t Adler32(const uint8_t *data, size_t size) {
+    uint32_t a = 1;
+    uint32_t b = 0;
+    for (size_t i = 0; i < size; ++i) {
+        a = (a + data[i]) % 65521u;
+        b = (b + a) % 65521u;
+    }
+    return (b << 16) | a;
+}
+
+void AppendBE32(std::vector<uint8_t> &out, uint32_t value) {
+    out.push_back(static_cast<uint8_t>((value >> 24) & 0xff));
+    out.push_back(static_cast<uint8_t>((value >> 16) & 0xff));
+    out.push_back(static_cast<uint8_t>((value >> 8) & 0xff));
+    out.push_back(static_cast<uint8_t>(value & 0xff));
+}
+
+void AppendPNGChunk(std::vector<uint8_t> &png, const char type[4],
+                    const std::vector<uint8_t> &data) {
+    AppendBE32(png, static_cast<uint32_t>(data.size()));
+    const size_t typeOffset = png.size();
+    png.insert(png.end(), type, type + 4);
+    png.insert(png.end(), data.begin(), data.end());
+    AppendBE32(png, Crc32(png.data() + typeOffset, 4 + data.size()));
+}
+
+std::vector<uint8_t> EncodeCursorPNG(int width, int height,
+                                     const std::vector<uint8_t> &rgba) {
+    std::vector<uint8_t> png = {0x89, 'P', 'N', 'G', 0x0d, 0x0a, 0x1a, 0x0a};
+    std::vector<uint8_t> ihdr;
+    AppendBE32(ihdr, static_cast<uint32_t>(width));
+    AppendBE32(ihdr, static_cast<uint32_t>(height));
+    ihdr.push_back(8);   // bit depth
+    ihdr.push_back(6);   // RGBA
+    ihdr.push_back(0);   // compression
+    ihdr.push_back(0);   // filter
+    ihdr.push_back(0);   // interlace
+    AppendPNGChunk(png, "IHDR", ihdr);
+
+    std::vector<uint8_t> raw;
+    raw.reserve(static_cast<size_t>(height) * (1 + width * 4));
+    for (int y = 0; y < height; ++y) {
+        raw.push_back(0);  // filter: None
+        const size_t row = static_cast<size_t>(y) * static_cast<size_t>(width) * 4;
+        raw.insert(raw.end(), rgba.begin() + row, rgba.begin() + row + static_cast<size_t>(width) * 4);
+    }
+
+    std::vector<uint8_t> zlib = {0x78, 0x01};
+    size_t offset = 0;
+    while (offset < raw.size()) {
+        const size_t chunk = std::min<size_t>(65535, raw.size() - offset);
+        const bool final = offset + chunk >= raw.size();
+        zlib.push_back(final ? 1 : 0);
+        zlib.push_back(static_cast<uint8_t>(chunk & 0xff));
+        zlib.push_back(static_cast<uint8_t>((chunk >> 8) & 0xff));
+        const uint16_t inverse = static_cast<uint16_t>(~chunk);
+        zlib.push_back(static_cast<uint8_t>(inverse & 0xff));
+        zlib.push_back(static_cast<uint8_t>((inverse >> 8) & 0xff));
+        zlib.insert(zlib.end(), raw.begin() + offset, raw.begin() + offset + chunk);
+        offset += chunk;
+    }
+    AppendBE32(zlib, Adler32(raw.data(), raw.size()));
+    AppendPNGChunk(png, "IDAT", zlib);
+    AppendPNGChunk(png, "IEND", {});
+    return png;
+}
+
+std::string Base64Encode(const std::vector<uint8_t> &data) {
+    static const char alphabet[] =
+        "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    std::string out;
+    out.reserve((data.size() + 2) / 3 * 4);
+    for (size_t i = 0; i < data.size(); i += 3) {
+        const uint32_t a = data[i];
+        const uint32_t b = i + 1 < data.size() ? data[i + 1] : 0;
+        const uint32_t c = i + 2 < data.size() ? data[i + 2] : 0;
+        const uint32_t value = (a << 16) | (b << 8) | c;
+        out.push_back(alphabet[(value >> 18) & 0x3f]);
+        out.push_back(alphabet[(value >> 12) & 0x3f]);
+        out.push_back(i + 1 < data.size() ? alphabet[(value >> 6) & 0x3f] : '=');
+        out.push_back(i + 2 < data.size() ? alphabet[value & 0x3f] : '=');
+    }
+    return out;
+}
+
 struct Capture {
     IDXGIFactory1 *factory = nullptr;
     IDXGIAdapter1 *adapter = nullptr;
@@ -633,6 +732,8 @@ struct Capture {
     std::vector<uint8_t> pointerShape;
     DXGI_OUTDUPL_POINTER_SHAPE_INFO pointerInfo = {};
     bool pointerShapeValid = false;
+    uint64_t lastCursorStyleHash = 0;
+    Clock::time_point lastCursorStyleAt = Clock::time_point::min();
 
     ~Capture() {
         if (videoOutputView) videoOutputView->Release();
@@ -961,6 +1062,105 @@ struct Capture {
         }
     }
 
+    std::vector<uint8_t> CursorRGBA() const {
+        const int width = static_cast<int>(pointerInfo.Width);
+        const int height = static_cast<int>(pointerInfo.Height);
+        std::vector<uint8_t> rgba(static_cast<size_t>(width) * height * 4, 0);
+        if (width <= 0 || height <= 0) return rgba;
+        const int pitch = static_cast<int>(pointerInfo.Pitch);
+        if (pointerInfo.Type == DXGI_OUTDUPL_POINTER_SHAPE_TYPE_COLOR ||
+            pointerInfo.Type == DXGI_OUTDUPL_POINTER_SHAPE_TYPE_MASKED_COLOR) {
+            for (int y = 0; y < height; ++y) {
+                const uint8_t *row = pointerShape.data() + static_cast<size_t>(y) * pitch;
+                for (int x = 0; x < width; ++x) {
+                    const uint8_t *p = row + static_cast<size_t>(x) * 4;
+                    uint8_t alpha = p[3];
+                    if (pointerInfo.Type == DXGI_OUTDUPL_POINTER_SHAPE_TYPE_MASKED_COLOR) {
+                        alpha = p[3] == 0 ? 0 : 255;
+                    }
+                    uint8_t *out = rgba.data() + (static_cast<size_t>(y) * width + x) * 4;
+                    out[0] = p[2];
+                    out[1] = p[1];
+                    out[2] = p[0];
+                    out[3] = alpha;
+                }
+            }
+            return rgba;
+        }
+        if (pointerInfo.Type == DXGI_OUTDUPL_POINTER_SHAPE_TYPE_MONOCHROME) {
+            const int maskHeight = height / 2;
+            for (int y = 0; y < maskHeight; ++y) {
+                const uint8_t *andRow = pointerShape.data() + static_cast<size_t>(y) * pitch;
+                const uint8_t *xorRow = pointerShape.data() + static_cast<size_t>(y + maskHeight) * pitch;
+                for (int x = 0; x < width; ++x) {
+                    const int byte = x / 8;
+                    const int bit = 7 - (x % 8);
+                    const bool andBit = (andRow[byte] >> bit) & 1;
+                    const bool xorBit = (xorRow[byte] >> bit) & 1;
+                    uint8_t *out = rgba.data() + (static_cast<size_t>(y) * width + x) * 4;
+                    if (andBit && !xorBit) {
+                        out[3] = 0;
+                        continue;
+                    }
+                    const uint8_t value = xorBit ? 255 : 0;
+                    out[0] = value;
+                    out[1] = value;
+                    out[2] = value;
+                    out[3] = 255;
+                }
+            }
+        }
+        return rgba;
+    }
+
+    bool MaybeSendCursorStyle(const DXGI_OUTDUPL_FRAME_INFO &frameInfo) {
+        if (!pointerShapeValid || pointerShape.empty() || pointerInfo.Width == 0 || pointerInfo.Height == 0) {
+            return false;
+        }
+        const auto now = Clock::now();
+        const auto rgba = CursorRGBA();
+        uint64_t hash = 1469598103934665603ull;
+        for (uint8_t value : rgba) {
+            hash = (hash ^ value) * 1099511628211ull;
+        }
+        hash ^= static_cast<uint64_t>(pointerInfo.Width) << 32;
+        hash ^= static_cast<uint64_t>(pointerInfo.Height);
+        hash ^= static_cast<uint64_t>(pointerInfo.HotSpot.x + 10000) << 16;
+        hash ^= static_cast<uint64_t>(pointerInfo.HotSpot.y + 10000);
+        if (hash == lastCursorStyleHash &&
+            std::chrono::duration_cast<std::chrono::seconds>(now - lastCursorStyleAt).count() < 3) {
+            return false;
+        }
+        const auto png = EncodeCursorPNG(static_cast<int>(pointerInfo.Width),
+                                          static_cast<int>(pointerInfo.Height), rgba);
+        if (png.empty()) return false;
+        const std::string image = Base64Encode(png);
+        std::string json = "{\"type\":\"cursorStyle\",\"width\":" +
+            std::to_string(pointerInfo.Width) + ",\"height\":" +
+            std::to_string(pointerInfo.Height) + ",\"hotspotX\":" +
+            std::to_string(pointerInfo.HotSpot.x) + ",\"hotspotY\":" +
+            std::to_string(pointerInfo.HotSpot.y) + ",\"image\":\"" + image + "\"}";
+        const std::string payload = "ATCU" + json;
+        uint8_t header[4] = {
+            static_cast<uint8_t>((payload.size() >> 24) & 0xff),
+            static_cast<uint8_t>((payload.size() >> 16) & 0xff),
+            static_cast<uint8_t>((payload.size() >> 8) & 0xff),
+            static_cast<uint8_t>(payload.size() & 0xff),
+        };
+        if (fwrite(header, 1, 4, stdout) != 4 ||
+            fwrite(payload.data(), 1, payload.size(), stdout) != payload.size()) {
+            return false;
+        }
+        fflush(stdout);
+        lastCursorStyleHash = hash;
+        lastCursorStyleAt = now;
+        fprintf(stderr, "anytty-screen-capture-windows: cursor style %ux%u hotspot=%ld,%ld png=%zu\n",
+                pointerInfo.Width, pointerInfo.Height,
+                static_cast<long>(pointerInfo.HotSpot.x),
+                static_cast<long>(pointerInfo.HotSpot.y), png.size());
+        return true;
+    }
+
     bool Acquire(std::vector<uint8_t> &bgra, UINT timeoutMs, bool gpu, bool &gpuFrame,
                  DXGI_OUTDUPL_FRAME_INFO &frameInfo, std::string &error) {
         gpuFrame = false;
@@ -1143,6 +1343,9 @@ int RunDirectLoop(Capture &capture, MfxDirect &encoder, const Options &options) 
             captured = capture.Acquire(unusedBgra, 100, true, gpuFrame, frameInfo, error);
         } catch (...) {
             captured = false;
+        }
+        if (captured) {
+            (void)capture.MaybeSendCursorStyle(frameInfo);
         }
         const auto now = Clock::now();
         const bool changed = captured && gpuFrame && frameInfo.LastPresentTime.QuadPart != 0;
@@ -1459,6 +1662,9 @@ int main(int argc, char **argv) {
             captured = false;
         }
         capturedThisPoll = captured;
+        if (captured) {
+            (void)capture.MaybeSendCursorStyle(frameInfo);
+        }
         const auto now = Clock::now();
         const bool changed = captured && frameInfo.LastPresentTime.QuadPart != 0;
         if (changed) {

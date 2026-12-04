@@ -79,14 +79,19 @@
       "review": {
         "agent": "general",
         "required": true,
-        "status": "pending",
-        "notes": "Mouse-mode labels and default touchpad changed; unified settings surface still pending."
-      }
+        "status": "concerns",
+        "notes": "Stream/Input/Display tabs now form one panel; Advanced sheet removed; labels/default touchpad changed; gamepad entry added. Remaining concerns: display picker/fullscreen placement, accessibility semantics, and test depth."
+      },
+      "evidence": [
+        "flutter analyze --no-pub PASS",
+        "93 desktop tests PASS",
+        "manual settings tab review pending"
+      ]
     },
     {
       "id": "03-windows-cursor-style",
       "title": "Extract Windows cursor artwork and hotspot",
-      "status": "pending",
+      "status": "in_progress",
       "priority": 2,
       "scope": [
         "native Windows DXGI helper",
@@ -107,8 +112,14 @@
       "review": {
         "agent": "general",
         "required": true,
-        "status": "pending"
-      }
+        "status": "pending",
+        "notes": "Native helper now emits ATCU JSON with a stored-deflate PNG and hotspot on pointer-shape changes/refresh. Deployed to Windows; helper log shows cursor style 32x32. Client-side visual verification still pending."
+      },
+      "evidence": [
+        "native helper build PASS",
+        "helper log: cursor style 32x32 hotspot=0,0 png=4196",
+        "client cursor visual check pending"
+      ]
     },
     {
       "id": "04-macos-capture-encoder-audit",
@@ -136,7 +147,7 @@
         "agent": "general",
         "required": true,
         "status": "concerns",
-        "notes": "Independent audit completed: CONCERNS. P0 fixes landed: hard screenshot deadline via completion-handler continuation; VT encode status checked and recovery IDR requested. Remaining P1/P2: verify hardware path, low-latency rate control properties, watchdog screenshot cadence, cursor work off encode queue, keyframe size at 2 Mbps, docs evidence."
+        "notes": "P0 hard screenshot deadline and VT submit status check landed; P1/P2 audit items remain."
       },
       "evidence": [
         "screen-capture helper build PASS",
@@ -198,8 +209,8 @@
       "review": {
         "agent": "general",
         "required": true,
-        "status": "pending",
-        "notes": "120fps negotiated and decoded; API/endpoint validation changed to 120. Awaiting independent review."
+        "status": "concerns",
+        "notes": "120fps negotiation and direct surface decode verified; sustained high-motion 120fps and 90Hz panel not yet measured."
       }
     },
     {
@@ -230,8 +241,8 @@
       },
       "evidence": [
         "desktop-workflow.json created and validated",
-        "step 01 review gate exercised",
-        "Mac audit launched and reviewed"
+        "step 01/02/04 reviews exercised",
+        "no automatic runner yet"
       ]
     },
     {

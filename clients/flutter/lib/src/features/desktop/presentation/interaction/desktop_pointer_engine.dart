@@ -13,7 +13,7 @@ import 'desktop_trackpad_engine.dart';
 /// Behaviour knobs for [DesktopPointerEngine].
 final class DesktopPointerEngineConfig {
   const DesktopPointerEngineConfig({
-    this.mode = DesktopTouchMode.direct,
+    this.mode = DesktopTouchMode.trackpad,
     this.naturalScroll = true,
     this.scrollInertia = true,
     this.movementAcceleration = true,

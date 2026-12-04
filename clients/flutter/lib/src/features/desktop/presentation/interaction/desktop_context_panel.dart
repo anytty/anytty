@@ -15,12 +15,12 @@ import 'desktop_interaction_style.dart';
 import 'desktop_interaction_types.dart';
 
 /// Tabs available in the contextual stream/input panel.
-enum DesktopContextTab { stream, input }
+enum DesktopContextTab { stream, input, display }
 
 /// Side sheet in landscape and bottom sheet in portrait.
 ///
-/// The panel only exists while a petal selected [DesktopContextTab.stream] or
-/// [DesktopContextTab.input]; it is not a persistent right rail.
+/// The panel is the single desktop settings surface: stream, input and display.
+/// It is not a persistent right rail.
 final class DesktopContextPanel extends StatelessWidget {
   const DesktopContextPanel({
     super.key,
@@ -34,6 +34,10 @@ final class DesktopContextPanel extends StatelessWidget {
     required this.threeFingerDrag,
     required this.controlMode,
     required this.fullscreen,
+    required this.landscape,
+    required this.fit,
+    required this.debugOverlay,
+    required this.localCursorEnabled,
     required this.zoom,
     required this.stats,
     required this.codec,
@@ -52,9 +56,13 @@ final class DesktopContextPanel extends StatelessWidget {
     required this.onThreeFingerDragChanged,
     required this.onControlModeChanged,
     required this.onFullscreenChanged,
+    required this.onLandscapeChanged,
+    required this.onFitChanged,
+    required this.onDebugOverlayChanged,
+    required this.onLocalCursorChanged,
+    required this.onOpenGamepad,
     required this.onResetZoom,
     required this.onApplyStreamSettings,
-    required this.onOpenAdvancedSettings,
   });
 
   final DesktopInteractionLayout layout;
@@ -67,6 +75,10 @@ final class DesktopContextPanel extends StatelessWidget {
   final bool threeFingerDrag;
   final DesktopControlMode controlMode;
   final bool fullscreen;
+  final bool landscape;
+  final BoxFit fit;
+  final bool debugOverlay;
+  final bool localCursorEnabled;
   final double zoom;
   final DesktopSessionStats stats;
   final String? codec;
@@ -85,9 +97,13 @@ final class DesktopContextPanel extends StatelessWidget {
   final ValueChanged<bool> onThreeFingerDragChanged;
   final ValueChanged<DesktopControlMode> onControlModeChanged;
   final ValueChanged<bool> onFullscreenChanged;
+  final ValueChanged<bool> onLandscapeChanged;
+  final ValueChanged<BoxFit> onFitChanged;
+  final ValueChanged<bool> onDebugOverlayChanged;
+  final ValueChanged<bool> onLocalCursorChanged;
+  final VoidCallback onOpenGamepad;
   final VoidCallback onResetZoom;
   final VoidCallback? onApplyStreamSettings;
-  final VoidCallback onOpenAdvancedSettings;
 
   bool get _portrait => layout.isPortrait;
 
@@ -182,40 +198,53 @@ final class DesktopContextPanel extends StatelessWidget {
                         Positioned.fill(
                           child: SingleChildScrollView(
                             padding: const EdgeInsets.fromLTRB(18, 14, 18, 20),
-                            child: tab == DesktopContextTab.stream
-                                ? _StreamTab(
-                                    settings: streamSettings,
-                                    fullscreen: fullscreen,
-                                    stats: stats,
-                                    codec: codec,
-                                    audio: audio,
-                                    supportedFrameRates: supportedFrameRates,
-                                    displays: displays,
-                                    selectedDisplayId: selectedDisplayId,
-                                    onDisplaySelected: onDisplaySelected,
-                                    onChanged: onStreamSettingsChanged,
-                                    onFullscreenChanged: onFullscreenChanged,
-                                  )
-                                : _InputTab(
-                                    touchMode: touchMode,
-                                    remoteOsProfile: remoteOsProfile,
-                                    anchorBehavior: anchorBehavior,
-                                    naturalScroll: naturalScroll,
-                                    threeFingerDrag: threeFingerDrag,
-                                    controlMode: controlMode,
-                                    zoom: zoom,
-                                    onTouchModeChanged: onTouchModeChanged,
-                                    onRemoteOsProfileChanged:
-                                        onRemoteOsProfileChanged,
-                                    onAnchorBehaviorChanged:
-                                        onAnchorBehaviorChanged,
-                                    onNaturalScrollChanged:
-                                        onNaturalScrollChanged,
-                                    onThreeFingerDragChanged:
-                                        onThreeFingerDragChanged,
-                                    onControlModeChanged: onControlModeChanged,
-                                    onResetZoom: onResetZoom,
-                                  ),
+                            child: switch (tab) {
+                              DesktopContextTab.stream => _StreamTab(
+                                settings: streamSettings,
+                                fullscreen: fullscreen,
+                                stats: stats,
+                                codec: codec,
+                                audio: audio,
+                                supportedFrameRates: supportedFrameRates,
+                                displays: displays,
+                                selectedDisplayId: selectedDisplayId,
+                                onDisplaySelected: onDisplaySelected,
+                                onChanged: onStreamSettingsChanged,
+                                onFullscreenChanged: onFullscreenChanged,
+                              ),
+                              DesktopContextTab.input => _InputTab(
+                                touchMode: touchMode,
+                                remoteOsProfile: remoteOsProfile,
+                                anchorBehavior: anchorBehavior,
+                                naturalScroll: naturalScroll,
+                                threeFingerDrag: threeFingerDrag,
+                                controlMode: controlMode,
+                                zoom: zoom,
+                                onTouchModeChanged: onTouchModeChanged,
+                                onRemoteOsProfileChanged:
+                                    onRemoteOsProfileChanged,
+                                onAnchorBehaviorChanged:
+                                    onAnchorBehaviorChanged,
+                                onNaturalScrollChanged: onNaturalScrollChanged,
+                                onThreeFingerDragChanged:
+                                    onThreeFingerDragChanged,
+                                onControlModeChanged: onControlModeChanged,
+                                onResetZoom: onResetZoom,
+                              ),
+                              DesktopContextTab.display => _DisplayTab(
+                                landscape: landscape,
+                                fit: fit,
+                                debugOverlay: debugOverlay,
+                                localCursorEnabled: localCursorEnabled,
+                                zoom: zoom,
+                                onLandscapeChanged: onLandscapeChanged,
+                                onFitChanged: onFitChanged,
+                                onDebugOverlayChanged: onDebugOverlayChanged,
+                                onLocalCursorChanged: onLocalCursorChanged,
+                                onOpenGamepad: onOpenGamepad,
+                                onResetZoom: onResetZoom,
+                              ),
+                            },
                           ),
                         ),
                         Positioned(
@@ -244,7 +273,6 @@ final class DesktopContextPanel extends StatelessWidget {
                   if (tab == DesktopContextTab.stream)
                     _Footer(
                       tab: tab,
-                      onOpenAdvancedSettings: onOpenAdvancedSettings,
                       onApplyStreamSettings: onApplyStreamSettings,
                       onClose: onClose,
                     ),
@@ -312,7 +340,7 @@ final class _Header extends StatelessWidget {
           ),
           const SizedBox(height: 12),
           Container(
-            height: 36,
+            height: 44,
             padding: const EdgeInsets.all(3),
             decoration: BoxDecoration(
               color: colors.panelRaised,
@@ -338,6 +366,16 @@ final class _Header extends StatelessWidget {
                     label: anyttyText(context, en: 'Input', zh: '输入'),
                     colors: colors,
                     onTap: () => onTabChanged(DesktopContextTab.input),
+                  ),
+                ),
+                const SizedBox(width: 3),
+                Expanded(
+                  child: _TabButton(
+                    key: const ValueKey('desktop-context-tab-display'),
+                    selected: tab == DesktopContextTab.display,
+                    label: anyttyText(context, en: 'Display', zh: '显示'),
+                    colors: colors,
+                    onTap: () => onTabChanged(DesktopContextTab.display),
                   ),
                 ),
               ],
@@ -639,7 +677,7 @@ final class _InputTab extends StatelessWidget {
           )
         : anyttyText(
             context,
-            en: 'Trackpad: two-finger gestures go to the remote app. Hold the anchor in Freeze cursor mode to zoom and pan locally.',
+            en: 'Touchpad: two-finger gestures go to the remote app. Hold the anchor in Freeze cursor mode to zoom and pan locally.',
             zh: '触摸板：双指手势发给远端；长按锚点（冻结光标）可缩放、平移本地画面。',
           );
     final mapping = switch (remoteOsProfile) {
@@ -1263,16 +1301,120 @@ final class _AudioSection extends StatelessWidget {
   }
 }
 
+final class _DisplayTab extends StatelessWidget {
+  const _DisplayTab({
+    required this.landscape,
+    required this.fit,
+    required this.debugOverlay,
+    required this.localCursorEnabled,
+    required this.zoom,
+    required this.onLandscapeChanged,
+    required this.onFitChanged,
+    required this.onDebugOverlayChanged,
+    required this.onLocalCursorChanged,
+    required this.onOpenGamepad,
+    required this.onResetZoom,
+  });
+
+  final bool landscape;
+  final BoxFit fit;
+  final bool debugOverlay;
+  final bool localCursorEnabled;
+  final double zoom;
+  final ValueChanged<bool> onLandscapeChanged;
+  final ValueChanged<BoxFit> onFitChanged;
+  final ValueChanged<bool> onDebugOverlayChanged;
+  final ValueChanged<bool> onLocalCursorChanged;
+  final VoidCallback onOpenGamepad;
+  final VoidCallback onResetZoom;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _SectionLabel(
+          title: anyttyText(context, en: 'Display', zh: '显示'),
+          hint: anyttyText(context, en: 'Local viewport only', zh: '仅影响本地画面'),
+        ),
+        SegmentedButton<bool>(
+          segments: [
+            ButtonSegment(
+              value: true,
+              icon: const Icon(Icons.screen_rotation_rounded),
+              label: Text(anyttyText(context, en: 'Landscape', zh: '横屏')),
+            ),
+            ButtonSegment(
+              value: false,
+              icon: const Icon(Icons.phone_android_rounded),
+              label: Text(anyttyText(context, en: 'Portrait', zh: '竖屏')),
+            ),
+          ],
+          selected: {landscape},
+          onSelectionChanged: (values) => onLandscapeChanged(values.first),
+        ),
+        const SizedBox(height: 10),
+        SegmentedButton<BoxFit>(
+          segments: [
+            ButtonSegment(
+              value: BoxFit.contain,
+              icon: const Icon(Icons.fit_screen_rounded),
+              label: Text(anyttyText(context, en: 'Fit', zh: '适应')),
+            ),
+            ButtonSegment(
+              value: BoxFit.cover,
+              icon: const Icon(Icons.crop_rounded),
+              label: Text(anyttyText(context, en: 'Crop', zh: '裁切')),
+            ),
+          ],
+          selected: {fit},
+          onSelectionChanged: (values) => onFitChanged(values.first),
+        ),
+        const SizedBox(height: 10),
+        _SwitchRow(
+          controlKey: const ValueKey('desktop-display-local-cursor-toggle'),
+          title: anyttyText(context, en: 'Local cursor', zh: '本地光标'),
+          description: anyttyText(
+            context,
+            en: 'Draw pointer locally and hide the captured host cursor.',
+            zh: '本地绘制指针，并让主机隐藏采集到的光标。',
+          ),
+          value: localCursorEnabled,
+          onChanged: onLocalCursorChanged,
+        ),
+        _SwitchRow(
+          controlKey: const ValueKey('desktop-display-debug-toggle'),
+          title: anyttyText(context, en: 'Debug overlay', zh: '调试浮窗'),
+          description: anyttyText(
+            context,
+            en: 'Show capture, encode, transport and decode timing.',
+            zh: '显示采集、编码、传输和解码时间。',
+          ),
+          value: debugOverlay,
+          onChanged: onDebugOverlayChanged,
+        ),
+        const SizedBox(height: 14),
+        OutlinedButton.icon(
+          key: const ValueKey('desktop-open-gamepad-settings'),
+          onPressed: onOpenGamepad,
+          icon: const Icon(Icons.sports_esports_outlined, size: 18),
+          label: Text(
+            anyttyText(context, en: 'Gamepad & shortcuts', zh: '手柄与快捷键'),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
 final class _Footer extends StatelessWidget {
   const _Footer({
     required this.tab,
-    required this.onOpenAdvancedSettings,
     required this.onApplyStreamSettings,
     required this.onClose,
   });
 
   final DesktopContextTab tab;
-  final VoidCallback onOpenAdvancedSettings;
   final VoidCallback? onApplyStreamSettings;
   final VoidCallback onClose;
 
@@ -1286,23 +1428,6 @@ final class _Footer extends StatelessWidget {
       ),
       child: Row(
         children: [
-          Expanded(
-            child: OutlinedButton(
-              key: const ValueKey('desktop-open-advanced-settings'),
-              onPressed: onOpenAdvancedSettings,
-              style: OutlinedButton.styleFrom(
-                foregroundColor: colors.text,
-                side: BorderSide(color: colors.lineStrong),
-                minimumSize: const Size(0, 40),
-                padding: const EdgeInsets.symmetric(horizontal: 12),
-              ).copyWith(tapTargetSize: MaterialTapTargetSize.shrinkWrap),
-              child: Text(
-                anyttyText(context, en: 'Advanced', zh: '更多设置'),
-                style: const TextStyle(fontSize: 12.5),
-              ),
-            ),
-          ),
-          const SizedBox(width: 10),
           Expanded(
             flex: 2,
             child: FilledButton(

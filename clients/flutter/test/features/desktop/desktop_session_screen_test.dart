@@ -491,23 +491,36 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
-  testWidgets('desktop settings sheet is reachable from the stream panel', (
+  testWidgets('desktop settings tabs include stream, input and display', (
     tester,
   ) async {
     await _pumpScreen(tester);
     await _openStreamPanel(tester);
-    await tester.tap(
-      find.byKey(const ValueKey('desktop-open-advanced-settings')),
+    expect(
+      find.byKey(const ValueKey('desktop-context-tab-stream')),
+      findsOneWidget,
     );
+    expect(
+      find.byKey(const ValueKey('desktop-context-tab-input')),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(const ValueKey('desktop-context-tab-display')),
+      findsOneWidget,
+    );
+    expect(find.text('1280×832'), findsWidgets);
+    expect(find.text('30 fps'), findsWidgets);
+    expect(find.text('8 Mbps'), findsWidgets);
+
+    await tester.tap(find.byKey(const ValueKey('desktop-context-tab-display')));
     await tester.pump();
-    await tester.pump(const Duration(milliseconds: 350));
-    expect(find.text('Desktop settings'), findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 320));
     expect(find.text('Landscape'), findsOneWidget);
     expect(find.text('Portrait'), findsOneWidget);
-    expect(find.textContaining('The endpoint clamps'), findsOneWidget);
-    expect(find.text('1280px'), findsWidgets);
-    expect(find.text('60 fps'), findsWidgets);
-    expect(find.text('8 Mbps'), findsWidgets);
+    expect(find.text('Fit'), findsOneWidget);
+    expect(find.text('Crop'), findsOneWidget);
+    expect(find.text('Local cursor'), findsOneWidget);
+    expect(find.text('Debug overlay'), findsOneWidget);
     await tester.tap(find.text('Portrait'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 200));
