@@ -1120,8 +1120,9 @@ struct Capture {
     }
 
     bool MaybeSendCursorStyle(const DXGI_OUTDUPL_FRAME_INFO &frameInfo) {
-        if (!gFramedOutput || frameInfo.PointerShapeBufferSize == 0 ||
-            !pointerShapeValid || pointerShape.empty() || pointerInfo.Width == 0 || pointerInfo.Height == 0) {
+        (void)frameInfo;
+        if (!gFramedOutput || !pointerShapeValid || pointerShape.empty() ||
+            pointerInfo.Width == 0 || pointerInfo.Height == 0) {
             return false;
         }
         const auto now = Clock::now();
@@ -1358,7 +1359,7 @@ int RunDirectLoop(Capture &capture, MfxDirect &encoder, const Options &options) 
         } catch (...) {
             captured = false;
         }
-        if (captured && frameInfo.PointerShapeBufferSize > 0) {
+        if (captured) {
             (void)capture.MaybeSendCursorStyle(frameInfo);
         }
         const auto now = Clock::now();
@@ -1679,7 +1680,7 @@ int main(int argc, char **argv) {
             captured = false;
         }
         capturedThisPoll = captured;
-        if (captured && frameInfo.PointerShapeBufferSize > 0) {
+        if (captured) {
             (void)capture.MaybeSendCursorStyle(frameInfo);
         }
         const auto now = Clock::now();

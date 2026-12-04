@@ -442,6 +442,7 @@ type Session struct {
 	audioEnabled    bool
 	forceViewOnly   bool
 	viewOnly        atomic.Bool
+	cursorLocal     atomic.Bool
 	logger          *slog.Logger
 	adaptiveBitrate bool
 
@@ -527,6 +528,7 @@ func (session *Session) SetViewOnly(viewOnly bool) error {
 	if viewOnly {
 		releaseHeldInput()
 	}
+	session.applyCursorMode(session.cursorLocal.Load())
 	session.logger.Info("desktop endpoint control mode", "view_only", viewOnly, "forced", session.forceViewOnly)
 	return nil
 }
@@ -755,6 +757,17 @@ func (session *Session) requestKeyframe() {
 // fallback keeps its launch bitrate and the pacer/GCC still protect the
 // network. GCC updates are intentionally coarse so the encoder does not thrash.
 func (session *Session) handleCursorMode(localCursor bool) {
+	session.cursorLocal.Store(localCursor)
+	session.applyCursorMode(localCursor)
+}
+
+// applyCursorMode is idempotent. View-only always shows the captured cursor;
+// the last requested local-cursor preference is stored separately so it can be
+// reapplied when control returns, even if the client sent it during view-only.
+func (session *Session) applyCursorMode(localCursor bool) {
+	if session.viewOnly.Load() {
+		localCursor = false
+	}
 	command := "cursor on\n"
 	if localCursor {
 		command = "cursor off\n"
@@ -881,6 +894,10 @@ func (session *Session) handleInput(message []byte) {
 		return
 	}
 	if err := json.Unmarshal(message, &control); err == nil && control.Type == "cursor" {
+		if session.viewOnly.Load() {
+			session.applyCursorMode(session.cursorLocal.Load())
+			return
+		}
 		var cursor struct {
 			Mode string `json:"mode"`
 		}

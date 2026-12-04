@@ -439,6 +439,15 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
       _pointerEngine.releaseAll();
       _activeTouchPointers.clear();
       _localViewPointers.clear();
+      _cursorModeTimer?.cancel();
+      _cursorModeTimer = null;
+    }
+    if (previous != null && !previous.canControl && state.canControl) {
+      // The host forced the captured cursor visible in view-only mode. Send
+      // the user's local-cursor preference again when control returns.
+      _cursorModeSent = false;
+      _cursorModeAttempts = 0;
+      unawaited(_sendLocalCursorMode());
     }
     final structural =
         previous == null ||

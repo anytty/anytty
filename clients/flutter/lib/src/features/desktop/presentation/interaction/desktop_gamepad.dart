@@ -298,7 +298,7 @@ final class _DesktopGamepadLayerState extends State<DesktopGamepadLayer> {
                 bottom: 0,
                 width: size.width * 0.55,
                 child: GestureDetector(
-                  behavior: HitTestBehavior.translucent,
+                  behavior: HitTestBehavior.opaque,
                   onPanStart: (details) {
                     setState(() {
                       _floatingStickAnchor = details.localPosition;

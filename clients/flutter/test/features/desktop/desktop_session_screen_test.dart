@@ -491,6 +491,25 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
+  testWidgets('gamepad joystick drag does not leak a remote pointer', (
+    tester,
+  ) async {
+    final fake = await _pumpScreen(tester);
+    await tester.tap(
+      find.byKey(const ValueKey('desktop-quick-controls-toggle')),
+    );
+    await tester.pump();
+    expect(find.byKey(const ValueKey('desktop-gamepad-layer')), findsOneWidget);
+    final before = fake.inputs.whereType<DesktopPointerEvent>().length;
+    await tester.dragFrom(const Offset(100, 400), const Offset(40, 0));
+    await tester.pump();
+    final after = fake.inputs.whereType<DesktopPointerEvent>().length;
+    expect(after, before, reason: 'gamepad overlay owns the joystick drag');
+    await tester.tap(find.byIcon(Icons.close));
+    await tester.pump();
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets('desktop settings tabs include stream, input and display', (
     tester,
   ) async {
