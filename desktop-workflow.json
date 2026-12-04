@@ -135,9 +135,14 @@
       "review": {
         "agent": "general",
         "required": true,
-        "status": "pending",
-        "notes": "Background subagent audit launched."
-      }
+        "status": "concerns",
+        "notes": "Independent audit completed: CONCERNS. P0 fixes landed: hard screenshot deadline via completion-handler continuation; VT encode status checked and recovery IDR requested. Remaining P1/P2: verify hardware path, low-latency rate control properties, watchdog screenshot cadence, cursor work off encode queue, keyframe size at 2 Mbps, docs evidence."
+      },
+      "evidence": [
+        "screen-capture helper build PASS",
+        "audit report captured",
+        "P0 hard timeout + VT status check implemented"
+      ]
     },
     {
       "id": "05-linux-x11-capture",
@@ -200,7 +205,7 @@
     {
       "id": "07-automated-desktop-workflow",
       "title": "Automated desktop interaction and performance workflow",
-      "status": "pending",
+      "status": "in_progress",
       "priority": 6,
       "scope": [
         "workflow runner",
@@ -222,7 +227,12 @@
         "agent": "general",
         "required": true,
         "status": "pending"
-      }
+      },
+      "evidence": [
+        "desktop-workflow.json created and validated",
+        "step 01 review gate exercised",
+        "Mac audit launched and reviewed"
+      ]
     },
     {
       "id": "08-final-ui-review",

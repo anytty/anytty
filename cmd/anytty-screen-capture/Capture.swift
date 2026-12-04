@@ -1484,29 +1484,43 @@ private final class CapturePowerAssertions {
 private func captureScreenshot(
   filter: SCContentFilter,
   configuration: SCStreamConfiguration,
-  timeout: TimeInterval = 2.0
+  timeout: TimeInterval = 0.25
 ) async -> CMSampleBuffer? {
-  await withTaskGroup(of: CMSampleBuffer?.self) { group in
-    group.addTask {
-      do {
-        return try await SCScreenshotManager.captureSampleBuffer(
-          contentFilter: filter,
-          configuration: configuration
-        )
-      } catch {
-        helperLog("screenshot failed: \(error)")
-        return nil
+  // SCScreenshotManager has no cancellation parameter. Racing it with a
+  // structured-concurrency child is not a deadline: withTaskGroup waits for
+  // the screenshot child even after cancelAll(). Use the completion-handler
+  // API and a one-shot continuation so a wedged replayd cannot delay first
+  // video/recovery. Late completions are deliberately ignored.
+  let deadline = DispatchTime.now() + max(0.05, timeout)
+  let lock = NSLock()
+  var finished = false
+  return await withCheckedContinuation {
+    (continuation: CheckedContinuation<CMSampleBuffer?, Never>) in
+    let finish: (CMSampleBuffer?) -> Void = { sample in
+      lock.lock()
+      if finished {
+        lock.unlock()
+        return
       }
+      finished = true
+      lock.unlock()
+      continuation.resume(returning: sample)
     }
-    group.addTask {
-      try? await Task.sleep(
-        nanoseconds: UInt64(max(0.1, timeout) * 1_000_000_000)
-      )
-      return nil
+    let timer = DispatchWorkItem { finish(nil) }
+    DispatchQueue.global(qos: .userInitiated).asyncAfter(
+      deadline: deadline,
+      execute: timer
+    )
+    SCScreenshotManager.captureSampleBuffer(
+      contentFilter: filter,
+      configuration: configuration
+    ) { sample, error in
+      timer.cancel()
+      if let error {
+        helperLog("screenshot failed: \(error)")
+      }
+      finish(sample)
     }
-    let result = await group.next() ?? nil
-    group.cancelAll()
-    return result
   }
 }
 
@@ -1772,6 +1786,7 @@ private final class VideoEncoder {
   private var cursorProbeLogged = false
   private var encodeAgeSamples: [Double] = []
   private var lastEncodeAgeLogWall: TimeInterval = 0
+  private var lastEncodeErrorLogWall: TimeInterval = 0
   private let timingUUID = Data("AnyTTYDESKTOP01\0".utf8)
 
   init(
@@ -1961,7 +1976,7 @@ private final class VideoEncoder {
       ] as CFDictionary
     }
     frameCount += 1
-    VTCompressionSessionEncodeFrame(
+    let encodeStatus = VTCompressionSessionEncodeFrame(
       session,
       imageBuffer: pixelBuffer,
       presentationTimeStamp: presentationTimeStamp,
@@ -1970,6 +1985,21 @@ private final class VideoEncoder {
       sourceFrameRefcon: nil,
       infoFlagsOut: nil
     )
+    if encodeStatus != noErr {
+      let now = Date().timeIntervalSince1970
+      if now - lastEncodeErrorLogWall >= 2 {
+        lastEncodeErrorLogWall = now
+        helperLog(
+          "VTCompressionSessionEncodeFrame failed status=\(encodeStatus) " +
+            "frame=\(frameCount); requesting recovery IDR"
+        )
+      }
+      // A failed submit leaves a hole in the reference chain. Ask for an IDR
+      // instead of letting the client display corruption until its own
+      // keyframe watchdog fires. An invalid session still needs a process
+      // restart, but the log makes that visible.
+      requestKeyframe()
+    }
   }
 
   private func logEncodeAgeIfDue(now: TimeInterval) {
