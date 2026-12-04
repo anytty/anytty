@@ -332,6 +332,15 @@ func anytty_platform_complete(engine C.anytty_handle_t, data *C.uint8_t, length 
 	return status(err)
 }
 
+//export anytty_engine_start_desktop_stream
+func anytty_engine_start_desktop_stream(engine C.anytty_handle_t, session C.anytty_handle_t, resourceData *C.uint8_t, resourceLength C.size_t) C.anytty_status_v1 {
+	if resourceData == nil || resourceLength == 0 || uint64(resourceLength) > uint64(binding.MaxPayloadBytes) {
+		return C.ANYTTY_STATUS_INVALID_ARGUMENT
+	}
+	payload := C.GoBytes(unsafe.Pointer(resourceData), C.int(resourceLength))
+	return status(androidLibrary.registry.StartDesktopStream(uint64(engine), uint64(session), payload))
+}
+
 //export anytty_desktop_start
 func anytty_desktop_start(engine C.anytty_handle_t, offerData *C.uint8_t, offerLength C.size_t, out *C.anytty_buffer_v1) C.anytty_status_v1 {
 	if offerData == nil || offerLength == 0 || uint64(offerLength) > uint64(binding.MaxPayloadBytes) || out == nil {

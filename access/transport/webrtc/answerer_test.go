@@ -117,6 +117,65 @@ func TestAnswererHandsReliableChannelToAuthorizedHandler(t *testing.T) {
 	}
 }
 
+func TestAnswererAttachesUnorderedMediaChannelToProtocolTransport(t *testing.T) {
+	handler := &recordingAuthorizedHandler{called: make(chan struct{}), result: make(chan error)}
+	answerer := Answerer{Handler: handler}
+	clientPeer, err := pion.NewPeerConnection(pion.Configuration{})
+	if err != nil {
+		t.Fatalf("create client peer: %v", err)
+	}
+	defer clientPeer.Close()
+	protocolChannel, err := clientPeer.CreateDataChannel(protocolChannelLabel, nil)
+	if err != nil {
+		t.Fatalf("create protocol channel: %v", err)
+	}
+	maxRetransmits := uint16(0)
+	ordered := false
+	mediaChannel, err := clientPeer.CreateDataChannel(mediaChannelLabel, &pion.DataChannelInit{Ordered: &ordered, MaxRetransmits: &maxRetransmits})
+	if err != nil {
+		t.Fatalf("create media channel: %v", err)
+	}
+	protocolOpen := make(chan struct{})
+	mediaOpen := make(chan struct{})
+	protocolChannel.OnOpen(func() { close(protocolOpen) })
+	mediaChannel.OnOpen(func() { close(mediaOpen) })
+	offer := createGatheredOffer(t, clientPeer)
+	answer, err := answerer.Answer(context.Background(), &SignalingOffer{SessionID: "media-1", SDP: offer.SDP}, nil)
+	if err != nil {
+		t.Fatalf("Answer: %v", err)
+	}
+	if err := clientPeer.SetRemoteDescription(pion.SessionDescription{Type: pion.SDPTypeAnswer, SDP: answer.SDP}); err != nil {
+		t.Fatalf("set remote answer: %v", err)
+	}
+	for _, candidate := range answer.Candidates {
+		if err := clientPeer.AddICECandidate(pion.ICECandidateInit{Candidate: candidate.Candidate, SDPMid: stringPointer(candidate.SDPMid), SDPMLineIndex: uint16Pointer(uint16(candidate.SDPMLineIndex)), UsernameFragment: stringPointer(candidate.UsernameFragment)}); err != nil {
+			t.Fatalf("add remote candidate: %v", err)
+		}
+	}
+	select {
+	case <-protocolOpen:
+	case <-time.After(10 * time.Second):
+		t.Fatal("protocol channel did not open")
+	}
+	select {
+	case <-mediaOpen:
+	case <-time.After(10 * time.Second):
+		t.Fatal("media channel did not open")
+	}
+	deadline := time.Now().Add(5 * time.Second)
+	for {
+		if handler.transport != nil {
+			if provider, ok := handler.transport.(interface{ MediaChannel() transport.MediaChannel }); ok && provider.MediaChannel() != nil {
+				return
+			}
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("protocol transport did not receive the media channel")
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+}
+
 func stringPointer(value string) *string { return &value }
 
 func uint16Pointer(value uint16) *uint16 { return &value }
@@ -396,6 +455,7 @@ type recordingAuthorizedHandler struct {
 	called              chan struct{}
 	result              chan error
 	peerDTLSFingerprint string
+	transport           transport.Transport
 }
 
 type panickingAuthorizedHandler struct {
@@ -414,8 +474,9 @@ func (handler *panickingAuthorizedHandler) ServeDataChannel(ctx context.Context,
 	panic("sensitive handler panic")
 }
 
-func (handler *recordingAuthorizedHandler) ServeDataChannel(ctx context.Context, _ transport.Transport, peerDTLSFingerprint string) error {
+func (handler *recordingAuthorizedHandler) ServeDataChannel(ctx context.Context, protocolTransport transport.Transport, peerDTLSFingerprint string) error {
 	handler.peerDTLSFingerprint = peerDTLSFingerprint
+	handler.transport = protocolTransport
 	close(handler.called)
 	if handler.result == nil {
 		<-ctx.Done()

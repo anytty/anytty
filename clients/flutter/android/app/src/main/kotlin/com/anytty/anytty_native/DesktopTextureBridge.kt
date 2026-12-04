@@ -405,7 +405,6 @@ class DesktopTextureBridge(
             )
             var primed = false
             var primeStartedAt = 0L
-            var nextFeedAtNanos = 0L
             var lastFedAt = 0L
             while (!released && !nativeReaderClosed.get()) {
                 val now = android.os.SystemClock.elapsedRealtime()
@@ -449,25 +448,15 @@ class DesktopTextureBridge(
                     )
                 }
                 lastFedAt = fedAt
-                val feedNowNanos = android.os.SystemClock.elapsedRealtimeNanos()
-                if (nextFeedAtNanos > feedNowNanos) {
-                    java.util.concurrent.locks.LockSupport.parkNanos(
-                        nextFeedAtNanos - feedNowNanos,
-                    )
-                }
                 decodeStartedAtMs = android.os.SystemClock.elapsedRealtime()
                 decoder?.offer(frame)
-                // Pace at the negotiated rate, not at a rate inferred from
-                // bursty Wi-Fi arrivals. If the encoded cushion is above its
-                // target, feed immediately until it drains; this removes
-                // latency without ever trimming a reference frame.
-                val interval = (1_000_000_000L / frameFPS.coerceAtLeast(1))
-                    .coerceIn(8_000_000L, 40_000_000L)
-                nextFeedAtNanos = if (jitter.size > jitterTargetFrames) {
-                    android.os.SystemClock.elapsedRealtimeNanos()
-                } else {
-                    android.os.SystemClock.elapsedRealtimeNanos() + interval
-                }
+                // Feed on arrival instead of pacing to the negotiated frame
+                // rate. Pacing held every frame until the next 33 ms slot even
+                // when the encoded frame was already in hand, adding up to a
+                // full frame of avoidable glass-to-glass latency. The jitter
+                // target still provides a one-frame startup cushion; decoder
+                // backpressure handles a burst without trimming reference
+                // frames.
             }
         }, "anytty-desktop-feeder").apply {
             isDaemon = true

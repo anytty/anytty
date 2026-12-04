@@ -20,6 +20,19 @@ type OutboundBufferReporter interface {
 	OutboundBufferedAmount() uint64
 }
 
+// MediaChannel is an optional, lossy/unordered message channel attached to the
+// same authenticated peer as the reliable protocol transport. It is used for
+// real-time video where retransmission and head-of-line ordering would add
+// visible latency. Implementations must never silently turn it into a reliable
+// second connection.
+type MediaChannel interface {
+	SetMessageHandler(func([]byte))
+	SetCloseHandler(func())
+	BufferedAmount() uint64
+	Send([]byte) error
+	Close() error
+}
+
 type Listener interface {
 	Accept(ctx context.Context) (Transport, error)
 	Close() error

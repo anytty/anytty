@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"runtime"
 	"strings"
@@ -27,40 +28,76 @@ func accessRunArgs(socketPath, accessLogPath string) []string {
 }
 
 // defaultDesktopAccessArgs enables the endpoint desktop service for the
-// managed access process on macOS when the ScreenCaptureKit helper is
-// installed next to the anytty binary. The service does not start capture
-// until an authenticated desktop session opens, so this only advertises the
-// capability; macOS still enforces Screen Recording permission at open time.
+// managed access process. macOS uses ScreenCaptureKit; Windows prefers the
+// native DXGI/oneVPL helper and falls back to ffmpeg-screen when it is absent.
+// The service does not start capture until an authenticated desktop session
+// opens, so this only advertises the capability.
 //
 // ANYTTY_DESKTOP_SOURCE overrides the source (for example "test"); "off"
 // disables the managed desktop endpoint. ANYTTY_DESKTOP_SCREEN_HELPER points
-// at a helper outside the binary directory.
+// at a native helper outside the binary directory.
 func defaultDesktopAccessArgs() []string {
-	if runtime.GOOS != "darwin" {
-		return nil
-	}
 	source := strings.ToLower(strings.TrimSpace(os.Getenv("ANYTTY_DESKTOP_SOURCE")))
 	if source == "off" || source == "none" || source == "disabled" {
 		return nil
 	}
-	if source == "" {
-		source = "screen"
-	}
-	args := []string{"--desktop-source", source}
-	if source == "screen" {
-		helper := desktopScreenHelperPath()
-		if helper == "" {
-			return nil
+	switch runtime.GOOS {
+	case "darwin":
+		if source == "" {
+			source = "screen"
 		}
-		args = append(args, "--desktop-screen-helper", helper)
+		args := []string{"--desktop-source", source}
+		if source == "screen" {
+			helper := desktopScreenHelperPath()
+			if helper == "" {
+				return nil
+			}
+			args = append(args, "--desktop-screen-helper", helper)
+		}
+		return args
+	case "windows":
+		if source == "" {
+			if helper := desktopScreenHelperPath(); helper != "" {
+				source = "screen"
+			} else {
+				source = "ffmpeg-screen"
+			}
+		}
+		args := []string{"--desktop-source", source}
+		if source == "screen" {
+			helper := desktopScreenHelperPath()
+			if helper == "" {
+				return nil
+			}
+			args = append(args, "--desktop-screen-helper", helper)
+			return args
+		}
+		// The managed access process inherits the user PATH. Do not advertise
+		// a desktop source that cannot start. H.265 prefers ffmpeg-h265 beside
+		// the binary; H.264 falls back to ffmpeg with ddagrab and QSV.
+		if source == "ffmpeg-screen" {
+			if _, err := exec.LookPath("ffmpeg"); err != nil {
+				return nil
+			}
+		}
+		return args
+	default:
+		return nil
 	}
-	return args
 }
 
-// desktopScreenHelperPath finds the ScreenCaptureKit helper used by the
-// managed access process. It prefers an explicit environment path, then the
-// helper installed beside the executable and one directory above it (the
-// development .artifacts/bin -> .artifacts layout).
+// desktopScreenHelperName is the executable installed beside anytty.
+func desktopScreenHelperName() string {
+	if runtime.GOOS == "windows" {
+		return "anytty-screen-capture-windows.exe"
+	}
+	return "anytty-screen-capture"
+}
+
+// desktopScreenHelperPath finds the native capture helper used by the managed
+// access process. It prefers an explicit environment path, then the helper
+// installed beside the executable and one directory above it (the development
+// .artifacts/bin -> .artifacts layout).
 func desktopScreenHelperPath() string {
 	if explicit := strings.TrimSpace(os.Getenv("ANYTTY_DESKTOP_SCREEN_HELPER")); explicit != "" {
 		if info, err := os.Stat(explicit); err == nil && !info.IsDir() {
@@ -76,9 +113,10 @@ func desktopScreenHelperPath() string {
 		executable = resolved
 	}
 	dir := filepath.Dir(executable)
+	name := desktopScreenHelperName()
 	for _, candidate := range []string{
-		filepath.Join(dir, "anytty-screen-capture"),
-		filepath.Join(filepath.Dir(dir), "anytty-screen-capture"),
+		filepath.Join(dir, name),
+		filepath.Join(filepath.Dir(dir), name),
 	} {
 		if info, statErr := os.Stat(candidate); statErr == nil && !info.IsDir() {
 			return candidate

@@ -12,11 +12,15 @@ import (
 	"github.com/anytty/anytty/shared/connecttrace"
 	"github.com/anytty/anytty/shared/perftrace"
 	"github.com/anytty/anytty/shared/transport"
+	sharedtransport "github.com/anytty/anytty/shared/transport"
 	"github.com/anytty/anytty/shared/transport/datachannel"
 	pion "github.com/pion/webrtc/v4"
 )
 
-const protocolChannelLabel = "protocol"
+const (
+	protocolChannelLabel = "protocol"
+	mediaChannelLabel    = "media"
+)
 
 const (
 	directGatherTimeout = 3 * time.Second
@@ -292,12 +296,32 @@ func (answerer Answerer) Answer(ctx context.Context, offer *SignalingOffer, iceS
 			// holding the gatherer lock. Read pair stats in the async peer callback.
 		}
 	})
+	var mediaMu sync.Mutex
+	var mediaChannel sharedtransport.MediaChannel
+	var protocolTransport *datachannel.Transport
 	peer.OnDataChannel(func(channel *pion.DataChannel) {
+		if channel.Label() == mediaChannelLabel {
+			adapter := NewChannel(channel)
+			channel.OnOpen(func() {
+				mediaMu.Lock()
+				mediaChannel = adapter
+				if protocolTransport != nil {
+					protocolTransport.SetMediaChannel(adapter)
+				}
+				mediaMu.Unlock()
+			})
+			return
+		}
 		if channel.Label() != protocolChannelLabel || !channel.Ordered() || channel.MaxPacketLifeTime() != nil || channel.MaxRetransmits() != nil {
 			channel.OnOpen(func() { _ = channel.Close() })
 			return
 		}
-		protocolTransport := datachannel.New(NewChannel(channel))
+		protocolTransport = datachannel.New(NewChannel(channel))
+		mediaMu.Lock()
+		if mediaChannel != nil {
+			protocolTransport.SetMediaChannel(mediaChannel)
+		}
+		mediaMu.Unlock()
 		channel.OnOpen(func() {
 			if !lifecycle.claimHandler() {
 				_ = protocolTransport.Close()
@@ -381,7 +405,7 @@ func logPoolSelectedCandidatePair(logger *slog.Logger, peer *pion.PeerConnection
 		logger.Info("AnyTTY Cloud pool WebRTC selected pair", "session_id", sessionID, "event", event, "selected", true, "candidates", "unavailable")
 		return
 	}
-	logger.Info("AnyTTY Cloud pool WebRTC selected pair", "session_id", sessionID, "event", event, "selected", true, "pair_id", pair.ID, "local_type", local.CandidateType.String(), "local_address", local.IP, "local_port", local.Port, "local_protocol", local.Protocol, "local_relay_protocol", local.RelayProtocol, "remote_type", remote.CandidateType.String(), "remote_address", remote.IP, "remote_port", remote.Port, "remote_protocol", remote.Protocol, "bytes_sent", pair.BytesSent, "bytes_received", pair.BytesReceived)
+	logger.Info("AnyTTY Cloud pool WebRTC selected pair", "session_id", sessionID, "event", event, "selected", true, "pair_id", pair.ID, "rtt_ms", pair.CurrentRoundTripTime*1000, "local_type", local.CandidateType.String(), "local_address", local.IP, "local_port", local.Port, "local_protocol", local.Protocol, "local_relay_protocol", local.RelayProtocol, "remote_type", remote.CandidateType.String(), "remote_address", remote.IP, "remote_port", remote.Port, "remote_protocol", remote.Protocol, "bytes_sent", pair.BytesSent, "bytes_received", pair.BytesReceived)
 }
 
 func toPionCandidate(candidate ICECandidate) pion.ICECandidateInit {

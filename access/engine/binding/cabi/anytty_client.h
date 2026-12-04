@@ -55,6 +55,9 @@ anytty_status_v1 anytty_platform_complete(anytty_handle_t engine_handle, const u
  * anytty_desktop_next_video returns OK with an empty buffer on a poll timeout.
  * Buffers must be released with anytty_buffer_free. */
 anytty_status_v1 anytty_desktop_start(anytty_handle_t engine_handle, const uint8_t *offer, size_t offer_length, anytty_buffer_v1 *out_answer);
+/* Attach an existing access-session desktop resource to the native decoder.
+ * The resource bytes are a serialized apipb.ResourceHandle. */
+anytty_status_v1 anytty_engine_start_desktop_stream(anytty_handle_t engine_handle, anytty_handle_t session_handle, const uint8_t *resource, size_t resource_length);
 anytty_status_v1 anytty_desktop_next_video(anytty_handle_t engine_handle, uint32_t timeout_millis, anytty_buffer_v1 *out_frame);
 anytty_status_v1 anytty_desktop_send_input(anytty_handle_t engine_handle, const uint8_t *input, size_t input_length);
 anytty_status_v1 anytty_desktop_close(anytty_handle_t engine_handle);

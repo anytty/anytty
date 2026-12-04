@@ -93,6 +93,19 @@ func (registry *Registry) OpenResourceStream(engineHandle, sessionHandle uint64,
 	return engine.OpenResourceStream(sessionHandle, payload)
 }
 
+// StartDesktopStream attaches a session desktop resource to the native media
+// pipeline over the existing access resource stream.
+func (registry *Registry) StartDesktopStream(engineHandle, sessionHandle uint64, payload []byte) error {
+	if registry == nil {
+		return ErrInvalidHandle
+	}
+	engine, err := registry.engine(engineHandle)
+	if err != nil {
+		return err
+	}
+	return engine.StartDesktopStream(sessionHandle, payload)
+}
+
 // SendResourceStreamFrame 把 serialized bindingpb.ResourceStreamFrame 路由到 opaque stream handle。
 func (registry *Registry) SendResourceStreamFrame(engineHandle, streamHandle uint64, payload []byte) error {
 	engine, err := registry.engine(engineHandle)

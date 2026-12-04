@@ -94,6 +94,26 @@ class ResourceStreamFrameType extends $pb.ProtobufEnum {
       ResourceStreamFrameType._(
           12, _omitEnumNames ? '' : 'RESOURCE_STREAM_FRAME_TYPE_SCREEN');
 
+  /// DESKTOP_VIDEO payload is one encoded Annex-B H.264/H.265 access unit.
+  static const ResourceStreamFrameType
+      RESOURCE_STREAM_FRAME_TYPE_DESKTOP_VIDEO = ResourceStreamFrameType._(
+          13, _omitEnumNames ? '' : 'RESOURCE_STREAM_FRAME_TYPE_DESKTOP_VIDEO');
+
+  /// DESKTOP_INPUT payload is the desktop input JSON sent client -> endpoint.
+  static const ResourceStreamFrameType
+      RESOURCE_STREAM_FRAME_TYPE_DESKTOP_INPUT = ResourceStreamFrameType._(
+          14, _omitEnumNames ? '' : 'RESOURCE_STREAM_FRAME_TYPE_DESKTOP_INPUT');
+
+  /// DESKTOP_READY asks the endpoint to start capture on the stream.
+  static const ResourceStreamFrameType
+      RESOURCE_STREAM_FRAME_TYPE_DESKTOP_READY = ResourceStreamFrameType._(
+          15, _omitEnumNames ? '' : 'RESOURCE_STREAM_FRAME_TYPE_DESKTOP_READY');
+
+  /// DESKTOP_CONTROL carries host -> client cursor/control messages.
+  static const ResourceStreamFrameType
+      RESOURCE_STREAM_FRAME_TYPE_DESKTOP_CONTROL = ResourceStreamFrameType._(16,
+          _omitEnumNames ? '' : 'RESOURCE_STREAM_FRAME_TYPE_DESKTOP_CONTROL');
+
   static const $core.List<ResourceStreamFrameType> values =
       <ResourceStreamFrameType>[
     RESOURCE_STREAM_FRAME_TYPE_UNSPECIFIED,
@@ -109,10 +129,14 @@ class ResourceStreamFrameType extends $pb.ProtobufEnum {
     RESOURCE_STREAM_FRAME_TYPE_BROWSER_DATA,
     RESOURCE_STREAM_FRAME_TYPE_BROWSER_CLOSED,
     RESOURCE_STREAM_FRAME_TYPE_SCREEN,
+    RESOURCE_STREAM_FRAME_TYPE_DESKTOP_VIDEO,
+    RESOURCE_STREAM_FRAME_TYPE_DESKTOP_INPUT,
+    RESOURCE_STREAM_FRAME_TYPE_DESKTOP_READY,
+    RESOURCE_STREAM_FRAME_TYPE_DESKTOP_CONTROL,
   ];
 
   static final $core.List<ResourceStreamFrameType?> _byValue =
-      $pb.ProtobufEnum.$_initByValueList(values, 12);
+      $pb.ProtobufEnum.$_initByValueList(values, 16);
   static ResourceStreamFrameType? valueOf($core.int value) =>
       value < 0 || value >= _byValue.length ? null : _byValue[value];
 

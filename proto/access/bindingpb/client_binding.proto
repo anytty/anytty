@@ -37,6 +37,14 @@ enum ResourceStreamFrameType {
   // delta 应用进共享 screenmodel，这里只携带发生变化的行为完整行替换
   // （没有 row_copies），UI 侧只需替换这些行。
   RESOURCE_STREAM_FRAME_TYPE_SCREEN = 12;
+  // DESKTOP_VIDEO payload is one encoded Annex-B H.264/H.265 access unit.
+  RESOURCE_STREAM_FRAME_TYPE_DESKTOP_VIDEO = 13;
+  // DESKTOP_INPUT payload is the desktop input JSON sent client -> endpoint.
+  RESOURCE_STREAM_FRAME_TYPE_DESKTOP_INPUT = 14;
+  // DESKTOP_READY asks the endpoint to start capture on the stream.
+  RESOURCE_STREAM_FRAME_TYPE_DESKTOP_READY = 15;
+  // DESKTOP_CONTROL carries host -> client cursor/control messages.
+  RESOURCE_STREAM_FRAME_TYPE_DESKTOP_CONTROL = 16;
 }
 
 // ConnectionRouteKind 是 ReadySession 实际获胜的持久 Route kind 投影。

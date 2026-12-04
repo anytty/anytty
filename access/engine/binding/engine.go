@@ -13,6 +13,7 @@ import (
 
 	"github.com/anytty/anytty/access/engine/browserproxy"
 	"github.com/anytty/anytty/access/engine/endpoint"
+	"github.com/anytty/anytty/access/engine/port"
 	clientruntime "github.com/anytty/anytty/access/engine/runtime"
 	"github.com/anytty/anytty/internal/screenmodel"
 	"github.com/anytty/anytty/proto/access/apipb"
@@ -52,6 +53,17 @@ type Host interface {
 
 type endpointLifecycleHost interface {
 	WatchEndpoint(context.Context, endpoint.EndpointID) (<-chan clientruntime.EndpointEvent, error)
+}
+
+// desktopStreamHost attaches a session-bound resource stream to the native
+// desktop decoder. The stream is the unified access transport, not a second
+// WebRTC peer.
+type desktopStreamHost interface {
+	StartDesktopStream(context.Context, clientruntime.ResourceStream) error
+}
+
+type desktopMediaStreamHost interface {
+	StartDesktopMediaStream(context.Context, port.WebRTCMessageChannel, clientruntime.ResourceStream) error
 }
 
 // Engine 持有当前跨语言实例的 operation/session handle registry 和有界事件队列。
@@ -322,6 +334,69 @@ func (engine *Engine) OpenResourceStream(sessionHandle uint64, payload []byte) (
 	}
 	go engine.forwardResourceStream(handle, stream)
 	return handle, nil
+}
+
+// StartDesktopStream opens the desktop resource on an existing access session
+// and hands the unified resource stream to the native desktop pipeline.
+func (engine *Engine) StartDesktopStream(sessionHandle uint64, payload []byte) error {
+	if engine == nil {
+		return ErrClosed
+	}
+	if err := validatePayload(payload); err != nil {
+		return err
+	}
+	resource := &apipb.ResourceHandle{}
+	if err := (proto.UnmarshalOptions{DiscardUnknown: false}).Unmarshal(payload, resource); err != nil {
+		return fmt.Errorf("decode desktop resource: %w", err)
+	}
+	if resource.GetKind() != apipb.ResourceKind_RESOURCE_KIND_DESKTOP_SESSION {
+		return fmt.Errorf("resource kind %s is not a desktop session", resource.GetKind())
+	}
+	host, ok := engine.host.(desktopStreamHost)
+	if !ok {
+		return fmt.Errorf("host does not support desktop resource streams")
+	}
+	session, err := engine.activeSession(sessionHandle)
+	if err != nil {
+		return err
+	}
+	provider, ok := session.(clientruntime.ResourceStreamSession)
+	if !ok {
+		return fmt.Errorf("application session does not support resource streams")
+	}
+	stream, err := provider.OpenResourceStream(proto.Clone(resource).(*apipb.ResourceHandle))
+	if err != nil {
+		return err
+	}
+	if stream == nil {
+		return fmt.Errorf("application session returned no desktop stream")
+	}
+	if mediaSession, ok := session.(interface {
+		MediaChannel() port.WebRTCMessageChannel
+		MediaChannelReady() <-chan struct{}
+	}); ok {
+		media := mediaSession.MediaChannel()
+		ready := mediaSession.MediaChannelReady()
+		if media != nil && ready != nil {
+			select {
+			case <-ready:
+				if mediaHost, supported := engine.host.(desktopMediaStreamHost); supported {
+					if err := mediaHost.StartDesktopMediaStream(engine.ctx, media, stream); err != nil {
+						_ = stream.Close()
+						return err
+					}
+					return nil
+				}
+			case <-time.After(2 * time.Second):
+				// Older peer/answerer: fall back to the reliable resource stream.
+			}
+		}
+	}
+	if err := host.StartDesktopStream(engine.ctx, stream); err != nil {
+		_ = stream.Close()
+		return err
+	}
+	return nil
 }
 
 // SendResourceStreamFrame 发送 serialized bindingpb.ResourceStreamFrame。
@@ -1405,6 +1480,22 @@ func bindingFrameTypeToWire(typ bindingpb.ResourceStreamFrameType, outbound bool
 		if !outbound {
 			return wire.TypeScreen, nil
 		}
+	case bindingpb.ResourceStreamFrameType_RESOURCE_STREAM_FRAME_TYPE_DESKTOP_VIDEO:
+		if !outbound {
+			return wire.TypeDesktopVideo, nil
+		}
+	case bindingpb.ResourceStreamFrameType_RESOURCE_STREAM_FRAME_TYPE_DESKTOP_INPUT:
+		if outbound {
+			return wire.TypeDesktopInput, nil
+		}
+	case bindingpb.ResourceStreamFrameType_RESOURCE_STREAM_FRAME_TYPE_DESKTOP_READY:
+		if outbound {
+			return wire.TypeDesktopReady, nil
+		}
+	case bindingpb.ResourceStreamFrameType_RESOURCE_STREAM_FRAME_TYPE_DESKTOP_CONTROL:
+		if !outbound {
+			return wire.TypeDesktopControl, nil
+		}
 	case bindingpb.ResourceStreamFrameType_RESOURCE_STREAM_FRAME_TYPE_PTY_OUTPUT:
 		if !outbound {
 			return wire.TypePTYOutput, nil
@@ -1434,6 +1525,8 @@ func wireFrameTypeToBinding(typ uint8) (bindingpb.ResourceStreamFrameType, error
 		bindingpb.ResourceStreamFrameType_RESOURCE_STREAM_FRAME_TYPE_BROWSER_DATA,
 		bindingpb.ResourceStreamFrameType_RESOURCE_STREAM_FRAME_TYPE_BROWSER_CLOSED,
 		bindingpb.ResourceStreamFrameType_RESOURCE_STREAM_FRAME_TYPE_SCREEN,
+		bindingpb.ResourceStreamFrameType_RESOURCE_STREAM_FRAME_TYPE_DESKTOP_VIDEO,
+		bindingpb.ResourceStreamFrameType_RESOURCE_STREAM_FRAME_TYPE_DESKTOP_CONTROL,
 	} {
 		wireType, _ := bindingFrameTypeToWire(candidate, false)
 		if wireType == typ {

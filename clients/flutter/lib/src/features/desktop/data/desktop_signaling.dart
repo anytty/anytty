@@ -15,7 +15,7 @@ const _defaultDesktopFps = int.fromEnvironment(
 );
 const _defaultDesktopBitrateKbps = int.fromEnvironment(
   'ANYTTY_DESKTOP_BITRATE_KBPS',
-  defaultValue: 8000,
+  defaultValue: 4000,
 );
 
 /// Signaling contract used by [NativeDesktopTransport].
@@ -69,14 +69,8 @@ final class DesktopStreamSettings {
       other.displayId == displayId;
 
   @override
-  int get hashCode => Object.hash(
-    width,
-    height,
-    fps,
-    bitrateKbps,
-    codecPreference,
-    displayId,
-  );
+  int get hashCode =>
+      Object.hash(width, height, fps, bitrateKbps, codecPreference, displayId);
 }
 
 abstract interface class DesktopStreamSettingsTransport {

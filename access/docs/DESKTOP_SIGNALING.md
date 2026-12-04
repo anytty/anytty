@@ -1,122 +1,89 @@
-# Desktop signaling through the access session
+# Desktop media through the access resource stream
 
-Status: design for SIG-1 (2026-12-01). The implementation in this branch is the
-smallest authenticated vertical slice: typed desktop commands on the existing
-access session, one endpoint-owned Pion desktop peer, and the existing iOS
-VideoToolbox texture path.
+Status: unified transfer (2026-12-04). Desktop capture uses the same
+authenticated access session and `ResourceStream` abstraction as terminal,
+file and browser resources. There is no second production WebRTC peer.
 
-## What already exists
+## Why
 
-The access client and endpoint already have one authenticated session boundary
-for terminal, file and browser resources:
+Terminal, file and browser already share one route selection, ICE/TURN lease,
+authentication, generation fence and reconnect policy. A separate desktop
+PeerConnection duplicated those concerns and failed whenever terminal worked
+through Cloud Relay but desktop had no matching TURN path. Desktop needs its
+own encoder/decoder, not its own connection stack.
 
-1. `access/engine/binding` opens a route through `access/engine/runtime`
-   (`SessionOwner`) and publishes an `ApplicationReadyPeerSession`. The client
-   owns a single `internal/protocol` wire connection.
-2. `access/remote.SessionAcceptor` terminates remoteauth on a DataChannel
-   (DeviceHello + capability grant + optional pairing) and only then calls
-   `access/server.Server.ServeTransport`. Local unix sessions are trusted by
-   socket permissions; remote sessions must complete this handshake first.
-3. `access/server.session` reads wire frames. Channel 0 carries typed
-   `apipb.CommandEnvelope` requests; non-zero channels carry resource streams.
-   `familyOfCommand` routes terminal, file, browser-proxy, storage and auth
-   families. Commands that create a resource allocate an access-owned channel
-   and opaque token in a `streamBinding`; `release_resource`, provider loss or
-   the end of the access session retires the binding and closes the resource.
-4. Terminal attach, file transfer and browser proxy are the reference resource
-   paths. Client UI code addresses an endpoint by ID
-   (`/terminal/:endpointId`, `EndpointSessionClient.execute`) and never opens a
-   second unauthenticated listener.
-
-The dev host (`cmd/anytty-desktop-host`) is intentionally outside this path. It
-is an HTTP + bearer-token bring-up harness. Its capture/input code is useful,
-but its listener must not become the production route.
-
-## Chosen seam
-
-Desktop is a first-class access command family, not a new protocol:
+## Flow
 
 ```
 Flutter endpoint session
-   │  apipb desktop_session_open / answer / control / close
+   │  apipb desktop_session_open
    ▼
 Go client engine (authenticated access wire, same session as terminal)
-   │
+   │  DesktopSessionOpenResult.Resource
    ▼
 access/server.session ──► desktop.EndpointService (endpoint host)
                               │
-                              ├─ desktop.Session (Pion, offerer)
-                              └─ ScreenCaptureKit/ffmpeg/test capture + input
+                              ├─ capture + H.264/H.265 encoder
+                              └─ platform input adapter
    ▲                                      │
-   │  SDP offer / answer over access      │ DTLS/SRTP video + reliable input DC
-   │                                      ▼
-Go client engine desktop.Client (Pion, answerer) ──► VideoToolbox ──► Flutter texture
+   │  ResourceStream frames:               │
+   │    desktop video / control   ◄────────┘
+   │    desktop input / ready     ────────►
+   │
+Go client engine desktop stream reader ──► MediaCodec/VideoToolbox ──► Flutter texture
 ```
 
-- SDP offer/answer, view-only control and session close travel as typed access
-  commands on the authenticated access session. No bearer token is accepted by
-  the production route.
-- The media peer is a separate Pion peer owned by `access/desktop` on both
-  sides, so SDP/ICE/DTLS/SRTP and the `input` data channel stay in Go. Flutter
-  only mounts the platform texture and sends native input.
-- The access `ResourceHandle` is the desktop session identity. `release_resource`
-  closes it, and ending/revoking the access session closes every bound desktop
-  peer through `releaseAllStreams`.
-- View-only is a host-side state on the endpoint desktop session. The endpoint
-  drops pointer/key/text before the input adapter; the UI toggle and the access
-  control command cannot bypass the endpoint policy. The desktop host also has
-  an operator `ViewOnly` policy that forces view-only for every session.
-
-Rejected alternatives:
-
-- A second WebSocket/HTTP signaling listener would duplicate authentication and
-  resource lifecycle, and is exactly the dev-path risk this task removes.
-- Sending media on the existing access DataChannel would put H.264 RTP inside
-  the command/stream mux and break the existing flow-control/backpressure rules.
-  A separate Pion peer keeps media and input semantics unchanged.
-- An unauthenticated LAN listener is not acceptable even with a short-lived
-  token; pairing/revocation must stay on the access session.
+- `desktop_session_open` allocates an access-owned `ResourceHandle` and returns
+  the capture dimensions/view-only/codec metadata. The SDP offer field is empty.
+- The client opens that resource through the existing `OpenResourceStream`
+  path and sends `desktop_ready`; the endpoint starts capture only after that.
+- Encoded access units are `desktop_video` frames. Reverse input is
+  `desktop_input`; cursor/control messages use `desktop_control`. The ready,
+  close and error/lifecycle rules are the same as other resource streams.
+- The stream is reliable and ordered. Encoder backpressure is bounded by the
+  access transport; desktop frames are dropped/woken by the same generation
+  and resource lifecycle as the rest of the session.
 
 ## Protocol
 
-`proto/access/apipb/application.proto` adds:
+`proto/access/apipb/application.proto` keeps the command family:
 
-- `desktop_session_open` → `desktop_session_open` (SDP offer, dimensions,
-  effective view-only, `ResourceHandle`)
-- `desktop_session_answer` → acknowledge
-- `desktop_session_control` → acknowledge (request view-only/control)
+- `desktop_session_open` → `ResourceHandle`, dimensions, effective view-only,
+  codec, display catalog
+- `desktop_session_control` → acknowledge (view-only/control)
 - `desktop_session_close` → acknowledge
+- `desktop_session_answer` remains for the dev-only Pion harness but is not
+  used by the production resource-stream route.
 
-`ResourceKind` adds `RESOURCE_KIND_DESKTOP_SESSION`; `ApiCapability` adds
-`API_CAPABILITY_DESKTOP`. The access request path validates the envelope and
-resource handle with the same `api_mapping` rules as other resources.
+`ResourceKind.RESOURCE_KIND_DESKTOP_SESSION` is the resource identity.
+`proto/access/wire/frame.go` defines the desktop frame types. The binding
+`ResourceStreamFrameType` maps them for the existing Go/Pion/native bridge.
 
 ## Endpoint adapter
 
-`access/desktop/endpointhost` owns one active desktop peer per endpoint:
+`access/desktop/endpointhost` owns one active capture per endpoint:
 
-- `Open` creates `desktop.Session`, gathers the offer, and reports the capture
-  dimensions/effective view-only.
-- `SetAnswer` applies the client answer and starts the configured capture
-  command only after `WaitReady`.
-- `SetViewOnly` applies the authenticated control command; an operator policy
-  can force view-only.
+- `Open` receives a `desktop.StreamSink`; it does not create a Pion peer.
+- `SetAnswer` with an empty answer is the capture-start signal; the access
+  resource sends it on `desktop_ready`.
 - input frames are dropped in `handleInput` when view-only, otherwise passed to
-  the platform adapter (CGEvent on macOS; no-op elsewhere).
-- `Close` stops capture and the Pion peer; peer failure/close also wakes the
-  access binding so the token cannot keep a dead session alive.
+  the platform adapter (CGEvent on macOS, SendInput on Windows).
+- `Close` stops capture; peer/resource/session loss closes the binding through
+  the normal stream lifecycle.
 
 The endpoint host is wired from `accessrun` only when `--desktop-source` is
-set. The default access process is unchanged.
+set. `cmd/anytty-desktop-host` remains a separate HTTP dev harness and still
+uses the Pion client; it is not the production route.
 
 ## Deliberate limits
 
 - One active desktop session per endpoint for the first release.
-- The desktop Pion peer uses the shared Pion defaults. The access route's
-  Cloud/relay ICE configuration is not yet projected onto the media peer, so a
-  direct/LAN route is verified and a Cloud-only endpoint needs TURN wiring.
+- The reliable resource stream favors simplicity and reuse over lossy media
+  semantics. If measured head-of-line blocking becomes user-visible, add an
+  unordered media channel to the **same** PeerConnection; do not create a
+  second route or a desktop-only TURN lease.
+- Audio capture is not yet carried on the desktop stream (Windows capture is
+  video-only). The existing Opus/Pion audio path remains available to the dev
+  harness only.
 - View-only is an endpoint session mode plus an operator policy, not yet a
-  per-grant scope bit. Adding a grant scope is a separate remoteauth/schema
-  change and is tracked as the next access-layer follow-up.
-- Android reuses the same Go client and access commands; it is outside this
-  worktree's verification.
+  per-grant scope bit.

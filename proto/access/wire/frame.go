@@ -36,6 +36,14 @@ const (
 	// TypeScreen 是服务端主动推送的一帧 native screen delta（行级）。客户端在
 	// attach 时声明 screen_stream 后才会收到它，替代原始 PTY 字节流。
 	TypeScreen uint8 = 0x1b
+	// Desktop media travels on the same authenticated access session as
+	// terminal/file resources. Video payloads are Annex-B access units; input
+	// payloads are the desktop input JSON; control carries host-to-client
+	// cursor/control messages.
+	TypeDesktopVideo   uint8 = 0x1c
+	TypeDesktopInput   uint8 = 0x1d
+	TypeDesktopControl uint8 = 0x1e
+	TypeDesktopReady   uint8 = 0x1f
 	TypeFileData       uint8 = 0x21
 	TypeFileAck        uint8 = 0x22
 	TypeFileFinish     uint8 = 0x23

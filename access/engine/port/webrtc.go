@@ -56,6 +56,13 @@ type WebRTCMessageChannel interface {
 	Close() error
 }
 
+// WebRTCMediaPeer is implemented by peers that also establish the optional
+// unordered/no-retransmit video channel on the same SCTP association.
+type WebRTCMediaPeer interface {
+	MediaChannel() WebRTCMessageChannel
+	MediaChannelReady() <-chan struct{}
+}
+
 // WebRTCPeer 是 native Pion 与浏览器 RTCPeerConnection 共同实现的平台 primitive。
 // Route adapter 拥有 signaling/auth/protocol 顺序；实现只能执行指定 SDP/ICE 操作并报告实际 DTLS/path 证据。
 type WebRTCPeer interface {

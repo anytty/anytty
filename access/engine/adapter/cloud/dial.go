@@ -510,6 +510,31 @@ func (session *Session) ExecuteApplicationTerminal(ctx context.Context, command 
 }
 
 // ConnectionSnapshot 返回 P2P selected pair 的地址与网络计数。
+// MediaChannel returns the optional unordered video DataChannel on the same
+// authenticated peer. It is nil for older peers or non-Pion adapters.
+func (session *Session) MediaChannel() port.WebRTCMessageChannel {
+	if session == nil || session.peer == nil {
+		return nil
+	}
+	media, _ := session.peer.(port.WebRTCMediaPeer)
+	if media == nil {
+		return nil
+	}
+	return media.MediaChannel()
+}
+
+// MediaChannelReady closes when the media DataChannel is open.
+func (session *Session) MediaChannelReady() <-chan struct{} {
+	if session == nil || session.peer == nil {
+		return nil
+	}
+	media, _ := session.peer.(port.WebRTCMediaPeer)
+	if media == nil {
+		return nil
+	}
+	return media.MediaChannelReady()
+}
+
 func (session *Session) ConnectionSnapshot(at time.Time) (clientruntime.ConnectionSnapshot, bool) {
 	if session == nil || session.ApplicationClient == nil {
 		return clientruntime.ConnectionSnapshot{}, false

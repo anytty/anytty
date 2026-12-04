@@ -340,6 +340,9 @@ func (stream *applicationResourceStream) Send(ctx context.Context, typ uint8, pa
 	if stream.kind == apipb.ResourceKind_RESOURCE_KIND_BROWSER_PROXY {
 		return stream.client.SendBrowserFrame(stream.channel, typ, payload)
 	}
+	if stream.kind == apipb.ResourceKind_RESOURCE_KIND_DESKTOP_SESSION {
+		return stream.client.SendDesktopFrame(stream.channel, typ, payload)
+	}
 	if stream.kind != apipb.ResourceKind_RESOURCE_KIND_FILE_TRANSFER {
 		return errors.New("terminal attachment stream is receive-only; input uses TerminalInputCommand")
 	}
@@ -353,6 +356,9 @@ func (stream *applicationResourceStream) Close() error {
 		}
 		if stream.kind == apipb.ResourceKind_RESOURCE_KIND_BROWSER_PROXY {
 			stream.closeErr = stream.client.SendBrowserFrame(stream.channel, wire.TypeClosed, nil)
+		}
+		if stream.kind == apipb.ResourceKind_RESOURCE_KIND_DESKTOP_SESSION {
+			stream.closeErr = stream.client.SendDesktopFrame(stream.channel, wire.TypeClosed, nil)
 		}
 		stream.stop()
 	})

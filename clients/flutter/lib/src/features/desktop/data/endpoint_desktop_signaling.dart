@@ -25,8 +25,9 @@ final class EndpointDesktopSignalingOffer extends DesktopSignalingOffer {
 
 /// Desktop signaling over the authenticated endpoint access session.
 ///
-/// The same session carries terminal/file commands; no bearer token or second
-/// listener is involved. SDP/ICE/media/input stay in the Go/Pion engine.
+/// The same session carries terminal/file commands and the desktop resource
+/// stream; no bearer token, second listener or desktop-only ICE/TURN path is
+/// involved. SDP mode remains only for the development HTTP harness.
 final class EndpointDesktopSignaling implements DesktopSignaling {
   EndpointDesktopSignaling({required this.executor});
 
@@ -56,10 +57,8 @@ final class EndpointDesktopSignaling implements DesktopSignaling {
       throw StateError('desktop session open response was incomplete');
     }
     final opened = result.desktopSessionOpen;
-    if (!opened.hasResource() ||
-        opened.resource.opaqueToken.isEmpty ||
-        opened.offer.isEmpty) {
-      throw StateError('desktop session open response is missing the offer');
+    if (!opened.hasResource() || opened.resource.opaqueToken.isEmpty) {
+      throw StateError('desktop session open response is missing the resource');
     }
     return EndpointDesktopSignalingOffer(
       resource: opened.resource.deepCopy(),
@@ -72,9 +71,7 @@ final class EndpointDesktopSignaling implements DesktopSignaling {
         for (final display in opened.displays)
           DesktopDisplay(
             id: display.id,
-            name: display.name.isEmpty
-                ? 'Display ${display.id}'
-                : display.name,
+            name: display.name.isEmpty ? 'Display ${display.id}' : display.name,
             x: display.x,
             y: display.y,
             width: display.width,
@@ -91,6 +88,7 @@ final class EndpointDesktopSignaling implements DesktopSignaling {
 
   @override
   Future<void> answer(DesktopSignalingOffer offer, String sdp) async {
+    if (sdp.isEmpty) return;
     final resource = _resource(offer);
     final result = await executor(
       CommandEnvelope(

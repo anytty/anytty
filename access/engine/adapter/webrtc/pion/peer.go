@@ -26,6 +26,7 @@ import (
 
 const (
 	protocolChannelLabel = "protocol"
+	mediaChannelLabel    = "media"
 	peerReadyTimeout     = 15 * time.Second
 	peerDisconnectGrace  = 5 * time.Second
 	directGatherTimeout  = 3 * time.Second
@@ -257,12 +258,26 @@ func openPeer(
 		}
 		return nil, err
 	}
+	maxRetransmits := uint16(0)
+	ordered := false
+	media, err := peer.CreateDataChannel(mediaChannelLabel, &pionwebrtc.DataChannelInit{Ordered: &ordered, MaxRetransmits: &maxRetransmits})
+	if err != nil {
+		_ = peer.Close()
+		if peerResource != nil {
+			_ = peerResource.Close()
+		}
+		return nil, err
+	}
 	ready := make(chan struct{})
 	closed := make(chan struct{})
+	mediaReady := make(chan struct{})
+	var mediaReadyOnce sync.Once
 	connectionFailed := make(chan error, 1)
 	channelAdapter := remotewebrtc.NewChannel(channel)
+	mediaAdapter := remotewebrtc.NewChannel(media)
 	value := &webRTCPeer{
-		peer: peer, channel: channelAdapter, ready: ready, channelClosed: closed,
+		peer: peer, channel: channelAdapter, mediaChannel: mediaAdapter,
+		ready: ready, mediaReady: mediaReady, channelClosed: closed,
 		connectionFailed: connectionFailed, readyTimeout: peerReadyTimeout,
 		waitForRelayCandidate: waitForRelayCandidate, allowEmptyCandidates: allowEmptyCandidates,
 		gatherTimeout: gatherTimeout, gatheringGrace: gatheringGrace, diagnosticMode: diagnosticMode,
@@ -272,6 +287,7 @@ func openPeer(
 		value.readyOnce.Do(func() { close(ready) })
 		value.logSelectedCandidatePair("datachannel_open")
 	})
+	media.OnOpen(func() { mediaReadyOnce.Do(func() { close(mediaReady) }) })
 	channelAdapter.SetCloseHandler(func() { value.channelClosedOnce.Do(func() { close(closed) }) })
 	peer.OnConnectionStateChange(func(state pionwebrtc.PeerConnectionState) {
 		log.Printf("anytty webrtc state mode=%s component=peer value=%s", diagnosticMode, state.String())
@@ -291,7 +307,9 @@ func openPeer(
 type webRTCPeer struct {
 	peer                  *pionwebrtc.PeerConnection
 	channel               port.WebRTCMessageChannel
+	mediaChannel          port.WebRTCMessageChannel
 	ready                 chan struct{}
+	mediaReady            chan struct{}
 	readyOnce             sync.Once
 	channelClosed         chan struct{}
 	channelClosedOnce     sync.Once
@@ -408,6 +426,10 @@ func (peer *webRTCPeer) closeProtocolChannel() {
 }
 
 func (peer *webRTCPeer) Channel() port.WebRTCMessageChannel { return peer.channel }
+
+func (peer *webRTCPeer) MediaChannel() port.WebRTCMessageChannel { return peer.mediaChannel }
+
+func (peer *webRTCPeer) MediaChannelReady() <-chan struct{} { return peer.mediaReady }
 
 func (peer *webRTCPeer) CreateOffer(ctx context.Context) (string, error) {
 	offer, err := peer.peer.CreateOffer(nil)

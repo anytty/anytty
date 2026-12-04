@@ -91,6 +91,10 @@ func secureWindowsHandle(file *os.File, directory bool) error {
 	if file == nil {
 		return errors.New("private object handle is required")
 	}
+	owner, _, _, err := privateWindowsSIDs()
+	if err != nil {
+		return err
+	}
 	descriptor, err := privateWindowsSecurityDescriptor(directory)
 	if err != nil {
 		return err
@@ -120,8 +124,8 @@ func secureWindowsHandle(file *os.File, directory bool) error {
 	return windows.SetSecurityInfo(
 		reopened,
 		windows.SE_FILE_OBJECT,
-		windows.DACL_SECURITY_INFORMATION|windows.PROTECTED_DACL_SECURITY_INFORMATION,
-		nil,
+		windows.OWNER_SECURITY_INFORMATION|windows.DACL_SECURITY_INFORMATION|windows.PROTECTED_DACL_SECURITY_INFORMATION,
+		owner,
 		nil,
 		dacl,
 		nil,
@@ -246,6 +250,10 @@ func parsePrivateWindowsDescriptor(descriptor *windows.SECURITY_DESCRIPTOR) (str
 }
 
 func secureWindowsPath(path string, directory bool) error {
+	owner, _, _, err := privateWindowsSIDs()
+	if err != nil {
+		return err
+	}
 	descriptor, err := privateWindowsSecurityDescriptor(directory)
 	if err != nil {
 		return err
@@ -257,8 +265,8 @@ func secureWindowsPath(path string, directory bool) error {
 	return windows.SetNamedSecurityInfo(
 		path,
 		windows.SE_FILE_OBJECT,
-		windows.DACL_SECURITY_INFORMATION|windows.PROTECTED_DACL_SECURITY_INFORMATION,
-		nil,
+		windows.OWNER_SECURITY_INFORMATION|windows.DACL_SECURITY_INFORMATION|windows.PROTECTED_DACL_SECURITY_INFORMATION,
+		owner,
 		nil,
 		dacl,
 		nil,

@@ -97,19 +97,27 @@ func TestPatternCommandForCodecRate(width, height, fps, bitrateKbps int, codec s
 
 // StreamH264 reads an Annex-B H.264 byte stream and writes access units to the
 // session video track at the target frame rate.
-func StreamH264(ctx context.Context, input io.Reader, session *Session, fps int) error {
+func StreamH264(ctx context.Context, input io.Reader, session VideoWriter, fps int) error {
 	return StreamVideo(ctx, input, session, fps, VideoCodecH264)
 }
 
 // StreamH265 reads an Annex-B H.265 byte stream and writes access units to the
 // session video track at the target frame rate.
-func StreamH265(ctx context.Context, input io.Reader, session *Session, fps int) error {
+func StreamH265(ctx context.Context, input io.Reader, session VideoWriter, fps int) error {
 	return StreamVideo(ctx, input, session, fps, VideoCodecH265)
 }
 
 // StreamVideo reads an Annex-B H.264/H.265 byte stream and writes access units
 // to the session video track. The session's SDP codec must match codec.
-func StreamVideo(ctx context.Context, input io.Reader, session *Session, fps int, codec string) error {
+// VideoWriter is the encoded-media boundary shared by the Pion peer and the
+// access resource stream.
+type VideoWriter interface {
+	WaitReady(context.Context) error
+	WriteSample(media.Sample) error
+	SendInput([]byte) error
+}
+
+func StreamVideo(ctx context.Context, input io.Reader, session VideoWriter, fps int, codec string) error {
 	if err := session.WaitReady(ctx); err != nil {
 		return err
 	}

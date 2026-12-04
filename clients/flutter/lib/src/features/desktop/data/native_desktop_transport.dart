@@ -7,16 +7,17 @@ import 'package:flutter/widgets.dart';
 import '../domain/desktop_display.dart';
 import '../domain/desktop_session.dart';
 import '../domain/desktop_transport.dart';
+import '../../../native/anytty_client_engine.dart';
 import 'desktop_signaling.dart';
+import 'endpoint_desktop_signaling.dart';
 import 'desktop_texture_platform.dart';
 
-/// Desktop transport with the Go/Pion client and a native video texture.
+/// Desktop transport with a native video texture.
 ///
-/// SDP/ICE, the input data channel and H.264 depacketization stay in the Go
-/// engine; only decode and render happen in VideoToolbox/MediaCodec behind
-/// [DesktopTexturePlatform]. Signaling is supplied by the caller: the
-/// authenticated endpoint access session in production, or the explicit dev
-/// HTTP harness for `ANYTTY_DESKTOP_HOST`.
+/// Production uses the authenticated access resource stream: encoded access
+/// units arrive in the Go engine and only decode/render happen in
+/// VideoToolbox/MediaCodec behind [DesktopTexturePlatform]. The dev HTTP
+/// harness may still use the legacy Pion/SDP path.
 ///
 /// Platforms that opt into [DesktopTextureMetrics] also provide real
 /// decoder/meter values and an unexpected-close event. The transport polls the
@@ -31,6 +32,7 @@ final class NativeDesktopTransport
         DesktopAudioControls {
   NativeDesktopTransport({
     required this.engineHandle,
+    this.sessionHandle = 0,
     required this.signaling,
     DesktopTexturePlatform? platform,
     this.statsPollInterval = const Duration(seconds: 1),
@@ -45,6 +47,7 @@ final class NativeDesktopTransport
   }
 
   final int engineHandle;
+  final int sessionHandle;
   final DesktopSignaling signaling;
   final Duration statsPollInterval;
 
@@ -172,6 +175,19 @@ final class NativeDesktopTransport
       }
       _offer = offer;
 
+      final streamed = offer.sdp.isEmpty;
+      if (streamed) {
+        final endpointOffer = offer;
+        if (sessionHandle == 0 ||
+            endpointOffer is! EndpointDesktopSignalingOffer) {
+          throw StateError('desktop stream session/resource is unavailable');
+        }
+        final engine = AnyttyClientEngine.attach(engineHandle);
+        engine.startDesktopStream(
+          sessionHandle,
+          endpointOffer.resource.writeToBuffer(),
+        );
+      }
       final startedTexture = await _platform.start(
         engineHandle: engineHandle,
         offer: offer.sdp,
@@ -179,6 +195,7 @@ final class NativeDesktopTransport
         height: offer.height,
         fps: _streamSettings.fps,
         codec: offer.codec,
+        nativePeer: !streamed,
       );
       started = true;
       if (_disposed || generation != _generation) {
@@ -186,7 +203,9 @@ final class NativeDesktopTransport
         await signaling.close(offer);
         return;
       }
-      await signaling.answer(offer, startedTexture.answer);
+      if (!streamed) {
+        await signaling.answer(offer, startedTexture.answer);
+      }
       if (_disposed || generation != _generation) {
         await _closeNativeSession();
         await signaling.close(offer);
@@ -198,10 +217,9 @@ final class NativeDesktopTransport
       // The m-line is authoritative even before the first RTP packet, so the
       // AudioTrack can be ready when the Opus stream starts.
       final audioSink = _audioSink;
-      final hasAudio = RegExp(
-        r'^m=audio ',
-        multiLine: true,
-      ).hasMatch(offer.sdp);
+      final hasAudio =
+          !streamed &&
+          RegExp(r'^m=audio ', multiLine: true).hasMatch(offer.sdp);
       if (audioSink != null && hasAudio) {
         _audioSupported = true;
         final startedAudio = await audioSink.startAudio(

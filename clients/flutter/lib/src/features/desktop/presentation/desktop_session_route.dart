@@ -24,6 +24,7 @@ final desktopEndpointTransportProvider = FutureProvider.autoDispose
       );
       final transport = NativeDesktopTransport(
         engineHandle: runtime.nativeEngineHandle,
+        sessionHandle: session.sessionHandle,
         signaling: EndpointDesktopSignaling(executor: session.execute),
         autoReconnect: true,
       );

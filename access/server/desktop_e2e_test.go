@@ -3,6 +3,7 @@ package server_test
 import (
 	"bytes"
 	"context"
+	"encoding/binary"
 	"errors"
 	"os/exec"
 	"path/filepath"
@@ -22,8 +23,6 @@ import (
 	"github.com/anytty/anytty/proto/access/apipb"
 	"github.com/anytty/anytty/proto/access/wire"
 	"github.com/anytty/anytty/shared/transport/memory"
-	"github.com/pion/webrtc/v4"
-	"github.com/pion/webrtc/v4/pkg/media"
 )
 
 type fakeDesktopService struct {
@@ -46,7 +45,6 @@ func (service *fakeDesktopService) Open(_ context.Context, request desktop.Endpo
 	}
 	service.session = &fakeDesktopSession{service: service, done: make(chan struct{})}
 	return service.session, desktop.EndpointOffer{
-		SDP:               "v=0\r\no=- 1 1 IN IP4 127.0.0.1\r\nm=video 9 UDP/TLS/RTP/SAVPF 96\r\n",
 		Width:             1280,
 		Height:            832,
 		ViewOnly:          request.ViewOnly,
@@ -99,7 +97,7 @@ func newDesktopTestAccessServer(t *testing.T, desktopService desktop.EndpointSer
 	return server
 }
 
-func openDesktopTestApplication(t *testing.T, server *accessserver.Server, registry *sessions.Registry, grantID string) (*clientruntime.ApplicationSession, *sessions.Registry, <-chan error, func()) {
+func openDesktopTestApplication(t *testing.T, server *accessserver.Server, registry *sessions.Registry, grantID string) (*clientruntime.ApplicationSession, *internalprotocol.Client, *sessions.Registry, <-chan error, func()) {
 	t.Helper()
 	clientTransport, serverTransport := memory.NewPair()
 	ctx, cancel := context.WithCancel(context.Background())
@@ -125,7 +123,7 @@ func openDesktopTestApplication(t *testing.T, server *accessserver.Server, regis
 	if err != nil {
 		t.Fatal(err)
 	}
-	return application, registry, done, cleanup
+	return application, client, registry, done, cleanup
 }
 
 func TestDesktopSignalingOverAccessSessionAndGrantRevoke(t *testing.T) {
@@ -134,7 +132,7 @@ func TestDesktopSignalingOverAccessSessionAndGrantRevoke(t *testing.T) {
 	registry := sessions.NewRegistry()
 	t.Cleanup(registry.CloseAll)
 	server := newDesktopTestAccessServer(t, service, registry)
-	application, _, sessionDone, _ := openDesktopTestApplication(t, server, registry, "grant-desktop")
+	application, _, _, sessionDone, _ := openDesktopTestApplication(t, server, registry, "grant-desktop")
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
@@ -145,7 +143,7 @@ func TestDesktopSignalingOverAccessSessionAndGrantRevoke(t *testing.T) {
 	if opened.GetResource().GetKind() != apipb.ResourceKind_RESOURCE_KIND_DESKTOP_SESSION {
 		t.Fatalf("resource kind = %s", opened.GetResource().GetKind())
 	}
-	if len(opened.GetResource().GetOpaqueToken()) == 0 || opened.GetOffer() == "" || opened.GetWidth() != 1280 || opened.GetHeight() != 832 || !opened.GetViewOnly() {
+	if len(opened.GetResource().GetOpaqueToken()) == 0 || opened.GetOffer() != "" || opened.GetWidth() != 1280 || opened.GetHeight() != 832 || !opened.GetViewOnly() {
 		t.Fatalf("desktop open result = %+v", opened)
 	}
 	if len(service.opened) != 1 || !service.opened[0].ViewOnly {
@@ -216,7 +214,7 @@ func TestDesktopDisplayCatalogRoundTripsThroughAccessSession(t *testing.T) {
 	registry := sessions.NewRegistry()
 	t.Cleanup(registry.CloseAll)
 	server := newDesktopTestAccessServer(t, service, registry)
-	application, _, _, _ := openDesktopTestApplication(t, server, registry, "grant-desktop-displays")
+	application, _, _, _, _ := openDesktopTestApplication(t, server, registry, "grant-desktop-displays")
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
@@ -252,7 +250,7 @@ func TestDesktopCommandsFailClosedWithoutEndpointService(t *testing.T) {
 	registry := sessions.NewRegistry()
 	t.Cleanup(registry.CloseAll)
 	server := newDesktopTestAccessServer(t, nil, registry)
-	application, _, _, _ := openDesktopTestApplication(t, server, registry, "grant-desktop-denied")
+	application, _, _, _, _ := openDesktopTestApplication(t, server, registry, "grant-desktop-denied")
 
 	_, err := application.DesktopSessionOpen(context.Background(), &apipb.DesktopSessionOpenCommand{})
 	if err == nil || clientruntime.CodeOf(err) != clientruntime.ErrorUnavailable {
@@ -266,7 +264,7 @@ func TestDesktopResourceTokenMustBelongToCurrentSession(t *testing.T) {
 	registry := sessions.NewRegistry()
 	t.Cleanup(registry.CloseAll)
 	server := newDesktopTestAccessServer(t, service, registry)
-	application, _, _, _ := openDesktopTestApplication(t, server, registry, "grant-desktop-stale")
+	application, _, _, _, _ := openDesktopTestApplication(t, server, registry, "grant-desktop-stale")
 
 	err := application.DesktopSessionAnswer(context.Background(), &apipb.DesktopSessionAnswerCommand{
 		Resource: &apipb.ResourceHandle{
@@ -291,7 +289,7 @@ func TestDesktopResourceValidationRejectsWrongSession(t *testing.T) {
 	registry := sessions.NewRegistry()
 	t.Cleanup(registry.CloseAll)
 	server := newDesktopTestAccessServer(t, service, registry)
-	application, _, _, _ := openDesktopTestApplication(t, server, registry, "grant-desktop-validation")
+	application, _, _, _, _ := openDesktopTestApplication(t, server, registry, "grant-desktop-validation")
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
@@ -331,7 +329,7 @@ func TestDesktopSignalingStreamsRealEndpointVideo(t *testing.T) {
 	registry := sessions.NewRegistry()
 	t.Cleanup(registry.CloseAll)
 	server := newDesktopTestAccessServer(t, endpoint, registry)
-	application, _, _, _ := openDesktopTestApplication(t, server, registry, "grant-desktop-video")
+	application, client, _, _, _ := openDesktopTestApplication(t, server, registry, "grant-desktop-video")
 
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
@@ -339,38 +337,39 @@ func TestDesktopSignalingStreamsRealEndpointVideo(t *testing.T) {
 	if err != nil {
 		t.Fatalf("desktop session open: %v", err)
 	}
-	video := make(chan []byte, 1)
-	client, err := desktop.NewClient(desktop.ClientOptions{
-		OnVideo: func(sample media.Sample) {
-			select {
-			case video <- append([]byte(nil), sample.Data...):
-			default:
+	token := opened.GetResource().GetOpaqueToken()
+	if len(token) < 2 {
+		t.Fatal("desktop resource token is missing its channel")
+	}
+	channel := binary.BigEndian.Uint16(token[:2])
+	frames, stop := client.Stream(channel)
+	defer stop()
+	if err := client.SendDesktopFrame(channel, wire.TypeDesktopReady, nil); err != nil {
+		t.Fatalf("desktop ready: %v", err)
+	}
+	for {
+		select {
+		case <-ctx.Done():
+			t.Fatal("timed out waiting for desktop video")
+		case frame, ok := <-frames:
+			if !ok {
+				t.Fatal("desktop stream closed before video")
 			}
-		},
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() { _ = client.Close() }()
-	answer, err := client.Answer(webrtc.SessionDescription{Type: webrtc.SDPTypeOffer, SDP: opened.GetOffer()})
-	if err != nil {
-		t.Fatalf("desktop answer: %v", err)
-	}
-	if err := application.DesktopSessionAnswer(ctx, &apipb.DesktopSessionAnswerCommand{
-		Resource: opened.GetResource(), Answer: answer.SDP,
-	}); err != nil {
-		t.Fatalf("desktop session answer command: %v", err)
-	}
-	select {
-	case frame := <-video:
-		if len(frame) == 0 {
-			t.Fatal("endpoint streamed an empty H.264 frame")
+			switch frame.Type {
+			case wire.TypeDesktopVideo:
+				if len(frame.Payload) == 0 {
+					t.Fatal("endpoint streamed an empty H.264 frame")
+				}
+				if !bytes.Contains(frame.Payload, []byte{0, 0, 1}) {
+					t.Fatalf("endpoint frame has no Annex-B start code: %x", frame.Payload[:min(len(frame.Payload), 16)])
+				}
+				return
+			case wire.TypeDesktopControl:
+				continue
+			default:
+				t.Fatalf("unexpected desktop frame type %d", frame.Type)
+			}
 		}
-		if !bytes.Contains(frame, []byte{0, 0, 1}) {
-			t.Fatalf("endpoint frame has no Annex-B start code: %x", frame[:min(len(frame), 16)])
-		}
-	case <-time.After(20 * time.Second):
-		t.Fatal("authenticated desktop signaling did not produce video")
 	}
 }
 
@@ -380,7 +379,7 @@ func TestDesktopReleaseResourceClosesPeer(t *testing.T) {
 	registry := sessions.NewRegistry()
 	t.Cleanup(registry.CloseAll)
 	server := newDesktopTestAccessServer(t, service, registry)
-	application, _, _, _ := openDesktopTestApplication(t, server, registry, "grant-desktop-release")
+	application, _, _, _, _ := openDesktopTestApplication(t, server, registry, "grant-desktop-release")
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()

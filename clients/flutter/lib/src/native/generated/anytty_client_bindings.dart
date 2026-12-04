@@ -534,6 +534,37 @@ class AnyttyClientNative {
         )
       >();
 
+  anytty_status_v1 anytty_engine_start_desktop_stream(
+    Dartanytty_handle_t engine_handle,
+    Dartanytty_handle_t session_handle,
+    ffi.Pointer<ffi.Uint8> resource,
+    int resource_length,
+  ) {
+    return anytty_status_v1.fromValue(
+      _anytty_engine_start_desktop_stream(
+        engine_handle,
+        session_handle,
+        resource,
+        resource_length,
+      ),
+    );
+  }
+
+  late final _anytty_engine_start_desktop_streamPtr =
+      _lookup<
+        ffi.NativeFunction<
+          ffi.UnsignedInt Function(
+            anytty_handle_t,
+            anytty_handle_t,
+            ffi.Pointer<ffi.Uint8>,
+            ffi.Size,
+          )
+        >
+      >('anytty_engine_start_desktop_stream');
+  late final _anytty_engine_start_desktop_stream =
+      _anytty_engine_start_desktop_streamPtr
+          .asFunction<int Function(int, int, ffi.Pointer<ffi.Uint8>, int)>();
+
   anytty_status_v1 anytty_desktop_next_video(
     Dartanytty_handle_t engine_handle,
     int timeout_millis,

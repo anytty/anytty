@@ -29,6 +29,7 @@ fi
 symbols=(
   anytty_client_abi_version
   anytty_desktop_start
+  anytty_engine_start_desktop_stream
   anytty_desktop_next_video
   anytty_desktop_send_input
   anytty_desktop_close

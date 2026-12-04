@@ -12,12 +12,15 @@ import (
 
 	"github.com/anytty/anytty/access/desktop"
 	"github.com/anytty/anytty/access/engine/binding"
+	"github.com/anytty/anytty/access/engine/port"
+	clientruntime "github.com/anytty/anytty/access/engine/runtime"
+	"github.com/anytty/anytty/proto/access/wire"
 	"github.com/pion/webrtc/v4"
 	"github.com/pion/webrtc/v4/pkg/media"
 )
 
 const (
-	desktopVideoQueueDepth = 12
+	desktopVideoQueueDepth = 2
 	// Keep the native audio queue to ~100 ms. Audio that cannot be delivered
 	// in real time must be dropped, not accumulated behind a paused AudioTrack.
 	desktopAudioQueueDepth = 5
@@ -33,11 +36,14 @@ const desktopVideoDamageMarker = "ATDR"
 // NextDesktopVideo and hands Annex-B access units to VideoToolbox/MediaCodec;
 // the Flutter layer never sees RTP.
 type desktopState struct {
-	mu     sync.Mutex
-	client *desktop.Client
-	frames chan []byte
-	audio  chan []byte
-	done   chan struct{}
+	mu           sync.Mutex
+	client       *desktop.Client
+	stream       clientruntime.ResourceStream
+	media        port.WebRTCMessageChannel
+	streamCancel context.CancelFunc
+	frames       chan []byte
+	audio        chan []byte
+	done         chan struct{}
 
 	engineDrops        atomic.Uint64
 	engineAudioDrops   atomic.Uint64
@@ -57,6 +63,9 @@ func (host *Host) StartDesktop(ctx context.Context, offer string) (string, error
 
 	host.desktop.mu.Lock()
 	previousClient := host.desktop.client
+	previousStream := host.desktop.stream
+	previousMedia := host.desktop.media
+	previousCancel := host.desktop.streamCancel
 	signalDesktopDoneLocked(host.desktop.done)
 	frames := make(chan []byte, desktopVideoQueueDepth)
 	audio := make(chan []byte, desktopAudioQueueDepth)
@@ -65,6 +74,9 @@ func (host *Host) StartDesktop(ctx context.Context, offer string) (string, error
 	host.desktop.audio = audio
 	host.desktop.done = done
 	host.desktop.client = nil
+	host.desktop.stream = nil
+	host.desktop.media = nil
+	host.desktop.streamCancel = nil
 	host.desktop.engineDrops.Store(0)
 	host.desktop.engineAudioDrops.Store(0)
 	host.desktop.lastKeyframeAtUnix.Store(0)
@@ -73,6 +85,15 @@ func (host *Host) StartDesktop(ctx context.Context, offer string) (string, error
 
 	// Close the old peer outside the lock: Pion may invoke its state callback
 	// synchronously, and that callback takes the same lock.
+	if previousCancel != nil {
+		previousCancel()
+	}
+	if previousStream != nil {
+		_ = previousStream.Close()
+	}
+	if previousMedia != nil {
+		_ = previousMedia.Close()
+	}
 	if previousClient != nil {
 		_ = previousClient.Close()
 	}
@@ -130,6 +151,156 @@ func (host *Host) StartDesktop(ctx context.Context, offer string) (string, error
 		_ = client.Close()
 	}
 	return answer.SDP, nil
+}
+
+// StartDesktopStream attaches the unified access resource stream to the
+// native desktop decoder. No second WebRTC peer is created.
+func (host *Host) StartDesktopStream(ctx context.Context, stream clientruntime.ResourceStream) error {
+	if stream == nil {
+		return errors.New("desktop: resource stream is required")
+	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	if host == nil {
+		return binding.ErrClosed
+	}
+	host.desktop.mu.Lock()
+	previousClient := host.desktop.client
+	previousStream := host.desktop.stream
+	previousCancel := host.desktop.streamCancel
+	signalDesktopDoneLocked(host.desktop.done)
+	frames := make(chan []byte, desktopVideoQueueDepth)
+	audio := make(chan []byte, desktopAudioQueueDepth)
+	done := make(chan struct{})
+	streamCtx, cancel := context.WithCancel(ctx)
+	host.desktop.frames = frames
+	host.desktop.audio = audio
+	host.desktop.done = done
+	host.desktop.client = nil
+	host.desktop.stream = stream
+	host.desktop.streamCancel = cancel
+	host.desktop.engineDrops.Store(0)
+	host.desktop.engineAudioDrops.Store(0)
+	host.desktop.lastKeyframeAtUnix.Store(0)
+	host.desktop.cursorStyleJSON = nil
+	host.desktop.mu.Unlock()
+
+	if err := stream.Send(ctx, wire.TypeDesktopReady, nil); err != nil {
+		cancel()
+		_ = stream.Close()
+		return err
+	}
+
+	if previousCancel != nil {
+		previousCancel()
+	}
+	if previousStream != nil {
+		_ = previousStream.Close()
+	}
+	if previousClient != nil {
+		_ = previousClient.Close()
+	}
+	go func() {
+		defer signalDesktopDoneLocked(done)
+		for {
+			typ, payload, err := stream.Receive(streamCtx)
+			if err != nil {
+				return
+			}
+			switch typ {
+			case wire.TypeDesktopVideo:
+				if !enqueueDesktopFrame(frames, payload) {
+					host.noteDesktopFrameDrop(done)
+				}
+			case wire.TypeDesktopControl:
+				host.noteDesktopHostMessage(done, payload)
+			case wire.TypeClosed:
+				return
+			}
+		}
+	}()
+	return nil
+}
+
+// StartDesktopMediaStream uses the optional unordered media DataChannel for
+// video and the reliable resource stream for input/control. Both are attached
+// to the same authenticated access peer.
+func (host *Host) StartDesktopMediaStream(ctx context.Context, media port.WebRTCMessageChannel, control clientruntime.ResourceStream) error {
+	if media == nil || control == nil {
+		return errors.New("desktop: media and control channels are required")
+	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	host.desktop.mu.Lock()
+	previousClient := host.desktop.client
+	previousStream := host.desktop.stream
+	previousMedia := host.desktop.media
+	previousCancel := host.desktop.streamCancel
+	signalDesktopDoneLocked(host.desktop.done)
+	frames := make(chan []byte, desktopVideoQueueDepth)
+	audio := make(chan []byte, desktopAudioQueueDepth)
+	done := make(chan struct{})
+	streamCtx, cancel := context.WithCancel(ctx)
+	host.desktop.frames = frames
+	host.desktop.audio = audio
+	host.desktop.done = done
+	host.desktop.client = nil
+	host.desktop.stream = control
+	host.desktop.media = media
+	host.desktop.streamCancel = cancel
+	host.desktop.engineDrops.Store(0)
+	host.desktop.engineAudioDrops.Store(0)
+	host.desktop.lastKeyframeAtUnix.Store(0)
+	host.desktop.cursorStyleJSON = nil
+	host.desktop.mu.Unlock()
+
+	media.SetMessageHandler(func(payload []byte) {
+		if !enqueueDesktopFrame(frames, payload) {
+			host.noteDesktopFrameDrop(done)
+		}
+	})
+	media.SetCloseHandler(func() { signalDesktopDoneLocked(done) })
+	if err := control.Send(ctx, wire.TypeDesktopReady, []byte("media")); err != nil {
+		cancel()
+		_ = media.Close()
+		_ = control.Close()
+		return err
+	}
+
+	if previousCancel != nil {
+		previousCancel()
+	}
+	if previousStream != nil {
+		_ = previousStream.Close()
+	}
+	if previousMedia != nil {
+		_ = previousMedia.Close()
+	}
+	if previousClient != nil {
+		_ = previousClient.Close()
+	}
+	go func() {
+		defer signalDesktopDoneLocked(done)
+		for {
+			typ, payload, err := control.Receive(streamCtx)
+			if err != nil {
+				return
+			}
+			switch typ {
+			case wire.TypeDesktopVideo:
+				if !enqueueDesktopFrame(frames, payload) {
+					host.noteDesktopFrameDrop(done)
+				}
+			case wire.TypeDesktopControl:
+				host.noteDesktopHostMessage(done, payload)
+			case wire.TypeClosed:
+				return
+			}
+		}
+	}()
+	return nil
 }
 
 // NextDesktopVideo waits for the next complete H.264/H.265 access unit. A context
@@ -225,17 +396,19 @@ func (host *Host) noteDesktopFrameDrop(done chan struct{}) {
 	}
 	host.desktop.engineDrops.Add(1)
 	client := host.desktop.client
+	stream := host.desktop.stream
+	media := host.desktop.media
 	now := time.Now().UnixMilli()
 	request := now-host.desktop.lastKeyframeAtUnix.Load() >= 2000
 	if request {
 		host.desktop.lastKeyframeAtUnix.Store(now)
 	}
 	host.desktop.mu.Unlock()
-	if !request || client == nil {
+	if !request || (client == nil && stream == nil && media == nil) {
 		return
 	}
 	go func() {
-		if err := client.SendInput([]byte(`{"type":"keyframe"}`)); err != nil {
+		if err := host.SendDesktopInput([]byte(`{"type":"keyframe"}`)); err != nil {
 			log.Printf("anytty desktop engine drop keyframe request failed: %v", err)
 		}
 	}()
@@ -246,23 +419,42 @@ func (host *Host) noteDesktopFrameDrop(done chan struct{}) {
 func (host *Host) SendDesktopInput(message []byte) error {
 	host.desktop.mu.Lock()
 	client := host.desktop.client
+	stream := host.desktop.stream
 	host.desktop.mu.Unlock()
-	if client == nil {
+	if client != nil {
+		return client.SendInput(message)
+	}
+	if stream == nil {
 		return binding.ErrClosed
 	}
-	return client.SendInput(message)
+	return stream.Send(context.Background(), wire.TypeDesktopInput, message)
 }
 
 // CloseDesktop stops the desktop peer and wakes any waiting video poller.
 func (host *Host) CloseDesktop() error {
 	host.desktop.mu.Lock()
 	client := host.desktop.client
+	stream := host.desktop.stream
+	media := host.desktop.media
+	cancel := host.desktop.streamCancel
 	signalDesktopDoneLocked(host.desktop.done)
 	host.desktop.client = nil
+	host.desktop.stream = nil
+	host.desktop.media = nil
+	host.desktop.streamCancel = nil
 	host.desktop.frames = nil
 	host.desktop.audio = nil
 	host.desktop.done = nil
 	host.desktop.mu.Unlock()
+	if cancel != nil {
+		cancel()
+	}
+	if stream != nil {
+		_ = stream.Close()
+	}
+	if media != nil {
+		_ = media.Close()
+	}
 	if client != nil {
 		return client.Close()
 	}

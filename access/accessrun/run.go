@@ -77,8 +77,12 @@ type Options struct {
 
 // DesktopCodecs turns the endpoint codec flag into the ordered capability list.
 func DesktopCodecs(value string) ([]string, error) {
-	switch strings.ToLower(strings.TrimSpace(value)) {
+	normalized := strings.ToLower(strings.TrimSpace(value))
+	switch normalized {
 	case "", "auto":
+		// Windows Gen9 uses the older QSV/oneVPL runtime for HEVC; it is
+		// available through the ffmpeg-h265 capture command with H.264 as the
+		// fallback for clients without a hardware HEVC decoder.
 		return []string{"h265", "h264"}, nil
 	case "h264", "avc":
 		return []string{"h264"}, nil

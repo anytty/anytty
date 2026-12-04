@@ -108,7 +108,13 @@ func DecodeAudioFrame(payload []byte) ([]byte, error) {
 // StreamAudio reads framed PCM from the helper until ctx is cancelled or the
 // pipe closes. WriteAudioPCM only queues, so a slow encoder cannot block this
 // reader.
-func StreamAudio(ctx context.Context, reader io.Reader, session *desktop.Session) error {
+// AudioWriter is the encoded-audio boundary shared by the Pion peer and the
+// access resource stream.
+type AudioWriter interface {
+	WriteAudioPCM([]byte) error
+}
+
+func StreamAudio(ctx context.Context, reader io.Reader, session AudioWriter) error {
 	if reader == nil {
 		return errors.New("desktop: audio reader is required")
 	}

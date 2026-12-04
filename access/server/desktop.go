@@ -6,35 +6,124 @@ import (
 	"encoding/binary"
 	"errors"
 	"fmt"
+	"log"
+	"sync"
 
 	"github.com/anytty/anytty/access/desktop"
 	apimapping "github.com/anytty/anytty/api_mapping"
 	"github.com/anytty/anytty/proto/access/apipb"
+	"github.com/anytty/anytty/proto/access/wire"
+	sharedtransport "github.com/anytty/anytty/shared/transport"
 )
 
-// desktopResource is the access-session binding for one endpoint desktop peer.
-// It deliberately accepts no stream frames: SDP/control travel as typed
-// commands and input travels on the desktop peer's own data channel.
+// desktopResource is the access-session binding for one endpoint desktop
+// capture. Video and input travel on the same authenticated resource stream as
+// terminal/file data; it does not own a second WebRTC peer.
 type desktopResource struct {
-	session desktop.EndpointSession
+	owner    *session
+	channel  uint16
+	session  desktop.EndpointSession
+	mu       sync.Mutex
+	useMedia bool
 }
 
-func (resource *desktopResource) HandleFrame(context.Context, uint8, []byte) (bool, error) {
-	return false, errors.New("desktop session does not accept access stream frames")
+func (resource *desktopResource) HandleFrame(ctx context.Context, typ uint8, payload []byte) (bool, error) {
+	if resource == nil || resource.session == nil {
+		return true, desktop.ErrEndpointUnavailable
+	}
+	switch typ {
+	case wire.TypeDesktopReady:
+		useMedia := string(payload) == "media"
+		resource.mu.Lock()
+		resource.useMedia = useMedia
+		resource.mu.Unlock()
+		log.Printf("desktop endpoint media mode=%t", useMedia)
+		if err := resource.session.SetAnswer(ctx, ""); err != nil {
+			return true, err
+		}
+		return false, nil
+	case wire.TypeDesktopInput:
+		input, ok := resource.session.(desktop.EndpointInput)
+		if !ok {
+			return false, errors.New("desktop endpoint does not accept stream input")
+		}
+		input.HandleInput(payload)
+		return false, nil
+	case wire.TypeClosed:
+		if len(payload) != 0 {
+			return false, errors.New("desktop close payload must be empty")
+		}
+		return true, resource.Close()
+	default:
+		return false, fmt.Errorf("unsupported desktop stream frame type %d", typ)
+	}
 }
+
+func (resource *desktopResource) mediaChannel() sharedtransport.MediaChannel {
+	if resource == nil || resource.owner == nil || resource.owner.conn == nil {
+		return nil
+	}
+	provider, ok := resource.owner.conn.(interface {
+		MediaChannel() sharedtransport.MediaChannel
+	})
+	if !ok {
+		return nil
+	}
+	return provider.MediaChannel()
+}
+
+func (resource *desktopResource) SendVideo(payload []byte) error {
+	if resource == nil || resource.owner == nil || resource.channel == 0 {
+		return desktop.ErrEndpointUnavailable
+	}
+	resource.mu.Lock()
+	useMedia := resource.useMedia
+	resource.mu.Unlock()
+	if useMedia {
+		if media := resource.mediaChannel(); media != nil {
+			if err := media.Send(payload); err == nil {
+				return nil
+			} else {
+				log.Printf("anytty desktop media send failed; falling back to reliable stream: %v", err)
+				resource.mu.Lock()
+				resource.useMedia = false
+				resource.mu.Unlock()
+			}
+		}
+	}
+	return resource.owner.sendFrame(resource.channel, wire.TypeDesktopVideo, payload)
+}
+
+func (resource *desktopResource) SendControl(payload []byte) error {
+	if resource == nil || resource.owner == nil || resource.channel == 0 {
+		return desktop.ErrEndpointUnavailable
+	}
+	return resource.owner.sendFrame(resource.channel, wire.TypeDesktopControl, payload)
+}
+
+// SendAudio is a no-op until the desktop audio capture path is wired to the
+// unified stream. Windows currently captures video only.
+func (resource *desktopResource) SendAudio([]byte) error { return nil }
 
 func (resource *desktopResource) Done() <-chan struct{} {
+	if resource == nil || resource.session == nil {
+		closed := make(chan struct{})
+		close(closed)
+		return closed
+	}
 	return resource.session.Done()
 }
 
 func (resource *desktopResource) Close() error {
+	if resource == nil || resource.session == nil {
+		return nil
+	}
 	return resource.session.Close()
 }
 
 // executeDesktop routes the authenticated desktop signaling commands to the
-// endpoint-owned Pion service. Resource release, access session end and grant
-// revocation all close the desktop peer through the normal stream binding
-// lifecycle.
+// endpoint-owned service. Resource release, access session end and grant
+// revocation all close the capture through the normal stream binding lifecycle.
 func (session *session) executeDesktop(ctx context.Context, command *apipb.CommandEnvelope) (*apipb.ResultEnvelope, error) {
 	if err := apimapping.ValidateDesktopCommand(command); err != nil {
 		return nil, &routeError{apiError: apimapping.ErrorToProto(err, false)}
@@ -83,7 +172,8 @@ func (session *session) openDesktop(
 	command *apipb.CommandEnvelope,
 	open *apipb.DesktopSessionOpenCommand,
 ) (*apipb.ResultEnvelope, error) {
-	resource, offer, err := service.Open(ctx, desktop.EndpointOpenRequest{
+	resource := &desktopResource{owner: session}
+	capture, offer, err := service.Open(ctx, desktop.EndpointOpenRequest{
 		ViewOnly:    open.GetViewOnly(),
 		Width:       int(open.GetWidth()),
 		Height:      int(open.GetHeight()),
@@ -91,25 +181,28 @@ func (session *session) openDesktop(
 		BitrateKbps: int(open.GetBitrateKbps()),
 		Codecs:      append([]string(nil), open.GetCodecs()...),
 		DisplayID:   open.GetDisplayId(),
+		StreamSink:  resource,
 	})
 	if err != nil {
 		return nil, desktopRouteError(err)
 	}
+	resource.session = capture
 	channel, err := session.allocateLocalChannel()
 	if err != nil {
-		_ = resource.Close()
+		_ = capture.Close()
 		return nil, &routeError{apiError: &apipb.ApiError{
 			Code: apipb.ApiErrorCode_API_ERROR_CODE_RESOURCE_EXHAUSTED, Message: err.Error(), Retryable: true,
 		}}
 	}
 	token := make([]byte, accessTokenBytes)
 	if _, err := rand.Read(token); err != nil {
-		_ = resource.Close()
+		_ = capture.Close()
 		session.releaseLocalChannel(channel)
 		return nil, desktopRouteError(fmt.Errorf("allocate desktop resource token: %w", err))
 	}
 	binary.BigEndian.PutUint16(token[:2], channel)
-	session.registerLocalBinding(apipb.ResourceKind_RESOURCE_KIND_DESKTOP_SESSION, token, channel, "", &desktopResource{session: resource})
+	resource.channel = channel
+	session.registerLocalBinding(apipb.ResourceKind_RESOURCE_KIND_DESKTOP_SESSION, token, channel, "", resource)
 
 	envelope := newResultEnvelope(command)
 	envelope.Result = &apipb.ResultEnvelope_DesktopSessionOpen{DesktopSessionOpen: &apipb.DesktopSessionOpenResult{

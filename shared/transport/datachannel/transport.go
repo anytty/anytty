@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/anytty/anytty/proto/access/wire"
+	sharedtransport "github.com/anytty/anytty/shared/transport"
 )
 
 const (
@@ -19,12 +20,14 @@ const (
 	// 发送队列必须保持"浅"：这条 DataChannel 是有序单流，回显/控制帧只能排在
 	// 已经入队的数据后面。窗口给 512KB 时，0.5MB/s 的链路上一次突发就能把
 	// 控制帧压到数秒之后（"点了没反应"）。48KB 把最坏排队压到 ~100ms。
-	defaultSendBufferHigh       = 48 * 1024
-	defaultSendBufferLow        = 8 * 1024
+	defaultSendBufferHigh = 48 * 1024
+	defaultSendBufferLow  = 8 * 1024
 	// bulkSendBufferHigh 让文件/浏览器流量比屏幕更早让路，给控制帧留空间。
 	bulkSendBufferHigh = 24 * 1024
-	defaultDrainTimeout         = 5 * time.Second
-	defaultDrainPoll            = time.Millisecond
+	// mediaSendBufferHigh 让实时视频更早让路；丢帧由上层显式恢复。
+	mediaSendBufferHigh = 16 * 1024
+	defaultDrainTimeout = 5 * time.Second
+	defaultDrainPoll    = time.Millisecond
 )
 
 // ErrReceiveQueueExhausted reports that the bounded pre-auth/protocol receive queue was exceeded.
@@ -42,6 +45,9 @@ const (
 	PriorityNormal
 	// PriorityBulk 承载文件/浏览器数据。
 	PriorityBulk
+	// PriorityMedia 承载可丢的实时媒体帧：水位比 normal 更低，避免视频
+	// 在一帧关键帧/大帧后面排出一段可见延迟。
+	PriorityMedia
 )
 
 // ErrBackpressure 表示发送缓冲在 drain 窗口内没有降下来。
@@ -80,6 +86,9 @@ type Transport struct {
 	channelCloseOnce sync.Once
 	closeErr         error
 	drainTimeout     time.Duration
+
+	mediaMu      sync.RWMutex
+	mediaChannel sharedtransport.MediaChannel
 }
 
 // New 创建 DataChannel message transport。
@@ -119,6 +128,27 @@ func (transport *Transport) EnableReceiveBackpressure() {
 	transport.recvMu.Unlock()
 }
 
+// SetMediaChannel attaches the optional unordered media DataChannel that
+// belongs to the same WebRTC peer. It must not replace or reopen a connection.
+func (transport *Transport) SetMediaChannel(channel sharedtransport.MediaChannel) {
+	if transport == nil {
+		return
+	}
+	transport.mediaMu.Lock()
+	transport.mediaChannel = channel
+	transport.mediaMu.Unlock()
+}
+
+// MediaChannel returns the attached best-effort video channel, if any.
+func (transport *Transport) MediaChannel() sharedtransport.MediaChannel {
+	if transport == nil {
+		return nil
+	}
+	transport.mediaMu.RLock()
+	defer transport.mediaMu.RUnlock()
+	return transport.mediaChannel
+}
+
 // Send 发送一个完整 anytty protocol frame（默认普通优先级）。
 func (transport *Transport) Send(frame []byte) error {
 	return transport.SendWithPriority(frame, PriorityNormal)
@@ -154,6 +184,8 @@ func (transport *Transport) SendWithPriority(frame []byte, priority Priority) er
 		highWatermark = ^uint64(0)
 	case PriorityBulk:
 		highWatermark = uint64(bulkSendBufferHigh)
+	case PriorityMedia:
+		highWatermark = uint64(mediaSendBufferHigh)
 	}
 	var drainTimer *time.Timer
 	for transport.channel.BufferedAmount() > highWatermark {

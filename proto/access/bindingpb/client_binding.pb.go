@@ -99,6 +99,14 @@ const (
 	// delta 应用进共享 screenmodel，这里只携带发生变化的行为完整行替换
 	// （没有 row_copies），UI 侧只需替换这些行。
 	ResourceStreamFrameType_RESOURCE_STREAM_FRAME_TYPE_SCREEN ResourceStreamFrameType = 12
+	// DESKTOP_VIDEO payload is one encoded Annex-B H.264/H.265 access unit.
+	ResourceStreamFrameType_RESOURCE_STREAM_FRAME_TYPE_DESKTOP_VIDEO ResourceStreamFrameType = 13
+	// DESKTOP_INPUT payload is the desktop input JSON sent client -> endpoint.
+	ResourceStreamFrameType_RESOURCE_STREAM_FRAME_TYPE_DESKTOP_INPUT ResourceStreamFrameType = 14
+	// DESKTOP_READY asks the endpoint to start capture on the stream.
+	ResourceStreamFrameType_RESOURCE_STREAM_FRAME_TYPE_DESKTOP_READY ResourceStreamFrameType = 15
+	// DESKTOP_CONTROL carries host -> client cursor/control messages.
+	ResourceStreamFrameType_RESOURCE_STREAM_FRAME_TYPE_DESKTOP_CONTROL ResourceStreamFrameType = 16
 )
 
 // Enum value maps for ResourceStreamFrameType.
@@ -117,6 +125,10 @@ var (
 		10: "RESOURCE_STREAM_FRAME_TYPE_BROWSER_DATA",
 		11: "RESOURCE_STREAM_FRAME_TYPE_BROWSER_CLOSED",
 		12: "RESOURCE_STREAM_FRAME_TYPE_SCREEN",
+		13: "RESOURCE_STREAM_FRAME_TYPE_DESKTOP_VIDEO",
+		14: "RESOURCE_STREAM_FRAME_TYPE_DESKTOP_INPUT",
+		15: "RESOURCE_STREAM_FRAME_TYPE_DESKTOP_READY",
+		16: "RESOURCE_STREAM_FRAME_TYPE_DESKTOP_CONTROL",
 	}
 	ResourceStreamFrameType_value = map[string]int32{
 		"RESOURCE_STREAM_FRAME_TYPE_UNSPECIFIED":      0,
@@ -132,6 +144,10 @@ var (
 		"RESOURCE_STREAM_FRAME_TYPE_BROWSER_DATA":     10,
 		"RESOURCE_STREAM_FRAME_TYPE_BROWSER_CLOSED":   11,
 		"RESOURCE_STREAM_FRAME_TYPE_SCREEN":           12,
+		"RESOURCE_STREAM_FRAME_TYPE_DESKTOP_VIDEO":    13,
+		"RESOURCE_STREAM_FRAME_TYPE_DESKTOP_INPUT":    14,
+		"RESOURCE_STREAM_FRAME_TYPE_DESKTOP_READY":    15,
+		"RESOURCE_STREAM_FRAME_TYPE_DESKTOP_CONTROL":  16,
 	}
 )
 
@@ -7057,7 +7073,7 @@ const file_bindingpb_client_binding_proto_rawDesc = "" +
 	"\x1aCONNECT_INTENT_UNSPECIFIED\x10\x00\x12\x1e\n" +
 	"\x1aCONNECT_INTENT_INTERACTIVE\x10\x01\x12\x1d\n" +
 	"\x19CONNECT_INTENT_BACKGROUND\x10\x02\x12\x18\n" +
-	"\x14CONNECT_INTENT_PROBE\x10\x03*\xce\x04\n" +
+	"\x14CONNECT_INTENT_PROBE\x10\x03*\x88\x06\n" +
 	"\x17ResourceStreamFrameType\x12*\n" +
 	"&RESOURCE_STREAM_FRAME_TYPE_UNSPECIFIED\x10\x00\x12(\n" +
 	"$RESOURCE_STREAM_FRAME_TYPE_FILE_DATA\x10\x01\x12'\n" +
@@ -7072,7 +7088,11 @@ const file_bindingpb_client_binding_proto_rawDesc = "" +
 	"'RESOURCE_STREAM_FRAME_TYPE_BROWSER_DATA\x10\n" +
 	"\x12-\n" +
 	")RESOURCE_STREAM_FRAME_TYPE_BROWSER_CLOSED\x10\v\x12%\n" +
-	"!RESOURCE_STREAM_FRAME_TYPE_SCREEN\x10\f*\xea\x01\n" +
+	"!RESOURCE_STREAM_FRAME_TYPE_SCREEN\x10\f\x12,\n" +
+	"(RESOURCE_STREAM_FRAME_TYPE_DESKTOP_VIDEO\x10\r\x12,\n" +
+	"(RESOURCE_STREAM_FRAME_TYPE_DESKTOP_INPUT\x10\x0e\x12,\n" +
+	"(RESOURCE_STREAM_FRAME_TYPE_DESKTOP_READY\x10\x0f\x12.\n" +
+	"*RESOURCE_STREAM_FRAME_TYPE_DESKTOP_CONTROL\x10\x10*\xea\x01\n" +
 	"\x13ConnectionRouteKind\x12%\n" +
 	"!CONNECTION_ROUTE_KIND_UNSPECIFIED\x10\x00\x12\x1f\n" +
 	"\x1bCONNECTION_ROUTE_KIND_LOCAL\x10\x01\x12 \n" +

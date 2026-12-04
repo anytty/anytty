@@ -20,6 +20,7 @@ import (
 
 	"github.com/anytty/anytty/access/desktop"
 	"github.com/pion/webrtc/v4"
+	"github.com/pion/webrtc/v4/pkg/media"
 )
 
 const (
@@ -32,6 +33,62 @@ const (
 )
 
 var errCaptureControlNotReady = errors.New("desktop: capture control is not ready")
+
+// endpointMedia is the encoded-media sink used by capture. Pion sessions write
+// RTP; access-session sessions write frames to the unified resource stream.
+type endpointMedia interface {
+	WaitReady(context.Context) error
+	WriteSample(media.Sample) error
+	SendInput([]byte) error
+	WriteAudioPCM([]byte) error
+	AudioStats() desktop.HostAudioStats
+	Close() error
+}
+
+type streamMedia struct {
+	sink desktop.StreamSink
+}
+
+func (media streamMedia) WaitReady(ctx context.Context) error {
+	if media.sink == nil {
+		return desktop.ErrEndpointUnavailable
+	}
+	select {
+	case <-ctx.Done():
+		return ctx.Err()
+	case <-media.sink.Done():
+		return context.Canceled
+	default:
+		return nil
+	}
+}
+
+func (media streamMedia) WriteSample(sample media.Sample) error {
+	if media.sink == nil {
+		return desktop.ErrEndpointUnavailable
+	}
+	return media.sink.SendVideo(sample.Data)
+}
+
+func (media streamMedia) SendInput(payload []byte) error {
+	if media.sink == nil {
+		return desktop.ErrEndpointUnavailable
+	}
+	return media.sink.SendControl(payload)
+}
+
+func (media streamMedia) WriteAudioPCM(pcm []byte) error {
+	if media.sink == nil {
+		return desktop.ErrEndpointUnavailable
+	}
+	return media.sink.SendAudio(pcm)
+}
+
+func (media streamMedia) AudioStats() desktop.HostAudioStats {
+	return desktop.HostAudioStats{}
+}
+
+func (media streamMedia) Close() error { return nil }
 
 // Config configures the endpoint desktop service.
 type Config struct {
@@ -112,16 +169,17 @@ func New(cfg Config) (*Host, error) {
 		cfg.BitrateKbps = 8000
 	}
 	if cfg.ScreenHelper == "" {
-		cfg.ScreenHelper = defaultScreenHelper
+		if runtime.GOOS == "windows" {
+			cfg.ScreenHelper = "anytty-screen-capture-windows.exe"
+		} else {
+			cfg.ScreenHelper = defaultScreenHelper
+		}
 	}
 	if len(cfg.Codecs) == 0 {
-		// The first Windows capture slice uses Intel QSV H.264. HEVC needs a
-		// separate Media Foundation/QSV path before it can be advertised.
-		if runtime.GOOS == "windows" {
-			cfg.Codecs = []string{"h264"}
-		} else {
-			cfg.Codecs = []string{"h265", "h264"}
-		}
+		// Windows Gen9 QSV exposes HEVC through the older oneVPL/QSV runtime.
+		// Keep H.264 as the negotiated fallback for clients without a hardware
+		// HEVC decoder.
+		cfg.Codecs = []string{"h265", "h264"}
 	}
 	normalizedCodecs := make([]string, 0, len(cfg.Codecs))
 	for _, value := range cfg.Codecs {
@@ -140,8 +198,14 @@ func New(cfg Config) (*Host, error) {
 			return nil, err
 		}
 		if cfg.Source == "ffmpeg-screen" {
-			if _, err := exec.LookPath("ffmpeg"); err != nil {
-				return nil, fmt.Errorf("desktop ffmpeg-screen source requires ffmpeg: %w", err)
+			for _, codec := range cfg.Codecs {
+				binary := desktopFFmpegBinary(codec)
+				if _, err := exec.LookPath(binary); err != nil {
+					return nil, fmt.Errorf(
+						"desktop ffmpeg-screen source requires ffmpeg for %s (%s): %w",
+						codec, binary, err,
+					)
+				}
 			}
 		}
 	}
@@ -306,7 +370,7 @@ func (host *Host) newSession(request desktop.EndpointOpenRequest) (*Session, err
 	// ffmpeg-screen is intentionally launched with -an and the test source is
 	// synthetic video, so both stay video-only instead of advertising a track
 	// that can never produce samples.
-	audioEnabled := !host.cfg.DisableAudio && host.cfg.Source == "screen"
+	audioEnabled := !host.cfg.DisableAudio && host.cfg.Source == "screen" && runtime.GOOS == "darwin"
 	ctx, cancel := context.WithCancel(context.Background())
 	session := &Session{
 		host:                   host,
@@ -328,6 +392,11 @@ func (host *Host) newSession(request desktop.EndpointOpenRequest) (*Session, err
 		done:                   make(chan struct{}),
 	}
 	session.viewOnly.Store(viewOnly)
+	if request.StreamSink != nil {
+		session.streamSink = request.StreamSink
+		session.media = streamMedia{sink: request.StreamSink}
+		return session, nil
+	}
 	peer, err := desktop.NewSession(desktop.SessionOptions{
 		WebRTC:                host.cfg.WebRTC,
 		Codec:                 codec,
@@ -344,13 +413,16 @@ func (host *Host) newSession(request desktop.EndpointOpenRequest) (*Session, err
 		return nil, err
 	}
 	session.peer = peer
+	session.media = peer
 	return session, nil
 }
 
 // Session is one endpoint desktop peer and its capture pipeline.
 type Session struct {
-	host *Host
-	peer *desktop.Session
+	host       *Host
+	peer       *desktop.Session
+	media      endpointMedia
+	streamSink desktop.StreamSink
 
 	ctx    context.Context
 	cancel context.CancelFunc
@@ -388,6 +460,16 @@ type Session struct {
 }
 
 func (session *Session) offer() (desktop.EndpointOffer, error) {
+	if session.streamSink != nil {
+		return desktop.EndpointOffer{
+			Width:             session.width,
+			Height:            session.height,
+			ViewOnly:          session.viewOnly.Load(),
+			Codec:             session.codec,
+			Displays:          append([]desktop.DisplayInfo(nil), session.displays...),
+			SelectedDisplayID: session.selectedDisplayID,
+		}, nil
+	}
 	offer, err := session.peer.Offer()
 	if err != nil {
 		return desktop.EndpointOffer{}, err
@@ -406,7 +488,7 @@ func (session *Session) offer() (desktop.EndpointOffer, error) {
 // SetAnswer applies the answer and starts the capture command after the peer
 // has a bound video sender.
 func (session *Session) SetAnswer(ctx context.Context, answer string) error {
-	if session == nil || session.peer == nil {
+	if session == nil || session.media == nil {
 		return desktop.ErrEndpointUnavailable
 	}
 	if err := ctx.Err(); err != nil {
@@ -416,6 +498,10 @@ func (session *Session) SetAnswer(ctx context.Context, answer string) error {
 	case <-session.done:
 		return errors.New("desktop: endpoint session is closed")
 	default:
+	}
+	if session.streamSink != nil {
+		session.startCapture()
+		return nil
 	}
 	if err := session.peer.SetAnswer(webrtc.SessionDescription{
 		Type: webrtc.SDPTypeAnswer,
@@ -446,10 +532,10 @@ func (session *Session) SetViewOnly(viewOnly bool) error {
 
 // AudioStats returns the host-side system-audio capture/encode diagnostics.
 func (session *Session) AudioStats() desktop.HostAudioStats {
-	if session == nil || session.peer == nil {
+	if session == nil || session.media == nil {
 		return desktop.HostAudioStats{}
 	}
-	return session.peer.AudioStats()
+	return session.media.AudioStats()
 }
 
 // Done closes when the peer or capture pipeline has terminated.
@@ -489,7 +575,7 @@ func (session *Session) Close() error {
 		if audioPipe != nil {
 			audioPipe.Close()
 		}
-		err := session.peer.Close()
+		err := session.media.Close()
 		close(session.done)
 		session.host.release(session)
 		session.logger.Info("desktop endpoint session closed", "error", err)
@@ -512,7 +598,7 @@ func (session *Session) startCapture() {
 }
 
 func (session *Session) runCapture() {
-	if err := session.peer.WaitReady(session.ctx); err != nil {
+	if err := session.media.WaitReady(session.ctx); err != nil {
 		return
 	}
 	command := session.host.cfg.CaptureCommandForDisplay
@@ -577,7 +663,7 @@ func (session *Session) runCapture() {
 		session.audioPipe = audioPipe
 		session.audioMu.Unlock()
 		go func() {
-			if streamErr := StreamAudio(session.ctx, audioPipe.Read, session.peer); streamErr != nil &&
+			if streamErr := StreamAudio(session.ctx, audioPipe.Read, session.media); streamErr != nil &&
 				session.ctx.Err() == nil &&
 				!errors.Is(streamErr, os.ErrClosed) {
 				session.logger.Warn("desktop endpoint audio capture stopped", "error", streamErr)
@@ -622,7 +708,7 @@ func (session *Session) runCapture() {
 				return
 			case <-timer.C:
 			}
-			stats := session.peer.AudioStats()
+			stats := session.media.AudioStats()
 			if !stats.Capturing {
 				session.logger.Warn(
 					"desktop endpoint audio inactive: no sample buffers received; "+
@@ -633,7 +719,7 @@ func (session *Session) runCapture() {
 		}()
 	}
 
-	streamErr := desktop.StreamVideo(session.ctx, stdout, session.peer, session.fps, session.codec)
+	streamErr := desktop.StreamVideo(session.ctx, stdout, session.media, session.fps, session.codec)
 	_ = cmd.Wait()
 	session.captureMu.Lock()
 	if session.captureCmd == cmd {
@@ -767,6 +853,11 @@ func (session *Session) inputTargetBounds() DisplayBounds {
 		return MainDisplayBounds()
 	}
 	return session.inputBounds
+}
+
+// HandleInput forwards a reverse input frame from the access resource stream.
+func (session *Session) HandleInput(message []byte) {
+	session.handleInput(message)
 }
 
 func (session *Session) handleInput(message []byte) {

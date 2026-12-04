@@ -1,15 +1,16 @@
 # Remote desktop: client architecture and runbook
 
-Status: iOS and Android development slices run against a real macOS screen. The
-Go/Pion client owns SDP/ICE, the reliable input data channel and H.264/H.265
-depacketization. The endpoint prefers H.265 and falls back to H.264 per
-session. iOS decodes H.264 with VideoToolbox (H.265 currently falls back);
-Android decodes H.264/H.265 with MediaCodec into a Flutter texture. The endpoint captures with ScreenCaptureKit (ffmpeg
-avfoundation fallback) and injects pointer/keyboard/text through CGEvent.
-macOS screen sessions also carry a 48 kHz stereo Opus system-audio track,
-decoded by the Go/Pion client and played by a low-latency Android `AudioTrack`.
-Production signaling is a typed desktop resource on the authenticated access
-session; the HTTP bearer-token host is development-only.
+Status: production desktop media now uses the authenticated access
+`ResourceStream` (the same route/ICE/TURN/auth path as terminal and files).
+The endpoint captures and encodes; the Go client engine receives encoded access
+units and hands them to MediaCodec/VideoToolbox. The old separate Pion desktop
+peer remains only in the `cmd/anytty-desktop-host` HTTP development harness.
+iOS/Android development slices have been validated against a real Windows
+desktop over Cloud Relay. Windows uses DXGI Desktop Duplication + Intel QSV
+H.264; macOS uses ScreenCaptureKit. The endpoint injects pointer/keyboard/text
+through CGEvent on macOS and SendInput on Windows.
+macOS screen sessions can carry a 48 kHz stereo Opus system-audio track; the
+Windows stream is currently video-only.
 
 ## Goal
 
@@ -360,28 +361,29 @@ avfoundation fallback; `-source test` is the deterministic test pattern.
 ### Windows development host (first slice)
 
 Windows uses the `ffmpeg-screen` source with DXGI Desktop Duplication
-(`ddagrab`) mapped to an Intel QSV surface with `vpp_qsv`; frames stay on the
-GPU through H.264 encoding. Build the host on macOS/Linux with:
+(`ddagrab`) and Intel QSV. H.264 keeps captured D3D11 frames on the GPU through
+`vpp_qsv`. Intel Gen9 HEVC requires the older oneVPL/QSV runtime and a
+system-memory handoff; install that build as `ffmpeg-h265.exe` beside the
+anytty binary (or set `ANYTTY_DESKTOP_FFMPEG_H265`). H.264 falls back to the
+normal `ffmpeg` on `PATH`. Build the host on macOS/Linux with:
 
 ```bash
 GOOS=windows GOARCH=amd64 CGO_ENABLED=0 \
   go build -o anytty-desktop-host.exe ./cmd/anytty-desktop-host
 ```
 
-On Windows, install an ffmpeg build that contains `ddagrab` and `h264_qsv`, then
-put its `bin` directory on `PATH` and run:
+On Windows, install an ffmpeg build that contains `ddagrab` and QSV, then run:
 
 ```powershell
 .\anytty-desktop-host.exe -listen 0.0.0.0:8788 -source ffmpeg-screen `
-  -codec h264 -inject -width 1280 -height 720 -fps 30 -bitrate 8000 `
+  -codec auto -inject -width 1280 -height 720 -fps 30 -bitrate 8000 `
   -token devtoken
 ```
 
-The current first slice is intentionally narrow: primary display only, H.264
-hardware encoding, pointer/wheel/text/key injection through `SendInput`, and
-no system audio. H.265, WASAPI loopback and multi-display are follow-up work.
-Input into elevated foreground windows can be rejected by Windows UIPI. The
-production access endpoint auto-enable path is still macOS-only.
+The current first slice is intentionally narrow: primary display only, hardware
+H.264/H.265 encoding, pointer/wheel/text/key injection through `SendInput`, and
+no system audio. WASAPI loopback and multi-display are follow-up work. Input
+into elevated foreground windows can be rejected by Windows UIPI.
 For a one-way test network, `ANYTTY_ICE_UDP_PORT` and `ANYTTY_ICE_NAT_IP` can
 advertise a development UDP relay; do not use those overrides in production.
 `-codec auto` prefers H.265 and falls back to H.264; `-codec h264` forces the

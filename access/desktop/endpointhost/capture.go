@@ -5,8 +5,10 @@ import (
 	"math"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"runtime"
 	"strconv"
+	"strings"
 
 	"github.com/anytty/anytty/access/desktop"
 )
@@ -128,40 +130,83 @@ func FFmpegScreenCaptureCommand(width, height, fps, bitrateKbps int, codec strin
 	return exec.Command("ffmpeg", args...)
 }
 
+// desktopFFmpegBinary resolves the ffmpeg executable for a codec. The H.265
+// path intentionally prefers a sibling ffmpeg-h265.exe because the Windows
+// Intel Gen9 HEVC encoder works with the older oneVPL/QSV build but not with
+// newer oneVPL builds that reject HEVC encode parameters. An explicit
+// ANYTTY_DESKTOP_FFMPEG_<CODEC> or ANYTTY_DESKTOP_FFMPEG overrides discovery.
+func desktopFFmpegBinary(codec string) string {
+	normalized := desktop.NormalizeVideoCodec(codec)
+	if normalized == "" {
+		normalized = desktop.VideoCodecH264
+	}
+	envKey := "ANYTTY_DESKTOP_FFMPEG_" + strings.ToUpper(normalized)
+	for _, key := range []string{envKey, "ANYTTY_DESKTOP_FFMPEG", "ANYTTY_FFMPEG"} {
+		if value := strings.TrimSpace(os.Getenv(key)); value != "" {
+			return value
+		}
+	}
+	if executable, err := os.Executable(); err == nil {
+		candidate := filepath.Join(filepath.Dir(executable), "ffmpeg-"+normalized+".exe")
+		if info, statErr := os.Stat(candidate); statErr == nil && !info.IsDir() {
+			return candidate
+		}
+	}
+	return "ffmpeg"
+}
+
 // ffmpegWindowsScreenCaptureCommand uses DXGI Desktop Duplication through
-// ffmpeg's ddagrab filter and Intel Quick Sync Video for encoding. The D3D11
-// frame is mapped to a QSV surface and scaled by vpp_qsv, so the normal path
-// does not read frames back to the CPU.
+// ffmpeg's ddagrab filter and Intel Quick Sync Video for encoding. H.264 keeps
+// the frame in D3D11/QSV memory. The working Intel Gen9 HEVC build predates
+// dynamic QSV frame-pool mapping, so H.265 reads the captured frame back to
+// system memory before the hardware encoder.
 func ffmpegWindowsScreenCaptureCommand(width, height, fps, bitrateKbps int, codec string) *exec.Cmd {
+	normalized := desktop.NormalizeVideoCodec(codec)
 	encoder := "h264_qsv"
 	format := "h264"
-	if desktop.NormalizeVideoCodec(codec) == desktop.VideoCodecH265 {
+	videoFilter := fmt.Sprintf(
+		"hwmap=derive_device=qsv,format=qsv,vpp_qsv=w=%d:h=%d",
+		width, height,
+	)
+	if normalized == desktop.VideoCodecH265 {
 		encoder = "hevc_qsv"
 		format = "hevc"
+		videoFilter = fmt.Sprintf(
+			"hwdownload,format=bgra,scale=%d:%d:flags=fast_bilinear,format=nv12",
+			width, height,
+		)
 	}
 	args := []string{
 		"-hide_banner",
 		"-loglevel", "error",
+		"-fflags", "nobuffer",
+		"-flags", "low_delay",
+		"-probesize", "32",
+		"-analyzeduration", "0",
 		"-init_hw_device", "d3d11va=dx",
 		"-init_hw_device", "qsv=qs@dx",
 		"-f", "lavfi",
 		"-i", fmt.Sprintf("ddagrab=0:framerate=%d:draw_mouse=1", fps),
 		"-an",
-		"-vf", fmt.Sprintf(
-			"hwmap=derive_device=qsv,format=qsv,vpp_qsv=w=%d:h=%d",
-			width, height,
-		),
+		"-fps_mode", "passthrough",
+		"-vf", videoFilter,
 		"-c:v", encoder,
 		"-preset", "veryfast",
+		"-async_depth", "1",
+	}
+	if normalized != desktop.VideoCodecH265 {
+		args = append(args, "-look_ahead", "0")
+	}
+	args = append(args,
 		"-bf", "0",
-		"-g", strconv.Itoa(fps * 5),
+		"-g", strconv.Itoa(fps*5),
 		"-b:v", fmt.Sprintf("%dk", bitrateKbps),
 		"-maxrate", fmt.Sprintf("%dk", bitrateKbps),
 		"-bufsize", fmt.Sprintf("%dk", bitrateKbps*2),
 		"-f", format,
 		"-",
-	}
-	return exec.Command("ffmpeg", args...)
+	)
+	return exec.Command(desktopFFmpegBinary(normalized), args...)
 }
 
 // ScreenVideoSize preserves the main display aspect for the requested width,
@@ -226,11 +271,15 @@ func validateSource(source, helper string) error {
 	case "", "test", "ffmpeg-screen":
 		return nil
 	case "screen":
-		if runtime.GOOS != "darwin" {
-			return fmt.Errorf("ScreenCaptureKit source requires macOS")
+		if runtime.GOOS != "darwin" && runtime.GOOS != "windows" {
+			return fmt.Errorf("native screen source requires macOS or Windows")
 		}
-		if info, err := os.Stat(helper); err != nil || info.IsDir() || info.Mode()&0o111 == 0 {
-			return fmt.Errorf("ScreenCaptureKit helper is missing or not executable: %s", helper)
+		info, err := os.Stat(helper)
+		if err != nil || info.IsDir() {
+			return fmt.Errorf("native screen capture helper is missing: %s", helper)
+		}
+		if runtime.GOOS == "darwin" && info.Mode()&0o111 == 0 {
+			return fmt.Errorf("ScreenCaptureKit helper is not executable: %s", helper)
 		}
 		return nil
 	default:

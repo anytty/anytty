@@ -584,6 +584,9 @@ func (c *Client) updateApplicationAttachmentBinding(command *apipb.CommandEnvelo
 	if browser := result.GetBrowserProxyOpen().GetResource(); browser != nil {
 		boundResource = browser
 	}
+	if desktop := result.GetDesktopSessionOpen().GetResource(); desktop != nil {
+		boundResource = desktop
+	}
 	if boundResource != nil && len(boundResource.GetOpaqueToken()) >= 2 {
 		channel := binary.BigEndian.Uint16(boundResource.GetOpaqueToken()[:2])
 		if channel != 0 {
@@ -634,6 +637,25 @@ func (c *Client) SendFileFrame(channel uint16, typ uint8, payload []byte) error 
 	case wire.TypeFileData, wire.TypeFileAck, wire.TypeFileFinish:
 	default:
 		return fmt.Errorf("unsupported client file frame type %d", typ)
+	}
+	frame, err := wire.EncodeFrame(channel, typ, payload)
+	if err != nil {
+		return err
+	}
+	return c.send(frame)
+}
+
+// SendDesktopFrame writes one reverse desktop frame to the endpoint resource
+// stream. Video/control are host-to-client only; clients send input and ready.
+func (c *Client) SendDesktopFrame(channel uint16, typ uint8, payload []byte) error {
+	switch typ {
+	case wire.TypeDesktopInput, wire.TypeDesktopReady:
+	case wire.TypeClosed:
+		if len(payload) != 0 {
+			return fmt.Errorf("desktop close payload must be empty")
+		}
+	default:
+		return fmt.Errorf("unsupported client desktop frame type %d", typ)
 	}
 	frame, err := wire.EncodeFrame(channel, typ, payload)
 	if err != nil {
@@ -945,6 +967,7 @@ func (c *Client) removeWaiter(id uint64, abandoned bool) {
 func validInboundStreamFrameType(typ uint8) bool {
 	switch typ {
 	case wire.TypeStreamReady, wire.TypeSyncLost, wire.TypeClosed, wire.TypePTYOutput, wire.TypeScreen,
+		wire.TypeDesktopVideo, wire.TypeDesktopControl,
 		wire.TypeFileData, wire.TypeFileAck, wire.TypeFileFinish, wire.TypeFileResult, wire.TypeBrowserData, wire.TypeBrowserClosed, wire.TypeError:
 		return true
 	default:

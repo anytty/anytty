@@ -208,11 +208,11 @@ final class DesktopTextureEvent {
 
 typedef DesktopTextureEventHandler = void Function(DesktopTextureEvent event);
 
-/// Native video/texture bridge used by the Go/Pion desktop client.
+/// Native video/texture bridge used by the desktop client.
 ///
-/// The Go side owns SDP, ICE, the data channel and H.264 depacketization.
-/// The platform side only decodes Annex-B access units with
-/// VideoToolbox/MediaCodec and exposes the result as a Flutter texture.
+/// In production the Go engine receives encoded access units from the unified
+/// access resource stream. The platform side only decodes Annex-B access units
+/// with VideoToolbox/MediaCodec and exposes the result as a Flutter texture.
 abstract interface class DesktopTexturePlatform {
   /// Starts a desktop session and returns its texture and SDP answer.
   ///
@@ -226,6 +226,7 @@ abstract interface class DesktopTexturePlatform {
     int height = 720,
     int fps = 30,
     String codec = 'h264',
+    bool nativePeer = true,
   });
 
   Future<void> sendInput(Uint8List message);
@@ -395,6 +396,7 @@ final class MethodChannelDesktopTexturePlatform
     int height = 720,
     int fps = 30,
     String codec = 'h264',
+    bool nativePeer = true,
   }) async {
     final raw = await _channel.invokeMethod<Object?>('start', {
       'engineHandle': engineHandle,

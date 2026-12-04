@@ -41,7 +41,7 @@ final class AndroidDesktopTexturePlatform
   }
 
   static const _channelName = 'com.anytty.app/desktop-texture';
-  static const _framePollTimeoutMillis = 50;
+  static const _framePollTimeoutMillis = 10;
 
   @override
   ValueListenable<DesktopCursorStyle?> get cursorStyle => _cursorStyle;
@@ -85,6 +85,7 @@ final class AndroidDesktopTexturePlatform
     int height = 720,
     int fps = 30,
     String codec = 'h264',
+    bool nativePeer = true,
   }) async {
     if (_disposed) {
       throw StateError('Android desktop texture platform is disposed');
@@ -120,12 +121,14 @@ final class AndroidDesktopTexturePlatform
           message: 'Android desktop createTexture returned no textureId',
         );
       }
-      // Answering the offer gathers ICE candidates and can take seconds. Keep
-      // that blocking FFI call off the Flutter UI isolate.
-      final handle = engineHandle;
-      final answer = await Isolate.run(
-        () => _startDesktopSession(handle, offer),
-      );
+      // Legacy SDP mode answers the offer and gathers ICE here. The
+      // resource-stream path already attached the unified access stream in Go,
+      // so it only creates the decoder/texture.
+      var answer = '';
+      if (nativePeer) {
+        final handle = engineHandle;
+        answer = await Isolate.run(() => _startDesktopSession(handle, offer));
+      }
       if (_closed) {
         throw StateError('Android desktop texture platform was closed');
       }
@@ -1045,16 +1048,9 @@ Future<void> _desktopFramePump(_FramePumpRequest request) async {
       batch.add(frame);
       statsFrames += 1;
       statsBytes += frame.length;
-      // Drain only frames that are already available. Never sleep waiting for
-      // a second frame: on a 30 fps source that artificial wait adds jitter and
-      // latency without improving throughput.
-      while (!stopped && batch.length < 4) {
-        final next = engine.nextDesktopVideo(timeoutMillis: 1);
-        if (next.isEmpty) break;
-        batch.add(next);
-        statsFrames += 1;
-        statsBytes += next.length;
-      }
+      // Send each frame immediately. Batching four 30 fps frames added up to
+      // ~130 ms before the first frame reached MediaCodec. The method-channel
+      // hop is cheap at 30 fps and latency is the product requirement.
       sendBatch();
       if (DateTime.now().difference(statsAt) >= const Duration(seconds: 1)) {
         sendStats();

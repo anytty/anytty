@@ -17,9 +17,9 @@ import (
 
 	terminalprovider "github.com/anytty/anytty/access/provider/terminal"
 	"github.com/anytty/anytty/access/server/terminalmap"
-	"github.com/anytty/anytty/internal/screenmodel"
 	internalprotocol "github.com/anytty/anytty/internal/protocol"
 	"github.com/anytty/anytty/internal/providerproto"
+	"github.com/anytty/anytty/internal/screenmodel"
 	"github.com/anytty/anytty/proto/access/apipb"
 	"github.com/anytty/anytty/proto/access/wire"
 	providerv1 "github.com/anytty/anytty/proto/provider/v1"
@@ -58,7 +58,7 @@ type session struct {
 	providerMu sync.Mutex
 	provider   terminalprovider.Provider
 
-	caps  sessionCapabilities
+	caps sessionCapabilities
 	// trace 打开后，慢的 live screen / 输入应答会打一行日志，用来定位
 	// 「事件积累」发生在哪一段（ANYTTY_ACCESS_TRACE=1）。
 	trace bool
@@ -1056,6 +1056,8 @@ func framePriority(typ uint8, payload []byte) datachannel.Priority {
 		return datachannel.PriorityBulk
 	case wire.TypePTYOutput, wire.TypeEvent:
 		return datachannel.PriorityNormal
+	case wire.TypeDesktopVideo:
+		return datachannel.PriorityMedia
 	case wire.TypeResponse:
 		// 输入应答和大多数控制应答都很小；屏幕 delta 通常更大，走 normal。
 		if len(payload) <= 8<<10 {

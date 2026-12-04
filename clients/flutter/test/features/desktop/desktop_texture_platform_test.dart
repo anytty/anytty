@@ -17,6 +17,7 @@ final class _FakeTexturePlatform implements DesktopTexturePlatform {
     int height = 720,
     int fps = 30,
     String codec = 'h264',
+    bool nativePeer = true,
   }) async {
     return const DesktopTextureStart(textureId: 1, answer: 'v=0\r\n');
   }

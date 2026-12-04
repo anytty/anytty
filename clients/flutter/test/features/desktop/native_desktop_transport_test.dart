@@ -47,6 +47,7 @@ final class _FakeDesktopTexturePlatform
     int height = 720,
     int fps = 30,
     String codec = 'h264',
+    bool nativePeer = true,
   }) async {
     this.engineHandle = engineHandle;
     this.offer = offer;

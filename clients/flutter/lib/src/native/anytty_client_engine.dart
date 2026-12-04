@@ -204,6 +204,30 @@ final class AnyttyClientEngine {
     }
   }
 
+  /// Attaches a desktop resource to the unified access stream. The resource is
+  /// a serialized apipb.ResourceHandle from DesktopSessionOpen.
+  void startDesktopStream(int sessionHandle, Uint8List resource) {
+    _ensureOpen();
+    if (sessionHandle == 0 || resource.isEmpty) {
+      throw ArgumentError('desktop stream session/resource is required');
+    }
+    final data = calloc<Uint8>(resource.length);
+    try {
+      data.asTypedList(resource.length).setAll(0, resource);
+      _check(
+        'start_desktop_stream',
+        _native.anytty_engine_start_desktop_stream(
+          _handle,
+          sessionHandle,
+          data,
+          resource.length,
+        ),
+      );
+    } finally {
+      calloc.free(data);
+    }
+  }
+
   /// Answers an endpoint desktop SDP offer and returns the answer SDP.
   Uint8List startDesktop(String offer) {
     _ensureOpen();
