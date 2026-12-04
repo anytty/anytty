@@ -7,8 +7,9 @@ import '../domain/desktop_display.dart';
 /// [h264] is the diagnostic/fallback override.
 enum DesktopVideoCodecPreference { auto, h264 }
 
-// Dev/benchmark overrides. Production keeps the documented 30 fps / 8 Mbps
-// profile unless a build explicitly asks for another starting offer.
+// Desktop latency profile. The host is change-driven, so a static desktop
+// falls back to the 1 fps heartbeat; 30 fps remains the default because 60 fps
+// raised QSV encode time and did not reduce measured presentation latency.
 const _defaultDesktopFps = int.fromEnvironment(
   'ANYTTY_DESKTOP_FPS',
   defaultValue: 30,

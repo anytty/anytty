@@ -863,6 +863,24 @@ func (session *Session) HandleInput(message []byte) {
 func (session *Session) handleInput(message []byte) {
 	var control struct {
 		Type string `json:"type"`
+		T0   int64  `json:"t0"`
+	}
+	if err := json.Unmarshal(message, &control); err == nil && control.Type == "clockSync" {
+		// The unified access stream bypasses desktop.Session's legacy data
+		// channel, so answer the NTP-style clock probe here as well. The
+		// client uses this offset to turn host capture/encode timestamps into
+		// captureToLocal/transport HUD values.
+		t1 := time.Now().UnixMicro()
+		response, marshalErr := json.Marshal(map[string]any{
+			"type": "clockSync",
+			"t0":   control.T0,
+			"t1":   t1,
+			"t2":   time.Now().UnixMicro(),
+		})
+		if marshalErr == nil && session.media != nil {
+			_ = session.media.SendInput(response)
+		}
+		return
 	}
 	if err := json.Unmarshal(message, &control); err == nil && control.Type == "keyframe" {
 		session.requestKeyframe()

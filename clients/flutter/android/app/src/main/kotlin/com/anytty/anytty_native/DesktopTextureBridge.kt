@@ -10,6 +10,7 @@ import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
+import android.view.Choreographer
 import android.view.InputDevice
 import android.view.MotionEvent
 import android.view.PointerIcon
@@ -95,7 +96,18 @@ class DesktopTextureBridge(
     @Volatile
     private var lastDecodeMs = -1L
     @Volatile
+    private var lastPresentMs = -1L
+    private var presentProbeScheduled = false
+    @Volatile
     private var lastHostEncodeMs = -1L
+    @Volatile
+    private var clockOffsetUs = 0L
+    @Volatile
+    private var clockSynced = false
+    @Volatile
+    private var lastTransportMs = -1L
+    @Volatile
+    private var lastCaptureToLocalMs = -1L
     @Volatile
     private var nativeEngineHandle = 0L
     @Volatile
@@ -370,16 +382,57 @@ class DesktopTextureBridge(
                     0L,
                     (timing.encodeWallUs - timing.captureWallUs) / 1000,
                 )
+                if (clockSynced && timing.captureWallUs > 0 && timing.encodeWallUs > 0) {
+                    val nowWallUs = System.currentTimeMillis() * 1000L
+                    lastCaptureToLocalMs = maxOf(
+                        0L,
+                        (nowWallUs - (timing.captureWallUs - clockOffsetUs)) / 1000L,
+                    )
+                    lastTransportMs = maxOf(
+                        0L,
+                        (nowWallUs - (timing.encodeWallUs - clockOffsetUs)) / 1000L,
+                    )
+                }
             }
             decodedFrames.incrementAndGet()
+            // Choreographer.frameTimeNanos uses System.nanoTime(), which
+            // excludes deep sleep. elapsedRealtimeNanos() includes it and can
+            // make presentation deltas negative after the device has slept.
+            val decodedAtNanos = System.nanoTime()
             mainHandler.post {
-                if (!released) producer?.scheduleFrame()
+                if (!released) {
+                    producer?.scheduleFrame()
+                    schedulePresentProbe(decodedAtNanos)
+                }
             }
         }
         decoder = currentDecoder
         currentDecoder.start()
         startNativeReader()
         startCursorStylePoller()
+    }
+
+    /**
+     * The decoder callback runs before Flutter has composited the surface.
+     * Post a Choreographer callback and record the next vsync as the upper
+     * bound for local presentation. This separates display handoff from
+     * MediaCodec output and makes the remaining glass-to-glass gap visible in
+     * the HUD instead of guessing that it belongs to the encoder.
+     */
+    private fun schedulePresentProbe(decodedAtNanos: Long) {
+        if (presentProbeScheduled) return
+        presentProbeScheduled = true
+        // Two callbacks are deliberate. The first vsync may already have been
+        // committed while the decoder callback was running; the Flutter texture
+        // is presented on the following composition. Recording the second
+        // vsync avoids reporting a misleading 0 ms handoff.
+        Choreographer.getInstance().postFrameCallback {
+            Choreographer.getInstance().postFrameCallback { frameTimeNanos ->
+                presentProbeScheduled = false
+                lastPresentMs = ((frameTimeNanos - decodedAtNanos) / 1_000_000L)
+                    .coerceAtLeast(0L)
+            }
+        }
     }
 
     /**
@@ -726,21 +779,13 @@ class DesktopTextureBridge(
         }
         val network = readDesktopMetrics()
         val timing = decoder?.lastHostTiming
-        val clockOffsetUs = network?.optLong("clockOffsetUs", 0L) ?: 0L
-        val clockSynced = network?.optBoolean("clockSynced", false) ?: false
-        val nowWallUs = System.currentTimeMillis() * 1000L
-        var captureToLocalMs = -1
-        var encodeToLocalMs = -1
-        if (timing != null && clockSynced &&
-            timing.captureWallUs > 0 && timing.encodeWallUs > 0
-        ) {
-            captureToLocalMs = (
-                (nowWallUs - (timing.captureWallUs - clockOffsetUs)) / 1000L
-                ).toInt().coerceAtLeast(0)
-            encodeToLocalMs = (
-                (nowWallUs - (timing.encodeWallUs - clockOffsetUs)) / 1000L
-                ).toInt().coerceAtLeast(0)
-        }
+        clockOffsetUs = network?.optLong("clockOffsetUs", 0L) ?: 0L
+        clockSynced = network?.optBoolean("clockSynced", false) ?: false
+        // These are sampled on the decoder callback, not at HUD poll time.
+        // Poll-time subtraction measures the age of the last frame (including
+        // the 1 fps idle heartbeat) and overstates active-frame latency.
+        val captureToLocalMs = lastCaptureToLocalMs.toInt()
+        val encodeToLocalMs = lastTransportMs.toInt()
         val packetsReceived = network?.optLong("packetsReceived", 0L) ?: 0L
         val packetsLost = network?.optLong("packetsLost", 0L) ?: 0L
         val rtpGapPackets = network?.optLong("rtpGapPackets", 0L) ?: 0L
@@ -764,8 +809,7 @@ class DesktopTextureBridge(
             (network?.optLong("clockRttUs", 0L) ?: 0L) / 1000L
             ).toInt()
         val transportMs = if (timing != null && clockSynced) {
-            ((nowWallUs - (timing.encodeWallUs - clockOffsetUs)) / 1000L)
-                .toInt().coerceAtLeast(0)
+            lastTransportMs.toInt()
         } else {
             -1
         }
@@ -787,6 +831,7 @@ class DesktopTextureBridge(
             "decodeMs" to lastDecodeMs,
             "codecDecodeMs" to (decoder?.lastCodecDecodeMs ?: -1L),
             "releaseMs" to (decoder?.lastReleaseMs ?: -1L),
+            "presentMs" to lastPresentMs,
             "hostEncodeMs" to lastHostEncodeMs,
             "transportMs" to transportMs,
             "droppedFrames" to (decoder?.droppedFrames ?: 0L),
@@ -887,7 +932,9 @@ class DesktopTextureBridge(
             "decode=${stats["decodeMs"]} " +
             "codecDec=${stats["codecDecodeMs"]} " +
             "rel=${stats["releaseMs"]} " +
+            "present=${stats["presentMs"]} " +
             "hostEnc=${stats["hostEncodeMs"]} " +
+            "cap=${stats["captureToLocalMs"]} " +
             "transport=${stats["transportMs"]} " +
             "decoded=${stats["decodedFrames"]} " +
             "drop=${stats["droppedFrames"]} " +
@@ -1123,6 +1170,11 @@ class DesktopTextureBridge(
         synchronized(lock) {
             val hadSession = producer != null || decoder != null
             decoderRequested = false
+            lastTransportMs = -1L
+            lastCaptureToLocalMs = -1L
+            lastPresentMs = -1L
+            clockSynced = false
+            clockOffsetUs = 0L
             releaseDecoderLocked()
             stopAudio()
             producer?.release()

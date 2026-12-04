@@ -529,6 +529,7 @@ final class AndroidDesktopTexturePlatform
     var jankFrames = 0;
     var decodeMs = -1;
     var codecDecodeMs = -1;
+    var presentMs = -1;
     var hostEncodeMs = -1;
     var transportMs = -1;
     var droppedFrames = 0;
@@ -611,6 +612,9 @@ final class AndroidDesktopTexturePlatform
         }
         if (raw['codecDecodeMs'] is int) {
           codecDecodeMs = raw['codecDecodeMs'] as int;
+        }
+        if (raw['presentMs'] is int) {
+          presentMs = raw['presentMs'] as int;
         }
         if (raw['hostEncodeMs'] is int) {
           hostEncodeMs = raw['hostEncodeMs'] as int;
@@ -807,6 +811,7 @@ final class AndroidDesktopTexturePlatform
       jankFrames: jankFrames,
       decodeMs: decodeMs,
       codecDecodeMs: codecDecodeMs,
+      presentMs: presentMs,
       hostEncodeMs: hostEncodeMs,
       transportMs: transportMs,
       droppedFrames: droppedFrames,

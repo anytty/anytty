@@ -540,6 +540,7 @@ final class NativeDesktopTransport
         jankFrames: sample.jankFrames,
         decodeMs: sample.decodeMs,
         codecDecodeMs: sample.codecDecodeMs,
+        presentMs: sample.presentMs,
         hostEncodeMs: sample.hostEncodeMs,
         transportMs: sample.transportMs,
         droppedFrames: sample.droppedFrames,

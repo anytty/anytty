@@ -49,6 +49,15 @@ type desktopState struct {
 	engineAudioDrops   atomic.Uint64
 	lastKeyframeAtUnix atomic.Int64
 	cursorStyleJSON    []byte
+
+	// Unified-stream clock synchronization. The legacy Pion client owns its
+	// own clock loop; this path uses the same reliable desktop control stream
+	// so the HUD can turn host capture/encode wall timestamps into local
+	// latency without a second peer.
+	clockPendingT0 atomic.Int64
+	clockOffsetUs  atomic.Int64
+	clockRttUs     atomic.Int64
+	clockSynced    atomic.Bool
 }
 
 // StartDesktop answers an endpoint SDP offer. The caller transports the
@@ -81,6 +90,7 @@ func (host *Host) StartDesktop(ctx context.Context, offer string) (string, error
 	host.desktop.engineAudioDrops.Store(0)
 	host.desktop.lastKeyframeAtUnix.Store(0)
 	host.desktop.cursorStyleJSON = nil
+	host.resetDesktopClock()
 	host.desktop.mu.Unlock()
 
 	// Close the old peer outside the lock: Pion may invoke its state callback
@@ -184,6 +194,7 @@ func (host *Host) StartDesktopStream(ctx context.Context, stream clientruntime.R
 	host.desktop.engineAudioDrops.Store(0)
 	host.desktop.lastKeyframeAtUnix.Store(0)
 	host.desktop.cursorStyleJSON = nil
+	host.resetDesktopClock()
 	host.desktop.mu.Unlock()
 
 	if err := stream.Send(ctx, wire.TypeDesktopReady, nil); err != nil {
@@ -201,6 +212,7 @@ func (host *Host) StartDesktopStream(ctx context.Context, stream clientruntime.R
 	if previousClient != nil {
 		_ = previousClient.Close()
 	}
+	host.startDesktopClockSync(streamCtx)
 	go func() {
 		defer signalDesktopDoneLocked(done)
 		for {
@@ -254,6 +266,7 @@ func (host *Host) StartDesktopMediaStream(ctx context.Context, media port.WebRTC
 	host.desktop.engineAudioDrops.Store(0)
 	host.desktop.lastKeyframeAtUnix.Store(0)
 	host.desktop.cursorStyleJSON = nil
+	host.resetDesktopClock()
 	host.desktop.mu.Unlock()
 
 	media.SetMessageHandler(func(payload []byte) {
@@ -281,6 +294,7 @@ func (host *Host) StartDesktopMediaStream(ctx context.Context, media port.WebRTC
 	if previousClient != nil {
 		_ = previousClient.Close()
 	}
+	host.startDesktopClockSync(streamCtx)
 	go func() {
 		defer signalDesktopDoneLocked(done)
 		for {
@@ -343,18 +357,61 @@ func (host *Host) NextDesktopAudio(ctx context.Context) ([]byte, error) {
 	}
 }
 
+func (host *Host) resetDesktopClock() {
+	host.desktop.clockPendingT0.Store(0)
+	host.desktop.clockOffsetUs.Store(0)
+	host.desktop.clockRttUs.Store(0)
+	host.desktop.clockSynced.Store(false)
+}
+
+// startDesktopClockSync probes host wall time over the reliable desktop input
+// stream. The access resource forwards the request to the endpoint, which
+// replies through the host-control stream; DesktopMetrics then reports the
+// offset/RTT alongside the normal receiver stats.
+func (host *Host) startDesktopClockSync(ctx context.Context) {
+	go func() {
+		send := func() {
+			t0 := time.Now().UnixMicro()
+			host.desktop.clockPendingT0.Store(t0)
+			payload, err := json.Marshal(map[string]any{
+				"type": "clockSync",
+				"t0":   t0,
+			})
+			if err == nil {
+				_ = host.SendDesktopInput(payload)
+			}
+		}
+		send()
+		ticker := time.NewTicker(2 * time.Second)
+		defer ticker.Stop()
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-ticker.C:
+				send()
+			}
+		}
+	}()
+}
+
 // DesktopMetrics returns the latest Go/Pion receiver metrics for the active
 // desktop peer. The native HUD polls this at its normal stats cadence.
 func (host *Host) DesktopMetrics() desktop.ClientMetrics {
 	host.desktop.mu.Lock()
 	client := host.desktop.client
 	host.desktop.mu.Unlock()
-	if client == nil {
-		return desktop.ClientMetrics{}
+	metrics := desktop.ClientMetrics{}
+	if client != nil {
+		metrics = client.Metrics()
 	}
-	metrics := client.Metrics()
 	metrics.EngineVideoDrops = host.desktop.engineDrops.Load()
 	metrics.EngineAudioDrops = host.desktop.engineAudioDrops.Load()
+	if host.desktop.clockSynced.Load() {
+		metrics.ClockOffsetUs = host.desktop.clockOffsetUs.Load()
+		metrics.ClockRTTUs = host.desktop.clockRttUs.Load()
+		metrics.ClockSynced = true
+	}
 	return metrics
 }
 
@@ -373,8 +430,32 @@ func (host *Host) DesktopCursorStyle() []byte {
 func (host *Host) noteDesktopHostMessage(done chan struct{}, message []byte) {
 	var control struct {
 		Type string `json:"type"`
+		Mode string `json:"mode"`
+		T0   int64  `json:"t0"`
+		T1   int64  `json:"t1"`
+		T2   int64  `json:"t2"`
 	}
-	if json.Unmarshal(message, &control) != nil || control.Type != "cursorStyle" {
+	if json.Unmarshal(message, &control) != nil {
+		return
+	}
+	if control.Type == "clockSync" {
+		pending := host.desktop.clockPendingT0.Load()
+		if pending == 0 || control.T0 != pending || control.T1 == 0 || control.T2 == 0 {
+			return
+		}
+		t3 := time.Now().UnixMicro()
+		rtt := (t3 - control.T0) - (control.T2 - control.T1)
+		offset := ((control.T1 - control.T0) + (control.T2 - t3)) / 2
+		if rtt < 0 {
+			rtt = 0
+		}
+		host.desktop.clockRttUs.Store(rtt)
+		host.desktop.clockOffsetUs.Store(offset)
+		host.desktop.clockSynced.Store(true)
+		host.desktop.clockPendingT0.Store(0)
+		return
+	}
+	if control.Type != "cursorStyle" {
 		return
 	}
 	host.desktop.mu.Lock()

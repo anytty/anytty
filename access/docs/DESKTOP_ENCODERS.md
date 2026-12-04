@@ -164,6 +164,43 @@ the native helper.
 - Cache the probe result per GPU/driver change; probing every session adds
   startup latency.
 
+## Measured latency budget (Windows QSV → Android)
+
+The unified access stream now runs the same NTP-style clock exchange over the
+reliable desktop control stream as the legacy Pion path. This makes the HUD
+values attributable instead of guessed:
+
+- `hostEnc`: host capture timestamp → encode completion (`encodeWallUs - captureWallUs`).
+- `transport`: encode completion → Android decoder output callback.
+- `captureToLocal` (`cap`): host capture timestamp → Android decoder output callback.
+- `decode`: feeder input → decoder output callback; `codecDec` is the
+  MediaCodec-only portion.
+- `present`: decoder output callback → the next committed vsync (Choreographer,
+  measured with `System.nanoTime`).
+
+Measured on the Intel UHD630 host at 1280×720 H.265, 30 fps change-only capture,
+Android Qualcomm `c2.qti.hevc.decoder.low_latency`:
+
+| Stage | Observed |
+| --- | --- |
+| Host encode | 7–9 ms |
+| Network + client queue + decode (`transport`) | 12–27 ms |
+| Decode total / MediaCodec | 8–18 / 6–13 ms |
+| Presentation handoff (`present`) | 9–16 ms |
+| Capture → decoder callback (`cap`) | 20–35 ms |
+| Pair RTT | 4–8 ms |
+
+The external ~32 ms glass-to-glass measurement is therefore consistent with
+roughly `captureToLocal + present`. The remaining ~10 ms is primarily Android
+display handoff through the Flutter `SurfaceProducer` texture, not encoder or
+decoder work. A 60 fps offer was also tested: QSV encode rose to ~8.3 ms p50 and
+presentation did not fall, so 30 fps remains the default; 60 fps is still
+selectable for motion-heavy sessions.
+
+The next latency change should bypass one Flutter composition step with a
+direct Android `SurfaceView`/`SurfaceControl` output instead of optimizing the
+encoder further.
+
 ## TODO
 
 - [ ] Add `-probe`/display catalog with adapter LUID and vendor to the native
