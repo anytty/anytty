@@ -662,9 +662,9 @@ default and the sender GCC/pacer changes.
 - iOS currently advertises H.264 only and therefore falls back from the
   endpoint's H.265 preference. The iOS HEVC VideoToolbox path is not implemented
   in this slice.
-- macOS display selection is implemented. Windows/Linux capture helpers are
-  still not implemented, and the ffmpeg/avfoundation fallback remains
-  single-display.
+- macOS display selection is implemented. Windows has a native DXGI/QSV helper;
+  Linux has an x11grab software-encode path. Linux has no input backend yet, so
+  Linux sessions are forced view-only.
 - Latency is not measured; fps/bitrate are client decoder/receive values.
 - Native trackpad gestures use private CoreGraphics event fields (validated on
   macOS 15). A future macOS may require the IOHIDEvent path; the public
@@ -678,17 +678,16 @@ default and the sender GCC/pacer changes.
 - Keyboard mapping targets ANSI/listed keys; dead keys, layout remapping and
   media keys are unsupported.
 - Android does not handle mid-session resolution changes or secure surfaces.
-- System audio is implemented for macOS ScreenCaptureKit + Android AudioTrack.
-  iOS has no audio sink yet, and Windows/Linux host capture is still future
-  work.
+- System audio is implemented for macOS ScreenCaptureKit + Android AudioTrack;
+  Windows capture is implemented, and Linux X11 capture is implemented without
+  audio or input injection. iOS has no audio sink yet.
 - The audio focus/mute/volume API and diagnostics are wired into
   `NativeDesktopTransport`; the stream panel exposes mute, volume and the
   playing/jitter/error status through `DesktopAudioControls`.
 - Audio captures the system mix, not per-application streams. The endpoint's
   own process audio is excluded to prevent feedback.
-- No clipboard, file transfer, true virtual ViGEm/XInput gamepad, HDR/4:4:4 or
-  Windows/Linux host
-  capture in this slice.
+- No clipboard, file transfer, true virtual ViGEm/XInput gamepad, Linux input
+  injection, or HDR/4:4:4 in this slice.
 
 ## Verification
 
@@ -816,9 +815,8 @@ cursor artwork overlay, while the CPU fallback draws the captured cursor.
 3. Phase 2: macOS system audio (done in this slice), in-place display switching
    without reconnect, per-display scaling controls, 1080p60, end-to-end
    latency, secure surfaces.
-4. Phase 3: Windows/Linux host capture, iOS audio output, ViGEm gamepad,
-   HDR/4:4:4,
-   TURN tuning.
+4. Phase 3: Linux input injection and VA-API/NVENC probing, iOS audio output,
+   ViGEm gamepad, HDR/4:4:4, TURN tuning.
 5. Phase 4: optional Moonlight/GameStream compatibility or a desktop GUI shell.
 
 ## Open-source options

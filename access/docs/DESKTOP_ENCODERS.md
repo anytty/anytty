@@ -214,7 +214,9 @@ nodes. Hardware probing is a follow-up: it should enumerate `/dev/dri` and
 `ffmpeg -encoders`, then fall back to software without breaking the session.
 The capture helper receives `cursor on/off` on stdin; X11 grab includes the
 mouse by default, while Windows direct GPU uses ATCU cursor artwork and the
-local client cursor overlay.
+local client cursor overlay. Linux sessions are forced view-only because no
+XTest/uinput input backend is implemented yet; H.265 is advertised only when
+`ffmpeg -h encoder=libx265` succeeds.
 
 ## TODO
 

@@ -149,6 +149,13 @@ type Host struct {
 	closed  bool
 }
 
+func ffmpegHasEncoder(binary, encoder string) bool {
+	if _, err := exec.LookPath(binary); err != nil {
+		return false
+	}
+	return exec.Command(binary, "-hide_banner", "-h", "encoder="+encoder).Run() == nil
+}
+
 // New validates the endpoint desktop configuration.
 func New(cfg Config) (*Host, error) {
 	if cfg.Source == "" {
@@ -208,7 +215,32 @@ func New(cfg Config) (*Host, error) {
 					)
 				}
 			}
+			if runtime.GOOS == "linux" {
+				filtered := make([]string, 0, len(cfg.Codecs))
+				for _, codec := range cfg.Codecs {
+					encoder := "libx264"
+					if codec == desktop.VideoCodecH265 {
+						encoder = "libx265"
+					}
+					if ffmpegHasEncoder("ffmpeg", encoder) {
+						filtered = append(filtered, codec)
+					}
+				}
+				if len(filtered) == 0 {
+					return nil, fmt.Errorf("desktop ffmpeg-screen source has no usable software encoder")
+				}
+				cfg.Codecs = filtered
+			}
 		}
+	}
+	if runtime.GOOS == "linux" && cfg.Inject && cfg.InputInjector == nil && cfg.InputInjectorAt == nil {
+		// X11 capture does not imply a Linux input backend. Force view-only
+		// instead of accepting events and silently dropping them below.
+		if cfg.Logger != nil {
+			cfg.Logger.Warn("desktop input injection is unavailable on Linux; starting view-only")
+		}
+		cfg.Inject = false
+		cfg.ViewOnly = true
 	}
 	if cfg.Inject && cfg.InputInjector == nil && cfg.InputInjectorAt == nil {
 		cfg.InputInjectorAt = ApplyInputAt

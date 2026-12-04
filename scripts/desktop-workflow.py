@@ -50,6 +50,18 @@ def find(data: dict, step_id: str) -> dict:
     fail(f"unknown step {step_id}")
 
 
+def check_gate(step: dict) -> None:
+    status = step.get("status")
+    review = step.get("review", {}).get("status")
+    step_id = step.get("id")
+    if status == "done" and review != "PASS":
+        fail(f"{step_id}: done requires a PASS review (currently {review})")
+    if status == "done_with_concerns" and review != "CONCERNS":
+        fail(f"{step_id}: done_with_concerns requires CONCERNS (currently {review})")
+    if review == "FAIL" and status in {"done", "done_with_concerns"}:
+        fail(f"{step_id}: a FAIL review cannot be complete")
+
+
 def validate(data: dict) -> None:
     steps = data.get("steps")
     if not isinstance(steps, list) or not steps:
@@ -68,6 +80,7 @@ def validate(data: dict) -> None:
         review = step.get("review", {})
         if review.get("status") not in VALID_REVIEW:
             fail(f"{step_id}: invalid review status {review.get('status')}")
+        check_gate(step)
     print(f"workflow valid: {len(steps)} steps")
 
 
@@ -83,6 +96,11 @@ def list_steps(data: dict) -> None:
 
 def next_step(data: dict) -> None:
     for step in data.get("steps", []):
+        if step.get("review", {}).get("status") == "FAIL":
+            print(step["id"])
+            print(step.get("title", ""))
+            print("status:", step["status"], "review: FAIL")
+            return
         if step.get("status") in {"pending", "in_progress", "blocked"}:
             print(step["id"])
             print(step.get("title", ""))
@@ -108,7 +126,13 @@ def main(argv: list[str]) -> None:
         step = find(data, argv[1])
         if argv[2] not in VALID_STATUS:
             fail(f"invalid status {argv[2]}")
+        previous = step["status"]
         step["status"] = argv[2]
+        try:
+            check_gate(step)
+        except SystemExit:
+            step["status"] = previous
+            raise
         save(data)
         print(f"{step['id']}: {step['status']}")
     elif command == "review":
@@ -121,6 +145,10 @@ def main(argv: list[str]) -> None:
         step.setdefault("review", {})["status"] = result
         if len(argv) > 3:
             step["review"]["notes"] = " ".join(argv[3:])
+        elif result == "PASS":
+            step["review"].pop("notes", None)
+        if result == "FAIL" and step.get("status") in {"done", "done_with_concerns"}:
+            step["status"] = "blocked"
         save(data)
         print(f"{step['id']}: review {result}")
     else:

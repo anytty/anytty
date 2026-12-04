@@ -187,18 +187,19 @@
         "agent": "general",
         "required": true,
         "status": "CONCERNS",
-        "notes": "Portable x11grab path is implemented; VA-API/NVENC probing and display selection are follow-ups. Linux input injection and live X11 verification remain untested."
+        "notes": "Portable x11grab capture and software encoder probing are implemented. Linux input injection, VA-API/NVENC probing, display selection and a live X11 run remain follow-ups."
       },
       "evidence": [
-        "go test ./access/desktop/endpointhost PASS",
-        "x11grab software H.264/H.265 command path added",
-        "no Linux/X11 hardware run available"
+        "go test ./access/desktop/endpointhost PASS including x11 argument tests",
+        "GOOS=linux CGO_ENABLED=0 builds PASS for anytty-access and anytty",
+        "x11grab software H.264/H.265 path added; libx265 advertised only after ffmpeg probe",
+        "Linux sessions forced view-only when no input backend is available"
       ]
     },
     {
       "id": "06-high-refresh-validation",
       "title": "Validate 30/60/90/120 fps end to end",
-      "status": "done",
+      "status": "done_with_concerns",
       "priority": 5,
       "scope": [
         "API max fps",
@@ -249,12 +250,13 @@
         "agent": "general",
         "required": true,
         "status": "CONCERNS",
-        "notes": "Deterministic status/review gate exists; build/deploy/live-test commands remain explicit JSON evidence rather than an unattended harness."
+        "notes": "Deterministic status/review gate enforces status/review consistency and blocks progress after FAIL. Build/deploy/live-test commands remain explicit JSON evidence rather than an unattended harness."
       },
       "evidence": [
         "desktop-workflow.json schema validates",
         "scripts/desktop-workflow.py list/validate/next/mark/review implemented",
-        "subagent review gate exercised for steps 01/02/03/08"
+        "mark/review gate now blocks done steps without PASS and converts FAIL reviews to blocked",
+        "subagent review gate exercised for steps 01/02/03/05/08"
       ]
     },
     {

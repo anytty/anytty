@@ -19,8 +19,8 @@ func ReleaseHeldInput() { releaseHeldInput() }
 
 func releaseHeldInput() {}
 
-// ApplyInput is a no-op on unsupported hosts; desktop video can still be
-// streamed and input is logged/dropped by the endpoint host.
+// ApplyInput is a no-op on unsupported hosts. The endpoint host forces Linux
+// sessions view-only rather than accepting input that cannot be injected.
 func ApplyInput([]byte) error { return nil }
 
 // ApplyInputAt is a no-op on unsupported hosts.

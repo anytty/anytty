@@ -84,9 +84,9 @@ func NativeScreenCaptureCommandForDisplayWithAudio(
 }
 
 // FFmpegScreenCaptureCommand is the bring-up fallback. macOS uses
-// avfoundation; Windows uses DXGI Desktop Duplication plus Intel QSV. Both
-// paths emit Annex-B on stdout so the endpoint host does not need a
-// platform-specific video path.
+// avfoundation; Windows uses DXGI Desktop Duplication plus Intel QSV; Linux
+// uses x11grab plus a probed software encoder. All paths emit Annex-B on stdout
+// so the endpoint host does not need a platform-specific video path.
 func FFmpegScreenCaptureCommand(width, height, fps, bitrateKbps int, codec string) *exec.Cmd {
 	if runtime.GOOS == "windows" {
 		return ffmpegWindowsScreenCaptureCommand(width, height, fps, bitrateKbps, codec)
