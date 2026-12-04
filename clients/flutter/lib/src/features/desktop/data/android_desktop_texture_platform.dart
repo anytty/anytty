@@ -3,10 +3,14 @@ import 'dart:convert';
 import 'dart:isolate';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/gestures.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
 
 import '../../../native/anytty_client_engine.dart';
 import 'desktop_texture_platform.dart';
+import '../domain/desktop_transport.dart';
 
 /// Android desktop texture platform.
 ///
@@ -30,7 +34,9 @@ final class AndroidDesktopTexturePlatform
         DesktopTextureMetrics,
         DesktopCursorStyleSource,
         DesktopPointerCapture,
-        DesktopAudioSink {
+        DesktopAudioSink,
+        DesktopSurfaceVideo,
+        DesktopFrameRateCapabilities {
   AndroidDesktopTexturePlatform(
     this.engineHandle, {
     MethodChannel? channel,
@@ -76,6 +82,42 @@ final class AndroidDesktopTexturePlatform
   DateTime? _lastStatsSampleAt;
   int _frameWidth = 1280;
   int _frameHeight = 720;
+  int _surfaceEngineHandle = 0;
+  String _surfaceCodec = 'h264';
+  int _surfaceFps = 30;
+
+  @override
+  bool get usesSurfaceView => true;
+
+  @override
+  Widget buildSurfaceView(BuildContext context) {
+    if (_surfaceEngineHandle == 0) {
+      return const ColoredBox(color: Color(0xFF000000));
+    }
+    return IgnorePointer(
+      child: _DesktopSurfaceView(
+        engineHandle: _surfaceEngineHandle,
+        codec: _surfaceCodec,
+        width: _frameWidth,
+        height: _frameHeight,
+        fps: _surfaceFps,
+      ),
+    );
+  }
+
+  @override
+  Future<List<int>> supportedFrameRates() async {
+    try {
+      final raw = await _channel.invokeMethod<Object?>('displayRefreshRates');
+      if (raw is List) {
+        final rates = raw.whereType<num>().map((v) => v.toInt()).toList();
+        if (rates.isNotEmpty) return rates;
+      }
+    } catch (_) {
+      // Keep the default 30/60 choices on older bridges.
+    }
+    return const <int>[30, 60];
+  }
 
   @override
   Future<DesktopTextureStart> start({
@@ -104,43 +146,21 @@ final class AndroidDesktopTexturePlatform
     _lastFrameAt = null;
 
     try {
-      final raw = await _channel.invokeMethod<Object?>('createTexture', {
-        'width': width,
-        'height': height,
-      });
-      if (raw is! Map) {
-        throw PlatformException(
-          code: 'desktop_texture_invalid_response',
-          message: 'Android desktop createTexture returned no map',
-        );
-      }
-      final textureId = raw['textureId'];
-      if (textureId is! int) {
-        throw PlatformException(
-          code: 'desktop_texture_invalid_response',
-          message: 'Android desktop createTexture returned no textureId',
-        );
-      }
+      // Android decodes straight into a native SurfaceView. The platform view
+      // is created by buildSurfaceView; its surface callback starts the native
+      // decoder, so there is no Flutter texture id for this path.
+      _surfaceEngineHandle = engineHandle;
+      _surfaceCodec = codec;
+      _surfaceFps = fps;
+      const textureId = -1;
       // Legacy SDP mode answers the offer and gathers ICE here. The
       // resource-stream path already attached the unified access stream in Go,
-      // so it only creates the decoder/texture.
+      // so it only creates the decoder/surface.
       var answer = '';
       if (nativePeer) {
         final handle = engineHandle;
         answer = await Isolate.run(() => _startDesktopSession(handle, offer));
       }
-      if (_closed) {
-        throw StateError('Android desktop texture platform was closed');
-      }
-
-      await _channel.invokeMethod<void>('startDecoder', {
-        'textureId': textureId,
-        'width': width,
-        'height': height,
-        'fps': fps,
-        'codec': codec,
-        'engineHandle': engineHandle,
-      });
       if (_closed) {
         throw StateError('Android desktop texture platform was closed');
       }
@@ -264,6 +284,7 @@ final class AndroidDesktopTexturePlatform
     if (_closed) return;
     _closed = true;
     _started = false;
+    _surfaceEngineHandle = 0;
     _cursorStyle.value = null;
 
     await _stopInputPump();
@@ -1068,5 +1089,56 @@ Future<void> _desktopFramePump(_FramePumpRequest request) async {
   } finally {
     request.events.send(const _FramePumpDone());
     stop.close();
+  }
+}
+
+/// Embeds the native MediaCodec SurfaceView in the Flutter tree. Hybrid
+/// composition is used deliberately: the video surface must stay a real
+/// SurfaceView, while Flutter controls are rendered above it.
+final class _DesktopSurfaceView extends StatelessWidget {
+  const _DesktopSurfaceView({
+    required this.engineHandle,
+    required this.codec,
+    required this.width,
+    required this.height,
+    required this.fps,
+  });
+
+  final int engineHandle;
+  final String codec;
+  final int width;
+  final int height;
+  final int fps;
+
+  @override
+  Widget build(BuildContext context) {
+    return PlatformViewLink(
+      viewType: 'anytty.app/desktop_surface',
+      onCreatePlatformView: (params) {
+        final controller = PlatformViewsService.initExpensiveAndroidView(
+          id: params.id,
+          viewType: 'anytty.app/desktop_surface',
+          layoutDirection: Directionality.of(context),
+          creationParams: <String, Object>{
+            'engineHandle': engineHandle,
+            'codec': codec,
+            'width': width,
+            'height': height,
+            'fps': fps,
+          },
+          creationParamsCodec: const StandardMessageCodec(),
+          onFocus: () => params.onFocusChanged(true),
+        );
+        controller.addOnPlatformViewCreatedListener(
+          params.onPlatformViewCreated,
+        );
+        return controller;
+      },
+      surfaceFactory: (context, controller) => AndroidViewSurface(
+        controller: controller as AndroidViewController,
+        hitTestBehavior: PlatformViewHitTestBehavior.transparent,
+        gestureRecognizers: const <Factory<OneSequenceGestureRecognizer>>{},
+      ),
+    );
   }
 }

@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
 
 import 'android_desktop_texture_platform.dart';
 
@@ -293,6 +294,15 @@ abstract interface class DesktopTextureMetrics {
   void setEventHandler(DesktopTextureEventHandler? handler);
 
   Future<void> dispose();
+}
+
+/// Optional renderer that can embed a native SurfaceView directly instead of
+/// returning a Flutter texture. The view is placed below Flutter overlays, so
+/// pointer gestures, HUD and future controller/shortcut widgets stay in Dart.
+abstract interface class DesktopSurfaceVideo {
+  bool get usesSurfaceView;
+
+  Widget buildSurfaceView(BuildContext context);
 }
 
 typedef DesktopTexturePlatformFactory = DesktopTexturePlatform Function(

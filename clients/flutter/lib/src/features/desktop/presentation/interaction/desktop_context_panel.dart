@@ -38,6 +38,7 @@ final class DesktopContextPanel extends StatelessWidget {
     required this.stats,
     required this.codec,
     required this.audio,
+    this.supportedFrameRates = const [30, 60, 90, 120],
     required this.displays,
     required this.selectedDisplayId,
     required this.onDisplaySelected,
@@ -70,6 +71,7 @@ final class DesktopContextPanel extends StatelessWidget {
   final DesktopSessionStats stats;
   final String? codec;
   final DesktopAudioControls? audio;
+  final List<int> supportedFrameRates;
   final List<DesktopDisplay> displays;
   final int selectedDisplayId;
   final ValueChanged<int> onDisplaySelected;
@@ -187,6 +189,7 @@ final class DesktopContextPanel extends StatelessWidget {
                                     stats: stats,
                                     codec: codec,
                                     audio: audio,
+                                    supportedFrameRates: supportedFrameRates,
                                     displays: displays,
                                     selectedDisplayId: selectedDisplayId,
                                     onDisplaySelected: onDisplaySelected,
@@ -392,6 +395,7 @@ final class _StreamTab extends StatelessWidget {
     required this.stats,
     required this.codec,
     required this.audio,
+    this.supportedFrameRates = const [30, 60, 90, 120],
     required this.displays,
     required this.selectedDisplayId,
     required this.onDisplaySelected,
@@ -404,6 +408,7 @@ final class _StreamTab extends StatelessWidget {
   final DesktopSessionStats stats;
   final String? codec;
   final DesktopAudioControls? audio;
+  final List<int> supportedFrameRates;
   final List<DesktopDisplay> displays;
   final int selectedDisplayId;
   final ValueChanged<int> onDisplaySelected;
@@ -538,7 +543,7 @@ final class _StreamTab extends StatelessWidget {
         ),
         _OptionRow(
           options: [
-            for (final fps in const [30, 60])
+            for (final fps in supportedFrameRates)
               _Option(
                 key: ValueKey('desktop-stream-fps-$fps'),
                 label: '$fps fps',

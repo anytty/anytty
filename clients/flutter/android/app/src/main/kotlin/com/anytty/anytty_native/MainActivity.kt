@@ -98,6 +98,10 @@ class MainActivity : FlutterActivity() {
             flutterEngine.dartExecutor.binaryMessenger,
             this,
         )
+        flutterEngine.platformViewsController.registry.registerViewFactory(
+            DESKTOP_SURFACE_VIEW_TYPE,
+            DesktopSurfaceViewFactory(desktopTextureBridge!!),
+        )
         AnyttyBackgroundBridge.attach(applicationContext, flutterEngine.dartExecutor.binaryMessenger)
         AnyttyBackgroundBridge.attachActivity(this)
     }

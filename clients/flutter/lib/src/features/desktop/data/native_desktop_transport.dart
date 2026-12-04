@@ -29,7 +29,8 @@ final class NativeDesktopTransport
         DesktopStreamSettingsTransport,
         DesktopCursorStyleSource,
         DesktopPointerCapture,
-        DesktopAudioControls {
+        DesktopAudioControls,
+        DesktopFrameRateCapabilities {
   NativeDesktopTransport({
     required this.engineHandle,
     this.sessionHandle = 0,
@@ -112,11 +113,31 @@ final class NativeDesktopTransport
   ValueListenable<DesktopSessionState> get state => _state;
 
   @override
+  Future<List<int>> supportedFrameRates() async {
+    final platform = _platform;
+    if (platform is DesktopFrameRateCapabilities) {
+      return (platform as DesktopFrameRateCapabilities).supportedFrameRates();
+    }
+    return const <int>[30, 60];
+  }
+
+  @override
   Widget buildVideo(BuildContext context) {
+    // Direct SurfaceView path: keep it below Flutter's gesture/HUD overlay.
+    // It is rebuilt only when the widget tree reconnects; the platform view
+    // owns the native MediaCodec surface.
+    final surface = _platform;
+    if (!_state.value.isConnected) {
+      return const ColoredBox(color: Color(0xFF000000));
+    }
+    if (surface is DesktopSurfaceVideo) {
+      final direct = surface as DesktopSurfaceVideo;
+      if (direct.usesSurfaceView) return direct.buildSurfaceView(context);
+    }
     final textureId = _textureId;
     // Never keep a stale Texture visible after a failure/close: the texture
     // still holds the last decoded frame even when the peer is gone.
-    if (textureId == null || !_state.value.isConnected) {
+    if (textureId == null || textureId < 0) {
       return const ColoredBox(color: Color(0xFF000000));
     }
     return Texture(textureId: textureId);

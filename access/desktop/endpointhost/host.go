@@ -349,7 +349,7 @@ func (host *Host) newSession(request desktop.EndpointOpenRequest) (*Session, err
 	height = evenAtLeastTwo(height)
 	fps := host.cfg.FPS
 	if request.FPS > 0 {
-		fps = clamp(request.FPS, 1, 60)
+		fps = clamp(request.FPS, 1, 120)
 	}
 	bitrateKbps := host.cfg.BitrateKbps
 	if request.BitrateKbps > 0 {

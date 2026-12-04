@@ -11,6 +11,12 @@ export 'desktop_audio.dart';
 /// video track; tests and local UI work use [FakeDesktopTransport]. The API is
 /// deliberately UI-agnostic except for [buildVideo], which lets the transport
 /// provide the renderer it can support (WebRTC texture, test pattern, ...).
+/// Optional display capability exposed by transports that can query the
+/// physical panel. UI frame-rate choices should be filtered by this list.
+abstract interface class DesktopFrameRateCapabilities {
+  Future<List<int>> supportedFrameRates();
+}
+
 abstract interface class DesktopTransport {
   ValueListenable<DesktopSessionState> get state;
 

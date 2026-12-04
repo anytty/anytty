@@ -78,6 +78,7 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
   bool _landscape = true;
   DesktopTouchMode _touchMode = DesktopTouchMode.direct;
   DesktopStreamSettings _streamSettings = const DesktopStreamSettings();
+  List<int> _supportedFrameRates = const [30, 60, 90, 120];
 
   double _zoom = 1.0;
   Offset _pan = Offset.zero;
@@ -137,6 +138,28 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
   ];
   static const _portraitOrientations = [DeviceOrientation.portraitUp];
 
+  Future<void> _loadSupportedFrameRates(DesktopTransport transport) async {
+    if (transport is! DesktopFrameRateCapabilities) return;
+    try {
+      final rates = await (transport as DesktopFrameRateCapabilities)
+          .supportedFrameRates();
+      if (!mounted || rates.isEmpty) return;
+      final normalized = rates.where((rate) => rate >= 30).toSet().toList()
+        ..sort();
+      if (normalized.isEmpty) return;
+      setState(() {
+        _supportedFrameRates = normalized;
+        if (!_supportedFrameRates.contains(_streamSettings.fps)) {
+          _streamSettings = _streamSettings.copyWith(
+            fps: _supportedFrameRates.last,
+          );
+        }
+      });
+    } catch (_) {
+      // Keep the conservative defaults when the bridge predates the query.
+    }
+  }
+
   @override
   void initState() {
     super.initState();
@@ -152,6 +175,7 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
       SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky),
     );
     final transport = widget.transport;
+    unawaited(_loadSupportedFrameRates(transport));
     if (transport is DesktopStreamSettingsTransport) {
       // The transport owns the initial offer settings; the screen only holds
       // the editable copy. Keep them in sync before the first offer.
@@ -1115,7 +1139,7 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
                       spacing: 8,
                       runSpacing: 6,
                       children: [
-                        for (final fps in const [30, 60])
+                        for (final fps in _supportedFrameRates)
                           ChoiceChip(
                             label: Text('$fps fps'),
                             selected: _streamSettings.fps == fps,
@@ -1497,6 +1521,7 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
 
   void _applyStreamSettingsAndReconnect() {
     final transport = widget.transport;
+    unawaited(_loadSupportedFrameRates(transport));
     if (transport is DesktopStreamSettingsTransport) {
       (transport as DesktopStreamSettingsTransport).setStreamSettings(
         _streamSettings,
@@ -1823,6 +1848,7 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
                   stats: state.stats,
                   codec: state.codec,
                   audio: _controller.audio,
+                  supportedFrameRates: _supportedFrameRates,
                   displays: state.displays,
                   selectedDisplayId: _streamSettings.displayId,
                   onDisplaySelected: (displayId) => setState(() {

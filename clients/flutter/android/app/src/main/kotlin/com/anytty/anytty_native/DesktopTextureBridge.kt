@@ -77,6 +77,8 @@ class DesktopTextureBridge(
 
     @Volatile
     private var producer: TextureRegistry.SurfaceProducer? = null
+    @Volatile
+    private var directViewId = -1
     private var decoder: H264SurfaceDecoder? = null
     private var audioPlayer: DesktopAudioPlayer? = null
     private var decoderRequested = false
@@ -156,6 +158,7 @@ class DesktopTextureBridge(
                     call.argument<Number>("engineHandle")?.toLong() ?: 0L,
                 ),
             )
+            "displayRefreshRates" -> result.success(displayRefreshRates())
             "createTexture" -> createTexture(call, result)
             "startDecoder" -> startDecoder(call, result)
             "startAudio" -> startAudio(call, result)
@@ -208,6 +211,22 @@ class DesktopTextureBridge(
         pointerExecutor.shutdownNow()
         releaseSession()
         frameChannel.setMethodCallHandler(null)
+    }
+
+    private fun displayRefreshRates(): List<Int> {
+        val display = activity.display ?: return listOf(60)
+        val rates = try {
+            display.supportedModes
+                .map { Math.round(it.refreshRate).toInt() }
+                .filter { it >= 30 }
+                .distinct()
+                .sorted()
+        } catch (_: Throwable) {
+            emptyList()
+        }
+        // Keep 60 Hz even if a vendor display reports only its current mode;
+        // the endpoint can still negotiate a lower cadence on any device.
+        return (rates + listOf(30, 60)).distinct().sorted()
     }
 
     private fun createTexture(call: MethodCall, result: MethodChannel.Result) {
@@ -347,10 +366,14 @@ class DesktopTextureBridge(
         player?.stop()
     }
 
-    private fun startDecoderInternal() {
-        val currentProducer = producer ?: return
+    private fun startDecoderInternal(surfaceOverride: Surface? = null) {
+        val currentProducer = producer
+        val surface = surfaceOverride ?: currentProducer?.surface ?: run {
+            Log.w(TAG, "startDecoderInternal: no surface")
+            return
+        }
         val currentDecoder = H264SurfaceDecoder(
-            surface = currentProducer.surface,
+            surface = surface,
             width = frameWidth,
             height = frameHeight,
             codec = decoderCodec,
@@ -1166,9 +1189,65 @@ class DesktopTextureBridge(
         else -> "left"
     }
 
+    /**
+     * Starts MediaCodec directly against a native SurfaceView. The [viewId]
+     * identifies the platform view so a stale surface callback cannot tear
+     * down a newer session.
+     */
+    fun startDirectSurface(
+        viewId: Int,
+        surface: Surface,
+        engineHandle: Long,
+        codec: String,
+        width: Int,
+        height: Int,
+        fps: Int,
+    ) {
+        if (released || viewId < 0 || engineHandle == 0L) return
+        try {
+        synchronized(lock) {
+            if (directViewId == viewId && decoder != null) return
+            directViewId = viewId
+            releaseDecoderLocked()
+            producer?.release()
+            producer = null
+            decoderCodec = when (codec.lowercase()) {
+                "h265", "hevc" -> "h265"
+                else -> "h264"
+            }
+            frameWidth = width.coerceAtLeast(1)
+            frameHeight = height.coerceAtLeast(1)
+            decoderRequested = true
+            nativeEngineHandle = engineHandle
+            frameFPS = fps.coerceIn(1, 120)
+            nativeSourceIntervalNanos = 1_000_000_000L / frameFPS
+            jitterTargetFrames = try {
+                nativePlayoutTarget(engineHandle, decoderCodec, frameFPS)
+                    .coerceIn(1, JITTER_QUEUE_CAPACITY)
+            } catch (error: Throwable) {
+                Log.w(TAG, "playout policy failed, using default: ${error.message}")
+                JITTER_TARGET_FRAMES
+            }
+            acquireWifiLock()
+            startDecoderInternal(surfaceOverride = surface)
+        }
+        } catch (error: Throwable) {
+            Log.e(TAG, "direct surface start failed", error)
+        }
+    }
+
+    fun stopDirectSurface(viewId: Int) {
+        synchronized(lock) {
+            if (directViewId != viewId) return
+            directViewId = -1
+            releaseSession()
+        }
+    }
+
     private fun releaseSession() {
         synchronized(lock) {
             val hadSession = producer != null || decoder != null
+            directViewId = -1
             decoderRequested = false
             lastTransportMs = -1L
             lastCaptureToLocalMs = -1L

@@ -733,6 +733,38 @@ default and the sender GCC/pacer changes.
   host restart.
 - `ANYTTY_TEST_SCREEN_CAPTURE=1 go test ./cmd/anytty-desktop-host -run 'TestHost(Native)?ScreenSourceProducesVideo'`.
 
+## Android direct SurfaceView and overlay layers
+
+Android video now uses a native `SurfaceView` platform view instead of the
+Flutter `SurfaceProducer` texture. MediaCodec renders into the SurfaceView
+surface directly. The platform view is wrapped in `IgnorePointer`, so the
+Flutter `Listener` above it keeps pointer gestures, the HUD, the petal menu and
+future gamepad/custom-shortcut overlays in Dart. Hybrid composition is used
+because the video surface must remain a real SurfaceView; the latency-sensitive
+path is still the native decoder-to-surface handoff.
+
+The Flutter overlays are independent of the video surface. A gamepad HUD or
+custom shortcut panel can therefore be added as another widget in the video
+`Stack` without touching capture/encode. Physical controller/key events still
+go through the existing Go input channel; the video path does not inspect or
+consume them. The existing `DesktopPetalActionRegistry` is the extension point
+for custom shortcut petals.
+
+### Frame-rate support
+
+The desktop settings expose 30, 60, 90 and 120 fps. Android queries
+`Display.getSupportedModes()` and only shows rates the panel advertises (plus
+30/60 for compatibility). The selected rate is passed to the Windows helper,
+which clamps requests to 1–120 fps, and the SurfaceView asks SurfaceFlinger for
+the 90/120 Hz cadence when applicable. 30 fps remains the default; 90/120 are
+for supported panels and high-motion sessions. The host is change-driven, so a
+static desktop still collapses to the 1 fps heartbeat.
+
+The direct SurfaceView does not itself prove glass-to-glass latency: the HUD
+`present` value still uses the Choreographer handoff and is an upper bound.
+Use the host `cap`/`transport` timestamps and a real external measurement when
+comparing backends.
+
 ## Roadmap
 
 1. Phase 0 (done): preview, fake transport, input/control UI, tests.

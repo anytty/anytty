@@ -16,7 +16,7 @@ const _defaultDesktopFps = int.fromEnvironment(
 );
 const _defaultDesktopBitrateKbps = int.fromEnvironment(
   'ANYTTY_DESKTOP_BITRATE_KBPS',
-  defaultValue: 4000,
+  defaultValue: 8000,
 );
 
 /// Signaling contract used by [NativeDesktopTransport].

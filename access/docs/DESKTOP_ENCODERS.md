@@ -197,9 +197,12 @@ decoder work. A 60 fps offer was also tested: QSV encode rose to ~8.3 ms p50 and
 presentation did not fall, so 30 fps remains the default; 60 fps is still
 selectable for motion-heavy sessions.
 
-The next latency change should bypass one Flutter composition step with a
-direct Android `SurfaceView`/`SurfaceControl` output instead of optimizing the
-encoder further.
+The Android client now uses a direct native `SurfaceView` output instead of the
+Flutter `SurfaceProducer` texture. The platform view is intentionally placed
+under Flutter overlays (HUD, petals, future gamepad/shortcut widgets); pointer
+input remains in Dart. The `present` probe is an upper bound for the
+Choreographer handoff, so compare the direct path against the old texture path
+with an external glass-to-glass measurement before claiming the exact gain.
 
 ## TODO
 
