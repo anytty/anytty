@@ -1602,6 +1602,7 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
                   naturalScroll: _naturalScroll,
                   threeFingerDrag: _threeFingerDrag,
                   controlMode: state.controlMode,
+                  canControl: state.canControl,
                   fullscreen: _immersive,
                   landscape: _landscape,
                   fit: _fit,

@@ -33,6 +33,7 @@ final class DesktopContextPanel extends StatelessWidget {
     required this.naturalScroll,
     required this.threeFingerDrag,
     required this.controlMode,
+    required this.canControl,
     required this.fullscreen,
     required this.landscape,
     required this.fit,
@@ -74,6 +75,7 @@ final class DesktopContextPanel extends StatelessWidget {
   final bool naturalScroll;
   final bool threeFingerDrag;
   final DesktopControlMode controlMode;
+  final bool canControl;
   final bool fullscreen;
   final bool landscape;
   final BoxFit fit;
@@ -236,13 +238,12 @@ final class DesktopContextPanel extends StatelessWidget {
                                 fit: fit,
                                 debugOverlay: debugOverlay,
                                 localCursorEnabled: localCursorEnabled,
-                                zoom: zoom,
                                 onLandscapeChanged: onLandscapeChanged,
                                 onFitChanged: onFitChanged,
                                 onDebugOverlayChanged: onDebugOverlayChanged,
                                 onLocalCursorChanged: onLocalCursorChanged,
+                                canControl: canControl,
                                 onOpenGamepad: onOpenGamepad,
-                                onResetZoom: onResetZoom,
                               ),
                             },
                           ),
@@ -403,21 +404,25 @@ final class _TabButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: selected ? colors.accent : Colors.transparent,
-      borderRadius: BorderRadius.circular(6),
-      child: InkWell(
+    return Semantics(
+      selected: selected,
+      button: true,
+      child: Material(
+        color: selected ? colors.accent : Colors.transparent,
         borderRadius: BorderRadius.circular(6),
-        onTap: onTap,
-        child: Center(
-          child: Text(
-            label,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              color: selected ? colors.accentText : colors.muted,
-              fontSize: 12.5,
-              fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(6),
+          onTap: onTap,
+          child: Center(
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                color: selected ? colors.accentText : colors.muted,
+                fontSize: 12.5,
+                fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+              ),
             ),
           ),
         ),
@@ -726,7 +731,7 @@ final class _InputTab extends StatelessWidget {
           options: [
             _Option(
               key: const ValueKey('desktop-input-mode-trackpad'),
-              label: anyttyText(context, en: 'Trackpad', zh: '触摸板'),
+              label: anyttyText(context, en: 'Touchpad', zh: '触摸板'),
               selected: touchMode == DesktopTouchMode.trackpad,
               onTap: () => onTouchModeChanged(DesktopTouchMode.trackpad),
             ),
@@ -980,28 +985,34 @@ final class _OptionChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = DesktopInteractionColors.of(context);
-    return Material(
-      color: selected ? colors.accentSoft : colors.panelRaised,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(7),
-        side: BorderSide(
-          color: selected ? colors.accent.withValues(alpha: 0.72) : colors.line,
+    return Semantics(
+      selected: selected,
+      button: true,
+      child: Material(
+        color: selected ? colors.accentSoft : colors.panelRaised,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(7),
+          side: BorderSide(
+            color: selected
+                ? colors.accent.withValues(alpha: 0.72)
+                : colors.line,
+          ),
         ),
-      ),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(7),
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-          child: Text(
-            label,
-            textAlign: TextAlign.center,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              color: selected ? colors.accent : colors.muted,
-              fontSize: 12.5,
-              fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(7),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            child: Text(
+              label,
+              textAlign: TextAlign.center,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                color: selected ? colors.accent : colors.muted,
+                fontSize: 12.5,
+                fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+              ),
             ),
           ),
         ),
@@ -1307,26 +1318,24 @@ final class _DisplayTab extends StatelessWidget {
     required this.fit,
     required this.debugOverlay,
     required this.localCursorEnabled,
-    required this.zoom,
     required this.onLandscapeChanged,
     required this.onFitChanged,
     required this.onDebugOverlayChanged,
     required this.onLocalCursorChanged,
+    required this.canControl,
     required this.onOpenGamepad,
-    required this.onResetZoom,
   });
 
   final bool landscape;
   final BoxFit fit;
   final bool debugOverlay;
   final bool localCursorEnabled;
-  final double zoom;
   final ValueChanged<bool> onLandscapeChanged;
   final ValueChanged<BoxFit> onFitChanged;
   final ValueChanged<bool> onDebugOverlayChanged;
   final ValueChanged<bool> onLocalCursorChanged;
+  final bool canControl;
   final VoidCallback onOpenGamepad;
-  final VoidCallback onResetZoom;
 
   @override
   Widget build(BuildContext context) {
@@ -1393,15 +1402,17 @@ final class _DisplayTab extends StatelessWidget {
           value: debugOverlay,
           onChanged: onDebugOverlayChanged,
         ),
-        const SizedBox(height: 14),
-        OutlinedButton.icon(
-          key: const ValueKey('desktop-open-gamepad-settings'),
-          onPressed: onOpenGamepad,
-          icon: const Icon(Icons.sports_esports_outlined, size: 18),
-          label: Text(
-            anyttyText(context, en: 'Gamepad & shortcuts', zh: '手柄与快捷键'),
+        if (canControl) ...[
+          const SizedBox(height: 14),
+          OutlinedButton.icon(
+            key: const ValueKey('desktop-open-gamepad-settings'),
+            onPressed: onOpenGamepad,
+            icon: const Icon(Icons.sports_esports_outlined, size: 18),
+            label: Text(
+              anyttyText(context, en: 'Gamepad & shortcuts', zh: '手柄与快捷键'),
+            ),
           ),
-        ),
+        ],
       ],
     );
   }

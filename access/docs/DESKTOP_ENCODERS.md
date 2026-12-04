@@ -205,6 +205,17 @@ callback (`present 0–8 ms` on the test phone) instead of the texture path's
 two callbacks (`9–16 ms`). The gamepad layer currently emits HID keyboard
 usages; true virtual XInput needs a host ViGEm/driver backend.
 
+## Linux X11 source
+
+`source=ffmpeg-screen` on Linux launches `ffmpeg -f x11grab` with the requested
+size/rate/bitrate and `libx264` (or `libx265` for H.265). This is a portable
+software-encode bring-up path that works without assuming VA-API/NVENC device
+nodes. Hardware probing is a follow-up: it should enumerate `/dev/dri` and
+`ffmpeg -encoders`, then fall back to software without breaking the session.
+The capture helper receives `cursor on/off` on stdin; X11 grab includes the
+mouse by default, while Windows direct GPU uses ATCU cursor artwork and the
+local client cursor overlay.
+
 ## TODO
 
 - [ ] Add `-probe`/display catalog with adapter LUID and vendor to the native

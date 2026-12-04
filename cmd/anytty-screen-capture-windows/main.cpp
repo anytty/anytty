@@ -42,6 +42,8 @@
 
 namespace {
 
+bool gFramedOutput = false;
+
 using Clock = std::chrono::steady_clock;
 
 uint64_t UnixMicros() {
@@ -732,6 +734,7 @@ struct Capture {
     std::vector<uint8_t> pointerShape;
     DXGI_OUTDUPL_POINTER_SHAPE_INFO pointerInfo = {};
     bool pointerShapeValid = false;
+    std::atomic<bool> drawHostCursor{true};
     uint64_t lastCursorStyleHash = 0;
     Clock::time_point lastCursorStyleAt = Clock::time_point::min();
 
@@ -1064,7 +1067,10 @@ struct Capture {
 
     std::vector<uint8_t> CursorRGBA() const {
         const int width = static_cast<int>(pointerInfo.Width);
-        const int height = static_cast<int>(pointerInfo.Height);
+        const int sourceHeight = static_cast<int>(pointerInfo.Height);
+        const int height = pointerInfo.Type == DXGI_OUTDUPL_POINTER_SHAPE_TYPE_MONOCHROME
+            ? sourceHeight / 2
+            : sourceHeight;
         std::vector<uint8_t> rgba(static_cast<size_t>(width) * height * 4, 0);
         if (width <= 0 || height <= 0) return rgba;
         const int pitch = static_cast<int>(pointerInfo.Pitch);
@@ -1088,7 +1094,7 @@ struct Capture {
             return rgba;
         }
         if (pointerInfo.Type == DXGI_OUTDUPL_POINTER_SHAPE_TYPE_MONOCHROME) {
-            const int maskHeight = height / 2;
+            const int maskHeight = sourceHeight / 2;
             for (int y = 0; y < maskHeight; ++y) {
                 const uint8_t *andRow = pointerShape.data() + static_cast<size_t>(y) * pitch;
                 const uint8_t *xorRow = pointerShape.data() + static_cast<size_t>(y + maskHeight) * pitch;
@@ -1114,7 +1120,8 @@ struct Capture {
     }
 
     bool MaybeSendCursorStyle(const DXGI_OUTDUPL_FRAME_INFO &frameInfo) {
-        if (!pointerShapeValid || pointerShape.empty() || pointerInfo.Width == 0 || pointerInfo.Height == 0) {
+        if (!gFramedOutput || frameInfo.PointerShapeBufferSize == 0 ||
+            !pointerShapeValid || pointerShape.empty() || pointerInfo.Width == 0 || pointerInfo.Height == 0) {
             return false;
         }
         const auto now = Clock::now();
@@ -1131,13 +1138,16 @@ struct Capture {
             std::chrono::duration_cast<std::chrono::seconds>(now - lastCursorStyleAt).count() < 3) {
             return false;
         }
+        const int cursorHeight = pointerInfo.Type == DXGI_OUTDUPL_POINTER_SHAPE_TYPE_MONOCHROME
+            ? static_cast<int>(pointerInfo.Height) / 2
+            : static_cast<int>(pointerInfo.Height);
         const auto png = EncodeCursorPNG(static_cast<int>(pointerInfo.Width),
-                                          static_cast<int>(pointerInfo.Height), rgba);
+                                          cursorHeight, rgba);
         if (png.empty()) return false;
         const std::string image = Base64Encode(png);
         std::string json = "{\"type\":\"cursorStyle\",\"width\":" +
             std::to_string(pointerInfo.Width) + ",\"height\":" +
-            std::to_string(pointerInfo.Height) + ",\"hotspotX\":" +
+            std::to_string(cursorHeight) + ",\"hotspotX\":" +
             std::to_string(pointerInfo.HotSpot.x) + ",\"hotspotY\":" +
             std::to_string(pointerInfo.HotSpot.y) + ",\"image\":\"" + image + "\"}";
         const std::string payload = "ATCU" + json;
@@ -1214,7 +1224,9 @@ struct Capture {
         }
         context->Unmap(staging, 0);
         frameInfo = info;
-        DrawCursor(bgra, frameInfo);
+        if (drawHostCursor.load()) {
+            DrawCursor(bgra, frameInfo);
+        }
         return true;
     }
 };
@@ -1309,11 +1321,13 @@ int RunDirectLoop(Capture &capture, MfxDirect &encoder, const Options &options) 
         fflush(stdout);
     }
     std::atomic<bool> forceKeyframe{false};
-    std::thread keyframeReader([&forceKeyframe]() {
+    std::thread keyframeReader([&forceKeyframe, &capture]() {
         std::string line;
         while (std::getline(std::cin, line)) {
             if (line.find("keyframe") != std::string::npos) {
                 forceKeyframe.store(true);
+            } else if (line.find("cursor ") != std::string::npos) {
+                capture.drawHostCursor.store(line.find("cursor on") != std::string::npos);
             }
         }
     });
@@ -1344,7 +1358,7 @@ int RunDirectLoop(Capture &capture, MfxDirect &encoder, const Options &options) 
         } catch (...) {
             captured = false;
         }
-        if (captured) {
+        if (captured && frameInfo.PointerShapeBufferSize > 0) {
             (void)capture.MaybeSendCursorStyle(frameInfo);
         }
         const auto now = Clock::now();
@@ -1493,6 +1507,7 @@ int main(int argc, char **argv) {
         fprintf(stderr, "anytty-screen-capture-windows: %s\n", error.c_str());
         return 2;
     }
+    gFramedOutput = options.framed;
 
     Capture capture;
     if (!capture.Init(options.displayID, error)) {
@@ -1631,11 +1646,13 @@ int main(int argc, char **argv) {
     const auto startedAt = Clock::now();
 
     std::atomic<bool> forceKeyframe{false};
-    std::thread keyframeReader([&forceKeyframe]() {
+    std::thread keyframeReader([&forceKeyframe, &capture]() {
         std::string line;
         while (std::getline(std::cin, line)) {
             if (line.find("keyframe") != std::string::npos) {
                 forceKeyframe.store(true);
+            } else if (line.find("cursor ") != std::string::npos) {
+                capture.drawHostCursor.store(line.find("cursor on") != std::string::npos);
             }
         }
     });
@@ -1662,7 +1679,7 @@ int main(int argc, char **argv) {
             captured = false;
         }
         capturedThisPoll = captured;
-        if (captured) {
+        if (captured && frameInfo.PointerShapeBufferSize > 0) {
             (void)capture.MaybeSendCursorStyle(frameInfo);
         }
         const auto now = Clock::now();

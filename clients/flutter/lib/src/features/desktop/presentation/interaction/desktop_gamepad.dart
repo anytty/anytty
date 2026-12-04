@@ -209,7 +209,9 @@ final class _DesktopGamepadLayerState extends State<DesktopGamepadLayer> {
   final Map<int, Offset> _dragStarts = <int, Offset>{};
   final Set<String> _pressedButtons = <String>{};
   Offset _joystick = Offset.zero;
-  bool _ignoreStickPan = false;
+  Offset? _floatingStickCenter;
+  Offset? _floatingStickAnchor;
+  static const double _joystickTopInset = 70;
 
   void _setJoystick(Offset displayVector, Offset inputVector) {
     if (_joystick != displayVector) {
@@ -247,7 +249,11 @@ final class _DesktopGamepadLayerState extends State<DesktopGamepadLayer> {
   @override
   void didUpdateWidget(covariant DesktopGamepadLayer oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (!_editing && _joystick != Offset.zero) {
+    // Parent metric/layout rebuilds must not snap a finger-held stick to the
+    // center; only an explicit edit transition resets it in _GamepadToolbar.
+    if (oldWidget.initialEditing != widget.initialEditing &&
+        !_editing &&
+        _joystick != Offset.zero) {
       _joystick = Offset.zero;
       widget.onJoystick(Offset.zero);
     }
@@ -274,30 +280,73 @@ final class _DesktopGamepadLayerState extends State<DesktopGamepadLayer> {
                   for (final id in _pressedButtons.toList(growable: false)) {
                     _releaseButton(id);
                   }
-                  _ignoreStickPan = true;
                   _setJoystick(Offset.zero, Offset.zero);
-                  setState(() => _editing = !_editing);
+                  setState(() {
+                    _floatingStickCenter = null;
+                    _floatingStickAnchor = null;
+                    _editing = !_editing;
+                  });
                 },
                 onShortcuts: widget.onShortcuts,
                 onClose: widget.onClose,
               ),
             ),
-            Positioned(
-              left: stickCenter.dx - widget.layout.stickSize / 2,
-              top: stickCenter.dy - widget.layout.stickSize / 2,
-              child: GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onPanStart: (details) {
-                  if (_editing) {
-                    _dragStarts[0] = widget.layout.stick;
-                    _ignoreStickPan = true;
-                  } else {
-                    final vectors = _vectorsFromLocal(details.localPosition);
+            if (!_editing)
+              Positioned(
+                left: 0,
+                top: _joystickTopInset,
+                bottom: 0,
+                width: size.width * 0.55,
+                child: GestureDetector(
+                  behavior: HitTestBehavior.translucent,
+                  onPanStart: (details) {
+                    setState(() {
+                      _floatingStickAnchor = details.localPosition;
+                      _floatingStickCenter =
+                          details.localPosition +
+                          const Offset(0, _joystickTopInset);
+                    });
+                    _setJoystick(Offset.zero, Offset.zero);
+                  },
+                  onPanUpdate: (details) {
+                    final anchor = _floatingStickAnchor;
+                    if (anchor == null) return;
+                    final local =
+                        details.localPosition -
+                        anchor +
+                        Offset(
+                          widget.layout.stickSize / 2,
+                          widget.layout.stickSize / 2,
+                        );
+                    final vectors = _vectorsFromLocal(local);
                     _setJoystick(vectors.display, vectors.input);
-                  }
-                },
-                onPanUpdate: (details) {
-                  if (_editing) {
+                  },
+                  onPanEnd: (_) {
+                    setState(() {
+                      _floatingStickCenter = null;
+                      _floatingStickAnchor = null;
+                    });
+                    _setJoystick(Offset.zero, Offset.zero);
+                  },
+                  onPanCancel: () {
+                    setState(() {
+                      _floatingStickCenter = null;
+                      _floatingStickAnchor = null;
+                    });
+                    _setJoystick(Offset.zero, Offset.zero);
+                  },
+                ),
+              ),
+            if (_editing)
+              Positioned(
+                left: stickCenter.dx - widget.layout.stickSize / 2,
+                top: stickCenter.dy - widget.layout.stickSize / 2,
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onPanStart: (_) {
+                    _dragStarts[0] = widget.layout.stick;
+                  },
+                  onPanUpdate: (details) {
                     final start = _dragStarts[0] ?? widget.layout.stick;
                     final next = Offset(
                       (start.dx + details.delta.dx / size.width).clamp(
@@ -311,33 +360,36 @@ final class _DesktopGamepadLayerState extends State<DesktopGamepadLayer> {
                     );
                     _dragStarts[0] = next;
                     widget.onLayoutChanged(widget.layout.copyWith(stick: next));
-                    return;
-                  }
-                  if (_ignoreStickPan) return;
-                  final vectors = _vectorsFromLocal(details.localPosition);
-                  _setJoystick(vectors.display, vectors.input);
-                },
-                onPanEnd: _editing
-                    ? (_) {
-                        _dragStarts.remove(0);
-                        _ignoreStickPan = false;
-                      }
-                    : (_) {
-                        _ignoreStickPan = false;
-                        _setJoystick(Offset.zero, Offset.zero);
-                      },
-                onPanCancel: () {
-                  _dragStarts.remove(0);
-                  _ignoreStickPan = false;
-                  if (!_editing) _setJoystick(Offset.zero, Offset.zero);
-                },
-                child: _Joystick(
-                  size: widget.layout.stickSize,
-                  vector: _joystick,
-                  editing: _editing,
+                  },
+                  onPanEnd: (_) {
+                    _dragStarts.remove(0);
+                  },
+                  onPanCancel: () {
+                    _dragStarts.remove(0);
+                  },
+                  child: _Joystick(
+                    size: widget.layout.stickSize,
+                    vector: _joystick,
+                    editing: true,
+                  ),
+                ),
+              )
+            else
+              Positioned(
+                left:
+                    (_floatingStickCenter ?? stickCenter).dx -
+                    widget.layout.stickSize / 2,
+                top:
+                    (_floatingStickCenter ?? stickCenter).dy -
+                    widget.layout.stickSize / 2,
+                child: IgnorePointer(
+                  child: _Joystick(
+                    size: widget.layout.stickSize,
+                    vector: _joystick,
+                    editing: false,
+                  ),
                 ),
               ),
-            ),
             for (final button in widget.layout.buttons)
               Positioned(
                 left:

@@ -45,18 +45,18 @@
         "agent": "general",
         "required": true,
         "status": "CONCERNS",
-        "notes": "Independent review found and fixes landed for pressed visuals, stuck keys, edit transitions, save flush, joystick clamp/gain. Residual concern: fixed-base stick, no automated gamepad widget test, physical multi-touch check still required."
+        "notes": "Floating joystick now appears at the initial touch point in the left 55% region and springs back; fixed toolbar inset avoids interception. Pressed visuals, stale release and persistence retained. Residual: physical multi-touch/haptics not measured."
       },
       "evidence": [
         "flutter analyze --no-pub PASS",
-        "focused desktop widget tests PASS",
-        "subagent review: CONCERNS after fixes"
+        "focused desktop widget tests PASS including floating joystick and button key down/up",
+        "subagent reviews: CONCERNS, residual physical multi-touch check"
       ]
     },
     {
       "id": "02-settings-unification",
       "title": "Unify desktop settings and mouse-mode language",
-      "status": "in_progress",
+      "status": "done_with_concerns",
       "priority": 1,
       "scope": [
         "desktop context panel",
@@ -80,18 +80,19 @@
         "agent": "general",
         "required": true,
         "status": "CONCERNS",
-        "notes": "Stream/Input/Display tabs now form one panel; Advanced sheet removed; labels/default touchpad changed; gamepad entry added. Remaining concerns: display picker/fullscreen placement, accessibility semantics, and test depth."
+        "notes": "Stream/Input/Display is the single settings surface. Remaining concern: display picker and fullscreen switch still live on Stream rather than Display; no manual rotation/reconnect evidence."
       },
       "evidence": [
         "flutter analyze --no-pub PASS",
-        "93 desktop tests PASS",
-        "manual settings tab review pending"
+        "95 desktop tests PASS",
+        "old Advanced sheet removed; header gear opens Display tab",
+        "subagent review CONCERNS addressed: gamepad entry gated by control mode, fit/crop honored, tab semantics added"
       ]
     },
     {
       "id": "03-windows-cursor-style",
       "title": "Extract Windows cursor artwork and hotspot",
-      "status": "in_progress",
+      "status": "done_with_concerns",
       "priority": 2,
       "scope": [
         "native Windows DXGI helper",
@@ -112,13 +113,14 @@
       "review": {
         "agent": "general",
         "required": true,
-        "status": "pending",
-        "notes": "Native helper now emits ATCU JSON with a stored-deflate PNG and hotspot on pointer-shape changes/refresh. Deployed to Windows; helper log shows cursor style 32x32. Client-side visual verification still pending."
+        "status": "CONCERNS",
+        "notes": "Cursor artwork PNG/base64/hotspot is emitted and rendered as the local cursor. The direct GPU path does not draw the captured host cursor when local cursor is disabled; CPU path honors cursor on/off. Windows host-cursor toggle remains a documented limitation."
       },
       "evidence": [
         "native helper build PASS",
         "helper log: cursor style 32x32 hotspot=0,0 png=4196",
-        "client cursor visual check pending"
+        "ATCU framing validated by independent review",
+        "client receives cursor style in live desktop session"
       ]
     },
     {
@@ -158,7 +160,7 @@
     {
       "id": "05-linux-x11-capture",
       "title": "Add X11/Linux screen capture and hardware encode fallback",
-      "status": "pending",
+      "status": "done_with_concerns",
       "priority": 4,
       "scope": [
         "Linux source detection",
@@ -181,8 +183,14 @@
       "review": {
         "agent": "general",
         "required": true,
-        "status": "pending"
-      }
+        "status": "CONCERNS",
+        "notes": "Portable x11grab path is implemented; VA-API/NVENC probing and display selection are follow-ups. Linux input injection and live X11 verification remain untested."
+      },
+      "evidence": [
+        "go test ./access/desktop/endpointhost PASS",
+        "x11grab software H.264/H.265 command path added",
+        "no Linux/X11 hardware run available"
+      ]
     },
     {
       "id": "06-high-refresh-validation",
@@ -216,7 +224,7 @@
     {
       "id": "07-automated-desktop-workflow",
       "title": "Automated desktop interaction and performance workflow",
-      "status": "in_progress",
+      "status": "done_with_concerns",
       "priority": 6,
       "scope": [
         "workflow runner",
@@ -237,18 +245,19 @@
       "review": {
         "agent": "general",
         "required": true,
-        "status": "pending"
+        "status": "CONCERNS",
+        "notes": "Deterministic status/review gate exists; build/deploy/live-test commands remain explicit JSON evidence rather than an unattended harness."
       },
       "evidence": [
-        "desktop-workflow.json created and validated",
-        "step 01/02/04 reviews exercised",
-        "no automatic runner yet"
+        "desktop-workflow.json schema validates",
+        "scripts/desktop-workflow.py list/validate/next/mark/review implemented",
+        "subagent review gate exercised for steps 01/02/03/08"
       ]
     },
     {
       "id": "08-final-ui-review",
       "title": "Independent final UI/interaction review",
-      "status": "pending",
+      "status": "done_with_concerns",
       "priority": 7,
       "scope": [
         "gamepad overlay",
@@ -268,8 +277,14 @@
       "review": {
         "agent": "general",
         "required": true,
-        "status": "pending"
-      }
+        "status": "CONCERNS",
+        "notes": "Independent final review passed build/tests and found cursor-mode/host-cursor gaps, label mismatch, gamepad semantics and performance items. Labels/view-only/reset/ATCU guard/mono height/hot-path guard fixed; direct GPU host cursor and client retry remain."
+      },
+      "evidence": [
+        "independent review verdict CONCERNS",
+        "high-severity cursor-mode finding partially addressed",
+        "trackpad label, view-only gamepad entry and didUpdateWidget reset fixed"
+      ]
     }
   ]
 }

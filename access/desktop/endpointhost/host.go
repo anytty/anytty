@@ -14,6 +14,7 @@ import (
 	"os"
 	"os/exec"
 	"runtime"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -754,9 +755,6 @@ func (session *Session) requestKeyframe() {
 // fallback keeps its launch bitrate and the pacer/GCC still protect the
 // network. GCC updates are intentionally coarse so the encoder does not thrash.
 func (session *Session) handleCursorMode(localCursor bool) {
-	if !session.adaptiveBitrate {
-		return
-	}
 	command := "cursor on\n"
 	if localCursor {
 		command = "cursor off\n"
@@ -879,6 +877,15 @@ func (session *Session) handleInput(message []byte) {
 		})
 		if marshalErr == nil && session.media != nil {
 			_ = session.media.SendInput(response)
+		}
+		return
+	}
+	if err := json.Unmarshal(message, &control); err == nil && control.Type == "cursor" {
+		var cursor struct {
+			Mode string `json:"mode"`
+		}
+		if json.Unmarshal(message, &cursor) == nil {
+			session.handleCursorMode(strings.EqualFold(cursor.Mode, "local"))
 		}
 		return
 	}

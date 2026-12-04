@@ -789,7 +789,12 @@ The desktop petal panel is the single settings surface. It has three tabs:
 The old separate "Advanced / 更多设置" sheet and its header gear duplicate were
 removed. The windowed header gear now opens the Display tab rather than a second
 settings sheet. `DesktopTouchMode` defaults to Touchpad, and the labels are
-`Direct touch` / `Touchpad` (zh: 直接点击 / 触摸板) everywhere.
+`Direct touch` / `Touchpad` (zh: 直接点击 / 触摸板) everywhere. Gamepad edit is
+gated by control mode; view-only sessions do not expose a dead entry.
+
+The gamepad joystick is a floating control: a pan in the left 55% of the video
+puts the stick under the initial touch point, then springs back on release. The
+fixed layout position is the idle ghost and is still editable in layout mode.
 
 ## Linux X11 source
 
@@ -797,7 +802,9 @@ On Linux, `-source ffmpeg-screen` now uses `x11grab` from `$DISPLAY` (default
 `:0.0`) with the requested resolution/cadence and a software H.264/H.265
 encoder. It is the portable X11 bring-up path; VA-API/NVENC probing is a
 follow-up so the first implementation does not silently select a missing
-device. macOS/Windows command construction is unchanged.
+device. macOS/Windows command construction is unchanged. Cursor mode commands
+are forwarded to the helper; the Windows direct-GPU path relies on the local
+cursor artwork overlay, while the CPU fallback draws the captured cursor.
 ## Roadmap
 
 1. Phase 0 (done): preview, fake transport, input/control UI, tests.
