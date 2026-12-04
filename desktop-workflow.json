@@ -114,13 +114,14 @@
         "agent": "general",
         "required": true,
         "status": "CONCERNS",
-        "notes": "Cursor artwork PNG/base64/hotspot is emitted and rendered as the local cursor. The direct GPU path does not draw the captured host cursor when local cursor is disabled; CPU path honors cursor on/off. Windows host-cursor toggle remains a documented limitation."
+        "notes": "Cursor artwork PNG/base64/hotspot is emitted and rendered as the local cursor; cursor preference and view-only restoration are handled. Direct GPU path does not draw a captured host cursor when local cursor is disabled; CPU path honors cursor on/off. Documented limitation."
       },
       "evidence": [
         "native helper build PASS",
-        "helper log: cursor style 32x32 hotspot=0,0 png=4196",
-        "ATCU framing validated by independent review",
-        "client receives cursor style in live desktop session"
+        "helper log: cursor style 32x32 hotspot=0,0 png=4196 (resend every 3s)",
+        "ATCU framing validated independently",
+        "live access.log: desktop endpoint cursor mode local_cursor=true",
+        "subagent recheck PASS for ATCU retry and view-only cursor state"
       ]
     },
     {
@@ -280,7 +281,7 @@
         "agent": "general",
         "required": true,
         "status": "CONCERNS",
-        "notes": "Independent final review passed build/tests and found cursor-mode/host-cursor gaps, label mismatch, gamepad semantics and performance items. Labels/view-only/reset/ATCU guard/mono height/hot-path guard fixed; direct GPU host cursor and client retry remain."
+        "notes": "Independent review passed builds/tests, found cursor-mode, label, view-only and hit-test issues; all high-severity regressions were fixed and the final cursor/view-only recheck returned PASS. Residual known limitations: direct GPU host cursor, client retry, accessibility depth, no physical multi-touch run."
       },
       "evidence": [
         "independent review verdict CONCERNS",
