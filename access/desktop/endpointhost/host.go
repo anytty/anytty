@@ -13,6 +13,7 @@ import (
 	"log/slog"
 	"os"
 	"os/exec"
+	"runtime"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -114,7 +115,13 @@ func New(cfg Config) (*Host, error) {
 		cfg.ScreenHelper = defaultScreenHelper
 	}
 	if len(cfg.Codecs) == 0 {
-		cfg.Codecs = []string{"h265", "h264"}
+		// The first Windows capture slice uses Intel QSV H.264. HEVC needs a
+		// separate Media Foundation/QSV path before it can be advertised.
+		if runtime.GOOS == "windows" {
+			cfg.Codecs = []string{"h264"}
+		} else {
+			cfg.Codecs = []string{"h265", "h264"}
+		}
 	}
 	normalizedCodecs := make([]string, 0, len(cfg.Codecs))
 	for _, value := range cfg.Codecs {

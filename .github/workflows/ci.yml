@@ -18,6 +18,10 @@ jobs:
           cache: true
       - name: Test Windows ConPTY and history integration
         run: go test ./pool/core -run TestBundledConPTY -count=1
+      - name: Build Windows desktop host
+        run: go build ./cmd/anytty-desktop-host
+      - name: Test Windows desktop host packages
+        run: go test ./access/desktop/endpointhost -count=1
       - name: Test PowerShell installer
         shell: powershell
         run: powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/test-install.ps1

@@ -291,10 +291,18 @@ func newHostServerWithOptions(token string, width, height, fps int, source strin
 func devHostCodecs(value string) ([]string, error) {
 	switch strings.ToLower(strings.TrimSpace(value)) {
 	case "", "auto":
+		if runtime.GOOS == "windows" {
+			// The Windows first slice uses Intel QSV H.264; HEVC requires a
+			// separate hardware MFT path before it is safe to advertise.
+			return []string{desktop.VideoCodecH264}, nil
+		}
 		return []string{desktop.VideoCodecH265, desktop.VideoCodecH264}, nil
 	case "h264", "avc":
 		return []string{desktop.VideoCodecH264}, nil
 	case "h265", "hevc":
+		if runtime.GOOS == "windows" {
+			return nil, fmt.Errorf("Windows H.265 capture is not implemented yet")
+		}
 		return []string{desktop.VideoCodecH265, desktop.VideoCodecH264}, nil
 	default:
 		return nil, fmt.Errorf("unknown codec %q (want auto, h264 or h265)", value)

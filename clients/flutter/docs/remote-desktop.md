@@ -356,6 +356,34 @@ make desktop-host
 
 `-source screen` uses ScreenCaptureKit; `-source ffmpeg-screen` is the
 avfoundation fallback; `-source test` is the deterministic test pattern.
+
+### Windows development host (first slice)
+
+Windows uses the `ffmpeg-screen` source with DXGI Desktop Duplication
+(`ddagrab`) mapped to an Intel QSV surface with `vpp_qsv`; frames stay on the
+GPU through H.264 encoding. Build the host on macOS/Linux with:
+
+```bash
+GOOS=windows GOARCH=amd64 CGO_ENABLED=0 \
+  go build -o anytty-desktop-host.exe ./cmd/anytty-desktop-host
+```
+
+On Windows, install an ffmpeg build that contains `ddagrab` and `h264_qsv`, then
+put its `bin` directory on `PATH` and run:
+
+```powershell
+.\anytty-desktop-host.exe -listen 0.0.0.0:8788 -source ffmpeg-screen `
+  -codec h264 -inject -width 1280 -height 720 -fps 30 -bitrate 8000 `
+  -token devtoken
+```
+
+The current first slice is intentionally narrow: primary display only, H.264
+hardware encoding, pointer/wheel/text/key injection through `SendInput`, and
+no system audio. H.265, WASAPI loopback and multi-display are follow-up work.
+Input into elevated foreground windows can be rejected by Windows UIPI. The
+production access endpoint auto-enable path is still macOS-only.
+For a one-way test network, `ANYTTY_ICE_UDP_PORT` and `ANYTTY_ICE_NAT_IP` can
+advertise a development UDP relay; do not use those overrides in production.
 `-codec auto` prefers H.265 and falls back to H.264; `-codec h264` forces the
 compatibility path. The desktop settings expose 4/6/8/16/24/30 Mbps with
 30 fps / 8 Mbps as the default; the endpoint clamps the request to 30 Mbps.

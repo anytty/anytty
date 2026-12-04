@@ -6,11 +6,15 @@ import (
 	"log/slog"
 	"net"
 	"net/url"
+	"os"
+	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/anytty/anytty/proto/access/wire"
 	"github.com/anytty/anytty/shared/netpath"
+	"github.com/pion/ice/v4"
 	"github.com/pion/interceptor"
 	"github.com/pion/interceptor/pkg/nack"
 	pion "github.com/pion/webrtc/v4"
@@ -55,7 +59,79 @@ func newTrustedSettingEngine(configuration pion.Configuration, logger *slog.Logg
 	} else if network, err := netpath.NewICENetwork(); err == nil {
 		settingEngine.SetNet(network)
 	}
+	applyICEOverrides(&settingEngine)
 	return settingEngine
+}
+
+// applyICEOverrides supports a development-only TCP relay path. Some test
+// machines can reach the phone in one direction only; the host advertises a
+// reachable relay IP and the relay forwards TCP ICE to the real host.
+var (
+	iceTCPMuxMu   sync.Mutex
+	iceTCPMuxPort int
+	iceTCPMux     ice.TCPMux
+)
+
+func applyICEOverrides(settingEngine *pion.SettingEngine) {
+	if udpValue := strings.TrimSpace(os.Getenv("ANYTTY_ICE_UDP_PORT")); udpValue != "" {
+		port, err := strconv.Atoi(udpValue)
+		if err != nil || port <= 0 || port > 65535 {
+			log.Printf("anytty webrtc: ignoring invalid ANYTTY_ICE_UDP_PORT=%q", udpValue)
+			return
+		}
+		settingEngine.SetNetworkTypes([]pion.NetworkType{pion.NetworkTypeUDP4})
+		if err := settingEngine.SetEphemeralUDPPortRange(uint16(port), uint16(port)); err != nil {
+			log.Printf("anytty webrtc: UDP relay port range failed: %v", err)
+			return
+		}
+		if natIP := strings.TrimSpace(os.Getenv("ANYTTY_ICE_NAT_IP")); natIP != "" {
+			settingEngine.SetNAT1To1IPs(
+				[]string{natIP},
+				pion.ICECandidateTypeHost,
+			)
+		}
+		log.Printf("anytty webrtc: ICE UDP relay port=%d nat_ip=%q", port, os.Getenv("ANYTTY_ICE_NAT_IP"))
+		return
+	}
+
+	portValue := strings.TrimSpace(os.Getenv("ANYTTY_ICE_TCP_PORT"))
+	if portValue == "" {
+		return
+	}
+	port, err := strconv.Atoi(portValue)
+	if err != nil || port <= 0 || port > 65535 {
+		log.Printf("anytty webrtc: ignoring invalid ANYTTY_ICE_TCP_PORT=%q", portValue)
+		return
+	}
+	mux, err := sharedICETCPMux(port)
+	if err != nil {
+		log.Printf("anytty webrtc: ICE TCP relay listener failed: %v", err)
+		return
+	}
+	settingEngine.SetNetworkTypes([]pion.NetworkType{pion.NetworkTypeTCP4})
+	settingEngine.SetICETCPMux(mux)
+	if natIP := strings.TrimSpace(os.Getenv("ANYTTY_ICE_NAT_IP")); natIP != "" {
+		settingEngine.SetNAT1To1IPs(
+			[]string{natIP},
+			pion.ICECandidateTypeHost,
+		)
+	}
+	log.Printf("anytty webrtc: ICE TCP relay port=%d nat_ip=%q", port, os.Getenv("ANYTTY_ICE_NAT_IP"))
+}
+
+func sharedICETCPMux(port int) (ice.TCPMux, error) {
+	iceTCPMuxMu.Lock()
+	defer iceTCPMuxMu.Unlock()
+	if iceTCPMux != nil && iceTCPMuxPort == port {
+		return iceTCPMux, nil
+	}
+	listener, err := net.Listen("tcp4", fmt.Sprintf(":%d", port))
+	if err != nil {
+		return nil, err
+	}
+	iceTCPMux = pion.NewICETCPMux(nil, listener, 8)
+	iceTCPMuxPort = port
+	return iceTCPMux, nil
 }
 
 func newPeerConnectionAPI(settingEngine pion.SettingEngine) *pion.API {

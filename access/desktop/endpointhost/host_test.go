@@ -217,6 +217,9 @@ func TestEndpointViewOnlyPolicyOverridesClientControl(t *testing.T) {
 }
 
 func TestEndpointForwardsDecoderKeyframeRequestsToCapture(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("fixture uses a POSIX shell")
+	}
 	target := filepath.Join(t.TempDir(), "keyframe")
 	command := exec.Command(
 		"sh", "-c",

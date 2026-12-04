@@ -81,8 +81,14 @@ func NativeScreenCaptureCommandForDisplayWithAudio(
 	return exec.Command(helper, args...)
 }
 
-// FFmpegScreenCaptureCommand is the avfoundation fallback for bring-up.
+// FFmpegScreenCaptureCommand is the bring-up fallback. macOS uses
+// avfoundation; Windows uses DXGI Desktop Duplication plus Intel QSV. Both
+// paths emit Annex-B on stdout so the endpoint host does not need a
+// platform-specific video path.
 func FFmpegScreenCaptureCommand(width, height, fps, bitrateKbps int, codec string) *exec.Cmd {
+	if runtime.GOOS == "windows" {
+		return ffmpegWindowsScreenCaptureCommand(width, height, fps, bitrateKbps, codec)
+	}
 	scale := fmt.Sprintf(
 		"scale=%d:%d:force_original_aspect_ratio=decrease,pad=%d:%d:(ow-iw)/2:(oh-ih)/2",
 		width, height, width, height,
@@ -119,6 +125,42 @@ func FFmpegScreenCaptureCommand(width, height, fps, bitrateKbps int, codec strin
 		"-f", "h264",
 		"-",
 	)
+	return exec.Command("ffmpeg", args...)
+}
+
+// ffmpegWindowsScreenCaptureCommand uses DXGI Desktop Duplication through
+// ffmpeg's ddagrab filter and Intel Quick Sync Video for encoding. The D3D11
+// frame is mapped to a QSV surface and scaled by vpp_qsv, so the normal path
+// does not read frames back to the CPU.
+func ffmpegWindowsScreenCaptureCommand(width, height, fps, bitrateKbps int, codec string) *exec.Cmd {
+	encoder := "h264_qsv"
+	format := "h264"
+	if desktop.NormalizeVideoCodec(codec) == desktop.VideoCodecH265 {
+		encoder = "hevc_qsv"
+		format = "hevc"
+	}
+	args := []string{
+		"-hide_banner",
+		"-loglevel", "error",
+		"-init_hw_device", "d3d11va=dx",
+		"-init_hw_device", "qsv=qs@dx",
+		"-f", "lavfi",
+		"-i", fmt.Sprintf("ddagrab=0:framerate=%d:draw_mouse=1", fps),
+		"-an",
+		"-vf", fmt.Sprintf(
+			"hwmap=derive_device=qsv,format=qsv,vpp_qsv=w=%d:h=%d",
+			width, height,
+		),
+		"-c:v", encoder,
+		"-preset", "veryfast",
+		"-bf", "0",
+		"-g", strconv.Itoa(fps * 5),
+		"-b:v", fmt.Sprintf("%dk", bitrateKbps),
+		"-maxrate", fmt.Sprintf("%dk", bitrateKbps),
+		"-bufsize", fmt.Sprintf("%dk", bitrateKbps*2),
+		"-f", format,
+		"-",
+	}
 	return exec.Command("ffmpeg", args...)
 }
 
