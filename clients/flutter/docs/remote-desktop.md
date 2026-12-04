@@ -775,6 +775,29 @@ reported `present 0–8 ms`, versus `9–16 ms` on the SurfaceProducer path. Thi
 is still a compositor-timing measurement, not a camera-based glass-to-glass
 measurement; use `cap`/`transport` for host-side attribution.
 
+## Unified desktop settings
+
+The desktop petal panel is the single settings surface. It has three tabs:
+
+- **Stream**: host display, codec, resolution, frame rate and bitrate; Apply &
+  reconnect is explicit.
+- **Input**: direct touch vs touchpad, remote OS gesture map, anchor behavior,
+  scrolling/trackpad switches, control mode and local zoom.
+- **Display**: landscape/portrait, fit/crop, local cursor, debug overlay and a
+  gamepad/shortcuts entry.
+
+The old separate "Advanced / 更多设置" sheet and its header gear duplicate were
+removed. The windowed header gear now opens the Display tab rather than a second
+settings sheet. `DesktopTouchMode` defaults to Touchpad, and the labels are
+`Direct touch` / `Touchpad` (zh: 直接点击 / 触摸板) everywhere.
+
+## Linux X11 source
+
+On Linux, `-source ffmpeg-screen` now uses `x11grab` from `$DISPLAY` (default
+`:0.0`) with the requested resolution/cadence and a software H.264/H.265
+encoder. It is the portable X11 bring-up path; VA-API/NVENC probing is a
+follow-up so the first implementation does not silently select a missing
+device. macOS/Windows command construction is unchanged.
 ## Roadmap
 
 1. Phase 0 (done): preview, fake transport, input/control UI, tests.

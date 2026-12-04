@@ -91,6 +91,9 @@ func FFmpegScreenCaptureCommand(width, height, fps, bitrateKbps int, codec strin
 	if runtime.GOOS == "windows" {
 		return ffmpegWindowsScreenCaptureCommand(width, height, fps, bitrateKbps, codec)
 	}
+	if runtime.GOOS == "linux" {
+		return ffmpegLinuxScreenCaptureCommand(width, height, fps, bitrateKbps, codec)
+	}
 	scale := fmt.Sprintf(
 		"scale=%d:%d:force_original_aspect_ratio=decrease,pad=%d:%d:(ow-iw)/2:(oh-ih)/2",
 		width, height, width, height,
@@ -153,6 +156,60 @@ func desktopFFmpegBinary(codec string) string {
 		}
 	}
 	return "ffmpeg"
+}
+
+// ffmpegLinuxScreenCaptureCommand uses ffmpeg's x11grab input. The Linux
+// bring-up path is intentionally software-encoded H.264/H.265: it works on
+// both X11 desktops and lightweight VMs without assuming a particular VA-API
+// or NVENC device. Hardware probing can choose a vendor encoder later.
+func ffmpegLinuxScreenCaptureCommand(width, height, fps, bitrateKbps int, codec string) *exec.Cmd {
+	display := strings.TrimSpace(os.Getenv("DISPLAY"))
+	if display == "" {
+		display = ":0.0"
+	}
+	pixFmt := "yuv420p"
+	encoder := "libx264"
+	format := "h264"
+	if desktop.NormalizeVideoCodec(codec) == desktop.VideoCodecH265 {
+		encoder = "libx265"
+		format = "hevc"
+	}
+	scale := fmt.Sprintf(
+		"scale=%d:%d:force_original_aspect_ratio=decrease,pad=%d:%d:(ow-iw)/2:(oh-ih)/2",
+		width, height, width, height,
+	)
+	args := []string{
+		"-hide_banner",
+		"-loglevel", "error",
+		"-fflags", "nobuffer",
+		"-flags", "low_delay",
+		"-f", "x11grab",
+		"-framerate", strconv.Itoa(fps),
+		"-draw_mouse", "1",
+		"-i", display,
+		"-an",
+		"-vf", scale,
+		"-c:v", encoder,
+		"-preset", "ultrafast",
+		"-tune", "zerolatency",
+		"-bf", "0",
+		"-g", strconv.Itoa(fps * 5),
+		"-b:v", fmt.Sprintf("%dk", bitrateKbps),
+		"-maxrate", fmt.Sprintf("%dk", bitrateKbps),
+		"-bufsize", fmt.Sprintf("%dk", bitrateKbps*2),
+		"-pix_fmt", pixFmt,
+		"-f", format,
+		"-",
+	}
+	return exec.Command(desktopFFmpegBinary(normalizedCodecForPlatform(codec)), args...)
+}
+
+func normalizedCodecForPlatform(codec string) string {
+	normalized := desktop.NormalizeVideoCodec(codec)
+	if normalized == "" {
+		return desktop.VideoCodecH264
+	}
+	return normalized
 }
 
 // ffmpegWindowsScreenCaptureCommand uses DXGI Desktop Duplication through

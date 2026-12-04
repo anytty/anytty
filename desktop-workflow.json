@@ -44,7 +44,7 @@
       "review": {
         "agent": "general",
         "required": true,
-        "status": "concerns",
+        "status": "CONCERNS",
         "notes": "Independent review found and fixes landed for pressed visuals, stuck keys, edit transitions, save flush, joystick clamp/gain. Residual concern: fixed-base stick, no automated gamepad widget test, physical multi-touch check still required."
       },
       "evidence": [
@@ -79,7 +79,7 @@
       "review": {
         "agent": "general",
         "required": true,
-        "status": "concerns",
+        "status": "CONCERNS",
         "notes": "Stream/Input/Display tabs now form one panel; Advanced sheet removed; labels/default touchpad changed; gamepad entry added. Remaining concerns: display picker/fullscreen placement, accessibility semantics, and test depth."
       },
       "evidence": [
@@ -146,7 +146,7 @@
       "review": {
         "agent": "general",
         "required": true,
-        "status": "concerns",
+        "status": "CONCERNS",
         "notes": "P0 hard screenshot deadline and VT submit status check landed; P1/P2 audit items remain."
       },
       "evidence": [
@@ -187,7 +187,7 @@
     {
       "id": "06-high-refresh-validation",
       "title": "Validate 30/60/90/120 fps end to end",
-      "status": "completed",
+      "status": "done",
       "priority": 5,
       "scope": [
         "API max fps",
@@ -209,7 +209,7 @@
       "review": {
         "agent": "general",
         "required": true,
-        "status": "concerns",
+        "status": "CONCERNS",
         "notes": "120fps negotiation and direct surface decode verified; sustained high-motion 120fps and 90Hz panel not yet measured."
       }
     },
