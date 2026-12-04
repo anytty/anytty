@@ -600,6 +600,29 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
+  testWidgets('selecting Windows disables the local cursor overlay', (
+    tester,
+  ) async {
+    await _pumpScreen(tester);
+    await _openInputPanel(tester);
+    await tester.tap(find.byKey(const ValueKey('desktop-remote-os-windows')));
+    await tester.pump();
+    await _closeContextPanel(tester);
+
+    await _openStreamPanel(tester);
+    await tester.tap(
+      find.byKey(const ValueKey('desktop-open-advanced-settings')),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 350));
+    final localCursor = find.widgetWithText(SwitchListTile, 'Local cursor');
+    await tester.ensureVisible(localCursor);
+    await tester.pump();
+    expect(tester.widget<SwitchListTile>(localCursor).value, isFalse);
+
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets('failed connection offers Retry and reconnects', (tester) async {
     final fake = await _pumpScreen(tester, failConnects: 1);
 

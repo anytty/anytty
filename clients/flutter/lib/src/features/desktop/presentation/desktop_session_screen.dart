@@ -1060,8 +1060,8 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
                         subtitle: Text(
                           anyttyText(
                             context,
-                            en: 'Draw the pointer locally and ask the host to hide its captured cursor.',
-                            zh: '本地绘制指针，并请求主机隐藏采集到的光标。',
+                            en: 'Draw the pointer locally and ask the host to hide its captured cursor. Windows hosts already capture the real pointer, so this can duplicate it.',
+                            zh: '本地绘制指针，并请求主机隐藏采集到的光标。Windows 主机会采集真实指针，开启后可能重复。',
                           ),
                           style: TextStyle(color: palette.muted, fontSize: 10),
                         ),
@@ -1306,6 +1306,12 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
   void _setRemoteOsProfile(DesktopRemoteOsProfile profile) {
     if (_remoteOsProfile == profile) return;
     setState(() => _remoteOsProfile = profile);
+    // Windows hosts capture the real pointer in the video. A second local
+    // pointer overlay drifts from the host cursor and makes clicks look wrong,
+    // so default to the native captured cursor when the user selects Windows.
+    if (profile == DesktopRemoteOsProfile.windows && _localCursorEnabled) {
+      _setLocalCursor(false);
+    }
     unawaited(HapticFeedback.selectionClick());
   }
 
