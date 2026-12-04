@@ -694,7 +694,7 @@ final class _InputTab extends StatelessWidget {
             ),
             _Option(
               key: const ValueKey('desktop-input-mode-direct'),
-              label: anyttyText(context, en: 'Direct', zh: '直接触摸'),
+              label: anyttyText(context, en: 'Direct touch', zh: '直接点击'),
               selected: touchMode == DesktopTouchMode.direct,
               onTap: () => onTouchModeChanged(DesktopTouchMode.direct),
             ),

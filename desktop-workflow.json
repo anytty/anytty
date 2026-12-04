@@ -1,0 +1,254 @@
+{
+  "schema": "anytty.desktop.workflow/v1",
+  "generated_at": "2026-12-05T02:40:00+08:00",
+  "objective": "Close the Android remote-desktop interaction/latency gap, audit macOS capture/encode, add X11/Linux capture, and gate every step with an independent subagent review.",
+  "branch": "feature/windows-v3-access",
+  "worktree": "/Users/lozzow/Documents/workdir/anytty/worktrees/windows-v3",
+  "review_policy": {
+    "required_after_each_step": true,
+    "review_agent": "general",
+    "review_must_check": [
+      "diff is limited to the step scope",
+      "acceptance commands pass",
+      "no regression in existing desktop tests",
+      "UI/input behavior matches the stated UX requirement",
+      "security and cross-platform fallbacks are not weakened"
+    ],
+    "review_outputs": [
+      "PASS",
+      "CONCERNS",
+      "FAIL"
+    ]
+  },
+  "steps": [
+    {
+      "id": "01-gamepad-feedback",
+      "title": "Virtual joystick and gamepad touch feedback",
+      "status": "done_with_concerns",
+      "priority": 0,
+      "scope": [
+        "desktop_gamepad.dart",
+        "desktop_session_screen.dart"
+      ],
+      "requirements": [
+        "Joystick knob follows the finger continuously and springs back on release/cancel.",
+        "Joystick has visible active styling and haptic feedback on direction changes.",
+        "Action buttons visibly scale/highlight while pressed and provide haptics.",
+        "No stuck keys when the overlay closes, disconnects or enters view-only mode."
+      ],
+      "acceptance": [
+        "flutter analyze --no-pub",
+        "flutter test test/features/desktop/desktop_session_screen_test.dart test/features/desktop/desktop_interaction_screen_test.dart",
+        "manual phone check: knob follows drag, returns to center, buttons flash/scale and haptic fires"
+      ],
+      "review": {
+        "agent": "general",
+        "required": true,
+        "status": "concerns",
+        "notes": "Independent review found and fixes landed for pressed visuals, stuck keys, edit transitions, save flush, joystick clamp/gain. Residual concern: fixed-base stick, no automated gamepad widget test, physical multi-touch check still required."
+      },
+      "evidence": [
+        "flutter analyze --no-pub PASS",
+        "focused desktop widget tests PASS",
+        "subagent review: CONCERNS after fixes"
+      ]
+    },
+    {
+      "id": "02-settings-unification",
+      "title": "Unify desktop settings and mouse-mode language",
+      "status": "in_progress",
+      "priority": 1,
+      "scope": [
+        "desktop context panel",
+        "desktop settings sheet",
+        "mouse-mode labels/defaults",
+        "gamepad/hotkey entries"
+      ],
+      "requirements": [
+        "One discoverable desktop settings surface for stream, input, display and gamepad.",
+        "Remove or absorb the fragmented more-settings sheet.",
+        "Use Direct touch/Touchpad consistently (zh: 直接点击/触摸板).",
+        "Default mouse mode is Touchpad; explain physical-mouse passthrough.",
+        "Keep apply/reconnect explicit."
+      ],
+      "acceptance": [
+        "flutter analyze --no-pub",
+        "widget tests for opening each settings tab and changing mouse mode",
+        "manual phone check with rotation and reconnect"
+      ],
+      "review": {
+        "agent": "general",
+        "required": true,
+        "status": "pending",
+        "notes": "Mouse-mode labels and default touchpad changed; unified settings surface still pending."
+      }
+    },
+    {
+      "id": "03-windows-cursor-style",
+      "title": "Extract Windows cursor artwork and hotspot",
+      "status": "pending",
+      "priority": 2,
+      "scope": [
+        "native Windows DXGI helper",
+        "ATCU cursor-style protocol",
+        "client cursor bridge"
+      ],
+      "requirements": [
+        "Read DXGI pointer shape changes and emit ATCU JSON with PNG/base64 image, width, height, hotspot.",
+        "Send only when shape/hotspot changes; never on the per-frame hot path.",
+        "Keep macOS cursor protocol compatible.",
+        "Client overlays the Windows artwork locally."
+      ],
+      "acceptance": [
+        "native helper build",
+        "Windows live check with arrow/I-beam/hand/resize",
+        "manual cursor visual check"
+      ],
+      "review": {
+        "agent": "general",
+        "required": true,
+        "status": "pending"
+      }
+    },
+    {
+      "id": "04-macos-capture-encoder-audit",
+      "title": "Audit and optimize macOS capture/encode",
+      "status": "in_progress",
+      "priority": 3,
+      "scope": [
+        "ScreenCaptureKit config",
+        "VideoToolbox settings",
+        "bitrate/keyframe path"
+      ],
+      "requirements": [
+        "Measure capture callback, encode submit, encode output, bitrate and pacing.",
+        "Verify low-latency VideoToolbox properties and no avoidable CPU readback.",
+        "Check buffer depth/cursor handling for avoidable latency.",
+        "Only recommend evidence-backed changes."
+      ],
+      "acceptance": [
+        "helper build",
+        "live capture test",
+        "latency log/table in docs",
+        "subagent review"
+      ],
+      "review": {
+        "agent": "general",
+        "required": true,
+        "status": "pending",
+        "notes": "Background subagent audit launched."
+      }
+    },
+    {
+      "id": "05-linux-x11-capture",
+      "title": "Add X11/Linux screen capture and hardware encode fallback",
+      "status": "pending",
+      "priority": 4,
+      "scope": [
+        "Linux source detection",
+        "ffmpeg x11grab",
+        "VA-API/NVENC/software fallback",
+        "input fallback"
+      ],
+      "requirements": [
+        "Support X11 source with cursor capture and display selection where available.",
+        "Prefer hardware encoders (VA-API/NVENC), fall back to software H.264.",
+        "H.264 universal; H.265 only after probe succeeds.",
+        "Do not regress macOS/Windows."
+      ],
+      "acceptance": [
+        "go test ./access/desktop/...",
+        "Linux/X11 live smoke",
+        "codec/backend probe logs",
+        "subagent review"
+      ],
+      "review": {
+        "agent": "general",
+        "required": true,
+        "status": "pending"
+      }
+    },
+    {
+      "id": "06-high-refresh-validation",
+      "title": "Validate 30/60/90/120 fps end to end",
+      "status": "completed",
+      "priority": 5,
+      "scope": [
+        "API max fps",
+        "endpoint clamp",
+        "Android display-mode query",
+        "SurfaceView cadence hint"
+      ],
+      "requirements": [
+        "30/60/90/120 options filtered by display",
+        "API/endpoint allow 120",
+        "120 negotiated and decoded",
+        "default 30"
+      ],
+      "evidence": [
+        "access.log fps=120",
+        "direct SurfaceView present 0-8ms",
+        "UI exposes 30/60/90/120"
+      ],
+      "review": {
+        "agent": "general",
+        "required": true,
+        "status": "pending",
+        "notes": "120fps negotiated and decoded; API/endpoint validation changed to 120. Awaiting independent review."
+      }
+    },
+    {
+      "id": "07-automated-desktop-workflow",
+      "title": "Automated desktop interaction and performance workflow",
+      "status": "pending",
+      "priority": 6,
+      "scope": [
+        "workflow runner",
+        "build/deploy/open/collect",
+        "subagent review gate",
+        "docs"
+      ],
+      "requirements": [
+        "Reproducible workflow drives build, deploy, desktop open, HUD logs and review.",
+        "Records status, commands, evidence and review result per step.",
+        "No manual stopwatch photos."
+      ],
+      "acceptance": [
+        "workflow validation",
+        "dry-run produces logs + review result",
+        "resume docs"
+      ],
+      "review": {
+        "agent": "general",
+        "required": true,
+        "status": "pending"
+      }
+    },
+    {
+      "id": "08-final-ui-review",
+      "title": "Independent final UI/interaction review",
+      "status": "pending",
+      "priority": 7,
+      "scope": [
+        "gamepad overlay",
+        "settings flow",
+        "mouse-mode naming/default",
+        "cursor artwork",
+        "HUD"
+      ],
+      "requirements": [
+        "subagent reviews code/live behavior",
+        "no dead controls, stuck keys, misleading labels or duplicate settings",
+        "residual risks listed"
+      ],
+      "acceptance": [
+        "subagent PASS with residual risks"
+      ],
+      "review": {
+        "agent": "general",
+        "required": true,
+        "status": "pending"
+      }
+    }
+  ]
+}

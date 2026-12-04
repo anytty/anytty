@@ -384,6 +384,15 @@ void main() {
     tester,
   ) async {
     final fake = await _pumpScreen(tester, const Size(1000, 500));
+    await _openPetals(tester);
+    await tester.tap(find.byKey(const ValueKey('desktop-petal-input')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 320));
+    await tester.tap(find.byKey(const ValueKey('desktop-input-mode-direct')));
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('desktop-context-close')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 240));
     final video = find.byKey(const ValueKey('fake-desktop-video'));
 
     final directPoint =

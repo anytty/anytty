@@ -73,6 +73,7 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
   final DesktopGamepadLayoutStore _gamepadLayoutStore =
       DesktopGamepadLayoutStore();
   final Set<int> _gamepadKeysDown = <int>{};
+  Timer? _gamepadSaveTimer;
   bool _localCursorEnabled = true;
   bool _cursorModeSent = false;
   int _cursorModeAttempts = 0;
@@ -84,7 +85,7 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
   bool _nativePointerCapture = false;
   int _pointerCaptureGeneration = 0;
   bool _landscape = true;
-  DesktopTouchMode _touchMode = DesktopTouchMode.direct;
+  DesktopTouchMode _touchMode = DesktopTouchMode.trackpad;
   DesktopStreamSettings _streamSettings = const DesktopStreamSettings();
   List<int> _supportedFrameRates = const [30, 60, 90, 120];
 
@@ -435,6 +436,7 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
       unawaited(_sendLocalCursorMode());
     }
     if (previous != null && previous.canControl && !state.canControl) {
+      _releaseGamepadKeys();
       _pointerEngine.releaseAll();
       _activeTouchPointers.clear();
       _localViewPointers.clear();
@@ -482,6 +484,7 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
   @override
   void dispose() {
     _releaseGamepadKeys();
+    _flushGamepadLayout();
     WidgetsBinding.instance.removeObserver(this);
     final transport = widget.transport;
     if (transport is DesktopPointerCapture) {
@@ -869,6 +872,7 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
   }
 
   void _toggleControl() {
+    _releaseGamepadKeys();
     if (_state.controlMode == DesktopControlMode.control) {
       // Release held buttons before the host drops further input, otherwise
       // macOS can keep a synthetic button pressed until the session closes.
@@ -993,14 +997,14 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
                           value: DesktopTouchMode.direct,
                           icon: const Icon(Icons.touch_app_rounded),
                           label: Text(
-                            anyttyText(context, en: 'Absolute', zh: '绝对鼠标'),
+                            anyttyText(context, en: 'Direct touch', zh: '直接点击'),
                           ),
                         ),
                         ButtonSegment(
                           value: DesktopTouchMode.trackpad,
                           icon: const Icon(Icons.swipe_rounded),
                           label: Text(
-                            anyttyText(context, en: 'Smart', zh: '智能鼠标'),
+                            anyttyText(context, en: 'Touchpad', zh: '触摸板'),
                           ),
                         ),
                       ],
@@ -1012,8 +1016,8 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
                     Text(
                       anyttyText(
                         context,
-                        en: 'Absolute mouse maps taps to the screen; Smart mouse moves relatively like a trackpad. A physical mouse is always native.',
-                        zh: '绝对鼠标按点按位置定位；智能鼠标像触控板一样相对移动。外接物理鼠标始终走原生事件。',
+                        en: 'Direct touch maps taps to the screen; Touchpad moves the cursor relatively. A physical mouse is always native.',
+                        zh: '直接点击按点按位置定位；触摸板按触控板方式相对移动。外接物理鼠标始终走原生事件。',
                       ),
                       style: TextStyle(
                         color: palette.muted,
@@ -1393,7 +1397,16 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
 
   void _saveGamepadLayout(DesktopGamepadLayout layout) {
     setState(() => _gamepadLayout = layout);
-    unawaited(_gamepadLayoutStore.save(layout));
+    _gamepadSaveTimer?.cancel();
+    _gamepadSaveTimer = Timer(const Duration(milliseconds: 250), () {
+      unawaited(_gamepadLayoutStore.save(layout));
+    });
+  }
+
+  void _flushGamepadLayout() {
+    _gamepadSaveTimer?.cancel();
+    _gamepadSaveTimer = null;
+    unawaited(_gamepadLayoutStore.save(_gamepadLayout));
   }
 
   void _toggleGamepad() {
@@ -1419,6 +1432,7 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
 
   void _openShortcutsFromGamepad() {
     _closeGamepad();
+    _flushGamepadLayout();
     setState(() => _quickControlsOpen = true);
   }
 
@@ -1432,10 +1446,11 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
     }
   }
 
-  void _onGamepadKey(int keyCode, bool down) {
+  void _onGamepadKey(int keyCode, bool down, {bool haptic = true}) {
     if (!_state.canControl) return;
     if (down) {
       if (!_gamepadKeysDown.add(keyCode)) return;
+      if (haptic) unawaited(HapticFeedback.lightImpact());
     } else if (!_gamepadKeysDown.remove(keyCode)) {
       return;
     }
@@ -1446,16 +1461,24 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
 
   void _onGamepadJoystick(Offset vector) {
     if (!_state.canControl) return;
-    const deadZone = 0.28;
+    const pressZone = 0.28;
+    const releaseZone = 0.18;
     const keyW = 0x1a;
     const keyA = 0x04;
     const keyS = 0x16;
     const keyD = 0x07;
     final next = <int>{};
-    if (vector.dx < -deadZone) next.add(keyA);
-    if (vector.dx > deadZone) next.add(keyD);
-    if (vector.dy < -deadZone) next.add(keyW);
-    if (vector.dy > deadZone) next.add(keyS);
+    bool axisActive(int key, double value) {
+      final threshold = _gamepadKeysDown.contains(key)
+          ? releaseZone
+          : pressZone;
+      return value.abs() > threshold;
+    }
+
+    if (axisActive(keyA, vector.dx) && vector.dx < 0) next.add(keyA);
+    if (axisActive(keyD, vector.dx) && vector.dx > 0) next.add(keyD);
+    if (axisActive(keyW, vector.dy) && vector.dy < 0) next.add(keyW);
+    if (axisActive(keyS, vector.dy) && vector.dy > 0) next.add(keyS);
     for (final key
         in _gamepadKeysDown.difference(next).toList(growable: false)) {
       _onGamepadKey(key, false);
@@ -1637,6 +1660,7 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
   }
 
   void _disconnect() {
+    _releaseGamepadKeys();
     _releasePointers();
     setState(() {
       _petalsOpen = false;

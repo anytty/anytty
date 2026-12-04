@@ -63,6 +63,13 @@ Future<void> _closeContextPanel(WidgetTester tester) async {
   await tester.pump(const Duration(milliseconds: 240));
 }
 
+Future<void> _selectDirectTouch(WidgetTester tester) async {
+  await _openInputPanel(tester);
+  await tester.tap(find.byKey(const ValueKey('desktop-input-mode-direct')));
+  await tester.pump();
+  await _closeContextPanel(tester);
+}
+
 void main() {
   testWidgets('desktop preview connects, renders and sends taps', (
     tester,
@@ -106,6 +113,7 @@ void main() {
 
   testWidgets('maps taps through the fitted video rectangle', (tester) async {
     final fake = await _pumpScreen(tester);
+    await _selectDirectTouch(tester);
 
     final video = find.byKey(const ValueKey('fake-desktop-video'));
     final rect = tester.getRect(video);
@@ -127,6 +135,7 @@ void main() {
     tester,
   ) async {
     final fake = await _pumpScreen(tester);
+    await _selectDirectTouch(tester);
     final center = tester.getCenter(
       find.byKey(const ValueKey('fake-desktop-video')),
     );
@@ -513,6 +522,7 @@ void main() {
     tester,
   ) async {
     await _pumpScreen(tester);
+    await _selectDirectTouch(tester);
     final center = tester.getCenter(
       find.byKey(const ValueKey('fake-desktop-video')),
     );

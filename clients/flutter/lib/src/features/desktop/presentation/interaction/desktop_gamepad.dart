@@ -207,7 +207,42 @@ final class DesktopGamepadLayer extends StatefulWidget {
 final class _DesktopGamepadLayerState extends State<DesktopGamepadLayer> {
   late bool _editing = widget.initialEditing;
   final Map<int, Offset> _dragStarts = <int, Offset>{};
+  final Set<String> _pressedButtons = <String>{};
   Offset _joystick = Offset.zero;
+  bool _ignoreStickPan = false;
+
+  void _setJoystick(Offset displayVector, Offset inputVector) {
+    if (_joystick != displayVector) {
+      setState(() => _joystick = displayVector);
+    }
+    widget.onJoystick(inputVector);
+  }
+
+  Offset _clampedUnit(Offset value) {
+    final length = value.distance;
+    if (length <= 1.0) return value;
+    return value / length;
+  }
+
+  ({Offset display, Offset input}) _vectorsFromLocal(Offset local) {
+    final radius = widget.layout.stickSize / 2;
+    final knob = widget.layout.stickSize * 0.42;
+    final knobTravel = (widget.layout.stickSize - knob) / 2;
+    final delta = local - Offset(radius, radius);
+    final display = _clampedUnit(delta / knobTravel);
+    final input = _clampedUnit(delta / radius);
+    return (display: display, input: input);
+  }
+
+  void _releaseButton(String id) {
+    if (_pressedButtons.remove(id)) {
+      setState(() {});
+      widget.onKey(
+        widget.layout.buttons.firstWhere((button) => button.id == id).keyCode,
+        false,
+      );
+    }
+  }
 
   @override
   void didUpdateWidget(covariant DesktopGamepadLayer oldWidget) {
@@ -236,10 +271,11 @@ final class _DesktopGamepadLayerState extends State<DesktopGamepadLayer> {
               child: _GamepadToolbar(
                 editing: _editing,
                 onEdit: () {
-                  if (_joystick != Offset.zero) {
-                    _joystick = Offset.zero;
-                    widget.onJoystick(Offset.zero);
+                  for (final id in _pressedButtons.toList(growable: false)) {
+                    _releaseButton(id);
                   }
+                  _ignoreStickPan = true;
+                  _setJoystick(Offset.zero, Offset.zero);
                   setState(() => _editing = !_editing);
                 },
                 onShortcuts: widget.onShortcuts,
@@ -251,9 +287,15 @@ final class _DesktopGamepadLayerState extends State<DesktopGamepadLayer> {
               top: stickCenter.dy - widget.layout.stickSize / 2,
               child: GestureDetector(
                 behavior: HitTestBehavior.opaque,
-                onPanStart: _editing
-                    ? (_) => _dragStarts[0] = widget.layout.stick
-                    : null,
+                onPanStart: (details) {
+                  if (_editing) {
+                    _dragStarts[0] = widget.layout.stick;
+                    _ignoreStickPan = true;
+                  } else {
+                    final vectors = _vectorsFromLocal(details.localPosition);
+                    _setJoystick(vectors.display, vectors.input);
+                  }
+                },
                 onPanUpdate: (details) {
                   if (_editing) {
                     final start = _dragStarts[0] ?? widget.layout.stick;
@@ -271,27 +313,23 @@ final class _DesktopGamepadLayerState extends State<DesktopGamepadLayer> {
                     widget.onLayoutChanged(widget.layout.copyWith(stick: next));
                     return;
                   }
-                  final local = details.localPosition;
-                  final radius = widget.layout.stickSize / 2;
-                  final vector = Offset(
-                    ((local.dx - radius) / radius).clamp(-1.0, 1.0),
-                    ((local.dy - radius) / radius).clamp(-1.0, 1.0),
-                  );
-                  _joystick = vector;
-                  widget.onJoystick(vector);
+                  if (_ignoreStickPan) return;
+                  final vectors = _vectorsFromLocal(details.localPosition);
+                  _setJoystick(vectors.display, vectors.input);
                 },
                 onPanEnd: _editing
-                    ? (_) => _dragStarts.remove(0)
+                    ? (_) {
+                        _dragStarts.remove(0);
+                        _ignoreStickPan = false;
+                      }
                     : (_) {
-                        _joystick = Offset.zero;
-                        widget.onJoystick(Offset.zero);
+                        _ignoreStickPan = false;
+                        _setJoystick(Offset.zero, Offset.zero);
                       },
                 onPanCancel: () {
                   _dragStarts.remove(0);
-                  if (!_editing) {
-                    _joystick = Offset.zero;
-                    widget.onJoystick(Offset.zero);
-                  }
+                  _ignoreStickPan = false;
+                  if (!_editing) _setJoystick(Offset.zero, Offset.zero);
                 },
                 child: _Joystick(
                   size: widget.layout.stickSize,
@@ -337,17 +375,24 @@ final class _DesktopGamepadLayerState extends State<DesktopGamepadLayer> {
                       : null,
                   onTapDown: _editing
                       ? null
-                      : (_) => widget.onKey(button.keyCode, true),
+                      : (_) {
+                          setState(() => _pressedButtons.add(button.id));
+                          widget.onKey(button.keyCode, true);
+                        },
                   onTapUp: _editing
                       ? null
-                      : (_) => widget.onKey(button.keyCode, false),
+                      : (_) {
+                          setState(() => _pressedButtons.remove(button.id));
+                          widget.onKey(button.keyCode, false);
+                        },
                   onTapCancel: _editing
                       ? null
-                      : () => widget.onKey(button.keyCode, false),
+                      : () => _releaseButton(button.id),
                   child: _ActionButton(
                     label: button.label,
                     size: widget.layout.buttonSize,
                     editing: _editing,
+                    pressed: _pressedButtons.contains(button.id),
                   ),
                 ),
               ),
@@ -457,17 +502,22 @@ final class _Joystick extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final knobTravel = size * 0.26;
     final knob = size * 0.42;
+    final knobTravel = (size - knob) / 2;
+    final active = !editing && vector != Offset.zero;
     return Container(
       width: size,
       height: size,
       decoration: BoxDecoration(
         shape: BoxShape.circle,
-        color: Colors.black.withValues(alpha: editing ? 0.28 : 0.20),
+        color: Colors.black.withValues(
+          alpha: active ? 0.34 : (editing ? 0.28 : 0.20),
+        ),
         border: Border.all(
-          color: Colors.white.withValues(alpha: editing ? 0.55 : 0.28),
-          width: editing ? 1.5 : 1,
+          color: active
+              ? const Color(0xFF9AF7ED).withValues(alpha: 0.8)
+              : Colors.white.withValues(alpha: editing ? 0.55 : 0.28),
+          width: active ? 2.0 : (editing ? 1.5 : 1),
         ),
       ),
       child: Stack(
@@ -507,34 +557,49 @@ final class _ActionButton extends StatelessWidget {
     required this.label,
     required this.size,
     required this.editing,
+    required this.pressed,
   });
 
   final String label;
   final double size;
   final bool editing;
+  final bool pressed;
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      width: size,
-      height: size,
-      alignment: Alignment.center,
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        color: Colors.black.withValues(alpha: editing ? 0.36 : 0.42),
-        border: Border.all(
-          color: const Color(0xFF9AF7ED)
-              .withValues(alpha: editing ? 0.9 : 0.58),
-          width: editing ? 1.8 : 1.2,
+    return Transform.scale(
+      scale: pressed ? 0.86 : 1.0,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 70),
+        width: size,
+        height: size,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          color: Colors.black.withValues(
+            alpha: pressed ? 0.72 : (editing ? 0.36 : 0.42),
+          ),
+          border: Border.all(
+            color: const Color(0xFF9AF7ED)
+                .withValues(alpha: pressed ? 1.0 : (editing ? 0.9 : 0.58)),
+            width: pressed ? 2.4 : (editing ? 1.8 : 1.2),
+          ),
+          boxShadow: [
+            BoxShadow(
+              color: const Color(0xFF22D3C5)
+                  .withValues(alpha: pressed ? 0.35 : 0.0),
+              blurRadius: pressed ? 18 : 0,
+            ),
+            const BoxShadow(color: Colors.black54, blurRadius: 8),
+          ],
         ),
-        boxShadow: const [BoxShadow(color: Colors.black54, blurRadius: 8)],
-      ),
-      child: Text(
-        label,
-        style: TextStyle(
-          color: const Color(0xFF9AF7ED),
-          fontSize: size * 0.30,
-          fontWeight: FontWeight.w800,
+        child: Text(
+          label,
+          style: TextStyle(
+            color: pressed ? Colors.white : const Color(0xFF9AF7ED),
+            fontSize: size * 0.30,
+            fontWeight: FontWeight.w800,
+          ),
         ),
       ),
     );
