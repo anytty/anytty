@@ -260,6 +260,8 @@
     .dir-row span { font-family: "SFMono-Regular", monospace; color: #9af7ed; }
     .deadzone-row { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 10px; }
     .deadzone-row input { flex: 1; accent-color: var(--accent); }
+    .mouse-actions { margin-top: 2px; }
+    .mouse-actions .key { min-width: 0; }
 
     .settings {
       position: absolute; z-index: 40; top: 0; right: 0; bottom: 0;
@@ -384,6 +386,15 @@
           <div class="dir-row" data-dir="right">右 <span>D</span></div>
         </div>
         <div class="deadzone-row"><span>死区</span><input id="deadzoneRange" type="range" min="5" max="55" value="28"><span id="deadzoneValue">28%</span></div>
+        <div class="binder-label">或把当前方向绑定到鼠标</div>
+        <div class="keys mouse-actions" id="stickMouseActions">
+          <button class="key" data-mouse="left">鼠标左键</button>
+          <button class="key" data-mouse="right">鼠标右键</button>
+          <button class="key" data-mouse="middle">中键</button>
+          <button class="key" data-mouse="wheel-up">滚轮上</button>
+          <button class="key" data-mouse="wheel-down">滚轮下</button>
+          <button class="key" data-mouse="move">鼠标移动</button>
+        </div>
       </div>
       <div class="binder-label">点击一个按键立即绑定</div>
       <div class="keys" id="binderKeys"></div>
@@ -471,7 +482,22 @@
   const bindings = {
     a: 0x28, b: 0x29, x: 0x2c, y: 0x2b, leftMouse: 0x01, rightMouse: 0x02,
   };
-  const stickBindings = { up: 0x1a, down: 0x16, left: 0x04, right: 0x07 };
+  const stickBindings = {
+    up: { type: 'key', code: 0x1a, label: 'W' },
+    down: { type: 'key', code: 0x16, label: 'S' },
+    left: { type: 'key', code: 0x04, label: 'A' },
+    right: { type: 'key', code: 0x07, label: 'D' },
+  };
+  const mouseActionLabels = {
+    left: '鼠标左键', right: '鼠标右键', middle: '鼠标中键',
+    'wheel-up': '滚轮上', 'wheel-down': '滚轮下', move: '鼠标移动',
+  };
+  function stickActionLabel(action) {
+    return action?.type === 'mouse' ? mouseActionLabels[action.mouse] : (action?.label || '?');
+  }
+  function stickSummary() {
+    return `死区 ${Math.round(stickDeadzone * 100)}% · 上 ${stickActionLabel(stickBindings.up)} / 下 ${stickActionLabel(stickBindings.down)} / 左 ${stickActionLabel(stickBindings.left)} / 右 ${stickActionLabel(stickBindings.right)}`;
+  }
   const stickNames = { up: '上', down: '下', left: '左', right: '右' };
   let selectedStickDir = 'up';
   let stickDeadzone = 0.28;
@@ -555,7 +581,7 @@
     binder.classList.toggle('stick-mode', id === 'stick');
     document.getElementById('binderTitle').textContent = id === 'stick' ? '摇杆绑定' : `绑定 ${label}`;
     document.getElementById('binderCurrent').textContent = id === 'stick'
-      ? `死区 ${Math.round(stickDeadzone * 100)}% · 上 ${keyNames.get(stickBindings.up)} / 下 ${keyNames.get(stickBindings.down)} / 左 ${keyNames.get(stickBindings.left)} / 右 ${keyNames.get(stickBindings.right)}`
+      ? stickSummary()
       : `当前：${bindingName(id)}`;
     document.getElementById('binderKeys').innerHTML = keyMap.map(([name, code]) =>
       `<button class="key" data-bind="${code}" data-name="${name}">${name}</button>`
@@ -587,10 +613,13 @@
     const button = event.target.closest('[data-bind]');
     if (button && selected) {
       if (selected.dataset.id === 'stick') {
-        stickBindings[selectedStickDir] = Number(button.dataset.bind);
+        stickBindings[selectedStickDir] = {
+          type: 'key',
+          code: Number(button.dataset.bind),
+          label: button.dataset.name,
+        };
         updateStickDirRows();
-        document.getElementById('binderCurrent').textContent =
-          `死区 ${Math.round(stickDeadzone * 100)}% · 上 ${keyNames.get(stickBindings.up)} / 下 ${keyNames.get(stickBindings.down)} / 左 ${keyNames.get(stickBindings.left)} / 右 ${keyNames.get(stickBindings.right)}`;
+        document.getElementById('binderCurrent').textContent = stickSummary();
       } else {
         bindings[selected.dataset.id] = Number(button.dataset.bind);
         document.getElementById('binderCurrent').textContent = `当前：${button.dataset.name}`;
@@ -603,11 +632,24 @@
     }
   });
 
+  document.querySelectorAll('#stickMouseActions [data-mouse]').forEach((button) => {
+    button.onclick = () => {
+      if (selected?.dataset.id !== 'stick') return;
+      stickBindings[selectedStickDir] = {
+        type: 'mouse',
+        mouse: button.dataset.mouse,
+        label: mouseActionLabels[button.dataset.mouse],
+      };
+      updateStickDirRows();
+      document.getElementById('binderCurrent').textContent = stickSummary();
+    };
+  });
+
   function updateStickDirRows() {
     document.querySelectorAll('#stickDirections .dir-row').forEach((row) => {
       const dir = row.dataset.dir;
       row.classList.toggle('active', dir === selectedStickDir);
-      row.querySelector('span').textContent = keyNames.get(stickBindings[dir]) || '?';
+      row.querySelector('span').textContent = stickActionLabel(stickBindings[dir]);
     });
   }
 
@@ -625,7 +667,7 @@
     deadzoneValue.textContent = `${value}%`;
     deadzoneRange.value = value;
     stickOutput.textContent = stickActive.size
-      ? Array.from(stickActive).map((dir) => `${stickNames[dir]}:${keyNames.get(stickBindings[dir])}`).join('  ')
+      ? Array.from(stickActive).map((dir) => `${stickNames[dir]}:${stickActionLabel(stickBindings[dir])}`).join('  ')
       : `死区 ${value}%`;
   }
 
@@ -634,7 +676,7 @@
     updateStickVisual();
     if (selected?.dataset.id === 'stick') {
       document.getElementById('binderCurrent').textContent =
-        `死区 ${Math.round(stickDeadzone * 100)}% · 上 ${keyNames.get(stickBindings.up)} / 下 ${keyNames.get(stickBindings.down)} / 左 ${keyNames.get(stickBindings.left)} / 右 ${keyNames.get(stickBindings.right)}`;
+        stickSummary();
     }
   });
   updateStickVisual();
