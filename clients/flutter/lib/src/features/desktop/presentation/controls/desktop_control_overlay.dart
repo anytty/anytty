@@ -997,7 +997,7 @@ final class _ControlFrameState extends State<_ControlFrame> {
                 child: const ColoredBox(color: Colors.transparent),
               ),
             ),
-          if (widget.editing)
+          if (widget.editing && widget.selected)
             for (final corner in const ['tl', 'tr', 'bl', 'br'])
               Positioned(
                 left: corner.contains('l') ? 1 : null,
@@ -1383,24 +1383,40 @@ final class _DpadView extends StatefulWidget {
   State<_DpadView> createState() => _DpadViewState();
 }
 
+/// A MOBA-style movement pad: one outer ring, one inner knob and four
+/// quantized directions. The knob follows the finger for feedback, while the
+/// emitted vector is always one of up/down/left/right so the bindings stay
+/// predictable.
 final class _DpadViewState extends State<_DpadView> {
   Offset _vector = Offset.zero;
+  Offset _direction = Offset.zero;
   Size _size = Size.zero;
 
   void _set(Offset local) {
-    final center = Offset(_size.width / 2, _size.height / 2);
-    final delta = local - center;
-    final dx = delta.dx.abs() > _size.width * 0.18 ? delta.dx.sign : 0.0;
-    final dy = delta.dy.abs() > _size.height * 0.18 ? delta.dy.sign : 0.0;
-    final vector = Offset(dx, dy);
-    if (vector == _vector) return;
-    setState(() => _vector = vector);
-    widget.onVector(vector);
+    final radius = math.min(_size.width, _size.height) / 2;
+    final travel = radius * 0.62;
+    final delta = local - Offset(_size.width / 2, _size.height / 2);
+    final length = delta.distance;
+    final vector = length <= travel ? delta / travel : delta / length;
+    final threshold = math.max(0.18, widget.stick.deadZone);
+    final nextDirection = vector.distance < threshold
+        ? Offset.zero
+        : (vector.dx.abs() >= vector.dy.abs()
+              ? Offset(vector.dx.sign, 0)
+              : Offset(0, vector.dy.sign));
+    setState(() {
+      _vector = vector;
+      _direction = nextDirection;
+    });
+    widget.onVector(nextDirection);
   }
 
   void _reset() {
-    if (_vector == Offset.zero) return;
-    setState(() => _vector = Offset.zero);
+    if (_vector == Offset.zero && _direction == Offset.zero) return;
+    setState(() {
+      _vector = Offset.zero;
+      _direction = Offset.zero;
+    });
     widget.onVector(Offset.zero);
   }
 
@@ -1409,74 +1425,87 @@ final class _DpadViewState extends State<_DpadView> {
     return LayoutBuilder(
       builder: (context, constraints) {
         _size = constraints.biggest;
-        final active = _vector;
-        Widget zone(Alignment alignment, IconData icon, Offset direction) {
-          final selected = active == direction;
+        final shortest = math.min(_size.width, _size.height);
+        final knob = shortest * 0.38;
+        final travel = shortest * 0.31;
+        Widget arrow(Alignment alignment, IconData icon, Offset direction) {
+          final selected = _direction == direction;
           return Align(
             alignment: alignment,
-            child: FractionallySizedBox(
-              widthFactor: 0.34,
-              heightFactor: 0.34,
-              child: Container(
-                decoration: BoxDecoration(
-                  color: selected
-                      ? const Color(0xFF22D3C5).withValues(alpha: 0.42)
-                      : Colors.transparent,
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: Icon(
-                  icon,
-                  color: selected
-                      ? const Color(0xFFB8FFF8)
-                      : Colors.white.withValues(alpha: 0.45),
-                  size: 22,
-                ),
+            child: Padding(
+              padding: const EdgeInsets.all(8),
+              child: Icon(
+                icon,
+                size: shortest * 0.12,
+                color: selected
+                    ? const Color(0xFFB8FFF8)
+                    : Colors.white.withValues(alpha: 0.34),
               ),
             ),
           );
         }
 
-        return Listener(
+        return GestureDetector(
           behavior: HitTestBehavior.opaque,
-          onPointerDown: (event) => _set(event.localPosition),
-          onPointerMove: (event) => _set(event.localPosition),
-          onPointerUp: (_) => _reset(),
-          onPointerCancel: (_) => _reset(),
+          onPanStart: (details) => _set(details.localPosition),
+          onPanUpdate: (details) => _set(details.localPosition),
+          onPanEnd: (_) => _reset(),
+          onPanCancel: _reset,
           child: Container(
             width: _size.width,
             height: _size.height,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
-              color: Colors.black.withValues(alpha: 0.22),
-              border: Border.all(color: Colors.white.withValues(alpha: 0.28)),
+              color: Colors.black.withValues(alpha: 0.24),
+              border: Border.all(
+                color: Colors.white.withValues(alpha: 0.32),
+                width: 1.4,
+              ),
             ),
             child: Stack(
               alignment: Alignment.center,
               children: [
-                Icon(
-                  Icons.control_camera_rounded,
-                  size: math.min(_size.width, _size.height) * 0.32,
-                  color: Colors.white.withValues(alpha: 0.12),
-                ),
-                zone(
+                arrow(
                   Alignment.topCenter,
                   Icons.keyboard_arrow_up,
                   const Offset(0, -1),
                 ),
-                zone(
+                arrow(
                   Alignment.bottomCenter,
                   Icons.keyboard_arrow_down,
                   const Offset(0, 1),
                 ),
-                zone(
+                arrow(
                   Alignment.centerLeft,
                   Icons.keyboard_arrow_left,
                   const Offset(-1, 0),
                 ),
-                zone(
+                arrow(
                   Alignment.centerRight,
                   Icons.keyboard_arrow_right,
                   const Offset(1, 0),
+                ),
+                Transform.translate(
+                  offset: _vector * travel,
+                  child: Container(
+                    width: knob,
+                    height: knob,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: _direction == Offset.zero
+                          ? Colors.black.withValues(alpha: 0.40)
+                          : const Color(0xFF22D3C5).withValues(alpha: 0.34),
+                      border: Border.all(
+                        color: _direction == Offset.zero
+                            ? Colors.white.withValues(alpha: 0.38)
+                            : const Color(0xFF9AF7ED).withValues(alpha: 0.86),
+                        width: 1.5,
+                      ),
+                      boxShadow: const [
+                        BoxShadow(color: Colors.black45, blurRadius: 8),
+                      ],
+                    ),
+                  ),
                 ),
               ],
             ),
@@ -1571,6 +1600,87 @@ final class _ControlBinderState extends State<_ControlBinder> {
     if (_capturing) _stopCapture();
   }
 
+  Future<void> _manualAction(String? direction) async {
+    if (_capturing) _stopCapture();
+    final controller = TextEditingController();
+    final modifiers = <int>{};
+    final action = await showDialog<DesktopControlAction>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          title: Text(
+            anyttyText(dialogContext, en: 'Manual key', zh: '手动输入按键'),
+          ),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              TextField(
+                controller: controller,
+                autofocus: true,
+                decoration: InputDecoration(
+                  hintText: anyttyText(
+                    dialogContext,
+                    en: 'A character, or 0x…',
+                    zh: '一个字符，或 0x…',
+                  ),
+                ),
+              ),
+              const SizedBox(height: 10),
+              Wrap(
+                spacing: 6,
+                children: [
+                  for (final item in const [
+                    (0xe0, 'Ctrl'),
+                    (0xe1, 'Shift'),
+                    (0xe2, 'Alt'),
+                    (0xe3, 'Meta'),
+                  ])
+                    FilterChip(
+                      label: Text(item.$2),
+                      selected: modifiers.contains(item.$1),
+                      onSelected: (selected) => setDialogState(() {
+                        if (selected) {
+                          modifiers.add(item.$1);
+                        } else {
+                          modifiers.remove(item.$1);
+                        }
+                      }),
+                    ),
+                ],
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(),
+              child: Text(anyttyText(dialogContext, en: 'Cancel', zh: '取消')),
+            ),
+            FilledButton(
+              onPressed: () {
+                final text = controller.text.trim();
+                final code = text.toLowerCase().startsWith('0x')
+                    ? int.tryParse(text.substring(2), radix: 16)
+                    : desktopHidKeyCodeForCharacter(text) ?? int.tryParse(text);
+                if (code != null) {
+                  Navigator.of(dialogContext).pop(
+                    DesktopControlAction.key(
+                      code,
+                      modifiers: modifiers.toList(),
+                    ),
+                  );
+                }
+              },
+              child: Text(anyttyText(dialogContext, en: 'Bind', zh: '绑定')),
+            ),
+          ],
+        ),
+      ),
+    );
+    controller.dispose();
+    if (action != null) _applyAction(action, direction);
+  }
+
   void _applyAction(DesktopControlAction action, String? direction) {
     final button = widget.button;
     final stick = widget.stick;
@@ -1634,82 +1744,94 @@ final class _ControlBinderState extends State<_ControlBinder> {
       color: Colors.transparent,
       child: Builder(
         builder: (context) {
-          return Container(
-            constraints: const BoxConstraints(maxHeight: 410),
-            decoration: BoxDecoration(
-              color: const Color(0xFF151B22).withValues(alpha: 0.985),
-              borderRadius: BorderRadius.circular(13),
-              border: Border.all(color: const Color(0xFF4B5D70)),
-              boxShadow: const [
-                BoxShadow(color: Colors.black54, blurRadius: 22),
-              ],
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onPanUpdate: (details) => widget.onDrag(details.delta),
-                  child: Container(
-                    padding: const EdgeInsets.fromLTRB(13, 9, 7, 7),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            title,
-                            style: const TextStyle(
-                              color: Color(0xFFE6EDF3),
-                              fontSize: 13,
-                              fontWeight: FontWeight.w700,
+          return GestureDetector(
+            behavior: HitTestBehavior.translucent,
+            onPanUpdate: (details) => widget.onDrag(details.delta),
+            child: Container(
+              constraints: const BoxConstraints(maxHeight: 410),
+              decoration: BoxDecoration(
+                color: const Color(0xFF151B22).withValues(alpha: 0.985),
+                borderRadius: BorderRadius.circular(13),
+                border: Border.all(color: const Color(0xFF4B5D70)),
+                boxShadow: const [
+                  BoxShadow(color: Colors.black54, blurRadius: 22),
+                ],
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  GestureDetector(
+                    key: const ValueKey('desktop-binder-header'),
+                    behavior: HitTestBehavior.opaque,
+                    onPanStart: (_) {},
+                    onPanUpdate: (details) => widget.onDrag(details.delta),
+                    child: Container(
+                      padding: const EdgeInsets.fromLTRB(13, 9, 7, 7),
+                      child: Row(
+                        children: [
+                          const Icon(
+                            Icons.drag_indicator_rounded,
+                            size: 18,
+                            color: Color(0xFF71808F),
+                          ),
+                          const SizedBox(width: 5),
+                          Expanded(
+                            child: Text(
+                              title,
+                              style: const TextStyle(
+                                color: Color(0xFFE6EDF3),
+                                fontSize: 13,
+                                fontWeight: FontWeight.w700,
+                              ),
                             ),
                           ),
-                        ),
-                        IconButton(
-                          key: const ValueKey('desktop-binder-close'),
-                          onPressed: widget.onClose,
-                          icon: const Icon(Icons.close, size: 16),
-                          color: const Color(0xFF9BA9B7),
-                          visualDensity: VisualDensity.compact,
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-                if (_capturing)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 12),
-                    child: Focus(
-                      focusNode: _captureFocus,
-                      autofocus: true,
-                      onKeyEvent: _onKey,
-                      child: Container(
-                        key: const ValueKey('desktop-binder-capturing'),
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 10,
-                        ),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFF0F151B),
-                          borderRadius: BorderRadius.circular(8),
-                          border: Border.all(color: const Color(0xFF5EEAD4)),
-                        ),
-                        child: Text(
-                          anyttyText(
-                            context,
-                            en: 'Press a keyboard key…',
-                            zh: '按下键盘按键…',
+                          IconButton(
+                            key: const ValueKey('desktop-binder-close'),
+                            onPressed: widget.onClose,
+                            icon: const Icon(Icons.close, size: 16),
+                            color: const Color(0xFF9BA9B7),
+                            visualDensity: VisualDensity.compact,
                           ),
-                          style: const TextStyle(
-                            color: Color(0xFF9AF7ED),
-                            fontSize: 12,
-                          ),
-                          textAlign: TextAlign.center,
-                        ),
+                        ],
                       ),
                     ),
                   ),
-                Flexible(child: body),
-              ],
+                  if (_capturing)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                      child: Focus(
+                        focusNode: _captureFocus,
+                        autofocus: true,
+                        onKeyEvent: _onKey,
+                        child: Container(
+                          key: const ValueKey('desktop-binder-capturing'),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 10,
+                          ),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFF0F151B),
+                            borderRadius: BorderRadius.circular(8),
+                            border: Border.all(color: const Color(0xFF5EEAD4)),
+                          ),
+                          child: Text(
+                            anyttyText(
+                              context,
+                              en: 'Press a keyboard key…',
+                              zh: '按下键盘按键…',
+                            ),
+                            style: const TextStyle(
+                              color: Color(0xFF9AF7ED),
+                              fontSize: 12,
+                            ),
+                            textAlign: TextAlign.center,
+                          ),
+                        ),
+                      ),
+                    ),
+                  Flexible(child: body),
+                ],
+              ),
             ),
           );
         },
@@ -1725,7 +1847,10 @@ final class _ControlBinderState extends State<_ControlBinder> {
           key: const ValueKey('desktop-binder-label'),
           initialValue: button.label,
           style: const TextStyle(color: Color(0xFFE6EDF3), fontSize: 12),
-          decoration: const InputDecoration(isDense: true, labelText: 'Label'),
+          decoration: InputDecoration(
+            isDense: true,
+            labelText: anyttyText(context, en: 'Label', zh: '名称'),
+          ),
           onFieldSubmitted: (value) {
             final label = value.trim();
             if (label.isNotEmpty) {
@@ -1741,6 +1866,17 @@ final class _ControlBinderState extends State<_ControlBinder> {
         ),
         const SizedBox(height: 7),
         _mouseActions(_chooseMouse),
+        Align(
+          alignment: Alignment.centerRight,
+          child: TextButton(
+            key: const ValueKey('desktop-binder-manual'),
+            onPressed: () => _manualAction(null),
+            child: Text(
+              anyttyText(context, en: 'Manual input…', zh: '手动输入…'),
+              style: const TextStyle(fontSize: 10),
+            ),
+          ),
+        ),
       ],
     );
   }
@@ -1763,7 +1899,18 @@ final class _ControlBinderState extends State<_ControlBinder> {
           ),
           if (_selectedDirection != null) ...[
             _mouseActions(_chooseMouse),
-            const SizedBox(height: 8),
+            Align(
+              alignment: Alignment.centerRight,
+              child: TextButton(
+                key: const ValueKey('desktop-binder-manual'),
+                onPressed: () => _manualAction(_selectedDirection),
+                child: Text(
+                  anyttyText(context, en: 'Manual input…', zh: '手动输入…'),
+                  style: const TextStyle(fontSize: 10),
+                ),
+              ),
+            ),
+            const SizedBox(height: 4),
           ],
         ],
         if (!stick.isDpad) ...[
@@ -1906,9 +2053,9 @@ final class _ControlBinderState extends State<_ControlBinder> {
   Widget _mouseActions(ValueChanged<DesktopControlAction> onSelected) {
     return Row(
       children: [
-        const Text(
-          'Mouse',
-          style: TextStyle(color: Color(0xFF8C9AAA), fontSize: 10),
+        Text(
+          anyttyText(context, en: 'Mouse', zh: '鼠标'),
+          style: const TextStyle(color: Color(0xFF8C9AAA), fontSize: 10),
         ),
         const SizedBox(width: 6),
         for (final entry in const [

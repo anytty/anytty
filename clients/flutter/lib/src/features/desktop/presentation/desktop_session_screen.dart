@@ -1656,8 +1656,10 @@ final class _ProfileSheet extends StatelessWidget {
                         style: TextStyle(color: palette.text),
                       ),
                       subtitle: Text(
-                        '${profile.config.buttons.length} buttons · '
-                        '${profile.config.sticks.length} sticks',
+                        '${profile.config.buttons.length} '
+                        '${anyttyText(context, en: 'buttons', zh: '个按键')} · '
+                        '${profile.config.sticks.length} '
+                        '${anyttyText(context, en: 'sticks', zh: '个摇杆')}',
                         style: TextStyle(color: palette.faint, fontSize: 10),
                       ),
                       onTap: () =>

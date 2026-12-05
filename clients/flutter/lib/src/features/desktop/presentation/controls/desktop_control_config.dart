@@ -867,3 +867,34 @@ const _desktopHidKeyNames = <int, String>{
 
 String desktopHidKeyName(int keyCode) =>
     _desktopHidKeyNames[keyCode] ?? '0x${keyCode.toRadixString(16)}';
+
+/// Best-effort HID mapping for the on-screen keyboard fallback.
+///
+/// Physical keyboards should be captured as USB HID usages directly; this
+/// helper is only for typing a single printable character when no hardware
+/// keyboard is attached.
+int? desktopHidKeyCodeForCharacter(String value) {
+  if (value.length != 1) return null;
+  final code = value.codeUnitAt(0);
+  if (code >= 0x61 && code <= 0x7a) return 0x04 + code - 0x61; // a-z
+  if (code >= 0x41 && code <= 0x5a) return 0x04 + code - 0x41; // A-Z
+  if (code >= 0x31 && code <= 0x39) return 0x1e + code - 0x31; // 1-9
+  return switch (value) {
+    '0' => 0x27,
+    '\n' || '\r' => 0x28,
+    '\t' => 0x2b,
+    ' ' => 0x2c,
+    '-' => 0x2d,
+    '=' => 0x2e,
+    '[' => 0x2f,
+    ']' => 0x30,
+    '\\' => 0x31,
+    ';' => 0x33,
+    "'" => 0x34,
+    '`' => 0x35,
+    ',' => 0x36,
+    '.' => 0x37,
+    '/' => 0x38,
+    _ => null,
+  };
+}

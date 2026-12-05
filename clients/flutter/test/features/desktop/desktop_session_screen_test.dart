@@ -313,6 +313,8 @@ void main() {
     await _showGamepad(tester);
     await _startEdit(tester);
     final frame = find.byKey(const ValueKey('desktop-control-button-a'));
+    await tester.tap(frame);
+    await tester.pump();
     final before = tester.getRect(frame);
     final handle = find.descendant(
       of: frame,
@@ -324,6 +326,25 @@ void main() {
     final after = tester.getRect(frame);
     expect(after.width, greaterThan(before.width + 20));
     expect(after.height, greaterThan(before.height + 10));
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('binder can be dragged by its header and stays on screen', (
+    tester,
+  ) async {
+    await _pumpScreen(tester);
+    await _showGamepad(tester);
+    await _startEdit(tester);
+    await tester.tap(find.byKey(const ValueKey('desktop-control-button-a')));
+    await tester.pump();
+    final header = find.byKey(const ValueKey('desktop-binder-header'));
+    expect(header, findsOneWidget);
+    final before = tester.getRect(header);
+    await tester.drag(header, const Offset(-120, 80));
+    await tester.pump();
+    final after = tester.getRect(header);
+    expect(after.left, lessThan(before.left - 60));
+    expect(after.top, greaterThan(before.top + 30));
     await tester.pumpWidget(const SizedBox());
   });
 
