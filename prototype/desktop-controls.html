@@ -1,392 +1,274 @@
 <!doctype html>
 <html lang="zh-CN">
 <head>
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width,initial-scale=1" />
-  <title>AnyTTY 控制布局编辑 · 交互原型</title>
-  <style>
-    :root {
-      --bg: #0b0f14;
-      --surface: #151d26;
-      --surface2: #1d2833;
-      --line: #344150;
-      --text: #e6edf3;
-      --muted: #97a6b5;
-      --accent: #22d3c5;
-      --accent-soft: rgba(34, 211, 197, .2);
-      --danger: #ff7e7e;
-      --video: #f4f5f7;
-    }
-    * { box-sizing: border-box; }
-    body {
-      margin: 0;
-      min-height: 100vh;
-      background: radial-gradient(circle at 30% 0%, #16232c, var(--bg) 55%);
-      color: var(--text);
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", sans-serif;
-      display: grid;
-      place-items: center;
-      padding: 24px;
-    }
-    .stage { width: min(1180px, 96vw); }
-    .head { display: flex; justify-content: space-between; align-items: end; margin-bottom: 12px; gap: 20px; }
-    h1 { font-size: 18px; margin: 0 0 4px; letter-spacing: .2px; }
-    .hint { color: var(--muted); font-size: 12px; line-height: 1.5; margin: 0; }
-    .status { color: var(--accent); font: 12px "SFMono-Regular", Consolas, monospace; }
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>AnyTTY 桌面控制 · 简化交互原型</title>
+<style>
+  :root {
+    --bg:#0b0f14; --panel:#151d26; --panel2:#1d2833; --line:#344150;
+    --text:#e6edf3; --muted:#97a6b5; --accent:#22d3c5; --accent2:#9af7ed;
+    --danger:#ff9b9b; --video:#f4f5f7;
+  }
+  * { box-sizing:border-box; }
+  body {
+    margin:0; min-height:100vh; padding:22px;
+    background:radial-gradient(circle at 25% 0%,#16232c,var(--bg) 58%);
+    color:var(--text); font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC",sans-serif;
+    display:grid; place-items:center;
+  }
+  .stage { width:min(1180px,96vw); }
+  .head { display:flex; justify-content:space-between; align-items:end; gap:18px; margin-bottom:11px; }
+  h1 { font-size:18px; margin:0 0 4px; }
+  .hint { margin:0; color:var(--muted); font-size:12px; line-height:1.5; }
+  .status { color:var(--accent); font:12px "SFMono-Regular",Consolas,monospace; white-space:nowrap; }
 
-    .phone {
-      position: relative;
-      width: 100%;
-      aspect-ratio: 2700 / 1228;
-      background: #000;
-      border: 1px solid #2e3a46;
-      border-radius: 16px;
-      overflow: hidden;
-      box-shadow: 0 24px 70px rgba(0,0,0,.55);
-      touch-action: none;
-      user-select: none;
-    }
-    .video {
-      position: absolute;
-      inset: 0 7.6%;
-      background: var(--video);
-      overflow: hidden;
-      color: #17202a;
-    }
-    .video::after {
-      content: "串流画面区域";
-      position: absolute;
-      right: 14px;
-      bottom: 12px;
-      color: #718096;
-      font-size: 11px;
-      letter-spacing: .4px;
-    }
-    .mock-window {
-      position: absolute;
-      left: 8%; top: 10%; width: 62%; height: 74%;
-      background: #fff;
-      border: 1px solid #c3ccd6;
-      box-shadow: 0 4px 16px rgba(20,30,40,.16);
-      font-size: 10px;
-      color: #23313d;
-    }
-    .mock-title {
-      height: 28px; display: flex; align-items: center; gap: 8px;
-      padding: 0 10px; border-bottom: 1px solid #d8e0e8; background: #f8fafc;
-    }
-    .mock-body { padding: 12px; display: grid; grid-template-columns: 40% 1fr; gap: 12px; }
-    .mock-side, .mock-main { border: 1px solid #e3e8ee; min-height: 180px; background: #fbfcfd; }
-    .mock-side { background: #f1f5f9; }
-    .mock-main { padding: 12px; }
-    .line { height: 8px; margin-bottom: 8px; background: #dbe3ec; border-radius: 2px; }
-    .line.short { width: 62%; }
+  .phone {
+    position:relative; width:100%; aspect-ratio:2700/1228;
+    background:#000; border:1px solid #2e3a46; border-radius:16px;
+    overflow:hidden; box-shadow:0 24px 70px rgba(0,0,0,.55);
+    touch-action:none; user-select:none;
+  }
+  .video { position:absolute; inset:0 7.6%; background:var(--video); overflow:hidden; color:#17202a; }
+  .video::after { content:"串流画面区域"; position:absolute; right:14px; bottom:11px; color:#718096; font-size:11px; }
+  .mock-window {
+    position:absolute; left:8%; top:10%; width:62%; height:74%; background:#fff;
+    border:1px solid #c3ccd6; box-shadow:0 4px 16px rgba(20,30,40,.16);
+  }
+  .mock-title { height:27px; display:flex; align-items:center; gap:8px; padding:0 10px; border-bottom:1px solid #d8e0e8; background:#f8fafc; font-size:10px; }
+  .mock-body { padding:12px; display:grid; grid-template-columns:40% 1fr; gap:12px; }
+  .mock-side,.mock-main { border:1px solid #e3e8ee; min-height:180px; background:#fbfcfd; }
+  .mock-side { background:#f1f5f9; }
+  .mock-main { padding:12px; }
+  .line { height:8px; margin-bottom:8px; background:#dbe3ec; border-radius:2px; }
+  .line.short { width:62%; }
+  .rail { position:absolute; top:0; bottom:0; width:7.6%; background:#000; }
+  .rail.left { left:0; } .rail.right { right:0; }
 
-    .rail {
-      position: absolute; top: 0; bottom: 0; width: 7.6%;
-      background: #000;
-    }
-    .rail.left { left: 0; }
-    .rail.right { right: 0; }
+  .layer { position:absolute; inset:0; pointer-events:none; }
+  .control {
+    position:absolute; pointer-events:auto; display:grid; place-items:center;
+    color:#fff; background:rgba(0,0,0,.55); border:1px solid rgba(255,255,255,.34);
+    box-shadow:0 6px 18px rgba(0,0,0,.35); cursor:grab;
+    transition:border-color .1s,background .1s;
+  }
+  .control:hover { border-color:var(--accent); }
+  .control.dragging { cursor:grabbing; border-color:var(--accent); background:rgba(34,211,197,.25); }
+  .control.pressed { background:rgba(34,211,197,.42); border-color:var(--accent2); }
+  .control.circle { border-radius:999px; }
+  .control.rounded { border-radius:14px; }
+  .control.rect { border-radius:4px; }
+  .action { width:4.6%; aspect-ratio:1; border-radius:999px; font-size:13px; }
+  .action.rect-shape { width:9%; height:7%; aspect-ratio:auto; border-radius:4px; }
+  .mouse { width:4.4%; aspect-ratio:1; }
+  .mouse.region { width:12%; height:34%; aspect-ratio:auto; border-radius:4px; }
+  .stick { width:8.5%; aspect-ratio:1; border-radius:50%; background:rgba(0,0,0,.35); }
+  .stick.dpad { border-radius:14px; }
+  .knob {
+    width:42%; aspect-ratio:1; border-radius:50%;
+    background:rgba(34,211,197,.38); border:1.5px solid rgba(154,247,237,.8);
+    box-shadow:0 3px 10px rgba(0,0,0,.5); touch-action:none;
+  }
+  .deadzone-ring {
+    position:absolute; width:56%; height:56%; border-radius:50%;
+    border:1px dashed rgba(255,190,90,.8); background:rgba(255,190,90,.06);
+    pointer-events:none;
+  }
+  .stick-output {
+    position:absolute; left:50%; top:calc(100% + 5px); transform:translateX(-50%);
+    padding:2px 6px; border-radius:4px; white-space:nowrap;
+    background:rgba(7,12,17,.88); border:1px solid #415161;
+    color:var(--accent2); font:9px "SFMono-Regular",monospace; pointer-events:none;
+  }
+  .mouse-icon { width:38%; height:54%; position:relative; }
+  .mouse-icon::before { content:""; position:absolute; inset:0; border:2px solid rgba(255,255,255,.8); border-radius:9px 9px 7px 7px; }
+  .mouse-icon::after { content:""; position:absolute; left:50%; top:2px; bottom:2px; width:1px; background:rgba(255,255,255,.55); }
+  .mouse-icon .half { position:absolute; top:2px; width:calc(50% - 2px); height:34%; background:var(--accent); }
+  .mouse-icon .half.left { left:2px; border-radius:7px 0 0 0; }
+  .mouse-icon .half.right { right:2px; border-radius:0 7px 0 0; }
 
-    .layer { position: absolute; inset: 0; pointer-events: none; }
-    .control {
-      position: absolute;
-      pointer-events: auto;
-      display: grid;
-      place-items: center;
-      color: #fff;
-      background: rgba(0,0,0,.55);
-      border: 1px solid rgba(255,255,255,.34);
-      box-shadow: 0 6px 18px rgba(0,0,0,.35);
-      cursor: grab;
-      transition: border-color .12s, background .12s;
-    }
-    .control:hover { border-color: var(--accent); }
-    .control.dragging { cursor: grabbing; border-color: var(--accent); background: rgba(34,211,197,.25); }
-    .control.pressed { background: rgba(34,211,197,.42); border-color: #9af7ed; }
-    .control.circle { border-radius: 999px; }
-    .control.rounded { border-radius: 14px; }
-    .control.rect { border-radius: 4px; }
-    .control .label { font-size: 13px; font-weight: 700; text-shadow: 0 1px 2px #000; }
-    .control.mouse { width: 4.4%; aspect-ratio: 1; }
-    .control.big-left {
-      width: 7%; height: 74%;
-      left: .25%; top: 13%;
-      border-radius: 4px;
-    }
-    .control.mouse .mouse-icon { width: 38%; height: 54%; position: relative; }
-    .mouse-icon::before {
-      content: ""; position: absolute; inset: 0; border: 2px solid rgba(255,255,255,.8);
-      border-radius: 9px 9px 7px 7px;
-    }
-    .mouse-icon::after {
-      content: ""; position: absolute; left: 50%; top: 2px; bottom: 2px; width: 1px;
-      background: rgba(255,255,255,.55);
-    }
-    .mouse-icon .half {
-      position: absolute; top: 2px; width: calc(50% - 2px); height: 34%;
-      background: var(--accent);
-    }
-    .mouse-icon .half.left { left: 2px; border-radius: 7px 0 0 0; }
-    .mouse-icon .half.right { right: 2px; border-radius: 0 7px 0 0; }
-    .stick {
-      width: 8.5%; aspect-ratio: 1; border-radius: 50%;
-      background: rgba(0,0,0,.35);
-      border: 1px solid rgba(255,255,255,.3);
-      display: grid; place-items: center;
-    }
-    .stick .knob {
-      width: 42%; aspect-ratio: 1; border-radius: 50%;
-      background: rgba(34,211,197,.38);
-      border: 1.5px solid rgba(154,247,237,.8);
-      box-shadow: 0 3px 10px rgba(0,0,0,.5);
-      transition: transform .05s linear;
-      touch-action: none;
-    }
-    .stick .deadzone-ring {
-      position: absolute; width: 56%; height: 56%; border-radius: 50%;
-      border: 1px dashed rgba(255, 190, 90, .8);
-      background: rgba(255, 190, 90, .06);
-      pointer-events: none;
-    }
-    .stick .stick-output {
-      position: absolute; left: 50%; top: calc(100% + 5px); transform: translateX(-50%);
-      padding: 2px 6px; border-radius: 4px; white-space: nowrap;
-      background: rgba(7,12,17,.88); border: 1px solid #415161;
-      color: #9af7ed; font: 9px "SFMono-Regular", monospace;
-      pointer-events: none;
-    }
-    .action {
-      width: 4.6%; aspect-ratio: 1;
-      border-radius: 999px;
-      font-size: 13px;
-    }
-    .control .handles { display: none; }
-    .editing .control .handles { display: block; }
-    .control .handles span {
-      position: absolute; width: 12px; height: 12px; border-radius: 50%;
-      background: #0b0f14; border: 2px solid var(--accent);
-      pointer-events: auto; touch-action: none;
-    }
-    .control .handles span:nth-child(1) { left: -5px; top: -5px; cursor: nwse-resize; }
-    .control .handles span:nth-child(2) { right: -5px; top: -5px; cursor: nesw-resize; }
-    .control .handles span:nth-child(3) { left: -5px; bottom: -5px; cursor: nesw-resize; }
-    .control .handles span:nth-child(4) { right: -5px; bottom: -5px; cursor: nwse-resize; }
-    .editing .control { outline: 1px dashed rgba(34,211,197,.55); outline-offset: 4px; }
+  .control .handles { display:none; }
+  .editing .control .handles { display:block; }
+  .control .handles span {
+    position:absolute; width:12px; height:12px; border-radius:50%;
+    background:#0b0f14; border:2px solid var(--accent); pointer-events:auto; touch-action:none;
+  }
+  .control .handles span:nth-child(1) { left:-6px; top:-6px; cursor:nwse-resize; }
+  .control .handles span:nth-child(2) { right:-6px; top:-6px; cursor:nesw-resize; }
+  .control .handles span:nth-child(3) { left:-6px; bottom:-6px; cursor:nesw-resize; }
+  .control .handles span:nth-child(4) { right:-6px; bottom:-6px; cursor:nwse-resize; }
+  .editing .control { outline:1px dashed rgba(34,211,197,.55); outline-offset:4px; }
 
-    .editbar {
-      position: absolute; left: 16px; top: 16px; z-index: 20;
-      display: none; align-items: center; gap: 8px;
-      padding: 7px 8px 7px 12px;
-      background: rgba(7, 12, 17, .84);
-      border: 1px solid rgba(255,255,255,.16);
-      border-radius: 10px;
-      backdrop-filter: blur(8px);
-      font-size: 11px; color: #cdd8e3;
-      pointer-events: auto;
-    }
-    .editing .editbar { display: flex; }
-    .editbar strong { color: #9af7ed; }
-    .editbar button, .btn {
-      border: 1px solid rgba(255,255,255,.16);
-      background: rgba(255,255,255,.06);
-      color: var(--text); border-radius: 7px; padding: 7px 10px;
-      font-size: 11px; cursor: pointer;
-    }
-    .editbar button:hover, .btn:hover { border-color: var(--accent); }
-    .paused {
-      position: absolute; z-index: 18; right: 14px; top: 14px;
-      display: none; align-items: center; gap: 8px;
-      padding: 7px 10px; border-radius: 8px;
-      background: rgba(40, 26, 12, .9); border: 1px solid #8d6b2e;
-      color: #ffd48a; font-size: 11px;
-    }
-    .editing .paused { display: flex; }
-    .paused i { width: 7px; height: 7px; border-radius: 50%; background: #ffb84d; }
+  .editbar {
+    position:absolute; left:16px; top:16px; z-index:20;
+    display:none; align-items:center; gap:8px; padding:7px 8px 7px 12px;
+    background:rgba(7,12,17,.84); border:1px solid rgba(255,255,255,.16);
+    border-radius:10px; backdrop-filter:blur(8px); font-size:11px; color:#cdd8e3;
+  }
+  .editing .editbar { display:flex; }
+  .editbar strong { color:var(--accent2); }
+  .editbar button, .btn {
+    border:1px solid rgba(255,255,255,.16); background:rgba(255,255,255,.06);
+    color:var(--text); border-radius:7px; padding:7px 10px; font-size:11px; cursor:pointer;
+  }
+  .editbar button:hover,.btn:hover { border-color:var(--accent); }
+  .paused {
+    position:absolute; z-index:18; right:14px; top:14px; display:none; align-items:center; gap:8px;
+    padding:7px 10px; border-radius:8px; background:rgba(40,26,12,.9);
+    border:1px solid #8d6b2e; color:#ffd48a; font-size:11px;
+  }
+  .editing .paused { display:flex; }
+  .paused i { width:7px; height:7px; border-radius:50%; background:#ffb84d; }
 
-    .binder {
-      position: absolute; z-index: 30; width: 244px;
-      max-width: calc(100% - 16px);
-      max-height: calc(100% - 16px);
-      overflow: auto;
-      display: none; flex-direction: column; gap: 9px;
-      padding: 12px; border-radius: 12px;
-      background: rgba(16, 23, 31, .98);
-      border: 1px solid #3d4e5f;
-      box-shadow: 0 16px 40px rgba(0,0,0,.55);
-      pointer-events: auto;
-    }
-    .binder.open { display: flex; }
-    .binder-head {
-      display: flex; align-items: center; justify-content: space-between;
-      cursor: move; touch-action: none; user-select: none;
-      position: sticky; top: -12px; z-index: 2;
-      background: rgba(16, 23, 31, .98);
-      padding-top: 2px;
-    }
-    .binder-title { font-size: 12px; font-weight: 700; }
-    .binder-current { color: var(--accent); font: 10px "SFMono-Regular", monospace; }
-    .binder-close { border: 0; background: none; color: var(--muted); font-size: 17px; cursor: pointer; }
-    .binder-label { color: var(--muted); font-size: 10.5px; }
-    .keys { display: flex; flex-wrap: wrap; gap: 5px; }
-    .key {
-      min-width: 31px; height: 27px; padding: 0 7px;
-      border-radius: 6px; border: 1px solid #3a4b5e;
-      background: #1b2732; color: #dbe7ef; font: 10px "SFMono-Regular", monospace;
-      cursor: pointer;
-    }
-    .key:hover { border-color: var(--accent); color: #9af7ed; }
-    .bind-row { display: flex; gap: 6px; align-items: center; }
-    .bind-row input {
-      min-width: 0; flex: 1; height: 27px; border-radius: 6px;
-      border: 1px solid #3a4b5e; background: #1b2732; color: #dbe7ef;
-      padding: 0 7px; font: 10px "SFMono-Regular", monospace;
-    }
-    .bind-row button { height: 27px; }
-    .size-row { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
-    .size-row label { color: var(--muted); font-size: 10px; }
-    .size-row input[type=range] { width: 100%; accent-color: var(--accent); }
-    .stick-config { display: none; }
-    .binder.stick-mode .stick-config { display: block; }
-    .binder.stick-mode .button-size-copy { display: none; }
-    .dir-list { display: grid; gap: 4px; }
-    .dir-row {
-      display: flex; align-items: center; justify-content: space-between;
-      padding: 6px 8px; border: 1px solid #34495b; border-radius: 6px;
-      background: #1b2732; color: #cbd8e4; font-size: 10.5px; cursor: pointer;
-    }
-    .dir-row.active { border-color: var(--accent); color: #9af7ed; background: rgba(34,211,197,.12); }
-    .dir-row span { font-family: "SFMono-Regular", monospace; color: #9af7ed; }
-    .deadzone-row { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 10px; }
-    .deadzone-row input { flex: 1; accent-color: var(--accent); }
-    .mouse-actions { margin-top: 2px; }
-    .mouse-actions .key { min-width: 0; }
+  .add-menu {
+    position:absolute; z-index:35; display:none; flex-direction:column; width:186px;
+    padding:6px; border-radius:10px; background:rgba(16,23,31,.99);
+    border:1px solid #3d4e5f; box-shadow:0 12px 30px rgba(0,0,0,.5);
+  }
+  .add-menu.open { display:flex; }
+  .add-menu button {
+    border:0; border-radius:6px; background:transparent; color:var(--text);
+    text-align:left; padding:9px 10px; font-size:12px; cursor:pointer;
+  }
+  .add-menu button:hover { background:rgba(34,211,197,.12); color:var(--accent2); }
+  .add-menu small { display:block; color:var(--muted); font-size:9px; margin-top:2px; }
 
-    .add-menu {
-      position: absolute; z-index: 35; display: none; flex-direction: column;
-      width: 180px; padding: 6px; border-radius: 10px;
-      background: rgba(16,23,31,.99); border: 1px solid #3d4e5f;
-      box-shadow: 0 12px 30px rgba(0,0,0,.5); pointer-events: auto;
-    }
-    .add-menu.open { display: flex; }
-    .add-menu button {
-      border: 0; border-radius: 6px; background: transparent; color: var(--text);
-      text-align: left; padding: 9px 10px; font-size: 12px; cursor: pointer;
-    }
-    .add-menu button:hover { background: rgba(34,211,197,.12); color: #9af7ed; }
-    .add-menu small { display:block; color: var(--muted); font-size: 9px; margin-top: 2px; }
+  .binder {
+    position:absolute; z-index:30; width:248px; max-width:calc(100% - 16px);
+    max-height:calc(100% - 16px); overflow:auto; display:none; flex-direction:column; gap:9px;
+    padding:12px; border-radius:12px; background:rgba(16,23,31,.99);
+    border:1px solid #3d4e5f; box-shadow:0 16px 40px rgba(0,0,0,.55);
+  }
+  .binder.open { display:flex; }
+  .binder-head {
+    display:flex; align-items:center; justify-content:space-between; cursor:move;
+    touch-action:none; user-select:none; position:sticky; top:-12px; z-index:2;
+    background:rgba(16,23,31,.99); padding-top:2px;
+  }
+  .binder-title { font-size:12px; font-weight:700; }
+  .binder-current { color:var(--accent); font:10px "SFMono-Regular",monospace; }
+  .binder-close { border:0; background:none; color:var(--muted); font-size:17px; cursor:pointer; }
+  .binder-label { color:var(--muted); font-size:10.5px; }
+  .keys { display:flex; flex-wrap:wrap; gap:5px; }
+  .key {
+    min-width:31px; height:27px; padding:0 7px; border-radius:6px;
+    border:1px solid #3a4b5e; background:#1b2732; color:#dbe7ef;
+    font:10px "SFMono-Regular",monospace; cursor:pointer;
+  }
+  .key:hover { border-color:var(--accent); color:var(--accent2); }
+  .bind-row { display:flex; gap:6px; }
+  .bind-row input {
+    min-width:0; flex:1; height:27px; border-radius:6px; border:1px solid #3a4b5e;
+    background:#1b2732; color:#dbe7ef; padding:0 7px; font:10px "SFMono-Regular",monospace;
+  }
+  .dir-list { display:grid; gap:4px; }
+  .dir-row {
+    display:flex; align-items:center; justify-content:space-between; padding:6px 8px;
+    border:1px solid #34495b; border-radius:6px; background:#1b2732;
+    color:#cbd8e4; font-size:10.5px; cursor:pointer;
+  }
+  .dir-row.active { border-color:var(--accent); color:var(--accent2); background:rgba(34,211,197,.12); }
+  .dir-row span { font-family:"SFMono-Regular",monospace; color:var(--accent2); }
+  .row { display:flex; gap:6px; }
+  .row .key { flex:1; }
+  .range-row { display:flex; align-items:center; gap:8px; color:var(--muted); font-size:10px; }
+  .range-row input { flex:1; accent-color:var(--accent); }
+  .hidden { display:none !important; }
 
-    .settings {
-      position: absolute; z-index: 40; top: 0; right: 0; bottom: 0;
-      width: 48%; max-width: 560px;
-      display: flex; flex-direction: column;
-      background: #1a252f;
-      border-left: 1px solid #344452;
-      box-shadow: -20px 0 45px rgba(0,0,0,.4);
-      transform: translateX(105%);
-      transition: transform .25s ease;
-      pointer-events: auto;
-    }
-    .settings.open { transform: translateX(0); }
-    .settings-head { padding: 18px 18px 10px; display: flex; justify-content: space-between; }
-    .settings h2 { margin: 0; font-size: 17px; }
-    .settings-body { padding: 8px 18px 20px; overflow: auto; }
-    .section { margin-bottom: 18px; }
-    .section-title { font-size: 12px; font-weight: 700; margin-bottom: 4px; }
-    .section-hint { font-size: 10.5px; color: var(--muted); margin-bottom: 8px; }
-    .switch-row { display: flex; align-items: center; justify-content: space-between; padding: 10px 0; border-bottom: 1px solid #2c3946; font-size: 12px; }
-    .switch { width: 36px; height: 20px; border-radius: 999px; background: #263542; position: relative; cursor: pointer; }
-    .switch::after { content: ""; position: absolute; top: 3px; left: 3px; width: 14px; height: 14px; border-radius: 50%; background: #8396a7; transition: all .15s; }
-    .switch.on { background: var(--accent); }
-    .switch.on::after { left: 19px; background: #071412; }
-    .enter-edit {
-      width: 100%; margin-top: 18px; padding: 12px;
-      border: 1px solid transparent; border-radius: 9px;
-      background: var(--accent); color: #071412; font-weight: 800;
-      cursor: pointer; font-size: 13px;
-    }
-    .settings .micro { color: var(--muted); font-size: 10.5px; line-height: 1.55; margin-top: 10px; }
-    .settings-launch {
-      position: absolute; z-index: 25; right: 12px; top: 12px;
-      pointer-events: auto;
-    }
-    .legend { margin-top: 10px; display: flex; flex-wrap: wrap; gap: 14px; color: var(--muted); font-size: 11px; }
-    .legend b { color: var(--text); }
-  </style>
+  .settings {
+    position:absolute; z-index:40; top:0; right:0; bottom:0; width:44%; max-width:520px;
+    display:flex; flex-direction:column; background:#1a252f;
+    border-left:1px solid #344452; box-shadow:-20px 0 45px rgba(0,0,0,.4);
+    transform:translateX(105%); transition:transform .25s ease;
+  }
+  .settings.open { transform:translateX(0); }
+  .settings-head { padding:18px 18px 10px; display:flex; justify-content:space-between; }
+  .settings h2 { margin:0; font-size:17px; }
+  .settings-body { padding:8px 18px 20px; overflow:auto; }
+  .section-title { font-size:12px; font-weight:700; margin-bottom:4px; }
+  .section-hint { font-size:10.5px; color:var(--muted); margin-bottom:8px; line-height:1.5; }
+  .switch-row { display:flex; align-items:center; justify-content:space-between; padding:10px 0; border-bottom:1px solid #2c3946; font-size:12px; }
+  .switch { width:36px; height:20px; border-radius:999px; background:#263542; position:relative; cursor:pointer; }
+  .switch::after { content:""; position:absolute; top:3px; left:3px; width:14px; height:14px; border-radius:50%; background:#8396a7; transition:all .15s; }
+  .switch.on { background:var(--accent); }
+  .switch.on::after { left:19px; background:#071412; }
+  .enter-edit { width:100%; margin-top:18px; padding:12px; border:1px solid transparent; border-radius:9px; background:var(--accent); color:#071412; font-weight:800; cursor:pointer; font-size:13px; }
+  .micro { color:var(--muted); font-size:10.5px; line-height:1.55; margin-top:10px; }
+  .settings-launch { position:absolute; z-index:25; right:12px; top:12px; }
+  .legend { margin-top:10px; display:flex; flex-wrap:wrap; gap:14px; color:var(--muted); font-size:11px; }
+  .legend b { color:var(--text); }
+</style>
 </head>
 <body>
 <div class="stage">
   <div class="head">
     <div>
-      <h1>AnyTTY 桌面控制 · 交互原型</h1>
-      <p class="hint">点击右上“设置”从手机右边缘展开；进入编辑后远端鼠标冻结。拖动控件应跟随手指；点控件打开小浮窗绑定，不在设置里绑定。</p>
+      <h1>AnyTTY 桌面控制 · 简化交互原型</h1>
+      <p class="hint">设置只负责显示开关和进入编辑；编辑时拖动控件/拖四角改大小；点击控件弹出类型专属的小绑定浮窗。</p>
     </div>
-    <div class="status" id="status">预览状态：正常控制</div>
+    <div class="status" id="status">正常控制</div>
   </div>
 
   <div class="phone" id="phone">
     <div class="video">
       <div class="mock-window">
         <div class="mock-title"><span>▣</span><span>文件资源管理器</span><span style="margin-left:auto">— □ ×</span></div>
-        <div class="mock-body">
-          <div class="mock-side"></div>
-          <div class="mock-main">
-            <div class="line short"></div><div class="line"></div><div class="line"></div>
-            <div class="line short"></div><div class="line"></div><div class="line short"></div>
-          </div>
-        </div>
+        <div class="mock-body"><div class="mock-side"></div><div class="mock-main">
+          <div class="line short"></div><div class="line"></div><div class="line"></div>
+          <div class="line short"></div><div class="line"></div><div class="line short"></div>
+        </div></div>
       </div>
     </div>
     <div class="rail left"></div><div class="rail right"></div>
 
     <div class="layer" id="layer">
-      <div class="control big-left circle editing-target" data-id="leftMouse" data-label="左键"
-           style="left:0%;top:10%;width:18%;height:80%;border-radius:4px;">
+      <div class="control mouse region rect" data-type="mouse" data-id="leftMouse" data-button="left"
+           style="left:0;top:10%;width:18%;height:80%;border-radius:4px;">
         <div class="mouse-icon"><span class="half left"></span></div>
         <span class="handles"><span></span><span></span><span></span><span></span></span>
       </div>
-
-      <div class="control mouse circle" data-id="rightMouse" data-label="右键"
-           style="right:1.8%;top:42%;width:4.4%;height:auto;">
+      <div class="control mouse circle" data-type="mouse" data-id="rightMouse" data-button="right"
+           style="right:2%;top:44%;width:4.4%;">
         <div class="mouse-icon"><span class="half right"></span></div>
         <span class="handles"><span></span><span></span><span></span><span></span></span>
       </div>
 
-      <div class="control stick" data-id="stick" data-label="摇杆" data-mode="keys"
-           style="left:12%;top:58%;width:8.5%;height:auto;">
-        <div class="deadzone-ring" id="deadzoneRing"></div>
-        <div class="knob" id="stickKnob"></div>
-        <div class="stick-output" id="stickOutput">死区 28%</div>
+      <div class="control stick" data-type="stick" data-id="stick" data-mode="keys"
+           style="left:13%;top:56%;width:8.5%;">
+        <div class="deadzone-ring"></div><div class="knob"></div><div class="stick-output">死区 28%</div>
         <span class="handles"><span></span><span></span><span></span><span></span></span>
       </div>
 
-      <button class="control action circle" data-id="a" data-label="A" style="left:80%;top:60%;">A
+      <div class="control action circle" data-type="button" data-id="a" data-label="A" style="left:80%;top:58%;">A
         <span class="handles"><span></span><span></span><span></span><span></span></span>
-      </button>
-      <button class="control action circle" data-id="b" data-label="B" style="left:74%;top:72%;">B
+      </div>
+      <div class="control action circle" data-type="button" data-id="b" data-label="B" style="left:74%;top:71%;">B
         <span class="handles"><span></span><span></span><span></span><span></span></span>
-      </button>
-      <button class="control action circle" data-id="x" data-label="X" style="left:74%;top:48%;">X
+      </div>
+      <div class="control action circle" data-type="button" data-id="x" data-label="X" style="left:74%;top:45%;">X
         <span class="handles"><span></span><span></span><span></span><span></span></span>
-      </button>
-      <button class="control action circle" data-id="y" data-label="Y" style="left:68%;top:60%;">Y
+      </div>
+      <div class="control action circle" data-type="button" data-id="y" data-label="Y" style="left:68%;top:58%;">Y
         <span class="handles"><span></span><span></span><span></span><span></span></span>
-      </button>
+      </div>
     </div>
 
     <div class="editbar">
       <strong>编辑布局</strong>
-      <span>拖动控件 · 点控件绑定 · 拖动四角改大小</span>
+      <span>拖动控件 · 点控件绑定 · 拖四角改大小</span>
       <button id="addControl">＋ 添加控件</button>
       <button id="exitEdit">完成</button>
     </div>
     <div class="paused"><i></i>远端鼠标已暂停</div>
+
     <div class="add-menu" id="addMenu">
-      <button data-add="button">动作按键<small>键盘 / 鼠标 / 文本 / 宏</small></button>
+      <button data-add="button-circle">圆形动作键<small>点按/长按绑定</small></button>
+      <button data-add="button-rect">矩形动作键<small>适合大面积触发</small></button>
+      <button data-add="mouse-left">左键区域<small>矩形鼠标左键</small></button>
+      <button data-add="mouse-right">右键区域<small>矩形鼠标右键</small></button>
       <button data-add="stick-keys">键盘摇杆<small>四方向绑定按键</small></button>
       <button data-add="stick-mouse">鼠标视角摇杆<small>右摇杆控制视角</small></button>
-      <button data-add="dpad">十字键<small>离散方向按键</small></button>
+      <button data-add="dpad">十字键/D-pad<small>离散方向按键</small></button>
     </div>
 
     <div class="binder" id="binder">
@@ -397,130 +279,135 @@
         </div>
         <button class="binder-close" id="binderClose">×</button>
       </div>
-      <div class="stick-config" id="stickConfig">
-        <div class="binder-label">摇杆模式</div>
-        <div class="size-row">
-          <button class="key" data-stick-mode="keys">键盘方向</button>
-          <button class="key" data-stick-mode="mouse">鼠标视角</button>
+      <div id="stickMode" class="row hidden">
+        <button class="key" data-stick-mode="keys">键盘方向</button>
+        <button class="key" data-stick-mode="mouse">鼠标视角</button>
+      </div>
+      <div id="stickDirs" class="dir-list hidden">
+        <div class="dir-row active" data-dir="up">上 <span>W</span></div>
+        <div class="dir-row" data-dir="down">下 <span>S</span></div>
+        <div class="dir-row" data-dir="left">左 <span>A</span></div>
+        <div class="dir-row" data-dir="right">右 <span>D</span></div>
+      </div>
+      <div id="deadzoneRow" class="range-row hidden"><span>死区</span><input id="deadzone" type="range" min="5" max="55" value="28"><span id="deadzoneValue">28%</span></div>
+      <div id="lookConfig" class="hidden">
+        <div class="range-row"><span>灵敏度</span><input id="lookSensitivity" type="range" min="1" max="100" value="55"><span id="lookSensitivityValue">55%</span></div>
+        <div class="row">
+          <button class="key" data-invert="x">反转 X</button>
+          <button class="key" data-invert="y">反转 Y</button>
         </div>
-        <div id="mouseLookConfig">
-          <div class="deadzone-row"><span>灵敏度</span><input id="lookSensitivity" type="range" min="1" max="100" value="55"><span id="sensitivityValue">55%</span></div>
-          <div class="size-row">
-            <button class="key" data-invert="x">反转 X</button>
-            <button class="key" data-invert="y">反转 Y</button>
-          </div>
-        </div>
-        <div class="binder-label">键盘方向：选择方向，再点按键或鼠标动作</div>
-        <div class="dir-list" id="stickDirections">
-          <div class="dir-row active" data-dir="up">上 <span>W</span></div>
-          <div class="dir-row" data-dir="down">下 <span>S</span></div>
-          <div class="dir-row" data-dir="left">左 <span>A</span></div>
-          <div class="dir-row" data-dir="right">右 <span>D</span></div>
-        </div>
-        <div class="deadzone-row"><span>死区</span><input id="deadzoneRange" type="range" min="5" max="55" value="28"><span id="deadzoneValue">28%</span></div>
-        <div class="binder-label">或把当前方向绑定到鼠标</div>
-        <div class="keys mouse-actions" id="stickMouseActions">
-          <button class="key" data-mouse="left">鼠标左键</button>
-          <button class="key" data-mouse="right">鼠标右键</button>
+      </div>
+      <div id="keyConfig">
+        <div class="binder-label">点一个按键立即绑定</div>
+        <div class="keys" id="binderKeys"></div>
+        <div class="bind-row"><input id="customKey" placeholder="自定义键码，如 0x1a"><button class="key" id="customBind">绑定</button></div>
+      </div>
+      <div id="mouseActions" class="hidden">
+        <div class="binder-label">或绑定鼠标动作</div>
+        <div class="keys">
+          <button class="key" data-mouse="left">左键</button>
+          <button class="key" data-mouse="right">右键</button>
           <button class="key" data-mouse="middle">中键</button>
           <button class="key" data-mouse="wheel-up">滚轮上</button>
           <button class="key" data-mouse="wheel-down">滚轮下</button>
           <button class="key" data-mouse="move">鼠标移动</button>
         </div>
       </div>
-      <div class="binder-label">点击一个按键立即绑定</div>
-      <div class="keys" id="binderKeys"></div>
-      <div class="bind-row">
-        <input id="customKey" placeholder="自定义键码，如 0x1a" />
-        <button class="key" id="customBind">绑定</button>
+      <div id="mouseAreaConfig" class="hidden">
+        <div class="binder-label">鼠标区域固定动作</div>
+        <div class="keys">
+          <button class="key" data-area="left">左键</button>
+          <button class="key" data-area="right">右键</button>
+          <button class="key" data-area="middle">中键</button>
+        </div>
       </div>
-      <div class="binder-label">大小 / 形状（编辑时也可拖四角）</div>
-      <div class="size-row">
-        <label>宽 <input id="widthRange" type="range" min="40" max="600" value="54"></label>
-        <label>高 <input id="heightRange" type="range" min="40" max="600" value="54"></label>
-      </div>
-      <div class="size-row">
-        <button class="key" data-shape="circle">圆形</button>
-        <button class="key" data-shape="rounded">圆角矩形</button>
-        <button class="key" data-shape="rect">矩形</button>
-      </div>
-      <button class="key" id="deleteControl" style="color:#ff9b9b;border-color:#714345">删除这个控件</button>
+      <button class="key" id="deleteControl" style="color:var(--danger);border-color:#714345">删除这个控件</button>
     </div>
 
-    <button class="btn settings-launch" id="openSettings">设置</button>
-
+    <button class="btn settings-launch" id="openSettings">控制设置</button>
     <div class="settings" id="settings">
-      <div class="settings-head">
-        <h2>桌面设置</h2>
-        <button class="binder-close" id="settingsClose">×</button>
-      </div>
+      <div class="settings-head"><h2>控制设置</h2><button class="binder-close" id="settingsClose">×</button></div>
       <div class="settings-body">
-        <div class="section">
-          <div class="section-title">控制显示</div>
-          <div class="section-hint">这里只控制显示和进入编辑，不在这里绑定按键。</div>
-          <div class="switch-row"><span>显示游戏手柄</span><div class="switch on" data-switch="gamepad"></div></div>
-          <div class="switch-row"><span>显示鼠标按键</span><div class="switch on" data-switch="mouse"></div></div>
-        </div>
+        <div class="section-title">显示</div>
+        <div class="section-hint">这里只负责显示和进入编辑；绑定在编辑模式里点控件完成。</div>
+        <div class="switch-row"><span>显示游戏手柄</span><div class="switch on" data-switch="gamepad"></div></div>
+        <div class="switch-row"><span>显示鼠标按键</span><div class="switch on" data-switch="mouse"></div></div>
         <button class="enter-edit" id="enterEdit">进入编辑布局</button>
-        <div class="micro">
-          编辑时远端鼠标和点击会被冻结。把控件摆到位置、调好大小后，直接点控件弹出绑定浮窗。完成后退出编辑，恢复远端输入。
-        </div>
+        <div class="micro">编辑时远端鼠标冻结。控件用四角手柄改大小；点控件弹出浮窗绑定；设置里不再展示按键列表。</div>
       </div>
     </div>
   </div>
 
   <div class="legend">
-    <span><b>拖动</b> 控件跟手移动，方向不会反</span>
-    <span><b>点按</b> 控件打开就近绑定浮窗</span>
-    <span><b>四角手柄</b> 调整触发区域大小</span>
-    <span><b>设置</b> 只负责显示开关和进入编辑</span>
-    <span><b>添加控件</b> 可选动作按键 / 键盘摇杆 / 鼠标视角摇杆 / 十字键</span>
+    <span><b>拖动</b> 移动控件，方向跟手</span>
+    <span><b>四角</b> 调整触发区域大小</span>
+    <span><b>点击控件</b> 弹出该类型专属绑定浮窗</span>
+    <span><b>添加控件</b> 先选类型，形状固定</span>
   </div>
 </div>
 
 <script>
+(() => {
   const phone = document.getElementById('phone');
   const layer = document.getElementById('layer');
-  const settings = document.getElementById('settings');
   const binder = document.getElementById('binder');
   const addMenu = document.getElementById('addMenu');
+  const settings = document.getElementById('settings');
   const status = document.getElementById('status');
-  const deadzoneRange = document.getElementById('deadzoneRange');
-  const deadzoneValue = document.getElementById('deadzoneValue');
-  const lookSensitivity = document.getElementById('lookSensitivity');
-  const sensitivityValue = document.getElementById('sensitivityValue');
   let editing = false;
   let selected = null;
-  let selectedStickDir = 'up';
   let selectedJoy = null;
+  let selectedDir = 'up';
+  let binderDrag = null;
 
-  const keyMap = [
-    ['W', 0x1a], ['A', 0x04], ['S', 0x16], ['D', 0x07],
-    ['↑', 0x52], ['↓', 0x51], ['←', 0x50], ['→', 0x4f],
-    ['H', 0x0b], ['J', 0x0d], ['K', 0x0e], ['L', 0x0f],
-    ['Enter', 0x28], ['Esc', 0x29], ['Space', 0x2c], ['Tab', 0x2b],
-    ['Shift', 0xe1], ['Ctrl', 0xe0], ['Alt', 0xe2], ['Q', 0x14],
+  const keys = [
+    ['W',0x1a],['A',0x04],['S',0x16],['D',0x07],
+    ['↑',0x52],['↓',0x51],['←',0x50],['→',0x4f],
+    ['H',0x0b],['J',0x0d],['K',0x0e],['L',0x0f],
+    ['Enter',0x28],['Esc',0x29],['Space',0x2c],['Tab',0x2b],
+    ['Shift',0xe1],['Ctrl',0xe0],['Alt',0xe2],['Q',0x14],
   ];
-  const keyNames = new Map(keyMap.map(([name, code]) => [code, name]));
-  const mouseLabels = {
-    left: '鼠标左键', right: '鼠标右键', middle: '鼠标中键',
-    'wheel-up': '滚轮上', 'wheel-down': '滚轮下', move: '鼠标移动',
-  };
-  const simpleBindings = new Map([
-    ['leftMouse', { type: 'mouse', label: '鼠标左键' }],
-    ['rightMouse', { type: 'mouse', label: '鼠标右键' }],
-    ['a', { type: 'key', code: 0x28, label: 'Enter' }],
-    ['b', { type: 'key', code: 0x29, label: 'Esc' }],
-    ['x', { type: 'key', code: 0x2c, label: 'Space' }],
-    ['y', { type: 'key', code: 0x2b, label: 'Tab' }],
+  const keyNames = new Map(keys.map(([n,c]) => [c,n]));
+  const mouseNames = {left:'鼠标左键',right:'鼠标右键',middle:'鼠标中键','wheel-up':'滚轮上','wheel-down':'滚轮下',move:'鼠标移动'};
+  const bindings = new Map([
+    ['a',{type:'key',code:0x28,label:'Enter'}],
+    ['b',{type:'key',code:0x29,label:'Esc'}],
+    ['x',{type:'key',code:0x2c,label:'Space'}],
+    ['y',{type:'key',code:0x2b,label:'Tab'}],
   ]);
+  const joysticks = new Map();
 
+  function label(action) {
+    if (!action) return '未绑定';
+    return action.type === 'mouse' ? mouseNames[action.mouse] : (action.label || keyNames.get(action.code) || '?');
+  }
+  function joyState(el) {
+    if (!joysticks.has(el.dataset.id)) {
+      joysticks.set(el.dataset.id, {
+        mode: el.dataset.mode || 'keys',
+        deadzone: .28,
+        sensitivity: .55,
+        invertX: false, invertY: false,
+        bindings: {
+          up:{type:'key',code:0x1a,label:'W'},
+          down:{type:'key',code:0x16,label:'S'},
+          left:{type:'key',code:0x04,label:'A'},
+          right:{type:'key',code:0x07,label:'D'},
+        },
+        active:new Set(),
+        drag:null,
+      });
+    }
+    return joysticks.get(el.dataset.id);
+  }
+  function summary(el, joy) {
+    if (joy.mode === 'mouse') return `鼠标视角 · 死区 ${Math.round(joy.deadzone*100)}% · 灵敏度 ${Math.round(joy.sensitivity*100)}%`;
+    return `死区 ${Math.round(joy.deadzone*100)}% · 上 ${label(joy.bindings.up)} / 下 ${label(joy.bindings.down)} / 左 ${label(joy.bindings.left)} / 右 ${label(joy.bindings.right)}`;
+  }
   function setEditing(value) {
     editing = value;
     phone.classList.toggle('editing', editing);
-    status.textContent = editing
-      ? '预览状态：编辑布局，远端鼠标已暂停'
-      : '预览状态：正常控制';
+    status.textContent = editing ? '编辑布局 · 远端鼠标已暂停' : '正常控制';
     settings.classList.remove('open');
     addMenu.classList.remove('open');
     if (!editing) closeBinder();
@@ -530,524 +417,380 @@
   document.getElementById('settingsClose').onclick = () => settings.classList.remove('open');
   document.getElementById('enterEdit').onclick = () => setEditing(true);
   document.getElementById('exitEdit').onclick = () => setEditing(false);
-  document.querySelectorAll('.switch').forEach((sw) => {
-    sw.onclick = () => sw.classList.toggle('on');
-  });
+  document.querySelectorAll('.switch').forEach(sw => sw.onclick = () => sw.classList.toggle('on'));
 
-  function actionLabel(action) {
-    if (!action) return '?';
-    if (action.type === 'mouse') return mouseLabels[action.mouse] || '鼠标';
-    return action.label || keyNames.get(action.code) || '?';
-  }
-
-  function createJoystickState(root) {
-    if (root.__joy) return root.__joy;
-    const defaults = {
-      up: { type: 'key', code: 0x1a, label: 'W' },
-      down: { type: 'key', code: 0x16, label: 'S' },
-      left: { type: 'key', code: 0x04, label: 'A' },
-      right: { type: 'key', code: 0x07, label: 'D' },
-    };
-    root.__joy = {
-      mode: root.dataset.mode || 'keys',
-      deadzone: 0.28,
-      sensitivity: 0.55,
-      invertX: false,
-      invertY: false,
-      bindings: { ...defaults },
-      active: new Set(),
-      drag: null,
-    };
-    return root.__joy;
-  }
-
-  function joystickSummary(root) {
-    const joy = createJoystickState(root);
-    if (joy.mode === 'mouse') {
-      return `鼠标视角 · 死区 ${Math.round(joy.deadzone * 100)}% · 灵敏度 ${Math.round(joy.sensitivity * 100)}%`;
-    }
-    return `死区 ${Math.round(joy.deadzone * 100)}% · 上 ${actionLabel(joy.bindings.up)} / 下 ${actionLabel(joy.bindings.down)} / 左 ${actionLabel(joy.bindings.left)} / 右 ${actionLabel(joy.bindings.right)}`;
-  }
-
-  function updateJoystickVisual(root) {
-    const joy = createJoystickState(root);
-    const ring = root.querySelector('.deadzone-ring');
-    const output = root.querySelector('.stick-output');
-    const knob = root.querySelector('.knob');
-    if (!ring || !output || !knob) return;
+  function joystickVisual(el) {
+    const joy = joyState(el);
+    const ring = el.querySelector('.deadzone-ring');
+    const knob = el.querySelector('.knob');
+    const out = el.querySelector('.stick-output');
+    if (!ring || !knob || !out) return;
     ring.style.width = `${joy.deadzone * 200}%`;
     ring.style.height = `${joy.deadzone * 200}%`;
     if (joy.mode === 'mouse') {
-      output.textContent = `视角 · 死区 ${Math.round(joy.deadzone * 100)}%`;
+      out.textContent = `视角 · 死区 ${Math.round(joy.deadzone*100)}%`;
     } else if (joy.active.size) {
-      output.textContent = Array.from(joy.active)
-        .map((dir) => `${dir}:${actionLabel(joy.bindings[dir])}`)
-        .join('  ');
+      out.textContent = [...joy.active].map(d => `${d}:${label(joy.bindings[d])}`).join('  ');
     } else {
-      output.textContent = `死区 ${Math.round(joy.deadzone * 100)}%`;
+      out.textContent = `死区 ${Math.round(joy.deadzone*100)}%`;
     }
   }
-
-  function updateJoystickFromPointer(root, clientX, clientY, release = false) {
-    const joy = createJoystickState(root);
-    const rect = root.getBoundingClientRect();
-    const cx = rect.left + rect.width / 2;
-    const cy = rect.top + rect.height / 2;
-    const travel = rect.width * 0.31;
-    let dx = (clientX - cx) / travel;
-    let dy = (clientY - cy) / travel;
-    const length = Math.hypot(dx, dy);
-    if (length > 1) { dx /= length; dy /= length; }
-    const knob = root.querySelector('.knob');
-    if (knob) knob.style.transform = `translate(${dx * rect.width * 0.28}px, ${dy * rect.height * 0.28}px)`;
+  function joystickMove(el, x, y, release = false) {
+    const joy = joyState(el);
+    const r = el.getBoundingClientRect();
+    const travel = r.width * .31;
+    let dx = (x - (r.left + r.width/2)) / travel;
+    let dy = (y - (r.top + r.height/2)) / travel;
+    const len = Math.hypot(dx,dy);
+    if (len > 1) { dx/=len; dy/=len; }
+    const knob = el.querySelector('.knob');
+    if (knob) knob.style.transform = `translate(${dx*r.width*.28}px,${dy*r.height*.28}px)`;
     if (release) {
       if (knob) knob.style.transform = '';
       joy.active.clear();
-      updateJoystickVisual(root);
+      joystickVisual(el);
       return;
     }
     if (joy.mode === 'mouse') {
-      const x = Math.round((joy.invertX ? -dx : dx) * joy.sensitivity * 100);
-      const y = Math.round((joy.invertY ? -dy : dy) * joy.sensitivity * 100);
-      const output = root.querySelector('.stick-output');
-      if (output) output.textContent = `视角 X:${x} Y:${y}`;
+      const out = el.querySelector('.stick-output');
+      if (out) out.textContent = `视角 X:${Math.round((joy.invertX?-dx:dx)*joy.sensitivity*100)} Y:${Math.round((joy.invertY?-dy:dy)*joy.sensitivity*100)}`;
       return;
     }
     const next = new Set(joy.active);
-    const releaseZone = joy.deadzone * 0.65;
-    const threshold = (dir) => next.has(dir) ? releaseZone : joy.deadzone;
-    const hit = (dir, value, positive) => positive
-      ? value > threshold(dir)
-      : value < -threshold(dir);
-    if (hit('left', dx, false)) next.add('left'); else next.delete('left');
-    if (hit('right', dx, true)) next.add('right'); else next.delete('right');
-    if (hit('up', dy, false)) next.add('up'); else next.delete('up');
-    if (hit('down', dy, true)) next.add('down'); else next.delete('down');
-    joy.active.clear();
-    next.forEach((dir) => joy.active.add(dir));
-    updateJoystickVisual(root);
+    const releaseZone = joy.deadzone * .65;
+    const threshold = d => next.has(d) ? releaseZone : joy.deadzone;
+    const hit = (d,v,pos) => pos ? v > threshold(d) : v < -threshold(d);
+    if (hit('left',dx,false)) next.add('left'); else next.delete('left');
+    if (hit('right',dx,true)) next.add('right'); else next.delete('right');
+    if (hit('up',dy,false)) next.add('up'); else next.delete('up');
+    if (hit('down',dy,true)) next.add('down'); else next.delete('down');
+    joy.active.clear(); next.forEach(d=>joy.active.add(d));
+    joystickVisual(el);
   }
-
-  function setupJoystick(root) {
-    createJoystickState(root);
-    const knob = root.querySelector('.knob');
+  function setupJoystick(el) {
+    const knob = el.querySelector('.knob');
     if (!knob) return;
-    knob.addEventListener('pointerdown', (event) => {
+    knob.addEventListener('pointerdown', e => {
       if (!editing) return;
-      const joy = createJoystickState(root);
-      event.stopPropagation();
-      joy.drag = {
-        pointerId: event.pointerId,
-        moved: false,
-        startX: event.clientX,
-        startY: event.clientY,
-      };
-      knob.setPointerCapture(event.pointerId);
+      const joy = joyState(el);
+      e.stopPropagation();
+      joy.drag = {id:e.pointerId,moved:false,x:e.clientX,y:e.clientY};
+      knob.setPointerCapture(e.pointerId);
     });
-    knob.addEventListener('pointermove', (event) => {
-      const joy = createJoystickState(root);
-      if (!joy.drag || joy.drag.pointerId !== event.pointerId) return;
-      if (Math.abs(event.clientX - joy.drag.startX) + Math.abs(event.clientY - joy.drag.startY) > 2) {
-        joy.drag.moved = true;
-      }
-      updateJoystickFromPointer(root, event.clientX, event.clientY);
+    knob.addEventListener('pointermove', e => {
+      const joy = joyState(el);
+      if (!joy.drag || joy.drag.id !== e.pointerId) return;
+      if (Math.abs(e.clientX-joy.drag.x)+Math.abs(e.clientY-joy.drag.y)>2) joy.drag.moved = true;
+      joystickMove(el,e.clientX,e.clientY);
     });
-    const finish = (event) => {
-      const joy = createJoystickState(root);
-      if (!joy.drag || joy.drag.pointerId !== event.pointerId) return;
+    const end = e => {
+      const joy = joyState(el);
+      if (!joy.drag || joy.drag.id !== e.pointerId) return;
       const moved = joy.drag.moved;
       joy.drag = null;
-      updateJoystickFromPointer(root, 0, 0, true);
-      if (!moved) openBinder(root);
+      joystickMove(el,0,0,true);
+      if (!moved) openBinder(el);
     };
-    knob.addEventListener('pointerup', finish);
-    knob.addEventListener('pointercancel', finish);
-    updateJoystickVisual(root);
+    knob.addEventListener('pointerup', end);
+    knob.addEventListener('pointercancel', end);
+    joystickVisual(el);
   }
 
-  function openBinder(control) {
-    selected = control;
-    const id = control.dataset.id;
-    const label = control.dataset.label || id;
-    const isStick = control.classList.contains('stick');
-    binder.classList.toggle('stick-mode', isStick);
-    selectedJoy = isStick ? createJoystickState(control) : null;
-    document.getElementById('binderTitle').textContent = isStick ? '摇杆绑定' : `绑定 ${label}`;
+  function setVisible(id, visible) {
+    document.getElementById(id).classList.toggle('hidden', !visible);
+  }
+  function updateStickUI() {
+    if (!selected || !selectedJoy) return;
+    const mode = selectedJoy.mode;
+    setVisible('stickMode', true);
+    setVisible('stickDirs', mode === 'keys');
+    setVisible('deadzoneRow', true);
+    setVisible('lookConfig', mode === 'mouse');
+    setVisible('keyConfig', mode === 'keys');
+    setVisible('mouseActions', mode === 'keys');
+    setVisible('mouseAreaConfig', false);
+    document.getElementById('binderKeys').innerHTML = keys.map(([n,c]) => `<button class="key" data-bind="${c}" data-name="${n}">${n}</button>`).join('');
+    document.querySelectorAll('#stickDirs .dir-row').forEach(row => {
+      row.classList.toggle('active', row.dataset.dir === selectedDir);
+      row.querySelector('span').textContent = label(selectedJoy.bindings[row.dataset.dir]);
+    });
+    document.querySelectorAll('[data-stick-mode]').forEach(b => {
+      const on = b.dataset.stickMode === mode;
+      b.style.borderColor = on ? 'var(--accent)' : '';
+      b.style.color = on ? 'var(--accent2)' : '';
+    });
+    document.getElementById('deadzone').value = Math.round(selectedJoy.deadzone*100);
+    document.getElementById('deadzoneValue').textContent = `${Math.round(selectedJoy.deadzone*100)}%`;
+    document.getElementById('lookSensitivity').value = Math.round(selectedJoy.sensitivity*100);
+    document.getElementById('lookSensitivityValue').textContent = `${Math.round(selectedJoy.sensitivity*100)}%`;
+    document.querySelectorAll('[data-invert]').forEach(b => {
+      const on = b.dataset.invert === 'x' ? selectedJoy.invertX : selectedJoy.invertY;
+      b.style.borderColor = on ? 'var(--accent)' : '';
+      b.style.color = on ? 'var(--accent2)' : '';
+    });
+    document.getElementById('binderCurrent').textContent = summary(selected, selectedJoy);
+  }
+  function openBinder(el) {
+    selected = el;
+    const type = el.dataset.type;
+    selectedJoy = type === 'stick' ? joyState(el) : null;
+    const isStick = type === 'stick';
+    document.getElementById('binderTitle').textContent = isStick
+      ? (selectedJoy.mode === 'mouse' ? '鼠标视角摇杆' : '摇杆绑定')
+      : type === 'mouse' ? '鼠标区域' : `绑定 ${el.dataset.label || '按键'}`;
     document.getElementById('binderCurrent').textContent = isStick
-      ? joystickSummary(control)
-      : `当前：${actionLabel(simpleBindings.get(id))}`;
-    document.getElementById('binderKeys').innerHTML = keyMap.map(([name, code]) =>
-      `<button class="key" data-bind="${code}" data-name="${name}">${name}</button>`
-    ).join('');
-    if (isStick) updateStickModeUi();
+      ? summary(el, selectedJoy)
+      : type === 'mouse'
+        ? `当前：${mouseNames[el.dataset.button || 'left']}`
+        : `当前：${label(bindings.get(el.dataset.id))}`;
+    setVisible('stickMode', isStick);
+    setVisible('stickDirs', false);
+    setVisible('deadzoneRow', false);
+    setVisible('lookConfig', false);
+    setVisible('keyConfig', type === 'button');
+    setVisible('mouseActions', type === 'button');
+    setVisible('mouseAreaConfig', type === 'mouse');
+    if (type === 'button') {
+      document.getElementById('binderKeys').innerHTML = keys.map(([n,c]) => `<button class="key" data-bind="${c}" data-name="${n}">${n}</button>`).join('');
+    }
+    if (isStick) updateStickUI();
     binder.classList.add('open');
-    const rect = control.getBoundingClientRect();
-    const phoneRect = phone.getBoundingClientRect();
-    positionBinderNear(rect, phoneRect);
-    const widthRange = document.getElementById('widthRange');
-    const heightRange = document.getElementById('heightRange');
-    widthRange.max = 1000;
-    heightRange.max = 1000;
-    widthRange.value = Math.round(rect.width / phoneRect.width * 1000);
-    heightRange.value = Math.round(rect.height / phoneRect.height * 1000);
+    requestAnimationFrame(() => {
+      const r = el.getBoundingClientRect();
+      const p = phone.getBoundingClientRect();
+      const w = binder.offsetWidth || 248;
+      const left = r.right - p.left + 10 + w > p.width - 8
+        ? r.left - p.left - w - 10 : r.right - p.left + 10;
+      setBinder(left, r.top - p.top + 8);
+    });
   }
-
-  function updateStickModeUi() {
-    if (!selectedJoy || !selected) return;
-    document.getElementById('mouseLookConfig').style.display =
-      selectedJoy.mode === 'mouse' ? 'block' : 'none';
-    document.getElementById('stickDirections').style.display =
-      selectedJoy.mode === 'mouse' ? 'none' : 'grid';
-    document.querySelectorAll('#stickDirections .dir-row').forEach((row) => {
-      row.classList.toggle('active', row.dataset.dir === selectedStickDir);
-      row.querySelector('span').textContent = actionLabel(selectedJoy.bindings[row.dataset.dir]);
-    });
-    document.querySelectorAll('[data-stick-mode]').forEach((button) => {
-      button.style.borderColor = button.dataset.stickMode === selectedJoy.mode
-        ? '#22d3c5' : '';
-      button.style.color = button.dataset.stickMode === selectedJoy.mode
-        ? '#9af7ed' : '';
-    });
-    deadzoneRange.value = Math.round(selectedJoy.deadzone * 100);
-    deadzoneValue.textContent = `${Math.round(selectedJoy.deadzone * 100)}%`;
-    lookSensitivity.value = Math.round(selectedJoy.sensitivity * 100);
-    sensitivityValue.textContent = `${Math.round(selectedJoy.sensitivity * 100)}%`;
-    document.querySelectorAll('[data-invert]').forEach((button) => {
-      const on = button.dataset.invert === 'x' ? selectedJoy.invertX : selectedJoy.invertY;
-      button.classList.toggle('active', on);
-      button.style.borderColor = on ? '#22d3c5' : '';
-    });
-    document.getElementById('binderCurrent').textContent = joystickSummary(selected);
-  }
-
   function closeBinder() {
     binder.classList.remove('open');
     selected = null;
     selectedJoy = null;
   }
-
+  function setBinder(left, top) {
+    const p = phone.getBoundingClientRect();
+    const w = binder.offsetWidth || 248;
+    const h = binder.offsetHeight || 220;
+    const x = Math.min(Math.max(8,left), Math.max(8,p.width-w-8));
+    const y = Math.min(Math.max(8,top), Math.max(8,p.height-h-8));
+    binder.style.left = `${x}px`; binder.style.top = `${y}px`;
+  }
+  binder.querySelector('.binder-head').addEventListener('pointerdown', e => {
+    if (e.target.closest('.binder-close')) return;
+    const r = binder.getBoundingClientRect(), p = phone.getBoundingClientRect();
+    binderDrag = {id:e.pointerId,x:e.clientX,y:e.clientY,left:r.left-p.left,top:r.top-p.top};
+    binder.setPointerCapture(e.pointerId); e.preventDefault();
+  });
+  binder.addEventListener('pointermove', e => {
+    if (!binderDrag || binderDrag.id !== e.pointerId) return;
+    setBinder(binderDrag.left + e.clientX-binderDrag.x, binderDrag.top + e.clientY-binderDrag.y);
+  });
+  binder.addEventListener('pointerup', e => { if (binderDrag?.id===e.pointerId) binderDrag=null; });
+  binder.addEventListener('pointercancel', e => { if (binderDrag?.id===e.pointerId) binderDrag=null; });
   document.getElementById('binderClose').onclick = closeBinder;
   document.getElementById('deleteControl').onclick = () => {
     if (!selected) return;
-    selected.remove();
-    closeBinder();
+    selected.remove(); closeBinder();
   };
 
-  binder.addEventListener('click', (event) => {
-    const key = event.target.closest('[data-bind]');
+  document.querySelectorAll('#stickDirs .dir-row').forEach(row => {
+    row.onclick = () => { selectedDir = row.dataset.dir; updateStickUI(); };
+  });
+  binder.addEventListener('click', e => {
+    const key = e.target.closest('[data-bind]');
     if (key && selected) {
       if (selectedJoy) {
-        selectedJoy.bindings[selectedStickDir] = {
-          type: 'key',
-          code: Number(key.dataset.bind),
-          label: key.dataset.name,
-        };
-        updateStickModeUi();
+        selectedJoy.bindings[selectedDir] = {type:'key',code:Number(key.dataset.bind),label:key.dataset.name};
+        updateStickUI();
       } else {
-        const id = selected.dataset.id;
-        simpleBindings.set(id, {
-          type: 'key',
-          code: Number(key.dataset.bind),
-          label: key.dataset.name,
-        });
+        bindings.set(selected.dataset.id,{type:'key',code:Number(key.dataset.bind),label:key.dataset.name});
         document.getElementById('binderCurrent').textContent = `当前：${key.dataset.name}`;
       }
     }
-    const mouse = event.target.closest('[data-mouse]');
-    if (mouse && selectedJoy) {
-      selectedJoy.bindings[selectedStickDir] = {
-        type: 'mouse',
-        mouse: mouse.dataset.mouse,
-        label: mouseLabels[mouse.dataset.mouse],
-      };
-      updateStickModeUi();
+    const mouse = e.target.closest('[data-mouse]');
+    if (mouse && selected) {
+      if (selectedJoy) {
+        selectedJoy.bindings[selectedDir] = {type:'mouse',mouse:mouse.dataset.mouse,label:mouseNames[mouse.dataset.mouse]};
+        updateStickUI();
+      } else {
+        bindings.set(selected.dataset.id,{type:'mouse',mouse:mouse.dataset.mouse,label:mouseNames[mouse.dataset.mouse]});
+        document.getElementById('binderCurrent').textContent = `当前：${mouseNames[mouse.dataset.mouse]}`;
+      }
     }
-    const shape = event.target.closest('[data-shape]');
-    if (shape && selected) {
-      selected.classList.remove('circle', 'rounded', 'rect');
-      selected.classList.add(shape.dataset.shape);
+    const area = e.target.closest('[data-area]');
+    if (area && selected) {
+      selected.dataset.button = area.dataset.area;
+      selected.querySelector('.mouse-icon .half').className = `half ${area.dataset.area === 'right' ? 'right' : 'left'}`;
+      document.getElementById('binderCurrent').textContent = `当前：${mouseNames[area.dataset.area]}`;
     }
-    const mode = event.target.closest('[data-stick-mode]');
-    if (mode && selectedJoy) {
-      selectedJoy.mode = mode.dataset.stickMode;
-      updateStickModeUi();
-    }
-    const invert = event.target.closest('[data-invert]');
+    const mode = e.target.closest('[data-stick-mode]');
+    if (mode && selectedJoy) { selectedJoy.mode = mode.dataset.stickMode; updateStickUI(); }
+    const invert = e.target.closest('[data-invert]');
     if (invert && selectedJoy) {
       if (invert.dataset.invert === 'x') selectedJoy.invertX = !selectedJoy.invertX;
       else selectedJoy.invertY = !selectedJoy.invertY;
-      updateStickModeUi();
+      updateStickUI();
     }
   });
-
-  document.querySelectorAll('#stickDirections .dir-row').forEach((row) => {
-    row.onclick = () => {
-      selectedStickDir = row.dataset.dir;
-      updateStickModeUi();
-    };
-  });
-
-  deadzoneRange.addEventListener('input', () => {
-    if (!selectedJoy || !selected) return;
-    selectedJoy.deadzone = Number(deadzoneRange.value) / 100;
-    updateJoystickVisual(selected);
-    updateStickModeUi();
-  });
-  lookSensitivity.addEventListener('input', () => {
-    if (!selectedJoy || !selected) return;
-    selectedJoy.sensitivity = Number(lookSensitivity.value) / 100;
-    updateStickModeUi();
-  });
-
+  document.getElementById('deadzone').oninput = e => {
+    if (!selectedJoy) return;
+    selectedJoy.deadzone = Number(e.target.value)/100;
+    joystickVisual(selected); updateStickUI();
+  };
+  document.getElementById('lookSensitivity').oninput = e => {
+    if (!selectedJoy) return;
+    selectedJoy.sensitivity = Number(e.target.value)/100;
+    updateStickUI();
+  };
   document.getElementById('customBind').onclick = () => {
     if (!selected) return;
     const value = document.getElementById('customKey').value.trim();
-    const code = value.startsWith('0x') ? parseInt(value.slice(2), 16) : parseInt(value, 10);
+    const code = value.startsWith('0x') ? parseInt(value.slice(2),16) : parseInt(value,10);
     if (!Number.isFinite(code)) return;
     if (selectedJoy) {
-      selectedJoy.bindings[selectedStickDir] = { type: 'key', code, label: `0x${code.toString(16)}` };
-      updateStickModeUi();
+      selectedJoy.bindings[selectedDir] = {type:'key',code,label:`0x${code.toString(16)}`};
+      updateStickUI();
     } else {
-      simpleBindings.set(selected.dataset.id, { type: 'key', code, label: `0x${code.toString(16)}` });
+      bindings.set(selected.dataset.id,{type:'key',code,label:`0x${code.toString(16)}`});
       document.getElementById('binderCurrent').textContent = `当前：0x${code.toString(16)}`;
     }
   };
 
-  // Control drag and resize. Handles are independent from the joystick knob.
-  function setupControl(control) {
-    let drag = null;
-    let resize = null;
-    control.addEventListener('pointerdown', (event) => {
+  // Drag + resize. No sliders for size.
+  function setupControl(el) {
+    let drag=null, resize=null;
+    el.addEventListener('pointerdown', e => {
       if (!editing) return;
-      if (event.target.closest('.knob')) return;
-      const handle = event.target.closest('.handles span');
+      if (e.target.closest('.knob')) return;
+      const handle = e.target.closest('.handles span');
       if (handle) {
-        event.stopPropagation();
-        const phoneRect = phone.getBoundingClientRect();
-        const rect = control.getBoundingClientRect();
-        const index = Array.from(handle.parentElement.children).indexOf(handle);
-        resize = {
-          pointerId: event.pointerId,
-          mode: ['nw', 'ne', 'sw', 'se'][index] || 'se',
-          startX: event.clientX,
-          startY: event.clientY,
-          left: rect.left - phoneRect.left,
-          top: rect.top - phoneRect.top,
-          width: rect.width,
-          height: rect.height,
-        };
-        control.setPointerCapture(event.pointerId);
-        control.classList.add('dragging');
+        e.stopPropagation();
+        const p=phone.getBoundingClientRect(), r=el.getBoundingClientRect();
+        const index=[...handle.parentElement.children].indexOf(handle);
+        resize={id:e.pointerId,mode:['nw','ne','sw','se'][index]||'se',x:e.clientX,y:e.clientY,left:r.left-p.left,top:r.top-p.top,w:r.width,h:r.height};
+        el.setPointerCapture(e.pointerId); el.classList.add('dragging'); return;
+      }
+      e.stopPropagation();
+      const p=phone.getBoundingClientRect(), r=el.getBoundingClientRect();
+      drag={id:e.pointerId,x:e.clientX,y:e.clientY,left:r.left-p.left,top:r.top-p.top,moved:false};
+      el.setPointerCapture(e.pointerId); el.classList.add('dragging');
+    });
+    el.addEventListener('pointermove', e => {
+      if (resize && resize.id===e.pointerId) {
+        const p=phone.getBoundingClientRect();
+        const dx=e.clientX-resize.x, dy=e.clientY-resize.y;
+        let left=resize.left,top=resize.top,w=resize.w,h=resize.h;
+        if (resize.mode.includes('e')) w+=dx;
+        if (resize.mode.includes('s')) h+=dy;
+        if (resize.mode.includes('w')) { w-=dx; left+=dx; }
+        if (resize.mode.includes('n')) { h-=dy; top+=dy; }
+        w=Math.min(Math.max(32,w),p.width-Math.max(0,left));
+        h=Math.min(Math.max(32,h),p.height-Math.max(0,top));
+        left=Math.min(Math.max(0,left),p.width-w);
+        top=Math.min(Math.max(0,top),p.height-h);
+        el.style.left=`${left}px`; el.style.top=`${top}px`; el.style.width=`${w}px`; el.style.height=`${h}px`; el.style.right='auto';
         return;
       }
-      event.stopPropagation();
-      const phoneRect = phone.getBoundingClientRect();
-      const rect = control.getBoundingClientRect();
-      drag = {
-        pointerId: event.pointerId,
-        startX: event.clientX,
-        startY: event.clientY,
-        left: rect.left - phoneRect.left,
-        top: rect.top - phoneRect.top,
-        moved: false,
-      };
-      control.setPointerCapture(event.pointerId);
-      control.classList.add('dragging');
+      if (!drag || drag.id!==e.pointerId) return;
+      const p=phone.getBoundingClientRect();
+      const dx=e.clientX-drag.x, dy=e.clientY-drag.y;
+      if (Math.abs(dx)+Math.abs(dy)>3) drag.moved=true;
+      el.style.left=`${Math.min(Math.max(0,drag.left+dx),p.width-el.offsetWidth)}px`;
+      el.style.top=`${Math.min(Math.max(0,drag.top+dy),p.height-el.offsetHeight)}px`;
+      el.style.right='auto';
     });
-    control.addEventListener('pointermove', (event) => {
-      if (resize && resize.pointerId === event.pointerId) {
-        const phoneRect = phone.getBoundingClientRect();
-        const dx = event.clientX - resize.startX;
-        const dy = event.clientY - resize.startY;
-        let left = resize.left, top = resize.top;
-        let width = resize.width, height = resize.height;
-        if (resize.mode.includes('e')) width += dx;
-        if (resize.mode.includes('s')) height += dy;
-        if (resize.mode.includes('w')) { width -= dx; left += dx; }
-        if (resize.mode.includes('n')) { height -= dy; top += dy; }
-        width = Math.min(Math.max(32, width), phoneRect.width - Math.max(0, left));
-        height = Math.min(Math.max(32, height), phoneRect.height - Math.max(0, top));
-        left = Math.min(Math.max(0, left), phoneRect.width - width);
-        top = Math.min(Math.max(0, top), phoneRect.height - height);
-        control.style.left = `${left}px`;
-        control.style.top = `${top}px`;
-        control.style.width = `${width}px`;
-        control.style.height = `${height}px`;
-        control.style.right = 'auto';
-        return;
-      }
-      if (!drag || drag.pointerId !== event.pointerId) return;
-      const phoneRect = phone.getBoundingClientRect();
-      const dx = event.clientX - drag.startX;
-      const dy = event.clientY - drag.startY;
-      if (Math.abs(dx) + Math.abs(dy) > 3) drag.moved = true;
-      const left = Math.min(Math.max(0, drag.left + dx), phoneRect.width - control.offsetWidth);
-      const top = Math.min(Math.max(0, drag.top + dy), phoneRect.height - control.offsetHeight);
-      control.style.left = `${left}px`;
-      control.style.top = `${top}px`;
-      control.style.right = 'auto';
-    });
-    const finish = (event) => {
-      if (resize && resize.pointerId === event.pointerId) {
-        resize = null;
-        control.classList.remove('dragging');
-        return;
-      }
-      if (!drag || drag.pointerId !== event.pointerId) return;
-      control.classList.remove('dragging');
-      const moved = drag.moved;
-      drag = null;
-      if (!moved && editing) openBinder(control);
+    const end = e => {
+      if (resize && resize.id===e.pointerId) { resize=null; el.classList.remove('dragging'); return; }
+      if (!drag || drag.id!==e.pointerId) return;
+      el.classList.remove('dragging');
+      const moved=drag.moved; drag=null;
+      if (!moved) openBinder(el);
     };
-    control.addEventListener('pointerup', finish);
-    control.addEventListener('pointercancel', finish);
-    control.addEventListener('click', (event) => {
-      if (editing) event.stopPropagation();
-    });
+    el.addEventListener('pointerup', end);
+    el.addEventListener('pointercancel', end);
+    el.addEventListener('click', e => { if (editing) e.stopPropagation(); });
   }
 
-  document.querySelectorAll('.control').forEach((control) => {
-    setupControl(control);
-    if (control.classList.contains('stick')) setupJoystick(control);
+  document.querySelectorAll('.control').forEach(el => {
+    setupControl(el);
+    if (el.dataset.type === 'stick') setupJoystick(el);
   });
 
-  // Floating binder: clamp to phone and move from its header.
-  function clampBinder(left, top) {
-    const phoneRect = phone.getBoundingClientRect();
-    const width = binder.offsetWidth || 244;
-    const height = binder.offsetHeight || 220;
-    return {
-      left: Math.min(Math.max(8, left), Math.max(8, phoneRect.width - width - 8)),
-      top: Math.min(Math.max(8, top), Math.max(8, phoneRect.height - height - 8)),
-    };
-  }
-  function setBinderPosition(left, top) {
-    const next = clampBinder(left, top);
-    binder.style.left = `${next.left}px`;
-    binder.style.top = `${next.top}px`;
-  }
-  function positionBinderNear(controlRect, phoneRect) {
-    requestAnimationFrame(() => {
-      const width = binder.offsetWidth || 244;
-      const preferredLeft = controlRect.right - phoneRect.left + 10;
-      const left = preferredLeft + width > phoneRect.width - 8
-        ? controlRect.left - phoneRect.left - width - 10
-        : preferredLeft;
-      const top = controlRect.top - phoneRect.top + 8;
-      setBinderPosition(left, top);
-    });
-  }
-  let binderDrag = null;
-  binder.querySelector('.binder-head').addEventListener('pointerdown', (event) => {
-    if (event.target.closest('.binder-close')) return;
-    const phoneRect = phone.getBoundingClientRect();
-    const rect = binder.getBoundingClientRect();
-    binderDrag = {
-      pointerId: event.pointerId,
-      startX: event.clientX,
-      startY: event.clientY,
-      left: rect.left - phoneRect.left,
-      top: rect.top - phoneRect.top,
-    };
-    binder.setPointerCapture(event.pointerId);
-    event.preventDefault();
-  });
-  binder.addEventListener('pointermove', (event) => {
-    if (!binderDrag || binderDrag.pointerId !== event.pointerId) return;
-    setBinderPosition(
-      binderDrag.left + event.clientX - binderDrag.startX,
-      binderDrag.top + event.clientY - binderDrag.startY,
-    );
-  });
-  binder.addEventListener('pointerup', (event) => {
-    if (binderDrag?.pointerId === event.pointerId) binderDrag = null;
-  });
-  binder.addEventListener('pointercancel', (event) => {
-    if (binderDrag?.pointerId === event.pointerId) binderDrag = null;
-  });
-
-  // Add-control menu.
+  // Add controls with a fixed shape chosen at creation time.
+  let custom = 0;
   function addControl(kind) {
-    const phoneRect = phone.getBoundingClientRect();
-    const id = `custom${Date.now().toString(36)}`;
-    const isStick = kind === 'stick-keys' || kind === 'stick-mouse' || kind === 'dpad';
+    custom++;
+    const p=phone.getBoundingClientRect();
+    const id=`custom${custom}`;
     let el;
-    if (isStick) {
-      el = document.createElement('div');
-      el.className = `control stick${kind === 'dpad' ? ' dpad' : ''}`;
-      el.dataset.id = id;
-      el.dataset.label = kind === 'stick-mouse' ? '视角' : kind === 'dpad' ? '十字键' : '摇杆';
-      el.dataset.mode = kind === 'stick-mouse' ? 'mouse' : 'keys';
-      el.style.width = '8.5%';
-      el.style.height = 'auto';
-      el.style.left = `${phoneRect.width * 0.55}px`;
-      el.style.top = `${phoneRect.height * 0.4}px`;
-      el.innerHTML = `
-        <div class="deadzone-ring"></div>
-        <div class="knob"></div>
-        <div class="stick-output">死区 28%</div>
-        <span class="handles"><span></span><span></span><span></span><span></span></span>`;
+    if (kind === 'button-circle' || kind === 'button-rect') {
+      el=document.createElement('div');
+      el.className = kind === 'button-circle' ? 'control action circle' : 'control action rect-shape';
+      el.dataset.type='button'; el.dataset.id=id; el.dataset.label=`B${custom+4}`;
+      el.style.left=`${p.width*.47}px`; el.style.top=`${p.height*.4}px`;
+      if (kind === 'button-circle') { el.style.width='54px'; el.style.height='54px'; }
+      else { el.style.width='120px'; el.style.height='50px'; }
+      el.innerHTML=`<span>${el.dataset.label}</span><span class="handles"><span></span><span></span><span></span><span></span></span>`;
+      bindings.set(id,{type:'key',code:0x2c,label:'Space'});
+    } else if (kind === 'mouse-left' || kind === 'mouse-right') {
+      el=document.createElement('div');
+      el.className='control mouse region rect'; el.dataset.type='mouse';
+      el.dataset.id=id; el.dataset.button=kind === 'mouse-right' ? 'right' : 'left';
+      el.style.left=`${p.width*.42}px`; el.style.top=`${p.height*.38}px`;
+      el.style.width='14%'; el.style.height='34%';
+      el.innerHTML=`<div class="mouse-icon"><span class="half ${kind==='mouse-right'?'right':'left'}"></span></div><span class="handles"><span></span><span></span><span></span><span></span></span>`;
     } else {
-      el = document.createElement('div');
-      el.className = 'control action circle';
-      el.dataset.id = id;
-      el.dataset.label = 'B' + (simpleBindings.size + 1);
-      el.style.width = '54px';
-      el.style.height = '54px';
-      el.style.left = `${phoneRect.width * 0.48}px`;
-      el.style.top = `${phoneRect.height * 0.42}px`;
-      el.innerHTML = `<span class="label">${el.dataset.label}</span><span class="handles"><span></span><span></span><span></span><span></span></span>`;
-      simpleBindings.set(id, { type: 'key', code: 0x2c, label: 'Space' });
+      el=document.createElement('div');
+      el.className=`control stick${kind==='dpad'?' dpad':''}`; el.dataset.type='stick';
+      el.dataset.id=id; el.dataset.mode=kind==='stick-mouse'?'mouse':'keys';
+      el.style.left=`${p.width*.52}px`; el.style.top=`${p.height*.38}px`; el.style.width='8.5%';
+      el.innerHTML=`<div class="deadzone-ring"></div><div class="knob"></div><div class="stick-output">死区 28%</div><span class="handles"><span></span><span></span><span></span><span></span></span>`;
     }
     layer.appendChild(el);
     setupControl(el);
-    if (isStick) setupJoystick(el);
+    if (el.dataset.type==='stick') setupJoystick(el);
     addMenu.classList.remove('open');
     openBinder(el);
   }
-
-  document.getElementById('addControl').onclick = (event) => {
-    event.stopPropagation();
-    const rect = document.getElementById('addControl').getBoundingClientRect();
-    const phoneRect = phone.getBoundingClientRect();
-    addMenu.style.left = `${Math.min(rect.left - phoneRect.left, phoneRect.width - 190)}px`;
-    addMenu.style.top = `${rect.bottom - phoneRect.top + 6}px`;
+  document.getElementById('addControl').onclick = e => {
+    e.stopPropagation();
+    const r=document.getElementById('addControl').getBoundingClientRect(), p=phone.getBoundingClientRect();
+    addMenu.style.left=`${Math.min(r.left-p.left,p.width-190)}px`;
+    addMenu.style.top=`${r.bottom-p.top+6}px`;
     addMenu.classList.toggle('open');
   };
-  addMenu.querySelectorAll('[data-add]').forEach((button) => {
-    button.onclick = () => addControl(button.dataset.add);
-  });
+  addMenu.querySelectorAll('[data-add]').forEach(b => b.onclick = () => addControl(b.dataset.add));
 
-  phone.addEventListener('pointerdown', (event) => {
+  phone.addEventListener('pointerdown', e => {
     if (!editing) return;
-    if (event.target === phone || event.target.classList.contains('video') || event.target.classList.contains('rail')) {
-      closeBinder();
-      addMenu.classList.remove('open');
+    if (e.target===phone || e.target.classList.contains('video') || e.target.classList.contains('rail')) {
+      closeBinder(); addMenu.classList.remove('open');
     }
   }, true);
-
-  const widthRange = document.getElementById('widthRange');
-  const heightRange = document.getElementById('heightRange');
-  widthRange.oninput = (event) => {
-    if (!selected) return;
-    const phoneRect = phone.getBoundingClientRect();
-    selected.style.width = Math.max(30, phoneRect.width * Number(event.target.value) / 1000) + 'px';
-    if (!selected.classList.contains('stick')) selected.style.height = 'auto';
-  };
-  heightRange.oninput = (event) => {
-    if (!selected) return;
-    const phoneRect = phone.getBoundingClientRect();
-    selected.style.height = Math.max(30, phoneRect.height * Number(event.target.value) / 1000) + 'px';
-  };
-
   window.addEventListener('resize', () => {
     if (binder.classList.contains('open')) {
-      const current = binder.getBoundingClientRect();
-      const phoneRect = phone.getBoundingClientRect();
-      setBinderPosition(current.left - phoneRect.left, current.top - phoneRect.top);
+      const r=binder.getBoundingClientRect(), p=phone.getBoundingClientRect();
+      setBinder(r.left-p.left,r.top-p.top);
     }
   });
 
+  // Prototype-only deep links for quick review.
+  if (location.hash === '#edit') setEditing(true);
+  if (location.hash === '#settings') settings.classList.add('open');
+  if (location.hash === '#joystick') {
+    setEditing(true);
+    openBinder(document.querySelector('[data-id="stick"]'));
+  }
+  if (location.hash === '#mouselook') {
+    setEditing(true);
+    const el = document.querySelector('[data-id="stick"]');
+    joyState(el).mode = 'mouse';
+    openBinder(el);
+    updateStickUI();
+  }
+})();
 </script>
 </body>
 </html>
