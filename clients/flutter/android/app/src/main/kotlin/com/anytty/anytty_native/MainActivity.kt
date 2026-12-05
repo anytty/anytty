@@ -46,6 +46,7 @@ class MainActivity : FlutterActivity() {
     private var imeInsetsBridge: AndroidImeInsetsBridge? = null
     private var terminalInputBridge: AndroidTerminalInputBridge? = null
     private var desktopTextureBridge: DesktopTextureBridge? = null
+    private var desktopHudBridge: DesktopHudOverlayBridge? = null
     private val sshCredentials = AndroidSSHCredentialStore()
     private val localDiscovery by lazy { AndroidLocalDiscoveryBridge(applicationContext) }
 
@@ -127,6 +128,11 @@ class MainActivity : FlutterActivity() {
             DESKTOP_SURFACE_VIEW_TYPE,
             DesktopSurfaceViewFactory(desktopTextureBridge!!),
         )
+        desktopHudBridge?.close()
+        desktopHudBridge = DesktopHudOverlayBridge(
+            this,
+            flutterEngine.dartExecutor.binaryMessenger,
+        )
         AnyttyBackgroundBridge.attach(applicationContext, flutterEngine.dartExecutor.binaryMessenger)
         AnyttyBackgroundBridge.attachActivity(this)
     }
@@ -148,6 +154,8 @@ class MainActivity : FlutterActivity() {
         terminalInputBridge = null
         desktopTextureBridge?.close()
         desktopTextureBridge = null
+        desktopHudBridge?.close()
+        desktopHudBridge = null
         localDiscovery.close()
         AnyttyBackgroundBridge.detachActivity(this)
         super.cleanUpFlutterEngine(flutterEngine)

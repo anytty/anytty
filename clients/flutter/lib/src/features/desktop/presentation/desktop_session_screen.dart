@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -8,6 +9,7 @@ import 'package:flutter/services.dart';
 import '../../../app/anytty_localizations.dart';
 import '../../../app/anytty_theme.dart';
 import '../data/desktop_signaling.dart';
+import '../data/desktop_hud_controller.dart';
 import '../data/desktop_texture_platform.dart';
 import '../domain/desktop_session.dart';
 import '../domain/desktop_transport.dart';
@@ -53,6 +55,8 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
   final Map<int, Offset> _mousePositions = <int, Offset>{};
   final Map<DesktopPointerButton, int> _overlayMouseButtonsDown =
       <DesktopPointerButton, int>{};
+  final DesktopHudController _controlHud = DesktopHudController();
+  ValueListenable<DesktopCursorStyle?>? _cursorStyleSource;
 
   BoxFit _fit = BoxFit.contain;
   Size _videoViewport = Size.zero;
@@ -195,9 +199,45 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
       onThreeFingerSwipe: _onThreeFingerSwipe,
       onThreeFingerCanceled: _onThreeFingerCanceled,
     );
+    _localCursor.addListener(_syncNativeCursor);
+    if (widget.transport is DesktopCursorStyleSource) {
+      _cursorStyleSource =
+          (widget.transport as DesktopCursorStyleSource).cursorStyle;
+      _cursorStyleSource!.addListener(_syncNativeCursorStyle);
+      _syncNativeCursorStyle();
+    }
     if (widget.autoConnect) {
       unawaited(_controller.connect());
     }
+  }
+
+  void _syncNativeCursorStyle() {
+    if (!_controlHud.isSupported) return;
+    unawaited(_controlHud.setCursorStyle(_cursorStyleSource?.value));
+  }
+
+  void _syncNativeCursor() {
+    if (!_controlHud.isSupported) return;
+    if (!_state.isConnected ||
+        !_state.canControl ||
+        !_localCursorEnabled ||
+        _videoViewport.isEmpty) {
+      _controlHud.setCursor(null);
+      return;
+    }
+    final screen = _interactionLayout
+        .pointerSurface(zoom: _zoom, pan: _pan)
+        .toLocal(_cursor);
+    if (screen == null) {
+      _controlHud.setCursor(null);
+      return;
+    }
+    _controlHud.setCursor(
+      Offset(
+        screen.dx / _videoViewport.width,
+        screen.dy / _videoViewport.height,
+      ),
+    );
   }
 
   void _forwardPointer(DesktopPointerEvent event) {
@@ -340,6 +380,7 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
     final state = _controller.state;
     final previous = _lastNotifiedState;
     _lastNotifiedState = state;
+    if (!state.isConnected) _controlHud.hide();
     // fps/p95/bitrate change every second. Rebuilding the video tree for
     // diagnostic stats causes a visible hitch on its own; the HUD subscribes
     // to the ValueListenable directly. Only structural changes rebuild here.
@@ -431,6 +472,9 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
     _cursorModeTimer?.cancel();
     _cursorModeTimer = null;
     _controller.removeListener(_onState);
+    _localCursor.removeListener(_syncNativeCursor);
+    _cursorStyleSource?.removeListener(_syncNativeCursorStyle);
+    _controlHud.dispose();
     _controller.dispose();
     _localCursor.dispose();
     _videoFocus.dispose();
@@ -1436,7 +1480,8 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
                           fit: StackFit.expand,
                           children: [
                             widget.transport.buildVideo(context),
-                            if (_localCursorEnabled &&
+                            if (!_controlHud.isSupported &&
+                                _localCursorEnabled &&
                                 !_nativePointerCapture &&
                                 _state.isConnected &&
                                 _state.canControl)
@@ -1556,6 +1601,7 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
                   onMenuAction: _handleControlMenu,
                   onReleaseControls: _releaseAllControls,
                   profileName: _controlProfiles?.active.name ?? '默认',
+                  hud: _controlHud,
                 ),
               ),
             if (_toast case final message?)

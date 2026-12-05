@@ -5,6 +5,7 @@ import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 
 import '../../../../app/anytty_localizations.dart';
+import '../../data/desktop_hud_controller.dart';
 import '../../domain/desktop_session.dart';
 import 'desktop_control_config.dart';
 
@@ -36,6 +37,7 @@ final class DesktopControlOverlay extends StatefulWidget {
     required this.onMenuAction,
     required this.onReleaseControls,
     this.profileName = '默认',
+    this.hud,
     this.canControl = true,
     this.suspended = false,
   });
@@ -50,6 +52,7 @@ final class DesktopControlOverlay extends StatefulWidget {
   final ValueChanged<DesktopControlMenuAction> onMenuAction;
   final VoidCallback onReleaseControls;
   final String profileName;
+  final DesktopHudController? hud;
   final bool canControl;
   final bool suspended;
 
@@ -68,6 +71,10 @@ final class _DesktopControlOverlayState extends State<DesktopControlOverlay> {
   final List<String> _zOrder = <String>[];
 
   DesktopControlConfig get _config => widget.config;
+
+  bool get _nativeVisuals => widget.hud?.isSupported ?? false;
+
+  double get _nativeTopInset => _nativeVisuals && widget.editing ? 72.0 : 0.0;
 
   DesktopControlButton? get _selectedButton {
     final id = _selectedControlId;
@@ -208,17 +215,41 @@ final class _DesktopControlOverlayState extends State<DesktopControlOverlay> {
     });
   }
 
+  void _syncNativeHud(Size size, {required bool visible}) {
+    final hud = widget.hud;
+    if (hud == null || !hud.isSupported) return;
+    final ids = _orderedControlIds();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      hud.updateDisplay(
+        width: size.width,
+        height: size.height,
+        config: _config,
+        editing: widget.editing,
+        selected: _selectedControlId,
+        order: ids,
+        visible: visible,
+        topInset: _nativeTopInset,
+      );
+    });
+  }
+
   Offset _clampControlCenter(
     Offset center,
     double width,
     double height,
-    Size size,
-  ) {
+    Size size, {
+    double topInset = 0,
+  }) {
     final halfX = width / 2 / size.width;
     final halfY = height / 2 / size.height;
+    final minY = math.min(
+      0.5,
+      math.max(halfY, (topInset + height / 2) / size.height),
+    );
     return Offset(
       center.dx.clamp(math.min(0.5, halfX), math.max(0.5, 1 - halfX)),
-      center.dy.clamp(math.min(0.5, halfY), math.max(0.5, 1 - halfY)),
+      center.dy.clamp(minY, math.max(0.5, 1 - halfY)),
     );
   }
 
@@ -316,6 +347,10 @@ final class _DesktopControlOverlayState extends State<DesktopControlOverlay> {
             widget.canControl &&
             !widget.suspended &&
             !_menuOpen;
+        _syncNativeHud(
+          size,
+          visible: showControls && !_addMenuOpen && _selectedControlId == null,
+        );
         return Stack(
           fit: StackFit.expand,
           children: [
@@ -333,7 +368,11 @@ final class _DesktopControlOverlayState extends State<DesktopControlOverlay> {
                 !widget.suspended &&
                 !_menuOpen)
               _mouseButtons(size),
-            if (widget.editing) _editBar(context, size),
+            if (widget.editing)
+              if (_nativeVisuals)
+                _nativeEditBarHits(size)
+              else
+                _editBar(context, size),
             if (showControls) _controls(size),
             _anchor(size),
             if (_addMenuOpen) _addMenu(context, size),
@@ -385,31 +424,34 @@ final class _DesktopControlOverlayState extends State<DesktopControlOverlay> {
           }
         },
         onPanCancel: () => _anchorDragPosition = null,
-        child: Semantics(
-          button: true,
-          label: anyttyText(
-            context,
-            en: 'Desktop controls. Tap for menu, drag to move.',
-            zh: '桌面控制。点击打开菜单，拖动移动位置。',
-          ),
-          child: Container(
-            width: 52,
-            height: 52,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: Colors.black.withValues(alpha: 0.56),
-              border: Border.all(
-                color: const Color(0xFF6EE7DB).withValues(alpha: 0.75),
-                width: 1.4,
-              ),
-              boxShadow: const [
-                BoxShadow(color: Colors.black45, blurRadius: 14),
-              ],
+        child: Opacity(
+          opacity: _nativeVisuals ? 0 : 1,
+          child: Semantics(
+            button: true,
+            label: anyttyText(
+              context,
+              en: 'Desktop controls. Tap for menu, drag to move.',
+              zh: '桌面控制。点击打开菜单，拖动移动位置。',
             ),
-            child: const Icon(
-              Icons.control_camera_rounded,
-              color: Color(0xFF9AF7ED),
-              size: 25,
+            child: Container(
+              width: 52,
+              height: 52,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: Colors.black.withValues(alpha: 0.56),
+                border: Border.all(
+                  color: const Color(0xFF6EE7DB).withValues(alpha: 0.75),
+                  width: 1.4,
+                ),
+                boxShadow: const [
+                  BoxShadow(color: Colors.black45, blurRadius: 14),
+                ],
+              ),
+              child: const Icon(
+                Icons.control_camera_rounded,
+                color: Color(0xFF9AF7ED),
+                size: 25,
+              ),
             ),
           ),
         ),
@@ -638,6 +680,7 @@ final class _DesktopControlOverlayState extends State<DesktopControlOverlay> {
         stick.width,
         stick.height,
         size,
+        topInset: _nativeTopInset,
       );
       widgets[stick.id] = Positioned(
         left: center.dx * size.width - stick.width / 2,
@@ -649,6 +692,7 @@ final class _DesktopControlOverlayState extends State<DesktopControlOverlay> {
           width: stick.width,
           height: stick.height,
           editing: widget.editing,
+          nativeVisuals: _nativeVisuals,
           selected: _selectedControlId == stick.id,
           onTap: () => _selectStick(size, stick),
           onDragEnd: () => setState(() => _bringToFront(stick.id)),
@@ -658,26 +702,42 @@ final class _DesktopControlOverlayState extends State<DesktopControlOverlay> {
               stick.width,
               stick.height,
               size,
+              topInset: _nativeTopInset,
             );
             widget.onConfigChanged(
               _config.withStick(stick.copyWith(position: clamped)),
             );
           },
           onResize: (next, width, height) {
-            final clamped = _clampControlCenter(next, width, height, size);
+            final clamped = _clampControlCenter(
+              next,
+              width,
+              height,
+              size,
+              topInset: _nativeTopInset,
+            );
             widget.onConfigChanged(
               _config.withStick(
                 stick.copyWith(position: clamped, width: width, height: height),
               ),
             );
           },
-          child: IgnorePointer(
-            ignoring: widget.editing,
-            child: _StickControl(
-              stick: stick,
-              editing: widget.editing,
-              onVector: (vector) => widget.onStickVector(stick, vector),
-              onLook: (vector) => widget.onLook(stick, vector),
+          child: Opacity(
+            opacity: _nativeVisuals ? 0 : 1,
+            child: IgnorePointer(
+              ignoring: widget.editing,
+              child: _StickControl(
+                stick: stick,
+                editing: widget.editing,
+                onVector: (vector) {
+                  widget.hud?.setStickVector(stick.id, vector);
+                  widget.onStickVector(stick, vector);
+                },
+                onLook: (vector) {
+                  widget.hud?.setStickVector(stick.id, vector);
+                  widget.onLook(stick, vector);
+                },
+              ),
             ),
           ),
         ),
@@ -689,6 +749,7 @@ final class _DesktopControlOverlayState extends State<DesktopControlOverlay> {
         button.width,
         button.height,
         size,
+        topInset: _nativeTopInset,
       );
       widgets[button.id] = Positioned(
         left: center.dx * size.width - button.width / 2,
@@ -700,6 +761,7 @@ final class _DesktopControlOverlayState extends State<DesktopControlOverlay> {
           width: button.width,
           height: button.height,
           editing: widget.editing,
+          nativeVisuals: _nativeVisuals,
           selected: _selectedControlId == button.id,
           onTap: () => _selectButton(size, button),
           onDragEnd: () => setState(() => _bringToFront(button.id)),
@@ -709,13 +771,20 @@ final class _DesktopControlOverlayState extends State<DesktopControlOverlay> {
               button.width,
               button.height,
               size,
+              topInset: _nativeTopInset,
             );
             widget.onConfigChanged(
               _config.withButton(button.copyWith(position: clamped)),
             );
           },
           onResize: (next, width, height) {
-            final clamped = _clampControlCenter(next, width, height, size);
+            final clamped = _clampControlCenter(
+              next,
+              width,
+              height,
+              size,
+              topInset: _nativeTopInset,
+            );
             widget.onConfigChanged(
               _config.withButton(
                 button.copyWith(
@@ -726,18 +795,22 @@ final class _DesktopControlOverlayState extends State<DesktopControlOverlay> {
               ),
             );
           },
-          child: IgnorePointer(
-            ignoring: widget.editing,
-            child: _ControlButton(
-              label: button.label,
-              width: button.width,
-              height: button.height,
-              shape: button.shape,
-              editing: widget.editing,
-              onPressed: (down) {
-                if (widget.editing || !widget.canControl) return;
-                widget.onAction(button.action, down);
-              },
+          child: Opacity(
+            opacity: _nativeVisuals ? 0 : 1,
+            child: IgnorePointer(
+              ignoring: widget.editing,
+              child: _ControlButton(
+                label: button.label,
+                width: button.width,
+                height: button.height,
+                shape: button.shape,
+                editing: widget.editing,
+                onPressed: (down) {
+                  widget.hud?.setButtonPressed(button.id, down);
+                  if (widget.editing || !widget.canControl) return;
+                  widget.onAction(button.action, down);
+                },
+              ),
             ),
           ),
         ),
@@ -758,12 +831,14 @@ final class _DesktopControlOverlayState extends State<DesktopControlOverlay> {
       leftWidth,
       leftHeight,
       size,
+      topInset: _nativeTopInset,
     );
     final rightCenter = _clampControlCenter(
       _config.rightMouse,
       rightWidth,
       rightHeight,
       size,
+      topInset: _nativeTopInset,
     );
     return Stack(
       children: [
@@ -778,7 +853,9 @@ final class _DesktopControlOverlayState extends State<DesktopControlOverlay> {
           shape: _config.leftMouseShape,
           right: false,
           editing: widget.editing,
+          nativeVisuals: _nativeVisuals,
           onButton: (down) {
+            widget.hud?.setMouseRail(left: true, down: down);
             if (!widget.editing && widget.canControl) {
               widget.onMouseButton(DesktopPointerButton.left, down);
             }
@@ -807,7 +884,9 @@ final class _DesktopControlOverlayState extends State<DesktopControlOverlay> {
           shape: _config.rightMouseShape,
           right: true,
           editing: widget.editing,
+          nativeVisuals: _nativeVisuals,
           onButton: (down) {
+            widget.hud?.setMouseRail(left: false, down: down);
             if (!widget.editing && widget.canControl) {
               widget.onMouseButton(DesktopPointerButton.right, down);
             }
@@ -826,6 +905,45 @@ final class _DesktopControlOverlayState extends State<DesktopControlOverlay> {
               : null,
         ),
       ],
+    );
+  }
+
+  Widget _nativeEditBarHits(Size size) {
+    final width = math.min(500.0, size.width - 32.0);
+    return Positioned(
+      left: 16,
+      top: 16,
+      width: width,
+      height: 52,
+      child: Stack(
+        children: [
+          Positioned(
+            right: 70,
+            top: 4,
+            child: GestureDetector(
+              key: const ValueKey('desktop-controls-add'),
+              behavior: HitTestBehavior.opaque,
+              onTap: () => setState(() {
+                _addMenuOpen = !_addMenuOpen;
+                _selectedControlId = null;
+                _binderPosition = null;
+              }),
+              child: const SizedBox(width: 44, height: 44),
+            ),
+          ),
+          Positioned(
+            right: 18,
+            top: 4,
+            child: GestureDetector(
+              key: const ValueKey('desktop-controls-edit-done'),
+              behavior: HitTestBehavior.opaque,
+              onTap: () =>
+                  widget.onMenuAction(DesktopControlMenuAction.editLayout),
+              child: const SizedBox(width: 60, height: 44),
+            ),
+          ),
+        ],
+      ),
     );
   }
 
@@ -1024,6 +1142,7 @@ final class _ControlFrame extends StatefulWidget {
     required this.width,
     required this.height,
     required this.editing,
+    required this.nativeVisuals,
     required this.selected,
     required this.onTap,
     required this.onDragEnd,
@@ -1037,6 +1156,7 @@ final class _ControlFrame extends StatefulWidget {
   final double width;
   final double height;
   final bool editing;
+  final bool nativeVisuals;
   final bool selected;
   final VoidCallback onTap;
   final VoidCallback onDragEnd;
@@ -1099,7 +1219,7 @@ final class _ControlFrameState extends State<_ControlFrame> {
     final frame = Container(
       width: widget.width,
       height: widget.height,
-      decoration: widget.editing
+      decoration: widget.editing && !widget.nativeVisuals
           ? BoxDecoration(
               borderRadius: BorderRadius.circular(8),
               border: Border.all(
@@ -1173,13 +1293,16 @@ final class _ControlFrameState extends State<_ControlFrame> {
                     _resizeStartCenter = null;
                     _resizeTotal = Offset.zero;
                   },
-                  child: Container(
-                    width: 16,
-                    height: 16,
-                    decoration: BoxDecoration(
-                      color: const Color(0xFF9AF7ED),
-                      shape: BoxShape.circle,
-                      border: Border.all(color: Colors.black54),
+                  child: Opacity(
+                    opacity: widget.nativeVisuals ? 0 : 1,
+                    child: Container(
+                      width: 16,
+                      height: 16,
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF9AF7ED),
+                        shape: BoxShape.circle,
+                        border: Border.all(color: Colors.black54),
+                      ),
                     ),
                   ),
                 ),
@@ -2290,6 +2413,7 @@ final class _MouseControl extends StatefulWidget {
     required this.shape,
     required this.right,
     required this.editing,
+    required this.nativeVisuals,
     required this.onButton,
     required this.onMove,
   });
@@ -2300,6 +2424,7 @@ final class _MouseControl extends StatefulWidget {
   final DesktopControlShape shape;
   final bool right;
   final bool editing;
+  final bool nativeVisuals;
   final ValueChanged<bool> onButton;
   final ValueChanged<Offset>? onMove;
 
@@ -2360,37 +2485,42 @@ final class _MouseControlState extends State<_MouseControl> {
         onTapDown: widget.editing ? null : (_) => _set(true),
         onTapUp: widget.editing ? null : (_) => _set(false),
         onTapCancel: widget.editing ? null : () => _set(false),
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 80),
-          width: widget.width,
-          height: widget.height,
-          decoration: BoxDecoration(
-            shape: widget.shape == DesktopControlShape.circle
-                ? BoxShape.circle
-                : BoxShape.rectangle,
-            borderRadius: switch (widget.shape) {
-              DesktopControlShape.circle => null,
-              DesktopControlShape.roundedRect => BorderRadius.circular(16),
-              DesktopControlShape.rect => BorderRadius.circular(2),
-            },
-            color: _pressed
-                ? const Color(0xFF22D3C5).withValues(alpha: 0.55)
-                : Colors.black.withValues(alpha: 0.44),
-            border: Border.all(
-              color: widget.editing
-                  ? const Color(0xFF9AF7ED)
-                  : Colors.white.withValues(alpha: 0.32),
-              width: _pressed || widget.editing ? 2 : 1,
-            ),
-            boxShadow: const [
-              BoxShadow(
-                color: Colors.black38,
-                blurRadius: 10,
-                offset: Offset(0, 4),
+        child: Opacity(
+          opacity: widget.nativeVisuals ? 0 : 1,
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 80),
+            width: widget.width,
+            height: widget.height,
+            decoration: BoxDecoration(
+              shape: widget.shape == DesktopControlShape.circle
+                  ? BoxShape.circle
+                  : BoxShape.rectangle,
+              borderRadius: switch (widget.shape) {
+                DesktopControlShape.circle => null,
+                DesktopControlShape.roundedRect => BorderRadius.circular(16),
+                DesktopControlShape.rect => BorderRadius.circular(2),
+              },
+              color: _pressed
+                  ? const Color(0xFF22D3C5).withValues(alpha: 0.55)
+                  : Colors.black.withValues(alpha: 0.44),
+              border: Border.all(
+                color: widget.editing
+                    ? const Color(0xFF9AF7ED)
+                    : Colors.white.withValues(alpha: 0.32),
+                width: _pressed || widget.editing ? 2 : 1,
               ),
-            ],
+              boxShadow: const [
+                BoxShadow(
+                  color: Colors.black38,
+                  blurRadius: 10,
+                  offset: Offset(0, 4),
+                ),
+              ],
+            ),
+            child: CustomPaint(
+              painter: _MouseGlyphPainter(right: widget.right),
+            ),
           ),
-          child: CustomPaint(painter: _MouseGlyphPainter(right: widget.right)),
         ),
       ),
     );

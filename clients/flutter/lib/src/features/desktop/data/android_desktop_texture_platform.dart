@@ -41,7 +41,7 @@ final class AndroidDesktopTexturePlatform
     this.engineHandle, {
     MethodChannel? channel,
     AnyttyClientEngine Function(int handle)? attachEngine,
-    this.directSurface = false,
+    this.directSurface = true,
   }) : _channel = channel ?? const MethodChannel(_channelName),
        _attachEngine = attachEngine ?? AnyttyClientEngine.attach {
     _channel.setMethodCallHandler(_handleNativeMethod);
