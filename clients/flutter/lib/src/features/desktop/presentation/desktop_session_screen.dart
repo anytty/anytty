@@ -380,7 +380,14 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
     final state = _controller.state;
     final previous = _lastNotifiedState;
     _lastNotifiedState = state;
-    if (!state.isConnected) _controlHud.hide();
+    if (state.isConnected) {
+      if (_localCursorEnabled && _localCursor.value == null) {
+        _localCursor.value = _cursor;
+      }
+      _syncNativeCursor();
+    } else {
+      _controlHud.hide();
+    }
     // fps/p95/bitrate change every second. Rebuilding the video tree for
     // diagnostic stats causes a visible hitch on its own; the HUD subscribes
     // to the ValueListenable directly. Only structural changes rebuild here.
@@ -1447,6 +1454,11 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
       builder: (context, constraints) {
         _videoViewport = constraints.biggest;
         final layout = _interactionLayout;
+        if (_controlHud.isSupported) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted) _syncNativeCursor();
+          });
+        }
 
         return Stack(
           fit: StackFit.expand,

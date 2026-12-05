@@ -212,6 +212,7 @@ private class DesktopHudOverlayView(context: Context) : View(context) {
         }
 
         drawAnchor(canvas, config, sx, sy)
+        drawMenuButton(canvas, sx, sy)
         if (editing) drawToolbar(canvas, sx, sy, logicalWidth)
         drawCursor(canvas)
     }
@@ -372,18 +373,35 @@ private class DesktopHudOverlayView(context: Context) : View(context) {
         val x = config.optDouble("anchorX", 0.07).toFloat() * width
         val y = config.optDouble("anchorY", 0.55).toFloat() * height
         val radius = 26f * sx
-        fill.color = Color.argb(150, 8, 14, 18)
+        fill.color = Color.argb(90, 8, 14, 18)
         canvas.drawCircle(x, y, radius, fill)
-        accent.color = Color.argb(220, 110, 231, 219)
+        accent.color = Color.argb(140, 110, 231, 219)
         accent.strokeWidth = 1.4f * sx
         canvas.drawCircle(x, y, radius, accent)
         val r = radius * 0.46f
-        muted.color = Color.argb(235, 154, 247, 237)
+        muted.color = Color.argb(150, 154, 247, 237)
         muted.strokeWidth = 2f * sx
         canvas.drawCircle(x, y, r, muted)
         canvas.drawLine(x - r, y, x + r, y, muted)
         canvas.drawLine(x, y - r, x, y + r, muted)
         canvas.drawCircle(x, y, r * 0.18f, muted)
+    }
+
+    private fun drawMenuButton(canvas: Canvas, sx: Float, sy: Float) {
+        val radius = 24f * sx
+        val x = width - 28f * sx
+        val y = height / 2f
+        fill.color = Color.argb(190, 8, 14, 18)
+        canvas.drawCircle(x, y, radius, fill)
+        accent.color = Color.argb(210, 110, 231, 219)
+        accent.strokeWidth = 1.4f * sx
+        canvas.drawCircle(x, y, radius, accent)
+        muted.color = Color.argb(230, 154, 247, 237)
+        muted.strokeWidth = 2f * sx
+        val line = radius * 0.45f
+        for (offset in listOf(-line * 0.55f, 0f, line * 0.55f)) {
+            canvas.drawLine(x - line, y + offset, x + line, y + offset, muted)
+        }
     }
 
     private fun drawToolbar(canvas: Canvas, sx: Float, sy: Float, logicalWidth: Float) {

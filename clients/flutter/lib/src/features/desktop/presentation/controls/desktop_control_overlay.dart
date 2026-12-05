@@ -378,6 +378,17 @@ final class _DesktopControlOverlayState extends State<DesktopControlOverlay> {
             if (_addMenuOpen) _addMenu(context, size),
             if (_selectedControlId != null && _binderPosition != null)
               _binder(context, size),
+            if (_nativeVisuals && !_menuOpen)
+              Positioned(
+                right: 4,
+                top: size.height / 2 - 28,
+                child: GestureDetector(
+                  key: const ValueKey('desktop-native-menu-button'),
+                  behavior: HitTestBehavior.opaque,
+                  onTap: _openMenu,
+                  child: const SizedBox(width: 52, height: 56),
+                ),
+              ),
             if (_menuOpen) _menu(context, size, anchor),
           ],
         );
