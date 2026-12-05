@@ -3,15 +3,46 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-enum DesktopControlActionKind { key, text, macro }
+enum DesktopControlActionKind { key, mouse, text, macro }
+
+enum DesktopControlMouseButton { left, middle, right }
+
+/// The fixed control types available in the add-control menu.
+enum DesktopControlKind { circleButton, rectButton, joystick, dpad, lookStick }
 
 enum DesktopControlShape { circle, roundedRect, rect }
 
-enum DesktopStickType { joystick, dpad }
+extension DesktopControlKindInfo on DesktopControlKind {
+  bool get isButton =>
+      this == DesktopControlKind.circleButton ||
+      this == DesktopControlKind.rectButton;
+
+  bool get isStick =>
+      this == DesktopControlKind.joystick ||
+      this == DesktopControlKind.dpad ||
+      this == DesktopControlKind.lookStick;
+
+  bool get isLookStick => this == DesktopControlKind.lookStick;
+
+  bool get isDpad => this == DesktopControlKind.dpad;
+
+  DesktopControlShape get buttonShape => this == DesktopControlKind.circleButton
+      ? DesktopControlShape.circle
+      : DesktopControlShape.roundedRect;
+}
 
 final class DesktopControlAction {
   const DesktopControlAction.key(this.keyCode, {this.modifiers = const <int>[]})
     : kind = DesktopControlActionKind.key,
+      mouseButton = DesktopControlMouseButton.left,
+      text = '',
+      macroKeys = const <int>[],
+      delayMs = 40;
+
+  const DesktopControlAction.mouse(this.mouseButton)
+    : kind = DesktopControlActionKind.mouse,
+      keyCode = 0,
+      modifiers = const <int>[],
       text = '',
       macroKeys = const <int>[],
       delayMs = 40;
@@ -20,23 +51,27 @@ final class DesktopControlAction {
     : kind = DesktopControlActionKind.text,
       keyCode = 0,
       modifiers = const <int>[],
+      mouseButton = DesktopControlMouseButton.left,
       macroKeys = const <int>[],
       delayMs = 40;
 
   const DesktopControlAction.macro(this.macroKeys, {this.delayMs = 40})
     : kind = DesktopControlActionKind.macro,
       keyCode = 0,
-      text = '',
-      modifiers = const <int>[];
+      modifiers = const <int>[],
+      mouseButton = DesktopControlMouseButton.left,
+      text = '';
 
   final DesktopControlActionKind kind;
   final int keyCode;
   final List<int> modifiers;
+  final DesktopControlMouseButton mouseButton;
   final String text;
   final List<int> macroKeys;
   final int delayMs;
 
   bool get isKey => kind == DesktopControlActionKind.key;
+  bool get isMouse => kind == DesktopControlActionKind.mouse;
   bool get isText => kind == DesktopControlActionKind.text;
   bool get isMacro => kind == DesktopControlActionKind.macro;
 
@@ -47,6 +82,12 @@ final class DesktopControlAction {
         return mods.isEmpty
             ? desktopHidKeyName(keyCode)
             : '$mods+${desktopHidKeyName(keyCode)}';
+      case DesktopControlActionKind.mouse:
+        return switch (mouseButton) {
+          DesktopControlMouseButton.left => 'Mouse L',
+          DesktopControlMouseButton.middle => 'Mouse M',
+          DesktopControlMouseButton.right => 'Mouse R',
+        };
       case DesktopControlActionKind.text:
         return text.length <= 24 ? text : '${text.substring(0, 21)}…';
       case DesktopControlActionKind.macro:
@@ -57,6 +98,7 @@ final class DesktopControlAction {
   DesktopControlAction copyWith({
     int? keyCode,
     List<int>? modifiers,
+    DesktopControlMouseButton? mouseButton,
     String? text,
     List<int>? macroKeys,
     int? delayMs,
@@ -67,6 +109,8 @@ final class DesktopControlAction {
           keyCode ?? this.keyCode,
           modifiers: modifiers ?? this.modifiers,
         );
+      case DesktopControlActionKind.mouse:
+        return DesktopControlAction.mouse(mouseButton ?? this.mouseButton);
       case DesktopControlActionKind.text:
         return DesktopControlAction.text(text ?? this.text);
       case DesktopControlActionKind.macro:
@@ -82,6 +126,7 @@ final class DesktopControlAction {
     if (kind == DesktopControlActionKind.key) 'keyCode': keyCode,
     if (kind == DesktopControlActionKind.key && modifiers.isNotEmpty)
       'modifiers': modifiers,
+    if (kind == DesktopControlActionKind.mouse) 'button': mouseButton.name,
     if (kind == DesktopControlActionKind.text) 'text': text,
     if (kind == DesktopControlActionKind.macro) 'keys': macroKeys,
     if (kind == DesktopControlActionKind.macro) 'delayMs': delayMs,
@@ -103,6 +148,13 @@ final class DesktopControlAction {
           ? rawModifiers.whereType<num>().map((v) => v.toInt()).toList()
           : const <int>[];
       return DesktopControlAction.key(keyCode.toInt(), modifiers: modifiers);
+    }
+    if (kind == DesktopControlActionKind.mouse.name) {
+      return DesktopControlAction.mouse(switch (value['button']) {
+        'middle' => DesktopControlMouseButton.middle,
+        'right' => DesktopControlMouseButton.right,
+        _ => DesktopControlMouseButton.left,
+      });
     }
     if (kind == DesktopControlActionKind.text.name) {
       final text = value['text'];
@@ -126,6 +178,7 @@ final class DesktopControlAction {
       other is DesktopControlAction &&
       other.kind == kind &&
       other.keyCode == keyCode &&
+      other.mouseButton == mouseButton &&
       other.text == text &&
       other.delayMs == delayMs &&
       _listEquals(other.modifiers, modifiers) &&
@@ -135,6 +188,7 @@ final class DesktopControlAction {
   int get hashCode => Object.hash(
     kind,
     keyCode,
+    mouseButton,
     text,
     delayMs,
     Object.hashAll(modifiers),
@@ -159,16 +213,20 @@ final class DesktopControlButton {
     required this.position,
     this.width = 54,
     this.height = 54,
-    this.shape = DesktopControlShape.circle,
+    this.kind = DesktopControlKind.circleButton,
   });
 
   final String id;
   final String label;
   final DesktopControlAction action;
+
+  /// Center, normalized to the full phone surface (including side rails).
   final Offset position;
   final double width;
   final double height;
-  final DesktopControlShape shape;
+  final DesktopControlKind kind;
+
+  DesktopControlShape get shape => kind.buttonShape;
 
   DesktopControlButton copyWith({
     String? id,
@@ -177,7 +235,7 @@ final class DesktopControlButton {
     Offset? position,
     double? width,
     double? height,
-    DesktopControlShape? shape,
+    DesktopControlKind? kind,
   }) => DesktopControlButton(
     id: id ?? this.id,
     label: label ?? this.label,
@@ -185,7 +243,7 @@ final class DesktopControlButton {
     position: position ?? this.position,
     width: width ?? this.width,
     height: height ?? this.height,
-    shape: shape ?? this.shape,
+    kind: kind ?? this.kind,
   );
 
   Map<String, Object?> toJson() => <String, Object?>{
@@ -196,7 +254,7 @@ final class DesktopControlButton {
     'y': position.dy,
     'width': width,
     'height': height,
-    'shape': shape.name,
+    'kind': kind.name,
   };
 
   static DesktopControlButton? fromJson(Object? value) {
@@ -224,16 +282,16 @@ final class DesktopControlButton {
       height: value['height'] is num
           ? (value['height'] as num).toDouble().clamp(28, 600)
           : 54,
-      shape: _shapeFromName(value['shape']),
+      kind: switch (value['kind']) {
+        'rectButton' => DesktopControlKind.rectButton,
+        _ =>
+          value['shape'] == 'roundedRect' || value['shape'] == 'rect'
+              ? DesktopControlKind.rectButton
+              : DesktopControlKind.circleButton,
+      },
     );
   }
 }
-
-DesktopControlShape _shapeFromName(Object? value) => switch (value) {
-  'rect' => DesktopControlShape.rect,
-  'roundedRect' => DesktopControlShape.roundedRect,
-  _ => DesktopControlShape.circle,
-};
 
 final class DesktopJoystickBindings {
   const DesktopJoystickBindings({
@@ -267,6 +325,13 @@ final class DesktopJoystickBindings {
     right: right ?? this.right,
   );
 
+  DesktopControlAction forDirection(String direction) => switch (direction) {
+    'up' => up,
+    'down' => down,
+    'left' => left,
+    _ => right,
+  };
+
   Map<String, Object?> toJson() => <String, Object?>{
     'up': up.toJson(),
     'down': down.toJson(),
@@ -285,52 +350,168 @@ final class DesktopJoystickBindings {
   }
 }
 
+final class DesktopControlStick {
+  const DesktopControlStick({
+    required this.id,
+    required this.label,
+    required this.kind,
+    required this.position,
+    this.width = 132,
+    this.height = 132,
+    this.bindings = DesktopJoystickBindings.defaults,
+    this.deadZone = 0.28,
+    this.hysteresis = 0.08,
+    this.sensitivity = 1.0,
+    this.invertX = false,
+    this.invertY = false,
+  });
+
+  final String id;
+  final String label;
+  final DesktopControlKind kind;
+
+  /// Center, normalized to the full phone surface (including side rails).
+  final Offset position;
+  final double width;
+  final double height;
+  final DesktopJoystickBindings bindings;
+  final double deadZone;
+  final double hysteresis;
+  final double sensitivity;
+  final bool invertX;
+  final bool invertY;
+
+  bool get isLook => kind.isLookStick;
+  bool get isDpad => kind.isDpad;
+
+  DesktopControlStick copyWith({
+    String? id,
+    String? label,
+    DesktopControlKind? kind,
+    Offset? position,
+    double? width,
+    double? height,
+    DesktopJoystickBindings? bindings,
+    double? deadZone,
+    double? hysteresis,
+    double? sensitivity,
+    bool? invertX,
+    bool? invertY,
+  }) => DesktopControlStick(
+    id: id ?? this.id,
+    label: label ?? this.label,
+    kind: kind ?? this.kind,
+    position: position ?? this.position,
+    width: width ?? this.width,
+    height: height ?? this.height,
+    bindings: bindings ?? this.bindings,
+    deadZone: deadZone ?? this.deadZone,
+    hysteresis: hysteresis ?? this.hysteresis,
+    sensitivity: sensitivity ?? this.sensitivity,
+    invertX: invertX ?? this.invertX,
+    invertY: invertY ?? this.invertY,
+  );
+
+  Map<String, Object?> toJson() => <String, Object?>{
+    'id': id,
+    'label': label,
+    'kind': kind.name,
+    'x': position.dx,
+    'y': position.dy,
+    'width': width,
+    'height': height,
+    'bindings': bindings.toJson(),
+    'deadZone': deadZone,
+    'hysteresis': hysteresis,
+    'sensitivity': sensitivity,
+    'invertX': invertX,
+    'invertY': invertY,
+  };
+
+  static DesktopControlStick? fromJson(Object? value) {
+    if (value is! Map) return null;
+    final id = value['id'];
+    final label = value['label'];
+    final x = value['x'];
+    final y = value['y'];
+    if (id is! String || label is! String || x is! num || y is! num) {
+      return null;
+    }
+    return DesktopControlStick(
+      id: id,
+      label: label,
+      kind: switch (value['kind']) {
+        'dpad' => DesktopControlKind.dpad,
+        'lookStick' => DesktopControlKind.lookStick,
+        _ => DesktopControlKind.joystick,
+      },
+      position: Offset(
+        x.toDouble().clamp(0.02, 0.98),
+        y.toDouble().clamp(0.02, 0.98),
+      ),
+      width: value['width'] is num
+          ? (value['width'] as num).toDouble().clamp(64, 420)
+          : 132,
+      height: value['height'] is num
+          ? (value['height'] as num).toDouble().clamp(64, 420)
+          : 132,
+      bindings: DesktopJoystickBindings.fromJson(value['bindings']),
+      deadZone: value['deadZone'] is num
+          ? (value['deadZone'] as num).toDouble().clamp(0.05, 0.55)
+          : 0.28,
+      hysteresis: value['hysteresis'] is num
+          ? (value['hysteresis'] as num).toDouble().clamp(0, 0.3)
+          : 0.08,
+      sensitivity: value['sensitivity'] is num
+          ? (value['sensitivity'] as num).toDouble().clamp(0.15, 4)
+          : 1,
+      invertX: value['invertX'] == true,
+      invertY: value['invertY'] == true,
+    );
+  }
+}
+
 final class DesktopControlConfig {
   const DesktopControlConfig({
     required this.anchor,
-    required this.stick,
     required this.buttons,
-    required this.joystick,
+    required this.sticks,
     required this.leftMouse,
     required this.rightMouse,
     this.showGamepad = false,
     this.showMouseButtons = true,
-    this.preset = 'custom',
-    this.stickSize = 112,
-    this.buttonSize = 54,
     this.leftMouseWidth = 0.06,
     this.leftMouseHeight = 0.10,
     this.rightMouseWidth = 0.06,
     this.rightMouseHeight = 0.10,
     this.leftMouseShape = DesktopControlShape.circle,
     this.rightMouseShape = DesktopControlShape.circle,
-    this.stickDeadZone = 0.28,
-    this.stickType = DesktopStickType.joystick,
   });
 
   final Offset anchor;
-  final Offset stick;
   final List<DesktopControlButton> buttons;
-  final DesktopJoystickBindings joystick;
+  final List<DesktopControlStick> sticks;
   final Offset leftMouse;
   final Offset rightMouse;
   final bool showGamepad;
   final bool showMouseButtons;
-  final String preset;
-  final double stickSize;
-  final double buttonSize;
   final double leftMouseWidth;
   final double leftMouseHeight;
   final double rightMouseWidth;
   final double rightMouseHeight;
   final DesktopControlShape leftMouseShape;
   final DesktopControlShape rightMouseShape;
-  final double stickDeadZone;
-  final DesktopStickType stickType;
 
   static const defaults = DesktopControlConfig(
     anchor: Offset(0.07, 0.55),
-    stick: Offset(0.18, 0.72),
+    sticks: <DesktopControlStick>[
+      DesktopControlStick(
+        id: 'stick-left',
+        label: 'Move',
+        kind: DesktopControlKind.joystick,
+        position: Offset(0.18, 0.72),
+      ),
+    ],
     buttons: <DesktopControlButton>[
       DesktopControlButton(
         id: 'a',
@@ -357,51 +538,38 @@ final class DesktopControlConfig {
         position: Offset(0.64, 0.70),
       ),
     ],
-    joystick: DesktopJoystickBindings.defaults,
     leftMouse: Offset(0.055, 0.78),
     rightMouse: Offset(0.945, 0.78),
   );
 
   DesktopControlConfig copyWith({
     Offset? anchor,
-    Offset? stick,
     List<DesktopControlButton>? buttons,
-    DesktopJoystickBindings? joystick,
+    List<DesktopControlStick>? sticks,
     Offset? leftMouse,
     Offset? rightMouse,
     bool? showGamepad,
     bool? showMouseButtons,
-    String? preset,
-    double? stickSize,
-    double? buttonSize,
     double? leftMouseWidth,
     double? leftMouseHeight,
     double? rightMouseWidth,
     double? rightMouseHeight,
     DesktopControlShape? leftMouseShape,
     DesktopControlShape? rightMouseShape,
-    double? stickDeadZone,
-    DesktopStickType? stickType,
   }) => DesktopControlConfig(
     anchor: anchor ?? this.anchor,
-    stick: stick ?? this.stick,
     buttons: buttons ?? this.buttons,
-    joystick: joystick ?? this.joystick,
+    sticks: sticks ?? this.sticks,
     leftMouse: leftMouse ?? this.leftMouse,
     rightMouse: rightMouse ?? this.rightMouse,
     showGamepad: showGamepad ?? this.showGamepad,
     showMouseButtons: showMouseButtons ?? this.showMouseButtons,
-    preset: preset ?? this.preset,
-    stickSize: stickSize ?? this.stickSize,
-    buttonSize: buttonSize ?? this.buttonSize,
     leftMouseWidth: leftMouseWidth ?? this.leftMouseWidth,
     leftMouseHeight: leftMouseHeight ?? this.leftMouseHeight,
     rightMouseWidth: rightMouseWidth ?? this.rightMouseWidth,
     rightMouseHeight: rightMouseHeight ?? this.rightMouseHeight,
     leftMouseShape: leftMouseShape ?? this.leftMouseShape,
     rightMouseShape: rightMouseShape ?? this.rightMouseShape,
-    stickDeadZone: stickDeadZone ?? this.stickDeadZone,
-    stickType: stickType ?? this.stickType,
   );
 
   DesktopControlConfig withButton(DesktopControlButton button) => copyWith(
@@ -417,30 +585,35 @@ final class DesktopControlConfig {
   DesktopControlConfig removeButton(String id) =>
       copyWith(buttons: buttons.where((button) => button.id != id).toList());
 
+  DesktopControlConfig withStick(DesktopControlStick stick) => copyWith(
+    sticks: [
+      for (final existing in sticks) existing.id == stick.id ? stick : existing,
+    ],
+  );
+
+  DesktopControlConfig addStick(DesktopControlStick stick) =>
+      copyWith(sticks: [...sticks, stick]);
+
+  DesktopControlConfig removeStick(String id) =>
+      copyWith(sticks: sticks.where((stick) => stick.id != id).toList());
+
   Map<String, Object?> toJson() => <String, Object?>{
-    'version': 2,
+    'version': 3,
     'anchorX': anchor.dx,
     'anchorY': anchor.dy,
-    'stickX': stick.dx,
-    'stickY': stick.dy,
     'leftMouseX': leftMouse.dx,
     'leftMouseY': leftMouse.dy,
     'rightMouseX': rightMouse.dx,
     'rightMouseY': rightMouse.dy,
     'showGamepad': showGamepad,
     'showMouseButtons': showMouseButtons,
-    'preset': preset,
-    'stickSize': stickSize,
-    'buttonSize': buttonSize,
     'leftMouseWidth': leftMouseWidth,
     'leftMouseHeight': leftMouseHeight,
     'rightMouseWidth': rightMouseWidth,
     'rightMouseHeight': rightMouseHeight,
     'leftMouseShape': leftMouseShape.name,
     'rightMouseShape': rightMouseShape.name,
-    'stickDeadZone': stickDeadZone,
-    'stickType': stickType.name,
-    'joystick': joystick.toJson(),
+    'sticks': [for (final stick in sticks) stick.toJson()],
     'buttons': [for (final button in buttons) button.toJson()],
   };
 
@@ -448,14 +621,22 @@ final class DesktopControlConfig {
     if (value is! Map) return null;
     final rawButtons = value['buttons'];
     if (rawButtons is! List) return null;
-    final parsed = rawButtons
+    final parsedButtons = rawButtons
         .map(DesktopControlButton.fromJson)
         .whereType<DesktopControlButton>()
         .toList(growable: false);
+    final rawSticks = value['sticks'];
+    final parsedSticks = rawSticks is List
+        ? rawSticks
+              .map(DesktopControlStick.fromJson)
+              .whereType<DesktopControlStick>()
+              .toList(growable: false)
+        : <DesktopControlStick>[];
+    final migratedSticks = rawSticks is List
+        ? parsedSticks
+        : _legacySticks(value, parsedSticks);
     final anchorX = value['anchorX'];
     final anchorY = value['anchorY'];
-    final stickX = value['stickX'];
-    final stickY = value['stickY'];
     final leftMouseX = value['leftMouseX'];
     final leftMouseY = value['leftMouseY'];
     final rightMouseX = value['rightMouseX'];
@@ -465,12 +646,8 @@ final class DesktopControlConfig {
         anchorX is num ? anchorX.toDouble().clamp(0.03, 0.97) : 0.07,
         anchorY is num ? anchorY.toDouble().clamp(0.03, 0.97) : 0.55,
       ),
-      stick: Offset(
-        stickX is num ? stickX.toDouble().clamp(0.03, 0.97) : 0.18,
-        stickY is num ? stickY.toDouble().clamp(0.03, 0.97) : 0.72,
-      ),
-      buttons: parsed,
-      joystick: DesktopJoystickBindings.fromJson(value['joystick']),
+      buttons: parsedButtons,
+      sticks: migratedSticks,
       leftMouse: Offset(
         leftMouseX is num ? leftMouseX.toDouble().clamp(0.03, 0.97) : 0.055,
         leftMouseY is num ? leftMouseY.toDouble().clamp(0.03, 0.97) : 0.78,
@@ -481,13 +658,6 @@ final class DesktopControlConfig {
       ),
       showGamepad: value['showGamepad'] == true,
       showMouseButtons: value['showMouseButtons'] != false,
-      preset: value['preset'] is String ? value['preset'] as String : 'custom',
-      stickSize: value['stickSize'] is num
-          ? (value['stickSize'] as num).toDouble().clamp(80, 180)
-          : 112,
-      buttonSize: value['buttonSize'] is num
-          ? (value['buttonSize'] as num).toDouble().clamp(38, 88)
-          : 54,
       leftMouseWidth: value['leftMouseWidth'] is num
           ? (value['leftMouseWidth'] as num).toDouble().clamp(0.03, 0.95)
           : 0.06,
@@ -502,15 +672,48 @@ final class DesktopControlConfig {
           : 0.10,
       leftMouseShape: _shapeFromName(value['leftMouseShape']),
       rightMouseShape: _shapeFromName(value['rightMouseShape']),
-      stickDeadZone: value['stickDeadZone'] is num
-          ? (value['stickDeadZone'] as num).toDouble().clamp(0.05, 0.55)
-          : 0.28,
-      stickType: value['stickType'] == DesktopStickType.dpad.name
-          ? DesktopStickType.dpad
-          : DesktopStickType.joystick,
     );
   }
+
+  static List<DesktopControlStick> _legacySticks(
+    Map<dynamic, dynamic> value,
+    List<DesktopControlStick> parsed,
+  ) {
+    if (parsed.isNotEmpty) return parsed;
+    final stickX = value['stickX'];
+    final stickY = value['stickY'];
+    if (stickX is! num && stickY is! num) return const <DesktopControlStick>[];
+    return <DesktopControlStick>[
+      DesktopControlStick(
+        id: 'stick-left',
+        label: value['stickType'] == 'dpad' ? 'D-pad' : 'Move',
+        kind: value['stickType'] == 'dpad'
+            ? DesktopControlKind.dpad
+            : DesktopControlKind.joystick,
+        position: Offset(
+          stickX is num ? stickX.toDouble().clamp(0.03, 0.97) : 0.18,
+          stickY is num ? stickY.toDouble().clamp(0.03, 0.97) : 0.72,
+        ),
+        width: value['stickSize'] is num
+            ? (value['stickSize'] as num).toDouble().clamp(80, 180)
+            : 132,
+        height: value['stickSize'] is num
+            ? (value['stickSize'] as num).toDouble().clamp(80, 180)
+            : 132,
+        bindings: DesktopJoystickBindings.fromJson(value['joystick']),
+        deadZone: value['stickDeadZone'] is num
+            ? (value['stickDeadZone'] as num).toDouble().clamp(0.05, 0.55)
+            : 0.28,
+      ),
+    ];
+  }
 }
+
+DesktopControlShape _shapeFromName(Object? value) => switch (value) {
+  'rect' => DesktopControlShape.rect,
+  'roundedRect' => DesktopControlShape.roundedRect,
+  _ => DesktopControlShape.circle,
+};
 
 final class DesktopControlConfigStore {
   static const _key = 'anytty.desktop.controls.v2';
@@ -570,13 +773,19 @@ final class DesktopControlConfigStore {
     final stickX = value['stickX'];
     final stickY = value['stickY'];
     return DesktopControlConfig.defaults.copyWith(
-      stick: Offset(
-        stickX is num ? stickX.toDouble() : 0.18,
-        stickY is num ? stickY.toDouble() : 0.72,
-      ),
+      sticks: [
+        DesktopControlStick(
+          id: 'stick-left',
+          label: 'Move',
+          kind: DesktopControlKind.joystick,
+          position: Offset(
+            stickX is num ? stickX.toDouble() : 0.18,
+            stickY is num ? stickY.toDouble() : 0.72,
+          ),
+        ),
+      ],
       buttons: buttons,
       showGamepad: true,
-      preset: 'custom',
     );
   }
 
@@ -588,82 +797,6 @@ final class DesktopControlConfigStore {
       // A failed preference write must not break input.
     }
   }
-}
-
-DesktopControlConfig desktopControlPreset(
-  String preset, {
-  DesktopControlConfig? base,
-}) {
-  final current = base ?? DesktopControlConfig.defaults;
-  if (preset == 'custom') {
-    return current.copyWith(preset: 'custom');
-  }
-  const positions = <String, Offset>{
-    'a': Offset(0.88, 0.72),
-    'b': Offset(0.78, 0.80),
-    'x': Offset(0.78, 0.64),
-    'y': Offset(0.68, 0.72),
-    'lb': Offset(0.20, 0.16),
-    'rb': Offset(0.80, 0.16),
-    'lt': Offset(0.10, 0.10),
-    'rt': Offset(0.90, 0.10),
-    'view': Offset(0.60, 0.18),
-    'menu': Offset(0.72, 0.18),
-  };
-  final labels = switch (preset) {
-    'xbox' => <String, String>{
-      'a': 'A',
-      'b': 'B',
-      'x': 'X',
-      'y': 'Y',
-      'lb': 'LB',
-      'rb': 'RB',
-      'lt': 'LT',
-      'rt': 'RT',
-      'view': 'View',
-      'menu': 'Menu',
-    },
-    'ps5' => <String, String>{
-      'a': '✕',
-      'b': '○',
-      'x': '□',
-      'y': '△',
-      'lb': 'L1',
-      'rb': 'R1',
-      'lt': 'L2',
-      'rt': 'R2',
-      'view': 'Create',
-      'menu': 'Options',
-    },
-    _ => <String, String>{
-      for (final button in current.buttons) button.id: button.label,
-    },
-  };
-  const keys = <String, int>{
-    'a': 0x28,
-    'b': 0x29,
-    'x': 0x2c,
-    'y': 0x2b,
-    'lb': 0x14,
-    'rb': 0x08,
-    'lt': 0xe1,
-    'rt': 0xe0,
-    'view': 0x2b,
-    'menu': 0x28,
-  };
-  const ids = ['a', 'b', 'x', 'y', 'lb', 'rb', 'lt', 'rt', 'view', 'menu'];
-  return current.copyWith(
-    preset: preset,
-    buttons: [
-      for (final id in ids)
-        DesktopControlButton(
-          id: id,
-          label: labels[id] ?? id.toUpperCase(),
-          action: DesktopControlAction.key(keys[id] ?? 0x2c),
-          position: positions[id] ?? const Offset(0.5, 0.5),
-        ),
-    ],
-  );
 }
 
 const _desktopHidKeyNames = <int, String>{
@@ -702,7 +835,7 @@ const _desktopHidKeyNames = <int, String>{
   0x2e: '=',
   0x2f: '[',
   0x30: ']',
-  0x31: '\\\\',
+  0x31: '\\',
   0x33: ';',
   0x34: '\'',
   0x35: '`',

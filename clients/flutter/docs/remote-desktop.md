@@ -741,36 +741,51 @@ The old anchor/petal/gamepad/settings widgets were removed rather than patched
 further. The desktop UI is now built from:
 
 - `controls/desktop_control_config.dart`: serializable actions, buttons,
-  joystick directions, rail positions and visibility.
+  sticks, profiles, rail positions and visibility.
+- `controls/desktop_control_profiles.dart`: named recipes. A profile stores the
+  complete layout, bindings and visibility, so an office recipe can contain
+  only shortcut buttons and a game recipe can contain sticks and D-pads.
 - `controls/desktop_control_overlay.dart`: one transparent full-screen control
-  layer containing the anchor, anchor menu, gamepad, mouse rails and drag-edit
-  mode.
-- `controls/desktop_settings_sheet.dart`: the single Stream / Input / Display /
-  Controls sheet, mounted above the video stack and anchored to the physical
-  phone edge.
-- `controls/desktop_control_editor.dart`: joystick direction and arbitrary
-  button binding editor.
+  layer containing the anchor, anchor menu, add-control menu, controls,
+  inline binder and mouse rails.
+- `controls/desktop_settings_sheet.dart`: the Stream / Input / Display sheet,
+  mounted above the video stack and anchored to the physical phone edge. It
+  deliberately has no control-binding list or control editor.
 
 Empty areas of the overlay do not consume pointers. The anchor is the only
 entry point: tapping it opens the control menu; drag it to move. Controls are
-hidden by default and are enabled from the menu or Controls settings, so game
-icons do not remain on screen. The left and right mouse buttons default to the
-landscape side rails and are draggable in layout mode; they use mouse glyphs,
-not 左/右 text.
+hidden by default and are enabled from the menu or by adding one, so game icons
+do not remain on screen. The mouse rails default to the landscape side rails
+and are draggable in layout mode; they use mouse glyphs, not 左/右 text.
 
-Buttons are not fixed to four actions. Each button has an id, label, normalized
-position, width/height and shape (circle / rounded / rectangle). Each also has a
-`DesktopControlAction`: HID key (with modifiers), text, or a key macro. The
-joystick up/down/left/right directions use the same action model; size, dead
-zone and joystick/D-pad display are configurable. Input settings has
-Xbox/PS5 layout presets, but these are layouts only: the host still receives HID
-keyboard/text events. A true virtual XInput/ViGEm device remains a separate
-host-driver follow-up.
+Edit mode is entered from the anchor menu. It freezes remote pointer/keyboard
+input with a full-screen barrier. Tapping a control opens a small type-specific
+binder; dragging the control moves it and dragging any of its four corner
+handles resizes it. There are no shape/type conversion or size sliders. The
+binder can be dragged by its header and is clamped inside the physical phone
+surface, including the side letterbox rails. Selecting a different control
+replaces the binder.
 
-Long-press a gamepad button to open a key chooser and bind it immediately; a
-tap in layout-edit mode opens the same chooser. Long-press the stick to pick a
-direction and bind it. The full editor is still available for text, macros,
-modifiers, shapes, button sizes and adding/removing buttons.
+Controls have fixed types at creation:
+
+- circular key and rectangular key: key/mouse action, label and geometry;
+- keyboard stick: four direction bindings (key or mouse), dead zone,
+  hysteresis and resize;
+- D-pad: four discrete direction zones, direction bindings and resize; no
+  dead-zone or look settings;
+- mouse-look stick: dead zone, sensitivity and invert X/Y only. It deliberately
+  has no keyboard direction bindings and emits relative mouse movement every
+  animation frame while held.
+
+Keyboard binding uses physical-key capture, not a grid of click-to-bind keys.
+The D-pad flow is: choose a direction, press a key (or choose a mouse button).
+There is no long-press binding in normal play mode, because long-press belongs
+to game actions. The old full-screen binding editor was removed.
+
+Profiles are saved from the anchor menu. Switching a profile swaps the whole
+layout and bindings. Changing controls updates the active profile. The host
+still receives HID keyboard/mouse events; a true virtual XInput/ViGEm device
+remains a separate host-driver follow-up.
 
 ### Frame-rate support
 
@@ -791,15 +806,17 @@ measurement; use `cap`/`transport` for host-side attribution.
 
 ## Unified desktop settings
 
-The sheet has four tabs and is mounted as a root overlay, not inside the video
+The sheet has three tabs and is mounted as a root overlay, not inside the video
 stack:
 
 - **Stream**: host display, codec, resolution, frame rate, bitrate and audio.
 - **Input**: touchpad/direct touch, remote OS, gestures, three-finger drag and
   remote control.
 - **Display**: orientation, fit/crop, fullscreen, debug overlay and local cursor.
-- **Controls**: Xbox/PS5/custom presets, gamepad/mouse visibility, binding
-  editor and drag-layout entry.
+
+Control visibility, layout editing and recipes live in the anchor menu, not in
+settings. This keeps the office touchpad path separate from the optional game
+controls.
 
 `DesktopTouchMode` defaults to Touchpad, and the labels are `Direct touch` /
 `Touchpad` (zh: 直接点击 / 触摸板). The keyboard menu item opens the system
@@ -811,7 +828,7 @@ can be a large rectangular hit target covering most of a side.
 Settings is a root overlay anchored to the physical phone right edge. Android
 hides the system bars and uses layout-in-display-cutout mode; the sheet's
 interactive content uses a responsive right inset so the close button and all
-four tabs remain reachable even when the firmware reserves a side band.
+three tabs remain reachable even when the firmware reserves a side band.
 
 ## Linux X11 source
 

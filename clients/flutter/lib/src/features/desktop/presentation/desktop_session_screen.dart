@@ -14,7 +14,7 @@ import '../domain/desktop_transport.dart';
 import 'controls/desktop_control_config.dart';
 import 'controls/desktop_control_overlay.dart';
 import 'desktop_session_controller.dart';
-import 'controls/desktop_control_editor.dart';
+import 'controls/desktop_control_profiles.dart';
 import 'controls/desktop_settings_sheet.dart';
 import 'interaction/desktop_interaction_layout.dart';
 import 'interaction/desktop_interaction_style.dart';
@@ -51,22 +51,23 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
   final Map<int, DesktopPointerButton> _mouseButtons =
       <int, DesktopPointerButton>{};
   final Map<int, Offset> _mousePositions = <int, Offset>{};
-  final Set<DesktopPointerButton> _overlayMouseButtonsDown =
-      <DesktopPointerButton>{};
+  final Map<DesktopPointerButton, int> _overlayMouseButtonsDown =
+      <DesktopPointerButton, int>{};
 
   BoxFit _fit = BoxFit.contain;
   Size _videoViewport = Size.zero;
   bool _immersive = true;
   bool _debugOverlay = false;
   DesktopControlConfig _controlConfig = DesktopControlConfig.defaults;
-  final DesktopControlConfigStore _controlConfigStore =
-      DesktopControlConfigStore();
+  final DesktopControlProfileStore _controlProfileStore =
+      DesktopControlProfileStore();
+  DesktopControlProfileSet? _controlProfiles;
   Timer? _controlConfigSaveTimer;
   bool _controlsEditing = false;
   bool _controlConfigLoaded = false;
   final Map<int, int> _keyRefCounts = <int, int>{};
-  final Set<DesktopControlAction> _joystickActionsDown =
-      <DesktopControlAction>{};
+  final Map<String, Map<String, DesktopControlAction>> _stickActionsDown =
+      <String, Map<String, DesktopControlAction>>{};
   int _controlGestureGeneration = 0;
   bool _localCursorEnabled = true;
   bool _cursorModeSent = false;
@@ -575,22 +576,41 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
       event.kind == PointerDeviceKind.stylus;
 
   void _sendOverlayMouseButton(DesktopPointerButton button, bool down) {
-    if (!_state.canControl) return;
     if (down) {
-      if (!_overlayMouseButtonsDown.add(button)) return;
-    } else if (!_overlayMouseButtonsDown.remove(button)) {
-      return;
+      _retainMouseButton(button);
+    } else {
+      _releaseMouseButton(button);
     }
+  }
+
+  void _retainMouseButton(DesktopPointerButton button) {
+    if (!_state.canControl) return;
+    final count = (_overlayMouseButtonsDown[button] ?? 0) + 1;
+    _overlayMouseButtonsDown[button] = count;
+    if (count != 1) return;
     // DesktopPointerEngine cursors are normalized to the captured video. Do
     // not run this through _normalizedAt (that converts a local pixel point).
     final position = _cursor;
     _localCursor.value = position;
-    _sendPointerAt(position, down: down, move: false, button: button);
+    _sendPointerAt(position, down: true, move: false, button: button);
+  }
+
+  void _releaseMouseButton(DesktopPointerButton button) {
+    final count = _overlayMouseButtonsDown[button] ?? 0;
+    if (count <= 0) return;
+    if (count > 1) {
+      _overlayMouseButtonsDown[button] = count - 1;
+      return;
+    }
+    _overlayMouseButtonsDown.remove(button);
+    _sendPointerAt(_cursor, down: false, move: false, button: button);
   }
 
   void _releaseOverlayMouseButtons() {
-    for (final button in _overlayMouseButtonsDown.toList(growable: false)) {
-      _sendOverlayMouseButton(button, false);
+    for (final button in _overlayMouseButtonsDown.keys.toList(
+      growable: false,
+    )) {
+      _sendPointerAt(_cursor, down: false, move: false, button: button);
     }
     _overlayMouseButtonsDown.clear();
   }
@@ -836,9 +856,13 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
   }
 
   Future<void> _loadControlConfig() async {
-    final config = await _controlConfigStore.load();
+    final set = await _controlProfileStore.load();
     _controlConfigLoaded = true;
-    if (mounted) setState(() => _controlConfig = config);
+    if (!mounted) return;
+    setState(() {
+      _controlProfiles = set;
+      _controlConfig = set.active.config;
+    });
   }
 
   void _saveControlConfig(DesktopControlConfig config) {
@@ -846,10 +870,17 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
     if (_controlConfig.showGamepad && !config.showGamepad) {
       _releaseAllControls();
     }
-    setState(() => _controlConfig = config);
+    final set = _controlProfiles;
+    setState(() {
+      _controlConfig = config;
+      if (set != null) {
+        _controlProfiles = set.withProfile(set.active.copyWith(config: config));
+      }
+    });
     _controlConfigSaveTimer?.cancel();
     _controlConfigSaveTimer = Timer(const Duration(milliseconds: 180), () {
-      unawaited(_controlConfigStore.save(config));
+      final current = _controlProfiles;
+      if (current != null) unawaited(_controlProfileStore.save(current));
     });
   }
 
@@ -857,7 +888,8 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
     if (!_controlConfigLoaded) return;
     _controlConfigSaveTimer?.cancel();
     _controlConfigSaveTimer = null;
-    unawaited(_controlConfigStore.save(_controlConfig));
+    final current = _controlProfiles;
+    if (current != null) unawaited(_controlProfileStore.save(current));
   }
 
   void _sendControlAction(DesktopControlAction action, bool down) {
@@ -869,6 +901,13 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
           unawaited(HapticFeedback.lightImpact());
         } else {
           _releaseBinding(action);
+        }
+      case DesktopControlActionKind.mouse:
+        if (down) {
+          _retainMouseButton(_pointerButton(action.mouseButton));
+          unawaited(HapticFeedback.lightImpact());
+        } else {
+          _releaseMouseButton(_pointerButton(action.mouseButton));
         }
       case DesktopControlActionKind.text:
         if (down) unawaited(_controller.sendText(action.text));
@@ -901,20 +940,37 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
   }
 
   void _pressBinding(DesktopControlAction action) {
-    if (!action.isKey) return;
-    for (final modifier in action.modifiers) {
-      _retainKey(modifier);
+    if (action.isKey) {
+      for (final modifier in action.modifiers) {
+        _retainKey(modifier);
+      }
+      _retainKey(action.keyCode);
+      return;
     }
-    _retainKey(action.keyCode);
+    if (action.isMouse) {
+      _retainMouseButton(_pointerButton(action.mouseButton));
+    }
   }
 
   void _releaseBinding(DesktopControlAction action) {
-    if (!action.isKey) return;
-    _releaseKey(action.keyCode);
-    for (final modifier in action.modifiers.reversed) {
-      _releaseKey(modifier);
+    if (action.isKey) {
+      _releaseKey(action.keyCode);
+      for (final modifier in action.modifiers.reversed) {
+        _releaseKey(modifier);
+      }
+      return;
+    }
+    if (action.isMouse) {
+      _releaseMouseButton(_pointerButton(action.mouseButton));
     }
   }
+
+  DesktopPointerButton _pointerButton(DesktopControlMouseButton button) =>
+      switch (button) {
+        DesktopControlMouseButton.left => DesktopPointerButton.left,
+        DesktopControlMouseButton.middle => DesktopPointerButton.middle,
+        DesktopControlMouseButton.right => DesktopPointerButton.right,
+      };
 
   Future<void> _runControlMacro(DesktopControlAction action) async {
     final generation = _controlGestureGeneration;
@@ -935,45 +991,70 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
     }
   }
 
-  void _onControlJoystick(Offset vector) {
-    if (!_state.canControl) return;
-    final pressZone = _controlConfig.stickDeadZone;
-    final releaseZone = pressZone * 0.65;
-    final bindings = _controlConfig.joystick;
-    bool active(DesktopControlAction action) {
-      if (!action.isKey) return false;
-      final threshold = _joystickActionsDown.contains(action)
-          ? releaseZone
-          : pressZone;
-      return switch (action) {
-        _ when action == bindings.left => vector.dx < -threshold,
-        _ when action == bindings.right => vector.dx > threshold,
-        _ when action == bindings.up => vector.dy < -threshold,
-        _ when action == bindings.down => vector.dy > threshold,
-        _ => false,
-      };
+  void _onControlStick(DesktopControlStick stick, Offset vector) {
+    if (!_state.canControl || _controlsEditing) return;
+    final pressZone = stick.deadZone;
+    final releaseZone = math.max(0.0, pressZone - stick.hysteresis);
+    final previous =
+        _stickActionsDown[stick.id] ?? const <String, DesktopControlAction>{};
+    final next = <String, DesktopControlAction>{};
+    bool isDown(String direction, bool negativeAxis, bool horizontal) {
+      final value = horizontal ? vector.dx : vector.dy;
+      final magnitude = negativeAxis ? -value : value;
+      final wasDown = previous.containsKey(direction);
+      return magnitude >= (wasDown ? releaseZone : pressZone);
     }
 
-    final next = <DesktopControlAction>{
-      if (active(bindings.left)) bindings.left,
-      if (active(bindings.right)) bindings.right,
-      if (active(bindings.up)) bindings.up,
-      if (active(bindings.down)) bindings.down,
-    };
-    for (final action in _joystickActionsDown.difference(next)) {
-      _releaseBinding(action);
+    for (final direction in const ['up', 'down', 'left', 'right']) {
+      final down = switch (direction) {
+        'up' => isDown(direction, true, false),
+        'down' => isDown(direction, false, false),
+        'left' => isDown(direction, true, true),
+        _ => isDown(direction, false, true),
+      };
+      if (down) next[direction] = stick.bindings.forDirection(direction);
     }
-    for (final action in next.difference(_joystickActionsDown)) {
-      _pressBinding(action);
+    final previousDirections = previous.keys.toSet();
+    final nextDirections = next.keys.toSet();
+    for (final direction in previousDirections.difference(nextDirections)) {
+      _releaseBinding(previous[direction]!);
     }
-    _joystickActionsDown
-      ..clear()
-      ..addAll(next);
+    for (final direction in nextDirections.difference(previousDirections)) {
+      _pressBinding(next[direction]!);
+    }
+    if (next.isEmpty) {
+      _stickActionsDown.remove(stick.id);
+    } else {
+      _stickActionsDown[stick.id] = next;
+    }
+  }
+
+  void _onControlLook(DesktopControlStick stick, Offset vector) {
+    if (!_state.canControl || _controlsEditing || vector == Offset.zero) {
+      return;
+    }
+    final delta = vector * (0.006 * stick.sensitivity);
+    final next = Offset(
+      (_cursor.dx + delta.dx).clamp(0.0, 1.0),
+      (_cursor.dy + delta.dy).clamp(0.0, 1.0),
+    );
+    _pointerEngine.setCursor(next);
+    _sendPointerAt(
+      next,
+      down: false,
+      move: true,
+      button: DesktopPointerButton.left,
+    );
   }
 
   void _releaseAllControls() {
     _controlGestureGeneration++;
-    _joystickActionsDown.clear();
+    for (final actions in _stickActionsDown.values) {
+      for (final action in actions.values) {
+        _releaseBinding(action);
+      }
+    }
+    _stickActionsDown.clear();
     final keys = _keyRefCounts.keys.toList(growable: false);
     _keyRefCounts.clear();
     for (final key in keys) {
@@ -994,8 +1075,8 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
         _openContextPanel(DesktopSettingsTab.input);
       case DesktopControlMenuAction.displaySettings:
         _openContextPanel(DesktopSettingsTab.display);
-      case DesktopControlMenuAction.controlSettings:
-        _openContextPanel(DesktopSettingsTab.controls);
+      case DesktopControlMenuAction.profiles:
+        _openProfiles();
       case DesktopControlMenuAction.editLayout:
         _releaseAllControls();
         setState(() => _controlsEditing = !_controlsEditing);
@@ -1077,124 +1158,92 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
     );
   }
 
-  Future<void> _openButtonQuickBind(DesktopControlButton button) async {
+  Future<void> _openProfiles() async {
+    final set = _controlProfiles;
+    if (set == null) return;
     _releaseAllControls();
-    final action = await showDesktopQuickBinding(
-      context,
-      title: button.label,
-      initial: button.action,
-    );
-    if (action == null || !mounted) return;
-    _saveControlConfig(
-      _controlConfig.withButton(button.copyWith(action: action)),
-    );
-  }
-
-  Future<void> _openStickQuickBind() async {
-    _releaseAllControls();
-    final direction = await showModalBottomSheet<String>(
+    final choice = await showModalBottomSheet<String>(
       context: context,
       useSafeArea: true,
-      builder: (context) {
-        final palette = AnyttyPalette.of(context);
-        Widget row(String id, String label, DesktopControlAction action) =>
-            ListTile(
-              key: ValueKey('desktop-stick-bind-$id'),
-              title: Text(label, style: TextStyle(color: palette.text)),
-              trailing: Text(
-                action.summary,
-                style: TextStyle(
-                  color: palette.accent,
-                  fontFamily: 'JetBrainsMonoNerd',
-                  fontSize: 11,
-                ),
-              ),
-              onTap: () => Navigator.of(context).pop(id),
-            );
-        return SafeArea(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(18, 14, 18, 6),
-                child: Align(
-                  alignment: Alignment.centerLeft,
-                  child: Text(
-                    anyttyText(context, en: 'Stick bindings', zh: '摇杆绑定'),
-                    style: TextStyle(
-                      color: palette.text,
-                      fontSize: 16,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ),
-              ),
-              row(
-                'up',
-                anyttyText(context, en: 'Up', zh: '上'),
-                _controlConfig.joystick.up,
-              ),
-              row(
-                'down',
-                anyttyText(context, en: 'Down', zh: '下'),
-                _controlConfig.joystick.down,
-              ),
-              row(
-                'left',
-                anyttyText(context, en: 'Left', zh: '左'),
-                _controlConfig.joystick.left,
-              ),
-              row(
-                'right',
-                anyttyText(context, en: 'Right', zh: '右'),
-                _controlConfig.joystick.right,
-              ),
-              const SizedBox(height: 10),
-            ],
-          ),
-        );
-      },
+      isScrollControlled: true,
+      builder: (context) => _ProfileSheet(profiles: set),
     );
-    if (direction == null || !mounted) return;
-    final current = switch (direction) {
-      'up' => _controlConfig.joystick.up,
-      'down' => _controlConfig.joystick.down,
-      'left' => _controlConfig.joystick.left,
-      _ => _controlConfig.joystick.right,
-    };
-    final action = await showDesktopQuickBinding(
-      context,
-      title: anyttyText(context, en: 'Stick $direction', zh: '摇杆$direction'),
-      initial: current,
-    );
-    if (action == null || !mounted) return;
-    _saveControlConfig(
-      _controlConfig.copyWith(
-        joystick: _controlConfig.joystick.copyWith(
-          up: direction == 'up' ? action : null,
-          down: direction == 'down' ? action : null,
-          left: direction == 'left' ? action : null,
-          right: direction == 'right' ? action : null,
-        ),
-      ),
-    );
+    if (!mounted || choice == null) return;
+    if (choice == 'update') {
+      final current = _controlProfiles;
+      if (current == null) return;
+      final next = current.withProfile(
+        current.active.copyWith(config: _controlConfig),
+      );
+      setState(() => _controlProfiles = next);
+      unawaited(_controlProfileStore.save(next));
+      _showToast(anyttyText(context, en: 'Profile updated', zh: '配方已更新'));
+      return;
+    }
+    if (choice == 'save') {
+      final name = await _askProfileName(
+        anyttyText(context, en: 'New profile', zh: '新配方名称'),
+        anyttyText(context, en: 'Office', zh: '办公'),
+      );
+      if (!mounted || name == null) return;
+      final current = _controlProfiles;
+      if (current == null) return;
+      final id = 'profile_${DateTime.now().microsecondsSinceEpoch}';
+      final next = current
+          .withProfile(
+            DesktopControlProfile(id: id, name: name, config: _controlConfig),
+          )
+          .activate(id);
+      setState(() {
+        _controlProfiles = next;
+        _controlConfig = next.active.config;
+      });
+      unawaited(_controlProfileStore.save(next));
+      _showToast(anyttyText(context, en: 'Profile saved', zh: '配方已保存'));
+      return;
+    }
+    if (choice.startsWith('switch:')) {
+      final id = choice.substring('switch:'.length);
+      final current = _controlProfiles;
+      if (current == null) return;
+      final next = current.activate(id);
+      setState(() {
+        _controlProfiles = next;
+        _controlConfig = next.active.config;
+        _controlsEditing = false;
+      });
+      unawaited(_controlProfileStore.save(next));
+    }
   }
 
-  void _openControlEditor() {
-    _releaseAllControls();
-    setState(() => _contextTab = null);
-    unawaited(
-      Navigator.of(context).push(
-        MaterialPageRoute<void>(
-          fullscreenDialog: true,
-          builder: (context) => DesktopControlEditor(
-            config: _controlConfig,
-            onChanged: _saveControlConfig,
-            onClose: () => Navigator.of(context).pop(),
+  Future<String?> _askProfileName(String title, String initial) async {
+    final controller = TextEditingController(text: initial);
+    final value = await showDialog<String>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(title),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          maxLength: 32,
+          decoration: InputDecoration(
+            hintText: anyttyText(context, en: 'Profile name', zh: '配方名称'),
           ),
         ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: Text(anyttyText(context, en: 'Cancel', zh: '取消')),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(controller.text.trim()),
+            child: Text(anyttyText(context, en: 'Save', zh: '保存')),
+          ),
+        ],
       ),
     );
+    controller.dispose();
+    return value == null || value.isEmpty ? null : value;
   }
 
   Widget _buildSettingsSheet(
@@ -1222,8 +1271,6 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
       debugOverlay: _debugOverlay,
       localCursorEnabled: _localCursorEnabled,
       zoom: _zoom,
-      controlConfig: _controlConfig,
-      canControl: state.canControl,
       onTabChanged: (value) => setState(() => _contextTab = value),
       onClose: _closeContextPanel,
       onStreamSettingsChanged: (value) =>
@@ -1242,14 +1289,6 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
       onDebugOverlayChanged: (value) => setState(() => _debugOverlay = value),
       onLocalCursorChanged: _setLocalCursor,
       onResetZoom: _resetZoom,
-      onControlConfigChanged: _saveControlConfig,
-      onEditControls: _openControlEditor,
-      onEditLayout: () {
-        setState(() {
-          _contextTab = null;
-          _controlsEditing = true;
-        });
-      },
       onApplyStreamSettings: widget.transport is DesktopStreamSettingsTransport
           ? _applyStreamSettingsAndReconnect
           : null,
@@ -1502,12 +1541,12 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
                   suspended: _contextTab != null,
                   onConfigChanged: _saveControlConfig,
                   onAction: _sendControlAction,
-                  onJoystick: _onControlJoystick,
+                  onStickVector: _onControlStick,
+                  onLook: _onControlLook,
                   onMouseButton: _sendOverlayMouseButton,
                   onMenuAction: _handleControlMenu,
                   onReleaseControls: _releaseAllControls,
-                  onBindButton: _openButtonQuickBind,
-                  onBindStick: _openStickQuickBind,
+                  profileName: _controlProfiles?.active.name ?? '默认',
                 ),
               ),
             if (_toast case final message?)
@@ -1559,6 +1598,104 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
           ],
         );
       },
+    );
+  }
+}
+
+final class _ProfileSheet extends StatelessWidget {
+  const _ProfileSheet({required this.profiles});
+
+  final DesktopControlProfileSet profiles;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = AnyttyPalette.of(context);
+    return SafeArea(
+      child: SizedBox(
+        height: 380,
+        child: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(18, 14, 18, 8),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      anyttyText(context, en: 'Profiles', zh: '配方'),
+                      style: TextStyle(
+                        color: palette.text,
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                  Text(
+                    profiles.active.name,
+                    style: TextStyle(color: palette.accent, fontSize: 11),
+                  ),
+                ],
+              ),
+            ),
+            Expanded(
+              child: ListView(
+                children: [
+                  for (final profile in profiles.profiles)
+                    ListTile(
+                      key: ValueKey('desktop-profile-${profile.id}'),
+                      leading: Icon(
+                        profile.id == profiles.activeId
+                            ? Icons.check_circle_rounded
+                            : Icons.circle_outlined,
+                        color: profile.id == profiles.activeId
+                            ? palette.accent
+                            : palette.faint,
+                        size: 20,
+                      ),
+                      title: Text(
+                        profile.name,
+                        style: TextStyle(color: palette.text),
+                      ),
+                      subtitle: Text(
+                        '${profile.config.buttons.length} buttons · '
+                        '${profile.config.sticks.length} sticks',
+                        style: TextStyle(color: palette.faint, fontSize: 10),
+                      ),
+                      onTap: () =>
+                          Navigator.of(context).pop('switch:${profile.id}'),
+                    ),
+                  const Divider(height: 1),
+                  ListTile(
+                    key: const ValueKey('desktop-profile-save'),
+                    leading: Icon(Icons.add_rounded, color: palette.accent),
+                    title: Text(
+                      anyttyText(
+                        context,
+                        en: 'Save current layout as…',
+                        zh: '保存当前布局为配方…',
+                      ),
+                      style: TextStyle(color: palette.text),
+                    ),
+                    onTap: () => Navigator.of(context).pop('save'),
+                  ),
+                  ListTile(
+                    key: const ValueKey('desktop-profile-update'),
+                    leading: Icon(Icons.save_outlined, color: palette.muted),
+                    title: Text(
+                      anyttyText(
+                        context,
+                        en: 'Update current profile',
+                        zh: '更新当前配方',
+                      ),
+                      style: TextStyle(color: palette.text),
+                    ),
+                    onTap: () => Navigator.of(context).pop('update'),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

@@ -3,6 +3,7 @@ import 'package:anytty_native/src/features/desktop/domain/desktop_session.dart';
 import 'package:anytty_native/src/features/desktop/presentation/desktop_session_screen.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -52,6 +53,19 @@ Future<void> _openSettings(
   await tester.tap(find.byKey(ValueKey(menuKey)));
   await tester.pump();
   await tester.pump(const Duration(milliseconds: 100));
+}
+
+Future<void> _showGamepad(WidgetTester tester) async {
+  await _openMenu(tester);
+  await tester.tap(find.byKey(const ValueKey('desktop-anchor-menu-gamepad')));
+  await tester.pump();
+}
+
+Future<void> _startEdit(WidgetTester tester) async {
+  await _openMenu(tester);
+  await tester.tap(find.byKey(const ValueKey('desktop-anchor-menu-edit')));
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 80));
 }
 
 void main() {
@@ -124,7 +138,7 @@ void main() {
       find.byKey(const ValueKey('desktop-settings-panel')),
       findsOneWidget,
     );
-    for (final tab in ['stream', 'input', 'display', 'controls']) {
+    for (final tab in ['stream', 'input', 'display']) {
       expect(find.byKey(ValueKey('desktop-settings-tab-$tab')), findsOneWidget);
     }
     final rect = tester.getRect(
@@ -136,22 +150,15 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
-  testWidgets('control settings can show the gamepad and buttons', (
-    tester,
-  ) async {
+  testWidgets('menu can show the gamepad and controls', (tester) async {
     await _pumpScreen(tester);
-    await _openSettings(tester, menuKey: 'desktop-anchor-menu-bindings');
-    await tester.tap(
-      find.byKey(const ValueKey('desktop-settings-tab-controls')),
+    await _openMenu(tester);
+    await tester.tap(find.byKey(const ValueKey('desktop-anchor-menu-gamepad')));
+    await tester.pump();
+    expect(
+      find.byKey(const ValueKey('desktop-control-stick-stick-left')),
+      findsOneWidget,
     );
-    await tester.pump();
-    await tester.tap(
-      find.byKey(const ValueKey('desktop-settings-show-gamepad')),
-    );
-    await tester.pump();
-    await tester.tap(find.byKey(const ValueKey('desktop-settings-close')));
-    await tester.pump();
-    expect(find.byKey(const ValueKey('desktop-control-stick')), findsOneWidget);
     expect(
       find.byKey(const ValueKey('desktop-control-button-a')),
       findsOneWidget,
@@ -159,28 +166,34 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
-  testWidgets('long-pressing a control binds a key directly', (tester) async {
+  testWidgets('edit mode captures a key and binds it to a button', (
+    tester,
+  ) async {
     final fake = await _pumpScreen(tester);
-    await _openSettings(tester, menuKey: 'desktop-anchor-menu-bindings');
-    await tester.tap(
-      find.byKey(const ValueKey('desktop-settings-tab-controls')),
-    );
+    await _openMenu(tester);
+    await tester.tap(find.byKey(const ValueKey('desktop-anchor-menu-gamepad')));
     await tester.pump();
-    await tester.tap(
-      find.byKey(const ValueKey('desktop-settings-show-gamepad')),
-    );
+    await _openMenu(tester);
+    await tester.tap(find.byKey(const ValueKey('desktop-anchor-menu-edit')));
     await tester.pump();
-    await tester.tap(find.byKey(const ValueKey('desktop-settings-close')));
-    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 80));
 
     final button = find.byKey(const ValueKey('desktop-control-button-a'));
-    await tester.longPress(button);
+    await tester.tap(button);
     await tester.pump();
-    await tester.pump(const Duration(milliseconds: 200));
-    expect(find.byKey(const ValueKey('desktop-quick-bind-26')), findsOneWidget);
-    await tester.tap(find.byKey(const ValueKey('desktop-quick-bind-26')));
+    expect(find.byKey(const ValueKey('desktop-binder-action')), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('desktop-binder-action')));
     await tester.pump();
-    await tester.pump(const Duration(milliseconds: 200));
+    expect(
+      find.byKey(const ValueKey('desktop-binder-capturing')),
+      findsOneWidget,
+    );
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyW);
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('desktop-binder-close')));
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('desktop-controls-edit-done')));
+    await tester.pump();
     await tester.tap(button);
     await tester.pump();
     final keys = fake.inputs.whereType<DesktopKeyEvent>().toList();
@@ -190,16 +203,8 @@ void main() {
 
   testWidgets('gamepad button emits its configured HID action', (tester) async {
     final fake = await _pumpScreen(tester);
-    await _openSettings(tester, menuKey: 'desktop-anchor-menu-bindings');
-    await tester.tap(
-      find.byKey(const ValueKey('desktop-settings-tab-controls')),
-    );
-    await tester.pump();
-    await tester.tap(
-      find.byKey(const ValueKey('desktop-settings-show-gamepad')),
-    );
-    await tester.pump();
-    await tester.tap(find.byKey(const ValueKey('desktop-settings-close')));
+    await _openMenu(tester);
+    await tester.tap(find.byKey(const ValueKey('desktop-anchor-menu-gamepad')));
     await tester.pump();
     await tester.tap(find.byKey(const ValueKey('desktop-control-button-a')));
     await tester.pump();
@@ -214,16 +219,8 @@ void main() {
     tester,
   ) async {
     final fake = await _pumpScreen(tester);
-    await _openSettings(tester, menuKey: 'desktop-anchor-menu-bindings');
-    await tester.tap(
-      find.byKey(const ValueKey('desktop-settings-tab-controls')),
-    );
-    await tester.pump();
-    await tester.tap(
-      find.byKey(const ValueKey('desktop-settings-show-gamepad')),
-    );
-    await tester.pump();
-    await tester.tap(find.byKey(const ValueKey('desktop-settings-close')));
+    await _openMenu(tester);
+    await tester.tap(find.byKey(const ValueKey('desktop-anchor-menu-gamepad')));
     await tester.pump();
 
     final button = await tester.startGesture(
@@ -232,11 +229,11 @@ void main() {
     );
     await tester.pump();
     final stickCenter = tester.getCenter(
-      find.byKey(const ValueKey('desktop-control-stick')),
+      find.byKey(const ValueKey('desktop-control-stick-stick-left')),
     );
     final stick = await tester.startGesture(stickCenter, pointer: 2);
     await tester.pump();
-    await stick.moveBy(const Offset(30, 0));
+    await stick.moveBy(const Offset(50, 0));
     await tester.pump();
     await stick.up();
     await tester.pump();
@@ -255,6 +252,88 @@ void main() {
         .where((event) => event.keyCode == 0x28)
         .toList();
     expect(released.last.down, isFalse);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('add menu creates a look stick without keyboard bindings', (
+    tester,
+  ) async {
+    await _pumpScreen(tester);
+    await _openMenu(tester);
+    await tester.tap(find.byKey(const ValueKey('desktop-anchor-menu-edit')));
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('desktop-controls-add')));
+    await tester.pump();
+    expect(
+      find.byKey(const ValueKey('desktop-controls-add-menu')),
+      findsOneWidget,
+    );
+    await tester.tap(
+      find.byKey(const ValueKey('desktop-controls-add-lookStick')),
+    );
+    await tester.pump();
+    expect(find.byKey(const ValueKey('desktop-binder-action')), findsNothing);
+    expect(
+      find.byKey(const ValueKey('desktop-binder-direction-up')),
+      findsNothing,
+    );
+    expect(find.text('Dead zone'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('profiles menu can save and switch a recipe', (tester) async {
+    await _pumpScreen(tester);
+    await _openMenu(tester);
+    await tester.tap(
+      find.byKey(const ValueKey('desktop-anchor-menu-profiles')),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 350));
+    final save = find.byKey(const ValueKey('desktop-profile-save'));
+    await tester.scrollUntilVisible(save, 200);
+    await tester.tap(save);
+    await tester.pump();
+    await tester.enterText(find.byType(TextField).last, 'Game');
+    await tester.tap(find.text('Save').last);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    await _openMenu(tester);
+    await tester.tap(
+      find.byKey(const ValueKey('desktop-anchor-menu-profiles')),
+    );
+    await tester.pump();
+    expect(find.text('Game'), findsWidgets);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('edit mode resizes a control from a corner handle', (
+    tester,
+  ) async {
+    await _pumpScreen(tester);
+    await _showGamepad(tester);
+    await _startEdit(tester);
+    final frame = find.byKey(const ValueKey('desktop-control-button-a'));
+    final before = tester.getRect(frame);
+    final handle = find.descendant(
+      of: frame,
+      matching: find.byKey(const ValueKey('desktop-control-resize-br')),
+    );
+    expect(handle, findsOneWidget);
+    await tester.drag(handle, const Offset(38, 24));
+    await tester.pump();
+    final after = tester.getRect(frame);
+    expect(after.width, greaterThan(before.width + 20));
+    expect(after.height, greaterThan(before.height + 10));
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('edit mode freezes remote pointer input', (tester) async {
+    final fake = await _pumpScreen(tester);
+    await _startEdit(tester);
+    final before = fake.inputs.length;
+    await tester.tapAt(tester.getCenter(_video));
+    await tester.pump();
+    expect(fake.inputs.length, before);
     await tester.pumpWidget(const SizedBox());
   });
 

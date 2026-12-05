@@ -10,9 +10,8 @@ import '../../domain/desktop_display.dart';
 import '../../domain/desktop_session.dart';
 import '../desktop_display_picker.dart';
 import '../interaction/desktop_interaction_types.dart';
-import 'desktop_control_config.dart';
 
-enum DesktopSettingsTab { stream, input, display, controls }
+enum DesktopSettingsTab { stream, input, display }
 
 /// Single desktop settings surface.
 ///
@@ -40,8 +39,6 @@ final class DesktopSettingsSheet extends StatelessWidget {
     required this.debugOverlay,
     required this.localCursorEnabled,
     required this.zoom,
-    required this.controlConfig,
-    required this.canControl,
     required this.onTabChanged,
     required this.onClose,
     required this.onStreamSettingsChanged,
@@ -57,9 +54,6 @@ final class DesktopSettingsSheet extends StatelessWidget {
     required this.onDebugOverlayChanged,
     required this.onLocalCursorChanged,
     required this.onResetZoom,
-    required this.onControlConfigChanged,
-    required this.onEditControls,
-    required this.onEditLayout,
     required this.onApplyStreamSettings,
   });
 
@@ -82,8 +76,6 @@ final class DesktopSettingsSheet extends StatelessWidget {
   final bool debugOverlay;
   final bool localCursorEnabled;
   final double zoom;
-  final DesktopControlConfig controlConfig;
-  final bool canControl;
   final ValueChanged<DesktopSettingsTab> onTabChanged;
   final VoidCallback onClose;
   final ValueChanged<DesktopStreamSettings> onStreamSettingsChanged;
@@ -99,9 +91,6 @@ final class DesktopSettingsSheet extends StatelessWidget {
   final ValueChanged<bool> onDebugOverlayChanged;
   final ValueChanged<bool> onLocalCursorChanged;
   final VoidCallback onResetZoom;
-  final ValueChanged<DesktopControlConfig> onControlConfigChanged;
-  final VoidCallback onEditControls;
-  final VoidCallback onEditLayout;
   final VoidCallback? onApplyStreamSettings;
 
   @override
@@ -184,13 +173,6 @@ final class DesktopSettingsSheet extends StatelessWidget {
                           onDebugOverlayChanged: onDebugOverlayChanged,
                           onLocalCursorChanged: onLocalCursorChanged,
                         ),
-                        DesktopSettingsTab.controls => _ControlSettings(
-                          config: controlConfig,
-                          canControl: canControl,
-                          onChanged: onControlConfigChanged,
-                          onEditControls: onEditControls,
-                          onEditLayout: onEditLayout,
-                        ),
                       },
                     ),
                   ),
@@ -225,7 +207,6 @@ final class _Header extends StatelessWidget {
       DesktopSettingsTab.stream: ('Stream', '串流'),
       DesktopSettingsTab.input: ('Input', '输入'),
       DesktopSettingsTab.display: ('Display', '显示'),
-      DesktopSettingsTab.controls: ('Controls', '控制'),
     };
     return Container(
       padding: EdgeInsets.fromLTRB(
@@ -702,316 +683,6 @@ final class _DisplaySettings extends StatelessWidget {
   );
 }
 
-final class _ControlSettings extends StatelessWidget {
-  const _ControlSettings({
-    required this.config,
-    required this.canControl,
-    required this.onChanged,
-    required this.onEditControls,
-    required this.onEditLayout,
-  });
-
-  final DesktopControlConfig config;
-  final bool canControl;
-  final ValueChanged<DesktopControlConfig> onChanged;
-  final VoidCallback onEditControls;
-  final VoidCallback onEditLayout;
-
-  @override
-  Widget build(BuildContext context) {
-    final palette = AnyttyPalette.of(context);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        _Section(
-          title: anyttyText(context, en: 'Gamepad preset', zh: '手柄预设'),
-          subtitle: anyttyText(
-            context,
-            en: 'Layout only; the host still receives HID keys',
-            zh: '仅布局；主机仍接收 HID 键盘事件',
-          ),
-          child: Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              for (final preset in const ['custom', 'xbox', 'ps5'])
-                ChoiceChip(
-                  key: ValueKey('desktop-settings-preset-$preset'),
-                  label: Text(switch (preset) {
-                    'xbox' => 'Xbox',
-                    'ps5' => 'PS5',
-                    _ => anyttyText(context, en: 'Custom', zh: '自定义'),
-                  }),
-                  selected: config.preset == preset,
-                  onSelected: (_) =>
-                      onChanged(desktopControlPreset(preset, base: config)),
-                ),
-            ],
-          ),
-        ),
-        _Switch(
-          key: const ValueKey('desktop-settings-show-gamepad'),
-          title: anyttyText(context, en: 'Show gamepad', zh: '显示游戏手柄'),
-          value: config.showGamepad,
-          onChanged: canControl
-              ? (value) => onChanged(config.copyWith(showGamepad: value))
-              : null,
-        ),
-        _Switch(
-          key: const ValueKey('desktop-settings-show-mouse'),
-          title: anyttyText(context, en: 'Show mouse buttons', zh: '显示鼠标按键'),
-          value: config.showMouseButtons,
-          onChanged: canControl
-              ? (value) => onChanged(config.copyWith(showMouseButtons: value))
-              : null,
-        ),
-        _Section(
-          title: anyttyText(context, en: 'Mouse rail size', zh: '鼠标按键大小'),
-          subtitle: anyttyText(
-            context,
-            en: 'Normalized to the full phone surface',
-            zh: '按整个手机屏幕归一化',
-          ),
-          child: Column(
-            children: [
-              _ControlSlider(
-                label: anyttyText(context, en: 'Left width', zh: '左键宽度'),
-                value: config.leftMouseWidth,
-                min: 0.03,
-                max: 0.98,
-                onChanged: (value) =>
-                    onChanged(config.copyWith(leftMouseWidth: value)),
-              ),
-              _ControlSlider(
-                label: anyttyText(context, en: 'Left height', zh: '左键高度'),
-                value: config.leftMouseHeight,
-                min: 0.03,
-                max: 0.98,
-                onChanged: (value) =>
-                    onChanged(config.copyWith(leftMouseHeight: value)),
-              ),
-              _ControlSlider(
-                label: anyttyText(context, en: 'Right width', zh: '右键宽度'),
-                value: config.rightMouseWidth,
-                min: 0.03,
-                max: 0.98,
-                onChanged: (value) =>
-                    onChanged(config.copyWith(rightMouseWidth: value)),
-              ),
-              _ControlSlider(
-                label: anyttyText(context, en: 'Right height', zh: '右键高度'),
-                value: config.rightMouseHeight,
-                min: 0.03,
-                max: 0.98,
-                onChanged: (value) =>
-                    onChanged(config.copyWith(rightMouseHeight: value)),
-              ),
-              const SizedBox(height: 4),
-              Row(
-                children: [
-                  Expanded(
-                    child: _ShapePicker(
-                      label: anyttyText(context, en: 'Left shape', zh: '左键形状'),
-                      value: config.leftMouseShape,
-                      onChanged: (value) =>
-                          onChanged(config.copyWith(leftMouseShape: value)),
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: _ShapePicker(
-                      label: anyttyText(context, en: 'Right shape', zh: '右键形状'),
-                      value: config.rightMouseShape,
-                      onChanged: (value) =>
-                          onChanged(config.copyWith(rightMouseShape: value)),
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ),
-        _Section(
-          title: anyttyText(context, en: 'Joystick', zh: '摇杆'),
-          child: Column(
-            children: [
-              _ControlSlider(
-                label: anyttyText(context, en: 'Size', zh: '大小'),
-                value: config.stickSize,
-                min: 80,
-                max: 180,
-                onChanged: (value) =>
-                    onChanged(config.copyWith(stickSize: value)),
-              ),
-              _ControlSlider(
-                label: anyttyText(context, en: 'Dead zone', zh: '死区'),
-                value: config.stickDeadZone,
-                min: 0.05,
-                max: 0.55,
-                onChanged: (value) =>
-                    onChanged(config.copyWith(stickDeadZone: value)),
-              ),
-              SegmentedButton<DesktopStickType>(
-                segments: [
-                  ButtonSegment(
-                    value: DesktopStickType.joystick,
-                    label: Text(anyttyText(context, en: 'Joystick', zh: '摇杆')),
-                  ),
-                  ButtonSegment(
-                    value: DesktopStickType.dpad,
-                    label: Text(anyttyText(context, en: 'D-pad', zh: '十字键')),
-                  ),
-                ],
-                selected: {config.stickType},
-                onSelectionChanged: (value) =>
-                    onChanged(config.copyWith(stickType: value.first)),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 10),
-        FilledButton.icon(
-          key: const ValueKey('desktop-settings-edit-controls'),
-          onPressed: canControl ? onEditControls : null,
-          icon: const Icon(Icons.tune_rounded, size: 18),
-          label: Text(anyttyText(context, en: 'Edit bindings', zh: '编辑按键绑定')),
-        ),
-        const SizedBox(height: 8),
-        OutlinedButton.icon(
-          key: const ValueKey('desktop-settings-edit-layout'),
-          onPressed: canControl ? onEditLayout : null,
-          icon: const Icon(Icons.open_with_rounded, size: 18),
-          label: Text(
-            anyttyText(context, en: 'Drag control positions', zh: '拖动控件位置'),
-          ),
-        ),
-        const SizedBox(height: 12),
-        _Section(
-          title: anyttyText(context, en: 'Bindings', zh: '按键绑定'),
-          subtitle: anyttyText(
-            context,
-            en:
-                'Joystick: ${config.joystick.up.summary} / '
-                '${config.joystick.left.summary} / '
-                '${config.joystick.down.summary} / '
-                '${config.joystick.right.summary}',
-            zh:
-                '摇杆：${config.joystick.up.summary} / '
-                '${config.joystick.left.summary} / '
-                '${config.joystick.down.summary} / '
-                '${config.joystick.right.summary}',
-          ),
-          child: Text(
-            '${config.buttons.length} ${anyttyText(context, en: 'buttons', zh: '个按钮')}',
-            style: TextStyle(color: palette.muted, fontSize: 12),
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-final class _ControlSlider extends StatelessWidget {
-  const _ControlSlider({
-    required this.label,
-    required this.value,
-    required this.min,
-    required this.max,
-    required this.onChanged,
-  });
-
-  final String label;
-  final double value;
-  final double min;
-  final double max;
-  final ValueChanged<double> onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    final palette = AnyttyPalette.of(context);
-    return Row(
-      children: [
-        SizedBox(
-          width: 84,
-          child: Text(
-            label,
-            style: TextStyle(color: palette.muted, fontSize: 11.5),
-          ),
-        ),
-        Expanded(
-          child: Slider(
-            min: min,
-            max: max,
-            value: value.clamp(min, max),
-            onChanged: onChanged,
-          ),
-        ),
-        SizedBox(
-          width: 42,
-          child: Text(
-            value.toStringAsFixed(2),
-            textAlign: TextAlign.right,
-            style: TextStyle(
-              color: palette.accent,
-              fontFamily: 'JetBrainsMonoNerd',
-              fontSize: 10.5,
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-final class _ShapePicker extends StatelessWidget {
-  const _ShapePicker({
-    required this.label,
-    required this.value,
-    required this.onChanged,
-  });
-
-  final String label;
-  final DesktopControlShape value;
-  final ValueChanged<DesktopControlShape> onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          label,
-          style: TextStyle(
-            color: AnyttyPalette.of(context).muted,
-            fontSize: 10.5,
-          ),
-        ),
-        DropdownButton<DesktopControlShape>(
-          isExpanded: true,
-          value: value,
-          items: const [
-            DropdownMenuItem(
-              value: DesktopControlShape.circle,
-              child: Text('Circle'),
-            ),
-            DropdownMenuItem(
-              value: DesktopControlShape.roundedRect,
-              child: Text('Rounded'),
-            ),
-            DropdownMenuItem(
-              value: DesktopControlShape.rect,
-              child: Text('Rect'),
-            ),
-          ],
-          onChanged: (next) {
-            if (next != null) onChanged(next);
-          },
-        ),
-      ],
-    );
-  }
-}
-
 final class _AudioSettings extends StatelessWidget {
   const _AudioSettings({required this.audio});
 
@@ -1102,7 +773,6 @@ final class _Section extends StatelessWidget {
 
 final class _Switch extends StatelessWidget {
   const _Switch({
-    super.key,
     required this.title,
     required this.value,
     this.onChanged,
