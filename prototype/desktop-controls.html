@@ -263,6 +263,20 @@
     .mouse-actions { margin-top: 2px; }
     .mouse-actions .key { min-width: 0; }
 
+    .add-menu {
+      position: absolute; z-index: 35; display: none; flex-direction: column;
+      width: 180px; padding: 6px; border-radius: 10px;
+      background: rgba(16,23,31,.99); border: 1px solid #3d4e5f;
+      box-shadow: 0 12px 30px rgba(0,0,0,.5); pointer-events: auto;
+    }
+    .add-menu.open { display: flex; }
+    .add-menu button {
+      border: 0; border-radius: 6px; background: transparent; color: var(--text);
+      text-align: left; padding: 9px 10px; font-size: 12px; cursor: pointer;
+    }
+    .add-menu button:hover { background: rgba(34,211,197,.12); color: #9af7ed; }
+    .add-menu small { display:block; color: var(--muted); font-size: 9px; margin-top: 2px; }
+
     .settings {
       position: absolute; z-index: 40; top: 0; right: 0; bottom: 0;
       width: 48%; max-width: 560px;
@@ -339,7 +353,7 @@
         <span class="handles"><span></span><span></span><span></span><span></span></span>
       </div>
 
-      <div class="control stick" data-id="stick" data-label="摇杆"
+      <div class="control stick" data-id="stick" data-label="摇杆" data-mode="keys"
            style="left:12%;top:58%;width:8.5%;height:auto;">
         <div class="deadzone-ring" id="deadzoneRing"></div>
         <div class="knob" id="stickKnob"></div>
@@ -364,10 +378,16 @@
     <div class="editbar">
       <strong>编辑布局</strong>
       <span>拖动控件 · 点控件绑定 · 拖动四角改大小</span>
-      <button id="addControl">＋ 添加按键</button>
+      <button id="addControl">＋ 添加控件</button>
       <button id="exitEdit">完成</button>
     </div>
     <div class="paused"><i></i>远端鼠标已暂停</div>
+    <div class="add-menu" id="addMenu">
+      <button data-add="button">动作按键<small>键盘 / 鼠标 / 文本 / 宏</small></button>
+      <button data-add="stick-keys">键盘摇杆<small>四方向绑定按键</small></button>
+      <button data-add="stick-mouse">鼠标视角摇杆<small>右摇杆控制视角</small></button>
+      <button data-add="dpad">十字键<small>离散方向按键</small></button>
+    </div>
 
     <div class="binder" id="binder">
       <div class="binder-head">
@@ -378,7 +398,19 @@
         <button class="binder-close" id="binderClose">×</button>
       </div>
       <div class="stick-config" id="stickConfig">
-        <div class="binder-label">选择方向，再点按键绑定</div>
+        <div class="binder-label">摇杆模式</div>
+        <div class="size-row">
+          <button class="key" data-stick-mode="keys">键盘方向</button>
+          <button class="key" data-stick-mode="mouse">鼠标视角</button>
+        </div>
+        <div id="mouseLookConfig">
+          <div class="deadzone-row"><span>灵敏度</span><input id="lookSensitivity" type="range" min="1" max="100" value="55"><span id="sensitivityValue">55%</span></div>
+          <div class="size-row">
+            <button class="key" data-invert="x">反转 X</button>
+            <button class="key" data-invert="y">反转 Y</button>
+          </div>
+        </div>
+        <div class="binder-label">键盘方向：选择方向，再点按键或鼠标动作</div>
         <div class="dir-list" id="stickDirections">
           <div class="dir-row active" data-dir="up">上 <span>W</span></div>
           <div class="dir-row" data-dir="down">下 <span>S</span></div>
@@ -442,6 +474,7 @@
     <span><b>点按</b> 控件打开就近绑定浮窗</span>
     <span><b>四角手柄</b> 调整触发区域大小</span>
     <span><b>设置</b> 只负责显示开关和进入编辑</span>
+    <span><b>添加控件</b> 可选动作按键 / 键盘摇杆 / 鼠标视角摇杆 / 十字键</span>
   </div>
 </div>
 
@@ -450,26 +483,16 @@
   const layer = document.getElementById('layer');
   const settings = document.getElementById('settings');
   const binder = document.getElementById('binder');
+  const addMenu = document.getElementById('addMenu');
   const status = document.getElementById('status');
+  const deadzoneRange = document.getElementById('deadzoneRange');
+  const deadzoneValue = document.getElementById('deadzoneValue');
+  const lookSensitivity = document.getElementById('lookSensitivity');
+  const sensitivityValue = document.getElementById('sensitivityValue');
   let editing = false;
   let selected = null;
-
-  function setEditing(value) {
-    editing = value;
-    phone.classList.toggle('editing', editing);
-    status.textContent = editing ? '预览状态：编辑布局，远端鼠标已暂停' : '预览状态：正常控制';
-    settings.classList.toggle('open', false);
-    if (!editing) closeBinder();
-  }
-
-  document.getElementById('openSettings').onclick = () => settings.classList.add('open');
-  document.getElementById('settingsClose').onclick = () => settings.classList.remove('open');
-  document.getElementById('enterEdit').onclick = () => setEditing(true);
-  document.getElementById('exitEdit').onclick = () => setEditing(false);
-
-  document.querySelectorAll('.switch').forEach((sw) => {
-    sw.onclick = () => sw.classList.toggle('on');
-  });
+  let selectedStickDir = 'up';
+  let selectedJoy = null;
 
   const keyMap = [
     ['W', 0x1a], ['A', 0x04], ['S', 0x16], ['D', 0x07],
@@ -479,211 +502,95 @@
     ['Shift', 0xe1], ['Ctrl', 0xe0], ['Alt', 0xe2], ['Q', 0x14],
   ];
   const keyNames = new Map(keyMap.map(([name, code]) => [code, name]));
-  const bindings = {
-    a: 0x28, b: 0x29, x: 0x2c, y: 0x2b, leftMouse: 0x01, rightMouse: 0x02,
-  };
-  const stickBindings = {
-    up: { type: 'key', code: 0x1a, label: 'W' },
-    down: { type: 'key', code: 0x16, label: 'S' },
-    left: { type: 'key', code: 0x04, label: 'A' },
-    right: { type: 'key', code: 0x07, label: 'D' },
-  };
-  const mouseActionLabels = {
+  const mouseLabels = {
     left: '鼠标左键', right: '鼠标右键', middle: '鼠标中键',
     'wheel-up': '滚轮上', 'wheel-down': '滚轮下', move: '鼠标移动',
   };
-  function stickActionLabel(action) {
-    return action?.type === 'mouse' ? mouseActionLabels[action.mouse] : (action?.label || '?');
-  }
-  function stickSummary() {
-    return `死区 ${Math.round(stickDeadzone * 100)}% · 上 ${stickActionLabel(stickBindings.up)} / 下 ${stickActionLabel(stickBindings.down)} / 左 ${stickActionLabel(stickBindings.left)} / 右 ${stickActionLabel(stickBindings.right)}`;
-  }
-  const stickNames = { up: '上', down: '下', left: '左', right: '右' };
-  let selectedStickDir = 'up';
-  let stickDeadzone = 0.28;
-  const stickActive = new Set();
-  const stickKnob = document.getElementById('stickKnob');
-  const stickOutput = document.getElementById('stickOutput');
-  const deadzoneRing = document.getElementById('deadzoneRing');
-  const deadzoneRange = document.getElementById('deadzoneRange');
-  const deadzoneValue = document.getElementById('deadzoneValue');
-  const stickControl = document.querySelector('[data-id="stick"]');
+  const simpleBindings = new Map([
+    ['leftMouse', { type: 'mouse', label: '鼠标左键' }],
+    ['rightMouse', { type: 'mouse', label: '鼠标右键' }],
+    ['a', { type: 'key', code: 0x28, label: 'Enter' }],
+    ['b', { type: 'key', code: 0x29, label: 'Esc' }],
+    ['x', { type: 'key', code: 0x2c, label: 'Space' }],
+    ['y', { type: 'key', code: 0x2b, label: 'Tab' }],
+  ]);
 
-  function bindingName(id) {
-    if (id === 'leftMouse') return '鼠标左键';
-    if (id === 'rightMouse') return '鼠标右键';
-    const code = bindings[id] ?? 0x2c;
-    return keyNames.get(code) || ('0x' + code.toString(16));
+  function setEditing(value) {
+    editing = value;
+    phone.classList.toggle('editing', editing);
+    status.textContent = editing
+      ? '预览状态：编辑布局，远端鼠标已暂停'
+      : '预览状态：正常控制';
+    settings.classList.remove('open');
+    addMenu.classList.remove('open');
+    if (!editing) closeBinder();
   }
 
-  function clampBinder(left, top) {
-    const phoneRect = phone.getBoundingClientRect();
-    const width = binder.offsetWidth || 244;
-    const height = binder.offsetHeight || 220;
-    return {
-      left: Math.min(Math.max(8, left), Math.max(8, phoneRect.width - width - 8)),
-      top: Math.min(Math.max(8, top), Math.max(8, phoneRect.height - height - 8)),
+  document.getElementById('openSettings').onclick = () => settings.classList.add('open');
+  document.getElementById('settingsClose').onclick = () => settings.classList.remove('open');
+  document.getElementById('enterEdit').onclick = () => setEditing(true);
+  document.getElementById('exitEdit').onclick = () => setEditing(false);
+  document.querySelectorAll('.switch').forEach((sw) => {
+    sw.onclick = () => sw.classList.toggle('on');
+  });
+
+  function actionLabel(action) {
+    if (!action) return '?';
+    if (action.type === 'mouse') return mouseLabels[action.mouse] || '鼠标';
+    return action.label || keyNames.get(action.code) || '?';
+  }
+
+  function createJoystickState(root) {
+    if (root.__joy) return root.__joy;
+    const defaults = {
+      up: { type: 'key', code: 0x1a, label: 'W' },
+      down: { type: 'key', code: 0x16, label: 'S' },
+      left: { type: 'key', code: 0x04, label: 'A' },
+      right: { type: 'key', code: 0x07, label: 'D' },
     };
-  }
-
-  function setBinderPosition(left, top) {
-    const next = clampBinder(left, top);
-    binder.style.left = next.left + 'px';
-    binder.style.top = next.top + 'px';
-  }
-
-  function positionBinderNear(controlRect, phoneRect) {
-    // Prefer the right side of the selected control, but never leave the phone.
-    requestAnimationFrame(() => {
-      const width = binder.offsetWidth || 244;
-      const preferredLeft = controlRect.right - phoneRect.left + 10;
-      const left = preferredLeft + width > phoneRect.width - 8
-        ? controlRect.left - phoneRect.left - width - 10
-        : preferredLeft;
-      const top = controlRect.top - phoneRect.top + 8;
-      setBinderPosition(left, top);
-    });
-  }
-
-  let binderDrag = null;
-  binder.querySelector('.binder-head').addEventListener('pointerdown', (event) => {
-    if (event.target.closest('.binder-close')) return;
-    const phoneRect = phone.getBoundingClientRect();
-    const rect = binder.getBoundingClientRect();
-    binderDrag = {
-      pointerId: event.pointerId,
-      startX: event.clientX,
-      startY: event.clientY,
-      left: rect.left - phoneRect.left,
-      top: rect.top - phoneRect.top,
+    root.__joy = {
+      mode: root.dataset.mode || 'keys',
+      deadzone: 0.28,
+      sensitivity: 0.55,
+      invertX: false,
+      invertY: false,
+      bindings: { ...defaults },
+      active: new Set(),
+      drag: null,
     };
-    binder.setPointerCapture(event.pointerId);
-    event.preventDefault();
-  });
-  binder.addEventListener('pointermove', (event) => {
-    if (!binderDrag || binderDrag.pointerId !== event.pointerId) return;
-    setBinderPosition(
-      binderDrag.left + event.clientX - binderDrag.startX,
-      binderDrag.top + event.clientY - binderDrag.startY,
-    );
-  });
-  binder.addEventListener('pointerup', (event) => {
-    if (binderDrag?.pointerId === event.pointerId) binderDrag = null;
-  });
-  binder.addEventListener('pointercancel', (event) => {
-    if (binderDrag?.pointerId === event.pointerId) binderDrag = null;
-  });
-
-  function openBinder(control) {
-    selected = control;
-    const id = control.dataset.id;
-    const label = control.dataset.label || id;
-    binder.classList.toggle('stick-mode', id === 'stick');
-    document.getElementById('binderTitle').textContent = id === 'stick' ? '摇杆绑定' : `绑定 ${label}`;
-    document.getElementById('binderCurrent').textContent = id === 'stick'
-      ? stickSummary()
-      : `当前：${bindingName(id)}`;
-    document.getElementById('binderKeys').innerHTML = keyMap.map(([name, code]) =>
-      `<button class="key" data-bind="${code}" data-name="${name}">${name}</button>`
-    ).join('');
-    if (id === 'stick') updateStickDirRows();
-    const rect = control.getBoundingClientRect();
-    const phoneRect = phone.getBoundingClientRect();
-    binder.classList.add('open');
-    positionBinderNear(rect, phoneRect);
-
-    const widthRange = document.getElementById('widthRange');
-    const heightRange = document.getElementById('heightRange');
-    widthRange.value = Math.round(rect.width / phoneRect.width * 1000);
-    heightRange.value = Math.round(rect.height / phoneRect.height * 1000);
-    // Slider values are percentages of the phone; show real pixel values to users.
-    widthRange.max = 1000; heightRange.max = 1000;
-    widthRange.value = Math.round(rect.width / phoneRect.width * 1000);
-    heightRange.value = Math.round(rect.height / phoneRect.height * 1000);
-    binder.dataset.selected = id;
+    return root.__joy;
   }
 
-  function closeBinder() {
-    binder.classList.remove('open');
-    selected = null;
-  }
-
-  document.getElementById('binderClose').onclick = closeBinder;
-  binder.addEventListener('click', (event) => {
-    const button = event.target.closest('[data-bind]');
-    if (button && selected) {
-      if (selected.dataset.id === 'stick') {
-        stickBindings[selectedStickDir] = {
-          type: 'key',
-          code: Number(button.dataset.bind),
-          label: button.dataset.name,
-        };
-        updateStickDirRows();
-        document.getElementById('binderCurrent').textContent = stickSummary();
-      } else {
-        bindings[selected.dataset.id] = Number(button.dataset.bind);
-        document.getElementById('binderCurrent').textContent = `当前：${button.dataset.name}`;
-      }
+  function joystickSummary(root) {
+    const joy = createJoystickState(root);
+    if (joy.mode === 'mouse') {
+      return `鼠标视角 · 死区 ${Math.round(joy.deadzone * 100)}% · 灵敏度 ${Math.round(joy.sensitivity * 100)}%`;
     }
-    const shape = event.target.closest('[data-shape]');
-    if (shape && selected) {
-      selected.classList.remove('circle', 'rounded', 'rect');
-      selected.classList.add(shape.dataset.shape);
-    }
-  });
-
-  document.querySelectorAll('#stickMouseActions [data-mouse]').forEach((button) => {
-    button.onclick = () => {
-      if (selected?.dataset.id !== 'stick') return;
-      stickBindings[selectedStickDir] = {
-        type: 'mouse',
-        mouse: button.dataset.mouse,
-        label: mouseActionLabels[button.dataset.mouse],
-      };
-      updateStickDirRows();
-      document.getElementById('binderCurrent').textContent = stickSummary();
-    };
-  });
-
-  function updateStickDirRows() {
-    document.querySelectorAll('#stickDirections .dir-row').forEach((row) => {
-      const dir = row.dataset.dir;
-      row.classList.toggle('active', dir === selectedStickDir);
-      row.querySelector('span').textContent = stickActionLabel(stickBindings[dir]);
-    });
+    return `死区 ${Math.round(joy.deadzone * 100)}% · 上 ${actionLabel(joy.bindings.up)} / 下 ${actionLabel(joy.bindings.down)} / 左 ${actionLabel(joy.bindings.left)} / 右 ${actionLabel(joy.bindings.right)}`;
   }
 
-  document.querySelectorAll('#stickDirections .dir-row').forEach((row) => {
-    row.onclick = () => {
-      selectedStickDir = row.dataset.dir;
-      updateStickDirRows();
-    };
-  });
-
-  function updateStickVisual() {
-    const value = Math.round(stickDeadzone * 100);
-    deadzoneRing.style.width = `${stickDeadzone * 200}%`;
-    deadzoneRing.style.height = `${stickDeadzone * 200}%`;
-    deadzoneValue.textContent = `${value}%`;
-    deadzoneRange.value = value;
-    stickOutput.textContent = stickActive.size
-      ? Array.from(stickActive).map((dir) => `${stickNames[dir]}:${stickActionLabel(stickBindings[dir])}`).join('  ')
-      : `死区 ${value}%`;
+  function updateJoystickVisual(root) {
+    const joy = createJoystickState(root);
+    const ring = root.querySelector('.deadzone-ring');
+    const output = root.querySelector('.stick-output');
+    const knob = root.querySelector('.knob');
+    if (!ring || !output || !knob) return;
+    ring.style.width = `${joy.deadzone * 200}%`;
+    ring.style.height = `${joy.deadzone * 200}%`;
+    if (joy.mode === 'mouse') {
+      output.textContent = `视角 · 死区 ${Math.round(joy.deadzone * 100)}%`;
+    } else if (joy.active.size) {
+      output.textContent = Array.from(joy.active)
+        .map((dir) => `${dir}:${actionLabel(joy.bindings[dir])}`)
+        .join('  ');
+    } else {
+      output.textContent = `死区 ${Math.round(joy.deadzone * 100)}%`;
+    }
   }
 
-  deadzoneRange.addEventListener('input', () => {
-    stickDeadzone = Number(deadzoneRange.value) / 100;
-    updateStickVisual();
-    if (selected?.dataset.id === 'stick') {
-      document.getElementById('binderCurrent').textContent =
-        stickSummary();
-    }
-  });
-  updateStickVisual();
-
-  // Joystick is its own component with deadzone + directional hysteresis.
-  function stickVector(clientX, clientY) {
-    const rect = stickControl.getBoundingClientRect();
+  function updateJoystickFromPointer(root, clientX, clientY, release = false) {
+    const joy = createJoystickState(root);
+    const rect = root.getBoundingClientRect();
     const cx = rect.left + rect.width / 2;
     const cy = rect.top + rect.height / 2;
     const travel = rect.width * 0.31;
@@ -691,65 +598,228 @@
     let dy = (clientY - cy) / travel;
     const length = Math.hypot(dx, dy);
     if (length > 1) { dx /= length; dy /= length; }
-    return { dx, dy };
-  }
-
-  function updateStick(clientX, clientY, release = false) {
-    const { dx, dy } = stickVector(clientX, clientY);
-    const activation = stickDeadzone;
-    const releaseZone = stickDeadzone * 0.65;
-    const next = new Set(stickActive);
-    const active = (dir, positive) => {
-      const value = dir === 'left' || dir === 'right' ? dx : dy;
-      const magnitude = Math.abs(value);
-      const threshold = next.has(dir) ? releaseZone : activation;
-      return positive ? value > threshold : value < -threshold;
-    };
-    if (active('left', false) && dx < 0) next.add('left'); else next.delete('left');
-    if (active('right', true) && dx > 0) next.add('right'); else next.delete('right');
-    if (active('up', false) && dy < 0) next.add('up'); else next.delete('up');
-    if (active('down', true) && dy > 0) next.add('down'); else next.delete('down');
-    stickActive.clear();
-    next.forEach((dir) => stickActive.add(dir));
-    const rect = stickControl.getBoundingClientRect();
-    const knobTravel = rect.width * 0.28;
-    stickKnob.style.transform = `translate(${dx * knobTravel}px, ${dy * knobTravel}px)`;
+    const knob = root.querySelector('.knob');
+    if (knob) knob.style.transform = `translate(${dx * rect.width * 0.28}px, ${dy * rect.height * 0.28}px)`;
     if (release) {
-      stickKnob.style.transform = '';
-      stickActive.clear();
+      if (knob) knob.style.transform = '';
+      joy.active.clear();
+      updateJoystickVisual(root);
+      return;
     }
-    updateStickVisual();
+    if (joy.mode === 'mouse') {
+      const x = Math.round((joy.invertX ? -dx : dx) * joy.sensitivity * 100);
+      const y = Math.round((joy.invertY ? -dy : dy) * joy.sensitivity * 100);
+      const output = root.querySelector('.stick-output');
+      if (output) output.textContent = `视角 X:${x} Y:${y}`;
+      return;
+    }
+    const next = new Set(joy.active);
+    const releaseZone = joy.deadzone * 0.65;
+    const threshold = (dir) => next.has(dir) ? releaseZone : joy.deadzone;
+    const hit = (dir, value, positive) => positive
+      ? value > threshold(dir)
+      : value < -threshold(dir);
+    if (hit('left', dx, false)) next.add('left'); else next.delete('left');
+    if (hit('right', dx, true)) next.add('right'); else next.delete('right');
+    if (hit('up', dy, false)) next.add('up'); else next.delete('up');
+    if (hit('down', dy, true)) next.add('down'); else next.delete('down');
+    joy.active.clear();
+    next.forEach((dir) => joy.active.add(dir));
+    updateJoystickVisual(root);
   }
 
-  let stickDrag = null;
-  stickKnob.addEventListener('pointerdown', (event) => {
-    if (!editing) return;
-    event.stopPropagation();
-    stickDrag = { pointerId: event.pointerId, moved: false, startX: event.clientX, startY: event.clientY };
-    stickKnob.setPointerCapture(event.pointerId);
-  });
-  stickKnob.addEventListener('pointermove', (event) => {
-    if (!stickDrag || stickDrag.pointerId !== event.pointerId) return;
-    if (Math.abs(event.clientX - stickDrag.startX) + Math.abs(event.clientY - stickDrag.startY) > 2) stickDrag.moved = true;
-    updateStick(event.clientX, event.clientY);
-  });
-  const finishStick = (event) => {
-    if (!stickDrag || stickDrag.pointerId !== event.pointerId) return;
-    const moved = stickDrag.moved;
-    stickDrag = null;
-    updateStick(0, 0, true);
-    if (!moved) openBinder(stickControl);
-  };
-  stickKnob.addEventListener('pointerup', finishStick);
-  stickKnob.addEventListener('pointercancel', finishStick);
+  function setupJoystick(root) {
+    createJoystickState(root);
+    const knob = root.querySelector('.knob');
+    if (!knob) return;
+    knob.addEventListener('pointerdown', (event) => {
+      if (!editing) return;
+      const joy = createJoystickState(root);
+      event.stopPropagation();
+      joy.drag = {
+        pointerId: event.pointerId,
+        moved: false,
+        startX: event.clientX,
+        startY: event.clientY,
+      };
+      knob.setPointerCapture(event.pointerId);
+    });
+    knob.addEventListener('pointermove', (event) => {
+      const joy = createJoystickState(root);
+      if (!joy.drag || joy.drag.pointerId !== event.pointerId) return;
+      if (Math.abs(event.clientX - joy.drag.startX) + Math.abs(event.clientY - joy.drag.startY) > 2) {
+        joy.drag.moved = true;
+      }
+      updateJoystickFromPointer(root, event.clientX, event.clientY);
+    });
+    const finish = (event) => {
+      const joy = createJoystickState(root);
+      if (!joy.drag || joy.drag.pointerId !== event.pointerId) return;
+      const moved = joy.drag.moved;
+      joy.drag = null;
+      updateJoystickFromPointer(root, 0, 0, true);
+      if (!moved) openBinder(root);
+    };
+    knob.addEventListener('pointerup', finish);
+    knob.addEventListener('pointercancel', finish);
+    updateJoystickVisual(root);
+  }
 
-  // Native pointer drag with normalized coordinates and correct direction.
+  function openBinder(control) {
+    selected = control;
+    const id = control.dataset.id;
+    const label = control.dataset.label || id;
+    const isStick = control.classList.contains('stick');
+    binder.classList.toggle('stick-mode', isStick);
+    selectedJoy = isStick ? createJoystickState(control) : null;
+    document.getElementById('binderTitle').textContent = isStick ? '摇杆绑定' : `绑定 ${label}`;
+    document.getElementById('binderCurrent').textContent = isStick
+      ? joystickSummary(control)
+      : `当前：${actionLabel(simpleBindings.get(id))}`;
+    document.getElementById('binderKeys').innerHTML = keyMap.map(([name, code]) =>
+      `<button class="key" data-bind="${code}" data-name="${name}">${name}</button>`
+    ).join('');
+    if (isStick) updateStickModeUi();
+    binder.classList.add('open');
+    const rect = control.getBoundingClientRect();
+    const phoneRect = phone.getBoundingClientRect();
+    positionBinderNear(rect, phoneRect);
+    const widthRange = document.getElementById('widthRange');
+    const heightRange = document.getElementById('heightRange');
+    widthRange.max = 1000;
+    heightRange.max = 1000;
+    widthRange.value = Math.round(rect.width / phoneRect.width * 1000);
+    heightRange.value = Math.round(rect.height / phoneRect.height * 1000);
+  }
+
+  function updateStickModeUi() {
+    if (!selectedJoy || !selected) return;
+    document.getElementById('mouseLookConfig').style.display =
+      selectedJoy.mode === 'mouse' ? 'block' : 'none';
+    document.getElementById('stickDirections').style.display =
+      selectedJoy.mode === 'mouse' ? 'none' : 'grid';
+    document.querySelectorAll('#stickDirections .dir-row').forEach((row) => {
+      row.classList.toggle('active', row.dataset.dir === selectedStickDir);
+      row.querySelector('span').textContent = actionLabel(selectedJoy.bindings[row.dataset.dir]);
+    });
+    document.querySelectorAll('[data-stick-mode]').forEach((button) => {
+      button.style.borderColor = button.dataset.stickMode === selectedJoy.mode
+        ? '#22d3c5' : '';
+      button.style.color = button.dataset.stickMode === selectedJoy.mode
+        ? '#9af7ed' : '';
+    });
+    deadzoneRange.value = Math.round(selectedJoy.deadzone * 100);
+    deadzoneValue.textContent = `${Math.round(selectedJoy.deadzone * 100)}%`;
+    lookSensitivity.value = Math.round(selectedJoy.sensitivity * 100);
+    sensitivityValue.textContent = `${Math.round(selectedJoy.sensitivity * 100)}%`;
+    document.querySelectorAll('[data-invert]').forEach((button) => {
+      const on = button.dataset.invert === 'x' ? selectedJoy.invertX : selectedJoy.invertY;
+      button.classList.toggle('active', on);
+      button.style.borderColor = on ? '#22d3c5' : '';
+    });
+    document.getElementById('binderCurrent').textContent = joystickSummary(selected);
+  }
+
+  function closeBinder() {
+    binder.classList.remove('open');
+    selected = null;
+    selectedJoy = null;
+  }
+
+  document.getElementById('binderClose').onclick = closeBinder;
+  document.getElementById('deleteControl').onclick = () => {
+    if (!selected) return;
+    selected.remove();
+    closeBinder();
+  };
+
+  binder.addEventListener('click', (event) => {
+    const key = event.target.closest('[data-bind]');
+    if (key && selected) {
+      if (selectedJoy) {
+        selectedJoy.bindings[selectedStickDir] = {
+          type: 'key',
+          code: Number(key.dataset.bind),
+          label: key.dataset.name,
+        };
+        updateStickModeUi();
+      } else {
+        const id = selected.dataset.id;
+        simpleBindings.set(id, {
+          type: 'key',
+          code: Number(key.dataset.bind),
+          label: key.dataset.name,
+        });
+        document.getElementById('binderCurrent').textContent = `当前：${key.dataset.name}`;
+      }
+    }
+    const mouse = event.target.closest('[data-mouse]');
+    if (mouse && selectedJoy) {
+      selectedJoy.bindings[selectedStickDir] = {
+        type: 'mouse',
+        mouse: mouse.dataset.mouse,
+        label: mouseLabels[mouse.dataset.mouse],
+      };
+      updateStickModeUi();
+    }
+    const shape = event.target.closest('[data-shape]');
+    if (shape && selected) {
+      selected.classList.remove('circle', 'rounded', 'rect');
+      selected.classList.add(shape.dataset.shape);
+    }
+    const mode = event.target.closest('[data-stick-mode]');
+    if (mode && selectedJoy) {
+      selectedJoy.mode = mode.dataset.stickMode;
+      updateStickModeUi();
+    }
+    const invert = event.target.closest('[data-invert]');
+    if (invert && selectedJoy) {
+      if (invert.dataset.invert === 'x') selectedJoy.invertX = !selectedJoy.invertX;
+      else selectedJoy.invertY = !selectedJoy.invertY;
+      updateStickModeUi();
+    }
+  });
+
+  document.querySelectorAll('#stickDirections .dir-row').forEach((row) => {
+    row.onclick = () => {
+      selectedStickDir = row.dataset.dir;
+      updateStickModeUi();
+    };
+  });
+
+  deadzoneRange.addEventListener('input', () => {
+    if (!selectedJoy || !selected) return;
+    selectedJoy.deadzone = Number(deadzoneRange.value) / 100;
+    updateJoystickVisual(selected);
+    updateStickModeUi();
+  });
+  lookSensitivity.addEventListener('input', () => {
+    if (!selectedJoy || !selected) return;
+    selectedJoy.sensitivity = Number(lookSensitivity.value) / 100;
+    updateStickModeUi();
+  });
+
+  document.getElementById('customBind').onclick = () => {
+    if (!selected) return;
+    const value = document.getElementById('customKey').value.trim();
+    const code = value.startsWith('0x') ? parseInt(value.slice(2), 16) : parseInt(value, 10);
+    if (!Number.isFinite(code)) return;
+    if (selectedJoy) {
+      selectedJoy.bindings[selectedStickDir] = { type: 'key', code, label: `0x${code.toString(16)}` };
+      updateStickModeUi();
+    } else {
+      simpleBindings.set(selected.dataset.id, { type: 'key', code, label: `0x${code.toString(16)}` });
+      document.getElementById('binderCurrent').textContent = `当前：0x${code.toString(16)}`;
+    }
+  };
+
+  // Control drag and resize. Handles are independent from the joystick knob.
   function setupControl(control) {
     let drag = null;
     let resize = null;
     control.addEventListener('pointerdown', (event) => {
       if (!editing) return;
-      if (event.target.closest('#stickKnob')) return;
+      if (event.target.closest('.knob')) return;
       const handle = event.target.closest('.handles span');
       if (handle) {
         event.stopPropagation();
@@ -799,10 +869,10 @@
         height = Math.min(Math.max(32, height), phoneRect.height - Math.max(0, top));
         left = Math.min(Math.max(0, left), phoneRect.width - width);
         top = Math.min(Math.max(0, top), phoneRect.height - height);
-        control.style.left = left + 'px';
-        control.style.top = top + 'px';
-        control.style.width = width + 'px';
-        control.style.height = height + 'px';
+        control.style.left = `${left}px`;
+        control.style.top = `${top}px`;
+        control.style.width = `${width}px`;
+        control.style.height = `${height}px`;
         control.style.right = 'auto';
         return;
       }
@@ -811,11 +881,10 @@
       const dx = event.clientX - drag.startX;
       const dy = event.clientY - drag.startY;
       if (Math.abs(dx) + Math.abs(dy) > 3) drag.moved = true;
-      // Accumulate from the start position; never read the moving element's rect.
       const left = Math.min(Math.max(0, drag.left + dx), phoneRect.width - control.offsetWidth);
       const top = Math.min(Math.max(0, drag.top + dy), phoneRect.height - control.offsetHeight);
-      control.style.left = left + 'px';
-      control.style.top = top + 'px';
+      control.style.left = `${left}px`;
+      control.style.top = `${top}px`;
       control.style.right = 'auto';
     });
     const finish = (event) => {
@@ -832,61 +901,145 @@
     };
     control.addEventListener('pointerup', finish);
     control.addEventListener('pointercancel', finish);
-    // Prevent clicks from escaping into the mock video while editing.
     control.addEventListener('click', (event) => {
       if (editing) event.stopPropagation();
     });
   }
-  document.querySelectorAll('.control').forEach(setupControl);
 
-  // Clicking outside while editing must not click the remote video.
+  document.querySelectorAll('.control').forEach((control) => {
+    setupControl(control);
+    if (control.classList.contains('stick')) setupJoystick(control);
+  });
+
+  // Floating binder: clamp to phone and move from its header.
+  function clampBinder(left, top) {
+    const phoneRect = phone.getBoundingClientRect();
+    const width = binder.offsetWidth || 244;
+    const height = binder.offsetHeight || 220;
+    return {
+      left: Math.min(Math.max(8, left), Math.max(8, phoneRect.width - width - 8)),
+      top: Math.min(Math.max(8, top), Math.max(8, phoneRect.height - height - 8)),
+    };
+  }
+  function setBinderPosition(left, top) {
+    const next = clampBinder(left, top);
+    binder.style.left = `${next.left}px`;
+    binder.style.top = `${next.top}px`;
+  }
+  function positionBinderNear(controlRect, phoneRect) {
+    requestAnimationFrame(() => {
+      const width = binder.offsetWidth || 244;
+      const preferredLeft = controlRect.right - phoneRect.left + 10;
+      const left = preferredLeft + width > phoneRect.width - 8
+        ? controlRect.left - phoneRect.left - width - 10
+        : preferredLeft;
+      const top = controlRect.top - phoneRect.top + 8;
+      setBinderPosition(left, top);
+    });
+  }
+  let binderDrag = null;
+  binder.querySelector('.binder-head').addEventListener('pointerdown', (event) => {
+    if (event.target.closest('.binder-close')) return;
+    const phoneRect = phone.getBoundingClientRect();
+    const rect = binder.getBoundingClientRect();
+    binderDrag = {
+      pointerId: event.pointerId,
+      startX: event.clientX,
+      startY: event.clientY,
+      left: rect.left - phoneRect.left,
+      top: rect.top - phoneRect.top,
+    };
+    binder.setPointerCapture(event.pointerId);
+    event.preventDefault();
+  });
+  binder.addEventListener('pointermove', (event) => {
+    if (!binderDrag || binderDrag.pointerId !== event.pointerId) return;
+    setBinderPosition(
+      binderDrag.left + event.clientX - binderDrag.startX,
+      binderDrag.top + event.clientY - binderDrag.startY,
+    );
+  });
+  binder.addEventListener('pointerup', (event) => {
+    if (binderDrag?.pointerId === event.pointerId) binderDrag = null;
+  });
+  binder.addEventListener('pointercancel', (event) => {
+    if (binderDrag?.pointerId === event.pointerId) binderDrag = null;
+  });
+
+  // Add-control menu.
+  function addControl(kind) {
+    const phoneRect = phone.getBoundingClientRect();
+    const id = `custom${Date.now().toString(36)}`;
+    const isStick = kind === 'stick-keys' || kind === 'stick-mouse' || kind === 'dpad';
+    let el;
+    if (isStick) {
+      el = document.createElement('div');
+      el.className = `control stick${kind === 'dpad' ? ' dpad' : ''}`;
+      el.dataset.id = id;
+      el.dataset.label = kind === 'stick-mouse' ? '视角' : kind === 'dpad' ? '十字键' : '摇杆';
+      el.dataset.mode = kind === 'stick-mouse' ? 'mouse' : 'keys';
+      el.style.width = '8.5%';
+      el.style.height = 'auto';
+      el.style.left = `${phoneRect.width * 0.55}px`;
+      el.style.top = `${phoneRect.height * 0.4}px`;
+      el.innerHTML = `
+        <div class="deadzone-ring"></div>
+        <div class="knob"></div>
+        <div class="stick-output">死区 28%</div>
+        <span class="handles"><span></span><span></span><span></span><span></span></span>`;
+    } else {
+      el = document.createElement('div');
+      el.className = 'control action circle';
+      el.dataset.id = id;
+      el.dataset.label = 'B' + (simpleBindings.size + 1);
+      el.style.width = '54px';
+      el.style.height = '54px';
+      el.style.left = `${phoneRect.width * 0.48}px`;
+      el.style.top = `${phoneRect.height * 0.42}px`;
+      el.innerHTML = `<span class="label">${el.dataset.label}</span><span class="handles"><span></span><span></span><span></span><span></span></span>`;
+      simpleBindings.set(id, { type: 'key', code: 0x2c, label: 'Space' });
+    }
+    layer.appendChild(el);
+    setupControl(el);
+    if (isStick) setupJoystick(el);
+    addMenu.classList.remove('open');
+    openBinder(el);
+  }
+
+  document.getElementById('addControl').onclick = (event) => {
+    event.stopPropagation();
+    const rect = document.getElementById('addControl').getBoundingClientRect();
+    const phoneRect = phone.getBoundingClientRect();
+    addMenu.style.left = `${Math.min(rect.left - phoneRect.left, phoneRect.width - 190)}px`;
+    addMenu.style.top = `${rect.bottom - phoneRect.top + 6}px`;
+    addMenu.classList.toggle('open');
+  };
+  addMenu.querySelectorAll('[data-add]').forEach((button) => {
+    button.onclick = () => addControl(button.dataset.add);
+  });
+
   phone.addEventListener('pointerdown', (event) => {
     if (!editing) return;
     if (event.target === phone || event.target.classList.contains('video') || event.target.classList.contains('rail')) {
       closeBinder();
+      addMenu.classList.remove('open');
     }
   }, true);
 
-  let customIndex = 0;
-  document.getElementById('addControl').onclick = () => {
-    customIndex += 1;
-    const id = `custom${customIndex}`;
-    const label = `B${customIndex + 4}`;
-    const phoneRect = phone.getBoundingClientRect();
-    bindings[id] = 0x2c;
-    const el = document.createElement('div');
-    el.className = 'control action circle';
-    el.dataset.id = id;
-    el.dataset.label = label;
-    el.style.width = '54px';
-    el.style.height = '54px';
-    el.style.left = `${phoneRect.width * 0.48}px`;
-    el.style.top = `${phoneRect.height * 0.44}px`;
-    el.innerHTML = `<span class="label">${label}</span><span class="handles"><span></span><span></span><span></span><span></span></span>`;
-    layer.appendChild(el);
-    setupControl(el);
-    openBinder(el);
-  };
-
-  document.getElementById('deleteControl').onclick = () => {
-    if (!selected) return;
-    if (selected.dataset.id === 'stick') return;
-    selected.remove();
-    closeBinder();
-  };
-
-  // Slider size: percentages are stored as phone-relative dimensions.
-  document.getElementById('widthRange').oninput = (event) => {
+  const widthRange = document.getElementById('widthRange');
+  const heightRange = document.getElementById('heightRange');
+  widthRange.oninput = (event) => {
     if (!selected) return;
     const phoneRect = phone.getBoundingClientRect();
     selected.style.width = Math.max(30, phoneRect.width * Number(event.target.value) / 1000) + 'px';
-    selected.style.height = 'auto';
+    if (!selected.classList.contains('stick')) selected.style.height = 'auto';
   };
-  document.getElementById('heightRange').oninput = (event) => {
+  heightRange.oninput = (event) => {
     if (!selected) return;
     const phoneRect = phone.getBoundingClientRect();
     selected.style.height = Math.max(30, phoneRect.height * Number(event.target.value) / 1000) + 'px';
   };
+
   window.addEventListener('resize', () => {
     if (binder.classList.contains('open')) {
       const current = binder.getBoundingClientRect();
@@ -895,14 +1048,6 @@
     }
   });
 
-  document.getElementById('customBind').onclick = () => {
-    if (!selected) return;
-    const value = document.getElementById('customKey').value.trim();
-    const code = value.startsWith('0x') ? parseInt(value.slice(2), 16) : parseInt(value, 10);
-    if (!Number.isFinite(code)) return;
-    bindings[selected.dataset.id] = code;
-    document.getElementById('binderCurrent').textContent = `当前：0x${code.toString(16)}`;
-  };
 </script>
 </body>
 </html>
