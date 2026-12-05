@@ -41,6 +41,7 @@ final class AndroidDesktopTexturePlatform
     this.engineHandle, {
     MethodChannel? channel,
     AnyttyClientEngine Function(int handle)? attachEngine,
+    this.directSurface = false,
   }) : _channel = channel ?? const MethodChannel(_channelName),
        _attachEngine = attachEngine ?? AnyttyClientEngine.attach {
     _channel.setMethodCallHandler(_handleNativeMethod);
@@ -55,6 +56,13 @@ final class AndroidDesktopTexturePlatform
   final int engineHandle;
   final MethodChannel _channel;
   final AnyttyClientEngine Function(int handle) _attachEngine;
+
+  /// Direct SurfaceView decoding is lower latency, but on some Android
+  /// compositors a moving Flutter overlay leaves stale pixels around the
+  /// platform-view surface. The texture path keeps all controls in Flutter's
+  /// scene graph and is the safe default until the device compositor is known
+  /// to be reliable.
+  final bool directSurface;
 
   AnyttyClientEngine? _inputEngine;
   Isolate? _inputPump;
@@ -88,7 +96,7 @@ final class AndroidDesktopTexturePlatform
   int _surfaceGeneration = 0;
 
   @override
-  bool get usesSurfaceView => true;
+  bool get usesSurfaceView => directSurface;
 
   @override
   Widget buildSurfaceView(BuildContext context) {
@@ -150,14 +158,23 @@ final class AndroidDesktopTexturePlatform
     _lastFrameAt = null;
 
     try {
-      // Android decodes straight into a native SurfaceView. The platform view
-      // is created by buildSurfaceView; its surface callback starts the native
-      // decoder, so there is no Flutter texture id for this path.
       _surfaceEngineHandle = engineHandle;
       _surfaceCodec = codec;
       _surfaceFps = fps;
       _surfaceGeneration += 1;
-      const textureId = -1;
+      var textureId = -1;
+      if (!directSurface) {
+        final texture = await _channel.invokeMethod<Object?>('createTexture', {
+          'width': width,
+          'height': height,
+        });
+        if (texture is Map && texture['textureId'] is num) {
+          textureId = (texture['textureId'] as num).toInt();
+        }
+        if (textureId < 0) {
+          throw StateError('Android desktop texture was not created');
+        }
+      }
       // Legacy SDP mode answers the offer and gathers ICE here. The
       // resource-stream path already attached the unified access stream in Go,
       // so it only creates the decoder/surface.
@@ -173,6 +190,16 @@ final class AndroidDesktopTexturePlatform
       final inputPump = await _startInputPump();
       if (!inputPump) {
         throw StateError('Android desktop input pump did not start');
+      }
+
+      if (!directSurface) {
+        await _channel.invokeMethod<void>('startDecoder', {
+          'engineHandle': engineHandle,
+          'width': width,
+          'height': height,
+          'fps': fps,
+          'codec': codec,
+        });
       }
 
       // Android consumes frames on the native JNI reader thread started by

@@ -727,13 +727,14 @@ default and the sender GCC/pacer changes.
 
 ## Android direct SurfaceView and overlay layers
 
-Android video now uses a native `SurfaceView` platform view instead of the
-Flutter `SurfaceProducer` texture. MediaCodec renders into the SurfaceView
-surface directly. The platform view is wrapped in `IgnorePointer`, so the
-Flutter `Listener` above it keeps pointer gestures, the HUD and the control
-overlay in Dart. Hybrid composition is used because the video surface must
-remain a real SurfaceView; the latency-sensitive path is still the native
-decoder-to-surface handoff.
+Android video now defaults to the Flutter `SurfaceProducer` texture path.
+MediaCodec still decodes on the native reader thread, but the frame is exposed
+as a Flutter texture instead of a native `SurfaceView`. Flutter therefore owns
+the video and every control/menu layer in one scene graph. This avoids the
+hybrid-composition stale-pixel and asymmetric side-rail artifacts seen when
+moving controls around a native SurfaceView. The direct SurfaceView path remains
+available in the platform code for devices where the texture compositor is too
+expensive.
 
 ## Control overlay architecture
 

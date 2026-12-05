@@ -402,7 +402,8 @@ class DesktopTextureBridge(
         }
     }
 
-    private fun lastDirectSurfaceForWatchdog(): Surface? = directSurface
+    private fun lastDirectSurfaceForWatchdog(): Surface? =
+        directSurface ?: producer?.surface
 
     private fun startDecoderWatchdog() {
         if (watchdogStarted) return
@@ -414,7 +415,7 @@ class DesktopTextureBridge(
         appResumed = true
         synchronized(lock) {
             if (!decoderRequested) return
-            val surface = directSurface
+            val surface = directSurface ?: producer?.surface
             if (surface == null || !surface.isValid) return
             if (decoder == null) {
                 Log.i(TAG, "restarting decoder on activity resume")
