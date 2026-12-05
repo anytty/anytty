@@ -1,0 +1,556 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>AnyTTY 控制布局编辑 · 交互原型</title>
+  <style>
+    :root {
+      --bg: #0b0f14;
+      --surface: #151d26;
+      --surface2: #1d2833;
+      --line: #344150;
+      --text: #e6edf3;
+      --muted: #97a6b5;
+      --accent: #22d3c5;
+      --accent-soft: rgba(34, 211, 197, .2);
+      --danger: #ff7e7e;
+      --video: #f4f5f7;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: radial-gradient(circle at 30% 0%, #16232c, var(--bg) 55%);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", sans-serif;
+      display: grid;
+      place-items: center;
+      padding: 24px;
+    }
+    .stage { width: min(1180px, 96vw); }
+    .head { display: flex; justify-content: space-between; align-items: end; margin-bottom: 12px; gap: 20px; }
+    h1 { font-size: 18px; margin: 0 0 4px; letter-spacing: .2px; }
+    .hint { color: var(--muted); font-size: 12px; line-height: 1.5; margin: 0; }
+    .status { color: var(--accent); font: 12px "SFMono-Regular", Consolas, monospace; }
+
+    .phone {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 2700 / 1228;
+      background: #000;
+      border: 1px solid #2e3a46;
+      border-radius: 16px;
+      overflow: hidden;
+      box-shadow: 0 24px 70px rgba(0,0,0,.55);
+      touch-action: none;
+      user-select: none;
+    }
+    .video {
+      position: absolute;
+      inset: 0 7.6%;
+      background: var(--video);
+      overflow: hidden;
+      color: #17202a;
+    }
+    .video::after {
+      content: "串流画面区域";
+      position: absolute;
+      right: 14px;
+      bottom: 12px;
+      color: #718096;
+      font-size: 11px;
+      letter-spacing: .4px;
+    }
+    .mock-window {
+      position: absolute;
+      left: 8%; top: 10%; width: 62%; height: 74%;
+      background: #fff;
+      border: 1px solid #c3ccd6;
+      box-shadow: 0 4px 16px rgba(20,30,40,.16);
+      font-size: 10px;
+      color: #23313d;
+    }
+    .mock-title {
+      height: 28px; display: flex; align-items: center; gap: 8px;
+      padding: 0 10px; border-bottom: 1px solid #d8e0e8; background: #f8fafc;
+    }
+    .mock-body { padding: 12px; display: grid; grid-template-columns: 40% 1fr; gap: 12px; }
+    .mock-side, .mock-main { border: 1px solid #e3e8ee; min-height: 180px; background: #fbfcfd; }
+    .mock-side { background: #f1f5f9; }
+    .mock-main { padding: 12px; }
+    .line { height: 8px; margin-bottom: 8px; background: #dbe3ec; border-radius: 2px; }
+    .line.short { width: 62%; }
+
+    .rail {
+      position: absolute; top: 0; bottom: 0; width: 7.6%;
+      background: #000;
+    }
+    .rail.left { left: 0; }
+    .rail.right { right: 0; }
+
+    .layer { position: absolute; inset: 0; pointer-events: none; }
+    .control {
+      position: absolute;
+      pointer-events: auto;
+      display: grid;
+      place-items: center;
+      color: #fff;
+      background: rgba(0,0,0,.55);
+      border: 1px solid rgba(255,255,255,.34);
+      box-shadow: 0 6px 18px rgba(0,0,0,.35);
+      cursor: grab;
+      transition: border-color .12s, background .12s;
+    }
+    .control:hover { border-color: var(--accent); }
+    .control.dragging { cursor: grabbing; border-color: var(--accent); background: rgba(34,211,197,.25); }
+    .control.pressed { background: rgba(34,211,197,.42); border-color: #9af7ed; }
+    .control.circle { border-radius: 999px; }
+    .control.rounded { border-radius: 14px; }
+    .control.rect { border-radius: 4px; }
+    .control .label { font-size: 13px; font-weight: 700; text-shadow: 0 1px 2px #000; }
+    .control.mouse { width: 4.4%; aspect-ratio: 1; }
+    .control.big-left {
+      width: 7%; height: 74%;
+      left: .25%; top: 13%;
+      border-radius: 4px;
+    }
+    .control.mouse .mouse-icon { width: 38%; height: 54%; position: relative; }
+    .mouse-icon::before {
+      content: ""; position: absolute; inset: 0; border: 2px solid rgba(255,255,255,.8);
+      border-radius: 9px 9px 7px 7px;
+    }
+    .mouse-icon::after {
+      content: ""; position: absolute; left: 50%; top: 2px; bottom: 2px; width: 1px;
+      background: rgba(255,255,255,.55);
+    }
+    .mouse-icon .half {
+      position: absolute; top: 2px; width: calc(50% - 2px); height: 34%;
+      background: var(--accent);
+    }
+    .mouse-icon .half.left { left: 2px; border-radius: 7px 0 0 0; }
+    .mouse-icon .half.right { right: 2px; border-radius: 0 7px 0 0; }
+    .stick {
+      width: 8.5%; aspect-ratio: 1; border-radius: 50%;
+      background: rgba(0,0,0,.35);
+      border: 1px solid rgba(255,255,255,.3);
+      display: grid; place-items: center;
+    }
+    .stick .knob {
+      width: 42%; aspect-ratio: 1; border-radius: 50%;
+      background: rgba(34,211,197,.38);
+      border: 1.5px solid rgba(154,247,237,.8);
+      box-shadow: 0 3px 10px rgba(0,0,0,.5);
+    }
+    .action {
+      width: 4.6%; aspect-ratio: 1;
+      border-radius: 999px;
+      font-size: 13px;
+    }
+    .control .handles { display: none; }
+    .editing .control .handles { display: block; }
+    .control .handles span {
+      position: absolute; width: 10px; height: 10px; border-radius: 50%;
+      background: #0b0f14; border: 2px solid var(--accent);
+    }
+    .control .handles span:nth-child(1) { left: -5px; top: -5px; cursor: nwse-resize; }
+    .control .handles span:nth-child(2) { right: -5px; top: -5px; cursor: nesw-resize; }
+    .control .handles span:nth-child(3) { left: -5px; bottom: -5px; cursor: nesw-resize; }
+    .control .handles span:nth-child(4) { right: -5px; bottom: -5px; cursor: nwse-resize; }
+    .editing .control { outline: 1px dashed rgba(34,211,197,.55); outline-offset: 4px; }
+
+    .editbar {
+      position: absolute; left: 16px; top: 16px; z-index: 20;
+      display: none; align-items: center; gap: 8px;
+      padding: 7px 8px 7px 12px;
+      background: rgba(7, 12, 17, .84);
+      border: 1px solid rgba(255,255,255,.16);
+      border-radius: 10px;
+      backdrop-filter: blur(8px);
+      font-size: 11px; color: #cdd8e3;
+      pointer-events: auto;
+    }
+    .editing .editbar { display: flex; }
+    .editbar strong { color: #9af7ed; }
+    .editbar button, .btn {
+      border: 1px solid rgba(255,255,255,.16);
+      background: rgba(255,255,255,.06);
+      color: var(--text); border-radius: 7px; padding: 7px 10px;
+      font-size: 11px; cursor: pointer;
+    }
+    .editbar button:hover, .btn:hover { border-color: var(--accent); }
+    .paused {
+      position: absolute; z-index: 18; right: 14px; top: 14px;
+      display: none; align-items: center; gap: 8px;
+      padding: 7px 10px; border-radius: 8px;
+      background: rgba(40, 26, 12, .9); border: 1px solid #8d6b2e;
+      color: #ffd48a; font-size: 11px;
+    }
+    .editing .paused { display: flex; }
+    .paused i { width: 7px; height: 7px; border-radius: 50%; background: #ffb84d; }
+
+    .binder {
+      position: absolute; z-index: 30; width: 244px;
+      display: none; flex-direction: column; gap: 9px;
+      padding: 12px; border-radius: 12px;
+      background: rgba(16, 23, 31, .98);
+      border: 1px solid #3d4e5f;
+      box-shadow: 0 16px 40px rgba(0,0,0,.55);
+      pointer-events: auto;
+    }
+    .binder.open { display: flex; }
+    .binder-head { display: flex; align-items: center; justify-content: space-between; }
+    .binder-title { font-size: 12px; font-weight: 700; }
+    .binder-current { color: var(--accent); font: 10px "SFMono-Regular", monospace; }
+    .binder-close { border: 0; background: none; color: var(--muted); font-size: 17px; cursor: pointer; }
+    .binder-label { color: var(--muted); font-size: 10.5px; }
+    .keys { display: flex; flex-wrap: wrap; gap: 5px; }
+    .key {
+      min-width: 31px; height: 27px; padding: 0 7px;
+      border-radius: 6px; border: 1px solid #3a4b5e;
+      background: #1b2732; color: #dbe7ef; font: 10px "SFMono-Regular", monospace;
+      cursor: pointer;
+    }
+    .key:hover { border-color: var(--accent); color: #9af7ed; }
+    .bind-row { display: flex; gap: 6px; align-items: center; }
+    .bind-row input {
+      min-width: 0; flex: 1; height: 27px; border-radius: 6px;
+      border: 1px solid #3a4b5e; background: #1b2732; color: #dbe7ef;
+      padding: 0 7px; font: 10px "SFMono-Regular", monospace;
+    }
+    .bind-row button { height: 27px; }
+    .size-row { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
+    .size-row label { color: var(--muted); font-size: 10px; }
+    .size-row input[type=range] { width: 100%; accent-color: var(--accent); }
+
+    .settings {
+      position: absolute; z-index: 40; top: 0; right: 0; bottom: 0;
+      width: 48%; max-width: 560px;
+      display: flex; flex-direction: column;
+      background: #1a252f;
+      border-left: 1px solid #344452;
+      box-shadow: -20px 0 45px rgba(0,0,0,.4);
+      transform: translateX(105%);
+      transition: transform .25s ease;
+      pointer-events: auto;
+    }
+    .settings.open { transform: translateX(0); }
+    .settings-head { padding: 18px 18px 10px; display: flex; justify-content: space-between; }
+    .settings h2 { margin: 0; font-size: 17px; }
+    .settings-body { padding: 8px 18px 20px; overflow: auto; }
+    .section { margin-bottom: 18px; }
+    .section-title { font-size: 12px; font-weight: 700; margin-bottom: 4px; }
+    .section-hint { font-size: 10.5px; color: var(--muted); margin-bottom: 8px; }
+    .switch-row { display: flex; align-items: center; justify-content: space-between; padding: 10px 0; border-bottom: 1px solid #2c3946; font-size: 12px; }
+    .switch { width: 36px; height: 20px; border-radius: 999px; background: #263542; position: relative; cursor: pointer; }
+    .switch::after { content: ""; position: absolute; top: 3px; left: 3px; width: 14px; height: 14px; border-radius: 50%; background: #8396a7; transition: all .15s; }
+    .switch.on { background: var(--accent); }
+    .switch.on::after { left: 19px; background: #071412; }
+    .enter-edit {
+      width: 100%; margin-top: 18px; padding: 12px;
+      border: 1px solid transparent; border-radius: 9px;
+      background: var(--accent); color: #071412; font-weight: 800;
+      cursor: pointer; font-size: 13px;
+    }
+    .settings .micro { color: var(--muted); font-size: 10.5px; line-height: 1.55; margin-top: 10px; }
+    .settings-launch {
+      position: absolute; z-index: 25; right: 12px; top: 12px;
+      pointer-events: auto;
+    }
+    .legend { margin-top: 10px; display: flex; flex-wrap: wrap; gap: 14px; color: var(--muted); font-size: 11px; }
+    .legend b { color: var(--text); }
+  </style>
+</head>
+<body>
+<div class="stage">
+  <div class="head">
+    <div>
+      <h1>AnyTTY 桌面控制 · 交互原型</h1>
+      <p class="hint">点击右上“设置”从手机右边缘展开；进入编辑后远端鼠标冻结。拖动控件应跟随手指；点控件打开小浮窗绑定，不在设置里绑定。</p>
+    </div>
+    <div class="status" id="status">预览状态：正常控制</div>
+  </div>
+
+  <div class="phone" id="phone">
+    <div class="video">
+      <div class="mock-window">
+        <div class="mock-title"><span>▣</span><span>文件资源管理器</span><span style="margin-left:auto">— □ ×</span></div>
+        <div class="mock-body">
+          <div class="mock-side"></div>
+          <div class="mock-main">
+            <div class="line short"></div><div class="line"></div><div class="line"></div>
+            <div class="line short"></div><div class="line"></div><div class="line short"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="rail left"></div><div class="rail right"></div>
+
+    <div class="layer" id="layer">
+      <div class="control big-left circle editing-target" data-id="leftMouse" data-label="左键"
+           style="left:0%;top:10%;width:18%;height:80%;border-radius:4px;">
+        <div class="mouse-icon"><span class="half left"></span></div>
+        <span class="handles"><span></span><span></span><span></span><span></span></span>
+      </div>
+
+      <div class="control mouse circle" data-id="rightMouse" data-label="右键"
+           style="right:1.8%;top:42%;width:4.4%;height:auto;">
+        <div class="mouse-icon"><span class="half right"></span></div>
+        <span class="handles"><span></span><span></span><span></span><span></span></span>
+      </div>
+
+      <div class="control stick" data-id="stick" data-label="摇杆"
+           style="left:12%;top:58%;width:8.5%;height:auto;">
+        <div class="knob"></div>
+        <span class="handles"><span></span><span></span><span></span><span></span></span>
+      </div>
+
+      <button class="control action circle" data-id="a" data-label="A" style="left:80%;top:60%;">A
+        <span class="handles"><span></span><span></span><span></span><span></span></span>
+      </button>
+      <button class="control action circle" data-id="b" data-label="B" style="left:74%;top:72%;">B
+        <span class="handles"><span></span><span></span><span></span><span></span></span>
+      </button>
+      <button class="control action circle" data-id="x" data-label="X" style="left:74%;top:48%;">X
+        <span class="handles"><span></span><span></span><span></span><span></span></span>
+      </button>
+      <button class="control action circle" data-id="y" data-label="Y" style="left:68%;top:60%;">Y
+        <span class="handles"><span></span><span></span><span></span><span></span></span>
+      </button>
+    </div>
+
+    <div class="editbar">
+      <strong>编辑布局</strong>
+      <span>拖动控件 · 点控件绑定 · 拖动四角改大小</span>
+      <button id="exitEdit">完成</button>
+    </div>
+    <div class="paused"><i></i>远端鼠标已暂停</div>
+
+    <div class="binder" id="binder">
+      <div class="binder-head">
+        <div>
+          <div class="binder-title" id="binderTitle">绑定 A</div>
+          <div class="binder-current" id="binderCurrent">当前：Enter</div>
+        </div>
+        <button class="binder-close" id="binderClose">×</button>
+      </div>
+      <div class="binder-label">点击一个按键立即绑定</div>
+      <div class="keys" id="binderKeys"></div>
+      <div class="bind-row">
+        <input id="customKey" placeholder="自定义键码，如 0x1a" />
+        <button class="key" id="customBind">绑定</button>
+      </div>
+      <div class="binder-label">大小 / 形状（编辑时也可拖四角）</div>
+      <div class="size-row">
+        <label>宽 <input id="widthRange" type="range" min="40" max="600" value="54"></label>
+        <label>高 <input id="heightRange" type="range" min="40" max="600" value="54"></label>
+      </div>
+      <div class="size-row">
+        <button class="key" data-shape="circle">圆形</button>
+        <button class="key" data-shape="rounded">圆角矩形</button>
+        <button class="key" data-shape="rect">矩形</button>
+      </div>
+    </div>
+
+    <button class="btn settings-launch" id="openSettings">设置</button>
+
+    <div class="settings" id="settings">
+      <div class="settings-head">
+        <h2>桌面设置</h2>
+        <button class="binder-close" id="settingsClose">×</button>
+      </div>
+      <div class="settings-body">
+        <div class="section">
+          <div class="section-title">控制显示</div>
+          <div class="section-hint">这里只控制显示和进入编辑，不在这里绑定按键。</div>
+          <div class="switch-row"><span>显示游戏手柄</span><div class="switch on" data-switch="gamepad"></div></div>
+          <div class="switch-row"><span>显示鼠标按键</span><div class="switch on" data-switch="mouse"></div></div>
+        </div>
+        <button class="enter-edit" id="enterEdit">进入编辑布局</button>
+        <div class="micro">
+          编辑时远端鼠标和点击会被冻结。把控件摆到位置、调好大小后，直接点控件弹出绑定浮窗。完成后退出编辑，恢复远端输入。
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="legend">
+    <span><b>拖动</b> 控件跟手移动，方向不会反</span>
+    <span><b>点按</b> 控件打开就近绑定浮窗</span>
+    <span><b>四角手柄</b> 调整触发区域大小</span>
+    <span><b>设置</b> 只负责显示开关和进入编辑</span>
+  </div>
+</div>
+
+<script>
+  const phone = document.getElementById('phone');
+  const layer = document.getElementById('layer');
+  const settings = document.getElementById('settings');
+  const binder = document.getElementById('binder');
+  const status = document.getElementById('status');
+  let editing = false;
+  let selected = null;
+
+  function setEditing(value) {
+    editing = value;
+    phone.classList.toggle('editing', editing);
+    status.textContent = editing ? '预览状态：编辑布局，远端鼠标已暂停' : '预览状态：正常控制';
+    settings.classList.toggle('open', false);
+    if (!editing) closeBinder();
+  }
+
+  document.getElementById('openSettings').onclick = () => settings.classList.add('open');
+  document.getElementById('settingsClose').onclick = () => settings.classList.remove('open');
+  document.getElementById('enterEdit').onclick = () => setEditing(true);
+  document.getElementById('exitEdit').onclick = () => setEditing(false);
+
+  document.querySelectorAll('.switch').forEach((sw) => {
+    sw.onclick = () => sw.classList.toggle('on');
+  });
+
+  const keyMap = [
+    ['W', 0x1a], ['A', 0x04], ['S', 0x16], ['D', 0x07],
+    ['↑', 0x52], ['↓', 0x51], ['←', 0x50], ['→', 0x4f],
+    ['H', 0x0b], ['J', 0x0d], ['K', 0x0e], ['L', 0x0f],
+    ['Enter', 0x28], ['Esc', 0x29], ['Space', 0x2c], ['Tab', 0x2b],
+    ['Shift', 0xe1], ['Ctrl', 0xe0], ['Alt', 0xe2], ['Q', 0x14],
+  ];
+  const keyNames = new Map(keyMap.map(([name, code]) => [code, name]));
+  const bindings = {
+    a: 0x28, b: 0x29, x: 0x2c, y: 0x2b, leftMouse: 0x01, rightMouse: 0x02,
+  };
+
+  function bindingName(id) {
+    if (id === 'leftMouse') return '鼠标左键';
+    if (id === 'rightMouse') return '鼠标右键';
+    const code = bindings[id] ?? 0x2c;
+    return keyNames.get(code) || ('0x' + code.toString(16));
+  }
+
+  function openBinder(control) {
+    selected = control;
+    const id = control.dataset.id;
+    const label = control.dataset.label || id;
+    document.getElementById('binderTitle').textContent = `绑定 ${label}`;
+    document.getElementById('binderCurrent').textContent = `当前：${bindingName(id)}`;
+    document.getElementById('binderKeys').innerHTML = keyMap.map(([name, code]) =>
+      `<button class="key" data-bind="${code}" data-name="${name}">${name}</button>`
+    ).join('');
+    const rect = control.getBoundingClientRect();
+    const phoneRect = phone.getBoundingClientRect();
+    const width = 244;
+    const left = Math.min(Math.max(8, rect.right - phoneRect.left - 20), phoneRect.width - width - 8);
+    const top = Math.min(Math.max(8, rect.top - phoneRect.top + 8), phoneRect.height - 220);
+    binder.style.left = left + 'px';
+    binder.style.top = top + 'px';
+    binder.classList.add('open');
+
+    const widthRange = document.getElementById('widthRange');
+    const heightRange = document.getElementById('heightRange');
+    widthRange.value = Math.round(rect.width / phoneRect.width * 1000);
+    heightRange.value = Math.round(rect.height / phoneRect.height * 1000);
+    // Slider values are percentages of the phone; show real pixel values to users.
+    widthRange.max = 1000; heightRange.max = 1000;
+    widthRange.value = Math.round(rect.width / phoneRect.width * 1000);
+    heightRange.value = Math.round(rect.height / phoneRect.height * 1000);
+    binder.dataset.selected = id;
+  }
+
+  function closeBinder() {
+    binder.classList.remove('open');
+    selected = null;
+  }
+
+  document.getElementById('binderClose').onclick = closeBinder;
+  binder.addEventListener('click', (event) => {
+    const button = event.target.closest('[data-bind]');
+    if (button && selected) {
+      bindings[selected.dataset.id] = Number(button.dataset.bind);
+      document.getElementById('binderCurrent').textContent = `当前：${button.dataset.name}`;
+      // Do not close immediately; user can see the result and then tap elsewhere.
+    }
+    const shape = event.target.closest('[data-shape]');
+    if (shape && selected) {
+      selected.classList.remove('circle', 'rounded', 'rect');
+      selected.classList.add(shape.dataset.shape);
+    }
+  });
+
+  // Native pointer drag with normalized coordinates and correct direction.
+  document.querySelectorAll('.control').forEach((control) => {
+    let drag = null;
+    control.addEventListener('pointerdown', (event) => {
+      if (!editing) return;
+      event.stopPropagation();
+      const phoneRect = phone.getBoundingClientRect();
+      const rect = control.getBoundingClientRect();
+      drag = {
+        pointerId: event.pointerId,
+        startX: event.clientX,
+        startY: event.clientY,
+        left: rect.left - phoneRect.left,
+        top: rect.top - phoneRect.top,
+        moved: false,
+      };
+      control.setPointerCapture(event.pointerId);
+      control.classList.add('dragging');
+    });
+    control.addEventListener('pointermove', (event) => {
+      if (!drag || drag.pointerId !== event.pointerId) return;
+      const phoneRect = phone.getBoundingClientRect();
+      const dx = event.clientX - drag.startX;
+      const dy = event.clientY - drag.startY;
+      if (Math.abs(dx) + Math.abs(dy) > 3) drag.moved = true;
+      // Accumulate from the start position; never read the moving element's rect.
+      const left = Math.min(Math.max(0, drag.left + dx), phoneRect.width - control.offsetWidth);
+      const top = Math.min(Math.max(0, drag.top + dy), phoneRect.height - control.offsetHeight);
+      control.style.left = left + 'px';
+      control.style.top = top + 'px';
+      control.style.right = 'auto';
+    });
+    const finish = (event) => {
+      if (!drag || drag.pointerId !== event.pointerId) return;
+      control.classList.remove('dragging');
+      const moved = drag.moved;
+      drag = null;
+      if (!moved && editing) openBinder(control);
+    };
+    control.addEventListener('pointerup', finish);
+    control.addEventListener('pointercancel', finish);
+    // Prevent clicks from escaping into the mock video while editing.
+    control.addEventListener('click', (event) => {
+      if (editing) event.stopPropagation();
+    });
+  });
+
+  // Clicking outside while editing must not click the remote video.
+  phone.addEventListener('pointerdown', (event) => {
+    if (!editing) return;
+    if (event.target === phone || event.target.classList.contains('video') || event.target.classList.contains('rail')) {
+      closeBinder();
+    }
+  }, true);
+
+  // Slider size: percentages are stored as phone-relative dimensions.
+  document.getElementById('widthRange').oninput = (event) => {
+    if (!selected) return;
+    const phoneRect = phone.getBoundingClientRect();
+    selected.style.width = Math.max(30, phoneRect.width * Number(event.target.value) / 1000) + 'px';
+    selected.style.height = 'auto';
+  };
+  document.getElementById('heightRange').oninput = (event) => {
+    if (!selected) return;
+    const phoneRect = phone.getBoundingClientRect();
+    selected.style.height = Math.max(30, phoneRect.height * Number(event.target.value) / 1000) + 'px';
+  };
+  document.getElementById('customBind').onclick = () => {
+    if (!selected) return;
+    const value = document.getElementById('customKey').value.trim();
+    const code = value.startsWith('0x') ? parseInt(value.slice(2), 16) : parseInt(value, 10);
+    if (!Number.isFinite(code)) return;
+    bindings[selected.dataset.id] = code;
+    document.getElementById('binderCurrent').textContent = `当前：0x${code.toString(16)}`;
+  };
+</script>
+</body>
+</html>
