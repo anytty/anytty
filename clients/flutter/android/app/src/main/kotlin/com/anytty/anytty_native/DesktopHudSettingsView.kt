@@ -173,6 +173,7 @@ internal class DesktopHudSettingsView(
                 isClickable = true
                 setOnClickListener {
                     if (touchGuard) return@setOnClickListener
+                    performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK)
                     tab = id
                     rebuild()
                 }
@@ -382,12 +383,6 @@ internal class DesktopHudSettingsView(
                 display.optString("fit", "contain"),
             ) { value -> emitDisplay("fit", value) })
         }
-        switchRow(root, "全屏", display.optBoolean("fullscreen", true)) {
-            emitDisplay("fullscreen", it)
-        }
-        switchRow(root, "调试浮窗", display.optBoolean("debugOverlay", false)) {
-            emitDisplay("debugOverlay", it)
-        }
         switchRow(root, "本地光标", display.optBoolean("localCursor", true)) {
             emitDisplay("localCursor", it)
         }
@@ -405,6 +400,7 @@ internal class DesktopHudSettingsView(
             }
             setOnClickListener {
                 if (touchGuard) return@setOnClickListener
+                performHapticFeedback(android.view.HapticFeedbackConstants.CONFIRM)
                 touchGuard = true
                 alpha = 0f
                 val values = mapOf(

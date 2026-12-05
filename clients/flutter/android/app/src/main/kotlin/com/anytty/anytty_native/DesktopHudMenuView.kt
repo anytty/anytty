@@ -383,6 +383,7 @@ internal class DesktopHudMenuView(
                 // Keep the popup for this event dispatch. Dismissing it inside
                 // ACTION_UP can let the same gesture fall through to Flutter
                 // and reach the remote desktop as a click.
+                performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK)
                 post {
                     acquireTouchGuard()
                     when {

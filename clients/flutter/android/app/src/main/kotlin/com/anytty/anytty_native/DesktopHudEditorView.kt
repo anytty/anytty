@@ -246,10 +246,12 @@ internal class DesktopHudEditorView(
         if (event.actionMasked == MotionEvent.ACTION_DOWN) {
             if (captureBind) return true
             if (toolbarDone.contains(event.x, event.y)) {
+                performHapticFeedback(android.view.HapticFeedbackConstants.CONFIRM)
                 onDone()
                 return true
             }
             if (toolbarAdd.contains(event.x, event.y)) {
+                performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK)
                 addOpen = !addOpen
                 selected = ""
                 invalidate()

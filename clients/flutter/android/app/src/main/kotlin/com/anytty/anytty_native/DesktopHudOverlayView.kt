@@ -10,6 +10,7 @@ import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RectF
 import android.graphics.drawable.ColorDrawable
+import android.transition.Fade
 import android.util.Base64
 import android.util.Log
 import android.view.Gravity
@@ -184,6 +185,12 @@ class DesktopHudOverlayBridge(
         Log.i(TAG, "native HUD popup attached size=${decor.width}x${decor.height}")
     }
 
+    private fun stylePopup(window: PopupWindow) {
+        window.elevation = 18f * activity.resources.displayMetrics.density
+        window.enterTransition = Fade().setDuration(140)
+        window.exitTransition = Fade().setDuration(100)
+    }
+
     private fun showMenu(state: String) {
         hideMenu()
         val decor = activity.window?.decorView ?: run {
@@ -227,6 +234,7 @@ class DesktopHudOverlayBridge(
                 channel.invokeMethod("menuDismissed", null)
             }
         }
+        stylePopup(window)
         menuPopup = window
         try {
             window.showAtLocation(decor, Gravity.TOP or Gravity.START, 0, 0)
@@ -277,6 +285,7 @@ class DesktopHudOverlayBridge(
                 channel.invokeMethod("settingsClosed", null)
             }
         }
+        stylePopup(window)
         settingsPopup = window
         settingsView = settings
         try {
@@ -329,12 +338,14 @@ class DesktopHudOverlayBridge(
         window.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
         window.softInputMode = android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE or
             android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE
+        window.inputMethodMode = PopupWindow.INPUT_METHOD_NEEDED
         window.setOnDismissListener {
             if (keyboardPopup === window) {
                 keyboardPopup = null
                 channel.invokeMethod("keyboardClosed", null)
             }
         }
+        stylePopup(window)
         keyboardPopup = window
         try {
             window.showAtLocation(decor, Gravity.TOP or Gravity.START, 0, 0)
@@ -398,6 +409,7 @@ class DesktopHudOverlayBridge(
                 channel.invokeMethod("profilesClosed", null)
             }
         }
+        stylePopup(window)
         profilesPopup = window
         try {
             window.showAtLocation(decor, Gravity.TOP or Gravity.START, 0, 0)
@@ -461,6 +473,7 @@ class DesktopHudOverlayBridge(
                 channel.invokeMethod("editDone", null)
             }
         }
+        stylePopup(window)
         editorPopup = window
         editorView = editor
         try {
@@ -511,6 +524,7 @@ class DesktopHudOverlayBridge(
         window.isOutsideTouchable = false
         window.isClippingEnabled = false
         window.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+        stylePopup(window)
         statusPopup = window
         statusView = view
         try {
