@@ -9,12 +9,13 @@ import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RectF
+import android.graphics.drawable.ColorDrawable
 import android.util.Base64
 import android.util.Log
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
-import android.widget.FrameLayout
+import android.widget.PopupWindow
 import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
@@ -40,53 +41,81 @@ class DesktopHudOverlayBridge(
 
     private val channel = MethodChannel(messenger, "com.anytty.app/desktop-hud")
     private var view: DesktopHudOverlayView? = null
+    private var popup: PopupWindow? = null
     private var attached = false
+    private var pendingState = "{}"
+    private var pendingCursorStyle: Map<*, *>? = null
 
     init {
         channel.setMethodCallHandler { call: MethodCall, result: MethodChannel.Result ->
             when (call.method) {
                 "update" -> {
                     val state = call.arguments as? Map<*, *>
-                    view?.update(state?.get("state") as? String ?: "{}")
+                    pendingState = state?.get("state") as? String ?: "{}"
+                    view?.update(pendingState)
                     result.success(null)
                 }
                 "cursorStyle" -> {
                     val args = call.arguments as? Map<*, *>
+                    pendingCursorStyle = args
                     view?.updateCursorStyle(args)
                     result.success(null)
                 }
                 else -> result.notImplemented()
             }
         }
-        activity.window.decorView.post { attach() }
+        activity.window.decorView.postDelayed({ ensureAttached() }, 200)
     }
 
-    private fun attach() {
-        if (attached) return
-        val content = activity.findViewById<ViewGroup>(android.R.id.content) ?: return
-        val hud = DesktopHudOverlayView(activity)
-        content.addView(
+    /** Called from onPostResume; FlutterActivity may replace/clear its content. */
+    fun ensureAttached() {
+        if (attached && popup?.isShowing == true && view?.isAttachedToWindow == true) {
+            return
+        }
+        val decor = activity.window?.decorView ?: run {
+            Log.w(TAG, "decorView unavailable")
+            return
+        }
+        val hud = view ?: DesktopHudOverlayView(activity).also { view = it }
+        hud.update(pendingState)
+        pendingCursorStyle?.let { hud.updateCursorStyle(it) }
+        popup?.dismiss()
+        // A PopupWindow with FLAG_NOT_TOUCHABLE is a separate window above the
+        // Flutter window. A full-screen child View in the activity decor would
+        // still take part in touch dispatch and can swallow Flutter gestures.
+        val window = PopupWindow(
             hud,
-            FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                Gravity.TOP or Gravity.START,
-            ),
-        )
-        hud.bringToFront()
-        view = hud
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            false,
+        ).apply {
+            isTouchable = false
+            isFocusable = false
+            isOutsideTouchable = false
+            isClippingEnabled = false
+            setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+        }
+        popup = window
+        try {
+            window.showAtLocation(decor, Gravity.TOP or Gravity.START, 0, 0)
+        } catch (error: Throwable) {
+            Log.e(TAG, "unable to show HUD popup", error)
+            attached = false
+            if (!activity.isFinishing) {
+                decor.postDelayed({ ensureAttached() }, 250)
+            }
+            return
+        }
         attached = true
-        Log.i(TAG, "native HUD attached above Flutter")
+        Log.i(TAG, "native HUD popup attached size=${decor.width}x${decor.height}")
     }
 
     fun close() {
         channel.setMethodCallHandler(null)
-        if (attached) {
-            val content = activity.findViewById<ViewGroup>(android.R.id.content)
-            content?.removeView(view)
-        }
-        view = null
+        popup?.dismiss()
+        popup = null
         attached = false
+        view = null
     }
 }
 
@@ -151,6 +180,7 @@ private class DesktopHudOverlayView(context: Context) : View(context) {
         invalidate()
     }
 
+
     fun updateCursorStyle(args: Map<*, *>?) {
         if (args == null) {
             cursorBitmap = null
@@ -183,7 +213,8 @@ private class DesktopHudOverlayView(context: Context) : View(context) {
 
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
-        if (state.length() == 0 || !state.optBoolean("visible", false)) return
+        if (state.length() == 0) return
+        if (!state.optBoolean("visible", false)) return
         if (width <= 0 || height <= 0) return
         val logicalWidth = state.optDouble("width", width.toDouble()).toFloat()
         val logicalHeight = state.optDouble("height", height.toDouble()).toFloat()

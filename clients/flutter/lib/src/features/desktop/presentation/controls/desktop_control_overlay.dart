@@ -512,6 +512,36 @@ final class _DesktopControlOverlayState extends State<DesktopControlOverlay> {
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(14, 4, 8, 2),
+                      child: Row(
+                        children: [
+                          Text(
+                            anyttyText(context, en: 'Session', zh: '会话'),
+                            style: const TextStyle(
+                              color: Color(0xFF8B98A5),
+                              fontSize: 11,
+                              fontWeight: FontWeight.w700,
+                              letterSpacing: 0.8,
+                            ),
+                          ),
+                          const Spacer(),
+                          GestureDetector(
+                            key: const ValueKey('desktop-anchor-menu-close'),
+                            behavior: HitTestBehavior.opaque,
+                            onTap: _closeMenu,
+                            child: const Padding(
+                              padding: EdgeInsets.all(6),
+                              child: Icon(
+                                Icons.close,
+                                size: 17,
+                                color: Color(0xFF8B98A5),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
                     _menuRow(
                       key: const ValueKey('desktop-anchor-menu-gamepad'),
                       icon: Icons.sports_esports_outlined,

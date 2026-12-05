@@ -83,6 +83,13 @@ class MainActivity : FlutterActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        // Create the HUD bridge first: later platform-view registration can be
+        // engine-wide and must not be able to skip HUD initialization.
+        desktopHudBridge?.close()
+        desktopHudBridge = DesktopHudOverlayBridge(
+            this,
+            flutterEngine.dartExecutor.binaryMessenger,
+        )
         AndroidNetworkBridge.start(applicationContext)
         fileChannel = MethodChannel(
             flutterEngine.dartExecutor.binaryMessenger,
@@ -128,11 +135,6 @@ class MainActivity : FlutterActivity() {
             DESKTOP_SURFACE_VIEW_TYPE,
             DesktopSurfaceViewFactory(desktopTextureBridge!!),
         )
-        desktopHudBridge?.close()
-        desktopHudBridge = DesktopHudOverlayBridge(
-            this,
-            flutterEngine.dartExecutor.binaryMessenger,
-        )
         AnyttyBackgroundBridge.attach(applicationContext, flutterEngine.dartExecutor.binaryMessenger)
         AnyttyBackgroundBridge.attachActivity(this)
     }
@@ -159,6 +161,11 @@ class MainActivity : FlutterActivity() {
         localDiscovery.close()
         AnyttyBackgroundBridge.detachActivity(this)
         super.cleanUpFlutterEngine(flutterEngine)
+    }
+
+    override fun onPostResume() {
+        super.onPostResume()
+        desktopHudBridge?.ensureAttached()
     }
 
     override fun onResume() {
