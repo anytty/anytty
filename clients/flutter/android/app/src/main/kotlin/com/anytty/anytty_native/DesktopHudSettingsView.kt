@@ -1,6 +1,7 @@
 package com.anytty.app
 
 import android.content.Context
+import android.content.res.ColorStateList
 import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
 import android.view.Gravity
@@ -212,11 +213,17 @@ internal class DesktopHudSettingsView(
             val selected = ids.indexOf(stream.optInt("displayId", 0)).coerceAtLeast(0)
             section(root, "显示器", "应用后重连") {
                 val spinner = Spinner(context, Spinner.MODE_DIALOG)
-                spinner.adapter = ArrayAdapter(
-                    context,
-                    android.R.layout.simple_spinner_dropdown_item,
-                    labels,
-                )
+                spinner.adapter = DarkSpinnerAdapter(labels)
+                spinner.background = GradientDrawable().apply {
+                    setColor(surfaceColor)
+                    setStroke(dp(1), borderColor)
+                    cornerRadius = dp(12).toFloat()
+                }
+                spinner.setPopupBackgroundDrawable(GradientDrawable().apply {
+                    setColor(panelColor)
+                    setStroke(dp(1), borderColor)
+                    cornerRadius = dp(12).toFloat()
+                })
                 spinner.setSelection(selected)
                 spinner.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
                     override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
@@ -239,6 +246,7 @@ internal class DesktopHudSettingsView(
             val bar = SeekBar(context).apply {
                 max = 28
                 progress = (stream.optInt("bitrateKbps", 8000) / 1000 - 2).coerceIn(0, 28)
+                styleSeekBar(this)
                 setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
                     override fun onProgressChanged(seek: SeekBar, progress: Int, fromUser: Boolean) {
                         label.text = "${progress + 2} Mbps"
@@ -296,6 +304,7 @@ internal class DesktopHudSettingsView(
                 val bar = SeekBar(context).apply {
                     max = 100
                     progress = (audio.optDouble("volume", 1.0) * 100).roundToInt().coerceIn(0, 100)
+                    styleSeekBar(this)
                     setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
                         override fun onProgressChanged(seek: SeekBar, progress: Int, fromUser: Boolean) {
                             volumeLabel.text = "$progress%"
@@ -349,7 +358,11 @@ internal class DesktopHudSettingsView(
             addView(Button(context).apply {
                 text = "重置缩放"
                 setTextColor(textColor)
-                backgroundTintList = android.content.res.ColorStateList.valueOf(surfaceColor)
+                background = GradientDrawable().apply {
+                    setColor(surfaceColor)
+                    setStroke(dp(1), borderColor)
+                    cornerRadius = dp(10).toFloat()
+                }
                 setOnClickListener { emitInput("resetZoom", true) }
             })
         }
@@ -386,7 +399,10 @@ internal class DesktopHudSettingsView(
             text = "应用并重连"
             setTextColor(Color.BLACK)
             textSize = 15f
-            backgroundTintList = android.content.res.ColorStateList.valueOf(accentColor)
+            background = GradientDrawable().apply {
+                setColor(accentColor)
+                cornerRadius = dp(12).toFloat()
+            }
             setOnClickListener {
                 if (touchGuard) return@setOnClickListener
                 touchGuard = true
@@ -446,6 +462,8 @@ internal class DesktopHudSettingsView(
                 text = label
                 setTextColor(textColor)
                 textSize = 13f
+                buttonTintList = ColorStateList.valueOf(accentColor)
+                setPadding(dp(2), 0, dp(12), 0)
                 tag = value
                 isChecked = value == selected
                 setOnClickListener { onSelected(value) }
@@ -462,6 +480,8 @@ internal class DesktopHudSettingsView(
             addView(label(title, textColor, 14f), LinearLayout.LayoutParams(0, dp(46), 1f))
             addView(Switch(context).apply {
                 isChecked = checked
+                thumbTintList = ColorStateList.valueOf(accentColor)
+                trackTintList = ColorStateList.valueOf(Color.rgb(48, 59, 71))
                 setOnCheckedChangeListener { _, value -> onChanged(value) }
             })
         }
@@ -482,5 +502,30 @@ internal class DesktopHudSettingsView(
     private fun emitDisplay(key: String, value: Any) {
         state.optJSONObject("display")?.put(key, value)
         onChanged(mapOf("type" to "display", "key" to key, "value" to value))
+    }
+
+    private fun styleSeekBar(bar: SeekBar) {
+        bar.progressTintList = ColorStateList.valueOf(accentColor)
+        bar.progressBackgroundTintList = ColorStateList.valueOf(Color.rgb(48, 59, 71))
+        bar.thumbTintList = ColorStateList.valueOf(accentColor)
+    }
+
+    private inner class DarkSpinnerAdapter(labels: List<String>) :
+        ArrayAdapter<String>(context, android.R.layout.simple_spinner_item, labels) {
+        override fun getView(position: Int, convertView: View?, parent: ViewGroup): View {
+            return (super.getView(position, convertView, parent) as TextView).apply {
+                setTextColor(textColor)
+                textSize = 14f
+                setPadding(dp(14), 0, dp(8), 0)
+            }
+        }
+
+        override fun getDropDownView(position: Int, convertView: View?, parent: ViewGroup): View {
+            return (super.getDropDownView(position, convertView, parent) as TextView).apply {
+                setTextColor(textColor)
+                textSize = 14f
+                setPadding(dp(14), dp(10), dp(14), dp(10))
+            }
+        }
     }
 }
