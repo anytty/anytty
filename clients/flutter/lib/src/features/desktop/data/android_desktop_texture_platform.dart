@@ -12,7 +12,7 @@ import '../../../native/anytty_client_engine.dart';
 import 'desktop_texture_platform.dart';
 import '../domain/desktop_transport.dart';
 
-/// Android desktop texture platform.
+/// Android desktop video platform.
 ///
 /// The Go/Pion client owns signaling, RTP depacketization and the input data
 /// channel. This class talks to the Go engine through Dart FFI:
@@ -21,8 +21,8 @@ import '../domain/desktop_transport.dart';
 /// * A long-lived worker owns input FFI, so pointer/keyboard events do not
 ///   execute on the Flutter UI isolate while video frames are scheduled.
 /// * Kotlin's JNI reader pulls Annex-B frames directly from the Go queue and
-///   decodes them with MediaCodec into a Flutter `SurfaceProducer`; the Dart
-///   per-frame frame pump is not used.
+///   decodes them with MediaCodec into the native platform-view `SurfaceView`;
+///   the Dart per-frame frame pump is not used.
 ///
 /// Pointer input stays on the Go data channel: [sendInput] posts to the input
 /// worker, which calls `anytty_desktop_send_input`; no platform channel is
@@ -57,11 +57,8 @@ final class AndroidDesktopTexturePlatform
   final MethodChannel _channel;
   final AnyttyClientEngine Function(int handle) _attachEngine;
 
-  /// Direct SurfaceView decoding is lower latency, but on some Android
-  /// compositors a moving Flutter overlay leaves stale pixels around the
-  /// platform-view surface. The texture path keeps all controls in Flutter's
-  /// scene graph and is the safe default until the device compositor is known
-  /// to be reliable.
+  /// Direct SurfaceView is the production renderer. The old Flutter texture
+  /// path is retained only for experimental diagnostics while it is removed.
   final bool directSurface;
 
   AnyttyClientEngine? _inputEngine;

@@ -8,12 +8,15 @@ import 'desktop_texture_platform.dart';
 
 /// Sends the control/anchor/cursor state to the native Android HUD.
 ///
-/// The HUD is a transparent, non-touchable view above the Flutter window. It
-/// draws the latency-sensitive visuals while Flutter remains the single touch
-/// and binding owner. Flutter menus are drawn below the HUD; the HUD paints
-/// nothing while a menu is open, so those menus remain visible.
+/// The video HUD is a transparent, non-touchable window above Flutter. It draws
+/// the latency-sensitive controls while Flutter remains the touch and binding
+/// owner. The session menu is a separate touchable native window; it reports
+/// actions back through this controller. Non-Android targets keep the Flutter
+/// menu fallback until their native control layer lands.
 final class DesktopHudController {
-  DesktopHudController() : _channel = const MethodChannel(_channelName);
+  DesktopHudController() : _channel = const MethodChannel(_channelName) {
+    _channel.setMethodCallHandler(_handleNativeCall);
+  }
 
   static const _channelName = 'com.anytty.app/desktop-hud';
 
@@ -25,8 +28,53 @@ final class DesktopHudController {
   bool _leftMouseDown = false;
   bool _rightMouseDown = false;
   String? _lastSent;
+  void Function(String action)? _onMenuAction;
+  void Function()? _onMenuDismissed;
 
   bool get isSupported => Platform.isAndroid;
+
+  Future<Object?> _handleNativeCall(MethodCall call) async {
+    switch (call.method) {
+      case 'menuAction':
+        final action = call.arguments;
+        if (action is String) _onMenuAction?.call(action);
+      case 'menuDismissed':
+        _onMenuDismissed?.call();
+    }
+    return null;
+  }
+
+  void setMenuCallbacks({
+    void Function(String action)? onAction,
+    void Function()? onDismissed,
+  }) {
+    _onMenuAction = onAction;
+    _onMenuDismissed = onDismissed;
+  }
+
+  void showMenu({
+    required String title,
+    required List<Map<String, Object?>> items,
+    required double width,
+    required double height,
+  }) {
+    if (!isSupported) return;
+    _channel
+        .invokeMethod<void>('showMenu', <String, Object?>{
+          'state': jsonEncode(<String, Object?>{
+            'title': title,
+            'width': width,
+            'height': height,
+            'items': items,
+          }),
+        })
+        .catchError((Object _) => _onMenuDismissed?.call());
+  }
+
+  void hideMenu() {
+    if (!isSupported) return;
+    _channel.invokeMethod<void>('hideMenu').catchError((Object _) {});
+  }
 
   void updateDisplay({
     required double width,
@@ -158,5 +206,7 @@ final class DesktopHudController {
     _leftMouseDown = false;
     _rightMouseDown = false;
     _lastSent = null;
+    _onMenuAction = null;
+    _onMenuDismissed = null;
   }
 }

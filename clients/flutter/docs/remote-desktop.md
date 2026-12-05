@@ -62,8 +62,8 @@ The feature lives in `lib/src/features/desktop`:
   (VideoToolbox; native start/poll/close, stats and session-ended events).
 - Android: `AndroidDesktopTexturePlatform` (Dart FFI for the Go engine/input;
   method channel only for MediaCodec and the audio device). Kotlin's JNI reader
-  pulls Annex-B access units directly from the Go queue and owns a
-  `TextureRegistry.SurfaceProducer` + MediaCodec decoder thread. A separate
+  pulls Annex-B access units directly from the Go queue and feeds MediaCodec
+  decoding into the platform-view `SurfaceView`. A separate
   `DesktopAudioPlayer` thread pulls decoded 20 ms PCM through
   `Java_com_anytty_app_DesktopAudioPlayer_nativeNextDesktopAudio` and writes it
   to a low-latency `AudioTrack`. Pointer input calls
@@ -93,7 +93,7 @@ VideoToolbox / NVENC / AMF / VAAPI             48 kHz stereo s16 PCM
 Pion WebRTC (video track + Opus track + input data channel)
         ▼
 Go/Pion client in AnyTTYClient
-        ├─ video → VideoToolbox/MediaCodec → Flutter texture
+        ├─ video → VideoToolbox/MediaCodec → native SurfaceView (Android)
         └─ audio → 40-120 ms jitter buffer + Opus decode → Android AudioTrack
 ```
 
@@ -202,7 +202,7 @@ leaving gray macroblocks or stale frames:
   until the next keyframe.
 - Android waits for a keyframe before starting MediaCodec, caches VPS/SPS/PPS
   (HEVC) or SPS/PPS (H.264), drops stale frames when the bounded decoder queue
-  is full, schedules the `SurfaceProducer` after every decoded frame, and
+  is full, schedules the native SurfaceView after every decoded frame, and
   rebuilds a stalled decoder at the next keyframe.
 - The Android texture bridge implements `DesktopTextureMetrics`, so fps,
   bitrate and the stall watchdog are active on Android as well as iOS.
@@ -725,16 +725,25 @@ default and the sender GCC/pacer changes.
   host restart.
 - `ANYTTY_TEST_SCREEN_CAPTURE=1 go test ./cmd/anytty-desktop-host -run 'TestHost(Native)?ScreenSourceProducesVideo'`.
 
-## Android direct SurfaceView and overlay layers
+## Android direct SurfaceView and native overlay layers
 
-Android video now defaults to the Flutter `SurfaceProducer` texture path.
-MediaCodec still decodes on the native reader thread, but the frame is exposed
-as a Flutter texture instead of a native `SurfaceView`. Flutter therefore owns
-the video and every control/menu layer in one scene graph. This avoids the
-hybrid-composition stale-pixel and asymmetric side-rail artifacts seen when
-moving controls around a native SurfaceView. The direct SurfaceView path remains
-available in the platform code for devices where the texture compositor is too
-expensive.
+Android video uses a native `SurfaceView` as the production path. MediaCodec
+renders directly into that surface; Flutter no longer composites decoded video
+through a `SurfaceProducer`. The legacy texture path is retained only as
+experimental platform code during the cleanup and is not selected by the
+product.
+
+Above Flutter, Android runs two native windows:
+
+- a transparent, non-touchable HUD window that draws gamepad controls, mouse
+  rails, the semi-transparent anchor, the right-side menu button, edit handles
+  and the local cursor;
+- a touchable native session-menu window opened from the HUD menu button. It
+  owns its row hit-testing and reports the selected action back to Flutter.
+
+Flutter remains the owner of control hit-testing, bindings, the touchpad and
+the settings sheets. On Android the old Flutter menu is not rendered; it is
+only a fallback for platforms without a native HUD.
 
 ## Control overlay architecture
 
@@ -747,8 +756,9 @@ further. The desktop UI is now built from:
   complete layout, bindings and visibility, so an office recipe can contain
   only shortcut buttons and a game recipe can contain sticks and D-pads.
 - `controls/desktop_control_overlay.dart`: one transparent full-screen control
-  layer containing the anchor, anchor menu, add-control menu, controls,
-  inline binder and mouse rails.
+  layer containing the anchor and menu hit targets, add-control menu, controls,
+  inline binder and mouse rails. Android paints the session-menu panel in the
+  native `DesktopHudMenuView` instead of this Dart fallback.
 - `controls/desktop_settings_sheet.dart`: the Stream / Input / Display sheet,
   mounted above the video stack and anchored to the physical phone edge. It
   deliberately has no control-binding list or control editor.
@@ -759,7 +769,7 @@ hidden by default and are enabled from the menu or by adding one, so game icons
 do not remain on screen. The mouse rails default to the landscape side rails
 and are draggable in layout mode; they use mouse glyphs, not 左/右 text.
 
-Edit mode is entered from the anchor menu. It freezes remote pointer/keyboard
+Edit mode is entered from the session menu. It freezes remote pointer/keyboard
 input with a full-screen barrier. Tapping a control opens a small type-specific
 binder; dragging the control moves it and dragging any of its four corner
 handles resizes it. Drag deltas accumulate from the gesture start, so a control
@@ -790,7 +800,7 @@ The D-pad flow is: choose a direction, press a key (or choose a mouse button).
 There is no long-press binding in normal play mode, because long-press belongs
 to game actions. The old full-screen binding editor was removed.
 
-Profiles are saved from the anchor menu. Switching a profile swaps the whole
+Profiles are saved from the session menu. Switching a profile swaps the whole
 layout and bindings. Changing controls updates the active profile. The host
 still receives HID keyboard/mouse events; a true virtual XInput/ViGEm device
 remains a separate host-driver follow-up.
@@ -820,7 +830,6 @@ the host's larger native pixel size. Existing hosts that omit the dimensions
 fall back to the old 1:1 size.
 
 The direct SurfaceView uses a single Choreographer callback for `present`
-The direct SurfaceView uses a single Choreographer callback for `present`
 (the next compositor vsync); the old texture path needed two callbacks because
 Flutter had to rebuild the texture first. On the test phone the direct path
 reported `present 0–8 ms`, versus `9–16 ms` on the SurfaceProducer path. This
@@ -837,7 +846,7 @@ stack:
   remote control.
 - **Display**: orientation, fit/crop, fullscreen, debug overlay and local cursor.
 
-Control visibility, layout editing and recipes live in the anchor menu, not in
+Control visibility, layout editing and recipes live in the session menu, not in
 settings. This keeps the office touchpad path separate from the optional game
 controls.
 
@@ -866,10 +875,11 @@ cursor artwork overlay, while the CPU fallback draws the captured cursor.
 
 1. Phase 0 (done): preview, fake transport, input/control UI, tests.
 2. Phase 1 (done): Go/Pion host/client, C ABI v7, iOS H.264 VideoToolbox,
-   Android H.264/H.265 MediaCodec/SurfaceProducer, authenticated access
-   signaling, ScreenCaptureKit, input and metrics/retry. H.265 Auto/fallback,
-   on-demand keyframe recovery and the physical Android access route are
-   verified. Next: Cloud TURN and iOS HEVC.
+   Android H.264/H.265 MediaCodec with a native SurfaceView and native HUD/menu,
+   authenticated access signaling, ScreenCaptureKit, input and metrics/retry.
+   H.265 Auto/fallback, on-demand keyframe recovery and the physical Android
+   access route are verified. Next: remove the legacy texture path, adopt shared
+   control tokens, and continue iOS HEVC.
 3. Phase 2: macOS system audio (done in this slice), in-place display switching
    without reconnect, per-display scaling controls, 1080p60, end-to-end
    latency, secure surfaces.

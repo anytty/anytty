@@ -163,6 +163,11 @@ class MainActivity : FlutterActivity() {
         super.cleanUpFlutterEngine(flutterEngine)
     }
 
+    override fun onBackPressed() {
+        if (desktopHudBridge?.dismissMenuFromSystem() == true) return
+        super.onBackPressed()
+    }
+
     override fun onPostResume() {
         super.onPostResume()
         desktopHudBridge?.ensureAttached()

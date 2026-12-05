@@ -95,8 +95,67 @@ final class _DesktopControlOverlayState extends State<DesktopControlOverlay> {
   }
 
   @override
+  void initState() {
+    super.initState();
+    _bindHudMenu();
+  }
+
+  @override
+  void dispose() {
+    if (_menuOpen) widget.hud?.hideMenu();
+    widget.hud?.setMenuCallbacks();
+    super.dispose();
+  }
+
+  void _bindHudMenu() {
+    widget.hud?.setMenuCallbacks(
+      onAction: _onNativeMenuAction,
+      onDismissed: _onNativeMenuDismissed,
+    );
+  }
+
+  void _onNativeMenuDismissed() {
+    if (mounted && _menuOpen) {
+      setState(() => _menuOpen = false);
+    }
+  }
+
+  void _onNativeMenuAction(String id) {
+    if (!mounted) return;
+    if (_menuOpen) setState(() => _menuOpen = false);
+    switch (id) {
+      case 'toggleGamepad':
+        widget.onConfigChanged(
+          _config.copyWith(showGamepad: !_config.showGamepad),
+        );
+        break;
+      case 'toggleMouseRails':
+        widget.onConfigChanged(
+          _config.copyWith(showMouseButtons: !_config.showMouseButtons),
+        );
+        break;
+      case 'addControl':
+        setState(() => _addMenuOpen = true);
+        break;
+      default:
+        for (final action in DesktopControlMenuAction.values) {
+          if (action.name == id) {
+            if (action == DesktopControlMenuAction.editLayout) {
+              HapticFeedback.selectionClick();
+            }
+            widget.onMenuAction(action);
+            return;
+          }
+        }
+    }
+  }
+
+  @override
   void didUpdateWidget(covariant DesktopControlOverlay oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.hud != widget.hud) {
+      _bindHudMenu();
+    }
     if (!widget.editing && oldWidget.editing) {
       _selectedControlId = null;
       _binderPosition = null;
@@ -131,21 +190,104 @@ final class _DesktopControlOverlayState extends State<DesktopControlOverlay> {
     );
   }
 
-  void _openMenu() {
-    if (!_menuOpen) {
-      widget.onReleaseControls();
-      HapticFeedback.selectionClick();
-      setState(() {
-        _menuOpen = true;
-        _addMenuOpen = false;
-        _selectedControlId = null;
-        _binderPosition = null;
-      });
+  void _openMenu(Size size) {
+    if (_menuOpen) return;
+    widget.onReleaseControls();
+    HapticFeedback.selectionClick();
+    setState(() {
+      _menuOpen = true;
+      _addMenuOpen = false;
+      _selectedControlId = null;
+      _binderPosition = null;
+    });
+    if (_nativeVisuals) {
+      widget.hud?.showMenu(
+        title: anyttyText(context, en: 'Session', zh: '会话'),
+        items: _nativeMenuItems(),
+        width: size.width,
+        height: size.height,
+      );
     }
   }
 
-  void _closeMenu() {
-    if (_menuOpen) setState(() => _menuOpen = false);
+  void _closeMenu({bool hideNative = true}) {
+    if (!_menuOpen) return;
+    if (hideNative && _nativeVisuals) {
+      widget.hud?.hideMenu();
+    }
+    setState(() => _menuOpen = false);
+  }
+
+  List<Map<String, Object?>> _nativeMenuItems() {
+    return <Map<String, Object?>>[
+      <String, Object?>{
+        'id': 'toggleGamepad',
+        'icon': 'gamepad',
+        'label': anyttyText(
+          context,
+          en: _config.showGamepad ? 'Hide gamepad' : 'Show gamepad',
+          zh: _config.showGamepad ? '隐藏游戏控件' : '显示游戏控件',
+        ),
+        'trailing': _config.showGamepad ? 'ON' : 'OFF',
+      },
+      <String, Object?>{
+        'id': 'toggleMouseRails',
+        'icon': 'mouse',
+        'label': anyttyText(
+          context,
+          en: _config.showMouseButtons
+              ? 'Hide mouse rails'
+              : 'Show mouse rails',
+          zh: _config.showMouseButtons ? '隐藏鼠标侧键' : '显示鼠标侧键',
+        ),
+        'trailing': _config.showMouseButtons ? 'ON' : 'OFF',
+      },
+      <String, Object?>{
+        'id': 'keyboard',
+        'icon': 'keyboard',
+        'label': anyttyText(context, en: 'Keyboard', zh: '键盘'),
+      },
+      <String, Object?>{
+        'id': 'streamSettings',
+        'icon': 'settings',
+        'label': anyttyText(context, en: 'Stream settings', zh: '串流设置'),
+      },
+      <String, Object?>{
+        'id': 'inputSettings',
+        'icon': 'mouse',
+        'label': anyttyText(context, en: 'Input settings', zh: '输入设置'),
+      },
+      <String, Object?>{
+        'id': 'displaySettings',
+        'icon': 'display',
+        'label': anyttyText(context, en: 'Display settings', zh: '显示设置'),
+      },
+      if (widget.editing)
+        <String, Object?>{
+          'id': 'addControl',
+          'icon': 'add',
+          'label': anyttyText(context, en: 'Add control', zh: '添加控件'),
+          'dividerBefore': true,
+        },
+      <String, Object?>{
+        'id': 'profiles',
+        'icon': 'profiles',
+        'label': anyttyText(context, en: 'Profiles', zh: '配方'),
+        'trailing': widget.profileName,
+        'dividerBefore': !widget.editing,
+      },
+      <String, Object?>{
+        'id': 'editLayout',
+        'icon': 'edit',
+        'label': anyttyText(context, en: 'Edit layout', zh: '编辑布局'),
+      },
+      <String, Object?>{
+        'id': 'disconnect',
+        'icon': 'power',
+        'label': anyttyText(context, en: 'Disconnect', zh: '断开'),
+        'danger': true,
+      },
+    ];
   }
 
   void _selectMenu(DesktopControlMenuAction action) {
@@ -335,64 +477,67 @@ final class _DesktopControlOverlayState extends State<DesktopControlOverlay> {
 
   @override
   Widget build(BuildContext context) {
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final size = constraints.biggest;
-        final anchor = Offset(
-          _config.anchor.dx * size.width,
-          _config.anchor.dy * size.height,
-        );
-        final showControls =
-            _config.showGamepad &&
-            widget.canControl &&
-            !widget.suspended &&
-            !_menuOpen;
-        _syncNativeHud(
-          size,
-          visible: showControls && !_addMenuOpen && _selectedControlId == null,
-        );
-        return Stack(
-          fit: StackFit.expand,
-          children: [
-            if (widget.editing)
-              Positioned.fill(
-                child: GestureDetector(
-                  key: const ValueKey('desktop-control-edit-barrier'),
-                  behavior: HitTestBehavior.opaque,
-                  onTap: _closeBinder,
-                  onPanStart: (_) => _closeBinder(),
-                ),
-              ),
-            if (_config.showMouseButtons &&
-                widget.canControl &&
-                !widget.suspended &&
-                !_menuOpen)
-              _mouseButtons(size),
-            if (widget.editing)
-              if (_nativeVisuals)
-                _nativeEditBarHits(size)
-              else
-                _editBar(context, size),
-            if (showControls) _controls(size),
-            _anchor(size),
-            if (_addMenuOpen) _addMenu(context, size),
-            if (_selectedControlId != null && _binderPosition != null)
-              _binder(context, size),
-            if (_nativeVisuals && !_menuOpen)
-              Positioned(
-                right: 4,
-                top: size.height / 2 - 28,
-                child: GestureDetector(
-                  key: const ValueKey('desktop-native-menu-button'),
-                  behavior: HitTestBehavior.opaque,
-                  onTap: _openMenu,
-                  child: const SizedBox(width: 52, height: 56),
-                ),
-              ),
-            if (_menuOpen) _menu(context, size, anchor),
-          ],
-        );
+    return PopScope(
+      canPop: !_menuOpen,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop && _menuOpen) _closeMenu();
       },
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final size = constraints.biggest;
+          final anchor = Offset(
+            _config.anchor.dx * size.width,
+            _config.anchor.dy * size.height,
+          );
+          final showHud = widget.canControl && !widget.suspended && !_menuOpen;
+          final showControls = _config.showGamepad && showHud;
+          _syncNativeHud(
+            size,
+            visible: showHud && !_addMenuOpen && _selectedControlId == null,
+          );
+          return Stack(
+            fit: StackFit.expand,
+            children: [
+              if (widget.editing)
+                Positioned.fill(
+                  child: GestureDetector(
+                    key: const ValueKey('desktop-control-edit-barrier'),
+                    behavior: HitTestBehavior.opaque,
+                    onTap: _closeBinder,
+                    onPanStart: (_) => _closeBinder(),
+                  ),
+                ),
+              if (_config.showMouseButtons &&
+                  widget.canControl &&
+                  !widget.suspended &&
+                  !_menuOpen)
+                _mouseButtons(size),
+              if (widget.editing)
+                if (_nativeVisuals)
+                  _nativeEditBarHits(size)
+                else
+                  _editBar(context, size),
+              if (showControls) _controls(size),
+              _anchor(size),
+              if (_addMenuOpen) _addMenu(context, size),
+              if (_selectedControlId != null && _binderPosition != null)
+                _binder(context, size),
+              if (_nativeVisuals && !_menuOpen)
+                Positioned(
+                  right: 4,
+                  top: size.height / 2 - 28,
+                  child: GestureDetector(
+                    key: const ValueKey('desktop-native-menu-button'),
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () => _openMenu(size),
+                    child: const SizedBox(width: 52, height: 56),
+                  ),
+                ),
+              if (_menuOpen && !_nativeVisuals) _menu(context, size, anchor),
+            ],
+          );
+        },
+      ),
     );
   }
 
@@ -407,7 +552,7 @@ final class _DesktopControlOverlayState extends State<DesktopControlOverlay> {
       child: GestureDetector(
         key: const ValueKey('desktop-anchor'),
         behavior: HitTestBehavior.opaque,
-        onTap: _menuOpen ? _closeMenu : _openMenu,
+        onTap: _menuOpen ? _closeMenu : () => _openMenu(size),
         onPanStart: (_) {
           if (widget.editing) return;
           _anchorDragPosition = _config.anchor;
@@ -470,6 +615,8 @@ final class _DesktopControlOverlayState extends State<DesktopControlOverlay> {
     );
   }
 
+  /// Flutter fallback for platforms without a native control HUD. Android
+  /// opens the native session menu in [DesktopHudMenuView] instead.
   Widget _menu(BuildContext context, Size size, Offset anchor) {
     const width = 236.0;
     final estimatedHeight = 10 * 46.0 + 16;

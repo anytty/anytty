@@ -28,8 +28,9 @@ import org.json.JSONObject
  * hit-test owner for touchpad and control gestures, while the HUD paints the
  * latency-sensitive visuals that must not be composited by Flutter.
  *
- * Menus stay in Flutter below the HUD. The HUD draws nothing while a menu is
- * open, so the Flutter menu remains visible through the transparent overlay.
+ * The HUD is non-touchable. The session menu is a separate touchable native
+ * PopupWindow so it can own its hit testing while it is open; Flutter remains
+ * the input owner for the gamepad, mouse rails and touchpad.
  */
 class DesktopHudOverlayBridge(
     private val activity: Activity,
@@ -42,6 +43,7 @@ class DesktopHudOverlayBridge(
     private val channel = MethodChannel(messenger, "com.anytty.app/desktop-hud")
     private var view: DesktopHudOverlayView? = null
     private var popup: PopupWindow? = null
+    private var menuPopup: PopupWindow? = null
     private var attached = false
     private var pendingState = "{}"
     private var pendingCursorStyle: Map<*, *>? = null
@@ -59,6 +61,15 @@ class DesktopHudOverlayBridge(
                     val args = call.arguments as? Map<*, *>
                     pendingCursorStyle = args
                     view?.updateCursorStyle(args)
+                    result.success(null)
+                }
+                "showMenu" -> {
+                    val args = call.arguments as? Map<*, *>
+                    showMenu(args?.get("state") as? String ?: "{}")
+                    result.success(null)
+                }
+                "hideMenu" -> {
+                    hideMenu()
                     result.success(null)
                 }
                 else -> result.notImplemented()
@@ -110,7 +121,74 @@ class DesktopHudOverlayBridge(
         Log.i(TAG, "native HUD popup attached size=${decor.width}x${decor.height}")
     }
 
+    private fun showMenu(state: String) {
+        hideMenu()
+        val decor = activity.window?.decorView ?: run {
+            channel.invokeMethod("menuDismissed", null)
+            return
+        }
+        val menu = DesktopHudMenuView(
+            activity,
+            onAction = { action ->
+                dismissMenu()
+                channel.invokeMethod("menuAction", action)
+            },
+            onDismissed = {
+                dismissMenu()
+                channel.invokeMethod("menuDismissed", null)
+            },
+        )
+        menu.update(state)
+        val window = PopupWindow(
+            menu,
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            true,
+        )
+        window.isTouchable = true
+        window.isFocusable = true
+        window.isOutsideTouchable = true
+        window.isClippingEnabled = false
+        window.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+        window.setOnDismissListener {
+            if (menuPopup === window) {
+                menuPopup = null
+                channel.invokeMethod("menuDismissed", null)
+            }
+        }
+        menuPopup = window
+        try {
+            window.showAtLocation(decor, Gravity.TOP or Gravity.START, 0, 0)
+            menu.requestFocus()
+        } catch (error: Throwable) {
+            Log.e(TAG, "unable to show native session menu", error)
+            menuPopup = null
+            channel.invokeMethod("menuDismissed", null)
+        }
+    }
+
+    private fun dismissMenu() {
+        val popup = menuPopup
+        menuPopup = null
+        popup?.setOnDismissListener(null)
+        popup?.dismiss()
+    }
+
+    fun dismissMenuFromSystem(): Boolean {
+        if (menuPopup == null) return false
+        dismissMenu()
+        channel.invokeMethod("menuDismissed", null)
+        return true
+    }
+
+    fun hideMenu() {
+        dismissMenu()
+    }
+
     fun close() {
+        val hadMenu = menuPopup != null
+        dismissMenu()
+        if (hadMenu) channel.invokeMethod("menuDismissed", null)
         channel.setMethodCallHandler(null)
         popup?.dismiss()
         popup = null

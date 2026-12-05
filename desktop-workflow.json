@@ -1,6 +1,6 @@
 {
   "schema": "anytty.desktop.workflow/v1",
-  "generated_at": "2026-12-05T02:40:00+08:00",
+  "generated_at": "2026-12-05T20:10:00+08:00",
   "objective": "Close the Android remote-desktop interaction/latency gap, audit macOS capture/encode, add X11/Linux capture, and gate every step with an independent subagent review.",
   "branch": "feature/windows-v3-access",
   "worktree": "/Users/lozzow/Documents/workdir/anytty/worktrees/windows-v3",
@@ -338,6 +338,53 @@
         "geometry config roundtrip test PASS",
         "84 desktop tests PASS",
         "immersive system bars hidden; physical-right sheet verified on device"
+      ]
+    },
+    {
+      "id": "10-native-android-session-menu",
+      "title": "Move the Android session menu to native Kotlin",
+      "status": "done",
+      "priority": 10,
+      "scope": [
+        "DesktopHudMenuView.kt",
+        "DesktopHudOverlayView.kt",
+        "MainActivity.kt",
+        "desktop_hud_controller.dart",
+        "desktop_control_overlay.dart",
+        "desktop_session_screen.dart",
+        "docs/remote-desktop.md"
+      ],
+      "requirements": [
+        "Android session menu is drawn and hit-tested natively above the video.",
+        "Menu opens from the native right-side button and anchor; close X, outside tap and Back dismiss it.",
+        "Actions return to Flutter for keyboard, settings, profiles, edit layout and disconnect.",
+        "Menu state failures and activity teardown restore the HUD instead of leaving a dead full-screen popup.",
+        "HUD remains visible with the anchor and right menu button when the gamepad is hidden.",
+        "HUD hides while keyboard/profile/settings modals are open.",
+        "Flutter menu remains only as a non-Android fallback; tests keep covering it."
+      ],
+      "acceptance": [
+        "flutter analyze --no-pub",
+        "flutter test --no-pub test/features/desktop",
+        "Android debug build and install",
+        "manual phone check: open/close/action/back, gamepad toggle, keyboard modal"
+      ],
+      "review": {
+        "agent": "general",
+        "required": true,
+        "status": "PASS",
+        "notes": "Independent re-review passed. Residual follow-ups: Canvas menu lacks TalkBack row nodes; native menu has no automated Android test; legacy texture path and non-Android Flutter menu fallback remain for the next cleanup step."
+      },
+      "evidence": [
+        "native menu PopupWindow opens above video and blocks gameplay while open",
+        "close X, outside tap and Back dismiss and restore HUD",
+        "gamepad toggle off keeps anchor and right menu button visible",
+        "keyboard action opens Flutter keyboard with HUD suspended",
+        "flutter analyze --no-pub PASS",
+        "95 desktop tests PASS",
+        "Android Kotlin compile PASS",
+        "subagent re-review PASS",
+        "installed 0.0.1-beta.111 (11287)"
       ]
     }
   ]

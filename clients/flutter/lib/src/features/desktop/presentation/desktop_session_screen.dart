@@ -106,6 +106,7 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
   bool _threeFingerDrag = false;
   final bool _dragLock = false;
   DesktopSettingsTab? _contextTab;
+  int _hudModalDepth = 0;
   Timer? _toastTimer;
   String? _toast;
   bool _threeFingerCanceledNoticeShown = false;
@@ -790,23 +791,38 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
 
   Future<void> _openKeyboard() async {
     if (!_state.canControl) return;
-    await showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      builder: (context) => _DesktopKeyboardSheet(
-        onSendText: _controller.sendText,
-        onSendKey: (keyCode) async {
-          await _controller.sendInput(
-            DesktopKeyEvent(keyCode: keyCode, down: true),
-          );
-          await _controller.sendInput(
-            DesktopKeyEvent(keyCode: keyCode, down: false),
-          );
-        },
-      ),
-    );
-    if (mounted) _videoFocus.requestFocus();
+    _beginHudModal();
+    try {
+      await showModalBottomSheet<void>(
+        context: context,
+        isScrollControlled: true,
+        useSafeArea: true,
+        builder: (context) => _DesktopKeyboardSheet(
+          onSendText: _controller.sendText,
+          onSendKey: (keyCode) async {
+            await _controller.sendInput(
+              DesktopKeyEvent(keyCode: keyCode, down: true),
+            );
+            await _controller.sendInput(
+              DesktopKeyEvent(keyCode: keyCode, down: false),
+            );
+          },
+        ),
+      );
+    } finally {
+      _endHudModal();
+      if (mounted) _videoFocus.requestFocus();
+    }
+  }
+
+  void _beginHudModal() {
+    if (!mounted) return;
+    setState(() => _hudModalDepth += 1);
+  }
+
+  void _endHudModal() {
+    if (!mounted || _hudModalDepth == 0) return;
+    setState(() => _hudModalDepth -= 1);
   }
 
   void _releasePointers() {
@@ -1216,57 +1232,62 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
     final set = _controlProfiles;
     if (set == null) return;
     _releaseAllControls();
-    final choice = await showModalBottomSheet<String>(
-      context: context,
-      useSafeArea: true,
-      isScrollControlled: true,
-      builder: (context) => _ProfileSheet(profiles: set),
-    );
-    if (!mounted || choice == null) return;
-    if (choice == 'update') {
-      final current = _controlProfiles;
-      if (current == null) return;
-      final next = current.withProfile(
-        current.active.copyWith(config: _controlConfig),
+    _beginHudModal();
+    try {
+      final choice = await showModalBottomSheet<String>(
+        context: context,
+        useSafeArea: true,
+        isScrollControlled: true,
+        builder: (context) => _ProfileSheet(profiles: set),
       );
-      setState(() => _controlProfiles = next);
-      unawaited(_controlProfileStore.save(next));
-      _showToast(anyttyText(context, en: 'Profile updated', zh: '配方已更新'));
-      return;
-    }
-    if (choice == 'save') {
-      final name = await _askProfileName(
-        anyttyText(context, en: 'New profile', zh: '新配方名称'),
-        anyttyText(context, en: 'Office', zh: '办公'),
-      );
-      if (!mounted || name == null) return;
-      final current = _controlProfiles;
-      if (current == null) return;
-      final id = 'profile_${DateTime.now().microsecondsSinceEpoch}';
-      final next = current
-          .withProfile(
-            DesktopControlProfile(id: id, name: name, config: _controlConfig),
-          )
-          .activate(id);
-      setState(() {
-        _controlProfiles = next;
-        _controlConfig = next.active.config;
-      });
-      unawaited(_controlProfileStore.save(next));
-      _showToast(anyttyText(context, en: 'Profile saved', zh: '配方已保存'));
-      return;
-    }
-    if (choice.startsWith('switch:')) {
-      final id = choice.substring('switch:'.length);
-      final current = _controlProfiles;
-      if (current == null) return;
-      final next = current.activate(id);
-      setState(() {
-        _controlProfiles = next;
-        _controlConfig = next.active.config;
-        _controlsEditing = false;
-      });
-      unawaited(_controlProfileStore.save(next));
+      if (!mounted || choice == null) return;
+      if (choice == 'update') {
+        final current = _controlProfiles;
+        if (current == null) return;
+        final next = current.withProfile(
+          current.active.copyWith(config: _controlConfig),
+        );
+        setState(() => _controlProfiles = next);
+        unawaited(_controlProfileStore.save(next));
+        _showToast(anyttyText(context, en: 'Profile updated', zh: '配方已更新'));
+        return;
+      }
+      if (choice == 'save') {
+        final name = await _askProfileName(
+          anyttyText(context, en: 'New profile', zh: '新配方名称'),
+          anyttyText(context, en: 'Office', zh: '办公'),
+        );
+        if (!mounted || name == null) return;
+        final current = _controlProfiles;
+        if (current == null) return;
+        final id = 'profile_${DateTime.now().microsecondsSinceEpoch}';
+        final next = current
+            .withProfile(
+              DesktopControlProfile(id: id, name: name, config: _controlConfig),
+            )
+            .activate(id);
+        setState(() {
+          _controlProfiles = next;
+          _controlConfig = next.active.config;
+        });
+        unawaited(_controlProfileStore.save(next));
+        _showToast(anyttyText(context, en: 'Profile saved', zh: '配方已保存'));
+        return;
+      }
+      if (choice.startsWith('switch:')) {
+        final id = choice.substring('switch:'.length);
+        final current = _controlProfiles;
+        if (current == null) return;
+        final next = current.activate(id);
+        setState(() {
+          _controlProfiles = next;
+          _controlConfig = next.active.config;
+          _controlsEditing = false;
+        });
+        unawaited(_controlProfileStore.save(next));
+      }
+    } finally {
+      _endHudModal();
     }
   }
 
@@ -1604,7 +1625,7 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
                   config: _controlConfig,
                   editing: _controlsEditing,
                   canControl: state.canControl,
-                  suspended: _contextTab != null,
+                  suspended: _contextTab != null || _hudModalDepth > 0,
                   onConfigChanged: _saveControlConfig,
                   onAction: _sendControlAction,
                   onStickVector: _onControlStick,
