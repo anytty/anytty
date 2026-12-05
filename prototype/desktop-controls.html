@@ -150,8 +150,9 @@
     .control .handles { display: none; }
     .editing .control .handles { display: block; }
     .control .handles span {
-      position: absolute; width: 10px; height: 10px; border-radius: 50%;
+      position: absolute; width: 12px; height: 12px; border-radius: 50%;
       background: #0b0f14; border: 2px solid var(--accent);
+      pointer-events: auto; touch-action: none;
     }
     .control .handles span:nth-child(1) { left: -5px; top: -5px; cursor: nwse-resize; }
     .control .handles span:nth-child(2) { right: -5px; top: -5px; cursor: nesw-resize; }
@@ -191,6 +192,9 @@
 
     .binder {
       position: absolute; z-index: 30; width: 244px;
+      max-width: calc(100% - 16px);
+      max-height: calc(100% - 16px);
+      overflow: auto;
       display: none; flex-direction: column; gap: 9px;
       padding: 12px; border-radius: 12px;
       background: rgba(16, 23, 31, .98);
@@ -199,7 +203,13 @@
       pointer-events: auto;
     }
     .binder.open { display: flex; }
-    .binder-head { display: flex; align-items: center; justify-content: space-between; }
+    .binder-head {
+      display: flex; align-items: center; justify-content: space-between;
+      cursor: move; touch-action: none; user-select: none;
+      position: sticky; top: -12px; z-index: 2;
+      background: rgba(16, 23, 31, .98);
+      padding-top: 2px;
+    }
     .binder-title { font-size: 12px; font-weight: 700; }
     .binder-current { color: var(--accent); font: 10px "SFMono-Regular", monospace; }
     .binder-close { border: 0; background: none; color: var(--muted); font-size: 17px; cursor: pointer; }
@@ -427,6 +437,64 @@
     return keyNames.get(code) || ('0x' + code.toString(16));
   }
 
+  function clampBinder(left, top) {
+    const phoneRect = phone.getBoundingClientRect();
+    const width = binder.offsetWidth || 244;
+    const height = binder.offsetHeight || 220;
+    return {
+      left: Math.min(Math.max(8, left), Math.max(8, phoneRect.width - width - 8)),
+      top: Math.min(Math.max(8, top), Math.max(8, phoneRect.height - height - 8)),
+    };
+  }
+
+  function setBinderPosition(left, top) {
+    const next = clampBinder(left, top);
+    binder.style.left = next.left + 'px';
+    binder.style.top = next.top + 'px';
+  }
+
+  function positionBinderNear(controlRect, phoneRect) {
+    // Prefer the right side of the selected control, but never leave the phone.
+    requestAnimationFrame(() => {
+      const width = binder.offsetWidth || 244;
+      const preferredLeft = controlRect.right - phoneRect.left + 10;
+      const left = preferredLeft + width > phoneRect.width - 8
+        ? controlRect.left - phoneRect.left - width - 10
+        : preferredLeft;
+      const top = controlRect.top - phoneRect.top + 8;
+      setBinderPosition(left, top);
+    });
+  }
+
+  let binderDrag = null;
+  binder.querySelector('.binder-head').addEventListener('pointerdown', (event) => {
+    if (event.target.closest('.binder-close')) return;
+    const phoneRect = phone.getBoundingClientRect();
+    const rect = binder.getBoundingClientRect();
+    binderDrag = {
+      pointerId: event.pointerId,
+      startX: event.clientX,
+      startY: event.clientY,
+      left: rect.left - phoneRect.left,
+      top: rect.top - phoneRect.top,
+    };
+    binder.setPointerCapture(event.pointerId);
+    event.preventDefault();
+  });
+  binder.addEventListener('pointermove', (event) => {
+    if (!binderDrag || binderDrag.pointerId !== event.pointerId) return;
+    setBinderPosition(
+      binderDrag.left + event.clientX - binderDrag.startX,
+      binderDrag.top + event.clientY - binderDrag.startY,
+    );
+  });
+  binder.addEventListener('pointerup', (event) => {
+    if (binderDrag?.pointerId === event.pointerId) binderDrag = null;
+  });
+  binder.addEventListener('pointercancel', (event) => {
+    if (binderDrag?.pointerId === event.pointerId) binderDrag = null;
+  });
+
   function openBinder(control) {
     selected = control;
     const id = control.dataset.id;
@@ -438,12 +506,8 @@
     ).join('');
     const rect = control.getBoundingClientRect();
     const phoneRect = phone.getBoundingClientRect();
-    const width = 244;
-    const left = Math.min(Math.max(8, rect.right - phoneRect.left - 20), phoneRect.width - width - 8);
-    const top = Math.min(Math.max(8, rect.top - phoneRect.top + 8), phoneRect.height - 220);
-    binder.style.left = left + 'px';
-    binder.style.top = top + 'px';
     binder.classList.add('open');
+    positionBinderNear(rect, phoneRect);
 
     const widthRange = document.getElementById('widthRange');
     const heightRange = document.getElementById('heightRange');
@@ -479,8 +543,29 @@
   // Native pointer drag with normalized coordinates and correct direction.
   document.querySelectorAll('.control').forEach((control) => {
     let drag = null;
+    let resize = null;
     control.addEventListener('pointerdown', (event) => {
       if (!editing) return;
+      const handle = event.target.closest('.handles span');
+      if (handle) {
+        event.stopPropagation();
+        const phoneRect = phone.getBoundingClientRect();
+        const rect = control.getBoundingClientRect();
+        const index = Array.from(handle.parentElement.children).indexOf(handle);
+        resize = {
+          pointerId: event.pointerId,
+          mode: ['nw', 'ne', 'sw', 'se'][index] || 'se',
+          startX: event.clientX,
+          startY: event.clientY,
+          left: rect.left - phoneRect.left,
+          top: rect.top - phoneRect.top,
+          width: rect.width,
+          height: rect.height,
+        };
+        control.setPointerCapture(event.pointerId);
+        control.classList.add('dragging');
+        return;
+      }
       event.stopPropagation();
       const phoneRect = phone.getBoundingClientRect();
       const rect = control.getBoundingClientRect();
@@ -496,6 +581,27 @@
       control.classList.add('dragging');
     });
     control.addEventListener('pointermove', (event) => {
+      if (resize && resize.pointerId === event.pointerId) {
+        const phoneRect = phone.getBoundingClientRect();
+        const dx = event.clientX - resize.startX;
+        const dy = event.clientY - resize.startY;
+        let left = resize.left, top = resize.top;
+        let width = resize.width, height = resize.height;
+        if (resize.mode.includes('e')) width += dx;
+        if (resize.mode.includes('s')) height += dy;
+        if (resize.mode.includes('w')) { width -= dx; left += dx; }
+        if (resize.mode.includes('n')) { height -= dy; top += dy; }
+        width = Math.min(Math.max(32, width), phoneRect.width - Math.max(0, left));
+        height = Math.min(Math.max(32, height), phoneRect.height - Math.max(0, top));
+        left = Math.min(Math.max(0, left), phoneRect.width - width);
+        top = Math.min(Math.max(0, top), phoneRect.height - height);
+        control.style.left = left + 'px';
+        control.style.top = top + 'px';
+        control.style.width = width + 'px';
+        control.style.height = height + 'px';
+        control.style.right = 'auto';
+        return;
+      }
       if (!drag || drag.pointerId !== event.pointerId) return;
       const phoneRect = phone.getBoundingClientRect();
       const dx = event.clientX - drag.startX;
@@ -509,6 +615,11 @@
       control.style.right = 'auto';
     });
     const finish = (event) => {
+      if (resize && resize.pointerId === event.pointerId) {
+        resize = null;
+        control.classList.remove('dragging');
+        return;
+      }
       if (!drag || drag.pointerId !== event.pointerId) return;
       control.classList.remove('dragging');
       const moved = drag.moved;
@@ -543,6 +654,14 @@
     const phoneRect = phone.getBoundingClientRect();
     selected.style.height = Math.max(30, phoneRect.height * Number(event.target.value) / 1000) + 'px';
   };
+  window.addEventListener('resize', () => {
+    if (binder.classList.contains('open')) {
+      const current = binder.getBoundingClientRect();
+      const phoneRect = phone.getBoundingClientRect();
+      setBinderPosition(current.left - phoneRect.left, current.top - phoneRect.top);
+    }
+  });
+
   document.getElementById('customBind').onclick = () => {
     if (!selected) return;
     const value = document.getElementById('customKey').value.trim();
