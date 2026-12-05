@@ -63,7 +63,7 @@
   .mouse { width:4.4%; aspect-ratio:1; }
   .mouse.region { width:12%; height:34%; aspect-ratio:auto; border-radius:4px; }
   .stick { width:8.5%; aspect-ratio:1; border-radius:50%; background:rgba(0,0,0,.35); }
-  .stick.dpad { border-radius:14px; }
+  .stick.dpad { border-radius:50%; }
   .knob {
     width:42%; aspect-ratio:1; border-radius:50%;
     background:rgba(34,211,197,.38); border:1.5px solid rgba(154,247,237,.8);
@@ -141,10 +141,12 @@
   }
   .binder.open { display:flex; }
   .binder-head {
+    cursor:move; touch-action:none;
     display:flex; align-items:center; justify-content:space-between; cursor:move;
     touch-action:none; user-select:none; position:sticky; top:-12px; z-index:2;
     background:rgba(16,23,31,.99); padding-top:2px;
   }
+  .binder-grip { color:var(--muted); font-size:15px; line-height:1; margin-right:7px; }
   .binder-title { font-size:12px; font-weight:700; }
   .binder-current { color:var(--accent); font:10px "SFMono-Regular",monospace; }
   .binder-close { border:0; background:none; color:var(--muted); font-size:17px; cursor:pointer; }
@@ -275,6 +277,7 @@
 
     <div class="binder" id="binder">
       <div class="binder-head">
+        <div class="binder-grip" aria-hidden="true">⠿</div>
         <div>
           <div class="binder-title" id="binderTitle">绑定 A</div>
           <div class="binder-current" id="binderCurrent">当前：Enter</div>
@@ -441,6 +444,16 @@
       if (out) out.textContent = `视角 X:${Math.round((joy.invertX?-dx:dx)*joy.sensitivity*100)} Y:${Math.round((joy.invertY?-dy:dy)*joy.sensitivity*100)}`;
       return;
     }
+    if (el.dataset.type === 'dpad') {
+      const next = new Set();
+      if (Math.hypot(dx, dy) >= .2) {
+        if (Math.abs(dx) >= Math.abs(dy)) next.add(dx > 0 ? 'right' : 'left');
+        else next.add(dy > 0 ? 'down' : 'up');
+      }
+      joy.active.clear(); next.forEach(d => joy.active.add(d));
+      joystickVisual(el);
+      return;
+    }
     const next = new Set(joy.active);
     const releaseZone = joy.deadzone * .65;
     const threshold = d => next.has(d) ? releaseZone : joy.deadzone;
@@ -553,8 +566,8 @@
     const y = Math.min(Math.max(8,top), Math.max(8,p.height-h-8));
     binder.style.left = `${x}px`; binder.style.top = `${y}px`;
   }
-  binder.querySelector('.binder-head').addEventListener('pointerdown', e => {
-    if (e.target.closest('.binder-close')) return;
+  binder.addEventListener('pointerdown', e => {
+    if (e.target.closest('button,input,.dir-row,.range-row')) return;
     const r = binder.getBoundingClientRect(), p = phone.getBoundingClientRect();
     binderDrag = {id:e.pointerId,x:e.clientX,y:e.clientY,left:r.left-p.left,top:r.top-p.top};
     binder.setPointerCapture(e.pointerId); e.preventDefault();
