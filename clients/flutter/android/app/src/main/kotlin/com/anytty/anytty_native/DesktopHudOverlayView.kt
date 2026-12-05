@@ -44,6 +44,8 @@ class DesktopHudOverlayBridge(
     private var view: DesktopHudOverlayView? = null
     private var popup: PopupWindow? = null
     private var menuPopup: PopupWindow? = null
+    private var settingsPopup: PopupWindow? = null
+    private var settingsView: DesktopHudSettingsView? = null
     private var attached = false
     private var pendingState = "{}"
     private var pendingCursorStyle: Map<*, *>? = null
@@ -70,6 +72,18 @@ class DesktopHudOverlayBridge(
                 }
                 "hideMenu" -> {
                     hideMenu()
+                    result.success(null)
+                }
+                "showSettings" -> {
+                    val args = call.arguments as? Map<*, *>
+                    showSettings(
+                        args?.get("state") as? String ?: "{}",
+                        args?.get("tab") as? String ?: "stream",
+                    )
+                    result.success(null)
+                }
+                "hideSettings" -> {
+                    hideSettings(notify = false)
                     result.success(null)
                 }
                 else -> result.notImplemented()
@@ -181,6 +195,61 @@ class DesktopHudOverlayBridge(
         popup?.dismiss()
     }
 
+    private fun showSettings(state: String, tab: String) {
+        hideSettings(notify = false)
+        val decor = activity.window?.decorView ?: run {
+            channel.invokeMethod("settingsClosed", null)
+            return
+        }
+        val settings = DesktopHudSettingsView(
+            activity,
+            onChanged = { values -> channel.invokeMethod("settingsChanged", values) },
+            onClosed = {
+                hideSettings(notify = false)
+                channel.invokeMethod("settingsClosed", null)
+            },
+        )
+        settings.update(state, tab)
+        val window = PopupWindow(
+            settings,
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            true,
+        )
+        window.isTouchable = true
+        window.isFocusable = true
+        window.isOutsideTouchable = false
+        window.isClippingEnabled = false
+        window.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+        window.setOnDismissListener {
+            if (settingsPopup === window) {
+                settingsPopup = null
+                settingsView = null
+                channel.invokeMethod("settingsClosed", null)
+            }
+        }
+        settingsPopup = window
+        settingsView = settings
+        try {
+            window.showAtLocation(decor, Gravity.TOP or Gravity.START, 0, 0)
+            settings.requestFocus()
+        } catch (error: Throwable) {
+            Log.e(TAG, "unable to show native settings", error)
+            settingsPopup = null
+            settingsView = null
+            channel.invokeMethod("settingsClosed", null)
+        }
+    }
+
+    private fun hideSettings(notify: Boolean) {
+        val popup = settingsPopup
+        settingsPopup = null
+        settingsView = null
+        popup?.setOnDismissListener(null)
+        popup?.dismiss()
+        if (notify) channel.invokeMethod("settingsClosed", null)
+    }
+
     fun dismissMenuFromSystem(): Boolean {
         if (menuPopup == null) return false
         dismissMenu()
@@ -194,8 +263,11 @@ class DesktopHudOverlayBridge(
 
     fun close() {
         val hadMenu = menuPopup != null
+        val hadSettings = settingsPopup != null
         dismissMenu()
+        hideSettings(notify = false)
         if (hadMenu) channel.invokeMethod("menuDismissed", null)
+        if (hadSettings) channel.invokeMethod("settingsClosed", null)
         channel.setMethodCallHandler(null)
         popup?.dismiss()
         popup = null

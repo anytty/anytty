@@ -107,6 +107,7 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
   final bool _dragLock = false;
   DesktopSettingsTab? _contextTab;
   int _hudModalDepth = 0;
+  bool _nativeSettingsOpen = false;
   Timer? _toastTimer;
   String? _toast;
   bool _threeFingerCanceledNoticeShown = false;
@@ -163,6 +164,7 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    _bindNativeSettings();
     // The desktop is the one screen that is useful in landscape. Allow the
     // normal app chrome to rotate with it; restore portrait when leaving so
     // terminal/device-list screens keep their existing behavior.
@@ -482,6 +484,8 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
     _controller.removeListener(_onState);
     _localCursor.removeListener(_syncNativeCursor);
     _cursorStyleSource?.removeListener(_syncNativeCursorStyle);
+    _controlHud.hideSettings();
+    _controlHud.hideMenu();
     _controlHud.dispose();
     _controller.dispose();
     _localCursor.dispose();
@@ -1137,11 +1141,23 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
       case DesktopControlMenuAction.keyboard:
         unawaited(_openKeyboard());
       case DesktopControlMenuAction.streamSettings:
-        _openContextPanel(DesktopSettingsTab.stream);
+        if (_controlHud.isSupported) {
+          _openNativeSettings(DesktopSettingsTab.stream);
+        } else {
+          _openContextPanel(DesktopSettingsTab.stream);
+        }
       case DesktopControlMenuAction.inputSettings:
-        _openContextPanel(DesktopSettingsTab.input);
+        if (_controlHud.isSupported) {
+          _openNativeSettings(DesktopSettingsTab.input);
+        } else {
+          _openContextPanel(DesktopSettingsTab.input);
+        }
       case DesktopControlMenuAction.displaySettings:
-        _openContextPanel(DesktopSettingsTab.display);
+        if (_controlHud.isSupported) {
+          _openNativeSettings(DesktopSettingsTab.display);
+        } else {
+          _openContextPanel(DesktopSettingsTab.display);
+        }
       case DesktopControlMenuAction.profiles:
         _openProfiles();
       case DesktopControlMenuAction.editLayout:
@@ -1153,6 +1169,135 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
       case DesktopControlMenuAction.disconnect:
         _disconnect();
     }
+  }
+
+  void _bindNativeSettings() {
+    _controlHud.setSettingsCallbacks(
+      onChanged: _onNativeSettingsChanged,
+      onClosed: _onNativeSettingsClosed,
+    );
+  }
+
+  void _onNativeSettingsClosed() {
+    if (_nativeSettingsOpen && mounted) {
+      setState(() => _nativeSettingsOpen = false);
+    }
+    _endHudModal();
+  }
+
+  void _onNativeSettingsChanged(Map<String, Object?> values) {
+    switch (values['type']) {
+      case 'stream':
+        setState(() {
+          _streamSettings = _streamSettings.copyWith(
+            width: (values['width'] as num?)?.toInt(),
+            height: (values['height'] as num?)?.toInt(),
+            fps: (values['fps'] as num?)?.toInt(),
+            bitrateKbps: (values['bitrateKbps'] as num?)?.toInt(),
+            codecPreference: values['codecPreference'] == 'h264'
+                ? DesktopVideoCodecPreference.h264
+                : DesktopVideoCodecPreference.auto,
+            displayId: (values['displayId'] as num?)?.toInt(),
+          );
+        });
+        _applyStreamSettingsAndReconnect();
+      case 'input':
+        final key = values['key'];
+        final value = values['value'];
+        switch (key) {
+          case 'touchMode':
+            if (value is String) {
+              _setTouchMode(DesktopTouchMode.values.byName(value));
+            }
+          case 'remoteOs':
+            if (value is String) {
+              _setRemoteOsProfile(DesktopRemoteOsProfile.values.byName(value));
+            }
+          case 'naturalScroll':
+            if (value is bool) _setNaturalScroll(value);
+          case 'threeFingerDrag':
+            if (value is bool) _setThreeFingerDrag(value);
+          case 'controlMode':
+            if (value is bool) {
+              _setControlMode(
+                value
+                    ? DesktopControlMode.control
+                    : DesktopControlMode.viewOnly,
+              );
+            }
+          case 'resetZoom':
+            _resetZoom();
+          case 'audioMuted':
+            if (value is bool) {
+              unawaited(_controller.audio?.setAudioMuted(value));
+            }
+          case 'audioVolume':
+            if (value is num) {
+              unawaited(_controller.audio?.setAudioVolume(value.toDouble()));
+            }
+        }
+      case 'display':
+        final key = values['key'];
+        final value = values['value'];
+        switch (key) {
+          case 'landscape':
+            if (value is bool) _setOrientation(value);
+          case 'fit':
+            if (value is String) {
+              _setFit(value == 'cover' ? BoxFit.cover : BoxFit.contain);
+            }
+          case 'fullscreen':
+            if (value is bool) _setFullscreen(value);
+          case 'debugOverlay':
+            if (value is bool) setState(() => _debugOverlay = value);
+          case 'localCursor':
+            if (value is bool) _setLocalCursor(value);
+        }
+    }
+  }
+
+  Map<String, Object?> _nativeSettingsState() {
+    final state = _state;
+    return <String, Object?>{
+      'stream': <String, Object?>{
+        'width': _streamSettings.width,
+        'height': _streamSettings.height,
+        'fps': _streamSettings.fps,
+        'bitrateKbps': _streamSettings.bitrateKbps,
+        'codecPreference': _streamSettings.codecPreference.name,
+        'displayId': _streamSettings.displayId,
+      },
+      'displays': [
+        for (final display in state.displays)
+          <String, Object?>{'id': display.id, 'name': display.label},
+      ],
+      'supportedFps': _supportedFrameRates,
+      'streamStats':
+          '${state.codec?.toUpperCase() ?? 'AUTO'} · ${state.stats.resolutionLabel} · '
+          '${state.stats.fpsLabel} · ${state.stats.bitrateLabel}',
+      'input': <String, Object?>{
+        'touchMode': _touchMode.name,
+        'remoteOs': _remoteOsProfile.name,
+        'naturalScroll': _naturalScroll,
+        'threeFingerDrag': _threeFingerDrag,
+        'controlMode': state.controlMode == DesktopControlMode.control,
+        'zoom': _zoom,
+      },
+      'display': <String, Object?>{
+        'landscape': _landscape,
+        'fit': _fit == BoxFit.cover ? 'cover' : 'contain',
+        'fullscreen': _immersive,
+        'debugOverlay': _debugOverlay,
+        'localCursor': _localCursorEnabled,
+      },
+    };
+  }
+
+  void _openNativeSettings(DesktopSettingsTab tab) {
+    _releaseAllControls();
+    _beginHudModal();
+    setState(() => _nativeSettingsOpen = true);
+    _controlHud.showSettings(tab: tab.name, state: _nativeSettingsState());
   }
 
   void _openContextPanel(DesktopSettingsTab tab) {
@@ -1222,6 +1367,12 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
           children: [
             content,
             if (_contextTab case final tab?) _buildSettingsSheet(tab, state),
+            if (_nativeSettingsOpen)
+              const Positioned.fill(
+                child: AbsorbPointer(
+                  child: ColoredBox(color: Color(0x00000000)),
+                ),
+              ),
           ],
         ),
       ),
@@ -1388,7 +1539,13 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
             onToggleControl: _toggleControl,
             onToggleFullscreen: _toggleFullscreen,
             onToggleOrientation: _toggleOrientation,
-            onSettings: () => _openContextPanel(DesktopSettingsTab.display),
+            onSettings: () {
+              if (_controlHud.isSupported) {
+                _openNativeSettings(DesktopSettingsTab.display);
+              } else {
+                _openContextPanel(DesktopSettingsTab.display);
+              }
+            },
           ),
           Expanded(child: _buildVideoStack(context, palette, state)),
         ],

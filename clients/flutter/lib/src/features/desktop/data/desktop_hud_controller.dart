@@ -30,6 +30,8 @@ final class DesktopHudController {
   String? _lastSent;
   void Function(String action)? _onMenuAction;
   void Function()? _onMenuDismissed;
+  void Function(Map<String, Object?> values)? _onSettingsChanged;
+  void Function()? _onSettingsClosed;
 
   bool get isSupported => Platform.isAndroid;
 
@@ -40,6 +42,15 @@ final class DesktopHudController {
         if (action is String) _onMenuAction?.call(action);
       case 'menuDismissed':
         _onMenuDismissed?.call();
+      case 'settingsChanged':
+        final values = call.arguments;
+        if (values is Map) {
+          _onSettingsChanged?.call(
+            values.map((key, value) => MapEntry('$key', value)),
+          );
+        }
+      case 'settingsClosed':
+        _onSettingsClosed?.call();
     }
     return null;
   }
@@ -74,6 +85,32 @@ final class DesktopHudController {
   void hideMenu() {
     if (!isSupported) return;
     _channel.invokeMethod<void>('hideMenu').catchError((Object _) {});
+  }
+
+  void setSettingsCallbacks({
+    void Function(Map<String, Object?> values)? onChanged,
+    void Function()? onClosed,
+  }) {
+    _onSettingsChanged = onChanged;
+    _onSettingsClosed = onClosed;
+  }
+
+  void showSettings({
+    required String tab,
+    required Map<String, Object?> state,
+  }) {
+    if (!isSupported) return;
+    _channel
+        .invokeMethod<void>('showSettings', <String, Object?>{
+          'tab': tab,
+          'state': jsonEncode(state),
+        })
+        .catchError((Object _) => _onSettingsClosed?.call());
+  }
+
+  void hideSettings() {
+    if (!isSupported) return;
+    _channel.invokeMethod<void>('hideSettings').catchError((Object _) {});
   }
 
   void updateDisplay({
@@ -208,5 +245,7 @@ final class DesktopHudController {
     _lastSent = null;
     _onMenuAction = null;
     _onMenuDismissed = null;
+    _onSettingsChanged = null;
+    _onSettingsClosed = null;
   }
 }
