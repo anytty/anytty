@@ -181,6 +181,24 @@
   #captureBind { width:100%; height:32px; }
 
   .edit-launch { position:absolute; z-index:25; right:12px; top:12px; }
+  .profile-launch {
+    position:absolute; z-index:25; right:112px; top:12px;
+    background:rgba(7,12,17,.88); border-color:#3c4c5a; color:var(--text);
+  }
+  .profile-menu {
+    position:absolute; z-index:36; display:none; flex-direction:column; width:190px;
+    padding:6px; border-radius:10px; background:rgba(16,23,31,.99);
+    border:1px solid #3d4e5f; box-shadow:0 12px 30px rgba(0,0,0,.5);
+  }
+  .profile-menu.open { display:flex; }
+  .profile-menu .profile-name { color:var(--muted); font-size:9px; padding:5px 9px 2px; }
+  .profile-menu button {
+    border:0; border-radius:6px; background:transparent; color:var(--text);
+    text-align:left; padding:8px 9px; font-size:11.5px; cursor:pointer;
+  }
+  .profile-menu button:hover { background:rgba(34,211,197,.12); color:var(--accent2); }
+  .profile-menu .divider { height:1px; background:#304050; margin:4px 0; }
+  .profile-menu .active { color:var(--accent2); }
   .legend { margin-top:10px; display:flex; flex-wrap:wrap; gap:14px; color:var(--muted); font-size:11px; }
   .legend b { color:var(--text); }
 </style>
@@ -190,7 +208,7 @@
   <div class="head">
     <div>
       <h1>AnyTTY 桌面控制 · 简化交互原型</h1>
-      <p class="hint">点“编辑布局”进入编辑；控件直接拖动/拖四角改大小；点控件弹出类型专属的小绑定浮窗。</p>
+      <p class="hint">点“编辑布局”进入编辑；控件直接拖动/拖四角改大小；点控件弹出类型专属的小绑定浮窗。配方保存整套控件和绑定。</p>
     </div>
     <div class="status" id="status">正常控制</div>
   </div>
@@ -304,6 +322,8 @@
       <button class="key" id="deleteControl" style="color:var(--danger);border-color:#714345">删除这个控件</button>
     </div>
 
+    <button class="btn profile-launch" id="profileToggle">配方: 默认</button>
+    <div class="profile-menu" id="profileMenu"></div>
     <button class="btn edit-launch" id="editToggle">编辑布局</button>
   </div>
 
@@ -312,6 +332,7 @@
     <span><b>四角</b> 调整触发区域大小</span>
     <span><b>点击控件</b> 弹出该类型专属绑定浮窗</span>
     <span><b>添加控件</b> 先选类型，形状固定</span>
+    <span><b>配方</b> 保存/切换整套布局和绑定</span>
   </div>
 </div>
 
@@ -687,7 +708,7 @@
   function addControl(kind) {
     custom++;
     const p=phone.getBoundingClientRect();
-    const id=`custom${custom}`;
+    const id=`custom${Date.now().toString(36)}${custom}`;
     let el;
     if (kind === 'button-circle' || kind === 'button-rect') {
       el=document.createElement('div');
@@ -734,8 +755,121 @@
     }
   });
 
+  // Profiles (配方): snapshot the complete layout and bindings. No separate office/game mode.
+  const PROFILE_KEY = 'anytty-control-profiles-v1';
+  let profiles = {};
+  let currentProfile = '默认';
+  const profileToggle = document.getElementById('profileToggle');
+  const profileMenu = document.getElementById('profileMenu');
+
+  function snapshot() {
+    return {
+      html: layer.innerHTML,
+      bindings: [...bindings.entries()],
+      joysticks: [...joysticks.entries()].map(([id, joy]) => ({
+        id, mode: joy.mode, deadzone: joy.deadzone, sensitivity: joy.sensitivity,
+        invertX: joy.invertX, invertY: joy.invertY, bindings: joy.bindings,
+      })),
+    };
+  }
+
+  function restore(profile) {
+    layer.innerHTML = profile.html;
+    bindings.clear();
+    profile.bindings.forEach(([id, action]) => bindings.set(id, action));
+    joysticks.clear();
+    profile.joysticks.forEach((joy) => joysticks.set(joy.id, {
+      mode: joy.mode, deadzone: joy.deadzone, sensitivity: joy.sensitivity,
+      invertX: joy.invertX, invertY: joy.invertY, bindings: joy.bindings,
+      active: new Set(), drag: null,
+    }));
+    layer.querySelectorAll('.control').forEach(el => {
+      setupControl(el);
+      if (el.dataset.type === 'stick' || el.dataset.type === 'dpad') setupJoystick(el);
+    });
+    closeBinder();
+    addMenu.classList.remove('open');
+    setEditing(false);
+  }
+
+  function persistProfiles() {
+    try { localStorage.setItem(PROFILE_KEY, JSON.stringify({ profiles, current: currentProfile })); } catch (_) {}
+  }
+  function refreshProfileLabel() {
+    profileToggle.textContent = `配方: ${currentProfile}`;
+  }
+  function switchProfile(name) {
+    if (!profiles[name]) return;
+    currentProfile = name;
+    restore(profiles[name]);
+    refreshProfileLabel();
+    persistProfiles();
+    profileMenu.classList.remove('open');
+  }
+  function renderProfileMenu() {
+    profileMenu.innerHTML = '<div class="profile-name">保存的配方</div>';
+    Object.keys(profiles).forEach(name => {
+      const b = document.createElement('button');
+      b.textContent = name + (name === currentProfile ? '  ✓' : '');
+      if (name === currentProfile) b.classList.add('active');
+      b.onclick = () => switchProfile(name);
+      profileMenu.appendChild(b);
+    });
+    const divider = document.createElement('div'); divider.className = 'divider'; profileMenu.appendChild(divider);
+    const save = document.createElement('button');
+    save.textContent = '保存当前布局为配方…';
+    save.onclick = () => {
+      const name = window.prompt('配方名称', currentProfile + ' 副本');
+      if (!name || !name.trim()) return;
+      profiles[name.trim()] = snapshot();
+      currentProfile = name.trim();
+      refreshProfileLabel();
+      persistProfiles();
+      renderProfileMenu();
+      profileMenu.classList.remove('open');
+    };
+    profileMenu.appendChild(save);
+    const update = document.createElement('button');
+    update.textContent = '更新当前配方';
+    update.onclick = () => {
+      profiles[currentProfile] = snapshot();
+      persistProfiles();
+      profileMenu.classList.remove('open');
+    };
+    profileMenu.appendChild(update);
+  }
+  profileToggle.onclick = (e) => {
+    e.stopPropagation();
+    renderProfileMenu();
+    const r = profileToggle.getBoundingClientRect(), p = phone.getBoundingClientRect();
+    profileMenu.style.left = `${Math.max(8, Math.min(r.left - p.left, p.width - 198))}px`;
+    profileMenu.style.top = `${r.bottom - p.top + 6}px`;
+    profileMenu.classList.toggle('open');
+  };
+  document.addEventListener('pointerdown', (e) => {
+    if (!profileMenu.classList.contains('open')) return;
+    if (e.target === profileToggle || profileMenu.contains(e.target)) return;
+    profileMenu.classList.remove('open');
+  }, true);
+
+  try {
+    const raw = localStorage.getItem(PROFILE_KEY);
+    if (raw) {
+      const saved = JSON.parse(raw);
+      profiles = saved.profiles || {};
+      currentProfile = saved.current && profiles[saved.current] ? saved.current : '默认';
+    }
+  } catch (_) {}
+  if (!profiles['默认']) profiles['默认'] = snapshot();
+  if (profiles[currentProfile]) restore(profiles[currentProfile]);
+  refreshProfileLabel();
+  persistProfiles();
+
   // Prototype-only deep links for quick review.
   if (location.hash === '#edit') setEditing(true);
+  if (location.hash === '#profiles') {
+    setTimeout(() => profileToggle.click(), 0);
+  }
   if (location.hash === '#joystick') {
     setEditing(true);
     openBinder(document.querySelector('[data-id="stick"]'));
