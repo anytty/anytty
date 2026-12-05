@@ -761,10 +761,17 @@ and are draggable in layout mode; they use mouse glyphs, not 左/右 text.
 Edit mode is entered from the anchor menu. It freezes remote pointer/keyboard
 input with a full-screen barrier. Tapping a control opens a small type-specific
 binder; dragging the control moves it and dragging any of its four corner
-handles resizes it. There are no shape/type conversion or size sliders. The
-binder can be dragged by its header and is clamped inside the physical phone
-surface, including the side letterbox rails. Selecting a different control
-replaces the binder.
+handles resizes it. Drag deltas accumulate from the gesture start, so a control
+does not jump between the finger and its start position. There are no
+shape/type conversion or size sliders. The binder can be dragged from its
+header or blank background and is clamped inside the physical phone surface,
+including the side letterbox rails. Control centers are clamped using their
+rendered width/height, so a partially off-screen control is pulled fully back
+onto the phone. Selected controls are raised above overlapping controls, and
+custom controls are drawn above the side mouse rails. Selecting a different
+control replaces the binder. Hiding the gamepad immediately removes all custom
+buttons/sticks even while editing; mouse rails have their own visibility
+toggle in the same menu.
 
 Controls have fixed types at creation:
 
@@ -796,6 +803,13 @@ which clamps requests to 1–120 fps, and the SurfaceView asks SurfaceFlinger fo
 the 90/120 Hz cadence when applicable. 30 fps remains the default; 90/120 are
 for supported panels and high-motion sessions. The host is change-driven, so a
 static desktop still collapses to the 1 fps heartbeat.
+
+Android also runs a decoder watchdog. If the surface is still valid but no
+frames have been decoded for several seconds, it restarts the MediaCodec reader
+and requests a keyframe. Surface re-creation, activity resume and configuration
+changes force a fresh decoder start; this recovers the black-screen state where
+the host keeps producing frames but the client reader has stopped, which also
+restarts the cursor-style poller.
 
 The direct SurfaceView uses a single Choreographer callback for `present`
 (the next compositor vsync); the old texture path needed two callbacks because

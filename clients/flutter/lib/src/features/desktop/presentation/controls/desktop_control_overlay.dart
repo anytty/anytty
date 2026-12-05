@@ -65,6 +65,7 @@ final class _DesktopControlOverlayState extends State<DesktopControlOverlay> {
   String? _selectedControlId;
   Offset? _binderPosition;
   double? _binderHeight;
+  final List<String> _zOrder = <String>[];
 
   DesktopControlConfig get _config => widget.config;
 
@@ -93,6 +94,10 @@ final class _DesktopControlOverlayState extends State<DesktopControlOverlay> {
       _selectedControlId = null;
       _binderPosition = null;
       _addMenuOpen = false;
+    }
+    if (!widget.config.showGamepad) {
+      _selectedControlId = null;
+      _binderPosition = null;
     }
     final id = _selectedControlId;
     if (id != null &&
@@ -140,11 +145,18 @@ final class _DesktopControlOverlayState extends State<DesktopControlOverlay> {
   }
 
   void _selectButton(Size size, DesktopControlButton button) {
+    final center = _clampControlCenter(
+      button.position,
+      button.width,
+      button.height,
+      size,
+    );
     final position = _binderTopLeft(
       size,
-      Offset(button.position.dx * size.width, button.position.dy * size.height),
+      Offset(center.dx * size.width, center.dy * size.height),
     );
     setState(() {
+      _bringToFront(button.id);
       _selectedControlId = button.id;
       _binderPosition = position;
       _addMenuOpen = false;
@@ -152,11 +164,18 @@ final class _DesktopControlOverlayState extends State<DesktopControlOverlay> {
   }
 
   void _selectStick(Size size, DesktopControlStick stick) {
+    final center = _clampControlCenter(
+      stick.position,
+      stick.width,
+      stick.height,
+      size,
+    );
     final position = _binderTopLeft(
       size,
-      Offset(stick.position.dx * size.width, stick.position.dy * size.height),
+      Offset(center.dx * size.width, center.dy * size.height),
     );
     setState(() {
+      _bringToFront(stick.id);
       _selectedControlId = stick.id;
       _binderPosition = position;
       _addMenuOpen = false;
@@ -182,6 +201,40 @@ final class _DesktopControlOverlayState extends State<DesktopControlOverlay> {
       _selectedControlId = null;
       _binderPosition = null;
     });
+  }
+
+  Offset _clampControlCenter(
+    Offset center,
+    double width,
+    double height,
+    Size size,
+  ) {
+    final halfX = width / 2 / size.width;
+    final halfY = height / 2 / size.height;
+    return Offset(
+      center.dx.clamp(math.min(0.5, halfX), math.max(0.5, 1 - halfX)),
+      center.dy.clamp(math.min(0.5, halfY), math.max(0.5, 1 - halfY)),
+    );
+  }
+
+  void _bringToFront(String id) {
+    _zOrder.remove(id);
+    _zOrder.add(id);
+  }
+
+  List<String> _orderedControlIds() {
+    final ids = <String>[
+      for (final stick in _config.sticks) stick.id,
+      for (final button in _config.buttons) button.id,
+    ];
+    final order = <String>[];
+    for (final id in _zOrder) {
+      if (ids.contains(id) && !order.contains(id)) order.add(id);
+    }
+    for (final id in ids) {
+      if (!order.contains(id)) order.add(id);
+    }
+    return order;
   }
 
   void _moveBinder(Size size, Offset delta) {
@@ -254,7 +307,7 @@ final class _DesktopControlOverlayState extends State<DesktopControlOverlay> {
           _config.anchor.dy * size.height,
         );
         final showControls =
-            (_config.showGamepad || widget.editing) &&
+            _config.showGamepad &&
             widget.canControl &&
             !widget.suspended &&
             !_menuOpen;
@@ -270,12 +323,12 @@ final class _DesktopControlOverlayState extends State<DesktopControlOverlay> {
                   onPanStart: (_) => _closeBinder(),
                 ),
               ),
-            if (showControls) _controls(size),
             if (_config.showMouseButtons &&
                 widget.canControl &&
                 !widget.suspended &&
                 !_menuOpen)
               _mouseButtons(size),
+            if (showControls) _controls(size),
             _anchor(size),
             if (widget.editing) _editBar(context, size),
             if (_addMenuOpen) _addMenu(context, size),
@@ -361,7 +414,7 @@ final class _DesktopControlOverlayState extends State<DesktopControlOverlay> {
 
   Widget _menu(BuildContext context, Size size, Offset anchor) {
     const width = 236.0;
-    final estimatedHeight = 8 * 46.0 + 16;
+    final estimatedHeight = 9 * 46.0 + 16;
     final maxLeft = math.max(8.0, size.width - width - 8);
     final left = (anchor.dx + width + 18 > size.width)
         ? (anchor.dx - width - 18).clamp(8.0, maxLeft).toDouble()
@@ -415,6 +468,26 @@ final class _DesktopControlOverlayState extends State<DesktopControlOverlay> {
                       onTap: () {
                         widget.onConfigChanged(
                           _config.copyWith(showGamepad: !_config.showGamepad),
+                        );
+                        _closeMenu();
+                      },
+                    ),
+                    _menuRow(
+                      key: const ValueKey('desktop-anchor-menu-mouse-rails'),
+                      icon: Icons.mouse_outlined,
+                      label: anyttyText(
+                        context,
+                        en: _config.showMouseButtons
+                            ? 'Hide mouse rails'
+                            : 'Show mouse rails',
+                        zh: _config.showMouseButtons ? '隐藏鼠标侧键' : '显示鼠标侧键',
+                      ),
+                      trailing: _config.showMouseButtons ? 'ON' : 'OFF',
+                      onTap: () {
+                        widget.onConfigChanged(
+                          _config.copyWith(
+                            showMouseButtons: !_config.showMouseButtons,
+                          ),
                         );
                         _closeMenu();
                       },
@@ -539,100 +612,118 @@ final class _DesktopControlOverlayState extends State<DesktopControlOverlay> {
   }
 
   Widget _controls(Size size) {
-    return Stack(
-      children: [
-        for (final stick in _config.sticks)
-          Positioned(
-            left: stick.position.dx * size.width - stick.width / 2,
-            top: stick.position.dy * size.height - stick.height / 2,
-            child: _ControlFrame(
-              key: ValueKey('desktop-control-stick-${stick.id}'),
-              canvasSize: size,
-              center: stick.position,
-              width: stick.width,
-              height: stick.height,
+    final widgets = <String, Widget>{};
+    for (final stick in _config.sticks) {
+      final center = _clampControlCenter(
+        stick.position,
+        stick.width,
+        stick.height,
+        size,
+      );
+      widgets[stick.id] = Positioned(
+        left: center.dx * size.width - stick.width / 2,
+        top: center.dy * size.height - stick.height / 2,
+        child: _ControlFrame(
+          key: ValueKey('desktop-control-stick-${stick.id}'),
+          canvasSize: size,
+          center: center,
+          width: stick.width,
+          height: stick.height,
+          editing: widget.editing,
+          selected: _selectedControlId == stick.id,
+          onTap: () => _selectStick(size, stick),
+          onMove: (next) {
+            final clamped = _clampControlCenter(
+              next,
+              stick.width,
+              stick.height,
+              size,
+            );
+            widget.onConfigChanged(
+              _config.withStick(stick.copyWith(position: clamped)),
+            );
+          },
+          onResize: (next, width, height) {
+            final clamped = _clampControlCenter(next, width, height, size);
+            widget.onConfigChanged(
+              _config.withStick(
+                stick.copyWith(position: clamped, width: width, height: height),
+              ),
+            );
+          },
+          child: IgnorePointer(
+            ignoring: widget.editing,
+            child: _StickControl(
+              stick: stick,
               editing: widget.editing,
-              selected: _selectedControlId == stick.id,
-              onTap: () => _selectStick(size, stick),
-              onMove: (center) => widget.onConfigChanged(
-                _config.withStick(
-                  stick.copyWith(
-                    position: Offset(
-                      center.dx.clamp(0.02, 0.98),
-                      center.dy.clamp(0.02, 0.98),
-                    ),
-                  ),
-                ),
-              ),
-              onResize: (center, width, height) => widget.onConfigChanged(
-                _config.withStick(
-                  stick.copyWith(
-                    position: center,
-                    width: width,
-                    height: height,
-                  ),
-                ),
-              ),
-              child: IgnorePointer(
-                ignoring: widget.editing,
-                child: _StickControl(
-                  stick: stick,
-                  editing: widget.editing,
-                  onVector: (vector) => widget.onStickVector(stick, vector),
-                  onLook: (vector) => widget.onLook(stick, vector),
-                ),
-              ),
+              onVector: (vector) => widget.onStickVector(stick, vector),
+              onLook: (vector) => widget.onLook(stick, vector),
             ),
           ),
-        for (final button in _config.buttons)
-          Positioned(
-            left: button.position.dx * size.width - button.width / 2,
-            top: button.position.dy * size.height - button.height / 2,
-            child: _ControlFrame(
-              key: ValueKey('desktop-control-button-${button.id}'),
-              canvasSize: size,
-              center: button.position,
+        ),
+      );
+    }
+    for (final button in _config.buttons) {
+      final center = _clampControlCenter(
+        button.position,
+        button.width,
+        button.height,
+        size,
+      );
+      widgets[button.id] = Positioned(
+        left: center.dx * size.width - button.width / 2,
+        top: center.dy * size.height - button.height / 2,
+        child: _ControlFrame(
+          key: ValueKey('desktop-control-button-${button.id}'),
+          canvasSize: size,
+          center: center,
+          width: button.width,
+          height: button.height,
+          editing: widget.editing,
+          selected: _selectedControlId == button.id,
+          onTap: () => _selectButton(size, button),
+          onMove: (next) {
+            final clamped = _clampControlCenter(
+              next,
+              button.width,
+              button.height,
+              size,
+            );
+            widget.onConfigChanged(
+              _config.withButton(button.copyWith(position: clamped)),
+            );
+          },
+          onResize: (next, width, height) {
+            final clamped = _clampControlCenter(next, width, height, size);
+            widget.onConfigChanged(
+              _config.withButton(
+                button.copyWith(
+                  position: clamped,
+                  width: width,
+                  height: height,
+                ),
+              ),
+            );
+          },
+          child: IgnorePointer(
+            ignoring: widget.editing,
+            child: _ControlButton(
+              label: button.label,
               width: button.width,
               height: button.height,
+              shape: button.shape,
               editing: widget.editing,
-              selected: _selectedControlId == button.id,
-              onTap: () => _selectButton(size, button),
-              onMove: (center) => widget.onConfigChanged(
-                _config.withButton(
-                  button.copyWith(
-                    position: Offset(
-                      center.dx.clamp(0.02, 0.98),
-                      center.dy.clamp(0.02, 0.98),
-                    ),
-                  ),
-                ),
-              ),
-              onResize: (center, width, height) => widget.onConfigChanged(
-                _config.withButton(
-                  button.copyWith(
-                    position: center,
-                    width: width,
-                    height: height,
-                  ),
-                ),
-              ),
-              child: IgnorePointer(
-                ignoring: widget.editing,
-                child: _ControlButton(
-                  label: button.label,
-                  width: button.width,
-                  height: button.height,
-                  shape: button.shape,
-                  editing: widget.editing,
-                  onPressed: (down) {
-                    if (widget.editing || !widget.canControl) return;
-                    widget.onAction(button.action, down);
-                  },
-                ),
-              ),
+              onPressed: (down) {
+                if (widget.editing || !widget.canControl) return;
+                widget.onAction(button.action, down);
+              },
             ),
           ),
-      ],
+        ),
+      );
+    }
+    return Stack(
+      children: [for (final id in _orderedControlIds()) ?widgets[id]],
     );
   }
 
@@ -916,6 +1007,7 @@ final class _ControlFrame extends StatefulWidget {
 
 final class _ControlFrameState extends State<_ControlFrame> {
   Offset? _dragStartCenter;
+  Offset _dragDelta = Offset.zero;
   double? _resizeStartWidth;
   double? _resizeStartHeight;
   Offset? _resizeStartCenter;
@@ -925,10 +1017,11 @@ final class _ControlFrameState extends State<_ControlFrame> {
     final canvas = widget.canvasSize;
     final start = _dragStartCenter ?? widget.center;
     _dragStartCenter = start;
+    _dragDelta += delta;
     widget.onMove(
       Offset(
-        (start.dx + delta.dx / canvas.width).clamp(0.02, 0.98),
-        (start.dy + delta.dy / canvas.height).clamp(0.02, 0.98),
+        (start.dx + _dragDelta.dx / canvas.width).clamp(0.02, 0.98),
+        (start.dy + _dragDelta.dy / canvas.height).clamp(0.02, 0.98),
       ),
     );
   }
@@ -990,10 +1083,17 @@ final class _ControlFrameState extends State<_ControlFrame> {
                 onTap: widget.onTap,
                 onPanStart: (_) {
                   _dragStartCenter = widget.center;
+                  _dragDelta = Offset.zero;
                 },
                 onPanUpdate: (details) => _move(details.delta),
-                onPanEnd: (_) => _dragStartCenter = null,
-                onPanCancel: () => _dragStartCenter = null,
+                onPanEnd: (_) {
+                  _dragStartCenter = null;
+                  _dragDelta = Offset.zero;
+                },
+                onPanCancel: () {
+                  _dragStartCenter = null;
+                  _dragDelta = Offset.zero;
+                },
                 child: const ColoredBox(color: Colors.transparent),
               ),
             ),
@@ -2165,7 +2265,8 @@ final class _MouseControl extends StatefulWidget {
 
 final class _MouseControlState extends State<_MouseControl> {
   bool _pressed = false;
-  Offset? _dragStart;
+  Offset? _dragStartCenter;
+  Offset _dragDelta = Offset.zero;
 
   @override
   void didUpdateWidget(covariant _MouseControl oldWidget) {
@@ -2186,20 +2287,30 @@ final class _MouseControlState extends State<_MouseControl> {
       top: widget.center.dy - widget.height / 2,
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
-        onPanStart: widget.editing ? (_) => _dragStart = Offset.zero : null,
+        onPanStart: widget.editing
+            ? (_) {
+                _dragStartCenter = widget.center;
+                _dragDelta = Offset.zero;
+              }
+            : null,
         onPanUpdate: widget.editing
             ? (details) {
-                final start = _dragStart ?? Offset.zero;
-                final next = start + details.delta;
-                _dragStart = next;
-                final box = context.findRenderObject() as RenderBox?;
-                if (box != null) {
-                  widget.onMove!(
-                    box.localToGlobal(Offset.zero) +
-                        const Offset(27, 27) +
-                        details.delta,
-                  );
-                }
+                final start = _dragStartCenter ?? widget.center;
+                _dragStartCenter = start;
+                _dragDelta += details.delta;
+                widget.onMove!(start + _dragDelta);
+              }
+            : null,
+        onPanEnd: widget.editing
+            ? (_) {
+                _dragStartCenter = null;
+                _dragDelta = Offset.zero;
+              }
+            : null,
+        onPanCancel: widget.editing
+            ? () {
+                _dragStartCenter = null;
+                _dragDelta = Offset.zero;
               }
             : null,
         onTapDown: widget.editing ? null : (_) => _set(true),

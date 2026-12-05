@@ -1079,6 +1079,9 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
         _openProfiles();
       case DesktopControlMenuAction.editLayout:
         _releaseAllControls();
+        if (!_controlsEditing && !_controlConfig.showGamepad) {
+          _saveControlConfig(_controlConfig.copyWith(showGamepad: true));
+        }
         setState(() => _controlsEditing = !_controlsEditing);
       case DesktopControlMenuAction.disconnect:
         _disconnect();
@@ -1356,10 +1359,16 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
   Widget _cursorAt(Offset cursor, DesktopCursorStyle? style) {
     // Fall back to the previous glyph until the host sends its cursor
     // artwork. The host image already includes its own outline/shadow.
-    final width = style?.width ?? 18.0;
-    final height = style?.height ?? 18.0;
-    final hotspotX = style?.hotspotX ?? width / 2;
-    final hotspotY = style?.hotspotY ?? height / 2;
+    final scaleX = style != null && style.desktopWidth > 0
+        ? _videoSize.width / style.desktopWidth
+        : 1.0;
+    final scaleY = style != null && style.desktopHeight > 0
+        ? _videoSize.height / style.desktopHeight
+        : 1.0;
+    final width = (style?.width ?? 18.0) * scaleX;
+    final height = (style?.height ?? 18.0) * scaleY;
+    final hotspotX = (style?.hotspotX ?? (style?.width ?? 18.0) / 2) * scaleX;
+    final hotspotY = (style?.hotspotY ?? (style?.height ?? 18.0) / 2) * scaleY;
     final child = style == null
         ? Icon(
             Icons.near_me_rounded,

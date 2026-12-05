@@ -70,6 +70,35 @@ void main() {
     expect(vectors.last, Offset.zero);
   });
 
+  testWidgets('controls near an edge stay fully inside the phone surface', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      DesktopControlConfig.defaults.copyWith(
+        showGamepad: true,
+        sticks: const [],
+        buttons: const [
+          DesktopControlButton(
+            id: 'edge',
+            label: 'Edge',
+            action: DesktopControlAction.key(0x2c),
+            position: Offset(0.99, 0.99),
+            width: 120,
+            height: 80,
+          ),
+        ],
+      ),
+    );
+    final rect = tester.getRect(
+      find.byKey(const ValueKey('desktop-control-button-edge')),
+    );
+    expect(rect.left, greaterThanOrEqualTo(0));
+    expect(rect.top, greaterThanOrEqualTo(0));
+    expect(rect.right, lessThanOrEqualTo(800));
+    expect(rect.bottom, lessThanOrEqualTo(600));
+  });
+
   testWidgets(
     'look stick emits per-frame relative output without key bindings',
     (tester) async {

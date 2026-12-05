@@ -64,7 +64,7 @@ private class DesktopSurfacePlatformView(
                 // Some vendor display modes reject explicit cadence hints.
             }
         }
-        if (started || engineHandle == 0L) return
+        if (engineHandle == 0L) return
         started = true
         bridge.startDirectSurface(
             viewId = viewId,

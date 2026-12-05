@@ -85,6 +85,7 @@ final class AndroidDesktopTexturePlatform
   int _surfaceEngineHandle = 0;
   String _surfaceCodec = 'h264';
   int _surfaceFps = 30;
+  int _surfaceGeneration = 0;
 
   @override
   bool get usesSurfaceView => true;
@@ -96,6 +97,9 @@ final class AndroidDesktopTexturePlatform
     }
     return IgnorePointer(
       child: _DesktopSurfaceView(
+        key: ValueKey(
+          'desktop-surface-${_surfaceGeneration}_$_surfaceEngineHandle',
+        ),
         engineHandle: _surfaceEngineHandle,
         codec: _surfaceCodec,
         width: _frameWidth,
@@ -152,6 +156,7 @@ final class AndroidDesktopTexturePlatform
       _surfaceEngineHandle = engineHandle;
       _surfaceCodec = codec;
       _surfaceFps = fps;
+      _surfaceGeneration += 1;
       const textureId = -1;
       // Legacy SDP mode answers the offer and gathers ICE here. The
       // resource-stream path already attached the unified access stream in Go,
@@ -532,6 +537,8 @@ final class AndroidDesktopTexturePlatform
         height: height,
         hotspotX: (decoded['hotspotX'] as num?)?.toDouble() ?? 0,
         hotspotY: (decoded['hotspotY'] as num?)?.toDouble() ?? 0,
+        desktopWidth: (decoded['desktopWidth'] as num?)?.toDouble() ?? 0,
+        desktopHeight: (decoded['desktopHeight'] as num?)?.toDouble() ?? 0,
       );
     } catch (error) {
       debugPrint('Android desktop cursor style ignored: $error');
@@ -1097,6 +1104,7 @@ Future<void> _desktopFramePump(_FramePumpRequest request) async {
 /// SurfaceView, while Flutter controls are rendered above it.
 final class _DesktopSurfaceView extends StatelessWidget {
   const _DesktopSurfaceView({
+    super.key,
     required this.engineHandle,
     required this.codec,
     required this.width,

@@ -188,13 +188,23 @@ final class DesktopCursorStyle {
     required this.height,
     required this.hotspotX,
     required this.hotspotY,
+    this.desktopWidth = 0,
+    this.desktopHeight = 0,
   });
 
   final Uint8List image;
+
+  /// Cursor artwork dimensions in host cursor coordinates.
   final double width;
   final double height;
   final double hotspotX;
   final double hotspotY;
+
+  /// Captured desktop dimensions in the same coordinate system as the cursor.
+  /// The client uses this to scale the local cursor into the encoded-video
+  /// coordinate space. Zero means the host did not provide it.
+  final double desktopWidth;
+  final double desktopHeight;
 }
 
 /// Optional native capability for mirroring the host cursor artwork.

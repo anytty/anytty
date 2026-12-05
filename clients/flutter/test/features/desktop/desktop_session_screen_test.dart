@@ -166,6 +166,31 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
+  testWidgets('hiding gamepad removes keys and sticks', (tester) async {
+    await _pumpScreen(tester);
+    await _showGamepad(tester);
+    expect(
+      find.byKey(const ValueKey('desktop-control-button-a')),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(const ValueKey('desktop-control-stick-stick-left')),
+      findsOneWidget,
+    );
+    await _openMenu(tester);
+    await tester.tap(find.byKey(const ValueKey('desktop-anchor-menu-gamepad')));
+    await tester.pump();
+    expect(
+      find.byKey(const ValueKey('desktop-control-button-a')),
+      findsNothing,
+    );
+    expect(
+      find.byKey(const ValueKey('desktop-control-stick-stick-left')),
+      findsNothing,
+    );
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets('edit mode captures a key and binds it to a button', (
     tester,
   ) async {
@@ -345,6 +370,43 @@ void main() {
     final after = tester.getRect(header);
     expect(after.left, lessThan(before.left - 60));
     expect(after.top, greaterThan(before.top + 30));
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('dragging a control accumulates movement without jumping', (
+    tester,
+  ) async {
+    await _pumpScreen(tester);
+    await _showGamepad(tester);
+    await _startEdit(tester);
+    final frame = find.byKey(const ValueKey('desktop-control-button-a'));
+    final before = tester.getRect(frame);
+    final gesture = await tester.startGesture(before.center);
+    for (var i = 0; i < 4; i++) {
+      await gesture.moveBy(const Offset(20, 0));
+      await tester.pump();
+    }
+    await gesture.up();
+    await tester.pump();
+    final after = tester.getRect(frame);
+    expect(after.center.dx, greaterThan(before.center.dx + 40));
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('hiding the gamepad while editing really hides it', (
+    tester,
+  ) async {
+    await _pumpScreen(tester);
+    await _showGamepad(tester);
+    await _startEdit(tester);
+    await _openMenu(tester);
+    await tester.tap(find.byKey(const ValueKey('desktop-anchor-menu-gamepad')));
+    await tester.pump();
+    expect(
+      find.byKey(const ValueKey('desktop-control-button-a')),
+      findsNothing,
+    );
+    expect(find.byKey(const ValueKey('desktop-controls-add')), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
   });
 

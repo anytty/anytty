@@ -79,6 +79,13 @@ class DesktopTextureBridge(
     private var producer: TextureRegistry.SurfaceProducer? = null
     @Volatile
     private var directViewId = -1
+    @Volatile
+    private var directSurface: Surface? = null
+    @Volatile
+    private var appResumed = true
+    private var decoderRequestedAtMs = 0L
+    private var lastRecoveryAtMs = 0L
+    private var watchdogStarted = false
     private var decoder: H264SurfaceDecoder? = null
     private var audioPlayer: DesktopAudioPlayer? = null
     private var decoderRequested = false
@@ -366,6 +373,62 @@ class DesktopTextureBridge(
         player?.stop()
     }
 
+    private val decoderWatchdog = object : Runnable {
+        override fun run() {
+            if (released) return
+            mainHandler.postDelayed(this, 1000)
+            if (!appResumed) return
+            val surface = synchronized(lock) {
+                if (!decoderRequested) return
+                lastDirectSurfaceForWatchdog()
+            } ?: return
+            if (!surface.isValid) return
+            val now = android.os.SystemClock.elapsedRealtime()
+            val lastFrame = lastFrameAtMs
+            val age = if (lastFrame > 0) now - lastFrame else now - decoderRequestedAtMs
+            val stalled = decoder == null || age > 3000
+            if (!stalled) return
+            if (now - lastRecoveryAtMs < 3000) return
+            synchronized(lock) {
+                if (released || !decoderRequested) return
+                lastRecoveryAtMs = now
+                Log.w(TAG, "decoder watchdog restarting video pipeline")
+                releaseDecoderLocked()
+                lastFrameAtMs = 0
+                decoderRequestedAtMs = now
+                startDecoderInternal(surfaceOverride = surface)
+                requestKeyframe("decoder watchdog")
+            }
+        }
+    }
+
+    private fun lastDirectSurfaceForWatchdog(): Surface? = directSurface
+
+    private fun startDecoderWatchdog() {
+        if (watchdogStarted) return
+        watchdogStarted = true
+        mainHandler.postDelayed(decoderWatchdog, 1000)
+    }
+
+    fun onActivityResumed() {
+        appResumed = true
+        synchronized(lock) {
+            if (!decoderRequested) return
+            val surface = directSurface
+            if (surface == null || !surface.isValid) return
+            if (decoder == null) {
+                Log.i(TAG, "restarting decoder on activity resume")
+                decoderRequestedAtMs = android.os.SystemClock.elapsedRealtime()
+                startDecoderInternal(surfaceOverride = surface)
+                requestKeyframe("activity resume")
+            }
+        }
+    }
+
+    fun onActivityPaused() {
+        appResumed = false
+    }
+
     private fun startDecoderInternal(surfaceOverride: Surface? = null) {
         val currentProducer = producer
         val surface = surfaceOverride ?: currentProducer?.surface ?: run {
@@ -430,9 +493,12 @@ class DesktopTextureBridge(
             }
         }
         decoder = currentDecoder
+        decoderRequestedAtMs = android.os.SystemClock.elapsedRealtime()
+        lastFrameAtMs = 0
         currentDecoder.start()
         startNativeReader()
         startCursorStylePoller()
+        startDecoderWatchdog()
     }
 
     /**
@@ -1216,8 +1282,13 @@ class DesktopTextureBridge(
         if (released || viewId < 0 || engineHandle == 0L) return
         try {
         synchronized(lock) {
-            if (directViewId == viewId && decoder != null) return
+            if (
+                directViewId == viewId &&
+                decoder != null &&
+                directSurface === surface
+            ) return
             directViewId = viewId
+            directSurface = surface
             releaseDecoderLocked()
             producer?.release()
             producer = null
@@ -1239,6 +1310,7 @@ class DesktopTextureBridge(
                 JITTER_TARGET_FRAMES
             }
             acquireWifiLock()
+            startCursorStylePoller()
             startDecoderInternal(surfaceOverride = surface)
         }
         } catch (error: Throwable) {
@@ -1250,6 +1322,7 @@ class DesktopTextureBridge(
         synchronized(lock) {
             if (directViewId != viewId) return
             directViewId = -1
+            directSurface = null
             releaseSession()
         }
     }

@@ -2240,6 +2240,8 @@ private final class VideoEncoder {
       "height": Double(size.height),
       "hotspotX": Double(cursor.hotSpot.x),
       "hotspotY": Double(cursor.hotSpot.y),
+      "desktopWidth": Double(captureDisplayBounds.width),
+      "desktopHeight": Double(captureDisplayBounds.height),
       "image": png.base64EncodedString(),
     ]
     guard let json = try? JSONSerialization.data(withJSONObject: payload) else {

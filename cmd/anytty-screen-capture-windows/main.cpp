@@ -1150,7 +1150,9 @@ struct Capture {
             std::to_string(pointerInfo.Width) + ",\"height\":" +
             std::to_string(cursorHeight) + ",\"hotspotX\":" +
             std::to_string(pointerInfo.HotSpot.x) + ",\"hotspotY\":" +
-            std::to_string(pointerInfo.HotSpot.y) + ",\"image\":\"" + image + "\"}";
+            std::to_string(pointerInfo.HotSpot.y) + ",\"desktopWidth\":" +
+            std::to_string(outputWidth) + ",\"desktopHeight\":" +
+            std::to_string(outputHeight) + ",\"image\":\"" + image + "\"}";
         const std::string payload = "ATCU" + json;
         uint8_t header[4] = {
             static_cast<uint8_t>((payload.size() >> 24) & 0xff),

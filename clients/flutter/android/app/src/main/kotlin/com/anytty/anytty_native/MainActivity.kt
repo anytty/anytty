@@ -4,6 +4,7 @@ import android.app.Activity
 import android.content.Context
 import android.content.ClipData
 import android.content.Intent
+import android.content.res.Configuration
 import android.os.Build
 import android.os.Bundle
 import android.net.Uri
@@ -150,6 +151,21 @@ class MainActivity : FlutterActivity() {
         localDiscovery.close()
         AnyttyBackgroundBridge.detachActivity(this)
         super.cleanUpFlutterEngine(flutterEngine)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        desktopTextureBridge?.onActivityResumed()
+    }
+
+    override fun onPause() {
+        desktopTextureBridge?.onActivityPaused()
+        super.onPause()
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        desktopTextureBridge?.onActivityResumed()
     }
 
     override fun onNewIntent(intent: Intent) {
