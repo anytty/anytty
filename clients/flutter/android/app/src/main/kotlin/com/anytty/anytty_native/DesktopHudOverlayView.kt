@@ -48,6 +48,10 @@ class DesktopHudOverlayBridge(
     private var settingsView: DesktopHudSettingsView? = null
     private var keyboardPopup: PopupWindow? = null
     private var profilesPopup: PopupWindow? = null
+    private var editorPopup: PopupWindow? = null
+    private var editorView: DesktopHudEditorView? = null
+    private var statusPopup: PopupWindow? = null
+    private var statusView: DesktopHudStatusView? = null
     private var attached = false
     private var pendingState = "{}"
     private var pendingCursorStyle: Map<*, *>? = null
@@ -103,6 +107,32 @@ class DesktopHudOverlayBridge(
                 }
                 "hideProfiles" -> {
                     hideProfiles(notify = false)
+                    result.success(null)
+                }
+                "showEditor" -> {
+                    val args = call.arguments as? Map<*, *>
+                    showEditor(args?.get("state") as? String ?: "{}")
+                    result.success(null)
+                }
+                "updateEditor" -> {
+                    val args = call.arguments as? Map<*, *>
+                    editorView?.update(args?.get("state") as? String ?: "{}")
+                    result.success(null)
+                }
+                "hideEditor" -> {
+                    hideEditor(notify = false)
+                    result.success(null)
+                }
+                "toast" -> {
+                    val message = call.arguments as? String
+                    if (!message.isNullOrBlank()) {
+                        android.widget.Toast.makeText(activity, message, android.widget.Toast.LENGTH_SHORT).show()
+                    }
+                    result.success(null)
+                }
+                "status" -> {
+                    val args = call.arguments as? Map<*, *>
+                    updateStatus(args?.get("state") as? String ?: "{}")
                     result.success(null)
                 }
                 else -> result.notImplemented()
@@ -386,6 +416,111 @@ class DesktopHudOverlayBridge(
         if (notify) channel.invokeMethod("profilesClosed", null)
     }
 
+    private fun showEditor(state: String) {
+        if (editorPopup?.isShowing == true) {
+            editorView?.update(state)
+            return
+        }
+        hideEditor(notify = false)
+        val decor = activity.window?.decorView ?: return
+        val editor = DesktopHudEditorView(
+            activity,
+            onGeometry = { id, x, y, width, height ->
+                channel.invokeMethod(
+                    "editGeometry",
+                    mapOf("id" to id, "x" to x, "y" to y, "width" to width, "height" to height),
+                )
+            },
+            onAdd = { kind -> channel.invokeMethod("editAdd", kind) },
+            onDelete = { id -> channel.invokeMethod("editDelete", id) },
+            onBind = { id, keyCode ->
+                channel.invokeMethod("editBind", mapOf("id" to id, "keyCode" to keyCode))
+            },
+            onDone = {
+                hideEditor(notify = false)
+                channel.invokeMethod("editDone", null)
+            },
+        )
+        editor.update(state)
+        val window = PopupWindow(
+            editor,
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            true,
+        )
+        window.isTouchable = true
+        window.isFocusable = true
+        window.isOutsideTouchable = false
+        window.isClippingEnabled = false
+        window.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+        window.setOnDismissListener {
+            if (editorPopup === window) {
+                editorPopup = null
+                editorView = null
+                channel.invokeMethod("editDone", null)
+            }
+        }
+        editorPopup = window
+        editorView = editor
+        try {
+            window.showAtLocation(decor, Gravity.TOP or Gravity.START, 0, 0)
+            editor.requestFocus()
+        } catch (error: Throwable) {
+            Log.e(TAG, "unable to show native editor", error)
+            editorPopup = null
+            editorView = null
+            channel.invokeMethod("editDone", null)
+        }
+    }
+
+    private fun hideEditor(notify: Boolean) {
+        val popup = editorPopup
+        editorPopup = null
+        editorView = null
+        popup?.setOnDismissListener(null)
+        popup?.dismiss()
+        if (notify) channel.invokeMethod("editDone", null)
+    }
+
+    private fun updateStatus(state: String) {
+        val parsed = try { org.json.JSONObject(state) } catch (_: Throwable) { org.json.JSONObject() }
+        if (parsed.optString("kind", "hidden") == "hidden") {
+            statusPopup?.dismiss()
+            statusPopup = null
+            statusView = null
+            return
+        }
+        if (statusPopup?.isShowing == true) {
+            statusView?.update(state)
+            return
+        }
+        val decor = activity.window?.decorView ?: return
+        val view = DesktopHudStatusView(activity) {
+            channel.invokeMethod("retry", null)
+        }
+        view.update(state)
+        val window = PopupWindow(
+            view,
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            true,
+        )
+        window.isTouchable = true
+        window.isFocusable = false
+        window.isOutsideTouchable = false
+        window.isClippingEnabled = false
+        window.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+        statusPopup = window
+        statusView = view
+        try {
+            window.showAtLocation(decor, Gravity.TOP or Gravity.START, 0, 0)
+        } catch (error: Throwable) {
+            Log.e(TAG, "unable to show native status", error)
+            statusPopup = null
+            statusView = null
+        }
+    }
+
     fun dismissMenuFromSystem(): Boolean {
         if (menuPopup == null) return false
         dismissMenu()
@@ -402,14 +537,20 @@ class DesktopHudOverlayBridge(
         val hadSettings = settingsPopup != null
         val hadKeyboard = keyboardPopup != null
         val hadProfiles = profilesPopup != null
+        val hadEditor = editorPopup != null
+        statusPopup?.dismiss()
+        statusPopup = null
+        statusView = null
         dismissMenu()
         hideSettings(notify = false)
         hideKeyboard(notify = false)
         hideProfiles(notify = false)
+        hideEditor(notify = false)
         if (hadMenu) channel.invokeMethod("menuDismissed", null)
         if (hadSettings) channel.invokeMethod("settingsClosed", null)
         if (hadKeyboard) channel.invokeMethod("keyboardClosed", null)
         if (hadProfiles) channel.invokeMethod("profilesClosed", null)
+        if (hadEditor) channel.invokeMethod("editDone", null)
         channel.setMethodCallHandler(null)
         popup?.dismiss()
         popup = null

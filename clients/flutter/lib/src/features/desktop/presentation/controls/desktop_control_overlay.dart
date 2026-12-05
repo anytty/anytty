@@ -367,11 +367,11 @@ final class _DesktopControlOverlayState extends State<DesktopControlOverlay> {
         width: size.width,
         height: size.height,
         config: _config,
-        editing: widget.editing,
-        selected: _selectedControlId,
+        editing: _nativeVisuals ? false : widget.editing,
+        selected: _nativeVisuals ? null : _selectedControlId,
         order: ids,
         visible: visible,
-        topInset: _nativeTopInset,
+        topInset: _nativeVisuals ? 0 : _nativeTopInset,
       );
     });
   }
@@ -519,8 +519,10 @@ final class _DesktopControlOverlayState extends State<DesktopControlOverlay> {
                   _editBar(context, size),
               if (showControls) _controls(size),
               if (!_nativeVisuals) _anchor(size),
-              if (_addMenuOpen) _addMenu(context, size),
-              if (_selectedControlId != null && _binderPosition != null)
+              if (_addMenuOpen && !_nativeVisuals) _addMenu(context, size),
+              if (!_nativeVisuals &&
+                  _selectedControlId != null &&
+                  _binderPosition != null)
                 _binder(context, size),
               if (_nativeVisuals && !_menuOpen)
                 Positioned(

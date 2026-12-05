@@ -108,6 +108,7 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
   DesktopSettingsTab? _contextTab;
   int _hudModalDepth = 0;
   bool _nativeSettingsOpen = false;
+  bool _nativeEditorOpen = false;
   Timer? _toastTimer;
   String? _toast;
   bool _threeFingerCanceledNoticeShown = false;
@@ -378,9 +379,46 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
     }
   }
 
+  void _syncNativeStatus() {
+    if (!_controlHud.isSupported) return;
+    final state = _state;
+    if (state.isConnected) {
+      _controlHud.updateStatus(const <String, Object?>{'kind': 'hidden'});
+      return;
+    }
+    if (state.isBusy) {
+      _controlHud.updateStatus(<String, Object?>{
+        'kind': 'busy',
+        'title': state.phase == DesktopSessionPhase.reconnecting
+            ? '正在重连…'
+            : '正在连接桌面…',
+        'message': '',
+      });
+      return;
+    }
+    if (state.phase == DesktopSessionPhase.failed) {
+      _controlHud.updateStatus(<String, Object?>{
+        'kind': 'failed',
+        'title': '桌面会话失败',
+        'message': state.error ?? '',
+      });
+      return;
+    }
+    if (state.phase == DesktopSessionPhase.closed) {
+      _controlHud.updateStatus(const <String, Object?>{
+        'kind': 'closed',
+        'title': '会话已关闭',
+        'message': '',
+      });
+      return;
+    }
+    _controlHud.updateStatus(const <String, Object?>{'kind': 'hidden'});
+  }
+
   void _onState() {
     if (!mounted) return;
     final state = _controller.state;
+    _syncNativeStatus();
     final previous = _lastNotifiedState;
     _lastNotifiedState = state;
     if (state.isConnected) {
@@ -487,6 +525,7 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
     _controlHud.hideSettings();
     _controlHud.hideKeyboard();
     _controlHud.hideProfiles();
+    _controlHud.hideEditor();
     _controlHud.hideMenu();
     _controlHud.dispose();
     _controller.dispose();
@@ -1194,6 +1233,206 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
       onUpdate: _onNativeProfileUpdate,
       onClosed: _endHudModal,
     );
+    _controlHud.setEditorCallbacks(
+      onGeometry: _onNativeEditGeometry,
+      onAdd: _onNativeEditAdd,
+      onDelete: _onNativeEditDelete,
+      onBind: _onNativeEditBind,
+      onDone: _onNativeEditDone,
+    );
+    _controlHud.setStatusCallback(() {
+      unawaited(_controller.connect());
+    });
+  }
+
+  Map<String, Object?> _nativeEditorState() {
+    final size = MediaQuery.sizeOf(context);
+    return <String, Object?>{
+      'width': size.width,
+      'height': size.height,
+      'topInset': 72.0,
+      'visible': true,
+      'config': _controlConfig.toJson(),
+    };
+  }
+
+  void _syncNativeEditor() {
+    if (!_controlHud.isSupported) return;
+    if (_controlsEditing) {
+      if (!_nativeEditorOpen) {
+        _nativeEditorOpen = true;
+        _controlHud.showEditor(state: _nativeEditorState());
+      } else {
+        _controlHud.updateEditor(state: _nativeEditorState());
+      }
+    } else if (_nativeEditorOpen) {
+      _nativeEditorOpen = false;
+      _controlHud.hideEditor();
+    }
+  }
+
+  void _onNativeEditDone() {
+    if (!mounted) return;
+    setState(() => _controlsEditing = false);
+    if (_nativeEditorOpen) {
+      _nativeEditorOpen = false;
+      _controlHud.hideEditor();
+    }
+  }
+
+  void _onNativeEditGeometry(
+    String id,
+    double x,
+    double y,
+    double width,
+    double height,
+  ) {
+    final button = _controlConfig.buttons.where((item) => item.id == id);
+    if (button.isNotEmpty) {
+      _saveControlConfig(
+        _controlConfig.withButton(
+          button.first.copyWith(
+            position: Offset(x, y),
+            width: width,
+            height: height,
+          ),
+        ),
+      );
+      return;
+    }
+    final stick = _controlConfig.sticks.where((item) => item.id == id);
+    if (stick.isNotEmpty) {
+      _saveControlConfig(
+        _controlConfig.withStick(
+          stick.first.copyWith(
+            position: Offset(x, y),
+            width: width,
+            height: height,
+          ),
+        ),
+      );
+    }
+  }
+
+  void _onNativeEditDelete(String id) {
+    _saveControlConfig(
+      _controlConfig.buttons.any((item) => item.id == id)
+          ? _controlConfig.removeButton(id)
+          : _controlConfig.removeStick(id),
+    );
+  }
+
+  void _onNativeEditAdd(String kind) {
+    final index =
+        _controlConfig.buttons.length + _controlConfig.sticks.length + 1;
+    final position = Offset(
+      (0.5 + ((index % 3) - 1) * 0.12).clamp(0.12, 0.88),
+      (0.52 + ((index % 2) - 0.5) * 0.14).clamp(0.14, 0.86),
+    );
+    final id = '${kind}_${DateTime.now().microsecondsSinceEpoch}';
+    if (kind == 'circleButton' || kind == 'rectButton') {
+      final circle = kind == 'circleButton';
+      _saveControlConfig(
+        _controlConfig
+            .copyWith(showGamepad: true)
+            .addButton(
+              DesktopControlButton(
+                id: id,
+                label: circle ? 'A' : 'Key',
+                action: const DesktopControlAction.key(0x2c),
+                position: position,
+                width: circle ? 58 : 110,
+                height: circle ? 58 : 48,
+                kind: circle
+                    ? DesktopControlKind.circleButton
+                    : DesktopControlKind.rectButton,
+              ),
+            ),
+      );
+      return;
+    }
+    final controlKind = switch (kind) {
+      'dpad' => DesktopControlKind.dpad,
+      'lookStick' => DesktopControlKind.lookStick,
+      _ => DesktopControlKind.joystick,
+    };
+    _saveControlConfig(
+      _controlConfig
+          .copyWith(showGamepad: true)
+          .addStick(
+            DesktopControlStick(
+              id: id,
+              label: switch (controlKind) {
+                DesktopControlKind.dpad => 'D-pad',
+                DesktopControlKind.lookStick => 'Look',
+                _ => 'Stick',
+              },
+              kind: controlKind,
+              position: position,
+              bindings: controlKind.isLookStick
+                  ? DesktopControlConfig.defaults.sticks.first.bindings
+                  : DesktopJoystickBindings.defaults,
+            ),
+          ),
+    );
+  }
+
+  void _onNativeEditBind(String id, int keyCode) {
+    final hid = _androidKeyToHid(keyCode);
+    if (hid == 0) return;
+    final button = _controlConfig.buttons.where((item) => item.id == id);
+    if (button.isNotEmpty) {
+      _saveControlConfig(
+        _controlConfig.withButton(
+          button.first.copyWith(action: DesktopControlAction.key(hid)),
+        ),
+      );
+    }
+  }
+
+  int _androidKeyToHid(int keyCode) {
+    return switch (keyCode) {
+      29 => 0x04, // A
+      30 => 0x05, // B
+      31 => 0x06, // C
+      32 => 0x07, // D
+      33 => 0x08, // E
+      34 => 0x09, // F
+      35 => 0x0a, // G
+      36 => 0x0b, // H
+      37 => 0x0c, // I
+      38 => 0x0d, // J
+      39 => 0x0e, // K
+      40 => 0x0f, // L
+      41 => 0x10, // M
+      42 => 0x11, // N
+      43 => 0x12, // O
+      44 => 0x13, // P
+      45 => 0x14, // Q
+      46 => 0x15, // R
+      47 => 0x16, // S
+      48 => 0x17, // T
+      49 => 0x18, // U
+      50 => 0x19, // V
+      51 => 0x1a, // W
+      52 => 0x1b, // X
+      53 => 0x1c, // Y
+      54 => 0x1d, // Z
+      19 => 0x52, // up
+      20 => 0x51, // down
+      21 => 0x50, // left
+      22 => 0x4f, // right
+      62 => 0x2c, // space
+      66 => 0x28, // enter
+      67 => 0x2a, // backspace
+      59 => 0xe1, // shift
+      60 => 0xe5, // right shift
+      57 => 0xe0, // alt
+      58 => 0xe4, // right alt
+      113 => 0xe3, // ctrl
+      114 => 0xe7, // right ctrl
+      _ => 0,
+    };
   }
 
   void _onNativeProfileSwitch(String id) {
@@ -1403,6 +1642,10 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
   }
 
   void _showToast(String message) {
+    if (_controlHud.isSupported) {
+      _controlHud.showToast(message);
+      return;
+    }
     _toastTimer?.cancel();
     setState(() => _toast = message);
     _toastTimer = Timer(const Duration(milliseconds: 1800), () {
@@ -1444,9 +1687,12 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
   Widget build(BuildContext context) {
     final palette = AnyttyPalette.of(context);
     final state = _state;
-    final content = _immersive
+    final content = _immersive || _controlHud.isSupported
         ? _buildImmersiveBody(context, palette, state)
         : _buildWindowedBody(context, palette, state);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _syncNativeEditor();
+    });
     return PopScope(
       canPop: true,
       child: Scaffold(
@@ -1789,7 +2035,7 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
                 ),
               ),
             ),
-            if (state.isBusy)
+            if (state.isBusy && !_controlHud.isSupported)
               _CenteredSurface(
                 palette: palette,
                 child: Column(
@@ -1814,7 +2060,8 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
                   ],
                 ),
               ),
-            if (state.phase == DesktopSessionPhase.failed)
+            if (state.phase == DesktopSessionPhase.failed &&
+                !_controlHud.isSupported)
               _CenteredSurface(
                 palette: palette,
                 child: Column(
@@ -1845,7 +2092,8 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
                   ],
                 ),
               ),
-            if (state.phase == DesktopSessionPhase.closed)
+            if (state.phase == DesktopSessionPhase.closed &&
+                !_controlHud.isSupported)
               _CenteredSurface(
                 palette: palette,
                 child: Column(
@@ -1866,7 +2114,7 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
                   ],
                 ),
               ),
-            if (_debugOverlay && state.isConnected)
+            if (_debugOverlay && state.isConnected && !_controlHud.isSupported)
               Positioned(
                 left: layout.safeRect.left + 8,
                 top: layout.safeRect.top + 8,

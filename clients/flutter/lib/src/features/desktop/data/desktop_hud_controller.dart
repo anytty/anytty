@@ -39,6 +39,13 @@ final class DesktopHudController {
   void Function(String name)? _onProfileSave;
   void Function()? _onProfileUpdate;
   void Function()? _onProfilesClosed;
+  void Function(String id, double x, double y, double width, double height)?
+  _onEditGeometry;
+  void Function(String kind)? _onEditAdd;
+  void Function(String id)? _onEditDelete;
+  void Function(String id, int keyCode)? _onEditBind;
+  void Function()? _onEditDone;
+  void Function()? _onRetry;
 
   bool get isSupported => Platform.isAndroid;
 
@@ -80,6 +87,37 @@ final class DesktopHudController {
         _onProfileUpdate?.call();
       case 'profilesClosed':
         _onProfilesClosed?.call();
+      case 'editGeometry':
+        final args = call.arguments;
+        if (args is Map) {
+          _onEditGeometry?.call(
+            args['id'] is String ? args['id'] as String : '',
+            (args['x'] as num?)?.toDouble() ?? 0,
+            (args['y'] as num?)?.toDouble() ?? 0,
+            (args['width'] as num?)?.toDouble() ?? 0,
+            (args['height'] as num?)?.toDouble() ?? 0,
+          );
+        }
+      case 'editAdd':
+        if (call.arguments is String) {
+          _onEditAdd?.call(call.arguments as String);
+        }
+      case 'editDelete':
+        if (call.arguments is String) {
+          _onEditDelete?.call(call.arguments as String);
+        }
+      case 'editBind':
+        final args = call.arguments;
+        if (args is Map) {
+          _onEditBind?.call(
+            args['id'] is String ? args['id'] as String : '',
+            (args['keyCode'] as num?)?.toInt() ?? 0,
+          );
+        }
+      case 'editDone':
+        _onEditDone?.call();
+      case 'retry':
+        _onRetry?.call();
     }
     return null;
   }
@@ -188,6 +226,60 @@ final class DesktopHudController {
   void hideProfiles() {
     if (!isSupported) return;
     _channel.invokeMethod<void>('hideProfiles').catchError((Object _) {});
+  }
+
+  void setEditorCallbacks({
+    void Function(String id, double x, double y, double width, double height)?
+    onGeometry,
+    void Function(String kind)? onAdd,
+    void Function(String id)? onDelete,
+    void Function(String id, int keyCode)? onBind,
+    void Function()? onDone,
+  }) {
+    _onEditGeometry = onGeometry;
+    _onEditAdd = onAdd;
+    _onEditDelete = onDelete;
+    _onEditBind = onBind;
+    _onEditDone = onDone;
+  }
+
+  void showEditor({required Map<String, Object?> state}) {
+    if (!isSupported) return;
+    _channel
+        .invokeMethod<void>('showEditor', <String, Object?>{
+          'state': jsonEncode(state),
+        })
+        .catchError((Object _) => _onEditDone?.call());
+  }
+
+  void updateEditor({required Map<String, Object?> state}) {
+    if (!isSupported) return;
+    _channel.invokeMethod<void>('updateEditor', <String, Object?>{
+      'state': jsonEncode(state),
+    });
+  }
+
+  void hideEditor() {
+    if (!isSupported) return;
+    _channel.invokeMethod<void>('hideEditor').catchError((Object _) {});
+  }
+
+  void setStatusCallback(void Function()? onRetry) {
+    _onRetry = onRetry;
+  }
+
+  void showToast(String message) {
+    if (!isSupported) return;
+    _channel.invokeMethod<void>('toast', message).catchError((Object _) {});
+  }
+
+  void updateStatus(Map<String, Object?> state) {
+    if (!isSupported) return;
+    _channel
+        .invokeMethod<void>('status', <String, Object?>{
+          'state': jsonEncode(state),
+        })
+        .catchError((Object _) {});
   }
 
   void updateDisplay({
@@ -331,5 +423,11 @@ final class DesktopHudController {
     _onProfileSave = null;
     _onProfileUpdate = null;
     _onProfilesClosed = null;
+    _onEditGeometry = null;
+    _onEditAdd = null;
+    _onEditDelete = null;
+    _onEditBind = null;
+    _onEditDone = null;
+    _onRetry = null;
   }
 }
