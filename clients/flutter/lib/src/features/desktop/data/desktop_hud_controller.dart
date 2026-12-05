@@ -32,6 +32,13 @@ final class DesktopHudController {
   void Function()? _onMenuDismissed;
   void Function(Map<String, Object?> values)? _onSettingsChanged;
   void Function()? _onSettingsClosed;
+  void Function(int removed, String inserted)? _onKeyboardDelta;
+  void Function()? _onKeyboardEnter;
+  void Function()? _onKeyboardClosed;
+  void Function(String id)? _onProfileSwitch;
+  void Function(String name)? _onProfileSave;
+  void Function()? _onProfileUpdate;
+  void Function()? _onProfilesClosed;
 
   bool get isSupported => Platform.isAndroid;
 
@@ -51,6 +58,28 @@ final class DesktopHudController {
         }
       case 'settingsClosed':
         _onSettingsClosed?.call();
+      case 'keyboardDelta':
+        final args = call.arguments;
+        if (args is Map) {
+          _onKeyboardDelta?.call(
+            (args['removed'] as num?)?.toInt() ?? 0,
+            args['inserted'] is String ? args['inserted'] as String : '',
+          );
+        }
+      case 'keyboardEnter':
+        _onKeyboardEnter?.call();
+      case 'keyboardClosed':
+        _onKeyboardClosed?.call();
+      case 'profileSwitch':
+        final id = call.arguments;
+        if (id is String) _onProfileSwitch?.call(id);
+      case 'profileSave':
+        final name = call.arguments;
+        if (name is String) _onProfileSave?.call(name);
+      case 'profileUpdate':
+        _onProfileUpdate?.call();
+      case 'profilesClosed':
+        _onProfilesClosed?.call();
     }
     return null;
   }
@@ -111,6 +140,54 @@ final class DesktopHudController {
   void hideSettings() {
     if (!isSupported) return;
     _channel.invokeMethod<void>('hideSettings').catchError((Object _) {});
+  }
+
+  void setKeyboardCallbacks({
+    void Function(int removed, String inserted)? onDelta,
+    void Function()? onEnter,
+    void Function()? onClosed,
+  }) {
+    _onKeyboardDelta = onDelta;
+    _onKeyboardEnter = onEnter;
+    _onKeyboardClosed = onClosed;
+  }
+
+  void showKeyboard() {
+    if (!isSupported) return;
+    _channel
+        .invokeMethod<void>('showKeyboard')
+        .catchError((Object _) => _onKeyboardClosed?.call());
+  }
+
+  void hideKeyboard() {
+    if (!isSupported) return;
+    _channel.invokeMethod<void>('hideKeyboard').catchError((Object _) {});
+  }
+
+  void setProfileCallbacks({
+    void Function(String id)? onSwitch,
+    void Function(String name)? onSave,
+    void Function()? onUpdate,
+    void Function()? onClosed,
+  }) {
+    _onProfileSwitch = onSwitch;
+    _onProfileSave = onSave;
+    _onProfileUpdate = onUpdate;
+    _onProfilesClosed = onClosed;
+  }
+
+  void showProfiles({required Map<String, Object?> state}) {
+    if (!isSupported) return;
+    _channel
+        .invokeMethod<void>('showProfiles', <String, Object?>{
+          'state': jsonEncode(state),
+        })
+        .catchError((Object _) => _onProfilesClosed?.call());
+  }
+
+  void hideProfiles() {
+    if (!isSupported) return;
+    _channel.invokeMethod<void>('hideProfiles').catchError((Object _) {});
   }
 
   void updateDisplay({
@@ -247,5 +324,12 @@ final class DesktopHudController {
     _onMenuDismissed = null;
     _onSettingsChanged = null;
     _onSettingsClosed = null;
+    _onKeyboardDelta = null;
+    _onKeyboardEnter = null;
+    _onKeyboardClosed = null;
+    _onProfileSwitch = null;
+    _onProfileSave = null;
+    _onProfileUpdate = null;
+    _onProfilesClosed = null;
   }
 }

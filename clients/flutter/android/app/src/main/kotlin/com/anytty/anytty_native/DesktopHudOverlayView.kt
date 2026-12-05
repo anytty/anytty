@@ -46,6 +46,8 @@ class DesktopHudOverlayBridge(
     private var menuPopup: PopupWindow? = null
     private var settingsPopup: PopupWindow? = null
     private var settingsView: DesktopHudSettingsView? = null
+    private var keyboardPopup: PopupWindow? = null
+    private var profilesPopup: PopupWindow? = null
     private var attached = false
     private var pendingState = "{}"
     private var pendingCursorStyle: Map<*, *>? = null
@@ -84,6 +86,23 @@ class DesktopHudOverlayBridge(
                 }
                 "hideSettings" -> {
                     hideSettings(notify = false)
+                    result.success(null)
+                }
+                "showKeyboard" -> {
+                    showKeyboard()
+                    result.success(null)
+                }
+                "hideKeyboard" -> {
+                    hideKeyboard(notify = false)
+                    result.success(null)
+                }
+                "showProfiles" -> {
+                    val args = call.arguments as? Map<*, *>
+                    showProfiles(args?.get("state") as? String ?: "{}")
+                    result.success(null)
+                }
+                "hideProfiles" -> {
+                    hideProfiles(notify = false)
                     result.success(null)
                 }
                 else -> result.notImplemented()
@@ -250,6 +269,123 @@ class DesktopHudOverlayBridge(
         if (notify) channel.invokeMethod("settingsClosed", null)
     }
 
+    private fun showKeyboard() {
+        hideKeyboard(notify = false)
+        val decor = activity.window?.decorView ?: return
+        val keyboard = DesktopHudKeyboardView(
+            activity,
+            onDelta = { removed, inserted ->
+                channel.invokeMethod(
+                    "keyboardDelta",
+                    mapOf("removed" to removed, "inserted" to inserted),
+                )
+            },
+            onEnter = { channel.invokeMethod("keyboardEnter", null) },
+            onClosed = {
+                hideKeyboard(notify = false)
+                channel.invokeMethod("keyboardClosed", null)
+            },
+        )
+        val window = PopupWindow(
+            keyboard,
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            true,
+        )
+        window.isTouchable = true
+        window.isFocusable = true
+        window.isOutsideTouchable = false
+        window.isClippingEnabled = false
+        window.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+        window.softInputMode = android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE
+        window.setOnDismissListener {
+            if (keyboardPopup === window) {
+                keyboardPopup = null
+                channel.invokeMethod("keyboardClosed", null)
+            }
+        }
+        keyboardPopup = window
+        try {
+            window.showAtLocation(decor, Gravity.TOP or Gravity.START, 0, 0)
+            keyboard.requestFocus()
+            keyboard.open()
+        } catch (error: Throwable) {
+            Log.e(TAG, "unable to show native keyboard", error)
+            keyboardPopup = null
+            channel.invokeMethod("keyboardClosed", null)
+        }
+    }
+
+    private fun hideKeyboard(notify: Boolean) {
+        val popup = keyboardPopup
+        keyboardPopup = null
+        popup?.setOnDismissListener(null)
+        popup?.dismiss()
+        if (notify) channel.invokeMethod("keyboardClosed", null)
+    }
+
+    private fun showProfiles(state: String) {
+        hideProfiles(notify = false)
+        val decor = activity.window?.decorView ?: return
+        val profiles = DesktopHudProfilesView(
+            activity,
+            onSwitch = { id ->
+                hideProfiles(notify = false)
+                channel.invokeMethod("profileSwitch", id)
+                channel.invokeMethod("profilesClosed", null)
+            },
+            onSave = { name ->
+                hideProfiles(notify = false)
+                channel.invokeMethod("profileSave", name)
+                channel.invokeMethod("profilesClosed", null)
+            },
+            onUpdate = {
+                hideProfiles(notify = false)
+                channel.invokeMethod("profileUpdate", null)
+                channel.invokeMethod("profilesClosed", null)
+            },
+            onClosed = {
+                hideProfiles(notify = false)
+                channel.invokeMethod("profilesClosed", null)
+            },
+        )
+        profiles.update(state)
+        val window = PopupWindow(
+            profiles,
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            true,
+        )
+        window.isTouchable = true
+        window.isFocusable = true
+        window.isOutsideTouchable = false
+        window.isClippingEnabled = false
+        window.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+        window.setOnDismissListener {
+            if (profilesPopup === window) {
+                profilesPopup = null
+                channel.invokeMethod("profilesClosed", null)
+            }
+        }
+        profilesPopup = window
+        try {
+            window.showAtLocation(decor, Gravity.TOP or Gravity.START, 0, 0)
+            profiles.requestFocus()
+        } catch (error: Throwable) {
+            Log.e(TAG, "unable to show native profiles", error)
+            profilesPopup = null
+            channel.invokeMethod("profilesClosed", null)
+        }
+    }
+
+    private fun hideProfiles(notify: Boolean) {
+        val popup = profilesPopup
+        profilesPopup = null
+        popup?.setOnDismissListener(null)
+        popup?.dismiss()
+        if (notify) channel.invokeMethod("profilesClosed", null)
+    }
+
     fun dismissMenuFromSystem(): Boolean {
         if (menuPopup == null) return false
         dismissMenu()
@@ -264,10 +400,16 @@ class DesktopHudOverlayBridge(
     fun close() {
         val hadMenu = menuPopup != null
         val hadSettings = settingsPopup != null
+        val hadKeyboard = keyboardPopup != null
+        val hadProfiles = profilesPopup != null
         dismissMenu()
         hideSettings(notify = false)
+        hideKeyboard(notify = false)
+        hideProfiles(notify = false)
         if (hadMenu) channel.invokeMethod("menuDismissed", null)
         if (hadSettings) channel.invokeMethod("settingsClosed", null)
+        if (hadKeyboard) channel.invokeMethod("keyboardClosed", null)
+        if (hadProfiles) channel.invokeMethod("profilesClosed", null)
         channel.setMethodCallHandler(null)
         popup?.dismiss()
         popup = null

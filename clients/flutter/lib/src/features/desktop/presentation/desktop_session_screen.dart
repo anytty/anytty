@@ -485,6 +485,8 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
     _localCursor.removeListener(_syncNativeCursor);
     _cursorStyleSource?.removeListener(_syncNativeCursorStyle);
     _controlHud.hideSettings();
+    _controlHud.hideKeyboard();
+    _controlHud.hideProfiles();
     _controlHud.hideMenu();
     _controlHud.dispose();
     _controller.dispose();
@@ -795,6 +797,11 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
 
   Future<void> _openKeyboard() async {
     if (!_state.canControl) return;
+    if (_controlHud.isSupported) {
+      _beginHudModal();
+      _controlHud.showKeyboard();
+      return;
+    }
     _beginHudModal();
     try {
       await showModalBottomSheet<void>(
@@ -1176,6 +1183,88 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
       onChanged: _onNativeSettingsChanged,
       onClosed: _onNativeSettingsClosed,
     );
+    _controlHud.setKeyboardCallbacks(
+      onDelta: _onNativeKeyboardDelta,
+      onEnter: _onNativeKeyboardEnter,
+      onClosed: _onNativeKeyboardClosed,
+    );
+    _controlHud.setProfileCallbacks(
+      onSwitch: _onNativeProfileSwitch,
+      onSave: _onNativeProfileSave,
+      onUpdate: _onNativeProfileUpdate,
+      onClosed: _endHudModal,
+    );
+  }
+
+  void _onNativeProfileSwitch(String id) {
+    final current = _controlProfiles;
+    if (current == null) return;
+    final next = current.activate(id);
+    setState(() {
+      _controlProfiles = next;
+      _controlConfig = next.active.config;
+      _controlsEditing = false;
+    });
+    unawaited(_controlProfileStore.save(next));
+  }
+
+  void _onNativeProfileSave(String name) {
+    final current = _controlProfiles;
+    if (current == null) return;
+    final id = 'profile_${DateTime.now().microsecondsSinceEpoch}';
+    final next = current
+        .withProfile(
+          DesktopControlProfile(id: id, name: name, config: _controlConfig),
+        )
+        .activate(id);
+    setState(() {
+      _controlProfiles = next;
+      _controlConfig = next.active.config;
+    });
+    unawaited(_controlProfileStore.save(next));
+  }
+
+  void _onNativeProfileUpdate() {
+    final current = _controlProfiles;
+    if (current == null) return;
+    final next = current.withProfile(
+      current.active.copyWith(config: _controlConfig),
+    );
+    setState(() => _controlProfiles = next);
+    unawaited(_controlProfileStore.save(next));
+  }
+
+  void _onNativeKeyboardClosed() {
+    _endHudModal();
+  }
+
+  void _onNativeKeyboardDelta(int removed, String inserted) {
+    if (removed > 0) {
+      unawaited(_sendNativeBackspaces(removed));
+    }
+    if (inserted.isNotEmpty) {
+      unawaited(_controller.sendText(inserted));
+    }
+  }
+
+  Future<void> _sendNativeBackspaces(int count) async {
+    for (var i = 0; i < count; i++) {
+      await _controller.sendInput(
+        const DesktopKeyEvent(keyCode: 0x2a, down: true),
+      );
+      await _controller.sendInput(
+        const DesktopKeyEvent(keyCode: 0x2a, down: false),
+      );
+    }
+  }
+
+  void _onNativeKeyboardEnter() {
+    unawaited(_sendNativeKeyTap(0x28));
+  }
+
+  Future<void> _sendNativeKeyTap(int keyCode) async {
+    await _controller.sendInput(DesktopKeyEvent(keyCode: keyCode, down: true));
+    await _controller.sendInput(DesktopKeyEvent(keyCode: keyCode, down: false));
   }
 
   void _onNativeSettingsClosed() {
@@ -1383,6 +1472,22 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
     final set = _controlProfiles;
     if (set == null) return;
     _releaseAllControls();
+    if (_controlHud.isSupported) {
+      _beginHudModal();
+      _controlHud.showProfiles(
+        state: <String, Object?>{
+          'profiles': <Map<String, Object?>>[
+            for (final profile in set.profiles)
+              <String, Object?>{
+                'id': profile.id,
+                'name': profile.name,
+                'active': profile.id == set.active.id,
+              },
+          ],
+        },
+      );
+      return;
+    }
     _beginHudModal();
     try {
       final choice = await showModalBottomSheet<String>(
