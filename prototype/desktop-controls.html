@@ -141,6 +141,21 @@
       background: rgba(34,211,197,.38);
       border: 1.5px solid rgba(154,247,237,.8);
       box-shadow: 0 3px 10px rgba(0,0,0,.5);
+      transition: transform .05s linear;
+      touch-action: none;
+    }
+    .stick .deadzone-ring {
+      position: absolute; width: 56%; height: 56%; border-radius: 50%;
+      border: 1px dashed rgba(255, 190, 90, .8);
+      background: rgba(255, 190, 90, .06);
+      pointer-events: none;
+    }
+    .stick .stick-output {
+      position: absolute; left: 50%; top: calc(100% + 5px); transform: translateX(-50%);
+      padding: 2px 6px; border-radius: 4px; white-space: nowrap;
+      background: rgba(7,12,17,.88); border: 1px solid #415161;
+      color: #9af7ed; font: 9px "SFMono-Regular", monospace;
+      pointer-events: none;
     }
     .action {
       width: 4.6%; aspect-ratio: 1;
@@ -232,6 +247,19 @@
     .size-row { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
     .size-row label { color: var(--muted); font-size: 10px; }
     .size-row input[type=range] { width: 100%; accent-color: var(--accent); }
+    .stick-config { display: none; }
+    .binder.stick-mode .stick-config { display: block; }
+    .binder.stick-mode .button-size-copy { display: none; }
+    .dir-list { display: grid; gap: 4px; }
+    .dir-row {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 6px 8px; border: 1px solid #34495b; border-radius: 6px;
+      background: #1b2732; color: #cbd8e4; font-size: 10.5px; cursor: pointer;
+    }
+    .dir-row.active { border-color: var(--accent); color: #9af7ed; background: rgba(34,211,197,.12); }
+    .dir-row span { font-family: "SFMono-Regular", monospace; color: #9af7ed; }
+    .deadzone-row { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 10px; }
+    .deadzone-row input { flex: 1; accent-color: var(--accent); }
 
     .settings {
       position: absolute; z-index: 40; top: 0; right: 0; bottom: 0;
@@ -311,7 +339,9 @@
 
       <div class="control stick" data-id="stick" data-label="摇杆"
            style="left:12%;top:58%;width:8.5%;height:auto;">
-        <div class="knob"></div>
+        <div class="deadzone-ring" id="deadzoneRing"></div>
+        <div class="knob" id="stickKnob"></div>
+        <div class="stick-output" id="stickOutput">死区 28%</div>
         <span class="handles"><span></span><span></span><span></span><span></span></span>
       </div>
 
@@ -343,6 +373,16 @@
           <div class="binder-current" id="binderCurrent">当前：Enter</div>
         </div>
         <button class="binder-close" id="binderClose">×</button>
+      </div>
+      <div class="stick-config" id="stickConfig">
+        <div class="binder-label">选择方向，再点按键绑定</div>
+        <div class="dir-list" id="stickDirections">
+          <div class="dir-row active" data-dir="up">上 <span>W</span></div>
+          <div class="dir-row" data-dir="down">下 <span>S</span></div>
+          <div class="dir-row" data-dir="left">左 <span>A</span></div>
+          <div class="dir-row" data-dir="right">右 <span>D</span></div>
+        </div>
+        <div class="deadzone-row"><span>死区</span><input id="deadzoneRange" type="range" min="5" max="55" value="28"><span id="deadzoneValue">28%</span></div>
       </div>
       <div class="binder-label">点击一个按键立即绑定</div>
       <div class="keys" id="binderKeys"></div>
@@ -429,6 +469,17 @@
   const bindings = {
     a: 0x28, b: 0x29, x: 0x2c, y: 0x2b, leftMouse: 0x01, rightMouse: 0x02,
   };
+  const stickBindings = { up: 0x1a, down: 0x16, left: 0x04, right: 0x07 };
+  const stickNames = { up: '上', down: '下', left: '左', right: '右' };
+  let selectedStickDir = 'up';
+  let stickDeadzone = 0.28;
+  const stickActive = new Set();
+  const stickKnob = document.getElementById('stickKnob');
+  const stickOutput = document.getElementById('stickOutput');
+  const deadzoneRing = document.getElementById('deadzoneRing');
+  const deadzoneRange = document.getElementById('deadzoneRange');
+  const deadzoneValue = document.getElementById('deadzoneValue');
+  const stickControl = document.querySelector('[data-id="stick"]');
 
   function bindingName(id) {
     if (id === 'leftMouse') return '鼠标左键';
@@ -499,11 +550,15 @@
     selected = control;
     const id = control.dataset.id;
     const label = control.dataset.label || id;
-    document.getElementById('binderTitle').textContent = `绑定 ${label}`;
-    document.getElementById('binderCurrent').textContent = `当前：${bindingName(id)}`;
+    binder.classList.toggle('stick-mode', id === 'stick');
+    document.getElementById('binderTitle').textContent = id === 'stick' ? '摇杆绑定' : `绑定 ${label}`;
+    document.getElementById('binderCurrent').textContent = id === 'stick'
+      ? `死区 ${Math.round(stickDeadzone * 100)}% · 上 ${keyNames.get(stickBindings.up)} / 下 ${keyNames.get(stickBindings.down)} / 左 ${keyNames.get(stickBindings.left)} / 右 ${keyNames.get(stickBindings.right)}`
+      : `当前：${bindingName(id)}`;
     document.getElementById('binderKeys').innerHTML = keyMap.map(([name, code]) =>
       `<button class="key" data-bind="${code}" data-name="${name}">${name}</button>`
     ).join('');
+    if (id === 'stick') updateStickDirRows();
     const rect = control.getBoundingClientRect();
     const phoneRect = phone.getBoundingClientRect();
     binder.classList.add('open');
@@ -529,9 +584,15 @@
   binder.addEventListener('click', (event) => {
     const button = event.target.closest('[data-bind]');
     if (button && selected) {
-      bindings[selected.dataset.id] = Number(button.dataset.bind);
-      document.getElementById('binderCurrent').textContent = `当前：${button.dataset.name}`;
-      // Do not close immediately; user can see the result and then tap elsewhere.
+      if (selected.dataset.id === 'stick') {
+        stickBindings[selectedStickDir] = Number(button.dataset.bind);
+        updateStickDirRows();
+        document.getElementById('binderCurrent').textContent =
+          `死区 ${Math.round(stickDeadzone * 100)}% · 上 ${keyNames.get(stickBindings.up)} / 下 ${keyNames.get(stickBindings.down)} / 左 ${keyNames.get(stickBindings.left)} / 右 ${keyNames.get(stickBindings.right)}`;
+      } else {
+        bindings[selected.dataset.id] = Number(button.dataset.bind);
+        document.getElementById('binderCurrent').textContent = `当前：${button.dataset.name}`;
+      }
     }
     const shape = event.target.closest('[data-shape]');
     if (shape && selected) {
@@ -540,12 +601,111 @@
     }
   });
 
+  function updateStickDirRows() {
+    document.querySelectorAll('#stickDirections .dir-row').forEach((row) => {
+      const dir = row.dataset.dir;
+      row.classList.toggle('active', dir === selectedStickDir);
+      row.querySelector('span').textContent = keyNames.get(stickBindings[dir]) || '?';
+    });
+  }
+
+  document.querySelectorAll('#stickDirections .dir-row').forEach((row) => {
+    row.onclick = () => {
+      selectedStickDir = row.dataset.dir;
+      updateStickDirRows();
+    };
+  });
+
+  function updateStickVisual() {
+    const value = Math.round(stickDeadzone * 100);
+    deadzoneRing.style.width = `${stickDeadzone * 200}%`;
+    deadzoneRing.style.height = `${stickDeadzone * 200}%`;
+    deadzoneValue.textContent = `${value}%`;
+    deadzoneRange.value = value;
+    stickOutput.textContent = stickActive.size
+      ? Array.from(stickActive).map((dir) => `${stickNames[dir]}:${keyNames.get(stickBindings[dir])}`).join('  ')
+      : `死区 ${value}%`;
+  }
+
+  deadzoneRange.addEventListener('input', () => {
+    stickDeadzone = Number(deadzoneRange.value) / 100;
+    updateStickVisual();
+    if (selected?.dataset.id === 'stick') {
+      document.getElementById('binderCurrent').textContent =
+        `死区 ${Math.round(stickDeadzone * 100)}% · 上 ${keyNames.get(stickBindings.up)} / 下 ${keyNames.get(stickBindings.down)} / 左 ${keyNames.get(stickBindings.left)} / 右 ${keyNames.get(stickBindings.right)}`;
+    }
+  });
+  updateStickVisual();
+
+  // Joystick is its own component with deadzone + directional hysteresis.
+  function stickVector(clientX, clientY) {
+    const rect = stickControl.getBoundingClientRect();
+    const cx = rect.left + rect.width / 2;
+    const cy = rect.top + rect.height / 2;
+    const travel = rect.width * 0.31;
+    let dx = (clientX - cx) / travel;
+    let dy = (clientY - cy) / travel;
+    const length = Math.hypot(dx, dy);
+    if (length > 1) { dx /= length; dy /= length; }
+    return { dx, dy };
+  }
+
+  function updateStick(clientX, clientY, release = false) {
+    const { dx, dy } = stickVector(clientX, clientY);
+    const activation = stickDeadzone;
+    const releaseZone = stickDeadzone * 0.65;
+    const next = new Set(stickActive);
+    const active = (dir, positive) => {
+      const value = dir === 'left' || dir === 'right' ? dx : dy;
+      const magnitude = Math.abs(value);
+      const threshold = next.has(dir) ? releaseZone : activation;
+      return positive ? value > threshold : value < -threshold;
+    };
+    if (active('left', false) && dx < 0) next.add('left'); else next.delete('left');
+    if (active('right', true) && dx > 0) next.add('right'); else next.delete('right');
+    if (active('up', false) && dy < 0) next.add('up'); else next.delete('up');
+    if (active('down', true) && dy > 0) next.add('down'); else next.delete('down');
+    stickActive.clear();
+    next.forEach((dir) => stickActive.add(dir));
+    const rect = stickControl.getBoundingClientRect();
+    const knobTravel = rect.width * 0.28;
+    stickKnob.style.transform = `translate(${dx * knobTravel}px, ${dy * knobTravel}px)`;
+    if (release) {
+      stickKnob.style.transform = '';
+      stickActive.clear();
+    }
+    updateStickVisual();
+  }
+
+  let stickDrag = null;
+  stickKnob.addEventListener('pointerdown', (event) => {
+    if (!editing) return;
+    event.stopPropagation();
+    stickDrag = { pointerId: event.pointerId, moved: false, startX: event.clientX, startY: event.clientY };
+    stickKnob.setPointerCapture(event.pointerId);
+  });
+  stickKnob.addEventListener('pointermove', (event) => {
+    if (!stickDrag || stickDrag.pointerId !== event.pointerId) return;
+    if (Math.abs(event.clientX - stickDrag.startX) + Math.abs(event.clientY - stickDrag.startY) > 2) stickDrag.moved = true;
+    updateStick(event.clientX, event.clientY);
+  });
+  const finishStick = (event) => {
+    if (!stickDrag || stickDrag.pointerId !== event.pointerId) return;
+    const moved = stickDrag.moved;
+    stickDrag = null;
+    updateStick(0, 0, true);
+    if (!moved) openBinder(stickControl);
+  };
+  stickKnob.addEventListener('pointerup', finishStick);
+  stickKnob.addEventListener('pointercancel', finishStick);
+
   // Native pointer drag with normalized coordinates and correct direction.
   document.querySelectorAll('.control').forEach((control) => {
     let drag = null;
     let resize = null;
     control.addEventListener('pointerdown', (event) => {
       if (!editing) return;
+      if (event.target.closest('#stickKnob')) return;
       const handle = event.target.closest('.handles span');
       if (handle) {
         event.stopPropagation();
