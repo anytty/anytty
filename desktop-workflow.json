@@ -81,7 +81,7 @@
         "agent": "general",
         "required": true,
         "status": "CONCERNS",
-        "notes": "Stream/Input/Display is one full-width sheet; display picker hints and section hints no longer sit against the clipped right edge. Live keyboard and L/R mouse buttons are wired. Residual: no physical multi-touch/IME matrix test; panel still covers most of the video in landscape."
+        "notes": "Stream/Input/Display is one full-width sheet; display picker hints and section hints no longer sit against the clipped right edge. Live keyboard and L/R mouse buttons are wired. Residual: no physical multi-touch/IME matrix test; panel still covers most of the video in landscape. Windowed mode was rechecked by a subagent and passes."
       },
       "evidence": [
         "flutter analyze --no-pub PASS",
@@ -89,7 +89,8 @@
         "settings sheet width now derives from the full phone surface and content hints are stacked/wrapped instead of clipped at the right edge",
         "Android cutout mode allows overlays in the landscape side strip",
         "keyboard petal opens the system keyboard with live typing and no Send button",
-        "persistent L/R mouse buttons send normal pointer down/up at the remote cursor"
+        "persistent L/R mouse buttons send normal pointer down/up at the remote cursor",
+        "windowed-mode geometry recheck PASS: Apply button stays inside host stack"
       ]
     },
     {
