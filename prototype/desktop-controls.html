@@ -174,6 +174,11 @@
   .range-row { display:flex; align-items:center; gap:8px; color:var(--muted); font-size:10px; }
   .range-row input { flex:1; accent-color:var(--accent); }
   .hidden { display:none !important; }
+  .capture-status {
+    color:#ffd48a; font-size:10px; padding:6px 8px; border-radius:6px;
+    background:rgba(255,190,90,.1); border:1px solid rgba(255,190,90,.35);
+  }
+  #captureBind { width:100%; height:32px; }
 
   .settings {
     position:absolute; z-index:40; top:0; right:0; bottom:0; width:44%; max-width:520px;
@@ -297,10 +302,10 @@
           <button class="key" data-invert="y">反转 Y</button>
         </div>
       </div>
-      <div id="keyConfig">
-        <div class="binder-label">点一个按键立即绑定</div>
-        <div class="keys" id="binderKeys"></div>
-        <div class="bind-row"><input id="customKey" placeholder="自定义键码，如 0x1a"><button class="key" id="customBind">绑定</button></div>
+      <div id="bindConfig">
+        <div class="binder-label">点击后按下键盘按键完成绑定</div>
+        <button class="key" id="captureBind">绑定键盘按键</button>
+        <div id="captureStatus" class="capture-status hidden">等待按键…（Esc 取消）</div>
       </div>
       <div id="mouseActions" class="hidden">
         <div class="binder-label">或绑定鼠标动作</div>
@@ -506,10 +511,9 @@
     setVisible('stickDirs', mode === 'keys');
     setVisible('deadzoneRow', true);
     setVisible('lookConfig', mode === 'mouse');
-    setVisible('keyConfig', mode === 'keys');
+    setVisible('bindConfig', mode === 'keys');
     setVisible('mouseActions', mode === 'keys');
     setVisible('mouseAreaConfig', false);
-    document.getElementById('binderKeys').innerHTML = keys.map(([n,c]) => `<button class="key" data-bind="${c}" data-name="${n}">${n}</button>`).join('');
     document.querySelectorAll('#stickDirs .dir-row').forEach(row => {
       row.classList.toggle('active', row.dataset.dir === selectedDir);
       row.querySelector('span').textContent = label(selectedJoy.bindings[row.dataset.dir]);
@@ -547,12 +551,9 @@
     setVisible('stickDirs', false);
     setVisible('deadzoneRow', false);
     setVisible('lookConfig', false);
-    setVisible('keyConfig', type === 'button');
+    setVisible('bindConfig', type === 'button');
     setVisible('mouseActions', type === 'button');
     setVisible('mouseAreaConfig', type === 'mouse');
-    if (type === 'button') {
-      document.getElementById('binderKeys').innerHTML = keys.map(([n,c]) => `<button class="key" data-bind="${c}" data-name="${n}">${n}</button>`).join('');
-    }
     if (isStick) updateStickUI();
     binder.classList.add('open');
     requestAnimationFrame(() => {
@@ -565,6 +566,7 @@
     });
   }
   function closeBinder() {
+    stopCapture();
     binder.classList.remove('open');
     selected = null;
     selectedJoy = null;
@@ -599,16 +601,6 @@
     row.onclick = () => { selectedDir = row.dataset.dir; updateStickUI(); };
   });
   binder.addEventListener('click', e => {
-    const key = e.target.closest('[data-bind]');
-    if (key && selected) {
-      if (selectedJoy) {
-        selectedJoy.bindings[selectedDir] = {type:'key',code:Number(key.dataset.bind),label:key.dataset.name};
-        updateStickUI();
-      } else {
-        bindings.set(selected.dataset.id,{type:'key',code:Number(key.dataset.bind),label:key.dataset.name});
-        document.getElementById('binderCurrent').textContent = `当前：${key.dataset.name}`;
-      }
-    }
     const mouse = e.target.closest('[data-mouse]');
     if (mouse && selected) {
       if (selectedJoy) {
@@ -644,19 +636,40 @@
     selectedJoy.sensitivity = Number(e.target.value)/100;
     updateStickUI();
   };
-  document.getElementById('customBind').onclick = () => {
+  let capturing = false;
+  function prettyKey(event) {
+    const special = {
+      ' ': 'Space', Escape: 'Esc', ArrowUp: '↑', ArrowDown: '↓',
+      ArrowLeft: '←', ArrowRight: '→', Control: 'Ctrl', Shift: 'Shift',
+      Alt: 'Alt', Enter: 'Enter', Tab: 'Tab', Backspace: 'Backspace',
+    };
+    return special[event.key] || (event.key.length === 1 ? event.key.toUpperCase() : event.key);
+  }
+  function stopCapture() {
+    capturing = false;
+    document.getElementById('captureStatus').classList.add('hidden');
+    document.getElementById('captureBind').textContent = '绑定键盘按键';
+  }
+  document.getElementById('captureBind').onclick = () => {
     if (!selected) return;
-    const value = document.getElementById('customKey').value.trim();
-    const code = value.startsWith('0x') ? parseInt(value.slice(2),16) : parseInt(value,10);
-    if (!Number.isFinite(code)) return;
+    capturing = true;
+    document.getElementById('captureStatus').classList.remove('hidden');
+    document.getElementById('captureBind').textContent = '等待按键…';
+  };
+  document.addEventListener('keydown', (event) => {
+    if (!capturing || !selected) return;
+    event.preventDefault();
+    if (event.key === 'Escape') { stopCapture(); return; }
+    const key = { type: 'key', code: 0, label: prettyKey(event) };
     if (selectedJoy) {
-      selectedJoy.bindings[selectedDir] = {type:'key',code,label:`0x${code.toString(16)}`};
+      selectedJoy.bindings[selectedDir] = key;
       updateStickUI();
     } else {
-      bindings.set(selected.dataset.id,{type:'key',code,label:`0x${code.toString(16)}`});
-      document.getElementById('binderCurrent').textContent = `当前：0x${code.toString(16)}`;
+      bindings.set(selected.dataset.id, key);
+      document.getElementById('binderCurrent').textContent = `当前：${key.label}`;
     }
-  };
+    stopCapture();
+  });
 
   // Drag + resize. No sliders for size.
   function setupControl(el) {
