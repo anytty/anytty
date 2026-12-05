@@ -811,6 +811,14 @@ changes force a fresh decoder start; this recovers the black-screen state where
 the host keeps producing frames but the client reader has stopped, which also
 restarts the cursor-style poller.
 
+Cursor artwork is carried as a host control message rather than being baked into
+the video path. The host now includes its captured desktop dimensions with the
+artwork; the client scales the image and hotspot by `videoWidth/desktopWidth`
+before drawing it, so a downscaled 1280-wide stream does not show a cursor at
+the host's larger native pixel size. Existing hosts that omit the dimensions
+fall back to the old 1:1 size.
+
+The direct SurfaceView uses a single Choreographer callback for `present`
 The direct SurfaceView uses a single Choreographer callback for `present`
 (the next compositor vsync); the old texture path needed two callbacks because
 Flutter had to rebuild the texture first. On the test phone the direct path

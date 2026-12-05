@@ -728,16 +728,32 @@ final class _DesktopControlOverlayState extends State<DesktopControlOverlay> {
   }
 
   Widget _mouseButtons(Size size) {
+    final leftWidth = _config.leftMouseWidth * size.width;
+    final leftHeight = _config.leftMouseHeight * size.height;
+    final rightWidth = _config.rightMouseWidth * size.width;
+    final rightHeight = _config.rightMouseHeight * size.height;
+    final leftCenter = _clampControlCenter(
+      _config.leftMouse,
+      leftWidth,
+      leftHeight,
+      size,
+    );
+    final rightCenter = _clampControlCenter(
+      _config.rightMouse,
+      rightWidth,
+      rightHeight,
+      size,
+    );
     return Stack(
       children: [
         _MouseControl(
           key: const ValueKey('desktop-mouse-left'),
           center: Offset(
-            _config.leftMouse.dx * size.width,
-            _config.leftMouse.dy * size.height,
+            leftCenter.dx * size.width,
+            leftCenter.dy * size.height,
           ),
-          width: _config.leftMouseWidth * size.width,
-          height: _config.leftMouseHeight * size.height,
+          width: leftWidth,
+          height: leftHeight,
           shape: _config.leftMouseShape,
           right: false,
           editing: widget.editing,
@@ -749,9 +765,11 @@ final class _DesktopControlOverlayState extends State<DesktopControlOverlay> {
           onMove: widget.editing
               ? (center) => widget.onConfigChanged(
                   _config.copyWith(
-                    leftMouse: Offset(
-                      (center.dx / size.width).clamp(0.03, 0.97),
-                      (center.dy / size.height).clamp(0.03, 0.97),
+                    leftMouse: _clampControlCenter(
+                      Offset(center.dx / size.width, center.dy / size.height),
+                      leftWidth,
+                      leftHeight,
+                      size,
                     ),
                   ),
                 )
@@ -760,11 +778,11 @@ final class _DesktopControlOverlayState extends State<DesktopControlOverlay> {
         _MouseControl(
           key: const ValueKey('desktop-mouse-right'),
           center: Offset(
-            _config.rightMouse.dx * size.width,
-            _config.rightMouse.dy * size.height,
+            rightCenter.dx * size.width,
+            rightCenter.dy * size.height,
           ),
-          width: _config.rightMouseWidth * size.width,
-          height: _config.rightMouseHeight * size.height,
+          width: rightWidth,
+          height: rightHeight,
           shape: _config.rightMouseShape,
           right: true,
           editing: widget.editing,
@@ -776,9 +794,11 @@ final class _DesktopControlOverlayState extends State<DesktopControlOverlay> {
           onMove: widget.editing
               ? (center) => widget.onConfigChanged(
                   _config.copyWith(
-                    rightMouse: Offset(
-                      (center.dx / size.width).clamp(0.03, 0.97),
-                      (center.dy / size.height).clamp(0.03, 0.97),
+                    rightMouse: _clampControlCenter(
+                      Offset(center.dx / size.width, center.dy / size.height),
+                      rightWidth,
+                      rightHeight,
+                      size,
                     ),
                   ),
                 )
