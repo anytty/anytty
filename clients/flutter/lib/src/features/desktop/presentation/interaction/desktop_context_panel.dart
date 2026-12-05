@@ -10,6 +10,7 @@ import '../../domain/desktop_audio.dart';
 import '../../domain/desktop_display.dart';
 import '../../domain/desktop_session.dart';
 import '../desktop_display_picker.dart';
+import 'desktop_gamepad.dart';
 import 'desktop_interaction_layout.dart';
 import 'desktop_interaction_style.dart';
 import 'desktop_interaction_types.dart';
@@ -30,6 +31,7 @@ final class DesktopContextPanel extends StatelessWidget {
     required this.touchMode,
     required this.remoteOsProfile,
     required this.anchorBehavior,
+    required this.gamepadStick,
     required this.naturalScroll,
     required this.threeFingerDrag,
     required this.controlMode,
@@ -53,6 +55,7 @@ final class DesktopContextPanel extends StatelessWidget {
     required this.onTouchModeChanged,
     required this.onRemoteOsProfileChanged,
     required this.onAnchorBehaviorChanged,
+    required this.onGamepadStickChanged,
     required this.onNaturalScrollChanged,
     required this.onThreeFingerDragChanged,
     required this.onControlModeChanged,
@@ -72,6 +75,7 @@ final class DesktopContextPanel extends StatelessWidget {
   final DesktopTouchMode touchMode;
   final DesktopRemoteOsProfile remoteOsProfile;
   final DesktopAnchorBehavior anchorBehavior;
+  final Offset gamepadStick;
   final bool naturalScroll;
   final bool threeFingerDrag;
   final DesktopControlMode controlMode;
@@ -95,6 +99,7 @@ final class DesktopContextPanel extends StatelessWidget {
   final ValueChanged<DesktopTouchMode> onTouchModeChanged;
   final ValueChanged<DesktopRemoteOsProfile> onRemoteOsProfileChanged;
   final ValueChanged<DesktopAnchorBehavior> onAnchorBehaviorChanged;
+  final ValueChanged<Offset> onGamepadStickChanged;
   final ValueChanged<bool> onNaturalScrollChanged;
   final ValueChanged<bool> onThreeFingerDragChanged;
   final ValueChanged<DesktopControlMode> onControlModeChanged;
@@ -119,12 +124,25 @@ final class DesktopContextPanel extends StatelessWidget {
 
   Widget _buildPanel(BuildContext context) {
     final colors = DesktopInteractionColors.of(context);
-    final safe = layout.safeRect;
-    final width = _portrait ? safe.width : math.min(380.0, safe.width * 0.48);
+    // Position the sheet against the physical phone surface, not the fitted
+    // video rectangle. In landscape the letterbox rail is still part of the
+    // phone and can hold controls; using the video width here clipped the
+    // rightmost labels and made the sheet feel squeezed into the desktop.
+    final screen = MediaQuery.sizeOf(context);
+    final screenLayout = DesktopInteractionLayout(
+      viewport: screen,
+      videoSize: layout.videoSize,
+      fit: layout.fit,
+      safeInsets: layout.safeInsets,
+    );
+    final safe = screenLayout.safeRect;
+    final width = _portrait
+        ? screen.width
+        : math.min(640.0, screen.width * 0.72);
     final height = _portrait
         ? math.min(safe.height * 0.82, 680.0)
         : safe.height;
-    final left = _portrait ? safe.left : safe.right - width;
+    final left = _portrait ? 0.0 : screen.width - width;
     final top = _portrait ? safe.bottom - height : safe.top;
     final radius = _portrait
         ? const BorderRadius.vertical(top: Radius.circular(16))
@@ -199,7 +217,7 @@ final class DesktopContextPanel extends StatelessWidget {
                       children: [
                         Positioned.fill(
                           child: SingleChildScrollView(
-                            padding: const EdgeInsets.fromLTRB(18, 14, 18, 20),
+                            padding: const EdgeInsets.fromLTRB(20, 14, 28, 20),
                             child: switch (tab) {
                               DesktopContextTab.stream => _StreamTab(
                                 settings: streamSettings,
@@ -218,6 +236,7 @@ final class DesktopContextPanel extends StatelessWidget {
                                 touchMode: touchMode,
                                 remoteOsProfile: remoteOsProfile,
                                 anchorBehavior: anchorBehavior,
+                                gamepadStick: gamepadStick,
                                 naturalScroll: naturalScroll,
                                 threeFingerDrag: threeFingerDrag,
                                 controlMode: controlMode,
@@ -227,6 +246,7 @@ final class DesktopContextPanel extends StatelessWidget {
                                     onRemoteOsProfileChanged,
                                 onAnchorBehaviorChanged:
                                     onAnchorBehaviorChanged,
+                                onGamepadStickChanged: onGamepadStickChanged,
                                 onNaturalScrollChanged: onNaturalScrollChanged,
                                 onThreeFingerDragChanged:
                                     onThreeFingerDragChanged,
@@ -501,15 +521,18 @@ final class _StreamTab extends StatelessWidget {
               ),
             ),
             const SizedBox(width: 8),
-            SizedBox(
-              width: 76,
-              child: Text(
-                '${settings.bitrateKbps ~/ 1000} Mbps',
-                textAlign: TextAlign.right,
-                style: TextStyle(
-                  color: DesktopInteractionColors.of(context).accent,
-                  fontFamily: 'JetBrainsMonoNerd',
-                  fontSize: 12,
+            Padding(
+              padding: const EdgeInsets.only(right: 10),
+              child: SizedBox(
+                width: 76,
+                child: Text(
+                  '${settings.bitrateKbps ~/ 1000} Mbps',
+                  textAlign: TextAlign.right,
+                  style: TextStyle(
+                    color: DesktopInteractionColors.of(context).accent,
+                    fontFamily: 'JetBrainsMonoNerd',
+                    fontSize: 12,
+                  ),
                 ),
               ),
             ),
@@ -643,6 +666,7 @@ final class _InputTab extends StatelessWidget {
     required this.touchMode,
     required this.remoteOsProfile,
     required this.anchorBehavior,
+    required this.gamepadStick,
     required this.naturalScroll,
     required this.threeFingerDrag,
     required this.controlMode,
@@ -650,6 +674,7 @@ final class _InputTab extends StatelessWidget {
     required this.onTouchModeChanged,
     required this.onRemoteOsProfileChanged,
     required this.onAnchorBehaviorChanged,
+    required this.onGamepadStickChanged,
     required this.onNaturalScrollChanged,
     required this.onThreeFingerDragChanged,
     required this.onControlModeChanged,
@@ -659,6 +684,7 @@ final class _InputTab extends StatelessWidget {
   final DesktopTouchMode touchMode;
   final DesktopRemoteOsProfile remoteOsProfile;
   final DesktopAnchorBehavior anchorBehavior;
+  final Offset gamepadStick;
   final bool naturalScroll;
   final bool threeFingerDrag;
   final DesktopControlMode controlMode;
@@ -666,6 +692,7 @@ final class _InputTab extends StatelessWidget {
   final ValueChanged<DesktopTouchMode> onTouchModeChanged;
   final ValueChanged<DesktopRemoteOsProfile> onRemoteOsProfileChanged;
   final ValueChanged<DesktopAnchorBehavior> onAnchorBehaviorChanged;
+  final ValueChanged<Offset> onGamepadStickChanged;
   final ValueChanged<bool> onNaturalScrollChanged;
   final ValueChanged<bool> onThreeFingerDragChanged;
   final ValueChanged<DesktopControlMode> onControlModeChanged;
@@ -810,6 +837,19 @@ final class _InputTab extends StatelessWidget {
             ),
           ],
         ),
+        const SizedBox(height: 18),
+        _SectionLabel(
+          title: anyttyText(context, en: 'Joystick position', zh: '摇杆位置（锚点）'),
+          hint: anyttyText(
+            context,
+            en: 'Normalized to the phone screen',
+            zh: '按手机屏幕比例设置',
+          ),
+        ),
+        _GamepadStickPosition(
+          value: gamepadStick,
+          onChanged: onGamepadStickChanged,
+        ),
         const SizedBox(height: 12),
         _SwitchRow(
           controlKey: const ValueKey('desktop-natural-scroll-toggle'),
@@ -925,6 +965,103 @@ final class _InputTab extends StatelessWidget {
   }
 }
 
+final class _GamepadStickPosition extends StatelessWidget {
+  const _GamepadStickPosition({required this.value, required this.onChanged});
+
+  final Offset value;
+  final ValueChanged<Offset> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = DesktopInteractionColors.of(context);
+    return Column(
+      children: [
+        _StickSlider(
+          key: const ValueKey('desktop-gamepad-stick-x'),
+          label: 'X',
+          value: value.dx,
+          onChanged: (x) => onChanged(Offset(x, value.dy)),
+        ),
+        _StickSlider(
+          key: const ValueKey('desktop-gamepad-stick-y'),
+          label: 'Y',
+          value: value.dy,
+          onChanged: (y) => onChanged(Offset(value.dx, y)),
+        ),
+        Align(
+          alignment: Alignment.centerRight,
+          child: TextButton.icon(
+            key: const ValueKey('desktop-gamepad-stick-reset'),
+            onPressed: () => onChanged(DesktopGamepadLayout.defaults.stick),
+            icon: const Icon(Icons.restart_alt_rounded, size: 16),
+            label: Text(
+              anyttyText(context, en: 'Reset joystick', zh: '重置摇杆'),
+              style: TextStyle(color: colors.accent, fontSize: 12),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+final class _StickSlider extends StatelessWidget {
+  const _StickSlider({
+    super.key,
+    required this.label,
+    required this.value,
+    required this.onChanged,
+  });
+
+  final String label;
+  final double value;
+  final ValueChanged<double> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = DesktopInteractionColors.of(context);
+    return Row(
+      children: [
+        SizedBox(
+          width: 16,
+          child: Text(
+            label,
+            style: TextStyle(
+              color: colors.muted,
+              fontFamily: 'JetBrainsMonoNerd',
+              fontSize: 11,
+            ),
+          ),
+        ),
+        Expanded(
+          child: SliderTheme(
+            data: _sliderTheme(context),
+            child: Slider(
+              min: 0.08,
+              max: 0.92,
+              divisions: 84,
+              value: value.clamp(0.08, 0.92),
+              onChanged: onChanged,
+            ),
+          ),
+        ),
+        SizedBox(
+          width: 38,
+          child: Text(
+            value.toStringAsFixed(2),
+            textAlign: TextAlign.right,
+            style: TextStyle(
+              color: colors.accent,
+              fontFamily: 'JetBrainsMonoNerd',
+              fontSize: 10.5,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
 final class _Option {
   const _Option({
     required this.key,
@@ -1032,9 +1169,8 @@ final class _SectionLabel extends StatelessWidget {
     final colors = DesktopInteractionColors.of(context);
     return Padding(
       padding: const EdgeInsets.only(bottom: 9),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.baseline,
-        textBaseline: TextBaseline.alphabetic,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
             title,
@@ -1046,15 +1182,12 @@ final class _SectionLabel extends StatelessWidget {
             ),
           ),
           if (hint != null) ...[
-            const SizedBox(width: 8),
-            Expanded(
-              child: Text(
-                hint!,
-                textAlign: TextAlign.right,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(color: colors.faint, fontSize: 11),
-              ),
+            const SizedBox(height: 2),
+            Text(
+              hint!,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(color: colors.faint, fontSize: 11),
             ),
           ],
         ],

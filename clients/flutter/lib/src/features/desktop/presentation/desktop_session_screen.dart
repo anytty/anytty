@@ -20,6 +20,7 @@ import 'interaction/desktop_interaction_types.dart';
 import 'interaction/desktop_petal_ring.dart';
 import 'interaction/desktop_pointer_engine.dart';
 import 'interaction/desktop_gamepad.dart';
+import 'interaction/desktop_mouse_buttons.dart';
 import 'interaction/desktop_quick_controls.dart';
 import 'interaction/desktop_remote_gestures.dart';
 
@@ -61,6 +62,8 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
   final Map<int, DesktopPointerButton> _mouseButtons =
       <int, DesktopPointerButton>{};
   final Map<int, Offset> _mousePositions = <int, Offset>{};
+  final Set<DesktopPointerButton> _overlayMouseButtonsDown =
+      <DesktopPointerButton>{};
 
   BoxFit _fit = BoxFit.contain;
   Size _videoViewport = Size.zero;
@@ -417,6 +420,7 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
     // to the ValueListenable directly. Only structural changes rebuild here.
     if (!state.isConnected) {
       if (_gamepadKeysDown.isNotEmpty) _releaseGamepadKeys();
+      _releaseOverlayMouseButtons();
       _gamepadOpen = false;
       _cursorModeSent = false;
       _cursorModeAttempts = 0;
@@ -436,6 +440,7 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
     }
     if (previous != null && previous.canControl && !state.canControl) {
       _releaseGamepadKeys();
+      _releaseOverlayMouseButtons();
       _pointerEngine.releaseAll();
       _activeTouchPointers.clear();
       _localViewPointers.clear();
@@ -652,6 +657,27 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
       event.kind == PointerDeviceKind.mouse ||
       event.kind == PointerDeviceKind.stylus;
 
+  void _sendOverlayMouseButton(DesktopPointerButton button, bool down) {
+    if (!_state.canControl) return;
+    if (down) {
+      if (!_overlayMouseButtonsDown.add(button)) return;
+    } else if (!_overlayMouseButtonsDown.remove(button)) {
+      return;
+    }
+    // DesktopPointerEngine cursors are normalized to the captured video. Do
+    // not run this through _normalizedAt (that converts a local pixel point).
+    final position = _cursor;
+    _localCursor.value = position;
+    _sendPointerAt(position, down: down, move: false, button: button);
+  }
+
+  void _releaseOverlayMouseButtons() {
+    for (final button in _overlayMouseButtonsDown.toList(growable: false)) {
+      _sendOverlayMouseButton(button, false);
+    }
+    _overlayMouseButtonsDown.clear();
+  }
+
   void _handlePointerDown(PointerDownEvent event) {
     _videoFocus.requestFocus();
     if (!_state.canControl) return;
@@ -796,64 +822,22 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
 
   Future<void> _openKeyboard() async {
     if (!_state.canControl) return;
-    final controller = TextEditingController();
-    final text = await showModalBottomSheet<String>(
+    await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
-      builder: (context) {
-        final palette = AnyttyPalette.of(context);
-        return Padding(
-          padding: EdgeInsets.fromLTRB(
-            16,
-            16,
-            16,
-            16 + MediaQuery.viewInsetsOf(context).bottom,
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(
-                anyttyText(context, en: 'Send text', zh: '发送文本'),
-                style: TextStyle(
-                  color: palette.text,
-                  fontSize: 16,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: controller,
-                autofocus: true,
-                minLines: 1,
-                maxLines: 4,
-                textInputAction: TextInputAction.send,
-                onSubmitted: (value) => Navigator.of(context).pop(value),
-                decoration: InputDecoration(
-                  hintText: anyttyText(
-                    context,
-                    en: 'Type into the remote desktop',
-                    zh: '输入到远程桌面',
-                  ),
-                  border: const OutlineInputBorder(),
-                ),
-              ),
-              const SizedBox(height: 12),
-              FilledButton.icon(
-                onPressed: () => Navigator.of(context).pop(controller.text),
-                icon: const Icon(Icons.send_rounded, size: 18),
-                label: Text(anyttyText(context, en: 'Send', zh: '发送')),
-              ),
-            ],
-          ),
-        );
-      },
+      builder: (context) => _DesktopKeyboardSheet(
+        onSendText: _controller.sendText,
+        onSendKey: (keyCode) async {
+          await _controller.sendInput(
+            DesktopKeyEvent(keyCode: keyCode, down: true),
+          );
+          await _controller.sendInput(
+            DesktopKeyEvent(keyCode: keyCode, down: false),
+          );
+        },
+      ),
     );
-    controller.dispose();
-    if (text != null && text.isNotEmpty) {
-      await _controller.sendText(text);
-    }
     if (mounted) _videoFocus.requestFocus();
   }
 
@@ -996,6 +980,7 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
 
   void _toggleGamepad() {
     if (!_gamepadOpen) {
+      _releaseOverlayMouseButtons();
       setState(() {
         _gamepadOpen = true;
         _quickControlsOpen = false;
@@ -1097,6 +1082,7 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
 
   void _openContextPanel(DesktopContextTab tab) {
     _releaseGamepadKeys();
+    _releaseOverlayMouseButtons();
     setState(() {
       _petalsOpen = false;
       _gamepadOpen = false;
@@ -1541,6 +1527,20 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
                   onHoldEnd: _releaseAnchor,
                 ),
               ),
+            if (state.isConnected &&
+                state.canControl &&
+                !_gamepadOpen &&
+                _contextTab == null &&
+                !_quickControlsOpen)
+              Positioned(
+                left: layout.safeRect.center.dx - 60,
+                bottom: layout.viewport.height - layout.safeRect.bottom + 24,
+                child: DesktopMouseButtons(
+                  key: const ValueKey('desktop-mouse-buttons'),
+                  enabled: state.canControl,
+                  onButton: _sendOverlayMouseButton,
+                ),
+              ),
             if (state.isConnected && state.canControl)
               Positioned(
                 left: layout.safeRect.left + 12,
@@ -1608,6 +1608,7 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
                   touchMode: _touchMode,
                   remoteOsProfile: _remoteOsProfile,
                   anchorBehavior: _anchorBehavior,
+                  gamepadStick: _gamepadLayout.stick,
                   naturalScroll: _naturalScroll,
                   threeFingerDrag: _threeFingerDrag,
                   controlMode: state.controlMode,
@@ -1636,6 +1637,8 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
                   onTouchModeChanged: _setTouchMode,
                   onRemoteOsProfileChanged: _setRemoteOsProfile,
                   onAnchorBehaviorChanged: _setAnchorBehavior,
+                  onGamepadStickChanged: (stick) =>
+                      _saveGamepadLayout(_gamepadLayout.copyWith(stick: stick)),
                   onNaturalScrollChanged: _setNaturalScroll,
                   onThreeFingerDragChanged: _setThreeFingerDrag,
                   onControlModeChanged: _setControlMode,
@@ -1870,6 +1873,104 @@ final class _ControlModeButton extends StatelessWidget {
         side: BorderSide(color: palette.border),
         padding: const EdgeInsets.symmetric(horizontal: 10),
         minimumSize: const Size(0, 32),
+      ),
+    );
+  }
+}
+
+final class _DesktopKeyboardSheet extends StatefulWidget {
+  const _DesktopKeyboardSheet({
+    required this.onSendText,
+    required this.onSendKey,
+  });
+
+  final Future<void> Function(String text) onSendText;
+  final Future<void> Function(int keyCode) onSendKey;
+
+  @override
+  State<_DesktopKeyboardSheet> createState() => _DesktopKeyboardSheetState();
+}
+
+final class _DesktopKeyboardSheetState extends State<_DesktopKeyboardSheet> {
+  final TextEditingController _controller = TextEditingController();
+  String _previous = '';
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _sendDelta(String value) {
+    if (value == _previous) return;
+    var prefix = 0;
+    final minLength = value.length < _previous.length
+        ? value.length
+        : _previous.length;
+    while (prefix < minLength &&
+        value.codeUnitAt(prefix) == _previous.codeUnitAt(prefix)) {
+      prefix++;
+    }
+    final removed = _previous.length - prefix;
+    for (var i = 0; i < removed; i++) {
+      unawaited(widget.onSendKey(0x2a));
+    }
+    final inserted = value.substring(prefix);
+    if (inserted.isNotEmpty) {
+      unawaited(widget.onSendText(inserted));
+    }
+    _previous = value;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = AnyttyPalette.of(context);
+    final inset = MediaQuery.viewInsetsOf(context).bottom.clamp(0.0, 320.0);
+    return Padding(
+      padding: EdgeInsets.fromLTRB(16, 12, 16, 12 + inset),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  anyttyText(context, en: 'Keyboard', zh: '键盘'),
+                  style: TextStyle(
+                    color: palette.text,
+                    fontSize: 16,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+              IconButton(
+                onPressed: () => Navigator.of(context).pop(),
+                icon: const Icon(Icons.keyboard_hide_rounded),
+                tooltip: anyttyText(context, en: 'Hide keyboard', zh: '收起键盘'),
+              ),
+            ],
+          ),
+          TextField(
+            key: const ValueKey('desktop-keyboard-input'),
+            controller: _controller,
+            autofocus: true,
+            maxLines: 1,
+            textInputAction: TextInputAction.done,
+            onChanged: _sendDelta,
+            onSubmitted: (_) {
+              unawaited(widget.onSendKey(0x28));
+            },
+            decoration: InputDecoration(
+              hintText: anyttyText(
+                context,
+                en: 'Typing is sent to the remote desktop',
+                zh: '输入内容会实时发送到远端',
+              ),
+              border: const OutlineInputBorder(),
+            ),
+          ),
+        ],
       ),
     );
   }

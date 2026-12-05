@@ -48,29 +48,20 @@ final class DesktopDisplayPicker extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
       children: [
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.baseline,
-          textBaseline: TextBaseline.alphabetic,
-          children: [
-            Text(
-              anyttyText(context, en: 'Display', zh: '显示器'),
-              style: TextStyle(
-                color: colors.onSurface,
-                fontSize: 13,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Text(
-                anyttyText(context, en: 'Applied on reconnect', zh: '应用后重连'),
-                textAlign: TextAlign.right,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(color: colors.onSurfaceVariant, fontSize: 11),
-              ),
-            ),
-          ],
+        Text(
+          anyttyText(context, en: 'Display', zh: '显示器'),
+          style: TextStyle(
+            color: colors.onSurface,
+            fontSize: 13,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+        const SizedBox(height: 2),
+        Text(
+          anyttyText(context, en: 'Applied on reconnect', zh: '应用后重连'),
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(color: colors.onSurfaceVariant, fontSize: 11),
         ),
         const SizedBox(height: 6),
         Material(

@@ -743,11 +743,13 @@ gamepad/custom-shortcut overlays in Dart. Hybrid composition is used because
 the video surface must remain a real SurfaceView; the latency-sensitive path is
 still the native decoder-to-surface handoff.
 
-The gamepad layer is a transparent full-screen overlay: a floating thumbstick
+The gamepad layer is a transparent full-screen overlay: a fixed thumbstick
 on the left, action buttons on the right, and an edit mode that lets the player
-drag each control to a normalized position. Layouts are stored with
-`SharedPreferences`, so they survive rotation/reconnect. Empty areas of the
-layer do not consume pointers; the video gesture engine remains available.
+drag each control to a normalized position. The stick's position is also exposed
+in Input settings ("Joystick position"), so it can be placed without opening a
+separate floating editor. Layouts are stored with `SharedPreferences`, so they
+survive rotation/reconnect. Empty areas of the layer do not consume pointers;
+the video gesture engine remains available.
 The first slice maps the thumbstick and buttons to HID keyboard usages through
 the existing Go input channel (`WASD`, Enter/Escape/Space/Tab). This works for
 keyboard-controlled PC games and shortcuts; a true virtual XInput/ViGEm
@@ -791,9 +793,15 @@ settings sheet. `DesktopTouchMode` defaults to Touchpad, and the labels are
 `Direct touch` / `Touchpad` (zh: 直接点击 / 触摸板) everywhere. Gamepad edit is
 gated by control mode; view-only sessions do not expose a dead entry.
 
-The gamepad joystick is a floating control: a pan in the left 55% of the video
-puts the stick under the initial touch point, then springs back on release. The
-fixed layout position is the idle ghost and is still editable in layout mode.
+The gamepad joystick is fixed at its configured normalized position. Input
+settings exposes X/Y sliders (labelled as the joystick anchor) and a reset. The
+stick still follows the finger inside its base and springs back on release.
+
+A persistent pair of round L/R mouse buttons sits at the bottom of the desktop
+surface; pressing one sends a normal remote mouse down/up at the current cursor
+without synthesizing a text or shortcut event. The keyboard petal opens the
+system keyboard and streams typing live; it no longer has a separate Send
+button or a one-shot "send text" dialog.
 
 ## Linux X11 source
 

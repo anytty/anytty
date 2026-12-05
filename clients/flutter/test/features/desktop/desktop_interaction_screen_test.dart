@@ -196,9 +196,18 @@ void main() {
     );
     final rect = tester.getRect(panel);
     final safe = _safeRect(const Size(1000, 500));
-    expect(rect.right, closeTo(safe.right, 0.5));
+    expect(
+      rect.right,
+      closeTo(1000, 0.5),
+      reason: 'panel uses the full phone width',
+    );
     expect(rect.top, closeTo(safe.top, 0.5));
-    expect(rect.left, greaterThan(500), reason: 'panel is a side sheet');
+    expect(rect.left, greaterThan(0), reason: 'panel is a side sheet');
+    expect(
+      rect.width,
+      lessThan(safe.width),
+      reason: 'panel leaves video visible',
+    );
     expect(
       find.byKey(const ValueKey('desktop-petal-ring')),
       findsNothing,

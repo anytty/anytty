@@ -491,6 +491,52 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
+  testWidgets('keyboard petal opens a live remote keyboard', (tester) async {
+    final fake = await _pumpScreen(tester);
+    await _openPetals(tester);
+    await tester.tap(find.byKey(const ValueKey('desktop-petal-keyboard')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 350));
+    expect(
+      find.byKey(const ValueKey('desktop-keyboard-input')),
+      findsOneWidget,
+    );
+    expect(find.text('Send'), findsNothing);
+    await tester.enterText(
+      find.byKey(const ValueKey('desktop-keyboard-input')),
+      'hello',
+    );
+    await tester.pump();
+    expect(
+      fake.inputs
+          .whereType<DesktopTextEvent>()
+          .map((event) => event.text)
+          .join(),
+      'hello',
+    );
+    await tester.tap(find.byIcon(Icons.keyboard_hide_rounded));
+    await tester.pump(const Duration(milliseconds: 350));
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('mouse buttons click at the current remote cursor', (
+    tester,
+  ) async {
+    final fake = await _pumpScreen(tester);
+    final before = fake.inputs.whereType<DesktopPointerEvent>().length;
+    await tester.tap(find.byKey(const ValueKey('desktop-mouse-left')));
+    await tester.pump();
+    final clicks = fake.inputs
+        .whereType<DesktopPointerEvent>()
+        .skip(before)
+        .toList(growable: false);
+    expect(clicks, hasLength(2));
+    expect(clicks.first.button, DesktopPointerButton.left);
+    expect(clicks.first.down, isTrue);
+    expect(clicks.last.down, isFalse);
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets('gamepad joystick drag does not leak a remote pointer', (
     tester,
   ) async {

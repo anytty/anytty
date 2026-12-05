@@ -209,9 +209,6 @@ final class _DesktopGamepadLayerState extends State<DesktopGamepadLayer> {
   final Map<int, Offset> _dragStarts = <int, Offset>{};
   final Set<String> _pressedButtons = <String>{};
   Offset _joystick = Offset.zero;
-  Offset? _floatingStickCenter;
-  Offset? _floatingStickAnchor;
-  static const double _joystickTopInset = 70;
 
   void _setJoystick(Offset displayVector, Offset inputVector) {
     if (_joystick != displayVector) {
@@ -281,72 +278,27 @@ final class _DesktopGamepadLayerState extends State<DesktopGamepadLayer> {
                     _releaseButton(id);
                   }
                   _setJoystick(Offset.zero, Offset.zero);
-                  setState(() {
-                    _floatingStickCenter = null;
-                    _floatingStickAnchor = null;
-                    _editing = !_editing;
-                  });
+                  setState(() => _editing = !_editing);
                 },
                 onShortcuts: widget.onShortcuts,
                 onClose: widget.onClose,
               ),
             ),
-            if (!_editing)
-              Positioned(
-                left: 0,
-                top: _joystickTopInset,
-                bottom: 0,
-                width: size.width * 0.55,
-                child: GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onPanStart: (details) {
-                    setState(() {
-                      _floatingStickAnchor = details.localPosition;
-                      _floatingStickCenter =
-                          details.localPosition +
-                          const Offset(0, _joystickTopInset);
-                    });
-                    _setJoystick(Offset.zero, Offset.zero);
-                  },
-                  onPanUpdate: (details) {
-                    final anchor = _floatingStickAnchor;
-                    if (anchor == null) return;
-                    final local =
-                        details.localPosition -
-                        anchor +
-                        Offset(
-                          widget.layout.stickSize / 2,
-                          widget.layout.stickSize / 2,
-                        );
-                    final vectors = _vectorsFromLocal(local);
-                    _setJoystick(vectors.display, vectors.input);
-                  },
-                  onPanEnd: (_) {
-                    setState(() {
-                      _floatingStickCenter = null;
-                      _floatingStickAnchor = null;
-                    });
-                    _setJoystick(Offset.zero, Offset.zero);
-                  },
-                  onPanCancel: () {
-                    setState(() {
-                      _floatingStickCenter = null;
-                      _floatingStickAnchor = null;
-                    });
-                    _setJoystick(Offset.zero, Offset.zero);
-                  },
-                ),
-              ),
-            if (_editing)
-              Positioned(
-                left: stickCenter.dx - widget.layout.stickSize / 2,
-                top: stickCenter.dy - widget.layout.stickSize / 2,
-                child: GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onPanStart: (_) {
+            Positioned(
+              left: stickCenter.dx - widget.layout.stickSize / 2,
+              top: stickCenter.dy - widget.layout.stickSize / 2,
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onPanStart: (details) {
+                  if (_editing) {
                     _dragStarts[0] = widget.layout.stick;
-                  },
-                  onPanUpdate: (details) {
+                  } else {
+                    final vectors = _vectorsFromLocal(details.localPosition);
+                    _setJoystick(vectors.display, vectors.input);
+                  }
+                },
+                onPanUpdate: (details) {
+                  if (_editing) {
                     final start = _dragStarts[0] ?? widget.layout.stick;
                     final next = Offset(
                       (start.dx + details.delta.dx / size.width).clamp(
@@ -360,36 +312,29 @@ final class _DesktopGamepadLayerState extends State<DesktopGamepadLayer> {
                     );
                     _dragStarts[0] = next;
                     widget.onLayoutChanged(widget.layout.copyWith(stick: next));
-                  },
-                  onPanEnd: (_) {
+                    return;
+                  }
+                  final vectors = _vectorsFromLocal(details.localPosition);
+                  _setJoystick(vectors.display, vectors.input);
+                },
+                onPanEnd: (_) {
+                  if (_editing) {
                     _dragStarts.remove(0);
-                  },
-                  onPanCancel: () {
-                    _dragStarts.remove(0);
-                  },
-                  child: _Joystick(
-                    size: widget.layout.stickSize,
-                    vector: _joystick,
-                    editing: true,
-                  ),
-                ),
-              )
-            else
-              Positioned(
-                left:
-                    (_floatingStickCenter ?? stickCenter).dx -
-                    widget.layout.stickSize / 2,
-                top:
-                    (_floatingStickCenter ?? stickCenter).dy -
-                    widget.layout.stickSize / 2,
-                child: IgnorePointer(
-                  child: _Joystick(
-                    size: widget.layout.stickSize,
-                    vector: _joystick,
-                    editing: false,
-                  ),
+                  } else {
+                    _setJoystick(Offset.zero, Offset.zero);
+                  }
+                },
+                onPanCancel: () {
+                  _dragStarts.remove(0);
+                  if (!_editing) _setJoystick(Offset.zero, Offset.zero);
+                },
+                child: _Joystick(
+                  size: widget.layout.stickSize,
+                  vector: _joystick,
+                  editing: _editing,
                 ),
               ),
+            ),
             for (final button in widget.layout.buttons)
               Positioned(
                 left:

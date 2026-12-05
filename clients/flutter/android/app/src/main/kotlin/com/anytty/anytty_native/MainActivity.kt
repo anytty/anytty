@@ -4,8 +4,10 @@ import android.app.Activity
 import android.content.Context
 import android.content.ClipData
 import android.content.Intent
+import android.os.Build
 import android.os.Bundle
 import android.net.Uri
+import android.view.WindowManager
 import android.webkit.CookieManager
 import android.webkit.MimeTypeMap
 import android.webkit.WebStorage
@@ -51,6 +53,15 @@ class MainActivity : FlutterActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // The landscape cutout/side strip is part of the phone. Draw desktop
+        // overlays into it instead of treating the fitted video rect as the
+        // whole screen; otherwise the right edge of settings gets clipped.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            window.attributes = window.attributes.apply {
+                layoutInDisplayCutoutMode =
+                    WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+            }
+        }
         AnyttyBackgroundBridge.attachActivity(this)
         AnyttyBackgroundBridge.deliverRoute(intent.getStringExtra(AnyttyBackgroundBridge.EXTRA_ROUTE))
     }

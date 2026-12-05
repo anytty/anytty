@@ -3,9 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  testWidgets('floating joystick follows the initial touch and springs back', (
-    tester,
-  ) async {
+  testWidgets('fixed joystick follows a drag and springs back', (tester) async {
     final joystick = <Offset>[];
     final keys = <(int, bool)>[];
     await tester.pumpWidget(
@@ -25,7 +23,7 @@ void main() {
       ),
     );
 
-    final gesture = await tester.startGesture(const Offset(100, 500));
+    final gesture = await tester.startGesture(const Offset(140, 430));
     await gesture.moveBy(const Offset(36, 0));
     await tester.pump();
     expect(joystick, isNotEmpty);
