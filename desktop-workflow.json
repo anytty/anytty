@@ -45,12 +45,13 @@
         "agent": "general",
         "required": true,
         "status": "CONCERNS",
-        "notes": "Floating joystick now appears at the initial touch point in the left 55% region and springs back; fixed toolbar inset avoids interception. Pressed visuals, stale release and persistence retained. Residual: physical multi-touch/haptics not measured."
+        "notes": "Joystick is fixed at a configured normalized position (no floating base), follows finger inside its base and springs back. Input settings exposes X/Y sliders + reset. Residual: physical multi-touch/haptics not measured."
       },
       "evidence": [
         "flutter analyze --no-pub PASS",
-        "focused desktop widget tests PASS including floating joystick and button key down/up",
-        "subagent reviews: CONCERNS, residual physical multi-touch check"
+        "fixed joystick and gamepad widget tests PASS",
+        "joystick X/Y position controls added to Input settings (anchor section)",
+        "full desktop tests 98 PASS"
       ]
     },
     {
@@ -80,13 +81,15 @@
         "agent": "general",
         "required": true,
         "status": "CONCERNS",
-        "notes": "Stream/Input/Display is the single settings surface. Remaining concern: display picker and fullscreen switch still live on Stream rather than Display; no manual rotation/reconnect evidence."
+        "notes": "Stream/Input/Display is one full-width sheet; display picker hints and section hints no longer sit against the clipped right edge. Live keyboard and L/R mouse buttons are wired. Residual: no physical multi-touch/IME matrix test; panel still covers most of the video in landscape."
       },
       "evidence": [
         "flutter analyze --no-pub PASS",
-        "95 desktop tests PASS",
-        "old Advanced sheet removed; header gear opens Display tab",
-        "subagent review CONCERNS addressed: gamepad entry gated by control mode, fit/crop honored, tab semantics added"
+        "98 desktop tests PASS",
+        "settings sheet width now derives from the full phone surface and content hints are stacked/wrapped instead of clipped at the right edge",
+        "Android cutout mode allows overlays in the landscape side strip",
+        "keyboard petal opens the system keyboard with live typing and no Send button",
+        "persistent L/R mouse buttons send normal pointer down/up at the remote cursor"
       ]
     },
     {
@@ -283,7 +286,7 @@
         "agent": "general",
         "required": true,
         "status": "CONCERNS",
-        "notes": "Independent review passed builds/tests, found cursor-mode, label, view-only and hit-test issues; all high-severity regressions were fixed and the final cursor/view-only recheck returned PASS. Residual known limitations: direct GPU host cursor, client retry, accessibility depth, no physical multi-touch run."
+        "notes": "User follow-up addressed: fixed joystick with settings position, full-phone-width settings sheet and wrapped hints, live keyboard instead of send-text, and persistent normal L/R mouse buttons. Independent verification pending on physical keyboard/side-strip behavior."
       },
       "evidence": [
         "independent review verdict CONCERNS",
