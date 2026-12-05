@@ -11,17 +11,15 @@ import '../data/desktop_signaling.dart';
 import '../data/desktop_texture_platform.dart';
 import '../domain/desktop_session.dart';
 import '../domain/desktop_transport.dart';
+import 'controls/desktop_control_config.dart';
+import 'controls/desktop_control_overlay.dart';
 import 'desktop_session_controller.dart';
-import 'interaction/desktop_anchor_puck.dart';
-import 'interaction/desktop_context_panel.dart';
+import 'controls/desktop_control_editor.dart';
+import 'controls/desktop_settings_sheet.dart';
 import 'interaction/desktop_interaction_layout.dart';
 import 'interaction/desktop_interaction_style.dart';
 import 'interaction/desktop_interaction_types.dart';
-import 'interaction/desktop_petal_ring.dart';
 import 'interaction/desktop_pointer_engine.dart';
-import 'interaction/desktop_gamepad.dart';
-import 'interaction/desktop_mouse_buttons.dart';
-import 'interaction/desktop_quick_controls.dart';
 import 'interaction/desktop_remote_gestures.dart';
 
 /// Mobile remote-desktop session screen.
@@ -35,20 +33,11 @@ final class DesktopSessionScreen extends StatefulWidget {
     required this.transport,
     this.title,
     this.autoConnect = true,
-    this.petalActionRegistry,
-    this.onPetalAction,
   });
 
   final DesktopTransport transport;
   final String? title;
   final bool autoConnect;
-
-  /// Optional extension point for future shortcut/script petals. Returned
-  /// actions are appended after the five primary petals.
-  final DesktopPetalActionRegistry? petalActionRegistry;
-
-  /// Handler invoked for custom petals returned by [petalActionRegistry].
-  final ValueChanged<DesktopPetalAction>? onPetalAction;
 
   @override
   State<DesktopSessionScreen> createState() => _DesktopSessionScreenState();
@@ -69,13 +58,16 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
   Size _videoViewport = Size.zero;
   bool _immersive = true;
   bool _debugOverlay = false;
-  bool _quickControlsOpen = false;
-  bool _gamepadOpen = false;
-  DesktopGamepadLayout _gamepadLayout = DesktopGamepadLayout.defaults;
-  final DesktopGamepadLayoutStore _gamepadLayoutStore =
-      DesktopGamepadLayoutStore();
-  final Set<int> _gamepadKeysDown = <int>{};
-  Timer? _gamepadSaveTimer;
+  DesktopControlConfig _controlConfig = DesktopControlConfig.defaults;
+  final DesktopControlConfigStore _controlConfigStore =
+      DesktopControlConfigStore();
+  Timer? _controlConfigSaveTimer;
+  bool _controlsEditing = false;
+  bool _controlConfigLoaded = false;
+  final Map<int, int> _keyRefCounts = <int, int>{};
+  final Set<DesktopControlAction> _joystickActionsDown =
+      <DesktopControlAction>{};
+  int _controlGestureGeneration = 0;
   bool _localCursorEnabled = true;
   bool _cursorModeSent = false;
   int _cursorModeAttempts = 0;
@@ -103,22 +95,12 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
 
   /// Touch pointers owned by the temporary local viewport while the anchor is
   /// held. They never reach the pointer engine or the remote host.
-  final Map<int, Offset> _localViewPointers = <int, Offset>{};
-  double _localViewStartZoom = 1.0;
-  Offset _localViewStartPan = Offset.zero;
-  Offset _localViewStartFocal = Offset.zero;
-  double _localViewStartDistance = 0;
 
   DesktopRemoteOsProfile _remoteOsProfile = DesktopRemoteOsProfile.macOS;
-  DesktopAnchorBehavior _anchorBehavior = DesktopAnchorBehavior.freezeCursor;
   bool _naturalScroll = true;
   bool _threeFingerDrag = false;
-  bool _dragLock = false;
-  bool _anchorLocked = false;
-  bool _anchorHoldsLeft = false;
-  bool _petalsOpen = false;
-  Offset? _anchorPosition;
-  DesktopContextTab? _contextTab;
+  final bool _dragLock = false;
+  DesktopSettingsTab? _contextTab;
   Timer? _toastTimer;
   String? _toast;
   bool _threeFingerCanceledNoticeShown = false;
@@ -185,7 +167,7 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
     unawaited(
       SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky),
     );
-    unawaited(_loadGamepadLayout());
+    unawaited(_loadControlConfig());
     final transport = widget.transport;
     unawaited(_loadSupportedFrameRates(transport));
     if (transport is DesktopStreamSettingsTransport) {
@@ -242,64 +224,6 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
     setState(() {
       _zoom = (_zoomStartScale * scale).clamp(1.0, 5.0).toDouble();
       _pan = _clampPan(_zoomStartPan + (focalPoint - _zoomStartFocal));
-    });
-  }
-
-  bool get _localViewActive => _localViewPointers.isNotEmpty;
-
-  /// While the anchor is held, touches on the video are owned by a temporary
-  /// local viewport. This keeps local pan/zoom available in trackpad mode,
-  /// where two fingers normally go to the remote application.
-  bool get _localViewCapturesTouch => _anchorLocked || _localViewActive;
-
-  void _beginLocalViewFromActivePointers() {
-    _localViewPointers
-      ..clear()
-      ..addAll(_activeTouchPointers);
-    _resetLocalViewOrigin();
-  }
-
-  void _resetLocalViewOrigin() {
-    _localViewStartZoom = _zoom;
-    _localViewStartPan = _pan;
-    final points = _localViewPointers.values.toList(growable: false);
-    if (points.isEmpty) {
-      _localViewStartFocal = Offset.zero;
-      _localViewStartDistance = 0;
-      return;
-    }
-    if (points.length == 1) {
-      _localViewStartFocal = points.first;
-      _localViewStartDistance = 0;
-      return;
-    }
-    final first = points[0];
-    final second = points[1];
-    _localViewStartFocal = (first + second) / 2;
-    _localViewStartDistance = (first - second).distance;
-  }
-
-  void _updateLocalView() {
-    final points = _localViewPointers.values.take(2).toList(growable: false);
-    if (points.isEmpty) return;
-    if (points.length == 1) {
-      final focal = points.first;
-      setState(() {
-        _pan = _clampPan(_localViewStartPan + focal - _localViewStartFocal);
-      });
-      return;
-    }
-    final first = points[0];
-    final second = points[1];
-    final midpoint = (first + second) / 2;
-    final distance = (first - second).distance;
-    final scale = _localViewStartDistance <= 0
-        ? 1.0
-        : distance / _localViewStartDistance;
-    final nextZoom = (_localViewStartZoom * scale).clamp(1.0, 5.0).toDouble();
-    setState(() {
-      _zoom = nextZoom;
-      _pan = _clampPan(_localViewStartPan + midpoint - _localViewStartFocal);
     });
   }
 
@@ -419,9 +343,7 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
     // diagnostic stats causes a visible hitch on its own; the HUD subscribes
     // to the ValueListenable directly. Only structural changes rebuild here.
     if (!state.isConnected) {
-      if (_gamepadKeysDown.isNotEmpty) _releaseGamepadKeys();
-      _releaseOverlayMouseButtons();
-      _gamepadOpen = false;
+      _releaseAllControls();
       _cursorModeSent = false;
       _cursorModeAttempts = 0;
       _cursorModeTimer?.cancel();
@@ -429,21 +351,16 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
       _localCursor.value = null;
       _pointerEngine.releaseAll();
       _activeTouchPointers.clear();
-      _localViewPointers.clear();
-      _anchorLocked = false;
-      _anchorHoldsLeft = false;
-      _petalsOpen = false;
       _contextTab = null;
       _threeFingerCanceledNoticeShown = false;
     } else if (state.canControl && !_cursorModeSent) {
       unawaited(_sendLocalCursorMode());
     }
     if (previous != null && previous.canControl && !state.canControl) {
-      _releaseGamepadKeys();
+      _releaseAllControls();
       _releaseOverlayMouseButtons();
       _pointerEngine.releaseAll();
       _activeTouchPointers.clear();
-      _localViewPointers.clear();
       _cursorModeTimer?.cancel();
       _cursorModeTimer = null;
     }
@@ -496,8 +413,8 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
 
   @override
   void dispose() {
-    _releaseGamepadKeys();
-    _flushGamepadLayout();
+    _releaseAllControls();
+    _flushControlConfig();
     WidgetsBinding.instance.removeObserver(this);
     final transport = widget.transport;
     if (transport is DesktopPointerCapture) {
@@ -693,11 +610,6 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
     }
     if (event.kind != PointerDeviceKind.touch) return;
     _activeTouchPointers[event.pointer] = event.localPosition;
-    if (_localViewCapturesTouch) {
-      _localViewPointers[event.pointer] = event.localPosition;
-      _resetLocalViewOrigin();
-      return;
-    }
     _pointerEngine.pointerDown(
       event.pointer,
       event.localPosition,
@@ -718,11 +630,6 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
     }
     if (event.kind != PointerDeviceKind.touch) return;
     _activeTouchPointers[event.pointer] = event.localPosition;
-    if (_localViewActive && _localViewPointers.containsKey(event.pointer)) {
-      _localViewPointers[event.pointer] = event.localPosition;
-      _updateLocalView();
-      return;
-    }
     _pointerEngine.pointerMove(
       event.pointer,
       event.localPosition,
@@ -746,11 +653,6 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
     }
     if (event.kind != PointerDeviceKind.touch) return;
     _activeTouchPointers.remove(event.pointer);
-    if (_localViewActive && _localViewPointers.containsKey(event.pointer)) {
-      _localViewPointers.remove(event.pointer);
-      _resetLocalViewOrigin();
-      return;
-    }
     _pointerEngine.pointerUp(
       event.pointer,
       event.localPosition,
@@ -770,11 +672,6 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
     }
     if (event.kind != PointerDeviceKind.touch) return;
     _activeTouchPointers.remove(event.pointer);
-    if (_localViewActive && _localViewPointers.containsKey(event.pointer)) {
-      _localViewPointers.remove(event.pointer);
-      _resetLocalViewOrigin();
-      return;
-    }
     _pointerEngine.pointerCancel(event.pointer);
   }
 
@@ -858,13 +755,12 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
     }
     _pointerEngine.releaseAll();
     _activeTouchPointers.clear();
-    _localViewPointers.clear();
     _mouseButtons.clear();
     _mousePositions.clear();
   }
 
   void _toggleControl() {
-    _releaseGamepadKeys();
+    _releaseAllControls();
     if (_state.controlMode == DesktopControlMode.control) {
       // Release held buttons before the host drops further input, otherwise
       // macOS can keep a synthetic button pressed until the session closes.
@@ -918,12 +814,6 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
     unawaited(HapticFeedback.selectionClick());
   }
 
-  void _setAnchorBehavior(DesktopAnchorBehavior behavior) {
-    if (_anchorBehavior == behavior) return;
-    setState(() => _anchorBehavior = behavior);
-    unawaited(HapticFeedback.selectionClick());
-  }
-
   void _setNaturalScroll(bool value) {
     if (_naturalScroll == value) return;
     setState(() => _naturalScroll = value);
@@ -940,152 +830,183 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
     if (_state.controlMode == mode) return;
     if (mode == DesktopControlMode.viewOnly) {
       _releasePointers();
-      _releaseGamepadKeys();
+      _releaseAllControls();
     }
     unawaited(_controller.setControlMode(mode));
   }
 
-  void _toggleDragLock() {
-    if (!_state.canControl) return;
-    setState(() => _dragLock = !_dragLock);
-    _pointerEngine.setConfig(_engineConfig);
-    unawaited(HapticFeedback.lightImpact());
-    _showToast(
-      anyttyText(
-        context,
-        en: _dragLock ? 'Drag lock: drag holds left' : 'Drag lock: released',
-        zh: _dragLock ? '拖拽锁：拖动即按住左键' : '拖拽锁：已释放',
-      ),
-    );
+  Future<void> _loadControlConfig() async {
+    final config = await _controlConfigStore.load();
+    _controlConfigLoaded = true;
+    if (mounted) setState(() => _controlConfig = config);
   }
 
-  Future<void> _loadGamepadLayout() async {
-    final layout = await _gamepadLayoutStore.load();
-    if (mounted) setState(() => _gamepadLayout = layout);
-  }
-
-  void _saveGamepadLayout(DesktopGamepadLayout layout) {
-    setState(() => _gamepadLayout = layout);
-    _gamepadSaveTimer?.cancel();
-    _gamepadSaveTimer = Timer(const Duration(milliseconds: 250), () {
-      unawaited(_gamepadLayoutStore.save(layout));
+  void _saveControlConfig(DesktopControlConfig config) {
+    _controlConfigLoaded = true;
+    if (_controlConfig.showGamepad && !config.showGamepad) {
+      _releaseAllControls();
+    }
+    setState(() => _controlConfig = config);
+    _controlConfigSaveTimer?.cancel();
+    _controlConfigSaveTimer = Timer(const Duration(milliseconds: 180), () {
+      unawaited(_controlConfigStore.save(config));
     });
   }
 
-  void _flushGamepadLayout() {
-    _gamepadSaveTimer?.cancel();
-    _gamepadSaveTimer = null;
-    unawaited(_gamepadLayoutStore.save(_gamepadLayout));
+  void _flushControlConfig() {
+    if (!_controlConfigLoaded) return;
+    _controlConfigSaveTimer?.cancel();
+    _controlConfigSaveTimer = null;
+    unawaited(_controlConfigStore.save(_controlConfig));
   }
 
-  void _toggleGamepad() {
-    if (!_gamepadOpen) {
-      _releaseOverlayMouseButtons();
-      setState(() {
-        _gamepadOpen = true;
-        _quickControlsOpen = false;
-        _petalsOpen = false;
-        _contextTab = null;
-      });
-      unawaited(HapticFeedback.selectionClick());
-    } else {
-      _closeGamepad();
+  void _sendControlAction(DesktopControlAction action, bool down) {
+    if (!_state.canControl) return;
+    switch (action.kind) {
+      case DesktopControlActionKind.key:
+        if (down) {
+          _pressBinding(action);
+          unawaited(HapticFeedback.lightImpact());
+        } else {
+          _releaseBinding(action);
+        }
+      case DesktopControlActionKind.text:
+        if (down) unawaited(_controller.sendText(action.text));
+      case DesktopControlActionKind.macro:
+        if (down) unawaited(_runControlMacro(action));
     }
   }
 
-  void _closeGamepad() {
-    if (!_gamepadOpen) return;
-    _releaseGamepadKeys();
-    setState(() => _gamepadOpen = false);
-    _videoFocus.requestFocus();
+  void _retainKey(int keyCode) {
+    final count = (_keyRefCounts[keyCode] ?? 0) + 1;
+    _keyRefCounts[keyCode] = count;
+    if (count == 1) {
+      unawaited(
+        _controller.sendInput(DesktopKeyEvent(keyCode: keyCode, down: true)),
+      );
+    }
   }
 
-  void _openShortcutsFromGamepad() {
-    _closeGamepad();
-    _flushGamepadLayout();
-    setState(() => _quickControlsOpen = true);
+  void _releaseKey(int keyCode) {
+    final count = _keyRefCounts[keyCode] ?? 0;
+    if (count <= 0) return;
+    if (count > 1) {
+      _keyRefCounts[keyCode] = count - 1;
+      return;
+    }
+    _keyRefCounts.remove(keyCode);
+    unawaited(
+      _controller.sendInput(DesktopKeyEvent(keyCode: keyCode, down: false)),
+    );
   }
 
-  void _releaseGamepadKeys() {
-    final keys = _gamepadKeysDown.toList(growable: false);
-    _gamepadKeysDown.clear();
+  void _pressBinding(DesktopControlAction action) {
+    if (!action.isKey) return;
+    for (final modifier in action.modifiers) {
+      _retainKey(modifier);
+    }
+    _retainKey(action.keyCode);
+  }
+
+  void _releaseBinding(DesktopControlAction action) {
+    if (!action.isKey) return;
+    _releaseKey(action.keyCode);
+    for (final modifier in action.modifiers.reversed) {
+      _releaseKey(modifier);
+    }
+  }
+
+  Future<void> _runControlMacro(DesktopControlAction action) async {
+    final generation = _controlGestureGeneration;
+    for (final key in action.macroKeys) {
+      if (!mounted ||
+          !_state.canControl ||
+          generation != _controlGestureGeneration) {
+        return;
+      }
+      _retainKey(key);
+      await Future<void>.delayed(Duration(milliseconds: action.delayMs));
+      if (!mounted ||
+          !_state.canControl ||
+          generation != _controlGestureGeneration) {
+        return;
+      }
+      _releaseKey(key);
+    }
+  }
+
+  void _onControlJoystick(Offset vector) {
+    if (!_state.canControl) return;
+    const pressZone = 0.28;
+    const releaseZone = 0.18;
+    final bindings = _controlConfig.joystick;
+    bool active(DesktopControlAction action) {
+      if (!action.isKey) return false;
+      final threshold = _joystickActionsDown.contains(action)
+          ? releaseZone
+          : pressZone;
+      return switch (action) {
+        _ when action == bindings.left => vector.dx < -threshold,
+        _ when action == bindings.right => vector.dx > threshold,
+        _ when action == bindings.up => vector.dy < -threshold,
+        _ when action == bindings.down => vector.dy > threshold,
+        _ => false,
+      };
+    }
+
+    final next = <DesktopControlAction>{
+      if (active(bindings.left)) bindings.left,
+      if (active(bindings.right)) bindings.right,
+      if (active(bindings.up)) bindings.up,
+      if (active(bindings.down)) bindings.down,
+    };
+    for (final action in _joystickActionsDown.difference(next)) {
+      _releaseBinding(action);
+    }
+    for (final action in next.difference(_joystickActionsDown)) {
+      _pressBinding(action);
+    }
+    _joystickActionsDown
+      ..clear()
+      ..addAll(next);
+  }
+
+  void _releaseAllControls() {
+    _controlGestureGeneration++;
+    _joystickActionsDown.clear();
+    final keys = _keyRefCounts.keys.toList(growable: false);
+    _keyRefCounts.clear();
     for (final key in keys) {
       unawaited(
         _controller.sendInput(DesktopKeyEvent(keyCode: key, down: false)),
       );
     }
-  }
-
-  void _onGamepadKey(int keyCode, bool down, {bool haptic = true}) {
-    if (!_state.canControl) return;
-    if (down) {
-      if (!_gamepadKeysDown.add(keyCode)) return;
-      if (haptic) unawaited(HapticFeedback.lightImpact());
-    } else if (!_gamepadKeysDown.remove(keyCode)) {
-      return;
-    }
-    unawaited(
-      _controller.sendInput(DesktopKeyEvent(keyCode: keyCode, down: down)),
-    );
-  }
-
-  void _onGamepadJoystick(Offset vector) {
-    if (!_state.canControl) return;
-    const pressZone = 0.28;
-    const releaseZone = 0.18;
-    const keyW = 0x1a;
-    const keyA = 0x04;
-    const keyS = 0x16;
-    const keyD = 0x07;
-    final next = <int>{};
-    bool axisActive(int key, double value) {
-      final threshold = _gamepadKeysDown.contains(key)
-          ? releaseZone
-          : pressZone;
-      return value.abs() > threshold;
-    }
-
-    if (axisActive(keyA, vector.dx) && vector.dx < 0) next.add(keyA);
-    if (axisActive(keyD, vector.dx) && vector.dx > 0) next.add(keyD);
-    if (axisActive(keyW, vector.dy) && vector.dy < 0) next.add(keyW);
-    if (axisActive(keyS, vector.dy) && vector.dy > 0) next.add(keyS);
-    for (final key
-        in _gamepadKeysDown.difference(next).toList(growable: false)) {
-      _onGamepadKey(key, false);
-    }
-    for (final key
-        in next.difference(_gamepadKeysDown).toList(growable: false)) {
-      _onGamepadKey(key, true);
-    }
-  }
-
-  void _togglePetals() {
-    if (_contextTab != null) {
-      setState(() => _contextTab = null);
-      return;
-    }
-    setState(() {
-      _petalsOpen = !_petalsOpen;
-      if (_petalsOpen) {
-        _anchorLocked = false;
-        _gamepadOpen = false;
-        _releaseGamepadKeys();
-      }
-    });
-    if (_petalsOpen) unawaited(HapticFeedback.selectionClick());
-  }
-
-  void _closePetals() {
-    if (!_petalsOpen) return;
-    setState(() => _petalsOpen = false);
-  }
-
-  void _openContextPanel(DesktopContextTab tab) {
-    _releaseGamepadKeys();
     _releaseOverlayMouseButtons();
+  }
+
+  void _handleControlMenu(DesktopControlMenuAction action) {
+    switch (action) {
+      case DesktopControlMenuAction.keyboard:
+        unawaited(_openKeyboard());
+      case DesktopControlMenuAction.streamSettings:
+        _openContextPanel(DesktopSettingsTab.stream);
+      case DesktopControlMenuAction.inputSettings:
+        _openContextPanel(DesktopSettingsTab.input);
+      case DesktopControlMenuAction.displaySettings:
+        _openContextPanel(DesktopSettingsTab.display);
+      case DesktopControlMenuAction.controlSettings:
+        _openContextPanel(DesktopSettingsTab.controls);
+      case DesktopControlMenuAction.editLayout:
+        _releaseAllControls();
+        setState(() => _controlsEditing = !_controlsEditing);
+      case DesktopControlMenuAction.disconnect:
+        _disconnect();
+    }
+  }
+
+  void _openContextPanel(DesktopSettingsTab tab) {
+    _releaseAllControls();
     setState(() {
-      _petalsOpen = false;
-      _gamepadOpen = false;
       _contextTab = tab;
     });
   }
@@ -1094,115 +1015,6 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
     if (_contextTab == null) return;
     setState(() => _contextTab = null);
     _videoFocus.requestFocus();
-  }
-
-  void _selectPetal(DesktopPetalAction action) {
-    if (!action.enabled) return;
-    unawaited(HapticFeedback.selectionClick());
-    switch (action.id) {
-      case DesktopPetalIds.stream:
-        _openContextPanel(DesktopContextTab.stream);
-      case DesktopPetalIds.input:
-        _openContextPanel(DesktopContextTab.input);
-      case DesktopPetalIds.keyboard:
-        _closePetals();
-        unawaited(_openKeyboard());
-      case DesktopPetalIds.dragLock:
-        _closePetals();
-        _toggleDragLock();
-      case DesktopPetalIds.disconnect:
-        _closePetals();
-        _disconnect();
-      default:
-        _closePetals();
-        widget.onPetalAction?.call(action);
-    }
-  }
-
-  List<DesktopPetalAction> _petalActions(BuildContext context) {
-    final primary = defaultDesktopPetalActions(
-      context,
-      dragLock: _dragLock,
-      canControl: _state.canControl,
-    );
-    final extra = widget.petalActionRegistry?.call(
-      DesktopPetalActionContext(
-        session: _state,
-        dragLock: _dragLock,
-        fullscreen: _immersive,
-      ),
-    );
-    if (extra == null || extra.isEmpty) return primary;
-    return [...primary, ...extra];
-  }
-
-  void _onAnchorDragStart() {
-    if (_petalsOpen) setState(() => _petalsOpen = false);
-  }
-
-  void _onAnchorDragUpdate(Offset delta) {
-    final layout = _interactionLayout;
-    final base = _anchorPosition ?? layout.defaultAnchor;
-    setState(() {
-      _anchorPosition = layout.clampAnchor(base + delta);
-    });
-  }
-
-  void _onAnchorDragEnd() {
-    _showToast(anyttyText(context, en: 'Anchor position saved', zh: '锚点位置已更新'));
-  }
-
-  void _engageAnchor() {
-    if (_anchorLocked) return;
-    final holdsLeft =
-        _anchorBehavior == DesktopAnchorBehavior.holdLeftButton &&
-        _state.canControl;
-    // A remote gesture may already be in flight when the anchor engages.
-    // Cancel it before switching the video surface into local-view mode.
-    _pointerEngine.releaseAll();
-    if (holdsLeft) {
-      _sendPointerAt(
-        _pointerEngine.cursor,
-        down: true,
-        move: false,
-        button: DesktopPointerButton.left,
-      );
-    }
-    setState(() {
-      _anchorLocked = true;
-      _anchorHoldsLeft = holdsLeft;
-      _petalsOpen = false;
-    });
-    _pointerEngine.setAnchorLocked(true);
-    if (!holdsLeft) _beginLocalViewFromActivePointers();
-    unawaited(HapticFeedback.mediumImpact());
-    _showToast(
-      anyttyText(
-        context,
-        en: holdsLeft
-            ? 'Anchor holds the left button'
-            : 'Anchor held · drag to pan, pinch to zoom',
-        zh: holdsLeft ? '锚点按住 · 左键' : '锚点按住 · 拖动平移，双指缩放',
-      ),
-    );
-  }
-
-  void _releaseAnchor() {
-    if (!_anchorLocked) return;
-    if (_anchorHoldsLeft) {
-      _sendPointerAt(
-        _pointerEngine.cursor,
-        down: false,
-        move: false,
-        button: DesktopPointerButton.left,
-      );
-    }
-    setState(() {
-      _anchorLocked = false;
-      _anchorHoldsLeft = false;
-    });
-    _pointerEngine.setAnchorLocked(false);
-    _showToast(anyttyText(context, en: 'Anchor released', zh: '锚点已释放'));
   }
 
   void _showToast(String message) {
@@ -1231,10 +1043,9 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
   }
 
   void _disconnect() {
-    _releaseGamepadKeys();
+    _releaseAllControls();
     _releasePointers();
     setState(() {
-      _petalsOpen = false;
       _contextTab = null;
     });
     if (_immersive) {
@@ -1255,8 +1066,90 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
       canPop: true,
       child: Scaffold(
         backgroundColor: _immersive ? Colors.black : palette.background,
-        body: content,
+        body: Stack(
+          fit: StackFit.expand,
+          children: [
+            content,
+            if (_contextTab case final tab?) _buildSettingsSheet(tab, state),
+          ],
+        ),
       ),
+    );
+  }
+
+  void _openControlEditor() {
+    _releaseAllControls();
+    setState(() => _contextTab = null);
+    unawaited(
+      Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          fullscreenDialog: true,
+          builder: (context) => DesktopControlEditor(
+            config: _controlConfig,
+            onChanged: _saveControlConfig,
+            onClose: () => Navigator.of(context).pop(),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildSettingsSheet(
+    DesktopSettingsTab tab,
+    DesktopSessionState state,
+  ) {
+    return DesktopSettingsSheet(
+      key: const ValueKey('desktop-settings-sheet'),
+      tab: tab,
+      streamSettings: _streamSettings,
+      stats: state.stats,
+      codec: state.codec,
+      audio: _controller.audio,
+      displays: state.displays,
+      selectedDisplayId: _streamSettings.displayId,
+      supportedFrameRates: _supportedFrameRates,
+      touchMode: _touchMode,
+      remoteOsProfile: _remoteOsProfile,
+      naturalScroll: _naturalScroll,
+      threeFingerDrag: _threeFingerDrag,
+      controlMode: state.controlMode,
+      landscape: _landscape,
+      fit: _fit,
+      fullscreen: _immersive,
+      debugOverlay: _debugOverlay,
+      localCursorEnabled: _localCursorEnabled,
+      zoom: _zoom,
+      controlConfig: _controlConfig,
+      canControl: state.canControl,
+      onTabChanged: (value) => setState(() => _contextTab = value),
+      onClose: _closeContextPanel,
+      onStreamSettingsChanged: (value) =>
+          setState(() => _streamSettings = value),
+      onDisplaySelected: (displayId) => setState(() {
+        _streamSettings = _streamSettings.copyWith(displayId: displayId);
+      }),
+      onTouchModeChanged: _setTouchMode,
+      onRemoteOsProfileChanged: _setRemoteOsProfile,
+      onNaturalScrollChanged: _setNaturalScroll,
+      onThreeFingerDragChanged: _setThreeFingerDrag,
+      onControlModeChanged: _setControlMode,
+      onLandscapeChanged: _setOrientation,
+      onFitChanged: _setFit,
+      onFullscreenChanged: _setFullscreen,
+      onDebugOverlayChanged: (value) => setState(() => _debugOverlay = value),
+      onLocalCursorChanged: _setLocalCursor,
+      onResetZoom: _resetZoom,
+      onControlConfigChanged: _saveControlConfig,
+      onEditControls: _openControlEditor,
+      onEditLayout: () {
+        setState(() {
+          _contextTab = null;
+          _controlsEditing = true;
+        });
+      },
+      onApplyStreamSettings: widget.transport is DesktopStreamSettingsTransport
+          ? _applyStreamSettingsAndReconnect
+          : null,
     );
   }
 
@@ -1278,7 +1171,7 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
             onToggleControl: _toggleControl,
             onToggleFullscreen: _toggleFullscreen,
             onToggleOrientation: _toggleOrientation,
-            onSettings: () => _openContextPanel(DesktopContextTab.display),
+            onSettings: () => _openContextPanel(DesktopSettingsTab.display),
           ),
           Expanded(child: _buildVideoStack(context, palette, state)),
         ],
@@ -1359,11 +1252,7 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
       builder: (context, constraints) {
         _videoViewport = constraints.biggest;
         final layout = _interactionLayout;
-        final anchor = layout.clampAnchor(
-          _anchorPosition ?? layout.defaultAnchor,
-        );
-        final petals = _petalActions(context);
-        final showAnchor = state.isConnected && !state.isBusy;
+
         return Stack(
           fit: StackFit.expand,
           children: [
@@ -1500,163 +1389,19 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
                   ),
                 ),
               ),
-            if (_petalsOpen && showAnchor)
+            if (state.isConnected)
               Positioned.fill(
-                child: DesktopPetalRing(
-                  key: const ValueKey('desktop-petal-ring'),
-                  layout: layout,
-                  anchor: anchor,
-                  actions: petals,
-                  onSelected: _selectPetal,
-                  onDismiss: _closePetals,
-                ),
-              ),
-            if (showAnchor)
-              Positioned(
-                left: anchor.dx - kDesktopAnchorDiameter / 2,
-                top: anchor.dy - kDesktopAnchorDiameter / 2,
-                child: DesktopAnchorPuck(
-                  key: const ValueKey('desktop-anchor-puck'),
-                  anchorEngaged: _anchorLocked,
-                  dragLock: _dragLock,
-                  onTap: _togglePetals,
-                  onDragStart: _onAnchorDragStart,
-                  onDragUpdate: _onAnchorDragUpdate,
-                  onDragEnd: _onAnchorDragEnd,
-                  onHoldStart: _engageAnchor,
-                  onHoldEnd: _releaseAnchor,
-                ),
-              ),
-            if (state.isConnected &&
-                state.canControl &&
-                !_gamepadOpen &&
-                _contextTab == null &&
-                !_quickControlsOpen)
-              Positioned(
-                left: layout.safeRect.center.dx - 60,
-                bottom: layout.viewport.height - layout.safeRect.bottom + 24,
-                child: DesktopMouseButtons(
-                  key: const ValueKey('desktop-mouse-buttons'),
-                  enabled: state.canControl,
-                  onButton: _sendOverlayMouseButton,
-                ),
-              ),
-            if (state.isConnected && state.canControl)
-              Positioned(
-                left: layout.safeRect.left + 12,
-                bottom: layout.viewport.height - layout.safeRect.bottom + 72,
-                child: Semantics(
-                  label: '手柄控制',
-                  button: true,
-                  child: Material(
-                    color: Colors.transparent,
-                    child: InkResponse(
-                      key: const ValueKey('desktop-quick-controls-toggle'),
-                      onTap: _toggleGamepad,
-                      radius: 24,
-                      child: Container(
-                        width: 42,
-                        height: 42,
-                        alignment: Alignment.center,
-                        decoration: BoxDecoration(
-                          color: Colors.black.withValues(alpha: 0.68),
-                          shape: BoxShape.circle,
-                          border: Border.all(
-                            color: Colors.white.withValues(alpha: 0.18),
-                          ),
-                        ),
-                        child: const Icon(
-                          Icons.sports_esports_outlined,
-                          color: Colors.white,
-                          size: 21,
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            if (_gamepadOpen && state.isConnected && state.canControl)
-              Positioned.fill(
-                child: DesktopGamepadLayer(
-                  key: const ValueKey('desktop-gamepad-layer'),
-                  layout: _gamepadLayout,
-                  onLayoutChanged: _saveGamepadLayout,
-                  onKey: _onGamepadKey,
-                  onJoystick: _onGamepadJoystick,
-                  onClose: _closeGamepad,
-                  onShortcuts: _openShortcutsFromGamepad,
-                ),
-              ),
-            if (_quickControlsOpen && state.isConnected && state.canControl)
-              Positioned(
-                left: layout.safeRect.left + 12,
-                bottom: layout.viewport.height - layout.safeRect.bottom + 124,
-                child: DesktopQuickControls(
-                  key: const ValueKey('desktop-quick-controls'),
-                  onShortcut: (shortcut) =>
-                      unawaited(_sendRemoteShortcut(shortcut)),
-                  onClose: () => setState(() => _quickControlsOpen = false),
-                ),
-              ),
-            if (_contextTab case final tab?)
-              Positioned.fill(
-                key: const ValueKey('desktop-context-panel-layer'),
-                child: DesktopContextPanel(
-                  layout: layout,
-                  tab: tab,
-                  streamSettings: _streamSettings,
-                  touchMode: _touchMode,
-                  remoteOsProfile: _remoteOsProfile,
-                  anchorBehavior: _anchorBehavior,
-                  gamepadStick: _gamepadLayout.stick,
-                  naturalScroll: _naturalScroll,
-                  threeFingerDrag: _threeFingerDrag,
-                  controlMode: state.controlMode,
+                key: const ValueKey('desktop-control-overlay'),
+                child: DesktopControlOverlay(
+                  config: _controlConfig,
+                  editing: _controlsEditing,
                   canControl: state.canControl,
-                  fullscreen: _immersive,
-                  landscape: _landscape,
-                  fit: _fit,
-                  debugOverlay: _debugOverlay,
-                  localCursorEnabled: _localCursorEnabled,
-                  zoom: _zoom,
-                  stats: state.stats,
-                  codec: state.codec,
-                  audio: _controller.audio,
-                  supportedFrameRates: _supportedFrameRates,
-                  displays: state.displays,
-                  selectedDisplayId: _streamSettings.displayId,
-                  onDisplaySelected: (displayId) => setState(() {
-                    _streamSettings = _streamSettings.copyWith(
-                      displayId: displayId,
-                    );
-                  }),
-                  onTabChanged: (value) => setState(() => _contextTab = value),
-                  onClose: _closeContextPanel,
-                  onStreamSettingsChanged: (value) =>
-                      setState(() => _streamSettings = value),
-                  onTouchModeChanged: _setTouchMode,
-                  onRemoteOsProfileChanged: _setRemoteOsProfile,
-                  onAnchorBehaviorChanged: _setAnchorBehavior,
-                  onGamepadStickChanged: (stick) =>
-                      _saveGamepadLayout(_gamepadLayout.copyWith(stick: stick)),
-                  onNaturalScrollChanged: _setNaturalScroll,
-                  onThreeFingerDragChanged: _setThreeFingerDrag,
-                  onControlModeChanged: _setControlMode,
-                  onFullscreenChanged: _setFullscreen,
-                  onLandscapeChanged: _setOrientation,
-                  onFitChanged: _setFit,
-                  onDebugOverlayChanged: (value) =>
-                      setState(() => _debugOverlay = value),
-                  onLocalCursorChanged: _setLocalCursor,
-                  onOpenGamepad: () {
-                    _closeContextPanel();
-                    _toggleGamepad();
-                  },
-                  onResetZoom: _resetZoom,
-                  onApplyStreamSettings:
-                      widget.transport is DesktopStreamSettingsTransport
-                      ? _applyStreamSettingsAndReconnect
-                      : null,
+                  onConfigChanged: _saveControlConfig,
+                  onAction: _sendControlAction,
+                  onJoystick: _onControlJoystick,
+                  onMouseButton: _sendOverlayMouseButton,
+                  onMenuAction: _handleControlMenu,
+                  onReleaseControls: _releaseAllControls,
                 ),
               ),
             if (_toast case final message?)
@@ -1912,14 +1657,16 @@ final class _DesktopKeyboardSheetState extends State<_DesktopKeyboardSheet> {
       prefix++;
     }
     final removed = _previous.length - prefix;
-    for (var i = 0; i < removed; i++) {
-      unawaited(widget.onSendKey(0x2a));
-    }
     final inserted = value.substring(prefix);
-    if (inserted.isNotEmpty) {
-      unawaited(widget.onSendText(inserted));
-    }
     _previous = value;
+    unawaited(_applyDelta(removed, inserted));
+  }
+
+  Future<void> _applyDelta(int removed, String inserted) async {
+    for (var i = 0; i < removed; i++) {
+      await widget.onSendKey(0x2a);
+    }
+    if (inserted.isNotEmpty) await widget.onSendText(inserted);
   }
 
   @override

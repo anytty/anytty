@@ -530,11 +530,9 @@ for playback verification.
 7. Toggle **Three-finger drag** in the input panel and verify three fingers move
    the cursor while holding the left button; system three-finger swipes are
    disabled while this is on.
-8. Hold the anchor for 260 ms in **Freeze cursor** mode and, while still
-   holding it, drag one finger on the video to pan and pinch with two fingers
-   to zoom the local viewport. These touches must not reach the remote app.
-   Release the anchor to return to remote input; **Reset zoom** clears the
-   local transform.
+8. The anchor is tap-for-menu and drag-to-move only; it no longer has a
+   long-press local-view mode. Use direct-touch pinch for local zoom or the
+   Reset control in the Input tab.
 
 ### Troubleshooting FAQ
 
@@ -551,12 +549,6 @@ for playback verification.
   **Additional settings > Gesture shortcuts**. For MIUI/HyperOS, the
   screenshot entry is usually **Settings > Additional settings > Gesture
   shortcuts > Take a screenshot > Slide 3 fingers down**.
-- **Why does holding the anchor zoom the local video instead of the remote
-  app?** That is the temporary local-view mode: the anchor freezes the remote
-  cursor, and the video surface becomes a local viewport. In **Trackpad** mode,
-  two-finger pinch is sent to the remote app only when the anchor is not held.
-  In **Direct** touch mode, pinch has always zoomed the local video; there the
-  anchor hold only adds one-finger pan and cursor freeze.
 - **Why is pan not moving at 1×?** The fitted video has no overflow at 1×, so
   there is nothing to pan. Zoom in first; the pan is clamped to the scaled
   content bounds.
@@ -738,26 +730,40 @@ default and the sender GCC/pacer changes.
 Android video now uses a native `SurfaceView` platform view instead of the
 Flutter `SurfaceProducer` texture. MediaCodec renders into the SurfaceView
 surface directly. The platform view is wrapped in `IgnorePointer`, so the
-Flutter `Listener` above it keeps pointer gestures, the HUD, the petal menu and
-gamepad/custom-shortcut overlays in Dart. Hybrid composition is used because
-the video surface must remain a real SurfaceView; the latency-sensitive path is
-still the native decoder-to-surface handoff.
+Flutter `Listener` above it keeps pointer gestures, the HUD and the control
+overlay in Dart. Hybrid composition is used because the video surface must
+remain a real SurfaceView; the latency-sensitive path is still the native
+decoder-to-surface handoff.
 
-The gamepad layer is a transparent full-screen overlay: a fixed thumbstick
-on the left, action buttons on the right, and an edit mode that lets the player
-drag each control to a normalized position. The stick's position is also exposed
-in Input settings ("Joystick position"), so it can be placed without opening a
-separate floating editor. Layouts are stored with `SharedPreferences`, so they
-survive rotation/reconnect. Empty areas of the layer do not consume pointers;
-the video gesture engine remains available.
-The first slice maps the thumbstick and buttons to HID keyboard usages through
-the existing Go input channel (`WASD`, Enter/Escape/Space/Tab). This works for
-keyboard-controlled PC games and shortcuts; a true virtual XInput/ViGEm
-backend is a separate host-driver follow-up, not a UI/surface blocker.
+## Control overlay architecture
 
-A separate quick-controls sheet contains preset remote shortcuts
-(Esc/Tab/Enter/Space/Win/Alt+Tab/Win+D/Ctrl+Alt+Del). `DesktopPetalActionRegistry`
-remains available for app-specific custom actions.
+The old anchor/petal/gamepad/settings widgets were removed rather than patched
+further. The desktop UI is now built from:
+
+- `controls/desktop_control_config.dart`: serializable actions, buttons,
+  joystick directions, rail positions and visibility.
+- `controls/desktop_control_overlay.dart`: one transparent full-screen control
+  layer containing the anchor, anchor menu, gamepad, mouse rails and drag-edit
+  mode.
+- `controls/desktop_settings_sheet.dart`: the single Stream / Input / Display /
+  Controls sheet, mounted above the video stack and anchored to the physical
+  phone edge.
+- `controls/desktop_control_editor.dart`: joystick direction and arbitrary
+  button binding editor.
+
+Empty areas of the overlay do not consume pointers. The anchor is the only
+entry point: tapping it opens the control menu; drag it to move. Controls are
+hidden by default and are enabled from the menu or Controls settings, so game
+icons do not remain on screen. The left and right mouse buttons default to the
+landscape side rails and are draggable in layout mode; they use mouse glyphs,
+not 左/右 text.
+
+Buttons are not fixed to four actions. Each button has an id, label, normalized
+position and a `DesktopControlAction`: HID key (with modifiers), text, or a key
+macro. Joystick up/down/left/right bindings use the same action type. Input
+settings has Xbox/PS5 layout presets, but these are layouts only: the host still
+receives HID keyboard/text events. A true virtual XInput/ViGEm device remains a
+separate host-driver follow-up.
 
 ### Frame-rate support
 
@@ -778,30 +784,25 @@ measurement; use `cap`/`transport` for host-side attribution.
 
 ## Unified desktop settings
 
-The desktop petal panel is the single settings surface. It has three tabs:
+The sheet has four tabs and is mounted as a root overlay, not inside the video
+stack:
 
-- **Stream**: host display, codec, resolution, frame rate and bitrate; Apply &
-  reconnect is explicit.
-- **Input**: direct touch vs touchpad, remote OS gesture map, anchor behavior,
-  scrolling/trackpad switches, control mode and local zoom.
-- **Display**: landscape/portrait, fit/crop, local cursor, debug overlay and a
-  gamepad/shortcuts entry.
+- **Stream**: host display, codec, resolution, frame rate, bitrate and audio.
+- **Input**: touchpad/direct touch, remote OS, gestures, three-finger drag and
+  remote control.
+- **Display**: orientation, fit/crop, fullscreen, debug overlay and local cursor.
+- **Controls**: Xbox/PS5/custom presets, gamepad/mouse visibility, binding
+  editor and drag-layout entry.
 
-The old separate "Advanced / 更多设置" sheet and its header gear duplicate were
-removed. The windowed header gear now opens the Display tab rather than a second
-settings sheet. `DesktopTouchMode` defaults to Touchpad, and the labels are
-`Direct touch` / `Touchpad` (zh: 直接点击 / 触摸板) everywhere. Gamepad edit is
-gated by control mode; view-only sessions do not expose a dead entry.
+`DesktopTouchMode` defaults to Touchpad, and the labels are `Direct touch` /
+`Touchpad` (zh: 直接点击 / 触摸板). The keyboard menu item opens the system
+keyboard and streams typing live; there is no separate Send button or one-shot
+"send text" dialog. The mouse rail buttons send normal pointer down/up events
+at the current cursor.
 
-The gamepad joystick is fixed at its configured normalized position. Input
-settings exposes X/Y sliders (labelled as the joystick anchor) and a reset. The
-stick still follows the finger inside its base and springs back on release.
-
-A persistent pair of round L/R mouse buttons sits at the bottom of the desktop
-surface; pressing one sends a normal remote mouse down/up at the current cursor
-without synthesizing a text or shortcut event. The keyboard petal opens the
-system keyboard and streams typing live; it no longer has a separate Send
-button or a one-shot "send text" dialog.
+Some phones reserve a side band for the cutout/navigation system. Android uses
+layout-in-display-cutout mode and the sheet keeps its interactive content clear
+of that band, while still drawing its surface from the physical right edge.
 
 ## Linux X11 source
 
