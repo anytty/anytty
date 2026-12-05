@@ -41,14 +41,12 @@ final class AndroidDesktopTexturePlatform
     this.engineHandle, {
     MethodChannel? channel,
     AnyttyClientEngine Function(int handle)? attachEngine,
-    this.directSurface = true,
   }) : _channel = channel ?? const MethodChannel(_channelName),
        _attachEngine = attachEngine ?? AnyttyClientEngine.attach {
     _channel.setMethodCallHandler(_handleNativeMethod);
   }
 
   static const _channelName = 'com.anytty.app/desktop-texture';
-  static const _framePollTimeoutMillis = 10;
 
   @override
   ValueListenable<DesktopCursorStyle?> get cursorStyle => _cursorStyle;
@@ -57,10 +55,6 @@ final class AndroidDesktopTexturePlatform
   final MethodChannel _channel;
   final AnyttyClientEngine Function(int handle) _attachEngine;
 
-  /// Direct SurfaceView is the production renderer. The old Flutter texture
-  /// path is retained only for experimental diagnostics while it is removed.
-  final bool directSurface;
-
   AnyttyClientEngine? _inputEngine;
   Isolate? _inputPump;
   ReceivePort? _inputEvents;
@@ -68,20 +62,12 @@ final class AndroidDesktopTexturePlatform
   Completer<void>? _inputPumpDone;
   SendPort? _inputSendPort;
   SendPort? _inputPumpStop;
-  Isolate? _framePump;
-  ReceivePort? _frameEvents;
-  Completer<SendPort>? _framePumpReady;
-  Completer<void>? _framePumpDone;
-  SendPort? _framePumpStop;
   bool _started = false;
   bool _closed = false;
   bool _disposed = false;
   final ValueNotifier<DesktopCursorStyle?> _cursorStyle =
       ValueNotifier<DesktopCursorStyle?>(null);
   DesktopTextureEventHandler? _eventHandler;
-  int _decodedFrames = 0;
-  int _receivedBytes = 0;
-  DateTime? _lastFrameAt;
   int _lastSourceFrameCount = 0;
   int _lastDecodedFrameCount = 0;
   DateTime? _lastStatsSampleAt;
@@ -93,7 +79,7 @@ final class AndroidDesktopTexturePlatform
   int _surfaceGeneration = 0;
 
   @override
-  bool get usesSurfaceView => directSurface;
+  bool get usesSurfaceView => true;
 
   @override
   Widget buildSurfaceView(BuildContext context) {
@@ -150,28 +136,12 @@ final class AndroidDesktopTexturePlatform
     _started = true;
     _frameWidth = width;
     _frameHeight = height;
-    _decodedFrames = 0;
-    _receivedBytes = 0;
-    _lastFrameAt = null;
 
     try {
       _surfaceEngineHandle = engineHandle;
       _surfaceCodec = codec;
       _surfaceFps = fps;
       _surfaceGeneration += 1;
-      var textureId = -1;
-      if (!directSurface) {
-        final texture = await _channel.invokeMethod<Object?>('createTexture', {
-          'width': width,
-          'height': height,
-        });
-        if (texture is Map && texture['textureId'] is num) {
-          textureId = (texture['textureId'] as num).toInt();
-        }
-        if (textureId < 0) {
-          throw StateError('Android desktop texture was not created');
-        }
-      }
       // Legacy SDP mode answers the offer and gathers ICE here. The
       // resource-stream path already attached the unified access stream in Go,
       // so it only creates the decoder/surface.
@@ -189,20 +159,9 @@ final class AndroidDesktopTexturePlatform
         throw StateError('Android desktop input pump did not start');
       }
 
-      if (!directSurface) {
-        await _channel.invokeMethod<void>('startDecoder', {
-          'engineHandle': engineHandle,
-          'width': width,
-          'height': height,
-          'fps': fps,
-          'codec': codec,
-        });
-      }
-
-      // Android consumes frames on the native JNI reader thread started by
-      // startDecoder. Do not start the Dart frame pump: a per-frame MethodChannel
-      // hop is exactly the source of the 150-250 ms delivery stalls.
-      return DesktopTextureStart(textureId: textureId, answer: answer);
+      // Android consumes frames on the native JNI reader thread started by the
+      // platform-view SurfaceView callback. Do not start a Dart frame pump.
+      return DesktopTextureStart(textureId: -1, answer: answer);
     } catch (_) {
       await close();
       rethrow;
@@ -317,7 +276,6 @@ final class AndroidDesktopTexturePlatform
     _cursorStyle.value = null;
 
     await _stopInputPump();
-    await _stopFramePump();
     try {
       await _channel.invokeMethod<void>('stop');
     } catch (error) {
@@ -416,104 +374,6 @@ final class AndroidDesktopTexturePlatform
     _inputEvents = null;
   }
 
-  // Kept as a diagnostic fallback for platforms without the native JNI reader;
-  // the Android path no longer starts it.
-  // ignore: unused_element
-  Future<bool> _startFramePump() async {
-    final events = ReceivePort();
-    final ready = Completer<SendPort>();
-    final done = Completer<void>();
-    _frameEvents = events;
-    _framePumpReady = ready;
-    _framePumpDone = done;
-    events.listen(_handleFrameEvent);
-
-    try {
-      _framePump = await Isolate.spawn(
-        _desktopFramePump,
-        _FramePumpRequest(
-          engineHandle: engineHandle,
-          events: events.sendPort,
-          pollTimeoutMillis: _framePollTimeoutMillis,
-          rootIsolateToken: ServicesBinding.rootIsolateToken,
-        ),
-      );
-    } catch (error) {
-      events.close();
-      _frameEvents = null;
-      _framePumpReady = null;
-      _framePumpDone = null;
-      debugPrint('Android desktop frame pump failed to start: $error');
-      return false;
-    }
-
-    try {
-      _framePumpStop = await ready.future.timeout(const Duration(seconds: 2));
-      return true;
-    } catch (error) {
-      debugPrint('Android desktop frame pump did not become ready: $error');
-      return false;
-    }
-  }
-
-  Future<void> _stopFramePump() async {
-    final ready = _framePumpReady;
-    if (ready != null && !ready.isCompleted) {
-      try {
-        _framePumpStop = await ready.future.timeout(const Duration(seconds: 1));
-      } catch (_) {}
-    }
-    _framePumpStop?.send(const _FramePumpStop());
-    final done = _framePumpDone;
-    if (done != null) {
-      try {
-        await done.future.timeout(const Duration(seconds: 2));
-      } catch (_) {}
-    }
-    _framePump?.kill(priority: Isolate.immediate);
-    _framePump = null;
-    _framePumpStop = null;
-    _framePumpReady = null;
-    _framePumpDone = null;
-    _frameEvents?.close();
-    _frameEvents = null;
-  }
-
-  void _handleFrameEvent(Object? event) {
-    if (event is _FramePumpReady) {
-      final ready = _framePumpReady;
-      if (ready != null && !ready.isCompleted) ready.complete(event.stop);
-      return;
-    }
-    if (event is _FramePumpStats) {
-      _decodedFrames += event.frames;
-      _receivedBytes += event.bytes;
-      _lastFrameAt = DateTime.now();
-      return;
-    }
-    if (event is _FramePumpFailure) {
-      debugPrint('Android desktop video poll failed: ${event.message}');
-      if (!_closed) {
-        _eventHandler?.call(
-          DesktopTextureEvent(
-            DesktopTextureEndReason.failed,
-            message: event.message,
-          ),
-        );
-      }
-      return;
-    }
-    if (event is _FramePumpDone) {
-      final done = _framePumpDone;
-      if (done != null && !done.isCompleted) done.complete();
-      if (!_closed) {
-        _eventHandler?.call(
-          const DesktopTextureEvent(DesktopTextureEndReason.closed),
-        );
-      }
-    }
-  }
-
   @override
   void setEventHandler(DesktopTextureEventHandler? handler) {
     _eventHandler = handler;
@@ -572,9 +432,9 @@ final class AndroidDesktopTexturePlatform
   @override
   Future<DesktopTextureStats?> readStats() async {
     if (_closed) return null;
-    var decodedFrames = _decodedFrames;
-    var sourceFrames = _decodedFrames;
-    var sourceBytes = _receivedBytes;
+    var decodedFrames = 0;
+    var sourceFrames = 0;
+    var sourceBytes = 0;
     var lastFrameAgeMs = -1;
     var p95FrameIntervalMs = 0;
     var maxFrameIntervalMs = 0;
@@ -850,7 +710,7 @@ final class AndroidDesktopTexturePlatform
     _lastStatsSampleAt = now;
     final lastFrameAge = lastFrameAgeMs >= 0
         ? Duration(milliseconds: lastFrameAgeMs)
-        : (_lastFrameAt == null ? null : now.difference(_lastFrameAt!));
+        : null;
     return DesktopTextureStats(
       decodedFrames: decodedFrames,
       sourceFrames: sourceFrames,
@@ -1004,122 +864,6 @@ Future<void> _desktopInputPump(_InputPumpRequest request) async {
     commands.close();
     stop.close();
     request.events.send(const _InputPumpDone());
-  }
-}
-
-final class _FramePumpRequest {
-  const _FramePumpRequest({
-    required this.engineHandle,
-    required this.events,
-    required this.pollTimeoutMillis,
-    required this.rootIsolateToken,
-  });
-
-  final int engineHandle;
-  final SendPort events;
-  final int pollTimeoutMillis;
-  final RootIsolateToken? rootIsolateToken;
-}
-
-final class _FramePumpReady {
-  const _FramePumpReady(this.stop);
-
-  final SendPort stop;
-}
-
-final class _FramePumpStop {
-  const _FramePumpStop();
-}
-
-final class _FramePumpStats {
-  const _FramePumpStats(this.frames, this.bytes);
-
-  final int frames;
-  final int bytes;
-}
-
-final class _FramePumpFailure {
-  const _FramePumpFailure(this.message);
-
-  final String message;
-}
-
-final class _FramePumpDone {
-  const _FramePumpDone();
-}
-
-Future<void> _desktopFramePump(_FramePumpRequest request) async {
-  final stop = ReceivePort();
-  var stopped = false;
-  stop.listen((message) {
-    if (message is _FramePumpStop) stopped = true;
-  });
-  request.events.send(_FramePumpReady(stop.sendPort));
-
-  final token = request.rootIsolateToken;
-  if (token != null) {
-    BackgroundIsolateBinaryMessenger.ensureInitialized(token);
-  }
-  // Decode frames travel on a separate channel whose Android handler runs on
-  // a background task queue. The main-thread channel is still used for
-  // texture/decoder setup, stats and teardown.
-  final channel = MethodChannel('com.anytty.app/desktop-texture-frames');
-  final batch = <Uint8List>[];
-  var statsFrames = 0;
-  var statsBytes = 0;
-  var statsAt = DateTime.now();
-
-  void sendStats() {
-    if (statsFrames == 0 && statsBytes == 0) return;
-    request.events.send(_FramePumpStats(statsFrames, statsBytes));
-    statsFrames = 0;
-    statsBytes = 0;
-    statsAt = DateTime.now();
-  }
-
-  void sendBatch() {
-    if (batch.isEmpty) return;
-    final frames = List<Uint8List>.unmodifiable(batch);
-    batch.clear();
-    unawaited(
-      channel.invokeMethod<void>('decodeFrames', frames).catchError((
-        Object error,
-      ) {
-        request.events.send(_FramePumpFailure(error.toString()));
-      }),
-    );
-  }
-
-  try {
-    final engine = AnyttyClientEngine.attach(request.engineHandle);
-    while (!stopped) {
-      final frame = engine.nextDesktopVideo(
-        timeoutMillis: request.pollTimeoutMillis,
-      );
-      if (stopped) break;
-      if (frame.isEmpty) {
-        sendBatch();
-        sendStats();
-        continue;
-      }
-      batch.add(frame);
-      statsFrames += 1;
-      statsBytes += frame.length;
-      // Send each frame immediately. Batching four 30 fps frames added up to
-      // ~130 ms before the first frame reached MediaCodec. The method-channel
-      // hop is cheap at 30 fps and latency is the product requirement.
-      sendBatch();
-      if (DateTime.now().difference(statsAt) >= const Duration(seconds: 1)) {
-        sendStats();
-      }
-    }
-    sendBatch();
-    sendStats();
-  } catch (error) {
-    request.events.send(_FramePumpFailure(error.toString()));
-  } finally {
-    request.events.send(const _FramePumpDone());
-    stop.close();
   }
 }
 

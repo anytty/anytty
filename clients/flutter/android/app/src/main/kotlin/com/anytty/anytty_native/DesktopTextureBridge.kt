@@ -20,9 +20,7 @@ import io.flutter.embedding.android.FlutterView
 import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
-import io.flutter.plugin.common.StandardMethodCodec
 import org.json.JSONObject
-import io.flutter.view.TextureRegistry
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 import java.util.concurrent.LinkedBlockingQueue
@@ -32,29 +30,19 @@ import java.util.concurrent.atomic.AtomicLong
 import java.util.Arrays
 
 /**
- * Flutter texture + MediaCodec bridge for the Android desktop client.
+ * MediaCodec + SurfaceView bridge for the Android desktop client.
  *
  * The Go/Pion engine owns signaling, ICE, the video RTP stream and the input
  * data channel. On Android a native JNI reader thread pulls Annex-B access
  * units directly from the Go queue and feeds [H264SurfaceDecoder]; there is no
- * per-frame Dart/MethodChannel hop. This class only decodes into a
- * `SurfaceProducer`; input deliberately stays on the Go data channel.
+ * per-frame Dart/MethodChannel hop. Video renders directly into the
+ * platform-view SurfaceView; input deliberately stays on the Go data channel.
  */
 class DesktopTextureBridge(
-    private val textures: TextureRegistry,
     messenger: BinaryMessenger,
     private val activity: Activity,
 ) : MethodChannel.MethodCallHandler {
     private val channel = MethodChannel(messenger, CHANNEL_NAME)
-    // Frame delivery must not share the Android main thread with Flutter's
-    // UI isolate: a 150 ms UI/GC pause otherwise starves MediaCodec input even
-    // though the Go engine keeps producing 60 samples per second.
-    private val frameChannel = MethodChannel(
-        messenger,
-        FRAME_CHANNEL_NAME,
-        StandardMethodCodec.INSTANCE,
-        messenger.makeBackgroundTaskQueue(),
-    )
     private val mainHandler = Handler(Looper.getMainLooper())
     private val lock = Any()
     private val wifiManager =
@@ -75,8 +63,6 @@ class DesktopTextureBridge(
         override fun onInputDeviceChanged(deviceId: Int) = refreshPointerCapture()
     }
 
-    @Volatile
-    private var producer: TextureRegistry.SurfaceProducer? = null
     @Volatile
     private var directViewId = -1
     @Volatile
@@ -143,19 +129,6 @@ class DesktopTextureBridge(
 
     init {
         channel.setMethodCallHandler(this)
-        frameChannel.setMethodCallHandler { call, result ->
-            // The task-queue thread is otherwise a normal-priority background
-            // thread; under power saving it can be scheduled hundreds of
-            // milliseconds late even though the producer is keeping up.
-            android.os.Process.setThreadPriority(
-                android.os.Process.THREAD_PRIORITY_DISPLAY,
-            )
-            when (call.method) {
-                "decodeFrames" -> decodeFrames(call, result)
-                "decodeFrame" -> decodeFrame(call, result)
-                else -> result.notImplemented()
-            }
-        }
     }
 
     override fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
@@ -166,8 +139,6 @@ class DesktopTextureBridge(
                 ),
             )
             "displayRefreshRates" -> result.success(displayRefreshRates())
-            "createTexture" -> createTexture(call, result)
-            "startDecoder" -> startDecoder(call, result)
             "startAudio" -> startAudio(call, result)
             "stopAudio" -> {
                 stopAudio()
@@ -183,8 +154,6 @@ class DesktopTextureBridge(
                 audioPlayer?.setVolume(volume)
                 result.success(null)
             }
-            "decodeFrame" -> decodeFrame(call, result)
-            "decodeFrames" -> decodeFrames(call, result)
             "stats" -> {
                 val stats = buildStats()
                 Log.i(TAG, "stats ${statsSummary(stats)}")
@@ -205,19 +174,16 @@ class DesktopTextureBridge(
     }
 
     /**
-     * Releases the decoder and texture.
+     * Releases the decoder and surface.
      *
-     * Keep the method-channel handler installed: the retained FlutterEngine
-     * can deliver a frame that was already queued when the activity was
-     * destroyed. Such frames are dropped by [decodeFrame] instead of raising a
-     * MissingPluginException in Dart.
+     * The retained FlutterEngine can outlive the activity; stopping the decoder
+     * here prevents a dead session from remaining active in the Go peer.
      */
     fun close() {
         released = true
         releasePointerCapture()
         pointerExecutor.shutdownNow()
         releaseSession()
-        frameChannel.setMethodCallHandler(null)
     }
 
     private fun displayRefreshRates(): List<Int> {
@@ -234,104 +200,6 @@ class DesktopTextureBridge(
         // Keep 60 Hz even if a vendor display reports only its current mode;
         // the endpoint can still negotiate a lower cadence on any device.
         return (rates + listOf(30, 60)).distinct().sorted()
-    }
-
-    private fun createTexture(call: MethodCall, result: MethodChannel.Result) {
-        val width = call.argument<Int>("width") ?: frameWidth
-        val height = call.argument<Int>("height") ?: frameHeight
-        if (released) {
-            result.error("desktop_texture_closed", "Desktop texture bridge is closed", null)
-            return
-        }
-        if (width <= 0 || height <= 0) {
-            result.error("desktop_texture_size", "Desktop video size is invalid", null)
-            return
-        }
-        releaseSession()
-        frameWidth = width
-        frameHeight = height
-        decodedFrames.set(0)
-        synchronized(frameIntervals) {
-            frameIntervalCount = 0
-            frameIntervalIndex = 0
-            lastFrameAtMs = 0L
-        }
-
-        acquireWifiLock()
-        val created = textures.createSurfaceProducer()
-        created.setSize(width, height)
-        created.setCallback(object : TextureRegistry.SurfaceProducer.Callback {
-            override fun onSurfaceAvailable() {
-                mainHandler.post {
-                    if (!released && decoderRequested && decoder == null) {
-                        startDecoderInternal()
-                    }
-                }
-            }
-
-            override fun onSurfaceCleanup() {
-                mainHandler.post {
-                    if (!released && decoder != null) {
-                        Log.w(TAG, "SurfaceProducer was cleaned up; stopping decoder")
-                        releaseDecoderLocked()
-                    }
-                }
-            }
-        })
-        producer = created
-        result.success(mapOf("textureId" to created.id()))
-    }
-
-    private fun startDecoder(call: MethodCall, result: MethodChannel.Result) {
-        val width = call.argument<Int>("width") ?: frameWidth
-        val height = call.argument<Int>("height") ?: frameHeight
-        val requestedCodec = call.argument<String>("codec") ?: "h264"
-        if (producer == null) {
-            result.error("desktop_texture_missing", "Desktop texture is not created", null)
-            return
-        }
-        decoderCodec = when (requestedCodec.lowercase()) {
-            "h265", "hevc" -> "h265"
-            else -> "h264"
-        }
-        val engineHandle = call.argument<Number>("engineHandle")?.toLong() ?: 0L
-        if (engineHandle == 0L) {
-            result.error(
-                "desktop_engine_missing",
-                "Desktop decoder requires the native engine handle",
-                null,
-            )
-            return
-        }
-        frameWidth = width
-        frameHeight = height
-        decoderRequested = true
-        nativeEngineHandle = engineHandle
-        frameFPS = (call.argument<Number>("fps")?.toInt() ?: 60)
-            .coerceIn(1, 120)
-        nativeSourceIntervalNanos = 1_000_000_000L / frameFPS
-        jitterTargetFrames = try {
-            nativePlayoutTarget(engineHandle, decoderCodec, frameFPS)
-                .coerceIn(1, JITTER_QUEUE_CAPACITY)
-        } catch (error: Throwable) {
-            Log.w(TAG, "playout policy failed, using default: ${error.message}")
-            JITTER_TARGET_FRAMES
-        }
-        releaseDecoderLocked()
-        startDecoderInternal()
-        if (decoder == null) {
-            result.error("desktop_decoder_unavailable", "MediaCodec could not be started", null)
-            return
-        }
-        if (nativeReader == null) {
-            result.error(
-                "desktop_native_reader_unavailable",
-                "Native desktop frame reader did not start",
-                null,
-            )
-            return
-        }
-        result.success(null)
     }
 
     /**
@@ -403,7 +271,7 @@ class DesktopTextureBridge(
     }
 
     private fun lastDirectSurfaceForWatchdog(): Surface? =
-        directSurface ?: producer?.surface
+        directSurface
 
     private fun startDecoderWatchdog() {
         if (watchdogStarted) return
@@ -415,7 +283,7 @@ class DesktopTextureBridge(
         appResumed = true
         synchronized(lock) {
             if (!decoderRequested) return
-            val surface = directSurface ?: producer?.surface
+            val surface = directSurface
             if (surface == null || !surface.isValid) return
             if (decoder == null) {
                 Log.i(TAG, "restarting decoder on activity resume")
@@ -431,8 +299,7 @@ class DesktopTextureBridge(
     }
 
     private fun startDecoderInternal(surfaceOverride: Surface? = null) {
-        val currentProducer = producer
-        val surface = surfaceOverride ?: currentProducer?.surface ?: run {
+        val surface = surfaceOverride ?: directSurface ?: run {
             Log.w(TAG, "startDecoderInternal: no surface")
             return
         }
@@ -487,10 +354,7 @@ class DesktopTextureBridge(
             // make presentation deltas negative after the device has slept.
             val decodedAtNanos = System.nanoTime()
             mainHandler.post {
-                if (!released) {
-                    producer?.scheduleFrame()
-                    schedulePresentProbe(decodedAtNanos)
-                }
+                if (!released) schedulePresentProbe(decodedAtNanos)
             }
         }
         decoder = currentDecoder
@@ -512,26 +376,12 @@ class DesktopTextureBridge(
     private fun schedulePresentProbe(decodedAtNanos: Long) {
         if (presentProbeScheduled) return
         presentProbeScheduled = true
-        if (directViewId >= 0) {
-            // A SurfaceView is its own compositor layer; its next vsync is the
-            // display handoff. The old texture path needed a second callback
-            // because the Flutter texture had to be rebuilt first.
-            Choreographer.getInstance().postFrameCallback { frameTimeNanos ->
-                presentProbeScheduled = false
-                lastPresentMs = ((frameTimeNanos - decodedAtNanos) / 1_000_000L)
-                    .coerceAtLeast(0L)
-            }
-        } else {
-            // Texture path: the first vsync may already have been committed
-            // while the decoder callback was running; Flutter presents on the
-            // following composition.
-            Choreographer.getInstance().postFrameCallback {
-                Choreographer.getInstance().postFrameCallback { frameTimeNanos ->
-                    presentProbeScheduled = false
-                    lastPresentMs = ((frameTimeNanos - decodedAtNanos) / 1_000_000L)
-                        .coerceAtLeast(0L)
-                }
-            }
+        // A SurfaceView is its own compositor layer; its next vsync is the
+        // display handoff.
+        Choreographer.getInstance().postFrameCallback { frameTimeNanos ->
+            presentProbeScheduled = false
+            lastPresentMs = ((frameTimeNanos - decodedAtNanos) / 1_000_000L)
+                .coerceAtLeast(0L)
         }
     }
 
@@ -819,41 +669,6 @@ class DesktopTextureBridge(
             false
         }
         if (accepted) Log.i(TAG, "keyframe requested: $reason")
-    }
-
-    private fun decodeFrames(call: MethodCall, result: MethodChannel.Result) {
-        val frames = call.arguments as? List<*>
-        if (frames == null) {
-            result.error(
-                "desktop_frames_invalid",
-                "decodeFrames requires a list of byte payloads",
-                null,
-            )
-            return
-        }
-        if (frames.isNotEmpty()) {
-            decodeStartedAtMs = android.os.SystemClock.elapsedRealtime()
-        }
-        for (item in frames) {
-            val frame = item as? ByteArray
-            if (frame != null && frame.isNotEmpty()) {
-                decoder?.offer(frame)
-            }
-        }
-        result.success(null)
-    }
-
-    private fun decodeFrame(call: MethodCall, result: MethodChannel.Result) {
-        val frame = call.arguments as? ByteArray
-        if (frame == null || frame.isEmpty()) {
-            result.error("desktop_frame_invalid", "decodeFrame requires a byte payload", null)
-            return
-        }
-        // A frame can already be queued in the Flutter event loop when the
-        // app backgrounds or the route closes. Dropping it is normal; the
-        // surface callback restarts the decoder when the app returns.
-        decoder?.offer(frame)
-        result.success(null)
     }
 
     private fun readDesktopMetrics(): JSONObject? {
@@ -1291,8 +1106,6 @@ class DesktopTextureBridge(
             directViewId = viewId
             directSurface = surface
             releaseDecoderLocked()
-            producer?.release()
-            producer = null
             decoderCodec = when (codec.lowercase()) {
                 "h265", "hevc" -> "h265"
                 else -> "h264"
@@ -1330,7 +1143,7 @@ class DesktopTextureBridge(
 
     private fun releaseSession() {
         synchronized(lock) {
-            val hadSession = producer != null || decoder != null
+            val hadSession = decoder != null
             directViewId = -1
             decoderRequested = false
             lastTransportMs = -1L
@@ -1340,11 +1153,9 @@ class DesktopTextureBridge(
             clockOffsetUs = 0L
             releaseDecoderLocked()
             stopAudio()
-            producer?.release()
-            producer = null
             releaseWifiLock()
             if (hadSession) {
-                Log.i(TAG, "Released desktop decoder and texture")
+                Log.i(TAG, "Released desktop decoder and surface")
             }
         }
     }
@@ -1445,7 +1256,6 @@ class DesktopTextureBridge(
 
         private const val TAG = "AnyTTYDesktopTexture"
         private const val CHANNEL_NAME = "com.anytty.app/desktop-texture"
-        private const val FRAME_CHANNEL_NAME = "com.anytty.app/desktop-texture-frames"
         private const val MAX_FRAME_INTERVALS = 120
         private const val JANK_INTERVAL_MS = 50L
         // INVARIANT: playout target is 1-2 frames (Go's NewPlayoutPolicy

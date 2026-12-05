@@ -127,7 +127,6 @@ class MainActivity : FlutterActivity() {
         )
         desktopTextureBridge?.close()
         desktopTextureBridge = DesktopTextureBridge(
-            flutterEngine.renderer,
             flutterEngine.dartExecutor.binaryMessenger,
             this,
         )

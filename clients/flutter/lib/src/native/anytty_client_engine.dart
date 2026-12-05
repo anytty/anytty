@@ -250,34 +250,6 @@ final class AnyttyClientEngine {
     }
   }
 
-  /// Pops one Annex-B H.264 access unit. An empty result means the poll timed
-  /// out. Native platforms normally consume this from the texture bridge.
-  Uint8List nextDesktopVideo({int timeoutMillis = 0}) {
-    _ensureOpen();
-    final out = calloc<anytty_buffer_v1>();
-    try {
-      final status = _native.anytty_desktop_next_video(
-        _handle,
-        timeoutMillis,
-        out,
-      );
-      if (status == anytty_status_v1.ANYTTY_STATUS_CLOSED) {
-        // The desktop peer closed. A timeout is an empty frame, but a closed
-        // session must reach the frame pump as an error so the transport can
-        // reconnect immediately instead of waiting for the 8 s frame-stall
-        // safety net.
-        throw const AnyttyNativeException(
-          'desktop_next_video',
-          anytty_status_v1.ANYTTY_STATUS_CLOSED,
-        );
-      }
-      _check('desktop_next_video', status);
-      return _copyAndRelease(out.ref);
-    } finally {
-      calloc.free(out);
-    }
-  }
-
   void sendDesktopInput(Uint8List input) {
     _payload('desktop_send_input', input, (data, length) {
       return _native.anytty_desktop_send_input(_handle, data, length);

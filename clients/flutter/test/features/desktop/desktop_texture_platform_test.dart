@@ -32,7 +32,7 @@ final class _FakeTexturePlatform implements DesktopTexturePlatform {
 }
 
 void main() {
-  test('Android selects the FFI + SurfaceProducer platform', () {
+  test('Android selects the FFI + SurfaceView platform', () {
     final android = _FakeTexturePlatform(7);
     final apple = _FakeTexturePlatform(7);
     final selected = createDesktopTexturePlatform(

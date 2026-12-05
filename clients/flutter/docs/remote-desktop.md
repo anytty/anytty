@@ -55,7 +55,7 @@ The feature lives in `lib/src/features/desktop`:
 - `data/fake_desktop_transport.dart` + `presentation/fake_desktop_video.dart` —
   local preview/test pattern.
 
-`NativeDesktopTransport` selects the texture implementation through
+`NativeDesktopTransport` selects the video implementation through
 `createDesktopTexturePlatform`:
 
 - iOS/macOS: `MethodChannelDesktopTexturePlatform` + `DesktopTextureBridge.swift`
@@ -204,7 +204,7 @@ leaving gray macroblocks or stale frames:
   (HEVC) or SPS/PPS (H.264), drops stale frames when the bounded decoder queue
   is full, schedules the native SurfaceView after every decoded frame, and
   rebuilds a stalled decoder at the next keyframe.
-- The Android texture bridge implements `DesktopTextureMetrics`, so fps,
+- The Android video bridge implements `DesktopTextureMetrics`, so fps,
   bitrate and the stall watchdog are active on Android as well as iOS.
 - The desktop host enables Pion send-side GCC, the TWCC RTP header extension,
   and a bounded pacer. The default profile is 1280×832 at 30 fps / 8 Mbps.
@@ -727,11 +727,10 @@ default and the sender GCC/pacer changes.
 
 ## Android direct SurfaceView and native overlay layers
 
-Android video uses a native `SurfaceView` as the production path. MediaCodec
-renders directly into that surface; Flutter no longer composites decoded video
-through a `SurfaceProducer`. The legacy texture path is retained only as
-experimental platform code during the cleanup and is not selected by the
-product.
+Android video uses a native `SurfaceView` as the only path. MediaCodec renders
+directly into that surface; Flutter does not composite decoded video through a
+`SurfaceProducer`. The legacy Android texture path and its Dart frame pump have
+been removed.
 
 Above Flutter, Android runs two native windows:
 
@@ -830,10 +829,8 @@ the host's larger native pixel size. Existing hosts that omit the dimensions
 fall back to the old 1:1 size.
 
 The direct SurfaceView uses a single Choreographer callback for `present`
-(the next compositor vsync); the old texture path needed two callbacks because
-Flutter had to rebuild the texture first. On the test phone the direct path
-reported `present 0–8 ms`, versus `9–16 ms` on the SurfaceProducer path. This
-is still a compositor-timing measurement, not a camera-based glass-to-glass
+(the next compositor vsync). On the test phone it reported `present 0–8 ms`.
+This is still a compositor-timing measurement, not a camera-based glass-to-glass
 measurement; use `cap`/`transport` for host-side attribution.
 
 ## Unified desktop settings
@@ -878,8 +875,8 @@ cursor artwork overlay, while the CPU fallback draws the captured cursor.
    Android H.264/H.265 MediaCodec with a native SurfaceView and native HUD/menu,
    authenticated access signaling, ScreenCaptureKit, input and metrics/retry.
    H.265 Auto/fallback, on-demand keyframe recovery and the physical Android
-   access route are verified. Next: remove the legacy texture path, adopt shared
-   control tokens, and continue iOS HEVC.
+   access route are verified. Next: adopt shared control tokens, add native
+   accessibility/tests, and continue iOS HEVC.
 3. Phase 2: macOS system audio (done in this slice), in-place display switching
    without reconnect, per-display scaling controls, 1080p60, end-to-end
    latency, secure surfaces.

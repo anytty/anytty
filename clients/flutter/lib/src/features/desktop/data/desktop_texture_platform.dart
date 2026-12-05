@@ -12,7 +12,7 @@ final class DesktopTextureStart {
   final String answer;
 }
 
-/// Decoder/meter values reported by the native texture bridge.
+/// Decoder/meter values reported by the native video decoder.
 final class DesktopTextureStats {
   const DesktopTextureStats({
     required this.decodedFrames,
@@ -82,7 +82,7 @@ final class DesktopTextureStats {
     this.audioOutputError = '',
   });
 
-  /// Frames delivered to the Flutter texture since the session started.
+  /// Frames delivered by the native video decoder since the session started.
   final int decodedFrames;
   final int sourceFrames;
 
@@ -224,17 +224,18 @@ final class DesktopTextureEvent {
 
 typedef DesktopTextureEventHandler = void Function(DesktopTextureEvent event);
 
-/// Native video/texture bridge used by the desktop client.
+/// Native video bridge used by the desktop client.
 ///
 /// In production the Go engine receives encoded access units from the unified
-/// access resource stream. The platform side only decodes Annex-B access units
-/// with VideoToolbox/MediaCodec and exposes the result as a Flutter texture.
+/// access resource stream. Android decodes into a platform-view `SurfaceView`;
+/// Apple platforms decode with VideoToolbox and expose a Flutter texture.
 abstract interface class DesktopTexturePlatform {
-  /// Starts a desktop session and returns its texture and SDP answer.
+  /// Starts a desktop session and returns its texture id and SDP answer.
   ///
-  /// [width] and [height] are the negotiated video dimensions. Android uses
-  /// them to size the `SurfaceProducer` before configuring MediaCodec; iOS
-  /// ignores them and takes the dimensions from the H.264 parameter sets.
+  /// Android reports `-1` because it renders into a platform-view SurfaceView;
+  /// Apple platforms return a Flutter texture id. [width] and [height] are the
+  /// negotiated video dimensions; iOS takes the final dimensions from the H.264
+  /// parameter sets.
   Future<DesktopTextureStart> start({
     required int engineHandle,
     required String offer,

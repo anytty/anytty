@@ -1,6 +1,6 @@
 {
   "schema": "anytty.desktop.workflow/v1",
-  "generated_at": "2026-12-05T20:10:00+08:00",
+  "generated_at": "2026-12-05T20:25:00+08:00",
   "objective": "Close the Android remote-desktop interaction/latency gap, audit macOS capture/encode, add X11/Linux capture, and gate every step with an independent subagent review.",
   "branch": "feature/windows-v3-access",
   "worktree": "/Users/lozzow/Documents/workdir/anytty/worktrees/windows-v3",
@@ -385,6 +385,50 @@
         "Android Kotlin compile PASS",
         "subagent re-review PASS",
         "installed 0.0.1-beta.111 (11287)"
+      ]
+    },
+    {
+      "id": "11-remove-android-texture-path",
+      "title": "Delete the legacy Android Flutter texture and frame-pump path",
+      "status": "done",
+      "priority": 11,
+      "scope": [
+        "DesktopTextureBridge.kt",
+        "MainActivity.kt",
+        "android_desktop_texture_platform.dart",
+        "desktop_texture_platform.dart",
+        "anytty_client_engine.dart",
+        "remote-desktop.md"
+      ],
+      "requirements": [
+        "Android uses only the platform-view SurfaceView video path.",
+        "Delete createTexture/startDecoder/SurfaceProducer/TextureRegistry code from the Android bridge.",
+        "Delete the legacy Dart frame pump, its isolate types and dead decoded-frame fallback state.",
+        "Preserve the Apple VideoToolbox texture implementation.",
+        "Preserve cursor, audio, input, watchdog and stats behavior.",
+        "Update docs and names so no Android texture default/retained claim remains."
+      ],
+      "acceptance": [
+        "flutter analyze --no-pub",
+        "flutter test --no-pub test/features/desktop",
+        "Android debug build/install",
+        "device check: live video, HUD, cursor and native menu"
+      ],
+      "review": {
+        "agent": "general",
+        "required": true,
+        "status": "PASS",
+        "notes": "Independent re-review passed after comment/dead-state cleanup. Apple texture path remains intentionally; Android is SurfaceView-only."
+      },
+      "evidence": [
+        "Android texture producer, createTexture/startDecoder and frame channel removed",
+        "Dart frame-pump isolate, types and fallbacks removed",
+        "docs updated: Android texture path removed",
+        "flutter analyze --no-pub PASS",
+        "95 desktop tests PASS",
+        "Android Kotlin compile PASS",
+        "subagent re-review PASS",
+        "installed 0.0.1-beta.113 (11289); device shows live video, HUD, cursor and menu"
       ]
     }
   ]
