@@ -99,6 +99,30 @@ void main() {
     expect(rect.bottom, lessThanOrEqualTo(600));
   });
 
+  testWidgets('controls paint above the edit toolbar', (tester) async {
+    await _pump(
+      tester,
+      DesktopControlConfig.defaults.copyWith(
+        showGamepad: true,
+        sticks: const [],
+        buttons: const [
+          DesktopControlButton(
+            id: 'top',
+            label: 'Top',
+            action: DesktopControlAction.key(0x2c),
+            position: Offset(0.2, 0.1),
+            width: 100,
+            height: 100,
+          ),
+        ],
+      ),
+      editing: true,
+    );
+    await tester.tap(find.byKey(const ValueKey('desktop-control-button-top')));
+    await tester.pump();
+    expect(find.byKey(const ValueKey('desktop-binder-top')), findsOneWidget);
+  });
+
   testWidgets(
     'look stick emits per-frame relative output without key bindings',
     (tester) async {

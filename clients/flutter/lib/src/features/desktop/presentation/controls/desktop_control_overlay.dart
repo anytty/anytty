@@ -99,6 +99,11 @@ final class _DesktopControlOverlayState extends State<DesktopControlOverlay> {
       _selectedControlId = null;
       _binderPosition = null;
     }
+    final validIds = <String>{
+      for (final button in _config.buttons) button.id,
+      for (final stick in _config.sticks) stick.id,
+    };
+    _zOrder.removeWhere((id) => !validIds.contains(id));
     final id = _selectedControlId;
     if (id != null &&
         !_config.buttons.any((button) => button.id == id) &&
@@ -328,9 +333,9 @@ final class _DesktopControlOverlayState extends State<DesktopControlOverlay> {
                 !widget.suspended &&
                 !_menuOpen)
               _mouseButtons(size),
+            if (widget.editing) _editBar(context, size),
             if (showControls) _controls(size),
             _anchor(size),
-            if (widget.editing) _editBar(context, size),
             if (_addMenuOpen) _addMenu(context, size),
             if (_selectedControlId != null && _binderPosition != null)
               _binder(context, size),
@@ -414,7 +419,7 @@ final class _DesktopControlOverlayState extends State<DesktopControlOverlay> {
 
   Widget _menu(BuildContext context, Size size, Offset anchor) {
     const width = 236.0;
-    final estimatedHeight = 9 * 46.0 + 16;
+    final estimatedHeight = 10 * 46.0 + 16;
     final maxLeft = math.max(8.0, size.width - width - 8);
     final left = (anchor.dx + width + 18 > size.width)
         ? (anchor.dx - width - 18).clamp(8.0, maxLeft).toDouble()
@@ -533,6 +538,20 @@ final class _DesktopControlOverlayState extends State<DesktopControlOverlay> {
                           _selectMenu(DesktopControlMenuAction.displaySettings),
                     ),
                     const Divider(height: 1),
+                    if (widget.editing)
+                      _menuRow(
+                        key: const ValueKey('desktop-anchor-menu-add'),
+                        icon: Icons.add_circle_outline,
+                        label: anyttyText(
+                          context,
+                          en: 'Add control',
+                          zh: '添加控件',
+                        ),
+                        onTap: () {
+                          _closeMenu();
+                          setState(() => _addMenuOpen = true);
+                        },
+                      ),
                     _menuRow(
                       key: const ValueKey('desktop-anchor-menu-profiles'),
                       icon: Icons.bookmarks_outlined,
@@ -632,6 +651,7 @@ final class _DesktopControlOverlayState extends State<DesktopControlOverlay> {
           editing: widget.editing,
           selected: _selectedControlId == stick.id,
           onTap: () => _selectStick(size, stick),
+          onDragEnd: () => setState(() => _bringToFront(stick.id)),
           onMove: (next) {
             final clamped = _clampControlCenter(
               next,
@@ -682,6 +702,7 @@ final class _DesktopControlOverlayState extends State<DesktopControlOverlay> {
           editing: widget.editing,
           selected: _selectedControlId == button.id,
           onTap: () => _selectButton(size, button),
+          onDragEnd: () => setState(() => _bringToFront(button.id)),
           onMove: (next) {
             final clamped = _clampControlCenter(
               next,
@@ -1005,6 +1026,7 @@ final class _ControlFrame extends StatefulWidget {
     required this.editing,
     required this.selected,
     required this.onTap,
+    required this.onDragEnd,
     required this.onMove,
     required this.onResize,
     required this.child,
@@ -1017,6 +1039,7 @@ final class _ControlFrame extends StatefulWidget {
   final bool editing;
   final bool selected;
   final VoidCallback onTap;
+  final VoidCallback onDragEnd;
   final ValueChanged<Offset> onMove;
   final void Function(Offset center, double width, double height) onResize;
   final Widget child;
@@ -1109,6 +1132,7 @@ final class _ControlFrameState extends State<_ControlFrame> {
                 onPanEnd: (_) {
                   _dragStartCenter = null;
                   _dragDelta = Offset.zero;
+                  widget.onDragEnd();
                 },
                 onPanCancel: () {
                   _dragStartCenter = null;
