@@ -40,6 +40,34 @@ void main() {
     expect(decoded.leftMouse, config.leftMouse);
   });
 
+  test('button and rail geometry round-trips', () {
+    final base = DesktopControlConfig.defaults;
+    final button = base.buttons.first.copyWith(
+      width: 180,
+      height: 72,
+      shape: DesktopControlShape.rect,
+    );
+    final config = base.copyWith(
+      buttons: [button, ...base.buttons.skip(1)],
+      leftMouseWidth: 0.28,
+      leftMouseHeight: 0.82,
+      leftMouseShape: DesktopControlShape.rect,
+      stickDeadZone: 0.4,
+      stickType: DesktopStickType.dpad,
+    );
+    final decoded = DesktopControlConfig.fromJson(
+      jsonDecode(jsonEncode(config.toJson())),
+    );
+    expect(decoded!.buttons.first.width, 180);
+    expect(decoded.buttons.first.height, 72);
+    expect(decoded.buttons.first.shape, DesktopControlShape.rect);
+    expect(decoded.leftMouseWidth, closeTo(0.28, 0.001));
+    expect(decoded.leftMouseHeight, closeTo(0.82, 0.001));
+    expect(decoded.leftMouseShape, DesktopControlShape.rect);
+    expect(decoded.stickDeadZone, closeTo(0.4, 0.001));
+    expect(decoded.stickType, DesktopStickType.dpad);
+  });
+
   test('legacy key-only button JSON migrates', () {
     final button = DesktopControlButton.fromJson(<String, Object?>{
       'id': 'a',

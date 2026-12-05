@@ -309,7 +309,12 @@
         "Buttons and joystick directions support key, text and macro actions; buttons can be added/removed.",
         "Xbox/PS5 presets are layout presets only and preserve user placement.",
         "L/R mouse buttons default to the side rails, use glyphs instead of text, and are draggable.",
-        "Settings sheet opens from the physical phone right edge, including side rails."
+        "Settings sheet opens from the physical phone right edge, including side rails.",
+        "Buttons support circle/rounded/rectangle shapes and arbitrary width/height.",
+        "Mouse rail buttons support normalized width/height and rectangular large hit targets.",
+        "Joystick size/dead-zone and joystick/D-pad display are configurable.",
+        "Long-press a control opens an immediate key-binding chooser; tap in edit mode does too.",
+        "Settings sheet is anchored to the physical right edge; system bars/cutout are hidden/covered."
       ],
       "acceptance": [
         "flutter analyze --no-pub",
@@ -320,7 +325,7 @@
         "agent": "general",
         "required": true,
         "status": "CONCERNS",
-        "notes": "Independent review found joystick/button key ownership, anchor drag, preset preservation and modal-release issues; all high-severity items were fixed. Geometry/persistence review remains a physical-device follow-up."
+        "notes": "Independent review found joystick/button key ownership, anchor drag, preset preservation and modal-release issues; all high-severity items were fixed. Geometry/persistence review remains a physical-device follow-up. Follow-up: direct long-press binding, button/rail shape+size, joystick deadzone/type and physical-right sheet geometry were added."
       },
       "evidence": [
         "old UI files removed (≈4.8k lines)",
@@ -328,7 +333,11 @@
         "82 desktop tests PASS",
         "joystick + held button screen test PASS",
         "anchor drag accumulation test PASS",
-        "preset placement preservation test PASS"
+        "preset placement preservation test PASS",
+        "quick binding test PASS",
+        "geometry config roundtrip test PASS",
+        "84 desktop tests PASS",
+        "immersive system bars hidden; physical-right sheet verified on device"
       ]
     }
   ]

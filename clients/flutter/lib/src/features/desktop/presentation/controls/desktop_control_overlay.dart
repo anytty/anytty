@@ -33,6 +33,8 @@ final class DesktopControlOverlay extends StatefulWidget {
     required this.onMouseButton,
     required this.onMenuAction,
     required this.onReleaseControls,
+    required this.onBindButton,
+    required this.onBindStick,
     this.canControl = true,
     this.suspended = false,
   });
@@ -45,6 +47,8 @@ final class DesktopControlOverlay extends StatefulWidget {
   final void Function(DesktopPointerButton button, bool down) onMouseButton;
   final ValueChanged<DesktopControlMenuAction> onMenuAction;
   final VoidCallback onReleaseControls;
+  final void Function(DesktopControlButton button) onBindButton;
+  final VoidCallback onBindStick;
   final bool canControl;
   final bool suspended;
 
@@ -105,8 +109,15 @@ final class _DesktopControlOverlayState extends State<DesktopControlOverlay> {
         return Stack(
           fit: StackFit.expand,
           children: [
-            if (_config.showGamepad && widget.canControl) _gamepad(size),
-            if (_config.showMouseButtons && widget.canControl)
+            if (_config.showGamepad &&
+                widget.canControl &&
+                !widget.suspended &&
+                !_menuOpen)
+              _gamepad(size),
+            if (_config.showMouseButtons &&
+                widget.canControl &&
+                !widget.suspended &&
+                !_menuOpen)
               _mouseButtons(size),
             _anchor(size),
             if (widget.editing) _editBar(context, size),
@@ -381,7 +392,9 @@ final class _DesktopControlOverlayState extends State<DesktopControlOverlay> {
           child: _Stick(
             key: const ValueKey('desktop-control-stick'),
             size: _config.stickSize,
+            type: _config.stickType,
             onVector: widget.onJoystick,
+            onBind: widget.onBindStick,
             onMove: widget.editing
                 ? (center) => widget.onConfigChanged(
                     _config.copyWith(
@@ -396,13 +409,16 @@ final class _DesktopControlOverlayState extends State<DesktopControlOverlay> {
         ),
         for (final button in _config.buttons)
           Positioned(
-            left: button.position.dx * size.width - _config.buttonSize / 2,
-            top: button.position.dy * size.height - _config.buttonSize / 2,
+            left: button.position.dx * size.width - button.width / 2,
+            top: button.position.dy * size.height - button.height / 2,
             child: _ControlButton(
               key: ValueKey('desktop-control-button-${button.id}'),
               label: button.label,
-              size: _config.buttonSize,
+              width: button.width,
+              height: button.height,
+              shape: button.shape,
               editing: widget.editing,
+              onBind: () => widget.onBindButton(button),
               onPressed: (down) {
                 if (widget.editing || !widget.canControl) return;
                 widget.onAction(button.action, down);
@@ -434,6 +450,9 @@ final class _DesktopControlOverlayState extends State<DesktopControlOverlay> {
             _config.leftMouse.dx * size.width,
             _config.leftMouse.dy * size.height,
           ),
+          width: _config.leftMouseWidth * size.width,
+          height: _config.leftMouseHeight * size.height,
+          shape: _config.leftMouseShape,
           right: false,
           editing: widget.editing,
           onButton: (down) {
@@ -458,6 +477,9 @@ final class _DesktopControlOverlayState extends State<DesktopControlOverlay> {
             _config.rightMouse.dx * size.width,
             _config.rightMouse.dy * size.height,
           ),
+          width: _config.rightMouseWidth * size.width,
+          height: _config.rightMouseHeight * size.height,
+          shape: _config.rightMouseShape,
           right: true,
           editing: widget.editing,
           onButton: (down) {
@@ -530,15 +552,21 @@ final class _ControlButton extends StatefulWidget {
   const _ControlButton({
     super.key,
     required this.label,
-    required this.size,
+    required this.width,
+    required this.height,
+    required this.shape,
     required this.editing,
+    required this.onBind,
     required this.onPressed,
     required this.onMove,
   });
 
   final String label;
-  final double size;
+  final double width;
+  final double height;
+  final DesktopControlShape shape;
   final bool editing;
+  final VoidCallback onBind;
   final ValueChanged<bool> onPressed;
   final ValueChanged<Offset>? onMove;
 
@@ -566,6 +594,8 @@ final class _ControlButtonState extends State<_ControlButton> {
   Widget build(BuildContext context) {
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
+      onTap: widget.editing ? widget.onBind : null,
+      onLongPress: widget.editing ? null : widget.onBind,
       onPanStart: widget.editing ? (_) => _dragStart = Offset.zero : null,
       onPanUpdate: widget.editing
           ? (details) {
@@ -576,46 +606,58 @@ final class _ControlButtonState extends State<_ControlButton> {
               final center = box == null
                   ? next
                   : box.localToGlobal(Offset.zero) +
-                        Offset(widget.size / 2, widget.size / 2) +
+                        Offset(widget.width / 2, widget.height / 2) +
                         details.delta;
               widget.onMove?.call(center);
             }
           : null,
-      onTapDown: widget.editing ? null : (_) => _setPressed(true),
-      onTapUp: widget.editing ? null : (_) => _setPressed(false),
-      onTapCancel: widget.editing ? null : () => _setPressed(false),
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 80),
-        width: widget.size,
-        height: widget.size,
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          color: _pressed
-              ? const Color(0xFF22D3C5).withValues(alpha: 0.55)
-              : Colors.black.withValues(alpha: 0.46),
-          border: Border.all(
-            color: widget.editing
-                ? const Color(0xFF9AF7ED)
-                : _pressed
-                ? const Color(0xFF9AF7ED)
-                : Colors.white.withValues(alpha: 0.28),
-            width: _pressed || widget.editing ? 2 : 1,
-          ),
-          boxShadow: const [
-            BoxShadow(
-              color: Colors.black38,
-              blurRadius: 10,
-              offset: Offset(0, 4),
+      child: Listener(
+        behavior: HitTestBehavior.opaque,
+        onPointerDown: widget.editing ? null : (_) => _setPressed(true),
+        onPointerUp: widget.editing ? null : (_) => _setPressed(false),
+        onPointerCancel: widget.editing ? null : (_) => _setPressed(false),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 80),
+          width: widget.width,
+          height: widget.height,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            shape: widget.shape == DesktopControlShape.circle
+                ? BoxShape.circle
+                : BoxShape.rectangle,
+            borderRadius: switch (widget.shape) {
+              DesktopControlShape.circle => null,
+              DesktopControlShape.roundedRect => BorderRadius.circular(14),
+              DesktopControlShape.rect => BorderRadius.circular(2),
+            },
+            color: _pressed
+                ? const Color(0xFF22D3C5).withValues(alpha: 0.55)
+                : Colors.black.withValues(alpha: 0.46),
+            border: Border.all(
+              color: widget.editing
+                  ? const Color(0xFF9AF7ED)
+                  : _pressed
+                  ? const Color(0xFF9AF7ED)
+                  : Colors.white.withValues(alpha: 0.28),
+              width: _pressed || widget.editing ? 2 : 1,
             ),
-          ],
-        ),
-        child: Text(
-          widget.label,
-          style: TextStyle(
-            color: Colors.white.withValues(alpha: widget.editing ? 0.85 : 0.95),
-            fontSize: widget.label.length > 2 ? 10 : 16,
-            fontWeight: FontWeight.w700,
+            boxShadow: const [
+              BoxShadow(
+                color: Colors.black38,
+                blurRadius: 10,
+                offset: Offset(0, 4),
+              ),
+            ],
+          ),
+          child: Text(
+            widget.label,
+            style: TextStyle(
+              color: Colors.white.withValues(
+                alpha: widget.editing ? 0.85 : 0.95,
+              ),
+              fontSize: widget.label.length > 2 ? 10 : 16,
+              fontWeight: FontWeight.w700,
+            ),
           ),
         ),
       ),
@@ -627,13 +669,17 @@ final class _Stick extends StatefulWidget {
   const _Stick({
     super.key,
     required this.size,
+    required this.type,
     required this.onVector,
     required this.onMove,
+    required this.onBind,
   });
 
   final double size;
+  final DesktopStickType type;
   final ValueChanged<Offset> onVector;
   final ValueChanged<Offset>? onMove;
+  final VoidCallback onBind;
 
   @override
   State<_Stick> createState() => _StickState();
@@ -667,6 +713,7 @@ final class _StickState extends State<_Stick> {
     final travel = widget.size * 0.31;
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
+      onLongPress: widget.onBind,
       onPanStart: (details) {
         if (widget.onMove != null) {
           _dragStart = details.localPosition;
@@ -722,7 +769,9 @@ final class _StickState extends State<_Stick> {
           alignment: Alignment.center,
           children: [
             Icon(
-              Icons.add,
+              widget.type == DesktopStickType.dpad
+                  ? Icons.control_camera_rounded
+                  : Icons.add,
               size: widget.size * 0.42,
               color: Colors.white.withValues(alpha: 0.16),
             ),
@@ -755,6 +804,9 @@ final class _MouseControl extends StatefulWidget {
   const _MouseControl({
     super.key,
     required this.center,
+    required this.width,
+    required this.height,
+    required this.shape,
     required this.right,
     required this.editing,
     required this.onButton,
@@ -762,6 +814,9 @@ final class _MouseControl extends StatefulWidget {
   });
 
   final Offset center;
+  final double width;
+  final double height;
+  final DesktopControlShape shape;
   final bool right;
   final bool editing;
   final ValueChanged<bool> onButton;
@@ -790,8 +845,8 @@ final class _MouseControlState extends State<_MouseControl> {
   @override
   Widget build(BuildContext context) {
     return Positioned(
-      left: widget.center.dx - 27,
-      top: widget.center.dy - 27,
+      left: widget.center.dx - widget.width / 2,
+      top: widget.center.dy - widget.height / 2,
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onPanStart: widget.editing ? (_) => _dragStart = Offset.zero : null,
@@ -815,10 +870,17 @@ final class _MouseControlState extends State<_MouseControl> {
         onTapCancel: widget.editing ? null : () => _set(false),
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 80),
-          width: 54,
-          height: 54,
+          width: widget.width,
+          height: widget.height,
           decoration: BoxDecoration(
-            shape: BoxShape.circle,
+            shape: widget.shape == DesktopControlShape.circle
+                ? BoxShape.circle
+                : BoxShape.rectangle,
+            borderRadius: switch (widget.shape) {
+              DesktopControlShape.circle => null,
+              DesktopControlShape.roundedRect => BorderRadius.circular(16),
+              DesktopControlShape.rect => BorderRadius.circular(2),
+            },
             color: _pressed
                 ? const Color(0xFF22D3C5).withValues(alpha: 0.55)
                 : Colors.black.withValues(alpha: 0.44),

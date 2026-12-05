@@ -765,6 +765,110 @@ final class _ControlSettings extends StatelessWidget {
               ? (value) => onChanged(config.copyWith(showMouseButtons: value))
               : null,
         ),
+        _Section(
+          title: anyttyText(context, en: 'Mouse rail size', zh: '鼠标按键大小'),
+          subtitle: anyttyText(
+            context,
+            en: 'Normalized to the full phone surface',
+            zh: '按整个手机屏幕归一化',
+          ),
+          child: Column(
+            children: [
+              _ControlSlider(
+                label: anyttyText(context, en: 'Left width', zh: '左键宽度'),
+                value: config.leftMouseWidth,
+                min: 0.03,
+                max: 0.40,
+                onChanged: (value) =>
+                    onChanged(config.copyWith(leftMouseWidth: value)),
+              ),
+              _ControlSlider(
+                label: anyttyText(context, en: 'Left height', zh: '左键高度'),
+                value: config.leftMouseHeight,
+                min: 0.03,
+                max: 0.95,
+                onChanged: (value) =>
+                    onChanged(config.copyWith(leftMouseHeight: value)),
+              ),
+              _ControlSlider(
+                label: anyttyText(context, en: 'Right width', zh: '右键宽度'),
+                value: config.rightMouseWidth,
+                min: 0.03,
+                max: 0.40,
+                onChanged: (value) =>
+                    onChanged(config.copyWith(rightMouseWidth: value)),
+              ),
+              _ControlSlider(
+                label: anyttyText(context, en: 'Right height', zh: '右键高度'),
+                value: config.rightMouseHeight,
+                min: 0.03,
+                max: 0.95,
+                onChanged: (value) =>
+                    onChanged(config.copyWith(rightMouseHeight: value)),
+              ),
+              const SizedBox(height: 4),
+              Row(
+                children: [
+                  Expanded(
+                    child: _ShapePicker(
+                      label: anyttyText(context, en: 'Left shape', zh: '左键形状'),
+                      value: config.leftMouseShape,
+                      onChanged: (value) =>
+                          onChanged(config.copyWith(leftMouseShape: value)),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: _ShapePicker(
+                      label: anyttyText(context, en: 'Right shape', zh: '右键形状'),
+                      value: config.rightMouseShape,
+                      onChanged: (value) =>
+                          onChanged(config.copyWith(rightMouseShape: value)),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+        _Section(
+          title: anyttyText(context, en: 'Joystick', zh: '摇杆'),
+          child: Column(
+            children: [
+              _ControlSlider(
+                label: anyttyText(context, en: 'Size', zh: '大小'),
+                value: config.stickSize,
+                min: 80,
+                max: 180,
+                onChanged: (value) =>
+                    onChanged(config.copyWith(stickSize: value)),
+              ),
+              _ControlSlider(
+                label: anyttyText(context, en: 'Dead zone', zh: '死区'),
+                value: config.stickDeadZone,
+                min: 0.05,
+                max: 0.55,
+                onChanged: (value) =>
+                    onChanged(config.copyWith(stickDeadZone: value)),
+              ),
+              SegmentedButton<DesktopStickType>(
+                segments: [
+                  ButtonSegment(
+                    value: DesktopStickType.joystick,
+                    label: Text(anyttyText(context, en: 'Joystick', zh: '摇杆')),
+                  ),
+                  ButtonSegment(
+                    value: DesktopStickType.dpad,
+                    label: Text(anyttyText(context, en: 'D-pad', zh: '十字键')),
+                  ),
+                ],
+                selected: {config.stickType},
+                onSelectionChanged: (value) =>
+                    onChanged(config.copyWith(stickType: value.first)),
+              ),
+            ],
+          ),
+        ),
         const SizedBox(height: 10),
         FilledButton.icon(
           key: const ValueKey('desktop-settings-edit-controls'),
@@ -801,6 +905,107 @@ final class _ControlSettings extends StatelessWidget {
             '${config.buttons.length} ${anyttyText(context, en: 'buttons', zh: '个按钮')}',
             style: TextStyle(color: palette.muted, fontSize: 12),
           ),
+        ),
+      ],
+    );
+  }
+}
+
+final class _ControlSlider extends StatelessWidget {
+  const _ControlSlider({
+    required this.label,
+    required this.value,
+    required this.min,
+    required this.max,
+    required this.onChanged,
+  });
+
+  final String label;
+  final double value;
+  final double min;
+  final double max;
+  final ValueChanged<double> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = AnyttyPalette.of(context);
+    return Row(
+      children: [
+        SizedBox(
+          width: 84,
+          child: Text(
+            label,
+            style: TextStyle(color: palette.muted, fontSize: 11.5),
+          ),
+        ),
+        Expanded(
+          child: Slider(
+            min: min,
+            max: max,
+            value: value.clamp(min, max),
+            onChanged: onChanged,
+          ),
+        ),
+        SizedBox(
+          width: 42,
+          child: Text(
+            value.toStringAsFixed(2),
+            textAlign: TextAlign.right,
+            style: TextStyle(
+              color: palette.accent,
+              fontFamily: 'JetBrainsMonoNerd',
+              fontSize: 10.5,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+final class _ShapePicker extends StatelessWidget {
+  const _ShapePicker({
+    required this.label,
+    required this.value,
+    required this.onChanged,
+  });
+
+  final String label;
+  final DesktopControlShape value;
+  final ValueChanged<DesktopControlShape> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          label,
+          style: TextStyle(
+            color: AnyttyPalette.of(context).muted,
+            fontSize: 10.5,
+          ),
+        ),
+        DropdownButton<DesktopControlShape>(
+          isExpanded: true,
+          value: value,
+          items: const [
+            DropdownMenuItem(
+              value: DesktopControlShape.circle,
+              child: Text('Circle'),
+            ),
+            DropdownMenuItem(
+              value: DesktopControlShape.roundedRect,
+              child: Text('Rounded'),
+            ),
+            DropdownMenuItem(
+              value: DesktopControlShape.rect,
+              child: Text('Rect'),
+            ),
+          ],
+          onChanged: (next) {
+            if (next != null) onChanged(next);
+          },
         ),
       ],
     );

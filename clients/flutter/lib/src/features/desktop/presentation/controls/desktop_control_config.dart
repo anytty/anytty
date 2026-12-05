@@ -5,6 +5,10 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 enum DesktopControlActionKind { key, text, macro }
 
+enum DesktopControlShape { circle, roundedRect, rect }
+
+enum DesktopStickType { joystick, dpad }
+
 final class DesktopControlAction {
   const DesktopControlAction.key(this.keyCode, {this.modifiers = const <int>[]})
     : kind = DesktopControlActionKind.key,
@@ -153,23 +157,35 @@ final class DesktopControlButton {
     required this.label,
     required this.action,
     required this.position,
+    this.width = 54,
+    this.height = 54,
+    this.shape = DesktopControlShape.circle,
   });
 
   final String id;
   final String label;
   final DesktopControlAction action;
   final Offset position;
+  final double width;
+  final double height;
+  final DesktopControlShape shape;
 
   DesktopControlButton copyWith({
     String? id,
     String? label,
     DesktopControlAction? action,
     Offset? position,
+    double? width,
+    double? height,
+    DesktopControlShape? shape,
   }) => DesktopControlButton(
     id: id ?? this.id,
     label: label ?? this.label,
     action: action ?? this.action,
     position: position ?? this.position,
+    width: width ?? this.width,
+    height: height ?? this.height,
+    shape: shape ?? this.shape,
   );
 
   Map<String, Object?> toJson() => <String, Object?>{
@@ -178,6 +194,9 @@ final class DesktopControlButton {
     'action': action.toJson(),
     'x': position.dx,
     'y': position.dy,
+    'width': width,
+    'height': height,
+    'shape': shape.name,
   };
 
   static DesktopControlButton? fromJson(Object? value) {
@@ -199,9 +218,22 @@ final class DesktopControlButton {
         x.toDouble().clamp(0.02, 0.98),
         y.toDouble().clamp(0.02, 0.98),
       ),
+      width: value['width'] is num
+          ? (value['width'] as num).toDouble().clamp(28, 220)
+          : 54,
+      height: value['height'] is num
+          ? (value['height'] as num).toDouble().clamp(28, 220)
+          : 54,
+      shape: _shapeFromName(value['shape']),
     );
   }
 }
+
+DesktopControlShape _shapeFromName(Object? value) => switch (value) {
+  'rect' => DesktopControlShape.rect,
+  'roundedRect' => DesktopControlShape.roundedRect,
+  _ => DesktopControlShape.circle,
+};
 
 final class DesktopJoystickBindings {
   const DesktopJoystickBindings({
@@ -266,6 +298,14 @@ final class DesktopControlConfig {
     this.preset = 'custom',
     this.stickSize = 112,
     this.buttonSize = 54,
+    this.leftMouseWidth = 0.06,
+    this.leftMouseHeight = 0.10,
+    this.rightMouseWidth = 0.06,
+    this.rightMouseHeight = 0.10,
+    this.leftMouseShape = DesktopControlShape.circle,
+    this.rightMouseShape = DesktopControlShape.circle,
+    this.stickDeadZone = 0.28,
+    this.stickType = DesktopStickType.joystick,
   });
 
   final Offset anchor;
@@ -279,6 +319,14 @@ final class DesktopControlConfig {
   final String preset;
   final double stickSize;
   final double buttonSize;
+  final double leftMouseWidth;
+  final double leftMouseHeight;
+  final double rightMouseWidth;
+  final double rightMouseHeight;
+  final DesktopControlShape leftMouseShape;
+  final DesktopControlShape rightMouseShape;
+  final double stickDeadZone;
+  final DesktopStickType stickType;
 
   static const defaults = DesktopControlConfig(
     anchor: Offset(0.07, 0.55),
@@ -326,6 +374,14 @@ final class DesktopControlConfig {
     String? preset,
     double? stickSize,
     double? buttonSize,
+    double? leftMouseWidth,
+    double? leftMouseHeight,
+    double? rightMouseWidth,
+    double? rightMouseHeight,
+    DesktopControlShape? leftMouseShape,
+    DesktopControlShape? rightMouseShape,
+    double? stickDeadZone,
+    DesktopStickType? stickType,
   }) => DesktopControlConfig(
     anchor: anchor ?? this.anchor,
     stick: stick ?? this.stick,
@@ -338,6 +394,14 @@ final class DesktopControlConfig {
     preset: preset ?? this.preset,
     stickSize: stickSize ?? this.stickSize,
     buttonSize: buttonSize ?? this.buttonSize,
+    leftMouseWidth: leftMouseWidth ?? this.leftMouseWidth,
+    leftMouseHeight: leftMouseHeight ?? this.leftMouseHeight,
+    rightMouseWidth: rightMouseWidth ?? this.rightMouseWidth,
+    rightMouseHeight: rightMouseHeight ?? this.rightMouseHeight,
+    leftMouseShape: leftMouseShape ?? this.leftMouseShape,
+    rightMouseShape: rightMouseShape ?? this.rightMouseShape,
+    stickDeadZone: stickDeadZone ?? this.stickDeadZone,
+    stickType: stickType ?? this.stickType,
   );
 
   DesktopControlConfig withButton(DesktopControlButton button) => copyWith(
@@ -368,6 +432,14 @@ final class DesktopControlConfig {
     'preset': preset,
     'stickSize': stickSize,
     'buttonSize': buttonSize,
+    'leftMouseWidth': leftMouseWidth,
+    'leftMouseHeight': leftMouseHeight,
+    'rightMouseWidth': rightMouseWidth,
+    'rightMouseHeight': rightMouseHeight,
+    'leftMouseShape': leftMouseShape.name,
+    'rightMouseShape': rightMouseShape.name,
+    'stickDeadZone': stickDeadZone,
+    'stickType': stickType.name,
     'joystick': joystick.toJson(),
     'buttons': [for (final button in buttons) button.toJson()],
   };
@@ -416,6 +488,26 @@ final class DesktopControlConfig {
       buttonSize: value['buttonSize'] is num
           ? (value['buttonSize'] as num).toDouble().clamp(38, 88)
           : 54,
+      leftMouseWidth: value['leftMouseWidth'] is num
+          ? (value['leftMouseWidth'] as num).toDouble().clamp(0.03, 0.4)
+          : 0.06,
+      leftMouseHeight: value['leftMouseHeight'] is num
+          ? (value['leftMouseHeight'] as num).toDouble().clamp(0.03, 0.95)
+          : 0.10,
+      rightMouseWidth: value['rightMouseWidth'] is num
+          ? (value['rightMouseWidth'] as num).toDouble().clamp(0.03, 0.4)
+          : 0.06,
+      rightMouseHeight: value['rightMouseHeight'] is num
+          ? (value['rightMouseHeight'] as num).toDouble().clamp(0.03, 0.95)
+          : 0.10,
+      leftMouseShape: _shapeFromName(value['leftMouseShape']),
+      rightMouseShape: _shapeFromName(value['rightMouseShape']),
+      stickDeadZone: value['stickDeadZone'] is num
+          ? (value['stickDeadZone'] as num).toDouble().clamp(0.05, 0.55)
+          : 0.28,
+      stickType: value['stickType'] == DesktopStickType.dpad.name
+          ? DesktopStickType.dpad
+          : DesktopStickType.joystick,
     );
   }
 }

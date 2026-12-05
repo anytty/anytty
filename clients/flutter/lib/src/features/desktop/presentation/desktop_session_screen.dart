@@ -937,8 +937,8 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
 
   void _onControlJoystick(Offset vector) {
     if (!_state.canControl) return;
-    const pressZone = 0.28;
-    const releaseZone = 0.18;
+    final pressZone = _controlConfig.stickDeadZone;
+    final releaseZone = pressZone * 0.65;
     final bindings = _controlConfig.joystick;
     bool active(DesktopControlAction action) {
       if (!action.isKey) return false;
@@ -1072,6 +1072,109 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
             content,
             if (_contextTab case final tab?) _buildSettingsSheet(tab, state),
           ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _openButtonQuickBind(DesktopControlButton button) async {
+    _releaseAllControls();
+    final action = await showDesktopQuickBinding(
+      context,
+      title: button.label,
+      initial: button.action,
+    );
+    if (action == null || !mounted) return;
+    _saveControlConfig(
+      _controlConfig.withButton(button.copyWith(action: action)),
+    );
+  }
+
+  Future<void> _openStickQuickBind() async {
+    _releaseAllControls();
+    final direction = await showModalBottomSheet<String>(
+      context: context,
+      useSafeArea: true,
+      builder: (context) {
+        final palette = AnyttyPalette.of(context);
+        Widget row(String id, String label, DesktopControlAction action) =>
+            ListTile(
+              key: ValueKey('desktop-stick-bind-$id'),
+              title: Text(label, style: TextStyle(color: palette.text)),
+              trailing: Text(
+                action.summary,
+                style: TextStyle(
+                  color: palette.accent,
+                  fontFamily: 'JetBrainsMonoNerd',
+                  fontSize: 11,
+                ),
+              ),
+              onTap: () => Navigator.of(context).pop(id),
+            );
+        return SafeArea(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(18, 14, 18, 6),
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    anyttyText(context, en: 'Stick bindings', zh: '摇杆绑定'),
+                    style: TextStyle(
+                      color: palette.text,
+                      fontSize: 16,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+              ),
+              row(
+                'up',
+                anyttyText(context, en: 'Up', zh: '上'),
+                _controlConfig.joystick.up,
+              ),
+              row(
+                'down',
+                anyttyText(context, en: 'Down', zh: '下'),
+                _controlConfig.joystick.down,
+              ),
+              row(
+                'left',
+                anyttyText(context, en: 'Left', zh: '左'),
+                _controlConfig.joystick.left,
+              ),
+              row(
+                'right',
+                anyttyText(context, en: 'Right', zh: '右'),
+                _controlConfig.joystick.right,
+              ),
+              const SizedBox(height: 10),
+            ],
+          ),
+        );
+      },
+    );
+    if (direction == null || !mounted) return;
+    final current = switch (direction) {
+      'up' => _controlConfig.joystick.up,
+      'down' => _controlConfig.joystick.down,
+      'left' => _controlConfig.joystick.left,
+      _ => _controlConfig.joystick.right,
+    };
+    final action = await showDesktopQuickBinding(
+      context,
+      title: anyttyText(context, en: 'Stick $direction', zh: '摇杆$direction'),
+      initial: current,
+    );
+    if (action == null || !mounted) return;
+    _saveControlConfig(
+      _controlConfig.copyWith(
+        joystick: _controlConfig.joystick.copyWith(
+          up: direction == 'up' ? action : null,
+          down: direction == 'down' ? action : null,
+          left: direction == 'left' ? action : null,
+          right: direction == 'right' ? action : null,
         ),
       ),
     );
@@ -1403,6 +1506,8 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
                   onMouseButton: _sendOverlayMouseButton,
                   onMenuAction: _handleControlMenu,
                   onReleaseControls: _releaseAllControls,
+                  onBindButton: _openButtonQuickBind,
+                  onBindStick: _openStickQuickBind,
                 ),
               ),
             if (_toast case final message?)

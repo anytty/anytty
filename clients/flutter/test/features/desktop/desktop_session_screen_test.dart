@@ -3,6 +3,7 @@ import 'package:anytty_native/src/features/desktop/domain/desktop_session.dart';
 import 'package:anytty_native/src/features/desktop/presentation/desktop_session_screen.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 Future<FakeDesktopTransport> _pumpScreen(
@@ -54,6 +55,10 @@ Future<void> _openSettings(
 }
 
 void main() {
+  setUp(() {
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+  });
+
   testWidgets('connects, renders, and sends a normal video click', (
     tester,
   ) async {
@@ -151,6 +156,35 @@ void main() {
       find.byKey(const ValueKey('desktop-control-button-a')),
       findsOneWidget,
     );
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('long-pressing a control binds a key directly', (tester) async {
+    final fake = await _pumpScreen(tester);
+    await _openSettings(tester, menuKey: 'desktop-anchor-menu-bindings');
+    await tester.tap(
+      find.byKey(const ValueKey('desktop-settings-tab-controls')),
+    );
+    await tester.pump();
+    await tester.tap(
+      find.byKey(const ValueKey('desktop-settings-show-gamepad')),
+    );
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('desktop-settings-close')));
+    await tester.pump();
+
+    final button = find.byKey(const ValueKey('desktop-control-button-a'));
+    await tester.longPress(button);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(find.byKey(const ValueKey('desktop-quick-bind-26')), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('desktop-quick-bind-26')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 200));
+    await tester.tap(button);
+    await tester.pump();
+    final keys = fake.inputs.whereType<DesktopKeyEvent>().toList();
+    expect(keys.map((event) => event.keyCode), contains(0x1a));
     await tester.pumpWidget(const SizedBox());
   });
 

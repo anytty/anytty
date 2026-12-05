@@ -122,7 +122,13 @@ final class _DesktopControlEditorState extends State<DesktopControlEditor> {
     if (result == null) return;
     _update(
       _config.withButton(
-        button.copyWith(label: result.label, action: result.action),
+        button.copyWith(
+          label: result.label,
+          action: result.action,
+          width: result.width,
+          height: result.height,
+          shape: result.shape,
+        ),
       ),
     );
   }
@@ -145,7 +151,13 @@ final class _DesktopControlEditorState extends State<DesktopControlEditor> {
     if (result == null) return;
     _update(
       _config.addButton(
-        button.copyWith(label: result.label, action: result.action),
+        button.copyWith(
+          label: result.label,
+          action: result.action,
+          width: result.width,
+          height: result.height,
+          shape: result.shape,
+        ),
       ),
     );
   }
@@ -328,10 +340,19 @@ final class _ActionRow extends StatelessWidget {
 }
 
 final class _ButtonEditResult {
-  const _ButtonEditResult(this.label, this.action);
+  const _ButtonEditResult(
+    this.label,
+    this.action, {
+    required this.width,
+    required this.height,
+    required this.shape,
+  });
 
   final String label;
   final DesktopControlAction action;
+  final double width;
+  final double height;
+  final DesktopControlShape shape;
 }
 
 final class _ButtonEditorDialog extends StatefulWidget {
@@ -348,6 +369,9 @@ final class _ButtonEditorDialogState extends State<_ButtonEditorDialog> {
     text: widget.button.label,
   );
   late DesktopControlAction _action = widget.button.action;
+  late double _width = widget.button.width;
+  late double _height = widget.button.height;
+  late DesktopControlShape _shape = widget.button.shape;
 
   @override
   void dispose() {
@@ -384,6 +408,48 @@ final class _ButtonEditorDialogState extends State<_ButtonEditorDialog> {
             '${anyttyText(context, en: 'Action', zh: '动作')}: ${_action.summary}',
           ),
         ),
+        const SizedBox(height: 12),
+        Text(
+          anyttyText(context, en: 'Width', zh: '宽度'),
+          style: const TextStyle(fontSize: 11),
+        ),
+        Slider(
+          min: 28,
+          max: 220,
+          value: _width,
+          onChanged: (value) => setState(() => _width = value),
+        ),
+        Text(
+          anyttyText(context, en: 'Height', zh: '高度'),
+          style: const TextStyle(fontSize: 11),
+        ),
+        Slider(
+          min: 28,
+          max: 220,
+          value: _height,
+          onChanged: (value) => setState(() => _height = value),
+        ),
+        DropdownButton<DesktopControlShape>(
+          isExpanded: true,
+          value: _shape,
+          items: const [
+            DropdownMenuItem(
+              value: DesktopControlShape.circle,
+              child: Text('Circle'),
+            ),
+            DropdownMenuItem(
+              value: DesktopControlShape.roundedRect,
+              child: Text('Rounded rectangle'),
+            ),
+            DropdownMenuItem(
+              value: DesktopControlShape.rect,
+              child: Text('Rectangle'),
+            ),
+          ],
+          onChanged: (value) {
+            if (value != null) setState(() => _shape = value);
+          },
+        ),
       ],
     ),
     actions: [
@@ -396,6 +462,9 @@ final class _ButtonEditorDialogState extends State<_ButtonEditorDialog> {
           _ButtonEditResult(
             _label.text.trim().isEmpty ? '?' : _label.text.trim(),
             _action,
+            width: _width,
+            height: _height,
+            shape: _shape,
           ),
         ),
         child: Text(anyttyText(context, en: 'Save', zh: '保存')),
@@ -619,3 +688,151 @@ final class _ActionDialogState extends State<_ActionDialog> {
     ],
   );
 }
+
+/// Quick binding sheet opened directly from a control long-press / edit tap.
+///
+/// This avoids a trip through Settings for the common "bind this button to a
+/// key" workflow. Advanced text/macro actions still open the full action dialog.
+Future<DesktopControlAction?> showDesktopQuickBinding(
+  BuildContext context, {
+  required String title,
+  required DesktopControlAction initial,
+}) => showModalBottomSheet<DesktopControlAction>(
+  context: context,
+  useSafeArea: true,
+  isScrollControlled: true,
+  builder: (context) => _QuickBindingSheet(title: title, initial: initial),
+);
+
+const _quickKeys = <(int, String)>[
+  (0x1a, 'W'),
+  (0x04, 'A'),
+  (0x16, 'S'),
+  (0x07, 'D'),
+  (0x52, '↑'),
+  (0x51, '↓'),
+  (0x50, '←'),
+  (0x4f, '→'),
+  (0x0b, 'H'),
+  (0x0d, 'J'),
+  (0x0e, 'K'),
+  (0x0f, 'L'),
+  (0x28, 'Enter'),
+  (0x29, 'Esc'),
+  (0x2c, 'Space'),
+  (0x2b, 'Tab'),
+  (0xe1, 'Shift'),
+  (0xe0, 'Ctrl'),
+  (0xe2, 'Alt'),
+  (0x14, 'Q'),
+  (0x08, 'E'),
+  (0x1d, 'Z'),
+  (0x06, 'C'),
+  (0x19, 'V'),
+];
+
+final class _QuickBindingSheet extends StatelessWidget {
+  const _QuickBindingSheet({required this.title, required this.initial});
+
+  final String title;
+  final DesktopControlAction initial;
+
+  Future<void> _advanced(BuildContext context) async {
+    final action = await showDesktopActionDialog(
+      context,
+      title: title,
+      initial: initial,
+    );
+    if (action != null && context.mounted) {
+      Navigator.of(context).pop(action);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = AnyttyPalette.of(context);
+    return SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(18, 16, 18, 20),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    title,
+                    style: TextStyle(
+                      color: palette.text,
+                      fontSize: 16,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+                Text(
+                  initial.summary,
+                  style: TextStyle(
+                    color: palette.accent,
+                    fontFamily: 'JetBrainsMonoNerd',
+                    fontSize: 11,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            Text(
+              anyttyText(
+                context,
+                en: 'Tap a key to bind immediately',
+                zh: '点击下面的按键立即绑定',
+              ),
+              style: TextStyle(color: palette.muted, fontSize: 12),
+            ),
+            const SizedBox(height: 10),
+            Wrap(
+              spacing: 7,
+              runSpacing: 7,
+              children: [
+                for (final entry in _quickKeys)
+                  ActionChip(
+                    key: ValueKey('desktop-quick-bind-${entry.$1}'),
+                    label: Text(entry.$2),
+                    onPressed: () =>
+                        Navigator.of(context)
+                            .pop(DesktopControlAction.key(entry.$1)),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            OutlinedButton.icon(
+              key: const ValueKey('desktop-quick-bind-advanced'),
+              onPressed: () => _advanced(context),
+              icon: const Icon(Icons.more_horiz_rounded, size: 18),
+              label: Text(
+                anyttyText(
+                  context,
+                  en: 'Text / macro / modifiers',
+                  zh: '文本 / 宏 / 组合键',
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Public advanced action dialog used by the quick binder and editor.
+Future<DesktopControlAction?> showDesktopActionDialog(
+  BuildContext context, {
+  required String title,
+  required DesktopControlAction initial,
+  bool keysOnly = false,
+}) => _showActionDialog(
+  context,
+  title: title,
+  initial: initial,
+  keysOnly: keysOnly,
+);

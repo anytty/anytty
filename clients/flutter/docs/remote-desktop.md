@@ -759,11 +759,18 @@ landscape side rails and are draggable in layout mode; they use mouse glyphs,
 not 左/右 text.
 
 Buttons are not fixed to four actions. Each button has an id, label, normalized
-position and a `DesktopControlAction`: HID key (with modifiers), text, or a key
-macro. Joystick up/down/left/right bindings use the same action type. Input
-settings has Xbox/PS5 layout presets, but these are layouts only: the host still
-receives HID keyboard/text events. A true virtual XInput/ViGEm device remains a
-separate host-driver follow-up.
+position, width/height and shape (circle / rounded / rectangle). Each also has a
+`DesktopControlAction`: HID key (with modifiers), text, or a key macro. The
+joystick up/down/left/right directions use the same action model; size, dead
+zone and joystick/D-pad display are configurable. Input settings has
+Xbox/PS5 layout presets, but these are layouts only: the host still receives HID
+keyboard/text events. A true virtual XInput/ViGEm device remains a separate
+host-driver follow-up.
+
+Long-press a gamepad button to open a key chooser and bind it immediately; a
+tap in layout-edit mode opens the same chooser. Long-press the stick to pick a
+direction and bind it. The full editor is still available for text, macros,
+modifiers, shapes, button sizes and adding/removing buttons.
 
 ### Frame-rate support
 
@@ -798,11 +805,13 @@ stack:
 `Touchpad` (zh: 直接点击 / 触摸板). The keyboard menu item opens the system
 keyboard and streams typing live; there is no separate Send button or one-shot
 "send text" dialog. The mouse rail buttons send normal pointer down/up events
-at the current cursor.
+at the current cursor; their width/height and shape are configurable, so a rail
+can be a large rectangular hit target covering most of a side.
 
-Some phones reserve a side band for the cutout/navigation system. Android uses
-layout-in-display-cutout mode and the sheet keeps its interactive content clear
-of that band, while still drawing its surface from the physical right edge.
+Settings is a root overlay anchored to the physical phone right edge. Android
+hides the system bars and uses layout-in-display-cutout mode; the sheet's
+interactive content uses a responsive right inset so the close button and all
+four tabs remain reachable even when the firmware reserves a side band.
 
 ## Linux X11 source
 
