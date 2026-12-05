@@ -180,26 +180,7 @@
   }
   #captureBind { width:100%; height:32px; }
 
-  .settings {
-    position:absolute; z-index:40; top:0; right:0; bottom:0; width:44%; max-width:520px;
-    display:flex; flex-direction:column; background:#1a252f;
-    border-left:1px solid #344452; box-shadow:-20px 0 45px rgba(0,0,0,.4);
-    transform:translateX(105%); transition:transform .25s ease;
-  }
-  .settings.open { transform:translateX(0); }
-  .settings-head { padding:18px 18px 10px; display:flex; justify-content:space-between; }
-  .settings h2 { margin:0; font-size:17px; }
-  .settings-body { padding:8px 18px 20px; overflow:auto; }
-  .section-title { font-size:12px; font-weight:700; margin-bottom:4px; }
-  .section-hint { font-size:10.5px; color:var(--muted); margin-bottom:8px; line-height:1.5; }
-  .switch-row { display:flex; align-items:center; justify-content:space-between; padding:10px 0; border-bottom:1px solid #2c3946; font-size:12px; }
-  .switch { width:36px; height:20px; border-radius:999px; background:#263542; position:relative; cursor:pointer; }
-  .switch::after { content:""; position:absolute; top:3px; left:3px; width:14px; height:14px; border-radius:50%; background:#8396a7; transition:all .15s; }
-  .switch.on { background:var(--accent); }
-  .switch.on::after { left:19px; background:#071412; }
-  .enter-edit { width:100%; margin-top:18px; padding:12px; border:1px solid transparent; border-radius:9px; background:var(--accent); color:#071412; font-weight:800; cursor:pointer; font-size:13px; }
-  .micro { color:var(--muted); font-size:10.5px; line-height:1.55; margin-top:10px; }
-  .settings-launch { position:absolute; z-index:25; right:12px; top:12px; }
+  .edit-launch { position:absolute; z-index:25; right:12px; top:12px; }
   .legend { margin-top:10px; display:flex; flex-wrap:wrap; gap:14px; color:var(--muted); font-size:11px; }
   .legend b { color:var(--text); }
 </style>
@@ -209,7 +190,7 @@
   <div class="head">
     <div>
       <h1>AnyTTY 桌面控制 · 简化交互原型</h1>
-      <p class="hint">设置只负责显示开关和进入编辑；编辑时拖动控件/拖四角改大小；点击控件弹出类型专属的小绑定浮窗。</p>
+      <p class="hint">点“编辑布局”进入编辑；控件直接拖动/拖四角改大小；点控件弹出类型专属的小绑定浮窗。</p>
     </div>
     <div class="status" id="status">正常控制</div>
   </div>
@@ -269,8 +250,6 @@
     <div class="add-menu" id="addMenu">
       <button data-add="button-circle">圆形动作键<small>点按/长按绑定</small></button>
       <button data-add="button-rect">矩形动作键<small>适合大面积触发</small></button>
-      <button data-add="mouse-left">左键区域<small>矩形鼠标左键</small></button>
-      <button data-add="mouse-right">右键区域<small>矩形鼠标右键</small></button>
       <button data-add="stick-keys">键盘摇杆<small>四方向绑定按键</small></button>
       <button data-add="stick-mouse">鼠标视角摇杆<small>右摇杆控制视角</small></button>
       <button data-add="dpad">十字键/D-pad<small>离散方向按键</small></button>
@@ -283,10 +262,6 @@
           <div class="binder-current" id="binderCurrent">当前：Enter</div>
         </div>
         <button class="binder-close" id="binderClose">×</button>
-      </div>
-      <div id="stickMode" class="row hidden">
-        <button class="key" data-stick-mode="keys">键盘方向</button>
-        <button class="key" data-stick-mode="mouse">鼠标视角</button>
       </div>
       <div id="stickDirs" class="dir-list hidden">
         <div class="dir-row active" data-dir="up">上 <span>W</span></div>
@@ -329,18 +304,7 @@
       <button class="key" id="deleteControl" style="color:var(--danger);border-color:#714345">删除这个控件</button>
     </div>
 
-    <button class="btn settings-launch" id="openSettings">控制设置</button>
-    <div class="settings" id="settings">
-      <div class="settings-head"><h2>控制设置</h2><button class="binder-close" id="settingsClose">×</button></div>
-      <div class="settings-body">
-        <div class="section-title">显示</div>
-        <div class="section-hint">这里只负责显示和进入编辑；绑定在编辑模式里点控件完成。</div>
-        <div class="switch-row"><span>显示游戏手柄</span><div class="switch on" data-switch="gamepad"></div></div>
-        <div class="switch-row"><span>显示鼠标按键</span><div class="switch on" data-switch="mouse"></div></div>
-        <button class="enter-edit" id="enterEdit">进入编辑布局</button>
-        <div class="micro">编辑时远端鼠标冻结。控件用四角手柄改大小；点控件弹出浮窗绑定；设置里不再展示按键列表。</div>
-      </div>
-    </div>
+    <button class="btn edit-launch" id="editToggle">编辑布局</button>
   </div>
 
   <div class="legend">
@@ -357,7 +321,6 @@
   const layer = document.getElementById('layer');
   const binder = document.getElementById('binder');
   const addMenu = document.getElementById('addMenu');
-  const settings = document.getElementById('settings');
   const status = document.getElementById('status');
   let editing = false;
   let selected = null;
@@ -413,16 +376,12 @@
     editing = value;
     phone.classList.toggle('editing', editing);
     status.textContent = editing ? '编辑布局 · 远端鼠标已暂停' : '正常控制';
-    settings.classList.remove('open');
     addMenu.classList.remove('open');
     if (!editing) closeBinder();
   }
 
-  document.getElementById('openSettings').onclick = () => settings.classList.add('open');
-  document.getElementById('settingsClose').onclick = () => settings.classList.remove('open');
-  document.getElementById('enterEdit').onclick = () => setEditing(true);
+  document.getElementById('editToggle').onclick = () => setEditing(true);
   document.getElementById('exitEdit').onclick = () => setEditing(false);
-  document.querySelectorAll('.switch').forEach(sw => sw.onclick = () => sw.classList.toggle('on'));
 
   function joystickVisual(el) {
     const joy = joyState(el);
@@ -506,22 +465,17 @@
   }
   function updateStickUI() {
     if (!selected || !selectedJoy) return;
-    const mode = selectedJoy.mode;
-    setVisible('stickMode', true);
-    setVisible('stickDirs', mode === 'keys');
-    setVisible('deadzoneRow', true);
-    setVisible('lookConfig', mode === 'mouse');
-    setVisible('bindConfig', mode === 'keys');
-    setVisible('mouseActions', mode === 'keys');
+    const isDpad = selected.dataset.type === 'dpad';
+    const look = selectedJoy.mode === 'mouse';
+    setVisible('stickDirs', !look);
+    setVisible('deadzoneRow', !isDpad);
+    setVisible('lookConfig', look);
+    setVisible('bindConfig', !look);
+    setVisible('mouseActions', !look && !isDpad);
     setVisible('mouseAreaConfig', false);
     document.querySelectorAll('#stickDirs .dir-row').forEach(row => {
       row.classList.toggle('active', row.dataset.dir === selectedDir);
       row.querySelector('span').textContent = label(selectedJoy.bindings[row.dataset.dir]);
-    });
-    document.querySelectorAll('[data-stick-mode]').forEach(b => {
-      const on = b.dataset.stickMode === mode;
-      b.style.borderColor = on ? 'var(--accent)' : '';
-      b.style.color = on ? 'var(--accent2)' : '';
     });
     document.getElementById('deadzone').value = Math.round(selectedJoy.deadzone*100);
     document.getElementById('deadzoneValue').textContent = `${Math.round(selectedJoy.deadzone*100)}%`;
@@ -537,17 +491,16 @@
   function openBinder(el) {
     selected = el;
     const type = el.dataset.type;
-    selectedJoy = type === 'stick' ? joyState(el) : null;
-    const isStick = type === 'stick';
+    const isStick = type === 'stick' || type === 'dpad';
+    selectedJoy = isStick ? joyState(el) : null;
     document.getElementById('binderTitle').textContent = isStick
-      ? (selectedJoy.mode === 'mouse' ? '鼠标视角摇杆' : '摇杆绑定')
+      ? (type === 'dpad' ? 'D-pad 绑定' : selectedJoy.mode === 'mouse' ? '鼠标视角摇杆' : '方向摇杆')
       : type === 'mouse' ? '鼠标区域' : `绑定 ${el.dataset.label || '按键'}`;
     document.getElementById('binderCurrent').textContent = isStick
       ? summary(el, selectedJoy)
       : type === 'mouse'
         ? `当前：${mouseNames[el.dataset.button || 'left']}`
         : `当前：${label(bindings.get(el.dataset.id))}`;
-    setVisible('stickMode', isStick);
     setVisible('stickDirs', false);
     setVisible('deadzoneRow', false);
     setVisible('lookConfig', false);
@@ -617,8 +570,6 @@
       selected.querySelector('.mouse-icon .half').className = `half ${area.dataset.area === 'right' ? 'right' : 'left'}`;
       document.getElementById('binderCurrent').textContent = `当前：${mouseNames[area.dataset.area]}`;
     }
-    const mode = e.target.closest('[data-stick-mode]');
-    if (mode && selectedJoy) { selectedJoy.mode = mode.dataset.stickMode; updateStickUI(); }
     const invert = e.target.closest('[data-invert]');
     if (invert && selectedJoy) {
       if (invert.dataset.invert === 'x') selectedJoy.invertX = !selectedJoy.invertX;
@@ -747,23 +698,17 @@
       else { el.style.width='120px'; el.style.height='50px'; }
       el.innerHTML=`<span>${el.dataset.label}</span><span class="handles"><span></span><span></span><span></span><span></span></span>`;
       bindings.set(id,{type:'key',code:0x2c,label:'Space'});
-    } else if (kind === 'mouse-left' || kind === 'mouse-right') {
-      el=document.createElement('div');
-      el.className='control mouse region rect'; el.dataset.type='mouse';
-      el.dataset.id=id; el.dataset.button=kind === 'mouse-right' ? 'right' : 'left';
-      el.style.left=`${p.width*.42}px`; el.style.top=`${p.height*.38}px`;
-      el.style.width='14%'; el.style.height='34%';
-      el.innerHTML=`<div class="mouse-icon"><span class="half ${kind==='mouse-right'?'right':'left'}"></span></div><span class="handles"><span></span><span></span><span></span><span></span></span>`;
     } else {
       el=document.createElement('div');
-      el.className=`control stick${kind==='dpad'?' dpad':''}`; el.dataset.type='stick';
+      el.className=`control stick${kind==='dpad'?' dpad':''}`;
+      el.dataset.type=kind==='dpad'?'dpad':'stick';
       el.dataset.id=id; el.dataset.mode=kind==='stick-mouse'?'mouse':'keys';
       el.style.left=`${p.width*.52}px`; el.style.top=`${p.height*.38}px`; el.style.width='8.5%';
       el.innerHTML=`<div class="deadzone-ring"></div><div class="knob"></div><div class="stick-output">死区 28%</div><span class="handles"><span></span><span></span><span></span><span></span></span>`;
     }
     layer.appendChild(el);
     setupControl(el);
-    if (el.dataset.type==='stick') setupJoystick(el);
+    if (el.dataset.type==='stick' || el.dataset.type==='dpad') setupJoystick(el);
     addMenu.classList.remove('open');
     openBinder(el);
   }
@@ -791,7 +736,6 @@
 
   // Prototype-only deep links for quick review.
   if (location.hash === '#edit') setEditing(true);
-  if (location.hash === '#settings') settings.classList.add('open');
   if (location.hash === '#joystick') {
     setEditing(true);
     openBinder(document.querySelector('[data-id="stick"]'));
