@@ -219,10 +219,10 @@ final class DesktopControlButton {
         y.toDouble().clamp(0.02, 0.98),
       ),
       width: value['width'] is num
-          ? (value['width'] as num).toDouble().clamp(28, 220)
+          ? (value['width'] as num).toDouble().clamp(28, 600)
           : 54,
       height: value['height'] is num
-          ? (value['height'] as num).toDouble().clamp(28, 220)
+          ? (value['height'] as num).toDouble().clamp(28, 600)
           : 54,
       shape: _shapeFromName(value['shape']),
     );
@@ -489,16 +489,16 @@ final class DesktopControlConfig {
           ? (value['buttonSize'] as num).toDouble().clamp(38, 88)
           : 54,
       leftMouseWidth: value['leftMouseWidth'] is num
-          ? (value['leftMouseWidth'] as num).toDouble().clamp(0.03, 0.4)
+          ? (value['leftMouseWidth'] as num).toDouble().clamp(0.03, 0.95)
           : 0.06,
       leftMouseHeight: value['leftMouseHeight'] is num
-          ? (value['leftMouseHeight'] as num).toDouble().clamp(0.03, 0.95)
+          ? (value['leftMouseHeight'] as num).toDouble().clamp(0.03, 0.98)
           : 0.10,
       rightMouseWidth: value['rightMouseWidth'] is num
-          ? (value['rightMouseWidth'] as num).toDouble().clamp(0.03, 0.4)
+          ? (value['rightMouseWidth'] as num).toDouble().clamp(0.03, 0.95)
           : 0.06,
       rightMouseHeight: value['rightMouseHeight'] is num
-          ? (value['rightMouseHeight'] as num).toDouble().clamp(0.03, 0.95)
+          ? (value['rightMouseHeight'] as num).toDouble().clamp(0.03, 0.98)
           : 0.10,
       leftMouseShape: _shapeFromName(value['leftMouseShape']),
       rightMouseShape: _shapeFromName(value['rightMouseShape']),

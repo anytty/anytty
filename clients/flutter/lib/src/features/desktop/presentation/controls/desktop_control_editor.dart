@@ -415,7 +415,7 @@ final class _ButtonEditorDialogState extends State<_ButtonEditorDialog> {
         ),
         Slider(
           min: 28,
-          max: 220,
+          max: 600,
           value: _width,
           onChanged: (value) => setState(() => _width = value),
         ),
@@ -425,7 +425,7 @@ final class _ButtonEditorDialogState extends State<_ButtonEditorDialog> {
         ),
         Slider(
           min: 28,
-          max: 220,
+          max: 600,
           value: _height,
           onChanged: (value) => setState(() => _height = value),
         ),

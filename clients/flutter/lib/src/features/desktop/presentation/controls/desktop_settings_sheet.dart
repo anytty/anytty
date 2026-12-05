@@ -778,7 +778,7 @@ final class _ControlSettings extends StatelessWidget {
                 label: anyttyText(context, en: 'Left width', zh: '左键宽度'),
                 value: config.leftMouseWidth,
                 min: 0.03,
-                max: 0.40,
+                max: 0.98,
                 onChanged: (value) =>
                     onChanged(config.copyWith(leftMouseWidth: value)),
               ),
@@ -786,7 +786,7 @@ final class _ControlSettings extends StatelessWidget {
                 label: anyttyText(context, en: 'Left height', zh: '左键高度'),
                 value: config.leftMouseHeight,
                 min: 0.03,
-                max: 0.95,
+                max: 0.98,
                 onChanged: (value) =>
                     onChanged(config.copyWith(leftMouseHeight: value)),
               ),
@@ -794,7 +794,7 @@ final class _ControlSettings extends StatelessWidget {
                 label: anyttyText(context, en: 'Right width', zh: '右键宽度'),
                 value: config.rightMouseWidth,
                 min: 0.03,
-                max: 0.40,
+                max: 0.98,
                 onChanged: (value) =>
                     onChanged(config.copyWith(rightMouseWidth: value)),
               ),
@@ -802,7 +802,7 @@ final class _ControlSettings extends StatelessWidget {
                 label: anyttyText(context, en: 'Right height', zh: '右键高度'),
                 value: config.rightMouseHeight,
                 min: 0.03,
-                max: 0.95,
+                max: 0.98,
                 onChanged: (value) =>
                     onChanged(config.copyWith(rightMouseHeight: value)),
               ),
