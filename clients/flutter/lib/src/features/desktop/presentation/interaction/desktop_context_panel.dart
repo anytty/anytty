@@ -124,25 +124,19 @@ final class DesktopContextPanel extends StatelessWidget {
 
   Widget _buildPanel(BuildContext context) {
     final colors = DesktopInteractionColors.of(context);
-    // Position the sheet against the physical phone surface, not the fitted
-    // video rectangle. In landscape the letterbox rail is still part of the
-    // phone and can hold controls; using the video width here clipped the
-    // rightmost labels and made the sheet feel squeezed into the desktop.
-    final screen = MediaQuery.sizeOf(context);
-    final screenLayout = DesktopInteractionLayout(
-      viewport: screen,
-      videoSize: layout.videoSize,
-      fit: layout.fit,
-      safeInsets: layout.safeInsets,
-    );
-    final safe = screenLayout.safeRect;
+    // Use the full width of the surface that actually contains the video,
+    // not just the fitted desktop rectangle. In immersive landscape that
+    // surface includes the side rail; in windowed mode it is clipped below the
+    // header, so vertical geometry must stay relative to layout.viewport.
+    final viewport = layout.viewport;
+    final safe = layout.safeRect;
     final width = _portrait
-        ? screen.width
-        : math.min(640.0, screen.width * 0.72);
+        ? viewport.width
+        : math.min(640.0, viewport.width * 0.72);
     final height = _portrait
         ? math.min(safe.height * 0.82, 680.0)
         : safe.height;
-    final left = _portrait ? 0.0 : screen.width - width;
+    final left = _portrait ? 0.0 : viewport.width - width;
     final top = _portrait ? safe.bottom - height : safe.top;
     final radius = _portrait
         ? const BorderRadius.vertical(top: Radius.circular(16))
