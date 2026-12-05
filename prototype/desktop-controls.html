@@ -362,6 +362,7 @@
     <div class="editbar">
       <strong>编辑布局</strong>
       <span>拖动控件 · 点控件绑定 · 拖动四角改大小</span>
+      <button id="addControl">＋ 添加按键</button>
       <button id="exitEdit">完成</button>
     </div>
     <div class="paused"><i></i>远端鼠标已暂停</div>
@@ -400,6 +401,7 @@
         <button class="key" data-shape="rounded">圆角矩形</button>
         <button class="key" data-shape="rect">矩形</button>
       </div>
+      <button class="key" id="deleteControl" style="color:#ff9b9b;border-color:#714345">删除这个控件</button>
     </div>
 
     <button class="btn settings-launch" id="openSettings">设置</button>
@@ -700,7 +702,7 @@
   stickKnob.addEventListener('pointercancel', finishStick);
 
   // Native pointer drag with normalized coordinates and correct direction.
-  document.querySelectorAll('.control').forEach((control) => {
+  function setupControl(control) {
     let drag = null;
     let resize = null;
     control.addEventListener('pointerdown', (event) => {
@@ -792,7 +794,8 @@
     control.addEventListener('click', (event) => {
       if (editing) event.stopPropagation();
     });
-  });
+  }
+  document.querySelectorAll('.control').forEach(setupControl);
 
   // Clicking outside while editing must not click the remote video.
   phone.addEventListener('pointerdown', (event) => {
@@ -801,6 +804,34 @@
       closeBinder();
     }
   }, true);
+
+  let customIndex = 0;
+  document.getElementById('addControl').onclick = () => {
+    customIndex += 1;
+    const id = `custom${customIndex}`;
+    const label = `B${customIndex + 4}`;
+    const phoneRect = phone.getBoundingClientRect();
+    bindings[id] = 0x2c;
+    const el = document.createElement('div');
+    el.className = 'control action circle';
+    el.dataset.id = id;
+    el.dataset.label = label;
+    el.style.width = '54px';
+    el.style.height = '54px';
+    el.style.left = `${phoneRect.width * 0.48}px`;
+    el.style.top = `${phoneRect.height * 0.44}px`;
+    el.innerHTML = `<span class="label">${label}</span><span class="handles"><span></span><span></span><span></span><span></span></span>`;
+    layer.appendChild(el);
+    setupControl(el);
+    openBinder(el);
+  };
+
+  document.getElementById('deleteControl').onclick = () => {
+    if (!selected) return;
+    if (selected.dataset.id === 'stick') return;
+    selected.remove();
+    closeBinder();
+  };
 
   // Slider size: percentages are stored as phone-relative dimensions.
   document.getElementById('widthRange').oninput = (event) => {
