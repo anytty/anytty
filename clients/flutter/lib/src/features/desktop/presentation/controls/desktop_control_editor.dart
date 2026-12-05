@@ -99,6 +99,7 @@ final class _DesktopControlEditorState extends State<DesktopControlEditor> {
       context,
       title: anyttyText(context, en: 'Joystick $direction', zh: '摇杆$direction'),
       initial: current,
+      keysOnly: true,
     );
     if (action == null) return;
     _update(
@@ -503,25 +504,28 @@ final class _ActionDialogState extends State<_ActionDialog> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          SegmentedButton<DesktopControlActionKind>(
-            segments: [
-              ButtonSegment(
-                value: DesktopControlActionKind.key,
-                label: Text(anyttyText(context, en: 'Key', zh: '按键')),
-              ),
-              ButtonSegment(
-                value: DesktopControlActionKind.text,
-                label: Text(anyttyText(context, en: 'Text', zh: '文本')),
-              ),
-              ButtonSegment(
-                value: DesktopControlActionKind.macro,
-                label: Text(anyttyText(context, en: 'Macro', zh: '宏')),
-              ),
-            ],
-            selected: {_kind},
-            onSelectionChanged: (value) => setState(() => _kind = value.first),
-          ),
-          const SizedBox(height: 12),
+          if (!widget.keysOnly) ...[
+            SegmentedButton<DesktopControlActionKind>(
+              segments: [
+                ButtonSegment(
+                  value: DesktopControlActionKind.key,
+                  label: Text(anyttyText(context, en: 'Key', zh: '按键')),
+                ),
+                ButtonSegment(
+                  value: DesktopControlActionKind.text,
+                  label: Text(anyttyText(context, en: 'Text', zh: '文本')),
+                ),
+                ButtonSegment(
+                  value: DesktopControlActionKind.macro,
+                  label: Text(anyttyText(context, en: 'Macro', zh: '宏')),
+                ),
+              ],
+              selected: {_kind},
+              onSelectionChanged: (value) =>
+                  setState(() => _kind = value.first),
+            ),
+            const SizedBox(height: 12),
+          ],
           if (_kind == DesktopControlActionKind.key) ...[
             DropdownButtonFormField<int>(
               initialValue: _commonKeys.contains(_parse(_key.text))

@@ -34,6 +34,7 @@ final class DesktopControlOverlay extends StatefulWidget {
     required this.onMenuAction,
     required this.onReleaseControls,
     this.canControl = true,
+    this.suspended = false,
   });
 
   final DesktopControlConfig config;
@@ -45,6 +46,7 @@ final class DesktopControlOverlay extends StatefulWidget {
   final ValueChanged<DesktopControlMenuAction> onMenuAction;
   final VoidCallback onReleaseControls;
   final bool canControl;
+  final bool suspended;
 
   @override
   State<DesktopControlOverlay> createState() => _DesktopControlOverlayState();

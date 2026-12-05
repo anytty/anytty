@@ -1396,6 +1396,7 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
                   config: _controlConfig,
                   editing: _controlsEditing,
                   canControl: state.canControl,
+                  suspended: _contextTab != null,
                   onConfigChanged: _saveControlConfig,
                   onAction: _sendControlAction,
                   onJoystick: _onControlJoystick,
