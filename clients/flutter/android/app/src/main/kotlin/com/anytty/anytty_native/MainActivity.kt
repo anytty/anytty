@@ -167,6 +167,17 @@ class MainActivity : FlutterActivity() {
         super.onBackPressed()
     }
 
+    override fun dispatchKeyEvent(event: android.view.KeyEvent): Boolean {
+        if (
+            event.keyCode == android.view.KeyEvent.KEYCODE_BACK &&
+            event.action == android.view.KeyEvent.ACTION_UP &&
+            desktopHudBridge?.dismissMenuFromSystem() == true
+        ) {
+            return true
+        }
+        return super.dispatchKeyEvent(event)
+    }
+
     override fun onPostResume() {
         super.onPostResume()
         desktopHudBridge?.ensureAttached()

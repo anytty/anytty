@@ -47,6 +47,7 @@ internal class DesktopHudMenuView(
     private var headerHeight = 0f
     private var pressedIndex = -1
     private var closePressed = false
+    private var touchGuard = false
 
     private val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.FILL
@@ -86,8 +87,8 @@ internal class DesktopHudMenuView(
 
     init {
         isClickable = true
-        isFocusable = true
-        isFocusableInTouchMode = true
+        isFocusable = false
+        isFocusableInTouchMode = false
     }
 
     fun update(json: String) {
@@ -121,6 +122,12 @@ internal class DesktopHudMenuView(
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
         super.onSizeChanged(w, h, oldw, oldh)
         layoutMenu()
+    }
+
+    fun acquireTouchGuard() {
+        touchGuard = true
+        alpha = 0f
+        invalidate()
     }
 
     private fun layoutMenu() {
@@ -338,7 +345,9 @@ internal class DesktopHudMenuView(
     }
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (touchGuard) return true
         if (event.keyCode == KeyEvent.KEYCODE_BACK && event.action == KeyEvent.ACTION_UP) {
+            acquireTouchGuard()
             onDismissed()
             return true
         }
@@ -346,6 +355,7 @@ internal class DesktopHudMenuView(
     }
 
     override fun onTouchEvent(event: MotionEvent): Boolean {
+        if (touchGuard) return true
         if (items.isEmpty() || rowRects.isEmpty()) return false
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
@@ -370,14 +380,16 @@ internal class DesktopHudMenuView(
                 pressedIndex = -1
                 closePressed = false
                 invalidate()
-                if (wasClose) {
-                    onDismissed()
-                    return true
-                }
-                if (actionIndex in items.indices) {
-                    onAction(items[actionIndex].id)
-                } else {
-                    onDismissed()
+                // Keep the popup for this event dispatch. Dismissing it inside
+                // ACTION_UP can let the same gesture fall through to Flutter
+                // and reach the remote desktop as a click.
+                post {
+                    acquireTouchGuard()
+                    when {
+                        wasClose -> onDismissed()
+                        actionIndex in items.indices -> onAction(items[actionIndex].id)
+                        else -> onDismissed()
+                    }
                 }
                 return true
             }

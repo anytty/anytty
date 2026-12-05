@@ -130,12 +130,20 @@ class DesktopHudOverlayBridge(
         val menu = DesktopHudMenuView(
             activity,
             onAction = { action ->
-                dismissMenu()
-                channel.invokeMethod("menuAction", action)
+                // The menu view has already turned itself into an invisible
+                // touch guard. Keep the popup for one more input sequence so
+                // the ACTION_UP cannot fall through to Flutter, then dismiss
+                // and let Flutter open the requested surface.
+                decor.postDelayed({
+                    dismissMenu()
+                    channel.invokeMethod("menuAction", action)
+                }, 180)
             },
             onDismissed = {
-                dismissMenu()
-                channel.invokeMethod("menuDismissed", null)
+                decor.postDelayed({
+                    dismissMenu()
+                    channel.invokeMethod("menuDismissed", null)
+                }, 120)
             },
         )
         menu.update(state)
@@ -146,7 +154,7 @@ class DesktopHudOverlayBridge(
             true,
         )
         window.isTouchable = true
-        window.isFocusable = true
+        window.isFocusable = false
         window.isOutsideTouchable = true
         window.isClippingEnabled = false
         window.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
@@ -159,7 +167,6 @@ class DesktopHudOverlayBridge(
         menuPopup = window
         try {
             window.showAtLocation(decor, Gravity.TOP or Gravity.START, 0, 0)
-            menu.requestFocus()
         } catch (error: Throwable) {
             Log.e(TAG, "unable to show native session menu", error)
             menuPopup = null
@@ -320,7 +327,6 @@ private class DesktopHudOverlayView(context: Context) : View(context) {
             }
         }
 
-        drawAnchor(canvas, config, sx, sy)
         drawMenuButton(canvas, sx, sy)
         if (editing) drawToolbar(canvas, sx, sy, logicalWidth)
         drawCursor(canvas)
@@ -476,24 +482,6 @@ private class DesktopHudOverlayView(context: Context) : View(context) {
         )
         canvas.drawRect(half, fill)
         if (editing) drawSelection(canvas, if (left) "leftMouse" else "rightMouse", rect, selected)
-    }
-
-    private fun drawAnchor(canvas: Canvas, config: JSONObject, sx: Float, sy: Float) {
-        val x = config.optDouble("anchorX", 0.07).toFloat() * width
-        val y = config.optDouble("anchorY", 0.55).toFloat() * height
-        val radius = 26f * sx
-        fill.color = Color.argb(90, 8, 14, 18)
-        canvas.drawCircle(x, y, radius, fill)
-        accent.color = Color.argb(140, 110, 231, 219)
-        accent.strokeWidth = 1.4f * sx
-        canvas.drawCircle(x, y, radius, accent)
-        val r = radius * 0.46f
-        muted.color = Color.argb(150, 154, 247, 237)
-        muted.strokeWidth = 2f * sx
-        canvas.drawCircle(x, y, r, muted)
-        canvas.drawLine(x - r, y, x + r, y, muted)
-        canvas.drawLine(x, y - r, x, y + r, muted)
-        canvas.drawCircle(x, y, r * 0.18f, muted)
     }
 
     private fun drawMenuButton(canvas: Canvas, sx: Float, sy: Float) {

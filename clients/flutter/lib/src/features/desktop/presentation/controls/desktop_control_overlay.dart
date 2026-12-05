@@ -518,7 +518,7 @@ final class _DesktopControlOverlayState extends State<DesktopControlOverlay> {
                 else
                   _editBar(context, size),
               if (showControls) _controls(size),
-              _anchor(size),
+              if (!_nativeVisuals) _anchor(size),
               if (_addMenuOpen) _addMenu(context, size),
               if (_selectedControlId != null && _binderPosition != null)
                 _binder(context, size),
@@ -534,6 +534,12 @@ final class _DesktopControlOverlayState extends State<DesktopControlOverlay> {
                   ),
                 ),
               if (_menuOpen && !_nativeVisuals) _menu(context, size, anchor),
+              if (_nativeVisuals && _menuOpen)
+                const Positioned.fill(
+                  child: AbsorbPointer(
+                    child: ColoredBox(color: Color(0x00000000)),
+                  ),
+                ),
             ],
           );
         },
