@@ -92,6 +92,10 @@ internal class DesktopHudKeyboardView(
                     sendDelta(s?.toString().orEmpty())
                 }
             })
+            setOnClickListener {
+                val imm = context.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
+                imm.showSoftInput(this, InputMethodManager.SHOW_FORCED)
+            }
             setOnEditorActionListener { _, actionId, event ->
                 if (actionId == EditorInfo.IME_ACTION_DONE ||
                     (event != null && event.keyCode == KeyEvent.KEYCODE_ENTER && event.action == KeyEvent.ACTION_UP)
@@ -116,7 +120,7 @@ internal class DesktopHudKeyboardView(
         edit.requestFocus()
         postDelayed({
             val imm = context.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
-            imm.showSoftInput(edit, InputMethodManager.SHOW_IMPLICIT)
+            imm.showSoftInput(edit, InputMethodManager.SHOW_FORCED)
         }, 80)
     }
 

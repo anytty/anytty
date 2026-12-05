@@ -327,7 +327,8 @@ class DesktopHudOverlayBridge(
         window.isOutsideTouchable = false
         window.isClippingEnabled = false
         window.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
-        window.softInputMode = android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE
+        window.softInputMode = android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE or
+            android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE
         window.setOnDismissListener {
             if (keyboardPopup === window) {
                 keyboardPopup = null
