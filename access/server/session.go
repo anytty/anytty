@@ -1168,21 +1168,29 @@ func (session *session) SetViewOnly(viewOnly bool) error {
 	return nil
 }
 
+// sessionCloseReasonProto maps the transport-neutral close reason to the
+// existing wire enum. The mapping is unchanged from the legacy
+// sessions.CloseReason implementation; an unknown or unspecified reason keeps
+// the historical normal close.
+func sessionCloseReasonProto(reason sessions.CloseReason) remoteauthpb.SessionCloseReason {
+	switch reason {
+	case sessions.CloseReasonAuthRevoked:
+		return remoteauthpb.SessionCloseReason_SESSION_CLOSE_REASON_AUTH_REVOKED
+	case sessions.CloseReasonAuthExpired:
+		return remoteauthpb.SessionCloseReason_SESSION_CLOSE_REASON_AUTH_EXPIRED
+	case sessions.CloseReasonEphemeralEnded:
+		return remoteauthpb.SessionCloseReason_SESSION_CLOSE_REASON_EPHEMERAL_ENDED
+	case sessions.CloseReasonHostDenied:
+		return remoteauthpb.SessionCloseReason_SESSION_CLOSE_REASON_HOST_DENIED
+	default:
+		return remoteauthpb.SessionCloseReason_SESSION_CLOSE_REASON_NORMAL
+	}
+}
+
 func (session *session) CloseWithReason(reason sessions.CloseReason) error {
 	var closeErr error
 	session.closeOnce.Do(func() {
-		protoReason := remoteauthpb.SessionCloseReason_SESSION_CLOSE_REASON_NORMAL
-		switch reason {
-		case sessions.CloseReasonAuthRevoked:
-			protoReason = remoteauthpb.SessionCloseReason_SESSION_CLOSE_REASON_AUTH_REVOKED
-		case sessions.CloseReasonAuthExpired:
-			protoReason = remoteauthpb.SessionCloseReason_SESSION_CLOSE_REASON_AUTH_EXPIRED
-		case sessions.CloseReasonEphemeralEnded:
-			protoReason = remoteauthpb.SessionCloseReason_SESSION_CLOSE_REASON_EPHEMERAL_ENDED
-		case sessions.CloseReasonHostDenied:
-			protoReason = remoteauthpb.SessionCloseReason_SESSION_CLOSE_REASON_HOST_DENIED
-		}
-		if payload, err := internalprotocol.EncodeSessionClosePayloadWithReason(protoReason); err == nil {
+		if payload, err := internalprotocol.EncodeSessionClosePayloadWithReason(sessionCloseReasonProto(reason)); err == nil {
 			_ = session.sendFrame(0, wire.TypeSessionClose, payload)
 		}
 		closeErr = session.conn.Close()

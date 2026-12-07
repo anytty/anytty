@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/anytty/anytty/shared/remoteauth"
+	"github.com/anytty/anytty/shared/transport"
 )
 
 const (
@@ -21,43 +22,22 @@ const (
 )
 
 // CloseReason is the stable reason carried by TypeSessionClose / CloseWithReason.
-type CloseReason uint8
+// It aliases transport.CloseReason so the session control plane and the
+// transport contract share one enum truth; String and Terminal live in
+// shared/transport.
+type CloseReason = transport.CloseReason
 
 const (
-	CloseReasonNormal CloseReason = iota + 1
-	CloseReasonAuthRevoked
-	CloseReasonAuthExpired
-	CloseReasonEphemeralEnded
-	CloseReasonHostDenied
+	// CloseReasonUnspecified is the zero value while a session is open or when a
+	// peer vanished without a reason. It is not a terminal reason.
+	CloseReasonUnspecified CloseReason = transport.CloseReasonUnspecified
+	CloseReasonNormal      CloseReason = transport.CloseReasonNormal
+	CloseReasonAuthRevoked CloseReason = transport.CloseReasonAuthRevoked
+	CloseReasonAuthExpired CloseReason = transport.CloseReasonAuthExpired
+	// CloseReasonEphemeralEnded ends a one-shot assistance session.
+	CloseReasonEphemeralEnded CloseReason = transport.CloseReasonEphemeralEnded
+	CloseReasonHostDenied     CloseReason = transport.CloseReasonHostDenied
 )
-
-// String returns a stable diagnostic label.
-func (reason CloseReason) String() string {
-	switch reason {
-	case CloseReasonNormal:
-		return "normal"
-	case CloseReasonAuthRevoked:
-		return "auth_revoked"
-	case CloseReasonAuthExpired:
-		return "auth_expired"
-	case CloseReasonEphemeralEnded:
-		return "ephemeral_ended"
-	case CloseReasonHostDenied:
-		return "host_denied"
-	default:
-		return "unspecified"
-	}
-}
-
-// Terminal reports whether the client must not auto-reconnect after this reason.
-func (reason CloseReason) Terminal() bool {
-	switch reason {
-	case CloseReasonAuthRevoked, CloseReasonAuthExpired, CloseReasonEphemeralEnded, CloseReasonHostDenied:
-		return true
-	default:
-		return false
-	}
-}
 
 // RemoteSessionInfo is the authenticated session projection held by the access server.
 type RemoteSessionInfo struct {

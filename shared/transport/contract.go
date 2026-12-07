@@ -10,10 +10,11 @@ import (
 // Stable errors returned by the Session/MessageStream contract. Adapters may
 // wrap them; callers must use errors.Is.
 var (
-	ErrSessionClosed = errors.New("transport: session closed")
-	ErrStreamClosed  = errors.New("transport: stream closed")
-	ErrStreamReset   = errors.New("transport: stream reset")
-	ErrFrameTooLarge = errors.New("transport: frame too large")
+	ErrSessionClosed    = errors.New("transport: session closed")
+	ErrStreamClosed     = errors.New("transport: stream closed")
+	ErrStreamReset      = errors.New("transport: stream reset")
+	ErrFrameTooLarge    = errors.New("transport: frame too large")
+	ErrMediaUnsupported = errors.New("transport: media unsupported")
 )
 
 // CloseReason is the stable reason carried by Session.CloseWithReason and

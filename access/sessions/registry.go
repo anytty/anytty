@@ -37,9 +37,14 @@ func (control *TransportControl) SetViewOnly(viewOnly bool) error {
 	return nil
 }
 
-func (control *TransportControl) CloseWithReason(CloseReason) error {
+// CloseWithReason prefers the optional reason-aware transport capability and
+// falls back to the legacy Close for transports that do not implement it.
+func (control *TransportControl) CloseWithReason(reason CloseReason) error {
 	if control == nil || control.Transport == nil {
 		return nil
+	}
+	if closer, ok := control.Transport.(transport.ReasonedCloser); ok {
+		return closer.CloseWithReason(reason)
 	}
 	return control.Transport.Close()
 }

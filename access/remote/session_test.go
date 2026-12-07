@@ -193,6 +193,40 @@ func TestSessionAcceptorRejectsLocalUnixBindingBeforeCore(t *testing.T) {
 	}
 }
 
+func TestSessionPeerBindingConvertsIntoExistingAccountRequest(t *testing.T) {
+	clientSession, serverSession, err := memory.NewSessionPair()
+	if err != nil {
+		t.Fatalf("NewSessionPair: %v", err)
+	}
+	defer clientSession.Close()
+	defer serverSession.Close()
+
+	peerBinding, err := clientSession.PeerBinding()
+	if err != nil {
+		t.Fatalf("PeerBinding: %v", err)
+	}
+	authBinding, err := remoteauth.ChannelBindingFromTransport(peerBinding)
+	if err != nil {
+		t.Fatalf("ChannelBindingFromTransport: %v", err)
+	}
+	// ClientAccountRequest still takes the proto-backed remoteauth.ChannelBinding;
+	// the handshake signature and wire proto are unchanged.
+	request := remoteauth.ClientAccountRequest{
+		ExpectedDeviceID:          "device-1",
+		ExpectedDeviceFingerprint: "device-fingerprint",
+		ChannelBinding:            authBinding,
+	}
+	if request.ChannelBinding.Kind != remoteauthpb.ChannelBindingKind_CHANNEL_BINDING_KIND_LOCAL_UNIX {
+		t.Fatalf("account request binding kind = %s, want LOCAL_UNIX", request.ChannelBinding.Kind)
+	}
+	if err := request.ChannelBinding.Validate(); err != nil {
+		t.Fatalf("account request binding is invalid: %v", err)
+	}
+	if roundTripped := request.ChannelBinding.TransportBinding(); roundTripped != peerBinding {
+		t.Fatalf("account request binding round trip = %#v, want %#v", roundTripped, peerBinding)
+	}
+}
+
 type recordingCore struct {
 	calls int
 }

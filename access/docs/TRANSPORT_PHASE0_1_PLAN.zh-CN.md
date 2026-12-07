@@ -579,3 +579,15 @@ Agy 批准本计划
 ```
 
 任何 Phase 未获 Agy 复审通过，不进入下一 Phase；任何子 Agent 不得修改本计划 §2.6 之外的目录，不得触碰 windows-v3 的 237 项 WIP。
+
+---
+
+## 6. Phase 1 implementation notes (for final review)
+
+Phase 1 implementation keeps the approved contract but documents these concrete choices:
+
+- `streammux` partitions the 32-bit stream ID space by the top bit: dialer/offerer uses `IDSpaceLow` (`0x00000001..0x7fffffff`), answerer/server uses `IDSpaceHigh` (`0x80000000..0xffffffff`). This avoids both peers allocating ID 1 for concurrent server-initiated opens. Wrong-space Open is a protocol error. Phase 2 must preserve the role choice.
+- The Phase 1 WebRTC media message uses a 34-byte fixed header (`ATMF` magic, version, type, track, keyframe flag, app flags, frame ID, timestamp, codec length, payload length) and one complete frame per media message. Fragmentation/reassembly and target-delay queue policy remain Phase 3 work.
+- `shared/transport` adds `ErrMediaUnsupported` for reliable-only adapters; `datachannel` adds `ErrMalformedMediaFrame` and `ErrMediaQueueFull`.
+- `access/transport/webrtc` adds `ChannelBindingFromDTLSFingerprint` for mapping the actual DTLS fingerprint to the neutral binding; `shared/remoteauth` remains the auth/wire conversion owner.
+- Phase 1 still serves only the legacy raw `Transport` in `access/server`; `Session.AcceptStream/AcceptMedia` wiring is Phase 2.
