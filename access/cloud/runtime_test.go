@@ -479,7 +479,7 @@ func TestBindingRefreshRunsBeforeExpiryWithoutWaitingForEdgeFailure(t *testing.T
 }
 
 func TestBindingRefreshDelayAdvancesAcrossYears(t *testing.T) {
-	runtime, _ := daemonRuntimeFixture(t, webrtc.Answerer{Handler: daemonBlockingHandler{}})
+	runtime, _ := daemonRuntimeFixture(t, webrtc.Answerer{SessionHandler: daemonBlockingHandler{}})
 	now := time.Date(2026, 8, 28, 12, 0, 0, 0, time.UTC)
 	record := withBindingValidity(t, runtime.currentRecord(), now, now.Add(365*24*time.Hour))
 	runtime.replaceRecord(record)
@@ -838,7 +838,7 @@ func daemonBindingEnvelopeForService(daemonID, accountID string, identity remote
 }
 
 func TestConnectAttemptTimeoutStopsAfterAgentReady(t *testing.T) {
-	runtime, _ := daemonRuntimeFixture(t, webrtc.Answerer{Handler: daemonBlockingHandler{}})
+	runtime, _ := daemonRuntimeFixture(t, webrtc.Answerer{SessionHandler: daemonBlockingHandler{}})
 	locator := startDaemonTestAgentGateway(t, &daemonTestAgentGateway{})
 
 	ctx, cancel := context.WithCancel(context.Background())
@@ -884,7 +884,7 @@ func TestConnectEdgeJoinsSuccessfulPeerAfterParentCancel(t *testing.T) {
 	api := daemonLoopbackWebRTCAPI()
 	peerClosed := make(chan struct{})
 	runtime, clientPublicKey := daemonRuntimeFixture(t, webrtc.Answerer{
-		Handler:         daemonBlockingHandler{},
+		SessionHandler:  daemonBlockingHandler{},
 		PeerConnections: api.NewPeerConnection,
 		OnPeerClosed:    func() { close(peerClosed) },
 	})
@@ -922,7 +922,7 @@ func TestConnectEdgeWaitsForClaimedDataChannelHandler(t *testing.T) {
 	api := daemonLoopbackWebRTCAPI()
 	handler := &daemonGatedHandler{started: make(chan struct{}), release: make(chan struct{})}
 	runtime, clientPublicKey := daemonRuntimeFixture(t, webrtc.Answerer{
-		Handler:         handler,
+		SessionHandler:  handler,
 		PeerConnections: api.NewPeerConnection,
 	})
 	clientPeer := daemonOfferPeer(t, api, "protocol")
@@ -982,7 +982,7 @@ func TestConnectEdgeBoundsStalledPeerCleanup(t *testing.T) {
 	api := daemonLoopbackWebRTCAPI()
 	handler := &daemonGatedHandler{started: make(chan struct{}), release: make(chan struct{})}
 	runtime, clientPublicKey := daemonRuntimeFixture(t, webrtc.Answerer{
-		Handler:         handler,
+		SessionHandler:  handler,
 		PeerConnections: api.NewPeerConnection,
 	})
 	runtime.config.SessionCleanupTimeout = 25 * time.Millisecond
@@ -1145,7 +1145,7 @@ func TestCloudSessionCapacityIsAtomic(t *testing.T) {
 }
 
 func TestAnswerOfferFailuresDoNotLeakPeerAccounting(t *testing.T) {
-	runtime, clientPublicKey := daemonRuntimeFixture(t, webrtc.Answerer{Handler: daemonBlockingHandler{}})
+	runtime, clientPublicKey := daemonRuntimeFixture(t, webrtc.Answerer{SessionHandler: daemonBlockingHandler{}})
 	offer := &cloudv1.AgentOffer{
 		CorrelationId: "failure", SessionId: "failure", ClientPublicKey: clientPublicKey,
 		AccessMode: cloudv1.CloudClientAccessMode_CLOUD_CLIENT_ACCESS_MODE_CAPABILITY, OfferSdp: "invalid SDP",
@@ -1172,7 +1172,7 @@ func TestAnswerOfferFailuresDoNotLeakPeerAccounting(t *testing.T) {
 func TestAnswerOfferPeerAccountingSurvivesOriginalCallbackPanic(t *testing.T) {
 	var callbackCalls atomic.Int32
 	runtime, clientPublicKey := daemonRuntimeFixture(t, webrtc.Answerer{
-		Handler:         daemonBlockingHandler{},
+		SessionHandler:  daemonBlockingHandler{},
 		PeerConnections: daemonLoopbackWebRTCAPI().NewPeerConnection,
 		OnPeerClosed: func() {
 			callbackCalls.Add(1)
@@ -1197,7 +1197,7 @@ func TestAnswerOfferConcurrentFactoryFailuresBalancePeerAccounting(t *testing.T)
 	const attempts = 32
 	var factoryCalls atomic.Int32
 	runtime, clientPublicKey := daemonRuntimeFixture(t, webrtc.Answerer{
-		Handler: daemonBlockingHandler{},
+		SessionHandler: daemonBlockingHandler{},
 		PeerConnections: func(pion.Configuration) (*pion.PeerConnection, error) {
 			factoryCalls.Add(1)
 			return nil, errors.New("injected factory failure")
@@ -1227,7 +1227,7 @@ func TestAnswerOfferConcurrentFactoryFailuresBalancePeerAccounting(t *testing.T)
 
 type daemonBlockingHandler struct{}
 
-func (daemonBlockingHandler) ServeDataChannel(ctx context.Context, _ transport.Transport, _ string) error {
+func (daemonBlockingHandler) ServeSession(ctx context.Context, _ transport.Session) error {
 	<-ctx.Done()
 	return ctx.Err()
 }
@@ -1237,7 +1237,7 @@ type daemonGatedHandler struct {
 	release chan struct{}
 }
 
-func (handler *daemonGatedHandler) ServeDataChannel(context.Context, transport.Transport, string) error {
+func (handler *daemonGatedHandler) ServeSession(context.Context, transport.Session) error {
 	close(handler.started)
 	<-handler.release
 	return nil

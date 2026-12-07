@@ -17,6 +17,8 @@ const (
 	RouteAvailabilityCredentialUnavailable RouteAvailabilityReason = "credential_unavailable"
 	// RouteAvailabilityCloudUnavailable 表示 managed Route 已配置，但当前账号或 Cloud eligibility 不允许使用。
 	RouteAvailabilityCloudUnavailable RouteAvailabilityReason = "cloud_unavailable"
+	// RouteAvailabilityCapabilityMismatch 表示 Route 的 Session 能力不满足当前 intent。
+	RouteAvailabilityCapabilityMismatch RouteAvailabilityReason = "capability_mismatch"
 )
 
 // RouteAvailability 是单条持久 Route 的 planner 前置条件投影。
@@ -31,10 +33,12 @@ type RouteAvailability struct {
 // RouteAvailabilityRequest 是 Route 可用性纯评估的完整输入。
 // Endpoint 是用户持久配置；PlanningEndpoint 是 composition root 应用 managed eligibility 后的副本。
 type RouteAvailabilityRequest struct {
-	Endpoint                Endpoint
-	PlanningEndpoint        Endpoint
-	SupportedRouteKinds     []RouteKind
-	AvailableCredentialRefs []string
+	Endpoint                    Endpoint
+	PlanningEndpoint            Endpoint
+	SupportedRouteKinds         []RouteKind
+	AvailableCredentialRefs     []string
+	RouteCapabilities           []RouteCapabilities
+	RequiredSessionCapabilities SessionRequirements
 }
 
 // ConnectionPolicy 是允许客户端调整的稳定选路子集；它只作用于下一代 session。
@@ -149,6 +153,13 @@ func EvaluateRouteAvailability(request RouteAvailabilityRequest) ([]RouteAvailab
 	if err != nil {
 		return nil, err
 	}
+	if err := request.RequiredSessionCapabilities.Validate(); err != nil {
+		return nil, err
+	}
+	capabilities, err := routeCapabilityMap(request.RouteCapabilities)
+	if err != nil {
+		return nil, err
+	}
 	result := make([]RouteAvailability, 0, len(target.Routes))
 	for _, route := range target.RouteList() {
 		item := RouteAvailability{RouteID: route.ID, Kind: route.Kind, Reason: RouteAvailabilityDisabled}
@@ -171,6 +182,11 @@ func EvaluateRouteAvailability(request RouteAvailabilityRequest) ([]RouteAvailab
 		}
 		if missingRouteCredential(route, credentials) != "" {
 			item.Reason = RouteAvailabilityCredentialUnavailable
+			result = append(result, item)
+			continue
+		}
+		if !routeSatisfiesCapabilities(route, capabilities, request.RequiredSessionCapabilities) {
+			item.Reason = RouteAvailabilityCapabilityMismatch
 			result = append(result, item)
 			continue
 		}

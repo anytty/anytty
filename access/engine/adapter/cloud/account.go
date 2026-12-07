@@ -78,7 +78,11 @@ func BootstrapAccountPeer(ctx context.Context, peers PeerFactory, cloud *cloudcl
 		if err != nil {
 			return fmt.Errorf("bind account bootstrap DTLS channel: %w", err)
 		}
-		result, err := (remoteauth.ClientAccountHandshake{}).Join(ctx, opened.Transport(), remoteauth.ClientAccountRequest{
+		handshakeTransport, err := opened.handshakeTransport()
+		if err != nil {
+			return fmt.Errorf("bind account bootstrap transport session: %w", err)
+		}
+		result, err := (remoteauth.ClientAccountHandshake{}).Join(ctx, handshakeTransport, remoteauth.ClientAccountRequest{
 			ExpectedDeviceID: request.DaemonIdentity.DeviceID, ExpectedDeviceFingerprint: request.DaemonIdentity.DeviceFingerprint,
 			Attestation: request.Attestation, ClientLabel: request.ClientLabel, Product: request.AttestationProduct,
 			Identity: request.Identity, Signer: request.Signer, ChannelBinding: binding,

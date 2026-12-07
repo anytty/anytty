@@ -14,10 +14,11 @@ import (
 )
 
 // Options 描述一次 Direct listener 启动。
-// Identity 与 Handler 必填；地址为空时回退 ConfiguredAddresses()。
+// Identity 与 SessionHandler 必填；地址为空时回退 ConfiguredAddresses()。
 type Options struct {
 	Identity        remoteauth.Identity
-	Handler         remotev2webrtc.DataChannelSessionHandler
+	SessionHandler  remotev2webrtc.SessionHandler
+	RequireMedia    bool
 	SignalingListen string
 	ICETCPListen    string
 	// RecordPath 非空时，Start 会发布 owner-only listener 记录供 CLI pairing 默认地址读取。
@@ -47,8 +48,8 @@ func Start(ctx context.Context, options Options) (*Server, error) {
 	if err := options.Identity.Validate(); err != nil {
 		return nil, fmt.Errorf("Direct server identity: %w", err)
 	}
-	if options.Handler == nil {
-		return nil, fmt.Errorf("Direct server handler is required")
+	if options.SessionHandler == nil {
+		return nil, fmt.Errorf("Direct server session handler is required")
 	}
 	signalingAddress := strings.TrimSpace(options.SignalingListen)
 	iceAddress := strings.TrimSpace(options.ICETCPListen)
@@ -80,7 +81,11 @@ func Start(ctx context.Context, options Options) (*Server, error) {
 			return nil, fmt.Errorf("listen Direct ICE-TCP %q: %w", iceAddress, err)
 		}
 	}
-	server, err := remotev2webrtc.NewDirectServer(options.Identity, options.Handler, signalingListener, iceListener, options.Now, remotev2webrtc.WithPionLogger(options.Logger))
+	server, err := remotev2webrtc.NewDirectServer(
+		options.Identity, options.SessionHandler, signalingListener, iceListener, options.Now,
+		remotev2webrtc.WithPionLogger(options.Logger),
+		remotev2webrtc.WithRequireMedia(options.RequireMedia),
+	)
 	if err != nil {
 		_ = signalingListener.Close()
 		_ = iceListener.Close()

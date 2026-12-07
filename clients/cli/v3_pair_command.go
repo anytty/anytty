@@ -14,21 +14,36 @@ import (
 	"time"
 
 	endpointdomain "github.com/anytty/anytty/access/engine/endpoint"
+	internalprotocol "github.com/anytty/anytty/internal/protocol"
 	"github.com/anytty/anytty/proto/access/apipb"
 	"github.com/anytty/anytty/proto/access/remoteauthpb"
 	cloudv1 "github.com/anytty/anytty/proto/cloud/v1"
 	"github.com/anytty/anytty/shared/filepublish"
 	"github.com/anytty/anytty/shared/remoteauth"
 	"github.com/anytty/anytty/shared/securefs"
+	"github.com/anytty/anytty/shared/transport"
+	"github.com/anytty/anytty/shared/transport/streammux"
 	unixtransport "github.com/anytty/anytty/shared/transport/unix"
 	qrcode "github.com/skip2/go-qrcode"
 	"github.com/spf13/cobra"
 	"golang.org/x/term"
 )
 
+func dialV3PairingSession(ctx context.Context, socket string) (transport.Session, error) {
+	raw, err := unixtransport.DialContext(ctx, socket)
+	if err != nil {
+		return nil, err
+	}
+	session, err := unixtransport.NewSession(raw, socket, streammux.IDSpaceLow)
+	if err != nil {
+		return nil, err
+	}
+	return session, nil
+}
+
 var (
 	updateV3ConnectionRegistry = endpointdomain.UpdateContext
-	dialV3PairingTransport     = unixtransport.DialContext
+	dialV3PairingTransport     = dialV3PairingSession
 	v3PairHostname             = os.Hostname
 	v3PairOutputIsTerminal     = func(output io.Writer) bool {
 		file, ok := output.(*os.File)
@@ -554,17 +569,29 @@ func v3PairImportCommand() *cobra.Command {
 							exchangedBundle = append([]byte(nil), result.Bundle...)
 							return result, redeemErr
 						}
-						binding, bindingErr := remoteauth.LocalUnixChannelBinding(resolvedPairingSocket)
-						if bindingErr != nil {
-							return remoteauth.PairingExchangeResult{}, bindingErr
-						}
-						pairingTransport, dialErr := dialV3PairingTransport(cmd.Context(), resolvedPairingSocket)
+						pairingSession, dialErr := dialV3PairingTransport(cmd.Context(), resolvedPairingSocket)
 						if dialErr != nil {
 							return remoteauth.PairingExchangeResult{}, fmt.Errorf("connect PairingExchange socket: %w", dialErr)
 						}
-						defer pairingTransport.Close()
+						defer pairingSession.Close()
+						peerBinding, bindingErr := pairingSession.PeerBinding()
+						if bindingErr != nil {
+							return remoteauth.PairingExchangeResult{}, fmt.Errorf("bind PairingExchange session: %w", bindingErr)
+						}
+						binding, bindingErr := remoteauth.ChannelBindingFromTransport(peerBinding)
+						if bindingErr != nil {
+							return remoteauth.PairingExchangeResult{}, bindingErr
+						}
+						control, controlErr := pairingSession.OpenStream(cmd.Context(), internalprotocol.ControlStreamSpec())
+						if controlErr != nil {
+							return remoteauth.PairingExchangeResult{}, fmt.Errorf("open PairingExchange stream: %w", controlErr)
+						}
+						carrier, carrierErr := remoteauth.NewMessageStreamTransport(control, pairingSession.Done())
+						if carrierErr != nil {
+							return remoteauth.PairingExchangeResult{}, fmt.Errorf("bind PairingExchange stream: %w", carrierErr)
+						}
 						pairingRequest.ChannelBinding = binding
-						result, redeemErr := (remoteauth.ClientPairingHandshake{}).Redeem(cmd.Context(), pairingTransport, pairingRequest)
+						result, redeemErr := (remoteauth.ClientPairingHandshake{}).Redeem(cmd.Context(), carrier, pairingRequest)
 						exchangedBundle = append([]byte(nil), result.Bundle...)
 						return result, redeemErr
 					},

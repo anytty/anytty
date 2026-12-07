@@ -18,7 +18,6 @@ import (
 	providercore "github.com/anytty/anytty/pool/provider"
 	"github.com/anytty/anytty/proto/access/apipb"
 	"github.com/anytty/anytty/proto/access/wire"
-	"github.com/anytty/anytty/shared/transport/memory"
 )
 
 // TestGrantRevokeClosesProviderSession 覆盖 Phase 1 kick 契约：
@@ -60,15 +59,13 @@ func TestGrantRevokeClosesProviderSession(t *testing.T) {
 	}
 	defer func() { _ = access.Close() }()
 
-	clientTransport, serverTransport := memory.NewPair()
+	client, serverSession := newMemorySessionAccessClient(t, ctx, "revoke-e2e")
+	defer func() { _ = client.Close() }()
 	sessionCtx := sessions.WithRemoteSessionInfo(ctx, sessions.RemoteSessionInfo{
 		GrantID: "grant-e2e", ExpiresAt: time.Now().Add(time.Hour),
 	})
 	sessionDone := make(chan error, 1)
-	go func() { sessionDone <- access.ServeTransport(sessionCtx, serverTransport) }()
-
-	client := internalprotocol.NewClient(clientTransport)
-	defer func() { _ = client.Close() }()
+	go func() { sessionDone <- access.ServeSession(sessionCtx, serverSession) }()
 	if err := client.Hello(ctx, internalprotocol.Hello{Version: wire.Version, Client: "revoke-e2e"}); err != nil {
 		t.Fatal(err)
 	}

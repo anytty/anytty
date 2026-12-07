@@ -38,7 +38,7 @@ type desktopState struct {
 	mu           sync.Mutex
 	client       *transportwebrtc.DesktopClient
 	stream       clientruntime.ResourceStream
-	media        binding.LegacyDesktopMediaChannel
+	mediaSession sharedtransport.MediaSession
 	streamCancel context.CancelFunc
 	frames       chan []byte
 	audio        chan []byte
@@ -62,9 +62,9 @@ type desktopState struct {
 // StartDesktop answers an endpoint SDP offer. The caller transports the
 // returned answer through the access signaling layer.
 //
-// Legacy raw path: this is the Phase 1 WebRTC peer used by clients that still
-// signal SDP. It stays until Phase 4 switches every client to
-// transport.MediaSession; new code must not build on it.
+// This Pion direct-host path is retained for desktop hosts that do not use the
+// access Session. Access clients use transport.MediaSession instead; new access
+// code must not build on this method.
 func (host *Host) StartDesktop(ctx context.Context, offer string) (string, error) {
 	if strings.TrimSpace(offer) == "" {
 		return "", errors.New("desktop: offer is required")
@@ -76,7 +76,7 @@ func (host *Host) StartDesktop(ctx context.Context, offer string) (string, error
 	host.desktop.mu.Lock()
 	previousClient := host.desktop.client
 	previousStream := host.desktop.stream
-	previousMedia := host.desktop.media
+	previousMediaSession := host.desktop.mediaSession
 	previousCancel := host.desktop.streamCancel
 	signalDesktopDoneLocked(host.desktop.done)
 	frames := make(chan []byte, desktopVideoQueueDepth)
@@ -87,7 +87,7 @@ func (host *Host) StartDesktop(ctx context.Context, offer string) (string, error
 	host.desktop.done = done
 	host.desktop.client = nil
 	host.desktop.stream = nil
-	host.desktop.media = nil
+	host.desktop.mediaSession = nil
 	host.desktop.streamCancel = nil
 	host.desktop.engineDrops.Store(0)
 	host.desktop.engineAudioDrops.Store(0)
@@ -104,8 +104,8 @@ func (host *Host) StartDesktop(ctx context.Context, offer string) (string, error
 	if previousStream != nil {
 		_ = previousStream.Close()
 	}
-	if previousMedia != nil {
-		_ = previousMedia.Close()
+	if previousMediaSession != nil {
+		_ = previousMediaSession.Close()
 	}
 	if previousClient != nil {
 		_ = previousClient.Close()
@@ -163,11 +163,17 @@ func (host *Host) StartDesktop(ctx context.Context, offer string) (string, error
 	return answer, nil
 }
 
-// StartDesktopStream attaches the unified access resource stream to the
-// native desktop decoder. No second WebRTC peer is created.
-func (host *Host) StartDesktopStream(ctx context.Context, stream clientruntime.ResourceStream) error {
-	if stream == nil {
-		return errors.New("desktop: resource stream is required")
+// StartDesktopMediaSession attaches the authenticated transport.MediaSession
+// to the native desktop pipeline. Video/audio/cursor arrive as complete
+// MediaFrame values; the reliable control stream carries input, ready and
+// host clock/control messages.
+//
+// This is the only production desktop media path. It never registers a
+// DataChannel message handler and never depends on media transport packet
+// boundaries.
+func (host *Host) StartDesktopMediaSession(ctx context.Context, mediaSession sharedtransport.MediaSession, control clientruntime.ResourceStream) error {
+	if mediaSession == nil || control == nil {
+		return errors.New("desktop: media session and control stream are required")
 	}
 	if err := ctx.Err(); err != nil {
 		return err
@@ -178,82 +184,7 @@ func (host *Host) StartDesktopStream(ctx context.Context, stream clientruntime.R
 	host.desktop.mu.Lock()
 	previousClient := host.desktop.client
 	previousStream := host.desktop.stream
-	previousCancel := host.desktop.streamCancel
-	signalDesktopDoneLocked(host.desktop.done)
-	frames := make(chan []byte, desktopVideoQueueDepth)
-	audio := make(chan []byte, desktopAudioQueueDepth)
-	done := make(chan struct{})
-	streamCtx, cancel := context.WithCancel(ctx)
-	host.desktop.frames = frames
-	host.desktop.audio = audio
-	host.desktop.done = done
-	host.desktop.client = nil
-	host.desktop.stream = stream
-	host.desktop.streamCancel = cancel
-	host.desktop.engineDrops.Store(0)
-	host.desktop.engineAudioDrops.Store(0)
-	host.desktop.lastKeyframeAtUnix.Store(0)
-	host.desktop.cursorStyleJSON = nil
-	host.resetDesktopClock()
-	host.desktop.mu.Unlock()
-
-	if err := stream.Send(ctx, wire.TypeDesktopReady, nil); err != nil {
-		cancel()
-		_ = stream.Close()
-		return err
-	}
-
-	if previousCancel != nil {
-		previousCancel()
-	}
-	if previousStream != nil {
-		_ = previousStream.Close()
-	}
-	if previousClient != nil {
-		_ = previousClient.Close()
-	}
-	host.startDesktopClockSync(streamCtx)
-	go func() {
-		defer signalDesktopDoneLocked(done)
-		for {
-			typ, payload, err := stream.Receive(streamCtx)
-			if err != nil {
-				return
-			}
-			switch typ {
-			case wire.TypeDesktopVideo:
-				if !enqueueDesktopFrame(frames, payload) {
-					host.noteDesktopFrameDrop(done)
-				}
-			case wire.TypeDesktopControl:
-				host.noteDesktopHostMessage(done, payload)
-			case wire.TypeClosed:
-				return
-			}
-		}
-	}()
-	return nil
-}
-
-// StartDesktopMediaStream uses the optional unordered media DataChannel for
-// video and the reliable resource stream for input/control. Both are attached
-// to the same authenticated access peer.
-//
-// Legacy raw path only: the media argument is narrowed to the Phase 1
-// DataChannel surface that Phase 4 deletes. Session-mode desktop media never
-// enters enginehost as a raw channel; it uses transport.MediaSession and
-// complete MediaFrame values.
-func (host *Host) StartDesktopMediaStream(ctx context.Context, media binding.LegacyDesktopMediaChannel, control clientruntime.ResourceStream) error {
-	if media == nil || control == nil {
-		return errors.New("desktop: media and control channels are required")
-	}
-	if err := ctx.Err(); err != nil {
-		return err
-	}
-	host.desktop.mu.Lock()
-	previousClient := host.desktop.client
-	previousStream := host.desktop.stream
-	previousMedia := host.desktop.media
+	previousMediaSession := host.desktop.mediaSession
 	previousCancel := host.desktop.streamCancel
 	signalDesktopDoneLocked(host.desktop.done)
 	frames := make(chan []byte, desktopVideoQueueDepth)
@@ -265,7 +196,7 @@ func (host *Host) StartDesktopMediaStream(ctx context.Context, media binding.Leg
 	host.desktop.done = done
 	host.desktop.client = nil
 	host.desktop.stream = control
-	host.desktop.media = media
+	host.desktop.mediaSession = mediaSession
 	host.desktop.streamCancel = cancel
 	host.desktop.engineDrops.Store(0)
 	host.desktop.engineAudioDrops.Store(0)
@@ -274,15 +205,9 @@ func (host *Host) StartDesktopMediaStream(ctx context.Context, media binding.Leg
 	host.resetDesktopClock()
 	host.desktop.mu.Unlock()
 
-	media.SetMessageHandler(func(payload []byte) {
-		if !enqueueDesktopFrame(frames, payload) {
-			host.noteDesktopFrameDrop(done)
-		}
-	})
-	media.SetCloseHandler(func() { signalDesktopDoneLocked(done) })
 	if err := control.Send(ctx, wire.TypeDesktopReady, []byte("media")); err != nil {
 		cancel()
-		_ = media.Close()
+		_ = mediaSession.Close()
 		_ = control.Close()
 		return err
 	}
@@ -293,14 +218,19 @@ func (host *Host) StartDesktopMediaStream(ctx context.Context, media binding.Leg
 	if previousStream != nil {
 		_ = previousStream.Close()
 	}
-	if previousMedia != nil {
-		_ = previousMedia.Close()
+	if previousMediaSession != nil {
+		_ = previousMediaSession.Close()
 	}
 	if previousClient != nil {
 		_ = previousClient.Close()
 	}
+
 	host.startDesktopClockSync(streamCtx)
+	go host.readDesktopMediaFrames(streamCtx, done, mediaSession, frames, audio)
 	go func() {
+		// The control stream is the desktop resource lifecycle. When it ends,
+		// close the media endpoint so the frame reader cannot linger.
+		defer mediaSession.Close()
 		defer signalDesktopDoneLocked(done)
 		for {
 			typ, payload, err := control.Receive(streamCtx)
@@ -308,10 +238,6 @@ func (host *Host) StartDesktopMediaStream(ctx context.Context, media binding.Leg
 				return
 			}
 			switch typ {
-			case wire.TypeDesktopVideo:
-				if !enqueueDesktopFrame(frames, payload) {
-					host.noteDesktopFrameDrop(done)
-				}
 			case wire.TypeDesktopControl:
 				host.noteDesktopHostMessage(done, payload)
 			case wire.TypeClosed:
@@ -320,6 +246,29 @@ func (host *Host) StartDesktopMediaStream(ctx context.Context, media binding.Leg
 		}
 	}()
 	return nil
+}
+
+func (host *Host) readDesktopMediaFrames(ctx context.Context, done chan struct{}, media sharedtransport.MediaSession, frames, audio chan []byte) {
+	defer signalDesktopDoneLocked(done)
+	for {
+		frame, err := media.RecvFrame(ctx)
+		if err != nil {
+			return
+		}
+		switch frame.Track {
+		case sharedtransport.MediaTrackVideo:
+			if !enqueueDesktopFrame(frames, frame.Data) {
+				host.noteDesktopFrameDrop(done)
+				media.RequestKeyframe()
+			}
+		case sharedtransport.MediaTrackAudio:
+			if !enqueueDesktopAudio(audio, frame.Data) {
+				host.noteDesktopAudioDrop(done)
+			}
+		case sharedtransport.MediaTrackCursor:
+			host.noteDesktopHostMessage(done, frame.Data)
+		}
+	}
 }
 
 // NextDesktopVideo waits for the next complete H.264/H.265 access unit. A context
@@ -483,14 +432,14 @@ func (host *Host) noteDesktopFrameDrop(done chan struct{}) {
 	host.desktop.engineDrops.Add(1)
 	client := host.desktop.client
 	stream := host.desktop.stream
-	media := host.desktop.media
+	mediaSession := host.desktop.mediaSession
 	now := time.Now().UnixMilli()
 	request := now-host.desktop.lastKeyframeAtUnix.Load() >= 2000
 	if request {
 		host.desktop.lastKeyframeAtUnix.Store(now)
 	}
 	host.desktop.mu.Unlock()
-	if !request || (client == nil && stream == nil && media == nil) {
+	if !request || (client == nil && stream == nil && mediaSession == nil) {
 		return
 	}
 	go func() {
@@ -521,12 +470,12 @@ func (host *Host) CloseDesktop() error {
 	host.desktop.mu.Lock()
 	client := host.desktop.client
 	stream := host.desktop.stream
-	media := host.desktop.media
+	mediaSession := host.desktop.mediaSession
 	cancel := host.desktop.streamCancel
 	signalDesktopDoneLocked(host.desktop.done)
 	host.desktop.client = nil
 	host.desktop.stream = nil
-	host.desktop.media = nil
+	host.desktop.mediaSession = nil
 	host.desktop.streamCancel = nil
 	host.desktop.frames = nil
 	host.desktop.audio = nil
@@ -538,8 +487,8 @@ func (host *Host) CloseDesktop() error {
 	if stream != nil {
 		_ = stream.Close()
 	}
-	if media != nil {
-		_ = media.Close()
+	if mediaSession != nil {
+		_ = mediaSession.Close()
 	}
 	if client != nil {
 		return client.Close()

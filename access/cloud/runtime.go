@@ -207,9 +207,12 @@ func WithControllerEndpoint(address, serverName string, caPEM []byte) Authorized
 // NewAuthorizedRuntime 把现有 pool Core/DeviceIdentity/AccessStore 接到真实 WebRTC Answerer。
 // cmd composition root 只传 owner 和只读 session 观测回调，不需要依赖 Cloud 内部的 Pion 装配类型；
 // 回调不能修改授权、PeerSession 或 Cloud generation 真值。
-func NewAuthorizedRuntime(record EnrollmentRecord, identity remoteauth.Identity, accessStore *remoteauth.AccessStore, core remote.TransportServer, softwareVersion string, onSessionStart func(), onSessionError func(error), runtimeOptions ...AuthorizedRuntimeOption) (*Runtime, error) {
+func NewAuthorizedRuntime(record EnrollmentRecord, identity remoteauth.Identity, accessStore *remoteauth.AccessStore, core remote.SessionCore, softwareVersion string, onSessionStart func(), onSessionError func(error), runtimeOptions ...AuthorizedRuntimeOption) (*Runtime, error) {
 	if accessStore == nil {
 		return nil, errors.New("pool Cloud runtime requires AccessStore")
+	}
+	if core == nil {
+		return nil, errors.New("pool Cloud runtime requires a Session core")
 	}
 	options := authorizedRuntimeOptions{}
 	for _, apply := range runtimeOptions {
@@ -217,8 +220,17 @@ func NewAuthorizedRuntime(record EnrollmentRecord, identity remoteauth.Identity,
 			apply(&options)
 		}
 	}
+	acceptor := remote.SessionAcceptor{
+		SessionCore: core, Identity: identity, AccessStore: accessStore, Assist: options.assist, Account: options.account,
+	}
+	if desktopCapable, ok := core.(interface{ DesktopEnabled() bool }); ok && desktopCapable.DesktopEnabled() {
+		// Only desktop-capable endpoints wait for media. Terminal-only
+		// access servers must not pay the media-ready timeout on every
+		// non-desktop Cloud connection.
+		acceptor.RequireMedia = true
+	}
 	answerer := webrtc.Answerer{
-		Handler:        remote.SessionAcceptor{Core: core, Identity: identity, AccessStore: accessStore, Assist: options.assist, Account: options.account},
+		SessionHandler: acceptor,
 		PionLogger:     options.pionLogger,
 		OnSessionStart: onSessionStart,
 		OnSessionError: onSessionError,
@@ -243,7 +255,7 @@ func NewAuthorizedRuntime(record EnrollmentRecord, identity remoteauth.Identity,
 	return runtime, nil
 }
 
-// NewRuntime 验证 Cloud owner 与 DataChannel 端到端授权 handler 已真实接线。
+// NewRuntime 验证 Cloud owner 与 Session 端到端授权 handler 已真实接线。
 func NewRuntime(config Config) (*Runtime, error) {
 	if err := config.Record.Validate(); err != nil {
 		return nil, err
@@ -252,7 +264,7 @@ func NewRuntime(config Config) (*Runtime, error) {
 		return nil, err
 	}
 	config.SoftwareVersion = strings.TrimSpace(config.SoftwareVersion)
-	if config.SoftwareVersion == "" || config.Answerer.Handler == nil || config.AccessStore == nil {
+	if config.SoftwareVersion == "" || config.Answerer.SessionHandler == nil || config.AccessStore == nil {
 		return nil, errors.New("pool Cloud runtime requires version and authorized WebRTC Answerer")
 	}
 	if config.RetryMinimum <= 0 {

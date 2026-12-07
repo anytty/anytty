@@ -13,6 +13,7 @@ import (
 	"github.com/anytty/anytty/access/engine/port"
 	clientruntime "github.com/anytty/anytty/access/engine/runtime"
 	cloudclient "github.com/anytty/anytty/access/transport/client"
+	internalprotocol "github.com/anytty/anytty/internal/protocol"
 	cloudv1 "github.com/anytty/anytty/proto/cloud/v1"
 	"github.com/anytty/anytty/shared/remoteauth"
 	"github.com/anytty/anytty/shared/transport"
@@ -64,13 +65,32 @@ func TestBootstrapAccountPeerUsesAccountAdmissionAndAccountOpen(t *testing.T) {
 			return nil, errors.New("bootstrap did not use an account-only resolution")
 		}
 		sawAccountResolution = true
-		clientConn, serverConn := memory.NewPair()
+		clientSession, serverSession, err := memory.NewSessionPair()
+		if err != nil {
+			return nil, err
+		}
+		clientControl, err := clientSession.OpenStream(ctx, internalprotocol.ControlStreamSpec())
+		if err != nil {
+			_ = clientSession.Close()
+			_ = serverSession.Close()
+			return nil, err
+		}
 		serverDone := make(chan error, 1)
 		go func() {
-			_, acceptErr := (remoteauth.ServerHandshake{Identity: daemonIdentity, AccessStore: store, Account: verifier}).Accept(ctx, serverConn, binding)
+			control, acceptErr := serverSession.AcceptStream(ctx)
+			if acceptErr != nil {
+				serverDone <- acceptErr
+				return
+			}
+			carrier, carrierErr := remoteauth.NewMessageStreamTransport(control, serverSession.Done())
+			if carrierErr != nil {
+				serverDone <- carrierErr
+				return
+			}
+			_, acceptErr = (remoteauth.ServerHandshake{Identity: daemonIdentity, AccessStore: store, Account: verifier}).Accept(ctx, carrier, binding)
 			serverDone <- acceptErr
 		}()
-		opened := &openedCloudPeer{peer: bootstrapAccountPeer{fingerprint: fingerprint}, connection: clientConn}
+		opened := &openedCloudPeer{peer: bootstrapAccountPeer{fingerprint: fingerprint}, session: clientSession, control: clientControl}
 		if err := verify(ctx, opened); err != nil {
 			_ = opened.Close()
 			<-serverDone

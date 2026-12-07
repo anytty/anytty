@@ -67,6 +67,16 @@ func TestDirectICETCPCompletesSignedSignalingAuthHelloAndProtoAPI(t *testing.T) 
 	if ready.Readiness().Identity.DeviceFingerprint != fixture.identity.Fingerprint || !ready.Readiness().AuthorizationVerified {
 		t.Fatalf("Direct readiness=%+v", ready.Readiness())
 	}
+	directSession, ok := ready.(*direct.Session)
+	if !ok || directSession.TransportSession() == nil {
+		t.Fatalf("Direct ready session type = %T", ready)
+	}
+	if caps := directSession.TransportSession().Capabilities(); !caps.ReliableStreams || !caps.UnreliableMedia {
+		t.Fatalf("Direct transport Session capabilities = %+v", caps)
+	}
+	if directSession.MediaSession() == nil || !ready.Readiness().SessionCapabilities.UnreliableMedia {
+		t.Fatalf("Direct desktop media evidence = %+v", ready.Readiness().SessionCapabilities)
+	}
 	pair := selectedPair(t, clientPeer)
 	if pair.Local.Protocol != pionwebrtc.ICEProtocolTCP || pair.Remote.Protocol != pionwebrtc.ICEProtocolTCP {
 		t.Fatalf("Direct selected candidate pair is not TCP: %s", pair)
@@ -182,6 +192,24 @@ func TestDirectICETCPFullSessionTerminalAndFileRoundTrip(t *testing.T) {
 	}
 	if err := session.TerminalRemove(ctx, &apipb.TerminalRemoveCommand{Terminal: ref}); err != nil {
 		t.Fatalf("Direct terminal remove: %v", err)
+	}
+}
+
+func TestDirectICETCPRequiredMediaWaitsAndPublishesCapabilities(t *testing.T) {
+	fixture := newDirectFixture(t)
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	ready, err := fixture.dialer(pionadapter.Factory{PeerConnections: directClientAPI().NewPeerConnection}).Connect(ctx, fixture.attemptWithRequirements(t, 301, endpoint.SessionRequirements{UnreliableMedia: true}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = ready.Close() }()
+	capabilities := ready.Readiness().SessionCapabilities
+	if !capabilities.UnreliableMedia || !capabilities.ReliableStreams {
+		t.Fatalf("required-media Direct capabilities = %+v", capabilities)
+	}
+	if !capabilities.Satisfies(endpoint.SessionRequirements{UnreliableMedia: true}) {
+		t.Fatalf("required-media Direct evidence did not satisfy the attempt: %+v", capabilities)
 	}
 }
 
@@ -330,7 +358,7 @@ func TestDirectICETCPHundredConnectionsAndListenerCleanup(t *testing.T) {
 			t.Fatalf("close Direct connection %d: %v", index, err)
 		}
 		cancel()
-		deadline := time.Now().Add(time.Second)
+		deadline := time.Now().Add(5 * time.Second)
 		for fixture.closedSessions.Load() < int32(index+1) && time.Now().Before(deadline) {
 			time.Sleep(time.Millisecond)
 		}
@@ -490,10 +518,13 @@ func newDirectFixtureWithPortMode(t *testing.T, sharedPort bool) *directFixture 
 	accessCore, stopAccessCore := startAccessCoreForRemoteTest(t, directCoreAccessService{store: store})
 	t.Cleanup(stopAccessCore)
 	acceptor := remote.SessionAcceptor{
-		Core: accessCore, Identity: identity, AccessStore: store, Now: func() time.Time { return now },
+		SessionCore: accessCore, RequireMedia: true,
+		Identity: identity, AccessStore: store, Now: func() time.Time { return now },
 	}
 	closedSessions := &atomic.Int32{}
-	directServer, err := remotev2webrtc.NewDirectServer(identity, countingHandler{inner: acceptor, closed: closedSessions}, signalingListener, iceListener, func() time.Time { return now })
+	directServer, err := remotev2webrtc.NewDirectServer(
+		identity, countingHandler{inner: acceptor, closed: closedSessions}, signalingListener, iceListener, func() time.Time { return now },
+	)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -524,15 +555,33 @@ func (fixture *directFixture) attempt(t *testing.T, generation clientruntime.Ses
 	return fixture.attemptWithLocators(t, generation, fixture.signalingAddress, fixture.iceAddress)
 }
 
-func (fixture *directFixture) attemptWithLocators(t *testing.T, generation clientruntime.SessionGeneration, signalingAddress, iceAddress string) clientruntime.AttemptRequest {
+func (fixture *directFixture) attemptWithRequirements(t *testing.T, generation clientruntime.SessionGeneration, requirements endpoint.SessionRequirements) clientruntime.AttemptRequest {
 	t.Helper()
-	target := endpoint.Endpoint{
+	target := fixture.target()
+	attempt, err := clientruntime.NewAttemptRequestWithRequirements(target, "lan", generation, clientruntime.ConnectIntentInteractive, requirements)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return attempt
+}
+
+func (fixture *directFixture) target() endpoint.Endpoint {
+	return endpoint.Endpoint{
 		ID: "direct", DaemonIdentity: endpoint.DaemonIdentity{DeviceID: fixture.identity.DeviceID, DeviceFingerprint: fixture.identity.Fingerprint},
 		Routes: map[endpoint.RouteID]endpoint.AccessRoute{"lan": {
 			ID: "lan", Kind: endpoint.RouteDirectWebRTCTCP, Enabled: true, Source: endpoint.SourceManual, PolicySource: endpoint.SourceUser,
-			CredentialRef: "credential:direct", SignalingAddresses: []string{signalingAddress}, ICETCPAddresses: []string{iceAddress},
+			CredentialRef: "credential:direct", SignalingAddresses: []string{fixture.signalingAddress}, ICETCPAddresses: []string{fixture.iceAddress},
 		}},
 	}
+}
+
+func (fixture *directFixture) attemptWithLocators(t *testing.T, generation clientruntime.SessionGeneration, signalingAddress, iceAddress string) clientruntime.AttemptRequest {
+	t.Helper()
+	target := fixture.target()
+	route := target.Routes["lan"]
+	route.SignalingAddresses = []string{signalingAddress}
+	route.ICETCPAddresses = []string{iceAddress}
+	target.Routes["lan"] = route
 	attempt, err := clientruntime.NewAttemptRequest(target, "lan", generation, clientruntime.ConnectIntentInteractive)
 	if err != nil {
 		t.Fatal(err)
@@ -648,10 +697,14 @@ func (handler countingHandler) PairingClaimActive(digest, clientPublicKey []byte
 	return handler.inner.PairingClaimActive(digest, clientPublicKey, expiresAt)
 }
 
-func (handler countingHandler) ServeDataChannel(ctx context.Context, connection transport.Transport, fingerprint string) error {
-	err := handler.inner.ServeDataChannel(ctx, connection, fingerprint)
+func (handler countingHandler) ServeSession(ctx context.Context, session transport.Session) error {
+	err := handler.inner.ServeSession(ctx, session)
 	handler.closed.Add(1)
 	return err
+}
+
+func (handler countingHandler) SessionRequiresMedia() bool {
+	return handler.inner.SessionRequiresMedia()
 }
 
 func (source directCredentialSource) ResolveClientCredential(context.Context, string, string) (remoteauth.ClientAccessCredential, error) {

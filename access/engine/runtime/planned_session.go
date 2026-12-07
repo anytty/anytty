@@ -17,6 +17,10 @@ import (
 type RoutePlanEnvironment struct {
 	SupportedRouteKinds     []endpoint.RouteKind
 	AvailableCredentialRefs []string
+	// RouteCapabilities is neutral per-route Session capability evidence. It is
+	// empty when no adapter has projected capabilities; the planner then uses
+	// the conservative per-kind default.
+	RouteCapabilities []endpoint.RouteCapabilities `json:"route_capabilities,omitempty"`
 }
 
 // PeerConnectorResolver 按 planner 已选定的 RouteKind 返回 concrete single-route adapter。
@@ -60,6 +64,23 @@ func (owner *SessionOwner) ConnectPlanned(
 	clock port.Clock,
 	dialers PeerConnectorResolver,
 ) (SessionLease, error) {
+	return owner.ConnectPlannedWithRequirements(ctx, target, routeOverride, intent, endpoint.SessionRequirements{}, environment, clock, dialers)
+}
+
+// ConnectPlannedWithRequirements is ConnectPlanned with a neutral Session
+// capability requirement. Routes that cannot satisfy it are filtered by the
+// planner without fallback; an explicit RouteOverride never falls back to a
+// different route.
+func (owner *SessionOwner) ConnectPlannedWithRequirements(
+	ctx context.Context,
+	target endpoint.Endpoint,
+	routeOverride endpoint.RouteID,
+	intent ConnectIntent,
+	required endpoint.SessionRequirements,
+	environment RoutePlanEnvironment,
+	clock port.Clock,
+	dialers PeerConnectorResolver,
+) (SessionLease, error) {
 	if owner == nil || ctx == nil || clock == nil || dialers == nil {
 		return SessionLease{}, runtimeError(ErrorInvalidRequest, "session owner, context, clock, and route dialers are required", nil)
 	}
@@ -68,15 +89,17 @@ func (owner *SessionOwner) ConnectPlanned(
 		return SessionLease{}, err
 	}
 	defer unlock()
-	return owner.connectPlanned(ctx, target, routeOverride, "", intent, environment, clock, dialers)
+	return owner.connectPlanned(ctx, target, routeOverride, "", intent, required, environment, clock, dialers)
 }
 
-func (owner *SessionOwner) connectPlanned(ctx context.Context, target endpoint.Endpoint, routeOverride endpoint.RouteID, configKey string, intent ConnectIntent, environment RoutePlanEnvironment, clock port.Clock, dialers PeerConnectorResolver) (SessionLease, error) {
+func (owner *SessionOwner) connectPlanned(ctx context.Context, target endpoint.Endpoint, routeOverride endpoint.RouteID, configKey string, intent ConnectIntent, required endpoint.SessionRequirements, environment RoutePlanEnvironment, clock port.Clock, dialers PeerConnectorResolver) (SessionLease, error) {
 	override := owner.effectiveRouteOverride(target.ID, routeOverride, configKey)
 	preflight := endpoint.RouteSelectionRequest{
 		Endpoint: target, Intent: endpoint.ConnectIntent{Kind: string(intent)}, RouteOverride: override, Generation: 1,
-		SupportedRouteKinds:     append([]endpoint.RouteKind(nil), environment.SupportedRouteKinds...),
-		AvailableCredentialRefs: append([]string(nil), environment.AvailableCredentialRefs...),
+		SupportedRouteKinds:         append([]endpoint.RouteKind(nil), environment.SupportedRouteKinds...),
+		AvailableCredentialRefs:     append([]string(nil), environment.AvailableCredentialRefs...),
+		RouteCapabilities:           append([]endpoint.RouteCapabilities(nil), environment.RouteCapabilities...),
+		RequiredSessionCapabilities: required,
 	}
 	if _, err := (endpoint.RouteSelectionPlanner{}).Plan(preflight); err != nil {
 		return SessionLease{}, plannerRuntimeError(err)
@@ -121,6 +144,23 @@ func (owner *SessionOwner) AcquirePlanned(
 	clock port.Clock,
 	dialers PeerConnectorResolver,
 ) (ApplicationReadyPeerSession, error) {
+	return owner.AcquirePlannedWithRequirements(ctx, target, routeOverride, intent, endpoint.SessionRequirements{}, configKey, environment, clock, dialers)
+}
+
+// AcquirePlannedWithRequirements is AcquirePlanned with a neutral Session
+// capability requirement. An existing winner is reused only when its published
+// evidence also satisfies the requirement.
+func (owner *SessionOwner) AcquirePlannedWithRequirements(
+	ctx context.Context,
+	target endpoint.Endpoint,
+	routeOverride endpoint.RouteID,
+	intent ConnectIntent,
+	required endpoint.SessionRequirements,
+	configKey string,
+	environment RoutePlanEnvironment,
+	clock port.Clock,
+	dialers PeerConnectorResolver,
+) (ApplicationReadyPeerSession, error) {
 	if owner == nil || ctx == nil || configKey == "" || clock == nil || dialers == nil {
 		return nil, runtimeError(ErrorInvalidRequest, "session owner, context, config key, clock, and route dialers are required", nil)
 	}
@@ -135,7 +175,8 @@ func (owner *SessionOwner) AcquirePlanned(
 		return nil, runtimeError(ErrorUnavailable, "session owner is closed", nil)
 	}
 	current := owner.current[target.ID]
-	if current != nil && owner.configs[target.ID] == configKey && routeOverrideAllowsReuse(current.Stamp().RouteID, routeOverride) && owner.authority.isCurrent(target.ID, current.Stamp().Generation, current) {
+	if current != nil && owner.configs[target.ID] == configKey && routeOverrideAllowsReuse(current.Stamp().RouteID, routeOverride) &&
+		currentSessionSatisfies(current, required) && owner.authority.isCurrent(target.ID, current.Stamp().Generation, current) {
 		select {
 		case <-current.Done():
 		default:
@@ -148,7 +189,7 @@ func (owner *SessionOwner) AcquirePlanned(
 		}
 	}
 	owner.mu.Unlock()
-	lease, err := owner.connectPlanned(ctx, target, routeOverride, configKey, intent, environment, clock, dialers)
+	lease, err := owner.connectPlanned(ctx, target, routeOverride, configKey, intent, required, environment, clock, dialers)
 	if err != nil {
 		return nil, err
 	}
@@ -168,6 +209,14 @@ func (owner *SessionOwner) AcquirePlanned(
 	return shared, nil
 }
 
+func currentSessionSatisfies(session ReadyPeerSession, required endpoint.SessionRequirements) bool {
+	if session == nil || required.Empty() {
+		return true
+	}
+	capabilities := session.Readiness().SessionCapabilities
+	return capabilities.Known() && capabilities.Satisfies(required)
+}
+
 // EnsurePlanned 返回 runtime application 使用的不可变 SessionLease，并按 config key 复用当前 winner。
 // 与 AcquirePlanned 不同，它不创建 consumer resource lease；调用方的 command/event 仍必须携带返回 stamp 回到 owner。
 func (owner *SessionOwner) EnsurePlanned(
@@ -175,6 +224,23 @@ func (owner *SessionOwner) EnsurePlanned(
 	target endpoint.Endpoint,
 	routeOverride endpoint.RouteID,
 	intent ConnectIntent,
+	configKey string,
+	environment RoutePlanEnvironment,
+	clock port.Clock,
+	dialers PeerConnectorResolver,
+) (SessionLease, error) {
+	return owner.EnsurePlannedWithRequirements(ctx, target, routeOverride, intent, endpoint.SessionRequirements{}, configKey, environment, clock, dialers)
+}
+
+// EnsurePlannedWithRequirements is EnsurePlanned with a neutral Session
+// capability requirement. An existing winner is reused only when its published
+// evidence also satisfies the requirement.
+func (owner *SessionOwner) EnsurePlannedWithRequirements(
+	ctx context.Context,
+	target endpoint.Endpoint,
+	routeOverride endpoint.RouteID,
+	intent ConnectIntent,
+	required endpoint.SessionRequirements,
 	configKey string,
 	environment RoutePlanEnvironment,
 	clock port.Clock,
@@ -194,7 +260,8 @@ func (owner *SessionOwner) EnsurePlanned(
 		return SessionLease{}, runtimeError(ErrorUnavailable, "session owner is closed", nil)
 	}
 	current := owner.current[target.ID]
-	if current != nil && owner.configs[target.ID] == configKey && routeOverrideAllowsReuse(current.Stamp().RouteID, routeOverride) && owner.authority.isCurrent(target.ID, current.Stamp().Generation, current) {
+	if current != nil && owner.configs[target.ID] == configKey && routeOverrideAllowsReuse(current.Stamp().RouteID, routeOverride) &&
+		currentSessionSatisfies(current, required) && owner.authority.isCurrent(target.ID, current.Stamp().Generation, current) {
 		select {
 		case <-current.Done():
 		default:
@@ -207,7 +274,7 @@ func (owner *SessionOwner) EnsurePlanned(
 		}
 	}
 	owner.mu.Unlock()
-	lease, err := owner.connectPlanned(ctx, target, routeOverride, configKey, intent, environment, clock, dialers)
+	lease, err := owner.connectPlanned(ctx, target, routeOverride, configKey, intent, required, environment, clock, dialers)
 	if err != nil {
 		return SessionLease{}, err
 	}
@@ -298,7 +365,7 @@ func (owner *SessionOwner) runRoutePlan(ctx context.Context, target endpoint.End
 	for groupIndex, group := range groups {
 		expedite[groupIndex] = make(chan struct{})
 		for _, attempt := range group.Attempts() {
-			request, err := NewAttemptRequest(target, attempt.Route.ID, SessionGeneration(plan.Generation()), intent)
+			request, err := NewAttemptRequestWithRequirements(target, attempt.Route.ID, SessionGeneration(plan.Generation()), intent, attempt.RequiredCapabilities)
 			if err != nil {
 				return SessionLease{}, err
 			}

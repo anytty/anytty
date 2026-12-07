@@ -14,6 +14,7 @@ import (
 	clientruntime "github.com/anytty/anytty/access/engine/runtime"
 	cloudclient "github.com/anytty/anytty/access/transport/client"
 	cloudprotocol "github.com/anytty/anytty/access/transport/protocol"
+	clientwebrtc "github.com/anytty/anytty/access/transport/webrtc"
 	internalprotocol "github.com/anytty/anytty/internal/protocol"
 	cloudv1 "github.com/anytty/anytty/proto/cloud/v1"
 	"github.com/anytty/anytty/shared/remoteauth"
@@ -39,9 +40,18 @@ type cloudPeerReadyWaiter interface {
 var errCloudSignalingEndedDuringPeerSetup = errors.New("Cloud signaling ended during peer setup")
 
 type openedCloudPeer struct {
-	peer           port.WebRTCPeer
-	signaling      *cloudclient.SignalSession
+	peer      port.WebRTCPeer
+	signaling *cloudclient.SignalSession
+	// connection is retained only for legacy unit stubs that inject a raw
+	// memory transport. Production prepares a Session immediately and leaves
+	// this nil; no production path reads the raw DataChannel.
 	connection     transport.Transport
+	raw            *datachannel.Transport
+	session        transport.Session
+	control        transport.MessageStream
+	mediaSession   transport.MediaSession
+	handshake      *remoteauth.MessageStreamTransport
+	fingerprint    string
 	protocolClient *internalprotocol.Client
 	path           endpoint.Path
 	closeOnce      sync.Once
@@ -345,7 +355,84 @@ func openResolvedCloudPeerAttempt(
 		return nil, fmt.Errorf("confirm selected Cloud path: %w", err)
 	}
 	opened.connection = datachannel.New(peer.Channel())
+	if err := opened.prepareSession(ctx, requiresMedia(request.RequiredCapabilities())); err != nil {
+		_ = opened.Close()
+		return nil, err
+	}
 	return opened, nil
+}
+
+// requiresMedia mirrors the direct connector: only an explicit unreliable-media
+// (or media frame size) requirement waits for the media DataChannel.
+func requiresMedia(required endpoint.SessionRequirements) bool {
+	return required.UnreliableMedia || required.MinMediaFrameBytes > 0
+}
+
+func (opened *openedCloudPeer) prepareSession(ctx context.Context, requireMedia bool) error {
+	if opened == nil {
+		return errors.New("Cloud peer is unavailable")
+	}
+	if opened.session != nil {
+		return nil
+	}
+	raw, ok := opened.connection.(*datachannel.Transport)
+	if !ok || raw == nil {
+		return errors.New("Cloud peer has no protocol DataChannel transport")
+	}
+	opened.raw = raw
+	opened.connection = nil
+	fingerprint, err := opened.RemoteCertificateFingerprint()
+	if err != nil {
+		return fmt.Errorf("read Cloud DTLS certificate: %w", err)
+	}
+	binding, err := clientwebrtc.ChannelBindingFromDTLSFingerprint(fingerprint)
+	if err != nil {
+		return fmt.Errorf("bind Cloud DataChannel: %w", err)
+	}
+	media, mediaReady := cloudPeerMediaChannel(opened.peer)
+	session, err := clientwebrtc.NewClientSession(ctx, raw, media, mediaReady, binding, requireMedia)
+	if err != nil {
+		return fmt.Errorf("open Cloud transport session: %w", err)
+	}
+	control, err := session.OpenStream(ctx, internalprotocol.ControlStreamSpec())
+	if err != nil {
+		_ = session.Close()
+		return fmt.Errorf("open Cloud control stream: %w", err)
+	}
+	opened.session = session
+	opened.control = control
+	if media != nil {
+		if mediaSession, mediaErr := session.OpenMedia(ctx, transport.MediaSpec{}); mediaErr == nil {
+			opened.mediaSession = mediaSession
+		}
+	}
+	return nil
+}
+
+func cloudPeerMediaChannel(peer port.WebRTCPeer) (transport.MediaChannel, <-chan struct{}) {
+	mediaPeer, ok := peer.(port.WebRTCMediaPeer)
+	if !ok || mediaPeer == nil {
+		return nil, nil
+	}
+	media := mediaPeer.MediaChannel()
+	if media == nil {
+		return nil, nil
+	}
+	return media, mediaPeer.MediaChannelReady()
+}
+
+func (opened *openedCloudPeer) handshakeTransport() (*remoteauth.MessageStreamTransport, error) {
+	if opened == nil || opened.session == nil || opened.control == nil {
+		return nil, errors.New("Cloud transport session is not prepared")
+	}
+	if opened.handshake == nil {
+		carrier, err := remoteauth.NewMessageStreamTransport(opened.control, opened.session.Done())
+		if err != nil {
+			return nil, err
+		}
+		opened.handshake = carrier
+	}
+	return opened.handshake, nil
 }
 
 func cloudPeerSetupContext(parent context.Context, signaling cloudSignalLifecycle) (context.Context, func()) {
@@ -394,9 +481,20 @@ func cloudSignalTerminalError(signaling cloudSignalLifecycle) (error, bool) {
 	}
 }
 
+// Transport returns the handshake carrier for pairing/account bootstrap. It is
+// never the raw DataChannel once the Session is prepared, so handshake frames
+// and business frames cannot be consumed by competing readers.
 func (opened *openedCloudPeer) Transport() transport.Transport {
 	if opened == nil {
 		return nil
+	}
+	if opened.handshake == nil && opened.session != nil && opened.control != nil {
+		if carrier, err := opened.handshakeTransport(); err == nil {
+			return carrier
+		}
+	}
+	if opened.handshake != nil {
+		return opened.handshake
 	}
 	return opened.connection
 }
@@ -405,7 +503,15 @@ func (opened *openedCloudPeer) RemoteCertificateFingerprint() (string, error) {
 	if opened == nil || opened.peer == nil {
 		return "", errors.New("Cloud peer is unavailable")
 	}
-	return opened.peer.RemoteCertificateFingerprint()
+	if opened.fingerprint != "" {
+		return opened.fingerprint, nil
+	}
+	fingerprint, err := opened.peer.RemoteCertificateFingerprint()
+	if err != nil {
+		return "", err
+	}
+	opened.fingerprint = fingerprint
+	return fingerprint, nil
 }
 
 func (opened *openedCloudPeer) ObservedPath() endpoint.Path {
@@ -415,14 +521,18 @@ func (opened *openedCloudPeer) ObservedPath() endpoint.Path {
 	return opened.path
 }
 
-func (opened *openedCloudPeer) Release() (port.WebRTCPeer, *cloudclient.SignalSession) {
+func (opened *openedCloudPeer) Release() (port.WebRTCPeer, *cloudclient.SignalSession, transport.Session, transport.MediaSession) {
 	if opened == nil {
-		return nil, nil
+		return nil, nil, nil, nil
 	}
 	peer, signaling := opened.peer, opened.signaling
+	session, media := opened.session, opened.mediaSession
 	opened.peer, opened.signaling, opened.connection = nil, nil, nil
+	opened.raw = nil
+	opened.session, opened.mediaSession = nil, nil
+	opened.control, opened.handshake = nil, nil
 	opened.protocolClient = nil
-	return peer, signaling
+	return peer, signaling, session, media
 }
 
 func (opened *openedCloudPeer) Close() error {
@@ -433,6 +543,11 @@ func (opened *openedCloudPeer) Close() error {
 		opened.closeErr = errors.Join(opened.closeErr, releaseCloudSession(opened.signaling))
 		if opened.protocolClient != nil {
 			opened.closeErr = errors.Join(opened.closeErr, opened.protocolClient.Close())
+		}
+		if opened.session != nil {
+			opened.closeErr = errors.Join(opened.closeErr, opened.session.Close())
+		} else if opened.raw != nil {
+			opened.closeErr = errors.Join(opened.closeErr, opened.raw.Close())
 		}
 		if opened.connection != nil {
 			opened.closeErr = errors.Join(opened.closeErr, opened.connection.Close())

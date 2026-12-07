@@ -61,7 +61,7 @@ func (runtime *ClientRuntime) EnsureSession(ctx context.Context, request Connect
 	if snapshot.Endpoint.ID != request.EndpointID || snapshot.ConfigKey == "" {
 		return SessionLease{}, runtimeError(ErrorInvalidRequest, "endpoint plan snapshot does not match connect request", nil)
 	}
-	return runtime.owner.EnsurePlanned(ctx, snapshot.Endpoint, request.RouteOverride, request.Intent, snapshot.ConfigKey, snapshot.Environment, runtime.clock, runtime.dialers)
+	return runtime.owner.EnsurePlannedWithRequirements(ctx, snapshot.Endpoint, request.RouteOverride, request.Intent, request.RequiredSessionCapabilities, snapshot.ConfigKey, snapshot.Environment, runtime.clock, runtime.dialers)
 }
 
 // AcquireSession 为一个 application consumer 获取 endpoint-scoped 共享 lease。
@@ -87,7 +87,7 @@ func (runtime *ClientRuntime) AcquireSession(ctx context.Context, request Connec
 	if snapshot.Endpoint.ID != request.EndpointID || snapshot.ConfigKey == "" {
 		return nil, runtimeError(ErrorInvalidRequest, "endpoint plan snapshot does not match connect request", nil)
 	}
-	return runtime.owner.AcquirePlanned(ctx, snapshot.Endpoint, request.RouteOverride, request.Intent, snapshot.ConfigKey, snapshot.Environment, runtime.clock, runtime.dialers)
+	return runtime.owner.AcquirePlannedWithRequirements(ctx, snapshot.Endpoint, request.RouteOverride, request.Intent, request.RequiredSessionCapabilities, snapshot.ConfigKey, snapshot.Environment, runtime.clock, runtime.dialers)
 }
 
 // Disconnect 按完整 generation stamp 释放当前 winner；stale request 不能关闭后续 session。

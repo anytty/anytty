@@ -10,21 +10,19 @@ import (
 	"github.com/anytty/anytty/proto/access/apipb"
 	"github.com/anytty/anytty/proto/access/wire"
 	"github.com/anytty/anytty/shared/perftrace"
-	"github.com/anytty/anytty/shared/transport/memory"
+	"github.com/anytty/anytty/shared/transport"
 	"google.golang.org/protobuf/proto"
 )
 
 func TestClientSendRecordsQueueAndTransportSeparately(t *testing.T) {
 	recorder := perftrace.Enable()
 	defer perftrace.Disable()
-	clientTransport, serverTransport := memory.NewPair()
-	defer clientTransport.Close()
-	defer serverTransport.Close()
-	client := &Client{transport: clientTransport}
+	client, _, serverControl := newSessionProtocolClient(t)
+	defer client.Close()
 	frame := []byte("timing-test")
 	received := make(chan error, 1)
 	go func() {
-		_, err := serverTransport.Recv()
+		_, err := serverControl.Recv(context.Background())
 		received <- err
 	}()
 	if err := client.send(frame); err != nil {
@@ -44,14 +42,11 @@ func TestClientSendRecordsQueueAndTransportSeparately(t *testing.T) {
 func TestClientExecutesGeneratedApplicationEnvelope(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
-	clientTransport, serverTransport := memory.NewPair()
-	defer clientTransport.Close()
-	defer serverTransport.Close()
+	client, _, serverControl := newSessionProtocolClient(t)
+	defer client.Close()
 
 	serverDone := make(chan error, 1)
-	go func() { serverDone <- serveApplicationList(serverTransport) }()
-	client := NewClient(clientTransport)
-	defer client.Close()
+	go func() { serverDone <- serveApplicationList(ctx, serverControl) }()
 	if err := client.Hello(ctx, Hello{Version: wire.Version, Client: "test"}); err != nil {
 		t.Fatal(err)
 	}
@@ -72,16 +67,13 @@ func TestClientExecutesGeneratedApplicationEnvelope(t *testing.T) {
 }
 
 func TestClientRetainsLateFileOpenResultAfterContextCancellation(t *testing.T) {
-	clientTransport, serverTransport := memory.NewPair()
-	defer clientTransport.Close()
-	defer serverTransport.Close()
-	client := NewClient(clientTransport)
+	client, _, serverControl := newSessionProtocolClient(t)
 	defer client.Close()
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	helloDone := make(chan error, 1)
 	go func() { helloDone <- client.Hello(ctx, Hello{Version: wire.Version, Client: "test"}) }()
-	if err := expectHelloAndRespond(serverTransport); err != nil {
+	if err := expectHelloAndRespond(ctx, serverControl); err != nil {
 		t.Fatal(err)
 	}
 	if err := <-helloDone; err != nil {
@@ -92,7 +84,7 @@ func TestClientRetainsLateFileOpenResultAfterContextCancellation(t *testing.T) {
 	releaseResponse := make(chan struct{})
 	serverDone := make(chan error, 1)
 	go func() {
-		channel, typ, payload, err := receiveTestFrame(serverTransport)
+		channel, typ, payload, err := receiveTestFrame(ctx, serverControl)
 		if err != nil || channel != 0 || typ != wire.TypeRequest {
 			serverDone <- fmt.Errorf("file request frame channel=%d type=%d err=%v", channel, typ, err)
 			return
@@ -119,7 +111,7 @@ func TestClientRetainsLateFileOpenResultAfterContextCancellation(t *testing.T) {
 		}
 		response, err := EncodeResponsePayload(Response{ID: request.ID, Result: result})
 		if err == nil {
-			err = sendTestFrame(serverTransport, 0, wire.TypeResponse, response)
+			err = sendTestFrame(ctx, serverControl, 0, wire.TypeResponse, response)
 		}
 		serverDone <- err
 	}()
@@ -152,15 +144,12 @@ func TestClientRetainsLateFileOpenResultAfterContextCancellation(t *testing.T) {
 func TestClientPublishesGeneratedApplicationEvents(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
-	clientTransport, serverTransport := memory.NewPair()
-	defer clientTransport.Close()
-	defer serverTransport.Close()
-	client := NewClient(clientTransport)
+	client, _, serverControl := newSessionProtocolClient(t)
 	defer client.Close()
 
 	helloDone := make(chan error, 1)
 	go func() { helloDone <- client.Hello(ctx, Hello{Version: wire.Version, Client: "test"}) }()
-	if err := expectHelloAndRespond(serverTransport); err != nil {
+	if err := expectHelloAndRespond(ctx, serverControl); err != nil {
 		t.Fatal(err)
 	}
 	if err := <-helloDone; err != nil {
@@ -177,7 +166,7 @@ func TestClientPublishesGeneratedApplicationEvents(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := sendTestFrame(serverTransport, 0, wire.TypeEvent, payload); err != nil {
+	if err := sendTestFrame(ctx, serverControl, 0, wire.TypeEvent, payload); err != nil {
 		t.Fatal(err)
 	}
 	select {
@@ -222,11 +211,11 @@ func testSessionStamp() *apipb.EndpointSessionStamp {
 	return &apipb.EndpointSessionStamp{EndpointId: "local", RouteId: "memory", Generation: 1}
 }
 
-func serveApplicationList(tr *memory.Transport) error {
-	if err := expectHelloAndRespond(tr); err != nil {
+func serveApplicationList(ctx context.Context, stream transport.MessageStream) error {
+	if err := expectHelloAndRespond(ctx, stream); err != nil {
 		return err
 	}
-	channel, typ, payload, err := receiveTestFrame(tr)
+	channel, typ, payload, err := receiveTestFrame(ctx, stream)
 	if err != nil || channel != 0 || typ != wire.TypeRequest {
 		return fmt.Errorf("application request frame channel=%d type=%d err=%v", channel, typ, err)
 	}
@@ -246,11 +235,11 @@ func serveApplicationList(tr *memory.Transport) error {
 	if err != nil {
 		return err
 	}
-	return sendTestFrame(tr, 0, wire.TypeResponse, response)
+	return sendTestFrame(ctx, stream, 0, wire.TypeResponse, response)
 }
 
-func expectHelloAndRespond(tr *memory.Transport) error {
-	channel, typ, payload, err := receiveTestFrame(tr)
+func expectHelloAndRespond(ctx context.Context, stream transport.MessageStream) error {
+	channel, typ, payload, err := receiveTestFrame(ctx, stream)
 	if err != nil || channel != 0 || typ != wire.TypeHello {
 		return fmt.Errorf("hello frame channel=%d type=%d err=%v", channel, typ, err)
 	}
@@ -261,19 +250,19 @@ func expectHelloAndRespond(tr *memory.Transport) error {
 	if err != nil {
 		return err
 	}
-	return sendTestFrame(tr, 0, wire.TypeHello, response)
+	return sendTestFrame(ctx, stream, 0, wire.TypeHello, response)
 }
 
-func sendTestFrame(tr *memory.Transport, channel uint16, typ uint8, payload []byte) error {
+func sendTestFrame(ctx context.Context, stream transport.MessageStream, channel uint16, typ uint8, payload []byte) error {
 	frame, err := wire.EncodeFrame(channel, typ, payload)
 	if err != nil {
 		return err
 	}
-	return tr.Send(frame)
+	return stream.Send(ctx, frame)
 }
 
-func receiveTestFrame(tr *memory.Transport) (uint16, uint8, []byte, error) {
-	frame, err := tr.Recv()
+func receiveTestFrame(ctx context.Context, stream transport.MessageStream) (uint16, uint8, []byte, error) {
+	frame, err := stream.Recv(ctx)
 	if err != nil {
 		return 0, 0, nil, err
 	}

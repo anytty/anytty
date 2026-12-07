@@ -18,7 +18,6 @@ import (
 	internalprotocol "github.com/anytty/anytty/internal/protocol"
 	"github.com/anytty/anytty/proto/access/apipb"
 	"github.com/anytty/anytty/proto/access/wire"
-	unixtransport "github.com/anytty/anytty/shared/transport/unix"
 	"github.com/klauspost/compress/zstd"
 )
 
@@ -441,18 +440,10 @@ func downloadAndVerify(t *testing.T, ctx context.Context, socket, path string, c
 	}
 }
 
-// dialAccessClient 建立一条 access 客户端连接，并返回 application 与 raw framing client。
+// dialAccessClient 建立一条 access Session 客户端连接，并返回 application 与 Session-backed framing client。
 func dialAccessClient(t *testing.T, ctx context.Context, socket string) (*clientruntime.ApplicationSession, *internalprotocol.Client, func()) {
 	t.Helper()
-	connection, err := unixtransport.DialContext(ctx, socket)
-	if err != nil {
-		t.Fatal(err)
-	}
-	client := internalprotocol.NewClient(connection)
-	if err := client.Hello(ctx, internalprotocol.Hello{Version: wire.Version, Client: "files-e2e"}); err != nil {
-		_ = client.Close()
-		t.Fatal(err)
-	}
+	client := dialSessionAccessClient(t, ctx, socket, "files-e2e")
 	application, err := clientruntime.NewApplicationSession(clientruntime.EndpointSessionStamp{
 		EndpointID: clientendpoint.EndpointID("local"),
 		RouteID:    clientendpoint.RouteID("files-e2e"),

@@ -1,6 +1,7 @@
 package server
 
 import (
+	"context"
 	"testing"
 
 	"github.com/anytty/anytty/access/sessions"
@@ -8,6 +9,7 @@ import (
 	"github.com/anytty/anytty/proto/access/apipb"
 	"github.com/anytty/anytty/proto/access/wire"
 	"github.com/anytty/anytty/shared/remoteauth"
+	"github.com/anytty/anytty/shared/transport"
 	"github.com/anytty/anytty/shared/transport/memory"
 )
 
@@ -36,12 +38,29 @@ func TestViewOnlyAllowsDesktopReadOnlyAndDeniesFullCommands(t *testing.T) {
 }
 
 func TestCloseWithReasonSendsTypedSessionClose(t *testing.T) {
-	client, serverConn := memory.NewPair()
-	defer client.Close()
-	session := &session{conn: serverConn}
+	ctx, cancel := context.WithTimeout(context.Background(), sessionModeTimeout)
+	defer cancel()
+	clientSession, serverSession, err := memory.NewSessionPair()
+	if err != nil {
+		t.Fatalf("NewSessionPair: %v", err)
+	}
+	defer clientSession.Close()
+	defer serverSession.Close()
+	clientControl, err := clientSession.OpenStream(ctx, transport.StreamSpec{StreamID: "control", ResourceKind: controlStreamResourceKind})
+	if err != nil {
+		t.Fatalf("open control: %v", err)
+	}
+	serverControl, err := serverSession.AcceptStream(ctx)
+	if err != nil {
+		t.Fatalf("accept control: %v", err)
+	}
+	session, err := newAccessSession(&Server{}, serverSession, serverControl)
+	if err != nil {
+		t.Fatalf("newSession: %v", err)
+	}
 	result := make(chan string, 1)
 	go func() {
-		frame, err := client.Recv()
+		frame, err := clientControl.Recv(ctx)
 		if err != nil {
 			result <- ""
 			return

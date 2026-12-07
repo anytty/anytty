@@ -22,8 +22,52 @@ import (
 	internalprotocol "github.com/anytty/anytty/internal/protocol"
 	"github.com/anytty/anytty/proto/access/apipb"
 	"github.com/anytty/anytty/proto/access/wire"
-	"github.com/anytty/anytty/shared/transport/memory"
+	"github.com/anytty/anytty/shared/transport"
 )
+
+type desktopE2EMedia struct {
+	frames chan transport.MediaFrame
+	closed chan struct{}
+	once   sync.Once
+}
+
+func newDesktopE2EMedia() *desktopE2EMedia {
+	return &desktopE2EMedia{frames: make(chan transport.MediaFrame, 64), closed: make(chan struct{})}
+}
+
+func (media *desktopE2EMedia) SendFrame(ctx context.Context, frame transport.MediaFrame) error {
+	select {
+	case media.frames <- frame:
+		return nil
+	case <-ctx.Done():
+		return ctx.Err()
+	case <-media.closed:
+		return transport.ErrStreamClosed
+	}
+}
+
+func (*desktopE2EMedia) RecvFrame(context.Context) (transport.MediaFrame, error) {
+	return transport.MediaFrame{}, transport.ErrMediaUnsupported
+}
+
+func (*desktopE2EMedia) RequestKeyframe()            {}
+func (*desktopE2EMedia) SetBitrate(int64)            {}
+func (*desktopE2EMedia) OnTargetBitrate(func(int64)) {}
+func (*desktopE2EMedia) OnBackpressure(func(bool))   {}
+func (*desktopE2EMedia) Stats() transport.MediaStats { return transport.MediaStats{} }
+func (media *desktopE2EMedia) Close() error {
+	media.once.Do(func() { close(media.closed) })
+	return nil
+}
+
+type desktopE2ESession struct {
+	transport.Session
+	media transport.MediaSession
+}
+
+func (session *desktopE2ESession) AcceptMedia(context.Context) (transport.MediaSession, error) {
+	return session.media, nil
+}
 
 type fakeDesktopService struct {
 	mu                sync.Mutex
@@ -99,22 +143,30 @@ func newDesktopTestAccessServer(t *testing.T, desktopService desktop.EndpointSer
 
 func openDesktopTestApplication(t *testing.T, server *accessserver.Server, registry *sessions.Registry, grantID string) (*clientruntime.ApplicationSession, *internalprotocol.Client, *sessions.Registry, <-chan error, func()) {
 	t.Helper()
-	clientTransport, serverTransport := memory.NewPair()
+	application, client, sessionsRegistry, done, cleanup, _ := openDesktopTestApplicationWithMedia(t, server, registry, grantID)
+	return application, client, sessionsRegistry, done, cleanup
+}
+
+func openDesktopTestApplicationWithMedia(t *testing.T, server *accessserver.Server, registry *sessions.Registry, grantID string) (*clientruntime.ApplicationSession, *internalprotocol.Client, *sessions.Registry, <-chan error, func(), *desktopE2EMedia) {
+	t.Helper()
 	ctx, cancel := context.WithCancel(context.Background())
 	ctx = sessions.WithRemoteSessionInfo(ctx, sessions.RemoteSessionInfo{
 		GrantID: grantID, ExpiresAt: time.Now().Add(time.Hour),
 	})
+	client, serverSession := newMemorySessionAccessClient(t, ctx, "desktop-e2e")
+	media := newDesktopE2EMedia()
+	serverSession = &desktopE2ESession{Session: serverSession, media: media}
 	done := make(chan error, 1)
-	go func() { done <- server.ServeTransport(ctx, serverTransport) }()
-	client := internalprotocol.NewClient(clientTransport)
-	cleanup := func() {
-		cancel()
-		_ = client.Close()
-	}
-	t.Cleanup(cleanup)
+	go func() { done <- server.ServeSession(ctx, serverSession) }()
 	if err := client.Hello(ctx, internalprotocol.Hello{Version: wire.Version, Client: "desktop-e2e"}); err != nil {
 		t.Fatal(err)
 	}
+	cleanup := func() {
+		cancel()
+		_ = client.Close()
+		_ = media.Close()
+	}
+	t.Cleanup(cleanup)
 	application, err := clientruntime.NewApplicationSession(clientruntime.EndpointSessionStamp{
 		EndpointID: clientendpoint.EndpointID("local"),
 		RouteID:    clientendpoint.RouteID("access-desktop-test"),
@@ -123,7 +175,7 @@ func openDesktopTestApplication(t *testing.T, server *accessserver.Server, regis
 	if err != nil {
 		t.Fatal(err)
 	}
-	return application, client, registry, done, cleanup
+	return application, client, registry, done, cleanup, media
 }
 
 func TestDesktopSignalingOverAccessSessionAndGrantRevoke(t *testing.T) {
@@ -386,7 +438,7 @@ func TestDesktopSignalingStreamsRealEndpointVideo(t *testing.T) {
 	registry := sessions.NewRegistry()
 	t.Cleanup(registry.CloseAll)
 	server := newDesktopTestAccessServer(t, endpoint, registry)
-	application, client, _, _, _ := openDesktopTestApplication(t, server, registry, "grant-desktop-video")
+	application, client, _, _, _, media := openDesktopTestApplicationWithMedia(t, server, registry, "grant-desktop-video")
 
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
@@ -399,8 +451,6 @@ func TestDesktopSignalingStreamsRealEndpointVideo(t *testing.T) {
 		t.Fatal("desktop resource token is missing its channel")
 	}
 	channel := binary.BigEndian.Uint16(token[:2])
-	frames, stop := client.Stream(channel)
-	defer stop()
 	if err := client.SendDesktopFrame(channel, wire.TypeDesktopReady, nil); err != nil {
 		t.Fatalf("desktop ready: %v", err)
 	}
@@ -408,24 +458,20 @@ func TestDesktopSignalingStreamsRealEndpointVideo(t *testing.T) {
 		select {
 		case <-ctx.Done():
 			t.Fatal("timed out waiting for desktop video")
-		case frame, ok := <-frames:
+		case frame, ok := <-media.frames:
 			if !ok {
-				t.Fatal("desktop stream closed before video")
+				t.Fatal("desktop media session closed before video")
 			}
-			switch frame.Type {
-			case wire.TypeDesktopVideo:
-				if len(frame.Payload) == 0 {
-					t.Fatal("endpoint streamed an empty H.264 frame")
-				}
-				if !bytes.Contains(frame.Payload, []byte{0, 0, 1}) {
-					t.Fatalf("endpoint frame has no Annex-B start code: %x", frame.Payload[:min(len(frame.Payload), 16)])
-				}
-				return
-			case wire.TypeDesktopControl:
+			if frame.Track != transport.MediaTrackVideo {
 				continue
-			default:
-				t.Fatalf("unexpected desktop frame type %d", frame.Type)
 			}
+			if len(frame.Data) == 0 {
+				t.Fatal("endpoint streamed an empty H.264 frame")
+			}
+			if !bytes.Contains(frame.Data, []byte{0, 0, 1}) {
+				t.Fatalf("endpoint frame has no Annex-B start code: %x", frame.Data[:min(len(frame.Data), 16)])
+			}
+			return
 		}
 	}
 }

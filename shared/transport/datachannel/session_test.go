@@ -149,12 +149,19 @@ func TestMediaSessionCompleteFrameAndMalformedDrop(t *testing.T) {
 		t.Fatalf("LastDropError after short message = %v, want ErrMalformedMediaFrame", err)
 	}
 
-	// A v1 length-mismatched message (truncated payload) is still dropped by
-	// the retained v1 decoder.
-	encoded, err := encodeMediaFrameV1(keyframe, mediaMaxMessageBytes)
+	// Truncated and trailing-byte v2 messages are dropped by the v2 decoder;
+	// they never seed partial reassembly state.
+	small := transport.MediaFrame{
+		Track:   transport.MediaTrackVideo,
+		FrameID: 44,
+		Codec:   "h264",
+		Data:    []byte{0x00, 0x00, 0x00, 0x01, 0x41},
+	}
+	messages, err := encodeMediaFrameV2Fragments(small, mediaMaxMessageBytes, mediaMaxFrameBytes, 0)
 	if err != nil {
 		t.Fatalf("encode media frame: %v", err)
 	}
+	encoded := messages[0]
 	if err := clientChannel.Send(encoded[:len(encoded)-1]); err != nil {
 		t.Fatalf("deliver truncated media message: %v", err)
 	}

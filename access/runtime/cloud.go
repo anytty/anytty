@@ -454,7 +454,7 @@ func cloudSelectionToCore(selection *cloudv1.DaemonEdgeSelection) accesscontract
 }
 
 // StartCloud 复用同一 Runtime 的 DeviceIdentity/AccessStore/Core，并让 Cloud runtime 只拥有发现和信令。
-func StartCloud(ctx context.Context, core remote.TransportServer, access Runtime, logger *slog.Logger, control *CloudControl) (func(), error) {
+func StartCloud(ctx context.Context, core remote.SessionCore, access Runtime, logger *slog.Logger, control *CloudControl) (func(), error) {
 	if control == nil {
 		return nil, errors.New("Cloud runtime control is required")
 	}
@@ -548,7 +548,7 @@ func StartCloud(ctx context.Context, core remote.TransportServer, access Runtime
 	return func() { cancel(); <-done }, nil
 }
 
-func newCloudRuntime(record cloud.EnrollmentRecord, recordPath string, core remote.TransportServer, access Runtime, logger *slog.Logger, control *CloudControl) (*cloud.Runtime, error) {
+func newCloudRuntime(record cloud.EnrollmentRecord, recordPath string, core remote.SessionCore, access Runtime, logger *slog.Logger, control *CloudControl) (*cloud.Runtime, error) {
 	controller, err := CloudControllerEndpointFromEnvironment()
 	if err != nil {
 		return nil, err

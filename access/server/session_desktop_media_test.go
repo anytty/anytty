@@ -395,15 +395,13 @@ func newSessionDesktopMediaHarness(
 	if err != nil {
 		t.Fatalf("accept control stream: %v", err)
 	}
-	carrier := newMuxCarrier(serverSession, serverControl)
 	server := newSessionModeServer()
 	server.cfg.Desktop = service
-	access, err := newSessionWithCarrier(server, nil, carrier)
+	mediaSession := &desktopAcceptMediaSession{Session: serverSession, accept: accept}
+	access, err := newAccessSession(server, mediaSession, serverControl)
 	if err != nil {
-		t.Fatalf("newSessionWithCarrier: %v", err)
+		t.Fatalf("newSession: %v", err)
 	}
-	access.transportSession = &desktopAcceptMediaSession{Session: serverSession, accept: accept}
-	access.control = serverControl
 
 	done := make(chan error, 1)
 	serveDone := make(chan struct{})

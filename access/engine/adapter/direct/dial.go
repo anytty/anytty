@@ -22,6 +22,7 @@ import (
 	"github.com/anytty/anytty/access/engine/endpoint"
 	"github.com/anytty/anytty/access/engine/port"
 	clientruntime "github.com/anytty/anytty/access/engine/runtime"
+	clientwebrtc "github.com/anytty/anytty/access/transport/webrtc"
 	internalprotocol "github.com/anytty/anytty/internal/protocol"
 	"github.com/anytty/anytty/internal/protocol/directsignal"
 	"github.com/anytty/anytty/proto/access/apipb"
@@ -122,7 +123,6 @@ func (dialer *Dialer) Connect(ctx context.Context, request clientruntime.Attempt
 		return nil, reportDirectFailure(request.Stamp().Generation, directFailurePeerSetup, err)
 	}
 	peer := opened.peer
-	connection := opened.connection
 	closeAttempt := func() { _ = opened.Close() }
 	fingerprint, err := opened.RemoteCertificateFingerprint()
 	if err != nil {
@@ -130,16 +130,29 @@ func (dialer *Dialer) Connect(ctx context.Context, request clientruntime.Attempt
 		return nil, reportDirectFailure(request.Stamp().Generation, directFailureDataChannelAuth, fmt.Errorf("read direct endpoint DTLS certificate: %w", err))
 	}
 	stage("dtls_fingerprint")
+	if err := opened.prepareSession(ctx, requiresMedia(request.RequiredCapabilities())); err != nil {
+		closeAttempt()
+		return nil, reportDirectFailure(request.Stamp().Generation, directFailureDataChannelAuth, err)
+	}
+	handshakeTransport, err := opened.handshakeTransport()
+	if err != nil {
+		closeAttempt()
+		return nil, reportDirectFailure(request.Stamp().Generation, directFailureDataChannelAuth, err)
+	}
 	dialer.reportPhase(clientruntime.EndpointPhaseAuthorizing)
 	clientruntime.ReportEndpointProgress(ctx, clientruntime.EndpointPhaseAuthorizing, clientruntime.EndpointStageTransportAuthorizing)
-	if _, err := prepared.Authenticate(ctx, connection, fingerprint); err != nil {
+	if _, err := prepared.Authenticate(ctx, handshakeTransport, fingerprint); err != nil {
 		closeAttempt()
 		return nil, reportDirectFailure(request.Stamp().Generation, directFailureDataChannelAuth, fmt.Errorf("authenticate direct endpoint DataChannel: %w", err))
 	}
 	stage("authorization")
-	connection.EnableReceiveBackpressure()
+	opened.enableReceiveBackpressure()
 	clientruntime.ReportEndpointProgress(ctx, clientruntime.EndpointPhaseConnecting, clientruntime.EndpointStageProtocolOpening)
-	protocolClient := internalprotocol.NewClient(connection)
+	protocolClient, err := internalprotocol.NewSessionClient(opened.session, opened.control)
+	if err != nil {
+		closeAttempt()
+		return nil, reportDirectFailure(request.Stamp().Generation, directFailureProtocolHello, err)
+	}
 	clientName := strings.TrimSpace(dialer.ClientName)
 	if clientName == "" {
 		clientName = defaultClientName
@@ -158,14 +171,19 @@ func (dialer *Dialer) Connect(ctx context.Context, request clientruntime.Attempt
 	}
 	if err := application.MarkReady(clientruntime.ReadyPeerSessionEvidence{
 		Identity: request.DaemonIdentity(), IdentityVerified: true, AuthorizationVerified: true, ProtocolVersion: wire.Version,
+		SessionCapabilities: protocoladapter.SessionCapabilities(opened.session),
 	}); err != nil {
 		_ = application.Close()
 		_ = peer.Close()
 		return nil, err
 	}
-	session := newSession(application, peer)
+	session := newSession(application, peer, opened.session, opened.mediaSession)
 	dialer.reportPhase(clientruntime.EndpointPhaseReady)
 	return session, nil
+}
+
+func requiresMedia(required endpoint.SessionRequirements) bool {
+	return required.UnreliableMedia || required.MinMediaFrameBytes > 0
 }
 
 func directRequestID(randomSource io.Reader) (string, error) {
@@ -200,6 +218,12 @@ type openedDirectPeer struct {
 	connection *datachannel.Transport
 	closeOnce  sync.Once
 	closeErr   error
+
+	session      transport.Session
+	control      transport.MessageStream
+	mediaSession transport.MediaSession
+	handshake    *remoteauth.MessageStreamTransport
+	fingerprint  string
 }
 
 func openDirectPeer(ctx context.Context, request clientruntime.AttemptRequest, options directPeerOptions) (*openedDirectPeer, error) {
@@ -482,9 +506,20 @@ func projectTCPCandidate(candidate, host string, port int) string {
 	return strings.Join(fields, " ")
 }
 
+// Transport returns the handshake carrier for pairing. Production capability
+// connections never expose the raw DataChannel: after prepareSession only the
+// control MessageStream is readable, so no second raw reader can start.
 func (peer *openedDirectPeer) Transport() transport.Transport {
 	if peer == nil {
 		return nil
+	}
+	if peer.handshake == nil && peer.session != nil && peer.control != nil {
+		if carrier, err := peer.handshakeTransport(); err == nil {
+			return carrier
+		}
+	}
+	if peer.handshake != nil {
+		return peer.handshake
 	}
 	return peer.connection
 }
@@ -493,7 +528,94 @@ func (peer *openedDirectPeer) RemoteCertificateFingerprint() (string, error) {
 	if peer == nil || peer.peer == nil {
 		return "", fmt.Errorf("direct peer is unavailable")
 	}
-	return peer.peer.RemoteCertificateFingerprint()
+	if peer.fingerprint != "" {
+		return peer.fingerprint, nil
+	}
+	fingerprint, err := peer.peer.RemoteCertificateFingerprint()
+	if err != nil {
+		return "", err
+	}
+	peer.fingerprint = fingerprint
+	return fingerprint, nil
+}
+
+// prepareSession binds the actual DTLS certificate to a transport.Session and
+// opens the single control stream. It must run before any remoteauth exchange.
+// requireMedia is true only for attempts that requested unreliable media; all
+// other attempts construct the Session immediately.
+func (peer *openedDirectPeer) prepareSession(ctx context.Context, requireMedia bool) error {
+	if peer == nil {
+		return fmt.Errorf("direct peer is unavailable")
+	}
+	if peer.session != nil {
+		return nil
+	}
+	if peer.connection == nil {
+		return fmt.Errorf("direct peer has no protocol DataChannel transport")
+	}
+	fingerprint, err := peer.RemoteCertificateFingerprint()
+	if err != nil {
+		return fmt.Errorf("read direct endpoint DTLS certificate: %w", err)
+	}
+	binding, err := clientwebrtc.ChannelBindingFromDTLSFingerprint(fingerprint)
+	if err != nil {
+		return fmt.Errorf("bind direct endpoint DataChannel: %w", err)
+	}
+	media, mediaReady := peerMediaChannel(peer.peer)
+	session, err := clientwebrtc.NewClientSession(ctx, peer.connection, media, mediaReady, binding, requireMedia)
+	if err != nil {
+		return fmt.Errorf("open direct endpoint transport session: %w", err)
+	}
+	control, err := session.OpenStream(ctx, internalprotocol.ControlStreamSpec())
+	if err != nil {
+		_ = session.Close()
+		return fmt.Errorf("open direct endpoint control stream: %w", err)
+	}
+	peer.session = session
+	peer.control = control
+	if media != nil {
+		mediaSession, mediaErr := session.OpenMedia(ctx, transport.MediaSpec{})
+		if mediaErr == nil {
+			peer.mediaSession = mediaSession
+		}
+	}
+	return nil
+}
+
+// peerMediaChannel returns the optional unordered media DataChannel without
+// waiting. NewClientSession waits only when the attempt requires media.
+func peerMediaChannel(peer port.WebRTCPeer) (transport.MediaChannel, <-chan struct{}) {
+	mediaPeer, ok := peer.(port.WebRTCMediaPeer)
+	if !ok || mediaPeer == nil {
+		return nil, nil
+	}
+	media := mediaPeer.MediaChannel()
+	if media == nil {
+		return nil, nil
+	}
+	return media, mediaPeer.MediaChannelReady()
+}
+
+func (peer *openedDirectPeer) handshakeTransport() (*remoteauth.MessageStreamTransport, error) {
+	if peer == nil || peer.session == nil || peer.control == nil {
+		return nil, fmt.Errorf("direct transport session is not prepared")
+	}
+	if peer.handshake == nil {
+		carrier, err := remoteauth.NewMessageStreamTransport(peer.control, peer.session.Done())
+		if err != nil {
+			return nil, err
+		}
+		peer.handshake = carrier
+	}
+	return peer.handshake, nil
+}
+
+// enableReceiveBackpressure is safe after authentication: the Session remains
+// the only reader, and the raw transport only switches its bounded queue policy.
+func (peer *openedDirectPeer) enableReceiveBackpressure() {
+	if peer != nil && peer.connection != nil {
+		peer.connection.EnableReceiveBackpressure()
+	}
 }
 
 func (peer *openedDirectPeer) Close() error {
@@ -501,7 +623,9 @@ func (peer *openedDirectPeer) Close() error {
 		return nil
 	}
 	peer.closeOnce.Do(func() {
-		if peer.connection != nil {
+		if peer.session != nil {
+			peer.closeErr = peer.session.Close()
+		} else if peer.connection != nil {
 			peer.closeErr = peer.connection.Close()
 		}
 		if peer.peer != nil {
@@ -687,17 +811,38 @@ func (failure *SignalingError) Error() string {
 type Session struct {
 	*protocoladapter.ApplicationClient
 	peer      port.WebRTCPeer
+	transport transport.Session
+	media     transport.MediaSession
 	closeOnce sync.Once
 	closeErr  error
 }
 
-func newSession(application *protocoladapter.ApplicationClient, peer port.WebRTCPeer) *Session {
-	session := &Session{ApplicationClient: application, peer: peer}
+func newSession(application *protocoladapter.ApplicationClient, peer port.WebRTCPeer, transportSession transport.Session, mediaSession transport.MediaSession) *Session {
+	session := &Session{ApplicationClient: application, peer: peer, transport: transportSession, media: mediaSession}
 	go func() {
 		<-application.Done()
 		_ = session.Close()
 	}()
 	return session
+}
+
+// TransportSession exposes the authenticated transport.Session for the optional
+// desktop MediaSession wiring. It is read-only evidence; callers must not open
+// raw readers or another control stream on it.
+func (session *Session) TransportSession() transport.Session {
+	if session == nil {
+		return nil
+	}
+	return session.transport
+}
+
+// MediaSession exposes the Session's optional unordered media endpoint. A nil
+// return means this route has no unreliable media (for example TCP/Unix).
+func (session *Session) MediaSession() transport.MediaSession {
+	if session == nil {
+		return nil
+	}
+	return session.media
 }
 
 // ExecuteApplication 通过当前 generation 的 ApplicationSession 写入 correlation stamp 后执行 generated Proto command。

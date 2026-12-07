@@ -10,16 +10,14 @@ import (
 
 	"github.com/anytty/anytty/proto/access/apipb"
 	"github.com/anytty/anytty/proto/access/wire"
-	"github.com/anytty/anytty/shared/transport/memory"
+	"github.com/anytty/anytty/shared/transport"
 	"google.golang.org/protobuf/proto"
 )
 
 func TestApplicationEventsReplaysCapacityDuringConcurrentPublication(t *testing.T) {
-	clientTransport, serverTransport := memory.NewPair()
-	client := NewClient(clientTransport)
+	client, _, serverControl := newSessionProtocolClient(t)
 	defer client.Close()
-	defer serverTransport.Close()
-	completeClientHello(t, client, serverTransport)
+	completeClientHello(t, client, serverControl)
 
 	client.mu.Lock()
 	for index := range 64 {
@@ -71,17 +69,15 @@ func TestApplicationEventsReplaysCapacityDuringConcurrentPublication(t *testing.
 }
 
 func TestClientApplicationEventOverflowClosesMaliciousPeer(t *testing.T) {
-	clientTransport, serverTransport := memory.NewPair()
-	client := NewClient(clientTransport)
+	client, _, serverControl := newSessionProtocolClient(t)
 	defer client.Close()
-	defer serverTransport.Close()
-	completeClientHello(t, client, serverTransport)
+	completeClientHello(t, client, serverControl)
 	for index := range 65 {
 		payload, err := proto.Marshal(reliabilityEvent(fmt.Sprintf("event-%d", index)))
 		if err != nil {
 			t.Fatal(err)
 		}
-		if err := sendTestFrame(serverTransport, 0, wire.TypeEvent, payload); err != nil {
+		if err := sendTestFrame(context.Background(), serverControl, 0, wire.TypeEvent, payload); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -112,15 +108,23 @@ func TestClientPendingStreamBoundsCloseMaliciousPeer(t *testing.T) {
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			clientTransport, serverTransport := memory.NewPair()
-			client := newClientWithPendingLimits(clientTransport, test.limits)
+			client, _, serverControl := newSessionProtocolClient(t)
+			client.mu.Lock()
+			client.pendingLimits = test.limits.normalized()
+			client.mu.Unlock()
 			defer client.Close()
-			defer serverTransport.Close()
-			completeClientHello(t, client, serverTransport)
+			completeClientHello(t, client, serverControl)
 			for _, frame := range test.frames {
-				if err := sendTestFrame(serverTransport, frame.channel, wire.TypeFileData, frame.payload); err != nil {
-					t.Fatal(err)
+				err := client.handleInboundFrame(frame.channel, wire.TypeFileData, frame.payload)
+				if err == nil {
+					continue
 				}
+				var peerErr *PeerError
+				if !errors.As(err, &peerErr) || peerErr.Code != ProtocolErrorCodeResourceExhausted {
+					t.Fatalf("pending bound error = %T %v", err, err)
+				}
+				client.failPeer(err)
+				break
 			}
 			assertPeerFailure(t, client, ProtocolErrorCodeResourceExhausted)
 		})
@@ -129,27 +133,23 @@ func TestClientPendingStreamBoundsCloseMaliciousPeer(t *testing.T) {
 
 func TestClientRejectsDuplicateAndMalformedControlFrames(t *testing.T) {
 	t.Run("duplicate hello", func(t *testing.T) {
-		clientTransport, serverTransport := memory.NewPair()
-		client := NewClient(clientTransport)
+		client, _, serverControl := newSessionProtocolClient(t)
 		defer client.Close()
-		defer serverTransport.Close()
-		completeClientHello(t, client, serverTransport)
+		completeClientHello(t, client, serverControl)
 		hello, err := EncodeHelloPayload(Hello{Version: wire.Version, Server: "duplicate"})
 		if err != nil {
 			t.Fatal(err)
 		}
-		if err := sendTestFrame(serverTransport, 0, wire.TypeHello, hello); err != nil {
+		if err := sendTestFrame(context.Background(), serverControl, 0, wire.TypeHello, hello); err != nil {
 			t.Fatal(err)
 		}
 		assertPeerFailure(t, client, ProtocolErrorCodeBadRequest)
 	})
 
 	t.Run("duplicate response", func(t *testing.T) {
-		clientTransport, serverTransport := memory.NewPair()
-		client := NewClient(clientTransport)
+		client, _, serverControl := newSessionProtocolClient(t)
 		defer client.Close()
-		defer serverTransport.Close()
-		completeClientHello(t, client, serverTransport)
+		completeClientHello(t, client, serverControl)
 		client.mu.Lock()
 		client.waiters[7] = &responseWaiter{ch: make(chan result, 1)}
 		client.mu.Unlock()
@@ -157,22 +157,20 @@ func TestClientRejectsDuplicateAndMalformedControlFrames(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if err := sendTestFrame(serverTransport, 0, wire.TypeResponse, payload); err != nil {
+		if err := sendTestFrame(context.Background(), serverControl, 0, wire.TypeResponse, payload); err != nil {
 			t.Fatal(err)
 		}
-		if err := sendTestFrame(serverTransport, 0, wire.TypeResponse, payload); err != nil {
+		if err := sendTestFrame(context.Background(), serverControl, 0, wire.TypeResponse, payload); err != nil {
 			t.Fatal(err)
 		}
 		assertPeerFailure(t, client, ProtocolErrorCodeBadRequest)
 	})
 
 	t.Run("malformed response", func(t *testing.T) {
-		clientTransport, serverTransport := memory.NewPair()
-		client := NewClient(clientTransport)
+		client, _, serverControl := newSessionProtocolClient(t)
 		defer client.Close()
-		defer serverTransport.Close()
-		completeClientHello(t, client, serverTransport)
-		if err := sendTestFrame(serverTransport, 0, wire.TypeResponse, []byte{0xff}); err != nil {
+		completeClientHello(t, client, serverControl)
+		if err := sendTestFrame(context.Background(), serverControl, 0, wire.TypeResponse, []byte{0xff}); err != nil {
 			t.Fatal(err)
 		}
 		assertPeerFailure(t, client, ProtocolErrorCodeBadRequest)
@@ -274,10 +272,8 @@ func TestClientStreamPayloadBudgetQueueResetAndCloseReleaseExactly(t *testing.T)
 }
 
 func TestClientActiveStreamsSharePayloadBudget(t *testing.T) {
-	clientTransport, serverTransport := memory.NewPair()
-	client := NewClient(clientTransport)
+	client, _, _ := newSessionProtocolClient(t)
 	defer client.Close()
-	defer serverTransport.Close()
 
 	shared := newStreamPayloadBudget(10)
 	client.mu.Lock()
@@ -355,11 +351,11 @@ func TestClientStreamBudgetAccountingIsRaceSafeDuringClose(t *testing.T) {
 }
 
 func TestClientAbandonedLateResponseReleasesWaiterCapacity(t *testing.T) {
-	clientTransport, serverTransport := memory.NewPair()
-	client := NewClient(clientTransport)
+	ctx, cancelCtx := context.WithTimeout(context.Background(), sessionClientTestTimeout)
+	defer cancelCtx()
+	client, _, serverControl := newSessionProtocolClient(t)
 	defer client.Close()
-	defer serverTransport.Close()
-	completeClientHello(t, client, serverTransport)
+	completeClientHello(t, client, serverControl)
 
 	requestCtx, cancel := context.WithCancel(context.Background())
 	requestDone := make(chan error, 1)
@@ -367,11 +363,7 @@ func TestClientAbandonedLateResponseReleasesWaiterCapacity(t *testing.T) {
 		_, err := client.doApplicationRequest(requestCtx, &apipb.CommandEnvelope{}, false)
 		requestDone <- err
 	}()
-	frame, err := serverTransport.Recv()
-	if err != nil {
-		t.Fatal(err)
-	}
-	channel, typ, payload, err := wire.DecodeFrame(frame)
+	channel, typ, payload, err := receiveTestFrame(ctx, serverControl)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -394,11 +386,7 @@ func TestClientAbandonedLateResponseReleasesWaiterCapacity(t *testing.T) {
 	waitForClientAccounting(t, client, func() bool {
 		return len(client.waiters) == 0 && len(client.abandonedWaiters) == 1
 	})
-	cancelFrame, err := serverTransport.Recv()
-	if err != nil {
-		t.Fatal(err)
-	}
-	channel, typ, payload, err = wire.DecodeFrame(cancelFrame)
+	channel, typ, payload, err = receiveTestFrame(ctx, serverControl)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -412,7 +400,7 @@ func TestClientAbandonedLateResponseReleasesWaiterCapacity(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := sendTestFrame(serverTransport, 0, wire.TypeResponse, response); err != nil {
+	if err := sendTestFrame(ctx, serverControl, 0, wire.TypeResponse, response); err != nil {
 		t.Fatal(err)
 	}
 	waitForClientAccounting(t, client, func() bool { return len(client.abandonedWaiters) == 0 })
@@ -424,10 +412,11 @@ func TestClientAbandonedLateResponseReleasesWaiterCapacity(t *testing.T) {
 }
 
 func TestClientPendingAccountingReleasesChannelFrameAndByteCapacity(t *testing.T) {
-	clientTransport, serverTransport := memory.NewPair()
-	client := newClientWithPendingLimits(clientTransport, clientPendingLimits{channels: 1, frames: 2, framesPerChannel: 2, bytes: 4})
+	client, _, _ := newSessionProtocolClient(t)
+	client.mu.Lock()
+	client.pendingLimits = clientPendingLimits{channels: 1, frames: 2, framesPerChannel: 2, bytes: 4}.normalized()
+	client.mu.Unlock()
 	defer client.Close()
-	defer serverTransport.Close()
 
 	client.mu.Lock()
 	if err := client.queuePendingFrameLocked(client.pending, 7, wire.TypeFileData, []byte("ab")); err != nil {
@@ -463,20 +452,24 @@ func TestClientPendingAccountingReleasesChannelFrameAndByteCapacity(t *testing.T
 }
 
 func TestClientDropsLateBrowserFramesAfterStreamClose(t *testing.T) {
-	clientTransport, serverTransport := memory.NewPair()
-	client := NewClient(clientTransport)
+	ctx, cancel := context.WithTimeout(context.Background(), sessionClientTestTimeout)
+	defer cancel()
+	client, serverSession, _ := newSessionProtocolClient(t)
 	defer client.Close()
-	defer serverTransport.Close()
 
 	const channel = uint16(7)
 	client.bindApplicationAttachment(channel, &apipb.ResourceHandle{
 		OpaqueToken: []byte{0, byte(channel), 1},
 		Kind:        apipb.ResourceKind_RESOURCE_KIND_BROWSER_PROXY,
 	})
+	resourceStream, err := serverSession.AcceptStream(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
 	_, stop := client.Stream(channel)
 	stop()
 
-	if err := sendTestFrame(serverTransport, channel, wire.TypeBrowserData, []byte("late")); err != nil {
+	if err := sendTestFrame(ctx, resourceStream, channel, wire.TypeBrowserData, []byte("late")); err != nil {
 		t.Fatal(err)
 	}
 	select {
@@ -497,13 +490,13 @@ type pendingTestFrame struct {
 	payload []byte
 }
 
-func completeClientHello(t *testing.T, client *Client, serverTransport *memory.Transport) {
+func completeClientHello(t *testing.T, client *Client, serverControl transport.MessageStream) {
 	t.Helper()
 	done := make(chan error, 1)
 	go func() {
 		done <- client.Hello(context.Background(), Hello{Version: wire.Version, Client: "reliability-test"})
 	}()
-	if err := expectHelloAndRespond(serverTransport); err != nil {
+	if err := expectHelloAndRespond(context.Background(), serverControl); err != nil {
 		t.Fatal(err)
 	}
 	select {

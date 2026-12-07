@@ -5,7 +5,9 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
+	"fmt"
 	"strings"
+	"time"
 
 	"github.com/anytty/anytty/shared/transport"
 	"github.com/anytty/anytty/shared/transport/datachannel"
@@ -54,6 +56,37 @@ func NewSessionFromTransport(reliable *datachannel.Transport, binding transport.
 		return nil, errors.New("webrtc: nil reliable datachannel transport")
 	}
 	return NewSession(reliable, reliable.MediaChannel(), binding, space)
+}
+
+// NewClientSession builds the dialer/offerer side Session. It is the single
+// client entry point: the caller must not keep reading reliable afterwards.
+//
+// requireMedia is driven by the attempt's neutral capability requirements
+// (UnreliableMedia/MinMediaFrameBytes) or an explicit desktop intent. When set,
+// the unordered media DataChannel must open within defaultMediaReadyTimeout
+// before the Session is constructed so Capabilities().UnreliableMedia and the
+// resulting MediaSession are truthful. Non-media Sessions never wait: an
+// already-created media channel is still attached for later desktop use, but a
+// channel that opens after construction is not observed by this Session.
+func NewClientSession(ctx context.Context, reliable *datachannel.Transport, media transport.MediaChannel, mediaReady <-chan struct{}, binding transport.ChannelBinding, requireMedia bool) (*Session, error) {
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	if requireMedia {
+		if media == nil || mediaReady == nil {
+			return nil, errors.New("webrtc: unreliable media is required but the peer has no media DataChannel")
+		}
+		timer := time.NewTimer(defaultMediaReadyTimeout)
+		defer timer.Stop()
+		select {
+		case <-mediaReady:
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		case <-timer.C:
+			return nil, fmt.Errorf("webrtc: media DataChannel was not ready within %s", defaultMediaReadyTimeout)
+		}
+	}
+	return NewSession(reliable, media, binding, streammux.IDSpaceLow)
 }
 
 // ChannelBindingFromDTLSFingerprint converts a DTLS certificate SHA-256
@@ -168,4 +201,14 @@ func (s *Session) Done() <-chan struct{} {
 		return done
 	}
 	return s.core.Done()
+}
+
+// Drain flushes the reliable DataChannel send buffer. Pairing/account
+// handshakes use it before closing the Session immediately after the final
+// response, matching the legacy raw outboundDrainer contract.
+func (s *Session) Drain(ctx context.Context) error {
+	if s == nil || s.core == nil {
+		return transport.ErrSessionClosed
+	}
+	return s.core.Drain(ctx)
 }

@@ -6,7 +6,6 @@ import (
 	"encoding/binary"
 	"errors"
 	"fmt"
-	"io"
 	"log"
 	"sync"
 	"sync/atomic"
@@ -17,26 +16,9 @@ import (
 	"github.com/anytty/anytty/proto/access/apipb"
 	"github.com/anytty/anytty/proto/access/wire"
 	sharedtransport "github.com/anytty/anytty/shared/transport"
-	"github.com/anytty/anytty/shared/transport/datachannel"
 )
 
 const (
-	// Bound SCTP send-queue backlog so high bitrate or high latency cannot
-	// turn into multi-second bufferbloat. A 100 Mbps H.265 IDR can be ~700 KiB
-	// by itself, so a 512 KiB P-frame threshold made every first P-frame after
-	// an IDR look congested: the access server then dropped the whole GOP and
-	// requested another IDR every second. Keep P-frame headroom above a normal
-	// high-bitrate IDR while still bounding queued latency.
-	mediaPFrameMaxBuffered      uint64 = 2 << 20
-	mediaKeyframeMaxBuffered    uint64 = 4 << 20
-	mediaCleanBuffered          uint64 = 512 << 10
-	reliablePFrameMaxBuffered   uint64 = 256 << 10
-	reliableKeyframeMaxBuffered uint64 = 1 << 20
-
-	desktopKeyframeReqCooldown = time.Second
-	desktopCongestCooldown     = 1500 * time.Millisecond
-	desktopCleanSignalInterval = 2 * time.Second
-
 	// desktopMediaAttachTimeout bounds how long capture waits for the Session
 	// media endpoint after the client reports the desktop resource is ready.
 	// transport.Session.AcceptMedia normally returns immediately because a
@@ -52,20 +34,13 @@ type desktopResource struct {
 	owner   *session
 	channel uint16
 	session desktop.EndpointSession
-	codec   string
 
-	mu                    sync.Mutex
-	useMedia              bool
-	droppingUntilKeyframe bool
-	lastKeyframeReqAt     time.Time
-	lastCongestSignalAt   time.Time
-	lastCleanSignalAt     time.Time
-	mediaErrCount         int
-	active                atomic.Bool
+	mu     sync.Mutex
+	active atomic.Bool
 
-	// Session mode owns one transport.MediaSession instead of the legacy raw
-	// media channel. mediaReady is closed exactly once after AcceptMedia
-	// succeeds or fails so capture's WaitReady can never block forever.
+	// The resource owns one transport.MediaSession. mediaReady is closed
+	// exactly once after AcceptMedia succeeds or fails so capture's WaitReady
+	// can never block forever.
 	media            sharedtransport.MediaSession
 	mediaReady       chan struct{}
 	mediaReadyClosed bool
@@ -103,11 +78,7 @@ func (resource *desktopResource) HandleFrame(ctx context.Context, typ uint8, pay
 	}
 	switch typ {
 	case wire.TypeDesktopReady:
-		useMedia := string(payload) == "media"
-		resource.mu.Lock()
-		resource.useMedia = useMedia
-		resource.mu.Unlock()
-		log.Printf("desktop endpoint media mode=%t", useMedia)
+		log.Printf("desktop endpoint media mode=%t", string(payload) == "media")
 		if err := resource.session.Start(ctx); err != nil {
 			return true, err
 		}
@@ -132,11 +103,8 @@ func (resource *desktopResource) HandleFrame(ctx context.Context, typ uint8, pay
 	}
 }
 
-// SendFrame implements desktop.MediaSink. Session mode forwards every complete
-// neutral frame (video, audio, cursor) to transport.MediaSession. The legacy
-// raw access stream keeps its historical behavior: video may take the
-// unordered media channel, host control frames and raw audio stay on the
-// resource channel.
+// SendFrame implements desktop.MediaSink. Every complete neutral frame (video,
+// audio, cursor) is forwarded to the transport.MediaSession.
 func (resource *desktopResource) SendFrame(ctx context.Context, frame sharedtransport.MediaFrame) error {
 	if resource == nil {
 		return desktop.ErrEndpointUnavailable
@@ -144,29 +112,11 @@ func (resource *desktopResource) SendFrame(ctx context.Context, frame sharedtran
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	if resource.sessionMode() {
-		media := resource.mediaSession()
-		if media == nil {
-			return fmt.Errorf("desktop: media session is not attached: %w", sharedtransport.ErrMediaUnsupported)
-		}
-		return media.SendFrame(ctx, frame)
+	media := resource.mediaSession()
+	if media == nil {
+		return fmt.Errorf("desktop: media session is not attached: %w", sharedtransport.ErrMediaUnsupported)
 	}
-	switch frame.Track {
-	case sharedtransport.MediaTrackVideo:
-		return resource.SendVideo(frame.Data)
-	case sharedtransport.MediaTrackAudio:
-		return resource.SendAudio(frame.Data)
-	case sharedtransport.MediaTrackCursor:
-		return resource.SendControl(frame.Data)
-	default:
-		return nil
-	}
-}
-
-// sessionMode reports whether this resource is served by transport.Session.
-// The legacy raw path leaves owner.conn set and owner.transportSession nil.
-func (resource *desktopResource) sessionMode() bool {
-	return resource != nil && resource.owner != nil && resource.owner.transportSession != nil
+	return media.SendFrame(ctx, frame)
 }
 
 // beginMediaAttach prepares the readiness gate before the accept goroutine is
@@ -286,16 +236,11 @@ func (resource *desktopResource) handleBackpressure(congested bool) {
 	}
 }
 
-// WaitReady blocks until the Session media endpoint is attached. The legacy raw
-// path already has its transport by the time capture starts, so it returns
-// immediately. Session mode is bounded both by ctx and by
-// desktopMediaAttachTimeout.
+// WaitReady blocks until the Session media endpoint is attached. It is bounded
+// both by ctx and by desktopMediaAttachTimeout.
 func (resource *desktopResource) WaitReady(ctx context.Context) error {
 	if resource == nil {
 		return desktop.ErrEndpointUnavailable
-	}
-	if !resource.sessionMode() {
-		return nil
 	}
 	resource.beginMediaAttach()
 	resource.mu.Lock()
@@ -335,10 +280,9 @@ func (resource *desktopResource) RequestKeyframe() {
 	}
 }
 
-// SetBitrate forwards the encoder target to the Session media endpoint. The
-// legacy raw path has no transport bitrate control surface and stays a no-op.
+// SetBitrate forwards the encoder target to the Session media endpoint.
 func (resource *desktopResource) SetBitrate(bps int64) {
-	if resource == nil || !resource.sessionMode() {
+	if resource == nil {
 		return
 	}
 	if media := resource.mediaSession(); media != nil {
@@ -365,171 +309,6 @@ func (resource *desktopResource) OnBackpressure(callback func(bool)) {
 	resource.onBackpressure = callback
 	resource.mu.Unlock()
 }
-
-func (resource *desktopResource) mediaChannel() sharedtransport.MediaChannel {
-	if resource == nil || resource.owner == nil || resource.owner.conn == nil {
-		return nil
-	}
-	provider, ok := resource.owner.conn.(interface {
-		MediaChannel() sharedtransport.MediaChannel
-	})
-	if !ok {
-		return nil
-	}
-	return provider.MediaChannel()
-}
-
-func (resource *desktopResource) notifyCongestion(congested, requestKeyframe bool) {
-	now := time.Now()
-	var sendKeyframe, sendCongestion bool
-	resource.mu.Lock()
-	if requestKeyframe && (resource.lastKeyframeReqAt.IsZero() || now.Sub(resource.lastKeyframeReqAt) >= desktopKeyframeReqCooldown) {
-		resource.lastKeyframeReqAt = now
-		sendKeyframe = true
-	}
-	if congested {
-		if resource.lastCongestSignalAt.IsZero() || now.Sub(resource.lastCongestSignalAt) >= desktopCongestCooldown {
-			resource.lastCongestSignalAt = now
-			sendCongestion = true
-		}
-	} else {
-		if resource.lastCleanSignalAt.IsZero() || now.Sub(resource.lastCleanSignalAt) >= desktopCleanSignalInterval {
-			resource.lastCleanSignalAt = now
-			sendCongestion = true
-		}
-	}
-	sess := resource.session
-	backpressure := resource.onBackpressure
-	resource.mu.Unlock()
-
-	if sendCongestion && backpressure != nil {
-		backpressure(congested)
-	}
-	ctrl, ok := sess.(desktop.EndpointCongestion)
-	if !ok || ctrl == nil {
-		return
-	}
-	if sendCongestion {
-		ctrl.ReportTransportBackpressure(congested)
-	}
-	if sendKeyframe {
-		ctrl.RequestKeyframe()
-	}
-}
-
-func (resource *desktopResource) SendVideo(payload []byte) error {
-	if resource == nil || resource.owner == nil || resource.channel == 0 {
-		return desktop.ErrEndpointUnavailable
-	}
-	if len(payload) == 0 {
-		return nil
-	}
-	if len(payload) > wire.MaxFrameSize {
-		log.Printf("anytty desktop dropping oversized video frame size=%d max=%d", len(payload), wire.MaxFrameSize)
-		resource.mu.Lock()
-		resource.droppingUntilKeyframe = true
-		resource.mu.Unlock()
-		resource.notifyCongestion(true, true)
-		return nil
-	}
-
-	isKeyframe := desktop.ContainsKeyframe(resource.codec, payload)
-	resource.mu.Lock()
-	useMedia := resource.useMedia
-	dropping := resource.droppingUntilKeyframe
-	if dropping {
-		if !isKeyframe {
-			resource.mu.Unlock()
-			resource.notifyCongestion(true, true)
-			return nil
-		}
-		resource.droppingUntilKeyframe = false
-	}
-	resource.mu.Unlock()
-
-	if useMedia {
-		if media := resource.mediaChannel(); media != nil {
-			buffered := media.BufferedAmount()
-			limit := mediaPFrameMaxBuffered
-			if isKeyframe {
-				limit = mediaKeyframeMaxBuffered
-			}
-			if buffered > limit {
-				resource.mu.Lock()
-				resource.droppingUntilKeyframe = true
-				resource.mu.Unlock()
-				resource.notifyCongestion(true, true)
-				return nil
-			}
-			if err := media.Send(payload); err == nil {
-				resource.mu.Lock()
-				resource.mediaErrCount = 0
-				resource.mu.Unlock()
-				if buffered <= mediaCleanBuffered {
-					resource.notifyCongestion(false, false)
-				}
-				return nil
-			} else {
-				permanent := errors.Is(err, io.EOF) || errors.Is(err, io.ErrClosedPipe)
-				resource.mu.Lock()
-				resource.mediaErrCount++
-				errCount := resource.mediaErrCount
-				if permanent || errCount >= 3 {
-					resource.useMedia = false
-				}
-				resource.droppingUntilKeyframe = true
-				resource.mu.Unlock()
-				if permanent || errCount >= 3 {
-					log.Printf("anytty desktop media send failed (%d); falling back to reliable stream: %v", errCount, err)
-				} else {
-					log.Printf("anytty desktop transient media send error (%d); requesting recovery IDR: %v", errCount, err)
-					resource.notifyCongestion(true, true)
-					return nil
-				}
-			}
-		}
-	}
-
-	// Reliable stream fallback: never allow unbounded queuing or fatal
-	// ErrBackpressure stalls to tear down the desktop capture process.
-	if reporter, ok := resource.owner.conn.(sharedtransport.OutboundBufferReporter); ok {
-		buffered := reporter.OutboundBufferedAmount()
-		limit := reliablePFrameMaxBuffered
-		if isKeyframe {
-			limit = reliableKeyframeMaxBuffered
-		}
-		if buffered > limit {
-			resource.mu.Lock()
-			resource.droppingUntilKeyframe = true
-			resource.mu.Unlock()
-			resource.notifyCongestion(true, true)
-			return nil
-		}
-	}
-	err := resource.owner.sendFrame(resource.channel, wire.TypeDesktopVideo, payload)
-	if errors.Is(err, datachannel.ErrBackpressure) {
-		resource.mu.Lock()
-		resource.droppingUntilKeyframe = true
-		resource.mu.Unlock()
-		resource.notifyCongestion(true, true)
-		return nil
-	}
-	if err == nil {
-		resource.notifyCongestion(false, false)
-	}
-	return err
-}
-
-func (resource *desktopResource) SendControl(payload []byte) error {
-	if resource == nil || resource.owner == nil || resource.channel == 0 {
-		return desktop.ErrEndpointUnavailable
-	}
-	return resource.owner.sendFrame(resource.channel, wire.TypeDesktopControl, payload)
-}
-
-// SendAudio is a no-op until the desktop audio capture path is wired to the
-// unified stream. Windows currently captures video only.
-func (resource *desktopResource) SendAudio([]byte) error { return nil }
 
 func (resource *desktopResource) Done() <-chan struct{} {
 	if resource == nil || resource.session == nil {
@@ -634,7 +413,6 @@ func (session *session) openDesktop(
 		return nil, desktopRouteError(err)
 	}
 	resource.session = capture
-	resource.codec = result.Codec
 	channel, err := session.allocateLocalChannel()
 	if err != nil {
 		_ = capture.Close()

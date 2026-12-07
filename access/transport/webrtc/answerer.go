@@ -14,6 +14,7 @@ import (
 	"github.com/anytty/anytty/shared/transport"
 	sharedtransport "github.com/anytty/anytty/shared/transport"
 	"github.com/anytty/anytty/shared/transport/datachannel"
+	"github.com/anytty/anytty/shared/transport/streammux"
 	pion "github.com/pion/webrtc/v4"
 )
 
@@ -25,6 +26,11 @@ const (
 const (
 	directGatherTimeout = 3 * time.Second
 	cloudGatherTimeout  = 5 * time.Second
+
+	// defaultMediaReadyTimeout bounds how long a media-required Session waits
+	// for the unordered media DataChannel to open. Non-media Sessions never
+	// wait at all.
+	defaultMediaReadyTimeout = 5 * time.Second
 )
 
 // ICECandidate 是 remote WebRTC primitive 的中性信令字段。
@@ -182,18 +188,94 @@ func (lifecycle *peerLifecycle) finalize() {
 	close(lifecycle.done)
 }
 
-// DataChannelSessionHandler 是 pool 侧 DTLS DataChannel 的端到端授权 owner。
-// 实现必须先在 DataChannel 内完成 DeviceIdentity proof 与 CapabilityGrant 校验，再把受限 scope 交给 core-v2。
-type DataChannelSessionHandler interface {
-	// ServeDataChannel 接收尚未授权的可靠有序 DataChannel；实现完成握手前不得调用 core-v2。
-	// peerDTLSFingerprint 必须由 WebRTC adapter 从当前本端 DTLSTransport 读取，不能来自 SDP。
-	ServeDataChannel(context.Context, transport.Transport, string) error
+// SessionHandler 接收一个已经构造好的 transport.Session。
+//
+// Answerer 只有在可靠 protocol DataChannel 打开、并且（当需要媒体时）unordered
+// media DataChannel 也 ready 后才会构造 Session 并调用它。同一条连接只有一个
+// handler。
+type SessionHandler interface {
+	ServeSession(context.Context, transport.Session) error
+}
+
+// MediaRequiredHandler 是 SessionHandler 的可选能力：实现返回 true 时，即使
+// Answerer.RequireMedia 未设置，也会在构造 Session 前等待 media DataChannel。
+// 非 desktop 的 handler 不实现它，因而不等待媒体。
+type MediaRequiredHandler interface {
+	SessionRequiresMedia() bool
+}
+
+// answererMediaState tracks the optional unordered media DataChannel while the
+// protocol channel is being claimed. It serialises protocol/media callback
+// publication so the Session never reads a partially attached transport.
+type answererMediaState struct {
+	mu       sync.Mutex
+	protocol *datachannel.Transport
+	media    sharedtransport.MediaChannel
+	ready    chan struct{}
+	once     sync.Once
+}
+
+func newAnswererMediaState() *answererMediaState {
+	return &answererMediaState{ready: make(chan struct{})}
+}
+
+func (state *answererMediaState) setProtocol(protocol *datachannel.Transport) {
+	state.mu.Lock()
+	state.protocol = protocol
+	if state.media != nil && protocol != nil {
+		protocol.SetMediaChannel(state.media)
+	}
+	state.mu.Unlock()
+}
+
+func (state *answererMediaState) attach(media sharedtransport.MediaChannel) {
+	state.mu.Lock()
+	state.media = media
+	if state.protocol != nil && media != nil {
+		state.protocol.SetMediaChannel(media)
+	}
+	state.mu.Unlock()
+	state.once.Do(func() { close(state.ready) })
+}
+
+func (state *answererMediaState) current() sharedtransport.MediaChannel {
+	state.mu.Lock()
+	defer state.mu.Unlock()
+	return state.media
+}
+
+// wait blocks until media is attached, the session is cancelled, or timeout
+// expires. A ready media channel always wins over the timeout.
+func (state *answererMediaState) wait(ctx context.Context, timeout time.Duration) (sharedtransport.MediaChannel, error) {
+	timer := time.NewTimer(timeout)
+	defer timer.Stop()
+	select {
+	case <-state.ready:
+		media := state.current()
+		if media == nil {
+			return nil, errors.New("webrtc: media DataChannel reported ready without a channel")
+		}
+		return media, nil
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	case <-timer.C:
+		return nil, fmt.Errorf("webrtc: media DataChannel was not ready within %s", timeout)
+	}
 }
 
 // Answerer 把一个公开 WebRTC offer 协商成 pool answer。
 // PeerConnection 只负责 ICE/DTLS/SCTP，不接收 grant、terminal payload 或 Cloud runtime 类型。
 type Answerer struct {
-	Handler DataChannelSessionHandler
+	// SessionHandler is the only post-datachannel ingress. It owns the
+	// authorized transport.Session for every accepted connection.
+	SessionHandler SessionHandler
+	// RequireMedia waits for the unordered media DataChannel before the
+	// transport.Session is constructed. Non-desktop ingresses leave it false
+	// and never wait for media.
+	RequireMedia bool
+	// MediaReadyTimeout bounds RequireMedia. A zero or negative value selects
+	// defaultMediaReadyTimeout.
+	MediaReadyTimeout time.Duration
 	// RequireRelay prevents host/srflx candidates from bypassing a stream Relay path.
 	RequireRelay bool
 	// PeerConnections 只允许注入 Pion primitive 创建策略；nil 保持当前生产默认配置。
@@ -219,8 +301,8 @@ func (answerer Answerer) Answer(ctx context.Context, offer *SignalingOffer, iceS
 	if offer != nil && answerer.PionLogger != nil {
 		answerer.PionLogger.Info("anytty connect correlation", "trace_id", connecttrace.ID(ctx), "session_id", offer.SessionID)
 	}
-	if answerer.Handler == nil {
-		return nil, fmt.Errorf("remote pool authorized data channel handler is not configured")
+	if answerer.SessionHandler == nil {
+		return nil, fmt.Errorf("remote pool authorized session handler is not configured")
 	}
 	if offer == nil || strings.TrimSpace(offer.SDP) == "" {
 		return nil, fmt.Errorf("remote pool signaling offer is empty")
@@ -296,19 +378,12 @@ func (answerer Answerer) Answer(ctx context.Context, offer *SignalingOffer, iceS
 			// holding the gatherer lock. Read pair stats in the async peer callback.
 		}
 	})
-	var mediaMu sync.Mutex
-	var mediaChannel sharedtransport.MediaChannel
-	var protocolTransport *datachannel.Transport
+	mediaState := newAnswererMediaState()
 	peer.OnDataChannel(func(channel *pion.DataChannel) {
 		if channel.Label() == mediaChannelLabel {
 			adapter := NewChannel(channel)
 			channel.OnOpen(func() {
-				mediaMu.Lock()
-				mediaChannel = adapter
-				if protocolTransport != nil {
-					protocolTransport.SetMediaChannel(adapter)
-				}
-				mediaMu.Unlock()
+				mediaState.attach(adapter)
 			})
 			return
 		}
@@ -316,12 +391,8 @@ func (answerer Answerer) Answer(ctx context.Context, offer *SignalingOffer, iceS
 			channel.OnOpen(func() { _ = channel.Close() })
 			return
 		}
-		protocolTransport = datachannel.New(NewChannel(channel))
-		mediaMu.Lock()
-		if mediaChannel != nil {
-			protocolTransport.SetMediaChannel(mediaChannel)
-		}
-		mediaMu.Unlock()
+		protocolTransport := datachannel.New(NewChannel(channel))
+		mediaState.setProtocol(protocolTransport)
 		channel.OnOpen(func() {
 			if !lifecycle.claimHandler() {
 				_ = protocolTransport.Close()
@@ -336,14 +407,9 @@ func (answerer Answerer) Answer(ctx context.Context, offer *SignalingOffer, iceS
 				if answerer.OnSessionStart != nil {
 					answerer.OnSessionStart()
 				}
-				dtlsFingerprint, fingerprintErr := LocalCertificateFingerprint(peer)
-				if fingerprintErr == nil {
-					fingerprintErr = answerer.Handler.ServeDataChannel(sessionCtx, protocolTransport, dtlsFingerprint)
-				} else {
-					_ = protocolTransport.Close()
-				}
-				if fingerprintErr != nil && sessionCtx.Err() == nil && answerer.OnSessionError != nil {
-					answerer.OnSessionError(fingerprintErr)
+				handlerErr := answerer.serveSession(sessionCtx, peer, protocolTransport, mediaState)
+				if handlerErr != nil && sessionCtx.Err() == nil && answerer.OnSessionError != nil {
+					answerer.OnSessionError(handlerErr)
 				}
 			}()
 		})
@@ -387,6 +453,64 @@ func (answerer Answerer) Answer(ctx context.Context, offer *SignalingOffer, iceS
 	wireCandidates := append([]ICECandidate(nil), candidates...)
 	candidateMu.Unlock()
 	return &SignalingAnswer{SessionID: offer.SessionID, SDP: description.SDP, Candidates: wireCandidates, lifecycle: lifecycle}, nil
+}
+
+// requiresMedia combines the explicit Answerer option with the optional
+// handler capability. A nil SessionHandler never requires media.
+func (answerer Answerer) requiresMedia() bool {
+	if answerer.RequireMedia {
+		return true
+	}
+	handler, ok := answerer.SessionHandler.(MediaRequiredHandler)
+	return ok && handler.SessionRequiresMedia()
+}
+
+// serveSession constructs the WebRTC Session only after the reliable protocol
+// channel is open and, when required, the unordered media channel is ready.
+func (answerer Answerer) serveSession(ctx context.Context, peer *pion.PeerConnection, protocolTransport *datachannel.Transport, mediaState *answererMediaState) error {
+	var media sharedtransport.MediaChannel
+	if answerer.requiresMedia() {
+		timeout := answerer.MediaReadyTimeout
+		if timeout <= 0 {
+			timeout = defaultMediaReadyTimeout
+		}
+		resolved, err := mediaState.wait(ctx, timeout)
+		if err != nil {
+			_ = protocolTransport.Close()
+			return err
+		}
+		media = resolved
+	} else {
+		// Non-desktop sessions never wait. Media that was already open before
+		// the Session is constructed is still attached; media opening later is
+		// not observed by this Session by contract.
+		media = mediaState.current()
+	}
+	dtlsFingerprint, err := LocalCertificateFingerprint(peer)
+	if err != nil {
+		_ = protocolTransport.Close()
+		if media != nil {
+			_ = media.Close()
+		}
+		return err
+	}
+	binding, err := ChannelBindingFromDTLSFingerprint(dtlsFingerprint)
+	if err != nil {
+		_ = protocolTransport.Close()
+		if media != nil {
+			_ = media.Close()
+		}
+		return err
+	}
+	session, err := NewSession(protocolTransport, media, binding, streammux.IDSpaceHigh)
+	if err != nil {
+		if media != nil {
+			_ = media.Close()
+		}
+		return err
+	}
+	defer session.Close()
+	return answerer.SessionHandler.ServeSession(ctx, session)
 }
 
 func logPoolSelectedCandidatePair(logger *slog.Logger, peer *pion.PeerConnection, sessionID, event string) {

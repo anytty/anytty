@@ -6,7 +6,6 @@ import (
 	"crypto/ed25519"
 	"crypto/rand"
 	"strings"
-	"sync/atomic"
 	"testing"
 	"time"
 
@@ -16,72 +15,7 @@ import (
 	"github.com/anytty/anytty/shared/transport/memory"
 )
 
-func TestSessionAcceptorAuthenticatesBeforeServingTransport(t *testing.T) {
-	identity, credential, store, now := sessionFixture(t, remoteauth.DefaultViewOnlyPolicy())
-	core := &recordingCore{}
-	clientConn, serverConn := memory.NewPair()
-	countedServerConn := &countingSessionTransport{Transport: serverConn}
-	serverDone := make(chan error, 1)
-	go func() {
-		serverDone <- (SessionAcceptor{Core: core, Identity: identity, AccessStore: store, Now: fixedSessionNow(now)}).
-			ServeDataChannel(context.Background(), countedServerConn, sessionDTLSFingerprint())
-	}()
-	if _, err := (remoteauth.ClientHandshake{Now: fixedSessionNow(now)}).Authenticate(context.Background(), clientConn, remoteauth.ClientHandshakeRequest{
-		ExpectedDeviceID: identity.DeviceID, ExpectedDeviceFingerprint: identity.Fingerprint,
-		Credential: credential, ChannelBinding: sessionDTLSBinding(t),
-	}); err != nil {
-		t.Fatalf("Authenticate: %v", err)
-	}
-	if err := <-serverDone; err != nil {
-		t.Fatalf("ServeDataChannel: %v", err)
-	}
-	if core.calls != 1 {
-		t.Fatalf("unexpected core calls: %d", core.calls)
-	}
-	if countedServerConn.closes.Load() != 1 {
-		t.Fatalf("handed-off transport closes = %d, want exactly 1", countedServerConn.closes.Load())
-	}
-	if countedServerConn.backpressure.Load() != 1 {
-		t.Fatal("authenticated transport did not enable receive backpressure")
-	}
-}
-
-func TestSessionAcceptorRejectsRevokedGrantBeforeCore(t *testing.T) {
-	identity, credential, store, now := sessionFixture(t, remoteauth.DefaultPersistentPolicy())
-	claims, err := remoteauth.Verify(credential.CapabilityGrant, identity.Fingerprint, now, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := store.RevokeGrant(claims.GrantID); err != nil {
-		t.Fatal(err)
-	}
-	core := &recordingCore{}
-	clientConn, serverConn := memory.NewPair()
-	countedServerConn := &countingSessionTransport{Transport: serverConn}
-	serverDone := make(chan error, 1)
-	go func() {
-		serverDone <- (SessionAcceptor{Core: core, Identity: identity, AccessStore: store, Now: fixedSessionNow(now)}).
-			ServeDataChannel(context.Background(), countedServerConn, sessionDTLSFingerprint())
-	}()
-	_, clientErr := (remoteauth.ClientHandshake{Now: fixedSessionNow(now)}).Authenticate(context.Background(), clientConn, remoteauth.ClientHandshakeRequest{
-		ExpectedDeviceID: identity.DeviceID, ExpectedDeviceFingerprint: identity.Fingerprint,
-		Credential: credential, ChannelBinding: sessionDTLSBinding(t),
-	})
-	if clientErr == nil || !strings.Contains(clientErr.Error(), "REVOKED") {
-		t.Fatalf("expected revoked capability rejection, got %v", clientErr)
-	}
-	if serverErr := <-serverDone; serverErr == nil || !strings.Contains(serverErr.Error(), "revoked") {
-		t.Fatalf("expected daemon revoke error, got %v", serverErr)
-	}
-	if core.calls != 0 {
-		t.Fatalf("core must not see unauthorized transport, calls=%d", core.calls)
-	}
-	if countedServerConn.backpressure.Load() != 0 {
-		t.Fatal("rejected transport enabled authenticated receive backpressure")
-	}
-}
-
-func TestSessionAcceptorRejectsSignedGrantAbsentFromAccessStore(t *testing.T) {
+func TestSessionAcceptorRejectsSignedGrantAbsentFromAccessStoreOverSession(t *testing.T) {
 	identity, credential, store, now := sessionFixture(t, remoteauth.DefaultPersistentPolicy())
 	unknown, err := remoteauth.Issue(identity.PrivateKey, remoteauth.Claims{
 		GrantID: "grant-not-registered", IssuerDeviceID: identity.DeviceID,
@@ -93,103 +27,67 @@ func TestSessionAcceptorRejectsSignedGrantAbsentFromAccessStore(t *testing.T) {
 		t.Fatal(err)
 	}
 	credential.CapabilityGrant = unknown
-	recorded := &recordingCore{}
-	clientConn, serverConn := memory.NewPair()
-	serverDone := make(chan error, 1)
+	authBinding, transportBinding := sessionModeBindings(t)
+	clientSession, serverSession, err := memory.NewSessionPair()
+	if err != nil {
+		t.Fatalf("NewSessionPair: %v", err)
+	}
+	t.Cleanup(func() {
+		_ = clientSession.Close()
+		_ = serverSession.Close()
+	})
+	bound := &sessionModeBoundSession{Session: serverSession, binding: transportBinding}
+	core := newRecordingSessionCore()
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	done := make(chan error, 1)
 	go func() {
-		serverDone <- (SessionAcceptor{Core: recorded, Identity: identity, AccessStore: store, Now: fixedSessionNow(now)}).
-			ServeDataChannel(context.Background(), serverConn, sessionDTLSFingerprint())
+		done <- (SessionAcceptor{SessionCore: core, Identity: identity, AccessStore: store, Now: fixedSessionNow(now)}).
+			ServeSession(ctx, bound)
 	}()
-	_, clientErr := (remoteauth.ClientHandshake{Now: fixedSessionNow(now)}).Authenticate(context.Background(), clientConn, remoteauth.ClientHandshakeRequest{
+
+	control := openSessionModeControl(t, ctx, clientSession)
+	carrier, err := remoteauth.NewMessageStreamTransport(control, clientSession.Done())
+	if err != nil {
+		t.Fatalf("client carrier: %v", err)
+	}
+	_, clientErr := (remoteauth.ClientHandshake{Now: fixedSessionNow(now)}).Authenticate(ctx, carrier, remoteauth.ClientHandshakeRequest{
 		ExpectedDeviceID: identity.DeviceID, ExpectedDeviceFingerprint: identity.Fingerprint,
-		Credential: credential, ChannelBinding: sessionDTLSBinding(t),
+		Credential: credential, ChannelBinding: authBinding,
 	})
 	if clientErr == nil || !strings.Contains(clientErr.Error(), "REVOKED") {
 		t.Fatalf("unregistered signed grant client error = %v", clientErr)
 	}
-	if serverErr := <-serverDone; serverErr == nil || !strings.Contains(serverErr.Error(), "revoked") {
-		t.Fatalf("unregistered signed grant daemon error = %v", serverErr)
+	if serverErr := <-done; serverErr == nil || !strings.Contains(serverErr.Error(), "revoked") {
+		t.Fatalf("unregistered signed grant server error = %v", serverErr)
 	}
-	if recorded.calls != 0 {
-		t.Fatalf("unregistered signed grant reached core %d times", recorded.calls)
+	if core.calls.Load() != 0 {
+		t.Fatalf("unregistered signed grant reached core %d times", core.calls.Load())
 	}
-}
-
-func TestSessionAcceptorPairingModeNeverStartsCoreProtocol(t *testing.T) {
-	identity, _, store, now := sessionFixture(t, remoteauth.DefaultPersistentPolicy())
-	issued, err := store.IssuePairingClaim(remoteauth.PairingIssueOptions{
-		Policy: remoteauth.DefaultPersistentPolicy(), TicketTTL: time.Hour, GrantLifetime: 24 * time.Hour,
-		Routes: []*remoteauthpb.EndpointRouteConfigV1{{SchemaVersion: 1, RouteId: "direct", Enabled: true, Route: &remoteauthpb.EndpointRouteConfigV1_DirectWebrtcTcp{DirectWebrtcTcp: &remoteauthpb.DirectWebRTCTCPRouteConfig{SignalingAddresses: []string{"127.0.0.1:4040"}, IceTcpAddresses: []string{"127.0.0.1:4041"}}}}},
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	clientIdentity, err := remoteauth.GenerateClientAccessIdentity("endpoint-1", rand.Reader)
-	if err != nil {
-		t.Fatal(err)
-	}
-	recorded := &recordingCore{}
-	clientConn, serverConn := memory.NewPair()
-	serverDone := make(chan error, 1)
-	go func() {
-		serverDone <- (SessionAcceptor{Core: recorded, Identity: identity, AccessStore: store, Now: fixedSessionNow(now)}).
-			ServeDataChannel(context.Background(), serverConn, sessionDTLSFingerprint())
-	}()
-	result, err := (remoteauth.ClientPairingHandshake{Now: fixedSessionNow(now)}).Redeem(context.Background(), clientConn, remoteauth.ClientPairingRequest{
-		ExpectedDeviceID: identity.DeviceID, ExpectedDeviceFingerprint: identity.Fingerprint,
-		PairingClaimOffer: issued.OfferPayload, Identity: clientIdentity, ChannelBinding: sessionDTLSBinding(t),
-	})
-	if err != nil || result.Grant == "" {
-		t.Fatalf("pairing result=%#v err=%v", result, err)
-	}
-	if err := <-serverDone; err != nil {
-		t.Fatal(err)
-	}
-	if recorded.calls != 0 {
-		t.Fatalf("pairing transport reached core %d times", recorded.calls)
-	}
-}
-
-func TestPairingAcceptorRejectsCapabilityMode(t *testing.T) {
-	identity, credential, store, now := sessionFixture(t, remoteauth.DefaultPersistentPolicy())
-	binding, err := remoteauth.LocalUnixChannelBinding("/tmp/anytty-session-pairing.sock")
-	if err != nil {
-		t.Fatal(err)
-	}
-	clientConn, serverConn := memory.NewPair()
-	serverDone := make(chan error, 1)
-	go func() {
-		serverDone <- (PairingAcceptor{Identity: identity, AccessStore: store, Now: fixedSessionNow(now)}).
-			ServeBoundTransport(context.Background(), serverConn, binding)
-	}()
-	_, clientErr := (remoteauth.ClientHandshake{Now: fixedSessionNow(now)}).Authenticate(context.Background(), clientConn, remoteauth.ClientHandshakeRequest{
-		ExpectedDeviceID: identity.DeviceID, ExpectedDeviceFingerprint: identity.Fingerprint,
-		Credential: credential, ChannelBinding: binding,
-	})
-	if clientErr == nil || !strings.Contains(clientErr.Error(), "PROTOCOL") {
-		t.Fatalf("expected pairing-only capability rejection, got %v", clientErr)
-	}
-	if serverErr := <-serverDone; serverErr == nil || !strings.Contains(serverErr.Error(), "pairing-only") {
-		t.Fatalf("expected pairing-only daemon error, got %v", serverErr)
+	select {
+	case <-clientSession.Done():
+	case <-time.After(5 * time.Second):
+		t.Fatal("rejected Session did not close the peer Session")
 	}
 }
 
 func TestSessionAcceptorRejectsLocalUnixBindingBeforeCore(t *testing.T) {
 	identity, _, store, now := sessionFixture(t, remoteauth.DefaultPersistentPolicy())
-	binding, err := remoteauth.LocalUnixChannelBinding("/tmp/anytty-generic-session.sock")
+	clientSession, serverSession, err := memory.NewSessionPair()
 	if err != nil {
-		t.Fatal(err)
+		t.Fatalf("NewSessionPair: %v", err)
 	}
-	clientConn, serverConn := memory.NewPair()
-	defer clientConn.Close()
-	recorded := &recordingCore{}
-	err = (SessionAcceptor{Core: recorded, Identity: identity, AccessStore: store, Now: fixedSessionNow(now)}).
-		ServeBoundTransport(context.Background(), serverConn, binding)
+	defer clientSession.Close()
+	defer serverSession.Close()
+
+	core := newRecordingSessionCore()
+	err = (SessionAcceptor{SessionCore: core, Identity: identity, AccessStore: store, Now: fixedSessionNow(now)}).
+		ServeSession(context.Background(), serverSession)
 	if err == nil || !strings.Contains(err.Error(), "rejects local Unix") {
 		t.Fatalf("generic local Unix ingress error = %v", err)
 	}
-	if recorded.calls != 0 {
-		t.Fatalf("local Unix session reached core %d times", recorded.calls)
+	if core.calls.Load() != 0 {
+		t.Fatalf("local Unix session reached core %d times", core.calls.Load())
 	}
 }
 
@@ -225,30 +123,6 @@ func TestSessionPeerBindingConvertsIntoExistingAccountRequest(t *testing.T) {
 	if roundTripped := request.ChannelBinding.TransportBinding(); roundTripped != peerBinding {
 		t.Fatalf("account request binding round trip = %#v, want %#v", roundTripped, peerBinding)
 	}
-}
-
-type recordingCore struct {
-	calls int
-}
-
-type countingSessionTransport struct {
-	transport.Transport
-	closes       atomic.Int32
-	backpressure atomic.Int32
-}
-
-func (connection *countingSessionTransport) EnableReceiveBackpressure() {
-	connection.backpressure.Add(1)
-}
-
-func (connection *countingSessionTransport) Close() error {
-	connection.closes.Add(1)
-	return connection.Transport.Close()
-}
-
-func (core *recordingCore) ServeTransport(_ context.Context, conn transport.Transport) error {
-	core.calls++
-	return conn.Close()
 }
 
 func sessionFixture(t *testing.T, policy remoteauth.AccessPolicy) (remoteauth.Identity, remoteauth.ClientAccessCredential, *remoteauth.AccessStore, time.Time) {
@@ -308,3 +182,5 @@ func sessionDTLSFingerprint() string {
 func fixedSessionNow(now time.Time) func() time.Time {
 	return func() time.Time { return now }
 }
+
+var _ transport.Session = (*sessionModeBoundSession)(nil)

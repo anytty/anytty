@@ -42,60 +42,6 @@ var (
 	errSessionControlStreamMissing   = errors.New("access/server: session control stream is required")
 )
 
-// sessionCarrier hides whether access frames are written to a legacy raw
-// transport or to a control MessageStream. Business code keeps calling
-// session.sendFrame and never learns which path is active.
-type sessionCarrier interface {
-	SendFrame(channel uint16, typ uint8, payload []byte) error
-	SendFrameClass(channel uint16, typ uint8, payload []byte, priority datachannel.Priority) error
-	OutboundBuffered() uint64
-	Close() error
-}
-
-// legacyCarrier preserves the exact Phase 1 raw Transport behavior: one wire
-// frame per raw Send, with the existing datachannel priority hint when the
-// transport supports it.
-type legacyCarrier struct {
-	conn transport.Transport
-}
-
-func (carrier *legacyCarrier) SendFrame(channel uint16, typ uint8, payload []byte) error {
-	return carrier.SendFrameClass(channel, typ, payload, framePriority(typ, payload))
-}
-
-func (carrier *legacyCarrier) SendFrameClass(channel uint16, typ uint8, payload []byte, priority datachannel.Priority) error {
-	if carrier == nil || carrier.conn == nil {
-		return errors.New("access/server: legacy carrier has no transport")
-	}
-	frame, err := wire.EncodeFrame(channel, typ, payload)
-	if err != nil {
-		return err
-	}
-	// transport 自己串行化整帧写入（datachannel 的 sendMu / unix 的 sendQ），
-	// session 级别再加一把锁只会让一个大帧的 drain 等待拖住其它所有帧。
-	if sender, ok := carrier.conn.(priorityTransport); ok {
-		return sender.SendWithPriority(frame, priority)
-	}
-	return carrier.conn.Send(frame)
-}
-
-func (carrier *legacyCarrier) OutboundBuffered() uint64 {
-	if carrier == nil || carrier.conn == nil {
-		return 0
-	}
-	if reporter, ok := carrier.conn.(transport.OutboundBufferReporter); ok {
-		return reporter.OutboundBufferedAmount()
-	}
-	return 0
-}
-
-func (carrier *legacyCarrier) Close() error {
-	if carrier == nil || carrier.conn == nil {
-		return nil
-	}
-	return carrier.conn.Close()
-}
-
 // muxCarrier writes channel 0 to the control MessageStream and resource
 // channels to their bound stream. Resource streams are attached by
 // claimResourceStream only after token/kind validation.
@@ -143,10 +89,6 @@ func (carrier *muxCarrier) boundStream(channel uint16) transport.MessageStream {
 	return stream
 }
 
-func (carrier *muxCarrier) SendFrame(channel uint16, typ uint8, payload []byte) error {
-	return carrier.SendFrameClass(channel, typ, payload, framePriority(typ, payload))
-}
-
 func (carrier *muxCarrier) SendFrameClass(channel uint16, typ uint8, payload []byte, _ datachannel.Priority) error {
 	if carrier == nil {
 		return errors.New("access/server: mux carrier is nil")
@@ -178,31 +120,13 @@ func (carrier *muxCarrier) OutboundBuffered() uint64 {
 	return carrier.session.Stats().QueueBytes
 }
 
-func (carrier *muxCarrier) Close() error {
-	if carrier == nil {
-		return nil
-	}
-	carrier.mu.Lock()
-	streams := make([]transport.MessageStream, 0, len(carrier.streams))
-	for _, stream := range carrier.streams {
-		streams = append(streams, stream)
-	}
-	carrier.streams = make(map[uint16]transport.MessageStream)
-	carrier.mu.Unlock()
-
-	var errs []error
-	if carrier.control != nil {
-		errs = append(errs, carrier.control.Close())
-	}
-	for _, stream := range streams {
-		errs = append(errs, stream.Close())
-	}
-	return errors.Join(errs...)
-}
-
-// ServeSession serves access wire over a transport.Session. It must never be
-// called for a connection already owned by ServeTransport: a Session already
-// owns the single streammux reader and deliberately exposes no raw Send/Recv.
+// ServeSession serves access wire over a transport.Session. A Session owns the
+// single streammux reader and deliberately exposes no raw Send/Recv.
+//
+// ServeSession accepts the control stream exactly once and delegates to
+// serveSessionControl. Remote callers that already accepted and authenticated
+// the control stream (remoteauth) must call ServeSessionWithControl instead so
+// the same stream is reused and no second AcceptStream happens.
 func (server *Server) ServeSession(ctx context.Context, session transport.Session) error {
 	if server == nil {
 		return errors.New("access/server: server is required")
@@ -216,19 +140,9 @@ func (server *Server) ServeSession(ctx context.Context, session transport.Sessio
 
 	// The security check happens before AcceptStream: an unauthenticated
 	// remote Session must not be able to open even the control stream.
-	binding, err := session.PeerBinding()
+	info, hasInfo, err := server.authorizeSessionBinding(ctx, session)
 	if err != nil {
-		_ = session.CloseWithReason(transport.CloseReasonHostDenied)
-		return fmt.Errorf("access/server: read session peer binding: %w", err)
-	}
-	if err := binding.Validate(); err != nil {
-		_ = session.CloseWithReason(transport.CloseReasonHostDenied)
-		return fmt.Errorf("access/server: invalid session peer binding: %w", err)
-	}
-	info, hasInfo := sessions.RemoteSessionInfoFromContext(ctx)
-	if !hasInfo && binding.Kind != transport.ChannelBindingLocalUnix {
-		_ = session.CloseWithReason(transport.CloseReasonHostDenied)
-		return fmt.Errorf("%w: peer binding %s", errSessionAuthenticationRequired, binding.Kind)
+		return err
 	}
 
 	control, err := session.AcceptStream(ctx)
@@ -236,6 +150,59 @@ func (server *Server) ServeSession(ctx context.Context, session transport.Sessio
 		_ = session.Close()
 		return fmt.Errorf("access/server: accept session control stream: %w", err)
 	}
+	return server.serveSessionControl(ctx, session, control, hasInfo, info)
+}
+
+// ServeSessionWithControl serves access wire over a transport.Session that has
+// already produced its control MessageStream. It is the remote path entry: the
+// caller (access/remote) accepted the control stream once, completed
+// remoteauth over it, and hands that same stream back here. This function must
+// never call AcceptStream for the control path; it only validates the supplied
+// stream and lets runSession's resource acceptor take over the remaining
+// streams.
+func (server *Server) ServeSessionWithControl(ctx context.Context, session transport.Session, control transport.MessageStream) error {
+	if server == nil {
+		return errors.New("access/server: server is required")
+	}
+	if session == nil {
+		return errors.New("access/server: session is required")
+	}
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	info, hasInfo, err := server.authorizeSessionBinding(ctx, session)
+	if err != nil {
+		return err
+	}
+	return server.serveSessionControl(ctx, session, control, hasInfo, info)
+}
+
+// authorizeSessionBinding applies the fail-closed security checks shared by
+// both session entry points. It runs before any control stream is consumed: a
+// remote Session without authenticated RemoteSessionInfo is rejected with
+// HostDenied even if the caller supplies a control stream.
+func (server *Server) authorizeSessionBinding(ctx context.Context, session transport.Session) (sessions.RemoteSessionInfo, bool, error) {
+	binding, err := session.PeerBinding()
+	if err != nil {
+		_ = session.CloseWithReason(transport.CloseReasonHostDenied)
+		return sessions.RemoteSessionInfo{}, false, fmt.Errorf("access/server: read session peer binding: %w", err)
+	}
+	if err := binding.Validate(); err != nil {
+		_ = session.CloseWithReason(transport.CloseReasonHostDenied)
+		return sessions.RemoteSessionInfo{}, false, fmt.Errorf("access/server: invalid session peer binding: %w", err)
+	}
+	info, hasInfo := sessions.RemoteSessionInfoFromContext(ctx)
+	if !hasInfo && binding.Kind != transport.ChannelBindingLocalUnix {
+		_ = session.CloseWithReason(transport.CloseReasonHostDenied)
+		return sessions.RemoteSessionInfo{}, false, fmt.Errorf("%w: peer binding %s", errSessionAuthenticationRequired, binding.Kind)
+	}
+	return info, hasInfo, nil
+}
+
+// serveSessionControl is the shared post-control body. control ownership stays
+// with the access session from this point on: every error path closes the
+// Session (and therefore the control stream) exactly as ServeSession did.
+func (server *Server) serveSessionControl(ctx context.Context, session transport.Session, control transport.MessageStream, hasInfo bool, info sessions.RemoteSessionInfo) error {
 	if control == nil {
 		_ = session.Close()
 		return errSessionControlStreamMissing
@@ -252,14 +219,11 @@ func (server *Server) ServeSession(ctx context.Context, session transport.Sessio
 		return fmt.Errorf("access/server: first session stream has resource kind %q, want %q", spec.ResourceKind, controlStreamResourceKind)
 	}
 
-	carrier := newMuxCarrier(session, control)
-	accessSession, err := newSessionWithCarrier(server, nil, carrier)
+	accessSession, err := newAccessSession(server, session, control)
 	if err != nil {
 		_ = session.Close()
 		return err
 	}
-	accessSession.transportSession = session
-	accessSession.control = control
 	if hasInfo {
 		accessSession.applyRemoteInfo(info)
 	}
@@ -284,9 +248,8 @@ func sessionLogger(server *Server) *slog.Logger {
 	return slog.Default()
 }
 
-// runSession is the Session-mode counterpart of session.run. It owns the
-// control loop and the resource acceptor, and performs the same provider/stream
-// cleanup as the legacy path.
+// runSession owns the control loop and the resource acceptor, and performs the
+// provider/stream cleanup for the one Session path.
 func (session *session) runSession(ctx context.Context) error {
 	sessionCtx, cancel := context.WithCancel(ctx)
 	defer cancel()
@@ -530,9 +493,8 @@ func (session *session) claimResourceStream(spec transport.StreamSpec, stream tr
 	if !binding.bindStream(stream) {
 		return nil
 	}
-	if carrier, ok := session.carrier.(*muxCarrier); ok {
-		carrier.bindStream(binding.clientChannel, stream)
-	}
+	session.carrier.bindStream(binding.clientChannel, stream)
+	session.notifyResourceChangeLocked()
 	return binding
 }
 
@@ -565,8 +527,8 @@ func (session *session) readResourceStream(ctx context.Context, binding *streamB
 				// binding; nothing is left to report on this stream.
 				return
 			}
-			// Mirror the legacy raw loop: a resource frame error is reported on
-			// that resource only and the control stream keeps running.
+			// A resource frame error is reported on that resource only and the
+			// control stream keeps running.
 			if sendErr := session.sendStreamError(binding.clientChannel, protocolErrorBadRequest, err.Error()); sendErr != nil {
 				session.retireBindingWithCause(binding, sendErr)
 				return

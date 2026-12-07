@@ -17,7 +17,6 @@ import (
 	"github.com/anytty/anytty/proto/access/apipb"
 	"github.com/anytty/anytty/proto/access/wire"
 	providerv1 "github.com/anytty/anytty/proto/provider/v1"
-	"github.com/anytty/anytty/shared/transport/memory"
 )
 
 // blockingProvider 在 access in-flight 预算测试中占住请求槽，直到 release 关闭。
@@ -144,11 +143,9 @@ func TestAccessSessionInFlightBudgetExhaustsAndReleases(t *testing.T) {
 
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	clientTransport, serverTransport := memory.NewPair()
-	go func() { _ = access.ServeTransport(ctx, serverTransport) }()
-
-	client := internalprotocol.NewClient(clientTransport)
+	client, serverSession := newMemorySessionAccessClient(t, ctx, "access-budget-e2e")
 	defer func() { _ = client.Close() }()
+	go func() { _ = access.ServeSession(ctx, serverSession) }()
 	if err := client.Hello(ctx, internalprotocol.Hello{Version: wire.Version, Client: "access-budget-e2e"}); err != nil {
 		t.Fatal(err)
 	}

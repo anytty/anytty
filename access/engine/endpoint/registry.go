@@ -371,6 +371,9 @@ type RouteAttempt struct {
 	Route            AccessRoute       `json:"route"`
 	Intent           ConnectIntent     `json:"intent"`
 	Generation       SessionGeneration `json:"session_generation"`
+	// RequiredCapabilities is the neutral capability set the selected Session
+	// must satisfy. It is empty for callers that did not request a capability.
+	RequiredCapabilities SessionRequirements `json:"required_capabilities,omitempty"`
 }
 
 // ReadyPeerSession 表示 transport、pool identity、authorization 和 protocol Hello 均已成功。

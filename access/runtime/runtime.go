@@ -54,11 +54,7 @@ func (rt Runtime) StartPairingListener(ctx context.Context, logger *slog.Logger)
 	if socket == "" {
 		return nil, fmt.Errorf("pairing socket path is required")
 	}
-	binding, err := remoteauth.LocalUnixChannelBinding(socket)
-	if err != nil {
-		return nil, err
-	}
-	listener, err := unixtransport.NewListener(socket)
+	listener, err := unixtransport.NewSessionListener(socket)
 	if err != nil {
 		return nil, fmt.Errorf("listen for local PairingExchange: %w", err)
 	}
@@ -80,7 +76,7 @@ func (rt Runtime) StartPairingListener(ctx context.Context, logger *slog.Logger)
 	go func() {
 		defer close(acceptDone)
 		for {
-			connection, acceptErr := listener.Accept(serveCtx)
+			session, acceptErr := listener.AcceptSession(serveCtx)
 			if acceptErr != nil {
 				if serveCtx.Err() == nil && logger != nil {
 					logger.Warn("local PairingExchange listener stopped", "error", acceptErr)
@@ -88,12 +84,12 @@ func (rt Runtime) StartPairingListener(ctx context.Context, logger *slog.Logger)
 				return
 			}
 			handlers.Add(1)
-			go func(connection transport.Transport) {
+			go func(session transport.Session) {
 				defer handlers.Done()
-				if serveErr := acceptor.ServeBoundTransport(serveCtx, connection, binding); serveErr != nil && serveCtx.Err() == nil && logger != nil {
+				if serveErr := acceptor.ServeSession(serveCtx, session); serveErr != nil && serveCtx.Err() == nil && logger != nil {
 					logger.Debug("local PairingExchange rejected", "error", serveErr)
 				}
-			}(connection)
+			}(session)
 		}
 	}()
 	go func() {

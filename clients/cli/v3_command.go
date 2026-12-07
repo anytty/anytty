@@ -13,11 +13,11 @@ import (
 	"time"
 
 	"github.com/anytty/anytty/access/accessrun"
-	clientruntime "github.com/anytty/anytty/access/engine/runtime"
 	endpointdomain "github.com/anytty/anytty/access/engine/endpoint"
-	"github.com/anytty/anytty/proto/access/apipb"
+	clientruntime "github.com/anytty/anytty/access/engine/runtime"
 	corev2 "github.com/anytty/anytty/pool/core"
 	poolprovider "github.com/anytty/anytty/pool/provider"
+	"github.com/anytty/anytty/proto/access/apipb"
 	"github.com/anytty/anytty/shared/perftrace"
 	"github.com/spf13/cobra"
 )
@@ -283,14 +283,14 @@ func pingRemoteEndpoint(cmd *cobra.Command, endpointID, routeID string, count in
 	pick := func(q float64) time.Duration { return samples[int(float64(len(samples)-1)*q)] }
 	if jsonOutput {
 		return json.NewEncoder(cmd.OutOrStdout()).Encode(struct {
-			Kind    string `json:"kind"`
-			Route   string `json:"route"`
-			Path    string `json:"observed_path"`
-			Count   int    `json:"count"`
-			MinMS   int64  `json:"min_ms"`
-			P50MS   int64  `json:"p50_ms"`
-			P95MS   int64  `json:"p95_ms"`
-			MaxMS   int64  `json:"max_ms"`
+			Kind  string `json:"kind"`
+			Route string `json:"route"`
+			Path  string `json:"observed_path"`
+			Count int    `json:"count"`
+			MinMS int64  `json:"min_ms"`
+			P50MS int64  `json:"p50_ms"`
+			P95MS int64  `json:"p95_ms"`
+			MaxMS int64  `json:"max_ms"`
 		}{
 			Kind: "ping", Route: string(route.ID), Path: client.ObservedPath(), Count: len(samples),
 			MinMS: samples[0].Milliseconds(), P50MS: pick(0.5).Milliseconds(), P95MS: pick(0.95).Milliseconds(), MaxMS: samples[len(samples)-1].Milliseconds(),

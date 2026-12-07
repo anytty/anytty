@@ -62,12 +62,19 @@ type ConnectRequest struct {
 	EndpointID    endpoint.EndpointID
 	RouteOverride endpoint.RouteID
 	Intent        ConnectIntent
+	// RequiredSessionCapabilities lets an intent (for example desktop) require
+	// capabilities such as UnreliableMedia. The zero value preserves existing
+	// behavior.
+	RequiredSessionCapabilities endpoint.SessionRequirements
 }
 
 // Validate 校验 application 请求，不读取 registry，也不选择 route。
 func (request ConnectRequest) Validate() error {
 	if strings.TrimSpace(string(request.EndpointID)) == "" {
 		return runtimeError(ErrorInvalidRequest, "connect endpoint_id is required", nil)
+	}
+	if err := request.RequiredSessionCapabilities.Validate(); err != nil {
+		return runtimeError(ErrorInvalidRequest, "connect capability requirements are invalid", err)
 	}
 	switch request.Intent {
 	case ConnectIntentInteractive, ConnectIntentBackground, ConnectIntentProbe:
@@ -196,21 +203,30 @@ type ApplicationRuntime interface {
 // AttemptRequest 是 planner 产生、runtime 交给单 route adapter 的不可变 attempt 描述。
 // Target 与 Route 只返回克隆值；adapter 不能修改 registry，也不能选择其它 route。
 type AttemptRequest struct {
-	endpointID endpoint.EndpointID
-	identity   endpoint.DaemonIdentity
-	route      endpoint.AccessRoute
-	generation SessionGeneration
-	intent     ConnectIntent
+	endpointID           endpoint.EndpointID
+	identity             endpoint.DaemonIdentity
+	route                endpoint.AccessRoute
+	generation           SessionGeneration
+	intent               ConnectIntent
+	requiredCapabilities endpoint.SessionRequirements
 }
 
 // NewAttemptRequest 为已选定 route 建立 attempt contract。
 // 构造函数不判断 race policy，只验证 route 属于 target 且 generation/intent 完整。
 func NewAttemptRequest(target endpoint.Endpoint, routeID endpoint.RouteID, generation SessionGeneration, intent ConnectIntent) (AttemptRequest, error) {
+	return NewAttemptRequestWithRequirements(target, routeID, generation, intent, endpoint.SessionRequirements{})
+}
+
+// NewAttemptRequestWithRequirements is NewAttemptRequest with a neutral
+// pre-dial capability requirement. Adapters may reject a route early or choose
+// a media-capable sub-transport; the runtime still verifies the published
+// evidence.
+func NewAttemptRequestWithRequirements(target endpoint.Endpoint, routeID endpoint.RouteID, generation SessionGeneration, intent ConnectIntent, required endpoint.SessionRequirements) (AttemptRequest, error) {
 	route, ok := target.Route(routeID)
 	if !ok {
 		return AttemptRequest{}, runtimeError(ErrorInvalidRequest, fmt.Sprintf("endpoint %q has no route %q", target.ID, routeID), nil)
 	}
-	request := AttemptRequest{endpointID: target.ID, identity: target.DaemonIdentity, route: cloneAttemptRoute(route), generation: generation, intent: intent}
+	request := AttemptRequest{endpointID: target.ID, identity: target.DaemonIdentity, route: cloneAttemptRoute(route), generation: generation, intent: intent, requiredCapabilities: required}
 	if err := request.Validate(); err != nil {
 		return AttemptRequest{}, err
 	}
@@ -227,6 +243,9 @@ func (request AttemptRequest) Validate() error {
 	}
 	if !request.generation.Valid() {
 		return runtimeError(ErrorInvalidRequest, "attempt generation is required", nil)
+	}
+	if err := request.requiredCapabilities.Validate(); err != nil {
+		return runtimeError(ErrorInvalidRequest, "invalid attempt capability requirements", err)
 	}
 	switch request.intent {
 	case ConnectIntentInteractive, ConnectIntentBackground, ConnectIntentProbe:
@@ -261,6 +280,12 @@ func (request AttemptRequest) Intent() ConnectIntent {
 	return request.intent
 }
 
+// RequiredCapabilities returns the neutral capability set this attempt must
+// satisfy. It is empty when the caller did not request a capability.
+func (request AttemptRequest) RequiredCapabilities() endpoint.SessionRequirements {
+	return request.requiredCapabilities
+}
+
 // ReadyPeerSession 表示单 route attempt 已完成 transport、身份、授权和 protocol Hello。
 // Close 必须释放 protocol、transport 和子进程资源；Done 关闭后 Err 返回最终失败，正常关闭返回 nil。
 type ReadyPeerSession interface {
@@ -280,10 +305,21 @@ type ReadyPeerSessionEvidence struct {
 	IdentityVerified      bool
 	AuthorizationVerified bool
 	ProtocolVersion       uint32
+	// SessionCapabilities is the adapter's neutral projection of the actual
+	// Session. It is required when the attempt has capability requirements.
+	SessionCapabilities endpoint.SessionCapabilities
 }
 
 // Validate 校验 evidence 是否足以参加 winner 线性化，并在 Endpoint 已有 pin 时要求精确匹配。
 func (evidence ReadyPeerSessionEvidence) Validate(expected endpoint.DaemonIdentity) error {
+	return evidence.ValidateWithRequirements(expected, endpoint.SessionRequirements{})
+}
+
+// ValidateWithRequirements applies the same evidence checks plus the neutral
+// capability requirements requested for this attempt. A requirement is only
+// satisfied by explicitly projected capabilities; a zero/unobserved projection
+// fails closed.
+func (evidence ReadyPeerSessionEvidence) ValidateWithRequirements(expected endpoint.DaemonIdentity, required endpoint.SessionRequirements) error {
 	if !evidence.IdentityVerified {
 		return runtimeError(ErrorIdentity, "route attempt did not verify pool identity", nil)
 	}
@@ -298,6 +334,14 @@ func (evidence ReadyPeerSessionEvidence) Validate(expected endpoint.DaemonIdenti
 	}
 	if !expected.Empty() && evidence.Identity != expected {
 		return runtimeError(ErrorIdentity, "route attempt pool identity does not match endpoint pin", nil)
+	}
+	if !required.Empty() {
+		if !evidence.SessionCapabilities.Known() {
+			return runtimeError(ErrorUnavailable, "route attempt did not project Session capabilities required by this intent", nil)
+		}
+		if !evidence.SessionCapabilities.Satisfies(required) {
+			return runtimeError(ErrorUnavailable, "route attempt Session capabilities do not satisfy this intent", nil)
+		}
 	}
 	return nil
 }
@@ -321,7 +365,7 @@ func ValidateReadyPeerSession(request AttemptRequest, session ReadyPeerSession) 
 	if stamp != request.Stamp() {
 		return runtimeError(ErrorStaleSession, fmt.Sprintf("ready session stamp %#v does not match attempt %#v", stamp, request.Stamp()), nil)
 	}
-	if err := session.Readiness().Validate(request.DaemonIdentity()); err != nil {
+	if err := session.Readiness().ValidateWithRequirements(request.DaemonIdentity(), request.RequiredCapabilities()); err != nil {
 		return err
 	}
 	if session.Done() == nil {

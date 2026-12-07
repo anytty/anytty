@@ -35,7 +35,6 @@ import (
 	"github.com/anytty/anytty/proto/access/apipb"
 	"github.com/anytty/anytty/proto/access/wire"
 	"github.com/anytty/anytty/shared/remoteauth"
-	"github.com/anytty/anytty/shared/transport"
 )
 
 func TestRootCmdRoutesToTUIv3ByDefault(t *testing.T) {
@@ -1060,10 +1059,6 @@ func (s *fakeCoreV2Server) Start(context.Context) error {
 
 func (s *fakeCoreV2Server) Shutdown(context.Context) error {
 	s.shutdownCalls++
-	return nil
-}
-
-func (s *fakeCoreV2Server) ServeTransport(context.Context, transport.Transport) error {
 	return nil
 }
 

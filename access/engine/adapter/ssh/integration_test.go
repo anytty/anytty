@@ -85,6 +85,15 @@ func TestSSHDirectTCPIPCompletesWebRTCAuthHelloAndProtoAPI(t *testing.T) {
 	if ready.Readiness().Identity.DeviceFingerprint != fixture.identity.Fingerprint || !ready.Readiness().AuthorizationVerified {
 		t.Fatalf("SSH readiness=%+v", ready.Readiness())
 	}
+	if session.TransportSession() == nil || session.MediaSession() == nil {
+		t.Fatalf("SSH Session transport/media session is missing")
+	}
+	if caps := session.TransportSession().Capabilities(); !caps.ReliableStreams || !caps.UnreliableMedia {
+		t.Fatalf("SSH transport Session capabilities = %+v", caps)
+	}
+	if !ready.Readiness().SessionCapabilities.UnreliableMedia {
+		t.Fatalf("SSH session capability evidence = %+v", ready.Readiness().SessionCapabilities)
+	}
 	pair := selectedSSHTestPair(t, clientPeer)
 	if pair.Local.Protocol != pionwebrtc.ICEProtocolTCP || pair.Remote.Protocol != pionwebrtc.ICEProtocolTCP {
 		t.Fatalf("SSH selected candidate pair is not TCP: %s", pair)
@@ -228,10 +237,12 @@ func newSSHWebRTCFixture(t *testing.T) *sshWebRTCFixture {
 	accessCore, stopAccessCore := startAccessCoreForRemoteTest(t, sshCoreAccessService{store: store})
 	t.Cleanup(stopAccessCore)
 	acceptor := remote.SessionAcceptor{
-		Core:     accessCore,
+		SessionCore: accessCore, RequireMedia: true,
 		Identity: identity, AccessStore: store, Now: func() time.Time { return now },
 	}
-	server, err := remotev2webrtc.NewDirectServer(identity, acceptor, signaling, ice, func() time.Time { return now })
+	server, err := remotev2webrtc.NewDirectServer(
+		identity, acceptor, signaling, ice, func() time.Time { return now },
+	)
 	if err != nil {
 		t.Fatal(err)
 	}

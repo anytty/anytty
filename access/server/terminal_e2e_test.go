@@ -20,7 +20,6 @@ import (
 	providercore "github.com/anytty/anytty/pool/provider"
 	"github.com/anytty/anytty/proto/access/apipb"
 	"github.com/anytty/anytty/proto/access/wire"
-	unixtransport "github.com/anytty/anytty/shared/transport/unix"
 )
 
 // TestTerminalRoutingThroughAccessReachesDaemonPTY 覆盖 Phase 1 e2e：
@@ -61,15 +60,8 @@ func TestTerminalRoutingThroughAccessReachesDaemonPTY(t *testing.T) {
 	go func() { _ = access.Serve(ctx) }()
 	waitForSocket(t, accessSocket)
 
-	connection, err := unixtransport.DialContext(ctx, accessSocket)
-	if err != nil {
-		t.Fatal(err)
-	}
-	client := internalprotocol.NewClient(connection)
+	client := dialSessionAccessClient(t, ctx, accessSocket, "access-e2e")
 	defer func() { _ = client.Close() }()
-	if err := client.Hello(ctx, internalprotocol.Hello{Version: wire.Version, Client: "access-e2e"}); err != nil {
-		t.Fatal(err)
-	}
 	application, err := clientruntime.NewApplicationSession(clientruntime.EndpointSessionStamp{
 		EndpointID: clientendpoint.EndpointID("local"),
 		RouteID:    clientendpoint.RouteID("access-test"),
@@ -204,15 +196,8 @@ func TestTerminalInputPreservesOrderUnderAsyncQueue(t *testing.T) {
 	go func() { _ = access.Serve(ctx) }()
 	waitForSocket(t, accessSocket)
 
-	connection, err := unixtransport.DialContext(ctx, accessSocket)
-	if err != nil {
-		t.Fatal(err)
-	}
-	client := internalprotocol.NewClient(connection)
+	client := dialSessionAccessClient(t, ctx, accessSocket, "access-input-order")
 	defer func() { _ = client.Close() }()
-	if err := client.Hello(ctx, internalprotocol.Hello{Version: wire.Version, Client: "access-input-order"}); err != nil {
-		t.Fatal(err)
-	}
 	application, err := clientruntime.NewApplicationSession(clientruntime.EndpointSessionStamp{
 		EndpointID: clientendpoint.EndpointID("local"),
 		RouteID:    clientendpoint.RouteID("access-input-order"),

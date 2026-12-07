@@ -292,11 +292,14 @@ func Run(ctx context.Context, opts Options) error {
 	var directServer *direct.Server
 	if opts.DirectConfigured() {
 		acceptor := remote.SessionAcceptor{
-			Core: accessServer, Identity: accessRuntime.Identity, AccessStore: accessRuntime.Store, Assist: assistBroker, Account: accountPolicy,
+			SessionCore: accessServer,
+			Identity:    accessRuntime.Identity, AccessStore: accessRuntime.Store, Assist: assistBroker, Account: accountPolicy,
+			RequireMedia: desktopEndpoint != nil,
 		}
 		directServer, err = direct.Start(ctx, direct.Options{
 			Identity:        accessRuntime.Identity,
-			Handler:         acceptor,
+			SessionHandler:  acceptor,
+			RequireMedia:    desktopEndpoint != nil,
 			SignalingListen: opts.Route,
 			ICETCPListen:    opts.Route,
 			RecordPath:      direct.RecordPath(opts.Socket),

@@ -27,7 +27,9 @@ import (
 	"github.com/anytty/anytty/proto/access/wire"
 	cloudv1 "github.com/anytty/anytty/proto/cloud/v1"
 	"github.com/anytty/anytty/shared/remoteauth"
+	sharedtransport "github.com/anytty/anytty/shared/transport"
 	"github.com/anytty/anytty/shared/transport/datachannel"
+	"github.com/anytty/anytty/shared/transport/streammux"
 	pion "github.com/pion/webrtc/v4"
 )
 
@@ -47,7 +49,10 @@ func TestCloudManagedSessionTerminalOverRealPionDataChannel(t *testing.T) {
 	accessCore, stopAccessCore := startCloudAccessCoreForRemoteTest(t, store)
 	t.Cleanup(stopAccessCore)
 	runtime.config.Answerer = webrtc.Answerer{
-		Handler:         remote.SessionAcceptor{Core: accessCore, Identity: identity, AccessStore: store},
+		SessionHandler: remote.SessionAcceptor{
+			SessionCore: accessCore, RequireMedia: true,
+			Identity: identity, AccessStore: store,
+		},
 		PeerConnections: api.NewPeerConnection,
 	}
 
@@ -80,12 +85,13 @@ func TestCloudManagedSessionTerminalOverRealPionDataChannel(t *testing.T) {
 		Version: 3, EndpointID: "cloud-e2e", Identity: client, CapabilityGrant: exchanged.Grant, UpdatedAt: now,
 	}
 
-	clientPeer, channel := cloudOfferPeerWithDataChannel(t, api)
+	clientPeer, channel, mediaChannel := cloudOfferPeerWithDataChannel(t, api)
 	t.Cleanup(func() { _ = clientPeer.Close() })
 	channelOpened := make(chan struct{})
 	channel.OnOpen(func() { close(channelOpened) })
-	transport := datachannel.New(webrtc.NewChannel(channel))
-	t.Cleanup(func() { _ = transport.Close() })
+	mediaOpened := make(chan struct{})
+	mediaChannel.OnOpen(func() { close(mediaOpened) })
+	reliable := datachannel.New(webrtc.NewChannel(channel))
 
 	gateway := &daemonTestAgentGateway{
 		offer:  daemonAgentOffer(t, clientPeer, client.PublicKey),
@@ -120,6 +126,14 @@ func TestCloudManagedSessionTerminalOverRealPionDataChannel(t *testing.T) {
 		t.Fatal("Cloud protocol DataChannel did not open")
 	}
 
+	select {
+	case <-mediaOpened:
+	case <-ctx.Done():
+		t.Fatal("Cloud media DataChannel did not open")
+	case <-time.After(cloudE2ETimeout):
+		t.Fatal("Cloud media DataChannel did not open")
+	}
+
 	// The client pins the daemon's actual DTLS certificate, not the SDP.
 	fingerprint, err := webrtc.RemoteCertificateFingerprint(clientPeer)
 	if err != nil {
@@ -129,7 +143,20 @@ func TestCloudManagedSessionTerminalOverRealPionDataChannel(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	claims, err := (remoteauth.ClientHandshake{}).Authenticate(ctx, transport, remoteauth.ClientHandshakeRequest{
+	clientSession, err := webrtc.NewSession(reliable, webrtc.NewChannel(mediaChannel), binding.TransportBinding(), streammux.IDSpaceLow)
+	if err != nil {
+		t.Fatalf("Cloud transport Session: %v", err)
+	}
+	t.Cleanup(func() { _ = clientSession.Close() })
+	control, err := clientSession.OpenStream(ctx, internalprotocol.ControlStreamSpec())
+	if err != nil {
+		t.Fatalf("Cloud control stream: %v", err)
+	}
+	handshakeTransport, err := remoteauth.NewMessageStreamTransport(control, clientSession.Done())
+	if err != nil {
+		t.Fatal(err)
+	}
+	claims, err := (remoteauth.ClientHandshake{}).Authenticate(ctx, handshakeTransport, remoteauth.ClientHandshakeRequest{
 		ExpectedDeviceID: identity.DeviceID, ExpectedDeviceFingerprint: identity.Fingerprint,
 		Credential: credential, Signer: signer, ChannelBinding: binding,
 	})
@@ -140,7 +167,10 @@ func TestCloudManagedSessionTerminalOverRealPionDataChannel(t *testing.T) {
 		t.Fatalf("Cloud claims = %+v", claims)
 	}
 
-	protocolClient := internalprotocol.NewClient(transport)
+	protocolClient, err := internalprotocol.NewSessionClient(clientSession, control)
+	if err != nil {
+		t.Fatal(err)
+	}
 	if err := protocolClient.Hello(ctx, internalprotocol.Hello{Version: wire.Version, Client: "cloud-e2e"}); err != nil {
 		t.Fatalf("Cloud protocol Hello: %v", err)
 	}
@@ -153,8 +183,16 @@ func TestCloudManagedSessionTerminalOverRealPionDataChannel(t *testing.T) {
 	if err := application.MarkReady(clientruntime.ReadyPeerSessionEvidence{
 		Identity:         clientendpoint.DaemonIdentity{DeviceID: identity.DeviceID, DeviceFingerprint: identity.Fingerprint},
 		IdentityVerified: true, AuthorizationVerified: true, ProtocolVersion: wire.Version,
+		SessionCapabilities: protocoladapter.SessionCapabilities(clientSession),
 	}); err != nil {
 		t.Fatal(err)
+	}
+	if !application.Readiness().SessionCapabilities.UnreliableMedia {
+		t.Fatalf("Cloud Session capabilities = %+v", application.Readiness().SessionCapabilities)
+	}
+	mediaSession, err := clientSession.OpenMedia(ctx, sharedtransport.MediaSpec{})
+	if err != nil || mediaSession == nil {
+		t.Fatalf("Cloud MediaSession = %v, %v", mediaSession, err)
 	}
 
 	created, err := application.TerminalCreate(ctx, &apipb.TerminalCreateCommand{Terminal: &apipb.TerminalCreateSpec{
@@ -225,7 +263,7 @@ func TestCloudManagedSessionTerminalOverRealPionDataChannel(t *testing.T) {
 	}
 }
 
-func cloudOfferPeerWithDataChannel(t *testing.T, api *pion.API) (*pion.PeerConnection, *pion.DataChannel) {
+func cloudOfferPeerWithDataChannel(t *testing.T, api *pion.API) (*pion.PeerConnection, *pion.DataChannel, *pion.DataChannel) {
 	t.Helper()
 	peer, err := api.NewPeerConnection(pion.Configuration{})
 	if err != nil {
@@ -236,7 +274,13 @@ func cloudOfferPeerWithDataChannel(t *testing.T, api *pion.API) (*pion.PeerConne
 		_ = peer.Close()
 		t.Fatal(err)
 	}
-	return peer, channel
+	ordered := false
+	mediaChannel, err := peer.CreateDataChannel("media", &pion.DataChannelInit{Ordered: &ordered})
+	if err != nil {
+		_ = peer.Close()
+		t.Fatal(err)
+	}
+	return peer, channel, mediaChannel
 }
 
 func waitForCloudPTYOutput(t *testing.T, ctx context.Context, stream clientruntime.ResourceStream, needle string) string {

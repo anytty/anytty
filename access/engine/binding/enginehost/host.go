@@ -31,6 +31,7 @@ import (
 	cloudv1 "github.com/anytty/anytty/proto/cloud/v1"
 	"github.com/anytty/anytty/shared/connecttrace"
 	"github.com/anytty/anytty/shared/remoteauth"
+	"github.com/anytty/anytty/shared/transport"
 	"github.com/google/uuid"
 	"google.golang.org/grpc/status"
 	"google.golang.org/protobuf/proto"
@@ -118,10 +119,67 @@ func (host *Host) OpenSession(ctx context.Context, request *bindingpb.OpenSessio
 	if strings.TrimSpace(request.GetRouteOverride()) == "" && host.supervisor.Mode(endpointID) == clientruntime.EndpointSupervisorTakeover {
 		managed, err := host.supervisor.Acquire(ctx, endpointID)
 		if err == nil || !errors.Is(err, clientruntime.ErrEndpointNotManaged) {
-			return managed, err
+			return host.withDesktopMedia(managed), err
 		}
 	}
 	return host.openSessionDirect(ctx, request)
+}
+
+// readySessionWithMedia adds optional transport accessors to the runtime
+// lease. The embedded lease still owns generation fences and Close; desktop
+// code only reads the already-authenticated Session/MediaSession.
+type readySessionWithMedia struct {
+	clientruntime.ApplicationReadyPeerSession
+	transportSession transport.Session
+	mediaSession     transport.MediaSession
+}
+
+func (session *readySessionWithMedia) TransportSession() transport.Session {
+	if session == nil {
+		return nil
+	}
+	return session.transportSession
+}
+
+func (session *readySessionWithMedia) MediaSession() transport.MediaSession {
+	if session == nil {
+		return nil
+	}
+	return session.mediaSession
+}
+
+// withDesktopMedia preserves the owner lease while exposing the adapter's
+// optional Session/MediaSession to the binding desktop path. It is a no-op for
+// non-WebRTC routes.
+func (host *Host) withDesktopMedia(session clientruntime.ApplicationReadyPeerSession) clientruntime.ApplicationReadyPeerSession {
+	if session == nil {
+		return nil
+	}
+	terminal := clientruntime.UnwrapReadySession(session)
+	if terminal == nil || terminal == session {
+		return session
+	}
+	mediaProvider, ok := terminal.(interface {
+		MediaSession() transport.MediaSession
+	})
+	if !ok {
+		return session
+	}
+	media := mediaProvider.MediaSession()
+	var transportSession transport.Session
+	if provider, ok := terminal.(interface {
+		TransportSession() transport.Session
+	}); ok {
+		transportSession = provider.TransportSession()
+	}
+	if media == nil && transportSession == nil {
+		return session
+	}
+	return &readySessionWithMedia{
+		ApplicationReadyPeerSession: session,
+		transportSession:            transportSession,
+		mediaSession:                media,
+	}
 }
 
 func (host *Host) openSessionDirect(ctx context.Context, request *bindingpb.OpenSessionRequest) (result clientruntime.ApplicationReadyPeerSession, resultErr error) {
@@ -156,7 +214,11 @@ func (host *Host) openSessionDirect(ctx context.Context, request *bindingpb.Open
 	}
 	config := sessionConfig(wireTarget, routeID, request.GetIntent(), environment)
 	trace.Mark("routes_planned")
-	return host.owner.AcquirePlanned(ctx, planningTarget, routeID, intent, config, environment, systemadapter.Clock{}, dialers)
+	ready, err := host.owner.AcquirePlanned(ctx, planningTarget, routeID, intent, config, environment, systemadapter.Clock{}, dialers)
+	if err != nil {
+		return nil, err
+	}
+	return host.withDesktopMedia(ready), nil
 }
 
 type endpointSupervisorController struct{ host *Host }

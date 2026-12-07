@@ -21,7 +21,7 @@ func (unixFactory) NewPair(ctx context.Context) (client, server transport.Sessio
 		return nil, nil, nil, err
 	}
 	path := filepath.Join(dir, "session.sock")
-	listener, err := unixtransport.NewListener(path)
+	listener, err := unixtransport.NewSessionListener(path)
 	if err != nil {
 		_ = os.RemoveAll(dir)
 		return nil, nil, nil, err
@@ -42,7 +42,7 @@ func (unixFactory) NewPair(ctx context.Context) (client, server transport.Sessio
 		cleanup()
 		return nil, nil, nil, err
 	}
-	serverRaw, err := listener.Accept(dialCtx)
+	serverSession, err := listener.AcceptSession(dialCtx)
 	if err != nil {
 		_ = clientRaw.Close()
 		cleanup()
@@ -50,13 +50,7 @@ func (unixFactory) NewPair(ctx context.Context) (client, server transport.Sessio
 	}
 	clientSession, err := unixtransport.NewSession(clientRaw, path, streammux.IDSpaceLow)
 	if err != nil {
-		_ = serverRaw.Close()
-		cleanup()
-		return nil, nil, nil, err
-	}
-	serverSession, err := unixtransport.NewSession(serverRaw, path, streammux.IDSpaceHigh)
-	if err != nil {
-		_ = clientSession.Close()
+		_ = serverSession.Close()
 		cleanup()
 		return nil, nil, nil, err
 	}

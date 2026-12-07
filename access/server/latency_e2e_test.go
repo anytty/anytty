@@ -18,8 +18,6 @@ import (
 	corev2 "github.com/anytty/anytty/pool/core"
 	providercore "github.com/anytty/anytty/pool/provider"
 	"github.com/anytty/anytty/proto/access/apipb"
-	"github.com/anytty/anytty/proto/access/wire"
-	unixtransport "github.com/anytty/anytty/shared/transport/unix"
 )
 
 // latencyEnv 是一条进程内的完整链路：client → access(.access) → provider → pool PTY。
@@ -68,15 +66,8 @@ func newLatencyEnv(tb testing.TB, command []string, cols, rows uint32) *latencyE
 	go func() { _ = access.Serve(ctx) }()
 	waitForSocket(tb, accessSocket)
 
-	connection, err := unixtransport.DialContext(ctx, accessSocket)
-	if err != nil {
-		tb.Fatal(err)
-	}
-	client := internalprotocol.NewClient(connection)
+	client := dialSessionAccessClient(tb, ctx, accessSocket, "latency-bench")
 	tb.Cleanup(func() { _ = client.Close() })
-	if err := client.Hello(ctx, internalprotocol.Hello{Version: wire.Version, Client: "latency-bench"}); err != nil {
-		tb.Fatal(err)
-	}
 	application, err := clientruntime.NewApplicationSession(clientruntime.EndpointSessionStamp{
 		EndpointID: clientendpoint.EndpointID("local"),
 		RouteID:    clientendpoint.RouteID("latency-bench"),
@@ -209,15 +200,8 @@ func BenchmarkRemoteAccessSocketLatency(b *testing.B) {
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancel()
 
-	connection, err := unixtransport.DialContext(ctx, socketPath)
-	if err != nil {
-		b.Fatalf("dial access socket: %v", err)
-	}
-	client := internalprotocol.NewClient(connection)
+	client := dialSessionAccessClient(b, ctx, socketPath, "latency-remote")
 	defer func() { _ = client.Close() }()
-	if err := client.Hello(ctx, internalprotocol.Hello{Version: wire.Version, Client: "latency-remote"}); err != nil {
-		b.Fatalf("hello: %v", err)
-	}
 	app, err := clientruntime.NewApplicationSession(clientruntime.EndpointSessionStamp{
 		EndpointID: clientendpoint.EndpointID("local"),
 		RouteID:    clientendpoint.RouteID("latency-remote"),

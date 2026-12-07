@@ -20,7 +20,7 @@ import (
 const localEndpointID = "local"
 
 type Core interface {
-	ServeTransport(context.Context, transport.Transport) error
+	ServeSession(context.Context, transport.Session) error
 }
 
 type bindingHost struct {
@@ -47,15 +47,31 @@ func (host *bindingHost) OpenSession(ctx context.Context, request *bindingpb.Ope
 	if request == nil || strings.TrimSpace(request.GetEndpointId()) != localEndpointID {
 		return nil, fmt.Errorf("local web endpoint must be %q", localEndpointID)
 	}
-	clientTransport, poolTransport := memory.NewPair()
+	clientSession, serverSession, err := memory.NewSessionPair()
+	if err != nil {
+		return nil, fmt.Errorf("local web session: %w", err)
+	}
 	serveCtx, cancelServe := context.WithCancel(context.Background())
 	serveDone := make(chan struct{})
 	go func() {
 		defer close(serveDone)
-		_ = host.core.ServeTransport(serveCtx, poolTransport)
+		_ = host.core.ServeSession(serveCtx, serverSession)
 	}()
 
-	client := internalprotocol.NewClient(clientTransport)
+	control, err := clientSession.OpenStream(ctx, internalprotocol.ControlStreamSpec())
+	if err != nil {
+		_ = clientSession.Close()
+		cancelServe()
+		<-serveDone
+		return nil, fmt.Errorf("local web session control: %w", err)
+	}
+	client, err := internalprotocol.NewSessionClient(clientSession, control)
+	if err != nil {
+		_ = clientSession.Close()
+		cancelServe()
+		<-serveDone
+		return nil, fmt.Errorf("local web session client: %w", err)
+	}
 	closeFailed := func() {
 		_ = client.Close()
 		cancelServe()
@@ -83,6 +99,7 @@ func (host *bindingHost) OpenSession(ctx context.Context, request *bindingpb.Ope
 	}
 	if err := ready.MarkReady(clientruntime.ReadyPeerSessionEvidence{
 		Identity: identity, IdentityVerified: true, AuthorizationVerified: true, ProtocolVersion: wire.Version,
+		SessionCapabilities: protocoladapter.SessionCapabilities(clientSession),
 	}); err != nil {
 		closeFailed()
 		return nil, err

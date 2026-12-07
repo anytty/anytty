@@ -835,6 +835,238 @@ func TestSessionOwnerPlannedEntryPointsCancelWhileWaitingForEndpoint(t *testing.
 	}
 }
 
+func TestSessionOwnerLocalFailureFallsBackToDirectAndSSH(t *testing.T) {
+	owner := NewSessionOwner()
+	defer owner.Close()
+	target := capabilityRuntimeEndpoint()
+	first, second := 10, 20
+	local := target.Routes["local"]
+	local.Priority = &first
+	target.Routes["local"] = local
+	for _, routeID := range []endpoint.RouteID{"direct", "ssh"} {
+		route := target.Routes[routeID]
+		route.Priority = &second
+		target.Routes[routeID] = route
+	}
+	disableRuntimeRoutes(&target, "tcp", "websocket", "cloud")
+	target.SelectionPolicy = endpoint.SelectionPolicy{HedgeDelay: time.Second, HedgeDelayConfigured: true}
+	dialer := newPlannedDialer(map[endpoint.RouteID]*plannedBehavior{
+		"local":  {err: errors.New("local socket unavailable")},
+		"direct": {err: errors.New("direct unavailable")},
+		"ssh": {
+			release:      make(chan struct{}),
+			capabilities: endpoint.SessionCapabilities{ReliableStreams: true, HalfClose: true, UnreliableMedia: true, TransportKind: "ssh-webrtc"},
+		},
+	})
+	resolver, err := NewPeerConnectorMap(map[endpoint.RouteKind]PeerConnector{
+		endpoint.RouteLocalUnix:       dialer,
+		endpoint.RouteDirectWebRTCTCP: dialer,
+		endpoint.RouteSSHWebRTCTCP:    dialer,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	result := make(chan plannedResult, 1)
+	go func() {
+		lease, err := owner.ConnectPlanned(context.Background(), target, "", ConnectIntentInteractive, capabilityRuntimeEnvironment(), realTestClock{}, resolver)
+		result <- plannedResult{lease: lease, err: err}
+	}()
+	if route := waitPlannedStart(t, dialer.started); route != "local" {
+		t.Fatalf("first route = %q, want local", route)
+	}
+	waitPlannedStarts(t, dialer.started, "direct", "ssh")
+	close(dialer.behaviors["ssh"].release)
+	connected := <-result
+	if connected.err != nil {
+		t.Fatal(connected.err)
+	}
+	lease := connected.lease
+	if lease.Stamp.RouteID != "ssh" || !lease.Stamp.Generation.Valid() {
+		t.Fatalf("fallback winner = %#v, want ssh with a valid generation", lease.Stamp)
+	}
+	if dialer.calls("local") != 1 || dialer.calls("direct") != 1 || dialer.calls("ssh") != 1 {
+		t.Fatalf("fallback calls local=%d direct=%d ssh=%d", dialer.calls("local"), dialer.calls("direct"), dialer.calls("ssh"))
+	}
+}
+
+func TestSessionOwnerDesktopRequirementSkipsLocalSSHAndWebTransports(t *testing.T) {
+	owner := NewSessionOwner()
+	defer owner.Close()
+	target := capabilityRuntimeEndpoint()
+	dialer := newPlannedDialer(map[endpoint.RouteID]*plannedBehavior{
+		"local":     {},
+		"ssh":       {},
+		"tcp":       {},
+		"websocket": {},
+		"direct":    {err: errors.New("direct unavailable")},
+		"cloud": {
+			capabilities: endpoint.SessionCapabilities{ReliableStreams: true, HalfClose: true, UnreliableMedia: true, TransportKind: "webrtc"},
+		},
+	})
+	resolver, err := NewPeerConnectorMap(map[endpoint.RouteKind]PeerConnector{
+		endpoint.RouteLocalUnix:       dialer,
+		endpoint.RouteDirectWebRTCTCP: dialer,
+		endpoint.RouteSSHWebRTCTCP:    dialer,
+		endpoint.RouteManagedWebRTC:   dialer,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	requirements := endpoint.SessionRequirements{ReliableStreams: true, HalfClose: true, UnreliableMedia: true}
+	lease, err := owner.ConnectPlannedWithRequirements(context.Background(), target, "", ConnectIntentInteractive, requirements, capabilityRuntimeEnvironment(), realTestClock{}, resolver)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if lease.Stamp.RouteID != "cloud" {
+		t.Fatalf("desktop winner = %q, want cloud", lease.Stamp.RouteID)
+	}
+	for _, routeID := range []endpoint.RouteID{"local", "ssh", "tcp", "websocket"} {
+		if calls := dialer.calls(routeID); calls != 0 {
+			t.Fatalf("route %q was dialed %d times despite lacking media", routeID, calls)
+		}
+	}
+	if dialer.calls("cloud") != 1 {
+		t.Fatalf("cloud calls = %d, want 1", dialer.calls("cloud"))
+	}
+}
+
+func TestSessionOwnerDesktopOverrideDoesNotFallback(t *testing.T) {
+	owner := NewSessionOwner()
+	defer owner.Close()
+	target := capabilityRuntimeEndpoint()
+	dialer := newPlannedDialer(map[endpoint.RouteID]*plannedBehavior{"local": {}, "ssh": {}, "cloud": {}})
+	resolver, err := NewPeerConnectorMap(map[endpoint.RouteKind]PeerConnector{
+		endpoint.RouteLocalUnix:     dialer,
+		endpoint.RouteSSHWebRTCTCP:  dialer,
+		endpoint.RouteManagedWebRTC: dialer,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = owner.ConnectPlannedWithRequirements(context.Background(), target, "ssh", ConnectIntentInteractive, endpoint.SessionRequirements{UnreliableMedia: true}, capabilityRuntimeEnvironment(), realTestClock{}, resolver)
+	if CodeOf(err) != ErrorUnsupportedRoute {
+		t.Fatalf("desktop override error = %v code=%q, want unsupported_route", err, CodeOf(err))
+	}
+	for _, routeID := range []endpoint.RouteID{"local", "ssh", "cloud"} {
+		if calls := dialer.calls(routeID); calls != 0 {
+			t.Fatalf("route %q was dialed %d times after override rejection", routeID, calls)
+		}
+	}
+}
+
+func TestSessionOwnerRejectsReadyEvidenceWithoutRequiredCapabilities(t *testing.T) {
+	owner := NewSessionOwner()
+	defer owner.Close()
+	target := capabilityRuntimeEndpoint()
+	dialer := newPlannedDialer(map[endpoint.RouteID]*plannedBehavior{
+		"direct": {capabilities: endpoint.SessionCapabilities{ReliableStreams: true, HalfClose: true}},
+	})
+	resolver, err := NewPeerConnectorMap(map[endpoint.RouteKind]PeerConnector{endpoint.RouteDirectWebRTCTCP: dialer})
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = owner.ConnectPlannedWithRequirements(context.Background(), target, "direct", ConnectIntentInteractive, endpoint.SessionRequirements{UnreliableMedia: true}, capabilityRuntimeEnvironment(), realTestClock{}, resolver)
+	if CodeOf(err) != ErrorUnavailable {
+		t.Fatalf("missing capability evidence error = %v code=%q, want unavailable", err, CodeOf(err))
+	}
+}
+
+func TestSessionOwnerAcquireDoesNotReuseWinnerWithoutRequiredCapabilities(t *testing.T) {
+	owner := NewSessionOwner()
+	defer owner.Close()
+	localOnly := capabilityRuntimeEndpoint()
+	disableRuntimeRoutes(&localOnly, "direct", "ssh", "tcp", "websocket", "cloud")
+	dialer := newPlannedDialer(map[endpoint.RouteID]*plannedBehavior{
+		"local":  {capabilities: endpoint.SessionCapabilities{ReliableStreams: true, HalfClose: true, TransportKind: "unix"}},
+		"direct": {capabilities: endpoint.SessionCapabilities{ReliableStreams: true, HalfClose: true, UnreliableMedia: true, TransportKind: "webrtc"}},
+	})
+	resolver, err := NewPeerConnectorMap(map[endpoint.RouteKind]PeerConnector{
+		endpoint.RouteLocalUnix:       dialer,
+		endpoint.RouteDirectWebRTCTCP: dialer,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	firstLease, err := owner.AcquirePlannedWithRequirements(context.Background(), localOnly, "", ConnectIntentInteractive, endpoint.SessionRequirements{}, "config-cap", capabilityRuntimeEnvironment(), realTestClock{}, resolver)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if firstLease.Stamp().RouteID != "local" {
+		t.Fatalf("first winner = %q, want local", firstLease.Stamp().RouteID)
+	}
+	localAndDirect := capabilityRuntimeEndpoint()
+	disableRuntimeRoutes(&localAndDirect, "ssh", "tcp", "websocket", "cloud")
+	secondLease, err := owner.AcquirePlannedWithRequirements(context.Background(), localAndDirect, "", ConnectIntentInteractive, endpoint.SessionRequirements{UnreliableMedia: true}, "config-cap", capabilityRuntimeEnvironment(), realTestClock{}, resolver)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if secondLease.Stamp().RouteID != "direct" {
+		t.Fatalf("media winner = %q, want direct", secondLease.Stamp().RouteID)
+	}
+	if dialer.calls("local") != 1 || dialer.calls("direct") != 1 {
+		t.Fatalf("reuse calls local=%d direct=%d, want 1/1", dialer.calls("local"), dialer.calls("direct"))
+	}
+	_ = firstLease.Close()
+	_ = secondLease.Close()
+}
+
+func disableRuntimeRoutes(target *endpoint.Endpoint, routeIDs ...endpoint.RouteID) {
+	for _, routeID := range routeIDs {
+		route := target.Routes[routeID]
+		route.Enabled = false
+		target.Routes[routeID] = route
+	}
+}
+
+func capabilityRuntimeEndpoint() endpoint.Endpoint {
+	identity := endpoint.DaemonIdentity{DeviceID: "device-cap", DeviceFingerprint: "SHA256:device-cap"}
+	// tcp/websocket reuse existing route kinds; capability evidence, not the
+	// kind string, is the neutral planner signal.
+	return endpoint.Endpoint{
+		ID: "cap", Label: "Capability", LabelSource: endpoint.SourceUser, DaemonIdentity: identity,
+		ConnectMode: endpoint.ConnectOnDemand, Enabled: true,
+		Routes: map[endpoint.RouteID]endpoint.AccessRoute{
+			"local": {ID: "local", Kind: endpoint.RouteLocalUnix, Enabled: true, Source: endpoint.SourceLocal, PolicySource: endpoint.SourceUser, Socket: "auto"},
+			"direct": {
+				ID: "direct", Kind: endpoint.RouteDirectWebRTCTCP, Enabled: true, Source: endpoint.SourceBootstrap, PolicySource: endpoint.SourceUser,
+				CredentialRef: "grant:cap", SignalingAddresses: []string{"cap:41120"}, ICETCPAddresses: []string{"cap:41121"},
+			},
+			"ssh": {
+				ID: "ssh", Kind: endpoint.RouteSSHWebRTCTCP, Enabled: true, Source: endpoint.SourceManual, PolicySource: endpoint.SourceUser,
+				Host: "cap", RemoteSignalingAddress: "127.0.0.1:41120", RemoteICETCPAddress: "127.0.0.1:41121",
+				CredentialRef: "grant:cap", SSHCredentialRef: "ssh:cap",
+			},
+			"tcp": {
+				ID: "tcp", Kind: endpoint.RouteDirectWebRTCTCP, Enabled: true, Source: endpoint.SourceManual, PolicySource: endpoint.SourceUser,
+				CredentialRef: "grant:cap", SignalingAddresses: []string{"tcp:41120"}, ICETCPAddresses: []string{"tcp:41121"},
+			},
+			"websocket": {
+				ID: "websocket", Kind: endpoint.RouteDirectWebRTCTCP, Enabled: true, Source: endpoint.SourceManual, PolicySource: endpoint.SourceUser,
+				CredentialRef: "grant:cap", SignalingAddresses: []string{"websocket:41120"}, ICETCPAddresses: []string{"websocket:41121"},
+			},
+			"cloud": {
+				ID: "cloud", Kind: endpoint.RouteManagedWebRTC, Enabled: true, Source: endpoint.SourceCloud, PolicySource: endpoint.SourceUser,
+				TargetDeviceID: identity.DeviceID, RelayMode: endpoint.RelayAuto, CredentialRef: "grant:cap",
+			},
+		},
+	}
+}
+
+func capabilityRuntimeEnvironment() RoutePlanEnvironment {
+	return RoutePlanEnvironment{
+		SupportedRouteKinds:     []endpoint.RouteKind{endpoint.RouteLocalUnix, endpoint.RouteDirectWebRTCTCP, endpoint.RouteSSHWebRTCTCP, endpoint.RouteManagedWebRTC},
+		AvailableCredentialRefs: []string{"grant:cap", "ssh:cap"},
+		RouteCapabilities: []endpoint.RouteCapabilities{
+			{RouteID: "local", Capabilities: endpoint.SessionCapabilities{ReliableStreams: true, HalfClose: true, TransportKind: "unix"}},
+			{RouteID: "tcp", Capabilities: endpoint.SessionCapabilities{ReliableStreams: true, HalfClose: true, TransportKind: "tcp"}},
+			{RouteID: "ssh", Capabilities: endpoint.SessionCapabilities{ReliableStreams: true, HalfClose: true, TransportKind: "ssh"}},
+			{RouteID: "websocket", Capabilities: endpoint.SessionCapabilities{ReliableStreams: true, HalfClose: true, TransportKind: "websocket"}},
+			{RouteID: "direct", Capabilities: endpoint.SessionCapabilities{ReliableStreams: true, HalfClose: true, UnreliableMedia: true, TransportKind: "webrtc"}},
+			{RouteID: "cloud", Capabilities: endpoint.SessionCapabilities{ReliableStreams: true, HalfClose: true, UnreliableMedia: true, TransportKind: "webrtc"}},
+		},
+	}
+}
+
 type plannedResult struct {
 	lease SessionLease
 	err   error
@@ -862,6 +1094,7 @@ type plannedBehavior struct {
 	err                error
 	succeedAfterCancel bool
 	ignoreCancel       bool
+	capabilities       endpoint.SessionCapabilities
 }
 
 type plannedDialer struct {
@@ -903,7 +1136,13 @@ func (dialer *plannedDialer) Connect(ctx context.Context, request AttemptRequest
 		return nil, behavior.err
 	}
 	session := newOwnerSession(request.Stamp())
-	session.evidence = ReadyPeerSessionEvidence{Identity: request.DaemonIdentity(), IdentityVerified: true, AuthorizationVerified: true, ProtocolVersion: 1}
+	session.evidence = ReadyPeerSessionEvidence{
+		Identity:              request.DaemonIdentity(),
+		IdentityVerified:      true,
+		AuthorizationVerified: true,
+		ProtocolVersion:       1,
+		SessionCapabilities:   behavior.capabilities,
+	}
 	dialer.mu.Lock()
 	dialer.sessions[routeID] = append(dialer.sessions[routeID], session)
 	dialer.mu.Unlock()

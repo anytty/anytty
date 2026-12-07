@@ -106,13 +106,10 @@ func newSessionResourceHarness(t *testing.T) *sessionResourceHarness {
 	if err != nil {
 		t.Fatalf("accept control stream: %v", err)
 	}
-	carrier := newMuxCarrier(serverSession, serverControl)
-	access, err := newSessionWithCarrier(newSessionModeServer(), nil, carrier)
+	access, err := newAccessSession(newSessionModeServer(), serverSession, serverControl)
 	if err != nil {
-		t.Fatalf("newSessionWithCarrier: %v", err)
+		t.Fatalf("newSession: %v", err)
 	}
-	access.transportSession = serverSession
-	access.control = serverControl
 
 	done := make(chan error, 1)
 	go func() { done <- access.runSession(ctx) }()

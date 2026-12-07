@@ -66,7 +66,7 @@ type Server struct {
 	proxy   *proxy.Service
 
 	listenerMu sync.Mutex
-	listener   transport.Listener
+	listener   transport.SessionListener
 	closed     bool
 }
 
@@ -97,12 +97,19 @@ func (server *Server) Socket() string {
 	return server.cfg.Socket
 }
 
-// Serve 绑定本地 owner-only socket 并服务客户端连接，直到 ctx 取消或 Close。
+// DesktopEnabled reports whether this access server can serve desktop media.
+// WebRTC ingress uses it to decide whether to wait for the media DataChannel;
+// terminal-only endpoints must not pay a media-ready timeout.
+func (server *Server) DesktopEnabled() bool {
+	return server != nil && server.cfg.Desktop != nil
+}
+
+// Serve 绑定本地 owner-only socket 并服务客户端 Session，直到 ctx 取消或 Close。
 func (server *Server) Serve(ctx context.Context) error {
 	if ctx == nil {
 		ctx = context.Background()
 	}
-	listener, err := unixtransport.NewListener(server.cfg.Socket)
+	listener, err := unixtransport.NewSessionListener(server.cfg.Socket)
 	if err != nil {
 		return err
 	}
@@ -113,7 +120,7 @@ func (server *Server) Serve(ctx context.Context) error {
 	defer server.clearListener()
 	server.cfg.Logger.Info("access protocol server listening", "socket_path", listener.Addr())
 	for {
-		connection, err := listener.Accept(ctx)
+		session, err := listener.AcceptSession(ctx)
 		if err != nil {
 			if ctx.Err() != nil {
 				return ctx.Err()
@@ -124,38 +131,14 @@ func (server *Server) Serve(ctx context.Context) error {
 			return err
 		}
 		go func() {
-			if serveErr := server.ServeTransport(ctx, connection); serveErr != nil && !isExpectedSessionEnd(serveErr) {
+			if serveErr := server.ServeSession(ctx, session); serveErr != nil && !isExpectedSessionEnd(serveErr) {
 				server.cfg.Logger.Debug("access protocol session stopped", "error", serveErr)
 			}
 		}()
 	}
 }
 
-// ServeTransport 在一条已经可信的 transport 上服务 access wire。
-// 远程调用方必须已完成 remoteauth；本函数不再做 identity challenge。
-func (server *Server) ServeTransport(ctx context.Context, connection transport.Transport) error {
-	if connection == nil {
-		return errors.New("access/server: transport is required")
-	}
-	if ctx == nil {
-		ctx = context.Background()
-	}
-	session, err := newSession(server, connection)
-	if err != nil {
-		_ = connection.Close()
-		return err
-	}
-	if info, ok := sessions.RemoteSessionInfoFromContext(ctx); ok {
-		session.applyRemoteInfo(info)
-	}
-	if server.cfg.Tracker != nil && session.info.GrantID != "" {
-		release := server.cfg.Tracker.Track(session, server.cfg.EphemeralEnd)
-		defer release()
-	}
-	return session.run(ctx)
-}
-
-func (server *Server) installListener(listener transport.Listener) error {
+func (server *Server) installListener(listener transport.SessionListener) error {
 	server.listenerMu.Lock()
 	defer server.listenerMu.Unlock()
 	if server.closed {

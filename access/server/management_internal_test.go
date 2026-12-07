@@ -11,6 +11,7 @@ import (
 	"github.com/anytty/anytty/proto/access/apipb"
 	"github.com/anytty/anytty/proto/access/wire"
 	"github.com/anytty/anytty/shared/remoteauth"
+	"github.com/anytty/anytty/shared/transport"
 	"github.com/anytty/anytty/shared/transport/memory"
 )
 
@@ -99,7 +100,7 @@ func managementCommands() []struct {
 	}
 }
 
-func runManagementCommand(t *testing.T, session *session, client *memory.Transport, command *apipb.CommandEnvelope) *apipb.ResultEnvelope {
+func runManagementCommand(t *testing.T, session *session, client transport.MessageStream, command *apipb.CommandEnvelope) *apipb.ResultEnvelope {
 	t.Helper()
 	params, err := internalprotocol.EncodeApplicationCommand(command)
 	if err != nil {
@@ -108,7 +109,7 @@ func runManagementCommand(t *testing.T, session *session, client *memory.Transpo
 	if err := session.handleRequest(context.Background(), internalprotocol.Request{ID: 1, Method: "api.execute", Params: params}); err != nil {
 		t.Fatalf("handle request: %v", err)
 	}
-	frame, err := client.Recv()
+	frame, err := client.Recv(context.Background())
 	if err != nil {
 		t.Fatalf("receive response: %v", err)
 	}
@@ -127,15 +128,34 @@ func runManagementCommand(t *testing.T, session *session, client *memory.Transpo
 	return result
 }
 
-func newManagementTestSession(t *testing.T, info sessions.RemoteSessionInfo) (*session, *memory.Transport, *managementRemoteFake) {
+func newManagementTestSession(t *testing.T, info sessions.RemoteSessionInfo) (*session, transport.MessageStream, *managementRemoteFake) {
 	t.Helper()
-	clientConn, serverConn := memory.NewPair()
-	t.Cleanup(func() { _ = clientConn.Close() })
+	ctx := context.Background()
+	clientSession, serverSession, err := memory.NewSessionPair()
+	if err != nil {
+		t.Fatalf("NewSessionPair: %v", err)
+	}
+	t.Cleanup(func() { _ = clientSession.Close() })
+	t.Cleanup(func() { _ = serverSession.Close() })
+	clientControl, err := clientSession.OpenStream(ctx, transport.StreamSpec{
+		StreamID:     "control",
+		ResourceKind: controlStreamResourceKind,
+	})
+	if err != nil {
+		t.Fatalf("open client control: %v", err)
+	}
+	serverControl, err := serverSession.AcceptStream(ctx)
+	if err != nil {
+		t.Fatalf("accept server control: %v", err)
+	}
 	fake := &managementRemoteFake{}
 	server := &Server{cfg: Config{Logger: slog.Default(), Auth: &AuthServices{Remote: fake}}}
-	session := &session{server: server, conn: serverConn, logger: slog.Default(), info: info}
-	t.Cleanup(func() { _ = serverConn.Close() })
-	return session, clientConn, fake
+	access, err := newAccessSession(server, serverSession, serverControl)
+	if err != nil {
+		t.Fatalf("newSession: %v", err)
+	}
+	access.info = info
+	return access, clientControl, fake
 }
 
 func TestManagementGateRejectsHostControlWithoutManageAccess(t *testing.T) {
@@ -200,13 +220,29 @@ func TestEphemeralAssistantCannotDisableHostListeners(t *testing.T) {
 }
 
 func TestAuthUnavailableOnlyWhenAllServicesMissing(t *testing.T) {
-	clientConn, serverConn := memory.NewPair()
-	t.Cleanup(func() { _ = clientConn.Close() })
-	t.Cleanup(func() { _ = serverConn.Close() })
+	ctx := context.Background()
+	clientSession, serverSession, err := memory.NewSessionPair()
+	if err != nil {
+		t.Fatalf("NewSessionPair: %v", err)
+	}
+	t.Cleanup(func() { _ = clientSession.Close() })
+	t.Cleanup(func() { _ = serverSession.Close() })
+	clientControl, err := clientSession.OpenStream(ctx, transport.StreamSpec{StreamID: "control", ResourceKind: controlStreamResourceKind})
+	if err != nil {
+		t.Fatalf("open client control: %v", err)
+	}
+	serverControl, err := serverSession.AcceptStream(ctx)
+	if err != nil {
+		t.Fatalf("accept server control: %v", err)
+	}
 	server := &Server{cfg: Config{Logger: slog.Default(), Auth: &AuthServices{Active: managementActiveFake{}}}}
-	session := &session{server: server, conn: serverConn, logger: slog.Default(), info: sessions.RemoteSessionInfo{SessionID: "local", Level: remoteauth.AccessLevelFull}}
+	access, err := newAccessSession(server, serverSession, serverControl)
+	if err != nil {
+		t.Fatalf("newSession: %v", err)
+	}
+	access.info = sessions.RemoteSessionInfo{SessionID: "local", Level: remoteauth.AccessLevelFull}
 	command := &apipb.CommandEnvelope{Context: managementTestContext(), Command: &apipb.CommandEnvelope_ActiveSessionList{ActiveSessionList: &apipb.ActiveSessionListCommand{}}}
-	result := runManagementCommand(t, session, clientConn, command)
+	result := runManagementCommand(t, access, clientControl, command)
 	if result.GetError() != nil {
 		t.Fatalf("active-only auth services were treated as unavailable: %+v", result.GetError())
 	}

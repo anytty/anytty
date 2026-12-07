@@ -29,7 +29,7 @@ import (
 	"github.com/anytty/anytty/shared/filelock"
 	"github.com/anytty/anytty/shared/remoteauth"
 	"github.com/anytty/anytty/shared/securefs"
-	unixtransport "github.com/anytty/anytty/shared/transport/unix"
+	"github.com/anytty/anytty/shared/transport"
 	qrcode "github.com/skip2/go-qrcode"
 )
 
@@ -529,7 +529,7 @@ func TestPairImportRootTimeoutCancelsPairingSocketDialAndReleasesLocks(t *testin
 
 	previousDial := dialV3PairingTransport
 	dialStarted := make(chan struct{})
-	dialV3PairingTransport = func(ctx context.Context, _ string) (*unixtransport.Transport, error) {
+	dialV3PairingTransport = func(ctx context.Context, _ string) (transport.Session, error) {
 		close(dialStarted)
 		<-ctx.Done()
 		return nil, ctx.Err()

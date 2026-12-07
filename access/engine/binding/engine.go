@@ -13,13 +13,13 @@ import (
 
 	"github.com/anytty/anytty/access/engine/browserproxy"
 	"github.com/anytty/anytty/access/engine/endpoint"
-	"github.com/anytty/anytty/access/engine/port"
 	clientruntime "github.com/anytty/anytty/access/engine/runtime"
 	"github.com/anytty/anytty/internal/screenmodel"
 	"github.com/anytty/anytty/proto/access/apipb"
 	"github.com/anytty/anytty/proto/access/bindingpb"
 	"github.com/anytty/anytty/proto/access/wire"
 	"github.com/anytty/anytty/proto/access/wirepb"
+	"github.com/anytty/anytty/shared/transport"
 	"google.golang.org/protobuf/proto"
 )
 
@@ -55,28 +55,17 @@ type endpointLifecycleHost interface {
 	WatchEndpoint(context.Context, endpoint.EndpointID) (<-chan clientruntime.EndpointEvent, error)
 }
 
-// desktopStreamHost attaches a session-bound resource stream to the native
-// desktop decoder. The stream is the unified access transport, not a second
-// WebRTC peer.
-type desktopStreamHost interface {
-	StartDesktopStream(context.Context, clientruntime.ResourceStream) error
+// desktopMediaSessionHost attaches a Session MediaSession to the native
+// desktop decoder. MediaSession frames are complete units; the host must not
+// depend on DataChannel message boundaries.
+type desktopMediaSessionHost interface {
+	StartDesktopMediaSession(context.Context, transport.MediaSession, clientruntime.ResourceStream) error
 }
 
-// LegacyDesktopMediaChannel is the minimal Phase 1 raw-client WebRTC media
-// DataChannel surface used by StartDesktopMediaStream. It is not a new media
-// abstraction: the port.WebRTCMessageChannel returned by a legacy peer
-// satisfies it structurally. Phase 4 removes this path once every client uses
-// transport.MediaSession.
-type LegacyDesktopMediaChannel interface {
-	SetMessageHandler(func([]byte))
-	SetCloseHandler(func())
-	Close() error
-}
-
-type desktopMediaStreamHost interface {
-	// StartDesktopMediaStream is the legacy raw WebRTC media path. New desktop
-	// media must go through transport.Session/MediaSession instead.
-	StartDesktopMediaStream(context.Context, LegacyDesktopMediaChannel, clientruntime.ResourceStream) error
+// MediaSessionProvider is the extension a ready session must expose for
+// desktop media. Production desktop has no reliable-stream video fallback.
+type MediaSessionProvider interface {
+	MediaSession() transport.MediaSession
 }
 
 // Engine 持有当前跨语言实例的 operation/session handle registry 和有界事件队列。
@@ -350,7 +339,9 @@ func (engine *Engine) OpenResourceStream(sessionHandle uint64, payload []byte) (
 }
 
 // StartDesktopStream opens the desktop resource on an existing access session
-// and hands the unified resource stream to the native desktop pipeline.
+// and hands its reliable control stream plus the session MediaSession to the
+// native desktop pipeline. A session without a MediaSession is rejected rather
+// than falling back to reliable-stream video.
 func (engine *Engine) StartDesktopStream(sessionHandle uint64, payload []byte) error {
 	if engine == nil {
 		return ErrClosed
@@ -365,9 +356,9 @@ func (engine *Engine) StartDesktopStream(sessionHandle uint64, payload []byte) e
 	if resource.GetKind() != apipb.ResourceKind_RESOURCE_KIND_DESKTOP_SESSION {
 		return fmt.Errorf("resource kind %s is not a desktop session", resource.GetKind())
 	}
-	host, ok := engine.host.(desktopStreamHost)
+	mediaHost, ok := engine.host.(desktopMediaSessionHost)
 	if !ok {
-		return fmt.Errorf("host does not support desktop resource streams")
+		return fmt.Errorf("host does not support desktop media sessions")
 	}
 	session, err := engine.activeSession(sessionHandle)
 	if err != nil {
@@ -377,6 +368,14 @@ func (engine *Engine) StartDesktopStream(sessionHandle uint64, payload []byte) e
 	if !ok {
 		return fmt.Errorf("application session does not support resource streams")
 	}
+	mediaProvider, ok := session.(MediaSessionProvider)
+	if !ok {
+		return fmt.Errorf("application session does not expose desktop media")
+	}
+	media := mediaProvider.MediaSession()
+	if media == nil {
+		return fmt.Errorf("application session has no desktop media session")
+	}
 	stream, err := provider.OpenResourceStream(proto.Clone(resource).(*apipb.ResourceHandle))
 	if err != nil {
 		return err
@@ -384,30 +383,10 @@ func (engine *Engine) StartDesktopStream(sessionHandle uint64, payload []byte) e
 	if stream == nil {
 		return fmt.Errorf("application session returned no desktop stream")
 	}
-	// Legacy raw clients still expose the Phase 1 WebRTC media DataChannel on
-	// the session; Session-mode clients attach transport.MediaSession instead.
-	if mediaSession, ok := session.(interface {
-		MediaChannel() port.WebRTCMessageChannel
-		MediaChannelReady() <-chan struct{}
-	}); ok {
-		media := mediaSession.MediaChannel()
-		ready := mediaSession.MediaChannelReady()
-		if media != nil && ready != nil {
-			select {
-			case <-ready:
-				if mediaHost, supported := engine.host.(desktopMediaStreamHost); supported {
-					if err := mediaHost.StartDesktopMediaStream(engine.ctx, media, stream); err != nil {
-						_ = stream.Close()
-						return err
-					}
-					return nil
-				}
-			case <-time.After(2 * time.Second):
-				// Older peer/answerer: fall back to the reliable resource stream.
-			}
-		}
-	}
-	if err := host.StartDesktopStream(engine.ctx, stream); err != nil {
+	// The authenticated transport.Session owns exactly one MediaSession. The
+	// resource stream is the reliable input/control path, so view-only, input
+	// and clock behavior is unchanged.
+	if err := mediaHost.StartDesktopMediaSession(engine.ctx, media, stream); err != nil {
 		_ = stream.Close()
 		return err
 	}

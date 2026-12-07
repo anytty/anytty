@@ -16,6 +16,12 @@ type RouteSelectionRequest struct {
 	Generation              SessionGeneration
 	SupportedRouteKinds     []RouteKind
 	AvailableCredentialRefs []string
+	// RouteCapabilities is neutral per-route Session capability evidence from the
+	// composition root. A missing entry falls back to DefaultSessionCapabilities.
+	RouteCapabilities []RouteCapabilities
+	// RequiredSessionCapabilities filters routes that cannot serve the current
+	// intent (for example desktop intent requiring UnreliableMedia).
+	RequiredSessionCapabilities SessionRequirements
 }
 
 // RouteSelectionPlan 是单个 Endpoint generation 的不可变 route attempt 分组。
@@ -54,6 +60,8 @@ const (
 	RoutePlanCredentialUnavailable RoutePlanDiagnosticReason = "credential_unavailable"
 	// RoutePlanPreferenceMismatch 表示 route 不符合用户当前强制 Route 偏好。
 	RoutePlanPreferenceMismatch RoutePlanDiagnosticReason = "route_preference_mismatch"
+	// RoutePlanCapabilityMismatch 表示 route 的 Session 能力无法满足本次 intent。
+	RoutePlanCapabilityMismatch RoutePlanDiagnosticReason = "capability_mismatch"
 )
 
 // EndpointID 返回本计划唯一对应的 Endpoint。
@@ -123,6 +131,13 @@ func (RouteSelectionPlanner) Plan(request RouteSelectionRequest) (RouteSelection
 	if err != nil {
 		return RouteSelectionPlan{}, err
 	}
+	if err := request.RequiredSessionCapabilities.Validate(); err != nil {
+		return RouteSelectionPlan{}, err
+	}
+	capabilities, err := routeCapabilityMap(request.RouteCapabilities)
+	if err != nil {
+		return RouteSelectionPlan{}, err
+	}
 
 	if request.RouteOverride != "" {
 		route, ok := target.Route(request.RouteOverride)
@@ -132,7 +147,10 @@ func (RouteSelectionPlanner) Plan(request RouteSelectionRequest) (RouteSelection
 		if err := validatePlannedRoute(route, supported, credentials); err != nil {
 			return RouteSelectionPlan{}, err
 		}
-		return newRouteSelectionPlan(target, request.Intent, request.Generation, []routeGroup{{priority: clonePriority(route.Priority), routes: []AccessRoute{route}}}, 0, nil), nil
+		if !routeSatisfiesCapabilities(route, capabilities, request.RequiredSessionCapabilities) {
+			return RouteSelectionPlan{}, connectionError(ErrorRouteUnavailable, "%s", unsupportedCapabilityMessage(route.ID, request.RequiredSessionCapabilities))
+		}
+		return newRouteSelectionPlan(target, request.Intent, request.Generation, request.RequiredSessionCapabilities, []routeGroup{{priority: clonePriority(route.Priority), routes: []AccessRoute{route}}}, 0, nil), nil
 	}
 
 	automatic := make([]AccessRoute, 0, len(target.Routes))
@@ -160,6 +178,10 @@ func (RouteSelectionPlanner) Plan(request RouteSelectionRequest) (RouteSelection
 			diagnostics = append(diagnostics, routePlanDiagnostic(route, ErrorCredentialRequired, RoutePlanCredentialUnavailable))
 			continue
 		}
+		if !routeSatisfiesCapabilities(route, capabilities, request.RequiredSessionCapabilities) {
+			diagnostics = append(diagnostics, routePlanDiagnostic(route, ErrorRouteUnavailable, RoutePlanCapabilityMismatch))
+			continue
+		}
 		switch route.Kind {
 		case RouteLocalUnix, RouteDirectWebRTCTCP, RouteSSHWebRTCTCP, RouteManagedWebRTC:
 			automatic = append(automatic, route)
@@ -177,7 +199,7 @@ func (RouteSelectionPlanner) Plan(request RouteSelectionRequest) (RouteSelection
 
 	groups := groupAutomaticRoutes(automatic)
 	sort.Slice(diagnostics, func(i, j int) bool { return diagnostics[i].RouteID < diagnostics[j].RouteID })
-	return newRouteSelectionPlan(target, request.Intent, request.Generation, groups, target.SelectionPolicy.HedgeDelay, diagnostics), nil
+	return newRouteSelectionPlan(target, request.Intent, request.Generation, request.RequiredSessionCapabilities, groups, target.SelectionPolicy.HedgeDelay, diagnostics), nil
 }
 
 func routeMatchesPreference(kind RouteKind, preference RoutePreference) bool {
@@ -225,19 +247,20 @@ func groupAutomaticRoutes(routes []AccessRoute) []routeGroup {
 	return groups
 }
 
-func newRouteSelectionPlan(target Endpoint, intent ConnectIntent, generation SessionGeneration, groups []routeGroup, hedgeDelay time.Duration, diagnostics []RoutePlanDiagnostic) RouteSelectionPlan {
+func newRouteSelectionPlan(target Endpoint, intent ConnectIntent, generation SessionGeneration, required SessionRequirements, groups []routeGroup, hedgeDelay time.Duration, diagnostics []RoutePlanDiagnostic) RouteSelectionPlan {
 	plan := RouteSelectionPlan{endpointID: target.ID, generation: generation, groups: make([]RouteAttemptGroup, 0, len(groups))}
 	plan.diagnostics = append([]RoutePlanDiagnostic(nil), diagnostics...)
 	for index, group := range groups {
 		attempts := make([]RouteAttempt, 0, len(group.routes))
 		for _, route := range group.routes {
 			attempts = append(attempts, RouteAttempt{
-				AttemptID:        AttemptID(fmt.Sprintf("%s:%d:%s", target.ID, generation, route.ID)),
-				EndpointID:       target.ID,
-				ExpectedIdentity: target.DaemonIdentity,
-				Route:            cloneRoute(route),
-				Intent:           cloneConnectIntent(intent),
-				Generation:       generation,
+				AttemptID:            AttemptID(fmt.Sprintf("%s:%d:%s", target.ID, generation, route.ID)),
+				EndpointID:           target.ID,
+				ExpectedIdentity:     target.DaemonIdentity,
+				Route:                cloneRoute(route),
+				Intent:               cloneConnectIntent(intent),
+				Generation:           generation,
+				RequiredCapabilities: required,
 			})
 		}
 		plan.groups = append(plan.groups, RouteAttemptGroup{

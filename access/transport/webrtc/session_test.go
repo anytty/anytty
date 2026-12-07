@@ -23,9 +23,9 @@ import (
 	pion "github.com/pion/webrtc/v4"
 )
 
-// sessionLoopbackHandler is the test-only bridge from the existing Answerer
-// handler contract to the new Session adapter. It does not change Answerer
-// behavior: the Answerer still hands over the same datachannel.Transport.
+// sessionLoopbackHandler records the Session the Answerer constructs after the
+// reliable protocol channel and, because RequireMedia is set, the unordered
+// media channel are ready.
 type sessionLoopbackHandler struct {
 	sessions chan *Session
 	failures chan error
@@ -45,47 +45,16 @@ func (handler *sessionLoopbackHandler) fail(err error) {
 	}
 }
 
-func (handler *sessionLoopbackHandler) ServeDataChannel(ctx context.Context, connection transport.Transport, fingerprint string) error {
-	reliable, ok := connection.(*datachannel.Transport)
+func (handler *sessionLoopbackHandler) ServeSession(ctx context.Context, session transport.Session) error {
+	loopback, ok := session.(*Session)
 	if !ok {
-		err := fmt.Errorf("webrtc: Answerer handler received %T, want *datachannel.Transport", connection)
+		err := fmt.Errorf("webrtc: Answerer handler received %T, want *Session", session)
 		handler.fail(err)
 		return err
 	}
-	media, err := waitForLoopbackMedia(ctx, reliable)
-	if err != nil {
-		handler.fail(err)
-		return err
-	}
-	binding, err := ChannelBindingFromDTLSFingerprint(fingerprint)
-	if err != nil {
-		handler.fail(err)
-		return err
-	}
-	session, err := NewSession(reliable, media, binding, streammux.IDSpaceHigh)
-	if err != nil {
-		handler.fail(err)
-		return err
-	}
-	defer session.Close()
-	handler.sessions <- session
+	handler.sessions <- loopback
 	<-ctx.Done()
 	return ctx.Err()
-}
-
-func waitForLoopbackMedia(ctx context.Context, reliable *datachannel.Transport) (transport.MediaChannel, error) {
-	ticker := time.NewTicker(5 * time.Millisecond)
-	defer ticker.Stop()
-	for {
-		if media := reliable.MediaChannel(); media != nil {
-			return media, nil
-		}
-		select {
-		case <-ctx.Done():
-			return nil, fmt.Errorf("webrtc: media DataChannel was not attached: %w", ctx.Err())
-		case <-ticker.C:
-		}
-	}
 }
 
 func TestSessionLoopbackProtocolAndMediaWithoutDynamicChannels(t *testing.T) {
@@ -121,7 +90,7 @@ func TestSessionLoopbackProtocolAndMediaWithoutDynamicChannels(t *testing.T) {
 	protocolChannel.OnOpen(func() { close(protocolOpen) })
 	mediaChannel.OnOpen(func() { close(mediaOpen) })
 
-	baselineAnswerOffer(t, clientPeer, Answerer{Handler: handler}, "session-loopback")
+	baselineAnswerOffer(t, clientPeer, Answerer{SessionHandler: handler, RequireMedia: true}, "session-loopback")
 	baselineWaitSignal(t, protocolOpen, "protocol channel open")
 	baselineWaitSignal(t, mediaOpen, "media channel open")
 
@@ -295,6 +264,39 @@ func TestSessionLoopbackProtocolAndMediaWithoutDynamicChannels(t *testing.T) {
 	}
 	if got := serverSession.CloseReason(); got != transport.CloseReasonAuthRevoked {
 		t.Fatalf("peer CloseReason = %s, want auth_revoked", got)
+	}
+}
+
+func baselineAnswerOffer(t *testing.T, clientPeer *pion.PeerConnection, answerer Answerer, sessionID string) *SignalingAnswer {
+	t.Helper()
+	offer := createGatheredOffer(t, clientPeer)
+	answer, err := answerer.Answer(context.Background(), &SignalingOffer{SessionID: sessionID, SDP: offer.SDP}, nil)
+	if err != nil {
+		t.Fatalf("Answer: %v", err)
+	}
+	t.Cleanup(answer.lifecycle.closeAndWait)
+	if err := clientPeer.SetRemoteDescription(pion.SessionDescription{Type: pion.SDPTypeAnswer, SDP: answer.SDP}); err != nil {
+		t.Fatalf("set remote answer: %v", err)
+	}
+	for _, candidate := range answer.Candidates {
+		if err := clientPeer.AddICECandidate(pion.ICECandidateInit{
+			Candidate:        candidate.Candidate,
+			SDPMid:           stringPointer(candidate.SDPMid),
+			SDPMLineIndex:    uint16Pointer(uint16(candidate.SDPMLineIndex)),
+			UsernameFragment: stringPointer(candidate.UsernameFragment),
+		}); err != nil {
+			t.Fatalf("add remote candidate: %v", err)
+		}
+	}
+	return answer
+}
+
+func baselineWaitSignal(t *testing.T, signal <-chan struct{}, what string) {
+	t.Helper()
+	select {
+	case <-signal:
+	case <-time.After(10 * time.Second):
+		t.Fatalf("timed out waiting for %s", what)
 	}
 }
 

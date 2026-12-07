@@ -207,6 +207,16 @@ func (s *Session) Done() <-chan struct{} {
 	return s.mux.Done()
 }
 
+// Drain waits until the underlying reliable DataChannel has flushed its send
+// buffer. It is used by pairing/account handshakes whose final response closes
+// the Session immediately afterwards.
+func (s *Session) Drain(ctx context.Context) error {
+	if s == nil || s.raw == nil {
+		return transport.ErrSessionClosed
+	}
+	return s.raw.Drain(ctx)
+}
+
 // closeMediaOnDone closes the optional media endpoint when the session ends for
 // any reason, including a peer SessionClose or a raw channel failure. Local
 // CloseWithReason also closes it synchronously; MediaSession.Close is

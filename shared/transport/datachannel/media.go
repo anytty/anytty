@@ -5,7 +5,6 @@ import (
 	"encoding/binary"
 	"errors"
 	"fmt"
-	"math"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -13,25 +12,27 @@ import (
 	"github.com/anytty/anytty/shared/transport"
 )
 
-// The media wire format is intentionally self-contained. ATMF v1 (Phase 1)
-// carried exactly one complete frame per media-channel message and is retained
-// for decoding compatibility with older adapters. New sessions send ATMF v2
-// fragments (media_v2.go), which support frames larger than one message while
-// never surfacing a partial frame to the decoder.
+// The media wire format is intentionally self-contained. ATMF v2
+// (media_v2.go) fragments complete frames across media-channel messages and
+// never surfaces a partial frame to the decoder.
 //
-// ATMF v1 frame message layout (all integers big-endian):
+// ATMF v2 frame-fragment layout (all integers big-endian):
 //
 //	[0:4]   magic "ATMF"
-//	[4]     version (1)
-//	[5]     message type (1=frame, 2=keyframe request, 3=target bitrate)
+//	[4]     version (2)
+//	[5]     message type (1=frame fragment, 2=keyframe request, 3=target bitrate)
 //	[6]     track
 //	[7]     keyframe (0/1)
 //	[8:12]  application flags (uint32)
 //	[12:20] frame id (uint64)
-//	[20:28] timestamp UnixNano (int64; 0 means zero time)
-//	[28:30] codec length (uint16)
-//	[30:34] payload length (uint32)
-//	[34:..] codec bytes followed by exactly payload-length frame bytes
+//	[20:24] epoch (uint32)
+//	[24:32] timestamp UnixNano (int64; 0 means zero time)
+//	[32:36] frame length (uint32, complete reassembled frame)
+//	[36:40] fragment index (uint32)
+//	[40:44] fragment offset (uint32, byte offset in the complete frame)
+//	[44:46] fragment count (uint16)
+//	[46:48] codec length (uint16)
+//	[48:..] codec bytes followed by exactly the fragment payload bytes
 //
 // Keyframe-request messages carry no codec/payload. Target-bitrate messages
 // carry one 8-byte int64 payload. Both are control messages on the same
@@ -83,46 +84,9 @@ func validMediaTrack(track transport.MediaTrack) bool {
 	}
 }
 
-// encodeMediaFrameV1 produces a Phase 1 one-message frame. New sessions never
-// send it, but tests and peers that still negotiate v1 keep a known-good
-// encoder until the Phase 4 cleanup.
-func encodeMediaFrameV1(frame transport.MediaFrame, maxMessageBytes int) ([]byte, error) {
-	if !validMediaTrack(frame.Track) {
-		return nil, fmt.Errorf("%w: invalid track %d", ErrMalformedMediaFrame, frame.Track)
-	}
-	if len(frame.Codec) > math.MaxUint16 {
-		return nil, fmt.Errorf("%w: codec length %d", ErrMalformedMediaFrame, len(frame.Codec))
-	}
-	total := mediaV1HeaderSize + len(frame.Codec) + len(frame.Data)
-	if maxMessageBytes > 0 && total > maxMessageBytes {
-		return nil, transport.ErrFrameTooLarge
-	}
-
-	message := make([]byte, mediaV1HeaderSize, total)
-	copy(message[0:4], mediaMagic)
-	message[4] = mediaVersionV1
-	message[5] = mediaMessageFrame
-	message[6] = byte(frame.Track)
-	if frame.IsKeyframe {
-		message[7] = 1
-	}
-	binary.BigEndian.PutUint32(message[8:12], frame.Flags)
-	binary.BigEndian.PutUint64(message[12:20], frame.FrameID)
-	var timestampNanos int64
-	if !frame.Timestamp.IsZero() {
-		timestampNanos = frame.Timestamp.UnixNano()
-	}
-	binary.BigEndian.PutUint64(message[20:28], uint64(timestampNanos))
-	binary.BigEndian.PutUint16(message[28:30], uint16(len(frame.Codec)))
-	binary.BigEndian.PutUint32(message[30:34], uint32(len(frame.Data)))
-	message = append(message, frame.Codec...)
-	message = append(message, frame.Data...)
-	return message, nil
-}
-
-// decodeMediaMessage accepts both ATMF v1 and ATMF v2. The v1 path returns a
-// complete frame; the v2 path returns a fragment that only the reassembler may
-// turn into a complete frame.
+// decodeMediaMessage validates one ATMF v2 message and decodes it into the
+// internal envelope. Frame messages become fragments that only the reassembler
+// may turn into a complete frame.
 func decodeMediaMessage(message []byte, maxFrameBytes int) (mediaEnvelope, error) {
 	if len(message) < 5 {
 		return mediaEnvelope{}, fmt.Errorf("%w: short message %d", ErrMalformedMediaFrame, len(message))
@@ -130,85 +94,17 @@ func decodeMediaMessage(message []byte, maxFrameBytes int) (mediaEnvelope, error
 	if string(message[0:4]) != mediaMagic {
 		return mediaEnvelope{}, fmt.Errorf("%w: bad magic %x", ErrMalformedMediaFrame, message[0:4])
 	}
-	switch message[4] {
-	case mediaVersionV1:
-		return decodeMediaV1(message, maxFrameBytes)
-	case mediaVersionV2:
-		return decodeMediaV2(message, maxFrameBytes)
-	default:
+	if message[4] != mediaVersionV2 {
 		return mediaEnvelope{}, fmt.Errorf("%w: unsupported version %d", ErrMalformedMediaFrame, message[4])
 	}
-}
-
-func decodeMediaV1(message []byte, maxFrameBytes int) (mediaEnvelope, error) {
-	if len(message) < mediaV1HeaderSize {
-		return mediaEnvelope{}, fmt.Errorf("%w: short message %d < %d", ErrMalformedMediaFrame, len(message), mediaV1HeaderSize)
-	}
-	kind := message[5]
-	codecLength := int(binary.BigEndian.Uint16(message[28:30]))
-	payloadLength64 := uint64(binary.BigEndian.Uint32(message[30:34]))
-	remaining := len(message) - mediaV1HeaderSize
-	if codecLength > remaining {
-		return mediaEnvelope{}, fmt.Errorf("%w: codec length %d exceeds message", ErrMalformedMediaFrame, codecLength)
-	}
-	if payloadLength64 != uint64(remaining-codecLength) {
-		return mediaEnvelope{}, fmt.Errorf(
-			"%w: payload length %d does not match message length %d",
-			ErrMalformedMediaFrame, payloadLength64, len(message),
-		)
-	}
-	payloadLength := int(payloadLength64)
-
-	switch kind {
-	case mediaMessageFrame:
-		if maxFrameBytes > 0 && payloadLength > maxFrameBytes {
-			return mediaEnvelope{}, fmt.Errorf("%w: payload %d > %d", ErrMalformedMediaFrame, payloadLength, maxFrameBytes)
-		}
-		track := transport.MediaTrack(message[6])
-		if !validMediaTrack(track) {
-			return mediaEnvelope{}, fmt.Errorf("%w: invalid track %d", ErrMalformedMediaFrame, track)
-		}
-		if message[7] > 1 {
-			return mediaEnvelope{}, fmt.Errorf("%w: invalid keyframe flag %d", ErrMalformedMediaFrame, message[7])
-		}
-		data := make([]byte, payloadLength)
-		copy(data, message[mediaV1HeaderSize+codecLength:])
-		timestamp := mediaTimestampFromNanos(int64(binary.BigEndian.Uint64(message[20:28])))
-		return mediaEnvelope{
-			kind: kind,
-			frame: transport.MediaFrame{
-				Track:      track,
-				FrameID:    binary.BigEndian.Uint64(message[12:20]),
-				Codec:      string(message[mediaV1HeaderSize : mediaV1HeaderSize+codecLength]),
-				IsKeyframe: message[7] == 1,
-				Flags:      binary.BigEndian.Uint32(message[8:12]),
-				Timestamp:  timestamp,
-				Data:       data,
-			},
-		}, nil
-	case mediaMessageKeyframe:
-		if codecLength != 0 || payloadLength != 0 {
-			return mediaEnvelope{}, fmt.Errorf("%w: keyframe request carries payload", ErrMalformedMediaFrame)
-		}
-		return mediaEnvelope{kind: kind}, nil
-	case mediaMessageTargetBitrate:
-		if codecLength != 0 || payloadLength != 8 {
-			return mediaEnvelope{}, fmt.Errorf("%w: invalid target bitrate payload length %d", ErrMalformedMediaFrame, payloadLength)
-		}
-		return mediaEnvelope{
-			kind:       kind,
-			bitrateBPS: int64(binary.BigEndian.Uint64(message[mediaV1HeaderSize:])),
-		}, nil
-	default:
-		return mediaEnvelope{}, fmt.Errorf("%w: unknown message type %d", ErrMalformedMediaFrame, kind)
-	}
+	return decodeMediaV2(message, maxFrameBytes)
 }
 
 // MediaSession implements transport.MediaSession over one unordered
-// transport.MediaChannel. SendFrame emits ATMF v2 fragments; incoming v1
-// frames and v2 fragments are reassembled into complete frames before they are
-// queued. Malformed messages and incomplete frames are dropped and never
-// surface as partial frames.
+// transport.MediaChannel. SendFrame emits ATMF v2 fragments and incoming v2
+// fragments are reassembled into complete frames before they are queued.
+// Malformed messages and incomplete frames are dropped and never surface as
+// partial frames.
 //
 // Feedback:
 //   - RequestKeyframe and SetBitrate send explicit control messages on the same

@@ -634,22 +634,35 @@ func TestMediaSessionSetSendEpochEvictsOldIncomplete(t *testing.T) {
 	assertMediaFrameEqual(t, got, freshFrame)
 }
 
-func TestMediaSessionAcceptsRetainedV1Frames(t *testing.T) {
+func TestMediaSessionRejectsV1Frames(t *testing.T) {
 	clientChannel, serverChannel := newFakeChannelPair()
 	serverMedia := newMediaSession(serverChannel, mediaMaxMessageBytes)
 	defer serverMedia.Close()
 
 	frame := testMediaFrame(60, 4096, true)
-	message, err := encodeMediaFrameV1(frame, mediaMaxMessageBytes)
+	messages, err := encodeMediaFrameV2Fragments(frame, mediaMaxMessageBytes, mediaMaxFrameBytes, 0)
 	if err != nil {
-		t.Fatalf("encode v1: %v", err)
+		t.Fatalf("encode v2: %v", err)
 	}
-	if err := clientChannel.Send(message); err != nil {
+	v1 := append([]byte(nil), messages[0]...)
+	v1[4] = 1
+	if err := clientChannel.Send(v1); err != nil {
 		t.Fatalf("send v1: %v", err)
+	}
+	if got := serverMedia.Stats().FramesDropped; got != 1 {
+		t.Fatalf("FramesDropped after v1 message = %d, want 1", got)
+	}
+	if err := serverMedia.LastDropError(); !errors.Is(err, ErrMalformedMediaFrame) {
+		t.Fatalf("LastDropError = %v, want ErrMalformedMediaFrame", err)
+	}
+
+	// The next v2 frame is still delivered in full.
+	if err := clientChannel.Send(messages[0]); err != nil {
+		t.Fatalf("send v2: %v", err)
 	}
 	got, err := serverMedia.RecvFrame(context.Background())
 	if err != nil {
-		t.Fatalf("RecvFrame(v1): %v", err)
+		t.Fatalf("RecvFrame(v2): %v", err)
 	}
 	assertMediaFrameEqual(t, got, frame)
 }

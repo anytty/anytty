@@ -19,7 +19,7 @@ func TestAnswererEnforcesRelayPolicy(t *testing.T) {
 	for _, required := range []bool{false, true} {
 		stop := errors.New("configuration captured")
 		answerer := Answerer{
-			Handler: &recordingAuthorizedHandler{}, RequireRelay: required,
+			SessionHandler: &recordingAuthorizedHandler{}, RequireRelay: required,
 			PeerConnections: func(configuration pion.Configuration) (*pion.PeerConnection, error) {
 				want := pion.ICETransportPolicyAll
 				if required {
@@ -43,7 +43,7 @@ func TestAnswererHandsReliableChannelToAuthorizedHandler(t *testing.T) {
 	sessionStarted := make(chan struct{}, 1)
 	sessionErrors := make(chan error, 1)
 	answerer := Answerer{
-		Handler:        handler,
+		SessionHandler: handler,
 		OnSessionStart: func() { sessionStarted <- struct{}{} },
 		OnSessionError: func(err error) { sessionErrors <- err },
 	}
@@ -102,9 +102,17 @@ func TestAnswererHandsReliableChannelToAuthorizedHandler(t *testing.T) {
 	if err != nil {
 		t.Fatalf("RemoteCertificateFingerprint: %v", err)
 	}
-	_, peerDTLSFingerprint := handler.snapshot()
-	if peerDTLSFingerprint == "" || peerDTLSFingerprint != clientFingerprint {
-		t.Fatalf("peer fingerprint = %q, client observed %q", peerDTLSFingerprint, clientFingerprint)
+	serverSession := handler.snapshot()
+	if serverSession == nil {
+		t.Fatal("authorized handler did not receive a Session")
+	}
+	wantBinding, err := ChannelBindingFromDTLSFingerprint(clientFingerprint)
+	if err != nil {
+		t.Fatalf("ChannelBindingFromDTLSFingerprint: %v", err)
+	}
+	gotBinding, err := serverSession.PeerBinding()
+	if err != nil || gotBinding != wantBinding {
+		t.Fatalf("peer binding = %#v, %v; want %#v", gotBinding, err, wantBinding)
 	}
 	sessionErr := errors.New("authorized session failed")
 	handler.result <- sessionErr
@@ -118,9 +126,9 @@ func TestAnswererHandsReliableChannelToAuthorizedHandler(t *testing.T) {
 	}
 }
 
-func TestAnswererAttachesUnorderedMediaChannelToProtocolTransport(t *testing.T) {
+func TestAnswererWaitsForUnorderedMediaChannelBeforeSession(t *testing.T) {
 	handler := &recordingAuthorizedHandler{called: make(chan struct{}), result: make(chan error)}
-	answerer := Answerer{Handler: handler}
+	answerer := Answerer{SessionHandler: handler, RequireMedia: true}
 	clientPeer, err := pion.NewPeerConnection(pion.Configuration{})
 	if err != nil {
 		t.Fatalf("create client peer: %v", err)
@@ -163,18 +171,23 @@ func TestAnswererAttachesUnorderedMediaChannelToProtocolTransport(t *testing.T) 
 	case <-time.After(10 * time.Second):
 		t.Fatal("media channel did not open")
 	}
-	deadline := time.Now().Add(5 * time.Second)
-	for {
-		if protocolTransport, _ := handler.snapshot(); protocolTransport != nil {
-			if provider, ok := protocolTransport.(interface{ MediaChannel() transport.MediaChannel }); ok && provider.MediaChannel() != nil {
-				return
-			}
-		}
-		if time.Now().After(deadline) {
-			t.Fatal("protocol transport did not receive the media channel")
-		}
-		time.Sleep(10 * time.Millisecond)
+	select {
+	case <-handler.called:
+	case <-time.After(5 * time.Second):
+		t.Fatal("Session handler did not run after the media channel opened")
 	}
+	serverSession := handler.snapshot()
+	if serverSession == nil {
+		t.Fatal("authorized handler did not receive a Session")
+	}
+	if caps := serverSession.Capabilities(); !caps.UnreliableMedia {
+		t.Fatalf("Session capabilities = %+v, want UnreliableMedia", caps)
+	}
+	media, err := serverSession.AcceptMedia(context.Background())
+	if err != nil || media == nil {
+		t.Fatalf("AcceptMedia = %v, %v", media, err)
+	}
+	_ = media.Close()
 }
 
 func stringPointer(value string) *string { return &value }
@@ -183,12 +196,9 @@ func uint16Pointer(value uint16) *uint16 { return &value }
 
 type drainingAuthorizedHandler struct{}
 
-func (drainingAuthorizedHandler) ServeDataChannel(_ context.Context, connection transport.Transport, _ string) error {
-	for {
-		if _, err := connection.Recv(); err != nil {
-			return err
-		}
-	}
+func (drainingAuthorizedHandler) ServeSession(_ context.Context, session transport.Session) error {
+	<-session.Done()
+	return nil
 }
 
 func TestAnswererRepeatedRemoteChannelCloseFinalizesPeers(t *testing.T) {
@@ -200,7 +210,7 @@ func TestAnswererRepeatedRemoteChannelCloseFinalizesPeers(t *testing.T) {
 			closed := make(chan struct{})
 			started := make(chan struct{})
 			answerer := Answerer{
-				Handler:        drainingAuthorizedHandler{},
+				SessionHandler: drainingAuthorizedHandler{},
 				PionLogger:     slog.New(slog.NewTextHandler(io.Discard, nil)),
 				OnPeerClosed:   func() { finalized.Add(1); close(closed) },
 				OnSessionStart: func() { close(started) },
@@ -267,7 +277,7 @@ func TestAnswererParentCancelClosesPeerWithoutDataChannel(t *testing.T) {
 	closed := make(chan struct{})
 	var closeCalls atomic.Int32
 	answerer := Answerer{
-		Handler: handler,
+		SessionHandler: handler,
 		OnPeerClosed: func() {
 			close(closed)
 		},
@@ -350,7 +360,7 @@ func TestAnswererRecoversDataChannelHandlerPanicAndClosesExactlyOnce(t *testing.
 	var peerCloseCount atomic.Int32
 	var underlyingCloseCount atomic.Int32
 	answerer := Answerer{
-		Handler:        handler,
+		SessionHandler: handler,
 		OnSessionError: func(err error) { sessionErrors <- err },
 		OnPeerClosed: func() {
 			peerClosed <- peerCloseCount.Add(1)
@@ -456,15 +466,14 @@ type recordingAuthorizedHandler struct {
 	called chan struct{}
 	result chan error
 
-	mu                  sync.Mutex
-	peerDTLSFingerprint string
-	transport           transport.Transport
+	mu      sync.Mutex
+	session transport.Session
 }
 
-func (handler *recordingAuthorizedHandler) snapshot() (transport.Transport, string) {
+func (handler *recordingAuthorizedHandler) snapshot() transport.Session {
 	handler.mu.Lock()
 	defer handler.mu.Unlock()
-	return handler.transport, handler.peerDTLSFingerprint
+	return handler.session
 }
 
 type panickingAuthorizedHandler struct {
@@ -473,7 +482,7 @@ type panickingAuthorizedHandler struct {
 	canceled chan int32
 }
 
-func (handler *panickingAuthorizedHandler) ServeDataChannel(ctx context.Context, _ transport.Transport, _ string) error {
+func (handler *panickingAuthorizedHandler) ServeSession(ctx context.Context, _ transport.Session) error {
 	call := handler.calls.Add(1)
 	handler.called <- call
 	go func() {
@@ -483,10 +492,9 @@ func (handler *panickingAuthorizedHandler) ServeDataChannel(ctx context.Context,
 	panic("sensitive handler panic")
 }
 
-func (handler *recordingAuthorizedHandler) ServeDataChannel(ctx context.Context, protocolTransport transport.Transport, peerDTLSFingerprint string) error {
+func (handler *recordingAuthorizedHandler) ServeSession(ctx context.Context, session transport.Session) error {
 	handler.mu.Lock()
-	handler.peerDTLSFingerprint = peerDTLSFingerprint
-	handler.transport = protocolTransport
+	handler.session = session
 	handler.mu.Unlock()
 	close(handler.called)
 	if handler.result == nil {

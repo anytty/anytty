@@ -9,6 +9,7 @@ import (
 
 	clientruntime "github.com/anytty/anytty/access/engine/runtime"
 	"github.com/anytty/anytty/proto/access/wire"
+	sharedtransport "github.com/anytty/anytty/shared/transport"
 )
 
 type desktopTestStream struct {
@@ -52,103 +53,84 @@ func (stream *desktopTestStream) Close() error {
 	return nil
 }
 
-func TestDesktopResourceStreamFeedsVideoAndSendsInput(t *testing.T) {
-	t.Parallel()
-	stream := newDesktopTestStream()
-	host := &Host{}
-	if err := host.StartDesktopStream(context.Background(), stream); err != nil {
-		t.Fatal(err)
-	}
-	defer func() { _ = host.CloseDesktop() }()
-
-	select {
-	case frame := <-stream.sent:
-		if frame.typ != wire.TypeDesktopReady {
-			t.Fatalf("first outbound frame = %d, want desktop ready", frame.typ)
+func waitForDesktopInput(t *testing.T, stream *desktopTestStream, want []byte) {
+	t.Helper()
+	deadline := time.After(time.Second)
+	for {
+		select {
+		case sent := <-stream.sent:
+			if sent.typ == wire.TypeDesktopInput && string(sent.payload) == string(want) {
+				return
+			}
+			// Desktop clock sync shares the reliable input stream; ignore it.
+		case <-deadline:
+			t.Fatalf("desktop input %q was not sent", want)
 		}
-	case <-time.After(time.Second):
-		t.Fatal("desktop stream did not send ready")
-	}
-
-	encoded := []byte{0, 0, 0, 1, 0x67, 0x42}
-	stream.frames <- desktopTestFrame{typ: wire.TypeDesktopVideo, payload: encoded}
-	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
-	defer cancel()
-	frame, err := host.NextDesktopVideo(ctx)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if string(frame) != string(encoded) {
-		t.Fatalf("video frame = %x, want %x", frame, encoded)
-	}
-
-	input := []byte(`{"type":"pointer"}`)
-	if err := host.SendDesktopInput(input); err != nil {
-		t.Fatal(err)
-	}
-	select {
-	case sent := <-stream.sent:
-		if sent.typ != wire.TypeDesktopInput || string(sent.payload) != string(input) {
-			t.Fatalf("input frame = %d %q", sent.typ, sent.payload)
-		}
-	case <-time.After(time.Second):
-		t.Fatal("desktop input was not sent")
 	}
 }
 
 var _ clientruntime.ResourceStream = (*desktopTestStream)(nil)
 
-type desktopTestMedia struct {
-	mu      sync.Mutex
-	handler func([]byte)
-	closed  chan struct{}
-	once    sync.Once
-	sent    chan []byte
+type desktopTestMediaSession struct {
+	frames    chan sharedtransport.MediaFrame
+	closed    chan struct{}
+	closeOnce sync.Once
+	keyframes chan struct{}
 }
 
-func newDesktopTestMedia() *desktopTestMedia {
-	return &desktopTestMedia{closed: make(chan struct{}), sent: make(chan []byte, 8)}
-}
-
-func (media *desktopTestMedia) SetMessageHandler(handler func([]byte)) {
-	media.mu.Lock()
-	media.handler = handler
-	media.mu.Unlock()
-}
-
-func (media *desktopTestMedia) SetCloseHandler(func()) {}
-
-func (media *desktopTestMedia) BufferedAmount() uint64 { return 0 }
-
-func (media *desktopTestMedia) SetBufferedAmountLowThreshold(uint64) {}
-
-func (media *desktopTestMedia) SetBufferedAmountLowHandler(func()) {}
-
-func (media *desktopTestMedia) Send(payload []byte) error {
-	media.sent <- append([]byte(nil), payload...)
-	return nil
-}
-
-func (media *desktopTestMedia) Close() error {
-	media.once.Do(func() { close(media.closed) })
-	return nil
-}
-
-func (media *desktopTestMedia) deliver(payload []byte) {
-	media.mu.Lock()
-	handler := media.handler
-	media.mu.Unlock()
-	if handler != nil {
-		handler(append([]byte(nil), payload...))
+func newDesktopTestMediaSession() *desktopTestMediaSession {
+	return &desktopTestMediaSession{
+		frames:    make(chan sharedtransport.MediaFrame, 8),
+		closed:    make(chan struct{}),
+		keyframes: make(chan struct{}, 8),
 	}
 }
 
-func TestDesktopMediaStreamUsesUnorderedVideoAndReliableControl(t *testing.T) {
+func (media *desktopTestMediaSession) SendFrame(context.Context, sharedtransport.MediaFrame) error {
+	return nil
+}
+
+func (media *desktopTestMediaSession) RecvFrame(ctx context.Context) (sharedtransport.MediaFrame, error) {
+	select {
+	case <-ctx.Done():
+		return sharedtransport.MediaFrame{}, ctx.Err()
+	case <-media.closed:
+		return sharedtransport.MediaFrame{}, io.EOF
+	case frame := <-media.frames:
+		frame.Data = append([]byte(nil), frame.Data...)
+		return frame, nil
+	}
+}
+
+func (media *desktopTestMediaSession) RequestKeyframe() {
+	select {
+	case media.keyframes <- struct{}{}:
+	default:
+	}
+}
+
+func (*desktopTestMediaSession) SetBitrate(int64)            {}
+func (*desktopTestMediaSession) OnTargetBitrate(func(int64)) {}
+func (*desktopTestMediaSession) OnBackpressure(func(bool))   {}
+func (*desktopTestMediaSession) Stats() sharedtransport.MediaStats {
+	return sharedtransport.MediaStats{}
+}
+
+func (media *desktopTestMediaSession) Close() error {
+	media.closeOnce.Do(func() { close(media.closed) })
+	return nil
+}
+
+func (media *desktopTestMediaSession) deliver(frame sharedtransport.MediaFrame) {
+	media.frames <- frame
+}
+
+func TestDesktopMediaSessionFeedsCompleteFramesAndClose(t *testing.T) {
 	t.Parallel()
 	control := newDesktopTestStream()
-	media := newDesktopTestMedia()
+	media := newDesktopTestMediaSession()
 	host := &Host{}
-	if err := host.StartDesktopMediaStream(context.Background(), media, control); err != nil {
+	if err := host.StartDesktopMediaSession(context.Background(), media, control); err != nil {
 		t.Fatal(err)
 	}
 	defer func() { _ = host.CloseDesktop() }()
@@ -159,30 +141,40 @@ func TestDesktopMediaStreamUsesUnorderedVideoAndReliableControl(t *testing.T) {
 			t.Fatalf("ready frame = %d %q", frame.typ, frame.payload)
 		}
 	case <-time.After(time.Second):
-		t.Fatal("desktop media stream did not request media mode")
+		t.Fatal("desktop media session did not request media mode")
 	}
 
-	encoded := []byte{0, 0, 0, 1, 0x67}
-	media.deliver(encoded)
+	video := []byte{0, 0, 0, 1, 0x67, 0x42}
+	media.deliver(sharedtransport.MediaFrame{Track: sharedtransport.MediaTrackVideo, Data: video, IsKeyframe: true})
 	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
 	defer cancel()
 	frame, err := host.NextDesktopVideo(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if string(frame) != string(encoded) {
-		t.Fatalf("video frame = %x, want %x", frame, encoded)
+	if string(frame) != string(video) {
+		t.Fatalf("video frame = %x, want %x", frame, video)
+	}
+
+	audio := []byte{0x01, 0x02, 0x03, 0x04}
+	media.deliver(sharedtransport.MediaFrame{Track: sharedtransport.MediaTrackAudio, Data: audio})
+	audioFrame, err := host.NextDesktopAudio(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(audioFrame) != string(audio) {
+		t.Fatalf("audio frame = %x, want %x", audioFrame, audio)
 	}
 
 	if err := host.SendDesktopInput([]byte(`{"type":"pointer"}`)); err != nil {
 		t.Fatal(err)
 	}
+	waitForDesktopInput(t, control, []byte(`{"type":"pointer"}`))
+
+	_ = control.Close()
 	select {
-	case sent := <-control.sent:
-		if sent.typ != wire.TypeDesktopInput {
-			t.Fatalf("input frame type = %d", sent.typ)
-		}
+	case <-media.closed:
 	case <-time.After(time.Second):
-		t.Fatal("desktop input did not use the reliable control stream")
+		t.Fatal("media Session was not closed with the desktop control stream")
 	}
 }

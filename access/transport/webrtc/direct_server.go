@@ -32,7 +32,9 @@ const (
 type DirectServerOption func(*directServerOptions)
 
 type directServerOptions struct {
-	logger *slog.Logger
+	logger            *slog.Logger
+	requireMedia      bool
+	mediaReadyTimeout time.Duration
 }
 
 type directAnswerFunc func(context.Context, Answerer, *SignalingOffer) (*SignalingAnswer, error)
@@ -99,11 +101,29 @@ func WithPionLogger(logger *slog.Logger) DirectServerOption {
 	}
 }
 
+// WithRequireMedia waits for the unordered media DataChannel before creating
+// the Session for handlers without the MediaRequiredHandler capability. It is
+// intended only for desktop-capable ingress.
+func WithRequireMedia(require bool) DirectServerOption {
+	return func(options *directServerOptions) {
+		options.requireMedia = require
+	}
+}
+
+// WithMediaReadyTimeout bounds the media-ready wait.
+func WithMediaReadyTimeout(timeout time.Duration) DirectServerOption {
+	return func(options *directServerOptions) {
+		options.mediaReadyTimeout = timeout
+	}
+}
+
 // DirectServer 是 pool embedded signaling 与共享 ICE-TCP mux 的生命周期 owner。
-// signaling connection 只交换一次短期 Proto offer/answer；terminal capability 仍必须在建立后的 DataChannel 内由 Handler 验证。
+// signaling connection 只交换一次短期 Proto offer/answer；terminal capability 仍必须在建立后的 DataChannel 内由 SessionHandler 验证。
 type DirectServer struct {
 	identity          remoteauth.Identity
-	handler           DataChannelSessionHandler
+	sessionHandler    SessionHandler
+	requireMedia      bool
+	mediaReadyTimeout time.Duration
 	admission         DirectSignalingAdmission
 	signalingListener net.Listener
 	iceMux            ice.TCPMux
@@ -138,22 +158,25 @@ type DirectSignalingAdmission interface {
 
 // NewDirectServer 使用 pool 已绑定的 signaling 与 ICE-TCP listener 创建服务。
 // ICE listener 被单个 Pion TCPMux 接管并在所有 peer 间共享；任一依赖缺失都在启动前失败，不创建 fallback listener。
-func NewDirectServer(identity remoteauth.Identity, handler DataChannelSessionHandler, signalingListener, iceListener net.Listener, now func() time.Time, serverOptions ...DirectServerOption) (*DirectServer, error) {
+func NewDirectServer(identity remoteauth.Identity, sessionHandler SessionHandler, signalingListener, iceListener net.Listener, now func() time.Time, serverOptions ...DirectServerOption) (*DirectServer, error) {
 	if err := identity.Validate(); err != nil {
 		return nil, fmt.Errorf("direct server identity: %w", err)
-	}
-	if handler == nil || signalingListener == nil || iceListener == nil {
-		return nil, fmt.Errorf("direct server handler and listeners are required")
-	}
-	admission, ok := handler.(DirectSignalingAdmission)
-	if !ok {
-		return nil, fmt.Errorf("direct server handler requires signaling admission")
 	}
 	options := directServerOptions{}
 	for _, apply := range serverOptions {
 		if apply != nil {
 			apply(&options)
 		}
+	}
+	if sessionHandler == nil {
+		return nil, fmt.Errorf("direct server session handler and listeners are required")
+	}
+	if signalingListener == nil || iceListener == nil {
+		return nil, fmt.Errorf("direct server session handler and listeners are required")
+	}
+	admission, ok := sessionHandler.(DirectSignalingAdmission)
+	if !ok {
+		return nil, fmt.Errorf("direct server session handler requires signaling admission")
 	}
 	loggerFactory := NewLoggerFactory(options.logger)
 	mux := pion.NewICETCPMux(loggerFactory.NewLogger("ice-tcp-mux"), iceListener, 8)
@@ -167,7 +190,9 @@ func NewDirectServer(identity remoteauth.Identity, handler DataChannelSessionHan
 	settings.SetICETimeouts(2*time.Second, 5*time.Second, 500*time.Millisecond)
 	api := newPeerConnectionAPI(settings)
 	return &DirectServer{
-		identity: identity, handler: handler, admission: admission, signalingListener: signalingListener, iceMux: mux,
+		identity: identity, sessionHandler: sessionHandler,
+		requireMedia: options.requireMedia, mediaReadyTimeout: options.mediaReadyTimeout,
+		admission: admission, signalingListener: signalingListener, iceMux: mux,
 		peerConnections: api.NewPeerConnection, now: now, consumed: make(map[string]time.Time), conns: make(map[*directConnection]struct{}),
 		firstRequestLimit: directSignalingFirstRequestLimit, preAuthByIP: make(map[string]int),
 		peerSlots: make(chan struct{}, directSignalingPeerLimit),
@@ -371,7 +396,9 @@ func (server *DirectServer) serveConnection(ctx context.Context, connection net.
 		return
 	}
 	answerer := Answerer{
-		Handler: server.handler, PeerConnections: server.peerConnections, CloseOnDisconnected: true, OnPeerClosed: releasePeer,
+		SessionHandler: server.sessionHandler,
+		RequireMedia:   server.requireMedia, MediaReadyTimeout: server.mediaReadyTimeout,
+		PeerConnections: server.peerConnections, CloseOnDisconnected: true, OnPeerClosed: releasePeer,
 	}
 	offer := &SignalingOffer{
 		SessionID: request.GetRequestId(), SDP: request.GetOfferSdp(),

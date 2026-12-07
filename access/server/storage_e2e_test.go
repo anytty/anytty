@@ -12,12 +12,9 @@ import (
 	poolprovider "github.com/anytty/anytty/access/provider/pool"
 	terminalprovider "github.com/anytty/anytty/access/provider/terminal"
 	accessserver "github.com/anytty/anytty/access/server"
-	internalprotocol "github.com/anytty/anytty/internal/protocol"
 	corev2 "github.com/anytty/anytty/pool/core"
 	providercore "github.com/anytty/anytty/pool/provider"
 	"github.com/anytty/anytty/proto/access/apipb"
-	"github.com/anytty/anytty/proto/access/wire"
-	unixtransport "github.com/anytty/anytty/shared/transport/unix"
 )
 
 // TestStorageCommandsTerminateInAccess 证明 storage.* 不再依赖 terminal provider：
@@ -153,15 +150,7 @@ func TestStorageEventsFanOutThroughAccessSubscription(t *testing.T) {
 
 func dialApplication(t *testing.T, ctx context.Context, socket string) (*clientruntime.ApplicationSession, func()) {
 	t.Helper()
-	connection, err := unixtransport.DialContext(ctx, socket)
-	if err != nil {
-		t.Fatal(err)
-	}
-	client := internalprotocol.NewClient(connection)
-	if err := client.Hello(ctx, internalprotocol.Hello{Version: wire.Version, Client: "storage-e2e"}); err != nil {
-		_ = client.Close()
-		t.Fatal(err)
-	}
+	client := dialSessionAccessClient(t, ctx, socket, "storage-e2e")
 	application, err := clientruntime.NewApplicationSession(clientruntime.EndpointSessionStamp{
 		EndpointID: clientendpoint.EndpointID("local"),
 		RouteID:    clientendpoint.RouteID("storage-e2e"),

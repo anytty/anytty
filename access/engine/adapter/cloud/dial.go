@@ -24,6 +24,7 @@ import (
 	cloudv1 "github.com/anytty/anytty/proto/cloud/v1"
 	"github.com/anytty/anytty/shared/connecttrace"
 	"github.com/anytty/anytty/shared/remoteauth"
+	"github.com/anytty/anytty/shared/transport"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 	"google.golang.org/protobuf/proto"
@@ -94,18 +95,24 @@ func (dialer *Dialer) Connect(ctx context.Context, request clientruntime.Attempt
 		if err != nil {
 			return reportCloudFailure(request.Stamp().Generation, cloudFailurePeerFingerprint, err)
 		}
+		handshakeTransport, err := opened.handshakeTransport()
+		if err != nil {
+			return reportCloudFailure(request.Stamp().Generation, cloudFailurePeerFingerprint, err)
+		}
 		dialer.report(clientruntime.EndpointPhaseAuthorizing)
 		clientruntime.ReportEndpointProgress(attemptCtx, clientruntime.EndpointPhaseAuthorizing, clientruntime.EndpointStageTransportAuthorizing)
-		connection := opened.Transport()
-		if _, err := prepared.Authenticate(attemptCtx, connection, fingerprint); err != nil {
+		if _, err := prepared.Authenticate(attemptCtx, handshakeTransport, fingerprint); err != nil {
 			return reportCloudFailure(request.Stamp().Generation, cloudFailureDataChannelAuth, fmt.Errorf("authenticate Cloud DataChannel: %w", err))
 		}
-		if receiver, ok := connection.(interface{ EnableReceiveBackpressure() }); ok {
-			receiver.EnableReceiveBackpressure()
+		if opened.raw != nil {
+			opened.raw.EnableReceiveBackpressure()
 		}
 		reportTiming("datachannel_authenticated")
 		clientruntime.ReportEndpointProgress(attemptCtx, clientruntime.EndpointPhaseConnecting, clientruntime.EndpointStageProtocolOpening)
-		opened.protocolClient = internalprotocol.NewClient(connection)
+		opened.protocolClient, err = internalprotocol.NewSessionClient(opened.session, opened.control)
+		if err != nil {
+			return reportCloudFailure(request.Stamp().Generation, cloudFailureProtocolHello, err)
+		}
 		if err := opened.protocolClient.Hello(attemptCtx, internalprotocol.Hello{Version: wire.Version, Client: clientName, Capabilities: []string{internalprotocol.ScreenCompressionCapability, internalprotocol.ScreenZstdCapability}}); err != nil {
 			return reportCloudFailure(request.Stamp().Generation, cloudFailureProtocolHello, fmt.Errorf("Cloud protocol Hello: %w", err))
 		}
@@ -161,14 +168,17 @@ func (dialer *Dialer) Connect(ctx context.Context, request clientruntime.Attempt
 		_ = opened.Close()
 		return nil, err
 	}
-	if err := application.MarkReady(clientruntime.ReadyPeerSessionEvidence{Identity: request.DaemonIdentity(), IdentityVerified: true, AuthorizationVerified: true, ProtocolVersion: wire.Version}); err != nil {
+	if err := application.MarkReady(clientruntime.ReadyPeerSessionEvidence{
+		Identity: request.DaemonIdentity(), IdentityVerified: true, AuthorizationVerified: true, ProtocolVersion: wire.Version,
+		SessionCapabilities: protocoladapter.SessionCapabilities(opened.session),
+	}); err != nil {
 		_ = application.Close()
 		_ = opened.Close()
 		return nil, err
 	}
 	dialer.report(clientruntime.EndpointPhaseReady)
-	peer, signalSession := opened.Release()
-	session := newSession(application, peer, signalSession)
+	peer, signalSession, transportSession, mediaSession := opened.Release()
+	session := newSession(application, peer, signalSession, transportSession, mediaSession)
 	return session, nil
 }
 
@@ -401,6 +411,8 @@ type Session struct {
 	*protocoladapter.ApplicationClient
 	peer      port.WebRTCPeer
 	signaling *cloudclient.SignalSession
+	transport transport.Session
+	media     transport.MediaSession
 	closeOnce sync.Once
 	closeErr  error
 	done      chan struct{}
@@ -434,13 +446,30 @@ func releaseCloudSession(signaling cloudSessionSignaling) (err error) {
 	return signaling.ReleaseAndWait(ctx)
 }
 
-func newSession(application *protocoladapter.ApplicationClient, peer port.WebRTCPeer, signaling *cloudclient.SignalSession) *Session {
-	session := &Session{ApplicationClient: application, peer: peer, signaling: signaling, done: make(chan struct{})}
+func newSession(application *protocoladapter.ApplicationClient, peer port.WebRTCPeer, signaling *cloudclient.SignalSession, transportSession transport.Session, mediaSession transport.MediaSession) *Session {
+	session := &Session{ApplicationClient: application, peer: peer, signaling: signaling, transport: transportSession, media: mediaSession, done: make(chan struct{})}
 	go func() { <-application.Done(); session.finish(application.Err()) }()
 	if signaling != nil {
 		go func() { <-signaling.Done(); session.finish(cloudSignalingTermination(signaling.Err())) }()
 	}
 	return session
+}
+
+// TransportSession exposes the authenticated transport.Session for optional
+// desktop media wiring. It is read-only evidence and must not be read raw.
+func (session *Session) TransportSession() transport.Session {
+	if session == nil {
+		return nil
+	}
+	return session.transport
+}
+
+// MediaSession exposes the Session's optional unordered media endpoint.
+func (session *Session) MediaSession() transport.MediaSession {
+	if session == nil {
+		return nil
+	}
+	return session.media
 }
 
 func cloudSignalingTermination(err error) error {
@@ -510,31 +539,6 @@ func (session *Session) ExecuteApplicationTerminal(ctx context.Context, command 
 }
 
 // ConnectionSnapshot 返回 P2P selected pair 的地址与网络计数。
-// MediaChannel returns the optional unordered video DataChannel on the same
-// authenticated peer. It is nil for older peers or non-Pion adapters.
-func (session *Session) MediaChannel() port.WebRTCMessageChannel {
-	if session == nil || session.peer == nil {
-		return nil
-	}
-	media, _ := session.peer.(port.WebRTCMediaPeer)
-	if media == nil {
-		return nil
-	}
-	return media.MediaChannel()
-}
-
-// MediaChannelReady closes when the media DataChannel is open.
-func (session *Session) MediaChannelReady() <-chan struct{} {
-	if session == nil || session.peer == nil {
-		return nil
-	}
-	media, _ := session.peer.(port.WebRTCMediaPeer)
-	if media == nil {
-		return nil
-	}
-	return media.MediaChannelReady()
-}
-
 func (session *Session) ConnectionSnapshot(at time.Time) (clientruntime.ConnectionSnapshot, bool) {
 	if session == nil || session.ApplicationClient == nil {
 		return clientruntime.ConnectionSnapshot{}, false

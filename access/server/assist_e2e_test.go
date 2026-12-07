@@ -26,6 +26,7 @@ import (
 	"github.com/anytty/anytty/proto/access/remoteauthpb"
 	"github.com/anytty/anytty/proto/access/wire"
 	"github.com/anytty/anytty/shared/remoteauth"
+	"github.com/anytty/anytty/shared/transport"
 	"github.com/anytty/anytty/shared/transport/memory"
 )
 
@@ -105,6 +106,15 @@ func assistTestBinding(t *testing.T) remoteauth.ChannelBinding {
 	return binding
 }
 
+type assistBoundSession struct {
+	transport.Session
+	binding transport.ChannelBinding
+}
+
+func (session *assistBoundSession) PeerBinding() (transport.ChannelBinding, error) {
+	return session.binding, nil
+}
+
 // TestAssistApprovalViewOnlyDisconnectRevokesEphemeralGrant covers the Phase C
 // acceptance path: a code becomes a host consent request, the host approves
 // view-only, input is rejected, and closing the session destroys the ephemeral
@@ -145,16 +155,28 @@ func TestAssistApprovalViewOnlyDisconnectRevokesEphemeralGrant(t *testing.T) {
 	}
 	binding := assistTestBinding(t)
 
-	clientConn, serverConn := memory.NewPair()
+	clientSession, serverSession, err := memory.NewSessionPair()
+	if err != nil {
+		t.Fatalf("NewSessionPair: %v", err)
+	}
+	t.Cleanup(func() { _ = clientSession.Close() })
 	serverDone := make(chan error, 1)
 	go func() {
 		serverDone <- (remote.SessionAcceptor{
-			Core: server, Identity: identity, AccessStore: store, Assist: broker,
-		}).ServeBoundTransport(ctx, serverConn, binding)
+			SessionCore: server, Identity: identity, AccessStore: store, Assist: broker,
+		}).ServeSession(ctx, &assistBoundSession{Session: serverSession, binding: binding.TransportBinding()})
 	}()
+	control, err := clientSession.OpenStream(ctx, internalprotocol.ControlStreamSpec())
+	if err != nil {
+		t.Fatalf("open assist control stream: %v", err)
+	}
+	carrier, err := remoteauth.NewMessageStreamTransport(control, clientSession.Done())
+	if err != nil {
+		t.Fatalf("assist handshake carrier: %v", err)
+	}
 
 	pendingSeen := make(chan assist.PendingConsent, 1)
-	result, err := (remoteauth.ClientAssistHandshake{}).Join(ctx, clientConn, remoteauth.ClientAssistRequest{
+	result, err := (remoteauth.ClientAssistHandshake{}).Join(ctx, carrier, remoteauth.ClientAssistRequest{
 		ExpectedDeviceID: identity.DeviceID, ExpectedDeviceFingerprint: identity.Fingerprint,
 		AssistCode: code.Code, ClientLabel: "assist phone", RequestedLevel: remoteauth.AccessLevelFull,
 		Identity: clientIdentity, Signer: signer, ChannelBinding: binding,
@@ -186,7 +208,10 @@ func TestAssistApprovalViewOnlyDisconnectRevokesEphemeralGrant(t *testing.T) {
 		t.Fatal("host never saw the pending assistance consent")
 	}
 
-	client := internalprotocol.NewClient(clientConn)
+	client, err := internalprotocol.NewSessionClient(clientSession, control)
+	if err != nil {
+		t.Fatalf("NewSessionClient: %v", err)
+	}
 	t.Cleanup(func() { _ = client.Close() })
 	if err := client.Hello(ctx, internalprotocol.Hello{Version: wire.Version, Client: "assist-e2e-client"}); err != nil {
 		t.Fatal(err)
@@ -261,14 +286,25 @@ func TestAssistApprovalViewOnlyDisconnectRevokesEphemeralGrant(t *testing.T) {
 	}
 
 	// The same 9-digit code must be consumed, even with a fresh client identity.
-	retryConn, retryServer := memory.NewPair()
-	defer retryConn.Close()
+	retryClient, retryServer, err := memory.NewSessionPair()
+	if err != nil {
+		t.Fatalf("NewSessionPair retry: %v", err)
+	}
+	defer retryClient.Close()
 	go func() {
 		_ = (remote.SessionAcceptor{
-			Core: server, Identity: identity, AccessStore: store, Assist: broker,
-		}).ServeBoundTransport(ctx, retryServer, binding)
+			SessionCore: server, Identity: identity, AccessStore: store, Assist: broker,
+		}).ServeSession(ctx, &assistBoundSession{Session: retryServer, binding: binding.TransportBinding()})
 	}()
-	_, retryErr := (remoteauth.ClientAssistHandshake{}).Join(ctx, retryConn, remoteauth.ClientAssistRequest{
+	retryControl, err := retryClient.OpenStream(ctx, internalprotocol.ControlStreamSpec())
+	if err != nil {
+		t.Fatalf("open retry control stream: %v", err)
+	}
+	retryCarrier, err := remoteauth.NewMessageStreamTransport(retryControl, retryClient.Done())
+	if err != nil {
+		t.Fatalf("retry handshake carrier: %v", err)
+	}
+	_, retryErr := (remoteauth.ClientAssistHandshake{}).Join(ctx, retryCarrier, remoteauth.ClientAssistRequest{
 		ExpectedDeviceID: identity.DeviceID, ExpectedDeviceFingerprint: identity.Fingerprint,
 		AssistCode: code.Code, ClientLabel: "assist retry", RequestedLevel: remoteauth.AccessLevelViewOnly,
 		Identity: clientIdentity, Signer: signer, ChannelBinding: binding,
@@ -311,11 +347,10 @@ func TestLocalOwnerCanDriveAssistHostControls(t *testing.T) {
 	}
 	t.Cleanup(func() { _ = server.Close() })
 
-	clientConn, serverConn := memory.NewPair()
-	done := make(chan error, 1)
-	go func() { done <- server.ServeTransport(ctx, serverConn) }()
-	client := internalprotocol.NewClient(clientConn)
+	client, serverSession := newMemorySessionAccessClient(t, ctx, "local-web-assist")
 	t.Cleanup(func() { _ = client.Close() })
+	done := make(chan error, 1)
+	go func() { done <- server.ServeSession(ctx, serverSession) }()
 	if err := client.Hello(ctx, internalprotocol.Hello{Version: wire.Version, Client: "local-web-assist"}); err != nil {
 		t.Fatal(err)
 	}

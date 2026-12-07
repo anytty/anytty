@@ -12,10 +12,13 @@ import (
 
 func TestCommandConcreteDependencyDebtDoesNotGrow(t *testing.T) {
 	expectedImports := map[string]struct{}{
-		"file_command.go|github.com/anytty/anytty/internal/protocol":        {},
-		"terminal_command.go|github.com/anytty/anytty/internal/protocol":    {},
-		"v3_pair_command.go|github.com/anytty/anytty/shared/remoteauth":     {},
-		"v3_pair_command.go|github.com/anytty/anytty/shared/transport/unix": {},
+		"file_command.go|github.com/anytty/anytty/internal/protocol":             {},
+		"terminal_command.go|github.com/anytty/anytty/internal/protocol":         {},
+		"v3_pair_command.go|github.com/anytty/anytty/internal/protocol":          {},
+		"v3_pair_command.go|github.com/anytty/anytty/shared/remoteauth":          {},
+		"v3_pair_command.go|github.com/anytty/anytty/shared/transport":           {},
+		"v3_pair_command.go|github.com/anytty/anytty/shared/transport/streammux": {},
+		"v3_pair_command.go|github.com/anytty/anytty/shared/transport/unix":      {},
 	}
 	expectedHelpers := map[string]struct{}{
 		"v3_pool_client.go|dialOrStartV3Client":             {},

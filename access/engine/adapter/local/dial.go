@@ -12,6 +12,7 @@ import (
 	clientruntime "github.com/anytty/anytty/access/engine/runtime"
 	internalprotocol "github.com/anytty/anytty/internal/protocol"
 	"github.com/anytty/anytty/proto/access/wire"
+	"github.com/anytty/anytty/shared/transport/streammux"
 	unixtransport "github.com/anytty/anytty/shared/transport/unix"
 )
 
@@ -71,7 +72,7 @@ func (dialer *Dialer) Connect(ctx context.Context, request clientruntime.Attempt
 	if path == "" {
 		return nil, fmt.Errorf("local Unix socket path is required")
 	}
-	client, err := dialProtocol(ctx, path, dialer.options.ClientName)
+	client, capabilities, err := dialSessionProtocol(ctx, path, dialer.options.ClientName)
 	var handshakeErr *protocolHandshakeError
 	if err != nil && dialer.options.Start != nil && !errors.As(err, &handshakeErr) {
 		if startErr := dialer.options.Start(ctx, path); startErr != nil {
@@ -87,7 +88,7 @@ func (dialer *Dialer) Connect(ctx context.Context, request clientruntime.Attempt
 			case <-timer.C:
 			}
 			if waitCtx.Err() == nil {
-				client, err = dialProtocol(waitCtx, path, dialer.options.ClientName)
+				client, capabilities, err = dialSessionProtocol(waitCtx, path, dialer.options.ClientName)
 			}
 		}
 	}
@@ -111,6 +112,7 @@ func (dialer *Dialer) Connect(ctx context.Context, request clientruntime.Attempt
 	}
 	if err := ready.MarkReady(clientruntime.ReadyPeerSessionEvidence{
 		Identity: identity, IdentityVerified: true, AuthorizationVerified: true, ProtocolVersion: wire.Version,
+		SessionCapabilities: capabilities,
 	}); err != nil {
 		_ = ready.Close()
 		return nil, err
@@ -124,16 +126,33 @@ func (err *protocolHandshakeError) Error() string { return err.cause.Error() }
 func (err *protocolHandshakeError) Unwrap() error { return err.cause }
 
 func dialProtocol(ctx context.Context, path, clientName string) (*internalprotocol.Client, error) {
-	transport, err := unixtransport.DialContext(ctx, path)
+	client, _, err := dialSessionProtocol(ctx, path, clientName)
+	return client, err
+}
+
+func dialSessionProtocol(ctx context.Context, path, clientName string) (*internalprotocol.Client, endpoint.SessionCapabilities, error) {
+	raw, err := unixtransport.DialContext(ctx, path)
 	if err != nil {
-		return nil, err
+		return nil, endpoint.SessionCapabilities{}, err
 	}
-	client := internalprotocol.NewClient(transport)
+	session, err := unixtransport.NewSession(raw, path, streammux.IDSpaceLow)
+	if err != nil {
+		return nil, endpoint.SessionCapabilities{}, err
+	}
+	control, err := session.OpenStream(ctx, internalprotocol.ControlStreamSpec())
+	if err != nil {
+		_ = session.Close()
+		return nil, endpoint.SessionCapabilities{}, err
+	}
+	client, err := internalprotocol.NewSessionClient(session, control)
+	if err != nil {
+		return nil, endpoint.SessionCapabilities{}, err
+	}
 	if err := client.Hello(ctx, internalprotocol.Hello{Version: wire.Version, Client: clientName, Capabilities: []string{internalprotocol.ScreenCompressionCapability, internalprotocol.ScreenZstdCapability}}); err != nil {
 		_ = client.Close()
-		return nil, &protocolHandshakeError{cause: err}
+		return nil, endpoint.SessionCapabilities{}, &protocolHandshakeError{cause: err}
 	}
-	return client, nil
+	return client, protocoladapter.SessionCapabilities(session), nil
 }
 
 // DialProtocolClientForComposition 建立单条 local Unix framing connection 并完成 Hello。

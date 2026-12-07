@@ -70,14 +70,14 @@ func newTCPFakeDaemon(t *testing.T) *fakeDaemon {
 	return newFakeDaemonListener(t, "", ln.Addr().String(), true, ln)
 }
 
-// newFramedFakeDaemon listens on a unix socket with the production
-// shared/transport/unix framing, which is what the shared local route adapter
+// newFramedFakeDaemon listens on a unix socket with the production shared
+// transport.Session framing, which is what the shared local route adapter
 // dials. It is the harness for the real shared connection stack.
 func newFramedFakeDaemon(t *testing.T) *fakeDaemon {
 	t.Helper()
 	dir := shortSocketTempDir(t)
 	socket := filepath.Join(dir, "framed-daemon.sock")
-	listener, err := unixtransport.NewListener(socket)
+	listener, err := unixtransport.NewSessionListener(socket)
 	if err != nil {
 		t.Fatalf("listen framed fake daemon: %v", err)
 	}
@@ -101,11 +101,18 @@ func newFramedFakeDaemon(t *testing.T) *fakeDaemon {
 	}
 	go func() {
 		for {
-			transport, err := listener.Accept(context.Background())
+			session, err := listener.AcceptSession(context.Background())
 			if err != nil {
 				return
 			}
-			d.serveAccepted(&framedFakeStream{transport: transport})
+			go func() {
+				stream, err := newSessionFakeStream(context.Background(), session)
+				if err != nil {
+					_ = session.Close()
+					return
+				}
+				d.serveAccepted(stream)
+			}()
 		}
 	}()
 	return d

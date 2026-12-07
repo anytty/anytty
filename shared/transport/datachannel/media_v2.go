@@ -11,9 +11,9 @@ import (
 
 // ATMF v2 fragmentation support.
 //
-// Phase 1 defined ATMF v1 (media.go): one complete frame per media-channel
-// message. Phase 3 keeps the v1 decoder for compatibility with older adapters
-// but MediaSession.SendFrame emits ATMF v2 fragments only.
+// ATMF v2 is the only media wire format. Every complete frame is split into one
+// or more frame fragments; the peer reassembles them before delivering a
+// MediaFrame.
 //
 // ATMF v2 frame-fragment layout (all integers big-endian):
 //
@@ -38,10 +38,8 @@ import (
 // change between fragments. Every fragment repeats codec/metadata so a lost
 // first fragment cannot poison the remaining frame.
 const (
-	mediaVersionV1 = 1
 	mediaVersionV2 = 2
 
-	mediaV1HeaderSize = 4 + 1 + 1 + 1 + 1 + 4 + 8 + 8 + 2 + 4
 	mediaV2HeaderSize = 4 + 1 + 1 + 1 + 1 + 4 + 8 + 4 + 8 + 4 + 4 + 4 + 2 + 2
 
 	// mediaMaxFrameBytes bounds one complete reassembled media frame. It is

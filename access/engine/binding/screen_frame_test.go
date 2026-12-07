@@ -47,8 +47,8 @@ func rowTextOf(row *apipb.ScreenRow) string {
 func TestFlattenScreenFrameAppliesDeltas(t *testing.T) {
 	engine := &Engine{streams: map[uint64]*streamRecord{1: {}}}
 	seed := &apipb.NativeScreenResult{
-		Size:        &apipb.TerminalSize{Cols: 4, Rows: 3},
-		FullReplace: true,
+		Size:         &apipb.TerminalSize{Cols: 4, Rows: 3},
+		FullReplace:  true,
 		LiveRevision: 1,
 		RowReplacements: []*apipb.ScreenRowReplace{
 			{RowIndex: 0, Row: &apipb.ScreenRow{Cells: screenTextCells("aa")}},
@@ -101,8 +101,8 @@ func TestFlattenScreenFrameAppliesDeltas(t *testing.T) {
 func TestFlattenScreenFrameKeepsTailFill(t *testing.T) {
 	engine := &Engine{streams: map[uint64]*streamRecord{1: {}}}
 	delta := &apipb.NativeScreenResult{
-		Size:        &apipb.TerminalSize{Cols: 4, Rows: 1},
-		FullReplace: true,
+		Size:         &apipb.TerminalSize{Cols: 4, Rows: 1},
+		FullReplace:  true,
 		LiveRevision: 1,
 		RowReplacements: []*apipb.ScreenRowReplace{{
 			RowIndex: 0,

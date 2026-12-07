@@ -18,7 +18,16 @@ import (
 )
 
 type Client struct {
-	transport           transport.Transport
+	// A Client is always backed by one transport.Session: the control
+	// MessageStream carries channel-0 wire frames and each resource channel has
+	// its own MessageStream opened lazily from the access-issued token.
+	session             transport.Session
+	control             transport.MessageStream
+	sessionOpenMu       sync.Mutex
+	sessionStreamsMu    sync.Mutex
+	sessionStreams      map[uint16]transport.MessageStream
+	sessionStreamErrors map[uint16]error
+	finishedChannels    map[uint16]struct{}
 	nextID              atomic.Uint64
 	streamPayloadBudget *streamPayloadBudget
 
@@ -274,6 +283,19 @@ func (s *clientStream) close() {
 	s.cond.Broadcast()
 }
 
+// finish delivers queued frames and then closes the consumer channel. It is
+// used when one Session resource stream reaches EOF/terminal state without
+// terminating the whole protocol session.
+func (s *clientStream) finish() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.closed || s.terminalAfterQueue || s.rawOverflow {
+		return
+	}
+	s.terminalAfterQueue = true
+	s.cond.Signal()
+}
+
 func (s *clientStream) run() {
 	ch := s.channel()
 	defer close(ch)
@@ -363,13 +385,8 @@ func (s *clientStream) resetQueueLocked() {
 	s.queue = nil
 }
 
-func NewClient(t transport.Transport) *Client {
-	return newClientWithPendingLimits(t, defaultClientPendingLimits)
-}
-
-func newClientWithPendingLimits(t transport.Transport, limits clientPendingLimits) *Client {
-	c := &Client{
-		transport:                   t,
+func newClientState(limits clientPendingLimits) *Client {
+	return &Client{
 		streamPayloadBudget:         newStreamPayloadBudget(maxClientPayloadBytes),
 		waiters:                     make(map[uint64]*responseWaiter),
 		abandonedWaiters:            make(map[uint64]struct{}),
@@ -383,8 +400,6 @@ func newClientWithPendingLimits(t transport.Transport, limits clientPendingLimit
 		helloCh:                     make(chan result, 1),
 		done:                        make(chan struct{}),
 	}
-	go c.readLoop()
-	return c
 }
 
 // ApplicationEvents 注册 generated Proto application event 消费者。
@@ -437,24 +452,10 @@ func (c *Client) Close() error {
 		return nil
 	}
 	c.closeOnce.Do(func() {
-		select {
-		case <-c.done:
-		default:
-			if drainer, ok := c.transport.(interface{ Drain(context.Context) error }); ok {
-				if payload, err := EncodeSessionClosePayload(); err == nil {
-					if frame, err := wire.EncodeFrame(0, wire.TypeSessionClose, payload); err == nil && c.send(frame) == nil {
-						drainCtx, cancel := context.WithTimeout(context.Background(), 250*time.Millisecond)
-						_ = drainer.Drain(drainCtx)
-						cancel()
-						select {
-						case <-c.done:
-						case <-time.After(250 * time.Millisecond):
-						}
-					}
-				}
-			}
-		}
-		c.closeErr = c.transport.Close()
+		// closeSessionResources closes every bound resource stream, the
+		// control stream half-close, and the Session itself. Session.Close is
+		// idempotent, so a concurrent peer/control failure is safe.
+		c.closeErr = c.closeSessionResources()
 	})
 	<-c.done
 	return c.closeErr
@@ -628,6 +629,10 @@ func (c *Client) bindApplicationAttachment(channel uint16, resource *apipb.Resou
 	for _, frame := range reused {
 		stream.send(frame)
 	}
+	// Open the resource stream when the access-issued token is first bound.
+	// Peer-initiated resources (downloads, browser data) otherwise have no
+	// first local send to trigger the open. Failures stay resource-scoped.
+	c.prepareSessionResource(channel)
 }
 
 // SendFileFrame 在已由 pool 分配的 transfer channel 上发送流控 frame。
@@ -642,7 +647,7 @@ func (c *Client) SendFileFrame(channel uint16, typ uint8, payload []byte) error 
 	if err != nil {
 		return err
 	}
-	return c.send(frame)
+	return c.sendResourceFrame(channel, frame)
 }
 
 // SendDesktopFrame writes one reverse desktop frame to the endpoint resource
@@ -661,7 +666,7 @@ func (c *Client) SendDesktopFrame(channel uint16, typ uint8, payload []byte) err
 	if err != nil {
 		return err
 	}
-	return c.send(frame)
+	return c.sendResourceFrame(channel, frame)
 }
 
 // SendBrowserFrame writes bytes or a close marker to a pool-side TCP resource.
@@ -683,7 +688,7 @@ func (c *Client) SendBrowserFrame(channel uint16, typ uint8, payload []byte) err
 	if err != nil {
 		return err
 	}
-	return c.send(frame)
+	return c.sendResourceFrame(channel, frame)
 }
 
 // SendAttachmentReady 启动已绑定 attachment channel 的实时输出。
@@ -696,7 +701,7 @@ func (c *Client) SendAttachmentReady(channel uint16) error {
 	if err != nil {
 		return err
 	}
-	return c.send(frame)
+	return c.sendResourceFrame(channel, frame)
 }
 
 // SendAttachmentStreamClose 停止 attachment channel 的实时 PTY 输出，但不释放
@@ -709,12 +714,13 @@ func (c *Client) SendAttachmentStreamClose(channel uint16) error {
 	if err != nil {
 		return err
 	}
-	return c.send(frame)
+	return c.sendResourceFrame(channel, frame)
 }
 
 func (c *Client) Stream(channel uint16) (<-chan StreamFrame, func()) {
 	c.mu.Lock()
 	stream := c.streams[channel]
+	finished := false
 	if stream == nil {
 		if _, dropped := c.dropped[channel]; dropped {
 			// attachment raw stream 在 process exit 后可以用同一个 attachment
@@ -724,11 +730,15 @@ func (c *Client) Stream(channel uint16) (<-chan StreamFrame, func()) {
 		}
 		stream = newClientStreamWithSharedBudget(c.streamPayloadBudget)
 		c.streams[channel] = stream
+		_, finished = c.finishedChannels[channel]
 	}
 	pending := c.takePendingFramesLocked(c.pending, channel)
 	c.mu.Unlock()
 	for _, frame := range pending {
 		stream.send(frame)
+	}
+	if finished {
+		stream.finish()
 	}
 
 	return stream.channel(), func() {
@@ -830,7 +840,10 @@ func (c *Client) send(frame []byte) error {
 	defer c.sendMu.Unlock()
 	transportDone := perftrace.Measure("protocol.client.transport_send")
 	defer transportDone(len(frame))
-	return c.transport.Send(frame)
+	if c.control == nil {
+		return transport.ErrSessionClosed
+	}
+	return c.control.Send(context.Background(), frame)
 }
 
 func (limits clientPendingLimits) normalized() clientPendingLimits {
@@ -1019,77 +1032,57 @@ func (c *Client) failPeer(err error) {
 	}
 	c.setDoneErr(err)
 	c.failAll(err)
-	_ = c.transport.Close()
+	if c.session != nil {
+		_ = c.session.Close()
+	}
 }
 
-func (c *Client) readLoop() {
-	defer close(c.done)
-	for {
-		frame, err := c.transport.Recv()
-		if err != nil {
-			c.setDoneErr(err)
-			c.failAll(err)
-			return
+// handleInboundFrame dispatches one decoded non-control frame into the stream
+// registry or the pending queues. It is shared by the control loop's resource
+// readers so all Session resource carriers keep identical ordering, capacity
+// and dropped-channel semantics.
+func (c *Client) handleInboundFrame(channel uint16, typ uint8, payload []byte) error {
+	c.mu.Lock()
+	stream := c.streams[channel]
+	if !validInboundStreamFrameType(typ) {
+		c.mu.Unlock()
+		if stream == nil {
+			return &PeerError{Code: ProtocolErrorCodeBadRequest, Message: fmt.Sprintf("unsupported stream frame type %d", typ)}
 		}
-		channel, typ, payload, err := wire.DecodeFrame(frame)
-		if err != nil {
-			c.failPeer(&PeerError{Code: ProtocolErrorCodeBadRequest, Message: err.Error()})
-			return
-		}
-		if channel == 0 {
-			if err := c.handleControlFrame(typ, payload); err != nil {
-				c.failPeer(err)
-				return
-			}
-			continue
-		}
-
-		c.mu.Lock()
-		stream := c.streams[channel]
-		if !validInboundStreamFrameType(typ) {
+		stream.fail(ProtocolErrorCodeBadRequest, fmt.Sprintf("unsupported stream frame type %d", typ))
+		return nil
+	}
+	if typ == wire.TypeError {
+		if _, err := DecodeErrorPayload(payload); err != nil {
 			c.mu.Unlock()
 			if stream == nil {
-				c.failPeer(&PeerError{Code: ProtocolErrorCodeBadRequest, Message: fmt.Sprintf("unsupported stream frame type %d", typ)})
-				return
+				return &PeerError{Code: ProtocolErrorCodeBadRequest, Message: "malformed error stream frame"}
 			}
-			stream.fail(ProtocolErrorCodeBadRequest, fmt.Sprintf("unsupported stream frame type %d", typ))
-			continue
+			stream.fail(ProtocolErrorCodeBadRequest, "malformed error stream frame")
+			return nil
 		}
-		if typ == wire.TypeError {
-			if _, err := DecodeErrorPayload(payload); err != nil {
-				c.mu.Unlock()
-				if stream == nil {
-					c.failPeer(&PeerError{Code: ProtocolErrorCodeBadRequest, Message: "malformed error stream frame"})
-					return
-				}
-				stream.fail(ProtocolErrorCodeBadRequest, "malformed error stream frame")
-				continue
-			}
-		}
-		if stream == nil {
-			if _, dropped := c.dropped[channel]; dropped {
-				if resource := c.applicationAttachments[channel]; resource != nil &&
-					resource.GetKind() == apipb.ResourceKind_RESOURCE_KIND_BROWSER_PROXY {
-					// Browser resources are never reopened. A response that races
-					// with local socket teardown must not consume the reusable
-					// attachment queue or eventually tear down the whole peer.
-					c.mu.Unlock()
-					continue
-				}
-				err = c.queuePendingFrameLocked(c.reused, channel, typ, payload)
-			} else {
-				err = c.queuePendingFrameLocked(c.pending, channel, typ, payload)
-			}
-			c.mu.Unlock()
-			if err != nil {
-				c.failPeer(err)
-				return
-			}
-			continue
-		}
-		c.mu.Unlock()
-		stream.send(StreamFrame{Type: typ, Payload: payload})
 	}
+	if stream == nil {
+		if _, dropped := c.dropped[channel]; dropped {
+			if resource := c.applicationAttachments[channel]; resource != nil &&
+				resource.GetKind() == apipb.ResourceKind_RESOURCE_KIND_BROWSER_PROXY {
+				// Browser resources are never reopened. A response that races
+				// with local socket teardown must not consume the reusable
+				// attachment queue or eventually tear down the whole peer.
+				c.mu.Unlock()
+				return nil
+			}
+			err := c.queuePendingFrameLocked(c.reused, channel, typ, payload)
+			c.mu.Unlock()
+			return err
+		}
+		err := c.queuePendingFrameLocked(c.pending, channel, typ, payload)
+		c.mu.Unlock()
+		return err
+	}
+	c.mu.Unlock()
+	stream.send(StreamFrame{Type: typ, Payload: payload})
+	return nil
 }
 
 func (c *Client) setDoneErr(err error) {

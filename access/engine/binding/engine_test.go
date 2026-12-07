@@ -19,6 +19,7 @@ import (
 	"github.com/anytty/anytty/proto/access/bindingpb"
 	"github.com/anytty/anytty/proto/access/wire"
 	"github.com/anytty/anytty/proto/access/wirepb"
+	"github.com/anytty/anytty/shared/transport"
 	"github.com/anytty/anytty/shared/transport/memory"
 	"google.golang.org/protobuf/encoding/protowire"
 	"google.golang.org/protobuf/proto"
@@ -626,14 +627,30 @@ func TestEngineCancellationReportsLateFileOpenCleanupFailure(t *testing.T) {
 }
 
 func TestEngineCleansDelayedRealProtocolFileOpenBeforeClosingSession(t *testing.T) {
-	clientTransport, serverTransport := memory.NewPair()
-	defer serverTransport.Close()
-	protocolClient := internalprotocol.NewClient(clientTransport)
+	clientSession, serverSession, err := memory.NewSessionPair()
+	if err != nil {
+		t.Fatalf("NewSessionPair: %v", err)
+	}
+	defer serverSession.Close()
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	control, err := clientSession.OpenStream(ctx, internalprotocol.ControlStreamSpec())
+	if err != nil {
+		t.Fatalf("open control stream: %v", err)
+	}
+	serverControl, err := serverSession.AcceptStream(ctx)
+	if err != nil {
+		t.Fatalf("accept control stream: %v", err)
+	}
+	protocolClient, err := internalprotocol.NewSessionClient(clientSession, control)
+	if err != nil {
+		t.Fatalf("NewSessionClient: %v", err)
+	}
 	helloDone := make(chan error, 1)
 	go func() {
 		helloDone <- protocolClient.Hello(context.Background(), internalprotocol.Hello{Version: wire.Version, Client: "binding-test"})
 	}()
-	if err := bindingExpectHello(serverTransport); err != nil {
+	if err := bindingExpectHello(ctx, serverControl); err != nil {
 		t.Fatal(err)
 	}
 	if err := <-helloDone; err != nil {
@@ -652,7 +669,7 @@ func TestEngineCleansDelayedRealProtocolFileOpenBeforeClosingSession(t *testing.
 	cleanupSeen := make(chan struct{})
 	serverDone := make(chan error, 1)
 	go func() {
-		openRequest, openCommand, err := bindingReceiveApplicationRequest(serverTransport)
+		openRequest, openCommand, err := bindingReceiveApplicationRequest(ctx, serverControl)
 		if err != nil {
 			serverDone <- err
 			return
@@ -663,11 +680,11 @@ func TestEngineCleansDelayedRealProtocolFileOpenBeforeClosingSession(t *testing.
 			Resource: &apipb.ResourceHandle{Kind: apipb.ResourceKind_RESOURCE_KIND_FILE_TRANSFER, OpaqueToken: []byte("resource"), Session: openCommand.GetContext().GetSession(), Generation: 1},
 			Resume:   &apipb.FileUploadResumeHandle{OpaqueToken: []byte("resume")},
 		}}}}
-		if err := bindingSendApplicationResult(serverTransport, openRequest.ID, openResult); err != nil {
+		if err := bindingSendApplicationResult(ctx, serverControl, openRequest.ID, openResult); err != nil {
 			serverDone <- err
 			return
 		}
-		cleanupRequest, cleanupCommand, err := bindingReceiveApplicationRequest(serverTransport)
+		cleanupRequest, cleanupCommand, err := bindingReceiveApplicationRequest(ctx, serverControl)
 		if err != nil {
 			serverDone <- err
 			return
@@ -677,7 +694,7 @@ func TestEngineCleansDelayedRealProtocolFileOpenBeforeClosingSession(t *testing.
 			return
 		}
 		close(cleanupSeen)
-		serverDone <- bindingSendApplicationResult(serverTransport, cleanupRequest.ID, &apipb.ResultEnvelope{RequestId: cleanupCommand.GetContext().GetRequestId(), OriginSession: cleanupCommand.GetContext().GetSession(), Result: &apipb.ResultEnvelope_FileTransferCancel{FileTransferCancel: &apipb.FileTransferCancelResult{Cancelled: true}}})
+		serverDone <- bindingSendApplicationResult(ctx, serverControl, cleanupRequest.ID, &apipb.ResultEnvelope{RequestId: cleanupCommand.GetContext().GetRequestId(), OriginSession: cleanupCommand.GetContext().GetSession(), Result: &apipb.ResultEnvelope_FileTransferCancel{FileTransferCancel: &apipb.FileTransferCancelResult{Cancelled: true}}})
 	}()
 
 	payload, _ := proto.Marshal(&apipb.CommandEnvelope{Command: &apipb.CommandEnvelope_FileUploadOpen{FileUploadOpen: &apipb.FileUploadOpenCommand{Path: "/tmp/demo", Size: 8, Overwrite: true}}})
@@ -1648,8 +1665,8 @@ func (session *protocolBindingSession) executeApplication(ctx context.Context, c
 	return session.client.ExecuteApplication(ctx, snapshot)
 }
 
-func bindingExpectHello(transport *memory.Transport) error {
-	channel, typ, payload, err := bindingReceiveFrame(transport)
+func bindingExpectHello(ctx context.Context, stream transport.MessageStream) error {
+	channel, typ, payload, err := bindingReceiveFrame(ctx, stream)
 	if err != nil || channel != 0 || typ != wire.TypeHello {
 		return fmt.Errorf("hello frame channel=%d type=%d err=%v", channel, typ, err)
 	}
@@ -1660,11 +1677,11 @@ func bindingExpectHello(transport *memory.Transport) error {
 	if err != nil {
 		return err
 	}
-	return bindingSendFrame(transport, 0, wire.TypeHello, response)
+	return bindingSendFrame(ctx, stream, 0, wire.TypeHello, response)
 }
 
-func bindingReceiveApplicationRequest(transport *memory.Transport) (internalprotocol.Request, *apipb.CommandEnvelope, error) {
-	channel, typ, payload, err := bindingReceiveFrame(transport)
+func bindingReceiveApplicationRequest(ctx context.Context, stream transport.MessageStream) (internalprotocol.Request, *apipb.CommandEnvelope, error) {
+	channel, typ, payload, err := bindingReceiveFrame(ctx, stream)
 	if err != nil || channel != 0 || typ != wire.TypeRequest {
 		return internalprotocol.Request{}, nil, fmt.Errorf("application frame channel=%d type=%d err=%v", channel, typ, err)
 	}
@@ -1679,7 +1696,7 @@ func bindingReceiveApplicationRequest(transport *memory.Transport) (internalprot
 	return request, command, nil
 }
 
-func bindingSendApplicationResult(transport *memory.Transport, id uint64, result *apipb.ResultEnvelope) error {
+func bindingSendApplicationResult(ctx context.Context, stream transport.MessageStream, id uint64, result *apipb.ResultEnvelope) error {
 	payload, err := proto.Marshal(result)
 	if err != nil {
 		return err
@@ -1688,23 +1705,23 @@ func bindingSendApplicationResult(transport *memory.Transport, id uint64, result
 	if err != nil {
 		return err
 	}
-	return bindingSendFrame(transport, 0, wire.TypeResponse, response)
+	return bindingSendFrame(ctx, stream, 0, wire.TypeResponse, response)
 }
 
-func bindingReceiveFrame(transport *memory.Transport) (uint16, uint8, []byte, error) {
-	frame, err := transport.Recv()
+func bindingReceiveFrame(ctx context.Context, stream transport.MessageStream) (uint16, uint8, []byte, error) {
+	frame, err := stream.Recv(ctx)
 	if err != nil {
 		return 0, 0, nil, err
 	}
 	return wire.DecodeFrame(frame)
 }
 
-func bindingSendFrame(transport *memory.Transport, channel uint16, typ uint8, payload []byte) error {
+func bindingSendFrame(ctx context.Context, stream transport.MessageStream, channel uint16, typ uint8, payload []byte) error {
 	frame, err := wire.EncodeFrame(channel, typ, payload)
 	if err != nil {
 		return err
 	}
-	return transport.Send(frame)
+	return stream.Send(ctx, frame)
 }
 
 func (host *bindingHost) OpenSession(ctx context.Context, request *bindingpb.OpenSessionRequest) (clientruntime.ApplicationReadyPeerSession, error) {

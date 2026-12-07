@@ -64,6 +64,13 @@ func (connector *PairingConnector) Redeem(ctx context.Context, request clientrun
 	if err != nil {
 		return remoteauth.PairingExchangeResult{}, reportDirectFailure(request.Stamp().Generation, directFailurePairingSetup, err)
 	}
+	// Pairing uses the same Session/control boundary as capability connections.
+	// The production answerer only selects SessionHandler, so a raw DataChannel
+	// reader here would deadlock or split the first stream.
+	if err := opened.prepareSession(ctx, false); err != nil {
+		_ = opened.Close()
+		return remoteauth.PairingExchangeResult{}, reportDirectFailure(request.Stamp().Generation, directFailurePairingSetup, err)
+	}
 	result, err := (clientruntime.PairingService{Now: connector.Now}).Redeem(ctx, request, opened, pairing)
 	if err != nil {
 		return remoteauth.PairingExchangeResult{}, reportDirectFailure(request.Stamp().Generation, directFailurePairingHandshake, err)

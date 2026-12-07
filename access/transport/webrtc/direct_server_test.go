@@ -713,7 +713,7 @@ func TestDirectServerConnectionClosePanicDoesNotInterruptShutdownCleanup(t *test
 func TestDirectServerHandlerAndPeerCleanupPanicsReleaseSlotAndContinue(t *testing.T) {
 	harness := newDirectServerHarness(t)
 	handler := &panickingAuthorizedHandler{called: make(chan int32, 1), canceled: make(chan int32, 1)}
-	harness.server.handler = handler
+	harness.server.sessionHandler = handler
 	harness.server.peerConnections = pion.NewPeerConnection
 	peerClosed := make(chan struct{}, 1)
 	var peerCloseCalls atomic.Int32
@@ -828,7 +828,7 @@ func newDirectServerHarness(t *testing.T) *directServerHarness {
 	harness := &directServerHarness{
 		listener: listener, mux: mux, ctx: ctx, cancel: cancel, done: make(chan error, 1), now: now,
 		server: &DirectServer{
-			identity: identity, handler: directTestHandler{}, admission: directTestHandler{}, signalingListener: listener, iceMux: mux,
+			identity: identity, sessionHandler: directTestHandler{}, admission: directTestHandler{}, signalingListener: listener, iceMux: mux,
 			peerConnections: func(pion.Configuration) (*pion.PeerConnection, error) { return nil, errors.New("unused peer factory") },
 			now:             func() time.Time { return now }, firstRequestLimit: directSignalingFirstRequestLimit,
 			consumed: make(map[string]time.Time), conns: make(map[*directConnection]struct{}), preAuthByIP: make(map[string]int),
@@ -1072,7 +1072,7 @@ type directTestHandler struct{}
 func (directTestHandler) GrantActive(string, time.Time) bool                { return true }
 func (directTestHandler) PairingClaimActive([]byte, []byte, time.Time) bool { return true }
 
-func (directTestHandler) ServeDataChannel(context.Context, transport.Transport, string) error {
+func (directTestHandler) ServeSession(context.Context, transport.Session) error {
 	return nil
 }
 
