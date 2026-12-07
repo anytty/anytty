@@ -13,6 +13,7 @@ import (
 	"net/url"
 	"os"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/anytty/anytty/shared/timepolicy"
@@ -24,7 +25,67 @@ const (
 	edgeIdentityPrefix = "/edge/"
 )
 
+// ServerOptions 定义 Cloud gRPC/HTTPS server 的证书材料。
+// ClientCAFile 非空时 server 强制校验 mTLS 客户端证书。
+type ServerOptions struct {
+	CertificateFile string
+	PrivateKeyFile  string
+	ClientCAFile    string
+}
+
+// NewServerTLSConfig 加载 server 证书并返回最低 TLS 1.3 的不可变装配。
+// 文件不存在、PEM 无效或 Client CA 为空时显式失败。
+func NewServerTLSConfig(options ServerOptions) (*tls.Config, error) {
+	config, _, err := NewReloadableServerTLSConfig(options)
+	return config, err
+}
+
+// ReloadableCertificate 是 server TLS 当前证书的原子内存 owner。
+// Replace 只接受调用方已经完整校验过的不可变 key pair。
+type ReloadableCertificate struct {
+	current atomic.Pointer[tls.Certificate]
+}
+
 // NewReloadableServerTLSConfig 加载初始文件，并把后续新握手绑定到可原子替换的 loader。
+func NewReloadableServerTLSConfig(options ServerOptions) (*tls.Config, *ReloadableCertificate, error) {
+	certificate, err := tls.LoadX509KeyPair(strings.TrimSpace(options.CertificateFile), strings.TrimSpace(options.PrivateKeyFile))
+	if err != nil {
+		return nil, nil, fmt.Errorf("load server certificate: %w", err)
+	}
+	loader := &ReloadableCertificate{}
+	loader.Replace(&certificate)
+	config := &tls.Config{
+		MinVersion: tls.VersionTLS13,
+		GetCertificate: func(*tls.ClientHelloInfo) (*tls.Certificate, error) {
+			current := loader.current.Load()
+			if current == nil {
+				return nil, errors.New("server certificate is unavailable")
+			}
+			return current, nil
+		},
+		NextProtos: []string{"h2", "http/1.1"},
+	}
+	if strings.TrimSpace(options.ClientCAFile) == "" {
+		return config, loader, nil
+	}
+	pool, err := loadCertPool(options.ClientCAFile)
+	if err != nil {
+		return nil, nil, fmt.Errorf("load client CA: %w", err)
+	}
+	config.ClientAuth = tls.RequireAndVerifyClientCert
+	config.ClientCAs = pool
+	return config, loader, nil
+}
+
+// Replace 原子替换后续 TLS 握手使用的证书；调用后不再修改输入对象。
+func (loader *ReloadableCertificate) Replace(certificate *tls.Certificate) {
+	if loader == nil || certificate == nil {
+		return
+	}
+	loader.current.Store(certificate)
+}
+
+// ValidatedServerPair 是一次完整校验后的 server key pair 和叶证书。
 type ValidatedServerPair struct {
 	Certificate *tls.Certificate
 	Leaf        *x509.Certificate
