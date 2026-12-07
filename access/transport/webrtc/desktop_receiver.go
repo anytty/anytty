@@ -1,15 +1,14 @@
-package desktop
+package webrtc
 
 import (
 	"sync"
 	"time"
 
+	"github.com/anytty/anytty/access/desktop"
 	"github.com/pion/rtp"
 	"github.com/pion/rtp/codecs"
 	"github.com/pion/webrtc/v4/pkg/media"
 	"github.com/pion/webrtc/v4/pkg/media/samplebuilder"
-
-	transportwebrtc "github.com/anytty/anytty/access/transport/webrtc"
 )
 
 // videoReceiverConfig contains the tunable recovery policy and callbacks for
@@ -117,12 +116,12 @@ func newVideoReceiver(cfg videoReceiverConfig) *videoReceiver {
 	}
 	if cfg.maxPackets == 0 {
 		cfg.maxPackets = 1024
-		if NormalizeVideoCodec(cfg.mimeType) == VideoCodecH265 {
+		if desktop.NormalizeVideoCodec(cfg.mimeType) == desktop.VideoCodecH265 {
 			cfg.maxPackets = 4096
 		}
 	}
 	var depacketizer rtp.Depacketizer
-	if NormalizeVideoCodec(cfg.mimeType) == VideoCodecH265 {
+	if desktop.NormalizeVideoCodec(cfg.mimeType) == desktop.VideoCodecH265 {
 		depacketizer = &codecs.H265Depacketizer{}
 	} else {
 		depacketizer = &codecs.H264Packet{}
@@ -153,7 +152,7 @@ func (r *videoReceiver) Push(packet *rtp.Packet) {
 	defer r.mu.Unlock()
 	now := r.now()
 
-	if base, lengths, parity, repair := transportwebrtc.ParseFECPayload(packet.Payload); repair {
+	if base, lengths, parity, repair := ParseFECPayload(packet.Payload); repair {
 		if r.cfg.OnFECPacket != nil {
 			r.cfg.OnFECPacket()
 		}
@@ -169,12 +168,12 @@ func (r *videoReceiver) Push(packet *rtp.Packet) {
 			r.fecOrder = r.fecOrder[1:]
 			delete(r.fecGroups, oldest)
 		}
-		if raw, ok := transportwebrtc.RecoverFECPacket(base, lengths, parity, r.recentRaw); ok {
+		if raw, ok := RecoverFECPacket(base, lengths, parity, r.recentRaw); ok {
 			r.pushRecovered(raw, true)
 		}
 		return
 	}
-	if originalSequence, repairPayload, repair := transportwebrtc.ParseNACKRepairPayload(packet.Payload); repair {
+	if originalSequence, repairPayload, repair := ParseNACKRepairPayload(packet.Payload); repair {
 		if _, alreadyPresent := r.recentRaw[originalSequence]; !alreadyPresent {
 			repaired := &rtp.Packet{
 				Header:  packet.Header,
@@ -271,7 +270,7 @@ func (r *videoReceiver) tryFECRecover(sequence uint16) bool {
 		if sequence < group.base || sequence >= group.base+uint16(len(group.lengths)) {
 			continue
 		}
-		if raw, ok := transportwebrtc.RecoverFECPacket(
+		if raw, ok := RecoverFECPacket(
 			group.base, group.lengths, group.parity, r.recentRaw,
 		); ok {
 			r.pushRecovered(raw, true)
@@ -398,7 +397,7 @@ func isKeyframePayload(payload []byte, mimeType string) bool {
 	if len(payload) == 0 {
 		return false
 	}
-	if NormalizeVideoCodec(mimeType) == VideoCodecH265 {
+	if desktop.NormalizeVideoCodec(mimeType) == desktop.VideoCodecH265 {
 		nalType := (payload[0] >> 1) & 0x3f
 		if nalType == 49 && len(payload) > 2 {
 			nalType = payload[2] & 0x3f

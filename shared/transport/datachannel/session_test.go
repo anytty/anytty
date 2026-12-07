@@ -149,8 +149,9 @@ func TestMediaSessionCompleteFrameAndMalformedDrop(t *testing.T) {
 		t.Fatalf("LastDropError after short message = %v, want ErrMalformedMediaFrame", err)
 	}
 
-	// A length-mismatched message (truncated payload) is dropped too.
-	encoded, err := encodeMediaFrame(keyframe, mediaMaxMessageBytes)
+	// A v1 length-mismatched message (truncated payload) is still dropped by
+	// the retained v1 decoder.
+	encoded, err := encodeMediaFrameV1(keyframe, mediaMaxMessageBytes)
 	if err != nil {
 		t.Fatalf("encode media frame: %v", err)
 	}
@@ -200,7 +201,7 @@ func TestMediaSessionCompleteFrameAndMalformedDrop(t *testing.T) {
 	oversize := transport.MediaFrame{
 		Track: transport.MediaTrackVideo,
 		Codec: "h264",
-		Data:  make([]byte, mediaMaxMessageBytes),
+		Data:  make([]byte, mediaMaxFrameBytes+1),
 	}
 	if err := clientMedia.SendFrame(ctx, oversize); !errors.Is(err, transport.ErrFrameTooLarge) {
 		t.Fatalf("oversized SendFrame = %v, want ErrFrameTooLarge", err)
@@ -217,8 +218,10 @@ func TestMediaSessionFeedbackIsObservable(t *testing.T) {
 	ctx := context.Background()
 	backpressure := make(chan bool, 8)
 	targets := make(chan int64, 8)
+	keyframeEvents := make(chan struct{}, 8)
 	clientMedia.OnBackpressure(func(congested bool) { backpressure <- congested })
 	clientMedia.OnTargetBitrate(func(bps int64) { targets <- bps })
+	clientMedia.OnKeyframeRequest(func() { keyframeEvents <- struct{}{} })
 
 	clientMedia.EmitBackpressure(true)
 	expectBool(t, backpressure, true)
@@ -245,6 +248,11 @@ func TestMediaSessionFeedbackIsObservable(t *testing.T) {
 	serverMedia.RequestKeyframe()
 	if got := clientMedia.KeyframeRequestCount(); got != before+1 {
 		t.Fatalf("keyframe request count = %d, want %d", got, before+1)
+	}
+	select {
+	case <-keyframeEvents:
+	case <-time.After(time.Second):
+		t.Fatal("OnKeyframeRequest callback was not invoked")
 	}
 	before = serverMedia.KeyframeRequestCount()
 	clientMedia.RequestKeyframe()
@@ -302,7 +310,7 @@ func TestMediaSessionCloseUnblocksRecv(t *testing.T) {
 
 func TestSessionAndMediaFilesStayTransportNeutral(t *testing.T) {
 	allowedTransport := "github.com/anytty/anytty/shared/transport"
-	for _, name := range []string{"session.go", "media.go"} {
+	for _, name := range []string{"session.go", "media.go", "media_v2.go", "media_queue.go"} {
 		parsed, err := parser.ParseFile(token.NewFileSet(), name, nil, parser.ImportsOnly)
 		if err != nil {
 			t.Fatalf("parse %s: %v", name, err)

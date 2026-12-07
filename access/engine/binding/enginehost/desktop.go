@@ -12,11 +12,10 @@ import (
 
 	"github.com/anytty/anytty/access/desktop"
 	"github.com/anytty/anytty/access/engine/binding"
-	"github.com/anytty/anytty/access/engine/port"
 	clientruntime "github.com/anytty/anytty/access/engine/runtime"
+	transportwebrtc "github.com/anytty/anytty/access/transport/webrtc"
 	"github.com/anytty/anytty/proto/access/wire"
-	"github.com/pion/webrtc/v4"
-	"github.com/pion/webrtc/v4/pkg/media"
+	sharedtransport "github.com/anytty/anytty/shared/transport"
 )
 
 const (
@@ -37,9 +36,9 @@ const desktopVideoDamageMarker = "ATDR"
 // the Flutter layer never sees RTP.
 type desktopState struct {
 	mu           sync.Mutex
-	client       *desktop.Client
+	client       *transportwebrtc.DesktopClient
 	stream       clientruntime.ResourceStream
-	media        port.WebRTCMessageChannel
+	media        binding.LegacyDesktopMediaChannel
 	streamCancel context.CancelFunc
 	frames       chan []byte
 	audio        chan []byte
@@ -62,6 +61,10 @@ type desktopState struct {
 
 // StartDesktop answers an endpoint SDP offer. The caller transports the
 // returned answer through the access signaling layer.
+//
+// Legacy raw path: this is the Phase 1 WebRTC peer used by clients that still
+// signal SDP. It stays until Phase 4 switches every client to
+// transport.MediaSession; new code must not build on it.
 func (host *Host) StartDesktop(ctx context.Context, offer string) (string, error) {
 	if strings.TrimSpace(offer) == "" {
 		return "", errors.New("desktop: offer is required")
@@ -108,9 +111,9 @@ func (host *Host) StartDesktop(ctx context.Context, offer string) (string, error
 		_ = previousClient.Close()
 	}
 
-	client, err := desktop.NewClient(desktop.ClientOptions{
-		OnVideo: func(sample media.Sample) {
-			if !enqueueDesktopFrame(frames, sample.Data) {
+	client, err := transportwebrtc.NewDesktopClient(transportwebrtc.DesktopClientOptions{
+		OnVideo: func(frame sharedtransport.MediaFrame) {
+			if !enqueueDesktopFrame(frames, frame.Data) {
 				host.noteDesktopFrameDrop(done)
 			}
 		},
@@ -122,11 +125,11 @@ func (host *Host) StartDesktop(ctx context.Context, offer string) (string, error
 		OnHostMessage: func(message []byte) {
 			host.noteDesktopHostMessage(done, message)
 		},
-		OnConnectionState: func(state webrtc.PeerConnectionState) {
+		OnConnectionState: func(state transportwebrtc.DesktopConnectionState) {
 			switch state {
-			case webrtc.PeerConnectionStateFailed,
-				webrtc.PeerConnectionStateDisconnected,
-				webrtc.PeerConnectionStateClosed:
+			case transportwebrtc.DesktopConnectionFailed,
+				transportwebrtc.DesktopConnectionDisconnected,
+				transportwebrtc.DesktopConnectionClosed:
 				// Wake NextDesktopVideo so the native reader exits and Flutter
 				// can leave the connected state instead of showing a stale
 				// texture forever.
@@ -141,10 +144,7 @@ func (host *Host) StartDesktop(ctx context.Context, offer string) (string, error
 	if err != nil {
 		return "", err
 	}
-	answer, err := client.Answer(webrtc.SessionDescription{
-		Type: webrtc.SDPTypeOffer,
-		SDP:  offer,
-	})
+	answer, err := client.AnswerOffer(offer)
 	if err != nil {
 		_ = client.Close()
 		return "", err
@@ -160,7 +160,7 @@ func (host *Host) StartDesktop(ctx context.Context, offer string) (string, error
 		// answer was being created.
 		_ = client.Close()
 	}
-	return answer.SDP, nil
+	return answer, nil
 }
 
 // StartDesktopStream attaches the unified access resource stream to the
@@ -238,7 +238,12 @@ func (host *Host) StartDesktopStream(ctx context.Context, stream clientruntime.R
 // StartDesktopMediaStream uses the optional unordered media DataChannel for
 // video and the reliable resource stream for input/control. Both are attached
 // to the same authenticated access peer.
-func (host *Host) StartDesktopMediaStream(ctx context.Context, media port.WebRTCMessageChannel, control clientruntime.ResourceStream) error {
+//
+// Legacy raw path only: the media argument is narrowed to the Phase 1
+// DataChannel surface that Phase 4 deletes. Session-mode desktop media never
+// enters enginehost as a raw channel; it uses transport.MediaSession and
+// complete MediaFrame values.
+func (host *Host) StartDesktopMediaStream(ctx context.Context, media binding.LegacyDesktopMediaChannel, control clientruntime.ResourceStream) error {
 	if media == nil || control == nil {
 		return errors.New("desktop: media and control channels are required")
 	}

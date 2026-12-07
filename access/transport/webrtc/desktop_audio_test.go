@@ -1,8 +1,9 @@
-package desktop
+package webrtc
 
 import (
 	"context"
 	"encoding/binary"
+	"github.com/anytty/anytty/access/desktop"
 	"io"
 	"log/slog"
 	"math"
@@ -11,22 +12,22 @@ import (
 	"testing"
 	"time"
 
-	"github.com/pion/webrtc/v4"
+	pion "github.com/pion/webrtc/v4"
 	"github.com/pion/webrtc/v4/pkg/media"
 	"github.com/tphakala/go-opus/opus"
 )
 
-func testLogger() *slog.Logger {
+func desktopTestLogger() *slog.Logger {
 	return slog.New(slog.NewTextHandler(io.Discard, nil))
 }
 
 func testPCMFrame(frequency float64, phase *float64) []byte {
-	frame := make([]byte, AudioFrameBytes)
-	for sample := 0; sample < AudioFrameSamples; sample++ {
+	frame := make([]byte, desktop.AudioFrameBytes)
+	for sample := 0; sample < desktop.AudioFrameSamples; sample++ {
 		value := math.Sin(*phase)
-		*phase += 2 * math.Pi * frequency / AudioSampleRate
-		for channel := 0; channel < AudioChannels; channel++ {
-			offset := (sample*AudioChannels + channel) * 2
+		*phase += 2 * math.Pi * frequency / desktop.AudioSampleRate
+		for channel := 0; channel < desktop.AudioChannels; channel++ {
+			offset := (sample*desktop.AudioChannels + channel) * 2
 			binary.LittleEndian.PutUint16(frame[offset:], uint16(int16(value*12000)))
 		}
 	}
@@ -37,7 +38,7 @@ func TestAudioPipelineEncodes20msStereo(t *testing.T) {
 	var mu sync.Mutex
 	var samples []media.Sample
 	written := make(chan struct{}, 8)
-	pipeline, err := newAudioPipeline(func(sample media.Sample) error {
+	pipeline, err := newDesktopAudioPipeline(func(sample media.Sample) error {
 		mu.Lock()
 		samples = append(samples, media.Sample{
 			Data:     append([]byte(nil), sample.Data...),
@@ -49,7 +50,7 @@ func TestAudioPipelineEncodes20msStereo(t *testing.T) {
 		default:
 		}
 		return nil
-	}, testLogger())
+	}, desktopTestLogger())
 	if err != nil {
 		t.Fatalf("newAudioPipeline: %v", err)
 	}
@@ -75,23 +76,23 @@ func TestAudioPipelineEncodes20msStereo(t *testing.T) {
 	if len(packets) < 4 {
 		t.Fatalf("encoded frames = %d, want at least 4", len(packets))
 	}
-	if packets[0].Duration != AudioFrameDuration {
-		t.Fatalf("sample duration = %v, want %v", packets[0].Duration, AudioFrameDuration)
+	if packets[0].Duration != desktop.AudioFrameDuration {
+		t.Fatalf("sample duration = %v, want %v", packets[0].Duration, desktop.AudioFrameDuration)
 	}
 	if len(packets[0].Data) == 0 || len(packets[0].Data) > audioMaxPacketSize {
 		t.Fatalf("encoded packet size = %d", len(packets[0].Data))
 	}
-	decoder, err := opus.NewDecoder(AudioSampleRate, AudioChannels)
+	decoder, err := opus.NewDecoder(desktop.AudioSampleRate, desktop.AudioChannels)
 	if err != nil {
 		t.Fatalf("new decoder: %v", err)
 	}
-	pcm := make([]int16, AudioFrameSamples*AudioChannels)
+	pcm := make([]int16, desktop.AudioFrameSamples*desktop.AudioChannels)
 	decoded, err := decoder.Decode(packets[0].Data, pcm)
 	if err != nil {
 		t.Fatalf("decode encoded packet: %v", err)
 	}
-	if decoded != AudioFrameSamples {
-		t.Fatalf("decoded samples = %d, want %d", decoded, AudioFrameSamples)
+	if decoded != desktop.AudioFrameSamples {
+		t.Fatalf("decoded samples = %d, want %d", decoded, desktop.AudioFrameSamples)
 	}
 	nonZero := false
 	for _, value := range pcm {
@@ -113,18 +114,18 @@ func TestAudioPipelineEncodes20msStereo(t *testing.T) {
 }
 
 func TestAudioPipelineRejectsPartialFrame(t *testing.T) {
-	pipeline, err := newAudioPipeline(func(media.Sample) error { return nil }, testLogger())
+	pipeline, err := newDesktopAudioPipeline(func(media.Sample) error { return nil }, desktopTestLogger())
 	if err != nil {
 		t.Fatalf("newAudioPipeline: %v", err)
 	}
 	defer pipeline.Close()
-	if err := pipeline.PushPCM(make([]byte, AudioFrameBytes-2)); err != ErrAudioFrameSize {
-		t.Fatalf("PushPCM error = %v, want ErrAudioFrameSize", err)
+	if err := pipeline.PushPCM(make([]byte, desktop.AudioFrameBytes-2)); err != desktop.ErrAudioFrameSize {
+		t.Fatalf("PushPCM error = %v, want desktop.ErrAudioFrameSize", err)
 	}
 }
 
 func TestSessionOfferIncludesOpusAudio(t *testing.T) {
-	session, err := NewSession(SessionOptions{Logger: testLogger()})
+	session, err := NewDesktopPeer(DesktopSessionOptions{Logger: desktopTestLogger()})
 	if err != nil {
 		t.Fatalf("NewSession: %v", err)
 	}
@@ -144,8 +145,8 @@ func TestSessionOfferIncludesOpusAudio(t *testing.T) {
 }
 
 func TestSessionDisableAudioOmitsTrack(t *testing.T) {
-	session, err := NewSession(SessionOptions{
-		Logger:       testLogger(),
+	session, err := NewDesktopPeer(DesktopSessionOptions{
+		Logger:       desktopTestLogger(),
 		DisableAudio: true,
 	})
 	if err != nil {
@@ -162,13 +163,13 @@ func TestSessionDisableAudioOmitsTrack(t *testing.T) {
 	if strings.Contains(offer.SDP, "m=audio") {
 		t.Fatalf("video-only offer unexpectedly contains audio:\n%s", offer.SDP)
 	}
-	if err := session.WriteAudioPCM(make([]byte, AudioFrameBytes)); err == nil {
+	if err := session.WriteAudioPCM(make([]byte, desktop.AudioFrameBytes)); err == nil {
 		t.Fatal("WriteAudioPCM on a video-only session must fail")
 	}
 }
 
 func TestSessionSendsNegotiatedOpusAudio(t *testing.T) {
-	session, err := NewSession(SessionOptions{Logger: testLogger()})
+	session, err := NewDesktopPeer(DesktopSessionOptions{Logger: desktopTestLogger()})
 	if err != nil {
 		t.Fatalf("NewSession: %v", err)
 	}
@@ -178,14 +179,14 @@ func TestSessionSendsNegotiatedOpusAudio(t *testing.T) {
 		t.Fatalf("Offer: %v", err)
 	}
 
-	client, err := webrtc.NewPeerConnection(webrtc.Configuration{})
+	client, err := pion.NewPeerConnection(pion.Configuration{})
 	if err != nil {
 		t.Fatalf("client peer: %v", err)
 	}
 	defer func() { _ = client.Close() }()
-	trackReady := make(chan *webrtc.TrackRemote, 1)
-	client.OnTrack(func(track *webrtc.TrackRemote, _ *webrtc.RTPReceiver) {
-		if track.Kind() == webrtc.RTPCodecTypeAudio {
+	trackReady := make(chan *pion.TrackRemote, 1)
+	client.OnTrack(func(track *pion.TrackRemote, _ *pion.RTPReceiver) {
+		if track.Kind() == pion.RTPCodecTypeAudio {
 			trackReady <- track
 		}
 	})
@@ -199,7 +200,7 @@ func TestSessionSendsNegotiatedOpusAudio(t *testing.T) {
 	if err := client.SetLocalDescription(answer); err != nil {
 		t.Fatalf("SetLocalDescription: %v", err)
 	}
-	<-webrtc.GatheringCompletePromise(client)
+	<-pion.GatheringCompletePromise(client)
 	if err := session.SetAnswer(*client.LocalDescription()); err != nil {
 		t.Fatalf("SetAnswer: %v", err)
 	}
@@ -230,7 +231,7 @@ func TestSessionSendsNegotiatedOpusAudio(t *testing.T) {
 		}
 	}()
 
-	var track *webrtc.TrackRemote
+	var track *pion.TrackRemote
 	select {
 	case track = <-trackReady:
 	case <-ctx.Done():
@@ -259,17 +260,17 @@ func TestSessionSendsNegotiatedOpusAudio(t *testing.T) {
 	case <-ctx.Done():
 		t.Fatal("timed out waiting for an audio RTP packet")
 	}
-	decoder, err := opus.NewDecoder(AudioSampleRate, AudioChannels)
+	decoder, err := opus.NewDecoder(desktop.AudioSampleRate, desktop.AudioChannels)
 	if err != nil {
 		t.Fatalf("new decoder: %v", err)
 	}
-	pcm := make([]int16, AudioFrameSamples*AudioChannels)
+	pcm := make([]int16, desktop.AudioFrameSamples*desktop.AudioChannels)
 	decoded, err := decoder.Decode(first, pcm)
 	if err != nil {
 		t.Fatalf("decode received Opus packet: %v", err)
 	}
-	if decoded != AudioFrameSamples {
-		t.Fatalf("received frame samples = %d, want %d", decoded, AudioFrameSamples)
+	if decoded != desktop.AudioFrameSamples {
+		t.Fatalf("received frame samples = %d, want %d", decoded, desktop.AudioFrameSamples)
 	}
 	stats := session.AudioStats()
 	if stats.FramesSent == 0 {

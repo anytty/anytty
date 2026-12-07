@@ -36,6 +36,13 @@ const (
 	desktopKeyframeReqCooldown = time.Second
 	desktopCongestCooldown     = 1500 * time.Millisecond
 	desktopCleanSignalInterval = 2 * time.Second
+
+	// desktopMediaAttachTimeout bounds how long capture waits for the Session
+	// media endpoint after the client reports the desktop resource is ready.
+	// transport.Session.AcceptMedia normally returns immediately because a
+	// WebRTC peer exposes one media channel; the bound only protects capture
+	// from a broken adapter that never attaches.
+	desktopMediaAttachTimeout = 15 * time.Second
 )
 
 // desktopResource is the access-session binding for one endpoint desktop
@@ -55,7 +62,22 @@ type desktopResource struct {
 	lastCleanSignalAt     time.Time
 	mediaErrCount         int
 	active                atomic.Bool
+
+	// Session mode owns one transport.MediaSession instead of the legacy raw
+	// media channel. mediaReady is closed exactly once after AcceptMedia
+	// succeeds or fails so capture's WaitReady can never block forever.
+	media            sharedtransport.MediaSession
+	mediaReady       chan struct{}
+	mediaReadyClosed bool
+	mediaErr         error
+	mediaClosed      bool
+	closeOnce        sync.Once
+
+	onTargetBitrate func(int64)
+	onBackpressure  func(bool)
 }
+
+var _ desktop.MediaSink = (*desktopResource)(nil)
 
 // markActive records that the binding is published and accounts for it in the
 // session projection exactly once.
@@ -86,7 +108,7 @@ func (resource *desktopResource) HandleFrame(ctx context.Context, typ uint8, pay
 		resource.useMedia = useMedia
 		resource.mu.Unlock()
 		log.Printf("desktop endpoint media mode=%t", useMedia)
-		if err := resource.session.SetAnswer(ctx, ""); err != nil {
+		if err := resource.session.Start(ctx); err != nil {
 			return true, err
 		}
 		return false, nil
@@ -108,6 +130,240 @@ func (resource *desktopResource) HandleFrame(ctx context.Context, typ uint8, pay
 	default:
 		return false, fmt.Errorf("unsupported desktop stream frame type %d", typ)
 	}
+}
+
+// SendFrame implements desktop.MediaSink. Session mode forwards every complete
+// neutral frame (video, audio, cursor) to transport.MediaSession. The legacy
+// raw access stream keeps its historical behavior: video may take the
+// unordered media channel, host control frames and raw audio stay on the
+// resource channel.
+func (resource *desktopResource) SendFrame(ctx context.Context, frame sharedtransport.MediaFrame) error {
+	if resource == nil {
+		return desktop.ErrEndpointUnavailable
+	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	if resource.sessionMode() {
+		media := resource.mediaSession()
+		if media == nil {
+			return fmt.Errorf("desktop: media session is not attached: %w", sharedtransport.ErrMediaUnsupported)
+		}
+		return media.SendFrame(ctx, frame)
+	}
+	switch frame.Track {
+	case sharedtransport.MediaTrackVideo:
+		return resource.SendVideo(frame.Data)
+	case sharedtransport.MediaTrackAudio:
+		return resource.SendAudio(frame.Data)
+	case sharedtransport.MediaTrackCursor:
+		return resource.SendControl(frame.Data)
+	default:
+		return nil
+	}
+}
+
+// sessionMode reports whether this resource is served by transport.Session.
+// The legacy raw path leaves owner.conn set and owner.transportSession nil.
+func (resource *desktopResource) sessionMode() bool {
+	return resource != nil && resource.owner != nil && resource.owner.transportSession != nil
+}
+
+// beginMediaAttach prepares the readiness gate before the accept goroutine is
+// started. It is idempotent and safe to call from the resource acceptor.
+func (resource *desktopResource) beginMediaAttach() {
+	if resource == nil {
+		return
+	}
+	resource.mu.Lock()
+	if resource.mediaReady == nil {
+		resource.mediaReady = make(chan struct{})
+	}
+	resource.mu.Unlock()
+}
+
+// signalMediaReady publishes the media attach result at most once. The first
+// error wins so a concurrent Close cannot mask the real AcceptMedia failure.
+func (resource *desktopResource) signalMediaReady(err error) {
+	if resource == nil {
+		return
+	}
+	resource.mu.Lock()
+	if resource.mediaReady == nil {
+		resource.mediaReady = make(chan struct{})
+	}
+	if resource.mediaErr == nil && err != nil {
+		resource.mediaErr = err
+	}
+	if resource.mediaReadyClosed {
+		resource.mu.Unlock()
+		return
+	}
+	resource.mediaReadyClosed = true
+	ready := resource.mediaReady
+	resource.mu.Unlock()
+	close(ready)
+}
+
+// attachMedia records the Session media endpoint and wires its feedback
+// callbacks. The callbacks are stable methods so they are installed exactly
+// once per media session even when capture registers its handlers before or
+// after attach.
+func (resource *desktopResource) attachMedia(media sharedtransport.MediaSession) {
+	if resource == nil {
+		if media != nil {
+			_ = media.Close()
+		}
+		return
+	}
+	if media == nil {
+		resource.signalMediaReady(errors.New("desktop: media session is nil"))
+		return
+	}
+	resource.mu.Lock()
+	if resource.mediaClosed || resource.media != nil {
+		resource.mu.Unlock()
+		// Capture/resource retirement won the race with AcceptMedia; the
+		// accepted media endpoint must still be released exactly here.
+		_ = media.Close()
+		return
+	}
+	resource.media = media
+	resource.mu.Unlock()
+
+	media.OnTargetBitrate(resource.handleTargetBitrate)
+	media.OnBackpressure(resource.handleBackpressure)
+	// Session media delivers peer keyframe recovery requests as control
+	// messages. Forward them to capture so repeated queue drops can actually
+	// produce a fresh IDR. The callback is optional for non-datachannel
+	// adapters.
+	if probe, ok := media.(interface{ OnKeyframeRequest(func()) }); ok {
+		probe.OnKeyframeRequest(resource.RequestKeyframe)
+	}
+	resource.signalMediaReady(nil)
+}
+
+// failMedia publishes an AcceptMedia failure to capture's WaitReady without
+// taking any resource lock across blocking transport I/O.
+func (resource *desktopResource) failMedia(err error) {
+	if err == nil {
+		err = errors.New("desktop: media attach failed")
+	}
+	resource.signalMediaReady(err)
+}
+
+func (resource *desktopResource) mediaSession() sharedtransport.MediaSession {
+	if resource == nil {
+		return nil
+	}
+	resource.mu.Lock()
+	media := resource.media
+	resource.mu.Unlock()
+	return media
+}
+
+func (resource *desktopResource) handleTargetBitrate(bps int64) {
+	if resource == nil {
+		return
+	}
+	resource.mu.Lock()
+	callback := resource.onTargetBitrate
+	resource.mu.Unlock()
+	if callback != nil {
+		callback(bps)
+	}
+}
+
+func (resource *desktopResource) handleBackpressure(congested bool) {
+	if resource == nil {
+		return
+	}
+	resource.mu.Lock()
+	callback := resource.onBackpressure
+	resource.mu.Unlock()
+	if callback != nil {
+		callback(congested)
+	}
+}
+
+// WaitReady blocks until the Session media endpoint is attached. The legacy raw
+// path already has its transport by the time capture starts, so it returns
+// immediately. Session mode is bounded both by ctx and by
+// desktopMediaAttachTimeout.
+func (resource *desktopResource) WaitReady(ctx context.Context) error {
+	if resource == nil {
+		return desktop.ErrEndpointUnavailable
+	}
+	if !resource.sessionMode() {
+		return nil
+	}
+	resource.beginMediaAttach()
+	resource.mu.Lock()
+	ready := resource.mediaReady
+	resource.mu.Unlock()
+
+	timer := time.NewTimer(desktopMediaAttachTimeout)
+	defer timer.Stop()
+	select {
+	case <-ready:
+	case <-ctx.Done():
+		return ctx.Err()
+	case <-timer.C:
+		return fmt.Errorf("desktop: timed out waiting for media session: %w", context.DeadlineExceeded)
+	}
+
+	resource.mu.Lock()
+	err := resource.mediaErr
+	attached := resource.media != nil
+	resource.mu.Unlock()
+	if err != nil {
+		return err
+	}
+	if !attached {
+		return desktop.ErrEndpointUnavailable
+	}
+	return nil
+}
+
+// RequestKeyframe forwards a transport recovery request to the capture side.
+func (resource *desktopResource) RequestKeyframe() {
+	if resource == nil || resource.session == nil {
+		return
+	}
+	if ctrl, ok := resource.session.(desktop.EndpointCongestion); ok {
+		ctrl.RequestKeyframe()
+	}
+}
+
+// SetBitrate forwards the encoder target to the Session media endpoint. The
+// legacy raw path has no transport bitrate control surface and stays a no-op.
+func (resource *desktopResource) SetBitrate(bps int64) {
+	if resource == nil || !resource.sessionMode() {
+		return
+	}
+	if media := resource.mediaSession(); media != nil {
+		media.SetBitrate(bps)
+	}
+}
+
+// OnTargetBitrate registers the capture-side encoder callback.
+func (resource *desktopResource) OnTargetBitrate(callback func(int64)) {
+	if resource == nil {
+		return
+	}
+	resource.mu.Lock()
+	resource.onTargetBitrate = callback
+	resource.mu.Unlock()
+}
+
+// OnBackpressure registers the capture-side congestion callback.
+func (resource *desktopResource) OnBackpressure(callback func(bool)) {
+	if resource == nil {
+		return
+	}
+	resource.mu.Lock()
+	resource.onBackpressure = callback
+	resource.mu.Unlock()
 }
 
 func (resource *desktopResource) mediaChannel() sharedtransport.MediaChannel {
@@ -143,8 +399,12 @@ func (resource *desktopResource) notifyCongestion(congested, requestKeyframe boo
 		}
 	}
 	sess := resource.session
+	backpressure := resource.onBackpressure
 	resource.mu.Unlock()
 
+	if sendCongestion && backpressure != nil {
+		backpressure(congested)
+	}
 	ctrl, ok := sess.(desktop.EndpointCongestion)
 	if !ok || ctrl == nil {
 		return
@@ -280,11 +540,32 @@ func (resource *desktopResource) Done() <-chan struct{} {
 	return resource.session.Done()
 }
 
+// Close releases capture and the Session media endpoint exactly once. Callers
+// may race resource retirement, stream EOF and CloseWithReason; the first close
+// owns both resources and every later call is a no-op.
 func (resource *desktopResource) Close() error {
-	if resource == nil || resource.session == nil {
+	if resource == nil {
 		return nil
 	}
-	return resource.session.Close()
+	var errs []error
+	resource.closeOnce.Do(func() {
+		resource.signalMediaReady(errors.New("desktop: resource is closed"))
+
+		resource.mu.Lock()
+		resource.mediaClosed = true
+		media := resource.media
+		resource.media = nil
+		capture := resource.session
+		resource.mu.Unlock()
+
+		if capture != nil {
+			errs = append(errs, capture.Close())
+		}
+		if media != nil {
+			errs = append(errs, media.Close())
+		}
+	})
+	return errors.Join(errs...)
 }
 
 // executeDesktop routes the authenticated desktop signaling commands to the
@@ -306,7 +587,7 @@ func (session *session) executeDesktop(ctx context.Context, command *apipb.Comma
 		if err != nil {
 			return nil, err
 		}
-		if err := resource.session.SetAnswer(ctx, value.DesktopSessionAnswer.GetAnswer()); err != nil {
+		if err := resource.session.Start(ctx); err != nil {
 			session.retireBinding(binding)
 			return nil, desktopRouteError(err)
 		}
@@ -340,7 +621,7 @@ func (session *session) openDesktop(
 ) (*apipb.ResultEnvelope, error) {
 	resource := &desktopResource{owner: session}
 	viewOnly := open.GetViewOnly() || session.isViewOnly()
-	capture, offer, err := service.Open(ctx, desktop.EndpointOpenRequest{
+	capture, result, err := service.Open(ctx, desktop.OpenRequest{
 		ViewOnly:    viewOnly,
 		Width:       int(open.GetWidth()),
 		Height:      int(open.GetHeight()),
@@ -348,13 +629,12 @@ func (session *session) openDesktop(
 		BitrateKbps: int(open.GetBitrateKbps()),
 		Codecs:      append([]string(nil), open.GetCodecs()...),
 		DisplayID:   open.GetDisplayId(),
-		StreamSink:  resource,
-	})
+	}, resource)
 	if err != nil {
 		return nil, desktopRouteError(err)
 	}
 	resource.session = capture
-	resource.codec = offer.Codec
+	resource.codec = result.Codec
 	channel, err := session.allocateLocalChannel()
 	if err != nil {
 		_ = capture.Close()
@@ -390,13 +670,13 @@ func (session *session) openDesktop(
 			Session:     cloneSessionStamp(command.GetContext().GetSession()),
 			Generation:  1,
 		},
-		Offer:             offer.SDP,
-		Width:             uint32(offer.Width),
-		Height:            uint32(offer.Height),
-		ViewOnly:          offer.ViewOnly,
-		Codec:             offer.Codec,
-		Displays:          desktopDisplayInfos(offer.Displays),
-		SelectedDisplayId: offer.SelectedDisplayID,
+		Offer:             "",
+		Width:             uint32(result.Width),
+		Height:            uint32(result.Height),
+		ViewOnly:          result.ViewOnly,
+		Codec:             result.Codec,
+		Displays:          desktopDisplayInfos(result.Displays),
+		SelectedDisplayId: result.SelectedDisplayID,
 	}}
 	return envelope, nil
 }

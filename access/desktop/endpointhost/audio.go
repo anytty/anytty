@@ -108,8 +108,8 @@ func DecodeAudioFrame(payload []byte) ([]byte, error) {
 // StreamAudio reads framed PCM from the helper until ctx is cancelled or the
 // pipe closes. WriteAudioPCM only queues, so a slow encoder cannot block this
 // reader.
-// AudioWriter is the encoded-audio boundary shared by the Pion peer and the
-// access resource stream.
+// AudioWriter is the encoded-audio boundary shared by the transport adapter
+// and the access resource stream.
 type AudioWriter interface {
 	WriteAudioPCM([]byte) error
 }

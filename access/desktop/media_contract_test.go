@@ -10,7 +10,7 @@ import (
 	"fmt"
 	"testing"
 
-	"github.com/pion/webrtc/v4/pkg/media"
+	sharedtransport "github.com/anytty/anytty/shared/transport"
 )
 
 func TestMediaContractContainsKeyframeForH264AndH265(t *testing.T) {
@@ -214,8 +214,8 @@ type baselineVideoWriter struct {
 
 func (*baselineVideoWriter) WaitReady(context.Context) error { return nil }
 
-func (writer *baselineVideoWriter) WriteSample(sample media.Sample) error {
-	writer.samples = append(writer.samples, append([]byte(nil), sample.Data...))
+func (writer *baselineVideoWriter) SendFrame(_ context.Context, frame sharedtransport.MediaFrame) error {
+	writer.samples = append(writer.samples, append([]byte(nil), frame.Data...))
 	return nil
 }
 

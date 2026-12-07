@@ -12,9 +12,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/anytty/anytty/access/desktop"
-	"github.com/pion/webrtc/v4"
-	"github.com/pion/webrtc/v4/pkg/media"
+	transportwebrtc "github.com/anytty/anytty/access/transport/webrtc"
+	sharedtransport "github.com/anytty/anytty/shared/transport"
 )
 
 type testHostWriteCloser struct {
@@ -129,10 +128,10 @@ func TestHostAnswerStartsTestPatternForGoClient(t *testing.T) {
 	}
 
 	video := make(chan []byte, 1)
-	client, err := desktop.NewClient(desktop.ClientOptions{
-		OnVideo: func(sample media.Sample) {
+	client, err := transportwebrtc.NewDesktopClient(transportwebrtc.DesktopClientOptions{
+		OnVideo: func(frame sharedtransport.MediaFrame) {
 			select {
-			case video <- append([]byte(nil), sample.Data...):
+			case video <- append([]byte(nil), frame.Data...):
 			default:
 			}
 		},
@@ -141,14 +140,11 @@ func TestHostAnswerStartsTestPatternForGoClient(t *testing.T) {
 		t.Fatalf("NewClient: %v", err)
 	}
 	defer func() { _ = client.Close() }()
-	answer, err := client.Answer(webrtc.SessionDescription{
-		Type: webrtc.SDPTypeOffer,
-		SDP:  offer.Offer,
-	})
+	answer, err := client.AnswerOffer(offer.Offer)
 	if err != nil {
 		t.Fatalf("Answer: %v", err)
 	}
-	body, _ := json.Marshal(answerRequest{SessionID: offer.SessionID, Answer: answer.SDP})
+	body, _ := json.Marshal(answerRequest{SessionID: offer.SessionID, Answer: answer})
 	answerHTTP, err := http.NewRequest(http.MethodPost, httpServer.URL+"/v1/desktop/answer", bytes.NewReader(body))
 	if err != nil {
 		t.Fatalf("new answer: %v", err)
@@ -207,10 +203,10 @@ func TestHostNativeScreenSourceProducesVideo(t *testing.T) {
 	}
 
 	video := make(chan []byte, 1)
-	client, err := desktop.NewClient(desktop.ClientOptions{
-		OnVideo: func(sample media.Sample) {
+	client, err := transportwebrtc.NewDesktopClient(transportwebrtc.DesktopClientOptions{
+		OnVideo: func(frame sharedtransport.MediaFrame) {
 			select {
-			case video <- append([]byte(nil), sample.Data...):
+			case video <- append([]byte(nil), frame.Data...):
 			default:
 			}
 		},
@@ -219,14 +215,11 @@ func TestHostNativeScreenSourceProducesVideo(t *testing.T) {
 		t.Fatalf("NewClient: %v", err)
 	}
 	defer func() { _ = client.Close() }()
-	answer, err := client.Answer(webrtc.SessionDescription{
-		Type: webrtc.SDPTypeOffer,
-		SDP:  offer.Offer,
-	})
+	answer, err := client.AnswerOffer(offer.Offer)
 	if err != nil {
 		t.Fatalf("Answer: %v", err)
 	}
-	body, _ := json.Marshal(answerRequest{SessionID: offer.SessionID, Answer: answer.SDP})
+	body, _ := json.Marshal(answerRequest{SessionID: offer.SessionID, Answer: answer})
 	answerHTTP, err := http.NewRequest(http.MethodPost, httpServer.URL+"/v1/desktop/answer", bytes.NewReader(body))
 	if err != nil {
 		t.Fatalf("new answer: %v", err)
@@ -287,10 +280,10 @@ func TestHostScreenSourceProducesVideo(t *testing.T) {
 	}
 
 	video := make(chan []byte, 1)
-	client, err := desktop.NewClient(desktop.ClientOptions{
-		OnVideo: func(sample media.Sample) {
+	client, err := transportwebrtc.NewDesktopClient(transportwebrtc.DesktopClientOptions{
+		OnVideo: func(frame sharedtransport.MediaFrame) {
 			select {
-			case video <- append([]byte(nil), sample.Data...):
+			case video <- append([]byte(nil), frame.Data...):
 			default:
 			}
 		},
@@ -299,14 +292,11 @@ func TestHostScreenSourceProducesVideo(t *testing.T) {
 		t.Fatalf("NewClient: %v", err)
 	}
 	defer func() { _ = client.Close() }()
-	answer, err := client.Answer(webrtc.SessionDescription{
-		Type: webrtc.SDPTypeOffer,
-		SDP:  offer.Offer,
-	})
+	answer, err := client.AnswerOffer(offer.Offer)
 	if err != nil {
 		t.Fatalf("Answer: %v", err)
 	}
-	body, _ := json.Marshal(answerRequest{SessionID: offer.SessionID, Answer: answer.SDP})
+	body, _ := json.Marshal(answerRequest{SessionID: offer.SessionID, Answer: answer})
 	answerHTTP, err := http.NewRequest(http.MethodPost, httpServer.URL+"/v1/desktop/answer", bytes.NewReader(body))
 	if err != nil {
 		t.Fatalf("new answer: %v", err)

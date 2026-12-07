@@ -34,11 +34,11 @@ import (
 
 	"github.com/anytty/anytty/access/desktop"
 	"github.com/anytty/anytty/access/desktop/endpointhost"
-	"github.com/pion/webrtc/v4"
+	transportwebrtc "github.com/anytty/anytty/access/transport/webrtc"
 )
 
 type hostSession struct {
-	session     *desktop.Session
+	session     *transportwebrtc.DesktopPeer
 	codec       string
 	cancel      context.CancelFunc
 	cmd         *exec.Cmd
@@ -379,7 +379,7 @@ func (s *hostServer) handleOffer(w http.ResponseWriter, r *http.Request) {
 		entry.displayID = selectedDisplay.ID
 		entry.inputBounds = endpointhost.DisplayInputBounds(selectedDisplay)
 	}
-	session, err := desktop.NewSession(desktop.SessionOptions{
+	session, err := transportwebrtc.NewDesktopPeer(transportwebrtc.DesktopSessionOptions{
 		Codec:                 codec,
 		OnInput:               s.handleDesktopInput,
 		OnCursorMode:          s.applyCursorMode,
@@ -392,7 +392,7 @@ func (s *hostServer) handleOffer(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	entry.session = session
-	offer, err := session.Offer()
+	offer, err := session.OfferSDP()
 	if err != nil {
 		_ = session.Close()
 		http.Error(w, err.Error(), http.StatusInternalServerError)
@@ -411,7 +411,7 @@ func (s *hostServer) handleOffer(w http.ResponseWriter, r *http.Request) {
 	log.Printf("desktop %s: offer created codec=%s", id, codec)
 	writeJSON(w, http.StatusOK, offerResponse{
 		SessionID:         id,
-		Offer:             offer.SDP,
+		Offer:             offer,
 		Width:             width,
 		Height:            height,
 		Codec:             codec,
@@ -525,10 +525,7 @@ func (s *hostServer) handleAnswer(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "unknown session", http.StatusNotFound)
 		return
 	}
-	if err := entry.session.SetAnswer(webrtc.SessionDescription{
-		Type: webrtc.SDPTypeAnswer,
-		SDP:  request.Answer,
-	}); err != nil {
+	if err := entry.session.SetAnswerSDP(request.Answer); err != nil {
 		log.Printf("desktop %s: answer rejected: %v", request.SessionID, err)
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return

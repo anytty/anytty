@@ -9,12 +9,12 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"sync"
 	"testing"
 	"time"
 
 	"github.com/anytty/anytty/access/desktop"
-	"github.com/pion/webrtc/v4"
-	"github.com/pion/webrtc/v4/pkg/media"
+	sharedtransport "github.com/anytty/anytty/shared/transport"
 )
 
 type testBufferWriteCloser struct {
@@ -110,11 +110,63 @@ func newInputTestHost(t *testing.T, viewOnly bool, inject func([]byte)) *Host {
 	return host
 }
 
-func connectTestDesktop(t *testing.T, host *Host, request desktop.EndpointOpenRequest) (*Session, *desktop.Client, desktop.EndpointOffer) {
+type fakeMediaSink struct {
+	frames chan sharedtransport.MediaFrame
+	done   chan struct{}
+
+	closeOnce sync.Once
+
+	mu           sync.Mutex
+	target       func(int64)
+	backpressure func(bool)
+}
+
+func newFakeMediaSink() *fakeMediaSink {
+	return &fakeMediaSink{
+		frames: make(chan sharedtransport.MediaFrame, 64),
+		done:   make(chan struct{}),
+	}
+}
+
+func (sink *fakeMediaSink) SendFrame(ctx context.Context, frame sharedtransport.MediaFrame) error {
+	select {
+	case <-ctx.Done():
+		return ctx.Err()
+	case <-sink.done:
+		return context.Canceled
+	case sink.frames <- frame:
+		return nil
+	}
+}
+
+func (*fakeMediaSink) RequestKeyframe() {}
+func (*fakeMediaSink) SetBitrate(int64) {}
+
+func (sink *fakeMediaSink) OnTargetBitrate(callback func(int64)) {
+	sink.mu.Lock()
+	sink.target = callback
+	sink.mu.Unlock()
+}
+
+func (sink *fakeMediaSink) OnBackpressure(callback func(bool)) {
+	sink.mu.Lock()
+	sink.backpressure = callback
+	sink.mu.Unlock()
+}
+
+func (sink *fakeMediaSink) Done() <-chan struct{} { return sink.done }
+
+func (sink *fakeMediaSink) Close() {
+	sink.closeOnce.Do(func() { close(sink.done) })
+}
+
+func connectTestDesktop(t *testing.T, host *Host, request desktop.OpenRequest) (*Session, *fakeMediaSink, desktop.OpenResult) {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	endpoint, offer, err := host.Open(ctx, request)
+	sink := newFakeMediaSink()
+	t.Cleanup(sink.Close)
+	endpoint, result, err := host.Open(ctx, request, sink)
 	if err != nil {
 		t.Fatalf("Open: %v", err)
 	}
@@ -123,22 +175,10 @@ func connectTestDesktop(t *testing.T, host *Host, request desktop.EndpointOpenRe
 		t.Fatalf("endpoint session type = %T", endpoint)
 	}
 	t.Cleanup(func() { _ = session.Close() })
-	client, err := desktop.NewClient(desktop.ClientOptions{})
-	if err != nil {
-		t.Fatalf("NewClient: %v", err)
+	if err := session.Start(ctx); err != nil {
+		t.Fatalf("Start: %v", err)
 	}
-	t.Cleanup(func() { _ = client.Close() })
-	answer, err := client.Answer(webrtc.SessionDescription{Type: webrtc.SDPTypeOffer, SDP: offer.SDP})
-	if err != nil {
-		t.Fatalf("Answer: %v", err)
-	}
-	if err := session.SetAnswer(ctx, answer.SDP); err != nil {
-		t.Fatalf("SetAnswer: %v", err)
-	}
-	if err := client.WaitInputReady(ctx); err != nil {
-		t.Fatalf("WaitInputReady: %v", err)
-	}
-	return session, client, offer
+	return session, sink, result
 }
 
 func TestEndpointDropsInputWhileViewOnly(t *testing.T) {
@@ -146,17 +186,13 @@ func TestEndpointDropsInputWhileViewOnly(t *testing.T) {
 	host := newInputTestHost(t, false, func(message []byte) {
 		input <- string(message)
 	})
-	session, client, offer := connectTestDesktop(t, host, desktop.EndpointOpenRequest{ViewOnly: true})
+	session, _, offer := connectTestDesktop(t, host, desktop.OpenRequest{ViewOnly: true})
 	if !offer.ViewOnly {
 		t.Fatal("view-only open request did not produce a view-only offer")
 	}
 
-	if err := client.SendInput([]byte(`{"type":"pointer","x":0.5,"y":0.5,"down":true}`)); err != nil {
-		t.Fatal(err)
-	}
-	if err := client.SendInput([]byte(`{"type":"control","mode":"control"}`)); err != nil {
-		t.Fatal(err)
-	}
+	session.HandleInput([]byte(`{"type":"pointer","x":0.5,"y":0.5,"down":true}`))
+	session.HandleInput([]byte(`{"type":"control","mode":"control"}`))
 	select {
 	case message := <-input:
 		t.Fatalf("view-only endpoint injected %q", message)
@@ -166,9 +202,7 @@ func TestEndpointDropsInputWhileViewOnly(t *testing.T) {
 	if err := session.SetViewOnly(false); err != nil {
 		t.Fatal(err)
 	}
-	if err := client.SendInput([]byte(`{"type":"pointer","x":0.25,"y":0.75,"down":true}`)); err != nil {
-		t.Fatal(err)
-	}
+	session.HandleInput([]byte(`{"type":"pointer","x":0.25,"y":0.75,"down":true}`))
 	select {
 	case message := <-input:
 		if !bytes.Contains([]byte(message), []byte(`"pointer"`)) {
@@ -181,12 +215,8 @@ func TestEndpointDropsInputWhileViewOnly(t *testing.T) {
 	if err := session.SetViewOnly(true); err != nil {
 		t.Fatal(err)
 	}
-	if err := client.SendInput([]byte(`{"type":"control","mode":"control"}`)); err != nil {
-		t.Fatal(err)
-	}
-	if err := client.SendInput([]byte(`{"type":"pointer","x":0.9,"y":0.9,"down":true}`)); err != nil {
-		t.Fatal(err)
-	}
+	session.HandleInput([]byte(`{"type":"control","mode":"control"}`))
+	session.HandleInput([]byte(`{"type":"pointer","x":0.9,"y":0.9,"down":true}`))
 	select {
 	case message := <-input:
 		t.Fatalf("data-channel control bypassed view-only: %q", message)
@@ -199,16 +229,14 @@ func TestEndpointViewOnlyPolicyOverridesClientControl(t *testing.T) {
 	host := newInputTestHost(t, true, func(message []byte) {
 		input <- string(message)
 	})
-	session, client, offer := connectTestDesktop(t, host, desktop.EndpointOpenRequest{ViewOnly: false})
+	session, _, offer := connectTestDesktop(t, host, desktop.OpenRequest{ViewOnly: false})
 	if !offer.ViewOnly {
 		t.Fatal("endpoint view-only policy was not applied to the offer")
 	}
 	if err := session.SetViewOnly(false); err != nil {
 		t.Fatal(err)
 	}
-	if err := client.SendInput([]byte(`{"type":"pointer","x":0.5,"y":0.5,"down":true}`)); err != nil {
-		t.Fatal(err)
-	}
+	session.HandleInput([]byte(`{"type":"pointer","x":0.5,"y":0.5,"down":true}`))
 	select {
 	case message := <-input:
 		t.Fatalf("view-only policy was bypassed: %q", message)
@@ -237,10 +265,8 @@ func TestEndpointForwardsDecoderKeyframeRequestsToCapture(t *testing.T) {
 	}
 	defer func() { _ = host.Close() }()
 
-	_, client, _ := connectTestDesktop(t, host, desktop.EndpointOpenRequest{})
-	if err := client.SendInput([]byte(`{"type":"keyframe"}`)); err != nil {
-		t.Fatal(err)
-	}
+	session, _, _ := connectTestDesktop(t, host, desktop.OpenRequest{})
+	session.HandleInput([]byte(`{"type":"keyframe"}`))
 	deadline := time.Now().Add(5 * time.Second)
 	for time.Now().Before(deadline) {
 		payload, err := os.ReadFile(target)
@@ -259,12 +285,12 @@ func TestEndpointStartsOnlyOneDesktopSession(t *testing.T) {
 	host := newInputTestHost(t, false, func([]byte) {})
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	first, _, err := host.Open(ctx, desktop.EndpointOpenRequest{})
+	first, _, err := host.Open(ctx, desktop.OpenRequest{}, newFakeMediaSink())
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer func() { _ = first.Close() }()
-	if _, _, err := host.Open(ctx, desktop.EndpointOpenRequest{}); err == nil {
+	if _, _, err := host.Open(ctx, desktop.OpenRequest{}, newFakeMediaSink()); err == nil {
 		t.Fatal("second endpoint desktop session unexpectedly opened")
 	}
 }
@@ -290,45 +316,22 @@ func TestEndpointStreamsH265TestPattern(t *testing.T) {
 	}
 	defer func() { _ = host.Close() }()
 
-	video := make(chan []byte, 1)
-	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
-	defer cancel()
-	endpoint, offer, err := host.Open(ctx, desktop.EndpointOpenRequest{
+	_, sink, result := connectTestDesktop(t, host, desktop.OpenRequest{
 		Codecs: []string{"h265", "h264"},
 	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() { _ = endpoint.Close() }()
-	if offer.Codec != "h265" {
-		t.Fatalf("offer codec = %q, want h265", offer.Codec)
-	}
-	client, err := desktop.NewClient(desktop.ClientOptions{
-		OnVideo: func(sample media.Sample) {
-			select {
-			case video <- append([]byte(nil), sample.Data...):
-			default:
-			}
-		},
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() { _ = client.Close() }()
-	answer, err := client.Answer(webrtc.SessionDescription{Type: webrtc.SDPTypeOffer, SDP: offer.SDP})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := endpoint.SetAnswer(ctx, answer.SDP); err != nil {
-		t.Fatal(err)
+	if result.Codec != "h265" {
+		t.Fatalf("result codec = %q, want h265", result.Codec)
 	}
 	select {
-	case frame := <-video:
-		if len(frame) == 0 {
+	case frame := <-sink.frames:
+		if frame.Track != sharedtransport.MediaTrackVideo || !frame.IsKeyframe {
+			t.Fatalf("first frame track=%d keyframe=%t, want video keyframe", frame.Track, frame.IsKeyframe)
+		}
+		if len(frame.Data) == 0 {
 			t.Fatal("endpoint streamed an empty H.265 sample")
 		}
-		if !bytes.Contains(frame, []byte{0, 0, 1}) {
-			t.Fatalf("endpoint H.265 sample has no Annex-B start code: %x", frame[:min(len(frame), 16)])
+		if !bytes.Contains(frame.Data, []byte{0, 0, 1}) {
+			t.Fatalf("endpoint H.265 sample has no Annex-B start code: %x", frame.Data[:min(len(frame.Data), 16)])
 		}
 	case <-time.After(20 * time.Second):
 		t.Fatal("endpoint did not stream an H.265 test-pattern frame")
@@ -355,40 +358,17 @@ func TestEndpointStreamsTestPattern(t *testing.T) {
 	}
 	defer func() { _ = host.Close() }()
 
-	video := make(chan []byte, 1)
-	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
-	defer cancel()
-	endpoint, offer, err := host.Open(ctx, desktop.EndpointOpenRequest{})
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() { _ = endpoint.Close() }()
-	client, err := desktop.NewClient(desktop.ClientOptions{
-		OnVideo: func(sample media.Sample) {
-			select {
-			case video <- append([]byte(nil), sample.Data...):
-			default:
-			}
-		},
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() { _ = client.Close() }()
-	answer, err := client.Answer(webrtc.SessionDescription{Type: webrtc.SDPTypeOffer, SDP: offer.SDP})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := endpoint.SetAnswer(ctx, answer.SDP); err != nil {
-		t.Fatal(err)
-	}
+	_, sink, _ := connectTestDesktop(t, host, desktop.OpenRequest{})
 	select {
-	case frame := <-video:
-		if len(frame) == 0 {
+	case frame := <-sink.frames:
+		if frame.Track != sharedtransport.MediaTrackVideo || !frame.IsKeyframe {
+			t.Fatalf("first frame track=%d keyframe=%t, want video keyframe", frame.Track, frame.IsKeyframe)
+		}
+		if len(frame.Data) == 0 {
 			t.Fatal("endpoint streamed an empty H.264 sample")
 		}
-		if !bytes.Contains(frame, []byte{0, 0, 1}) {
-			t.Fatalf("endpoint sample has no Annex-B start code: %x", frame[:min(len(frame), 16)])
+		if !bytes.Contains(frame.Data, []byte{0, 0, 1}) {
+			t.Fatalf("endpoint sample has no Annex-B start code: %x", frame.Data[:min(len(frame.Data), 16)])
 		}
 	case <-time.After(20 * time.Second):
 		t.Fatal("endpoint did not stream a test-pattern frame")

@@ -1,10 +1,6 @@
 package desktop
 
-import (
-	"strings"
-
-	"github.com/pion/webrtc/v4"
-)
+import "strings"
 
 const (
 	// VideoCodecH264 is the universally supported fallback. Every desktop
@@ -30,14 +26,6 @@ func NormalizeVideoCodec(value string) string {
 	}
 }
 
-// VideoCodecMime returns the WebRTC MIME type for a normalized codec.
-func VideoCodecMime(codec string) string {
-	if NormalizeVideoCodec(codec) == VideoCodecH265 {
-		return webrtc.MimeTypeH265
-	}
-	return webrtc.MimeTypeH264
-}
-
 // SelectVideoCodec negotiates one codec from the endpoint's supported list and
 // the client's ordered preference list.
 //
@@ -45,7 +33,7 @@ func VideoCodecMime(codec string) string {
 // original H.264 desktop stream, so keep that behavior. Otherwise the client's
 // order wins (Auto sends H.265 first), and H.264 remains the final fallback if
 // the endpoint has it. This is deliberately a per-session choice: changing
-// codecs on a live Pion track would require renegotiation and a new decoder.
+// codecs on a live transport track would require renegotiation and a new decoder.
 func SelectVideoCodec(supported, requested []string) string {
 	available := make(map[string]bool, len(supported))
 	var order []string

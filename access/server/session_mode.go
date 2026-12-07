@@ -401,20 +401,12 @@ func (session *session) acceptResourceStream(ctx context.Context, stream transpo
 		_ = stream.Reset(transport.ErrStreamReset)
 		return
 	}
-	if kind == apipb.ResourceKind_RESOURCE_KIND_DESKTOP_SESSION {
-		// Phase 3 owns the desktop media path (Pion/SDP). Session mode has no
-		// media channel here, so reject the resource stream and release the
-		// capture instead of carrying desktop video on a reliable data stream.
-		session.logger.Warn("access session desktop resource requires the Phase 3 media path",
-			"stream_id", spec.StreamID,
-			"channel", binding.clientChannel)
-		session.retireBindingWithCause(binding, errors.New("access/server: desktop media is not available over transport.Session until Phase 3"))
-		return
-	}
-	// A token issued just before a view-only downgrade could bind after
-	// SetViewOnly's binding snapshot. Reclaim it here so a non-desktop resource
-	// can never outlive the downgrade.
-	if session.isViewOnly() {
+	isDesktop := kind == apipb.ResourceKind_RESOURCE_KIND_DESKTOP_SESSION
+	// Desktop resources stay available in view-only mode: the capture session
+	// is already forced read-only and its media stream must keep running.
+	// Every other resource is reclaimed so a token issued before the downgrade
+	// cannot outlive SetViewOnly.
+	if !isDesktop && session.isViewOnly() {
 		session.logger.Warn("access session rejected a resource stream in view-only mode",
 			"stream_id", spec.StreamID,
 			"resource_kind", spec.ResourceKind,
@@ -432,12 +424,69 @@ func (session *session) acceptResourceStream(ctx context.Context, stream transpo
 		readerCancel()
 		return
 	}
+	if isDesktop {
+		resource, ok := binding.local.(*desktopResource)
+		if !ok || resource == nil {
+			session.retireBindingWithCause(binding, errors.New("access/server: desktop binding has no desktop resource"))
+			return
+		}
+		// AcceptMedia is transport I/O and must never block the acceptor: the
+		// control stream is on the same Session and a slow media negotiation
+		// would otherwise stall every resource. The goroutine shares the
+		// resource reader's cancellation so session close/reset releases it.
+		resource.beginMediaAttach()
+		session.resourceWG.Add(1)
+		go func() {
+			defer session.resourceWG.Done()
+			session.acceptDesktopMedia(readerCtx, binding, resource)
+		}()
+	}
 	session.resourceWG.Add(1)
 	go func() {
 		defer session.resourceWG.Done()
 		defer readerCancel()
 		session.readResourceStream(readerCtx, binding, stream)
 	}()
+}
+
+// acceptDesktopMedia attaches the Session media endpoint to one desktop
+// resource. A media failure is scoped to that binding: the resource stream is
+// reset, capture is closed, and the control stream continues to serve the
+// session. Success only publishes the handle; callbacks are installed once.
+func (session *session) acceptDesktopMedia(ctx context.Context, binding *streamBinding, resource *desktopResource) {
+	if binding == nil || resource == nil {
+		return
+	}
+	if session.transportSession == nil {
+		err := transport.ErrMediaUnsupported
+		resource.failMedia(err)
+		session.retireBindingWithCause(binding, err)
+		return
+	}
+	media, err := session.transportSession.AcceptMedia(ctx)
+	if err != nil {
+		resource.failMedia(err)
+		if media != nil {
+			// The contract returns a nil media on failure, but a defensive
+			// close keeps a misbehaving adapter from leaking its endpoint.
+			_ = media.Close()
+		}
+		if ctx.Err() != nil {
+			// Session/stream teardown owns the resource close path.
+			return
+		}
+		session.logger.Warn("access session desktop media attach failed",
+			"channel", binding.clientChannel, "error", err)
+		session.retireBindingWithCause(binding, fmt.Errorf("access/server: accept desktop media: %w", err))
+		return
+	}
+	if media == nil {
+		err := errors.New("access/server: desktop media session is nil")
+		resource.failMedia(err)
+		session.retireBindingWithCause(binding, err)
+		return
+	}
+	resource.attachMedia(media)
 }
 
 // streamSpecResourceKind maps the stable StreamSpec.ResourceKind string to the

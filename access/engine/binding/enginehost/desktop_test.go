@@ -12,32 +12,29 @@ import (
 
 	"github.com/anytty/anytty/access/desktop"
 	"github.com/anytty/anytty/access/engine/binding"
-	"github.com/pion/webrtc/v4"
+	transportwebrtc "github.com/anytty/anytty/access/transport/webrtc"
 )
 
 func TestHostDesktopSessionWakesPollerWhenPeerCloses(t *testing.T) {
-	endpoint, err := desktop.NewSession(desktop.SessionOptions{})
+	endpoint, err := transportwebrtc.NewDesktopPeer(transportwebrtc.DesktopSessionOptions{})
 	if err != nil {
 		t.Fatalf("NewSession: %v", err)
 	}
 	defer func() { _ = endpoint.Close() }()
 
-	offer, err := endpoint.Offer()
+	offer, err := endpoint.OfferSDP()
 	if err != nil {
 		t.Fatalf("Offer: %v", err)
 	}
 
 	host := &Host{}
 	defer func() { _ = host.CloseDesktop() }()
-	answer, err := host.StartDesktop(context.Background(), offer.SDP)
+	answer, err := host.StartDesktop(context.Background(), offer)
 	if err != nil {
 		t.Fatalf("StartDesktop: %v", err)
 	}
-	if err := endpoint.SetAnswer(webrtc.SessionDescription{
-		Type: webrtc.SDPTypeAnswer,
-		SDP:  answer,
-	}); err != nil {
-		t.Fatalf("SetAnswer: %v", err)
+	if err := endpoint.SetAnswerSDP(answer); err != nil {
+		t.Fatalf("SetAnswerSDP: %v", err)
 	}
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
@@ -85,31 +82,28 @@ func TestHostDesktopSessionStreamsVideo(t *testing.T) {
 		t.Skipf("ffmpeg encoder %s is unavailable", encoder)
 	}
 
-	endpoint, err := desktop.NewSession(desktop.SessionOptions{})
+	endpoint, err := transportwebrtc.NewDesktopPeer(transportwebrtc.DesktopSessionOptions{})
 	if err != nil {
 		t.Fatalf("NewSession: %v", err)
 	}
 	defer func() { _ = endpoint.Close() }()
 
-	offer, err := endpoint.Offer()
+	offer, err := endpoint.OfferSDP()
 	if err != nil {
 		t.Fatalf("Offer: %v", err)
 	}
 
 	host := &Host{}
 	defer func() { _ = host.CloseDesktop() }()
-	answer, err := host.StartDesktop(context.Background(), offer.SDP)
+	answer, err := host.StartDesktop(context.Background(), offer)
 	if err != nil {
 		t.Fatalf("StartDesktop: %v", err)
 	}
 	if strings.TrimSpace(answer) == "" {
 		t.Fatal("StartDesktop returned an empty answer")
 	}
-	if err := endpoint.SetAnswer(webrtc.SessionDescription{
-		Type: webrtc.SDPTypeAnswer,
-		SDP:  answer,
-	}); err != nil {
-		t.Fatalf("SetAnswer: %v", err)
+	if err := endpoint.SetAnswerSDP(answer); err != nil {
+		t.Fatalf("SetAnswerSDP: %v", err)
 	}
 
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)

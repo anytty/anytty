@@ -4,11 +4,8 @@ import (
 	"bytes"
 	"context"
 	"encoding/binary"
-	"io"
-	"log/slog"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/anytty/anytty/access/desktop"
 )
@@ -60,15 +57,17 @@ func TestNativeScreenCaptureCommandAudioFlag(t *testing.T) {
 	}
 }
 
-func TestStreamAudioQueuesEveryFrame(t *testing.T) {
-	session, err := desktop.NewSession(desktop.SessionOptions{
-		Logger: slog.New(slog.NewTextHandler(io.Discard, nil)),
-	})
-	if err != nil {
-		t.Fatalf("desktop.NewSession: %v", err)
-	}
-	defer func() { _ = session.Close() }()
+type recordingAudioWriter struct {
+	frames [][]byte
+}
 
+func (writer *recordingAudioWriter) WriteAudioPCM(pcm []byte) error {
+	writer.frames = append(writer.frames, append([]byte(nil), pcm...))
+	return nil
+}
+
+func TestStreamAudioQueuesEveryFrame(t *testing.T) {
+	writer := &recordingAudioWriter{}
 	var stream bytes.Buffer
 	const frameCount = 4
 	for index := 0; index < frameCount; index++ {
@@ -78,13 +77,10 @@ func TestStreamAudioQueuesEveryFrame(t *testing.T) {
 		stream.Write(length[:])
 		stream.Write(payload)
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-	defer cancel()
-	if err := StreamAudio(ctx, bytes.NewReader(stream.Bytes()), session); err != nil {
+	if err := StreamAudio(context.Background(), bytes.NewReader(stream.Bytes()), writer); err != nil {
 		t.Fatalf("StreamAudio: %v", err)
 	}
-	stats := session.AudioStats()
-	if stats.FramesCaptured != frameCount {
-		t.Fatalf("captured frames = %d, want %d", stats.FramesCaptured, frameCount)
+	if len(writer.frames) != frameCount {
+		t.Fatalf("captured frames = %d, want %d", len(writer.frames), frameCount)
 	}
 }

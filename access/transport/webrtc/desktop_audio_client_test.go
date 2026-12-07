@@ -1,6 +1,7 @@
-package desktop
+package webrtc
 
 import (
+	"github.com/anytty/anytty/access/desktop"
 	"testing"
 	"time"
 
@@ -11,8 +12,8 @@ import (
 func encodedTestPackets(t *testing.T, count int) [][]byte {
 	t.Helper()
 	encoder, err := opus.NewEncoder(opus.EncoderConfig{
-		SampleRate: AudioSampleRate,
-		Channels:   AudioChannels,
+		SampleRate: desktop.AudioSampleRate,
+		Channels:   desktop.AudioChannels,
 		Bitrate:    audioTargetBitrate,
 		CBR:        true,
 		Complexity: 1,
@@ -22,7 +23,7 @@ func encodedTestPackets(t *testing.T, count int) [][]byte {
 	}
 	packets := make([][]byte, 0, count)
 	for index := 0; index < count; index++ {
-		pcm := make([]int16, AudioFrameSamples*AudioChannels)
+		pcm := make([]int16, desktop.AudioFrameSamples*desktop.AudioChannels)
 		for sample := range pcm {
 			pcm[sample] = int16(3000 * (sample % 17))
 		}
@@ -40,8 +41,8 @@ func TestAudioReceiverDecodesInOrder(t *testing.T) {
 	packets := encodedTestPackets(t, 3)
 	done := make(chan struct{})
 	defer close(done)
-	output := make(chan AudioSample, 8)
-	receiver, err := newAudioReceiver(func(sample AudioSample) {
+	output := make(chan desktop.AudioSample, 8)
+	receiver, err := newAudioReceiver(func(sample desktop.AudioSample) {
 		output <- sample
 	}, done)
 	if err != nil {
@@ -50,23 +51,23 @@ func TestAudioReceiverDecodesInOrder(t *testing.T) {
 	start := time.Unix(1000, 0)
 	for index, payload := range packets {
 		receiver.push(&rtp.Packet{
-			Header:  rtp.Header{Timestamp: uint32(index * AudioFrameSamples)},
+			Header:  rtp.Header{Timestamp: uint32(index * desktop.AudioFrameSamples)},
 			Payload: payload,
 		}, start)
 	}
 	receiver.playDue(start.Add(20 * time.Millisecond))
 	select {
 	case sample := <-output:
-		if len(sample.PCM) != AudioFrameBytes {
-			t.Fatalf("PCM bytes = %d, want %d", len(sample.PCM), AudioFrameBytes)
+		if len(sample.PCM) != desktop.AudioFrameBytes {
+			t.Fatalf("PCM bytes = %d, want %d", len(sample.PCM), desktop.AudioFrameBytes)
 		}
-		if sample.SampleRate != AudioSampleRate || sample.Channels != AudioChannels {
+		if sample.SampleRate != desktop.AudioSampleRate || sample.Channels != desktop.AudioChannels {
 			t.Fatalf("unexpected audio format: %+v", sample)
 		}
 	case <-time.After(time.Second):
 		t.Fatal("no decoded audio frame")
 	}
-	metrics := ClientMetrics{}
+	metrics := desktop.ClientMetrics{}
 	receiver.applyMetrics(&metrics)
 	if metrics.AudioPackets != 3 {
 		t.Fatalf("packets = %d, want 3", metrics.AudioPackets)
@@ -83,8 +84,8 @@ func TestAudioReceiverConcealsGapAndRejectsLatePacket(t *testing.T) {
 	packets := encodedTestPackets(t, 3)
 	done := make(chan struct{})
 	defer close(done)
-	output := make(chan AudioSample, 16)
-	receiver, err := newAudioReceiver(func(sample AudioSample) {
+	output := make(chan desktop.AudioSample, 16)
+	receiver, err := newAudioReceiver(func(sample desktop.AudioSample) {
 		output <- sample
 	}, done)
 	if err != nil {
@@ -94,7 +95,7 @@ func TestAudioReceiverConcealsGapAndRejectsLatePacket(t *testing.T) {
 	// Timestamps 0 and 960 establish the normal 2-packet cushion.
 	for index := 0; index < audioJitterTargetPackets; index++ {
 		receiver.push(&rtp.Packet{
-			Header:  rtp.Header{Timestamp: uint32(index * AudioFrameSamples)},
+			Header:  rtp.Header{Timestamp: uint32(index * desktop.AudioFrameSamples)},
 			Payload: packets[index],
 		}, start)
 	}
@@ -103,7 +104,7 @@ func TestAudioReceiverConcealsGapAndRejectsLatePacket(t *testing.T) {
 	// Skip timestamp 1920. The next packet arrives at 2880 while the receiver
 	// is still running, so 1920 must be concealed with Opus PLC.
 	receiver.push(&rtp.Packet{
-		Header:  rtp.Header{Timestamp: 3 * AudioFrameSamples},
+		Header:  rtp.Header{Timestamp: 3 * desktop.AudioFrameSamples},
 		Payload: packets[0],
 	}, start.Add(45*time.Millisecond))
 	receiver.playDue(start.Add(60 * time.Millisecond)) // PLC for 1920
@@ -121,7 +122,7 @@ func TestAudioReceiverConcealsGapAndRejectsLatePacket(t *testing.T) {
 		Payload: packets[0],
 	}, start.Add(90*time.Millisecond))
 
-	metrics := ClientMetrics{}
+	metrics := desktop.ClientMetrics{}
 	receiver.applyMetrics(&metrics)
 	if metrics.AudioPLCFrames != 1 {
 		t.Fatalf("PLC frames = %d, want 1", metrics.AudioPLCFrames)
@@ -141,8 +142,8 @@ func TestAudioReceiverPlayoutClockDoesNotDrift(t *testing.T) {
 	packets := encodedTestPackets(t, 120)
 	done := make(chan struct{})
 	defer close(done)
-	output := make(chan AudioSample, len(packets)+8)
-	receiver, err := newAudioReceiver(func(sample AudioSample) {
+	output := make(chan desktop.AudioSample, len(packets)+8)
+	receiver, err := newAudioReceiver(func(sample desktop.AudioSample) {
 		output <- sample
 	}, done)
 	if err != nil {
@@ -151,7 +152,7 @@ func TestAudioReceiverPlayoutClockDoesNotDrift(t *testing.T) {
 	start := time.Unix(4000, 0)
 	for index := 0; index < audioJitterTargetPackets; index++ {
 		receiver.push(&rtp.Packet{
-			Header:  rtp.Header{Timestamp: uint32(index * AudioFrameSamples)},
+			Header:  rtp.Header{Timestamp: uint32(index * desktop.AudioFrameSamples)},
 			Payload: packets[index],
 		}, start)
 	}
@@ -167,7 +168,7 @@ func TestAudioReceiverPlayoutClockDoesNotDrift(t *testing.T) {
 		for next < len(packets) &&
 			!start.Add(time.Duration(next*20)*time.Millisecond).After(now) {
 			receiver.push(&rtp.Packet{
-				Header:  rtp.Header{Timestamp: uint32(next * AudioFrameSamples)},
+				Header:  rtp.Header{Timestamp: uint32(next * desktop.AudioFrameSamples)},
 				Payload: packets[next],
 			}, now)
 			next++
@@ -175,7 +176,7 @@ func TestAudioReceiverPlayoutClockDoesNotDrift(t *testing.T) {
 		receiver.playDue(now)
 	}
 
-	metrics := ClientMetrics{}
+	metrics := desktop.ClientMetrics{}
 	receiver.applyMetrics(&metrics)
 	if metrics.AudioPacketsDropped != 0 {
 		t.Fatalf("jitter trims = %d, want 0", metrics.AudioPacketsDropped)
@@ -199,8 +200,8 @@ func TestAudioReceiverUnderrunWaitsForFreshPackets(t *testing.T) {
 	packets := encodedTestPackets(t, 3)
 	done := make(chan struct{})
 	defer close(done)
-	output := make(chan AudioSample, 8)
-	receiver, err := newAudioReceiver(func(sample AudioSample) {
+	output := make(chan desktop.AudioSample, 8)
+	receiver, err := newAudioReceiver(func(sample desktop.AudioSample) {
 		output <- sample
 	}, done)
 	if err != nil {
@@ -209,7 +210,7 @@ func TestAudioReceiverUnderrunWaitsForFreshPackets(t *testing.T) {
 	start := time.Unix(3000, 0)
 	for index, payload := range packets {
 		receiver.push(&rtp.Packet{
-			Header:  rtp.Header{Timestamp: uint32(index * AudioFrameSamples)},
+			Header:  rtp.Header{Timestamp: uint32(index * desktop.AudioFrameSamples)},
 			Payload: payload,
 		}, start)
 	}
@@ -218,7 +219,7 @@ func TestAudioReceiverUnderrunWaitsForFreshPackets(t *testing.T) {
 	for index := 0; index < 4; index++ {
 		receiver.playDue(start.Add(time.Duration(20*(index+1)) * time.Millisecond))
 	}
-	metrics := ClientMetrics{}
+	metrics := desktop.ClientMetrics{}
 	receiver.applyMetrics(&metrics)
 	if metrics.AudioPLCFrames != 0 {
 		t.Fatalf("PLC frames after underrun = %d, want 0", metrics.AudioPLCFrames)

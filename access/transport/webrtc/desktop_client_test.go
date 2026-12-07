@@ -1,4 +1,4 @@
-package desktop
+package webrtc
 
 import (
 	"bytes"
@@ -8,7 +8,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/pion/webrtc/v4/pkg/media"
+	"github.com/anytty/anytty/access/desktop"
+	sharedtransport "github.com/anytty/anytty/shared/transport"
 )
 
 func TestClientAnswersHostAndReceivesVideoAndInput(t *testing.T) {
@@ -24,7 +25,7 @@ func TestClientAnswersHostAndReceivesVideoAndInput(t *testing.T) {
 	}
 
 	input := make(chan string, 1)
-	host, err := NewSession(SessionOptions{
+	host, err := NewDesktopPeer(DesktopSessionOptions{
 		OnInput: func(message []byte) {
 			select {
 			case input <- string(message):
@@ -37,11 +38,11 @@ func TestClientAnswersHostAndReceivesVideoAndInput(t *testing.T) {
 	}
 	defer func() { _ = host.Close() }()
 
-	video := make(chan media.Sample, 1)
-	client, err := NewClient(ClientOptions{
-		OnVideo: func(sample media.Sample) {
+	video := make(chan sharedtransport.MediaFrame, 1)
+	client, err := NewDesktopClient(DesktopClientOptions{
+		OnVideo: func(frame sharedtransport.MediaFrame) {
 			select {
-			case video <- sample:
+			case video <- frame:
 			default:
 			}
 		},
@@ -88,7 +89,7 @@ func TestClientAnswersHostAndReceivesVideoAndInput(t *testing.T) {
 		t.Fatal("host did not receive the client input")
 	}
 
-	cmd := TestPatternCommand(320, 180, 30)
+	cmd := desktop.TestPatternCommand(320, 180, 30)
 	stdout, err := cmd.StdoutPipe()
 	if err != nil {
 		t.Fatalf("StdoutPipe: %v", err)
@@ -105,16 +106,16 @@ func TestClientAnswersHostAndReceivesVideoAndInput(t *testing.T) {
 	defer cancelStream()
 	streamErr := make(chan error, 1)
 	go func() {
-		streamErr <- StreamH264(streamCtx, stdout, host, 30)
+		streamErr <- desktop.StreamH264(streamCtx, stdout, host, 30)
 	}()
 
 	select {
-	case sample := <-video:
-		if len(sample.Data) == 0 {
+	case frame := <-video:
+		if len(frame.Data) == 0 {
 			t.Fatal("received an empty H.264 sample")
 		}
-		if !bytes.Contains(sample.Data, []byte{0, 0, 1}) {
-			t.Fatalf("H.264 sample has no Annex-B start code: %x", sample.Data[:min(len(sample.Data), 16)])
+		if !bytes.Contains(frame.Data, []byte{0, 0, 1}) {
+			t.Fatalf("H.264 sample has no Annex-B start code: %x", frame.Data[:min(len(frame.Data), 16)])
 		}
 	case err := <-streamErr:
 		t.Fatalf("StreamH264: %v", err)

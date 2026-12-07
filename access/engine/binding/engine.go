@@ -62,8 +62,21 @@ type desktopStreamHost interface {
 	StartDesktopStream(context.Context, clientruntime.ResourceStream) error
 }
 
+// LegacyDesktopMediaChannel is the minimal Phase 1 raw-client WebRTC media
+// DataChannel surface used by StartDesktopMediaStream. It is not a new media
+// abstraction: the port.WebRTCMessageChannel returned by a legacy peer
+// satisfies it structurally. Phase 4 removes this path once every client uses
+// transport.MediaSession.
+type LegacyDesktopMediaChannel interface {
+	SetMessageHandler(func([]byte))
+	SetCloseHandler(func())
+	Close() error
+}
+
 type desktopMediaStreamHost interface {
-	StartDesktopMediaStream(context.Context, port.WebRTCMessageChannel, clientruntime.ResourceStream) error
+	// StartDesktopMediaStream is the legacy raw WebRTC media path. New desktop
+	// media must go through transport.Session/MediaSession instead.
+	StartDesktopMediaStream(context.Context, LegacyDesktopMediaChannel, clientruntime.ResourceStream) error
 }
 
 // Engine 持有当前跨语言实例的 operation/session handle registry 和有界事件队列。
@@ -371,6 +384,8 @@ func (engine *Engine) StartDesktopStream(sessionHandle uint64, payload []byte) e
 	if stream == nil {
 		return fmt.Errorf("application session returned no desktop stream")
 	}
+	// Legacy raw clients still expose the Phase 1 WebRTC media DataChannel on
+	// the session; Session-mode clients attach transport.MediaSession instead.
 	if mediaSession, ok := session.(interface {
 		MediaChannel() port.WebRTCMessageChannel
 		MediaChannelReady() <-chan struct{}

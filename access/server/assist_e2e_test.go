@@ -31,18 +31,18 @@ import (
 
 type assistDesktopService struct {
 	mu      sync.Mutex
-	opened  []desktop.EndpointOpenRequest
+	opened  []desktop.OpenRequest
 	inputs  [][]byte
 	session *assistDesktopSession
 }
 
-func (service *assistDesktopService) Open(_ context.Context, request desktop.EndpointOpenRequest) (desktop.EndpointSession, desktop.EndpointOffer, error) {
+func (service *assistDesktopService) Open(_ context.Context, request desktop.OpenRequest, _ desktop.MediaSink) (desktop.EndpointSession, desktop.OpenResult, error) {
 	service.mu.Lock()
 	defer service.mu.Unlock()
 	service.opened = append(service.opened, request)
 	session := &assistDesktopSession{service: service, done: make(chan struct{})}
 	service.session = session
-	return session, desktop.EndpointOffer{
+	return session, desktop.OpenResult{
 		Width: 1280, Height: 832, ViewOnly: request.ViewOnly, Displays: []desktop.DisplayInfo{{ID: 1, Primary: true}},
 	}, nil
 }
@@ -59,7 +59,7 @@ type assistDesktopSession struct {
 	once    sync.Once
 }
 
-func (session *assistDesktopSession) SetAnswer(context.Context, string) error { return nil }
+func (session *assistDesktopSession) Start(context.Context) error { return nil }
 
 func (session *assistDesktopSession) SetViewOnly(bool) error { return nil }
 
@@ -208,7 +208,7 @@ func TestAssistApprovalViewOnlyDisconnectRevokesEphemeralGrant(t *testing.T) {
 		t.Fatal("view-only assistance grant was not enforced on desktop open")
 	}
 	service.mu.Lock()
-	openRequests := append([]desktop.EndpointOpenRequest(nil), service.opened...)
+	openRequests := append([]desktop.OpenRequest(nil), service.opened...)
 	service.mu.Unlock()
 	if len(openRequests) != 1 || !openRequests[0].ViewOnly {
 		t.Fatalf("desktop endpoint open requests = %+v", openRequests)

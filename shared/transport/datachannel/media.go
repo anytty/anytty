@@ -13,12 +13,13 @@ import (
 	"github.com/anytty/anytty/shared/transport"
 )
 
-// The media wire format is intentionally self-contained so every media-channel
-// message carries exactly one complete frame (Phase 1). No frame is ever split
-// across messages; a short or length-mismatched message is dropped instead of
-// being presented to the decoder as a partial frame.
+// The media wire format is intentionally self-contained. ATMF v1 (Phase 1)
+// carried exactly one complete frame per media-channel message and is retained
+// for decoding compatibility with older adapters. New sessions send ATMF v2
+// fragments (media_v2.go), which support frames larger than one message while
+// never surfacing a partial frame to the decoder.
 //
-// Frame message layout (all integers big-endian):
+// ATMF v1 frame message layout (all integers big-endian):
 //
 //	[0:4]   magic "ATMF"
 //	[4]     version (1)
@@ -36,38 +37,40 @@ import (
 // carry one 8-byte int64 payload. Both are control messages on the same
 // unordered media channel; they are never returned as MediaFrames.
 const (
-	mediaMagic   = "ATMF"
-	mediaVersion = 1
+	mediaMagic = "ATMF"
 
 	mediaMessageFrame         uint8 = 1
 	mediaMessageKeyframe      uint8 = 2
 	mediaMessageTargetBitrate uint8 = 3
-)
 
-// mediaHeaderSize is the fixed part of every media-channel message.
-const mediaHeaderSize = 4 + 1 + 1 + 1 + 1 + 4 + 8 + 8 + 2 + 4
+	// mediaMessageFragment is an internal envelope kind for one decoded ATMF v2
+	// frame fragment. It is never written to the wire.
+	mediaMessageFragment uint8 = 4
+)
 
 const (
 	// mediaMaxMessageBytes is the largest single media DataChannel message. It
 	// matches the raw datachannel transport's wire frame ceiling.
 	mediaMaxMessageBytes = maxLogicalFrameSize
 
-	mediaQueueItems       = 64
-	mediaQueueBytesMin    = 8 << 20
 	mediaBackpressureHigh = 512 << 10
 )
 
 // Stable errors for dropped/invalid media messages. RecvFrame never returns a
-// malformed message as a frame; the concrete MediaSession exposes the most
-// recent drop through LastDropError and counts it in MediaStats.FramesDropped.
+// malformed or incomplete message as a frame; the concrete MediaSession
+// exposes the most recent drop through LastDropError and counts it in
+// MediaStats.FramesDropped.
 var (
-	ErrMalformedMediaFrame = errors.New("transport/datachannel: malformed media frame")
-	ErrMediaQueueFull      = errors.New("transport/datachannel: media queue full")
+	ErrMalformedMediaFrame  = errors.New("transport/datachannel: malformed media frame")
+	ErrMediaQueueFull       = errors.New("transport/datachannel: media queue full")
+	ErrMediaFrameStale      = errors.New("transport/datachannel: stale media frame")
+	ErrMediaFrameIncomplete = errors.New("transport/datachannel: incomplete media frame")
 )
 
 type mediaEnvelope struct {
 	kind       uint8
 	frame      transport.MediaFrame
+	fragment   mediaFragment
 	bitrateBPS int64
 }
 
@@ -80,21 +83,24 @@ func validMediaTrack(track transport.MediaTrack) bool {
 	}
 }
 
-func encodeMediaFrame(frame transport.MediaFrame, maxMessageBytes int) ([]byte, error) {
+// encodeMediaFrameV1 produces a Phase 1 one-message frame. New sessions never
+// send it, but tests and peers that still negotiate v1 keep a known-good
+// encoder until the Phase 4 cleanup.
+func encodeMediaFrameV1(frame transport.MediaFrame, maxMessageBytes int) ([]byte, error) {
 	if !validMediaTrack(frame.Track) {
 		return nil, fmt.Errorf("%w: invalid track %d", ErrMalformedMediaFrame, frame.Track)
 	}
 	if len(frame.Codec) > math.MaxUint16 {
 		return nil, fmt.Errorf("%w: codec length %d", ErrMalformedMediaFrame, len(frame.Codec))
 	}
-	total := mediaHeaderSize + len(frame.Codec) + len(frame.Data)
+	total := mediaV1HeaderSize + len(frame.Codec) + len(frame.Data)
 	if maxMessageBytes > 0 && total > maxMessageBytes {
 		return nil, transport.ErrFrameTooLarge
 	}
 
-	message := make([]byte, mediaHeaderSize, total)
+	message := make([]byte, mediaV1HeaderSize, total)
 	copy(message[0:4], mediaMagic)
-	message[4] = mediaVersion
+	message[4] = mediaVersionV1
 	message[5] = mediaMessageFrame
 	message[6] = byte(frame.Track)
 	if frame.IsKeyframe {
@@ -114,39 +120,34 @@ func encodeMediaFrame(frame transport.MediaFrame, maxMessageBytes int) ([]byte, 
 	return message, nil
 }
 
-func encodeMediaControl(kind uint8, payload []byte) []byte {
-	message := make([]byte, mediaHeaderSize, mediaHeaderSize+len(payload))
-	copy(message[0:4], mediaMagic)
-	message[4] = mediaVersion
-	message[5] = kind
-	binary.BigEndian.PutUint32(message[30:34], uint32(len(payload)))
-	return append(message, payload...)
-}
-
-func encodeMediaKeyframeRequest() []byte {
-	return encodeMediaControl(mediaMessageKeyframe, nil)
-}
-
-func encodeMediaTargetBitrate(bps int64) []byte {
-	payload := make([]byte, 8)
-	binary.BigEndian.PutUint64(payload, uint64(bps))
-	return encodeMediaControl(mediaMessageTargetBitrate, payload)
-}
-
+// decodeMediaMessage accepts both ATMF v1 and ATMF v2. The v1 path returns a
+// complete frame; the v2 path returns a fragment that only the reassembler may
+// turn into a complete frame.
 func decodeMediaMessage(message []byte, maxFrameBytes int) (mediaEnvelope, error) {
-	if len(message) < mediaHeaderSize {
-		return mediaEnvelope{}, fmt.Errorf("%w: short message %d < %d", ErrMalformedMediaFrame, len(message), mediaHeaderSize)
+	if len(message) < 5 {
+		return mediaEnvelope{}, fmt.Errorf("%w: short message %d", ErrMalformedMediaFrame, len(message))
 	}
 	if string(message[0:4]) != mediaMagic {
 		return mediaEnvelope{}, fmt.Errorf("%w: bad magic %x", ErrMalformedMediaFrame, message[0:4])
 	}
-	if message[4] != mediaVersion {
+	switch message[4] {
+	case mediaVersionV1:
+		return decodeMediaV1(message, maxFrameBytes)
+	case mediaVersionV2:
+		return decodeMediaV2(message, maxFrameBytes)
+	default:
 		return mediaEnvelope{}, fmt.Errorf("%w: unsupported version %d", ErrMalformedMediaFrame, message[4])
+	}
+}
+
+func decodeMediaV1(message []byte, maxFrameBytes int) (mediaEnvelope, error) {
+	if len(message) < mediaV1HeaderSize {
+		return mediaEnvelope{}, fmt.Errorf("%w: short message %d < %d", ErrMalformedMediaFrame, len(message), mediaV1HeaderSize)
 	}
 	kind := message[5]
 	codecLength := int(binary.BigEndian.Uint16(message[28:30]))
 	payloadLength64 := uint64(binary.BigEndian.Uint32(message[30:34]))
-	remaining := len(message) - mediaHeaderSize
+	remaining := len(message) - mediaV1HeaderSize
 	if codecLength > remaining {
 		return mediaEnvelope{}, fmt.Errorf("%w: codec length %d exceeds message", ErrMalformedMediaFrame, codecLength)
 	}
@@ -171,17 +172,14 @@ func decodeMediaMessage(message []byte, maxFrameBytes int) (mediaEnvelope, error
 			return mediaEnvelope{}, fmt.Errorf("%w: invalid keyframe flag %d", ErrMalformedMediaFrame, message[7])
 		}
 		data := make([]byte, payloadLength)
-		copy(data, message[mediaHeaderSize+codecLength:])
-		var timestamp time.Time
-		if nanos := int64(binary.BigEndian.Uint64(message[20:28])); nanos != 0 {
-			timestamp = time.Unix(0, nanos).UTC()
-		}
+		copy(data, message[mediaV1HeaderSize+codecLength:])
+		timestamp := mediaTimestampFromNanos(int64(binary.BigEndian.Uint64(message[20:28])))
 		return mediaEnvelope{
 			kind: kind,
 			frame: transport.MediaFrame{
 				Track:      track,
 				FrameID:    binary.BigEndian.Uint64(message[12:20]),
-				Codec:      string(message[mediaHeaderSize : mediaHeaderSize+codecLength]),
+				Codec:      string(message[mediaV1HeaderSize : mediaV1HeaderSize+codecLength]),
 				IsKeyframe: message[7] == 1,
 				Flags:      binary.BigEndian.Uint32(message[8:12]),
 				Timestamp:  timestamp,
@@ -199,7 +197,7 @@ func decodeMediaMessage(message []byte, maxFrameBytes int) (mediaEnvelope, error
 		}
 		return mediaEnvelope{
 			kind:       kind,
-			bitrateBPS: int64(binary.BigEndian.Uint64(message[mediaHeaderSize:])),
+			bitrateBPS: int64(binary.BigEndian.Uint64(message[mediaV1HeaderSize:])),
 		}, nil
 	default:
 		return mediaEnvelope{}, fmt.Errorf("%w: unknown message type %d", ErrMalformedMediaFrame, kind)
@@ -207,9 +205,10 @@ func decodeMediaMessage(message []byte, maxFrameBytes int) (mediaEnvelope, error
 }
 
 // MediaSession implements transport.MediaSession over one unordered
-// transport.MediaChannel. Every received message is decoded as one complete
-// frame; malformed or length-mismatched messages are dropped and never surface
-// as partial frames.
+// transport.MediaChannel. SendFrame emits ATMF v2 fragments; incoming v1
+// frames and v2 fragments are reassembled into complete frames before they are
+// queued. Malformed messages and incomplete frames are dropped and never
+// surface as partial frames.
 //
 // Feedback:
 //   - RequestKeyframe and SetBitrate send explicit control messages on the same
@@ -219,6 +218,8 @@ func decodeMediaMessage(message []byte, maxFrameBytes int) (mediaEnvelope, error
 //     not expose a deterministic congestion signal yet.
 //   - OnTargetBitrate is invoked for received target-bitrate feedback and can
 //     be injected through EmitTargetBitrate.
+//   - OnKeyframeRequest optionally forwards peer keyframe recovery requests to
+//     the local capture/encoder side.
 //
 // The concrete type implements the optional contracttest.MediaFeedbackProbe, so
 // the full media feedback contract runs for datachannel sessions.
@@ -226,8 +227,11 @@ type MediaSession struct {
 	channel         transport.MediaChannel
 	maxFrameBytes   int
 	maxMessageBytes int
-	queueItems      int
-	queueBytes      int
+	queue           *mediaQueue
+
+	reassemblyMu sync.Mutex
+	reassembler  mediaReassembler
+	sendEpoch    uint32
 
 	notify           chan struct{}
 	done             chan struct{}
@@ -235,16 +239,15 @@ type MediaSession struct {
 	channelCloseOnce sync.Once
 	closeErr         error
 
-	mu               sync.Mutex
-	queue            []transport.MediaFrame
-	queuedBytes      int
-	closed           bool
-	stats            transport.MediaStats
-	targetBitrateBPS int64
-	backpressured    bool
-	onBackpressure   func(bool)
-	onTargetBitrate  func(int64)
-	lastDropErr      error
+	mu                sync.Mutex
+	closed            bool
+	stats             transport.MediaStats
+	targetBitrateBPS  int64
+	backpressured     bool
+	onBackpressure    func(bool)
+	onTargetBitrate   func(int64)
+	onKeyframeRequest func()
+	lastDropErr       error
 
 	keyframeRequests atomic.Uint64
 }
@@ -255,17 +258,11 @@ func newMediaSession(channel transport.MediaChannel, maxMessageBytes int) *Media
 	if maxMessageBytes <= 0 {
 		maxMessageBytes = mediaMaxMessageBytes
 	}
-	maxFrameBytes := maxMessageBytes - mediaHeaderSize
-	if maxFrameBytes < 0 {
-		maxFrameBytes = 0
-	}
-	queueBytes := max(mediaQueueBytesMin, maxMessageBytes)
 	session := &MediaSession{
 		channel:         channel,
-		maxFrameBytes:   maxFrameBytes,
+		maxFrameBytes:   mediaMaxFrameBytes,
 		maxMessageBytes: maxMessageBytes,
-		queueItems:      mediaQueueItems,
-		queueBytes:      queueBytes,
+		queue:           newMediaQueue(maxMessageBytes),
 		notify:          make(chan struct{}, 1),
 		done:            make(chan struct{}),
 	}
@@ -295,43 +292,91 @@ func (m *MediaSession) handleMessage(message []byte) {
 	switch envelope.kind {
 	case mediaMessageFrame:
 		m.enqueue(envelope.frame)
+	case mediaMessageFragment:
+		m.acceptFragment(envelope.fragment)
 	case mediaMessageKeyframe:
 		m.keyframeRequests.Add(1)
+		m.mu.Lock()
+		callback := m.onKeyframeRequest
+		m.mu.Unlock()
+		if callback != nil {
+			callback()
+		}
 	case mediaMessageTargetBitrate:
 		m.applyTargetBitrate(envelope.bitrateBPS)
 	}
 }
 
-func (m *MediaSession) recordDrop(err error) {
+func (m *MediaSession) acceptFragment(fragment mediaFragment) {
+	m.reassemblyMu.Lock()
 	m.mu.Lock()
-	m.stats.FramesDropped++
-	m.lastDropErr = err
+	closed := m.closed
+	m.mu.Unlock()
+	if closed {
+		m.reassemblyMu.Unlock()
+		return
+	}
+	result := m.reassembler.push(fragment, m.maxFrameBytes)
+	m.reassemblyMu.Unlock()
+
+	if result.droppedFrames > 0 || result.dropErr != nil {
+		dropped := result.droppedFrames
+		if dropped == 0 && result.dropErr != nil {
+			dropped = 1
+		}
+		m.recordDrops(dropped, result.dropErr)
+	}
+	if result.complete {
+		m.enqueue(result.frame)
+	}
+}
+
+func (m *MediaSession) recordDrop(err error) {
+	m.recordDrops(1, err)
+}
+
+func (m *MediaSession) recordDrops(count int, err error) {
+	if count <= 0 && err == nil {
+		return
+	}
+	if count < 0 {
+		count = 0
+	}
+	m.mu.Lock()
+	m.stats.FramesDropped += uint64(count)
+	if err != nil {
+		m.lastDropErr = err
+	}
 	m.mu.Unlock()
 }
 
+// enqueue adds one complete frame to the target-latency queue. Queue policy
+// decisions that request a keyframe are executed after all locks are released.
 func (m *MediaSession) enqueue(frame transport.MediaFrame) {
-	size := len(frame.Data)
 	m.mu.Lock()
-	if m.closed {
-		m.mu.Unlock()
+	closed := m.closed
+	m.mu.Unlock()
+	if closed {
 		return
 	}
-	for len(m.queue) >= m.queueItems || (m.queuedBytes+size > m.queueBytes && len(m.queue) > 0) {
-		dropped := m.queue[0]
-		m.queue[0] = transport.MediaFrame{}
-		m.queue = m.queue[1:]
-		m.queuedBytes -= len(dropped.Data)
-		m.stats.FramesDropped++
-		m.lastDropErr = ErrMediaQueueFull
-	}
-	m.queue = append(m.queue, frame)
-	m.queuedBytes += size
-	m.mu.Unlock()
+	drop := m.queue.push(frame)
+	m.applyQueueDrop(drop)
 	signalMedia(m.notify)
 }
 
-// SendFrame sends one complete frame in one media-channel message. Data is
-// copied into the wire message; callers may reuse their buffer after return.
+func (m *MediaSession) applyQueueDrop(drop mediaQueueDrop) {
+	if drop.frames > 0 {
+		m.recordDrops(drop.frames, drop.err)
+	}
+	if drop.requestKeyframe {
+		m.RequestKeyframe()
+	}
+}
+
+// SendFrame sends one complete frame as ATMF v2 fragments, each no larger than
+// the negotiated media-channel message ceiling. Data is copied into the wire
+// messages; callers may reuse their buffer after return. FramesSent and
+// KeyframesSent are incremented exactly once after every fragment is accepted.
 func (m *MediaSession) SendFrame(ctx context.Context, frame transport.MediaFrame) error {
 	if ctx == nil {
 		ctx = context.Background()
@@ -339,18 +384,24 @@ func (m *MediaSession) SendFrame(ctx context.Context, frame transport.MediaFrame
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	message, err := encodeMediaFrame(frame, m.maxMessageBytes)
-	if err != nil {
-		return err
-	}
 	m.mu.Lock()
 	closed := m.closed
+	epoch := m.sendEpoch
 	m.mu.Unlock()
 	if closed {
 		return transport.ErrStreamClosed
 	}
-	if err := m.channel.Send(message); err != nil {
+	messages, err := encodeMediaFrameV2Fragments(frame, m.maxMessageBytes, m.maxFrameBytes, epoch)
+	if err != nil {
 		return err
+	}
+	for _, message := range messages {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		if err := m.channel.Send(message); err != nil {
+			return err
+		}
 	}
 
 	m.mu.Lock()
@@ -364,8 +415,9 @@ func (m *MediaSession) SendFrame(ctx context.Context, frame transport.MediaFrame
 	return nil
 }
 
-// RecvFrame returns only complete frames. Missing/incomplete data is dropped,
-// counted, and skipped; it is never returned as a truncated frame.
+// RecvFrame returns only complete frames. Incomplete, malformed and
+// target-latency-expired data is dropped, counted, and skipped; it is never
+// returned as a truncated or stale frame.
 func (m *MediaSession) RecvFrame(ctx context.Context) (transport.MediaFrame, error) {
 	if ctx == nil {
 		ctx = context.Background()
@@ -375,11 +427,16 @@ func (m *MediaSession) RecvFrame(ctx context.Context) (transport.MediaFrame, err
 			return transport.MediaFrame{}, err
 		}
 		m.mu.Lock()
-		if len(m.queue) > 0 {
-			frame := m.queue[0]
-			m.queue[0] = transport.MediaFrame{}
-			m.queue = m.queue[1:]
-			m.queuedBytes -= len(frame.Data)
+		closed := m.closed
+		m.mu.Unlock()
+		if closed {
+			return transport.MediaFrame{}, transport.ErrStreamClosed
+		}
+
+		frame, ok, drop := m.queue.pop()
+		m.applyQueueDrop(drop)
+		if ok {
+			m.mu.Lock()
 			if frame.IsKeyframe {
 				m.stats.KeyframesRecv++
 			}
@@ -387,11 +444,7 @@ func (m *MediaSession) RecvFrame(ctx context.Context) (transport.MediaFrame, err
 			m.mu.Unlock()
 			return frame, nil
 		}
-		closed := m.closed
-		m.mu.Unlock()
-		if closed {
-			return transport.MediaFrame{}, transport.ErrStreamClosed
-		}
+
 		select {
 		case <-m.notify:
 		case <-m.done:
@@ -401,6 +454,29 @@ func (m *MediaSession) RecvFrame(ctx context.Context) (transport.MediaFrame, err
 	}
 }
 
+// SetTargetLatency configures the frame-age budget used by the receive queue.
+// The default is 120ms; a non-positive value disables age-based dropping while
+// the count/byte bounds remain enforced.
+func (m *MediaSession) SetTargetLatency(latency time.Duration) {
+	if m == nil || m.queue == nil {
+		return
+	}
+	m.queue.setTargetLatency(latency)
+}
+
+// SetSendEpoch updates the epoch stamped on subsequent SendFrame fragments.
+// Adapters call it when the encoder restarts and frame IDs may reset; the first
+// fragment with the new epoch makes the peer drop incomplete frames from the
+// old epoch. It has no effect on fragments already sent.
+func (m *MediaSession) SetSendEpoch(epoch uint32) {
+	if m == nil {
+		return
+	}
+	m.mu.Lock()
+	m.sendEpoch = epoch
+	m.mu.Unlock()
+}
+
 // RequestKeyframe asks the peer to emit a keyframe. The request is a control
 // message on the same media channel; it is best-effort and never blocks on a
 // local lock held by the caller.
@@ -408,7 +484,7 @@ func (m *MediaSession) RequestKeyframe() {
 	if m == nil {
 		return
 	}
-	m.sendControl(encodeMediaKeyframeRequest())
+	m.sendControl(encodeMediaControlV2(mediaMessageKeyframe, nil))
 }
 
 // SetBitrate records the local target bitrate and notifies the peer over the
@@ -423,7 +499,9 @@ func (m *MediaSession) SetBitrate(bps int64) {
 	m.mu.Lock()
 	m.targetBitrateBPS = bps
 	m.mu.Unlock()
-	m.sendControl(encodeMediaTargetBitrate(bps))
+	payload := make([]byte, 8)
+	binary.BigEndian.PutUint64(payload, uint64(bps))
+	m.sendControl(encodeMediaControlV2(mediaMessageTargetBitrate, payload))
 }
 
 func (m *MediaSession) OnTargetBitrate(callback func(bps int64)) {
@@ -444,6 +522,19 @@ func (m *MediaSession) OnBackpressure(callback func(congested bool)) {
 	m.mu.Unlock()
 }
 
+// OnKeyframeRequest registers a callback invoked when the peer requests a
+// keyframe. It is optional: requests are still counted in
+// KeyframeRequestCount. The callback runs on the media channel reader and must
+// not block; production adapters forward it to the capture/encoder side.
+func (m *MediaSession) OnKeyframeRequest(callback func()) {
+	if m == nil {
+		return
+	}
+	m.mu.Lock()
+	m.onKeyframeRequest = callback
+	m.mu.Unlock()
+}
+
 func (m *MediaSession) Stats() transport.MediaStats {
 	if m == nil {
 		return transport.MediaStats{}
@@ -454,6 +545,9 @@ func (m *MediaSession) Stats() transport.MediaStats {
 	m.mu.Unlock()
 	if m.channel != nil {
 		stats.QueueBytes = m.channel.BufferedAmount()
+	}
+	if m.queue != nil {
+		stats.QueueBytes += uint64(m.queue.queuedBytes())
 	}
 	return stats
 }
@@ -475,7 +569,8 @@ func (m *MediaSession) Close() error {
 }
 
 // LastDropError returns the most recent malformed/dropped media message. It
-// wraps ErrMalformedMediaFrame or ErrMediaQueueFull; callers use errors.Is.
+// wraps ErrMalformedMediaFrame, ErrMediaQueueFull, ErrMediaFrameStale or
+// ErrMediaFrameIncomplete; callers use errors.Is.
 func (m *MediaSession) LastDropError() error {
 	if m == nil {
 		return nil
@@ -574,9 +669,11 @@ func (m *MediaSession) terminate() {
 	m.terminateOnce.Do(func() {
 		m.mu.Lock()
 		m.closed = true
-		m.queue = nil
-		m.queuedBytes = 0
 		m.mu.Unlock()
+		m.reassemblyMu.Lock()
+		m.reassembler.reset()
+		m.reassemblyMu.Unlock()
+		m.queue.reset()
 		close(m.done)
 	})
 }

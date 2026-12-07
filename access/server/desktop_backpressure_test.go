@@ -51,23 +51,23 @@ func (c *stubDesktopConn) Send(frame []byte) error {
 	c.sent = append(c.sent, append([]byte(nil), frame...))
 	return nil
 }
-func (c *stubDesktopConn) Recv() ([]byte, error)                 { return nil, nil }
-func (c *stubDesktopConn) Close() error                          { return nil }
-func (c *stubDesktopConn) Done() <-chan struct{}                 { return make(chan struct{}) }
+func (c *stubDesktopConn) Recv() ([]byte, error)                      { return nil, nil }
+func (c *stubDesktopConn) Close() error                               { return nil }
+func (c *stubDesktopConn) Done() <-chan struct{}                      { return make(chan struct{}) }
 func (c *stubDesktopConn) MediaChannel() sharedtransport.MediaChannel { return c.media }
-func (c *stubDesktopConn) OutboundBufferedAmount() uint64        { return c.buffered }
+func (c *stubDesktopConn) OutboundBufferedAmount() uint64             { return c.buffered }
 
 type stubCongestionSession struct {
-	mu           sync.Mutex
-	keyframes    int
-	congested    int
-	uncongested  int
+	mu          sync.Mutex
+	keyframes   int
+	congested   int
+	uncongested int
 }
 
-func (s *stubCongestionSession) SetAnswer(context.Context, string) error { return nil }
-func (s *stubCongestionSession) SetViewOnly(bool) error                  { return nil }
-func (s *stubCongestionSession) Done() <-chan struct{}                   { return make(chan struct{}) }
-func (s *stubCongestionSession) Close() error                            { return nil }
+func (s *stubCongestionSession) Start(context.Context) error { return nil }
+func (s *stubCongestionSession) SetViewOnly(bool) error      { return nil }
+func (s *stubCongestionSession) Done() <-chan struct{}       { return make(chan struct{}) }
+func (s *stubCongestionSession) Close() error                { return nil }
 func (s *stubCongestionSession) RequestKeyframe() {
 	s.mu.Lock()
 	s.keyframes++

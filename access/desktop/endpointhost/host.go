@@ -1,7 +1,7 @@
-// Package endpointhost owns the production access-layer desktop endpoint:
-// one Pion desktop peer plus a ScreenCaptureKit/ffmpeg/test-pattern capture
-// command and the platform input adapter. It is imported by the endpoint
-// composition root, not by the mobile client.
+// Package endpointhost owns the production access-layer desktop capture
+// endpoint: one ScreenCaptureKit/ffmpeg/test-pattern capture pipeline, the
+// platform input adapter and a neutral desktop.MediaSink. It is imported by the
+// endpoint composition root, not by the mobile client.
 package endpointhost
 
 import (
@@ -20,8 +20,7 @@ import (
 	"time"
 
 	"github.com/anytty/anytty/access/desktop"
-	"github.com/pion/webrtc/v4"
-	"github.com/pion/webrtc/v4/pkg/media"
+	sharedtransport "github.com/anytty/anytty/shared/transport"
 )
 
 const (
@@ -35,24 +34,30 @@ const (
 
 var errCaptureControlNotReady = errors.New("desktop: capture control is not ready")
 
-// endpointMedia is the encoded-media sink used by capture. Pion sessions write
-// RTP; access-session sessions write frames to the unified resource stream.
+// endpointMedia is the encoded-media boundary used by capture. It wraps the
+// neutral desktop.MediaSink supplied by the transport adapter and keeps the
+// legacy control/audio hooks optional; capture never imports Pion.
 type endpointMedia interface {
 	WaitReady(context.Context) error
-	WriteSample(media.Sample) error
+	SendFrame(context.Context, sharedtransport.MediaFrame) error
 	SendInput([]byte) error
 	WriteAudioPCM([]byte) error
 	AudioStats() desktop.HostAudioStats
 	Close() error
 }
 
-type streamMedia struct {
-	sink desktop.StreamSink
+type sinkMedia struct {
+	sink desktop.MediaSink
 }
 
-func (media streamMedia) WaitReady(ctx context.Context) error {
+func (media sinkMedia) WaitReady(ctx context.Context) error {
 	if media.sink == nil {
 		return desktop.ErrEndpointUnavailable
+	}
+	if waiter, ok := media.sink.(interface {
+		WaitReady(context.Context) error
+	}); ok {
+		return waiter.WaitReady(ctx)
 	}
 	select {
 	case <-ctx.Done():
@@ -64,32 +69,50 @@ func (media streamMedia) WaitReady(ctx context.Context) error {
 	}
 }
 
-func (media streamMedia) WriteSample(sample media.Sample) error {
+func (media sinkMedia) SendFrame(ctx context.Context, frame sharedtransport.MediaFrame) error {
 	if media.sink == nil {
 		return desktop.ErrEndpointUnavailable
 	}
-	return media.sink.SendVideo(sample.Data)
+	return media.sink.SendFrame(ctx, frame)
 }
 
-func (media streamMedia) SendInput(payload []byte) error {
+func (media sinkMedia) SendInput(payload []byte) error {
 	if media.sink == nil {
 		return desktop.ErrEndpointUnavailable
 	}
-	return media.sink.SendControl(payload)
+	if input, ok := media.sink.(interface{ SendInput([]byte) error }); ok {
+		return input.SendInput(payload)
+	}
+	if control, ok := media.sink.(interface{ SendControl([]byte) error }); ok {
+		return control.SendControl(payload)
+	}
+	return desktop.ErrEndpointUnavailable
 }
 
-func (media streamMedia) WriteAudioPCM(pcm []byte) error {
+func (media sinkMedia) WriteAudioPCM(pcm []byte) error {
 	if media.sink == nil {
 		return desktop.ErrEndpointUnavailable
 	}
-	return media.sink.SendAudio(pcm)
+	if writer, ok := media.sink.(interface{ WriteAudioPCM([]byte) error }); ok {
+		return writer.WriteAudioPCM(pcm)
+	}
+	if audio, ok := media.sink.(interface{ SendAudio([]byte) error }); ok {
+		return audio.SendAudio(pcm)
+	}
+	return nil
 }
 
-func (media streamMedia) AudioStats() desktop.HostAudioStats {
+func (media sinkMedia) AudioStats() desktop.HostAudioStats {
+	if media.sink == nil {
+		return desktop.HostAudioStats{}
+	}
+	if stats, ok := media.sink.(interface{ AudioStats() desktop.HostAudioStats }); ok {
+		return stats.AudioStats()
+	}
 	return desktop.HostAudioStats{}
 }
 
-func (media streamMedia) Close() error { return nil }
+func (media sinkMedia) Close() error { return nil }
 
 // Config configures the endpoint desktop service.
 type Config struct {
@@ -115,7 +138,7 @@ type Config struct {
 	// ApplyInputAt so a secondary display's origin/size is honored. Tests can
 	// replace it to observe the selected bounds.
 	InputInjectorAt func([]byte, DisplayBounds) error
-	// DisplayLister enumerates host displays at offer creation time (tests).
+	// DisplayLister enumerates host displays at session-open time (tests).
 	// Nil uses the native helper for the screen source, or no catalog for other
 	// sources.
 	DisplayLister func() ([]desktop.DisplayInfo, error)
@@ -128,9 +151,6 @@ type Config struct {
 	// CaptureCommandForDisplay replaces the source command and receives the
 	// selected display id. It takes precedence over CaptureCommandForCodec.
 	CaptureCommandForDisplay func(width, height, fps, bitrateKbps int, codec string, displayID uint32) *exec.Cmd
-	// WebRTC is passed to the Pion desktop peer. The zero value uses the shared
-	// trusted ICE defaults.
-	WebRTC webrtc.Configuration
 	// DisableAudio keeps the endpoint video-only. Screen capture offers a
 	// 48 kHz stereo Opus track by default; test/ffmpeg sources have no audio
 	// capture path and are always video-only.
@@ -252,24 +272,24 @@ func New(cfg Config) (*Host, error) {
 	return &Host{cfg: cfg}, nil
 }
 
-// Open creates the Pion session and its SDP offer. Capture starts only after
-// SetAnswer and WaitReady.
-func (host *Host) Open(ctx context.Context, request desktop.EndpointOpenRequest) (desktop.EndpointSession, desktop.EndpointOffer, error) {
-	if host == nil {
-		return nil, desktop.EndpointOffer{}, desktop.ErrEndpointUnavailable
+// Open creates the capture session for the supplied neutral media sink.
+// Capture starts only after Start.
+func (host *Host) Open(ctx context.Context, request desktop.OpenRequest, sink desktop.MediaSink) (desktop.EndpointSession, desktop.OpenResult, error) {
+	if host == nil || sink == nil {
+		return nil, desktop.OpenResult{}, desktop.ErrEndpointUnavailable
 	}
 	if err := ctx.Err(); err != nil {
-		return nil, desktop.EndpointOffer{}, err
+		return nil, desktop.OpenResult{}, err
 	}
 
 	host.mu.Lock()
 	if host.closed {
 		host.mu.Unlock()
-		return nil, desktop.EndpointOffer{}, desktop.ErrEndpointUnavailable
+		return nil, desktop.OpenResult{}, desktop.ErrEndpointUnavailable
 	}
 	if host.active != nil || host.opening {
 		host.mu.Unlock()
-		return nil, desktop.EndpointOffer{}, desktop.ErrEndpointBusy
+		return nil, desktop.OpenResult{}, desktop.ErrEndpointBusy
 	}
 	host.opening = true
 	host.mu.Unlock()
@@ -284,31 +304,26 @@ func (host *Host) Open(ctx context.Context, request desktop.EndpointOpenRequest)
 		host.mu.Unlock()
 	}()
 
-	session, err := host.newSession(request)
+	session, err := host.newSession(request, sink)
 	if err != nil {
-		return nil, desktop.EndpointOffer{}, err
-	}
-	offer, err := session.offer()
-	if err != nil {
-		_ = session.Close()
-		return nil, desktop.EndpointOffer{}, err
+		return nil, desktop.OpenResult{}, err
 	}
 	if err := ctx.Err(); err != nil {
 		_ = session.Close()
-		return nil, desktop.EndpointOffer{}, err
+		return nil, desktop.OpenResult{}, err
 	}
 
 	host.mu.Lock()
 	if host.closed {
 		host.mu.Unlock()
 		_ = session.Close()
-		return nil, desktop.EndpointOffer{}, desktop.ErrEndpointUnavailable
+		return nil, desktop.OpenResult{}, desktop.ErrEndpointUnavailable
 	}
 	host.active = session
 	host.opening = false
 	host.mu.Unlock()
 	started = true
-	return session, offer, nil
+	return session, session.result(), nil
 }
 
 // Close tears down the active peer (process shutdown).
@@ -337,8 +352,8 @@ func clamp(value, minimum, maximum int) int {
 	return value
 }
 
-// listDisplays probes the host catalog at offer creation time. Discovery
-// failure is non-fatal: the offer keeps the legacy single-display shape and
+// listDisplays probes the host catalog at session-open time. Discovery
+// failure is non-fatal: the result keeps the legacy single-display shape and
 // capture/input fall back to the main display.
 func (host *Host) listDisplays() ([]desktop.DisplayInfo, error) {
 	if host == nil || host.cfg.DisplayLister == nil {
@@ -347,7 +362,7 @@ func (host *Host) listDisplays() ([]desktop.DisplayInfo, error) {
 	return host.cfg.DisplayLister()
 }
 
-func (host *Host) newSession(request desktop.EndpointOpenRequest) (*Session, error) {
+func (host *Host) newSession(request desktop.OpenRequest, sink desktop.MediaSink) (*Session, error) {
 	displays, err := host.listDisplays()
 	if err != nil {
 		host.cfg.Logger.Warn("desktop display enumeration failed", "error", err)
@@ -425,37 +440,16 @@ func (host *Host) newSession(request desktop.EndpointOpenRequest) (*Session, err
 		done:                   make(chan struct{}),
 	}
 	session.viewOnly.Store(viewOnly)
-	if request.StreamSink != nil {
-		session.streamSink = request.StreamSink
-		session.media = streamMedia{sink: request.StreamSink}
-		return session, nil
-	}
-	peer, err := desktop.NewSession(desktop.SessionOptions{
-		WebRTC:                host.cfg.WebRTC,
-		Codec:                 codec,
-		OnInput:               session.handleInput,
-		OnConnectionState:     session.handleConnectionState,
-		OnCursorMode:          session.handleCursorMode,
-		Logger:                host.cfg.Logger,
-		InitialSendBitrateBPS: bitrateKbps * 1000,
-		OnTargetBitrate:       session.handleTargetBitrate,
-		DisableAudio:          !audioEnabled,
-	})
-	if err != nil {
-		cancel()
-		return nil, err
-	}
-	session.peer = peer
-	session.media = peer
+	session.media = sinkMedia{sink: sink}
+	sink.OnTargetBitrate(session.handleTargetBitrate)
+	sink.OnBackpressure(session.handleBackpressure)
 	return session, nil
 }
 
-// Session is one endpoint desktop peer and its capture pipeline.
+// Session is one endpoint capture/encode pipeline and its neutral media sink.
 type Session struct {
-	host       *Host
-	peer       *desktop.Session
-	media      endpointMedia
-	streamSink desktop.StreamSink
+	host  *Host
+	media endpointMedia
 
 	ctx    context.Context
 	cancel context.CancelFunc
@@ -493,35 +487,19 @@ type Session struct {
 	closeOnce       sync.Once
 }
 
-func (session *Session) offer() (desktop.EndpointOffer, error) {
-	if session.streamSink != nil {
-		return desktop.EndpointOffer{
-			Width:             session.width,
-			Height:            session.height,
-			ViewOnly:          session.viewOnly.Load(),
-			Codec:             session.codec,
-			Displays:          append([]desktop.DisplayInfo(nil), session.displays...),
-			SelectedDisplayID: session.selectedDisplayID,
-		}, nil
-	}
-	offer, err := session.peer.Offer()
-	if err != nil {
-		return desktop.EndpointOffer{}, err
-	}
-	return desktop.EndpointOffer{
-		SDP:               offer.SDP,
+func (session *Session) result() desktop.OpenResult {
+	return desktop.OpenResult{
 		Width:             session.width,
 		Height:            session.height,
 		ViewOnly:          session.viewOnly.Load(),
 		Codec:             session.codec,
 		Displays:          append([]desktop.DisplayInfo(nil), session.displays...),
 		SelectedDisplayID: session.selectedDisplayID,
-	}, nil
+	}
 }
 
-// SetAnswer applies the answer and starts the capture command after the peer
-// has a bound video sender.
-func (session *Session) SetAnswer(ctx context.Context, answer string) error {
+// Start starts capture after the transport is ready. It is idempotent.
+func (session *Session) Start(ctx context.Context) error {
 	if session == nil || session.media == nil {
 		return desktop.ErrEndpointUnavailable
 	}
@@ -532,16 +510,6 @@ func (session *Session) SetAnswer(ctx context.Context, answer string) error {
 	case <-session.done:
 		return errors.New("desktop: endpoint session is closed")
 	default:
-	}
-	if session.streamSink != nil {
-		session.startCapture()
-		return nil
-	}
-	if err := session.peer.SetAnswer(webrtc.SessionDescription{
-		Type: webrtc.SDPTypeAnswer,
-		SDP:  answer,
-	}); err != nil {
-		return err
 	}
 	session.startCapture()
 	return nil
@@ -583,7 +551,7 @@ func (session *Session) Done() <-chan struct{} {
 	return session.done
 }
 
-// Close stops capture and tears down the Pion peer. It is idempotent.
+// Close stops capture and releases the neutral media sink. It is idempotent.
 func (session *Session) Close() error {
 	if session == nil {
 		return nil
@@ -811,11 +779,11 @@ func (session *Session) applyCursorMode(localCursor bool) {
 	session.logger.Info("desktop endpoint cursor mode", "local_cursor", localCursor)
 }
 
-func (session *Session) handleTargetBitrate(bitrateBPS int) {
+func (session *Session) handleTargetBitrate(bitrateBPS int64) {
 	if !session.adaptiveBitrate || bitrateBPS <= 0 {
 		return
 	}
-	targetKbps := bitrateBPS / 1000
+	targetKbps := int(bitrateBPS / 1000)
 	now := time.Now()
 
 	// Serialize decision and write: GCC may invoke the target callback from
@@ -888,7 +856,7 @@ func (session *Session) writeCaptureCommand(command string) error {
 }
 
 // inputBounds resolves the target rectangle for this session. A display-backed
-// session pins the bounds selected at offer time. The legacy zero-display path
+// session pins the bounds selected at open time. The legacy zero-display path
 // re-reads the main display so a primary-display change cannot leave input
 // mapped to the previous screen.
 func (session *Session) inputTargetBounds() DisplayBounds {
@@ -909,8 +877,8 @@ func (session *Session) handleInput(message []byte) {
 		T0   int64  `json:"t0"`
 	}
 	if err := json.Unmarshal(message, &control); err == nil && control.Type == "clockSync" {
-		// The unified access stream bypasses desktop.Session's legacy data
-		// channel, so answer the NTP-style clock probe here as well. The
+		// The unified access stream owns input directly, so answer the
+		// NTP-style clock probe here as well. The
 		// client uses this offset to turn host capture/encode timestamps into
 		// captureToLocal/transport HUD values.
 		t1 := time.Now().UnixMicro()
@@ -974,12 +942,13 @@ func (session *Session) handleInput(message []byte) {
 	}
 }
 
-func (session *Session) handleConnectionState(state webrtc.PeerConnectionState) {
-	session.logger.Info("desktop endpoint peer state", "state", state.String())
-	switch state {
-	case webrtc.PeerConnectionStateFailed, webrtc.PeerConnectionStateClosed:
-		_ = session.Close()
+// handleBackpressure asks the capture helper for a recovery IDR when the
+// transport queue is congested. The helper owns the actual encoder rate.
+func (session *Session) handleBackpressure(congested bool) {
+	if !congested {
+		return
 	}
+	session.requestKeyframe()
 }
 
 func evenAtLeastTwo(value int) int {

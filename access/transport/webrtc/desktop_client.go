@@ -1,4 +1,4 @@
-package desktop
+package webrtc
 
 import (
 	"context"
@@ -10,91 +10,100 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/anytty/anytty/access/desktop"
+	sharedtransport "github.com/anytty/anytty/shared/transport"
 	"github.com/pion/rtcp"
-	"github.com/pion/webrtc/v4"
+	pion "github.com/pion/webrtc/v4"
 	"github.com/pion/webrtc/v4/pkg/media"
-
-	transportwebrtc "github.com/anytty/anytty/access/transport/webrtc"
 )
 
-// ClientOptions configures the receiving side of a desktop session. The native
-// mobile engine embeds this client and hands OnVideo access units to
+// DesktopConnectionState is the neutral peer lifecycle surfaced to client
+// engines that must not import Pion.
+type DesktopConnectionState int
+
+const (
+	DesktopConnectionNew DesktopConnectionState = iota
+	DesktopConnectionConnecting
+	DesktopConnectionConnected
+	DesktopConnectionDisconnected
+	DesktopConnectionFailed
+	DesktopConnectionClosed
+)
+
+func (state DesktopConnectionState) String() string {
+	switch state {
+	case DesktopConnectionNew:
+		return "new"
+	case DesktopConnectionConnecting:
+		return "connecting"
+	case DesktopConnectionConnected:
+		return "connected"
+	case DesktopConnectionDisconnected:
+		return "disconnected"
+	case DesktopConnectionFailed:
+		return "failed"
+	case DesktopConnectionClosed:
+		return "closed"
+	default:
+		return "unknown"
+	}
+}
+
+func desktopConnectionState(state pion.PeerConnectionState) DesktopConnectionState {
+	switch state {
+	case pion.PeerConnectionStateNew:
+		return DesktopConnectionNew
+	case pion.PeerConnectionStateConnecting:
+		return DesktopConnectionConnecting
+	case pion.PeerConnectionStateConnected:
+		return DesktopConnectionConnected
+	case pion.PeerConnectionStateDisconnected:
+		return DesktopConnectionDisconnected
+	case pion.PeerConnectionStateFailed:
+		return DesktopConnectionFailed
+	case pion.PeerConnectionStateClosed:
+		return DesktopConnectionClosed
+	default:
+		return DesktopConnectionNew
+	}
+}
+
+// DesktopClientOptions configures the receiving side of a desktop session. The
+// native mobile engine embeds this client and hands OnVideo access units to
 // VideoToolbox/MediaCodec; Flutter never sees RTP.
-type ClientOptions struct {
+type DesktopClientOptions struct {
 	// WebRTC is passed to the shared Pion transport factory.
-	WebRTC webrtc.Configuration
+	WebRTC pion.Configuration
 	// OnVideo receives complete H.264 or H.265 access units in Annex-B form.
-	// The slice is only valid for the duration of the callback; a decoder that
-	// queues it must copy the bytes.
-	OnVideo func(media.Sample)
+	// The frame slice is only valid for the duration of the callback; a decoder
+	// that queues it must copy the bytes.
+	OnVideo func(sharedtransport.MediaFrame)
 	// OnAudio receives decoded 48 kHz stereo signed-16 interleaved PCM in
 	// 20 ms frames. The slice is only valid for the duration of the callback.
-	OnAudio func(AudioSample)
+	OnAudio func(desktop.AudioSample)
 	// OnHostMessage receives host-to-client messages on the input channel.
 	OnHostMessage func([]byte)
-	// OnConnectionState observes peer state changes.
-	OnConnectionState func(webrtc.PeerConnectionState)
+	// OnConnectionState observes peer state changes without importing Pion.
+	OnConnectionState func(DesktopConnectionState)
 }
 
-// ClientMetrics is the transport-facing network/decoder snapshot. It is
-// deliberately independent of Android so the desktop/iOS clients can expose the
-// same fields through their own adapters.
-type ClientMetrics struct {
-	PacketsReceived    uint32  `json:"packetsReceived"`
-	PacketsLost        int32   `json:"packetsLost"`
-	NACKRequests       uint64  `json:"nackRequests"`
-	NACKPackets        uint64  `json:"nackPackets"`
-	PacketsRepaired    uint32  `json:"packetsRepaired"`
-	FECRecovered       uint64  `json:"fecRecovered"`
-	FECPackets         uint64  `json:"fecPackets"`
-	NACKRecovered      uint64  `json:"nackRecovered"`
-	RTPGapPackets      uint64  `json:"rtpGapPackets"`
-	DuplicatePackets   uint64  `json:"duplicatePackets"`
-	DuplicateRecovered uint64  `json:"duplicateRecovered"`
-	RecoveredPackets   uint64  `json:"recoveredPackets"`
-	JitterMillis       float64 `json:"jitterMillis"`
-	FramesDecoded      uint32  `json:"framesDecoded"`
-	FramesDropped      uint32  `json:"framesDropped"`
-	Samples            uint64  `json:"samples"`
-	EngineVideoDrops   uint64  `json:"engineVideoDrops"`
-	ClockOffsetUs      int64   `json:"clockOffsetUs"`
-	ClockRTTUs         int64   `json:"clockRttUs"`
-	ClockSynced        bool    `json:"clockSynced"`
+// DesktopClient is the receiving desktop peer. The endpoint offers the video
+// track and input channel; this client answers, selects the H.264/H.265
+// depacketizer from the SDP, and hands Annex-B access units to the platform
+// decoder.
+type DesktopClient struct {
+	peer *pion.PeerConnection
 
-	// Audio receiver diagnostics. These stay zero when the host does not offer
-	// or send an audio track; AudioTrackReceived is the authoritative signal
-	// that Opus was negotiated and OnTrack fired.
-	AudioTrackReceived  bool   `json:"audioTrackReceived"`
-	AudioPackets        uint64 `json:"audioPacketsReceived"`
-	AudioPacketsLost    uint64 `json:"audioPacketsLost"`
-	AudioPacketsLate    uint64 `json:"audioPacketsLate"`
-	AudioPacketsDropped uint64 `json:"audioPacketsDropped"`
-	AudioFramesDecoded  uint64 `json:"audioFramesDecoded"`
-	AudioPLCFrames      uint64 `json:"audioPlcFrames"`
-	AudioDecodeErrors   uint64 `json:"audioDecodeErrors"`
-	AudioJitterDepth    int    `json:"audioJitterDepth"`
-	AudioJitterMs       int    `json:"audioJitterMs"`
-	AudioBytes          uint64 `json:"audioBytes"`
-	AudioBitrateKbps    int    `json:"audioBitrateKbps"`
-	AudioError          string `json:"audioError,omitempty"`
-	EngineAudioDrops    uint64 `json:"engineAudioDrops"`
-}
-
-// Client is the receiving desktop peer. The endpoint offers the video track and
-// input channel; this client answers, selects the H.264/H.265 depacketizer from
-// the SDP, and hands Annex-B access units to the platform decoder.
-type Client struct {
-	peer *webrtc.PeerConnection
-
-	onVideo           func(media.Sample)
-	onAudio           func(AudioSample)
+	onVideo           func(sharedtransport.MediaFrame)
+	onAudio           func(desktop.AudioSample)
 	onHostMessage     func([]byte)
-	onConnectionState func(webrtc.PeerConnectionState)
+	onConnectionState func(DesktopConnectionState)
+	frameID           atomic.Uint64
 
 	audioTrackReceived atomic.Bool
 	audioReceiver      atomic.Pointer[audioReceiver]
 
-	input      *webrtc.DataChannel
+	input      *pion.DataChannel
 	inputReady chan struct{}
 	inputOnce  sync.Once
 
@@ -125,19 +134,19 @@ type Client struct {
 	nackRecovered      atomic.Uint64
 	recoveredPackets   atomic.Uint64
 	metricsMu          sync.Mutex
-	metrics            ClientMetrics
+	metrics            desktop.ClientMetrics
 }
 
-// NewClient creates the answering peer. OnDataChannel and OnTrack stay
-// internal; callers receive decoded-ready video samples and input-channel
+// NewDesktopClient creates the answering peer. OnDataChannel and OnTrack stay
+// internal; callers receive decoded-ready video frames and input-channel
 // messages instead.
-func NewClient(options ClientOptions) (*Client, error) {
-	peer, err := transportwebrtc.NewPeerConnection(options.WebRTC)
+func NewDesktopClient(options DesktopClientOptions) (*DesktopClient, error) {
+	peer, err := NewPeerConnection(options.WebRTC)
 	if err != nil {
 		return nil, fmt.Errorf("desktop: create client peer: %w", err)
 	}
 
-	client := &Client{
+	client := &DesktopClient{
 		peer:              peer,
 		onVideo:           options.OnVideo,
 		onAudio:           options.OnAudio,
@@ -149,14 +158,14 @@ func NewClient(options ClientOptions) (*Client, error) {
 	}
 	go client.reportReceiveStats()
 
-	peer.OnDataChannel(func(channel *webrtc.DataChannel) {
+	peer.OnDataChannel(func(channel *pion.DataChannel) {
 		if channel.Label() != InputDataChannel {
 			return
 		}
 		client.mu.Lock()
 		client.input = channel
 		client.mu.Unlock()
-		channel.OnMessage(func(message webrtc.DataChannelMessage) {
+		channel.OnMessage(func(message pion.DataChannelMessage) {
 			if client.handleHostMessage(message.Data) {
 				return
 			}
@@ -168,16 +177,16 @@ func NewClient(options ClientOptions) (*Client, error) {
 			client.inputOnce.Do(func() { close(client.inputReady) })
 			client.clockOnce.Do(func() { go client.clockSyncLoop() })
 		})
-		if channel.ReadyState() == webrtc.DataChannelStateOpen {
+		if channel.ReadyState() == pion.DataChannelStateOpen {
 			client.inputOnce.Do(func() { close(client.inputReady) })
 		}
 	})
 
-	peer.OnTrack(func(track *webrtc.TrackRemote, _ *webrtc.RTPReceiver) {
+	peer.OnTrack(func(track *pion.TrackRemote, _ *pion.RTPReceiver) {
 		switch track.Kind() {
-		case webrtc.RTPCodecTypeVideo:
+		case pion.RTPCodecTypeVideo:
 			go client.readVideo(track)
-		case webrtc.RTPCodecTypeAudio:
+		case pion.RTPCodecTypeAudio:
 			client.audioTrackReceived.Store(true)
 			log.Printf(
 				"anytty desktop client audio track received codec=%s clock_rate=%d channels=%d",
@@ -189,12 +198,12 @@ func NewClient(options ClientOptions) (*Client, error) {
 		}
 	})
 
-	peer.OnConnectionStateChange(func(state webrtc.PeerConnectionState) {
-		if state == webrtc.PeerConnectionStateConnected {
+	peer.OnConnectionStateChange(func(state pion.PeerConnectionState) {
+		if state == pion.PeerConnectionStateConnected {
 			client.readyOnce.Do(func() { close(client.ready) })
 		}
 		if client.onConnectionState != nil {
-			client.onConnectionState(state)
+			client.onConnectionState(desktopConnectionState(state))
 		}
 	})
 
@@ -202,39 +211,49 @@ func NewClient(options ClientOptions) (*Client, error) {
 }
 
 // Answer consumes the endpoint offer and returns the completed answer.
-func (c *Client) Answer(offer webrtc.SessionDescription) (webrtc.SessionDescription, error) {
+func (c *DesktopClient) Answer(offer pion.SessionDescription) (pion.SessionDescription, error) {
 	c.mu.Lock()
 	closed := c.closed
 	c.mu.Unlock()
 	if closed {
-		return webrtc.SessionDescription{}, errors.New("desktop: client is closed")
+		return pion.SessionDescription{}, errors.New("desktop: client is closed")
 	}
 	if err := c.peer.SetRemoteDescription(offer); err != nil {
-		return webrtc.SessionDescription{}, fmt.Errorf("desktop: set remote offer: %w", err)
+		return pion.SessionDescription{}, fmt.Errorf("desktop: set remote offer: %w", err)
 	}
 	answer, err := c.peer.CreateAnswer(nil)
 	if err != nil {
-		return webrtc.SessionDescription{}, fmt.Errorf("desktop: create answer: %w", err)
+		return pion.SessionDescription{}, fmt.Errorf("desktop: create answer: %w", err)
 	}
 	if err := c.peer.SetLocalDescription(answer); err != nil {
-		return webrtc.SessionDescription{}, fmt.Errorf("desktop: set local answer: %w", err)
+		return pion.SessionDescription{}, fmt.Errorf("desktop: set local answer: %w", err)
 	}
 	gatherCtx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 	defer cancel()
 	select {
-	case <-webrtc.GatheringCompletePromise(c.peer):
+	case <-pion.GatheringCompletePromise(c.peer):
 	case <-gatherCtx.Done():
-		return webrtc.SessionDescription{}, fmt.Errorf("desktop: gather ICE: %w", gatherCtx.Err())
+		return pion.SessionDescription{}, fmt.Errorf("desktop: gather ICE: %w", gatherCtx.Err())
 	}
 	local := c.peer.LocalDescription()
 	if local == nil {
-		return webrtc.SessionDescription{}, errors.New("desktop: missing local description")
+		return pion.SessionDescription{}, errors.New("desktop: missing local description")
 	}
 	return *local, nil
 }
 
+// AnswerOffer is the string-only answer boundary used by callers that must not
+// import Pion.
+func (c *DesktopClient) AnswerOffer(offer string) (string, error) {
+	answer, err := c.Answer(pion.SessionDescription{Type: pion.SDPTypeOffer, SDP: offer})
+	if err != nil {
+		return "", err
+	}
+	return answer.SDP, nil
+}
+
 // WaitReady blocks until ICE/DTLS are connected.
-func (c *Client) WaitReady(ctx context.Context) error {
+func (c *DesktopClient) WaitReady(ctx context.Context) error {
 	select {
 	case <-c.ready:
 		return nil
@@ -246,7 +265,7 @@ func (c *Client) WaitReady(ctx context.Context) error {
 }
 
 // WaitInputReady blocks until the endpoint's input data channel is open.
-func (c *Client) WaitInputReady(ctx context.Context) error {
+func (c *DesktopClient) WaitInputReady(ctx context.Context) error {
 	select {
 	case <-c.inputReady:
 		return nil
@@ -259,11 +278,11 @@ func (c *Client) WaitInputReady(ctx context.Context) error {
 
 // SendInput sends one input event to the endpoint. Callers should wait for
 // WaitInputReady first; the shortcut returns an error instead of queueing.
-func (c *Client) SendInput(message []byte) error {
+func (c *DesktopClient) SendInput(message []byte) error {
 	c.mu.Lock()
 	channel := c.input
 	c.mu.Unlock()
-	if channel == nil || channel.ReadyState() != webrtc.DataChannelStateOpen {
+	if channel == nil || channel.ReadyState() != pion.DataChannelStateOpen {
 		return errors.New("desktop: input channel is not open")
 	}
 	return channel.Send(message)
@@ -272,8 +291,9 @@ func (c *Client) SendInput(message []byte) error {
 // readVideo depacketizes H.264 or H.265 RTP into complete Annex-B access units.
 // The recovery state lives in videoReceiver so deterministic loss tests can
 // exercise the same FEC, NACK, flush and keyframe path without a phone.
-func (c *Client) readVideo(track *webrtc.TrackRemote) {
-	policy := DefaultRecoveryPolicy()
+func (c *DesktopClient) readVideo(track *pion.TrackRemote) {
+	policy := desktop.DefaultRecoveryPolicy()
+	codec := desktop.NormalizeVideoCodec(track.Codec().MimeType)
 	var receiver *videoReceiver
 	receiver = newVideoReceiver(videoReceiverConfig{
 		mimeType:           track.Codec().MimeType,
@@ -294,7 +314,14 @@ func (c *Client) readVideo(track *webrtc.TrackRemote) {
 			}
 			c.samplesRead.Add(1)
 			if c.onVideo != nil {
-				c.onVideo(sample)
+				c.onVideo(sharedtransport.MediaFrame{
+					Track:      sharedtransport.MediaTrackVideo,
+					FrameID:    c.frameID.Add(1),
+					Codec:      codec,
+					IsKeyframe: desktop.ContainsKeyframe(codec, sample.Data),
+					Timestamp:  time.Now(),
+					Data:       sample.Data,
+				})
 			}
 		},
 		OnNACK: func(start, count uint16) {
@@ -356,7 +383,7 @@ func (c *Client) readVideo(track *webrtc.TrackRemote) {
 // reportReceiveStats periodically logs the receiver-side RTP counters. The
 // desktop client has no UI for WebRTC stats, and a silent NACK/packet-loss
 // problem otherwise looks identical to a decoder stall.
-func (c *Client) clockSyncLoop() {
+func (c *DesktopClient) clockSyncLoop() {
 	c.sendClockSync()
 	ticker := time.NewTicker(2 * time.Second)
 	defer ticker.Stop()
@@ -370,11 +397,11 @@ func (c *Client) clockSyncLoop() {
 	}
 }
 
-func (c *Client) sendClockSync() {
+func (c *DesktopClient) sendClockSync() {
 	c.mu.Lock()
 	channel := c.input
 	c.mu.Unlock()
-	if channel == nil || channel.ReadyState() != webrtc.DataChannelStateOpen {
+	if channel == nil || channel.ReadyState() != pion.DataChannelStateOpen {
 		return
 	}
 	t0 := time.Now().UnixMicro()
@@ -388,7 +415,7 @@ func (c *Client) sendClockSync() {
 	}
 }
 
-func (c *Client) handleHostMessage(message []byte) bool {
+func (c *DesktopClient) handleHostMessage(message []byte) bool {
 	var response struct {
 		Type string `json:"type"`
 		T0   int64  `json:"t0"`
@@ -425,7 +452,7 @@ func (c *Client) handleHostMessage(message []byte) bool {
 
 // Metrics returns the latest cached Pion/decoder/clock snapshot. It never
 // blocks the video path.
-func (c *Client) Metrics() ClientMetrics {
+func (c *DesktopClient) Metrics() desktop.ClientMetrics {
 	c.metricsMu.Lock()
 	defer c.metricsMu.Unlock()
 	m := c.metrics
@@ -455,8 +482,8 @@ func (c *Client) Metrics() ClientMetrics {
 	return m
 }
 
-func (c *Client) refreshMetrics() {
-	metrics := ClientMetrics{
+func (c *DesktopClient) refreshMetrics() {
+	metrics := desktop.ClientMetrics{
 		ClockOffsetUs:      c.clockBestOffset.Load(),
 		ClockRTTUs:         c.clockBestRTT.Load(),
 		ClockSynced:        c.clockSynced.Load(),
@@ -472,7 +499,7 @@ func (c *Client) refreshMetrics() {
 		Samples:            c.samplesRead.Load(),
 	}
 	for _, entry := range c.peer.GetStats() {
-		inbound, ok := entry.(webrtc.InboundRTPStreamStats)
+		inbound, ok := entry.(pion.InboundRTPStreamStats)
 		if !ok || inbound.Kind != "video" {
 			continue
 		}
@@ -490,7 +517,7 @@ func (c *Client) refreshMetrics() {
 	c.metricsMu.Unlock()
 }
 
-func (c *Client) reportReceiveStats() {
+func (c *DesktopClient) reportReceiveStats() {
 	ticker := time.NewTicker(time.Second)
 	defer ticker.Stop()
 	logTicks := 0
@@ -527,7 +554,7 @@ func (c *Client) reportReceiveStats() {
 }
 
 // Close tears down the peer and the video/input paths.
-func (c *Client) Close() error {
+func (c *DesktopClient) Close() error {
 	c.mu.Lock()
 	if c.closed {
 		c.mu.Unlock()

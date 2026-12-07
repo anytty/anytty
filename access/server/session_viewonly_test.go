@@ -31,7 +31,7 @@ func newViewOnlyTestCapture() *viewOnlyTestCapture {
 	return &viewOnlyTestCapture{done: make(chan struct{})}
 }
 
-func (capture *viewOnlyTestCapture) SetAnswer(context.Context, string) error { return nil }
+func (capture *viewOnlyTestCapture) Start(context.Context) error { return nil }
 
 func (capture *viewOnlyTestCapture) SetViewOnly(viewOnly bool) error {
 	capture.mu.Lock()

@@ -1,16 +1,16 @@
-package desktop
+package webrtc
 
 import (
 	"testing"
 	"time"
 
-	"github.com/pion/webrtc/v4"
+	pion "github.com/pion/webrtc/v4"
 	"github.com/pion/webrtc/v4/pkg/media"
 )
 
 func TestSessionOfferReceivesAnswerAndInput(t *testing.T) {
 	input := make(chan string, 1)
-	session, err := NewSession(SessionOptions{
+	session, err := NewDesktopPeer(DesktopSessionOptions{
 		OnInput: func(message []byte) {
 			input <- string(message)
 		},
@@ -25,14 +25,14 @@ func TestSessionOfferReceivesAnswerAndInput(t *testing.T) {
 		t.Fatalf("Offer: %v", err)
 	}
 
-	client, err := webrtc.NewPeerConnection(webrtc.Configuration{})
+	client, err := pion.NewPeerConnection(pion.Configuration{})
 	if err != nil {
 		t.Fatalf("client peer: %v", err)
 	}
 	defer func() { _ = client.Close() }()
 
-	remote := make(chan *webrtc.DataChannel, 1)
-	client.OnDataChannel(func(channel *webrtc.DataChannel) {
+	remote := make(chan *pion.DataChannel, 1)
+	client.OnDataChannel(func(channel *pion.DataChannel) {
 		remote <- channel
 	})
 
@@ -46,13 +46,13 @@ func TestSessionOfferReceivesAnswerAndInput(t *testing.T) {
 	if err := client.SetLocalDescription(answer); err != nil {
 		t.Fatalf("SetLocalDescription: %v", err)
 	}
-	<-webrtc.GatheringCompletePromise(client)
+	<-pion.GatheringCompletePromise(client)
 
 	if err := session.SetAnswer(*client.LocalDescription()); err != nil {
 		t.Fatalf("SetAnswer: %v", err)
 	}
 
-	var channel *webrtc.DataChannel
+	var channel *pion.DataChannel
 	select {
 	case channel = <-remote:
 	case <-time.After(8 * time.Second):
@@ -85,7 +85,7 @@ func TestSessionOfferReceivesAnswerAndInput(t *testing.T) {
 }
 
 func TestSessionWriteSampleAfterCloseFails(t *testing.T) {
-	session, err := NewSession(SessionOptions{})
+	session, err := NewDesktopPeer(DesktopSessionOptions{})
 	if err != nil {
 		t.Fatalf("NewSession: %v", err)
 	}

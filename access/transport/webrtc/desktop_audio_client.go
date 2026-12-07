@@ -1,4 +1,4 @@
-package desktop
+package webrtc
 
 import (
 	"encoding/binary"
@@ -9,8 +9,9 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/anytty/anytty/access/desktop"
 	"github.com/pion/rtp"
-	"github.com/pion/webrtc/v4"
+	pion "github.com/pion/webrtc/v4"
 	"github.com/tphakala/go-opus/opus"
 )
 
@@ -41,14 +42,6 @@ const (
 	audioGapResyncFrames = 4
 )
 
-// AudioSample is one decoded Opus frame. PCM is interleaved little-endian
-// signed 16-bit at SampleRate/Channels. It is only valid during OnAudio.
-type AudioSample struct {
-	PCM        []byte
-	SampleRate int
-	Channels   int
-}
-
 type audioPacket struct {
 	data      []byte
 	timestamp uint32
@@ -59,7 +52,7 @@ type audioPacket struct {
 // mu, and only the playout path touches the stateful Opus decoder.
 type audioReceiver struct {
 	decoder  *opus.Decoder
-	onSample func(AudioSample)
+	onSample func(desktop.AudioSample)
 	done     <-chan struct{}
 
 	mu                sync.Mutex
@@ -94,8 +87,8 @@ type audioReceiver struct {
 	lastError   string
 }
 
-func newAudioReceiver(onSample func(AudioSample), done <-chan struct{}) (*audioReceiver, error) {
-	decoder, err := opus.NewDecoder(AudioSampleRate, AudioChannels)
+func newAudioReceiver(onSample func(desktop.AudioSample), done <-chan struct{}) (*audioReceiver, error) {
+	decoder, err := opus.NewDecoder(desktop.AudioSampleRate, desktop.AudioChannels)
 	if err != nil {
 		return nil, fmt.Errorf("desktop: create opus decoder: %w", err)
 	}
@@ -110,8 +103,8 @@ func newAudioReceiver(onSample func(AudioSample), done <-chan struct{}) (*audioR
 // readAudio depacketizes Opus RTP and drives real-time playout. Opus packets
 // are small enough that the host sends exactly one 20 ms frame per RTP packet;
 // the receiver still handles reordering, duplicates, loss and timestamp wrap.
-func (c *Client) readAudio(track *webrtc.TrackRemote) {
-	if !strings.EqualFold(track.Codec().MimeType, webrtc.MimeTypeOpus) {
+func (c *DesktopClient) readAudio(track *pion.TrackRemote) {
+	if !strings.EqualFold(track.Codec().MimeType, pion.MimeTypeOpus) {
 		message := fmt.Sprintf(
 			"desktop audio codec %q is not Opus; audio playback is unavailable",
 			track.Codec().MimeType,
@@ -175,7 +168,7 @@ func (r *audioReceiver) push(packet *rtp.Packet, now time.Time) {
 		}
 		// Reject timestamps beyond the reorder window; they are either a
 		// second stream or a gross clock discontinuity.
-		if difference > int32(audioPacketCapacity*AudioFrameSamples) {
+		if difference > int32(audioPacketCapacity*desktop.AudioFrameSamples) {
 			r.packetsDropped.Add(1)
 			r.setError(fmt.Errorf(
 				"audio RTP timestamp jumped by %d samples", difference,
@@ -216,7 +209,7 @@ func (r *audioReceiver) startLocked(now time.Time) {
 	if len(r.packets) < audioJitterTargetPackets {
 		leadFrames = len(r.packets) - 1
 	}
-	next := r.highestTimestamp - uint32(leadFrames*AudioFrameSamples)
+	next := r.highestTimestamp - uint32(leadFrames*desktop.AudioFrameSamples)
 	for timestamp := range r.packets {
 		if int32(timestamp-next) < 0 {
 			delete(r.packets, timestamp)
@@ -261,7 +254,7 @@ func (r *audioReceiver) playDue(now time.Time) {
 		r.mu.Unlock()
 		return
 	}
-	if now.Sub(r.lastPlayout) < AudioFrameDuration {
+	if now.Sub(r.lastPlayout) < desktop.AudioFrameDuration {
 		r.mu.Unlock()
 		return
 	}
@@ -271,15 +264,15 @@ func (r *audioReceiver) playDue(now time.Time) {
 	// the hard bound trimmed ~100 ms every second. Catch-up keeps the average
 	// rate locked to 50 packets/s. After a long scheduler pause, resync to now
 	// instead of decoding a burst of stale frames.
-	r.lastPlayout = r.lastPlayout.Add(AudioFrameDuration)
-	if now.Sub(r.lastPlayout) > 2*AudioFrameDuration {
+	r.lastPlayout = r.lastPlayout.Add(desktop.AudioFrameDuration)
+	if now.Sub(r.lastPlayout) > 2*desktop.AudioFrameDuration {
 		r.lastPlayout = now
 	}
 
 	// Hard latency bound: if a burst pushed the cushion above 120 ms, skip
 	// forward to the normal 40 ms target instead of playing stale audio.
 	if len(r.packets) > audioJitterMaxPackets {
-		next := r.highestTimestamp - uint32((audioJitterTargetPackets-1)*AudioFrameSamples)
+		next := r.highestTimestamp - uint32((audioJitterTargetPackets-1)*desktop.AudioFrameSamples)
 		skipped := 0
 		for timestamp := range r.packets {
 			if int32(timestamp-next) < 0 {
@@ -301,7 +294,7 @@ func (r *audioReceiver) playDue(now time.Time) {
 
 	if packet, ok := r.packets[r.nextTimestamp]; ok {
 		delete(r.packets, r.nextTimestamp)
-		r.nextTimestamp += AudioFrameSamples
+		r.nextTimestamp += desktop.AudioFrameSamples
 		r.consecutiveMisses = 0
 		payload = packet.data
 	} else {
@@ -320,14 +313,14 @@ func (r *audioReceiver) playDue(now time.Time) {
 			}
 			return
 		}
-		if int32(future-r.nextTimestamp) > int32(audioGapResyncFrames*AudioFrameSamples) {
+		if int32(future-r.nextTimestamp) > int32(audioGapResyncFrames*desktop.AudioFrameSamples) {
 			// The gap is too large to conceal; jump to the next real packet.
 			r.nextTimestamp = future
 			r.consecutiveMisses = 0
 			r.mu.Unlock()
 			return
 		}
-		r.nextTimestamp += AudioFrameSamples
+		r.nextTimestamp += desktop.AudioFrameSamples
 		r.consecutiveMisses++
 		r.packetsLost.Add(1)
 		r.plcFrames.Add(1)
@@ -348,10 +341,10 @@ func (r *audioReceiver) playDue(now time.Time) {
 		case <-r.done:
 			return
 		default:
-			r.onSample(AudioSample{
+			r.onSample(desktop.AudioSample{
 				PCM:        pcm,
-				SampleRate: AudioSampleRate,
-				Channels:   AudioChannels,
+				SampleRate: desktop.AudioSampleRate,
+				Channels:   desktop.AudioChannels,
 			})
 		}
 	}
@@ -373,7 +366,7 @@ func (r *audioReceiver) nextFutureLocked() (uint32, bool) {
 }
 
 func (r *audioReceiver) decodeFrame(payload []byte) ([]byte, bool) {
-	pcm := make([]int16, AudioFrameSamples*AudioChannels)
+	pcm := make([]int16, desktop.AudioFrameSamples*desktop.AudioChannels)
 	samples, err := r.decoder.Decode(payload, pcm)
 	if err != nil {
 		r.decodeErrors.Add(1)
@@ -390,8 +383,8 @@ func (r *audioReceiver) decodeFrame(payload []byte) ([]byte, bool) {
 	if payload != nil {
 		r.framesDecoded.Add(1)
 	}
-	out := make([]byte, samples*AudioChannels*2)
-	for index := 0; index < samples*AudioChannels; index++ {
+	out := make([]byte, samples*desktop.AudioChannels*2)
+	for index := 0; index < samples*desktop.AudioChannels; index++ {
 		binary.LittleEndian.PutUint16(out[index*2:], uint16(pcm[index]))
 	}
 	return out, true
@@ -437,7 +430,7 @@ func (r *audioReceiver) setError(err error) {
 	r.lastErrorMu.Unlock()
 }
 
-func (r *audioReceiver) applyMetrics(metrics *ClientMetrics) {
+func (r *audioReceiver) applyMetrics(metrics *desktop.ClientMetrics) {
 	if r == nil || metrics == nil {
 		return
 	}
@@ -454,7 +447,7 @@ func (r *audioReceiver) applyMetrics(metrics *ClientMetrics) {
 	depth := len(r.packets)
 	r.mu.Unlock()
 	metrics.AudioJitterDepth = depth
-	metrics.AudioJitterMs = depth * int(AudioFrameDuration/time.Millisecond)
+	metrics.AudioJitterMs = depth * int(desktop.AudioFrameDuration/time.Millisecond)
 	r.lastErrorMu.Lock()
 	metrics.AudioError = r.lastError
 	r.lastErrorMu.Unlock()

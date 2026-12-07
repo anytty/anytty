@@ -13,7 +13,7 @@ import (
 	"runtime"
 	"time"
 
-	"github.com/pion/webrtc/v4/pkg/media"
+	sharedtransport "github.com/anytty/anytty/shared/transport"
 )
 
 const (
@@ -108,12 +108,12 @@ func StreamH265(ctx context.Context, input io.Reader, session VideoWriter, fps i
 }
 
 // StreamVideo reads an Annex-B H.264/H.265 byte stream and writes access units
-// to the session video track. The session's SDP codec must match codec.
-// VideoWriter is the encoded-media boundary shared by the Pion peer and the
-// access resource stream.
+// to the session media sink. The session's negotiated codec must match codec.
+// VideoWriter is the encoded-media boundary shared by the transport adapter and
+// the access resource stream; it carries complete neutral frames only.
 type VideoWriter interface {
 	WaitReady(context.Context) error
-	WriteSample(media.Sample) error
+	SendFrame(context.Context, sharedtransport.MediaFrame) error
 	SendInput([]byte) error
 }
 
@@ -131,6 +131,7 @@ func StreamVideo(ctx context.Context, input io.Reader, session VideoWriter, fps 
 	duration := time.Second / time.Duration(fps)
 	stats := newStreamStats(codec, fps)
 	var previousWrite time.Time
+	var frameID uint64
 	write := func(unit []byte) error {
 		select {
 		case <-ctx.Done():
@@ -153,22 +154,28 @@ func StreamVideo(ctx context.Context, input io.Reader, session VideoWriter, fps 
 			return nil
 		}
 		writeStarted := time.Now()
-		sampleDuration := duration
 		if !previousWrite.IsZero() {
 			// The encoder emits a low-rate residual heartbeat while the desktop
-			// is idle and a normal 30/60 fps cadence while it changes. Advancing
-			// the RTP timestamp by the actual interval keeps the receiver's
-			// timeline honest instead of pretending the heartbeat is 60 fps.
-			if elapsed := writeStarted.Sub(previousWrite); elapsed >= time.Millisecond &&
-				elapsed <= 2*time.Second {
-				sampleDuration = elapsed
+			// is idle and a normal 30/60 fps cadence while it changes. Keep the
+			// actual interval on the frame timestamp so the transport adapter
+			// can advance the RTP timestamp honestly instead of pretending the
+			// heartbeat is 60 fps.
+			if elapsed := writeStarted.Sub(previousWrite); elapsed < time.Millisecond ||
+				elapsed > 2*time.Second {
+				writeStarted = previousWrite.Add(duration)
 			}
 		}
 		previousWrite = writeStarted
-		if err := session.WriteSample(media.Sample{
-			Data:     unit,
-			Duration: sampleDuration,
-		}); err != nil {
+		frameID++
+		frame := sharedtransport.MediaFrame{
+			Track:      sharedtransport.MediaTrackVideo,
+			FrameID:    frameID,
+			Codec:      codec,
+			IsKeyframe: annexBContainsKeyframe(codec, unit),
+			Timestamp:  writeStarted,
+			Data:       unit,
+		}
+		if err := session.SendFrame(ctx, frame); err != nil {
 			return err
 		}
 		stats.observe(unit)
@@ -209,10 +216,9 @@ func StreamVideo(ctx context.Context, input io.Reader, session VideoWriter, fps 
 		if readErr != nil {
 			if readErr == io.EOF {
 				if tail := parser.flush(); len(tail) > 0 {
-					if err := session.WriteSample(media.Sample{Data: tail, Duration: duration}); err != nil {
+					if err := write(tail); err != nil {
 						return err
 					}
-					stats.observe(tail)
 				}
 				return nil
 			}

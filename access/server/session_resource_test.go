@@ -432,27 +432,6 @@ func TestSessionReleaseAllStreamsClosesBoundAndUnboundResources(t *testing.T) {
 	}
 }
 
-func TestSessionDesktopResourceStreamIsDeferredToPhase3(t *testing.T) {
-	harness := newSessionResourceHarness(t)
-	resource := newSessionTestResource()
-	binding := harness.publish(apipb.ResourceKind_RESOURCE_KIND_DESKTOP_SESSION, resource)
-	stream := harness.open("desktop-stream", resourceKindDesktopSession, binding.accessToken)
-
-	recvCtx, cancel := context.WithTimeout(harness.ctx, sessionResourceTimeout)
-	if _, err := stream.Recv(recvCtx); !errors.Is(err, transport.ErrStreamReset) {
-		cancel()
-		t.Fatalf("desktop resource Recv = %v, want ErrStreamReset", err)
-	}
-	cancel()
-	waitForCondition(t, "desktop binding release", func() bool {
-		return harness.access.bindingForToken(binding.accessToken) == nil
-	})
-	if resource.closeCalls.Load() == 0 {
-		t.Fatal("desktop capture was not released after the Phase 3 rejection")
-	}
-	harness.expectControlUsable(t)
-}
-
 func waitForCondition(t *testing.T, label string, condition func() bool) {
 	t.Helper()
 	deadline := time.Now().Add(sessionResourceTimeout)

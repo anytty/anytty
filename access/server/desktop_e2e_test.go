@@ -27,24 +27,24 @@ import (
 
 type fakeDesktopService struct {
 	mu                sync.Mutex
-	opened            []desktop.EndpointOpenRequest
+	opened            []desktop.OpenRequest
 	session           *fakeDesktopSession
 	openErr           error
-	answer            string
+	started           bool
 	viewOnly          bool
 	displays          []desktop.DisplayInfo
 	selectedDisplayID uint32
 }
 
-func (service *fakeDesktopService) Open(_ context.Context, request desktop.EndpointOpenRequest) (desktop.EndpointSession, desktop.EndpointOffer, error) {
+func (service *fakeDesktopService) Open(_ context.Context, request desktop.OpenRequest, _ desktop.MediaSink) (desktop.EndpointSession, desktop.OpenResult, error) {
 	service.mu.Lock()
 	defer service.mu.Unlock()
 	service.opened = append(service.opened, request)
 	if service.openErr != nil {
-		return nil, desktop.EndpointOffer{}, service.openErr
+		return nil, desktop.OpenResult{}, service.openErr
 	}
 	service.session = &fakeDesktopSession{service: service, done: make(chan struct{})}
-	return service.session, desktop.EndpointOffer{
+	return service.session, desktop.OpenResult{
 		Width:             1280,
 		Height:            832,
 		ViewOnly:          request.ViewOnly,
@@ -59,9 +59,9 @@ type fakeDesktopSession struct {
 	closeOne sync.Once
 }
 
-func (session *fakeDesktopSession) SetAnswer(_ context.Context, answer string) error {
+func (session *fakeDesktopSession) Start(context.Context) error {
 	session.service.mu.Lock()
-	session.service.answer = answer
+	session.service.started = true
 	session.service.mu.Unlock()
 	return nil
 }
@@ -156,10 +156,10 @@ func TestDesktopSignalingOverAccessSessionAndGrantRevoke(t *testing.T) {
 		t.Fatalf("desktop session answer: %v", err)
 	}
 	service.mu.Lock()
-	answer := service.answer
+	started := service.started
 	service.mu.Unlock()
-	if answer != "v=0\r\nanswer" {
-		t.Fatalf("endpoint received answer %q", answer)
+	if !started {
+		t.Fatal("desktop session was not started")
 	}
 
 	if err := application.DesktopSessionControl(ctx, &apipb.DesktopSessionControlCommand{
@@ -295,7 +295,7 @@ func TestDesktopDisplayCatalogRoundTripsThroughAccessSession(t *testing.T) {
 		t.Fatalf("display info = %+v", display)
 	}
 	service.mu.Lock()
-	openedRequests := append([]desktop.EndpointOpenRequest(nil), service.opened...)
+	openedRequests := append([]desktop.OpenRequest(nil), service.opened...)
 	service.mu.Unlock()
 	if len(openedRequests) != 1 || openedRequests[0].DisplayID != 7 {
 		t.Fatalf("endpoint open requests = %+v", openedRequests)

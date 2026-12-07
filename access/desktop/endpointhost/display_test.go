@@ -144,10 +144,10 @@ func TestHostOfferCarriesDisplayCatalogAndSelection(t *testing.T) {
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	endpoint, offer, err := host.Open(ctx, desktop.EndpointOpenRequest{
+	endpoint, offer, err := host.Open(ctx, desktop.OpenRequest{
 		DisplayID: 2,
 		Width:     1280,
-	})
+	}, newFakeMediaSink())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -166,7 +166,7 @@ func TestHostOfferCarriesDisplayCatalogAndSelection(t *testing.T) {
 		t.Fatalf("session input bounds = %+v", session.inputBounds)
 	}
 	if capturedDisplayID != 0 {
-		// Capture only starts after an answer; this test is about the offer.
+		// Capture only starts after Start; this test is about the open result.
 		t.Fatalf("capture started before answer with display %d", capturedDisplayID)
 	}
 }
@@ -188,7 +188,7 @@ func TestHostOfferFallsBackWhenRequestedDisplayIsGone(t *testing.T) {
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	endpoint, offer, err := host.Open(ctx, desktop.EndpointOpenRequest{DisplayID: 99})
+	endpoint, offer, err := host.Open(ctx, desktop.OpenRequest{DisplayID: 99}, newFakeMediaSink())
 	if err != nil {
 		t.Fatal(err)
 	}
