@@ -102,8 +102,9 @@ func TestAnswererHandsReliableChannelToAuthorizedHandler(t *testing.T) {
 	if err != nil {
 		t.Fatalf("RemoteCertificateFingerprint: %v", err)
 	}
-	if handler.peerDTLSFingerprint == "" || handler.peerDTLSFingerprint != clientFingerprint {
-		t.Fatalf("peer fingerprint = %q, client observed %q", handler.peerDTLSFingerprint, clientFingerprint)
+	_, peerDTLSFingerprint := handler.snapshot()
+	if peerDTLSFingerprint == "" || peerDTLSFingerprint != clientFingerprint {
+		t.Fatalf("peer fingerprint = %q, client observed %q", peerDTLSFingerprint, clientFingerprint)
 	}
 	sessionErr := errors.New("authorized session failed")
 	handler.result <- sessionErr
@@ -164,8 +165,8 @@ func TestAnswererAttachesUnorderedMediaChannelToProtocolTransport(t *testing.T) 
 	}
 	deadline := time.Now().Add(5 * time.Second)
 	for {
-		if handler.transport != nil {
-			if provider, ok := handler.transport.(interface{ MediaChannel() transport.MediaChannel }); ok && provider.MediaChannel() != nil {
+		if protocolTransport, _ := handler.snapshot(); protocolTransport != nil {
+			if provider, ok := protocolTransport.(interface{ MediaChannel() transport.MediaChannel }); ok && provider.MediaChannel() != nil {
 				return
 			}
 		}
@@ -452,10 +453,18 @@ func createGatheredOffer(t *testing.T, peer *pion.PeerConnection) pion.SessionDe
 }
 
 type recordingAuthorizedHandler struct {
-	called              chan struct{}
-	result              chan error
+	called chan struct{}
+	result chan error
+
+	mu                  sync.Mutex
 	peerDTLSFingerprint string
 	transport           transport.Transport
+}
+
+func (handler *recordingAuthorizedHandler) snapshot() (transport.Transport, string) {
+	handler.mu.Lock()
+	defer handler.mu.Unlock()
+	return handler.transport, handler.peerDTLSFingerprint
 }
 
 type panickingAuthorizedHandler struct {
@@ -475,8 +484,10 @@ func (handler *panickingAuthorizedHandler) ServeDataChannel(ctx context.Context,
 }
 
 func (handler *recordingAuthorizedHandler) ServeDataChannel(ctx context.Context, protocolTransport transport.Transport, peerDTLSFingerprint string) error {
+	handler.mu.Lock()
 	handler.peerDTLSFingerprint = peerDTLSFingerprint
 	handler.transport = protocolTransport
+	handler.mu.Unlock()
 	close(handler.called)
 	if handler.result == nil {
 		<-ctx.Done()
