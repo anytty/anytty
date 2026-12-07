@@ -44,6 +44,10 @@ const (
 // defaultMaxInFlightRequests 是一条客户端连接上并发 control request 的上限。
 const defaultMaxInFlightRequests = 64
 
+// sessionCloseFrameTimeout bounds the best-effort wire SessionClose frame in
+// Session mode. The legacy raw path keeps its synchronous send semantics.
+const sessionCloseFrameTimeout = 2 * time.Second
+
 // maxProtocolChannelID 与 framing uint16 channel 空间一致。
 const maxProtocolChannelID uint32 = math.MaxUint16
 
@@ -52,15 +56,28 @@ const accessTokenBytes = 32
 
 type session struct {
 	server *Server
-	conn   transport.Transport
-	logger *slog.Logger
+	// conn is the legacy raw transport. It stays set only on the
+	// ServeTransport path; Session mode leaves it nil so no code can
+	// accidentally start a second raw reader.
+	conn    transport.Transport
+	carrier sessionCarrier
+	logger  *slog.Logger
 
-	stateMu       sync.RWMutex
-	helloAccepted bool
-	sessionCtx    context.Context
-	info          sessions.RemoteSessionInfo
-	liveViewOnly  atomic.Bool
-	closeOnce     sync.Once
+	// transportSession/control are set only on the ServeSession path.
+	// transportSession owns the single streammux reader; control is the
+	// first accepted MessageStream carrying complete wire frames.
+	transportSession transport.Session
+	control          transport.MessageStream
+
+	stateMu        sync.RWMutex
+	helloAccepted  bool
+	sessionCtx     context.Context
+	sessionCancel  context.CancelFunc
+	info           sessions.RemoteSessionInfo
+	liveViewOnly   atomic.Bool
+	closeOnce      sync.Once
+	closeReason    transport.CloseReason
+	closeReasonSet bool
 
 	providerMu sync.Mutex
 	provider   terminalprovider.Provider
@@ -72,6 +89,8 @@ type session struct {
 
 	requestSlots   chan struct{}
 	requests       sync.WaitGroup
+	resourceWG     sync.WaitGroup
+	acceptorWG     sync.WaitGroup
 	requestMu      sync.Mutex
 	activeRequests map[uint64]context.CancelFunc
 
@@ -115,6 +134,18 @@ type streamBinding struct {
 	// screenCancel 停止本代 screen pump（客户端 bootstrap 会换代）。
 	screenCancel context.CancelFunc
 
+	// stream is the single transport.Session resource stream bound to this
+	// token. Session mode binds it once after token validation; the legacy raw
+	// path leaves it nil. It is detached exactly once by retireBinding or
+	// releaseAllStreams so no stream is closed twice.
+	streamMu     sync.Mutex
+	stream       transport.MessageStream
+	readerCancel context.CancelFunc
+
+	// localCloseOnce makes resource teardown idempotent when a control command,
+	// the resource Done watcher and session cleanup race.
+	localCloseOnce sync.Once
+
 	// screenStream 附件要求服务端推屏而不是原始 PTY 字节流；provider 与
 	// terminalID 只给 screen pump 用（attachment 句柄里也有 id，但这里避免
 	// 每次经 Handle() 取）。
@@ -124,6 +155,96 @@ type streamBinding struct {
 	endpointID   string
 
 	input *terminalInputQueue
+}
+
+// bindStream records the one resource stream allowed to serve this binding.
+// It returns false when another stream already owns the binding; callers must
+// then reject the new stream without touching the resource.
+func (binding *streamBinding) bindStream(stream transport.MessageStream) bool {
+	if binding == nil || stream == nil {
+		return false
+	}
+	binding.streamMu.Lock()
+	defer binding.streamMu.Unlock()
+	if binding.stream != nil {
+		return false
+	}
+	binding.stream = stream
+	return true
+}
+
+// takeStream detaches the bound stream exactly once. The caller owns closing or
+// resetting it; later takeStream calls return nil.
+func (binding *streamBinding) takeStream() transport.MessageStream {
+	if binding == nil {
+		return nil
+	}
+	binding.streamMu.Lock()
+	stream := binding.stream
+	binding.stream = nil
+	binding.streamMu.Unlock()
+	return stream
+}
+
+// holdsStream reports whether stream is still the binding's active stream.
+func (binding *streamBinding) holdsStream(stream transport.MessageStream) bool {
+	if binding == nil || stream == nil {
+		return false
+	}
+	binding.streamMu.Lock()
+	defer binding.streamMu.Unlock()
+	return binding.stream == stream
+}
+
+// setReaderCancel records the per-stream reader cancellation function. It
+// returns false when the stream was already detached, so the caller must not
+// start a reader after retirement.
+func (binding *streamBinding) setReaderCancel(stream transport.MessageStream, cancel context.CancelFunc) bool {
+	if binding == nil || stream == nil || cancel == nil {
+		return false
+	}
+	binding.streamMu.Lock()
+	defer binding.streamMu.Unlock()
+	if binding.stream != stream {
+		return false
+	}
+	binding.readerCancel = cancel
+	return true
+}
+
+// takeReaderCancel detaches the reader cancellation function exactly once.
+// The caller invokes it outside streamsMu so a resource blocked in I/O that
+// honours ctx can unblock without holding a session lock.
+func (binding *streamBinding) takeReaderCancel() context.CancelFunc {
+	if binding == nil {
+		return nil
+	}
+	binding.streamMu.Lock()
+	cancel := binding.readerCancel
+	binding.readerCancel = nil
+	binding.streamMu.Unlock()
+	return cancel
+}
+
+// closeLocal releases the access-local resource exactly once. A reset cause
+// wins over a later graceful close; a graceful close that won first is never
+// replaced by an abort, because the resource is already gone.
+func (binding *streamBinding) closeLocal(cause error) {
+	if binding == nil || binding.local == nil {
+		return
+	}
+	binding.localCloseOnce.Do(func() {
+		if resource, ok := binding.local.(*desktopResource); ok {
+			resource.releaseActive()
+		}
+		if cause != nil {
+			if resetter, ok := binding.local.(resourceResetter); ok {
+				_ = resetter.Reset(cause)
+				return
+			}
+		}
+		_ = binding.local.Close()
+	})
 }
 
 // sessionCapabilities 记录客户端在 Hello 里声明的增量能力位。
@@ -197,6 +318,17 @@ type localResource interface {
 	Close() error
 }
 
+// resourceHalfCloser/resourceResetter mirror the optional access/proxy
+// capabilities without making the server core depend on a concrete resource
+// implementation. Resources that do not support them fall back to Close.
+type resourceHalfCloser interface {
+	CloseWrite() error
+}
+
+type resourceResetter interface {
+	Reset(error) error
+}
+
 // sessionStream 是 access session 暴露给本地文件/转发服务的帧通道。
 type sessionStream struct {
 	session *session
@@ -208,10 +340,7 @@ func (stream sessionStream) Send(typ uint8, payload []byte) error {
 }
 
 func (stream sessionStream) OutboundBuffered() uint64 {
-	if reporter, ok := stream.session.conn.(transport.OutboundBufferReporter); ok {
-		return reporter.OutboundBufferedAmount()
-	}
-	return 0
+	return stream.session.outboundBuffered()
 }
 
 func (stream sessionStream) Done() <-chan struct{} {
@@ -222,10 +351,22 @@ func newSession(server *Server, connection transport.Transport) (*session, error
 	if server == nil || connection == nil {
 		return nil, errors.New("access/server: session requires server and transport")
 	}
+	return newSessionWithCarrier(server, connection, &legacyCarrier{conn: connection})
+}
+
+func newSessionWithCarrier(server *Server, connection transport.Transport, carrier sessionCarrier) (*session, error) {
+	if server == nil || carrier == nil {
+		return nil, errors.New("access/server: session requires server and carrier")
+	}
+	logger := server.cfg.Logger
+	if logger == nil {
+		logger = slog.Default()
+	}
 	return &session{
 		server:         server,
 		conn:           connection,
-		logger:         server.cfg.Logger,
+		carrier:        carrier,
+		logger:         logger,
 		requestSlots:   make(chan struct{}, defaultMaxInFlightRequests),
 		activeRequests: make(map[uint64]context.CancelFunc),
 		channels:       make(map[uint16]*streamBinding),
@@ -335,7 +476,7 @@ func (session *session) handleControlFrame(ctx context.Context, typ uint8, paylo
 		requestCtx, requestCancel := context.WithCancel(ctx)
 		if !session.claimActiveRequest(request.ID, requestCancel) {
 			requestCancel()
-			_ = session.conn.Close()
+			_ = session.closeConnection()
 			return fmt.Errorf("duplicate in-flight protocol request ID %d", request.ID)
 		}
 		select {
@@ -350,7 +491,7 @@ func (session *session) handleControlFrame(ctx context.Context, typ uint8, paylo
 			defer session.releaseActiveRequest(request.ID)
 			defer func() { <-session.requestSlots }()
 			if err := session.handleRequest(requestCtx, request); err != nil {
-				_ = session.conn.Close()
+				_ = session.closeConnection()
 			}
 		}()
 		return nil
@@ -443,10 +584,7 @@ func (session *session) handleRequest(ctx context.Context, request internalproto
 	}
 	if session.trace && command.GetLiveScreenNext() != nil {
 		elapsed := time.Since(requestStarted)
-		buffered := uint64(0)
-		if reporter, ok := session.conn.(transport.OutboundBufferReporter); ok {
-			buffered = reporter.OutboundBufferedAmount()
-		}
+		buffered := session.outboundBuffered()
 		session.logger.Info("access live screen trace",
 			"observed", command.GetLiveScreenNext().GetObservedRevision(),
 			"revision", result.GetLiveScreen().GetLiveRevision(),
@@ -629,14 +767,23 @@ func (session *session) registerLocalBinding(kind apipb.ResourceKind, token []by
 	return binding
 }
 
-// localBindingForToken 返回当前 session 持有的本地资源 binding。
-func (session *session) localBindingForToken(token []byte) *streamBinding {
+// bindingForToken returns the binding published for an access-issued token,
+// regardless of whether it is a provider attachment or an access-local
+// resource (file transfer, browser proxy, desktop). Session resource streams
+// use the same lookup so every resource kind shares one token namespace.
+func (session *session) bindingForToken(token []byte) *streamBinding {
 	if len(token) == 0 {
 		return nil
 	}
 	session.streamsMu.Lock()
 	binding := session.tokens[string(token)]
 	session.streamsMu.Unlock()
+	return binding
+}
+
+// localBindingForToken 返回当前 session 持有的本地资源 binding。
+func (session *session) localBindingForToken(token []byte) *streamBinding {
+	binding := session.bindingForToken(token)
 	if binding == nil || binding.local == nil {
 		return nil
 	}
@@ -659,6 +806,17 @@ func (session *session) handleStreamFrame(ctx context.Context, channel uint16, t
 			return nil
 		}
 		return fmt.Errorf("stream channel %d is not bound to a resource", channel)
+	}
+	return session.handleBindingFrame(ctx, binding, typ, payload)
+}
+
+// handleBindingFrame dispatches one already-decoded client frame to a binding
+// without re-resolving the channel. Session resource readers use it after they
+// validate the wire channel against binding.clientChannel; legacy raw frames
+// use handleStreamFrame, which looks the binding up by channel first.
+func (session *session) handleBindingFrame(ctx context.Context, binding *streamBinding, typ uint8, payload []byte) error {
+	if binding == nil {
+		return errors.New("access/server: stream binding is required")
 	}
 	if binding.local != nil {
 		done, err := binding.local.HandleFrame(ctx, typ, payload)
@@ -976,6 +1134,13 @@ func (session *session) closeProvider() {
 // retireBinding 释放一个 access stream binding：解除 registry 并停止桥接，
 // 但 provider resource 的释放由 provider 命令负责。
 func (session *session) retireBinding(binding *streamBinding) {
+	session.retireBindingWithCause(binding, nil)
+}
+
+// retireBindingWithCause retires a binding and its single resource stream.
+// A nil cause is a graceful close; a non-nil cause aborts the binding, using
+// the resource's optional Reset and a stream Reset instead of a normal EOF.
+func (session *session) retireBindingWithCause(binding *streamBinding, cause error) {
 	if binding == nil {
 		return
 	}
@@ -987,12 +1152,28 @@ func (session *session) retireBinding(binding *streamBinding) {
 		delete(session.tokens, string(binding.accessToken))
 	}
 	session.retired[binding.clientChannel] = struct{}{}
+	stream := binding.takeStream()
+	readerCancel := binding.takeReaderCancel()
+	if carrier, ok := session.carrier.(*muxCarrier); ok {
+		carrier.unbindStream(binding.clientChannel)
+	}
 	session.streamsMu.Unlock()
-	if binding.local != nil {
-		if resource, ok := binding.local.(*desktopResource); ok {
-			resource.releaseActive()
+
+	// Wake a reader blocked in resource I/O before touching the stream, then
+	// close the stream so a reader blocked in Recv also exits. Neither call is
+	// made under streamsMu.
+	if readerCancel != nil {
+		readerCancel()
+	}
+	if stream != nil {
+		if cause != nil {
+			_ = stream.Reset(cause)
+		} else {
+			_ = stream.Close()
 		}
-		_ = binding.local.Close()
+	}
+	if binding.local != nil {
+		binding.closeLocal(cause)
 		return
 	}
 	binding.mu.Lock()
@@ -1020,13 +1201,31 @@ func (session *session) releaseAllStreams() {
 	}
 	session.channels = make(map[uint16]*streamBinding)
 	session.tokens = make(map[string]*streamBinding)
+	streams := make([]transport.MessageStream, 0, len(bindings))
+	cancels := make([]context.CancelFunc, 0, len(bindings))
+	for _, binding := range bindings {
+		if stream := binding.takeStream(); stream != nil {
+			streams = append(streams, stream)
+		}
+		if cancel := binding.takeReaderCancel(); cancel != nil {
+			cancels = append(cancels, cancel)
+		}
+	}
 	session.streamsMu.Unlock()
+	if carrier, ok := session.carrier.(*muxCarrier); ok {
+		for _, binding := range bindings {
+			carrier.unbindStream(binding.clientChannel)
+		}
+	}
+	for _, cancel := range cancels {
+		cancel()
+	}
+	for _, stream := range streams {
+		_ = stream.Close()
+	}
 	for _, binding := range bindings {
 		if binding.local != nil {
-			if resource, ok := binding.local.(*desktopResource); ok {
-				resource.releaseActive()
-			}
-			_ = binding.local.Close()
+			binding.closeLocal(nil)
 			continue
 		}
 		binding.mu.Lock()
@@ -1145,19 +1344,39 @@ func (session *session) releaseDesktopResource() {
 func (session *session) SetViewOnly(viewOnly bool) error {
 	info := session.Info()
 	if info.Level == remoteauth.AccessLevelViewOnly && !viewOnly {
+		// A grant-level view-only permission can never be upgraded by a live
+		// control command.
 		viewOnly = true
 	}
 	session.liveViewOnly.Store(viewOnly)
+
+	// Snapshot under the lock, then perform every blocking stream/resource call
+	// after unlocking. A binding retired concurrently is simply processed
+	// idempotently.
 	session.streamsMu.Lock()
 	bindings := make([]*streamBinding, 0, len(session.channels))
 	for _, binding := range session.channels {
 		bindings = append(bindings, binding)
 	}
 	session.streamsMu.Unlock()
+
+	var errs []error
 	for _, binding := range bindings {
-		if resource, ok := binding.local.(*desktopResource); ok && resource != nil && resource.session != nil {
+		if resource, ok := binding.local.(*desktopResource); ok {
+			// Desktop capture stays alive and switches to the server-enforced
+			// input mode; its resource stream is preserved for the media path.
+			if resource == nil || resource.session == nil {
+				if session.logger != nil {
+					session.logger.Warn("access desktop resource has no capture session", "channel", binding.clientChannel)
+				}
+				continue
+			}
 			if err := resource.session.SetViewOnly(viewOnly); err != nil {
-				return err
+				if session.logger != nil {
+					session.logger.Warn("access desktop view-only update failed",
+						"channel", binding.clientChannel, "view_only", viewOnly, "error", err)
+				}
+				errs = append(errs, err)
 			}
 			continue
 		}
@@ -1165,7 +1384,7 @@ func (session *session) SetViewOnly(viewOnly bool) error {
 			session.retireBinding(binding)
 		}
 	}
-	return nil
+	return errors.Join(errs...)
 }
 
 // sessionCloseReasonProto maps the transport-neutral close reason to the
@@ -1190,12 +1409,114 @@ func sessionCloseReasonProto(reason sessions.CloseReason) remoteauthpb.SessionCl
 func (session *session) CloseWithReason(reason sessions.CloseReason) error {
 	var closeErr error
 	session.closeOnce.Do(func() {
-		if payload, err := internalprotocol.EncodeSessionClosePayloadWithReason(sessionCloseReasonProto(reason)); err == nil {
-			_ = session.sendFrame(0, wire.TypeSessionClose, payload)
+		if session.transportSession == nil {
+			// Legacy raw path: unchanged ordering (one wire frame, then close the
+			// raw transport; the run loop's deferred cleanup releases streams).
+			if payload, err := internalprotocol.EncodeSessionClosePayloadWithReason(sessionCloseReasonProto(reason)); err == nil {
+				_ = session.sendFrame(0, wire.TypeSessionClose, payload)
+			}
+			closeErr = session.closeConnection()
+			return
 		}
-		closeErr = session.conn.Close()
+
+		// Reserve the first terminal reason before touching the transport. An
+		// adapter's CloseWithReason is first-wins, so the reserved value must be
+		// visible to ServeSession's final transport close as well.
+		reserved := session.reserveCloseReason(transport.CloseReason(reason))
+
+		// 1. Best-effort wire SessionClose on the control stream, bounded so a
+		// peer that stopped reading cannot hang shutdown.
+		session.sendSessionCloseFrame(reason)
+
+		// 2. Cancel the lifetime and release every resource binding/stream. This
+		// wakes per-resource readers blocked in Recv and, when they honour ctx,
+		// readers blocked in resource I/O.
+		session.cancelSessionContext()
+		session.releaseAllStreams()
+
+		// 3. Close the control stream before terminating the whole Session.
+		if session.control != nil {
+			_ = session.control.Close()
+		}
+
+		// 4. Terminate the transport last with the reserved reason.
+		closeErr = session.transportSession.CloseWithReason(reserved)
+
+		// 5. Wait for the acceptor and resource readers with one bounded
+		// deadline. The acceptor is waited first so no new reader can be added
+		// while resource readers are counted.
+		session.waitSessionGoroutines(resourceReaderDrainTimeout)
 	})
 	return closeErr
+}
+
+// reserveCloseReason records the first terminal reason for the access session.
+// It is read by ServeSession's final transport close so a concurrent adapter
+// close cannot overwrite an auth/revocation reason with "normal".
+func (session *session) reserveCloseReason(reason transport.CloseReason) transport.CloseReason {
+	session.stateMu.Lock()
+	defer session.stateMu.Unlock()
+	if !session.closeReasonSet {
+		session.closeReason = reason
+		session.closeReasonSet = true
+	}
+	return session.closeReason
+}
+
+func (session *session) reservedCloseReason() transport.CloseReason {
+	session.stateMu.RLock()
+	defer session.stateMu.RUnlock()
+	if !session.closeReasonSet {
+		return transport.CloseReasonNormal
+	}
+	return session.closeReason
+}
+
+// sendSessionCloseFrame writes the access wire SessionClose frame. Session mode
+// bounds the send; the legacy raw path delegates to sendFrame unchanged.
+func (session *session) sendSessionCloseFrame(reason sessions.CloseReason) {
+	payload, err := internalprotocol.EncodeSessionClosePayloadWithReason(sessionCloseReasonProto(reason))
+	if err != nil {
+		return
+	}
+	if carrier, ok := session.carrier.(*muxCarrier); ok && carrier.control != nil {
+		frame, err := wire.EncodeFrame(0, wire.TypeSessionClose, payload)
+		if err != nil {
+			return
+		}
+		ctx, cancel := context.WithTimeout(context.Background(), sessionCloseFrameTimeout)
+		defer cancel()
+		if err := carrier.control.Send(ctx, frame); err != nil && session.logger != nil {
+			session.logger.Debug("access session close frame was not delivered", "error", err)
+		}
+		return
+	}
+	_ = session.sendFrame(0, wire.TypeSessionClose, payload)
+}
+
+// finishTransport closes the control stream and the transport Session with the
+// reason reserved by CloseWithReason (or normal). It is idempotent and used by
+// ServeSession's final cleanup after runSession already released resources.
+func (session *session) finishTransport() {
+	if session.transportSession == nil {
+		return
+	}
+	reason := session.reservedCloseReason()
+	if session.control != nil {
+		_ = session.control.Close()
+	}
+	_ = session.transportSession.CloseWithReason(reason)
+}
+
+// cancelSessionContext cancels the runSession lifetime. It is used by
+// CloseWithReason so request and resource work stops before the bounded wait.
+func (session *session) cancelSessionContext() {
+	session.stateMu.RLock()
+	cancel := session.sessionCancel
+	session.stateMu.RUnlock()
+	if cancel != nil {
+		cancel()
+	}
 }
 
 func (session *session) isViewOnly() bool {
@@ -1329,16 +1650,46 @@ type priorityTransport interface {
 }
 
 func (session *session) sendFrameClass(channel uint16, typ uint8, payload []byte, priority datachannel.Priority) error {
-	frame, err := wire.EncodeFrame(channel, typ, payload)
-	if err != nil {
-		return err
+	carrier := session.activeCarrier()
+	if carrier == nil {
+		return errors.New("access/server: session has no transport carrier")
 	}
-	// transport 自己串行化整帧写入（datachannel 的 sendMu / unix 的 sendQ），
-	// session 级别再加一把锁只会让一个大帧的 drain 等待拖住其它所有帧。
-	if sender, ok := session.conn.(priorityTransport); ok {
-		return sender.SendWithPriority(frame, priority)
+	return carrier.SendFrameClass(channel, typ, payload, priority)
+}
+
+// activeCarrier resolves the send path lazily so tests and internal callers that
+// construct &session{conn: ...} directly keep the legacy behavior unchanged.
+func (session *session) activeCarrier() sessionCarrier {
+	if session.carrier != nil {
+		return session.carrier
 	}
-	return session.conn.Send(frame)
+	if session.conn != nil {
+		return &legacyCarrier{conn: session.conn}
+	}
+	return nil
+}
+
+func (session *session) outboundBuffered() uint64 {
+	if carrier := session.activeCarrier(); carrier != nil {
+		return carrier.OutboundBuffered()
+	}
+	return 0
+}
+
+// closeConnection terminates the underlying transport for protocol faults. The
+// legacy path closes the raw transport exactly as before; Session mode closes
+// the whole transport.Session (all streams and media).
+func (session *session) closeConnection() error {
+	if session.conn != nil {
+		return session.conn.Close()
+	}
+	if session.transportSession != nil {
+		return session.transportSession.Close()
+	}
+	if carrier := session.carrier; carrier != nil {
+		return carrier.Close()
+	}
+	return nil
 }
 
 func (session *session) sendError(id uint64, code int, message string) error {

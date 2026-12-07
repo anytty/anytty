@@ -66,6 +66,14 @@ func (q *uploadQueue) consume(count int) {
 	q.size -= count
 }
 
+// pending returns the bytes accepted from the client but not yet written to
+// the target.
+func (q *uploadQueue) pending() int {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	return q.size
+}
+
 func (q *uploadQueue) close() {
 	q.mu.Lock()
 	defer q.mu.Unlock()

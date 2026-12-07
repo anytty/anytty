@@ -284,9 +284,7 @@ func (session *session) attachmentBinding(token []byte) (*streamBinding, error) 
 	if len(token) == 0 {
 		return nil, fmt.Errorf("%w: attachment token is required", terminalprovider.ErrNotFound)
 	}
-	session.streamsMu.Lock()
-	binding := session.tokens[string(token)]
-	session.streamsMu.Unlock()
+	binding := session.bindingForToken(token)
 	if binding == nil || binding.local != nil || binding.attachment == nil {
 		return nil, fmt.Errorf("%w: attachment resource is not bound", terminalprovider.ErrNotFound)
 	}

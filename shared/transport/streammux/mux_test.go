@@ -80,6 +80,15 @@ func waitFor(t *testing.T, check func() bool) {
 	t.Fatal("condition was not met before the timeout")
 }
 
+func waitStreamOverflow(t *testing.T, stream *Stream) {
+	t.Helper()
+	waitFor(t, func() bool {
+		stream.mu.Lock()
+		defer stream.mu.Unlock()
+		return errors.Is(stream.resetErr, ErrStreamOverflow)
+	})
+}
+
 func waitMuxDone(t *testing.T, mux *Mux) {
 	t.Helper()
 	select {
@@ -412,36 +421,35 @@ func TestMuxContextCancellation(t *testing.T) {
 	_ = clientStream
 }
 
-func TestMuxBoundedReceiveQueue(t *testing.T) {
+func TestMuxBoundedReceiveQueueResetsSlowResource(t *testing.T) {
 	t.Run("item-bound", func(t *testing.T) {
 		client, server, _, _ := newTestMuxPair(t, Config{
 			MaxFrameBytes:    64,
 			StreamQueueItems: 2,
 			StreamQueueBytes: 1024,
 		})
-		local, peer := openTestStreamPair(t, client, server, transport.StreamSpec{StreamID: "items"})
+		local, peer := openTestStreamPair(t, client, server, transport.StreamSpec{
+			StreamID:     "items",
+			ResourceKind: "terminal",
+		})
 		ctx, cancel := testContext(t)
 		defer cancel()
 
-		const frames = 6
-		for index := 0; index < frames; index++ {
+		// Two frames fit the item limit; the third retires the stream without
+		// blocking the raw reader.
+		for index := 0; index < 3; index++ {
 			if err := local.Send(ctx, []byte{byte(index)}); err != nil {
 				t.Fatalf("Send(%d): %v", index, err)
 			}
 		}
-		waitFor(t, func() bool {
-			peer.mu.Lock()
-			defer peer.mu.Unlock()
-			return len(peer.queue) == 2 && peer.queueBytes == 2
-		})
-		for index := 0; index < frames; index++ {
-			got, err := peer.Recv(ctx)
-			if err != nil {
-				t.Fatalf("Recv(%d): %v", index, err)
-			}
-			if !bytes.Equal(got, []byte{byte(index)}) {
-				t.Fatalf("Recv(%d) = %x", index, got)
-			}
+		waitStreamOverflow(t, peer)
+		if _, err := peer.Recv(ctx); !errors.Is(err, ErrStreamOverflow) {
+			t.Fatalf("Recv after overflow = %v, want ErrStreamOverflow", err)
+		}
+		select {
+		case <-client.Done():
+			t.Fatal("stream overflow terminated the session")
+		default:
 		}
 	})
 
@@ -451,64 +459,60 @@ func TestMuxBoundedReceiveQueue(t *testing.T) {
 			StreamQueueItems: 16,
 			StreamQueueBytes: 8,
 		})
-		local, peer := openTestStreamPair(t, client, server, transport.StreamSpec{StreamID: "bytes"})
+		local, peer := openTestStreamPair(t, client, server, transport.StreamSpec{
+			StreamID:     "bytes",
+			ResourceKind: "terminal",
+		})
 		ctx, cancel := testContext(t)
 		defer cancel()
 
-		const frames = 4
-		for index := 0; index < frames; index++ {
-			payload := bytes.Repeat([]byte{byte(index)}, 8)
+		payload := bytes.Repeat([]byte{0x01}, 8)
+		for index := 0; index < 2; index++ {
 			if err := local.Send(ctx, payload); err != nil {
 				t.Fatalf("Send(%d): %v", index, err)
 			}
 		}
-		waitFor(t, func() bool {
-			peer.mu.Lock()
-			defer peer.mu.Unlock()
-			return len(peer.queue) == 1 && peer.queueBytes == 8
-		})
-		for index := 0; index < frames; index++ {
-			got, err := peer.Recv(ctx)
-			if err != nil {
-				t.Fatalf("Recv(%d): %v", index, err)
-			}
-			want := bytes.Repeat([]byte{byte(index)}, 8)
-			if !bytes.Equal(got, want) {
-				t.Fatalf("Recv(%d) = %x", index, got)
-			}
+		waitStreamOverflow(t, peer)
+		if _, err := peer.Recv(ctx); !errors.Is(err, ErrStreamOverflow) {
+			t.Fatalf("Recv after byte overflow = %v, want ErrStreamOverflow", err)
 		}
 	})
 }
 
-func TestMuxClosingBlockedStreamUnblocksReader(t *testing.T) {
+func TestMuxOverflowedStreamDoesNotBlockSibling(t *testing.T) {
 	client, server, _, _ := newTestMuxPair(t, Config{
 		MaxFrameBytes:    64,
 		StreamQueueItems: 1,
 		StreamQueueBytes: 64,
 	})
-	blockedLocal, blockedPeer := openTestStreamPair(t, client, server, transport.StreamSpec{StreamID: "blocked"})
-	otherLocal, otherPeer := openTestStreamPair(t, client, server, transport.StreamSpec{StreamID: "other"})
+	blockedLocal, blockedPeer := openTestStreamPair(t, client, server, transport.StreamSpec{
+		StreamID:     "blocked",
+		ResourceKind: "terminal",
+	})
+	otherLocal, otherPeer := openTestStreamPair(t, client, server, transport.StreamSpec{
+		StreamID:     "other",
+		ResourceKind: "terminal",
+	})
 	ctx, cancel := testContext(t)
 	defer cancel()
 
-	// Three data frames for the blocked stream: one fits in its queue, the next
-	// blocks the reader, and the third waits in the raw transport.
+	// One frame fits; the next overflows and retires only the slow stream. A
+	// later Send may already observe the peer's reset frame.
 	for index := 0; index < 3; index++ {
 		if err := blockedLocal.Send(ctx, []byte{byte(index)}); err != nil {
+			if errors.Is(err, transport.ErrStreamReset) {
+				break
+			}
 			t.Fatalf("blocked Send(%d): %v", index, err)
 		}
 	}
 	if err := otherLocal.Send(ctx, []byte("other")); err != nil {
 		t.Fatalf("other Send: %v", err)
 	}
-	waitFor(t, func() bool {
-		blockedPeer.mu.Lock()
-		defer blockedPeer.mu.Unlock()
-		return len(blockedPeer.queue) == 1
-	})
-
-	// Local close wakes the reader blocked on the full stream; the other
-	// stream's frame is then dispatched normally.
+	waitStreamOverflow(t, blockedPeer)
+	if _, err := blockedPeer.Recv(ctx); !errors.Is(err, ErrStreamOverflow) {
+		t.Fatalf("blocked Recv = %v, want ErrStreamOverflow", err)
+	}
 	if err := blockedPeer.Close(); err != nil {
 		t.Fatalf("blocked Close: %v", err)
 	}
@@ -518,6 +522,11 @@ func TestMuxClosingBlockedStreamUnblocksReader(t *testing.T) {
 	}
 	if !bytes.Equal(got, []byte("other")) {
 		t.Fatalf("other Recv = %q", got)
+	}
+	select {
+	case <-server.Done():
+		t.Fatal("slow stream overflow terminated the session")
+	default:
 	}
 }
 

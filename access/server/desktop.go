@@ -427,9 +427,7 @@ func (session *session) desktopBinding(token []byte) (*streamBinding, *desktopRe
 	if len(token) == 0 {
 		return nil, nil, desktopResourceNotBound()
 	}
-	session.streamsMu.Lock()
-	binding := session.tokens[string(token)]
-	session.streamsMu.Unlock()
+	binding := session.bindingForToken(token)
 	if binding == nil || binding.kind != apipb.ResourceKind_RESOURCE_KIND_DESKTOP_SESSION || binding.local == nil {
 		return nil, nil, desktopResourceNotBound()
 	}

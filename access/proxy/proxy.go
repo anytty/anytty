@@ -46,6 +46,20 @@ type Handle interface {
 	Close() error
 }
 
+// HalfCloser is the optional half-close capability for resources that can
+// finish their write direction without tearing down the read direction. TCP
+// HTTP/CONNECT proxies implement it; WebSocket close frames remain Phase 4.
+type HalfCloser interface {
+	CloseWrite() error
+}
+
+// Resetter is the optional abort capability for resources. Unlike Close it
+// carries the abort cause so the resource can release target connections and
+// queues without pretending a normal EOF.
+type Resetter interface {
+	Reset(error) error
+}
+
 // OpenRequest 是一次 browser proxy open 输入。
 type OpenRequest struct {
 	Host          string
@@ -147,7 +161,18 @@ type proxyHandle struct {
 	serverOnce    sync.Once
 	writeMu       sync.Mutex
 	sendMu        sync.Mutex
+	// halfClosed and writeClosed are guarded by writeMu. halfClosed records a
+	// client CloseWrite; writeClosed records that the FIN (or non-TCP full
+	// close) has actually been issued, so deferred completion is idempotent.
+	halfClosed  bool
+	writeClosed bool
 }
+
+var (
+	_ Handle     = (*proxyHandle)(nil)
+	_ HalfCloser = (*proxyHandle)(nil)
+	_ Resetter   = (*proxyHandle)(nil)
+)
 
 func (handle *proxyHandle) startForward() {
 	handle.forwardOnce.Do(func() { go handle.forwardFromTarget() })
@@ -218,6 +243,68 @@ func (handle *proxyHandle) Close() error {
 	return nil
 }
 
+// CloseWrite half-closes the client-to-target direction for TCP HTTP/CONNECT
+// streams while keeping the target-to-client direction open, so the target can
+// still send its response. Non-TCP targets (including WebSocket tunnels, whose
+// close frame belongs to Phase 4) fall back to a full close.
+//
+// If upload data is still queued, the FIN is deferred until writeUploads has
+// flushed it; CloseWrite only records the intent and returns.
+func (handle *proxyHandle) CloseWrite() error {
+	// Even when the client sent no data before half-closing, the target may
+	// still answer the (empty) request, so the reverse pump must be running.
+	handle.startForward()
+	handle.writeMu.Lock()
+	defer handle.writeMu.Unlock()
+	if handle.halfClosed {
+		return nil
+	}
+	handle.halfClosed = true
+	if handle.uploadQueue != nil && handle.uploadQueue.pending() > 0 {
+		return nil
+	}
+	return handle.closeWriteLocked()
+}
+
+func (handle *proxyHandle) closeWriteLocked() error {
+	if handle.writeClosed {
+		return nil
+	}
+	handle.writeClosed = true
+	if tcp, ok := handle.conn.(*net.TCPConn); ok {
+		if err := tcp.CloseWrite(); err != nil {
+			handle.service.logger.Warn("browser proxy target half-close failed",
+				"channel", handle.channel, "error", err)
+			_ = handle.Close()
+			return err
+		}
+		return nil
+	}
+	return handle.Close()
+}
+
+// finishHalfClose completes a deferred CloseWrite after the upload queue has
+// drained. It is a no-op while bytes are still pending or no CloseWrite was
+// requested.
+func (handle *proxyHandle) finishHalfClose() error {
+	handle.writeMu.Lock()
+	defer handle.writeMu.Unlock()
+	if !handle.halfClosed || (handle.uploadQueue != nil && handle.uploadQueue.pending() > 0) {
+		return nil
+	}
+	return handle.closeWriteLocked()
+}
+
+// Reset aborts the proxy without pretending a normal EOF: the target
+// connection, upload queue and receive window are closed immediately.
+func (handle *proxyHandle) Reset(cause error) error {
+	if cause != nil {
+		handle.service.logger.Warn("browser proxy resource reset",
+			"channel", handle.channel, "error", cause)
+	}
+	return handle.Close()
+}
+
 func (handle *proxyHandle) writeUploads() {
 	buffer := make([]byte, 32<<10)
 	var offset int64
@@ -227,7 +314,9 @@ func (handle *proxyHandle) writeUploads() {
 			return
 		}
 		_ = handle.conn.SetReadDeadline(time.Now().Add(idleTimeout))
+		handle.writeMu.Lock()
 		written, err := writeAll(handle.conn, buffer[:count])
+		handle.writeMu.Unlock()
 		if err != nil {
 			handle.service.logger.Warn("browser proxy target write failed", "channel", handle.channel, "written_bytes", written, "error", err)
 			handle.Close()
@@ -243,6 +332,9 @@ func (handle *proxyHandle) writeUploads() {
 		}
 		if err != nil {
 			handle.Close()
+			return
+		}
+		if err := handle.finishHalfClose(); err != nil {
 			return
 		}
 	}

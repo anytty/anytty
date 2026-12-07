@@ -76,6 +76,8 @@ func resetCodeForError(err error) resetCode {
 	switch {
 	case errors.Is(err, context.Canceled), errors.Is(err, context.DeadlineExceeded):
 		return resetCodeCanceled
+	case errors.Is(err, ErrStreamOverflow):
+		return resetCodeOverflow
 	default:
 		return resetCodeGeneric
 	}

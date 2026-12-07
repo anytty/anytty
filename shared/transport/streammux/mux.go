@@ -21,9 +21,21 @@ import (
 )
 
 const (
-	defaultStreamQueueItems = 64
-	defaultStreamQueueBytes = 8 << 20
-	defaultSendQueue        = 16
+	defaultStreamQueueItems  = 64
+	defaultStreamQueueBytes  = 8 << 20
+	defaultControlQueueItems = 16
+	defaultControlQueueBytes = 2 << 20
+	defaultSendQueue         = 16
+
+	// PriorityControl is the minimum StreamSpec.Priority that marks a stream as
+	// the reserved control stream. Control streams are never allowed to block
+	// the reader and have extra queue capacity over ordinary resource streams.
+	PriorityControl = 1000
+
+	// ControlResourceKind is the recommended StreamSpec.ResourceKind for the
+	// control stream. PriorityControl and this value are transport-neutral: no
+	// business package name is referenced here.
+	ControlResourceKind = "control"
 
 	// controlTimeout bounds CloseWrite/Reset delivery. The raw transport itself
 	// is still allowed to apply backpressure; this only prevents a control call
@@ -37,6 +49,26 @@ const (
 // ErrStreamIDExhausted reports that the local half of the stream ID space has
 // no free IDs left.
 var ErrStreamIDExhausted = errors.New("transport/streammux: stream id exhausted")
+
+// ErrStreamOverflow reports that a resource stream's inbound queue exceeded its
+// configured bound and the stream was reset. It wraps transport.ErrStreamReset
+// so callers observe an abort, never a normal EOF.
+var ErrStreamOverflow = fmt.Errorf("%w: inbound queue overflow", transport.ErrStreamReset)
+
+// OverflowPolicy selects what the reader does when an ordinary resource stream
+// cannot accept another frame. Control streams always use OverflowResetStream
+// semantics and terminate the session when their reserved queue is exhausted;
+// the policy never applies to control.
+type OverflowPolicy uint8
+
+const (
+	// OverflowResetStream retires only the slow resource stream and sends a
+	// best-effort Reset to the peer. This is the default for reliable resources.
+	OverflowResetStream OverflowPolicy = iota
+	// OverflowDrop silently drops the new frame for droppable resources. The
+	// session and sibling streams remain usable; EOF is still reset on overflow.
+	OverflowDrop
+)
 
 // IDSpace partitions the 32-bit stream ID space so both endpoints may open
 // streams concurrently without colliding. The two peers of one mux must use
@@ -62,12 +94,29 @@ const (
 type Config struct {
 	MaxFrameBytes int
 
-	// StreamQueueItems and StreamQueueBytes bound one stream's inbound queue.
-	// A zero value selects the default. StreamQueueBytes is raised to
-	// MaxFrameBytes when the default is used, and rejected when explicitly
-	// configured below MaxFrameBytes.
+	// StreamQueueItems and StreamQueueBytes bound one ordinary resource
+	// stream's inbound queue. A zero value selects the default.
+	// StreamQueueBytes is raised to MaxFrameBytes when the default is used, and
+	// rejected when explicitly configured below MaxFrameBytes.
 	StreamQueueItems int
 	StreamQueueBytes int
+
+	// ControlPriority is the minimum StreamSpec.Priority that marks a stream as
+	// control. A zero value selects PriorityControl. A control stream is also
+	// recognized when StreamSpec.ResourceKind == ControlResourceKind.
+	ControlPriority int
+
+	// ControlQueueItems and ControlQueueBytes are reserved capacity added on top
+	// of StreamQueueItems/StreamQueueBytes for a control stream. They let the
+	// control stream absorb a short burst while a resource stream is slow, even
+	// when an embedding adapter configured a very small resource queue.
+	ControlQueueItems int
+	ControlQueueBytes int
+
+	// OverflowPolicy selects resource-stream behavior when its queue is full.
+	// The zero value is OverflowResetStream. Control streams never block the
+	// reader: exhausting their reserved capacity terminates the session.
+	OverflowPolicy OverflowPolicy
 
 	// SendQueue bounds the number of queued raw sends. Each Send call waits for
 	// its own frame to reach the raw writer, so this is a concurrency bound, not
@@ -91,6 +140,7 @@ type Mux struct {
 	mu      sync.Mutex
 	streams map[uint32]*Stream
 	pending []*Stream
+	control *Stream
 	nextID  uint32
 	closed  bool
 	closing bool
@@ -127,6 +177,21 @@ func New(raw transport.Transport, cfg Config) (*Mux, error) {
 	}
 	if cfg.StreamQueueBytes < cfg.MaxFrameBytes {
 		return nil, fmt.Errorf("transport/streammux: StreamQueueBytes %d < MaxFrameBytes %d", cfg.StreamQueueBytes, cfg.MaxFrameBytes)
+	}
+	if cfg.ControlPriority == 0 {
+		cfg.ControlPriority = PriorityControl
+	}
+	if cfg.ControlPriority < 0 {
+		return nil, fmt.Errorf("transport/streammux: ControlPriority %d must not be negative", cfg.ControlPriority)
+	}
+	if cfg.ControlQueueItems <= 0 {
+		cfg.ControlQueueItems = defaultControlQueueItems
+	}
+	if cfg.ControlQueueBytes <= 0 {
+		cfg.ControlQueueBytes = defaultControlQueueBytes
+	}
+	if cfg.OverflowPolicy != OverflowResetStream && cfg.OverflowPolicy != OverflowDrop {
+		return nil, fmt.Errorf("transport/streammux: invalid overflow policy %d", cfg.OverflowPolicy)
 	}
 	if cfg.SendQueue <= 0 {
 		cfg.SendQueue = defaultSendQueue
@@ -180,6 +245,7 @@ func (m *Mux) OpenStream(ctx context.Context, spec transport.StreamSpec) (transp
 	}
 	stream := newStream(m, id, spec)
 	m.streams[id] = stream
+	m.recordControlLocked(stream)
 	m.mu.Unlock()
 
 	if err := m.enqueue(ctx, encodeFrame(frameKindOpen, id, payload)); err != nil {
@@ -293,6 +359,7 @@ func (m *Mux) terminate(reason transport.CloseReason) {
 	}
 	m.streams = nil
 	m.pending = nil
+	m.control = nil
 	m.mu.Unlock()
 
 	for _, stream := range streams {
@@ -341,8 +408,25 @@ func (m *Mux) peerIDAllowed(id uint32) bool {
 	return high == (m.cfg.IDSpace == IDSpaceLow)
 }
 
+// recordControlLocked records the first active control stream. Callers hold
+// m.mu. Control identity is also stored on the Stream itself; the pointer here
+// keeps the mux-level "which stream is control" fact available for diagnostics
+// and future scheduling without a second spec parse.
+func (m *Mux) recordControlLocked(stream *Stream) {
+	if stream != nil && stream.control && m.control == nil {
+		m.control = stream
+	}
+}
+
+func (m *Mux) isControlSpec(spec transport.StreamSpec) bool {
+	return spec.Priority >= m.cfg.ControlPriority || spec.ResourceKind == ControlResourceKind
+}
+
 func (m *Mux) removeStream(id uint32) {
 	m.mu.Lock()
+	if m.control != nil && m.control.id == id {
+		m.control = nil
+	}
 	delete(m.streams, id)
 	m.mu.Unlock()
 }
@@ -365,6 +449,20 @@ func (m *Mux) sendControl(kind frameKind, id uint32, payload []byte) error {
 		return nil
 	}
 	return err
+}
+
+// enqueueResetNonBlocking is used only by the raw reader when it retires a
+// resource stream. It must never wait for a send slot: the reader must stay
+// responsive even when the raw writer or sendCh is congested. A dropped Reset
+// is best-effort; the local stream has already been detached.
+func (m *Mux) enqueueResetNonBlocking(id uint32, code resetCode) {
+	if m.isBlocked() {
+		return
+	}
+	select {
+	case m.sendCh <- &sendRequest{frame: encodeResetFrame(id, code)}:
+	default:
+	}
 }
 
 // enqueue hands one frame to the serialized writer and waits until the raw
@@ -403,7 +501,9 @@ func (m *Mux) runWriter() {
 			return
 		case request := <-m.sendCh:
 			err := m.raw.Send(request.frame)
-			request.result <- err
+			if request.result != nil {
+				request.result <- err
+			}
 			if err != nil {
 				m.terminate(transport.CloseReasonUnspecified)
 				return
@@ -451,7 +551,20 @@ func (m *Mux) handleFrame(frame []byte) (bool, error) {
 			return false, fmt.Errorf("%w: data payload %d > %d", errMalformedFrame, len(payload), m.cfg.MaxFrameBytes)
 		}
 		if stream := m.lookupStream(header.streamID); stream != nil {
-			stream.pushData(payload)
+			switch stream.pushData(payload) {
+			case pushFull:
+				if stream.control {
+					// Control exhaustion is a protocol-level fault: the reserved
+					// capacity is deliberately finite so a peer cannot wedge the
+					// reader or grow memory without bound.
+					return false, fmt.Errorf("%w: control stream %#x queue overflow", errMalformedFrame, stream.id)
+				}
+				if m.cfg.OverflowPolicy == OverflowDrop {
+					// Droppable resource: keep the session and siblings alive.
+					break
+				}
+				stream.overflowReset()
+			}
 		}
 		return false, nil
 	case frameKindCloseWrite:
@@ -459,7 +572,14 @@ func (m *Mux) handleFrame(frame []byte) (bool, error) {
 			return false, fmt.Errorf("%w: close-write payload length %d", errMalformedFrame, len(payload))
 		}
 		if stream := m.lookupStream(header.streamID); stream != nil {
-			stream.pushEOF()
+			if stream.pushEOF() == pushFull {
+				if stream.control {
+					return false, fmt.Errorf("%w: control stream %#x EOF queue overflow", errMalformedFrame, stream.id)
+				}
+				// EOF is not droppable even under OverflowDrop: the peer's
+				// half-close must never be silently lost.
+				stream.overflowReset()
+			}
 		}
 		return false, nil
 	case frameKindReset:
@@ -494,6 +614,7 @@ func (m *Mux) handleOpen(id uint32, spec transport.StreamSpec) error {
 	}
 	stream := newStream(m, id, spec)
 	m.streams[id] = stream
+	m.recordControlLocked(stream)
 	m.pending = append(m.pending, stream)
 	signal(m.acceptNotify)
 	return nil
@@ -511,6 +632,7 @@ type Stream struct {
 	mux      *Mux
 	id       uint32
 	spec     transport.StreamSpec
+	control  bool
 	maxItems int
 	maxBytes int
 
@@ -525,7 +647,6 @@ type Stream struct {
 	terminalErr  error
 
 	notify   chan struct{}
-	space    chan struct{}
 	done     chan struct{}
 	doneOnce sync.Once
 }
@@ -536,14 +657,21 @@ type inboundItem struct {
 }
 
 func newStream(mux *Mux, id uint32, spec transport.StreamSpec) *Stream {
+	control := mux.isControlSpec(spec)
+	maxItems := mux.cfg.StreamQueueItems
+	maxBytes := mux.cfg.StreamQueueBytes
+	if control {
+		maxItems += mux.cfg.ControlQueueItems
+		maxBytes += mux.cfg.ControlQueueBytes
+	}
 	return &Stream{
 		mux:      mux,
 		id:       id,
 		spec:     cloneSpec(spec),
-		maxItems: mux.cfg.StreamQueueItems,
-		maxBytes: mux.cfg.StreamQueueBytes,
+		control:  control,
+		maxItems: maxItems,
+		maxBytes: maxBytes,
 		notify:   make(chan struct{}, 1),
-		space:    make(chan struct{}, 1),
 		done:     make(chan struct{}),
 	}
 }
@@ -620,7 +748,6 @@ func (s *Stream) Recv(ctx context.Context) ([]byte, error) {
 				s.queueBytes -= len(item.data)
 			}
 			s.mu.Unlock()
-			signal(s.space)
 			if item.eof {
 				return nil, io.EOF
 			}
@@ -711,56 +838,77 @@ func (s *Stream) pushBlockedLocked() bool {
 	return s.closed || s.remoteEOF || s.eofDelivered || s.resetErr != nil || s.terminalErr != nil
 }
 
-// pushData applies per-stream backpressure. The reader blocks here when this
-// stream's queue is full instead of dropping reliable data or mixing streams.
-// Closing/resetting the stream or session wakes the reader.
-func (s *Stream) pushData(payload []byte) {
+type pushOutcome uint8
+
+const (
+	pushAccepted pushOutcome = iota
+	pushClosed
+	pushFull
+)
+
+// pushData never blocks the single raw reader. A resource stream that fills its
+// queue is retired and reset by the caller; a control stream uses its reserved
+// capacity and terminates the session if even that is exhausted. Closing or
+// resetting the stream simply makes subsequent pushes no-ops.
+func (s *Stream) pushData(payload []byte) pushOutcome {
 	size := len(payload)
-	for {
-		s.mu.Lock()
-		if s.pushBlockedLocked() {
-			s.mu.Unlock()
-			return
-		}
-		if len(s.queue) < s.maxItems && s.queueBytes+size <= s.maxBytes {
-			// The raw transport transfers ownership of frame bytes to the
-			// mux, so the payload subslice can be queued without another copy.
-			s.queue = append(s.queue, inboundItem{data: payload})
-			s.queueBytes += size
-			s.mu.Unlock()
-			signal(s.notify)
-			return
-		}
+	s.mu.Lock()
+	if s.pushBlockedLocked() {
 		s.mu.Unlock()
-		select {
-		case <-s.space:
-		case <-s.done:
-		case <-s.mux.done:
-		}
+		return pushClosed
 	}
+	if len(s.queue) < s.maxItems && s.queueBytes+size <= s.maxBytes {
+		// The raw transport transfers ownership of frame bytes to the mux, so
+		// the payload subslice can be queued without another copy.
+		s.queue = append(s.queue, inboundItem{data: payload})
+		s.queueBytes += size
+		s.mu.Unlock()
+		signal(s.notify)
+		return pushAccepted
+	}
+	s.mu.Unlock()
+	return pushFull
 }
 
-func (s *Stream) pushEOF() {
-	for {
-		s.mu.Lock()
-		if s.pushBlockedLocked() {
-			s.mu.Unlock()
-			return
-		}
-		if len(s.queue) < s.maxItems {
-			s.queue = append(s.queue, inboundItem{eof: true})
-			s.remoteEOF = true
-			s.mu.Unlock()
-			signal(s.notify)
-			return
-		}
+// pushEOF is likewise non-blocking. EOF is not droppable, so a full resource
+// queue resets that stream while a full control queue is a session fault.
+func (s *Stream) pushEOF() pushOutcome {
+	s.mu.Lock()
+	if s.pushBlockedLocked() {
 		s.mu.Unlock()
-		select {
-		case <-s.space:
-		case <-s.done:
-		case <-s.mux.done:
-		}
+		return pushClosed
 	}
+	if len(s.queue) < s.maxItems {
+		s.queue = append(s.queue, inboundItem{eof: true})
+		s.remoteEOF = true
+		s.mu.Unlock()
+		signal(s.notify)
+		return pushAccepted
+	}
+	s.mu.Unlock()
+	return pushFull
+}
+
+// overflowReset retires only this stream after its queue overflowed. It marks
+// the local endpoint first, then queues a Reset frame with a non-blocking send
+// so the reader can never deadlock on a full sendCh. If the send queue is full
+// the Reset is dropped; the local stream is already detached and further peer
+// data for it is ignored without involving the reader or sibling streams.
+func (s *Stream) overflowReset() {
+	s.mu.Lock()
+	if s.resetErr != nil || s.closed || s.terminalErr != nil {
+		s.mu.Unlock()
+		return
+	}
+	s.resetErr = ErrStreamOverflow
+	s.writeClosed = true
+	s.queue = nil
+	s.queueBytes = 0
+	s.mu.Unlock()
+
+	s.mux.removeStream(s.id)
+	s.closeDone()
+	s.mux.enqueueResetNonBlocking(s.id, resetCodeOverflow)
 }
 
 func (s *Stream) peerReset(code resetCode) {
