@@ -79,21 +79,30 @@ func RegistryPaths(explicit ...string) []string {
 	return paths
 }
 
-// LoadSharedEndpointConfigs loads every registry path in order and returns
-// the projected daemon configs merged by endpoint name (earlier paths win).
-// paths may be empty: TUI2_ENDPOINTS + the default path are resolved.
+// sharedEndpointEntry is one full CLI-owned registry endpoint plus the
+// registry file that owns it. The unified catalog needs the complete route set
+// (not the single-route Config projection) so a merge can never drop a local
+// route or replace a pinned identity.
+type sharedEndpointEntry struct {
+	Endpoint clientendpoint.Endpoint
+	Path     string
+}
+
+// loadSharedEndpointEntries loads every registry path in order and returns the
+// full shared endpoints merged by endpoint name (earlier paths win). paths may
+// be empty: TUI2_ENDPOINTS + the default path are resolved.
 //
 // The load is read-only and best effort: a missing explicit file, a corrupt
 // file or a shadowed duplicate becomes a human-readable warning and the
 // remaining registries stay usable, so a bad legacy registry can never crash
 // the host. A missing default path stays silent (same as before the override
 // existed).
-func LoadSharedEndpointConfigs(paths ...string) ([]Config, []string) {
+func loadSharedEndpointEntries(paths ...string) ([]sharedEndpointEntry, []string) {
 	if len(paths) == 0 {
 		paths = RegistryPathsFromEnv()
 	}
 	var (
-		configs  []Config
+		entries  []sharedEndpointEntry
 		warnings []string
 	)
 	owner := make(map[string]string, len(paths))
@@ -116,9 +125,27 @@ func LoadSharedEndpointConfigs(paths ...string) ([]Config, []string) {
 				continue
 			}
 			owner[name] = path
-			if cfg, ok := configFromSharedEndpoint(shared); ok {
-				configs = append(configs, cfg)
-			}
+			entries = append(entries, sharedEndpointEntry{Endpoint: shared, Path: path})
+		}
+	}
+	return entries, warnings
+}
+
+// LoadSharedEndpointConfigs loads every registry path in order and returns
+// the projected daemon configs merged by endpoint name (earlier paths win).
+// paths may be empty: TUI2_ENDPOINTS + the default path are resolved.
+//
+// The load is read-only and best effort: a missing explicit file, a corrupt
+// file or a shadowed duplicate becomes a human-readable warning and the
+// remaining registries stay usable, so a bad legacy registry can never crash
+// the host. A missing default path stays silent (same as before the override
+// existed).
+func LoadSharedEndpointConfigs(paths ...string) ([]Config, []string) {
+	entries, warnings := loadSharedEndpointEntries(paths...)
+	var configs []Config
+	for _, entry := range entries {
+		if cfg, ok := configFromSharedEndpoint(entry.Endpoint); ok {
+			configs = append(configs, cfg)
 		}
 	}
 	return configs, warnings

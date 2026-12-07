@@ -237,9 +237,12 @@ func (m *model) footerKeys() []string {
 // terminal count) in the legacy template shape.
 func (m *model) footerRight() string {
 	_, _, summary := m.footerSpec()
-	parts := make([]string, 0, 4)
+	parts := make([]string, 0, 5)
 	if m.status != "" {
 		parts = append(parts, m.status)
+	}
+	if cloud := m.cloudStatusLine(); cloud != "" {
+		parts = append(parts, cloud)
 	}
 	if summary {
 		parts = append(parts,

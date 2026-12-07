@@ -722,7 +722,7 @@ func TestHelloRegistry(t *testing.T) {
 	wantMethods := []string{
 		"terminal.attach", "terminal.create", "terminal.restart", "terminal.rename", "terminal.detach", "terminal.reconnect", "terminal.kill", "terminal.remove",
 		"terminal.scroll", "terminal.scrollEnd", "terminal.copy", "history.window",
-		"clipboard.read", "clipboard.history.list", "clipboard.history.delete", "clipboard.paste", "input.forward", "system.quit", "endpoint.sync", "endpoint.list", "endpoint.test", "endpoint.reconnect", "access.call", "access.stream.open", "access.stream.subscribe",
+		"clipboard.read", "clipboard.history.list", "clipboard.history.delete", "clipboard.paste", "input.forward", "system.quit", "endpoint.sync", "endpoint.list", "endpoint.test", "endpoint.reconnect", "endpoint.pair", "access.call", "access.stream.open", "access.stream.subscribe",
 		"terminal.history.window", "terminal.search",
 	}
 	if strings.Join(hello.Methods, ",") != strings.Join(wantMethods, ",") {
@@ -787,6 +787,7 @@ func TestMethodRegistry(t *testing.T) {
 		{"endpoint.list", false, DataRows},
 		{"endpoint.test", false, DataNone},
 		{"endpoint.reconnect", false, DataNone},
+		{"endpoint.pair", false, DataCreate},
 		{"access.call", false, DataBytes},
 		{"access.stream.open", false, DataNone},
 		{"access.stream.subscribe", false, DataNone},

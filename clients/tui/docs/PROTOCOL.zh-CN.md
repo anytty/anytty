@@ -74,7 +74,7 @@
  "methods":["terminal.attach","terminal.create","terminal.restart","terminal.rename","terminal.detach","terminal.reconnect",
             "terminal.kill","terminal.remove","terminal.scroll","terminal.scrollEnd","terminal.copy","history.window",
             "clipboard.read","clipboard.history.list","clipboard.history.delete","clipboard.paste","input.forward",
-            "system.quit","endpoint.sync","endpoint.list","endpoint.test","endpoint.reconnect","access.call",
+            "system.quit","endpoint.sync","endpoint.list","endpoint.test","endpoint.reconnect","endpoint.pair","access.call",
             "access.stream.open","access.stream.subscribe","terminal.history.window","terminal.search"],
  "features":{"component":true,"state.save":false,"state.load":false},
  "limits":{"max_nodes":4096,"max_message_bytes":1048576,"max_paste_bytes":65536,
@@ -222,9 +222,10 @@ VIEW_DELTA（帧类型 7），否则只能发全量 VIEW（§2）。同一 (`epo
 | `input.forward` | `event_id`,`source` | 免 | 无 | 只允许退回一个已收到的**完整原始** key/paste 块；文本不许程序自带字节（§6.6/§6.8） |
 | `system.quit` | `cleanup_owned?:false` | 宿主确认 | 无 | `cleanup_owned:true` = 清算本程序创建的 ephemeral 终端；这是唯一的程序侧清算入口（另有用户确认路径），崩溃/重启不清算（§5） |
 | `endpoint.sync` | `endpoint`,`kind?`,`socket?`,`address?`,`connect_mode?` | 免 | 无 | 注册一个配置 endpoint（M23/M27 append-only）：`kind=daemon` 时宿主后台连接并随后用 `sources` 发布终端池终端清单；`kind=command` 无需注册。语义见 `ENDPOINTS.zh-CN.md` §2.3 |
-| `endpoint.list` | — | 免 | rows | 返回已注册连接的 `{name,label,kind,health}` JSON |
+| `endpoint.list` | — | 免 | rows | 返回已注册连接的 `{name,label,kind,health}` JSON；D3 统一设备目录追加 `status`/`needs_account_pair`/`cloud_route`/`cloud_detail`/`reachable`/`cloud_usable` 等只读字段 |
 | `endpoint.test` | `endpoint` | 免 | 无 | 检查 endpoint 是否已注册 |
 | `endpoint.reconnect` | `endpoint` | 免 | 无 | 关闭当前连接并进入既有 supervisor 重连流程 |
+| `endpoint.pair` | `endpoint` | 免 | `{endpoint}` | 可选账号设备的按需首次配对（D3 append-only）：后台执行同账号 `AccountOpen`、把 Daemon 签发的本地配置注册进既有 endpoint supervisor；成功后程序继续走标准 `terminal.create`。已配对设备不再重复 Pair，Cloud 不可用时只返回非致命错误，本地/SSH 不受影响 |
 | `access.call` | `endpoint`,`access_command`(bytes) | 免 | bytes | **透明转发**（append-only）：`access_command` 是序列化的 access `CommandEnvelope`（任意命令，程序按 proto 自行序列化），宿主只选择该 endpoint 的 ready 连接转发，`data.access_result` 为序列化的 `ResultEnvelope`。宿主不做家族过滤/确认；attach/resize/input 的**单写者纪律由程序负责**，类型化方法仍是推荐路径 |
 | `access.stream.open` | `endpoint`,`stream_id`(u64),`access_resource`(bytes) | 免 | 无 | 把程序分配的 `stream_id` 绑定到一个 access 资源（`access.call` 打开结果里的 `ResourceHandle` 序列化字节，如文件传输句柄）。绑定成功后用 **STREAM 帧**双向传数据；关闭/取消时宿主释放资源。`stream_id` 在关闭前不可复用 |
 | `access.stream.subscribe` | `endpoint`,`stream_id`(u64),`access_command`(bytes) | 免 | 无 | 执行一条 access `EventSubscribe` 命令并把该订阅绑定到 `stream_id`：匹配的 `EventEnvelope` 以 STREAM `kind=data`、`wire_type=事件帧` 推送（`EventEnvelope.subscription` 用于宿主按订阅过滤）。关闭/取消时释放订阅 |

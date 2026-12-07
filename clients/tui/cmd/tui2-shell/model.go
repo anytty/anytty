@@ -9,6 +9,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/anytty/anytty/clients/tui/sdk/widgets"
+	wire "github.com/anytty/anytty/proto/ui"
 	pb "github.com/anytty/anytty/proto/ui/protobuf"
 )
 
@@ -184,6 +185,11 @@ type request struct {
 	Method string
 	Params *pb.MethodParams
 	After  func(*pb.Response)
+	// Next emits follow-up requests from the response callback. It keeps the
+	// on-demand pair flow declarative: endpoint.pair -> standard terminal.create
+	// without blocking the model or routing the response through a second state
+	// machine.
+	Next func(*pb.Response) []request
 }
 
 // endpointSpec is one configured launch target (tui2.json "endpoints"): the
@@ -280,6 +286,7 @@ type model struct {
 	sources         []*pb.Source
 	endpointSources []*pb.Source
 	sourcesReady    bool
+	cloud           *cloudRouteStatus
 
 	pickerIdx  int
 	promptText string
@@ -441,13 +448,20 @@ func (m *model) notice(level, message string) {
 func (m *model) sourcesEvent(items []*pb.Source) []request {
 	m.sources = m.sources[:0]
 	m.endpointSources = m.endpointSources[:0]
+	previousCloud := m.cloud
+	m.cloud = nil
 	for _, src := range items {
 		switch src.GetKind() {
 		case "terminal":
 			m.sources = append(m.sources, src)
 		case "endpoint":
 			m.endpointSources = append(m.endpointSources, src)
+		case wire.SourceKindCloud:
+			m.cloud = cloudStatusFromSource(src)
 		}
+	}
+	if cloudNotice := cloudStatusNotice(previousCloud, m.cloud); cloudNotice != "" {
+		m.status = cloudNotice
 	}
 	sort.SliceStable(m.sources, func(i, j int) bool { return m.sources[i].GetId() < m.sources[j].GetId() })
 	sort.SliceStable(m.endpointSources, func(i, j int) bool { return m.endpointSources[i].GetId() < m.endpointSources[j].GetId() })
@@ -753,9 +767,18 @@ func (m *model) pickerItems() []pickerItem {
 		case "connecting":
 			state = "connecting"
 		}
+		info := "endpoint · " + state
+		switch {
+		case sourceNeedsAccountPair(src):
+			info = "account · pair on connect"
+		case sourceDeviceStatus(src) == "paired":
+			info = "account · " + state
+		case sourceDeviceStatus(src) == "cloud_only":
+			info = "cloud · offline"
+		}
 		items = append(items, pickerItem{
 			label:  m.iconJoin(iconEndpoint, src.GetTitle()),
-			info:   "endpoint · " + state,
+			info:   info,
 			source: src,
 		})
 	}
@@ -880,23 +903,35 @@ func (m *model) pick(items []pickerItem) []request {
 			},
 		}}
 	}
-	if item.source != nil && item.source.GetKind() == "endpoint" {
+	if item.source != nil && item.source.GetKind() == wire.SourceKindEndpoint {
 		m.mode = modeNormal
 		endpoint := item.source.GetEndpoint()
+		if sourceNeedsAccountPair(item.source) {
+			m.status = "Pairing " + item.source.GetTitle() + "…"
+			return []request{{
+				Method: "endpoint.pair",
+				Params: &pb.MethodParams{Endpoint: endpoint},
+				After: func(resp *pb.Response) {
+					if !resp.GetOk() {
+						m.status = "Pairing failed: " + resp.GetError()
+						return
+					}
+					m.status = "Paired " + endpoint + ", connecting…"
+				},
+				Next: func(resp *pb.Response) []request {
+					if !resp.GetOk() {
+						return nil
+					}
+					paired := strings.TrimSpace(resp.GetData().GetEndpoint())
+					if paired == "" {
+						paired = endpoint
+					}
+					return []request{m.endpointSourceCreateRequest(paired, slotID)}
+				},
+			}}
+		}
 		m.status = "creating " + endpoint
-		return []request{{
-			Method: "terminal.create",
-			Params: &pb.MethodParams{Endpoint: endpoint},
-			After: func(resp *pb.Response) {
-				if !resp.GetOk() {
-					m.status = "create failed: " + resp.GetError()
-					return
-				}
-				sourceID := terminalSourceID(resp.GetData().GetEndpoint(), resp.GetData().GetId())
-				m.bind(slotID, sourceID)
-				m.status = "bound " + endpoint + ":" + resp.GetData().GetId()
-			},
-		}}
+		return []request{m.endpointSourceCreateRequest(endpoint, slotID)}
 	}
 	m.mode = modeNormal
 	m.status = "binding " + shortSourceID(item.source.GetId())
@@ -914,6 +949,25 @@ func (m *model) pick(items []pickerItem) []request {
 		m.status = "bound " + shortSourceID(item.source.GetId())
 	}
 	return []request{req}
+}
+
+// endpointSourceCreateRequest is the standard connection step for a paired
+// endpoint placeholder. It runs after either a normal picker selection or the
+// successful on-demand endpoint.pair response.
+func (m *model) endpointSourceCreateRequest(endpoint, slotID string) request {
+	return request{
+		Method: "terminal.create",
+		Params: &pb.MethodParams{Endpoint: endpoint},
+		After: func(resp *pb.Response) {
+			if !resp.GetOk() {
+				m.status = "create failed: " + resp.GetError()
+				return
+			}
+			sourceID := terminalSourceID(resp.GetData().GetEndpoint(), resp.GetData().GetId())
+			m.bind(slotID, sourceID)
+			m.status = "bound " + endpoint + ":" + resp.GetData().GetId()
+		},
+	}
 }
 
 func (m *model) forward(eventID string) []request {

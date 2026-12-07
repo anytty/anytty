@@ -145,7 +145,8 @@ func run(shellPath string, endpointsPath string, routes []clientendpoint.RouteKi
 		Shell: argv, In: os.Stdin, Out: os.Stdout, Cols: cols, Rows: rows,
 		ViewID:             fmt.Sprintf("view:local:%d", os.Getpid()),
 		LoadSharedRegistry: true, RegistryPaths: registryPaths, Routes: routes, Dev: dev,
-		Limits: limits, DialTimeout: dialTimeout, CallTimeout: callTimeout,
+		UnifiedDevices: true,
+		Limits:         limits, DialTimeout: dialTimeout, CallTimeout: callTimeout,
 	})
 
 	stopResize := watchResize(host, os.Stdin)

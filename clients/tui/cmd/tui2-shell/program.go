@@ -149,7 +149,7 @@ func (p *program) tick() {
 
 func (p *program) apply(reqs []request) {
 	for _, req := range reqs {
-		if _, err := p.em.Emit(req.Method, req.Params, p.wrap(req.After)); err != nil {
+		if _, err := p.em.Emit(req.Method, req.Params, p.wrap(req)); err != nil {
 			p.model.status = "emit failed: " + err.Error()
 		}
 	}
@@ -157,15 +157,23 @@ func (p *program) apply(reqs []request) {
 }
 
 // wrap locks around the response callback: the client invokes it on the
-// Loop goroutine, while the clock ticker may be mid-commit.
-func (p *program) wrap(after func(*pb.Response)) func(*pb.Response) {
-	if after == nil {
+// Loop goroutine, while the clock ticker may be mid-commit. Next requests are
+// emitted under the same lock so a pair response can immediately flow into the
+// standard terminal.create without a second state machine.
+func (p *program) wrap(req request) func(*pb.Response) {
+	if req.After == nil && req.Next == nil {
 		return nil
 	}
 	return func(resp *pb.Response) {
 		p.mu.Lock()
 		defer p.mu.Unlock()
-		after(resp)
+		if req.After != nil {
+			req.After(resp)
+		}
+		if req.Next != nil {
+			p.apply(req.Next(resp))
+			return
+		}
 		p.commit()
 	}
 }

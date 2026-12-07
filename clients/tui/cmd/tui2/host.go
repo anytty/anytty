@@ -3,12 +3,12 @@ package main
 import (
 	"context"
 	"encoding/base64"
-	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
 	"io"
 	"log"
+	"maps"
 	"os"
 	"sort"
 	"strconv"
@@ -28,6 +28,7 @@ import (
 	"github.com/anytty/anytty/proto/access/apipb"
 
 	pb "github.com/anytty/anytty/proto/ui/protobuf"
+	gproto "google.golang.org/protobuf/proto"
 )
 
 // viewID is the deterministic fallback used by embedded/test hosts. The
@@ -124,6 +125,33 @@ type Options struct {
 	// default client/endpoint.DefaultPath(). Read-only; explicit files win on
 	// duplicate endpoint names. Empty resolves TUI2_ENDPOINTS + default.
 	RegistryPaths []string
+	// UnifiedDevices enables the D3 Local-First unified device catalog: local
+	// and already-paired endpoints are painted from the shared registry
+	// immediately, while the optional account device list and quota are
+	// refreshed in the background and never block local/SSH sessions. main.go
+	// enables it in production; tests keep it off unless they inject seams.
+	UnifiedDevices bool
+	// UnifiedDeviceOptions supplies the D3 registry/credential/session paths
+	// and the optional Cloud catalog seam. Empty RegistryPaths falls back to
+	// RegistryPaths above; every other zero value uses the D3-1 production
+	// defaults (the single CLI/TUI account session and credential store).
+	UnifiedDeviceOptions endpoint.UnifiedDeviceOptions
+	// UnifiedDevicesLocal and UnifiedDevicesCloud are test seams around the
+	// D3-1 loaders. Nil uses endpoint.LoadUnifiedDevicesLocal and
+	// endpoint.RefreshUnifiedDevicesCloud. A custom local seam without a custom
+	// Cloud seam never starts a Cloud refresh, so tests stay network-free.
+	UnifiedDevicesLocal func(endpoint.UnifiedDeviceOptions) endpoint.UnifiedDeviceList
+	UnifiedDevicesCloud func(context.Context, endpoint.UnifiedDeviceList) endpoint.UnifiedDeviceList
+	// UnifiedPairDevice is the on-demand pairing seam; nil uses
+	// endpoint.EnsureUnifiedDevicePaired.
+	UnifiedPairDevice func(context.Context, endpoint.UnifiedDevice, endpoint.PairingOptions) (endpoint.UnifiedDevice, error)
+	// UnifiedPairingOptions overrides the D3 pairing paths/clock. Empty
+	// RegistryPaths/RegistryPath keep the shared CLI registry semantics; the
+	// explicit read-only registries are never written.
+	UnifiedPairingOptions endpoint.PairingOptions
+	// UnifiedPairTimeout bounds one explicit pairing attempt. Zero uses
+	// endpoint.DefaultUnifiedPairingTimeout.
+	UnifiedPairTimeout time.Duration
 	// Routes is the shared route policy of the endpoint manager (nil = the
 	// default: local-unix plus credential-gated ssh). main.go resolves the
 	// -routes flag / TUI2_ROUTES; tests keep it off so they stay hermetic.
@@ -380,6 +408,14 @@ type Host struct {
 	endpointUnsub func()
 	registryPaths []string
 	ownsEndpoints bool
+	// unified is the D3 Local-First device catalog. unifiedReady distinguishes
+	// "not enabled yet" from an explicitly empty catalog. unifiedPairing is the
+	// singleflight anchor that guarantees one Pair call per selected device.
+	unifiedMu      sync.Mutex
+	unified        endpoint.UnifiedDeviceList
+	unifiedReady   bool
+	unifiedPairing map[string]*unifiedPairCall
+	unifiedWG      sync.WaitGroup
 	// daemonSourceFn overrides the endpoint manager's source projection. It is
 	// nil in production (daemonSources reads the manager); tests inject a
 	// deterministic daemon inventory without a live connection.
@@ -470,6 +506,11 @@ func NewHost(opts Options) *Host {
 	if ownsEndpoints && opts.LoadSharedRegistry {
 		h.registerSharedEndpoints()
 		h.registerLocalAccessEndpoint()
+	}
+	if opts.UnifiedDevices {
+		// Local devices are loaded synchronously so first paint never waits for
+		// Cloud; the optional account refresh starts in the background below.
+		h.startUnifiedDevices()
 	}
 	opts.NewPTY = func(cfg pty.Config) pty.PTY {
 		if cfg.Endpoint != "" {
@@ -1910,13 +1951,13 @@ func (h *Host) publishSources() {
 // test-injected daemonSourceFn wins so snapshotSources stays exercisable
 // without a live endpoint; otherwise it asks the endpoint manager.
 func (h *Host) daemonSources() []*pb.Source {
+	var sources []*pb.Source
 	if h.daemonSourceFn != nil {
-		return h.daemonSourceFn()
+		sources = h.daemonSourceFn()
+	} else if h.endpoints != nil {
+		sources = h.endpoints.Sources()
 	}
-	if h.endpoints == nil {
-		return nil
-	}
-	return h.endpoints.Sources()
+	return append(sources, h.unifiedSources()...)
 }
 
 func (h *Host) snapshotSources() ([]*pb.Source, bool) {
@@ -1941,6 +1982,10 @@ func (h *Host) snapshotSources() ([]*pb.Source, bool) {
 	// subtracts this client's single shared attachment; republishing it here is
 	// what makes other clients' attach/detach visible in real time.
 	daemonAttachments := map[string]int32{}
+	// deviceTags is the D3 unified-catalog projection per endpoint. Source.Tags
+	// is the additive protocol extension point: older programs ignore it and
+	// the picker can mark account/Cloud state without a wire-schema change.
+	deviceTags := h.unifiedEndpointTags()
 	for _, source := range h.daemonSources() {
 		if title := strings.TrimSpace(source.GetTitle()); title != "" {
 			daemonTitles[source.GetId()] = title
@@ -2021,7 +2066,7 @@ func (h *Host) snapshotSources() ([]*pb.Source, bool) {
 			OwnerEpoch:      epoch,
 			Cols:            int32(cols),
 			Rows:            int32(rows),
-			Tags:            daemonTags[sourceID],
+			Tags:            mergeSourceTags(daemonTags[sourceID], deviceTags[endpointName]),
 			EndpointLabel:   endpointLabel,
 			LastOutputMs:    lastOutputMs,
 			AttachmentCount: daemonAttachments[sourceID],
@@ -2033,6 +2078,12 @@ func (h *Host) snapshotSources() ([]*pb.Source, bool) {
 	// unattached so the picker can bind them position-transparently.
 	for _, source := range h.daemonSources() {
 		if tracked[source.GetId()] {
+			continue
+		}
+		if tags := deviceTags[source.GetEndpoint()]; len(tags) > 0 {
+			cloned := gproto.Clone(source).(*pb.Source)
+			cloned.Tags = mergeSourceTags(cloned.GetTags(), tags)
+			items = append(items, cloned)
 			continue
 		}
 		items = append(items, source)
@@ -2048,7 +2099,8 @@ func (h *Host) snapshotSources() ([]*pb.Source, bool) {
 				old.GetHealth() != item.GetHealth() || old.GetAttached() != item.GetAttached() ||
 				old.GetCols() != item.GetCols() || old.GetRows() != item.GetRows() ||
 				old.GetEndpointLabel() != item.GetEndpointLabel() || old.GetLastOutputMs() != item.GetLastOutputMs() ||
-				old.GetAttachmentCount() != item.GetAttachmentCount() {
+				old.GetAttachmentCount() != item.GetAttachmentCount() ||
+				!maps.Equal(old.GetTags(), item.GetTags()) {
 				changed = true
 				break
 			}
@@ -2512,6 +2564,8 @@ func (g *gateHandler) Handle(req runtime.Request) (runtime.Outcome, bool) {
 			}
 			return runtime.Outcome{OK: true}, false
 		})
+	case "endpoint.pair":
+		return g.pairEndpoint(req)
 	case "endpoint.sync":
 		if err := g.host.registerEndpoint(req.Params); err != nil {
 			return runtime.Outcome{Error: err.Error()}, false
@@ -2659,15 +2713,7 @@ func (g *gateHandler) pasteClipboard(req runtime.Request) (runtime.Outcome, bool
 }
 
 func (g *gateHandler) listEndpoints() (runtime.Outcome, bool) {
-	rows := make([]string, 0)
-	for _, cfg := range g.host.endpoints.Configs() {
-		row, _ := json.Marshal(map[string]string{
-			"name": cfg.Name, "label": g.host.endpoints.Label(cfg.Name),
-			"kind": cfg.KindName(), "health": g.host.endpoints.Health(cfg.Name),
-		})
-		rows = append(rows, string(row))
-	}
-	return runtime.Outcome{OK: true, Data: &pb.MethodData{Rows: rows}}, false
+	return runtime.Outcome{OK: true, Data: &pb.MethodData{Rows: g.host.endpointRows()}}, false
 }
 
 // asyncDaemon runs a daemon create/restart/attach off the protocol reader: the

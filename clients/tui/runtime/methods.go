@@ -56,6 +56,10 @@ var methodRegistry = []Method{
 	{Name: "endpoint.list", Data: DataRows},
 	{Name: "endpoint.test", Data: DataNone},
 	{Name: "endpoint.reconnect", Data: DataNone},
+	// endpoint.pair performs the optional on-demand same-account pairing for a
+	// Cloud-only device, then registers its local endpoint config. It returns
+	// the endpoint name; the program follows with the standard terminal.create.
+	{Name: "endpoint.pair", Data: DataCreate},
 	// access.call forwards one opaque access CommandEnvelope through the
 	// endpoint's ready connection (PROTOCOL §4 access.call). The host is a
 	// transparent forwarder; the payload stays opaque here.
@@ -125,7 +129,7 @@ func validateParams(m Method, p *pb.MethodParams) string {
 			return "missing params.title"
 		}
 		return ""
-	case "endpoint.test", "endpoint.reconnect":
+	case "endpoint.test", "endpoint.reconnect", "endpoint.pair":
 		if p.GetEndpoint() == "" {
 			return "missing params.endpoint"
 		}

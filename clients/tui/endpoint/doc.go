@@ -9,4 +9,10 @@
 // through MethodParams.kind/socket/connect_mode; the host registers them with
 // a Manager and attaches terminals through RemotePTY, which satisfies
 // tui2/pty.PTY so the runtime cannot tell a daemon terminal from a local one.
+//
+// The package also owns the unified device catalog: it merges the CLI-owned
+// endpoints.yaml with the optional account daemon list by pinned DaemonIdentity,
+// projects Cloud quota as a route-only state, and performs on-demand
+// same-account pairing through the shared access/account/pairing layer. The
+// local-first load never requires an account session or network access.
 package endpoint

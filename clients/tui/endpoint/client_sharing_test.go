@@ -269,7 +269,10 @@ func TestTui2EndpointDeduplicationEvidence(t *testing.T) {
 		// 3800 -> 4200: screen delta 数据源（screen_delta.go）与 attach 选择逻辑，
 		// 是 TUI 走「服务端 vterm + 行级差异」的实装，不是重复实现。
 		// 4200 -> 4300: 输入合批（drainInput）与 ANYTTY_TUI_TRACE 字节统计。
-		baselineProdLines = 4300
+		// 4300 -> 5400: D3 统一设备目录（unified_devices.go/unified_cloud.go/
+		// unified_pairing.go）是本地/Cloud 合并、配额投影与按需配对的新产品面，
+		// 复用共享 endpoint/pairing 层，没有重新实现 dialer。
+		baselineProdLines = 5400
 	)
 	dir := packageDir(t)
 	entries, err := os.ReadDir(dir)
