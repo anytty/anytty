@@ -2,15 +2,15 @@
 // @generated from file terminal.proto (package anytty.protocol.wirepb, syntax proto3)
 /* eslint-disable */
 
-import type { GenFile, GenMessage } from "@bufbuild/protobuf/codegenv2";
-import { fileDesc, messageDesc } from "@bufbuild/protobuf/codegenv2";
+import type { GenEnum, GenFile, GenMessage } from "@bufbuild/protobuf/codegenv2";
+import { enumDesc, fileDesc, messageDesc } from "@bufbuild/protobuf/codegenv2";
 import type { Message } from "@bufbuild/protobuf";
 
 /**
  * Describes the file terminal.proto.
  */
 export const file_terminal: GenFile = /*@__PURE__*/
-  fileDesc("Cg50ZXJtaW5hbC5wcm90bxIWYW55dHR5LnByb3RvY29sLndpcmVwYiI4CgVIZWxsbxIPCgd2ZXJzaW9uGAEgASgNEg4KBmNsaWVudBgCIAEoCRIOCgZzZXJ2ZXIYAyABKAkiHwoMU2Vzc2lvbkNsb3NlEg8KB3ZlcnNpb24YASABKA0iGwoNUmVxdWVzdENhbmNlbBIKCgJpZBgBIAEoBCI9Cg9SZXF1ZXN0RW52ZWxvcGUSCgoCaWQYASABKAQSDgoGbWV0aG9kGAIgASgJEg4KBnBhcmFtcxgDIAEoDCIuChBSZXNwb25zZUVudmVsb3BlEgoKAmlkGAEgASgEEg4KBnJlc3VsdBgCIAEoDCIuCg1Qcm90b2NvbEVycm9yEgwKBGNvZGUYASABKAUSDwoHbWVzc2FnZRgCIAEoCSJRCg1FcnJvckVudmVsb3BlEgoKAmlkGAEgASgEEjQKBWVycm9yGAIgASgLMiUuYW55dHR5LnByb3RvY29sLndpcmVwYi5Qcm90b2NvbEVycm9yIjAKEEZpbGVUcmFuc2ZlckRhdGESDgoGb2Zmc2V0GAEgASgDEgwKBGRhdGEYAiABKAwiNwoPRmlsZVRyYW5zZmVyQWNrEg4KBm9mZnNldBgBIAEoAxIUCgx3aW5kb3dfYnl0ZXMYAiABKAMiMgoSRmlsZVRyYW5zZmVyRmluaXNoEgwKBHNpemUYASABKAMSDgoGc2hhMjU2GAIgASgMIkAKEkZpbGVUcmFuc2ZlclJlc3VsdBIMCgRwYXRoGAEgASgJEgwKBHNpemUYAiABKAMSDgoGc2hhMjU2GAMgASgMQidaJWdpdGh1Yi5jb20vYW55dHR5L2FueXR0eS9wcm90by93aXJlcGJiBnByb3RvMw");
+  fileDesc("Cg50ZXJtaW5hbC5wcm90bxIWYW55dHR5LnByb3RvY29sLndpcmVwYiJOCgVIZWxsbxIPCgd2ZXJzaW9uGAEgASgNEg4KBmNsaWVudBgCIAEoCRIOCgZzZXJ2ZXIYAyABKAkSFAoMY2FwYWJpbGl0aWVzGAQgAygJIi8KDFNlc3Npb25DbG9zZRIPCgd2ZXJzaW9uGAEgASgNEg4KBnJlYXNvbhgCIAEoDSIbCg1SZXF1ZXN0Q2FuY2VsEgoKAmlkGAEgASgEIj0KD1JlcXVlc3RFbnZlbG9wZRIKCgJpZBgBIAEoBBIOCgZtZXRob2QYAiABKAkSDgoGcGFyYW1zGAMgASgMImoKEFJlc3BvbnNlRW52ZWxvcGUSCgoCaWQYASABKAQSDgoGcmVzdWx0GAIgASgMEjoKCGVuY29kaW5nGAMgASgOMiguYW55dHR5LnByb3RvY29sLndpcmVwYi5SZXNwb25zZUVuY29kaW5nIi4KDVByb3RvY29sRXJyb3ISDAoEY29kZRgBIAEoBRIPCgdtZXNzYWdlGAIgASgJIlEKDUVycm9yRW52ZWxvcGUSCgoCaWQYASABKAQSNAoFZXJyb3IYAiABKAsyJS5hbnl0dHkucHJvdG9jb2wud2lyZXBiLlByb3RvY29sRXJyb3IiQgoQRmlsZVRyYW5zZmVyRGF0YRIOCgZvZmZzZXQYASABKAMSDAoEZGF0YRgCIAEoDBIQCghlbmNvZGluZxgDIAEoCSJ/Cg9GaWxlVHJhbnNmZXJBY2sSDgoGb2Zmc2V0GAEgASgDEhQKDHdpbmRvd19ieXRlcxgCIAEoAxIZChF0cmFuc2ZlcnJlZF9ieXRlcxgDIAEoAxITCgt0b3RhbF9ieXRlcxgEIAEoAxIWCg5lbGFwc2VkX21pbGxpcxgFIAEoAyJKChJGaWxlVHJhbnNmZXJGaW5pc2gSDAoEc2l6ZRgBIAEoAxIOCgZzaGEyNTYYAiABKAwSFgoOZWxhcHNlZF9taWxsaXMYAyABKAMiQAoSRmlsZVRyYW5zZmVyUmVzdWx0EgwKBHBhdGgYASABKAkSDAoEc2l6ZRgCIAEoAxIOCgZzaGEyNTYYAyABKAwqaAoQUmVzcG9uc2VFbmNvZGluZxIZChVSRVNQT05TRV9FTkNPRElOR19SQVcQABIdChlSRVNQT05TRV9FTkNPRElOR19ERUZMQVRFEAESGgoWUkVTUE9OU0VfRU5DT0RJTkdfWlNURBACQi5aLGdpdGh1Yi5jb20vYW55dHR5L2FueXR0eS9wcm90by9hY2Nlc3Mvd2lyZXBiYgZwcm90bzM");
 
 /**
  * wirepb 只拥有 DataChannel framing 与 file resource stream payload。
@@ -33,6 +33,13 @@ export type Hello = Message<"anytty.protocol.wirepb.Hello"> & {
    * @generated from field: string server = 3;
    */
   server: string;
+
+  /**
+   * 客户端能力位；老服务端忽略未知字段，因此可以安全共存。
+   *
+   * @generated from field: repeated string capabilities = 4;
+   */
+  capabilities: string[];
 };
 
 /**
@@ -53,6 +60,16 @@ export type SessionClose = Message<"anytty.protocol.wirepb.SessionClose"> & {
    * @generated from field: uint32 version = 1;
    */
   version: number;
+
+  /**
+   * reason is set by the server when authorization is revoked/expired or an
+   * ephemeral assistance session ends. Old clients ignore the field.
+   * Numeric value matches anytty.remote.auth.v1.SessionCloseReason; wirepb
+   * stays independent of the remote-auth schema.
+   *
+   * @generated from field: uint32 reason = 2;
+   */
+  reason: number;
 };
 
 /**
@@ -122,6 +139,13 @@ export type ResponseEnvelope = Message<"anytty.protocol.wirepb.ResponseEnvelope"
    * @generated from field: bytes result = 2;
    */
   result: Uint8Array;
+
+  /**
+   * 只有客户端在 Hello.capabilities 声明 screen.compress.v1 时才会是 DEFLATE。
+   *
+   * @generated from field: anytty.protocol.wirepb.ResponseEncoding encoding = 3;
+   */
+  encoding: ResponseEncoding;
 };
 
 /**
@@ -188,6 +212,14 @@ export type FileTransferData = Message<"anytty.protocol.wirepb.FileTransferData"
    * @generated from field: bytes data = 2;
    */
   data: Uint8Array;
+
+  /**
+   * encoding 是当前帧 data 的编码（""=identity，"zstd"=独立 zstd frame）。
+   * 旧接收端忽略该字段；未协商压缩时始终为空，payload 字节不变。
+   *
+   * @generated from field: string encoding = 3;
+   */
+  encoding: string;
 };
 
 /**
@@ -210,6 +242,24 @@ export type FileTransferAck = Message<"anytty.protocol.wirepb.FileTransferAck"> 
    * @generated from field: int64 window_bytes = 2;
    */
   windowBytes: bigint;
+
+  /**
+   * 以下为可选结构化进度：transferred_bytes/total_bytes 是发送方的权威进度，
+   * elapsed_millis 是 transfer 打开以来的毫秒数。0 = 未启用（旧行为的精确字节）。
+   *
+   * @generated from field: int64 transferred_bytes = 3;
+   */
+  transferredBytes: bigint;
+
+  /**
+   * @generated from field: int64 total_bytes = 4;
+   */
+  totalBytes: bigint;
+
+  /**
+   * @generated from field: int64 elapsed_millis = 5;
+   */
+  elapsedMillis: bigint;
 };
 
 /**
@@ -232,6 +282,13 @@ export type FileTransferFinish = Message<"anytty.protocol.wirepb.FileTransferFin
    * @generated from field: bytes sha256 = 2;
    */
   sha256: Uint8Array;
+
+  /**
+   * elapsed_millis 是可选的发送方耗时；0 = 未报告（旧行为字节不变）。
+   *
+   * @generated from field: int64 elapsed_millis = 3;
+   */
+  elapsedMillis: bigint;
 };
 
 /**
@@ -267,3 +324,34 @@ export type FileTransferResult = Message<"anytty.protocol.wirepb.FileTransferRes
  */
 export const FileTransferResultSchema: GenMessage<FileTransferResult> = /*@__PURE__*/
   messageDesc(file_terminal, 10);
+
+/**
+ * ResponseEncoding 描述 ResponseEnvelope.result 的传输编码。
+ *
+ * @generated from enum anytty.protocol.wirepb.ResponseEncoding
+ */
+export enum ResponseEncoding {
+  /**
+   * @generated from enum value: RESPONSE_ENCODING_RAW = 0;
+   */
+  RAW = 0,
+
+  /**
+   * @generated from enum value: RESPONSE_ENCODING_DEFLATE = 1;
+   */
+  DEFLATE = 1,
+
+  /**
+   * RESPONSE_ENCODING_ZSTD 是 zstd(SpeedFastest)：比 deflate 小约 1.5×，
+   * 服务端 CPU 低一个数量级。客户端必须在 Hello 里声明 screen.zstd.v1。
+   *
+   * @generated from enum value: RESPONSE_ENCODING_ZSTD = 2;
+   */
+  ZSTD = 2,
+}
+
+/**
+ * Describes the enum anytty.protocol.wirepb.ResponseEncoding.
+ */
+export const ResponseEncodingSchema: GenEnum<ResponseEncoding> = /*@__PURE__*/
+  enumDesc(file_terminal, 0);

@@ -3,6 +3,7 @@ import { lazy, Suspense, useEffect, useMemo, useState, type CSSProperties } from
 import { AnyTTYApiApplication, AnyTTYApiTerminal, ProtoBindingClient, ProtoBindingConnector, createBrowserRemoteNetworkRuntime, normalizeTerminalInventory } from '@anytty/ui'
 import type { LocalStatus, Machine, MachineWorkspaceProps } from '@anytty/ui'
 import { WebSocketBindingBackend, type BindingBridgeEndpoint } from './WebSocketBindingBackend'
+import { AssistHostOverlay } from './assist/AssistHostOverlay'
 
 const LocalMachineWorkspace = lazy(() => import('@anytty/ui/machine-workspace').then((module) => ({ default: module.MachineWorkspace })))
 
@@ -67,6 +68,7 @@ export function LocalWebAnyTTYApp({ bootstrap, initialAppThemeStyle }: { bootstr
           webLayout
         />
       </Suspense>
+      <AssistHostOverlay connector={connector} machineName={machine.name} />
       {connectionError ? (
         <div className="fixed bottom-4 left-1/2 z-50 max-w-[calc(100%-2rem)] -translate-x-1/2 rounded border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-800 shadow" role="alert">
           {connectionError}

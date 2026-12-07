@@ -169,19 +169,6 @@ export interface ExternalPairingImportResult {
   sshCredentials?: { routeId: string; authorizedKey: string; fingerprint: string }[] | undefined
 }
 
-/** EndpointSharePreviewView 是 Go Client Engine 验证并计算后的 config-only 导入差异。 */
-export interface EndpointSharePreviewView {
-  importToken: string
-  endpointId: string
-  label: string
-  deviceId: string
-  deviceFingerprint: string
-  routes: { id: string; kind: string; action: string }[]
-  connectModeChanged: boolean
-  selectionPolicyChanged: boolean
-  credentialKinds: string[]
-}
-
 /**
  * ExternalPairingAdapter 允许 Android/iOS 把 bearer capability 留在 native secure-store。
  * 共享 UI 只查询 grant_ref 是否存在，不接收、持久化或转发原始 grant。
@@ -189,8 +176,6 @@ export interface EndpointSharePreviewView {
 export interface ExternalPairingAdapter {
   /** import 必须在写平台凭据前校验 expectedMachineId；未指定时表示全局新增设备。 */
   import(rawValue: string, expectedMachineId?: string): Promise<ExternalPairingImportResult | null>
-  inspectShare?(rawValue: string): Promise<EndpointSharePreviewView>
-  commitShare?(importToken: string): Promise<ExternalPairingImportResult>
   isAuthorized(machineId: string): boolean
   authorizationExpiresAt?(machineId: string): string | undefined
   forget(machineId: string): void | Promise<void>
@@ -292,7 +277,6 @@ export function RemoteControlApp({
   const [pairVersion, setPairVersion] = useState(0)
   const [error, setError] = useState<string | null>(null)
   const [pairing, setPairing] = useState(false)
-  const [sharePreview, setSharePreview] = useState<EndpointSharePreviewView | null>(null)
   const [sshCredentialNotice, setSSHCredentialNotice] = useState<NonNullable<ExternalPairingImportResult['sshCredentials']> | null>(null)
   const [cameraScanning, setCameraScanning] = useState(false)
   const [scannerReloadRequired, setScannerReloadRequired] = useState(false)
@@ -632,7 +616,6 @@ export function RemoteControlApp({
     hapticImpact()
     setSelectedMachineId(null)
     setPairIntent('add-local')
-    setSharePreview(null)
     if (!scannerReloadRequired) setError(null)
     setScanOpen(true)
   }, [scannerReloadRequired])
@@ -641,7 +624,6 @@ export function RemoteControlApp({
     hapticImpact()
     setSelectedMachineId(machineId)
     setPairIntent('authorize-machine')
-    setSharePreview(null)
     if (!scannerReloadRequired) setError(null)
     setScanOpen(true)
   }, [scannerReloadRequired])
@@ -651,7 +633,6 @@ export function RemoteControlApp({
   }, [openPairSheet])
 
   const closePairSheet = useCallback(() => {
-    setSharePreview(null)
     setSSHCredentialNotice(null)
     setScanOpen(false)
   }, [])
@@ -707,7 +688,6 @@ export function RemoteControlApp({
     setAuthorizedMachineIds(readAuthorizedMachineIds(storage, undefined, externalPairingAdapter))
     setAuthorizationExpiries(readAuthorizationExpiries(storage, externalPairingAdapter))
     setPairVersion((current) => current + 1)
-    setSharePreview(null)
     const sshCredentials = external.sshCredentials?.filter((credential) => credential.authorizedKey.trim() !== '') ?? []
     setSSHCredentialNotice(sshCredentials.length > 0 ? sshCredentials : null)
     setScanOpen(sshCredentials.length > 0)
@@ -724,13 +704,7 @@ export function RemoteControlApp({
     setScanFlowState('pairing')
     setError(null)
     try {
-	  if (rawValue.trim().startsWith('anytty://share?payload=')) {
-		if (!externalPairingAdapter?.inspectShare) throw new Error('Endpoint share is unavailable in this client')
-		const preview = await externalPairingAdapter.inspectShare(rawValue)
-		setSharePreview(preview)
-		setScanFlowState('idle')
-		return true
-	  }
+
       const external = await externalPairingAdapter?.import(rawValue, selectedMachine?.id)
       if (external) {
 		storeImportedMachine(external)
@@ -748,20 +722,6 @@ export function RemoteControlApp({
     }
   }, [externalPairingAdapter, selectedMachine?.id, storage, storeImportedMachine, t])
 
-  const commitEndpointShare = useCallback(async () => {
-	if (!sharePreview || !externalPairingAdapter?.commitShare) return
-	setPairing(true)
-	setError(null)
-	try {
-	  const imported = await externalPairingAdapter.commitShare(sharePreview.importToken)
-	  storeImportedMachine(imported)
-	} catch (err) {
-	  hapticError()
-	  setError(localizedAppError(err, t))
-	} finally {
-	  setPairing(false)
-	}
-  }, [externalPairingAdapter, sharePreview, storeImportedMachine, t])
 
   const scanWithCamera = useCallback(async (mountElement?: HTMLElement) => {
     if (!scanPairingCode) return
@@ -930,7 +890,6 @@ export function RemoteControlApp({
           pairError={error}
           scanFlowState={scanFlowState}
           pairing={pairing}
-          sharePreview={sharePreview}
           sshCredentialNotice={sshCredentialNotice}
           cameraScanning={cameraScanning}
           scannerReloadRequired={scannerReloadRequired}
@@ -938,7 +897,6 @@ export function RemoteControlApp({
           pairIntent={pairIntent}
           selectedMachine={selectedMachine}
           canScanWithCamera={Boolean(scanPairingCode)}
-          onCommitShare={() => void commitEndpointShare()}
           onClose={() => { hapticSelection(); requestPairSheetClose() }}
           onPairPastedValue={(value) => { hapticImpact(); pairPastedValue(value) }}
           onScanWithCamera={scanWithCamera}
@@ -2116,11 +2074,9 @@ function PairSheet({
   scanFlowState,
   pairIntent,
   pairing,
-  sharePreview,
   sshCredentialNotice,
   selectedMachine,
   onClose,
-  onCommitShare,
   onPairPastedValue,
   onScanWithCamera,
 }: {
@@ -2132,11 +2088,9 @@ function PairSheet({
   scanFlowState: ScanFlowState
   pairIntent: PairIntent
   pairing: boolean
-  sharePreview: EndpointSharePreviewView | null
   sshCredentialNotice: NonNullable<ExternalPairingImportResult['sshCredentials']> | null
   selectedMachine: RemoteMachine | null
   onClose: () => void
-  onCommitShare: () => void
   onPairPastedValue: (value: string) => void
   onScanWithCamera: (mountElement: HTMLElement) => void
 }) {
@@ -2146,7 +2100,7 @@ function PairSheet({
   const [pasteOpen, setPasteOpen] = useState(!canScanWithCamera)
   const [automaticScanStarted, setAutomaticScanStarted] = useState(false)
   const cameraMountRef = useRef<HTMLDivElement>(null)
-  const title = sshCredentialNotice ? t('pairing.sshReady') : sharePreview ? t('pairing.importConfig') : pairIntent === 'add-local' ? t('pairing.addLocal') : t('pairing.authorize')
+  const title = sshCredentialNotice ? t('pairing.sshReady') : pairIntent === 'add-local' ? t('pairing.addLocal') : t('pairing.authorize')
   const statusMessage = scanFlowState === 'pairing' ? t('pairing.scanned') : null
   const pasteFormVisible = !canScanWithCamera || pasteOpen || Boolean(pairError)
 
@@ -2219,35 +2173,9 @@ function PairSheet({
                   </div>
                 ))}
               </div>
-            ) : sharePreview ? (
-              <div className="rounded-lg border border-[var(--anytty-app-line)] bg-[var(--anytty-app-surface)] shadow-sm bg-[var(--anytty-app-soft)] px-3 py-3">
-                <div className="text-sm font-semibold text-zinc-950">{sharePreview.label || sharePreview.endpointId}</div>
-                <div className="mt-1 break-all font-mono text-xs text-zinc-500">{sharePreview.deviceFingerprint}</div>
-                <div className="mt-3 space-y-1">
-                  {sharePreview.routes.map((route) => (
-                    <div className="flex items-center justify-between gap-3 text-xs" key={route.id}>
-                      <span className="truncate font-medium text-zinc-700">{route.id} · {route.kind}</span>
-                      <span className="shrink-0 font-semibold uppercase text-[var(--anytty-app-accent)]">{route.action}</span>
-                    </div>
-                  ))}
-                </div>
-                <div className="mt-3 text-xs leading-5 text-zinc-500">
-                  {sharePreview.connectModeChanged ? `${t('pairing.connectModeChanged')} ` : ''}
-                  {sharePreview.selectionPolicyChanged ? `${t('pairing.selectionPolicyChanged')} ` : ''}
-                  {t('pairing.credentialsStayLocal')}
-                </div>
-                <Button
-                  className="mt-4 h-11 w-full gap-2 px-3 font-semibold"
-                  onClick={onCommitShare}
-                  disabled={pairing}
-                >
-                  {pairing ? <Spinner aria-hidden="true" /> : <Download className="h-4 w-4" />}
-                  {t('pairing.importConfig')}
-                </Button>
-              </div>
             ) : null}
 
-            {!sharePreview && !sshCredentialNotice ? (
+            {!sshCredentialNotice ? (
               <>
                 {selectedMachine ? (
                   <div className="rounded-lg border border-[var(--anytty-app-line)] bg-[var(--anytty-app-surface)] shadow-sm bg-[var(--anytty-app-soft)] px-3 py-2">

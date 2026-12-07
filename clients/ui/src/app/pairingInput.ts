@@ -1,7 +1,6 @@
 export const maximumPastedPairingInputLength = 12_000
 
 const pairingClaimPattern = /^MXP2-[A-Za-z0-9_-]{3,}$/
-const endpointSharePattern = /^anytty:\/\/share\?payload=[A-Za-z0-9_-]+$/
 
 /**
  * Extracts a portable pairing payload without ever evaluating the pasted shell command.
@@ -28,7 +27,7 @@ export function parsePastedPairingInput(input: string): string {
 }
 
 function isPortablePairingPayload(value: string): boolean {
-  return pairingClaimPattern.test(value) || endpointSharePattern.test(value)
+  return pairingClaimPattern.test(value)
 }
 
 function isAnyTTYPairImportCommand(arguments_: readonly string[]): boolean {

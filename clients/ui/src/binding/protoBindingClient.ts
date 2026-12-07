@@ -48,8 +48,6 @@ export class ProtoBindingClient {
   private readonly registryGetOperations = new Map<bigint, PendingOperation<AnyTTYRemoteAuth.EndpointRegistryV1>>()
   private readonly endpointUpsertOperations = new Map<bigint, PendingOperation<AnyTTYClientBinding.EndpointUpsertResult>>()
   private readonly endpointDeleteOperations = new Map<bigint, PendingOperation<AnyTTYClientBinding.EndpointDeleteResult>>()
-  private readonly endpointShareReceiveOperations = new Map<bigint, PendingOperation<AnyTTYClientBinding.EndpointShareReceiveResult>>()
-  private readonly endpointShareCommitOperations = new Map<bigint, PendingOperation<AnyTTYClientBinding.EndpointShareCommitResult>>()
   private readonly sshCredentialProvisionOperations = new Map<bigint, PendingOperation<AnyTTYClientBinding.SSHCredentialProvisionResult>>()
   private readonly connectionPolicyGetOperations = new Map<bigint, PendingOperation<AnyTTYClientBinding.ConnectionPolicyState>>()
   private readonly connectionPolicyApplyOperations = new Map<bigint, PendingOperation<AnyTTYClientBinding.ConnectionPolicyState>>()
@@ -125,18 +123,6 @@ export class ProtoBindingClient {
     const request = create(AnyTTYClientBinding.EndpointDeleteRequestSchema, { requestId: crypto.randomUUID(), endpointId })
     const operation = await this.engineCommand(create(AnyTTYClientBinding.EngineCommandSchema, { command: { case: 'endpointDelete', value: request } }), signal)
     return await this.waitOperation(this.endpointDeleteOperations, operation, signal)
-  }
-
-  async receiveEndpointShare(portableOffer: string, signal?: AbortSignal): Promise<AnyTTYClientBinding.EndpointShareReceiveResult> {
-    const request = create(AnyTTYClientBinding.EndpointShareReceiveRequestSchema, { requestId: crypto.randomUUID(), portableOffer })
-    const operation = await this.engineCommand(create(AnyTTYClientBinding.EngineCommandSchema, { command: { case: 'endpointShareReceive', value: request } }), signal)
-    return await this.waitOperation(this.endpointShareReceiveOperations, operation, signal)
-  }
-
-  async commitEndpointShare(importToken: string, signal?: AbortSignal): Promise<AnyTTYClientBinding.EndpointShareCommitResult> {
-    const request = create(AnyTTYClientBinding.EndpointShareCommitRequestSchema, { requestId: crypto.randomUUID(), importToken })
-    const operation = await this.engineCommand(create(AnyTTYClientBinding.EngineCommandSchema, { command: { case: 'endpointShareCommit', value: request } }), signal)
-    return await this.waitOperation(this.endpointShareCommitOperations, operation, signal)
   }
 
   async provisionSSHCredential(endpointId: string, routeId: string, signal?: AbortSignal): Promise<AnyTTYClientBinding.SSHCredentialProvisionResult> {
@@ -379,24 +365,6 @@ export class ProtoBindingClient {
         this.releaseCompletedOperation(event.value.operationHandle)
         return
       }
-      case 'endpointShareReceive': {
-        const pending = this.endpointShareReceiveOperations.get(event.value.operationHandle)
-        if (!pending) return
-        this.endpointShareReceiveOperations.delete(event.value.operationHandle)
-        if (event.value.error || !event.value.preview) pending.reject(apiError(event.value.error, 'endpoint share receive failed'))
-        else pending.resolve(event.value)
-        this.releaseCompletedOperation(event.value.operationHandle)
-        return
-      }
-      case 'endpointShareCommit': {
-        const pending = this.endpointShareCommitOperations.get(event.value.operationHandle)
-        if (!pending) return
-        this.endpointShareCommitOperations.delete(event.value.operationHandle)
-        if (event.value.error || !event.value.endpoint || !event.value.registry) pending.reject(apiError(event.value.error, 'endpoint share commit failed'))
-        else pending.resolve(event.value)
-        this.releaseCompletedOperation(event.value.operationHandle)
-        return
-      }
       case 'sshCredentialProvision': {
         const pending = this.sshCredentialProvisionOperations.get(event.value.operationHandle)
         if (!pending) return
@@ -528,8 +496,6 @@ export class ProtoBindingClient {
       case 'endpointRegistryGet': return this.registryGetOperations.has(handle)
       case 'endpointUpsert': return this.endpointUpsertOperations.has(handle)
       case 'endpointDelete': return this.endpointDeleteOperations.has(handle)
-      case 'endpointShareReceive': return this.endpointShareReceiveOperations.has(handle)
-      case 'endpointShareCommit': return this.endpointShareCommitOperations.has(handle)
       case 'sshCredentialProvision': return this.sshCredentialProvisionOperations.has(handle)
       case 'connectionPolicyGet': return this.connectionPolicyGetOperations.has(handle)
       case 'connectionPolicyApply': return this.connectionPolicyApplyOperations.has(handle)
@@ -554,7 +520,7 @@ export class ProtoBindingClient {
   }
 
   private rejectAll(error: Error): void {
-    for (const registry of [this.openOperations, this.executeOperations, this.importOperations, this.deleteOperations, this.registryGetOperations, this.endpointUpsertOperations, this.endpointDeleteOperations, this.endpointShareReceiveOperations, this.endpointShareCommitOperations, this.sshCredentialProvisionOperations, this.connectionPolicyGetOperations, this.connectionPolicyApplyOperations, this.connectionSnapshotGetOperations, this.sessionInvalidateOperations, this.endpointDisconnectOperations, this.endpointCloudPresenceGetOperations]) {
+    for (const registry of [this.openOperations, this.executeOperations, this.importOperations, this.deleteOperations, this.registryGetOperations, this.endpointUpsertOperations, this.endpointDeleteOperations, this.sshCredentialProvisionOperations, this.connectionPolicyGetOperations, this.connectionPolicyApplyOperations, this.connectionSnapshotGetOperations, this.sessionInvalidateOperations, this.endpointDisconnectOperations, this.endpointCloudPresenceGetOperations]) {
       for (const pending of registry.values()) pending.reject(error)
       registry.clear()
     }
@@ -1047,8 +1013,6 @@ function bindingOperationHandle(envelope: AnyTTYClientBinding.EventEnvelope): bi
     case 'endpointRegistryGet':
     case 'endpointUpsert':
     case 'endpointDelete':
-    case 'endpointShareReceive':
-    case 'endpointShareCommit':
     case 'sshCredentialProvision':
     case 'connectionPolicyGet':
     case 'connectionPolicyApply':

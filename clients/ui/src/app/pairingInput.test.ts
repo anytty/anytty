@@ -5,7 +5,6 @@ describe('pasted pairing input', () => {
   it.each([
     ['MXP2-Ab_c-123', 'MXP2-Ab_c-123'],
     ["'MXP2-Ab_c-123'", 'MXP2-Ab_c-123'],
-    ['anytty://share?payload=Ab_c-123', 'anytty://share?payload=Ab_c-123'],
     ["anytty pair import --id 'device-1' 'MXP2-Ab_c-123'", 'MXP2-Ab_c-123'],
     ["$ /usr/local/bin/anytty pair import --id 'device-1' 'MXP2-Ab_c-123'", 'MXP2-Ab_c-123'],
     ["'C:\\Tools\\anytty.exe' pair import --id 'device-1' 'MXP2-Ab_c-123'", 'MXP2-Ab_c-123'],

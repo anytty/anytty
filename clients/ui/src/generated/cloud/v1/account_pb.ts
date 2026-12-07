@@ -12,7 +12,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file cloud/v1/account.proto.
  */
 export const file_cloud_v1_account: GenFile = /*@__PURE__*/
-  fileDesc("ChZjbG91ZC92MS9hY2NvdW50LnByb3RvEg9hbnl0dHkuY2xvdWQudjEigQIKDkFjY291bnRQcm9maWxlEhIKCmFjY291bnRfaWQYASABKAkSDQoFZW1haWwYAiABKAkSFAoMZGlzcGxheV9uYW1lGAMgASgJEiwKBXN0YXRlGAQgASgOMh0uYW55dHR5LmNsb3VkLnYxLkFjY291bnRTdGF0ZRIQCghyZXZpc2lvbhgFIAEoBBIuCgpjcmVhdGVkX2F0GAYgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIuCgp1cGRhdGVkX2F0GAcgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIWCg5lbWFpbF92ZXJpZmllZBgIIAEoCCLcAQoWQWNjb3VudFRva2VuQ3JlZGVudGlhbBISCgpyZWZyZXNoX2lkGAEgASgJEhQKDGFjY2Vzc190b2tlbhgCIAEoCRIVCg1yZWZyZXNoX3Rva2VuGAMgASgMEjUKEWFjY2Vzc19leHBpcmVzX2F0GAQgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBI2ChJyZWZyZXNoX2V4cGlyZXNfYXQYBSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhIKCmNzcmZfdG9rZW4YBiABKAwiNgoTTG9naW5BY2NvdW50UmVxdWVzdBINCgVsb2dpbhgBIAEoCRIQCghwYXNzd29yZBgCIAEoCSKyAQoUTG9naW5BY2NvdW50UmVzcG9uc2USMAoHYWNjb3VudBgBIAEoCzIfLmFueXR0eS5jbG91ZC52MS5BY2NvdW50UHJvZmlsZRIrCgVyb2xlcxgCIAMoDjIcLmFueXR0eS5jbG91ZC52MS5BY2NvdW50Um9sZRI7CgpjcmVkZW50aWFsGAMgASgLMicuYW55dHR5LmNsb3VkLnYxLkFjY291bnRUb2tlbkNyZWRlbnRpYWwiMwoaUmVmcmVzaEFjY291bnRUb2tlblJlcXVlc3QSFQoNcmVmcmVzaF90b2tlbhgBIAEoDCK5AQobUmVmcmVzaEFjY291bnRUb2tlblJlc3BvbnNlEjAKB2FjY291bnQYASABKAsyHy5hbnl0dHkuY2xvdWQudjEuQWNjb3VudFByb2ZpbGUSKwoFcm9sZXMYAiADKA4yHC5hbnl0dHkuY2xvdWQudjEuQWNjb3VudFJvbGUSOwoKY3JlZGVudGlhbBgDIAEoCzInLmFueXR0eS5jbG91ZC52MS5BY2NvdW50VG9rZW5DcmVkZW50aWFsIjIKFExvZ291dEFjY291bnRSZXF1ZXN0EhoKEmFsbF9yZWZyZXNoX3Rva2VucxgBIAEoCCIXChVMb2dvdXRBY2NvdW50UmVzcG9uc2UiGgoYR2V0Q3VycmVudEFjY291bnRSZXF1ZXN0IoABChlHZXRDdXJyZW50QWNjb3VudFJlc3BvbnNlEjAKB2FjY291bnQYASABKAsyHy5hbnl0dHkuY2xvdWQudjEuQWNjb3VudFByb2ZpbGUSKwoFcm9sZXMYAiADKA4yHC5hbnl0dHkuY2xvdWQudjEuQWNjb3VudFJvbGVKBAgDEAQivAEKHUFjY291bnRSZWZyZXNoVG9rZW5Qcm9qZWN0aW9uEhIKCnJlZnJlc2hfaWQYASABKAkSDwoHY3VycmVudBgCIAEoCBIuCgpjcmVhdGVkX2F0GAMgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIuCgpleHBpcmVzX2F0GAQgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIQCghyZXZpc2lvbhgGIAEoBEoECAUQBiIhCh9MaXN0QWNjb3VudFJlZnJlc2hUb2tlbnNSZXF1ZXN0ImoKIExpc3RBY2NvdW50UmVmcmVzaFRva2Vuc1Jlc3BvbnNlEkYKDnJlZnJlc2hfdG9rZW5zGAEgAygLMi4uYW55dHR5LmNsb3VkLnYxLkFjY291bnRSZWZyZXNoVG9rZW5Qcm9qZWN0aW9uIjoKHENoYW5nZUFjY291bnRQYXNzd29yZFJlcXVlc3QSFAoMbmV3X3Bhc3N3b3JkGAIgASgJSgQIARACIlEKHUNoYW5nZUFjY291bnRQYXNzd29yZFJlc3BvbnNlEjAKB2FjY291bnQYASABKAsyHy5hbnl0dHkuY2xvdWQudjEuQWNjb3VudFByb2ZpbGUiSwoZUmVkZWVtQWNjb3VudFNldHVwUmVxdWVzdBIYChBzZXR1cF9jcmVkZW50aWFsGAEgASgJEhQKDG5ld19wYXNzd29yZBgCIAEoCSK4AQoaUmVkZWVtQWNjb3VudFNldHVwUmVzcG9uc2USMAoHYWNjb3VudBgBIAEoCzIfLmFueXR0eS5jbG91ZC52MS5BY2NvdW50UHJvZmlsZRIrCgVyb2xlcxgCIAMoDjIcLmFueXR0eS5jbG91ZC52MS5BY2NvdW50Um9sZRI7CgpjcmVkZW50aWFsGAMgASgLMicuYW55dHR5LmNsb3VkLnYxLkFjY291bnRUb2tlbkNyZWRlbnRpYWwiNgogUmV2b2tlQWNjb3VudFJlZnJlc2hUb2tlblJlcXVlc3QSEgoKcmVmcmVzaF9pZBgBIAEoCSIjCiFSZXZva2VBY2NvdW50UmVmcmVzaFRva2VuUmVzcG9uc2UiHAoURGVsZXRlQWNjb3VudFJlcXVlc3RKBAgBEAIiFwoVRGVsZXRlQWNjb3VudFJlc3BvbnNlKn4KDEFjY291bnRTdGF0ZRIdChlBQ0NPVU5UX1NUQVRFX1VOU1BFQ0lGSUVEEAASGQoVQUNDT1VOVF9TVEFURV9QRU5ESU5HEAESGAoUQUNDT1VOVF9TVEFURV9BQ1RJVkUQAhIaChZBQ0NPVU5UX1NUQVRFX0RJU0FCTEVEEAMqdQoLQWNjb3VudFJvbGUSHAoYQUNDT1VOVF9ST0xFX1VOU1BFQ0lGSUVEEAASFQoRQUNDT1VOVF9ST0xFX1VTRVIQARIZChVBQ0NPVU5UX1JPTEVfT1BFUkFUT1IQAhIWChJBQ0NPVU5UX1JPTEVfQURNSU4QAzLBBwoOQWNjb3VudFNlcnZpY2USVAoFTG9naW4SJC5hbnl0dHkuY2xvdWQudjEuTG9naW5BY2NvdW50UmVxdWVzdBolLmFueXR0eS5jbG91ZC52MS5Mb2dpbkFjY291bnRSZXNwb25zZRJkCgdSZWZyZXNoEisuYW55dHR5LmNsb3VkLnYxLlJlZnJlc2hBY2NvdW50VG9rZW5SZXF1ZXN0GiwuYW55dHR5LmNsb3VkLnYxLlJlZnJlc2hBY2NvdW50VG9rZW5SZXNwb25zZRJXCgZMb2dvdXQSJS5hbnl0dHkuY2xvdWQudjEuTG9nb3V0QWNjb3VudFJlcXVlc3QaJi5hbnl0dHkuY2xvdWQudjEuTG9nb3V0QWNjb3VudFJlc3BvbnNlEmMKCkdldEN1cnJlbnQSKS5hbnl0dHkuY2xvdWQudjEuR2V0Q3VycmVudEFjY291bnRSZXF1ZXN0GiouYW55dHR5LmNsb3VkLnYxLkdldEN1cnJlbnRBY2NvdW50UmVzcG9uc2USeAoRTGlzdFJlZnJlc2hUb2tlbnMSMC5hbnl0dHkuY2xvdWQudjEuTGlzdEFjY291bnRSZWZyZXNoVG9rZW5zUmVxdWVzdBoxLmFueXR0eS5jbG91ZC52MS5MaXN0QWNjb3VudFJlZnJlc2hUb2tlbnNSZXNwb25zZRJvCg5DaGFuZ2VQYXNzd29yZBItLmFueXR0eS5jbG91ZC52MS5DaGFuZ2VBY2NvdW50UGFzc3dvcmRSZXF1ZXN0Gi4uYW55dHR5LmNsb3VkLnYxLkNoYW5nZUFjY291bnRQYXNzd29yZFJlc3BvbnNlEm0KElJlZGVlbUFjY291bnRTZXR1cBIqLmFueXR0eS5jbG91ZC52MS5SZWRlZW1BY2NvdW50U2V0dXBSZXF1ZXN0GisuYW55dHR5LmNsb3VkLnYxLlJlZGVlbUFjY291bnRTZXR1cFJlc3BvbnNlEnsKElJldm9rZVJlZnJlc2hUb2tlbhIxLmFueXR0eS5jbG91ZC52MS5SZXZva2VBY2NvdW50UmVmcmVzaFRva2VuUmVxdWVzdBoyLmFueXR0eS5jbG91ZC52MS5SZXZva2VBY2NvdW50UmVmcmVzaFRva2VuUmVzcG9uc2USXgoNRGVsZXRlQWNjb3VudBIlLmFueXR0eS5jbG91ZC52MS5EZWxldGVBY2NvdW50UmVxdWVzdBomLmFueXR0eS5jbG91ZC52MS5EZWxldGVBY2NvdW50UmVzcG9uc2VCMVovZ2l0aHViLmNvbS9hbnl0dHkvYW55dHR5L3Byb3RvL2Nsb3VkL3YxO2Nsb3VkdjFiBnByb3RvMw", [file_google_protobuf_timestamp]);
+  fileDesc("ChZjbG91ZC92MS9hY2NvdW50LnByb3RvEg9hbnl0dHkuY2xvdWQudjEigQIKDkFjY291bnRQcm9maWxlEhIKCmFjY291bnRfaWQYASABKAkSDQoFZW1haWwYAiABKAkSFAoMZGlzcGxheV9uYW1lGAMgASgJEiwKBXN0YXRlGAQgASgOMh0uYW55dHR5LmNsb3VkLnYxLkFjY291bnRTdGF0ZRIQCghyZXZpc2lvbhgFIAEoBBIuCgpjcmVhdGVkX2F0GAYgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIuCgp1cGRhdGVkX2F0GAcgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIWCg5lbWFpbF92ZXJpZmllZBgIIAEoCCLcAQoWQWNjb3VudFRva2VuQ3JlZGVudGlhbBISCgpyZWZyZXNoX2lkGAEgASgJEhQKDGFjY2Vzc190b2tlbhgCIAEoCRIVCg1yZWZyZXNoX3Rva2VuGAMgASgMEjUKEWFjY2Vzc19leHBpcmVzX2F0GAQgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBI2ChJyZWZyZXNoX2V4cGlyZXNfYXQYBSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhIKCmNzcmZfdG9rZW4YBiABKAwiNgoTTG9naW5BY2NvdW50UmVxdWVzdBINCgVsb2dpbhgBIAEoCRIQCghwYXNzd29yZBgCIAEoCSKyAQoUTG9naW5BY2NvdW50UmVzcG9uc2USMAoHYWNjb3VudBgBIAEoCzIfLmFueXR0eS5jbG91ZC52MS5BY2NvdW50UHJvZmlsZRIrCgVyb2xlcxgCIAMoDjIcLmFueXR0eS5jbG91ZC52MS5BY2NvdW50Um9sZRI7CgpjcmVkZW50aWFsGAMgASgLMicuYW55dHR5LmNsb3VkLnYxLkFjY291bnRUb2tlbkNyZWRlbnRpYWwiMwoaUmVmcmVzaEFjY291bnRUb2tlblJlcXVlc3QSFQoNcmVmcmVzaF90b2tlbhgBIAEoDCK5AQobUmVmcmVzaEFjY291bnRUb2tlblJlc3BvbnNlEjAKB2FjY291bnQYASABKAsyHy5hbnl0dHkuY2xvdWQudjEuQWNjb3VudFByb2ZpbGUSKwoFcm9sZXMYAiADKA4yHC5hbnl0dHkuY2xvdWQudjEuQWNjb3VudFJvbGUSOwoKY3JlZGVudGlhbBgDIAEoCzInLmFueXR0eS5jbG91ZC52MS5BY2NvdW50VG9rZW5DcmVkZW50aWFsIjIKFExvZ291dEFjY291bnRSZXF1ZXN0EhoKEmFsbF9yZWZyZXNoX3Rva2VucxgBIAEoCCIXChVMb2dvdXRBY2NvdW50UmVzcG9uc2UiGgoYR2V0Q3VycmVudEFjY291bnRSZXF1ZXN0IoABChlHZXRDdXJyZW50QWNjb3VudFJlc3BvbnNlEjAKB2FjY291bnQYASABKAsyHy5hbnl0dHkuY2xvdWQudjEuQWNjb3VudFByb2ZpbGUSKwoFcm9sZXMYAiADKA4yHC5hbnl0dHkuY2xvdWQudjEuQWNjb3VudFJvbGVKBAgDEAQivAEKHUFjY291bnRSZWZyZXNoVG9rZW5Qcm9qZWN0aW9uEhIKCnJlZnJlc2hfaWQYASABKAkSDwoHY3VycmVudBgCIAEoCBIuCgpjcmVhdGVkX2F0GAMgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIuCgpleHBpcmVzX2F0GAQgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIQCghyZXZpc2lvbhgGIAEoBEoECAUQBiIhCh9MaXN0QWNjb3VudFJlZnJlc2hUb2tlbnNSZXF1ZXN0ImoKIExpc3RBY2NvdW50UmVmcmVzaFRva2Vuc1Jlc3BvbnNlEkYKDnJlZnJlc2hfdG9rZW5zGAEgAygLMi4uYW55dHR5LmNsb3VkLnYxLkFjY291bnRSZWZyZXNoVG9rZW5Qcm9qZWN0aW9uIjoKHENoYW5nZUFjY291bnRQYXNzd29yZFJlcXVlc3QSFAoMbmV3X3Bhc3N3b3JkGAIgASgJSgQIARACIlEKHUNoYW5nZUFjY291bnRQYXNzd29yZFJlc3BvbnNlEjAKB2FjY291bnQYASABKAsyHy5hbnl0dHkuY2xvdWQudjEuQWNjb3VudFByb2ZpbGUiSwoZUmVkZWVtQWNjb3VudFNldHVwUmVxdWVzdBIYChBzZXR1cF9jcmVkZW50aWFsGAEgASgJEhQKDG5ld19wYXNzd29yZBgCIAEoCSK4AQoaUmVkZWVtQWNjb3VudFNldHVwUmVzcG9uc2USMAoHYWNjb3VudBgBIAEoCzIfLmFueXR0eS5jbG91ZC52MS5BY2NvdW50UHJvZmlsZRIrCgVyb2xlcxgCIAMoDjIcLmFueXR0eS5jbG91ZC52MS5BY2NvdW50Um9sZRI7CgpjcmVkZW50aWFsGAMgASgLMicuYW55dHR5LmNsb3VkLnYxLkFjY291bnRUb2tlbkNyZWRlbnRpYWwiNgogUmV2b2tlQWNjb3VudFJlZnJlc2hUb2tlblJlcXVlc3QSEgoKcmVmcmVzaF9pZBgBIAEoCSIjCiFSZXZva2VBY2NvdW50UmVmcmVzaFRva2VuUmVzcG9uc2UiHAoURGVsZXRlQWNjb3VudFJlcXVlc3RKBAgBEAIiFwoVRGVsZXRlQWNjb3VudFJlc3BvbnNlIkYKF0JlZ2luRGV2aWNlTG9naW5SZXF1ZXN0EhMKC2RldmljZV9uYW1lGAEgASgJEhYKDmNsaWVudF92ZXJzaW9uGAIgASgJIqYBChhCZWdpbkRldmljZUxvZ2luUmVzcG9uc2USEwoLZGV2aWNlX2NvZGUYASABKAkSEQoJdXNlcl9jb2RlGAIgASgJEhgKEHZlcmlmaWNhdGlvbl91cmkYAyABKAkSLgoKZXhwaXJlc19hdBgEIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASGAoQaW50ZXJ2YWxfc2Vjb25kcxgFIAEoAyItChZQb2xsRGV2aWNlTG9naW5SZXF1ZXN0EhMKC2RldmljZV9jb2RlGAEgASgJIoMCChdQb2xsRGV2aWNlTG9naW5SZXNwb25zZRIyCgZzdGF0dXMYASABKA4yIi5hbnl0dHkuY2xvdWQudjEuRGV2aWNlTG9naW5TdGF0dXMSMAoHYWNjb3VudBgCIAEoCzIfLmFueXR0eS5jbG91ZC52MS5BY2NvdW50UHJvZmlsZRIrCgVyb2xlcxgDIAMoDjIcLmFueXR0eS5jbG91ZC52MS5BY2NvdW50Um9sZRI7CgpjcmVkZW50aWFsGAQgASgLMicuYW55dHR5LmNsb3VkLnYxLkFjY291bnRUb2tlbkNyZWRlbnRpYWwSGAoQaW50ZXJ2YWxfc2Vjb25kcxgFIAEoAyI9ChlBcHByb3ZlRGV2aWNlTG9naW5SZXF1ZXN0EhEKCXVzZXJfY29kZRgBIAEoCRINCgVhbGxvdxgCIAEoCCIcChpBcHByb3ZlRGV2aWNlTG9naW5SZXNwb25zZSLeAQoYQWNjb3VudERldmljZUF0dGVzdGF0aW9uEhIKCmFjY291bnRfaWQYASABKAkSEQoJZGFlbW9uX2lkGAIgASgJEhkKEWNsaWVudF9wdWJsaWNfa2V5GAMgASgMEi0KCWlzc3VlZF9hdBgEIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASLgoKZXhwaXJlc19hdBgFIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASDgoGa2V5X2lkGAYgASgJEhEKCXNpZ25hdHVyZRgHIAEoDCJUCiRJc3N1ZUFjY291bnREZXZpY2VBdHRlc3RhdGlvblJlcXVlc3QSEQoJZGFlbW9uX2lkGAEgASgJEhkKEWNsaWVudF9wdWJsaWNfa2V5GAIgASgMImcKJUlzc3VlQWNjb3VudERldmljZUF0dGVzdGF0aW9uUmVzcG9uc2USPgoLYXR0ZXN0YXRpb24YASABKAsyKS5hbnl0dHkuY2xvdWQudjEuQWNjb3VudERldmljZUF0dGVzdGF0aW9uKn4KDEFjY291bnRTdGF0ZRIdChlBQ0NPVU5UX1NUQVRFX1VOU1BFQ0lGSUVEEAASGQoVQUNDT1VOVF9TVEFURV9QRU5ESU5HEAESGAoUQUNDT1VOVF9TVEFURV9BQ1RJVkUQAhIaChZBQ0NPVU5UX1NUQVRFX0RJU0FCTEVEEAMqdQoLQWNjb3VudFJvbGUSHAoYQUNDT1VOVF9ST0xFX1VOU1BFQ0lGSUVEEAASFQoRQUNDT1VOVF9ST0xFX1VTRVIQARIZChVBQ0NPVU5UX1JPTEVfT1BFUkFUT1IQAhIWChJBQ0NPVU5UX1JPTEVfQURNSU4QAyrfAQoRRGV2aWNlTG9naW5TdGF0dXMSIwofREVWSUNFX0xPR0lOX1NUQVRVU19VTlNQRUNJRklFRBAAEh8KG0RFVklDRV9MT0dJTl9TVEFUVVNfUEVORElORxABEiAKHERFVklDRV9MT0dJTl9TVEFUVVNfQVBQUk9WRUQQAhIeChpERVZJQ0VfTE9HSU5fU1RBVFVTX0RFTklFRBADEh8KG0RFVklDRV9MT0dJTl9TVEFUVVNfRVhQSVJFRBAEEiEKHURFVklDRV9MT0dJTl9TVEFUVVNfU0xPV19ET1dOEAUywQcKDkFjY291bnRTZXJ2aWNlElQKBUxvZ2luEiQuYW55dHR5LmNsb3VkLnYxLkxvZ2luQWNjb3VudFJlcXVlc3QaJS5hbnl0dHkuY2xvdWQudjEuTG9naW5BY2NvdW50UmVzcG9uc2USZAoHUmVmcmVzaBIrLmFueXR0eS5jbG91ZC52MS5SZWZyZXNoQWNjb3VudFRva2VuUmVxdWVzdBosLmFueXR0eS5jbG91ZC52MS5SZWZyZXNoQWNjb3VudFRva2VuUmVzcG9uc2USVwoGTG9nb3V0EiUuYW55dHR5LmNsb3VkLnYxLkxvZ291dEFjY291bnRSZXF1ZXN0GiYuYW55dHR5LmNsb3VkLnYxLkxvZ291dEFjY291bnRSZXNwb25zZRJjCgpHZXRDdXJyZW50EikuYW55dHR5LmNsb3VkLnYxLkdldEN1cnJlbnRBY2NvdW50UmVxdWVzdBoqLmFueXR0eS5jbG91ZC52MS5HZXRDdXJyZW50QWNjb3VudFJlc3BvbnNlEngKEUxpc3RSZWZyZXNoVG9rZW5zEjAuYW55dHR5LmNsb3VkLnYxLkxpc3RBY2NvdW50UmVmcmVzaFRva2Vuc1JlcXVlc3QaMS5hbnl0dHkuY2xvdWQudjEuTGlzdEFjY291bnRSZWZyZXNoVG9rZW5zUmVzcG9uc2USbwoOQ2hhbmdlUGFzc3dvcmQSLS5hbnl0dHkuY2xvdWQudjEuQ2hhbmdlQWNjb3VudFBhc3N3b3JkUmVxdWVzdBouLmFueXR0eS5jbG91ZC52MS5DaGFuZ2VBY2NvdW50UGFzc3dvcmRSZXNwb25zZRJtChJSZWRlZW1BY2NvdW50U2V0dXASKi5hbnl0dHkuY2xvdWQudjEuUmVkZWVtQWNjb3VudFNldHVwUmVxdWVzdBorLmFueXR0eS5jbG91ZC52MS5SZWRlZW1BY2NvdW50U2V0dXBSZXNwb25zZRJ7ChJSZXZva2VSZWZyZXNoVG9rZW4SMS5hbnl0dHkuY2xvdWQudjEuUmV2b2tlQWNjb3VudFJlZnJlc2hUb2tlblJlcXVlc3QaMi5hbnl0dHkuY2xvdWQudjEuUmV2b2tlQWNjb3VudFJlZnJlc2hUb2tlblJlc3BvbnNlEl4KDURlbGV0ZUFjY291bnQSJS5hbnl0dHkuY2xvdWQudjEuRGVsZXRlQWNjb3VudFJlcXVlc3QaJi5hbnl0dHkuY2xvdWQudjEuRGVsZXRlQWNjb3VudFJlc3BvbnNlQjFaL2dpdGh1Yi5jb20vYW55dHR5L2FueXR0eS9wcm90by9jbG91ZC92MTtjbG91ZHYxYgZwcm90bzM", [file_google_protobuf_timestamp]);
 
 /**
  * AccountProfile 是账号持久投影，不包含密码 verifier 或 token secret。
@@ -481,6 +481,245 @@ export const DeleteAccountResponseSchema: GenMessage<DeleteAccountResponse> = /*
   messageDesc(file_cloud_v1_account, 20);
 
 /**
+ * BeginDeviceLoginRequest 由无登录墙的 CLI/TUI 发起；device_name 只用于浏览器确认页展示。
+ *
+ * @generated from message anytty.cloud.v1.BeginDeviceLoginRequest
+ */
+export type BeginDeviceLoginRequest = Message<"anytty.cloud.v1.BeginDeviceLoginRequest"> & {
+  /**
+   * @generated from field: string device_name = 1;
+   */
+  deviceName: string;
+
+  /**
+   * @generated from field: string client_version = 2;
+   */
+  clientVersion: string;
+};
+
+/**
+ * Describes the message anytty.cloud.v1.BeginDeviceLoginRequest.
+ * Use `create(BeginDeviceLoginRequestSchema)` to create a new message.
+ */
+export const BeginDeviceLoginRequestSchema: GenMessage<BeginDeviceLoginRequest> = /*@__PURE__*/
+  messageDesc(file_cloud_v1_account, 21);
+
+/**
+ * @generated from message anytty.cloud.v1.BeginDeviceLoginResponse
+ */
+export type BeginDeviceLoginResponse = Message<"anytty.cloud.v1.BeginDeviceLoginResponse"> & {
+  /**
+   * @generated from field: string device_code = 1;
+   */
+  deviceCode: string;
+
+  /**
+   * @generated from field: string user_code = 2;
+   */
+  userCode: string;
+
+  /**
+   * @generated from field: string verification_uri = 3;
+   */
+  verificationUri: string;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp expires_at = 4;
+   */
+  expiresAt?: Timestamp | undefined;
+
+  /**
+   * @generated from field: int64 interval_seconds = 5;
+   */
+  intervalSeconds: bigint;
+};
+
+/**
+ * Describes the message anytty.cloud.v1.BeginDeviceLoginResponse.
+ * Use `create(BeginDeviceLoginResponseSchema)` to create a new message.
+ */
+export const BeginDeviceLoginResponseSchema: GenMessage<BeginDeviceLoginResponse> = /*@__PURE__*/
+  messageDesc(file_cloud_v1_account, 22);
+
+/**
+ * @generated from message anytty.cloud.v1.PollDeviceLoginRequest
+ */
+export type PollDeviceLoginRequest = Message<"anytty.cloud.v1.PollDeviceLoginRequest"> & {
+  /**
+   * @generated from field: string device_code = 1;
+   */
+  deviceCode: string;
+};
+
+/**
+ * Describes the message anytty.cloud.v1.PollDeviceLoginRequest.
+ * Use `create(PollDeviceLoginRequestSchema)` to create a new message.
+ */
+export const PollDeviceLoginRequestSchema: GenMessage<PollDeviceLoginRequest> = /*@__PURE__*/
+  messageDesc(file_cloud_v1_account, 23);
+
+/**
+ * @generated from message anytty.cloud.v1.PollDeviceLoginResponse
+ */
+export type PollDeviceLoginResponse = Message<"anytty.cloud.v1.PollDeviceLoginResponse"> & {
+  /**
+   * @generated from field: anytty.cloud.v1.DeviceLoginStatus status = 1;
+   */
+  status: DeviceLoginStatus;
+
+  /**
+   * @generated from field: anytty.cloud.v1.AccountProfile account = 2;
+   */
+  account?: AccountProfile | undefined;
+
+  /**
+   * @generated from field: repeated anytty.cloud.v1.AccountRole roles = 3;
+   */
+  roles: AccountRole[];
+
+  /**
+   * @generated from field: anytty.cloud.v1.AccountTokenCredential credential = 4;
+   */
+  credential?: AccountTokenCredential | undefined;
+
+  /**
+   * @generated from field: int64 interval_seconds = 5;
+   */
+  intervalSeconds: bigint;
+};
+
+/**
+ * Describes the message anytty.cloud.v1.PollDeviceLoginResponse.
+ * Use `create(PollDeviceLoginResponseSchema)` to create a new message.
+ */
+export const PollDeviceLoginResponseSchema: GenMessage<PollDeviceLoginResponse> = /*@__PURE__*/
+  messageDesc(file_cloud_v1_account, 24);
+
+/**
+ * @generated from message anytty.cloud.v1.ApproveDeviceLoginRequest
+ */
+export type ApproveDeviceLoginRequest = Message<"anytty.cloud.v1.ApproveDeviceLoginRequest"> & {
+  /**
+   * @generated from field: string user_code = 1;
+   */
+  userCode: string;
+
+  /**
+   * @generated from field: bool allow = 2;
+   */
+  allow: boolean;
+};
+
+/**
+ * Describes the message anytty.cloud.v1.ApproveDeviceLoginRequest.
+ * Use `create(ApproveDeviceLoginRequestSchema)` to create a new message.
+ */
+export const ApproveDeviceLoginRequestSchema: GenMessage<ApproveDeviceLoginRequest> = /*@__PURE__*/
+  messageDesc(file_cloud_v1_account, 25);
+
+/**
+ * @generated from message anytty.cloud.v1.ApproveDeviceLoginResponse
+ */
+export type ApproveDeviceLoginResponse = Message<"anytty.cloud.v1.ApproveDeviceLoginResponse"> & {
+};
+
+/**
+ * Describes the message anytty.cloud.v1.ApproveDeviceLoginResponse.
+ * Use `create(ApproveDeviceLoginResponseSchema)` to create a new message.
+ */
+export const ApproveDeviceLoginResponseSchema: GenMessage<ApproveDeviceLoginResponse> = /*@__PURE__*/
+  messageDesc(file_cloud_v1_account, 26);
+
+/**
+ * AccountDeviceAttestation 是 Controller 对“同一账号的控制端公钥 + 目标 daemon”
+ * 的短期 Ed25519 背书。它不授予 terminal 权限；daemon 仍须校验后自行签发 Grant。
+ *
+ * @generated from message anytty.cloud.v1.AccountDeviceAttestation
+ */
+export type AccountDeviceAttestation = Message<"anytty.cloud.v1.AccountDeviceAttestation"> & {
+  /**
+   * @generated from field: string account_id = 1;
+   */
+  accountId: string;
+
+  /**
+   * @generated from field: string daemon_id = 2;
+   */
+  daemonId: string;
+
+  /**
+   * @generated from field: bytes client_public_key = 3;
+   */
+  clientPublicKey: Uint8Array;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp issued_at = 4;
+   */
+  issuedAt?: Timestamp | undefined;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp expires_at = 5;
+   */
+  expiresAt?: Timestamp | undefined;
+
+  /**
+   * @generated from field: string key_id = 6;
+   */
+  keyId: string;
+
+  /**
+   * @generated from field: bytes signature = 7;
+   */
+  signature: Uint8Array;
+};
+
+/**
+ * Describes the message anytty.cloud.v1.AccountDeviceAttestation.
+ * Use `create(AccountDeviceAttestationSchema)` to create a new message.
+ */
+export const AccountDeviceAttestationSchema: GenMessage<AccountDeviceAttestation> = /*@__PURE__*/
+  messageDesc(file_cloud_v1_account, 27);
+
+/**
+ * @generated from message anytty.cloud.v1.IssueAccountDeviceAttestationRequest
+ */
+export type IssueAccountDeviceAttestationRequest = Message<"anytty.cloud.v1.IssueAccountDeviceAttestationRequest"> & {
+  /**
+   * @generated from field: string daemon_id = 1;
+   */
+  daemonId: string;
+
+  /**
+   * @generated from field: bytes client_public_key = 2;
+   */
+  clientPublicKey: Uint8Array;
+};
+
+/**
+ * Describes the message anytty.cloud.v1.IssueAccountDeviceAttestationRequest.
+ * Use `create(IssueAccountDeviceAttestationRequestSchema)` to create a new message.
+ */
+export const IssueAccountDeviceAttestationRequestSchema: GenMessage<IssueAccountDeviceAttestationRequest> = /*@__PURE__*/
+  messageDesc(file_cloud_v1_account, 28);
+
+/**
+ * @generated from message anytty.cloud.v1.IssueAccountDeviceAttestationResponse
+ */
+export type IssueAccountDeviceAttestationResponse = Message<"anytty.cloud.v1.IssueAccountDeviceAttestationResponse"> & {
+  /**
+   * @generated from field: anytty.cloud.v1.AccountDeviceAttestation attestation = 1;
+   */
+  attestation?: AccountDeviceAttestation | undefined;
+};
+
+/**
+ * Describes the message anytty.cloud.v1.IssueAccountDeviceAttestationResponse.
+ * Use `create(IssueAccountDeviceAttestationResponseSchema)` to create a new message.
+ */
+export const IssueAccountDeviceAttestationResponseSchema: GenMessage<IssueAccountDeviceAttestationResponse> = /*@__PURE__*/
+  messageDesc(file_cloud_v1_account, 29);
+
+/**
  * AccountState 是账号持久状态；只有 active 账号可以登录或持有 refresh token。
  *
  * @generated from enum anytty.cloud.v1.AccountState
@@ -545,6 +784,50 @@ export enum AccountRole {
  */
 export const AccountRoleSchema: GenEnum<AccountRole> = /*@__PURE__*/
   enumDesc(file_cloud_v1_account, 1);
+
+/**
+ * DeviceLoginStatus 是 Device Code 轮询的稳定状态。
+ * 客户端只在 APPROVED 时消费 credential；PENDING/SLOW_DOWN 继续按 interval 轮询。
+ *
+ * @generated from enum anytty.cloud.v1.DeviceLoginStatus
+ */
+export enum DeviceLoginStatus {
+  /**
+   * @generated from enum value: DEVICE_LOGIN_STATUS_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * @generated from enum value: DEVICE_LOGIN_STATUS_PENDING = 1;
+   */
+  PENDING = 1,
+
+  /**
+   * @generated from enum value: DEVICE_LOGIN_STATUS_APPROVED = 2;
+   */
+  APPROVED = 2,
+
+  /**
+   * @generated from enum value: DEVICE_LOGIN_STATUS_DENIED = 3;
+   */
+  DENIED = 3,
+
+  /**
+   * @generated from enum value: DEVICE_LOGIN_STATUS_EXPIRED = 4;
+   */
+  EXPIRED = 4,
+
+  /**
+   * @generated from enum value: DEVICE_LOGIN_STATUS_SLOW_DOWN = 5;
+   */
+  SLOW_DOWN = 5,
+}
+
+/**
+ * Describes the enum anytty.cloud.v1.DeviceLoginStatus.
+ */
+export const DeviceLoginStatusSchema: GenEnum<DeviceLoginStatus> = /*@__PURE__*/
+  enumDesc(file_cloud_v1_account, 2);
 
 /**
  * AccountService 是账号、credential、Access JWT 和 Refresh token 的唯一公共应用 API。
