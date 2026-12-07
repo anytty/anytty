@@ -30,6 +30,8 @@ type SessionAcceptor struct {
 	Core        TransportServer
 	Identity    remoteauth.Identity
 	AccessStore *remoteauth.AccessStore
+	Assist      remoteauth.AssistAuthorizer
+	Account     remoteauth.AccountAttestationVerifier
 	Random      io.Reader
 	Now         func() time.Time
 }
@@ -69,15 +71,15 @@ func (acceptor SessionAcceptor) ServeBoundTransport(ctx context.Context, connect
 		return fmt.Errorf("remote pool session ingress rejects local Unix binding")
 	}
 	result, err := (remoteauth.ServerHandshake{
-		Identity: acceptor.Identity, AccessStore: acceptor.AccessStore,
+		Identity: acceptor.Identity, AccessStore: acceptor.AccessStore, Assist: acceptor.Assist, Account: acceptor.Account,
 		Random: acceptor.Random, Now: acceptor.Now,
 	}).Accept(ctx, connection, binding)
 	if err != nil {
 		return fmt.Errorf("authorize remote transport: %w", err)
 	}
 	if result.Mode == remoteauth.ServerHandshakeModePairing {
-		// PairingAccepted 是该 DataChannel 的最后一帧。Send 成功只表示进入底层队列，
-		// 必须在关闭 pairing-only transport 前 drain，避免 peer close 丢弃已签发 grant。
+		// PairingAccepted 是当前 DataChannel 的最后一帧。Send 成功只表示进入底层队列，
+		// 必须在关闭 credential-exchange transport 前 drain，避免 peer close 丢弃已签发 grant。
 		if drainer, ok := connection.(outboundDrainer); ok {
 			if err := drainer.Drain(ctx); err != nil {
 				return fmt.Errorf("drain PairingExchange response: %w", err)
@@ -95,6 +97,7 @@ func (acceptor SessionAcceptor) ServeBoundTransport(ctx context.Context, connect
 	handedToCore = true
 	ctx = sessions.WithRemoteSessionInfo(ctx, sessions.RemoteSessionInfo{
 		GrantID: claims.GrantID, PrincipalID: claims.SubjectKeyFingerprint, ExpiresAt: claims.ExpiresAt,
+		Level: claims.Policy.Level, Mode: claims.Policy.Mode, Origin: claims.Policy.Origin, Manage: claims.Policy.ManageAccess,
 	})
 	return acceptor.Core.ServeTransport(ctx, connection)
 }

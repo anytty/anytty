@@ -23,6 +23,12 @@ type PairingPeerSession interface {
 	Close() error
 }
 
+// PairingPeerBinding is an optional transport-neutral extension. QUIC/TLS/SSH
+// adapters should implement it; DTLS peers can continue using the fingerprint method.
+type PairingPeerBinding interface {
+	PeerBinding() (remoteauth.ChannelBinding, error)
+}
+
 // PairingService 是 Direct、SSH 和 Cloud 共用的一次性 PairingTicket 兑换服务。
 // service 不建立网络、不选择 Route、不持久化 grant；成功或失败都精确调用一次 peer Close，调用方不得继续复用 pairing DataChannel。
 type PairingService struct {
@@ -52,13 +58,23 @@ func (service PairingService) Redeem(ctx context.Context, request AttemptRequest
 	if connection == nil {
 		return remoteauth.PairingExchangeResult{}, runtimeError(ErrorUnavailable, "pairing peer has no DataChannel transport", nil)
 	}
-	fingerprint, fingerprintErr := peer.RemoteCertificateFingerprint()
-	if fingerprintErr != nil {
-		return remoteauth.PairingExchangeResult{}, runtimeError(ErrorIdentity, "read pairing peer DTLS certificate", fingerprintErr)
-	}
-	binding, bindingErr := remoteauth.DTLSChannelBinding(strings.TrimSpace(fingerprint))
-	if bindingErr != nil {
-		return remoteauth.PairingExchangeResult{}, runtimeError(ErrorIdentity, "build pairing peer DTLS channel binding", bindingErr)
+	var binding remoteauth.ChannelBinding
+	if provider, ok := peer.(PairingPeerBinding); ok {
+		bound, bindingErr := provider.PeerBinding()
+		if bindingErr != nil {
+			return remoteauth.PairingExchangeResult{}, runtimeError(ErrorIdentity, "read pairing peer channel binding", bindingErr)
+		}
+		binding = bound
+	} else {
+		fingerprint, fingerprintErr := peer.RemoteCertificateFingerprint()
+		if fingerprintErr != nil {
+			return remoteauth.PairingExchangeResult{}, runtimeError(ErrorIdentity, "read pairing peer DTLS certificate", fingerprintErr)
+		}
+		bound, bindingErr := remoteauth.DTLSChannelBinding(strings.TrimSpace(fingerprint))
+		if bindingErr != nil {
+			return remoteauth.PairingExchangeResult{}, runtimeError(ErrorIdentity, "build pairing peer DTLS channel binding", bindingErr)
+		}
+		binding = bound
 	}
 	pairing.ChannelBinding = binding
 	result, err = (remoteauth.ClientPairingHandshake{Now: service.Now}).Redeem(ctx, connection, pairing)

@@ -147,8 +147,13 @@ func (x *Hello) GetCapabilities() []string {
 // SessionClose 是已完成 Hello 的客户端主动结束当前 protocol session 的单向 control frame。
 // daemon 收到后必须先释放 request/resource 并关闭 transport；它不改变 Endpoint、terminal 或 grant lifecycle。
 type SessionClose struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Version       uint32                 `protobuf:"varint,1,opt,name=version,proto3" json:"version,omitempty"`
+	state   protoimpl.MessageState `protogen:"open.v1"`
+	Version uint32                 `protobuf:"varint,1,opt,name=version,proto3" json:"version,omitempty"`
+	// reason is set by the server when authorization is revoked/expired or an
+	// ephemeral assistance session ends. Old clients ignore the field.
+	// Numeric value matches anytty.remote.auth.v1.SessionCloseReason; wirepb
+	// stays independent of the remote-auth schema.
+	Reason        uint32 `protobuf:"varint,2,opt,name=reason,proto3" json:"reason,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -186,6 +191,13 @@ func (*SessionClose) Descriptor() ([]byte, []int) {
 func (x *SessionClose) GetVersion() uint32 {
 	if x != nil {
 		return x.Version
+	}
+	return 0
+}
+
+func (x *SessionClose) GetReason() uint32 {
+	if x != nil {
+		return x.Reason
 	}
 	return 0
 }
@@ -731,9 +743,10 @@ const file_wirepb_terminal_proto_rawDesc = "" +
 	"\aversion\x18\x01 \x01(\rR\aversion\x12\x16\n" +
 	"\x06client\x18\x02 \x01(\tR\x06client\x12\x16\n" +
 	"\x06server\x18\x03 \x01(\tR\x06server\x12\"\n" +
-	"\fcapabilities\x18\x04 \x03(\tR\fcapabilities\"(\n" +
+	"\fcapabilities\x18\x04 \x03(\tR\fcapabilities\"@\n" +
 	"\fSessionClose\x12\x18\n" +
-	"\aversion\x18\x01 \x01(\rR\aversion\"\x1f\n" +
+	"\aversion\x18\x01 \x01(\rR\aversion\x12\x16\n" +
+	"\x06reason\x18\x02 \x01(\rR\x06reason\"\x1f\n" +
 	"\rRequestCancel\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x04R\x02id\"Q\n" +
 	"\x0fRequestEnvelope\x12\x0e\n" +

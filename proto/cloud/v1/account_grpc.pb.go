@@ -19,15 +19,17 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-	AccountService_Login_FullMethodName              = "/anytty.cloud.v1.AccountService/Login"
-	AccountService_Refresh_FullMethodName            = "/anytty.cloud.v1.AccountService/Refresh"
-	AccountService_Logout_FullMethodName             = "/anytty.cloud.v1.AccountService/Logout"
-	AccountService_GetCurrent_FullMethodName         = "/anytty.cloud.v1.AccountService/GetCurrent"
-	AccountService_ListRefreshTokens_FullMethodName  = "/anytty.cloud.v1.AccountService/ListRefreshTokens"
-	AccountService_ChangePassword_FullMethodName     = "/anytty.cloud.v1.AccountService/ChangePassword"
-	AccountService_RedeemAccountSetup_FullMethodName = "/anytty.cloud.v1.AccountService/RedeemAccountSetup"
-	AccountService_RevokeRefreshToken_FullMethodName = "/anytty.cloud.v1.AccountService/RevokeRefreshToken"
-	AccountService_DeleteAccount_FullMethodName      = "/anytty.cloud.v1.AccountService/DeleteAccount"
+	AccountService_Login_FullMethodName               = "/anytty.cloud.v1.AccountService/Login"
+	AccountService_Refresh_FullMethodName             = "/anytty.cloud.v1.AccountService/Refresh"
+	AccountService_Logout_FullMethodName              = "/anytty.cloud.v1.AccountService/Logout"
+	AccountService_GetCurrent_FullMethodName          = "/anytty.cloud.v1.AccountService/GetCurrent"
+	AccountService_ListRefreshTokens_FullMethodName   = "/anytty.cloud.v1.AccountService/ListRefreshTokens"
+	AccountService_ChangePassword_FullMethodName      = "/anytty.cloud.v1.AccountService/ChangePassword"
+	AccountService_RedeemAccountSetup_FullMethodName  = "/anytty.cloud.v1.AccountService/RedeemAccountSetup"
+	AccountService_RevokeRefreshToken_FullMethodName  = "/anytty.cloud.v1.AccountService/RevokeRefreshToken"
+	AccountService_ListClientSubjects_FullMethodName  = "/anytty.cloud.v1.AccountService/ListClientSubjects"
+	AccountService_RevokeClientSubject_FullMethodName = "/anytty.cloud.v1.AccountService/RevokeClientSubject"
+	AccountService_DeleteAccount_FullMethodName       = "/anytty.cloud.v1.AccountService/DeleteAccount"
 )
 
 // AccountServiceClient is the client API for AccountService service.
@@ -44,6 +46,8 @@ type AccountServiceClient interface {
 	ChangePassword(ctx context.Context, in *ChangeAccountPasswordRequest, opts ...grpc.CallOption) (*ChangeAccountPasswordResponse, error)
 	RedeemAccountSetup(ctx context.Context, in *RedeemAccountSetupRequest, opts ...grpc.CallOption) (*RedeemAccountSetupResponse, error)
 	RevokeRefreshToken(ctx context.Context, in *RevokeAccountRefreshTokenRequest, opts ...grpc.CallOption) (*RevokeAccountRefreshTokenResponse, error)
+	ListClientSubjects(ctx context.Context, in *ListAccountClientSubjectsRequest, opts ...grpc.CallOption) (*ListAccountClientSubjectsResponse, error)
+	RevokeClientSubject(ctx context.Context, in *RevokeAccountClientSubjectRequest, opts ...grpc.CallOption) (*RevokeAccountClientSubjectResponse, error)
 	DeleteAccount(ctx context.Context, in *DeleteAccountRequest, opts ...grpc.CallOption) (*DeleteAccountResponse, error)
 }
 
@@ -135,6 +139,26 @@ func (c *accountServiceClient) RevokeRefreshToken(ctx context.Context, in *Revok
 	return out, nil
 }
 
+func (c *accountServiceClient) ListClientSubjects(ctx context.Context, in *ListAccountClientSubjectsRequest, opts ...grpc.CallOption) (*ListAccountClientSubjectsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListAccountClientSubjectsResponse)
+	err := c.cc.Invoke(ctx, AccountService_ListClientSubjects_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *accountServiceClient) RevokeClientSubject(ctx context.Context, in *RevokeAccountClientSubjectRequest, opts ...grpc.CallOption) (*RevokeAccountClientSubjectResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(RevokeAccountClientSubjectResponse)
+	err := c.cc.Invoke(ctx, AccountService_RevokeClientSubject_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 func (c *accountServiceClient) DeleteAccount(ctx context.Context, in *DeleteAccountRequest, opts ...grpc.CallOption) (*DeleteAccountResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(DeleteAccountResponse)
@@ -159,6 +183,8 @@ type AccountServiceServer interface {
 	ChangePassword(context.Context, *ChangeAccountPasswordRequest) (*ChangeAccountPasswordResponse, error)
 	RedeemAccountSetup(context.Context, *RedeemAccountSetupRequest) (*RedeemAccountSetupResponse, error)
 	RevokeRefreshToken(context.Context, *RevokeAccountRefreshTokenRequest) (*RevokeAccountRefreshTokenResponse, error)
+	ListClientSubjects(context.Context, *ListAccountClientSubjectsRequest) (*ListAccountClientSubjectsResponse, error)
+	RevokeClientSubject(context.Context, *RevokeAccountClientSubjectRequest) (*RevokeAccountClientSubjectResponse, error)
 	DeleteAccount(context.Context, *DeleteAccountRequest) (*DeleteAccountResponse, error)
 	mustEmbedUnimplementedAccountServiceServer()
 }
@@ -193,6 +219,12 @@ func (UnimplementedAccountServiceServer) RedeemAccountSetup(context.Context, *Re
 }
 func (UnimplementedAccountServiceServer) RevokeRefreshToken(context.Context, *RevokeAccountRefreshTokenRequest) (*RevokeAccountRefreshTokenResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method RevokeRefreshToken not implemented")
+}
+func (UnimplementedAccountServiceServer) ListClientSubjects(context.Context, *ListAccountClientSubjectsRequest) (*ListAccountClientSubjectsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListClientSubjects not implemented")
+}
+func (UnimplementedAccountServiceServer) RevokeClientSubject(context.Context, *RevokeAccountClientSubjectRequest) (*RevokeAccountClientSubjectResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method RevokeClientSubject not implemented")
 }
 func (UnimplementedAccountServiceServer) DeleteAccount(context.Context, *DeleteAccountRequest) (*DeleteAccountResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method DeleteAccount not implemented")
@@ -362,6 +394,42 @@ func _AccountService_RevokeRefreshToken_Handler(srv interface{}, ctx context.Con
 	return interceptor(ctx, in, info, handler)
 }
 
+func _AccountService_ListClientSubjects_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListAccountClientSubjectsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AccountServiceServer).ListClientSubjects(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AccountService_ListClientSubjects_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AccountServiceServer).ListClientSubjects(ctx, req.(*ListAccountClientSubjectsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AccountService_RevokeClientSubject_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(RevokeAccountClientSubjectRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AccountServiceServer).RevokeClientSubject(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AccountService_RevokeClientSubject_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AccountServiceServer).RevokeClientSubject(ctx, req.(*RevokeAccountClientSubjectRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 func _AccountService_DeleteAccount_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(DeleteAccountRequest)
 	if err := dec(in); err != nil {
@@ -418,6 +486,14 @@ var AccountService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "RevokeRefreshToken",
 			Handler:    _AccountService_RevokeRefreshToken_Handler,
+		},
+		{
+			MethodName: "ListClientSubjects",
+			Handler:    _AccountService_ListClientSubjects_Handler,
+		},
+		{
+			MethodName: "RevokeClientSubject",
+			Handler:    _AccountService_RevokeClientSubject_Handler,
 		},
 		{
 			MethodName: "DeleteAccount",

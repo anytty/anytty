@@ -8,7 +8,7 @@ import (
 	"time"
 )
 
-func TestGrantV2RoundTripBindsDaemonSubjectAndManageCapability(t *testing.T) {
+func TestGrantV3RoundTripBindsDaemonSubjectPolicyAndManageCapability(t *testing.T) {
 	daemonPublic, daemonPrivate, err := ed25519.GenerateKey(rand.Reader)
 	if err != nil {
 		t.Fatal(err)
@@ -18,9 +18,11 @@ func TestGrantV2RoundTripBindsDaemonSubjectAndManageCapability(t *testing.T) {
 		t.Fatal(err)
 	}
 	now := time.Date(2026, 7, 10, 12, 0, 0, 0, time.UTC)
+	policy := DefaultPersistentPolicy()
+	policy.ManageAccess = true
 	grant, err := Issue(daemonPrivate, Claims{
 		GrantID: "grant-1", IssuerDeviceID: "device-1", SubjectKeyFingerprint: client.Fingerprint,
-		Scope: Scope{TerminalID: "term-1", ManageClientAccess: true}, IssuedAt: now, ExpiresAt: now.Add(time.Hour),
+		Policy: policy, IssuedAt: now, ExpiresAt: now.Add(time.Hour),
 	})
 	if err != nil {
 		t.Fatalf("Issue: %v", err)
@@ -29,24 +31,24 @@ func TestGrantV2RoundTripBindsDaemonSubjectAndManageCapability(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Verify: %v", err)
 	}
-	if claims.Version != 2 || claims.SubjectKeyFingerprint != client.Fingerprint || claims.Scope.TerminalID != "term-1" || !claims.Scope.ManageClientAccess || claims.RevocationID != "grant-1" || claims.Nonce == "" {
-		t.Fatalf("grant lost v2 bindings: %#v", claims)
+	if claims.Version != 3 || claims.SubjectKeyFingerprint != client.Fingerprint || claims.Policy.Level != AccessLevelFull || !claims.Policy.ManageAccess || claims.RevocationID != "grant-1" || claims.Nonce == "" {
+		t.Fatalf("grant lost v3 bindings: %#v", claims)
 	}
 }
 
-func TestGrantV2RejectsMissingSubjectAndHonorsExpiryAndRevocation(t *testing.T) {
+func TestGrantV3RejectsMissingSubjectAndHonorsExpiryAndRevocation(t *testing.T) {
 	daemonPublic, daemonPrivate, _ := ed25519.GenerateKey(rand.Reader)
 	client, _ := GenerateClientAccessIdentity("endpoint-1", rand.Reader)
 	now := time.Date(2026, 7, 10, 12, 0, 0, 0, time.UTC)
 	if _, err := Issue(daemonPrivate, Claims{
-		GrantID: "missing-subject", IssuerDeviceID: "device-1", Scope: Scope{AllowDaemon: true},
+		GrantID: "missing-subject", IssuerDeviceID: "device-1", Policy: DefaultPersistentPolicy(),
 		IssuedAt: now, ExpiresAt: now.Add(time.Hour),
 	}); !errors.Is(err, ErrGrantMalformed) {
 		t.Fatalf("missing subject error = %v", err)
 	}
 	grant, err := Issue(daemonPrivate, Claims{
 		GrantID: "grant-1", IssuerDeviceID: "device-1", SubjectKeyFingerprint: client.Fingerprint,
-		Scope: Scope{AllowDaemon: true}, IssuedAt: now, ExpiresAt: now.Add(time.Minute),
+		Policy: DefaultPersistentPolicy(), IssuedAt: now, ExpiresAt: now.Add(time.Minute),
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -60,13 +62,13 @@ func TestGrantV2RejectsMissingSubjectAndHonorsExpiryAndRevocation(t *testing.T) 
 	}
 }
 
-func TestGrantV2PermanentGrantStillHonorsRevocation(t *testing.T) {
+func TestGrantV3PermanentGrantStillHonorsRevocation(t *testing.T) {
 	daemonPublic, daemonPrivate, _ := ed25519.GenerateKey(rand.Reader)
 	client, _ := GenerateClientAccessIdentity("endpoint-permanent", rand.Reader)
 	now := time.Date(2026, 7, 10, 12, 0, 0, 0, time.UTC)
 	grant, err := Issue(daemonPrivate, Claims{
 		GrantID: "grant-permanent", IssuerDeviceID: "device-1", SubjectKeyFingerprint: client.Fingerprint,
-		Scope: Scope{AllowDaemon: true}, IssuedAt: now,
+		Policy: DefaultPersistentPolicy(), IssuedAt: now,
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -81,13 +83,13 @@ func TestGrantV2PermanentGrantStillHonorsRevocation(t *testing.T) {
 	}
 }
 
-func TestGrantV2AllowsTenMinuteClockDifference(t *testing.T) {
+func TestGrantV3AllowsTenMinuteClockDifference(t *testing.T) {
 	daemonPublic, daemonPrivate, _ := ed25519.GenerateKey(rand.Reader)
 	client, _ := GenerateClientAccessIdentity("endpoint-clock-skew", rand.Reader)
 	now := time.Date(2026, 7, 10, 12, 0, 0, 0, time.UTC)
 	grant, err := Issue(daemonPrivate, Claims{
 		GrantID: "grant-clock-skew", IssuerDeviceID: "device-1", SubjectKeyFingerprint: client.Fingerprint,
-		Scope: Scope{AllowDaemon: true}, IssuedAt: now.Add(-time.Hour), ExpiresAt: now,
+		Policy: DefaultPersistentPolicy(), IssuedAt: now.Add(-time.Hour), ExpiresAt: now,
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -100,38 +102,51 @@ func TestGrantV2AllowsTenMinuteClockDifference(t *testing.T) {
 	}
 }
 
+func managePolicy() AccessPolicy {
+	policy := DefaultPersistentPolicy()
+	policy.ManageAccess = true
+	return policy
+}
+
+func viewOnlyManagePolicy() AccessPolicy {
+	policy := DefaultViewOnlyPolicy()
+	policy.ManageAccess = true
+	return policy
+}
+
 type revocationCheckerFunc func(string) bool
 
 func (check revocationCheckerFunc) Revoked(revocationID string) bool { return check(revocationID) }
 
-func TestGrantScopeKeepsManageClientAccessIndependent(t *testing.T) {
+func TestGrantPolicyValidates2x2Matrix(t *testing.T) {
 	_, daemonPrivate, _ := ed25519.GenerateKey(rand.Reader)
 	client, _ := GenerateClientAccessIdentity("endpoint-1", rand.Reader)
 	now := time.Date(2026, 7, 10, 12, 0, 0, 0, time.UTC)
-	for _, scope := range []Scope{
+	invalid := []AccessPolicy{
 		{},
-		{ManageClientAccess: true},
-		{AllowDaemon: true, TerminalID: "term-1"},
-		{TerminalID: "term-1", FileReadContent: true},
-		{TerminalID: string([]byte{0xff})},
-	} {
+		{Level: AccessLevelFull, Mode: GrantModePersistent},
+		{Level: "admin", Mode: GrantModePersistent, Origin: GrantOriginQRClaim},
+		{Level: AccessLevelFull, Mode: GrantModeEphemeral, Origin: GrantOriginAssistCode, ManageAccess: true},
+	}
+	for _, policy := range invalid {
 		if _, err := Issue(daemonPrivate, Claims{
 			GrantID: "grant-invalid", IssuerDeviceID: "device-1", SubjectKeyFingerprint: client.Fingerprint,
-			Scope: scope, IssuedAt: now, ExpiresAt: now.Add(time.Hour),
-		}); !errors.Is(err, ErrGrantScopeInvalid) {
-			t.Fatalf("scope %#v error = %v", scope, err)
+			Policy: policy, IssuedAt: now, ExpiresAt: now.Add(time.Hour),
+		}); !errors.Is(err, ErrGrantPolicyInvalid) {
+			t.Fatalf("policy %#v error = %v", policy, err)
 		}
 	}
-	for _, scope := range []Scope{
-		{AllowDaemon: true},
-		{AllowDaemon: true, ManageClientAccess: true},
-		{TerminalID: "term-1", ManageClientAccess: true},
-	} {
+	valid := []AccessPolicy{
+		DefaultPersistentPolicy(),
+		DefaultViewOnlyPolicy(),
+		DefaultEphemeralPolicy(GrantOriginAssistCode, AccessLevelFull),
+	}
+	for _, policy := range valid {
 		if _, err := Issue(daemonPrivate, Claims{
 			GrantID: "grant-valid", IssuerDeviceID: "device-1", SubjectKeyFingerprint: client.Fingerprint,
-			Scope: scope, IssuedAt: now, ExpiresAt: now.Add(time.Hour),
+			Policy: policy, IssuedAt: now, ExpiresAt: now.Add(time.Hour),
 		}); err != nil {
-			t.Fatalf("scope %#v should be valid: %v", scope, err)
+			t.Fatalf("policy %#v should be valid: %v", policy, err)
 		}
 	}
 }

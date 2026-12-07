@@ -7,6 +7,7 @@ import (
 	"github.com/anytty/anytty/proto/access/apipb"
 	"github.com/anytty/anytty/proto/access/remoteauthpb"
 	cloudv1 "github.com/anytty/anytty/proto/cloud/v1"
+	"github.com/anytty/anytty/shared/remoteauth"
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/timestamppb"
 )
@@ -28,6 +29,8 @@ func ValidateAccessRemoteCommand(command *apipb.CommandEnvelope) error {
 			return validation("client_access_identity.challenge", "fresh identity challenge must be 32 bytes")
 		}
 	case *apipb.CommandEnvelope_ClientAccessList,
+		*apipb.CommandEnvelope_ActiveSessionList,
+		*apipb.CommandEnvelope_AssistConsentList,
 		*apipb.CommandEnvelope_RemoteStatus, *apipb.CommandEnvelope_RemoteLocalStatus,
 		*apipb.CommandEnvelope_RemoteLocalDisable, *apipb.CommandEnvelope_RemoteCloudStatus,
 		*apipb.CommandEnvelope_RemoteCloudEnable, *apipb.CommandEnvelope_RemoteCloudDisable,
@@ -36,8 +39,8 @@ func ValidateAccessRemoteCommand(command *apipb.CommandEnvelope) error {
 		return nil
 	case *apipb.CommandEnvelope_ClientAccessTicketCreate:
 		request := value.ClientAccessTicketCreate.GetRequest()
-		if request == nil || request.GetScope() == nil {
-			return validation("client_access_ticket_create.request", "scope is required")
+		if request == nil || request.GetPolicy() == nil {
+			return validation("client_access_ticket_create.request", "access policy is required")
 		}
 		if request.GetTicketTtlSeconds() <= 0 || request.GetTicketTtlSeconds() > maxPairingTicketLifetimeSeconds || request.GetGrantLifetimeSeconds() < 0 || request.GetGrantLifetimeSeconds() > maxClientGrantLifetimeSeconds {
 			return validation("client_access_ticket_create.request", "ticket lifetime must be between one second and seven days; grant lifetime must be zero or at most one year")
@@ -46,9 +49,25 @@ func ValidateAccessRemoteCommand(command *apipb.CommandEnvelope) error {
 		if value.ClientAccessRevoke.GetRequest().GetGrantId() == "" {
 			return validation("client_access_revoke.request.grant_id", "grant id is required")
 		}
-	case *apipb.CommandEnvelope_RemotePairStart:
-		if value.RemotePairStart.GetTtlSeconds() <= 0 || value.RemotePairStart.GetAuthTtlSeconds() <= 0 {
-			return validation("remote_pair_start", "positive ttl values are required")
+	case *apipb.CommandEnvelope_ActiveSessionSetViewOnly:
+		if value.ActiveSessionSetViewOnly.GetSessionId() == "" {
+			return validation("active_session_set_view_only.session_id", "session id is required")
+		}
+	case *apipb.CommandEnvelope_ActiveSessionKick:
+		if value.ActiveSessionKick.GetSessionId() == "" {
+			return validation("active_session_kick.session_id", "session id is required")
+		}
+	case *apipb.CommandEnvelope_AssistCodeCreate:
+		if value.AssistCodeCreate.GetTtlSeconds() < 0 || value.AssistCodeCreate.GetTtlSeconds() > 600 {
+			return validation("assist_code_create.ttl_seconds", "assist TTL must be between 0 and 600 seconds")
+		}
+	case *apipb.CommandEnvelope_AssistCodeCancel:
+		if value.AssistCodeCancel.GetAssistCode() == "" {
+			return validation("assist_code_cancel.assist_code", "assist code is required")
+		}
+	case *apipb.CommandEnvelope_AssistConsentDecide:
+		if value.AssistConsentDecide.GetRequestId() == "" {
+			return validation("assist_consent_decide.request_id", "consent request id is required")
 		}
 	case *apipb.CommandEnvelope_RemoteLocalEnable:
 		if value.RemoteLocalEnable.GetLocalWebAddress() == "" {
@@ -86,7 +105,7 @@ func ClientAccessTicketRequestFromProto(command *apipb.ClientAccessTicketCreateC
 			routes = append(routes, proto.Clone(route).(*remoteauthpb.EndpointRouteConfigV1))
 		}
 	}
-	return accesscontract.ClientAccessTicketRequest{Label: request.GetLabel(), AccessLabel: request.GetAccessLabel(), Scope: clientAccessScopeFromProto(request.GetScope()), TicketTTL: time.Duration(request.GetTicketTtlSeconds()) * time.Second, GrantLifetime: time.Duration(request.GetGrantLifetimeSeconds()) * time.Second, Routes: routes}
+	return accesscontract.ClientAccessTicketRequest{Label: request.GetLabel(), AccessLabel: request.GetAccessLabel(), Policy: accessPolicyFromProto(request.GetPolicy()), TicketTTL: time.Duration(request.GetTicketTtlSeconds()) * time.Second, GrantLifetime: time.Duration(request.GetGrantLifetimeSeconds()) * time.Second, Routes: routes}
 }
 
 // ClientAccessIdentityToProto 转为公开 DeviceIdentity 投影，私钥不在输入模型中。
@@ -101,7 +120,7 @@ func ClientAccessTicketToProto(ticket accesscontract.ClientAccessTicket) *remote
 
 // ClientAccessRecordToProto 转为不包含 grant body/public key 的脱敏记录。
 func ClientAccessRecordToProto(record accesscontract.ClientAccessRecord) *remoteauthpb.ClientAccessRecord {
-	return &remoteauthpb.ClientAccessRecord{GrantId: record.GrantID, RevocationId: record.RevocationID, SubjectKeyFingerprint: record.SubjectKeyFingerprint, ClientLabel: record.ClientLabel, Scope: clientAccessScopeToProto(record.Scope), IssuedAtUnixNano: unixNanoOrZero(record.IssuedAt), ExpiresAtUnixNano: unixNanoOrZero(record.ExpiresAt), RevokedAtUnixNano: unixNanoOrZero(record.RevokedAt), AccessLabel: record.AccessLabel}
+	return &remoteauthpb.ClientAccessRecord{GrantId: record.GrantID, RevocationId: record.RevocationID, SubjectKeyFingerprint: record.SubjectKeyFingerprint, ClientLabel: record.ClientLabel, Policy: accessPolicyToProto(record.Policy), IssuedAtUnixNano: unixNanoOrZero(record.IssuedAt), ExpiresAtUnixNano: unixNanoOrZero(record.ExpiresAt), RevokedAtUnixNano: unixNanoOrZero(record.RevokedAt), AccessLabel: record.AccessLabel}
 }
 
 // ClientAccessIdentityResultToProto 包装公开 identity projection。
@@ -128,11 +147,6 @@ func ClientAccessRevokeToProto(record accesscontract.ClientAccessRecord) *apipb.
 	return &apipb.ClientAccessRevokeResult{Record: ClientAccessRecordToProto(record)}
 }
 
-// RemotePairStartRequestFromProto 转为 core-native remote pairing request。
-func RemotePairStartRequestFromProto(command *apipb.RemotePairStartCommand) accesscontract.RemotePairStartRequest {
-	return accesscontract.RemotePairStartRequest{LocalPairURL: command.GetLocalPairUrl(), TTLSeconds: int(command.GetTtlSeconds()), AuthorizationTTLSeconds: int(command.GetAuthTtlSeconds())}
-}
-
 // RemoteLocalEnableRequestFromProto 转为 core-native local remote runtime request。
 func RemoteLocalEnableRequestFromProto(command *apipb.RemoteLocalEnableCommand) accesscontract.RemoteLocalEnableRequest {
 	return accesscontract.RemoteLocalEnableRequest{LocalWebAddress: command.GetLocalWebAddress(), ICETCPAddress: command.GetIceTcpAddress(), HubURLs: append([]string(nil), command.GetHubUrls()...), ControlURL: command.GetControlUrl(), AccessToken: command.GetAccessToken(), Region: command.GetRegion(), LocalWebPassword: append([]byte(nil), command.GetLocalWebPassword()...)}
@@ -141,11 +155,6 @@ func RemoteLocalEnableRequestFromProto(command *apipb.RemoteLocalEnableCommand) 
 // RemoteStatusToProto 转为公共 remote runtime 状态。
 func RemoteStatusToProto(status accesscontract.RemoteStatus) *apipb.RemoteStatusResult {
 	return &apipb.RemoteStatusResult{State: status.State, Detail: status.Detail, DeviceId: status.DeviceID, DeviceName: status.DeviceName, ControlUrl: status.ControlURL, HubUrl: status.HubURL, HubUrls: append([]string(nil), status.HubURLs...), DataDirectory: status.DataDirectory, Mode: status.Mode, AllowLan: status.AllowLAN, TerminalCount: int32(status.TerminalCount), UpdatedAtUnixNano: unixNanoOrZero(status.UpdatedAt)}
-}
-
-// RemotePairStartToProto 转为公共 remote pairing result。
-func RemotePairStartToProto(result accesscontract.RemotePairStartResult) *apipb.RemotePairStartResult {
-	return &apipb.RemotePairStartResult{Type: result.Type, MachineId: result.MachineID, MachineName: result.MachineName, LocalPairUrl: result.LocalPairURL, PairSessionId: result.PairSessionID, PairSecret: result.PairSecret, AnswerProofSecret: result.AnswerProofSecret, ExpiresAtUnixNano: unixNanoOrZero(result.ExpiresAt)}
 }
 
 // RemoteLocalStatusToProto 转为公共 local remote runtime 状态。
@@ -167,13 +176,84 @@ func RemoteCloudStatusToProto(status accesscontract.RemoteCloudStatus) *apipb.Re
 	}
 }
 
-func clientAccessScopeFromProto(scope *remoteauthpb.ClientAccessScope) accesscontract.ClientAccessScope {
-	if scope == nil {
-		return accesscontract.ClientAccessScope{}
+func accessPolicyFromProto(policy *remoteauthpb.AccessPolicy) remoteauth.AccessPolicy {
+	if policy == nil {
+		return remoteauth.AccessPolicy{}
 	}
-	return accesscontract.ClientAccessScope{AllowDaemon: scope.GetAllowDaemon(), TerminalID: scope.GetTerminalId(), MachineEventsOnly: scope.GetMachineEventsOnly(), FileReadMetadata: scope.GetFileReadMetadata(), FileReadContent: scope.GetFileReadContent(), FileWriteContent: scope.GetFileWriteContent(), FileMutate: scope.GetFileMutate(), ManageClientAccess: scope.GetManageClientAccess()}
+	out := remoteauth.AccessPolicy{Level: accessLevelFromProto(policy.GetLevel()), Mode: grantModeFromProto(policy.GetMode()), Origin: grantOriginFromProto(policy.GetOrigin()), ManageAccess: policy.GetManageAccess()}
+	return out
 }
 
-func clientAccessScopeToProto(scope accesscontract.ClientAccessScope) *remoteauthpb.ClientAccessScope {
-	return &remoteauthpb.ClientAccessScope{AllowDaemon: scope.AllowDaemon, TerminalId: scope.TerminalID, MachineEventsOnly: scope.MachineEventsOnly, FileReadMetadata: scope.FileReadMetadata, FileReadContent: scope.FileReadContent, FileWriteContent: scope.FileWriteContent, FileMutate: scope.FileMutate, ManageClientAccess: scope.ManageClientAccess}
+func accessPolicyToProto(policy remoteauth.AccessPolicy) *remoteauthpb.AccessPolicy {
+	return &remoteauthpb.AccessPolicy{Level: accessLevelToProto(policy.Level), Mode: grantModeToProto(policy.Mode), Origin: grantOriginToProto(policy.Origin), ManageAccess: policy.ManageAccess}
+}
+
+func accessLevelFromProto(level remoteauthpb.AccessLevel) remoteauth.AccessLevel {
+	switch level {
+	case remoteauthpb.AccessLevel_ACCESS_LEVEL_FULL:
+		return remoteauth.AccessLevelFull
+	case remoteauthpb.AccessLevel_ACCESS_LEVEL_VIEW_ONLY:
+		return remoteauth.AccessLevelViewOnly
+	default:
+		return ""
+	}
+}
+
+func accessLevelToProto(level remoteauth.AccessLevel) remoteauthpb.AccessLevel {
+	switch level {
+	case remoteauth.AccessLevelFull:
+		return remoteauthpb.AccessLevel_ACCESS_LEVEL_FULL
+	case remoteauth.AccessLevelViewOnly:
+		return remoteauthpb.AccessLevel_ACCESS_LEVEL_VIEW_ONLY
+	default:
+		return remoteauthpb.AccessLevel_ACCESS_LEVEL_UNSPECIFIED
+	}
+}
+
+func grantModeFromProto(mode remoteauthpb.GrantMode) remoteauth.GrantMode {
+	switch mode {
+	case remoteauthpb.GrantMode_GRANT_MODE_PERSISTENT:
+		return remoteauth.GrantModePersistent
+	case remoteauthpb.GrantMode_GRANT_MODE_EPHEMERAL:
+		return remoteauth.GrantModeEphemeral
+	default:
+		return ""
+	}
+}
+
+func grantModeToProto(mode remoteauth.GrantMode) remoteauthpb.GrantMode {
+	switch mode {
+	case remoteauth.GrantModePersistent:
+		return remoteauthpb.GrantMode_GRANT_MODE_PERSISTENT
+	case remoteauth.GrantModeEphemeral:
+		return remoteauthpb.GrantMode_GRANT_MODE_EPHEMERAL
+	default:
+		return remoteauthpb.GrantMode_GRANT_MODE_UNSPECIFIED
+	}
+}
+
+func grantOriginFromProto(origin remoteauthpb.GrantOrigin) remoteauth.GrantOrigin {
+	switch origin {
+	case remoteauthpb.GrantOrigin_GRANT_ORIGIN_QR_CLAIM:
+		return remoteauth.GrantOriginQRClaim
+	case remoteauthpb.GrantOrigin_GRANT_ORIGIN_ASSIST_CODE:
+		return remoteauth.GrantOriginAssistCode
+	case remoteauthpb.GrantOrigin_GRANT_ORIGIN_ACCOUNT_ATTESTED:
+		return remoteauth.GrantOriginAccountAttested
+	default:
+		return ""
+	}
+}
+
+func grantOriginToProto(origin remoteauth.GrantOrigin) remoteauthpb.GrantOrigin {
+	switch origin {
+	case remoteauth.GrantOriginQRClaim:
+		return remoteauthpb.GrantOrigin_GRANT_ORIGIN_QR_CLAIM
+	case remoteauth.GrantOriginAssistCode:
+		return remoteauthpb.GrantOrigin_GRANT_ORIGIN_ASSIST_CODE
+	case remoteauth.GrantOriginAccountAttested:
+		return remoteauthpb.GrantOrigin_GRANT_ORIGIN_ACCOUNT_ATTESTED
+	default:
+		return remoteauthpb.GrantOrigin_GRANT_ORIGIN_UNSPECIFIED
+	}
 }

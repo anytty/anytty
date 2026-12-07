@@ -15,6 +15,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/anytty/anytty/access/assist"
 	"github.com/anytty/anytty/access/desktop"
 	"github.com/anytty/anytty/access/desktop/endpointhost"
 	"github.com/anytty/anytty/access/direct"
@@ -26,6 +27,7 @@ import (
 	accessruntime "github.com/anytty/anytty/access/runtime"
 	accessserver "github.com/anytty/anytty/access/server"
 	"github.com/anytty/anytty/access/sessions"
+	"github.com/anytty/anytty/proto/access/remoteauthpb"
 	"github.com/anytty/anytty/shared/userdirs"
 )
 
@@ -138,6 +140,13 @@ func (opts Options) Resolve() Options {
 	return opts
 }
 
+// assistBrokerOptions wires production assistance-code issuance to the current
+// Cloud runtime. The registrar returns assist.ErrCloudUnavailable when Cloud is
+// not enrolled/ready, so LAN-only assistance never depends on an account.
+func assistBrokerOptions(cloudControl *accessruntime.CloudControl) assist.BrokerOptions {
+	return assist.BrokerOptions{Cloud: accessruntime.CloudAssistRegistrar{Control: cloudControl}}
+}
+
 // Run 装配并运行 access，直到 ctx 取消或进程退出。
 func Run(ctx context.Context, opts Options) error {
 	if ctx == nil {
@@ -216,15 +225,25 @@ func Run(ctx context.Context, opts Options) error {
 			"inject", opts.Desktop.Inject,
 			"view_only", opts.Desktop.ViewOnly)
 	}
+	activeSessions := accessruntime.ActiveSessions{Registry: sessionRegistry, Store: accessRuntime.Store}
+	assistBroker := assist.NewBroker(assistBrokerOptions(cloudControl))
+	cloudControl.ConfigureSessionAuth(assistBroker)
+	cloudControl.ConfigureGrantRevoker(sessionGrantRevoker(sessionRegistry))
+	// Read the enrollment record on every AccountOpen so `cloud enroll` and
+	// key/account rotation take effect without restarting access. The verifier
+	// fails closed until a usable record exists.
+	accountPolicy := accessruntime.NewDynamicAccountAttestationPolicy(accessruntime.EnrollmentRecordPath())
+	cloudControl.ConfigureAccountAuth(accountPolicy)
 	accessServer, err := accessserver.New(accessserver.Config{
-		Socket:  opts.AccessSocket,
-		Tracker: sessionRegistry,
-		Logger:  logger,
+		Socket:       opts.AccessSocket,
+		Tracker:      sessionRegistry,
+		EphemeralEnd: func(grantID string) { _ = accessRuntime.Store.RevokeEphemeralGrant(grantID) },
+		Logger:       logger,
 		Files: files.Config{
 			Resolver:    files.ResolverConfig{Roots: opts.FileRoots},
 			TransferDir: opts.TransferDir,
 		},
-		Auth:    &accessserver.AuthServices{Access: accessService, Remote: cloudControl},
+		Auth:    &accessserver.AuthServices{Access: accessService, Remote: cloudControl, Active: activeSessions, Assist: accessruntime.AssistService{Broker: assistBroker}},
 		Desktop: desktopEndpoint,
 		Provider: func(dialCtx context.Context) (terminalprovider.Provider, error) {
 			return poolprovider.DialTerminal(dialCtx, opts.ProviderSocket)
@@ -273,7 +292,7 @@ func Run(ctx context.Context, opts Options) error {
 	var directServer *direct.Server
 	if opts.DirectConfigured() {
 		acceptor := remote.SessionAcceptor{
-			Core: accessServer, Identity: accessRuntime.Identity, AccessStore: accessRuntime.Store,
+			Core: accessServer, Identity: accessRuntime.Identity, AccessStore: accessRuntime.Store, Assist: assistBroker, Account: accountPolicy,
 		}
 		directServer, err = direct.Start(ctx, direct.Options{
 			Identity:        accessRuntime.Identity,
@@ -290,6 +309,22 @@ func Run(ctx context.Context, opts Options) error {
 		defer directServer.Close()
 		signaling, ice := directServer.Addresses()
 		logger.Info("access Direct enabled", "route", opts.Route, "signaling", signaling, "ice_tcp", ice)
+		// AccountOpen 只在 Direct listener 真正可用后发布 Direct 路由；listener
+		// 关闭后 LiveAddresses 返回空，投影不会重新广告已死地址。
+		if projectorErr := accessRuntime.Store.ConfigureAccountRouteProjector(func() ([]*remoteauthpb.EndpointRouteConfigV1, error) {
+			liveSignaling, liveICE := directServer.LiveAddresses()
+			if liveSignaling == "" || liveICE == "" {
+				return nil, nil
+			}
+			route, routeErr := direct.ListenerRoute(liveSignaling, liveICE)
+			if routeErr != nil {
+				logger.Warn("access Direct account route could not be projected", "error", routeErr)
+				return nil, routeErr
+			}
+			return []*remoteauthpb.EndpointRouteConfigV1{route}, nil
+		}); projectorErr != nil {
+			logger.Warn("access Direct account route projector is unavailable", "error", projectorErr)
+		}
 	}
 	logger.Info("access starting",
 		"pool_socket", opts.ProviderSocket,
@@ -310,6 +345,20 @@ func Run(ctx context.Context, opts Options) error {
 	}
 	<-ctx.Done()
 	return nil
+}
+
+// sessionGrantRevoker closes daemon-local sessions after an account-subject
+// revocation has already been persisted in AccessStore. It is deliberately
+// limited to the returned grant IDs so QR/assist/manual grants survive.
+func sessionGrantRevoker(registry *sessions.Registry) func([]string) {
+	return func(grantIDs []string) {
+		if registry == nil {
+			return
+		}
+		for _, grantID := range grantIDs {
+			registry.CloseGrantWithReason(grantID, sessions.CloseReasonAuthRevoked)
+		}
+	}
 }
 
 // OpenLogger 打开 owner-only access 日志文件；空路径用默认。

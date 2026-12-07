@@ -28,6 +28,7 @@ func TestCommandConcreteDependencyDebtDoesNotGrow(t *testing.T) {
 		"file_command.go|openEndpointProtocolClient":        {},
 		"terminal_command.go|openEndpointProtocolClient":    {},
 		"v3_access_command.go|dialOrStartV3ClientContext":   {},
+		"v3_assist_command.go|dialOrStartV3ClientContext":   {},
 		"v3_command.go|dialOrStartV3Client":                 {},
 		"v3_control_commands.go|dialOrStartV3Client":        {},
 		"v3_history_backlog_command.go|dialOrStartV3Client": {},

@@ -20,7 +20,7 @@ import (
 )
 
 func TestCapabilityHandshakeAuthenticatesClientKeyAndSwitchesProtocol(t *testing.T) {
-	identity, credential, store, now := handshakeFixture(t, Scope{TerminalID: "term-1", ManageClientAccess: true})
+	identity, credential, store, now := handshakeFixture(t, managePolicy())
 	binding := fixtureDTLSBinding(t, 0x11)
 	clientConn, serverConn := memory.NewPair()
 	defer clientConn.Close()
@@ -47,7 +47,7 @@ func TestCapabilityHandshakeAuthenticatesClientKeyAndSwitchesProtocol(t *testing
 	if err != nil {
 		t.Fatalf("Authenticate: %v", err)
 	}
-	if clientClaims.Scope.TerminalID != "term-1" || !clientClaims.Scope.ManageClientAccess {
+	if clientClaims.Policy.Level != AccessLevelFull || !clientClaims.Policy.ManageAccess {
 		t.Fatalf("client claims = %+v", clientClaims)
 	}
 	wantFrame := []byte{0, 0, 0, 0, 0, 0, 0}
@@ -61,7 +61,7 @@ func TestCapabilityHandshakeAuthenticatesClientKeyAndSwitchesProtocol(t *testing
 }
 
 func TestCopiedGrantWithoutBoundPrivateKeyFails(t *testing.T) {
-	identity, credential, store, now := handshakeFixture(t, Scope{AllowDaemon: true})
+	identity, credential, store, now := handshakeFixture(t, DefaultPersistentPolicy())
 	attacker, _ := GenerateClientAccessIdentity("endpoint-1", bytes.NewReader(bytes.Repeat([]byte{0x77}, 64)))
 	credential.Identity = attacker
 	binding := fixtureDTLSBinding(t, 0x11)
@@ -84,7 +84,7 @@ func TestCopiedGrantWithoutBoundPrivateKeyFails(t *testing.T) {
 }
 
 func TestClientRejectsDeviceHelloBoundToDifferentTransport(t *testing.T) {
-	identity, credential, store, now := handshakeFixture(t, Scope{AllowDaemon: true})
+	identity, credential, store, now := handshakeFixture(t, DefaultPersistentPolicy())
 	clientConn, serverConn := memory.NewPair()
 	serverDone := make(chan error, 1)
 	go func() {
@@ -112,7 +112,7 @@ func TestPairingHandshakeReturnsBoundGrantAndIdempotentReceipt(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = store.Close() })
-	issued := issueHandshakePairingClaim(t, store, FullDaemonScope(), time.Hour, 24*time.Hour, now)
+	issued := issueHandshakePairingClaim(t, store, DefaultPersistentPolicy(), time.Hour, 24*time.Hour, now)
 	client, _ := GenerateClientAccessIdentity("endpoint-1", bytes.NewReader(bytes.Repeat([]byte{0x51}, 64)))
 	binding := fixtureDTLSBinding(t, 0x11)
 	redeem := func() PairingExchangeResult {
@@ -158,7 +158,7 @@ func TestClientPairingHandshakeCancelsBlockedPairingOpenSend(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = store.Close() })
-	issued := issueHandshakePairingClaim(t, store, FullDaemonScope(), time.Hour, 24*time.Hour, now)
+	issued := issueHandshakePairingClaim(t, store, DefaultPersistentPolicy(), time.Hour, 24*time.Hour, now)
 	client, err := GenerateClientAccessIdentity("endpoint-1", bytes.NewReader(bytes.Repeat([]byte{0x51}, 64)))
 	if err != nil {
 		t.Fatal(err)
@@ -192,7 +192,7 @@ func TestClientPairingHandshakeCancelsBlockedPairingOpenSend(t *testing.T) {
 }
 
 func TestCapturedCapabilityOpenFailsAgainstNewChallenge(t *testing.T) {
-	identity, credential, store, now := handshakeFixture(t, Scope{AllowDaemon: true})
+	identity, credential, store, now := handshakeFixture(t, DefaultPersistentPolicy())
 	binding := fixtureDTLSBinding(t, 0x11)
 	captured := completeManualCapabilityHandshake(t, ServerHandshake{
 		Identity: identity, AccessStore: store, Now: fixedNow(now),
@@ -283,7 +283,7 @@ func TestServerHandshakeRequiresAccessStoreBeforeDeviceHello(t *testing.T) {
 
 func TestServerHandshakeValidatesCredentialAtOpenReceiptTime(t *testing.T) {
 	t.Run("capability exact expiry", func(t *testing.T) {
-		identity, credential, store, now := handshakeFixtureWithLifetime(t, Scope{AllowDaemon: true}, time.Hour, time.Second)
+		identity, credential, store, now := handshakeFixtureWithLifetime(t, DefaultPersistentPolicy(), time.Hour, time.Second)
 		binding := fixtureDTLSBinding(t, 0x11)
 		clientConn, serverConn := memory.NewPair()
 		defer clientConn.Close()
@@ -321,7 +321,7 @@ func TestServerHandshakeValidatesCredentialAtOpenReceiptTime(t *testing.T) {
 			t.Fatal(err)
 		}
 		t.Cleanup(func() { _ = store.Close() })
-		issued := issueHandshakePairingClaim(t, store, Scope{AllowDaemon: true}, time.Second, time.Hour, now)
+		issued := issueHandshakePairingClaim(t, store, DefaultPersistentPolicy(), time.Second, time.Hour, now)
 		client, _ := GenerateClientAccessIdentity("endpoint-1", bytes.NewReader(bytes.Repeat([]byte{0x51}, 64)))
 		binding := fixtureDTLSBinding(t, 0x11)
 		clientConn, serverConn := memory.NewPair()
@@ -361,7 +361,7 @@ func TestClientPairingRejectsGrantExpiredBeforeResponseValidation(t *testing.T) 
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = store.Close() })
-	issued := issueHandshakePairingClaim(t, store, Scope{AllowDaemon: true}, time.Hour, time.Second, now)
+	issued := issueHandshakePairingClaim(t, store, DefaultPersistentPolicy(), time.Hour, time.Second, now)
 	client, _ := GenerateClientAccessIdentity("endpoint-1", bytes.NewReader(bytes.Repeat([]byte{0x51}, 64)))
 	binding := fixtureDTLSBinding(t, 0x11)
 	clientConn, serverConn := memory.NewPair()
@@ -392,9 +392,9 @@ func TestClientPairingRejectsGrantExpiredBeforeResponseValidation(t *testing.T) 
 }
 
 func TestPairingHandshakeRedeemsClaimAndReturnsSignedBundle(t *testing.T) {
-	identity, _, store, now := handshakeFixture(t, Scope{AllowDaemon: true})
+	identity, _, store, now := handshakeFixture(t, DefaultPersistentPolicy())
 	issued, err := store.IssuePairingClaim(PairingIssueOptions{
-		Scope: Scope{TerminalID: "terminal-claim"}, TicketTTL: 10 * time.Minute, GrantLifetime: time.Hour, Now: now,
+		Policy: DefaultViewOnlyPolicy(), TicketTTL: 10 * time.Minute, GrantLifetime: time.Hour, Now: now,
 		Routes: []*remoteauthpb.EndpointRouteConfigV1{{SchemaVersion: 1, RouteId: "direct", Enabled: true, Route: &remoteauthpb.EndpointRouteConfigV1_DirectWebrtcTcp{DirectWebrtcTcp: &remoteauthpb.DirectWebRTCTCPRouteConfig{SignalingAddresses: []string{"127.0.0.1:4040"}, IceTcpAddresses: []string{"127.0.0.1:4041"}}}}},
 	})
 	if err != nil {
@@ -423,7 +423,7 @@ func TestPairingHandshakeRedeemsClaimAndReturnsSignedBundle(t *testing.T) {
 	if err := <-serverDone; err != nil {
 		t.Fatal(err)
 	}
-	if result.TicketID != issued.Claims.TicketID || result.Scope.TerminalID != "terminal-claim" || !bytes.Equal(result.Bundle, issued.BundlePayload) {
+	if result.TicketID != issued.Claims.TicketID || result.Policy.Level != AccessLevelViewOnly || !bytes.Equal(result.Bundle, issued.BundlePayload) {
 		t.Fatalf("claim exchange result = %#v", result)
 	}
 }
@@ -477,11 +477,11 @@ func completeManualCapabilityHandshake(t *testing.T, server ServerHandshake, cre
 	return append([]byte(nil), frame...)
 }
 
-func handshakeFixture(t *testing.T, scope Scope) (Identity, ClientAccessCredential, *AccessStore, time.Time) {
-	return handshakeFixtureWithLifetime(t, scope, time.Hour, time.Hour)
+func handshakeFixture(t *testing.T, policy AccessPolicy) (Identity, ClientAccessCredential, *AccessStore, time.Time) {
+	return handshakeFixtureWithLifetime(t, policy, time.Hour, time.Hour)
 }
 
-func handshakeFixtureWithLifetime(t *testing.T, scope Scope, ticketTTL time.Duration, grantLifetime time.Duration) (Identity, ClientAccessCredential, *AccessStore, time.Time) {
+func handshakeFixtureWithLifetime(t *testing.T, policy AccessPolicy, ticketTTL time.Duration, grantLifetime time.Duration) (Identity, ClientAccessCredential, *AccessStore, time.Time) {
 	t.Helper()
 	daemonSeed := bytes.Repeat([]byte{0x23}, ed25519.SeedSize)
 	identity, err := NewIdentity("device-1", ed25519.NewKeyFromSeed(daemonSeed))
@@ -498,7 +498,7 @@ func handshakeFixtureWithLifetime(t *testing.T, scope Scope, ticketTTL time.Dura
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = store.Close() })
-	bundle, _, err := store.IssuePairingBundle(PairingIssueOptions{Scope: scope, TicketTTL: ticketTTL, GrantLifetime: grantLifetime, Now: now})
+	bundle, _, err := store.IssuePairingBundle(PairingIssueOptions{Policy: policy, TicketTTL: ticketTTL, GrantLifetime: grantLifetime, Now: now})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -536,10 +536,10 @@ func fixtureDTLSFingerprint(octet byte) string {
 
 func fixedNow(now time.Time) func() time.Time { return func() time.Time { return now } }
 
-func issueHandshakePairingClaim(t *testing.T, store *AccessStore, scope Scope, ticketTTL, grantLifetime time.Duration, now time.Time) PairingClaimIssueResult {
+func issueHandshakePairingClaim(t *testing.T, store *AccessStore, policy AccessPolicy, ticketTTL, grantLifetime time.Duration, now time.Time) PairingClaimIssueResult {
 	t.Helper()
 	issued, err := store.IssuePairingClaim(PairingIssueOptions{
-		Scope: scope, TicketTTL: ticketTTL, GrantLifetime: grantLifetime, Now: now,
+		Policy: policy, TicketTTL: ticketTTL, GrantLifetime: grantLifetime, Now: now,
 		Routes: []*remoteauthpb.EndpointRouteConfigV1{{
 			SchemaVersion: 1, RouteId: "direct", Enabled: true,
 			Route: &remoteauthpb.EndpointRouteConfigV1_DirectWebrtcTcp{DirectWebrtcTcp: &remoteauthpb.DirectWebRTCTCPRouteConfig{

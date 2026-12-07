@@ -12,20 +12,21 @@ import (
 )
 
 type v3PairRouteFlags struct {
-	Routes              []string
-	DefaultDirectListen string
-	DirectID            string
-	DirectName          string
-	DirectAddresses     []string
-	SignalingAddresses  []string
-	ICETCPAddresses     []string
-	ServerName          string
-	SSHID               string
-	SSHName             string
-	SSHHost             string
-	SSHPort             uint16
-	SSHUser             string
-	SSHHostKeys         []string
+	Routes                      []string
+	DefaultDirectListen         string
+	DefaultDirectListenerActive bool
+	DirectID                    string
+	DirectName                  string
+	DirectAddresses             []string
+	SignalingAddresses          []string
+	ICETCPAddresses             []string
+	ServerName                  string
+	SSHID                       string
+	SSHName                     string
+	SSHHost                     string
+	SSHPort                     uint16
+	SSHUser                     string
+	SSHHostKeys                 []string
 }
 
 // v3PairingRoutes 把普通 flags 与严格 URI 收敛成唯一 generated Route contract。
@@ -81,7 +82,7 @@ func v3PairingRoutes(flags v3PairRouteFlags) ([]*remoteauthpb.EndpointRouteConfi
 			plainSSH = true
 			route, err = v3ParameterizedSSHRoute(flags)
 		default:
-			route, err = v3PairingRouteURI(raw, flags.DefaultDirectListen)
+			route, err = v3PairingRouteURI(raw, flags.DefaultDirectListen, flags.DefaultDirectListenerActive)
 		}
 		if err != nil {
 			return nil, err
@@ -110,7 +111,10 @@ func hasParameterizedSSHRoute(flags v3PairRouteFlags) bool {
 }
 
 func v3ParameterizedDirectRoute(flags v3PairRouteFlags) (*remoteauthpb.EndpointRouteConfigV1, error) {
-	route, err := v3DirectPairingRoute(v3DirectPairingRouteOptions{DefaultListen: flags.DefaultDirectListen, DirectAddresses: flags.DirectAddresses, SignalingAddresses: flags.SignalingAddresses, ICETCPAddresses: flags.ICETCPAddresses, ServerName: flags.ServerName})
+	route, err := v3DirectPairingRoute(v3DirectPairingRouteOptions{
+		DefaultListen: flags.DefaultDirectListen, DefaultListenerActive: flags.DefaultDirectListenerActive,
+		DirectAddresses: flags.DirectAddresses, SignalingAddresses: flags.SignalingAddresses, ICETCPAddresses: flags.ICETCPAddresses, ServerName: flags.ServerName,
+	})
 	if err != nil {
 		return nil, err
 	}
@@ -132,7 +136,7 @@ func v3ParameterizedSSHRoute(flags v3PairRouteFlags) (*remoteauthpb.EndpointRout
 	return v3SSHRoute(id, flags.SSHName, flags.SSHHost, flags.SSHPort, flags.SSHUser, flags.SSHHostKeys)
 }
 
-func v3PairingRouteURI(raw, defaultDirectListen string) (*remoteauthpb.EndpointRouteConfigV1, error) {
+func v3PairingRouteURI(raw, defaultDirectListen string, defaultDirectListenerActive bool) (*remoteauthpb.EndpointRouteConfigV1, error) {
 	parsed, err := url.Parse(raw)
 	if err != nil || parsed.Scheme == "" {
 		return nil, fmt.Errorf("invalid --route %q; use direct, ssh, or a supported Route URI", raw)
@@ -150,7 +154,8 @@ func v3PairingRouteURI(raw, defaultDirectListen string) (*remoteauthpb.EndpointR
 			return nil, fmt.Errorf("Direct Route URI requires an ID")
 		}
 		route, err := v3DirectPairingRoute(v3DirectPairingRouteOptions{
-			DefaultListen: defaultDirectListen, DirectAddresses: parsed.Query()["address"], SignalingAddresses: parsed.Query()["signaling"], ICETCPAddresses: parsed.Query()["ice"], ServerName: parsed.Query().Get("server-name"),
+			DefaultListen: defaultDirectListen, DefaultListenerActive: defaultDirectListenerActive,
+			DirectAddresses: parsed.Query()["address"], SignalingAddresses: parsed.Query()["signaling"], ICETCPAddresses: parsed.Query()["ice"], ServerName: parsed.Query().Get("server-name"),
 		})
 		if err != nil {
 			return nil, err

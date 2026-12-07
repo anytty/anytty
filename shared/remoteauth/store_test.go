@@ -14,8 +14,10 @@ import (
 	"time"
 
 	"github.com/anytty/anytty/proto/access/remoteauthpb"
+	cloudv1 "github.com/anytty/anytty/proto/cloud/v1"
 	"github.com/anytty/anytty/shared/filelock"
 	"github.com/anytty/anytty/shared/securefs"
+	"google.golang.org/protobuf/proto"
 )
 
 func TestCredentialStoreKeepsEndpointIdentityStableAcrossLostResponseRecovery(t *testing.T) {
@@ -53,7 +55,7 @@ func TestCredentialStoreBindsOnlyGrantForStoredSubject(t *testing.T) {
 	issue := func(subject string) string {
 		grant, issueErr := Issue(daemonPrivate, Claims{
 			GrantID: "grant-1", IssuerDeviceID: "device-1", SubjectKeyFingerprint: subject,
-			Scope: Scope{AllowDaemon: true}, IssuedAt: now, ExpiresAt: now.Add(time.Hour),
+			Policy: DefaultPersistentPolicy(), IssuedAt: now, ExpiresAt: now.Add(time.Hour),
 		})
 		if issueErr != nil {
 			t.Fatal(issueErr)
@@ -71,6 +73,53 @@ func TestCredentialStoreBindsOnlyGrantForStoredSubject(t *testing.T) {
 	resolved, err := store.Resolve("lab-access")
 	if err != nil || resolved.Identity.Fingerprint != credential.Identity.Fingerprint || !resolved.Ready() {
 		t.Fatalf("Resolve: credential=%#v err=%v", resolved, err)
+	}
+}
+
+func TestCredentialStoreBindsAccountRouteMaterial(t *testing.T) {
+	store := NewCredentialStore(t.TempDir())
+	credential, err := store.LoadOrCreateIdentity("account-access", "endpoint-account", rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	daemonPublic, daemonPrivate, err := ed25519.GenerateKey(rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	now := time.Date(2026, 12, 7, 12, 0, 0, 0, time.UTC)
+	grant, err := Issue(daemonPrivate, Claims{
+		GrantID: "grant-account", IssuerDeviceID: "daemon-account", IssuerDeviceFingerprint: Fingerprint(daemonPublic),
+		SubjectKeyFingerprint: credential.Identity.Fingerprint,
+		Policy:                AccessPolicy{Level: AccessLevelFull, Mode: GrantModePersistent, Origin: GrantOriginAccountAttested},
+		IssuedAt:              now, NotBefore: now.Add(-time.Minute), ExpiresAt: now.Add(time.Hour), RevocationID: "grant-account", Nonce: "nonce",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	locator, err := proto.MarshalOptions{Deterministic: true}.Marshal(&cloudv1.EdgeLocator{EdgeId: "edge-account", PublicEndpoint: "edge.example:41102", ServerName: "edge.example", CaCertificatePem: []byte("ca")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	projection, err := proto.MarshalOptions{Deterministic: true}.Marshal(&remoteauthpb.AccountRouteProjection{
+		Identity: &remoteauthpb.EndpointDaemonIdentity{DeviceId: "device-account", DevicePublicKey: daemonPublic, DeviceFingerprint: Fingerprint(daemonPublic)},
+		Routes: []*remoteauthpb.EndpointRouteConfigV1{{
+			SchemaVersion: 1, RouteId: "direct", Enabled: true,
+			Route: &remoteauthpb.EndpointRouteConfigV1_DirectWebrtcTcp{DirectWebrtcTcp: &remoteauthpb.DirectWebRTCTCPRouteConfig{SignalingAddresses: []string{"192.0.2.10:41120"}, IceTcpAddresses: []string{"192.0.2.10:41121"}}},
+		}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	bound, err := store.BindAccountGrant("account-access", grant, Fingerprint(daemonPublic), []byte("cloud-grant"), locator, projection, now, BindGrantOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bound.Ready() || string(bound.CloudRouteGrant) != "cloud-grant" || !bytes.Equal(bound.CloudEdgeLocator, locator) || !bytes.Equal(bound.AccountRoute, projection) {
+		t.Fatalf("bound account credential = %+v", bound)
+	}
+	resolved, err := store.Resolve("account-access")
+	if err != nil || !bytes.Equal(resolved.AccountRoute, projection) {
+		t.Fatalf("resolved account credential = %+v err=%v", resolved, err)
 	}
 }
 
@@ -115,10 +164,10 @@ func TestCredentialStoreRequiresExplicitScopeExpansion(t *testing.T) {
 	}
 	publicKey, privateKey, _ := ed25519.GenerateKey(rand.Reader)
 	now := time.Date(2026, 7, 11, 12, 0, 0, 0, time.UTC)
-	issue := func(grantID string, scope Scope) string {
+	issue := func(grantID string, policy AccessPolicy) string {
 		grant, issueErr := Issue(privateKey, Claims{
 			GrantID: grantID, IssuerDeviceID: "device-scope", SubjectKeyFingerprint: credential.Identity.Fingerprint,
-			Scope: scope, IssuedAt: now, ExpiresAt: now.Add(time.Hour),
+			Policy: policy, IssuedAt: now, ExpiresAt: now.Add(time.Hour),
 		})
 		if issueErr != nil {
 			t.Fatal(issueErr)
@@ -126,11 +175,11 @@ func TestCredentialStoreRequiresExplicitScopeExpansion(t *testing.T) {
 		return grant
 	}
 	fingerprint := Fingerprint(publicKey)
-	if _, err := store.BindGrant("scope-ref", issue("grant-narrow", Scope{AllowDaemon: true}), fingerprint, now, BindGrantOptions{}); err != nil {
+	if _, err := store.BindGrant("scope-ref", issue("grant-narrow", DefaultViewOnlyPolicy()), fingerprint, now, BindGrantOptions{}); err != nil {
 		t.Fatal(err)
 	}
-	expanded := issue("grant-expanded", Scope{AllowDaemon: true, FileReadMetadata: true})
-	if _, err := store.BindGrant("scope-ref", expanded, fingerprint, now, BindGrantOptions{}); !errors.Is(err, ErrGrantScopeExpansion) {
+	expanded := issue("grant-expanded", DefaultPersistentPolicy())
+	if _, err := store.BindGrant("scope-ref", expanded, fingerprint, now, BindGrantOptions{}); !errors.Is(err, ErrGrantPolicyExpansion) {
 		t.Fatalf("silent scope expansion error = %v", err)
 	}
 	if _, err := store.BindGrant("scope-ref", expanded, fingerprint, now, BindGrantOptions{AllowScopeExpansion: true}); err != nil {
@@ -148,9 +197,9 @@ func TestCredentialStoreChecksScopeBeforeCommitAndRecoversByClaimDigest(t *testi
 	}
 	t.Cleanup(func() { _ = accessStore.Close() })
 	credentialStore := NewCredentialStore(t.TempDir())
-	issue := func(scope Scope, grantLifetime time.Duration) PairingClaimIssueResult {
+	issue := func(policy AccessPolicy, grantLifetime time.Duration) PairingClaimIssueResult {
 		issued, issueErr := accessStore.IssuePairingClaim(PairingIssueOptions{
-			Scope: scope, TicketTTL: time.Hour, GrantLifetime: grantLifetime, Now: now,
+			Policy: policy, TicketTTL: time.Hour, GrantLifetime: grantLifetime, Now: now,
 			Routes: []*remoteauthpb.EndpointRouteConfigV1{{SchemaVersion: 1, RouteId: "direct", Enabled: true, Route: &remoteauthpb.EndpointRouteConfigV1_DirectWebrtcTcp{DirectWebrtcTcp: &remoteauthpb.DirectWebRTCTCPRouteConfig{SignalingAddresses: []string{"127.0.0.1:4040"}, IceTcpAddresses: []string{"127.0.0.1:4041"}}}}},
 		})
 		if issueErr != nil {
@@ -165,13 +214,13 @@ func TestCredentialStoreChecksScopeBeforeCommitAndRecoversByClaimDigest(t *testi
 			return result, redeemErr
 		}
 	}
-	narrow := issue(Scope{TerminalID: "term-1"}, 48*time.Hour)
+	narrow := issue(DefaultViewOnlyPolicy(), 48*time.Hour)
 	if _, err := credentialStore.PairAndBind(
 		context.Background(), "pair-ref", "endpoint-1", narrow.OfferPayload, fixedNow(now), rand.Reader, BindGrantOptions{}, redeem(narrow, "narrow"),
 	); err != nil {
 		t.Fatal(err)
 	}
-	expanded := issue(Scope{AllowDaemon: true}, 48*time.Hour)
+	expanded := issue(DefaultPersistentPolicy(), 48*time.Hour)
 	exchangeCalls := 0
 	_, err = credentialStore.PairAndBind(
 		context.Background(), "pair-ref", "endpoint-1", expanded.OfferPayload, fixedNow(now), rand.Reader, BindGrantOptions{},
@@ -180,7 +229,7 @@ func TestCredentialStoreChecksScopeBeforeCommitAndRecoversByClaimDigest(t *testi
 			return redeem(expanded, "expanded")(client)
 		},
 	)
-	if !errors.Is(err, ErrGrantScopeExpansion) || exchangeCalls != 1 {
+	if !errors.Is(err, ErrGrantPolicyExpansion) || exchangeCalls != 1 {
 		t.Fatalf("scope expansion reached daemon: calls=%d err=%v", exchangeCalls, err)
 	}
 	if accessStore.tickets[expanded.Claims.TicketID].GrantID == "" {
@@ -208,7 +257,7 @@ func TestCredentialStoreChecksScopeBeforeCommitAndRecoversByClaimDigest(t *testi
 	if err != nil || recovered.CapabilityGrant != bound.CapabilityGrant || exchangeCalls != 3 {
 		t.Fatalf("claim delivery recovery = credential %#v calls=%d err=%v", recovered, exchangeCalls, err)
 	}
-	short := issue(Scope{AllowDaemon: true}, time.Second)
+	short := issue(DefaultPersistentPolicy(), time.Second)
 	_, err = credentialStore.PairAndBind(
 		context.Background(), "pair-ref", "endpoint-1", short.OfferPayload, fixedNow(now.Add(time.Second+ClockSkewTolerance)), rand.Reader, BindGrantOptions{},
 		func(client ClientAccessIdentity) (PairingExchangeResult, error) {
@@ -254,7 +303,7 @@ func TestAccessStoreCompactsDeliveredTicketsOnlyOnLaterMutation(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = store.Close() })
-	bundle, claims, err := store.IssuePairingBundle(PairingIssueOptions{Scope: Scope{AllowDaemon: true}, TicketTTL: time.Minute, GrantLifetime: time.Hour})
+	bundle, claims, err := store.IssuePairingBundle(PairingIssueOptions{Policy: DefaultPersistentPolicy(), TicketTTL: time.Minute, GrantLifetime: time.Hour})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -267,7 +316,7 @@ func TestAccessStoreCompactsDeliveredTicketsOnlyOnLaterMutation(t *testing.T) {
 		t.Fatal("consumed ticket disappeared before delivery grace")
 	}
 	now = now.Add(defaultDeliveryGrace)
-	if _, _, err := store.IssuePairingBundle(PairingIssueOptions{Scope: Scope{MachineEventsOnly: true}, TicketTTL: time.Minute}); err != nil {
+	if _, _, err := store.IssuePairingBundle(PairingIssueOptions{Policy: DefaultViewOnlyPolicy(), TicketTTL: time.Minute}); err != nil {
 		t.Fatal(err)
 	}
 	if _, exists := store.tickets[claims.TicketID]; exists {
@@ -285,7 +334,7 @@ func TestAccessStoreKeepsOwnerAccessLabelSeparateFromClientDeviceLabel(t *testin
 		t.Fatal(err)
 	}
 	bundle, _, err := store.IssuePairingBundle(PairingIssueOptions{
-		AccessLabel: "App Store review phone", Scope: FullDaemonScope(), TicketTTL: time.Hour,
+		AccessLabel: "App Store review phone", Policy: DefaultPersistentPolicy(), TicketTTL: time.Hour,
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -326,7 +375,7 @@ func TestAccessStoreKeepsPublishedStateInMemoryAfterDurabilityError(t *testing.T
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = store.Close() })
-	bundle, claims, err := store.IssuePairingBundle(PairingIssueOptions{Scope: Scope{AllowDaemon: true}, TicketTTL: time.Hour, GrantLifetime: time.Hour})
+	bundle, claims, err := store.IssuePairingBundle(PairingIssueOptions{Policy: DefaultPersistentPolicy(), TicketTTL: time.Hour, GrantLifetime: time.Hour})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -382,7 +431,7 @@ func TestAccessStoreRevokePrePublishFailureKeepsGrantActive(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = store.Close() })
-	bundle, _, err := store.IssuePairingBundle(PairingIssueOptions{Scope: FullDaemonScope(), TicketTTL: time.Hour, GrantLifetime: time.Hour})
+	bundle, _, err := store.IssuePairingBundle(PairingIssueOptions{Policy: DefaultPersistentPolicy(), TicketTTL: time.Hour, GrantLifetime: time.Hour})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -428,7 +477,7 @@ func TestAccessStoreConcurrentRedeemIdempotencyRevokeAndRestart(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = store.Close() })
-	bundle, _, err := store.IssuePairingBundle(PairingIssueOptions{Scope: FullDaemonScope(), TicketTTL: time.Hour, GrantLifetime: 24 * time.Hour})
+	bundle, _, err := store.IssuePairingBundle(PairingIssueOptions{Policy: DefaultPersistentPolicy(), TicketTTL: time.Hour, GrantLifetime: 24 * time.Hour})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -515,12 +564,12 @@ func TestAccessStoreConcurrentRedeemIdempotencyRevokeAndRestart(t *testing.T) {
 		t.Fatal(err)
 	}
 	if bytes.Contains(storedPayload, []byte(winner.result.Grant)) || bytes.Contains(storedPayload, []byte(winner.result.DeliveryReceipt)) ||
-		bytes.Contains(storedPayload, []byte("anytty-grant-v2")) || bytes.Contains(storedPayload, bundlePayload) {
+		bytes.Contains(storedPayload, []byte("anytty-grant-v3")) || bytes.Contains(storedPayload, bundlePayload) {
 		t.Fatal("AccessStore persisted raw pairing bundle, grant, or delivery receipt")
 	}
 	unknownGrant, err := Issue(identity.PrivateKey, Claims{
 		GrantID: "grant-outside-store", IssuerDeviceID: identity.DeviceID, SubjectKeyFingerprint: winner.result.SubjectKeyFingerprint,
-		Scope: Scope{AllowDaemon: true}, IssuedAt: now, ExpiresAt: now.Add(time.Hour),
+		Policy: DefaultPersistentPolicy(), IssuedAt: now, ExpiresAt: now.Add(time.Hour),
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -528,7 +577,7 @@ func TestAccessStoreConcurrentRedeemIdempotencyRevokeAndRestart(t *testing.T) {
 	if _, err := Verify(unknownGrant, identity.Fingerprint, now.Add(time.Minute), store); !errors.Is(err, ErrGrantRevoked) {
 		t.Fatalf("grant absent from AccessStore must fail closed, got %v", err)
 	}
-	expiredBundle, _, err := store.IssuePairingBundle(PairingIssueOptions{Scope: Scope{TerminalID: "term-expired"}, TicketTTL: time.Minute})
+	expiredBundle, _, err := store.IssuePairingBundle(PairingIssueOptions{Policy: DefaultViewOnlyPolicy(), TicketTTL: time.Minute})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -597,7 +646,7 @@ func TestAccessStoreRejectsBrokenTicketGrantLinkOnRestart(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = store.Close() })
-	bundle, claims, err := store.IssuePairingBundle(PairingIssueOptions{Scope: FullDaemonScope(), TicketTTL: time.Hour})
+	bundle, claims, err := store.IssuePairingBundle(PairingIssueOptions{Policy: DefaultPersistentPolicy(), TicketTTL: time.Hour})
 	if err != nil {
 		t.Fatal(err)
 	}

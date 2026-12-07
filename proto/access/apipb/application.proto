@@ -132,7 +132,6 @@ message CommandEnvelope {
     ClientAccessTicketCreateCommand client_access_ticket_create = 102;
     ClientAccessRevokeCommand client_access_revoke = 103;
     RemoteStatusCommand remote_status = 110;
-    RemotePairStartCommand remote_pair_start = 111;
     RemoteLocalEnableCommand remote_local_enable = 112;
     RemoteLocalStatusCommand remote_local_status = 113;
     RemoteLocalDisableCommand remote_local_disable = 114;
@@ -147,6 +146,13 @@ message CommandEnvelope {
     DesktopSessionAnswerCommand desktop_session_answer = 131;
     DesktopSessionControlCommand desktop_session_control = 132;
     DesktopSessionCloseCommand desktop_session_close = 133;
+    ActiveSessionListCommand active_session_list = 140;
+    ActiveSessionSetViewOnlyCommand active_session_set_view_only = 141;
+    ActiveSessionKickCommand active_session_kick = 142;
+    AssistCodeCreateCommand assist_code_create = 150;
+    AssistCodeCancelCommand assist_code_cancel = 151;
+    AssistConsentListCommand assist_consent_list = 152;
+    AssistConsentDecideCommand assist_consent_decide = 153;
   }
 }
 
@@ -187,12 +193,18 @@ message ResultEnvelope {
     ClientAccessTicketCreateResult client_access_ticket_create = 102;
     ClientAccessRevokeResult client_access_revoke = 103;
     RemoteStatusResult remote_status = 110;
-    RemotePairStartResult remote_pair_start = 111;
     RemoteLocalStatusResult remote_local_status = 112;
     RemoteCloudEdgesResult remote_cloud_edges = 113;
     RemoteCloudStatusResult remote_cloud_status = 114;
     BrowserProxyOpenResult browser_proxy_open = 115;
     DesktopSessionOpenResult desktop_session_open = 130;
+    ActiveSessionListResult active_session_list = 140;
+    ActiveSessionSetViewOnlyResult active_session_set_view_only = 141;
+    ActiveSessionKickResult active_session_kick = 142;
+    AssistCodeCreateResult assist_code_create = 150;
+    AssistCodeCancelResult assist_code_cancel = 151;
+    AssistConsentListResult assist_consent_list = 152;
+    AssistConsentDecideResult assist_consent_decide = 153;
     }
 }
 

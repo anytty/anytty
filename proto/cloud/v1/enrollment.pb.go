@@ -379,9 +379,12 @@ func (x *DaemonRuntimeProjection) GetEdgePublicEndpoint() string {
 }
 
 type ManagedDaemon struct {
-	state         protoimpl.MessageState   `protogen:"open.v1"`
-	Daemon        *DaemonRecord            `protobuf:"bytes,1,opt,name=daemon,proto3" json:"daemon,omitempty"`
-	Runtime       *DaemonRuntimeProjection `protobuf:"bytes,2,opt,name=runtime,proto3" json:"runtime,omitempty"`
+	state   protoimpl.MessageState   `protogen:"open.v1"`
+	Daemon  *DaemonRecord            `protobuf:"bytes,1,opt,name=daemon,proto3" json:"daemon,omitempty"`
+	Runtime *DaemonRuntimeProjection `protobuf:"bytes,2,opt,name=runtime,proto3" json:"runtime,omitempty"`
+	// edge_locator 是同账号控制端首次连接可使用的公开 Edge 位置。
+	// 只有 daemon 当前拥有 Directory 在线位置时才填充；离线 daemon 必须保持为空。
+	EdgeLocator   *EdgeLocator `protobuf:"bytes,3,opt,name=edge_locator,json=edgeLocator,proto3" json:"edge_locator,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -426,6 +429,13 @@ func (x *ManagedDaemon) GetDaemon() *DaemonRecord {
 func (x *ManagedDaemon) GetRuntime() *DaemonRuntimeProjection {
 	if x != nil {
 		return x.Runtime
+	}
+	return nil
+}
+
+func (x *ManagedDaemon) GetEdgeLocator() *EdgeLocator {
+	if x != nil {
+		return x.EdgeLocator
 	}
 	return nil
 }
@@ -1887,8 +1897,11 @@ type CompleteDaemonEnrollmentResponse struct {
 	DaemonCount   uint32                 `protobuf:"varint,4,opt,name=daemon_count,json=daemonCount,proto3" json:"daemon_count,omitempty"`
 	DaemonLimit   uint32                 `protobuf:"varint,5,opt,name=daemon_limit,json=daemonLimit,proto3" json:"daemon_limit,omitempty"`
 	EdgeSelection *DaemonEdgeSelection   `protobuf:"bytes,6,opt,name=edge_selection,json=edgeSelection,proto3" json:"edge_selection,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	// Controller account-attestation trust material; stable across daemon refreshes.
+	AccountAttestationPublicKey []byte `protobuf:"bytes,7,opt,name=account_attestation_public_key,json=accountAttestationPublicKey,proto3" json:"account_attestation_public_key,omitempty"`
+	AccountAttestationKeyId     string `protobuf:"bytes,8,opt,name=account_attestation_key_id,json=accountAttestationKeyId,proto3" json:"account_attestation_key_id,omitempty"`
+	unknownFields               protoimpl.UnknownFields
+	sizeCache                   protoimpl.SizeCache
 }
 
 func (x *CompleteDaemonEnrollmentResponse) Reset() {
@@ -1961,6 +1974,20 @@ func (x *CompleteDaemonEnrollmentResponse) GetEdgeSelection() *DaemonEdgeSelecti
 		return x.EdgeSelection
 	}
 	return nil
+}
+
+func (x *CompleteDaemonEnrollmentResponse) GetAccountAttestationPublicKey() []byte {
+	if x != nil {
+		return x.AccountAttestationPublicKey
+	}
+	return nil
+}
+
+func (x *CompleteDaemonEnrollmentResponse) GetAccountAttestationKeyId() string {
+	if x != nil {
+		return x.AccountAttestationKeyId
+	}
+	return ""
 }
 
 // BeginDaemonBindingRefreshRequest 只标识现有 daemon；身份和 Edge 选择都由 Controller 的当前真值决定。
@@ -2095,13 +2122,15 @@ func (x *CompleteDaemonBindingRefreshRequest) GetExpectedPreferenceRevision() ui
 // RefreshDaemonBindingResponse 对 ACTIVE/BLOCKED daemon 返回新的 binding 和 locator。
 // DELETED 只返回 daemon 状态，使离线 daemon 能清理本地 enrollment。
 type RefreshDaemonBindingResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Daemon        *DaemonRecord          `protobuf:"bytes,1,opt,name=daemon,proto3" json:"daemon,omitempty"`
-	DaemonBinding *SignedEnvelope        `protobuf:"bytes,2,opt,name=daemon_binding,json=daemonBinding,proto3" json:"daemon_binding,omitempty"`
-	EdgeLocator   *EdgeLocator           `protobuf:"bytes,3,opt,name=edge_locator,json=edgeLocator,proto3" json:"edge_locator,omitempty"`
-	EdgeSelection *DaemonEdgeSelection   `protobuf:"bytes,4,opt,name=edge_selection,json=edgeSelection,proto3" json:"edge_selection,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state                       protoimpl.MessageState `protogen:"open.v1"`
+	Daemon                      *DaemonRecord          `protobuf:"bytes,1,opt,name=daemon,proto3" json:"daemon,omitempty"`
+	DaemonBinding               *SignedEnvelope        `protobuf:"bytes,2,opt,name=daemon_binding,json=daemonBinding,proto3" json:"daemon_binding,omitempty"`
+	EdgeLocator                 *EdgeLocator           `protobuf:"bytes,3,opt,name=edge_locator,json=edgeLocator,proto3" json:"edge_locator,omitempty"`
+	EdgeSelection               *DaemonEdgeSelection   `protobuf:"bytes,4,opt,name=edge_selection,json=edgeSelection,proto3" json:"edge_selection,omitempty"`
+	AccountAttestationPublicKey []byte                 `protobuf:"bytes,5,opt,name=account_attestation_public_key,json=accountAttestationPublicKey,proto3" json:"account_attestation_public_key,omitempty"`
+	AccountAttestationKeyId     string                 `protobuf:"bytes,6,opt,name=account_attestation_key_id,json=accountAttestationKeyId,proto3" json:"account_attestation_key_id,omitempty"`
+	unknownFields               protoimpl.UnknownFields
+	sizeCache                   protoimpl.SizeCache
 }
 
 func (x *RefreshDaemonBindingResponse) Reset() {
@@ -2162,6 +2191,20 @@ func (x *RefreshDaemonBindingResponse) GetEdgeSelection() *DaemonEdgeSelection {
 	return nil
 }
 
+func (x *RefreshDaemonBindingResponse) GetAccountAttestationPublicKey() []byte {
+	if x != nil {
+		return x.AccountAttestationPublicKey
+	}
+	return nil
+}
+
+func (x *RefreshDaemonBindingResponse) GetAccountAttestationKeyId() string {
+	if x != nil {
+		return x.AccountAttestationKeyId
+	}
+	return ""
+}
+
 var File_cloud_v1_enrollment_proto protoreflect.FileDescriptor
 
 const file_cloud_v1_enrollment_proto_rawDesc = "" +
@@ -2200,10 +2243,11 @@ const file_cloud_v1_enrollment_proto_rawDesc = "" +
 	"\n" +
 	"generation\x18\a \x01(\x04R\n" +
 	"generation\x120\n" +
-	"\x14edge_public_endpoint\x18\b \x01(\tR\x12edgePublicEndpoint\"\x8a\x01\n" +
+	"\x14edge_public_endpoint\x18\b \x01(\tR\x12edgePublicEndpoint\"\xcb\x01\n" +
 	"\rManagedDaemon\x125\n" +
 	"\x06daemon\x18\x01 \x01(\v2\x1d.anytty.cloud.v1.DaemonRecordR\x06daemon\x12B\n" +
-	"\aruntime\x18\x02 \x01(\v2(.anytty.cloud.v1.DaemonRuntimeProjectionR\aruntime\"\x94\x02\n" +
+	"\aruntime\x18\x02 \x01(\v2(.anytty.cloud.v1.DaemonRuntimeProjectionR\aruntime\x12?\n" +
+	"\fedge_locator\x18\x03 \x01(\v2\x1c.anytty.cloud.v1.EdgeLocatorR\vedgeLocator\"\x94\x02\n" +
 	"\x15DaemonEdgeMeasurement\x12\x17\n" +
 	"\aedge_id\x18\x01 \x01(\tR\x06edgeId\x12\x1c\n" +
 	"\treachable\x18\x02 \x01(\bR\treachable\x12,\n" +
@@ -2315,14 +2359,16 @@ const file_cloud_v1_enrollment_proto_rawDesc = "" +
 	"\vserver_name\x18\x05 \x01(\tR\n" +
 	"serverName\x12,\n" +
 	"\x12ca_certificate_pem\x18\x06 \x01(\fR\x10caCertificatePem\x12\x1a\n" +
-	"\brevision\x18\a \x01(\x04R\brevision\"\xf5\x02\n" +
+	"\brevision\x18\a \x01(\x04R\brevision\"\xf7\x03\n" +
 	" CompleteDaemonEnrollmentResponse\x125\n" +
 	"\x06daemon\x18\x01 \x01(\v2\x1d.anytty.cloud.v1.DaemonRecordR\x06daemon\x12F\n" +
 	"\x0edaemon_binding\x18\x02 \x01(\v2\x1f.anytty.cloud.v1.SignedEnvelopeR\rdaemonBinding\x12?\n" +
 	"\fedge_locator\x18\x03 \x01(\v2\x1c.anytty.cloud.v1.EdgeLocatorR\vedgeLocator\x12!\n" +
 	"\fdaemon_count\x18\x04 \x01(\rR\vdaemonCount\x12!\n" +
 	"\fdaemon_limit\x18\x05 \x01(\rR\vdaemonLimit\x12K\n" +
-	"\x0eedge_selection\x18\x06 \x01(\v2$.anytty.cloud.v1.DaemonEdgeSelectionR\redgeSelection\"?\n" +
+	"\x0eedge_selection\x18\x06 \x01(\v2$.anytty.cloud.v1.DaemonEdgeSelectionR\redgeSelection\x12C\n" +
+	"\x1eaccount_attestation_public_key\x18\a \x01(\fR\x1baccountAttestationPublicKey\x12;\n" +
+	"\x1aaccount_attestation_key_id\x18\b \x01(\tR\x17accountAttestationKeyId\"?\n" +
 	" BeginDaemonBindingRefreshRequest\x12\x1b\n" +
 	"\tdaemon_id\x18\x01 \x01(\tR\bdaemonId\"\xdb\x02\n" +
 	"#CompleteDaemonBindingRefreshRequest\x12!\n" +
@@ -2331,12 +2377,14 @@ const file_cloud_v1_enrollment_proto_rawDesc = "" +
 	"\x11edge_measurements\x18\x03 \x03(\v2&.anytty.cloud.v1.DaemonEdgeMeasurementR\x10edgeMeasurements\x12+\n" +
 	"\x11change_preference\x18\x04 \x01(\bR\x10changePreference\x12*\n" +
 	"\x11preferred_edge_id\x18\x05 \x01(\tR\x0fpreferredEdgeId\x12@\n" +
-	"\x1cexpected_preference_revision\x18\x06 \x01(\x04R\x1aexpectedPreferenceRevision\"\xab\x02\n" +
+	"\x1cexpected_preference_revision\x18\x06 \x01(\x04R\x1aexpectedPreferenceRevision\"\xad\x03\n" +
 	"\x1cRefreshDaemonBindingResponse\x125\n" +
 	"\x06daemon\x18\x01 \x01(\v2\x1d.anytty.cloud.v1.DaemonRecordR\x06daemon\x12F\n" +
 	"\x0edaemon_binding\x18\x02 \x01(\v2\x1f.anytty.cloud.v1.SignedEnvelopeR\rdaemonBinding\x12?\n" +
 	"\fedge_locator\x18\x03 \x01(\v2\x1c.anytty.cloud.v1.EdgeLocatorR\vedgeLocator\x12K\n" +
-	"\x0eedge_selection\x18\x04 \x01(\v2$.anytty.cloud.v1.DaemonEdgeSelectionR\redgeSelection*x\n" +
+	"\x0eedge_selection\x18\x04 \x01(\v2$.anytty.cloud.v1.DaemonEdgeSelectionR\redgeSelection\x12C\n" +
+	"\x1eaccount_attestation_public_key\x18\x05 \x01(\fR\x1baccountAttestationPublicKey\x12;\n" +
+	"\x1aaccount_attestation_key_id\x18\x06 \x01(\tR\x17accountAttestationKeyId*x\n" +
 	"\vDaemonState\x12\x1c\n" +
 	"\x18DAEMON_STATE_UNSPECIFIED\x10\x00\x12\x17\n" +
 	"\x13DAEMON_STATE_ACTIVE\x10\x01\x12\x18\n" +
@@ -2413,57 +2461,58 @@ var file_cloud_v1_enrollment_proto_depIdxs = []int32{
 	0,  // 4: anytty.cloud.v1.DaemonStateRecord.state:type_name -> anytty.cloud.v1.DaemonState
 	1,  // 5: anytty.cloud.v1.ManagedDaemon.daemon:type_name -> anytty.cloud.v1.DaemonRecord
 	3,  // 6: anytty.cloud.v1.ManagedDaemon.runtime:type_name -> anytty.cloud.v1.DaemonRuntimeProjection
-	32, // 7: anytty.cloud.v1.DaemonEdgeMeasurement.measured_at:type_name -> google.protobuf.Timestamp
-	27, // 8: anytty.cloud.v1.DaemonEdgeCandidate.locator:type_name -> anytty.cloud.v1.EdgeLocator
-	5,  // 9: anytty.cloud.v1.DaemonEdgeCandidate.measurement:type_name -> anytty.cloud.v1.DaemonEdgeMeasurement
-	6,  // 10: anytty.cloud.v1.DaemonEdgeSelection.candidates:type_name -> anytty.cloud.v1.DaemonEdgeCandidate
-	32, // 11: anytty.cloud.v1.DaemonEdgeSelection.evaluated_at:type_name -> google.protobuf.Timestamp
-	32, // 12: anytty.cloud.v1.CreateDaemonEnrollmentResponse.expires_at:type_name -> google.protobuf.Timestamp
-	4,  // 13: anytty.cloud.v1.ListDaemonsResponse.daemons:type_name -> anytty.cloud.v1.ManagedDaemon
-	4,  // 14: anytty.cloud.v1.ListMyDaemonsResponse.daemons:type_name -> anytty.cloud.v1.ManagedDaemon
-	0,  // 15: anytty.cloud.v1.ChangeMyDaemonStateRequest.target_state:type_name -> anytty.cloud.v1.DaemonState
-	1,  // 16: anytty.cloud.v1.ChangeMyDaemonStateResponse.daemon:type_name -> anytty.cloud.v1.DaemonRecord
-	7,  // 17: anytty.cloud.v1.ListMyDaemonEdgesResponse.selection:type_name -> anytty.cloud.v1.DaemonEdgeSelection
-	7,  // 18: anytty.cloud.v1.ChangeMyDaemonEdgePreferenceResponse.selection:type_name -> anytty.cloud.v1.DaemonEdgeSelection
-	7,  // 19: anytty.cloud.v1.ReselectMyDaemonEdgeResponse.selection:type_name -> anytty.cloud.v1.DaemonEdgeSelection
-	32, // 20: anytty.cloud.v1.IdentityChallenge.expires_at:type_name -> google.protobuf.Timestamp
-	24, // 21: anytty.cloud.v1.DaemonEnrollmentChallenge.identity_challenge:type_name -> anytty.cloud.v1.IdentityChallenge
-	6,  // 22: anytty.cloud.v1.DaemonEnrollmentChallenge.edge_candidates:type_name -> anytty.cloud.v1.DaemonEdgeCandidate
-	5,  // 23: anytty.cloud.v1.CompleteDaemonEnrollmentRequest.edge_measurements:type_name -> anytty.cloud.v1.DaemonEdgeMeasurement
-	1,  // 24: anytty.cloud.v1.CompleteDaemonEnrollmentResponse.daemon:type_name -> anytty.cloud.v1.DaemonRecord
-	33, // 25: anytty.cloud.v1.CompleteDaemonEnrollmentResponse.daemon_binding:type_name -> anytty.cloud.v1.SignedEnvelope
-	27, // 26: anytty.cloud.v1.CompleteDaemonEnrollmentResponse.edge_locator:type_name -> anytty.cloud.v1.EdgeLocator
-	7,  // 27: anytty.cloud.v1.CompleteDaemonEnrollmentResponse.edge_selection:type_name -> anytty.cloud.v1.DaemonEdgeSelection
-	5,  // 28: anytty.cloud.v1.CompleteDaemonBindingRefreshRequest.edge_measurements:type_name -> anytty.cloud.v1.DaemonEdgeMeasurement
-	1,  // 29: anytty.cloud.v1.RefreshDaemonBindingResponse.daemon:type_name -> anytty.cloud.v1.DaemonRecord
-	33, // 30: anytty.cloud.v1.RefreshDaemonBindingResponse.daemon_binding:type_name -> anytty.cloud.v1.SignedEnvelope
-	27, // 31: anytty.cloud.v1.RefreshDaemonBindingResponse.edge_locator:type_name -> anytty.cloud.v1.EdgeLocator
-	7,  // 32: anytty.cloud.v1.RefreshDaemonBindingResponse.edge_selection:type_name -> anytty.cloud.v1.DaemonEdgeSelection
-	23, // 33: anytty.cloud.v1.EnrollmentService.BeginDaemonEnrollment:input_type -> anytty.cloud.v1.BeginDaemonEnrollmentRequest
-	26, // 34: anytty.cloud.v1.EnrollmentService.CompleteDaemonEnrollment:input_type -> anytty.cloud.v1.CompleteDaemonEnrollmentRequest
-	29, // 35: anytty.cloud.v1.EnrollmentService.BeginDaemonBindingRefresh:input_type -> anytty.cloud.v1.BeginDaemonBindingRefreshRequest
-	30, // 36: anytty.cloud.v1.EnrollmentService.CompleteDaemonBindingRefresh:input_type -> anytty.cloud.v1.CompleteDaemonBindingRefreshRequest
-	12, // 37: anytty.cloud.v1.DaemonManagementService.CreateMyEnrollment:input_type -> anytty.cloud.v1.CreateMyDaemonEnrollmentRequest
-	13, // 38: anytty.cloud.v1.DaemonManagementService.ListMyDaemons:input_type -> anytty.cloud.v1.ListMyDaemonsRequest
-	15, // 39: anytty.cloud.v1.DaemonManagementService.ChangeMyDaemonState:input_type -> anytty.cloud.v1.ChangeMyDaemonStateRequest
-	17, // 40: anytty.cloud.v1.DaemonManagementService.ListMyDaemonEdges:input_type -> anytty.cloud.v1.ListMyDaemonEdgesRequest
-	19, // 41: anytty.cloud.v1.DaemonManagementService.ChangeMyDaemonEdgePreference:input_type -> anytty.cloud.v1.ChangeMyDaemonEdgePreferenceRequest
-	21, // 42: anytty.cloud.v1.DaemonManagementService.ReselectMyDaemonEdge:input_type -> anytty.cloud.v1.ReselectMyDaemonEdgeRequest
-	25, // 43: anytty.cloud.v1.EnrollmentService.BeginDaemonEnrollment:output_type -> anytty.cloud.v1.DaemonEnrollmentChallenge
-	28, // 44: anytty.cloud.v1.EnrollmentService.CompleteDaemonEnrollment:output_type -> anytty.cloud.v1.CompleteDaemonEnrollmentResponse
-	24, // 45: anytty.cloud.v1.EnrollmentService.BeginDaemonBindingRefresh:output_type -> anytty.cloud.v1.IdentityChallenge
-	31, // 46: anytty.cloud.v1.EnrollmentService.CompleteDaemonBindingRefresh:output_type -> anytty.cloud.v1.RefreshDaemonBindingResponse
-	9,  // 47: anytty.cloud.v1.DaemonManagementService.CreateMyEnrollment:output_type -> anytty.cloud.v1.CreateDaemonEnrollmentResponse
-	14, // 48: anytty.cloud.v1.DaemonManagementService.ListMyDaemons:output_type -> anytty.cloud.v1.ListMyDaemonsResponse
-	16, // 49: anytty.cloud.v1.DaemonManagementService.ChangeMyDaemonState:output_type -> anytty.cloud.v1.ChangeMyDaemonStateResponse
-	18, // 50: anytty.cloud.v1.DaemonManagementService.ListMyDaemonEdges:output_type -> anytty.cloud.v1.ListMyDaemonEdgesResponse
-	20, // 51: anytty.cloud.v1.DaemonManagementService.ChangeMyDaemonEdgePreference:output_type -> anytty.cloud.v1.ChangeMyDaemonEdgePreferenceResponse
-	22, // 52: anytty.cloud.v1.DaemonManagementService.ReselectMyDaemonEdge:output_type -> anytty.cloud.v1.ReselectMyDaemonEdgeResponse
-	43, // [43:53] is the sub-list for method output_type
-	33, // [33:43] is the sub-list for method input_type
-	33, // [33:33] is the sub-list for extension type_name
-	33, // [33:33] is the sub-list for extension extendee
-	0,  // [0:33] is the sub-list for field type_name
+	27, // 7: anytty.cloud.v1.ManagedDaemon.edge_locator:type_name -> anytty.cloud.v1.EdgeLocator
+	32, // 8: anytty.cloud.v1.DaemonEdgeMeasurement.measured_at:type_name -> google.protobuf.Timestamp
+	27, // 9: anytty.cloud.v1.DaemonEdgeCandidate.locator:type_name -> anytty.cloud.v1.EdgeLocator
+	5,  // 10: anytty.cloud.v1.DaemonEdgeCandidate.measurement:type_name -> anytty.cloud.v1.DaemonEdgeMeasurement
+	6,  // 11: anytty.cloud.v1.DaemonEdgeSelection.candidates:type_name -> anytty.cloud.v1.DaemonEdgeCandidate
+	32, // 12: anytty.cloud.v1.DaemonEdgeSelection.evaluated_at:type_name -> google.protobuf.Timestamp
+	32, // 13: anytty.cloud.v1.CreateDaemonEnrollmentResponse.expires_at:type_name -> google.protobuf.Timestamp
+	4,  // 14: anytty.cloud.v1.ListDaemonsResponse.daemons:type_name -> anytty.cloud.v1.ManagedDaemon
+	4,  // 15: anytty.cloud.v1.ListMyDaemonsResponse.daemons:type_name -> anytty.cloud.v1.ManagedDaemon
+	0,  // 16: anytty.cloud.v1.ChangeMyDaemonStateRequest.target_state:type_name -> anytty.cloud.v1.DaemonState
+	1,  // 17: anytty.cloud.v1.ChangeMyDaemonStateResponse.daemon:type_name -> anytty.cloud.v1.DaemonRecord
+	7,  // 18: anytty.cloud.v1.ListMyDaemonEdgesResponse.selection:type_name -> anytty.cloud.v1.DaemonEdgeSelection
+	7,  // 19: anytty.cloud.v1.ChangeMyDaemonEdgePreferenceResponse.selection:type_name -> anytty.cloud.v1.DaemonEdgeSelection
+	7,  // 20: anytty.cloud.v1.ReselectMyDaemonEdgeResponse.selection:type_name -> anytty.cloud.v1.DaemonEdgeSelection
+	32, // 21: anytty.cloud.v1.IdentityChallenge.expires_at:type_name -> google.protobuf.Timestamp
+	24, // 22: anytty.cloud.v1.DaemonEnrollmentChallenge.identity_challenge:type_name -> anytty.cloud.v1.IdentityChallenge
+	6,  // 23: anytty.cloud.v1.DaemonEnrollmentChallenge.edge_candidates:type_name -> anytty.cloud.v1.DaemonEdgeCandidate
+	5,  // 24: anytty.cloud.v1.CompleteDaemonEnrollmentRequest.edge_measurements:type_name -> anytty.cloud.v1.DaemonEdgeMeasurement
+	1,  // 25: anytty.cloud.v1.CompleteDaemonEnrollmentResponse.daemon:type_name -> anytty.cloud.v1.DaemonRecord
+	33, // 26: anytty.cloud.v1.CompleteDaemonEnrollmentResponse.daemon_binding:type_name -> anytty.cloud.v1.SignedEnvelope
+	27, // 27: anytty.cloud.v1.CompleteDaemonEnrollmentResponse.edge_locator:type_name -> anytty.cloud.v1.EdgeLocator
+	7,  // 28: anytty.cloud.v1.CompleteDaemonEnrollmentResponse.edge_selection:type_name -> anytty.cloud.v1.DaemonEdgeSelection
+	5,  // 29: anytty.cloud.v1.CompleteDaemonBindingRefreshRequest.edge_measurements:type_name -> anytty.cloud.v1.DaemonEdgeMeasurement
+	1,  // 30: anytty.cloud.v1.RefreshDaemonBindingResponse.daemon:type_name -> anytty.cloud.v1.DaemonRecord
+	33, // 31: anytty.cloud.v1.RefreshDaemonBindingResponse.daemon_binding:type_name -> anytty.cloud.v1.SignedEnvelope
+	27, // 32: anytty.cloud.v1.RefreshDaemonBindingResponse.edge_locator:type_name -> anytty.cloud.v1.EdgeLocator
+	7,  // 33: anytty.cloud.v1.RefreshDaemonBindingResponse.edge_selection:type_name -> anytty.cloud.v1.DaemonEdgeSelection
+	23, // 34: anytty.cloud.v1.EnrollmentService.BeginDaemonEnrollment:input_type -> anytty.cloud.v1.BeginDaemonEnrollmentRequest
+	26, // 35: anytty.cloud.v1.EnrollmentService.CompleteDaemonEnrollment:input_type -> anytty.cloud.v1.CompleteDaemonEnrollmentRequest
+	29, // 36: anytty.cloud.v1.EnrollmentService.BeginDaemonBindingRefresh:input_type -> anytty.cloud.v1.BeginDaemonBindingRefreshRequest
+	30, // 37: anytty.cloud.v1.EnrollmentService.CompleteDaemonBindingRefresh:input_type -> anytty.cloud.v1.CompleteDaemonBindingRefreshRequest
+	12, // 38: anytty.cloud.v1.DaemonManagementService.CreateMyEnrollment:input_type -> anytty.cloud.v1.CreateMyDaemonEnrollmentRequest
+	13, // 39: anytty.cloud.v1.DaemonManagementService.ListMyDaemons:input_type -> anytty.cloud.v1.ListMyDaemonsRequest
+	15, // 40: anytty.cloud.v1.DaemonManagementService.ChangeMyDaemonState:input_type -> anytty.cloud.v1.ChangeMyDaemonStateRequest
+	17, // 41: anytty.cloud.v1.DaemonManagementService.ListMyDaemonEdges:input_type -> anytty.cloud.v1.ListMyDaemonEdgesRequest
+	19, // 42: anytty.cloud.v1.DaemonManagementService.ChangeMyDaemonEdgePreference:input_type -> anytty.cloud.v1.ChangeMyDaemonEdgePreferenceRequest
+	21, // 43: anytty.cloud.v1.DaemonManagementService.ReselectMyDaemonEdge:input_type -> anytty.cloud.v1.ReselectMyDaemonEdgeRequest
+	25, // 44: anytty.cloud.v1.EnrollmentService.BeginDaemonEnrollment:output_type -> anytty.cloud.v1.DaemonEnrollmentChallenge
+	28, // 45: anytty.cloud.v1.EnrollmentService.CompleteDaemonEnrollment:output_type -> anytty.cloud.v1.CompleteDaemonEnrollmentResponse
+	24, // 46: anytty.cloud.v1.EnrollmentService.BeginDaemonBindingRefresh:output_type -> anytty.cloud.v1.IdentityChallenge
+	31, // 47: anytty.cloud.v1.EnrollmentService.CompleteDaemonBindingRefresh:output_type -> anytty.cloud.v1.RefreshDaemonBindingResponse
+	9,  // 48: anytty.cloud.v1.DaemonManagementService.CreateMyEnrollment:output_type -> anytty.cloud.v1.CreateDaemonEnrollmentResponse
+	14, // 49: anytty.cloud.v1.DaemonManagementService.ListMyDaemons:output_type -> anytty.cloud.v1.ListMyDaemonsResponse
+	16, // 50: anytty.cloud.v1.DaemonManagementService.ChangeMyDaemonState:output_type -> anytty.cloud.v1.ChangeMyDaemonStateResponse
+	18, // 51: anytty.cloud.v1.DaemonManagementService.ListMyDaemonEdges:output_type -> anytty.cloud.v1.ListMyDaemonEdgesResponse
+	20, // 52: anytty.cloud.v1.DaemonManagementService.ChangeMyDaemonEdgePreference:output_type -> anytty.cloud.v1.ChangeMyDaemonEdgePreferenceResponse
+	22, // 53: anytty.cloud.v1.DaemonManagementService.ReselectMyDaemonEdge:output_type -> anytty.cloud.v1.ReselectMyDaemonEdgeResponse
+	44, // [44:54] is the sub-list for method output_type
+	34, // [34:44] is the sub-list for method input_type
+	34, // [34:34] is the sub-list for extension type_name
+	34, // [34:34] is the sub-list for extension extendee
+	0,  // [0:34] is the sub-list for field type_name
 }
 
 func init() { file_cloud_v1_enrollment_proto_init() }

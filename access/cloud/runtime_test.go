@@ -44,6 +44,41 @@ import (
 	"google.golang.org/protobuf/types/known/timestamppb"
 )
 
+type runtimeAccountVerifier struct{}
+
+func (runtimeAccountVerifier) VerifyAccountDeviceAttestation(context.Context, *cloudv1.AccountDeviceAttestation, ed25519.PublicKey) (remoteauth.AccountAttestationClaims, error) {
+	return remoteauth.AccountAttestationClaims{}, nil
+}
+
+func TestAllowsCloudAccessAccountRequiresVerifierAndActiveCloud(t *testing.T) {
+	runtime := &Runtime{
+		config:        Config{AccessStore: &remoteauth.AccessStore{}, Account: nil},
+		daemonState:   &cloudv1.DaemonStateRecord{DaemonId: "daemon-account-gate", State: cloudv1.DaemonState_DAEMON_STATE_ACTIVE, StateRevision: 1},
+		cloudSessions: make(map[string]*cloudSession),
+	}
+	publicKey := bytes.Repeat([]byte{0x31}, ed25519.PublicKeySize)
+	mode := cloudv1.CloudClientAccessMode_CLOUD_CLIENT_ACCESS_MODE_ACCOUNT
+	if runtime.allowsCloudAccess(publicKey, mode, nil, time.Now().UTC()) {
+		t.Fatal("account access was accepted without an attestation verifier")
+	}
+	runtime.config.Account = runtimeAccountVerifier{}
+	if runtime.allowsCloudAccess(publicKey, mode, nil, time.Now().UTC()) {
+		t.Fatal("account access was accepted before the Cloud runtime became active")
+	}
+	runtime.markAgentReady("connection")
+	runtime.markLifecycleAcknowledged("connection", 1)
+	if !runtime.allowsCloudAccess(publicKey, mode, nil, time.Now().UTC()) {
+		t.Fatal("active account access with a verifier was rejected")
+	}
+	if runtime.allowsCloudAccess(publicKey, mode, bytes.Repeat([]byte{0x01}, sha256.Size), time.Now().UTC()) {
+		t.Fatal("account access accepted a pairing claim digest")
+	}
+	code, message := cloudAccessRejection(mode)
+	if code != "ACCOUNT_ADMISSION_UNAVAILABLE" || strings.TrimSpace(message) == "" {
+		t.Fatalf("account rejection = %q %q", code, message)
+	}
+}
+
 func TestProbeEdgesSkipsIneligibleCandidates(t *testing.T) {
 	runtime := &Runtime{}
 	candidates := []*cloudv1.DaemonEdgeCandidate{{
@@ -254,7 +289,7 @@ func TestManagedPairingClaimRequiresReadyEdge(t *testing.T) {
 		t.Fatal(err)
 	}
 	options := remoteauth.PairingIssueOptions{
-		Scope: remoteauth.FullDaemonScope(), TicketTTL: time.Minute,
+		Policy: remoteauth.DefaultPersistentPolicy(), TicketTTL: time.Minute,
 		Routes: []*remoteauthpb.EndpointRouteConfigV1{{
 			SchemaVersion: 1, RouteId: "cloud", Enabled: true,
 			Route: &remoteauthpb.EndpointRouteConfigV1_ManagedWebrtc{ManagedWebrtc: &remoteauthpb.ManagedWebRTCRouteConfig{TargetDeviceId: identity.DeviceID}},
@@ -361,6 +396,7 @@ func TestRefreshBindingReplacesStaleLocatorBeforePairing(t *testing.T) {
 	const accountID = "22222222-2222-2222-2222-222222222222"
 	service.response = daemonRefreshResponse(t, daemonID, accountID, identity, newLocator, cloudv1.DaemonState_DAEMON_STATE_ACTIVE, 2)
 	record := daemonEnrollmentRecord(t, daemonID, accountID, identity, staleLocator)
+	record.AccountRevocationSeq = 17
 	recordPath := t.TempDir() + "/cloud.json"
 	if err := SaveRecord(recordPath, record); err != nil {
 		t.Fatal(err)
@@ -388,6 +424,9 @@ func TestRefreshBindingReplacesStaleLocatorBeforePairing(t *testing.T) {
 	}
 	if loadedLocator.GetPublicEndpoint() != newLocator.GetPublicEndpoint() || loadedLocator.GetRevision() != 2 {
 		t.Fatalf("refreshed locator = %#v", loadedLocator)
+	}
+	if loaded.AccountRevocationSeq != 17 {
+		t.Fatalf("binding refresh reset account revocation cursor to %d", loaded.AccountRevocationSeq)
 	}
 	runtime.markAgentReady("refreshed-connection")
 	runtime.markLifecycleAcknowledged("refreshed-connection", 2)
@@ -1217,7 +1256,7 @@ func daemonRuntimeFixture(t *testing.T, answerer webrtc.Answerer) (*Runtime, ed2
 	t.Cleanup(func() { _ = store.Close() })
 	now := time.Now().UTC()
 	bundle, _, err := store.IssuePairingBundle(remoteauth.PairingIssueOptions{
-		Label: "daemon runtime test", Scope: remoteauth.FullDaemonScope(), TicketTTL: time.Hour, GrantLifetime: time.Hour, Now: now,
+		Label: "daemon runtime test", Policy: remoteauth.DefaultPersistentPolicy(), TicketTTL: time.Hour, GrantLifetime: time.Hour, Now: now,
 	})
 	if err != nil {
 		t.Fatal(err)

@@ -294,8 +294,12 @@ type EdgeWelcome struct {
 	AcceptedProtocolVersion uint32                 `protobuf:"varint,1,opt,name=accepted_protocol_version,json=acceptedProtocolVersion,proto3" json:"accepted_protocol_version,omitempty"`
 	Heartbeat               *HeartbeatPolicy       `protobuf:"bytes,2,opt,name=heartbeat,proto3" json:"heartbeat,omitempty"`
 	BindingKeyBundle        *KeyBundle             `protobuf:"bytes,3,opt,name=binding_key_bundle,json=bindingKeyBundle,proto3" json:"binding_key_bundle,omitempty"`
-	unknownFields           protoimpl.UnknownFields
-	sizeCache               protoimpl.SizeCache
+	// account_attestation_public_key / account_attestation_key_id 是可选成对字段。
+	// 两者必须同时为空或同时设置；设置时 public key 必须恰好 32 字节，key ID 非空。
+	AccountAttestationPublicKey []byte `protobuf:"bytes,7,opt,name=account_attestation_public_key,json=accountAttestationPublicKey,proto3" json:"account_attestation_public_key,omitempty"`
+	AccountAttestationKeyId     string `protobuf:"bytes,8,opt,name=account_attestation_key_id,json=accountAttestationKeyId,proto3" json:"account_attestation_key_id,omitempty"`
+	unknownFields               protoimpl.UnknownFields
+	sizeCache                   protoimpl.SizeCache
 }
 
 func (x *EdgeWelcome) Reset() {
@@ -347,6 +351,20 @@ func (x *EdgeWelcome) GetBindingKeyBundle() *KeyBundle {
 		return x.BindingKeyBundle
 	}
 	return nil
+}
+
+func (x *EdgeWelcome) GetAccountAttestationPublicKey() []byte {
+	if x != nil {
+		return x.AccountAttestationPublicKey
+	}
+	return nil
+}
+
+func (x *EdgeWelcome) GetAccountAttestationKeyId() string {
+	if x != nil {
+		return x.AccountAttestationKeyId
+	}
+	return ""
 }
 
 // SnapshotBegin 开始当前 connection generation 的临时快照命名空间。
@@ -1850,6 +1868,261 @@ func (x *EdgeCommandResult) GetCompletedAt() *timestamppb.Timestamp {
 	return nil
 }
 
+// AccountSubjectRevocation is one durable same-account client subject-key
+// revocation. It never carries an account JWT or account session token.
+type AccountSubjectRevocation struct {
+	state                 protoimpl.MessageState `protogen:"open.v1"`
+	AccountId             string                 `protobuf:"bytes,1,opt,name=account_id,json=accountId,proto3" json:"account_id,omitempty"`
+	RevocationSeq         uint64                 `protobuf:"varint,2,opt,name=revocation_seq,json=revocationSeq,proto3" json:"revocation_seq,omitempty"`
+	SubjectKeyFingerprint string                 `protobuf:"bytes,3,opt,name=subject_key_fingerprint,json=subjectKeyFingerprint,proto3" json:"subject_key_fingerprint,omitempty"`
+	RevokedAt             *timestamppb.Timestamp `protobuf:"bytes,4,opt,name=revoked_at,json=revokedAt,proto3" json:"revoked_at,omitempty"`
+	Reason                string                 `protobuf:"bytes,5,opt,name=reason,proto3" json:"reason,omitempty"`
+	unknownFields         protoimpl.UnknownFields
+	sizeCache             protoimpl.SizeCache
+}
+
+func (x *AccountSubjectRevocation) Reset() {
+	*x = AccountSubjectRevocation{}
+	mi := &file_cloud_v1_edge_control_proto_msgTypes[25]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AccountSubjectRevocation) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AccountSubjectRevocation) ProtoMessage() {}
+
+func (x *AccountSubjectRevocation) ProtoReflect() protoreflect.Message {
+	mi := &file_cloud_v1_edge_control_proto_msgTypes[25]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AccountSubjectRevocation.ProtoReflect.Descriptor instead.
+func (*AccountSubjectRevocation) Descriptor() ([]byte, []int) {
+	return file_cloud_v1_edge_control_proto_rawDescGZIP(), []int{25}
+}
+
+func (x *AccountSubjectRevocation) GetAccountId() string {
+	if x != nil {
+		return x.AccountId
+	}
+	return ""
+}
+
+func (x *AccountSubjectRevocation) GetRevocationSeq() uint64 {
+	if x != nil {
+		return x.RevocationSeq
+	}
+	return 0
+}
+
+func (x *AccountSubjectRevocation) GetSubjectKeyFingerprint() string {
+	if x != nil {
+		return x.SubjectKeyFingerprint
+	}
+	return ""
+}
+
+func (x *AccountSubjectRevocation) GetRevokedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.RevokedAt
+	}
+	return nil
+}
+
+func (x *AccountSubjectRevocation) GetReason() string {
+	if x != nil {
+		return x.Reason
+	}
+	return ""
+}
+
+// AccountSubjectRevocationDelta is pushed by Controller to an online Edge for
+// one owning daemon's AgentGateway.
+type AccountSubjectRevocationDelta struct {
+	state         protoimpl.MessageState      `protogen:"open.v1"`
+	Revocations   []*AccountSubjectRevocation `protobuf:"bytes,1,rep,name=revocations,proto3" json:"revocations,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AccountSubjectRevocationDelta) Reset() {
+	*x = AccountSubjectRevocationDelta{}
+	mi := &file_cloud_v1_edge_control_proto_msgTypes[26]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AccountSubjectRevocationDelta) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AccountSubjectRevocationDelta) ProtoMessage() {}
+
+func (x *AccountSubjectRevocationDelta) ProtoReflect() protoreflect.Message {
+	mi := &file_cloud_v1_edge_control_proto_msgTypes[26]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AccountSubjectRevocationDelta.ProtoReflect.Descriptor instead.
+func (*AccountSubjectRevocationDelta) Descriptor() ([]byte, []int) {
+	return file_cloud_v1_edge_control_proto_rawDescGZIP(), []int{26}
+}
+
+func (x *AccountSubjectRevocationDelta) GetRevocations() []*AccountSubjectRevocation {
+	if x != nil {
+		return x.Revocations
+	}
+	return nil
+}
+
+// AccountRevocationSyncRequest lets an Edge pull revocations it missed while
+// disconnected from Controller.
+type AccountRevocationSyncRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	RequestId     string                 `protobuf:"bytes,1,opt,name=request_id,json=requestId,proto3" json:"request_id,omitempty"`
+	AccountId     string                 `protobuf:"bytes,2,opt,name=account_id,json=accountId,proto3" json:"account_id,omitempty"`
+	DaemonId      string                 `protobuf:"bytes,3,opt,name=daemon_id,json=daemonId,proto3" json:"daemon_id,omitempty"`
+	AfterSeq      uint64                 `protobuf:"varint,4,opt,name=after_seq,json=afterSeq,proto3" json:"after_seq,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AccountRevocationSyncRequest) Reset() {
+	*x = AccountRevocationSyncRequest{}
+	mi := &file_cloud_v1_edge_control_proto_msgTypes[27]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AccountRevocationSyncRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AccountRevocationSyncRequest) ProtoMessage() {}
+
+func (x *AccountRevocationSyncRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_cloud_v1_edge_control_proto_msgTypes[27]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AccountRevocationSyncRequest.ProtoReflect.Descriptor instead.
+func (*AccountRevocationSyncRequest) Descriptor() ([]byte, []int) {
+	return file_cloud_v1_edge_control_proto_rawDescGZIP(), []int{27}
+}
+
+func (x *AccountRevocationSyncRequest) GetRequestId() string {
+	if x != nil {
+		return x.RequestId
+	}
+	return ""
+}
+
+func (x *AccountRevocationSyncRequest) GetAccountId() string {
+	if x != nil {
+		return x.AccountId
+	}
+	return ""
+}
+
+func (x *AccountRevocationSyncRequest) GetDaemonId() string {
+	if x != nil {
+		return x.DaemonId
+	}
+	return ""
+}
+
+func (x *AccountRevocationSyncRequest) GetAfterSeq() uint64 {
+	if x != nil {
+		return x.AfterSeq
+	}
+	return 0
+}
+
+// AccountRevocationSyncResponse returns the durable delta after after_seq.
+type AccountRevocationSyncResponse struct {
+	state         protoimpl.MessageState      `protogen:"open.v1"`
+	RequestId     string                      `protobuf:"bytes,1,opt,name=request_id,json=requestId,proto3" json:"request_id,omitempty"`
+	Revocations   []*AccountSubjectRevocation `protobuf:"bytes,2,rep,name=revocations,proto3" json:"revocations,omitempty"`
+	LatestSeq     uint64                      `protobuf:"varint,3,opt,name=latest_seq,json=latestSeq,proto3" json:"latest_seq,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AccountRevocationSyncResponse) Reset() {
+	*x = AccountRevocationSyncResponse{}
+	mi := &file_cloud_v1_edge_control_proto_msgTypes[28]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AccountRevocationSyncResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AccountRevocationSyncResponse) ProtoMessage() {}
+
+func (x *AccountRevocationSyncResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_cloud_v1_edge_control_proto_msgTypes[28]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AccountRevocationSyncResponse.ProtoReflect.Descriptor instead.
+func (*AccountRevocationSyncResponse) Descriptor() ([]byte, []int) {
+	return file_cloud_v1_edge_control_proto_rawDescGZIP(), []int{28}
+}
+
+func (x *AccountRevocationSyncResponse) GetRequestId() string {
+	if x != nil {
+		return x.RequestId
+	}
+	return ""
+}
+
+func (x *AccountRevocationSyncResponse) GetRevocations() []*AccountSubjectRevocation {
+	if x != nil {
+		return x.Revocations
+	}
+	return nil
+}
+
+func (x *AccountRevocationSyncResponse) GetLatestSeq() uint64 {
+	if x != nil {
+		return x.LatestSeq
+	}
+	return 0
+}
+
 // EdgeEvent 是 Edge 向 Controller 发送的单调序列 envelope。
 // hello 之后只允许快照、严格连续增量和可合并心跳。
 type EdgeEvent struct {
@@ -1884,6 +2157,7 @@ type EdgeEvent struct {
 	//	*EdgeEvent_RelayUsageBatch
 	//	*EdgeEvent_DaemonStateSync
 	//	*EdgeEvent_PublicCertificateRenew
+	//	*EdgeEvent_AccountRevocationSync
 	Payload       isEdgeEvent_Payload `protobuf_oneof:"payload"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -1891,7 +2165,7 @@ type EdgeEvent struct {
 
 func (x *EdgeEvent) Reset() {
 	*x = EdgeEvent{}
-	mi := &file_cloud_v1_edge_control_proto_msgTypes[25]
+	mi := &file_cloud_v1_edge_control_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1903,7 +2177,7 @@ func (x *EdgeEvent) String() string {
 func (*EdgeEvent) ProtoMessage() {}
 
 func (x *EdgeEvent) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_edge_control_proto_msgTypes[25]
+	mi := &file_cloud_v1_edge_control_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1916,7 +2190,7 @@ func (x *EdgeEvent) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EdgeEvent.ProtoReflect.Descriptor instead.
 func (*EdgeEvent) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_edge_control_proto_rawDescGZIP(), []int{25}
+	return file_cloud_v1_edge_control_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *EdgeEvent) GetProtocolVersion() uint32 {
@@ -2164,6 +2438,15 @@ func (x *EdgeEvent) GetPublicCertificateRenew() *EdgePublicCertificateRenewReque
 	return nil
 }
 
+func (x *EdgeEvent) GetAccountRevocationSync() *AccountRevocationSyncRequest {
+	if x != nil {
+		if x, ok := x.Payload.(*EdgeEvent_AccountRevocationSync); ok {
+			return x.AccountRevocationSync
+		}
+	}
+	return nil
+}
+
 type isEdgeEvent_Payload interface {
 	isEdgeEvent_Payload()
 }
@@ -2252,6 +2535,10 @@ type EdgeEvent_PublicCertificateRenew struct {
 	PublicCertificateRenew *EdgePublicCertificateRenewRequest `protobuf:"bytes,41,opt,name=public_certificate_renew,json=publicCertificateRenew,proto3,oneof"`
 }
 
+type EdgeEvent_AccountRevocationSync struct {
+	AccountRevocationSync *AccountRevocationSyncRequest `protobuf:"bytes,42,opt,name=account_revocation_sync,json=accountRevocationSync,proto3,oneof"`
+}
+
 func (*EdgeEvent_Hello) isEdgeEvent_Payload() {}
 
 func (*EdgeEvent_SnapshotBegin) isEdgeEvent_Payload() {}
@@ -2294,6 +2581,8 @@ func (*EdgeEvent_DaemonStateSync) isEdgeEvent_Payload() {}
 
 func (*EdgeEvent_PublicCertificateRenew) isEdgeEvent_Payload() {}
 
+func (*EdgeEvent_AccountRevocationSync) isEdgeEvent_Payload() {}
+
 // ControllerCommand 是 Controller 向 Edge 发送的单调序列 envelope。
 // welcome 之后由 snapshot_accepted 或 resync_required 驱动同步状态机。
 type ControllerCommand struct {
@@ -2329,6 +2618,8 @@ type ControllerCommand struct {
 	//	*ControllerCommand_RelayAccountAction
 	//	*ControllerCommand_DaemonStateSyncChunk
 	//	*ControllerCommand_DaemonStateSyncEnd
+	//	*ControllerCommand_AccountSubjectRevocationDelta
+	//	*ControllerCommand_AccountRevocationSync
 	Payload       isControllerCommand_Payload `protobuf_oneof:"payload"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -2336,7 +2627,7 @@ type ControllerCommand struct {
 
 func (x *ControllerCommand) Reset() {
 	*x = ControllerCommand{}
-	mi := &file_cloud_v1_edge_control_proto_msgTypes[26]
+	mi := &file_cloud_v1_edge_control_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2348,7 +2639,7 @@ func (x *ControllerCommand) String() string {
 func (*ControllerCommand) ProtoMessage() {}
 
 func (x *ControllerCommand) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_edge_control_proto_msgTypes[26]
+	mi := &file_cloud_v1_edge_control_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2361,7 +2652,7 @@ func (x *ControllerCommand) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ControllerCommand.ProtoReflect.Descriptor instead.
 func (*ControllerCommand) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_edge_control_proto_rawDescGZIP(), []int{26}
+	return file_cloud_v1_edge_control_proto_rawDescGZIP(), []int{30}
 }
 
 func (x *ControllerCommand) GetProtocolVersion() uint32 {
@@ -2618,6 +2909,24 @@ func (x *ControllerCommand) GetDaemonStateSyncEnd() *DaemonStateSyncEnd {
 	return nil
 }
 
+func (x *ControllerCommand) GetAccountSubjectRevocationDelta() *AccountSubjectRevocationDelta {
+	if x != nil {
+		if x, ok := x.Payload.(*ControllerCommand_AccountSubjectRevocationDelta); ok {
+			return x.AccountSubjectRevocationDelta
+		}
+	}
+	return nil
+}
+
+func (x *ControllerCommand) GetAccountRevocationSync() *AccountRevocationSyncResponse {
+	if x != nil {
+		if x, ok := x.Payload.(*ControllerCommand_AccountRevocationSync); ok {
+			return x.AccountRevocationSync
+		}
+	}
+	return nil
+}
+
 type isControllerCommand_Payload interface {
 	isControllerCommand_Payload()
 }
@@ -2710,6 +3019,14 @@ type ControllerCommand_DaemonStateSyncEnd struct {
 	DaemonStateSyncEnd *DaemonStateSyncEnd `protobuf:"bytes,41,opt,name=daemon_state_sync_end,json=daemonStateSyncEnd,proto3,oneof"`
 }
 
+type ControllerCommand_AccountSubjectRevocationDelta struct {
+	AccountSubjectRevocationDelta *AccountSubjectRevocationDelta `protobuf:"bytes,42,opt,name=account_subject_revocation_delta,json=accountSubjectRevocationDelta,proto3,oneof"`
+}
+
+type ControllerCommand_AccountRevocationSync struct {
+	AccountRevocationSync *AccountRevocationSyncResponse `protobuf:"bytes,43,opt,name=account_revocation_sync,json=accountRevocationSync,proto3,oneof"`
+}
+
 func (*ControllerCommand_Welcome) isControllerCommand_Payload() {}
 
 func (*ControllerCommand_SnapshotAccepted) isControllerCommand_Payload() {}
@@ -2754,6 +3071,10 @@ func (*ControllerCommand_DaemonStateSyncChunk) isControllerCommand_Payload() {}
 
 func (*ControllerCommand_DaemonStateSyncEnd) isControllerCommand_Payload() {}
 
+func (*ControllerCommand_AccountSubjectRevocationDelta) isControllerCommand_Payload() {}
+
+func (*ControllerCommand_AccountRevocationSync) isControllerCommand_Payload() {}
+
 var File_cloud_v1_edge_control_proto protoreflect.FileDescriptor
 
 const file_cloud_v1_edge_control_proto_rawDesc = "" +
@@ -2764,11 +3085,13 @@ const file_cloud_v1_edge_control_proto_rawDesc = "" +
 	"\x10software_version\x18\x02 \x01(\tR\x0fsoftwareVersion\x12C\n" +
 	"\fcapabilities\x18\x03 \x03(\x0e2\x1f.anytty.cloud.v1.EdgeCapabilityR\fcapabilities\x124\n" +
 	"\x16desired_config_version\x18\x04 \x01(\x04R\x14desiredConfigVersion\x12[\n" +
-	"\x12public_certificate\x18\x05 \x01(\v2,.anytty.cloud.v1.EdgePublicCertificateStatusR\x11publicCertificateJ\x04\b\x06\x10\a\"\xd9\x01\n" +
+	"\x12public_certificate\x18\x05 \x01(\v2,.anytty.cloud.v1.EdgePublicCertificateStatusR\x11publicCertificateJ\x04\b\x06\x10\a\"\xdb\x02\n" +
 	"\vEdgeWelcome\x12:\n" +
 	"\x19accepted_protocol_version\x18\x01 \x01(\rR\x17acceptedProtocolVersion\x12>\n" +
 	"\theartbeat\x18\x02 \x01(\v2 .anytty.cloud.v1.HeartbeatPolicyR\theartbeat\x12H\n" +
-	"\x12binding_key_bundle\x18\x03 \x01(\v2\x1a.anytty.cloud.v1.KeyBundleR\x10bindingKeyBundleJ\x04\b\x04\x10\x05\"L\n" +
+	"\x12binding_key_bundle\x18\x03 \x01(\v2\x1a.anytty.cloud.v1.KeyBundleR\x10bindingKeyBundle\x12C\n" +
+	"\x1eaccount_attestation_public_key\x18\a \x01(\fR\x1baccountAttestationPublicKey\x12;\n" +
+	"\x1aaccount_attestation_key_id\x18\b \x01(\tR\x17accountAttestationKeyIdJ\x04\b\x04\x10\x05\"L\n" +
 	"\rSnapshotBegin\x12\x1f\n" +
 	"\vsnapshot_id\x18\x01 \x01(\tR\n" +
 	"snapshotId\x12\x1a\n" +
@@ -2903,7 +3226,30 @@ const file_cloud_v1_edge_control_proto_rawDesc = "" +
 	"\x0ecorrelation_id\x18\x02 \x01(\tR\rcorrelationId\x126\n" +
 	"\x04code\x18\x03 \x01(\x0e2\".anytty.cloud.v1.CommandResultCodeR\x04code\x12\x18\n" +
 	"\amessage\x18\x04 \x01(\tR\amessage\x12=\n" +
-	"\fcompleted_at\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\vcompletedAt\"\x9e\x0f\n" +
+	"\fcompleted_at\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\vcompletedAt\"\xeb\x01\n" +
+	"\x18AccountSubjectRevocation\x12\x1d\n" +
+	"\n" +
+	"account_id\x18\x01 \x01(\tR\taccountId\x12%\n" +
+	"\x0erevocation_seq\x18\x02 \x01(\x04R\rrevocationSeq\x126\n" +
+	"\x17subject_key_fingerprint\x18\x03 \x01(\tR\x15subjectKeyFingerprint\x129\n" +
+	"\n" +
+	"revoked_at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\trevokedAt\x12\x16\n" +
+	"\x06reason\x18\x05 \x01(\tR\x06reason\"l\n" +
+	"\x1dAccountSubjectRevocationDelta\x12K\n" +
+	"\vrevocations\x18\x01 \x03(\v2).anytty.cloud.v1.AccountSubjectRevocationR\vrevocations\"\x96\x01\n" +
+	"\x1cAccountRevocationSyncRequest\x12\x1d\n" +
+	"\n" +
+	"request_id\x18\x01 \x01(\tR\trequestId\x12\x1d\n" +
+	"\n" +
+	"account_id\x18\x02 \x01(\tR\taccountId\x12\x1b\n" +
+	"\tdaemon_id\x18\x03 \x01(\tR\bdaemonId\x12\x1b\n" +
+	"\tafter_seq\x18\x04 \x01(\x04R\bafterSeq\"\xaa\x01\n" +
+	"\x1dAccountRevocationSyncResponse\x12\x1d\n" +
+	"\n" +
+	"request_id\x18\x01 \x01(\tR\trequestId\x12K\n" +
+	"\vrevocations\x18\x02 \x03(\v2).anytty.cloud.v1.AccountSubjectRevocationR\vrevocations\x12\x1d\n" +
+	"\n" +
+	"latest_seq\x18\x03 \x01(\x04R\tlatestSeq\"\x87\x10\n" +
 	"\tEdgeEvent\x12)\n" +
 	"\x10protocol_version\x18\x01 \x01(\rR\x0fprotocolVersion\x12\x1d\n" +
 	"\n" +
@@ -2936,8 +3282,9 @@ const file_cloud_v1_edge_control_proto_rawDesc = "" +
 	"\x0frelay_authorize\x18& \x01(\v2&.anytty.cloud.v1.RelayAuthorizeRequestH\x00R\x0erelayAuthorize\x12N\n" +
 	"\x11relay_usage_batch\x18' \x01(\v2 .anytty.cloud.v1.RelayUsageBatchH\x00R\x0frelayUsageBatch\x12U\n" +
 	"\x11daemon_state_sync\x18( \x01(\v2'.anytty.cloud.v1.DaemonStateSyncRequestH\x00R\x0fdaemonStateSync\x12n\n" +
-	"\x18public_certificate_renew\x18) \x01(\v22.anytty.cloud.v1.EdgePublicCertificateRenewRequestH\x00R\x16publicCertificateRenewB\t\n" +
-	"\apayload\"\xce\x10\n" +
+	"\x18public_certificate_renew\x18) \x01(\v22.anytty.cloud.v1.EdgePublicCertificateRenewRequestH\x00R\x16publicCertificateRenew\x12g\n" +
+	"\x17account_revocation_sync\x18* \x01(\v2-.anytty.cloud.v1.AccountRevocationSyncRequestH\x00R\x15accountRevocationSyncB\t\n" +
+	"\apayload\"\xb3\x12\n" +
 	"\x11ControllerCommand\x12)\n" +
 	"\x10protocol_version\x18\x01 \x01(\rR\x0fprotocolVersion\x12\x1d\n" +
 	"\n" +
@@ -2971,7 +3318,9 @@ const file_cloud_v1_edge_control_proto_rawDesc = "" +
 	"\x0frelay_usage_ack\x18& \x01(\v2\x1e.anytty.cloud.v1.RelayUsageAckH\x00R\rrelayUsageAck\x12W\n" +
 	"\x14relay_account_action\x18' \x01(\v2#.anytty.cloud.v1.RelayAccountActionH\x00R\x12relayAccountAction\x12^\n" +
 	"\x17daemon_state_sync_chunk\x18( \x01(\v2%.anytty.cloud.v1.DaemonStateSyncChunkH\x00R\x14daemonStateSyncChunk\x12X\n" +
-	"\x15daemon_state_sync_end\x18) \x01(\v2#.anytty.cloud.v1.DaemonStateSyncEndH\x00R\x12daemonStateSyncEndB\t\n" +
+	"\x15daemon_state_sync_end\x18) \x01(\v2#.anytty.cloud.v1.DaemonStateSyncEndH\x00R\x12daemonStateSyncEnd\x12y\n" +
+	" account_subject_revocation_delta\x18* \x01(\v2..anytty.cloud.v1.AccountSubjectRevocationDeltaH\x00R\x1daccountSubjectRevocationDelta\x12h\n" +
+	"\x17account_revocation_sync\x18+ \x01(\v2..anytty.cloud.v1.AccountRevocationSyncResponseH\x00R\x15accountRevocationSyncB\t\n" +
 	"\apayload*\x8e\x04\n" +
 	"\x0eEdgeCapability\x12\x1f\n" +
 	"\x1bEDGE_CAPABILITY_UNSPECIFIED\x10\x00\x12\"\n" +
@@ -3015,7 +3364,7 @@ func file_cloud_v1_edge_control_proto_rawDescGZIP() []byte {
 }
 
 var file_cloud_v1_edge_control_proto_enumTypes = make([]protoimpl.EnumInfo, 3)
-var file_cloud_v1_edge_control_proto_msgTypes = make([]protoimpl.MessageInfo, 27)
+var file_cloud_v1_edge_control_proto_msgTypes = make([]protoimpl.MessageInfo, 31)
 var file_cloud_v1_edge_control_proto_goTypes = []any{
 	(EdgeCapability)(0),                        // 0: anytty.cloud.v1.EdgeCapability
 	(DaemonConnectionAdmissionResult)(0),       // 1: anytty.cloud.v1.DaemonConnectionAdmissionResult
@@ -3045,108 +3394,118 @@ var file_cloud_v1_edge_control_proto_goTypes = []any{
 	(*CloseClientSession)(nil),                 // 25: anytty.cloud.v1.CloseClientSession
 	(*ReselectDaemonEdge)(nil),                 // 26: anytty.cloud.v1.ReselectDaemonEdge
 	(*EdgeCommandResult)(nil),                  // 27: anytty.cloud.v1.EdgeCommandResult
-	(*EdgeEvent)(nil),                          // 28: anytty.cloud.v1.EdgeEvent
-	(*ControllerCommand)(nil),                  // 29: anytty.cloud.v1.ControllerCommand
-	(*EdgePublicCertificateStatus)(nil),        // 30: anytty.cloud.v1.EdgePublicCertificateStatus
-	(*HeartbeatPolicy)(nil),                    // 31: anytty.cloud.v1.HeartbeatPolicy
-	(*KeyBundle)(nil),                          // 32: anytty.cloud.v1.KeyBundle
-	(*AgentPresence)(nil),                      // 33: anytty.cloud.v1.AgentPresence
-	(*ClientSessionSummary)(nil),               // 34: anytty.cloud.v1.ClientSessionSummary
-	(*timestamppb.Timestamp)(nil),              // 35: google.protobuf.Timestamp
-	(*DaemonStateRecord)(nil),                  // 36: anytty.cloud.v1.DaemonStateRecord
-	(*CloudEntitlementFailure)(nil),            // 37: anytty.cloud.v1.CloudEntitlementFailure
-	(*RuntimeDelta)(nil),                       // 38: anytty.cloud.v1.RuntimeDelta
-	(*RelayReserveRequest)(nil),                // 39: anytty.cloud.v1.RelayReserveRequest
-	(*EdgePublicCertificateApplied)(nil),       // 40: anytty.cloud.v1.EdgePublicCertificateApplied
-	(*RelayRenewRequest)(nil),                  // 41: anytty.cloud.v1.RelayRenewRequest
-	(*RelaySettlement)(nil),                    // 42: anytty.cloud.v1.RelaySettlement
-	(*RelayQueryRequest)(nil),                  // 43: anytty.cloud.v1.RelayQueryRequest
-	(*RelayAuthorizeRequest)(nil),              // 44: anytty.cloud.v1.RelayAuthorizeRequest
-	(*RelayUsageBatch)(nil),                    // 45: anytty.cloud.v1.RelayUsageBatch
-	(*EdgePublicCertificateRenewRequest)(nil),  // 46: anytty.cloud.v1.EdgePublicCertificateRenewRequest
-	(*SignedEdgeDesiredConfig)(nil),            // 47: anytty.cloud.v1.SignedEdgeDesiredConfig
-	(*RelayReserveResponse)(nil),               // 48: anytty.cloud.v1.RelayReserveResponse
-	(*EdgePublicCertificateRenewResponse)(nil), // 49: anytty.cloud.v1.EdgePublicCertificateRenewResponse
-	(*RelayRenewResponse)(nil),                 // 50: anytty.cloud.v1.RelayRenewResponse
-	(*RelaySettlementAck)(nil),                 // 51: anytty.cloud.v1.RelaySettlementAck
-	(*RelayQueryResponse)(nil),                 // 52: anytty.cloud.v1.RelayQueryResponse
-	(*RelayAuthorizeResponse)(nil),             // 53: anytty.cloud.v1.RelayAuthorizeResponse
-	(*RelayUsageAck)(nil),                      // 54: anytty.cloud.v1.RelayUsageAck
-	(*RelayAccountAction)(nil),                 // 55: anytty.cloud.v1.RelayAccountAction
+	(*AccountSubjectRevocation)(nil),           // 28: anytty.cloud.v1.AccountSubjectRevocation
+	(*AccountSubjectRevocationDelta)(nil),      // 29: anytty.cloud.v1.AccountSubjectRevocationDelta
+	(*AccountRevocationSyncRequest)(nil),       // 30: anytty.cloud.v1.AccountRevocationSyncRequest
+	(*AccountRevocationSyncResponse)(nil),      // 31: anytty.cloud.v1.AccountRevocationSyncResponse
+	(*EdgeEvent)(nil),                          // 32: anytty.cloud.v1.EdgeEvent
+	(*ControllerCommand)(nil),                  // 33: anytty.cloud.v1.ControllerCommand
+	(*EdgePublicCertificateStatus)(nil),        // 34: anytty.cloud.v1.EdgePublicCertificateStatus
+	(*HeartbeatPolicy)(nil),                    // 35: anytty.cloud.v1.HeartbeatPolicy
+	(*KeyBundle)(nil),                          // 36: anytty.cloud.v1.KeyBundle
+	(*AgentPresence)(nil),                      // 37: anytty.cloud.v1.AgentPresence
+	(*ClientSessionSummary)(nil),               // 38: anytty.cloud.v1.ClientSessionSummary
+	(*timestamppb.Timestamp)(nil),              // 39: google.protobuf.Timestamp
+	(*DaemonStateRecord)(nil),                  // 40: anytty.cloud.v1.DaemonStateRecord
+	(*CloudEntitlementFailure)(nil),            // 41: anytty.cloud.v1.CloudEntitlementFailure
+	(*RuntimeDelta)(nil),                       // 42: anytty.cloud.v1.RuntimeDelta
+	(*RelayReserveRequest)(nil),                // 43: anytty.cloud.v1.RelayReserveRequest
+	(*EdgePublicCertificateApplied)(nil),       // 44: anytty.cloud.v1.EdgePublicCertificateApplied
+	(*RelayRenewRequest)(nil),                  // 45: anytty.cloud.v1.RelayRenewRequest
+	(*RelaySettlement)(nil),                    // 46: anytty.cloud.v1.RelaySettlement
+	(*RelayQueryRequest)(nil),                  // 47: anytty.cloud.v1.RelayQueryRequest
+	(*RelayAuthorizeRequest)(nil),              // 48: anytty.cloud.v1.RelayAuthorizeRequest
+	(*RelayUsageBatch)(nil),                    // 49: anytty.cloud.v1.RelayUsageBatch
+	(*EdgePublicCertificateRenewRequest)(nil),  // 50: anytty.cloud.v1.EdgePublicCertificateRenewRequest
+	(*SignedEdgeDesiredConfig)(nil),            // 51: anytty.cloud.v1.SignedEdgeDesiredConfig
+	(*RelayReserveResponse)(nil),               // 52: anytty.cloud.v1.RelayReserveResponse
+	(*EdgePublicCertificateRenewResponse)(nil), // 53: anytty.cloud.v1.EdgePublicCertificateRenewResponse
+	(*RelayRenewResponse)(nil),                 // 54: anytty.cloud.v1.RelayRenewResponse
+	(*RelaySettlementAck)(nil),                 // 55: anytty.cloud.v1.RelaySettlementAck
+	(*RelayQueryResponse)(nil),                 // 56: anytty.cloud.v1.RelayQueryResponse
+	(*RelayAuthorizeResponse)(nil),             // 57: anytty.cloud.v1.RelayAuthorizeResponse
+	(*RelayUsageAck)(nil),                      // 58: anytty.cloud.v1.RelayUsageAck
+	(*RelayAccountAction)(nil),                 // 59: anytty.cloud.v1.RelayAccountAction
 }
 var file_cloud_v1_edge_control_proto_depIdxs = []int32{
 	0,  // 0: anytty.cloud.v1.EdgeHello.capabilities:type_name -> anytty.cloud.v1.EdgeCapability
-	30, // 1: anytty.cloud.v1.EdgeHello.public_certificate:type_name -> anytty.cloud.v1.EdgePublicCertificateStatus
-	31, // 2: anytty.cloud.v1.EdgeWelcome.heartbeat:type_name -> anytty.cloud.v1.HeartbeatPolicy
-	32, // 3: anytty.cloud.v1.EdgeWelcome.binding_key_bundle:type_name -> anytty.cloud.v1.KeyBundle
-	33, // 4: anytty.cloud.v1.SnapshotChunk.agents:type_name -> anytty.cloud.v1.AgentPresence
-	34, // 5: anytty.cloud.v1.SnapshotChunk.sessions:type_name -> anytty.cloud.v1.ClientSessionSummary
-	35, // 6: anytty.cloud.v1.EdgeIdentityRenewRequest.requested_at:type_name -> google.protobuf.Timestamp
-	35, // 7: anytty.cloud.v1.EdgeIdentityRenewResponse.not_after:type_name -> google.protobuf.Timestamp
-	35, // 8: anytty.cloud.v1.EdgeIdentityApplied.not_after:type_name -> google.protobuf.Timestamp
-	36, // 9: anytty.cloud.v1.DaemonStateSnapshot.daemons:type_name -> anytty.cloud.v1.DaemonStateRecord
-	36, // 10: anytty.cloud.v1.DaemonStateSyncChunk.daemons:type_name -> anytty.cloud.v1.DaemonStateRecord
-	36, // 11: anytty.cloud.v1.DaemonStateDelta.daemon:type_name -> anytty.cloud.v1.DaemonStateRecord
-	36, // 12: anytty.cloud.v1.DaemonStateQueryResult.daemon:type_name -> anytty.cloud.v1.DaemonStateRecord
+	34, // 1: anytty.cloud.v1.EdgeHello.public_certificate:type_name -> anytty.cloud.v1.EdgePublicCertificateStatus
+	35, // 2: anytty.cloud.v1.EdgeWelcome.heartbeat:type_name -> anytty.cloud.v1.HeartbeatPolicy
+	36, // 3: anytty.cloud.v1.EdgeWelcome.binding_key_bundle:type_name -> anytty.cloud.v1.KeyBundle
+	37, // 4: anytty.cloud.v1.SnapshotChunk.agents:type_name -> anytty.cloud.v1.AgentPresence
+	38, // 5: anytty.cloud.v1.SnapshotChunk.sessions:type_name -> anytty.cloud.v1.ClientSessionSummary
+	39, // 6: anytty.cloud.v1.EdgeIdentityRenewRequest.requested_at:type_name -> google.protobuf.Timestamp
+	39, // 7: anytty.cloud.v1.EdgeIdentityRenewResponse.not_after:type_name -> google.protobuf.Timestamp
+	39, // 8: anytty.cloud.v1.EdgeIdentityApplied.not_after:type_name -> google.protobuf.Timestamp
+	40, // 9: anytty.cloud.v1.DaemonStateSnapshot.daemons:type_name -> anytty.cloud.v1.DaemonStateRecord
+	40, // 10: anytty.cloud.v1.DaemonStateSyncChunk.daemons:type_name -> anytty.cloud.v1.DaemonStateRecord
+	40, // 11: anytty.cloud.v1.DaemonStateDelta.daemon:type_name -> anytty.cloud.v1.DaemonStateRecord
+	40, // 12: anytty.cloud.v1.DaemonStateQueryResult.daemon:type_name -> anytty.cloud.v1.DaemonStateRecord
 	1,  // 13: anytty.cloud.v1.DaemonConnectionAdmissionResponse.result:type_name -> anytty.cloud.v1.DaemonConnectionAdmissionResult
-	37, // 14: anytty.cloud.v1.DaemonConnectionAdmissionResponse.entitlement_failure:type_name -> anytty.cloud.v1.CloudEntitlementFailure
-	35, // 15: anytty.cloud.v1.CloseDaemonConnection.deadline:type_name -> google.protobuf.Timestamp
-	35, // 16: anytty.cloud.v1.CloseClientSession.deadline:type_name -> google.protobuf.Timestamp
-	35, // 17: anytty.cloud.v1.ReselectDaemonEdge.deadline:type_name -> google.protobuf.Timestamp
+	41, // 14: anytty.cloud.v1.DaemonConnectionAdmissionResponse.entitlement_failure:type_name -> anytty.cloud.v1.CloudEntitlementFailure
+	39, // 15: anytty.cloud.v1.CloseDaemonConnection.deadline:type_name -> google.protobuf.Timestamp
+	39, // 16: anytty.cloud.v1.CloseClientSession.deadline:type_name -> google.protobuf.Timestamp
+	39, // 17: anytty.cloud.v1.ReselectDaemonEdge.deadline:type_name -> google.protobuf.Timestamp
 	2,  // 18: anytty.cloud.v1.EdgeCommandResult.code:type_name -> anytty.cloud.v1.CommandResultCode
-	35, // 19: anytty.cloud.v1.EdgeCommandResult.completed_at:type_name -> google.protobuf.Timestamp
-	35, // 20: anytty.cloud.v1.EdgeEvent.sent_at:type_name -> google.protobuf.Timestamp
-	3,  // 21: anytty.cloud.v1.EdgeEvent.hello:type_name -> anytty.cloud.v1.EdgeHello
-	5,  // 22: anytty.cloud.v1.EdgeEvent.snapshot_begin:type_name -> anytty.cloud.v1.SnapshotBegin
-	6,  // 23: anytty.cloud.v1.EdgeEvent.snapshot_chunk:type_name -> anytty.cloud.v1.SnapshotChunk
-	7,  // 24: anytty.cloud.v1.EdgeEvent.snapshot_end:type_name -> anytty.cloud.v1.SnapshotEnd
-	38, // 25: anytty.cloud.v1.EdgeEvent.runtime_delta:type_name -> anytty.cloud.v1.RuntimeDelta
-	8,  // 26: anytty.cloud.v1.EdgeEvent.heartbeat:type_name -> anytty.cloud.v1.EdgeHeartbeat
-	11, // 27: anytty.cloud.v1.EdgeEvent.config_applied:type_name -> anytty.cloud.v1.ConfigApplied
-	39, // 28: anytty.cloud.v1.EdgeEvent.relay_reserve:type_name -> anytty.cloud.v1.RelayReserveRequest
-	27, // 29: anytty.cloud.v1.EdgeEvent.command_result:type_name -> anytty.cloud.v1.EdgeCommandResult
-	40, // 30: anytty.cloud.v1.EdgeEvent.public_certificate_applied:type_name -> anytty.cloud.v1.EdgePublicCertificateApplied
-	41, // 31: anytty.cloud.v1.EdgeEvent.relay_renew:type_name -> anytty.cloud.v1.RelayRenewRequest
-	42, // 32: anytty.cloud.v1.EdgeEvent.relay_settle:type_name -> anytty.cloud.v1.RelaySettlement
-	43, // 33: anytty.cloud.v1.EdgeEvent.relay_query:type_name -> anytty.cloud.v1.RelayQueryRequest
-	20, // 34: anytty.cloud.v1.EdgeEvent.daemon_state_query:type_name -> anytty.cloud.v1.DaemonStateQuery
-	12, // 35: anytty.cloud.v1.EdgeEvent.identity_renew:type_name -> anytty.cloud.v1.EdgeIdentityRenewRequest
-	14, // 36: anytty.cloud.v1.EdgeEvent.identity_applied:type_name -> anytty.cloud.v1.EdgeIdentityApplied
-	22, // 37: anytty.cloud.v1.EdgeEvent.daemon_connection_admission:type_name -> anytty.cloud.v1.DaemonConnectionAdmissionRequest
-	44, // 38: anytty.cloud.v1.EdgeEvent.relay_authorize:type_name -> anytty.cloud.v1.RelayAuthorizeRequest
-	45, // 39: anytty.cloud.v1.EdgeEvent.relay_usage_batch:type_name -> anytty.cloud.v1.RelayUsageBatch
-	16, // 40: anytty.cloud.v1.EdgeEvent.daemon_state_sync:type_name -> anytty.cloud.v1.DaemonStateSyncRequest
-	46, // 41: anytty.cloud.v1.EdgeEvent.public_certificate_renew:type_name -> anytty.cloud.v1.EdgePublicCertificateRenewRequest
-	35, // 42: anytty.cloud.v1.ControllerCommand.sent_at:type_name -> google.protobuf.Timestamp
-	4,  // 43: anytty.cloud.v1.ControllerCommand.welcome:type_name -> anytty.cloud.v1.EdgeWelcome
-	9,  // 44: anytty.cloud.v1.ControllerCommand.snapshot_accepted:type_name -> anytty.cloud.v1.SnapshotAccepted
-	10, // 45: anytty.cloud.v1.ControllerCommand.resync_required:type_name -> anytty.cloud.v1.ResyncRequired
-	47, // 46: anytty.cloud.v1.ControllerCommand.desired_config:type_name -> anytty.cloud.v1.SignedEdgeDesiredConfig
-	32, // 47: anytty.cloud.v1.ControllerCommand.binding_key_bundle:type_name -> anytty.cloud.v1.KeyBundle
-	48, // 48: anytty.cloud.v1.ControllerCommand.relay_reserve:type_name -> anytty.cloud.v1.RelayReserveResponse
-	24, // 49: anytty.cloud.v1.ControllerCommand.close_daemon:type_name -> anytty.cloud.v1.CloseDaemonConnection
-	25, // 50: anytty.cloud.v1.ControllerCommand.close_session:type_name -> anytty.cloud.v1.CloseClientSession
-	49, // 51: anytty.cloud.v1.ControllerCommand.public_certificate_renew:type_name -> anytty.cloud.v1.EdgePublicCertificateRenewResponse
-	50, // 52: anytty.cloud.v1.ControllerCommand.relay_renew:type_name -> anytty.cloud.v1.RelayRenewResponse
-	51, // 53: anytty.cloud.v1.ControllerCommand.relay_settle:type_name -> anytty.cloud.v1.RelaySettlementAck
-	52, // 54: anytty.cloud.v1.ControllerCommand.relay_query:type_name -> anytty.cloud.v1.RelayQueryResponse
-	19, // 55: anytty.cloud.v1.ControllerCommand.daemon_state_delta:type_name -> anytty.cloud.v1.DaemonStateDelta
-	21, // 56: anytty.cloud.v1.ControllerCommand.daemon_state_query_result:type_name -> anytty.cloud.v1.DaemonStateQueryResult
-	26, // 57: anytty.cloud.v1.ControllerCommand.reselect_daemon_edge:type_name -> anytty.cloud.v1.ReselectDaemonEdge
-	13, // 58: anytty.cloud.v1.ControllerCommand.identity_renew:type_name -> anytty.cloud.v1.EdgeIdentityRenewResponse
-	23, // 59: anytty.cloud.v1.ControllerCommand.daemon_connection_admission:type_name -> anytty.cloud.v1.DaemonConnectionAdmissionResponse
-	53, // 60: anytty.cloud.v1.ControllerCommand.relay_authorize:type_name -> anytty.cloud.v1.RelayAuthorizeResponse
-	54, // 61: anytty.cloud.v1.ControllerCommand.relay_usage_ack:type_name -> anytty.cloud.v1.RelayUsageAck
-	55, // 62: anytty.cloud.v1.ControllerCommand.relay_account_action:type_name -> anytty.cloud.v1.RelayAccountAction
-	17, // 63: anytty.cloud.v1.ControllerCommand.daemon_state_sync_chunk:type_name -> anytty.cloud.v1.DaemonStateSyncChunk
-	18, // 64: anytty.cloud.v1.ControllerCommand.daemon_state_sync_end:type_name -> anytty.cloud.v1.DaemonStateSyncEnd
-	28, // 65: anytty.cloud.v1.EdgeControl.Connect:input_type -> anytty.cloud.v1.EdgeEvent
-	29, // 66: anytty.cloud.v1.EdgeControl.Connect:output_type -> anytty.cloud.v1.ControllerCommand
-	66, // [66:67] is the sub-list for method output_type
-	65, // [65:66] is the sub-list for method input_type
-	65, // [65:65] is the sub-list for extension type_name
-	65, // [65:65] is the sub-list for extension extendee
-	0,  // [0:65] is the sub-list for field type_name
+	39, // 19: anytty.cloud.v1.EdgeCommandResult.completed_at:type_name -> google.protobuf.Timestamp
+	39, // 20: anytty.cloud.v1.AccountSubjectRevocation.revoked_at:type_name -> google.protobuf.Timestamp
+	28, // 21: anytty.cloud.v1.AccountSubjectRevocationDelta.revocations:type_name -> anytty.cloud.v1.AccountSubjectRevocation
+	28, // 22: anytty.cloud.v1.AccountRevocationSyncResponse.revocations:type_name -> anytty.cloud.v1.AccountSubjectRevocation
+	39, // 23: anytty.cloud.v1.EdgeEvent.sent_at:type_name -> google.protobuf.Timestamp
+	3,  // 24: anytty.cloud.v1.EdgeEvent.hello:type_name -> anytty.cloud.v1.EdgeHello
+	5,  // 25: anytty.cloud.v1.EdgeEvent.snapshot_begin:type_name -> anytty.cloud.v1.SnapshotBegin
+	6,  // 26: anytty.cloud.v1.EdgeEvent.snapshot_chunk:type_name -> anytty.cloud.v1.SnapshotChunk
+	7,  // 27: anytty.cloud.v1.EdgeEvent.snapshot_end:type_name -> anytty.cloud.v1.SnapshotEnd
+	42, // 28: anytty.cloud.v1.EdgeEvent.runtime_delta:type_name -> anytty.cloud.v1.RuntimeDelta
+	8,  // 29: anytty.cloud.v1.EdgeEvent.heartbeat:type_name -> anytty.cloud.v1.EdgeHeartbeat
+	11, // 30: anytty.cloud.v1.EdgeEvent.config_applied:type_name -> anytty.cloud.v1.ConfigApplied
+	43, // 31: anytty.cloud.v1.EdgeEvent.relay_reserve:type_name -> anytty.cloud.v1.RelayReserveRequest
+	27, // 32: anytty.cloud.v1.EdgeEvent.command_result:type_name -> anytty.cloud.v1.EdgeCommandResult
+	44, // 33: anytty.cloud.v1.EdgeEvent.public_certificate_applied:type_name -> anytty.cloud.v1.EdgePublicCertificateApplied
+	45, // 34: anytty.cloud.v1.EdgeEvent.relay_renew:type_name -> anytty.cloud.v1.RelayRenewRequest
+	46, // 35: anytty.cloud.v1.EdgeEvent.relay_settle:type_name -> anytty.cloud.v1.RelaySettlement
+	47, // 36: anytty.cloud.v1.EdgeEvent.relay_query:type_name -> anytty.cloud.v1.RelayQueryRequest
+	20, // 37: anytty.cloud.v1.EdgeEvent.daemon_state_query:type_name -> anytty.cloud.v1.DaemonStateQuery
+	12, // 38: anytty.cloud.v1.EdgeEvent.identity_renew:type_name -> anytty.cloud.v1.EdgeIdentityRenewRequest
+	14, // 39: anytty.cloud.v1.EdgeEvent.identity_applied:type_name -> anytty.cloud.v1.EdgeIdentityApplied
+	22, // 40: anytty.cloud.v1.EdgeEvent.daemon_connection_admission:type_name -> anytty.cloud.v1.DaemonConnectionAdmissionRequest
+	48, // 41: anytty.cloud.v1.EdgeEvent.relay_authorize:type_name -> anytty.cloud.v1.RelayAuthorizeRequest
+	49, // 42: anytty.cloud.v1.EdgeEvent.relay_usage_batch:type_name -> anytty.cloud.v1.RelayUsageBatch
+	16, // 43: anytty.cloud.v1.EdgeEvent.daemon_state_sync:type_name -> anytty.cloud.v1.DaemonStateSyncRequest
+	50, // 44: anytty.cloud.v1.EdgeEvent.public_certificate_renew:type_name -> anytty.cloud.v1.EdgePublicCertificateRenewRequest
+	30, // 45: anytty.cloud.v1.EdgeEvent.account_revocation_sync:type_name -> anytty.cloud.v1.AccountRevocationSyncRequest
+	39, // 46: anytty.cloud.v1.ControllerCommand.sent_at:type_name -> google.protobuf.Timestamp
+	4,  // 47: anytty.cloud.v1.ControllerCommand.welcome:type_name -> anytty.cloud.v1.EdgeWelcome
+	9,  // 48: anytty.cloud.v1.ControllerCommand.snapshot_accepted:type_name -> anytty.cloud.v1.SnapshotAccepted
+	10, // 49: anytty.cloud.v1.ControllerCommand.resync_required:type_name -> anytty.cloud.v1.ResyncRequired
+	51, // 50: anytty.cloud.v1.ControllerCommand.desired_config:type_name -> anytty.cloud.v1.SignedEdgeDesiredConfig
+	36, // 51: anytty.cloud.v1.ControllerCommand.binding_key_bundle:type_name -> anytty.cloud.v1.KeyBundle
+	52, // 52: anytty.cloud.v1.ControllerCommand.relay_reserve:type_name -> anytty.cloud.v1.RelayReserveResponse
+	24, // 53: anytty.cloud.v1.ControllerCommand.close_daemon:type_name -> anytty.cloud.v1.CloseDaemonConnection
+	25, // 54: anytty.cloud.v1.ControllerCommand.close_session:type_name -> anytty.cloud.v1.CloseClientSession
+	53, // 55: anytty.cloud.v1.ControllerCommand.public_certificate_renew:type_name -> anytty.cloud.v1.EdgePublicCertificateRenewResponse
+	54, // 56: anytty.cloud.v1.ControllerCommand.relay_renew:type_name -> anytty.cloud.v1.RelayRenewResponse
+	55, // 57: anytty.cloud.v1.ControllerCommand.relay_settle:type_name -> anytty.cloud.v1.RelaySettlementAck
+	56, // 58: anytty.cloud.v1.ControllerCommand.relay_query:type_name -> anytty.cloud.v1.RelayQueryResponse
+	19, // 59: anytty.cloud.v1.ControllerCommand.daemon_state_delta:type_name -> anytty.cloud.v1.DaemonStateDelta
+	21, // 60: anytty.cloud.v1.ControllerCommand.daemon_state_query_result:type_name -> anytty.cloud.v1.DaemonStateQueryResult
+	26, // 61: anytty.cloud.v1.ControllerCommand.reselect_daemon_edge:type_name -> anytty.cloud.v1.ReselectDaemonEdge
+	13, // 62: anytty.cloud.v1.ControllerCommand.identity_renew:type_name -> anytty.cloud.v1.EdgeIdentityRenewResponse
+	23, // 63: anytty.cloud.v1.ControllerCommand.daemon_connection_admission:type_name -> anytty.cloud.v1.DaemonConnectionAdmissionResponse
+	57, // 64: anytty.cloud.v1.ControllerCommand.relay_authorize:type_name -> anytty.cloud.v1.RelayAuthorizeResponse
+	58, // 65: anytty.cloud.v1.ControllerCommand.relay_usage_ack:type_name -> anytty.cloud.v1.RelayUsageAck
+	59, // 66: anytty.cloud.v1.ControllerCommand.relay_account_action:type_name -> anytty.cloud.v1.RelayAccountAction
+	17, // 67: anytty.cloud.v1.ControllerCommand.daemon_state_sync_chunk:type_name -> anytty.cloud.v1.DaemonStateSyncChunk
+	18, // 68: anytty.cloud.v1.ControllerCommand.daemon_state_sync_end:type_name -> anytty.cloud.v1.DaemonStateSyncEnd
+	29, // 69: anytty.cloud.v1.ControllerCommand.account_subject_revocation_delta:type_name -> anytty.cloud.v1.AccountSubjectRevocationDelta
+	31, // 70: anytty.cloud.v1.ControllerCommand.account_revocation_sync:type_name -> anytty.cloud.v1.AccountRevocationSyncResponse
+	32, // 71: anytty.cloud.v1.EdgeControl.Connect:input_type -> anytty.cloud.v1.EdgeEvent
+	33, // 72: anytty.cloud.v1.EdgeControl.Connect:output_type -> anytty.cloud.v1.ControllerCommand
+	72, // [72:73] is the sub-list for method output_type
+	71, // [71:72] is the sub-list for method input_type
+	71, // [71:71] is the sub-list for extension type_name
+	71, // [71:71] is the sub-list for extension extendee
+	0,  // [0:71] is the sub-list for field type_name
 }
 
 func init() { file_cloud_v1_edge_control_proto_init() }
@@ -3160,7 +3519,7 @@ func file_cloud_v1_edge_control_proto_init() {
 	file_cloud_v1_enrollment_proto_init()
 	file_cloud_v1_runtime_proto_init()
 	file_cloud_v1_usage_proto_init()
-	file_cloud_v1_edge_control_proto_msgTypes[25].OneofWrappers = []any{
+	file_cloud_v1_edge_control_proto_msgTypes[29].OneofWrappers = []any{
 		(*EdgeEvent_Hello)(nil),
 		(*EdgeEvent_SnapshotBegin)(nil),
 		(*EdgeEvent_SnapshotChunk)(nil),
@@ -3182,8 +3541,9 @@ func file_cloud_v1_edge_control_proto_init() {
 		(*EdgeEvent_RelayUsageBatch)(nil),
 		(*EdgeEvent_DaemonStateSync)(nil),
 		(*EdgeEvent_PublicCertificateRenew)(nil),
+		(*EdgeEvent_AccountRevocationSync)(nil),
 	}
-	file_cloud_v1_edge_control_proto_msgTypes[26].OneofWrappers = []any{
+	file_cloud_v1_edge_control_proto_msgTypes[30].OneofWrappers = []any{
 		(*ControllerCommand_Welcome)(nil),
 		(*ControllerCommand_SnapshotAccepted)(nil),
 		(*ControllerCommand_ResyncRequired)(nil),
@@ -3206,6 +3566,8 @@ func file_cloud_v1_edge_control_proto_init() {
 		(*ControllerCommand_RelayAccountAction)(nil),
 		(*ControllerCommand_DaemonStateSyncChunk)(nil),
 		(*ControllerCommand_DaemonStateSyncEnd)(nil),
+		(*ControllerCommand_AccountSubjectRevocationDelta)(nil),
+		(*ControllerCommand_AccountRevocationSync)(nil),
 	}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
@@ -3213,7 +3575,7 @@ func file_cloud_v1_edge_control_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_cloud_v1_edge_control_proto_rawDesc), len(file_cloud_v1_edge_control_proto_rawDesc)),
 			NumEnums:      3,
-			NumMessages:   27,
+			NumMessages:   31,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

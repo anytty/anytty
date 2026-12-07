@@ -21,7 +21,6 @@ message ClientAccessTicketCreateResult { anytty.remote.auth.v1.ClientAccessTicke
 message ClientAccessRevokeResult { anytty.remote.auth.v1.ClientAccessRecord record = 1; }
 
 message RemoteStatusCommand { reserved 1; }
-message RemotePairStartCommand { reserved 1; string local_pair_url = 2; int32 ttl_seconds = 3; int32 auth_ttl_seconds = 4; }
 message RemoteLocalEnableCommand { reserved 1; string local_web_address = 2; string ice_tcp_address = 3; repeated string hub_urls = 4; string control_url = 5; string access_token = 6; string region = 7; bytes local_web_password = 8; }
 message RemoteLocalStatusCommand { reserved 1; }
 message RemoteLocalDisableCommand { reserved 1; }
@@ -33,8 +32,55 @@ message RemoteCloudPreferEdgeCommand { reserved 1; string edge_id = 2; uint64 ex
 message RemoteCloudReselectEdgeCommand { reserved 1; }
 
 message RemoteStatusResult { string state = 1; string detail = 2; string device_id = 3; string device_name = 4; string control_url = 5; string hub_url = 6; repeated string hub_urls = 7; string data_directory = 8; string mode = 9; bool allow_lan = 10; int32 terminal_count = 11; int64 updated_at_unix_nano = 12; }
-message RemotePairStartResult { string type = 1; string machine_id = 2; string machine_name = 3; string local_pair_url = 4; string pair_session_id = 5; string pair_secret = 6; string answer_proof_secret = 7; int64 expires_at_unix_nano = 8; }
 message RemoteLocalStatusResult { bool enabled = 1; string http_url = 2; string local_web_address = 3; string local_pair_url = 4; bool ice_tcp_enabled = 5; string ice_tcp_address = 6; int32 ice_tcp_port = 7; int64 updated_at_unix_nano = 8; bool password_protected = 9; }
+// ActiveRemoteSession 是活动远程会话投影，供 CLI 与桌面端悬浮控制条展示。
+message ActiveRemoteSession {
+  string session_id = 1;
+  string grant_id = 2;
+  string client_label = 3;
+  string access_label = 4;
+  anytty.remote.auth.v1.AccessLevel effective_level = 5;
+  anytty.remote.auth.v1.GrantMode grant_mode = 6;
+  anytty.remote.auth.v1.GrantOrigin origin = 7;
+  int64 connected_at_unix_nano = 8;
+  int64 expires_at_unix_nano = 9;
+  bool desktop_active = 10;
+}
+message ActiveSessionListCommand {}
+message ActiveSessionListResult { repeated ActiveRemoteSession sessions = 1; }
+message ActiveSessionSetViewOnlyCommand { string session_id = 1; bool view_only = 2; }
+message ActiveSessionSetViewOnlyResult { ActiveRemoteSession session = 1; }
+message ActiveSessionKickCommand { string session_id = 1; bool revoke_grant = 2; }
+message ActiveSessionKickResult { bool revoked = 1; }
+
+message AssistCodeCreateCommand {
+  int64 ttl_seconds = 1;
+  anytty.remote.auth.v1.AccessLevel max_level = 2;
+}
+message AssistCodeCreateResult {
+  string assist_code = 1;
+  int64 expires_at_unix_nano = 2;
+  string lan_pin = 3;
+}
+message AssistCodeCancelCommand { string assist_code = 1; }
+message AssistCodeCancelResult {}
+message AssistConsentRequestView {
+  string request_id = 1;
+  string assist_code = 2;
+  string client_label = 3;
+  string subject_key_fingerprint = 4;
+  anytty.remote.auth.v1.AccessLevel requested_level = 5;
+  int64 expires_at_unix_nano = 6;
+}
+message AssistConsentListCommand {}
+message AssistConsentListResult { repeated AssistConsentRequestView requests = 1; }
+message AssistConsentDecideCommand {
+  string request_id = 1;
+  bool allow = 2;
+  anytty.remote.auth.v1.AccessLevel granted_level = 3;
+}
+message AssistConsentDecideResult { bool accepted = 1; }
+
 message RemoteCloudStatusResult {
   bool enrolled = 1;
   bool enabled = 2;

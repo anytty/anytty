@@ -47,6 +47,12 @@ type PreparedAuthorization interface {
 
 // PreparedSignalingAuthorization 是 managed Cloud connector 在发送任何网络请求前冻结的客户端身份材料。
 // CloudRouteGrant 只授权发现；Sign 仍由同一平台 secure signer 执行，private key 不离开 owner。
+// PreparedChannelBindingAuthorization is the transport-neutral authorization extension.
+// QUIC/TLS/SSH adapters should implement this instead of the legacy DTLS fingerprint method.
+type PreparedChannelBindingAuthorization interface {
+	AuthenticateWithBinding(context.Context, transport.Transport, remoteauth.ChannelBinding) (remoteauth.Claims, error)
+}
+
 type PreparedSignalingAuthorization interface {
 	PreparedAuthorization
 	ClientIdentity() remoteauth.ClientAccessIdentity
@@ -156,6 +162,10 @@ func (authorization *preparedCapabilityAuthorization) Authenticate(ctx context.C
 	if err != nil {
 		return remoteauth.Claims{}, fmt.Errorf("bind peer endpoint DTLS certificate: %w", err)
 	}
+	return authorization.AuthenticateWithBinding(ctx, connection, binding)
+}
+
+func (authorization *preparedCapabilityAuthorization) AuthenticateWithBinding(ctx context.Context, connection transport.Transport, binding remoteauth.ChannelBinding) (remoteauth.Claims, error) {
 	handshake := remoteauth.ClientHandshake{Random: authorization.random, Now: authorization.now}
 	return handshake.Authenticate(ctx, connection, remoteauth.ClientHandshakeRequest{
 		ExpectedDeviceID: authorization.identity.DeviceID, ExpectedDeviceFingerprint: authorization.identity.DeviceFingerprint,

@@ -67,15 +67,6 @@ type EndpointDisconnectionHost interface {
 	DisconnectEndpoint(context.Context, endpoint.EndpointID) error
 }
 
-// EndpointShareHost 是 binding 对一次性 Endpoint share 的两阶段入口。
-// Receive 只返回 Go 计算的 diff 并持有 generation-local token；Commit 才能原子更新 registry。
-type EndpointShareHost interface {
-	// ReceiveEndpointShare 完成 TLS pin、receiver proof 和 bundle 校验，但不持久化配置。
-	ReceiveEndpointShare(context.Context, *bindingpb.EndpointShareReceiveRequest) (*bindingpb.EndpointShareReceiveResult, error)
-	// CommitEndpointShare 提交当前 generation 内尚未过期的 import token。
-	CommitEndpointShare(context.Context, *bindingpb.EndpointShareCommitRequest) (*bindingpb.EndpointShareCommitResult, error)
-}
-
 // SSHCredentialHost 是 binding 对 Go-owned SSH Route credential provisioning 的业务入口。
 // 平台只持有不可导出 signer；Endpoint/Route 选择、credential ref 绑定和 registry 事务由实现负责。
 type SSHCredentialHost interface {

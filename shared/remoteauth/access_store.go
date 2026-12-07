@@ -26,7 +26,7 @@ import (
 const (
 	accessStoreFile             = "remote_client_access.json"
 	accessStoreLockFile         = "remote_client_access.lock"
-	accessStoreVersion          = 4
+	accessStoreVersion          = 5
 	accessStateSignatureDomain  = "anytty.remoteauth.access-state.v3"
 	pairingReceiptDomain        = "anytty.remoteauth.pairing-receipt.v1"
 	defaultDeliveryGrace        = 24 * time.Hour
@@ -43,10 +43,13 @@ type PairingExchangeResult struct {
 	GrantID               string
 	DeliveryReceipt       string
 	SubjectKeyFingerprint string
-	Scope                 Scope
+	Policy                AccessPolicy
 	ExpiresAt             time.Time
 	CloudRouteGrant       []byte
 	CloudEdgeLocator      []byte
+	// AccountRoute is only populated by IssuePersistentGrantForProduct. It is a
+	// public projection for the D2d client adapter; ordinary pairing leaves it nil.
+	AccountRoute *remoteauthpb.AccountRouteProjection
 }
 
 // ClientAccessRecord 是 local owner 或 ManageClientAccess session 可读取的脱敏授权投影。
@@ -57,7 +60,7 @@ type ClientAccessRecord struct {
 	SubjectKeyFingerprint string
 	AccessLabel           string
 	ClientLabel           string
-	Scope                 Scope
+	Policy                AccessPolicy
 	IssuedAt              time.Time
 	ExpiresAt             time.Time
 	RevokedAt             time.Time
@@ -79,6 +82,7 @@ type AccessStore struct {
 	identity                     Identity
 	tickets                      map[string]storedPairingTicket
 	grants                       map[string]storedAccessGrant
+	ephemeralGrants              map[string]storedAccessGrant
 	pairingClaims                map[[sha256.Size]byte]storedPairingClaim
 	now                          func() time.Time
 	random                       io.Reader
@@ -88,6 +92,8 @@ type AccessStore struct {
 	accessProjectionRevision     uint64
 	changes                      chan struct{}
 	managedRouteGrantIssuer      func(ed25519.PublicKey, uint32, time.Time, time.Time) ([]byte, []byte, error)
+	managedAccountRouteIssuer    func(ed25519.PublicKey, uint32, time.Time, time.Time) ([]byte, []byte, error)
+	accountRouteProjector        func() ([]*remoteauthpb.EndpointRouteConfigV1, error)
 	managedPairingBootstrapIssue func() (*remoteauthpb.PairingManagedRouteSeed, error)
 	clientGrants                 map[string]map[string]struct{}
 }
@@ -121,6 +127,7 @@ type storedPairingTicket struct {
 	CloudRouteGrantDigest  string              `json:"cloud_route_grant_digest,omitempty"`
 	CloudEdgeLocatorDigest string              `json:"cloud_edge_locator_digest,omitempty"`
 	AccessLabel            string              `json:"access_label,omitempty"`
+	Ephemeral              bool                `json:"ephemeral,omitempty"`
 }
 
 type storedAccessGrant struct {
@@ -129,7 +136,10 @@ type storedAccessGrant struct {
 	RevokedAt        time.Time `json:"revoked_at,omitempty"`
 	CloudRouteGrant  []byte    `json:"cloud_route_grant,omitempty"`
 	CloudEdgeLocator []byte    `json:"cloud_edge_locator,omitempty"`
-	AccessLabel      string    `json:"access_label,omitempty"`
+	// AccountRoute is deterministic AccountRouteProjection proto bytes. An empty
+	// value keeps legacy v5 records byte-compatible.
+	AccountRoute []byte `json:"account_route,omitempty"`
+	AccessLabel  string `json:"access_label,omitempty"`
 }
 
 // LoadAccessStore 加载或创建 daemon-local client access store，并取得该目录的唯一进程 owner lock。
@@ -154,7 +164,7 @@ func LoadAccessStore(dir string, identity Identity, options AccessStoreOptions) 
 	}
 	store := &AccessStore{
 		path: filepath.Join(dir, accessStoreFile), identity: identity, owner: owner,
-		tickets: map[string]storedPairingTicket{}, grants: map[string]storedAccessGrant{}, pairingClaims: map[[sha256.Size]byte]storedPairingClaim{}, changes: make(chan struct{}, 1), clientGrants: make(map[string]map[string]struct{}),
+		tickets: map[string]storedPairingTicket{}, grants: map[string]storedAccessGrant{}, ephemeralGrants: map[string]storedAccessGrant{}, pairingClaims: map[[sha256.Size]byte]storedPairingClaim{}, changes: make(chan struct{}, 1), clientGrants: make(map[string]map[string]struct{}),
 		now: options.Now, random: options.Random, writeFile: writePrivateFile,
 	}
 	if store.now == nil {
@@ -221,8 +231,48 @@ func (store *AccessStore) ConfigureManagedPairingBootstrapIssuer(issuer func() (
 	return nil
 }
 
-// DisableManagedCloudRoute removes the current Cloud-only pairing and route issuers.
-// Direct and SSH grants remain owned by the same AccessStore.
+// ConfigureManagedAccountRouteIssuer installs the Cloud route material issuer used
+// by AccountOpen. It signs the same CloudRouteGrant/EdgeLocator pair as pairing,
+// but must not require an active Edge connection: quota-limited Cloud degrades the
+// Cloud route only. The issuer is cleared by DisableManagedCloudRoute.
+func (store *AccessStore) ConfigureManagedAccountRouteIssuer(issuer func(clientPublicKey ed25519.PublicKey, product uint32, issuedAt, expiresAt time.Time) (cloudRouteGrant, cloudEdgeLocator []byte, err error)) error {
+	if store == nil || issuer == nil {
+		return errors.New("managed account Route grant issuer is required")
+	}
+	store.mu.Lock()
+	defer store.mu.Unlock()
+	if err := store.ensureOpenLocked(); err != nil {
+		return err
+	}
+	if store.managedAccountRouteIssuer != nil {
+		return errors.New("managed account Route grant issuer is already configured")
+	}
+	store.managedAccountRouteIssuer = issuer
+	return nil
+}
+
+// ConfigureAccountRouteProjector installs the optional Direct/LAN route projector
+// used by AccountOpen. It must only return routes for a listener that is currently
+// accepting connections; returning no routes keeps Local-First AccountOpen valid.
+func (store *AccessStore) ConfigureAccountRouteProjector(projector func() ([]*remoteauthpb.EndpointRouteConfigV1, error)) error {
+	if store == nil || projector == nil {
+		return errors.New("account Route projector is required")
+	}
+	store.mu.Lock()
+	defer store.mu.Unlock()
+	if err := store.ensureOpenLocked(); err != nil {
+		return err
+	}
+	if store.accountRouteProjector != nil {
+		return errors.New("account Route projector is already configured")
+	}
+	store.accountRouteProjector = projector
+	return nil
+}
+
+// DisableManagedCloudRoute removes the current Cloud-only pairing, route and
+// account material issuers. Direct and SSH grants remain owned by the same
+// AccessStore; the Direct/LAN account route projector is independent of Cloud.
 func (store *AccessStore) DisableManagedCloudRoute() error {
 	if store == nil {
 		return errors.New("client access store is required")
@@ -233,6 +283,7 @@ func (store *AccessStore) DisableManagedCloudRoute() error {
 		return err
 	}
 	store.managedRouteGrantIssuer = nil
+	store.managedAccountRouteIssuer = nil
 	store.managedPairingBootstrapIssue = nil
 	return nil
 }
@@ -297,6 +348,8 @@ func (store *AccessStore) Close() error {
 	store.pairingClaimsMu.Lock()
 	clear(store.pairingClaims)
 	store.pairingClaimsMu.Unlock()
+	clear(store.ephemeralGrants)
+	store.rebuildClientGrantIndexLocked()
 	owner := store.owner
 	store.owner = nil
 	store.mu.Unlock()
@@ -447,14 +500,44 @@ func (store *AccessStore) redeemPairingBundle(payload []byte, clientPublicKey ed
 		return PairingExchangeResult{}, fmt.Errorf("generate bound grant nonce: %w", err)
 	}
 	grantClaims := normalizeClaims(Claims{
-		Version: 2, GrantID: grantID, IssuerDeviceID: store.identity.DeviceID, IssuerDeviceFingerprint: store.identity.Fingerprint,
-		SubjectKeyFingerprint: subjectFingerprint, Scope: claims.ScopeCeiling, IssuedAt: now,
+		Version: 3, GrantID: grantID, IssuerDeviceID: store.identity.DeviceID, IssuerDeviceFingerprint: store.identity.Fingerprint,
+		SubjectKeyFingerprint: subjectFingerprint, Policy: claims.Policy, IssuedAt: now,
 		NotBefore: now.Add(-ClockSkewTolerance), ExpiresAt: grantExpiryForLifetime(now, time.Duration(claims.GrantLifetimeSeconds)*time.Second),
 		RevocationID: grantID, Nonce: grantNonce,
 	})
 	boundGrant, err := Issue(store.identity.PrivateKey, grantClaims)
 	if err != nil {
 		return PairingExchangeResult{}, err
+	}
+	if grantClaims.Policy.Mode == GrantModeEphemeral {
+		updatedTicket := record
+		updatedTicket.SubjectKeyFingerprint = subjectFingerprint
+		updatedTicket.ClientLabel = clientLabel
+		updatedTicket.GrantID = grantID
+		updatedTicket.ResultGrantDigest = payloadDigest([]byte(boundGrant))
+		updatedTicket.RedeemedAt = now
+		updatedTicket.DeliveryGraceUntil = now.Add(defaultDeliveryGrace)
+		updatedTicket.Ephemeral = true
+		oldTickets := cloneTicketRecords(store.tickets)
+		oldRevision := store.accessProjectionRevision
+		store.tickets[claims.TicketID] = updatedTicket
+		store.ephemeralGrants[grantID] = storedAccessGrant{Claims: grantClaims, ClientLabel: clientLabel, AccessLabel: record.AccessLabel}
+		store.indexGrantLocked(subjectFingerprint, grantID)
+		store.accessProjectionRevision++
+		if err := store.persistLocked(); err != nil {
+			if !privateFileWritePublished(err) {
+				store.tickets = oldTickets
+				store.accessProjectionRevision = oldRevision
+				delete(store.ephemeralGrants, grantID)
+				store.rebuildClientGrantIndexLocked()
+			}
+			return PairingExchangeResult{}, err
+		}
+		store.notifyAccessChangedLocked()
+		return PairingExchangeResult{
+			TicketID: claims.TicketID, Grant: boundGrant, GrantID: grantID, SubjectKeyFingerprint: subjectFingerprint,
+			Policy: grantClaims.Policy, ExpiresAt: grantClaims.ExpiresAt,
+		}, nil
 	}
 	receipt := pairingDeliveryReceipt(store.identity.PrivateKey, claims.TicketID, subjectFingerprint, grantID)
 	var cloudRouteGrant, cloudEdgeLocator []byte
@@ -501,8 +584,254 @@ func (store *AccessStore) redeemPairingBundle(payload []byte, clientPublicKey ed
 	store.notifyAccessChangedLocked()
 	return PairingExchangeResult{
 		TicketID: claims.TicketID, Grant: boundGrant, GrantID: grantID, DeliveryReceipt: receipt,
-		SubjectKeyFingerprint: subjectFingerprint, Scope: grantClaims.Scope, ExpiresAt: grantClaims.ExpiresAt, CloudRouteGrant: append([]byte(nil), cloudRouteGrant...), CloudEdgeLocator: append([]byte(nil), cloudEdgeLocator...),
+		SubjectKeyFingerprint: subjectFingerprint, Policy: grantClaims.Policy, ExpiresAt: grantClaims.ExpiresAt, CloudRouteGrant: append([]byte(nil), cloudRouteGrant...), CloudEdgeLocator: append([]byte(nil), cloudEdgeLocator...),
 	}, nil
+}
+
+// IssueEphemeralGrant creates an in-memory, single-session assistance grant.
+// It is deliberately never persisted: daemon restart destroys every ephemeral grant.
+func (store *AccessStore) IssueEphemeralGrant(clientPublicKey ed25519.PublicKey, clientLabel string, policy AccessPolicy, lifetime time.Duration, now time.Time) (PairingExchangeResult, error) {
+	if store == nil {
+		return PairingExchangeResult{}, fmt.Errorf("client access store is nil")
+	}
+	if len(clientPublicKey) != ed25519.PublicKeySize {
+		return PairingExchangeResult{}, fmt.Errorf("%w: client public key is invalid", ErrGrantMalformed)
+	}
+	if policy.Mode != GrantModeEphemeral {
+		return PairingExchangeResult{}, fmt.Errorf("%w: ephemeral grant requires ephemeral policy", ErrGrantPolicyInvalid)
+	}
+	if policy.Origin == "" {
+		policy.Origin = GrantOriginAssistCode
+	}
+	if err := policy.Validate(); err != nil {
+		return PairingExchangeResult{}, err
+	}
+	clientLabel, err := normalizePairingLabel(clientLabel, "assist client label")
+	if err != nil {
+		return PairingExchangeResult{}, err
+	}
+	if now.IsZero() {
+		now = store.now().UTC()
+	} else {
+		now = now.UTC()
+	}
+	if lifetime <= 0 {
+		lifetime = 10 * time.Minute
+	}
+	store.mu.Lock()
+	defer store.mu.Unlock()
+	if err := store.ensureOpenLocked(); err != nil {
+		return PairingExchangeResult{}, err
+	}
+	grantID, err := randomIdentifier(store.random, "grant-")
+	if err != nil {
+		return PairingExchangeResult{}, fmt.Errorf("generate ephemeral grant id: %w", err)
+	}
+	nonce, err := randomIdentifier(store.random, "")
+	if err != nil {
+		return PairingExchangeResult{}, fmt.Errorf("generate ephemeral grant nonce: %w", err)
+	}
+	claims := normalizeClaims(Claims{
+		Version: 3, GrantID: grantID, IssuerDeviceID: store.identity.DeviceID, IssuerDeviceFingerprint: store.identity.Fingerprint,
+		SubjectKeyFingerprint: Fingerprint(clientPublicKey), Policy: policy, IssuedAt: now,
+		NotBefore: now.Add(-ClockSkewTolerance), ExpiresAt: now.Add(lifetime), RevocationID: grantID, Nonce: nonce,
+	})
+	boundGrant, err := Issue(store.identity.PrivateKey, claims)
+	if err != nil {
+		return PairingExchangeResult{}, err
+	}
+	store.ephemeralGrants[grantID] = storedAccessGrant{Claims: claims, ClientLabel: clientLabel}
+	store.indexGrantLocked(claims.SubjectKeyFingerprint, grantID)
+	return PairingExchangeResult{
+		Grant: boundGrant, GrantID: grantID, SubjectKeyFingerprint: claims.SubjectKeyFingerprint,
+		Policy: claims.Policy, ExpiresAt: claims.ExpiresAt,
+	}, nil
+}
+
+// IssuePersistentGrant creates and persists a client-bound persistent grant
+// without a pairing ticket. It is used only after a daemon has verified a
+// Controller account-device attestation for the same account.
+// It deliberately never attaches route material; AccountOpen uses the
+// product-aware variant below.
+func (store *AccessStore) IssuePersistentGrant(clientPublicKey ed25519.PublicKey, clientLabel string, policy AccessPolicy, lifetime time.Duration, now time.Time) (PairingExchangeResult, error) {
+	return store.issuePersistentGrant(clientPublicKey, clientLabel, policy, lifetime, 0, now, false)
+}
+
+// IssuePersistentGrantForProduct persists the same client-bound persistent grant
+// and additionally projects available Cloud and Direct/LAN route material for the
+// D2d client adapter. Cloud material is best-effort: a missing quota-limited
+// Cloud runtime must never fail local grant issuance. If a configured issuer
+// returns structurally incomplete material, the whole grant fails closed.
+func (store *AccessStore) IssuePersistentGrantForProduct(clientPublicKey ed25519.PublicKey, clientLabel string, policy AccessPolicy, lifetime time.Duration, product uint32, now time.Time) (PairingExchangeResult, error) {
+	return store.issuePersistentGrant(clientPublicKey, clientLabel, policy, lifetime, product, now, true)
+}
+
+func (store *AccessStore) issuePersistentGrant(clientPublicKey ed25519.PublicKey, clientLabel string, policy AccessPolicy, lifetime time.Duration, product uint32, now time.Time, withRoutes bool) (PairingExchangeResult, error) {
+	if store == nil {
+		return PairingExchangeResult{}, fmt.Errorf("client access store is nil")
+	}
+	if len(clientPublicKey) != ed25519.PublicKeySize {
+		return PairingExchangeResult{}, fmt.Errorf("%w: client public key is invalid", ErrGrantMalformed)
+	}
+	if policy.Mode != GrantModePersistent {
+		return PairingExchangeResult{}, fmt.Errorf("%w: persistent grant requires persistent policy", ErrGrantPolicyInvalid)
+	}
+	if policy.Origin == "" {
+		policy.Origin = GrantOriginAccountAttested
+	}
+	if err := policy.Validate(); err != nil {
+		return PairingExchangeResult{}, err
+	}
+	clientLabel, err := normalizePairingLabel(clientLabel, "account client label")
+	if err != nil {
+		return PairingExchangeResult{}, err
+	}
+	if now.IsZero() {
+		now = store.now().UTC()
+	} else {
+		now = now.UTC()
+	}
+	if lifetime <= 0 {
+		lifetime = 90 * 24 * time.Hour
+	}
+	store.mu.Lock()
+	defer store.mu.Unlock()
+	if err := store.ensureOpenLocked(); err != nil {
+		return PairingExchangeResult{}, err
+	}
+	grantID, err := randomIdentifier(store.random, "grant-")
+	if err != nil {
+		return PairingExchangeResult{}, fmt.Errorf("generate account grant id: %w", err)
+	}
+	if _, exists := store.grants[grantID]; exists {
+		return PairingExchangeResult{}, fmt.Errorf("account grant id collision")
+	}
+	nonce, err := randomIdentifier(store.random, "")
+	if err != nil {
+		return PairingExchangeResult{}, fmt.Errorf("generate account grant nonce: %w", err)
+	}
+	claims := normalizeClaims(Claims{
+		Version: 3, GrantID: grantID, IssuerDeviceID: store.identity.DeviceID, IssuerDeviceFingerprint: store.identity.Fingerprint,
+		SubjectKeyFingerprint: Fingerprint(clientPublicKey), Policy: policy, IssuedAt: now,
+		NotBefore: now.Add(-ClockSkewTolerance), ExpiresAt: grantExpiryForLifetime(now, lifetime),
+		RevocationID: grantID, Nonce: nonce,
+	})
+	boundGrant, err := Issue(store.identity.PrivateKey, claims)
+	if err != nil {
+		return PairingExchangeResult{}, err
+	}
+	var cloudRouteGrant, cloudEdgeLocator []byte
+	var projection *remoteauthpb.AccountRouteProjection
+	var accountRoutePayload []byte
+	if withRoutes {
+		cloudRouteGrant, cloudEdgeLocator, projection, err = store.issueAccountRouteMaterialLocked(clientPublicKey, clientLabel, product, now, claims.ExpiresAt)
+		if err != nil {
+			return PairingExchangeResult{}, err
+		}
+		accountRoutePayload, err = encodeAccountRouteProjection(projection)
+		if err != nil {
+			return PairingExchangeResult{}, err
+		}
+	}
+	oldGrants := cloneGrantRecords(store.grants)
+	oldRevision := store.accessProjectionRevision
+	store.grants[grantID] = storedAccessGrant{
+		Claims: claims, ClientLabel: clientLabel,
+		CloudRouteGrant: append([]byte(nil), cloudRouteGrant...), CloudEdgeLocator: append([]byte(nil), cloudEdgeLocator...),
+		AccountRoute: append([]byte(nil), accountRoutePayload...),
+	}
+	store.indexGrantLocked(claims.SubjectKeyFingerprint, grantID)
+	store.accessProjectionRevision++
+	if err := store.persistLocked(); err != nil {
+		if !privateFileWritePublished(err) {
+			store.grants = oldGrants
+			store.accessProjectionRevision = oldRevision
+			store.rebuildClientGrantIndexLocked()
+		}
+		return PairingExchangeResult{}, err
+	}
+	store.notifyAccessChangedLocked()
+	return PairingExchangeResult{
+		Grant: boundGrant, GrantID: grantID, SubjectKeyFingerprint: claims.SubjectKeyFingerprint,
+		Policy: claims.Policy, ExpiresAt: claims.ExpiresAt,
+		CloudRouteGrant: append([]byte(nil), cloudRouteGrant...), CloudEdgeLocator: append([]byte(nil), cloudEdgeLocator...),
+		AccountRoute: projection,
+	}, nil
+}
+
+// issueAccountRouteMaterialLocked assembles the AccountOpen route projection.
+// The caller already holds store.mu. Cloud errors degrade to no Cloud route;
+// partial material from a configured Cloud issuer fails closed.
+func (store *AccessStore) issueAccountRouteMaterialLocked(clientPublicKey ed25519.PublicKey, clientLabel string, product uint32, issuedAt, expiresAt time.Time) ([]byte, []byte, *remoteauthpb.AccountRouteProjection, error) {
+	var cloudRouteGrant, cloudEdgeLocator []byte
+	routes := make([]*remoteauthpb.EndpointRouteConfigV1, 0, 2)
+	if store.managedAccountRouteIssuer != nil && validClientProduct(product) {
+		grant, locator, err := store.managedAccountRouteIssuer(append(ed25519.PublicKey(nil), clientPublicKey...), product, issuedAt, expiresAt)
+		if err == nil {
+			if (len(grant) == 0) != (len(locator) == 0) {
+				return nil, nil, nil, errors.New("account Route grant issuer returned incomplete route material")
+			}
+			if len(grant) != 0 {
+				cloudRouteGrant = append([]byte(nil), grant...)
+				cloudEdgeLocator = append([]byte(nil), locator...)
+			}
+		}
+	}
+	if len(cloudRouteGrant) != 0 {
+		routes = append(routes, managedAccountRoute(store.identity.DeviceID))
+	}
+	if store.accountRouteProjector != nil {
+		projected, err := store.accountRouteProjector()
+		if err == nil {
+			for _, route := range projected {
+				if err := validateAccountRouteConfig(route, store.identity.DeviceID); err != nil {
+					return nil, nil, nil, fmt.Errorf("account Route projector returned invalid route: %w", err)
+				}
+			}
+			routes = append(routes, projected...)
+		}
+	}
+	if len(routes) == 0 {
+		return nil, nil, nil, nil
+	}
+	projection := &remoteauthpb.AccountRouteProjection{
+		Identity: &remoteauthpb.EndpointDaemonIdentity{
+			DeviceId: store.identity.DeviceID, DevicePublicKey: append([]byte(nil), store.identity.PublicKey...), DeviceFingerprint: store.identity.Fingerprint,
+		},
+		SuggestedLabel: clientLabel,
+		Routes:         routes,
+	}
+	if err := validateAccountRouteProjection(projection, store.identity.DeviceID, store.identity.Fingerprint, store.identity.PublicKey); err != nil {
+		return nil, nil, nil, err
+	}
+	return cloudRouteGrant, cloudEdgeLocator, projection, nil
+}
+
+func managedAccountRoute(deviceID string) *remoteauthpb.EndpointRouteConfigV1 {
+	return &remoteauthpb.EndpointRouteConfigV1{
+		SchemaVersion: accountRouteSchemaVersion, RouteId: "cloud", Enabled: true, Source: remoteauthpb.EndpointSource_ENDPOINT_SOURCE_CLOUD,
+		Route: &remoteauthpb.EndpointRouteConfigV1_ManagedWebrtc{ManagedWebrtc: &remoteauthpb.ManagedWebRTCRouteConfig{
+			TargetDeviceId: deviceID, RelayMode: remoteauthpb.ManagedWebRTCRelayMode_MANAGED_WEBRTC_RELAY_MODE_AUTO,
+			RelayTransport: remoteauthpb.ManagedWebRTCRelayTransport_MANAGED_WEBRTC_RELAY_TRANSPORT_AUTO,
+		}},
+	}
+}
+
+// RevokeEphemeralGrant removes one ephemeral grant immediately.
+func (store *AccessStore) RevokeEphemeralGrant(grantID string) bool {
+	if store == nil {
+		return false
+	}
+	store.mu.Lock()
+	defer store.mu.Unlock()
+	grantID = strings.TrimSpace(grantID)
+	if _, ok := store.ephemeralGrants[grantID]; !ok {
+		return false
+	}
+	delete(store.ephemeralGrants, grantID)
+	store.rebuildClientGrantIndexLocked()
+	store.notifyAccessChangedLocked()
+	return true
 }
 
 // AllowsClientPublicKey 是 AgentGateway 处理 Cloud offer 前的 daemon-local AccessStore 预检查。
@@ -522,6 +851,9 @@ func (store *AccessStore) AllowsClientPublicKey(publicKey ed25519.PublicKey, now
 	}
 	for grantID := range store.clientGrants[fingerprint] {
 		record, ok := store.grants[grantID]
+		if !ok {
+			record, ok = store.ephemeralGrants[grantID]
+		}
 		if ok && record.RevokedAt.IsZero() && record.Claims.NotBefore.Before(now.Add(ClockSkewTolerance)) && grantUnexpiredAt(record.Claims.ExpiresAt, now.Add(-ClockSkewTolerance)) {
 			return true
 		}
@@ -540,8 +872,11 @@ func (store *AccessStore) ListClientAccess() []ClientAccessRecord {
 		store.mu.RUnlock()
 		return nil
 	}
-	records := make([]ClientAccessRecord, 0, len(store.grants))
+	records := make([]ClientAccessRecord, 0, len(store.grants)+len(store.ephemeralGrants))
 	for _, grant := range store.grants {
+		records = append(records, clientAccessRecordFromStored(grant))
+	}
+	for _, grant := range store.ephemeralGrants {
 		records = append(records, clientAccessRecordFromStored(grant))
 	}
 	store.mu.RUnlock()
@@ -565,6 +900,9 @@ func (store *AccessStore) GrantActive(grantID string, expiresAt, now time.Time) 
 	}
 	store.mu.RLock()
 	record, ok := store.grants[grantID]
+	if !ok {
+		record, ok = store.ephemeralGrants[grantID]
+	}
 	active := !store.closed && ok && record.RevokedAt.IsZero() &&
 		record.Claims.GrantID == grantID && record.Claims.ExpiresAt.Equal(expiresAt.UTC()) && grantUnexpiredAt(record.Claims.ExpiresAt, now.UTC())
 	store.mu.RUnlock()
@@ -610,6 +948,83 @@ func (store *AccessStore) RevokeGrant(grantID string) (ClientAccessRecord, error
 	return clientAccessRecordFromStored(record), nil
 }
 
+// RevokeSubjectKeyByOrigin atomically revokes every persistent, not-yet-revoked
+// grant for one client subject key that was issued by origin. Ephemeral grants
+// and grants from any other origin or subject are left untouched. Matching is
+// only against the durable grant table: a QR/assist/manual pairing grant for the
+// same client key must survive an account-subject revocation.
+func (store *AccessStore) RevokeSubjectKeyByOrigin(subjectKeyFingerprint string, origin GrantOrigin) ([]string, error) {
+	if store == nil {
+		return nil, fmt.Errorf("client access store is nil")
+	}
+	subjectKeyFingerprint = strings.TrimSpace(subjectKeyFingerprint)
+	if subjectKeyFingerprint == "" {
+		return nil, fmt.Errorf("client access subject revoke requires subject_key_fingerprint")
+	}
+	return store.revokeByOrigin(subjectKeyFingerprint, origin)
+}
+
+// RevokeAllByOrigin atomically revokes every persistent, not-yet-revoked grant
+// issued by origin. It is used when an account daemon is DELETED and must remove
+// only origin=account_attested grants while preserving local/QR/assist/SSH
+// access. It never deletes grant records and is idempotent.
+func (store *AccessStore) RevokeAllByOrigin(origin GrantOrigin) ([]string, error) {
+	return store.revokeByOrigin("", origin)
+}
+
+func (store *AccessStore) revokeByOrigin(subjectKeyFingerprint string, origin GrantOrigin) ([]string, error) {
+	if store == nil {
+		return nil, fmt.Errorf("client access store is nil")
+	}
+	origin = GrantOrigin(strings.ToLower(strings.TrimSpace(string(origin))))
+	switch origin {
+	case GrantOriginQRClaim, GrantOriginAssistCode, GrantOriginAccountAttested:
+	default:
+		return nil, fmt.Errorf("%w: unsupported grant origin %q", ErrGrantPolicyInvalid, origin)
+	}
+	store.mu.Lock()
+	defer store.mu.Unlock()
+	if err := store.ensureOpenLocked(); err != nil {
+		return nil, err
+	}
+	grantIDs := make([]string, 0)
+	for grantID, record := range store.grants {
+		if !record.RevokedAt.IsZero() {
+			continue
+		}
+		if GrantOrigin(strings.ToLower(strings.TrimSpace(string(record.Claims.Policy.Origin)))) != origin {
+			continue
+		}
+		if subjectKeyFingerprint != "" && strings.TrimSpace(record.Claims.SubjectKeyFingerprint) != subjectKeyFingerprint {
+			continue
+		}
+		grantIDs = append(grantIDs, grantID)
+	}
+	sort.Strings(grantIDs)
+	if len(grantIDs) == 0 {
+		return []string{}, nil
+	}
+	oldGrants := cloneGrantRecords(store.grants)
+	oldRevision := store.accessProjectionRevision
+	now := store.now().UTC()
+	for _, grantID := range grantIDs {
+		record := store.grants[grantID]
+		record.RevokedAt = now
+		store.grants[grantID] = record
+	}
+	store.accessProjectionRevision++
+	if err := store.persistLocked(); err != nil {
+		if !privateFileWritePublished(err) {
+			store.grants = oldGrants
+			store.accessProjectionRevision = oldRevision
+			store.rebuildClientGrantIndexLocked()
+		}
+		return nil, err
+	}
+	store.notifyAccessChangedLocked()
+	return grantIDs, nil
+}
+
 // Revoked 实现普通 capability handshake 的 daemon-local 只读撤销查询。
 // 未登记 ID 或已关闭 store 一律 fail closed；已知有效记录只读内存，不访问 Cloud、文件或数据库，也不产生写入。
 func (store *AccessStore) Revoked(revocationID string) bool {
@@ -618,6 +1033,9 @@ func (store *AccessStore) Revoked(revocationID string) bool {
 	}
 	store.mu.RLock()
 	record, ok := store.grants[strings.TrimSpace(revocationID)]
+	if !ok {
+		record, ok = store.ephemeralGrants[strings.TrimSpace(revocationID)]
+	}
 	closed := store.closed
 	store.mu.RUnlock()
 	return closed || !ok || !record.RevokedAt.IsZero()
@@ -678,6 +1096,9 @@ func loadStoredAccessState(path string, identity Identity) (storedAccessState, b
 	decoder.DisallowUnknownFields()
 	var state storedAccessState
 	if err := decoder.Decode(&state); err != nil {
+		if legacy, found, legacyErr := loadLegacyStoredAccessState(payload, identity); legacyErr == nil && found {
+			return legacy, true, nil
+		}
 		return storedAccessState{}, false, fmt.Errorf("decode client access store: %w", err)
 	}
 	if err := decoder.Decode(&struct{}{}); !errors.Is(err, io.EOF) {
@@ -733,6 +1154,11 @@ func (store *AccessStore) validateLoadedState() error {
 			}
 			continue
 		}
+		if record.Ephemeral {
+			// Ephemeral grants are intentionally memory-only; any persisted ticket
+			// is dropped by compactLocked during the next mutation.
+			continue
+		}
 		grant, ok := store.grants[record.GrantID]
 		if !ok || grant.Claims.GrantID != record.GrantID || grant.Claims.SubjectKeyFingerprint != record.SubjectKeyFingerprint ||
 			grant.ClientLabel != record.ClientLabel || grant.AccessLabel != record.AccessLabel || !record.RedeemedAt.Equal(grant.Claims.IssuedAt) ||
@@ -744,7 +1170,7 @@ func (store *AccessStore) validateLoadedState() error {
 			return fmt.Errorf("client access store ticket %q managed route material is incomplete", ticketID)
 		}
 		result, err := store.pairingResultFromStored(record)
-		if err != nil || result.Scope != claims.ScopeCeiling {
+		if err != nil || result.Policy != claims.Policy {
 			return fmt.Errorf("client access store ticket %q result is invalid", ticketID)
 		}
 	}
@@ -762,12 +1188,30 @@ func (store *AccessStore) validateLoadedState() error {
 		if err != nil || parsed != claims {
 			return fmt.Errorf("client access store grant %q reconstruction is invalid", grantID)
 		}
+		if (len(record.CloudRouteGrant) == 0) != (len(record.CloudEdgeLocator) == 0) {
+			return fmt.Errorf("client access store grant %q route material is partial", grantID)
+		}
+		projection, err := decodeAccountRouteProjection(record.AccountRoute)
+		if err != nil {
+			return fmt.Errorf("client access store grant %q account route is invalid", grantID)
+		}
+		if projection != nil {
+			if err := validateAccountRouteProjection(projection, store.identity.DeviceID, store.identity.Fingerprint, store.identity.PublicKey); err != nil {
+				return fmt.Errorf("client access store grant %q account route is invalid: %w", grantID, err)
+			}
+			if accountRouteProjectionHasManagedRoute(projection) && (len(record.CloudRouteGrant) == 0 || len(record.CloudEdgeLocator) == 0) {
+				return fmt.Errorf("client access store grant %q account route lacks Cloud material", grantID)
+			}
+		}
 	}
 	return nil
 }
 
 func (store *AccessStore) pairingResultFromStored(ticket storedPairingTicket) (PairingExchangeResult, error) {
 	grant, ok := store.grants[ticket.GrantID]
+	if !ok {
+		grant, ok = store.ephemeralGrants[ticket.GrantID]
+	}
 	if !ok {
 		return PairingExchangeResult{}, fmt.Errorf("stored pairing grant is missing")
 	}
@@ -790,13 +1234,16 @@ func (store *AccessStore) pairingResultFromStored(ticket storedPairingTicket) (P
 	}
 	return PairingExchangeResult{
 		TicketID: ticket.Claims.TicketID, Grant: boundGrant, GrantID: ticket.GrantID, DeliveryReceipt: receipt,
-		SubjectKeyFingerprint: ticket.SubjectKeyFingerprint, Scope: grant.Claims.Scope, ExpiresAt: grant.Claims.ExpiresAt.UTC(), CloudRouteGrant: append([]byte(nil), grant.CloudRouteGrant...), CloudEdgeLocator: append([]byte(nil), grant.CloudEdgeLocator...),
+		SubjectKeyFingerprint: ticket.SubjectKeyFingerprint, Policy: grant.Claims.Policy, ExpiresAt: grant.Claims.ExpiresAt.UTC(), CloudRouteGrant: append([]byte(nil), grant.CloudRouteGrant...), CloudEdgeLocator: append([]byte(nil), grant.CloudEdgeLocator...),
 	}, nil
 }
 
 func (store *AccessStore) rebuildClientGrantIndexLocked() {
 	store.clientGrants = make(map[string]map[string]struct{})
 	for grantID, record := range store.grants {
+		store.indexGrantLocked(record.Claims.SubjectKeyFingerprint, grantID)
+	}
+	for grantID, record := range store.ephemeralGrants {
 		store.indexGrantLocked(record.Claims.SubjectKeyFingerprint, grantID)
 	}
 }
@@ -811,6 +1258,12 @@ func (store *AccessStore) indexGrantLocked(fingerprint, grantID string) {
 func (store *AccessStore) compactLocked(now time.Time) bool {
 	changed := false
 	for ticketID, record := range store.tickets {
+		if record.Ephemeral {
+			if !now.Before(record.DeliveryGraceUntil) {
+				delete(store.tickets, ticketID)
+			}
+			continue
+		}
 		if record.GrantID == "" {
 			if !now.Before(record.Claims.ExpiresAt.Add(expiredTicketRetention)) {
 				delete(store.tickets, ticketID)
@@ -878,6 +1331,7 @@ func cloneGrantRecords(source map[string]storedAccessGrant) map[string]storedAcc
 	for key, value := range source {
 		value.CloudRouteGrant = append([]byte(nil), value.CloudRouteGrant...)
 		value.CloudEdgeLocator = append([]byte(nil), value.CloudEdgeLocator...)
+		value.AccountRoute = append([]byte(nil), value.AccountRoute...)
 		cloned[key] = value
 	}
 	return cloned
@@ -886,7 +1340,7 @@ func cloneGrantRecords(source map[string]storedAccessGrant) map[string]storedAcc
 func clientAccessRecordFromStored(record storedAccessGrant) ClientAccessRecord {
 	return ClientAccessRecord{
 		GrantID: record.Claims.GrantID, RevocationID: record.Claims.RevocationID, SubjectKeyFingerprint: record.Claims.SubjectKeyFingerprint,
-		AccessLabel: record.AccessLabel, ClientLabel: record.ClientLabel, Scope: record.Claims.Scope, IssuedAt: record.Claims.IssuedAt.UTC(),
+		AccessLabel: record.AccessLabel, ClientLabel: record.ClientLabel, Policy: record.Claims.Policy, IssuedAt: record.Claims.IssuedAt.UTC(),
 		ExpiresAt: record.Claims.ExpiresAt.UTC(), RevokedAt: record.RevokedAt.UTC(),
 	}
 }

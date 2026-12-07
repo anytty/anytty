@@ -33,7 +33,7 @@ func TestCapabilityAuthorizerAcceptsPublicCredentialWithPlatformSigner(t *testin
 	now := time.Now().UTC()
 	grant, err := remoteauth.Issue(daemon.PrivateKey, remoteauth.Claims{
 		GrantID: "grant-web", IssuerDeviceID: daemon.DeviceID, SubjectKeyFingerprint: clientIdentity.Fingerprint,
-		Scope: remoteauth.Scope{AllowDaemon: true}, IssuedAt: now.Add(-time.Minute), ExpiresAt: now.Add(time.Hour),
+		Policy: remoteauth.DefaultPersistentPolicy(), IssuedAt: now.Add(-time.Minute), ExpiresAt: now.Add(time.Hour),
 	})
 	if err != nil {
 		t.Fatal(err)

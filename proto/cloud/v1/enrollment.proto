@@ -54,6 +54,9 @@ message DaemonRuntimeProjection {
 message ManagedDaemon {
   DaemonRecord daemon = 1;
   DaemonRuntimeProjection runtime = 2;
+  // edge_locator 是同账号控制端首次连接可使用的公开 Edge 位置。
+  // 只有 daemon 当前拥有 Directory 在线位置时才填充；离线 daemon 必须保持为空。
+  EdgeLocator edge_locator = 3;
 }
 
 // DaemonEdgeMeasurement 是 daemon 从自身网络位置测得的短期连接质量。
@@ -200,6 +203,9 @@ message CompleteDaemonEnrollmentResponse {
   uint32 daemon_count = 4;
   uint32 daemon_limit = 5;
   DaemonEdgeSelection edge_selection = 6;
+  // Controller account-attestation trust material; stable across daemon refreshes.
+  bytes account_attestation_public_key = 7;
+  string account_attestation_key_id = 8;
 }
 
 // BeginDaemonBindingRefreshRequest 只标识现有 daemon；身份和 Edge 选择都由 Controller 的当前真值决定。
@@ -223,6 +229,8 @@ message RefreshDaemonBindingResponse {
   SignedEnvelope daemon_binding = 2;
   EdgeLocator edge_locator = 3;
   DaemonEdgeSelection edge_selection = 4;
+  bytes account_attestation_public_key = 5;
+  string account_attestation_key_id = 6;
 }
 
 // EnrollmentService 负责一次性注册，以及现有 DeviceIdentity 在 Edge 位置失效后的 binding 刷新。

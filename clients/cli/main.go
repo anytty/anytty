@@ -55,6 +55,7 @@ func newRootCmd() *cobra.Command {
 	cmd.AddCommand(newTerminalAliasCommands(terminalRuntime)...)
 	cmd.AddCommand(v3PairCommand(&socket, &logFile))
 	cmd.AddCommand(v3AccessCommand(&socket, &logFile))
+	cmd.AddCommand(v3AssistCommand(&socket, &logFile))
 	cmd.AddCommand(cloudCommand(&socket, &logFile, &configPath))
 	cmd.AddCommand(newWebCommand(&socket, &logFile, &configPath))
 	cmd.AddCommand(newConfigCommand(&configPath, &socket, &logFile))

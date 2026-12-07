@@ -28,8 +28,11 @@ type AgentHello struct {
 	DeviceProof       []byte                 `protobuf:"bytes,2,opt,name=device_proof,json=deviceProof,proto3" json:"device_proof,omitempty"`
 	SoftwareVersion   string                 `protobuf:"bytes,3,opt,name=software_version,json=softwareVersion,proto3" json:"software_version,omitempty"`
 	AttemptGeneration uint64                 `protobuf:"varint,4,opt,name=attempt_generation,json=attemptGeneration,proto3" json:"attempt_generation,omitempty"`
-	unknownFields     protoimpl.UnknownFields
-	sizeCache         protoimpl.SizeCache
+	// applied_account_revocation_seq is the durable daemon cursor, so a fresh or
+	// offline Edge knows which AccountSubjectRevocation entries to replay.
+	AppliedAccountRevocationSeq uint64 `protobuf:"varint,5,opt,name=applied_account_revocation_seq,json=appliedAccountRevocationSeq,proto3" json:"applied_account_revocation_seq,omitempty"`
+	unknownFields               protoimpl.UnknownFields
+	sizeCache                   protoimpl.SizeCache
 }
 
 func (x *AgentHello) Reset() {
@@ -86,6 +89,13 @@ func (x *AgentHello) GetSoftwareVersion() string {
 func (x *AgentHello) GetAttemptGeneration() uint64 {
 	if x != nil {
 		return x.AttemptGeneration
+	}
+	return 0
+}
+
+func (x *AgentHello) GetAppliedAccountRevocationSeq() uint64 {
+	if x != nil {
+		return x.AppliedAccountRevocationSeq
 	}
 	return 0
 }
@@ -616,6 +626,199 @@ func (x *AgentReady) GetDaemonState() *DaemonStateRecord {
 	return nil
 }
 
+// AgentAssistCodeRegister publishes one short-lived host assistance code on the
+// authenticated AgentGateway stream. The owning daemon is identified by the
+// AgentGateway binding, never by this payload.
+type AgentAssistCodeRegister struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	CorrelationId string                 `protobuf:"bytes,1,opt,name=correlation_id,json=correlationId,proto3" json:"correlation_id,omitempty"`
+	AssistCode    string                 `protobuf:"bytes,2,opt,name=assist_code,json=assistCode,proto3" json:"assist_code,omitempty"`
+	ExpiresAt     *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=expires_at,json=expiresAt,proto3" json:"expires_at,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AgentAssistCodeRegister) Reset() {
+	*x = AgentAssistCodeRegister{}
+	mi := &file_cloud_v1_agent_gateway_proto_msgTypes[8]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AgentAssistCodeRegister) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AgentAssistCodeRegister) ProtoMessage() {}
+
+func (x *AgentAssistCodeRegister) ProtoReflect() protoreflect.Message {
+	mi := &file_cloud_v1_agent_gateway_proto_msgTypes[8]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AgentAssistCodeRegister.ProtoReflect.Descriptor instead.
+func (*AgentAssistCodeRegister) Descriptor() ([]byte, []int) {
+	return file_cloud_v1_agent_gateway_proto_rawDescGZIP(), []int{8}
+}
+
+func (x *AgentAssistCodeRegister) GetCorrelationId() string {
+	if x != nil {
+		return x.CorrelationId
+	}
+	return ""
+}
+
+func (x *AgentAssistCodeRegister) GetAssistCode() string {
+	if x != nil {
+		return x.AssistCode
+	}
+	return ""
+}
+
+func (x *AgentAssistCodeRegister) GetExpiresAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.ExpiresAt
+	}
+	return nil
+}
+
+// AgentAssistCodeCancel removes one previously registered assistance code.
+type AgentAssistCodeCancel struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	CorrelationId string                 `protobuf:"bytes,1,opt,name=correlation_id,json=correlationId,proto3" json:"correlation_id,omitempty"`
+	AssistCode    string                 `protobuf:"bytes,2,opt,name=assist_code,json=assistCode,proto3" json:"assist_code,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AgentAssistCodeCancel) Reset() {
+	*x = AgentAssistCodeCancel{}
+	mi := &file_cloud_v1_agent_gateway_proto_msgTypes[9]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AgentAssistCodeCancel) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AgentAssistCodeCancel) ProtoMessage() {}
+
+func (x *AgentAssistCodeCancel) ProtoReflect() protoreflect.Message {
+	mi := &file_cloud_v1_agent_gateway_proto_msgTypes[9]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AgentAssistCodeCancel.ProtoReflect.Descriptor instead.
+func (*AgentAssistCodeCancel) Descriptor() ([]byte, []int) {
+	return file_cloud_v1_agent_gateway_proto_rawDescGZIP(), []int{9}
+}
+
+func (x *AgentAssistCodeCancel) GetCorrelationId() string {
+	if x != nil {
+		return x.CorrelationId
+	}
+	return ""
+}
+
+func (x *AgentAssistCodeCancel) GetAssistCode() string {
+	if x != nil {
+		return x.AssistCode
+	}
+	return ""
+}
+
+// EdgeAssistCodeResult acknowledges one assist code registration or cancel.
+type EdgeAssistCodeResult struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	CorrelationId string                 `protobuf:"bytes,1,opt,name=correlation_id,json=correlationId,proto3" json:"correlation_id,omitempty"`
+	Applied       bool                   `protobuf:"varint,2,opt,name=applied,proto3" json:"applied,omitempty"`
+	ErrorCode     string                 `protobuf:"bytes,3,opt,name=error_code,json=errorCode,proto3" json:"error_code,omitempty"`
+	ErrorMessage  string                 `protobuf:"bytes,4,opt,name=error_message,json=errorMessage,proto3" json:"error_message,omitempty"`
+	EdgeLocator   *EdgeLocator           `protobuf:"bytes,5,opt,name=edge_locator,json=edgeLocator,proto3" json:"edge_locator,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *EdgeAssistCodeResult) Reset() {
+	*x = EdgeAssistCodeResult{}
+	mi := &file_cloud_v1_agent_gateway_proto_msgTypes[10]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *EdgeAssistCodeResult) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*EdgeAssistCodeResult) ProtoMessage() {}
+
+func (x *EdgeAssistCodeResult) ProtoReflect() protoreflect.Message {
+	mi := &file_cloud_v1_agent_gateway_proto_msgTypes[10]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use EdgeAssistCodeResult.ProtoReflect.Descriptor instead.
+func (*EdgeAssistCodeResult) Descriptor() ([]byte, []int) {
+	return file_cloud_v1_agent_gateway_proto_rawDescGZIP(), []int{10}
+}
+
+func (x *EdgeAssistCodeResult) GetCorrelationId() string {
+	if x != nil {
+		return x.CorrelationId
+	}
+	return ""
+}
+
+func (x *EdgeAssistCodeResult) GetApplied() bool {
+	if x != nil {
+		return x.Applied
+	}
+	return false
+}
+
+func (x *EdgeAssistCodeResult) GetErrorCode() string {
+	if x != nil {
+		return x.ErrorCode
+	}
+	return ""
+}
+
+func (x *EdgeAssistCodeResult) GetErrorMessage() string {
+	if x != nil {
+		return x.ErrorMessage
+	}
+	return ""
+}
+
+func (x *EdgeAssistCodeResult) GetEdgeLocator() *EdgeLocator {
+	if x != nil {
+		return x.EdgeLocator
+	}
+	return nil
+}
+
 // DaemonLifecycleCommand 要求当前 Agent generation 应用最新持久状态。
 type DaemonLifecycleCommand struct {
 	state           protoimpl.MessageState `protogen:"open.v1"`
@@ -627,7 +830,7 @@ type DaemonLifecycleCommand struct {
 
 func (x *DaemonLifecycleCommand) Reset() {
 	*x = DaemonLifecycleCommand{}
-	mi := &file_cloud_v1_agent_gateway_proto_msgTypes[8]
+	mi := &file_cloud_v1_agent_gateway_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -639,7 +842,7 @@ func (x *DaemonLifecycleCommand) String() string {
 func (*DaemonLifecycleCommand) ProtoMessage() {}
 
 func (x *DaemonLifecycleCommand) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_agent_gateway_proto_msgTypes[8]
+	mi := &file_cloud_v1_agent_gateway_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -652,7 +855,7 @@ func (x *DaemonLifecycleCommand) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DaemonLifecycleCommand.ProtoReflect.Descriptor instead.
 func (*DaemonLifecycleCommand) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_agent_gateway_proto_rawDescGZIP(), []int{8}
+	return file_cloud_v1_agent_gateway_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *DaemonLifecycleCommand) GetDaemonState() *DaemonStateRecord {
@@ -682,7 +885,7 @@ type DaemonLifecycleResult struct {
 
 func (x *DaemonLifecycleResult) Reset() {
 	*x = DaemonLifecycleResult{}
-	mi := &file_cloud_v1_agent_gateway_proto_msgTypes[9]
+	mi := &file_cloud_v1_agent_gateway_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -694,7 +897,7 @@ func (x *DaemonLifecycleResult) String() string {
 func (*DaemonLifecycleResult) ProtoMessage() {}
 
 func (x *DaemonLifecycleResult) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_agent_gateway_proto_msgTypes[9]
+	mi := &file_cloud_v1_agent_gateway_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -707,7 +910,7 @@ func (x *DaemonLifecycleResult) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DaemonLifecycleResult.ProtoReflect.Descriptor instead.
 func (*DaemonLifecycleResult) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_agent_gateway_proto_rawDescGZIP(), []int{9}
+	return file_cloud_v1_agent_gateway_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *DaemonLifecycleResult) GetDaemonState() *DaemonStateRecord {
@@ -749,7 +952,7 @@ type DaemonEdgeReselectCommand struct {
 
 func (x *DaemonEdgeReselectCommand) Reset() {
 	*x = DaemonEdgeReselectCommand{}
-	mi := &file_cloud_v1_agent_gateway_proto_msgTypes[10]
+	mi := &file_cloud_v1_agent_gateway_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -761,7 +964,7 @@ func (x *DaemonEdgeReselectCommand) String() string {
 func (*DaemonEdgeReselectCommand) ProtoMessage() {}
 
 func (x *DaemonEdgeReselectCommand) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_agent_gateway_proto_msgTypes[10]
+	mi := &file_cloud_v1_agent_gateway_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -774,7 +977,7 @@ func (x *DaemonEdgeReselectCommand) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DaemonEdgeReselectCommand.ProtoReflect.Descriptor instead.
 func (*DaemonEdgeReselectCommand) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_agent_gateway_proto_rawDescGZIP(), []int{10}
+	return file_cloud_v1_agent_gateway_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *DaemonEdgeReselectCommand) GetAgentGeneration() uint64 {
@@ -789,6 +992,131 @@ func (x *DaemonEdgeReselectCommand) GetPreferenceRevision() uint64 {
 		return x.PreferenceRevision
 	}
 	return 0
+}
+
+// DaemonSubjectRevocationCommand carries durable account-subject revocations
+// from Edge to the owning daemon. The payload never contains account tokens.
+type DaemonSubjectRevocationCommand struct {
+	state           protoimpl.MessageState      `protogen:"open.v1"`
+	AgentGeneration uint64                      `protobuf:"varint,1,opt,name=agent_generation,json=agentGeneration,proto3" json:"agent_generation,omitempty"`
+	Revocations     []*AccountSubjectRevocation `protobuf:"bytes,2,rep,name=revocations,proto3" json:"revocations,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
+}
+
+func (x *DaemonSubjectRevocationCommand) Reset() {
+	*x = DaemonSubjectRevocationCommand{}
+	mi := &file_cloud_v1_agent_gateway_proto_msgTypes[14]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DaemonSubjectRevocationCommand) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DaemonSubjectRevocationCommand) ProtoMessage() {}
+
+func (x *DaemonSubjectRevocationCommand) ProtoReflect() protoreflect.Message {
+	mi := &file_cloud_v1_agent_gateway_proto_msgTypes[14]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DaemonSubjectRevocationCommand.ProtoReflect.Descriptor instead.
+func (*DaemonSubjectRevocationCommand) Descriptor() ([]byte, []int) {
+	return file_cloud_v1_agent_gateway_proto_rawDescGZIP(), []int{14}
+}
+
+func (x *DaemonSubjectRevocationCommand) GetAgentGeneration() uint64 {
+	if x != nil {
+		return x.AgentGeneration
+	}
+	return 0
+}
+
+func (x *DaemonSubjectRevocationCommand) GetRevocations() []*AccountSubjectRevocation {
+	if x != nil {
+		return x.Revocations
+	}
+	return nil
+}
+
+// DaemonSubjectRevocationResult reports the daemon's durable cursor after a
+// best-effort batch. applied=false means no new cursor was persisted; Edge must
+// replay from the previous cursor, which is idempotent.
+type DaemonSubjectRevocationResult struct {
+	state                protoimpl.MessageState `protogen:"open.v1"`
+	AgentGeneration      uint64                 `protobuf:"varint,1,opt,name=agent_generation,json=agentGeneration,proto3" json:"agent_generation,omitempty"`
+	AppliedRevocationSeq uint64                 `protobuf:"varint,2,opt,name=applied_revocation_seq,json=appliedRevocationSeq,proto3" json:"applied_revocation_seq,omitempty"`
+	Applied              bool                   `protobuf:"varint,3,opt,name=applied,proto3" json:"applied,omitempty"`
+	ErrorMessage         string                 `protobuf:"bytes,4,opt,name=error_message,json=errorMessage,proto3" json:"error_message,omitempty"`
+	unknownFields        protoimpl.UnknownFields
+	sizeCache            protoimpl.SizeCache
+}
+
+func (x *DaemonSubjectRevocationResult) Reset() {
+	*x = DaemonSubjectRevocationResult{}
+	mi := &file_cloud_v1_agent_gateway_proto_msgTypes[15]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DaemonSubjectRevocationResult) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DaemonSubjectRevocationResult) ProtoMessage() {}
+
+func (x *DaemonSubjectRevocationResult) ProtoReflect() protoreflect.Message {
+	mi := &file_cloud_v1_agent_gateway_proto_msgTypes[15]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DaemonSubjectRevocationResult.ProtoReflect.Descriptor instead.
+func (*DaemonSubjectRevocationResult) Descriptor() ([]byte, []int) {
+	return file_cloud_v1_agent_gateway_proto_rawDescGZIP(), []int{15}
+}
+
+func (x *DaemonSubjectRevocationResult) GetAgentGeneration() uint64 {
+	if x != nil {
+		return x.AgentGeneration
+	}
+	return 0
+}
+
+func (x *DaemonSubjectRevocationResult) GetAppliedRevocationSeq() uint64 {
+	if x != nil {
+		return x.AppliedRevocationSeq
+	}
+	return 0
+}
+
+func (x *DaemonSubjectRevocationResult) GetApplied() bool {
+	if x != nil {
+		return x.Applied
+	}
+	return false
+}
+
+func (x *DaemonSubjectRevocationResult) GetErrorMessage() string {
+	if x != nil {
+		return x.ErrorMessage
+	}
+	return ""
 }
 
 type AgentEvent struct {
@@ -808,6 +1136,9 @@ type AgentEvent struct {
 	//	*AgentEvent_Rejected
 	//	*AgentEvent_Authorization
 	//	*AgentEvent_LifecycleResult
+	//	*AgentEvent_AssistCodeRegister
+	//	*AgentEvent_AssistCodeCancel
+	//	*AgentEvent_DaemonSubjectRevocationResult
 	Payload       isAgentEvent_Payload `protobuf_oneof:"payload"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -815,7 +1146,7 @@ type AgentEvent struct {
 
 func (x *AgentEvent) Reset() {
 	*x = AgentEvent{}
-	mi := &file_cloud_v1_agent_gateway_proto_msgTypes[11]
+	mi := &file_cloud_v1_agent_gateway_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -827,7 +1158,7 @@ func (x *AgentEvent) String() string {
 func (*AgentEvent) ProtoMessage() {}
 
 func (x *AgentEvent) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_agent_gateway_proto_msgTypes[11]
+	mi := &file_cloud_v1_agent_gateway_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -840,7 +1171,7 @@ func (x *AgentEvent) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AgentEvent.ProtoReflect.Descriptor instead.
 func (*AgentEvent) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_agent_gateway_proto_rawDescGZIP(), []int{11}
+	return file_cloud_v1_agent_gateway_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *AgentEvent) GetProtocolVersion() uint32 {
@@ -953,6 +1284,33 @@ func (x *AgentEvent) GetLifecycleResult() *DaemonLifecycleResult {
 	return nil
 }
 
+func (x *AgentEvent) GetAssistCodeRegister() *AgentAssistCodeRegister {
+	if x != nil {
+		if x, ok := x.Payload.(*AgentEvent_AssistCodeRegister); ok {
+			return x.AssistCodeRegister
+		}
+	}
+	return nil
+}
+
+func (x *AgentEvent) GetAssistCodeCancel() *AgentAssistCodeCancel {
+	if x != nil {
+		if x, ok := x.Payload.(*AgentEvent_AssistCodeCancel); ok {
+			return x.AssistCodeCancel
+		}
+	}
+	return nil
+}
+
+func (x *AgentEvent) GetDaemonSubjectRevocationResult() *DaemonSubjectRevocationResult {
+	if x != nil {
+		if x, ok := x.Payload.(*AgentEvent_DaemonSubjectRevocationResult); ok {
+			return x.DaemonSubjectRevocationResult
+		}
+	}
+	return nil
+}
+
 type isAgentEvent_Payload interface {
 	isAgentEvent_Payload()
 }
@@ -981,6 +1339,18 @@ type AgentEvent_LifecycleResult struct {
 	LifecycleResult *DaemonLifecycleResult `protobuf:"bytes,25,opt,name=lifecycle_result,json=lifecycleResult,proto3,oneof"`
 }
 
+type AgentEvent_AssistCodeRegister struct {
+	AssistCodeRegister *AgentAssistCodeRegister `protobuf:"bytes,26,opt,name=assist_code_register,json=assistCodeRegister,proto3,oneof"`
+}
+
+type AgentEvent_AssistCodeCancel struct {
+	AssistCodeCancel *AgentAssistCodeCancel `protobuf:"bytes,27,opt,name=assist_code_cancel,json=assistCodeCancel,proto3,oneof"`
+}
+
+type AgentEvent_DaemonSubjectRevocationResult struct {
+	DaemonSubjectRevocationResult *DaemonSubjectRevocationResult `protobuf:"bytes,28,opt,name=daemon_subject_revocation_result,json=daemonSubjectRevocationResult,proto3,oneof"`
+}
+
 func (*AgentEvent_Hello) isAgentEvent_Payload() {}
 
 func (*AgentEvent_Heartbeat) isAgentEvent_Payload() {}
@@ -992,6 +1362,12 @@ func (*AgentEvent_Rejected) isAgentEvent_Payload() {}
 func (*AgentEvent_Authorization) isAgentEvent_Payload() {}
 
 func (*AgentEvent_LifecycleResult) isAgentEvent_Payload() {}
+
+func (*AgentEvent_AssistCodeRegister) isAgentEvent_Payload() {}
+
+func (*AgentEvent_AssistCodeCancel) isAgentEvent_Payload() {}
+
+func (*AgentEvent_DaemonSubjectRevocationResult) isAgentEvent_Payload() {}
 
 type EdgeCommand struct {
 	state           protoimpl.MessageState `protogen:"open.v1"`
@@ -1010,6 +1386,8 @@ type EdgeCommand struct {
 	//	*EdgeCommand_Challenge
 	//	*EdgeCommand_Lifecycle
 	//	*EdgeCommand_EdgeReselect
+	//	*EdgeCommand_AssistCodeResult
+	//	*EdgeCommand_DaemonSubjectRevocation
 	Payload       isEdgeCommand_Payload `protobuf_oneof:"payload"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -1017,7 +1395,7 @@ type EdgeCommand struct {
 
 func (x *EdgeCommand) Reset() {
 	*x = EdgeCommand{}
-	mi := &file_cloud_v1_agent_gateway_proto_msgTypes[12]
+	mi := &file_cloud_v1_agent_gateway_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1029,7 +1407,7 @@ func (x *EdgeCommand) String() string {
 func (*EdgeCommand) ProtoMessage() {}
 
 func (x *EdgeCommand) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_agent_gateway_proto_msgTypes[12]
+	mi := &file_cloud_v1_agent_gateway_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1042,7 +1420,7 @@ func (x *EdgeCommand) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EdgeCommand.ProtoReflect.Descriptor instead.
 func (*EdgeCommand) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_agent_gateway_proto_rawDescGZIP(), []int{12}
+	return file_cloud_v1_agent_gateway_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *EdgeCommand) GetProtocolVersion() uint32 {
@@ -1155,6 +1533,24 @@ func (x *EdgeCommand) GetEdgeReselect() *DaemonEdgeReselectCommand {
 	return nil
 }
 
+func (x *EdgeCommand) GetAssistCodeResult() *EdgeAssistCodeResult {
+	if x != nil {
+		if x, ok := x.Payload.(*EdgeCommand_AssistCodeResult); ok {
+			return x.AssistCodeResult
+		}
+	}
+	return nil
+}
+
+func (x *EdgeCommand) GetDaemonSubjectRevocation() *DaemonSubjectRevocationCommand {
+	if x != nil {
+		if x, ok := x.Payload.(*EdgeCommand_DaemonSubjectRevocation); ok {
+			return x.DaemonSubjectRevocation
+		}
+	}
+	return nil
+}
+
 type isEdgeCommand_Payload interface {
 	isEdgeCommand_Payload()
 }
@@ -1183,6 +1579,14 @@ type EdgeCommand_EdgeReselect struct {
 	EdgeReselect *DaemonEdgeReselectCommand `protobuf:"bytes,25,opt,name=edge_reselect,json=edgeReselect,proto3,oneof"`
 }
 
+type EdgeCommand_AssistCodeResult struct {
+	AssistCodeResult *EdgeAssistCodeResult `protobuf:"bytes,26,opt,name=assist_code_result,json=assistCodeResult,proto3,oneof"`
+}
+
+type EdgeCommand_DaemonSubjectRevocation struct {
+	DaemonSubjectRevocation *DaemonSubjectRevocationCommand `protobuf:"bytes,27,opt,name=daemon_subject_revocation,json=daemonSubjectRevocation,proto3,oneof"`
+}
+
 func (*EdgeCommand_Ready) isEdgeCommand_Payload() {}
 
 func (*EdgeCommand_Offer) isEdgeCommand_Payload() {}
@@ -1195,17 +1599,22 @@ func (*EdgeCommand_Lifecycle) isEdgeCommand_Payload() {}
 
 func (*EdgeCommand_EdgeReselect) isEdgeCommand_Payload() {}
 
+func (*EdgeCommand_AssistCodeResult) isEdgeCommand_Payload() {}
+
+func (*EdgeCommand_DaemonSubjectRevocation) isEdgeCommand_Payload() {}
+
 var File_cloud_v1_agent_gateway_proto protoreflect.FileDescriptor
 
 const file_cloud_v1_agent_gateway_proto_rawDesc = "" +
 	"\n" +
-	"\x1ccloud/v1/agent_gateway.proto\x12\x0fanytty.cloud.v1\x1a\x15cloud/v1/common.proto\x1a\x1dcloud/v1/client_gateway.proto\x1a\x19cloud/v1/enrollment.proto\x1a\x16cloud/v1/runtime.proto\x1a\x14cloud/v1/usage.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xd1\x01\n" +
+	"\x1ccloud/v1/agent_gateway.proto\x12\x0fanytty.cloud.v1\x1a\x15cloud/v1/common.proto\x1a\x1dcloud/v1/client_gateway.proto\x1a\x1bcloud/v1/edge_control.proto\x1a\x19cloud/v1/enrollment.proto\x1a\x16cloud/v1/runtime.proto\x1a\x14cloud/v1/usage.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\x96\x02\n" +
 	"\n" +
 	"AgentHello\x12F\n" +
 	"\x0edaemon_binding\x18\x01 \x01(\v2\x1f.anytty.cloud.v1.SignedEnvelopeR\rdaemonBinding\x12!\n" +
 	"\fdevice_proof\x18\x02 \x01(\fR\vdeviceProof\x12)\n" +
 	"\x10software_version\x18\x03 \x01(\tR\x0fsoftwareVersion\x12-\n" +
-	"\x12attempt_generation\x18\x04 \x01(\x04R\x11attemptGeneration\"0\n" +
+	"\x12attempt_generation\x18\x04 \x01(\x04R\x11attemptGeneration\x12C\n" +
+	"\x1eapplied_account_revocation_seq\x18\x05 \x01(\x04R\x1bappliedAccountRevocationSeq\"0\n" +
 	"\x0eAgentHeartbeat\x12\x1e\n" +
 	"\n" +
 	"generation\x18\x01 \x01(\x04R\n" +
@@ -1267,7 +1676,24 @@ const file_cloud_v1_agent_gateway_proto_rawDesc = "" +
 	"generation\x18\x01 \x01(\x04R\n" +
 	"generation\x12>\n" +
 	"\theartbeat\x18\x02 \x01(\v2 .anytty.cloud.v1.HeartbeatPolicyR\theartbeat\x12E\n" +
-	"\fdaemon_state\x18\x03 \x01(\v2\".anytty.cloud.v1.DaemonStateRecordR\vdaemonState\"\x8a\x01\n" +
+	"\fdaemon_state\x18\x03 \x01(\v2\".anytty.cloud.v1.DaemonStateRecordR\vdaemonState\"\x9c\x01\n" +
+	"\x17AgentAssistCodeRegister\x12%\n" +
+	"\x0ecorrelation_id\x18\x01 \x01(\tR\rcorrelationId\x12\x1f\n" +
+	"\vassist_code\x18\x02 \x01(\tR\n" +
+	"assistCode\x129\n" +
+	"\n" +
+	"expires_at\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\texpiresAt\"_\n" +
+	"\x15AgentAssistCodeCancel\x12%\n" +
+	"\x0ecorrelation_id\x18\x01 \x01(\tR\rcorrelationId\x12\x1f\n" +
+	"\vassist_code\x18\x02 \x01(\tR\n" +
+	"assistCode\"\xdc\x01\n" +
+	"\x14EdgeAssistCodeResult\x12%\n" +
+	"\x0ecorrelation_id\x18\x01 \x01(\tR\rcorrelationId\x12\x18\n" +
+	"\aapplied\x18\x02 \x01(\bR\aapplied\x12\x1d\n" +
+	"\n" +
+	"error_code\x18\x03 \x01(\tR\terrorCode\x12#\n" +
+	"\rerror_message\x18\x04 \x01(\tR\ferrorMessage\x12?\n" +
+	"\fedge_locator\x18\x05 \x01(\v2\x1c.anytty.cloud.v1.EdgeLocatorR\vedgeLocator\"\x8a\x01\n" +
 	"\x16DaemonLifecycleCommand\x12E\n" +
 	"\fdaemon_state\x18\x01 \x01(\v2\".anytty.cloud.v1.DaemonStateRecordR\vdaemonState\x12)\n" +
 	"\x10agent_generation\x18\x02 \x01(\x04R\x0fagentGeneration\"\xc8\x01\n" +
@@ -1278,7 +1704,15 @@ const file_cloud_v1_agent_gateway_proto_rawDesc = "" +
 	"\rerror_message\x18\x04 \x01(\tR\ferrorMessage\"w\n" +
 	"\x19DaemonEdgeReselectCommand\x12)\n" +
 	"\x10agent_generation\x18\x01 \x01(\x04R\x0fagentGeneration\x12/\n" +
-	"\x13preference_revision\x18\x02 \x01(\x04R\x12preferenceRevision\"\xaa\x05\n" +
+	"\x13preference_revision\x18\x02 \x01(\x04R\x12preferenceRevision\"\x98\x01\n" +
+	"\x1eDaemonSubjectRevocationCommand\x12)\n" +
+	"\x10agent_generation\x18\x01 \x01(\x04R\x0fagentGeneration\x12K\n" +
+	"\vrevocations\x18\x02 \x03(\v2).anytty.cloud.v1.AccountSubjectRevocationR\vrevocations\"\xbf\x01\n" +
+	"\x1dDaemonSubjectRevocationResult\x12)\n" +
+	"\x10agent_generation\x18\x01 \x01(\x04R\x0fagentGeneration\x124\n" +
+	"\x16applied_revocation_seq\x18\x02 \x01(\x04R\x14appliedRevocationSeq\x12\x18\n" +
+	"\aapplied\x18\x03 \x01(\bR\aapplied\x12#\n" +
+	"\rerror_message\x18\x04 \x01(\tR\ferrorMessage\"\xdb\a\n" +
 	"\n" +
 	"AgentEvent\x12)\n" +
 	"\x10protocol_version\x18\x01 \x01(\rR\x0fprotocolVersion\x12\x1d\n" +
@@ -1295,8 +1729,11 @@ const file_cloud_v1_agent_gateway_proto_rawDesc = "" +
 	"\x06answer\x18\x16 \x01(\v2\x1c.anytty.cloud.v1.AgentAnswerH\x00R\x06answer\x12B\n" +
 	"\brejected\x18\x17 \x01(\v2$.anytty.cloud.v1.AgentSignalRejectedH\x00R\brejected\x12Q\n" +
 	"\rauthorization\x18\x18 \x01(\v2).anytty.cloud.v1.AgentAuthorizationResultH\x00R\rauthorization\x12S\n" +
-	"\x10lifecycle_result\x18\x19 \x01(\v2&.anytty.cloud.v1.DaemonLifecycleResultH\x00R\x0flifecycleResultB\t\n" +
-	"\apayload\"\x98\x05\n" +
+	"\x10lifecycle_result\x18\x19 \x01(\v2&.anytty.cloud.v1.DaemonLifecycleResultH\x00R\x0flifecycleResult\x12\\\n" +
+	"\x14assist_code_register\x18\x1a \x01(\v2(.anytty.cloud.v1.AgentAssistCodeRegisterH\x00R\x12assistCodeRegister\x12V\n" +
+	"\x12assist_code_cancel\x18\x1b \x01(\v2&.anytty.cloud.v1.AgentAssistCodeCancelH\x00R\x10assistCodeCancel\x12y\n" +
+	" daemon_subject_revocation_result\x18\x1c \x01(\v2..anytty.cloud.v1.DaemonSubjectRevocationResultH\x00R\x1ddaemonSubjectRevocationResultB\t\n" +
+	"\apayload\"\xde\x06\n" +
 	"\vEdgeCommand\x12)\n" +
 	"\x10protocol_version\x18\x01 \x01(\rR\x0fprotocolVersion\x12\x1d\n" +
 	"\n" +
@@ -1312,7 +1749,9 @@ const file_cloud_v1_agent_gateway_proto_rawDesc = "" +
 	"\tauthorize\x18\x16 \x01(\v2\x1f.anytty.cloud.v1.AgentAuthorizeH\x00R\tauthorize\x12>\n" +
 	"\tchallenge\x18\x17 \x01(\v2\x1e.anytty.cloud.v1.EdgeChallengeH\x00R\tchallenge\x12G\n" +
 	"\tlifecycle\x18\x18 \x01(\v2'.anytty.cloud.v1.DaemonLifecycleCommandH\x00R\tlifecycle\x12Q\n" +
-	"\redge_reselect\x18\x19 \x01(\v2*.anytty.cloud.v1.DaemonEdgeReselectCommandH\x00R\fedgeReselectB\t\n" +
+	"\redge_reselect\x18\x19 \x01(\v2*.anytty.cloud.v1.DaemonEdgeReselectCommandH\x00R\fedgeReselect\x12U\n" +
+	"\x12assist_code_result\x18\x1a \x01(\v2%.anytty.cloud.v1.EdgeAssistCodeResultH\x00R\x10assistCodeResult\x12m\n" +
+	"\x19daemon_subject_revocation\x18\x1b \x01(\v2/.anytty.cloud.v1.DaemonSubjectRevocationCommandH\x00R\x17daemonSubjectRevocationB\t\n" +
 	"\apayload2X\n" +
 	"\fAgentGateway\x12H\n" +
 	"\aConnect\x12\x1b.anytty.cloud.v1.AgentEvent\x1a\x1c.anytty.cloud.v1.EdgeCommand(\x010\x01B1Z/github.com/anytty/anytty/proto/cloud/v1;cloudv1b\x06proto3"
@@ -1329,66 +1768,81 @@ func file_cloud_v1_agent_gateway_proto_rawDescGZIP() []byte {
 	return file_cloud_v1_agent_gateway_proto_rawDescData
 }
 
-var file_cloud_v1_agent_gateway_proto_msgTypes = make([]protoimpl.MessageInfo, 13)
+var file_cloud_v1_agent_gateway_proto_msgTypes = make([]protoimpl.MessageInfo, 18)
 var file_cloud_v1_agent_gateway_proto_goTypes = []any{
-	(*AgentHello)(nil),                // 0: anytty.cloud.v1.AgentHello
-	(*AgentHeartbeat)(nil),            // 1: anytty.cloud.v1.AgentHeartbeat
-	(*AgentOffer)(nil),                // 2: anytty.cloud.v1.AgentOffer
-	(*AgentAuthorize)(nil),            // 3: anytty.cloud.v1.AgentAuthorize
-	(*AgentAuthorizationResult)(nil),  // 4: anytty.cloud.v1.AgentAuthorizationResult
-	(*AgentAnswer)(nil),               // 5: anytty.cloud.v1.AgentAnswer
-	(*AgentSignalRejected)(nil),       // 6: anytty.cloud.v1.AgentSignalRejected
-	(*AgentReady)(nil),                // 7: anytty.cloud.v1.AgentReady
-	(*DaemonLifecycleCommand)(nil),    // 8: anytty.cloud.v1.DaemonLifecycleCommand
-	(*DaemonLifecycleResult)(nil),     // 9: anytty.cloud.v1.DaemonLifecycleResult
-	(*DaemonEdgeReselectCommand)(nil), // 10: anytty.cloud.v1.DaemonEdgeReselectCommand
-	(*AgentEvent)(nil),                // 11: anytty.cloud.v1.AgentEvent
-	(*EdgeCommand)(nil),               // 12: anytty.cloud.v1.EdgeCommand
-	(*SignedEnvelope)(nil),            // 13: anytty.cloud.v1.SignedEnvelope
-	(*CloudICECandidate)(nil),         // 14: anytty.cloud.v1.CloudICECandidate
-	(*RelayICEConfig)(nil),            // 15: anytty.cloud.v1.RelayICEConfig
-	(CloudClientAccessMode)(0),        // 16: anytty.cloud.v1.CloudClientAccessMode
-	(RelayTransport)(0),               // 17: anytty.cloud.v1.RelayTransport
-	(ClientProduct)(0),                // 18: anytty.cloud.v1.ClientProduct
-	(*HeartbeatPolicy)(nil),           // 19: anytty.cloud.v1.HeartbeatPolicy
-	(*DaemonStateRecord)(nil),         // 20: anytty.cloud.v1.DaemonStateRecord
-	(*timestamppb.Timestamp)(nil),     // 21: google.protobuf.Timestamp
-	(*EdgeChallenge)(nil),             // 22: anytty.cloud.v1.EdgeChallenge
+	(*AgentHello)(nil),                     // 0: anytty.cloud.v1.AgentHello
+	(*AgentHeartbeat)(nil),                 // 1: anytty.cloud.v1.AgentHeartbeat
+	(*AgentOffer)(nil),                     // 2: anytty.cloud.v1.AgentOffer
+	(*AgentAuthorize)(nil),                 // 3: anytty.cloud.v1.AgentAuthorize
+	(*AgentAuthorizationResult)(nil),       // 4: anytty.cloud.v1.AgentAuthorizationResult
+	(*AgentAnswer)(nil),                    // 5: anytty.cloud.v1.AgentAnswer
+	(*AgentSignalRejected)(nil),            // 6: anytty.cloud.v1.AgentSignalRejected
+	(*AgentReady)(nil),                     // 7: anytty.cloud.v1.AgentReady
+	(*AgentAssistCodeRegister)(nil),        // 8: anytty.cloud.v1.AgentAssistCodeRegister
+	(*AgentAssistCodeCancel)(nil),          // 9: anytty.cloud.v1.AgentAssistCodeCancel
+	(*EdgeAssistCodeResult)(nil),           // 10: anytty.cloud.v1.EdgeAssistCodeResult
+	(*DaemonLifecycleCommand)(nil),         // 11: anytty.cloud.v1.DaemonLifecycleCommand
+	(*DaemonLifecycleResult)(nil),          // 12: anytty.cloud.v1.DaemonLifecycleResult
+	(*DaemonEdgeReselectCommand)(nil),      // 13: anytty.cloud.v1.DaemonEdgeReselectCommand
+	(*DaemonSubjectRevocationCommand)(nil), // 14: anytty.cloud.v1.DaemonSubjectRevocationCommand
+	(*DaemonSubjectRevocationResult)(nil),  // 15: anytty.cloud.v1.DaemonSubjectRevocationResult
+	(*AgentEvent)(nil),                     // 16: anytty.cloud.v1.AgentEvent
+	(*EdgeCommand)(nil),                    // 17: anytty.cloud.v1.EdgeCommand
+	(*SignedEnvelope)(nil),                 // 18: anytty.cloud.v1.SignedEnvelope
+	(*CloudICECandidate)(nil),              // 19: anytty.cloud.v1.CloudICECandidate
+	(*RelayICEConfig)(nil),                 // 20: anytty.cloud.v1.RelayICEConfig
+	(CloudClientAccessMode)(0),             // 21: anytty.cloud.v1.CloudClientAccessMode
+	(RelayTransport)(0),                    // 22: anytty.cloud.v1.RelayTransport
+	(ClientProduct)(0),                     // 23: anytty.cloud.v1.ClientProduct
+	(*HeartbeatPolicy)(nil),                // 24: anytty.cloud.v1.HeartbeatPolicy
+	(*DaemonStateRecord)(nil),              // 25: anytty.cloud.v1.DaemonStateRecord
+	(*timestamppb.Timestamp)(nil),          // 26: google.protobuf.Timestamp
+	(*EdgeLocator)(nil),                    // 27: anytty.cloud.v1.EdgeLocator
+	(*AccountSubjectRevocation)(nil),       // 28: anytty.cloud.v1.AccountSubjectRevocation
+	(*EdgeChallenge)(nil),                  // 29: anytty.cloud.v1.EdgeChallenge
 }
 var file_cloud_v1_agent_gateway_proto_depIdxs = []int32{
-	13, // 0: anytty.cloud.v1.AgentHello.daemon_binding:type_name -> anytty.cloud.v1.SignedEnvelope
-	14, // 1: anytty.cloud.v1.AgentOffer.candidates:type_name -> anytty.cloud.v1.CloudICECandidate
-	15, // 2: anytty.cloud.v1.AgentOffer.relay:type_name -> anytty.cloud.v1.RelayICEConfig
-	16, // 3: anytty.cloud.v1.AgentOffer.access_mode:type_name -> anytty.cloud.v1.CloudClientAccessMode
-	17, // 4: anytty.cloud.v1.AgentOffer.relay_transport:type_name -> anytty.cloud.v1.RelayTransport
-	18, // 5: anytty.cloud.v1.AgentAuthorize.product:type_name -> anytty.cloud.v1.ClientProduct
-	16, // 6: anytty.cloud.v1.AgentAuthorize.access_mode:type_name -> anytty.cloud.v1.CloudClientAccessMode
-	14, // 7: anytty.cloud.v1.AgentAnswer.candidates:type_name -> anytty.cloud.v1.CloudICECandidate
-	19, // 8: anytty.cloud.v1.AgentReady.heartbeat:type_name -> anytty.cloud.v1.HeartbeatPolicy
-	20, // 9: anytty.cloud.v1.AgentReady.daemon_state:type_name -> anytty.cloud.v1.DaemonStateRecord
-	20, // 10: anytty.cloud.v1.DaemonLifecycleCommand.daemon_state:type_name -> anytty.cloud.v1.DaemonStateRecord
-	20, // 11: anytty.cloud.v1.DaemonLifecycleResult.daemon_state:type_name -> anytty.cloud.v1.DaemonStateRecord
-	21, // 12: anytty.cloud.v1.AgentEvent.sent_at:type_name -> google.protobuf.Timestamp
-	0,  // 13: anytty.cloud.v1.AgentEvent.hello:type_name -> anytty.cloud.v1.AgentHello
-	1,  // 14: anytty.cloud.v1.AgentEvent.heartbeat:type_name -> anytty.cloud.v1.AgentHeartbeat
-	5,  // 15: anytty.cloud.v1.AgentEvent.answer:type_name -> anytty.cloud.v1.AgentAnswer
-	6,  // 16: anytty.cloud.v1.AgentEvent.rejected:type_name -> anytty.cloud.v1.AgentSignalRejected
-	4,  // 17: anytty.cloud.v1.AgentEvent.authorization:type_name -> anytty.cloud.v1.AgentAuthorizationResult
-	9,  // 18: anytty.cloud.v1.AgentEvent.lifecycle_result:type_name -> anytty.cloud.v1.DaemonLifecycleResult
-	21, // 19: anytty.cloud.v1.EdgeCommand.sent_at:type_name -> google.protobuf.Timestamp
-	7,  // 20: anytty.cloud.v1.EdgeCommand.ready:type_name -> anytty.cloud.v1.AgentReady
-	2,  // 21: anytty.cloud.v1.EdgeCommand.offer:type_name -> anytty.cloud.v1.AgentOffer
-	3,  // 22: anytty.cloud.v1.EdgeCommand.authorize:type_name -> anytty.cloud.v1.AgentAuthorize
-	22, // 23: anytty.cloud.v1.EdgeCommand.challenge:type_name -> anytty.cloud.v1.EdgeChallenge
-	8,  // 24: anytty.cloud.v1.EdgeCommand.lifecycle:type_name -> anytty.cloud.v1.DaemonLifecycleCommand
-	10, // 25: anytty.cloud.v1.EdgeCommand.edge_reselect:type_name -> anytty.cloud.v1.DaemonEdgeReselectCommand
-	11, // 26: anytty.cloud.v1.AgentGateway.Connect:input_type -> anytty.cloud.v1.AgentEvent
-	12, // 27: anytty.cloud.v1.AgentGateway.Connect:output_type -> anytty.cloud.v1.EdgeCommand
-	27, // [27:28] is the sub-list for method output_type
-	26, // [26:27] is the sub-list for method input_type
-	26, // [26:26] is the sub-list for extension type_name
-	26, // [26:26] is the sub-list for extension extendee
-	0,  // [0:26] is the sub-list for field type_name
+	18, // 0: anytty.cloud.v1.AgentHello.daemon_binding:type_name -> anytty.cloud.v1.SignedEnvelope
+	19, // 1: anytty.cloud.v1.AgentOffer.candidates:type_name -> anytty.cloud.v1.CloudICECandidate
+	20, // 2: anytty.cloud.v1.AgentOffer.relay:type_name -> anytty.cloud.v1.RelayICEConfig
+	21, // 3: anytty.cloud.v1.AgentOffer.access_mode:type_name -> anytty.cloud.v1.CloudClientAccessMode
+	22, // 4: anytty.cloud.v1.AgentOffer.relay_transport:type_name -> anytty.cloud.v1.RelayTransport
+	23, // 5: anytty.cloud.v1.AgentAuthorize.product:type_name -> anytty.cloud.v1.ClientProduct
+	21, // 6: anytty.cloud.v1.AgentAuthorize.access_mode:type_name -> anytty.cloud.v1.CloudClientAccessMode
+	19, // 7: anytty.cloud.v1.AgentAnswer.candidates:type_name -> anytty.cloud.v1.CloudICECandidate
+	24, // 8: anytty.cloud.v1.AgentReady.heartbeat:type_name -> anytty.cloud.v1.HeartbeatPolicy
+	25, // 9: anytty.cloud.v1.AgentReady.daemon_state:type_name -> anytty.cloud.v1.DaemonStateRecord
+	26, // 10: anytty.cloud.v1.AgentAssistCodeRegister.expires_at:type_name -> google.protobuf.Timestamp
+	27, // 11: anytty.cloud.v1.EdgeAssistCodeResult.edge_locator:type_name -> anytty.cloud.v1.EdgeLocator
+	25, // 12: anytty.cloud.v1.DaemonLifecycleCommand.daemon_state:type_name -> anytty.cloud.v1.DaemonStateRecord
+	25, // 13: anytty.cloud.v1.DaemonLifecycleResult.daemon_state:type_name -> anytty.cloud.v1.DaemonStateRecord
+	28, // 14: anytty.cloud.v1.DaemonSubjectRevocationCommand.revocations:type_name -> anytty.cloud.v1.AccountSubjectRevocation
+	26, // 15: anytty.cloud.v1.AgentEvent.sent_at:type_name -> google.protobuf.Timestamp
+	0,  // 16: anytty.cloud.v1.AgentEvent.hello:type_name -> anytty.cloud.v1.AgentHello
+	1,  // 17: anytty.cloud.v1.AgentEvent.heartbeat:type_name -> anytty.cloud.v1.AgentHeartbeat
+	5,  // 18: anytty.cloud.v1.AgentEvent.answer:type_name -> anytty.cloud.v1.AgentAnswer
+	6,  // 19: anytty.cloud.v1.AgentEvent.rejected:type_name -> anytty.cloud.v1.AgentSignalRejected
+	4,  // 20: anytty.cloud.v1.AgentEvent.authorization:type_name -> anytty.cloud.v1.AgentAuthorizationResult
+	12, // 21: anytty.cloud.v1.AgentEvent.lifecycle_result:type_name -> anytty.cloud.v1.DaemonLifecycleResult
+	8,  // 22: anytty.cloud.v1.AgentEvent.assist_code_register:type_name -> anytty.cloud.v1.AgentAssistCodeRegister
+	9,  // 23: anytty.cloud.v1.AgentEvent.assist_code_cancel:type_name -> anytty.cloud.v1.AgentAssistCodeCancel
+	15, // 24: anytty.cloud.v1.AgentEvent.daemon_subject_revocation_result:type_name -> anytty.cloud.v1.DaemonSubjectRevocationResult
+	26, // 25: anytty.cloud.v1.EdgeCommand.sent_at:type_name -> google.protobuf.Timestamp
+	7,  // 26: anytty.cloud.v1.EdgeCommand.ready:type_name -> anytty.cloud.v1.AgentReady
+	2,  // 27: anytty.cloud.v1.EdgeCommand.offer:type_name -> anytty.cloud.v1.AgentOffer
+	3,  // 28: anytty.cloud.v1.EdgeCommand.authorize:type_name -> anytty.cloud.v1.AgentAuthorize
+	29, // 29: anytty.cloud.v1.EdgeCommand.challenge:type_name -> anytty.cloud.v1.EdgeChallenge
+	11, // 30: anytty.cloud.v1.EdgeCommand.lifecycle:type_name -> anytty.cloud.v1.DaemonLifecycleCommand
+	13, // 31: anytty.cloud.v1.EdgeCommand.edge_reselect:type_name -> anytty.cloud.v1.DaemonEdgeReselectCommand
+	10, // 32: anytty.cloud.v1.EdgeCommand.assist_code_result:type_name -> anytty.cloud.v1.EdgeAssistCodeResult
+	14, // 33: anytty.cloud.v1.EdgeCommand.daemon_subject_revocation:type_name -> anytty.cloud.v1.DaemonSubjectRevocationCommand
+	16, // 34: anytty.cloud.v1.AgentGateway.Connect:input_type -> anytty.cloud.v1.AgentEvent
+	17, // 35: anytty.cloud.v1.AgentGateway.Connect:output_type -> anytty.cloud.v1.EdgeCommand
+	35, // [35:36] is the sub-list for method output_type
+	34, // [34:35] is the sub-list for method input_type
+	34, // [34:34] is the sub-list for extension type_name
+	34, // [34:34] is the sub-list for extension extendee
+	0,  // [0:34] is the sub-list for field type_name
 }
 
 func init() { file_cloud_v1_agent_gateway_proto_init() }
@@ -1398,24 +1852,30 @@ func file_cloud_v1_agent_gateway_proto_init() {
 	}
 	file_cloud_v1_common_proto_init()
 	file_cloud_v1_client_gateway_proto_init()
+	file_cloud_v1_edge_control_proto_init()
 	file_cloud_v1_enrollment_proto_init()
 	file_cloud_v1_runtime_proto_init()
 	file_cloud_v1_usage_proto_init()
-	file_cloud_v1_agent_gateway_proto_msgTypes[11].OneofWrappers = []any{
+	file_cloud_v1_agent_gateway_proto_msgTypes[16].OneofWrappers = []any{
 		(*AgentEvent_Hello)(nil),
 		(*AgentEvent_Heartbeat)(nil),
 		(*AgentEvent_Answer)(nil),
 		(*AgentEvent_Rejected)(nil),
 		(*AgentEvent_Authorization)(nil),
 		(*AgentEvent_LifecycleResult)(nil),
+		(*AgentEvent_AssistCodeRegister)(nil),
+		(*AgentEvent_AssistCodeCancel)(nil),
+		(*AgentEvent_DaemonSubjectRevocationResult)(nil),
 	}
-	file_cloud_v1_agent_gateway_proto_msgTypes[12].OneofWrappers = []any{
+	file_cloud_v1_agent_gateway_proto_msgTypes[17].OneofWrappers = []any{
 		(*EdgeCommand_Ready)(nil),
 		(*EdgeCommand_Offer)(nil),
 		(*EdgeCommand_Authorize)(nil),
 		(*EdgeCommand_Challenge)(nil),
 		(*EdgeCommand_Lifecycle)(nil),
 		(*EdgeCommand_EdgeReselect)(nil),
+		(*EdgeCommand_AssistCodeResult)(nil),
+		(*EdgeCommand_DaemonSubjectRevocation)(nil),
 	}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
@@ -1423,7 +1883,7 @@ func file_cloud_v1_agent_gateway_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_cloud_v1_agent_gateway_proto_rawDesc), len(file_cloud_v1_agent_gateway_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   13,
+			NumMessages:   18,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

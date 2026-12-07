@@ -6,22 +6,24 @@ import (
 )
 
 type v3DirectPairingRouteOptions struct {
-	DefaultListen      string
-	DirectAddresses    []string
-	SignalingAddresses []string
-	ICETCPAddresses    []string
-	ServerName         string
+	DefaultListen         string
+	DefaultListenerActive bool
+	DirectAddresses       []string
+	SignalingAddresses    []string
+	ICETCPAddresses       []string
+	ServerName            string
 }
 
 // v3DirectPairingRoute 返回 pair create 签名进 bootstrap 的唯一 Direct Route Proto。
 // 实现由 access/direct 持有，pairing route 投影与 listener 组合保持同一套地址规则。
 func v3DirectPairingRoute(options v3DirectPairingRouteOptions) (*remoteauthpb.EndpointRouteConfigV1, error) {
 	return direct.PairingRoute(direct.RouteOptions{
-		DefaultListen:      options.DefaultListen,
-		DirectAddresses:    options.DirectAddresses,
-		SignalingAddresses: options.SignalingAddresses,
-		ICETCPAddresses:    options.ICETCPAddresses,
-		ServerName:         options.ServerName,
+		DefaultListen:         options.DefaultListen,
+		DefaultListenerActive: options.DefaultListenerActive,
+		DirectAddresses:       options.DirectAddresses,
+		SignalingAddresses:    options.SignalingAddresses,
+		ICETCPAddresses:       options.ICETCPAddresses,
+		ServerName:            options.ServerName,
 	})
 }
 

@@ -1,8 +1,9 @@
-// Package remoteauth 定义 managed WebRTC DataChannel 使用的公开端到端设备身份、capability 与授权状态机。
+// Package remoteauth 定义 managed DataChannel 使用的公开端到端设备身份、能力授权与配对状态机。
 package remoteauth
 
 import (
 	"bytes"
+	"context"
 	"crypto/ed25519"
 	"crypto/rand"
 	"crypto/sha256"
@@ -14,10 +15,12 @@ import (
 	"io"
 	"strings"
 	"time"
-	"unicode/utf8"
 )
 
-const grantPrefix = "anytty-grant-v2"
+const (
+	grantPrefix   = "anytty-grant-v3"
+	grantPrefixV2 = "anytty-grant-v2"
+)
 
 var (
 	// ErrGrantMalformed 表示 capability envelope、claims 或必填字段不符合当前版本。
@@ -32,55 +35,175 @@ var (
 	ErrGrantExpired = errors.New("remote capability grant expired")
 	// ErrGrantRevoked 表示 daemon-local revocation truth 已撤销该 capability。
 	ErrGrantRevoked = errors.New("remote capability grant revoked")
-	// ErrGrantScopeInvalid 表示 capability scope 为空、互相冲突或无法映射为 core-v2 scope。
-	ErrGrantScopeInvalid = errors.New("remote capability grant scope invalid")
+	// ErrGrantPolicyInvalid 表示授权级别、模式、来源或管理员位非法。
+	ErrGrantPolicyInvalid = errors.New("remote capability grant policy invalid")
 	// ErrGrantSubjectMismatch 表示 grant 绑定的 ClientAccessIdentity 与当前证明私钥持有权的客户端公钥不一致。
 	ErrGrantSubjectMismatch = errors.New("remote capability grant subject key mismatch")
+	// ErrAssistCodeInvalid 表示协助码格式、有效期或状态无效。
+	ErrAssistCodeInvalid = errors.New("assist code invalid")
+	// ErrAssistHostDenied 表示被控端拒绝协助请求。
+	ErrAssistHostDenied = errors.New("assist host denied")
+	// ErrAssistConsentTimeout 表示被控端未在有效期内确认。
+	ErrAssistConsentTimeout = errors.New("assist consent timeout")
 )
 
-// Scope 描述一条获授权 protocol session 可见的 core-v2 能力边界。
-// daemon、单 terminal 和 machine-events-only 三种基础 scope 互斥；文件权限只能附着在 daemon scope。
-type Scope struct {
-	// AllowDaemon 允许 daemon terminal 管理，但不隐式授予文件或未来新增能力。
-	AllowDaemon bool `json:"allow_daemon,omitempty"`
-	// TerminalID 把 session 限制到单个 daemon-local terminal。
-	TerminalID string `json:"terminal_id,omitempty"`
-	// MachineEventsOnly 只允许读取受限 terminal lifecycle 事件。
-	MachineEventsOnly bool `json:"machine_events_only,omitempty"`
-	// FileReadMetadata 允许目录枚举和 lstat metadata。
-	FileReadMetadata bool `json:"file_read_metadata,omitempty"`
-	// FileReadContent 允许预览和下载文件内容。
-	FileReadContent bool `json:"file_read_content,omitempty"`
-	// FileWriteContent 允许创建、恢复和完成上传 transfer。
-	FileWriteContent bool `json:"file_write_content,omitempty"`
-	// FileMutate 允许 mkdir、rename、delete、copy 和 move。
-	FileMutate bool `json:"file_mutate,omitempty"`
-	// ManageClientAccess 允许通过已认证 protocol session 签发、列出或撤销其他客户端授权。
-	// 该能力独立于 daemon、terminal 和 file scope，不能由 AllowDaemon 或文件权限隐式推出。
-	ManageClientAccess bool `json:"manage_client_access,omitempty"`
+// AccessLevel 是唯一有安全边界差异的两档权限。
+// full 表示终端、桌面、文件、浏览器统一放行；view_only 只允许桌面只读观看。
+type AccessLevel string
+
+const (
+	AccessLevelFull     AccessLevel = "full"
+	AccessLevelViewOnly AccessLevel = "view_only"
+)
+
+// GrantMode 描述授权的生命周期。
+type GrantMode string
+
+const (
+	GrantModePersistent GrantMode = "persistent"
+	GrantModeEphemeral  GrantMode = "ephemeral"
+)
+
+// GrantOrigin 用于审计与 UI 展示，不改变运行时校验规则。
+type GrantOrigin string
+
+const (
+	GrantOriginQRClaim         GrantOrigin = "qr_claim"
+	GrantOriginAssistCode      GrantOrigin = "assist_code"
+	GrantOriginAccountAttested GrantOrigin = "account_attested"
+)
+
+// AccessPolicy 是 2×2 极简授权模型，替代旧的逐项文件/终端/事件 scope。
+type AccessPolicy struct {
+	Level        AccessLevel `json:"level"`
+	Mode         GrantMode   `json:"mode"`
+	Origin       GrantOrigin `json:"origin"`
+	ManageAccess bool        `json:"manage_access,omitempty"`
 }
 
-// FullDaemonScope 返回官方 daemon 配对默认使用的显式能力集合。
-// 文件权限逐项写入 signed claims，后续新增能力不会因 AllowDaemon 自动扩张。
-func FullDaemonScope() Scope {
-	return Scope{AllowDaemon: true, FileReadMetadata: true, FileReadContent: true, FileWriteContent: true, FileMutate: true}
+// DefaultPersistentPolicy 返回离线 QR/MXP2 配对默认的完整持久权限。
+func DefaultPersistentPolicy() AccessPolicy {
+	return AccessPolicy{Level: AccessLevelFull, Mode: GrantModePersistent, Origin: GrantOriginQRClaim}
+}
+
+// DefaultViewOnlyPolicy 返回只读持久配对策略。
+func DefaultViewOnlyPolicy() AccessPolicy {
+	return AccessPolicy{Level: AccessLevelViewOnly, Mode: GrantModePersistent, Origin: GrantOriginQRClaim}
+}
+
+// DefaultEphemeralPolicy 返回一次性远程协助策略。
+func DefaultEphemeralPolicy(origin GrantOrigin, level AccessLevel) AccessPolicy {
+	return AccessPolicy{Level: level, Mode: GrantModeEphemeral, Origin: origin}
+}
+
+// Validate 检查 level/mode/origin 以及 ephemeral 模式的管理员位约束。
+func (policy AccessPolicy) Validate() error {
+	switch policy.Level {
+	case AccessLevelFull, AccessLevelViewOnly:
+	default:
+		return fmt.Errorf("%w: level is required", ErrGrantPolicyInvalid)
+	}
+	switch policy.Mode {
+	case GrantModePersistent, GrantModeEphemeral:
+	default:
+		return fmt.Errorf("%w: mode is required", ErrGrantPolicyInvalid)
+	}
+	switch policy.Origin {
+	case GrantOriginQRClaim, GrantOriginAssistCode, GrantOriginAccountAttested:
+	default:
+		return fmt.Errorf("%w: origin is required", ErrGrantPolicyInvalid)
+	}
+	if policy.Mode == GrantModeEphemeral && policy.ManageAccess {
+		return fmt.Errorf("%w: ephemeral grants cannot manage access", ErrGrantPolicyInvalid)
+	}
+	return nil
+}
+
+// AllowsFullAccess 报告该策略是否允许终端、文件、浏览器与桌面输入。
+func (policy AccessPolicy) AllowsFullAccess() bool {
+	return policy.Level == AccessLevelFull
+}
+
+// Contains 报告 candidate 的权限是否完全落在 current 内。
+// 授权模式与来源不参与权限扩张判断；view_only 永远是更小的权限。
+func (policy AccessPolicy) Contains(candidate AccessPolicy) bool {
+	if policy.Level != AccessLevelFull && candidate.Level == AccessLevelFull {
+		return false
+	}
+	if candidate.ManageAccess && !policy.ManageAccess {
+		return false
+	}
+	return true
 }
 
 // Claims 是 remote daemon 签发并验证的 client-bound capability grant 内容。
-// SubjectKeyFingerprint 绑定一个 Endpoint 专用 ClientAccessIdentity；issuer、subject、有效期、独立 revocation ID、nonce 和 scope
+// SubjectKeyFingerprint 绑定一个 Endpoint 专用 ClientAccessIdentity；issuer、subject、有效期、独立 revocation ID、nonce 和 policy
 // 都由 DeviceIdentity 签名，Hub/Companion 不读取或修改这些授权字段。
 type Claims struct {
-	Version                 uint32    `json:"version"`
-	GrantID                 string    `json:"grant_id"`
-	IssuerDeviceID          string    `json:"issuer_device_id"`
-	IssuerDeviceFingerprint string    `json:"issuer_device_fingerprint"`
-	SubjectKeyFingerprint   string    `json:"subject_key_fingerprint"`
-	Scope                   Scope     `json:"scope"`
-	IssuedAt                time.Time `json:"issued_at"`
-	NotBefore               time.Time `json:"not_before"`
-	ExpiresAt               time.Time `json:"expires_at"`
-	RevocationID            string    `json:"revocation_id"`
-	Nonce                   string    `json:"nonce"`
+	Version                 uint32       `json:"version"`
+	GrantID                 string       `json:"grant_id"`
+	IssuerDeviceID          string       `json:"issuer_device_id"`
+	IssuerDeviceFingerprint string       `json:"issuer_device_fingerprint"`
+	SubjectKeyFingerprint   string       `json:"subject_key_fingerprint"`
+	Policy                  AccessPolicy `json:"policy"`
+	IssuedAt                time.Time    `json:"issued_at"`
+	NotBefore               time.Time    `json:"not_before"`
+	ExpiresAt               time.Time    `json:"expires_at"`
+	RevocationID            string       `json:"revocation_id"`
+	Nonce                   string       `json:"nonce"`
+}
+
+// AssistAuthorizeRequest is the daemon-local input for one assistance-code request.
+type AssistAuthorizeRequest struct {
+	AssistCode            string
+	ClientLabel           string
+	ClientPublicKey       ed25519.PublicKey
+	SubjectKeyFingerprint string
+	RequestedLevel        AccessLevel
+}
+
+// AssistAuthorizer validates an assistance code and waits for host consent.
+type AssistAuthorizer interface {
+	Authorize(ctx context.Context, req AssistAuthorizeRequest, onPending func(requestID string, deadline time.Time) error) (AccessLevel, error)
+}
+
+type legacyScope struct {
+	AllowDaemon        bool   `json:"allow_daemon,omitempty"`
+	TerminalID         string `json:"terminal_id,omitempty"`
+	MachineEventsOnly  bool   `json:"machine_events_only,omitempty"`
+	FileReadMetadata   bool   `json:"file_read_metadata,omitempty"`
+	FileReadContent    bool   `json:"file_read_content,omitempty"`
+	FileWriteContent   bool   `json:"file_write_content,omitempty"`
+	FileMutate         bool   `json:"file_mutate,omitempty"`
+	ManageClientAccess bool   `json:"manage_client_access,omitempty"`
+}
+
+type legacyClaims struct {
+	Version                 uint32      `json:"version"`
+	GrantID                 string      `json:"grant_id"`
+	IssuerDeviceID          string      `json:"issuer_device_id"`
+	IssuerDeviceFingerprint string      `json:"issuer_device_fingerprint"`
+	SubjectKeyFingerprint   string      `json:"subject_key_fingerprint"`
+	Scope                   legacyScope `json:"scope"`
+	IssuedAt                time.Time   `json:"issued_at"`
+	NotBefore               time.Time   `json:"not_before"`
+	ExpiresAt               time.Time   `json:"expires_at"`
+	RevocationID            string      `json:"revocation_id"`
+	Nonce                   string      `json:"nonce"`
+}
+
+func legacyClaimsToClaims(legacy legacyClaims) Claims {
+	level := AccessLevelViewOnly
+	if legacy.Scope.AllowDaemon || legacy.Scope.FileReadMetadata || legacy.Scope.FileReadContent || legacy.Scope.FileWriteContent || legacy.Scope.FileMutate {
+		level = AccessLevelFull
+	}
+	return Claims{
+		Version: 3, GrantID: legacy.GrantID, IssuerDeviceID: legacy.IssuerDeviceID,
+		IssuerDeviceFingerprint: legacy.IssuerDeviceFingerprint, SubjectKeyFingerprint: legacy.SubjectKeyFingerprint,
+		Policy:   AccessPolicy{Level: level, Mode: GrantModePersistent, Origin: GrantOriginQRClaim, ManageAccess: legacy.Scope.ManageClientAccess},
+		IssuedAt: legacy.IssuedAt, NotBefore: legacy.NotBefore, ExpiresAt: legacy.ExpiresAt,
+		RevocationID: legacy.RevocationID, Nonce: legacy.Nonce,
+	}
 }
 
 // RevocationChecker 是 daemon-local capability revocation ID 查询边界。
@@ -96,7 +219,7 @@ func Fingerprint(publicKey ed25519.PublicKey) string {
 	return "ed25519-sha256:" + base64.RawURLEncoding.EncodeToString(sum[:])
 }
 
-// Issue 使用 remote daemon 的设备私钥签发 CapabilityGrant v2。
+// Issue 使用 remote daemon 的设备私钥签发 CapabilityGrant v3。
 // grant 自包含 daemon 签名公钥和目标 ClientAccessIdentity fingerprint，但不包含任何私钥、Hub token 或 Cloud 授权结果。
 func Issue(privateKey ed25519.PrivateKey, claims Claims) (string, error) {
 	if len(privateKey) != ed25519.PrivateKeySize {
@@ -105,7 +228,7 @@ func Issue(privateKey ed25519.PrivateKey, claims Claims) (string, error) {
 	publicKey := privateKey.Public().(ed25519.PublicKey)
 	claims = normalizeClaims(claims)
 	if claims.Version == 0 {
-		claims.Version = 2
+		claims.Version = 3
 	}
 	if claims.NotBefore.IsZero() {
 		claims.NotBefore = claims.IssuedAt
@@ -161,7 +284,7 @@ func Verify(grant string, expectedFingerprint string, now time.Time, revocations
 
 func verifyGrantEnvelope(grant string, expectedFingerprint string) (Claims, error) {
 	parts := strings.Split(strings.TrimSpace(grant), ".")
-	if len(parts) != 4 || parts[0] != grantPrefix {
+	if len(parts) != 4 || (parts[0] != grantPrefix && parts[0] != grantPrefixV2) {
 		return Claims{}, fmt.Errorf("%w: unsupported envelope", ErrGrantMalformed)
 	}
 	publicKeyBytes, err := base64.RawURLEncoding.DecodeString(parts[2])
@@ -185,9 +308,18 @@ func verifyGrantEnvelope(grant string, expectedFingerprint string) (Claims, erro
 	decoder := json.NewDecoder(bytes.NewReader(payload))
 	decoder.DisallowUnknownFields()
 	if err := decoder.Decode(&claims); err != nil {
-		return Claims{}, fmt.Errorf("%w: decode claims: %v", ErrGrantMalformed, err)
-	}
-	if err := decoder.Decode(&struct{}{}); !errors.Is(err, io.EOF) {
+		if parts[0] == grantPrefixV2 {
+			var legacy legacyClaims
+			legacyDecoder := json.NewDecoder(bytes.NewReader(payload))
+			legacyDecoder.DisallowUnknownFields()
+			if legacyErr := legacyDecoder.Decode(&legacy); legacyErr != nil {
+				return Claims{}, fmt.Errorf("%w: decode legacy claims: %v", ErrGrantMalformed, err)
+			}
+			claims = legacyClaimsToClaims(legacy)
+		} else {
+			return Claims{}, fmt.Errorf("%w: decode claims: %v", ErrGrantMalformed, err)
+		}
+	} else if err := decoder.Decode(&struct{}{}); !errors.Is(err, io.EOF) {
 		return Claims{}, fmt.Errorf("%w: trailing claims data", ErrGrantMalformed)
 	}
 	claims = normalizeClaims(claims)
@@ -205,7 +337,9 @@ func normalizeClaims(claims Claims) Claims {
 	claims.IssuerDeviceID = strings.TrimSpace(claims.IssuerDeviceID)
 	claims.IssuerDeviceFingerprint = strings.TrimSpace(claims.IssuerDeviceFingerprint)
 	claims.SubjectKeyFingerprint = strings.TrimSpace(claims.SubjectKeyFingerprint)
-	claims.Scope.TerminalID = strings.TrimSpace(claims.Scope.TerminalID)
+	claims.Policy.Level = AccessLevel(strings.ToLower(strings.TrimSpace(string(claims.Policy.Level))))
+	claims.Policy.Mode = GrantMode(strings.ToLower(strings.TrimSpace(string(claims.Policy.Mode))))
+	claims.Policy.Origin = GrantOrigin(strings.ToLower(strings.TrimSpace(string(claims.Policy.Origin))))
 	claims.IssuedAt = claims.IssuedAt.UTC()
 	if !claims.NotBefore.IsZero() {
 		claims.NotBefore = claims.NotBefore.UTC()
@@ -217,7 +351,7 @@ func normalizeClaims(claims Claims) Claims {
 }
 
 func validateClaims(claims Claims) error {
-	if claims.Version != 2 {
+	if claims.Version != 3 {
 		return fmt.Errorf("%w: unsupported version %d", ErrGrantMalformed, claims.Version)
 	}
 	if claims.GrantID == "" {
@@ -235,7 +369,7 @@ func validateClaims(claims Claims) error {
 	if claims.RevocationID == "" || claims.Nonce == "" {
 		return fmt.Errorf("%w: requires revocation_id and nonce", ErrGrantMalformed)
 	}
-	if err := validateScope(claims.Scope); err != nil {
+	if err := claims.Policy.Validate(); err != nil {
 		return err
 	}
 	if claims.IssuedAt.IsZero() || claims.NotBefore.IsZero() ||
@@ -254,31 +388,4 @@ func grantExpiryForLifetime(issuedAt time.Time, lifetime time.Duration) time.Tim
 
 func grantUnexpiredAt(expiresAt, now time.Time) bool {
 	return expiresAt.IsZero() || expiresAt.After(now)
-}
-
-func validateScope(scope Scope) error {
-	if !utf8.ValidString(scope.TerminalID) {
-		return fmt.Errorf("%w: terminal ID must be valid UTF-8", ErrGrantScopeInvalid)
-	}
-	scope.TerminalID = strings.TrimSpace(scope.TerminalID)
-	capabilities := 0
-	if scope.AllowDaemon {
-		capabilities++
-	}
-	if scope.TerminalID != "" {
-		capabilities++
-	}
-	if scope.MachineEventsOnly {
-		capabilities++
-	}
-	if capabilities == 0 {
-		return fmt.Errorf("%w: requires explicit scope", ErrGrantScopeInvalid)
-	}
-	if capabilities != 1 {
-		return fmt.Errorf("%w: scopes are mutually exclusive", ErrGrantScopeInvalid)
-	}
-	if (scope.FileReadMetadata || scope.FileReadContent || scope.FileWriteContent || scope.FileMutate) && !scope.AllowDaemon {
-		return fmt.Errorf("%w: file permissions require daemon scope", ErrGrantScopeInvalid)
-	}
-	return nil
 }

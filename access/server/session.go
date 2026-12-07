@@ -17,14 +17,18 @@ import (
 
 	terminalprovider "github.com/anytty/anytty/access/provider/terminal"
 	"github.com/anytty/anytty/access/server/terminalmap"
+	"github.com/anytty/anytty/access/sessions"
 	internalprotocol "github.com/anytty/anytty/internal/protocol"
 	"github.com/anytty/anytty/internal/providerproto"
 	"github.com/anytty/anytty/internal/screenmodel"
 	"github.com/anytty/anytty/proto/access/apipb"
+	"github.com/anytty/anytty/proto/access/remoteauthpb"
 	"github.com/anytty/anytty/proto/access/wire"
 	providerv1 "github.com/anytty/anytty/proto/provider/v1"
+	"github.com/anytty/anytty/shared/remoteauth"
 	"github.com/anytty/anytty/shared/transport"
 	"github.com/anytty/anytty/shared/transport/datachannel"
+	"github.com/google/uuid"
 	"google.golang.org/protobuf/proto"
 )
 
@@ -54,6 +58,9 @@ type session struct {
 	stateMu       sync.RWMutex
 	helloAccepted bool
 	sessionCtx    context.Context
+	info          sessions.RemoteSessionInfo
+	liveViewOnly  atomic.Bool
+	closeOnce     sync.Once
 
 	providerMu sync.Mutex
 	provider   terminalprovider.Provider
@@ -84,6 +91,10 @@ type session struct {
 	eventProvider terminalprovider.Provider
 	eventCancel   context.CancelFunc
 	eventWG       sync.WaitGroup
+
+	desktopResources atomic.Int32
+	activityMu       sync.Mutex
+	activityListener func()
 }
 
 // streamBinding 把一个 access-issued channel/token 映射到 provider attachment
@@ -370,6 +381,32 @@ func (session *session) handleRequest(ctx context.Context, request internalproto
 	command, err := internalprotocol.DecodeApplicationCommand(request.Params)
 	if err != nil {
 		return session.sendError(request.ID, protocolErrorBadRequest, err.Error())
+	}
+	if isManagementCommand(command) {
+		if manageErr := session.requireManagementAccess(); manageErr != nil {
+			result := providerErrorResult(command, manageErr)
+			payload, encodeErr := internalprotocol.EncodeApplicationResult(result)
+			if encodeErr != nil {
+				return session.sendError(request.ID, protocolErrorInternal, encodeErr.Error())
+			}
+			response, encodeErr := internalprotocol.EncodeResponsePayload(internalprotocol.Response{ID: request.ID, Result: payload})
+			if encodeErr != nil {
+				return session.sendError(request.ID, protocolErrorInternal, encodeErr.Error())
+			}
+			return session.sendFrame(0, wire.TypeResponse, response)
+		}
+	}
+	if accessErr := session.authorizeCommand(command); accessErr != nil {
+		result := providerErrorResult(command, accessErr)
+		payload, encodeErr := internalprotocol.EncodeApplicationResult(result)
+		if encodeErr != nil {
+			return session.sendError(request.ID, protocolErrorInternal, encodeErr.Error())
+		}
+		response, encodeErr := internalprotocol.EncodeResponsePayload(internalprotocol.Response{ID: request.ID, Result: payload})
+		if encodeErr != nil {
+			return session.sendError(request.ID, protocolErrorInternal, encodeErr.Error())
+		}
+		return session.sendFrame(0, wire.TypeResponse, response)
 	}
 	if input := command.GetTerminalInput(); input != nil {
 		// 终端输入走有序队列：应答由 drainer 在 PTY 写入后发送。
@@ -952,6 +989,9 @@ func (session *session) retireBinding(binding *streamBinding) {
 	session.retired[binding.clientChannel] = struct{}{}
 	session.streamsMu.Unlock()
 	if binding.local != nil {
+		if resource, ok := binding.local.(*desktopResource); ok {
+			resource.releaseActive()
+		}
 		_ = binding.local.Close()
 		return
 	}
@@ -983,6 +1023,9 @@ func (session *session) releaseAllStreams() {
 	session.streamsMu.Unlock()
 	for _, binding := range bindings {
 		if binding.local != nil {
+			if resource, ok := binding.local.(*desktopResource); ok {
+				resource.releaseActive()
+			}
 			_ = binding.local.Close()
 			continue
 		}
@@ -1023,6 +1066,209 @@ func (session *session) cancelActiveRequest(id uint64) {
 	session.requestMu.Unlock()
 	if cancel != nil {
 		cancel()
+	}
+}
+
+func (session *session) applyRemoteInfo(info sessions.RemoteSessionInfo) {
+	session.stateMu.Lock()
+	defer session.stateMu.Unlock()
+	if info.SessionID == "" {
+		info.SessionID = uuid.NewString()
+	}
+	if info.ConnectedAt.IsZero() {
+		info.ConnectedAt = time.Now().UTC()
+	}
+	session.info = info
+}
+
+func (session *session) Info() sessions.RemoteSessionInfo {
+	session.stateMu.RLock()
+	defer session.stateMu.RUnlock()
+	return session.info
+}
+
+func (session *session) EffectiveLevel() remoteauth.AccessLevel {
+	if session.isViewOnly() {
+		return remoteauth.AccessLevelViewOnly
+	}
+	return remoteauth.AccessLevelFull
+}
+
+// DesktopActive reports whether this session currently owns at least one
+// registered desktop capture resource.
+func (session *session) DesktopActive() bool {
+	return session != nil && session.desktopResources.Load() > 0
+}
+
+// SetActivityListener lets the active-session registry observe desktop
+// open/close without polling. The callback is always invoked outside session
+// locks; a nil listener detaches a released session.
+func (session *session) SetActivityListener(listener func()) {
+	if session == nil {
+		return
+	}
+	session.activityMu.Lock()
+	session.activityListener = listener
+	session.activityMu.Unlock()
+}
+
+func (session *session) notifyActivity() {
+	if session == nil {
+		return
+	}
+	session.activityMu.Lock()
+	listener := session.activityListener
+	session.activityMu.Unlock()
+	if listener != nil {
+		listener()
+	}
+}
+
+func (session *session) retainDesktopResource() {
+	if session == nil {
+		return
+	}
+	if session.desktopResources.Add(1) == 1 {
+		session.notifyActivity()
+	}
+}
+
+func (session *session) releaseDesktopResource() {
+	if session == nil {
+		return
+	}
+	if session.desktopResources.Add(-1) == 0 {
+		session.notifyActivity()
+	}
+}
+
+func (session *session) SetViewOnly(viewOnly bool) error {
+	info := session.Info()
+	if info.Level == remoteauth.AccessLevelViewOnly && !viewOnly {
+		viewOnly = true
+	}
+	session.liveViewOnly.Store(viewOnly)
+	session.streamsMu.Lock()
+	bindings := make([]*streamBinding, 0, len(session.channels))
+	for _, binding := range session.channels {
+		bindings = append(bindings, binding)
+	}
+	session.streamsMu.Unlock()
+	for _, binding := range bindings {
+		if resource, ok := binding.local.(*desktopResource); ok && resource != nil && resource.session != nil {
+			if err := resource.session.SetViewOnly(viewOnly); err != nil {
+				return err
+			}
+			continue
+		}
+		if viewOnly {
+			session.retireBinding(binding)
+		}
+	}
+	return nil
+}
+
+func (session *session) CloseWithReason(reason sessions.CloseReason) error {
+	var closeErr error
+	session.closeOnce.Do(func() {
+		protoReason := remoteauthpb.SessionCloseReason_SESSION_CLOSE_REASON_NORMAL
+		switch reason {
+		case sessions.CloseReasonAuthRevoked:
+			protoReason = remoteauthpb.SessionCloseReason_SESSION_CLOSE_REASON_AUTH_REVOKED
+		case sessions.CloseReasonAuthExpired:
+			protoReason = remoteauthpb.SessionCloseReason_SESSION_CLOSE_REASON_AUTH_EXPIRED
+		case sessions.CloseReasonEphemeralEnded:
+			protoReason = remoteauthpb.SessionCloseReason_SESSION_CLOSE_REASON_EPHEMERAL_ENDED
+		case sessions.CloseReasonHostDenied:
+			protoReason = remoteauthpb.SessionCloseReason_SESSION_CLOSE_REASON_HOST_DENIED
+		}
+		if payload, err := internalprotocol.EncodeSessionClosePayloadWithReason(protoReason); err == nil {
+			_ = session.sendFrame(0, wire.TypeSessionClose, payload)
+		}
+		closeErr = session.conn.Close()
+	})
+	return closeErr
+}
+
+func (session *session) isViewOnly() bool {
+	info := session.Info()
+	return info.Level == remoteauth.AccessLevelViewOnly || session.liveViewOnly.Load()
+}
+
+func (session *session) requireFullAccess() *routeError {
+	if !session.isViewOnly() {
+		return nil
+	}
+	return &routeError{apiError: &apipb.ApiError{
+		Code: apipb.ApiErrorCode_API_ERROR_CODE_FORBIDDEN, Message: "session is currently in view-only mode",
+	}}
+}
+
+// authorizeCommand is the single view-only admission point for api.execute.
+// It mutates a desktop open to the server-enforced read-only mode instead of
+// trusting the client's requested view_only flag.
+func (session *session) requireManagementAccess() *routeError {
+	info := session.Info()
+	if info.GrantID == "" || info.Manage {
+		return nil
+	}
+	return &routeError{apiError: &apipb.ApiError{
+		Code: apipb.ApiErrorCode_API_ERROR_CODE_FORBIDDEN, Message: "session does not have access-management capability",
+	}}
+}
+
+func isManagementCommand(command *apipb.CommandEnvelope) bool {
+	switch command.GetCommand().(type) {
+	case *apipb.CommandEnvelope_ClientAccessIdentity,
+		*apipb.CommandEnvelope_ClientAccessList,
+		*apipb.CommandEnvelope_ClientAccessTicketCreate,
+		*apipb.CommandEnvelope_ClientAccessRevoke,
+		*apipb.CommandEnvelope_ActiveSessionList,
+		*apipb.CommandEnvelope_ActiveSessionSetViewOnly,
+		*apipb.CommandEnvelope_ActiveSessionKick,
+		*apipb.CommandEnvelope_AssistCodeCreate,
+		*apipb.CommandEnvelope_AssistCodeCancel,
+		*apipb.CommandEnvelope_AssistConsentList,
+		*apipb.CommandEnvelope_AssistConsentDecide,
+		*apipb.CommandEnvelope_RemoteStatus,
+		*apipb.CommandEnvelope_RemoteLocalStatus,
+		*apipb.CommandEnvelope_RemoteLocalEnable,
+		*apipb.CommandEnvelope_RemoteLocalDisable,
+		*apipb.CommandEnvelope_RemoteCloudStatus,
+		*apipb.CommandEnvelope_RemoteCloudEnable,
+		*apipb.CommandEnvelope_RemoteCloudDisable,
+		*apipb.CommandEnvelope_RemoteCloudEdges,
+		*apipb.CommandEnvelope_RemoteCloudPreferEdge,
+		*apipb.CommandEnvelope_RemoteCloudReselectEdge:
+		return true
+	default:
+		return false
+	}
+}
+
+func (session *session) authorizeCommand(command *apipb.CommandEnvelope) *routeError {
+	if !session.isViewOnly() {
+		return nil
+	}
+	switch value := command.GetCommand().(type) {
+	case *apipb.CommandEnvelope_DesktopSessionOpen:
+		if value.DesktopSessionOpen != nil {
+			value.DesktopSessionOpen.ViewOnly = true
+		}
+		return nil
+	case *apipb.CommandEnvelope_DesktopSessionAnswer:
+		return nil
+	case *apipb.CommandEnvelope_DesktopSessionControl:
+		if value.DesktopSessionControl != nil && value.DesktopSessionControl.GetViewOnly() {
+			return nil
+		}
+		return session.requireFullAccess()
+	case *apipb.CommandEnvelope_DesktopSessionClose:
+		return nil
+	case *apipb.CommandEnvelope_ReleaseResource, *apipb.CommandEnvelope_CancelOperation:
+		return nil
+	default:
+		return session.requireFullAccess()
 	}
 }
 

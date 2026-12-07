@@ -107,6 +107,30 @@ message RedeemAccountSetupResponse {
 message RevokeAccountRefreshTokenRequest { string refresh_id = 1; }
 message RevokeAccountRefreshTokenResponse {}
 
+// AccountClientSubjectProjection 是账号所有者的客户端 subject key 撤销台账投影。
+// 它只暴露撤销元数据，不包含客户端私钥、Grant 或账号 token。
+message AccountClientSubjectProjection {
+  string subject_key_fingerprint = 1;
+  string last_daemon_id = 2;
+  bool revoked = 3;
+  google.protobuf.Timestamp first_seen_at = 4;
+  google.protobuf.Timestamp last_seen_at = 5;
+  google.protobuf.Timestamp revoked_at = 6;
+  uint64 revocation_seq = 7;
+  string reason = 8;
+}
+
+message ListAccountClientSubjectsRequest {}
+message ListAccountClientSubjectsResponse { repeated AccountClientSubjectProjection subjects = 1; }
+
+// RevokeAccountClientSubjectRequest 只按当前认证账号的 subject fingerprint 撤销，
+// 账号身份永远来自会话，不能由请求体指定。
+message RevokeAccountClientSubjectRequest {
+  string subject_key_fingerprint = 1;
+  string reason = 2;
+}
+message RevokeAccountClientSubjectResponse { AccountClientSubjectProjection subject = 1; }
+
 // DeleteAccountRequest 由已登录账号所有者提交，永久删除账号及其个人数据（GDPR）。
 message DeleteAccountRequest { reserved 1; }
 message DeleteAccountResponse {}
@@ -121,5 +145,70 @@ service AccountService {
   rpc ChangePassword(ChangeAccountPasswordRequest) returns (ChangeAccountPasswordResponse);
   rpc RedeemAccountSetup(RedeemAccountSetupRequest) returns (RedeemAccountSetupResponse);
   rpc RevokeRefreshToken(RevokeAccountRefreshTokenRequest) returns (RevokeAccountRefreshTokenResponse);
+  rpc ListClientSubjects(ListAccountClientSubjectsRequest) returns (ListAccountClientSubjectsResponse);
+  rpc RevokeClientSubject(RevokeAccountClientSubjectRequest) returns (RevokeAccountClientSubjectResponse);
   rpc DeleteAccount(DeleteAccountRequest) returns (DeleteAccountResponse);
+}
+
+// DeviceLoginStatus 是 Device Code 轮询的稳定状态。
+// 客户端只在 APPROVED 时消费 credential；PENDING/SLOW_DOWN 继续按 interval 轮询。
+enum DeviceLoginStatus {
+  DEVICE_LOGIN_STATUS_UNSPECIFIED = 0;
+  DEVICE_LOGIN_STATUS_PENDING = 1;
+  DEVICE_LOGIN_STATUS_APPROVED = 2;
+  DEVICE_LOGIN_STATUS_DENIED = 3;
+  DEVICE_LOGIN_STATUS_EXPIRED = 4;
+  DEVICE_LOGIN_STATUS_SLOW_DOWN = 5;
+}
+
+// BeginDeviceLoginRequest 由无登录墙的 CLI/TUI 发起；device_name 只用于浏览器确认页展示。
+message BeginDeviceLoginRequest {
+  string device_name = 1;
+  string client_version = 2;
+}
+
+message BeginDeviceLoginResponse {
+  string device_code = 1;
+  string user_code = 2;
+  string verification_uri = 3;
+  google.protobuf.Timestamp expires_at = 4;
+  int64 interval_seconds = 5;
+}
+
+message PollDeviceLoginRequest { string device_code = 1; }
+
+message PollDeviceLoginResponse {
+  DeviceLoginStatus status = 1;
+  AccountProfile account = 2;
+  repeated AccountRole roles = 3;
+  AccountTokenCredential credential = 4;
+  int64 interval_seconds = 5;
+}
+
+message ApproveDeviceLoginRequest {
+  string user_code = 1;
+  bool allow = 2;
+}
+
+message ApproveDeviceLoginResponse {}
+
+// AccountDeviceAttestation 是 Controller 对“同一账号的控制端公钥 + 目标 daemon”
+// 的短期 Ed25519 背书。它不授予 terminal 权限；daemon 仍须校验后自行签发 Grant。
+message AccountDeviceAttestation {
+  string account_id = 1;
+  string daemon_id = 2;
+  bytes client_public_key = 3;
+  google.protobuf.Timestamp issued_at = 4;
+  google.protobuf.Timestamp expires_at = 5;
+  string key_id = 6;
+  bytes signature = 7;
+}
+
+message IssueAccountDeviceAttestationRequest {
+  string daemon_id = 1;
+  bytes client_public_key = 2;
+}
+
+message IssueAccountDeviceAttestationResponse {
+  AccountDeviceAttestation attestation = 1;
 }

@@ -6,19 +6,19 @@ import (
 	"github.com/anytty/anytty/proto/access/remoteauthpb"
 )
 
-func TestFormatClientAccessScope(t *testing.T) {
+func TestFormatClientAccessPolicy(t *testing.T) {
 	for name, test := range map[string]struct {
-		scope *remoteauthpb.ClientAccessScope
-		want  string
+		policy *remoteauthpb.AccessPolicy
+		want   string
 	}{
-		"daemon":         {scope: &remoteauthpb.ClientAccessScope{AllowDaemon: true, FileReadContent: true, FileMutate: true}, want: "daemon,file-read,file-mutate"},
-		"terminal":       {scope: &remoteauthpb.ClientAccessScope{TerminalId: "term-1"}, want: "terminal:term-1"},
-		"machine events": {scope: &remoteauthpb.ClientAccessScope{MachineEventsOnly: true}, want: "machine-events"},
-		"missing":        {want: "unknown"},
+		"full":      {policy: &remoteauthpb.AccessPolicy{Level: remoteauthpb.AccessLevel_ACCESS_LEVEL_FULL, Mode: remoteauthpb.GrantMode_GRANT_MODE_PERSISTENT, Origin: remoteauthpb.GrantOrigin_GRANT_ORIGIN_QR_CLAIM}, want: "full,persistent,qr_claim"},
+		"view only": {policy: &remoteauthpb.AccessPolicy{Level: remoteauthpb.AccessLevel_ACCESS_LEVEL_VIEW_ONLY, Mode: remoteauthpb.GrantMode_GRANT_MODE_EPHEMERAL, Origin: remoteauthpb.GrantOrigin_GRANT_ORIGIN_ASSIST_CODE}, want: "view-only,ephemeral,assist_code"},
+		"admin":     {policy: &remoteauthpb.AccessPolicy{Level: remoteauthpb.AccessLevel_ACCESS_LEVEL_FULL, Mode: remoteauthpb.GrantMode_GRANT_MODE_PERSISTENT, Origin: remoteauthpb.GrantOrigin_GRANT_ORIGIN_QR_CLAIM, ManageAccess: true}, want: "full,persistent,qr_claim,manage-access"},
+		"missing":   {want: "unknown"},
 	} {
 		t.Run(name, func(t *testing.T) {
-			if got := formatClientAccessScope(test.scope); got != test.want {
-				t.Fatalf("scope = %q, want %q", got, test.want)
+			if got := formatClientAccessPolicy(test.policy); got != test.want {
+				t.Fatalf("policy = %q, want %q", got, test.want)
 			}
 		})
 	}

@@ -42,7 +42,9 @@ func (binding ChannelBinding) Validate() error {
 	switch binding.Kind {
 	case remoteauthpb.ChannelBindingKind_CHANNEL_BINDING_KIND_DIRECT_TLS,
 		remoteauthpb.ChannelBindingKind_CHANNEL_BINDING_KIND_DTLS,
-		remoteauthpb.ChannelBindingKind_CHANNEL_BINDING_KIND_LOCAL_UNIX:
+		remoteauthpb.ChannelBindingKind_CHANNEL_BINDING_KIND_LOCAL_UNIX,
+		remoteauthpb.ChannelBindingKind_CHANNEL_BINDING_KIND_QUIC_TLS_EXPORTER,
+		remoteauthpb.ChannelBindingKind_CHANNEL_BINDING_KIND_SSH_HOST_KEY:
 	default:
 		return newHandshakeError(remoteauthpb.AuthErrorCode_AUTH_ERROR_CODE_PROTOCOL, "unsupported channel binding kind", nil)
 	}
@@ -184,7 +186,12 @@ func DeviceHelloSigningBytes(authSessionID string, hello *remoteauthpb.DeviceHel
 // ClientProofSigningBytes 返回 ClientAccessIdentity 对 capability/pairing open 签名的 canonical bytes。
 // credential 只以 SHA-256 进入签名输入；grant/ticket 原文仍仅位于端到端 auth envelope，不会进入日志或 Cloud DTO。
 func ClientProofSigningBytes(openKind remoteauthpb.AuthOpenKind, credential []byte, clientPublicKey ed25519.PublicKey, authSessionID string, serverNonce []byte, clientNonce []byte, binding ChannelBinding) ([]byte, error) {
-	if openKind != remoteauthpb.AuthOpenKind_AUTH_OPEN_KIND_CAPABILITY && openKind != remoteauthpb.AuthOpenKind_AUTH_OPEN_KIND_PAIRING {
+	switch openKind {
+	case remoteauthpb.AuthOpenKind_AUTH_OPEN_KIND_CAPABILITY,
+		remoteauthpb.AuthOpenKind_AUTH_OPEN_KIND_PAIRING,
+		remoteauthpb.AuthOpenKind_AUTH_OPEN_KIND_ASSIST,
+		remoteauthpb.AuthOpenKind_AUTH_OPEN_KIND_ACCOUNT:
+	default:
 		return nil, newHandshakeError(remoteauthpb.AuthErrorCode_AUTH_ERROR_CODE_PROTOCOL, "client proof open kind is invalid", nil)
 	}
 	if len(credential) == 0 || strings.TrimSpace(authSessionID) == "" || len(serverNonce) != authNonceBytes || len(clientNonce) != authNonceBytes || len(clientPublicKey) != ed25519.PublicKeySize {
@@ -254,7 +261,7 @@ func validateSingleAuthPayloadWire(payload []byte) error {
 		if fieldLength < 0 {
 			return newHandshakeError(remoteauthpb.AuthErrorCode_AUTH_ERROR_CODE_PROTOCOL, "decode remote auth envelope field", protowire.ParseError(fieldLength))
 		}
-		if fieldNumber >= 4 && fieldNumber <= 9 {
+		if fieldNumber >= 4 && fieldNumber <= 12 {
 			payloadFields++
 		}
 		payload = payload[tagLength+fieldLength:]

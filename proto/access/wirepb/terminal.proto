@@ -18,6 +18,11 @@ message Hello {
 // daemon 收到后必须先释放 request/resource 并关闭 transport；它不改变 Endpoint、terminal 或 grant lifecycle。
 message SessionClose {
   uint32 version = 1;
+  // reason is set by the server when authorization is revoked/expired or an
+  // ephemeral assistance session ends. Old clients ignore the field.
+  // Numeric value matches anytty.remote.auth.v1.SessionCloseReason; wirepb
+  // stays independent of the remote-auth schema.
+  uint32 reason = 2;
 }
 
 // RequestCancel cancels one in-flight control request without closing the

@@ -21,15 +21,23 @@ const recordVersion = 3
 // EnrollmentRecord 是 pool 唯一允许持久化的 Cloud 状态。
 // 它不包含 Controller runtime locator、Presence、session 或任何私钥。
 type EnrollmentRecord struct {
-	Version       int       `json:"version"`
-	DaemonID      string    `json:"daemon_id"`
-	AccountID     string    `json:"account_id"`
-	DisplayName   string    `json:"display_name"`
-	DaemonBinding []byte    `json:"daemon_binding"`
-	EdgeLocator   []byte    `json:"edge_locator"`
-	EnrolledAt    time.Time `json:"enrolled_at"`
-	DaemonCount   uint32    `json:"-"`
-	DaemonLimit   uint32    `json:"-"`
+	Version       int    `json:"version"`
+	DaemonID      string `json:"daemon_id"`
+	AccountID     string `json:"account_id"`
+	DisplayName   string `json:"display_name"`
+	DaemonBinding []byte `json:"daemon_binding"`
+	EdgeLocator   []byte `json:"edge_locator"`
+	// Optional Controller account-attestation trust material.
+	AccountAttestationPublicKey []byte    `json:"account_attestation_public_key,omitempty"`
+	AccountAttestationKeyID     string    `json:"account_attestation_key_id,omitempty"`
+	EnrolledAt                  time.Time `json:"enrolled_at"`
+	// AccountRevocationSeq is the durable daemon cursor for
+	// AccountSubjectRevocation. Zero is valid for old v3 records and means no
+	// account-subject revocation has ever been applied. Binding refresh must
+	// preserve it; it is never reset by enrollment refresh.
+	AccountRevocationSeq uint64 `json:"account_revocation_seq,omitempty"`
+	DaemonCount          uint32 `json:"-"`
+	DaemonLimit          uint32 `json:"-"`
 }
 
 // Validate 校验 v3 record，并拒绝旧字段、损坏 protobuf 和 binding/locator 身份错配。
@@ -38,6 +46,10 @@ func (record EnrollmentRecord) Validate() error {
 		strings.TrimSpace(record.DisplayName) == "" || strings.TrimSpace(record.DisplayName) != record.DisplayName || len(record.DisplayName) > 128 ||
 		len(record.DaemonBinding) == 0 || len(record.EdgeLocator) == 0 || record.EnrolledAt.IsZero() {
 		return errors.New("Cloud enrollment record is incomplete or unsupported")
+	}
+	if (len(record.AccountAttestationPublicKey) == 0) != (strings.TrimSpace(record.AccountAttestationKeyID) == "") ||
+		(len(record.AccountAttestationPublicKey) != 0 && len(record.AccountAttestationPublicKey) != 32) {
+		return errors.New("Cloud enrollment account-attestation trust material is invalid")
 	}
 	binding := &cloudv1.SignedEnvelope{}
 	claims := &cloudv1.DaemonBindingClaims{}

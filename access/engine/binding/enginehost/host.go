@@ -18,7 +18,6 @@ import (
 	cloudadapter "github.com/anytty/anytty/access/engine/adapter/cloud"
 	"github.com/anytty/anytty/access/engine/adapter/direct"
 	peeradapter "github.com/anytty/anytty/access/engine/adapter/peer"
-	shareadapter "github.com/anytty/anytty/access/engine/adapter/share"
 	sshadapter "github.com/anytty/anytty/access/engine/adapter/ssh"
 	systemadapter "github.com/anytty/anytty/access/engine/adapter/system"
 	"github.com/anytty/anytty/access/engine/binding"
@@ -56,7 +55,6 @@ type Options struct {
 	CloudProduct         cloudv1.ClientProduct
 	CloudProfileResolve  func(context.Context, string) (*bindingpb.CloudProfileRecord, error)
 	EnableLocalDiscovery bool
-	ShareReceive         func(context.Context, *remoteauthpb.ShareSessionOffer) (*remoteauthpb.ClientEndpointShareBundleV1, error)
 }
 
 // Host 是跨 Android/Web 共用的 binding.Host、PairingHost 与 CredentialHost。
@@ -69,7 +67,6 @@ type Host struct {
 	registryMu      sync.Mutex
 	registry        endpoint.Registry
 	registryLoaded  bool
-	pendingShares   map[string]*remoteauthpb.ClientEndpointShareBundleV1
 	closeOnce       sync.Once
 	desktop         desktopState
 }
@@ -97,10 +94,7 @@ func New(options Options) (*Host, error) {
 		// Android/native binding 默认复用同一 platform broker 的不可导出 SSH signer；浏览器没有 Direct primitive，不会启用该 Route。
 		options.SSHCredentials = platformSSHCredential{broker: options.Broker}
 	}
-	if options.ShareReceive == nil {
-		options.ShareReceive = shareadapter.Receive
-	}
-	host := &Host{options: options, owner: clientruntime.NewSessionOwnerWithAuthority(options.SessionAuthority), cloudBootID: uuid.NewString(), pendingShares: make(map[string]*remoteauthpb.ClientEndpointShareBundleV1)}
+	host := &Host{options: options, owner: clientruntime.NewSessionOwnerWithAuthority(options.SessionAuthority), cloudBootID: uuid.NewString()}
 	host.cloudTransports = cloudclient.NewTransportPool()
 	supervisor, err := clientruntime.NewEndpointSupervisor(endpointSupervisorController{host: host}, clientruntime.EndpointSupervisorOptions{BackgroundInitialProbe: true})
 	if err != nil {
@@ -630,7 +624,6 @@ func (host *Host) Close() error {
 	}
 	host.closeOnce.Do(func() {
 		host.registryMu.Lock()
-		host.pendingShares = make(map[string]*remoteauthpb.ClientEndpointShareBundleV1)
 		host.registryMu.Unlock()
 		_ = host.CloseDesktop()
 		_ = host.supervisor.Close()
@@ -1082,7 +1075,6 @@ var _ binding.CredentialHost = (*Host)(nil)
 var _ binding.EndpointRegistryHost = (*Host)(nil)
 var _ binding.ConnectionPolicyHost = (*Host)(nil)
 var _ binding.SessionInvalidationHost = (*Host)(nil)
-var _ binding.EndpointShareHost = (*Host)(nil)
 var _ peeradapter.CredentialSource = platformCredentials{}
 var _ peeradapter.SignerSource = platformCredentials{}
 var _ remoteauth.ClientAccessSigner = platformSigner{}

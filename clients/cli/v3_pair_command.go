@@ -13,7 +13,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/anytty/anytty/access/direct"
 	endpointdomain "github.com/anytty/anytty/access/engine/endpoint"
 	"github.com/anytty/anytty/proto/access/apipb"
 	"github.com/anytty/anytty/proto/access/remoteauthpb"
@@ -117,7 +116,9 @@ func v3PairCreateCommand(socket *string, logFile *string) *cobra.Command {
 	var commandOutput bool
 	var label string
 	var accessLabel string
-	var terminalID string
+	var viewOnly bool
+	var ephemeral bool
+	var manageAccess bool
 	var ticketTTL time.Duration
 	var grantLifetime time.Duration
 	var routeSpecs []string
@@ -154,13 +155,18 @@ func v3PairCreateCommand(socket *string, logFile *string) *cobra.Command {
 			}
 			defer client.Close()
 			label = strings.TrimSpace(label)
-			scope := remoteauth.FullDaemonScope()
-			if terminalID = strings.TrimSpace(terminalID); terminalID != "" {
-				terminalID, err = localPairTerminalID(terminalID)
-				if err != nil {
-					return err
+			policy := remoteauth.DefaultPersistentPolicy()
+			if viewOnly {
+				policy.Level = remoteauth.AccessLevelViewOnly
+			}
+			if ephemeral {
+				policy.Mode = remoteauth.GrantModeEphemeral
+			}
+			if manageAccess {
+				if ephemeral {
+					return usageCLIError("ephemeral remote assistance cannot manage access")
 				}
-				scope = remoteauth.Scope{TerminalID: terminalID}
+				policy.ManageAccess = true
 			}
 			if ticketTTL <= 0 || grantLifetime < 0 {
 				return usageCLIError("pair create ticket ttl must be positive and grant ttl cannot be negative")
@@ -169,8 +175,10 @@ func v3PairCreateCommand(socket *string, logFile *string) *cobra.Command {
 			if err != nil {
 				return err
 			}
+			defaultDirectListen, directListenerActive := resolvePoolDirectListen(socketPath)
 			routes, err := v3PairingRoutes(v3PairRouteFlags{
-				Routes: routeSpecs, DefaultDirectListen: runningPoolDirectListen(socketPath), DirectID: directID, DirectName: directName, DirectAddresses: directAddresses, SignalingAddresses: signalingAddresses,
+				Routes: routeSpecs, DefaultDirectListen: defaultDirectListen, DefaultDirectListenerActive: directListenerActive,
+				DirectID: directID, DirectName: directName, DirectAddresses: directAddresses, SignalingAddresses: signalingAddresses,
 				ICETCPAddresses: iceTCPAddresses, ServerName: serverName, SSHID: sshID, SSHName: sshName,
 				SSHHost: sshHost, SSHPort: sshPort, SSHUser: sshUser, SSHHostKeys: sshHostKeys,
 			})
@@ -178,7 +186,7 @@ func v3PairCreateCommand(socket *string, logFile *string) *cobra.Command {
 				return usageCLIError(err.Error())
 			}
 			response, err := application.ClientAccessTicketCreate(cmd.Context(), &apipb.ClientAccessTicketCreateCommand{Request: &remoteauthpb.ClientAccessTicketCreateRequest{
-				Label: label, AccessLabel: strings.TrimSpace(accessLabel), Scope: clientAccessScopeToProto(scope), TicketTtlSeconds: int64(ticketTTL / time.Second), GrantLifetimeSeconds: int64(grantLifetime / time.Second),
+				Label: label, AccessLabel: strings.TrimSpace(accessLabel), Policy: clientAccessPolicyToProto(policy), TicketTtlSeconds: int64(ticketTTL / time.Second), GrantLifetimeSeconds: int64(grantLifetime / time.Second),
 				Routes: routes,
 			}})
 			if err != nil {
@@ -238,7 +246,9 @@ func v3PairCreateCommand(socket *string, logFile *string) *cobra.Command {
 	command.Flags().BoolVar(&commandOutput, "command", false, "write a copyable one-command pairing import")
 	command.Flags().StringVar(&label, "label", "", "pool display label (defaults to this host name)")
 	command.Flags().StringVar(&accessLabel, "access-label", "", "owner-defined name for the resulting client authorization")
-	command.Flags().StringVar(&terminalID, "terminal", "", "limit the capability to one terminal instead of pool-wide access")
+	command.Flags().BoolVar(&viewOnly, "view-only", false, "grant desktop view-only access; terminal, files, browser, and input are denied")
+	command.Flags().BoolVar(&ephemeral, "ephemeral", false, "issue a one-session grant that is destroyed on disconnect or daemon restart")
+	command.Flags().BoolVar(&manageAccess, "manage-access", false, "allow this persistent client to manage other client grants")
 	command.Flags().DurationVar(&ticketTTL, "ttl", 10*time.Minute, "one-time ticket lifetime (maximum 168h)")
 	command.Flags().DurationVar(&grantLifetime, "grant-ttl", 0, "bound capability lifetime (default 0: no expiration)")
 	command.Flags().StringArrayVar(&routeSpecs, "route", nil, "pairing Route: direct, ssh, or a strict Route URI (repeatable)")
@@ -258,19 +268,48 @@ func v3PairCreateCommand(socket *string, logFile *string) *cobra.Command {
 	return command
 }
 
-func runningPoolDirectListen(socketPath string) string {
-	if record, err := direct.ReadListenerRecord(direct.RecordPath(socketPath)); err == nil && strings.TrimSpace(record.Listen) != "" {
-		return strings.TrimSpace(record.Listen)
+func clientAccessPolicyToProto(policy remoteauth.AccessPolicy) *remoteauthpb.AccessPolicy {
+	return &remoteauthpb.AccessPolicy{
+		Level:        clientAccessLevelToProto(policy.Level),
+		Mode:         clientGrantModeToProto(policy.Mode),
+		Origin:       clientGrantOriginToProto(policy.Origin),
+		ManageAccess: policy.ManageAccess,
 	}
-	record, err := readPoolRuntimeRecord(poolRecordPath(socketPath))
-	if err != nil || !poolRecordProcessMatches(record) {
-		return ""
-	}
-	return strings.TrimSpace(record.DirectListen)
 }
 
-func clientAccessScopeToProto(scope remoteauth.Scope) *remoteauthpb.ClientAccessScope {
-	return &remoteauthpb.ClientAccessScope{AllowDaemon: scope.AllowDaemon, TerminalId: scope.TerminalID, MachineEventsOnly: scope.MachineEventsOnly, FileReadMetadata: scope.FileReadMetadata, FileReadContent: scope.FileReadContent, FileWriteContent: scope.FileWriteContent, FileMutate: scope.FileMutate, ManageClientAccess: scope.ManageClientAccess}
+func clientAccessLevelToProto(level remoteauth.AccessLevel) remoteauthpb.AccessLevel {
+	switch level {
+	case remoteauth.AccessLevelFull:
+		return remoteauthpb.AccessLevel_ACCESS_LEVEL_FULL
+	case remoteauth.AccessLevelViewOnly:
+		return remoteauthpb.AccessLevel_ACCESS_LEVEL_VIEW_ONLY
+	default:
+		return remoteauthpb.AccessLevel_ACCESS_LEVEL_UNSPECIFIED
+	}
+}
+
+func clientGrantModeToProto(mode remoteauth.GrantMode) remoteauthpb.GrantMode {
+	switch mode {
+	case remoteauth.GrantModePersistent:
+		return remoteauthpb.GrantMode_GRANT_MODE_PERSISTENT
+	case remoteauth.GrantModeEphemeral:
+		return remoteauthpb.GrantMode_GRANT_MODE_EPHEMERAL
+	default:
+		return remoteauthpb.GrantMode_GRANT_MODE_UNSPECIFIED
+	}
+}
+
+func clientGrantOriginToProto(origin remoteauth.GrantOrigin) remoteauthpb.GrantOrigin {
+	switch origin {
+	case remoteauth.GrantOriginQRClaim:
+		return remoteauthpb.GrantOrigin_GRANT_ORIGIN_QR_CLAIM
+	case remoteauth.GrantOriginAssistCode:
+		return remoteauthpb.GrantOrigin_GRANT_ORIGIN_ASSIST_CODE
+	case remoteauth.GrantOriginAccountAttested:
+		return remoteauthpb.GrantOrigin_GRANT_ORIGIN_ACCOUNT_ATTESTED
+	default:
+		return remoteauthpb.GrantOrigin_GRANT_ORIGIN_UNSPECIFIED
+	}
 }
 
 // renderV3PairingQR 把 pool 内存持有的短期一次性 claim 编码进高对比度终端二维码。
@@ -439,20 +478,6 @@ func pairingClaimRouteViews(offer *remoteauthpb.PairingClaimOffer) []pairRouteVi
 		}
 	}
 	return views
-}
-
-func localPairTerminalID(target string) (string, error) {
-	target = strings.TrimSpace(target)
-	if endpointID, terminalID, found := strings.Cut(target, ":"); found {
-		if endpointID != string(endpointdomain.DefaultEndpointID) || terminalID == "" || strings.Contains(terminalID, ":") {
-			return "", usageCLIError("pair create can only scope the local pool target local:TERMINAL_ID")
-		}
-		return terminalID, nil
-	}
-	if target == "" {
-		return "", usageCLIError("terminal target cannot be empty")
-	}
-	return target, nil
 }
 
 func v3PairImportCommand() *cobra.Command {

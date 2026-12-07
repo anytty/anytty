@@ -352,7 +352,7 @@ func newCloudEntryFixture(t *testing.T, edgeID, address, serverName string, caPE
 	now := time.Now().UTC()
 	grant, err := remoteauth.Issue(daemonIdentity.PrivateKey, remoteauth.Claims{
 		GrantID: "enginehost-public-grant", IssuerDeviceID: daemonIdentity.DeviceID, SubjectKeyFingerprint: clientIdentity.Fingerprint,
-		Scope: remoteauth.FullDaemonScope(), IssuedAt: now.Add(-time.Minute), ExpiresAt: now.Add(time.Hour),
+		Policy: remoteauth.DefaultPersistentPolicy(), IssuedAt: now.Add(-time.Minute), ExpiresAt: now.Add(time.Hour),
 	})
 	if err != nil {
 		t.Fatal(err)

@@ -98,8 +98,6 @@ func RequiredCapabilityForCommand(command *apipb.CommandEnvelope) apipb.ApiCapab
 		return apipb.ApiCapability_API_CAPABILITY_CLIENT_ACCESS
 	case *apipb.CommandEnvelope_RemoteStatus:
 		return apipb.ApiCapability_API_CAPABILITY_REMOTE_CONTROL
-	case *apipb.CommandEnvelope_RemotePairStart:
-		return apipb.ApiCapability_API_CAPABILITY_REMOTE_CONTROL
 	case *apipb.CommandEnvelope_RemoteLocalEnable:
 		return apipb.ApiCapability_API_CAPABILITY_REMOTE_CONTROL
 	case *apipb.CommandEnvelope_RemoteLocalStatus:
@@ -126,6 +124,20 @@ func RequiredCapabilityForCommand(command *apipb.CommandEnvelope) apipb.ApiCapab
 		return apipb.ApiCapability_API_CAPABILITY_DESKTOP
 	case *apipb.CommandEnvelope_DesktopSessionClose:
 		return apipb.ApiCapability_API_CAPABILITY_DESKTOP
+	case *apipb.CommandEnvelope_ActiveSessionList:
+		return apipb.ApiCapability_API_CAPABILITY_CLIENT_ACCESS
+	case *apipb.CommandEnvelope_ActiveSessionSetViewOnly:
+		return apipb.ApiCapability_API_CAPABILITY_CLIENT_ACCESS
+	case *apipb.CommandEnvelope_ActiveSessionKick:
+		return apipb.ApiCapability_API_CAPABILITY_CLIENT_ACCESS
+	case *apipb.CommandEnvelope_AssistCodeCreate:
+		return apipb.ApiCapability_API_CAPABILITY_CLIENT_ACCESS
+	case *apipb.CommandEnvelope_AssistCodeCancel:
+		return apipb.ApiCapability_API_CAPABILITY_CLIENT_ACCESS
+	case *apipb.CommandEnvelope_AssistConsentList:
+		return apipb.ApiCapability_API_CAPABILITY_CLIENT_ACCESS
+	case *apipb.CommandEnvelope_AssistConsentDecide:
+		return apipb.ApiCapability_API_CAPABILITY_CLIENT_ACCESS
 	case *apipb.CommandEnvelope_BrowserProxyOpen:
 		return apipb.ApiCapability_API_CAPABILITY_BROWSER_PROXY
 	default:

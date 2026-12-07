@@ -11,6 +11,7 @@ import (
 	"os"
 	"runtime"
 	"strings"
+	"time"
 
 	cloud "github.com/anytty/anytty/access/cloud"
 	accesscontract "github.com/anytty/anytty/access/contract"
@@ -70,7 +71,7 @@ func (service Service) CreateTicket(_ context.Context, request accesscontract.Cl
 		label = service.DeviceIdentity.DeviceID
 	}
 	issued, err := service.Store.IssuePairingClaim(remoteauth.PairingIssueOptions{
-		Label: label, AccessLabel: request.AccessLabel, Scope: remoteAuthScopeFromCore(request.Scope), TicketTTL: request.TicketTTL, GrantLifetime: request.GrantLifetime,
+		Label: label, AccessLabel: request.AccessLabel, Policy: request.Policy, TicketTTL: request.TicketTTL, GrantLifetime: request.GrantLifetime,
 		Routes: routes, Platform: runtime.GOOS,
 	})
 	if err != nil {
@@ -102,10 +103,16 @@ func (service Service) Revoke(_ context.Context, grantID string) (accesscontract
 	}
 	record, err := service.Store.RevokeGrant(grantID)
 	if err != nil {
-		return accesscontract.ClientAccessRecord{}, err
+		if !service.Store.RevokeEphemeralGrant(grantID) {
+			return accesscontract.ClientAccessRecord{}, err
+		}
+		if service.Sessions != nil {
+			service.Sessions.CloseGrantWithReason(grantID, sessions.CloseReasonAuthRevoked)
+		}
+		return accesscontract.ClientAccessRecord{GrantID: grantID, RevokedAt: time.Now().UTC()}, nil
 	}
 	if service.Sessions != nil {
-		service.Sessions.CloseGrant(grantID)
+		service.Sessions.CloseGrantWithReason(grantID, sessions.CloseReasonAuthRevoked)
 	}
 	return clientAccessRecordFromRemoteAuth(record), nil
 }
@@ -136,10 +143,6 @@ func DefaultPairingLabelFromEnrollment(recordPath string) string {
 	return strings.TrimSpace(hostname)
 }
 
-func remoteAuthScopeFromCore(scope accesscontract.ClientAccessScope) remoteauth.Scope {
-	return remoteauth.Scope{AllowDaemon: scope.AllowDaemon, TerminalID: scope.TerminalID, MachineEventsOnly: scope.MachineEventsOnly, FileReadMetadata: scope.FileReadMetadata, FileReadContent: scope.FileReadContent, FileWriteContent: scope.FileWriteContent, FileMutate: scope.FileMutate, ManageClientAccess: scope.ManageClientAccess}
-}
-
 func clientAccessRecordFromRemoteAuth(record remoteauth.ClientAccessRecord) accesscontract.ClientAccessRecord {
-	return accesscontract.ClientAccessRecord{GrantID: record.GrantID, RevocationID: record.RevocationID, SubjectKeyFingerprint: record.SubjectKeyFingerprint, AccessLabel: record.AccessLabel, ClientLabel: record.ClientLabel, Scope: accesscontract.ClientAccessScope{AllowDaemon: record.Scope.AllowDaemon, TerminalID: record.Scope.TerminalID, MachineEventsOnly: record.Scope.MachineEventsOnly, FileReadMetadata: record.Scope.FileReadMetadata, FileReadContent: record.Scope.FileReadContent, FileWriteContent: record.Scope.FileWriteContent, FileMutate: record.Scope.FileMutate, ManageClientAccess: record.Scope.ManageClientAccess}, IssuedAt: record.IssuedAt, ExpiresAt: record.ExpiresAt, RevokedAt: record.RevokedAt}
+	return accesscontract.ClientAccessRecord{GrantID: record.GrantID, RevocationID: record.RevocationID, SubjectKeyFingerprint: record.SubjectKeyFingerprint, AccessLabel: record.AccessLabel, ClientLabel: record.ClientLabel, Policy: record.Policy, IssuedAt: record.IssuedAt, ExpiresAt: record.ExpiresAt, RevokedAt: record.RevokedAt}
 }

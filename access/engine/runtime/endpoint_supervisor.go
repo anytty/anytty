@@ -991,7 +991,8 @@ func recoverableSupervisorFailure(err error) bool {
 		return true
 	}
 	switch CodeOf(err) {
-	case ErrorInvalidRequest, ErrorUnsupportedRoute, ErrorIdentity, ErrorAuthorization, ErrorNotFound,
+	case ErrorInvalidRequest, ErrorUnsupportedRoute, ErrorIdentity, ErrorAuthorization, ErrorAuthRevoked,
+		ErrorAuthExpired, ErrorEphemeralEnded, ErrorHostDenied, ErrorNotFound,
 		ErrorResourceExhausted, ErrorEntitlement, ErrorConnectionStopped,
 		ErrorDaemonBlocked, ErrorDaemonDeleted, ErrorRelayNotInPlan,
 		ErrorRelayQuotaExhausted, ErrorRelayConcurrencyExhausted,

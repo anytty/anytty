@@ -27,7 +27,7 @@ func TestClientAccessTicketUsesOwnerDefaultLabel(t *testing.T) {
 	defer store.Close()
 	service := accessruntime.Service{DeviceIdentity: identity, Store: store, DefaultLabel: func() string { return "Beijing Office Mac" }}
 	ticket, err := service.CreateTicket(context.Background(), accesscontract.ClientAccessTicketRequest{
-		Scope:     accesscontract.ClientAccessScope{AllowDaemon: true},
+		Policy:    remoteauth.DefaultPersistentPolicy(),
 		TicketTTL: time.Minute,
 		Routes: []*remoteauthpb.EndpointRouteConfigV1{{
 			SchemaVersion: 1, RouteId: "direct", Enabled: true,
@@ -70,7 +70,7 @@ func TestServiceRevokeClosesTrackedSessions(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	bundle, _, err := store.IssuePairingBundle(remoteauth.PairingIssueOptions{Scope: remoteauth.Scope{AllowDaemon: true}, TicketTTL: time.Minute, GrantLifetime: time.Hour})
+	bundle, _, err := store.IssuePairingBundle(remoteauth.PairingIssueOptions{Policy: remoteauth.DefaultPersistentPolicy(), TicketTTL: time.Minute, GrantLifetime: time.Hour})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -85,7 +85,7 @@ func TestServiceRevokeClosesTrackedSessions(t *testing.T) {
 	registry := sessions.NewRegistry()
 	client, server := memory.NewPair()
 	defer client.Close()
-	release := registry.Track(exchanged.GrantID, server, time.Time{})
+	release := registry.TrackTransport(exchanged.GrantID, server, time.Time{})
 	defer release()
 	service := accessruntime.Service{DeviceIdentity: identity, Store: store, Sessions: registry}
 	if _, err := service.Revoke(context.Background(), exchanged.GrantID); err != nil {

@@ -92,13 +92,60 @@ func TestS2GatewayContracts(t *testing.T) {
 	}
 	assertEnvelopeFields(t, (&ClientSignal{}).ProtoReflect().Descriptor(), map[protoreflect.Name]protoreflect.FieldNumber{"hello": 20, "offer": 21, "path_decision": 22, "session_release": 23})
 	assertEnvelopeFields(t, (&EdgeSignal{}).ProtoReflect().Descriptor(), map[protoreflect.Name]protoreflect.FieldNumber{"ready": 20, "answer": 21, "rejected": 22, "challenge": 23, "closed": 24, "presence": 25, "path_decision_ack": 26, "session_release_ack": 27})
-	assertEnvelopeFields(t, (&AgentEvent{}).ProtoReflect().Descriptor(), map[protoreflect.Name]protoreflect.FieldNumber{"hello": 20, "heartbeat": 21, "answer": 22, "rejected": 23, "authorization": 24, "lifecycle_result": 25})
-	assertEnvelopeFields(t, (&EdgeCommand{}).ProtoReflect().Descriptor(), map[protoreflect.Name]protoreflect.FieldNumber{"ready": 20, "offer": 21, "authorize": 22, "challenge": 23, "lifecycle": 24, "edge_reselect": 25})
+	assertEnvelopeFields(t, (&AgentEvent{}).ProtoReflect().Descriptor(), map[protoreflect.Name]protoreflect.FieldNumber{"hello": 20, "heartbeat": 21, "answer": 22, "rejected": 23, "authorization": 24, "lifecycle_result": 25, "assist_code_register": 26, "assist_code_cancel": 27, "daemon_subject_revocation_result": 28})
+	assertEnvelopeFields(t, (&EdgeCommand{}).ProtoReflect().Descriptor(), map[protoreflect.Name]protoreflect.FieldNumber{"ready": 20, "offer": 21, "authorize": 22, "challenge": 23, "lifecycle": 24, "edge_reselect": 25, "assist_code_result": 26, "daemon_subject_revocation": 27})
 	challenge := (&EdgeChallenge{}).ProtoReflect().Descriptor()
 	for name, number := range map[protoreflect.Name]protoreflect.FieldNumber{"nonce": 1, "edge_id": 2, "edge_boot_id": 3, "stream_id": 4, "issued_at": 5, "expires_at": 6, "target": 7} {
 		field := challenge.Fields().ByName(name)
 		if field == nil || field.Number() != number {
 			t.Fatalf("EdgeChallenge.%s field=%v want=%d", name, field, number)
+		}
+	}
+}
+
+func TestAccountSubjectRevocationContracts(t *testing.T) {
+	hello := (&AgentHello{}).ProtoReflect().Descriptor()
+	if field := hello.Fields().ByName("applied_account_revocation_seq"); field == nil || field.Number() != 5 || field.Kind() != protoreflect.Uint64Kind {
+		t.Fatalf("AgentHello.applied_account_revocation_seq = %v", field)
+	}
+	revocation := (&AccountSubjectRevocation{}).ProtoReflect().Descriptor()
+	for name, number := range map[protoreflect.Name]protoreflect.FieldNumber{
+		"account_id": 1, "revocation_seq": 2, "subject_key_fingerprint": 3, "revoked_at": 4, "reason": 5,
+	} {
+		field := revocation.Fields().ByName(name)
+		if field == nil || field.Number() != number {
+			t.Fatalf("AccountSubjectRevocation.%s = %v, want %d", name, field, number)
+		}
+	}
+	if delta := (&AccountSubjectRevocationDelta{}).ProtoReflect().Descriptor().Fields().ByName("revocations"); delta == nil || delta.Number() != 1 || !delta.IsList() {
+		t.Fatalf("AccountSubjectRevocationDelta.revocations = %v", delta)
+	}
+	syncRequest := (&AccountRevocationSyncRequest{}).ProtoReflect().Descriptor()
+	for name, number := range map[protoreflect.Name]protoreflect.FieldNumber{"request_id": 1, "account_id": 2, "daemon_id": 3, "after_seq": 4} {
+		field := syncRequest.Fields().ByName(name)
+		if field == nil || field.Number() != number {
+			t.Fatalf("AccountRevocationSyncRequest.%s = %v, want %d", name, field, number)
+		}
+	}
+	syncResponse := (&AccountRevocationSyncResponse{}).ProtoReflect().Descriptor()
+	for name, number := range map[protoreflect.Name]protoreflect.FieldNumber{"request_id": 1, "revocations": 2, "latest_seq": 3} {
+		field := syncResponse.Fields().ByName(name)
+		if field == nil || field.Number() != number {
+			t.Fatalf("AccountRevocationSyncResponse.%s = %v, want %d", name, field, number)
+		}
+	}
+	command := (&DaemonSubjectRevocationCommand{}).ProtoReflect().Descriptor()
+	if field := command.Fields().ByName("agent_generation"); field == nil || field.Number() != 1 {
+		t.Fatalf("DaemonSubjectRevocationCommand.agent_generation = %v", field)
+	}
+	if field := command.Fields().ByName("revocations"); field == nil || field.Number() != 2 || !field.IsList() {
+		t.Fatalf("DaemonSubjectRevocationCommand.revocations = %v", field)
+	}
+	result := (&DaemonSubjectRevocationResult{}).ProtoReflect().Descriptor()
+	for name, number := range map[protoreflect.Name]protoreflect.FieldNumber{"agent_generation": 1, "applied_revocation_seq": 2, "applied": 3, "error_message": 4} {
+		field := result.Fields().ByName(name)
+		if field == nil || field.Number() != number {
+			t.Fatalf("DaemonSubjectRevocationResult.%s = %v, want %d", name, field, number)
 		}
 	}
 }
@@ -126,13 +173,13 @@ func TestS2B3BindingKeyBundleContract(t *testing.T) {
 	}
 }
 
-func TestClientHelloSeparatesCapabilityAndPairingAdmission(t *testing.T) {
+func TestClientHelloSeparatesCapabilityPairingAndAccountAdmission(t *testing.T) {
 	hello := (&ClientHello{}).ProtoReflect().Descriptor()
 	authorization := hello.Oneofs().ByName("authorization")
-	if authorization == nil || authorization.Fields().Len() != 2 {
-		t.Fatalf("ClientHello.authorization = %v, want exactly two variants", authorization)
+	if authorization == nil || authorization.Fields().Len() != 3 {
+		t.Fatalf("ClientHello.authorization = %v, want exactly three variants", authorization)
 	}
-	for name, number := range map[protoreflect.Name]protoreflect.FieldNumber{"cloud_route_grant": 10, "pairing_admission": 11} {
+	for name, number := range map[protoreflect.Name]protoreflect.FieldNumber{"cloud_route_grant": 10, "pairing_admission": 11, "account_admission": 12} {
 		field := authorization.Fields().ByName(name)
 		if field == nil || field.Number() != number {
 			t.Fatalf("ClientHello.authorization.%s field = %v, want number %d", name, field, number)
@@ -157,10 +204,10 @@ func TestEdgeControlIsBidirectionalStreaming(t *testing.T) {
 		t.Fatalf("EdgeControl.Connect must be bidirectional streaming: %#v", method)
 	}
 	assertEnvelopeFields(t, (&EdgeEvent{}).ProtoReflect().Descriptor(), map[protoreflect.Name]protoreflect.FieldNumber{
-		"hello": 20, "snapshot_begin": 21, "snapshot_chunk": 22, "snapshot_end": 23, "runtime_delta": 24, "heartbeat": 25, "config_applied": 26, "relay_reserve": 28, "command_result": 29, "public_certificate_applied": 30, "relay_renew": 31, "relay_settle": 32, "relay_query": 33, "daemon_state_query": 34, "identity_renew": 35, "identity_applied": 36, "daemon_connection_admission": 37, "relay_authorize": 38, "relay_usage_batch": 39, "daemon_state_sync": 40, "public_certificate_renew": 41,
+		"hello": 20, "snapshot_begin": 21, "snapshot_chunk": 22, "snapshot_end": 23, "runtime_delta": 24, "heartbeat": 25, "config_applied": 26, "relay_reserve": 28, "command_result": 29, "public_certificate_applied": 30, "relay_renew": 31, "relay_settle": 32, "relay_query": 33, "daemon_state_query": 34, "identity_renew": 35, "identity_applied": 36, "daemon_connection_admission": 37, "relay_authorize": 38, "relay_usage_batch": 39, "daemon_state_sync": 40, "public_certificate_renew": 41, "account_revocation_sync": 42,
 	})
 	assertEnvelopeFields(t, (&ControllerCommand{}).ProtoReflect().Descriptor(), map[protoreflect.Name]protoreflect.FieldNumber{
-		"welcome": 20, "snapshot_accepted": 21, "resync_required": 22, "desired_config": 23, "binding_key_bundle": 24, "relay_reserve": 25, "close_daemon": 26, "close_session": 27, "public_certificate_renew": 28, "relay_renew": 29, "relay_settle": 30, "relay_query": 31, "daemon_state_delta": 32, "daemon_state_query_result": 33, "reselect_daemon_edge": 34, "identity_renew": 35, "daemon_connection_admission": 36, "relay_authorize": 37, "relay_usage_ack": 38, "relay_account_action": 39, "daemon_state_sync_chunk": 40, "daemon_state_sync_end": 41,
+		"welcome": 20, "snapshot_accepted": 21, "resync_required": 22, "desired_config": 23, "binding_key_bundle": 24, "relay_reserve": 25, "close_daemon": 26, "close_session": 27, "public_certificate_renew": 28, "relay_renew": 29, "relay_settle": 30, "relay_query": 31, "daemon_state_delta": 32, "daemon_state_query_result": 33, "reselect_daemon_edge": 34, "identity_renew": 35, "daemon_connection_admission": 36, "relay_authorize": 37, "relay_usage_ack": 38, "relay_account_action": 39, "daemon_state_sync_chunk": 40, "daemon_state_sync_end": 41, "account_subject_revocation_delta": 42, "account_revocation_sync": 43,
 	})
 }
 
@@ -299,6 +346,40 @@ func TestEnrollmentAndDirectoryExcludeRemovedHotPathRPCs(t *testing.T) {
 	directory := File_cloud_v1_directory_proto.Services().ByName("DirectoryService")
 	if directory == nil || directory.Methods().Len() != 2 || directory.Methods().ByName("BeginClientRoute") == nil || directory.Methods().ByName("ResolveClientRoute") == nil {
 		t.Fatalf("DirectoryService methods = %v", directory)
+	}
+}
+
+func TestAccountClientSubjectAPIAndRevocationContracts(t *testing.T) {
+	projection := (&AccountClientSubjectProjection{}).ProtoReflect().Descriptor()
+	for name, number := range map[protoreflect.Name]protoreflect.FieldNumber{
+		"subject_key_fingerprint": 1, "last_daemon_id": 2, "revoked": 3, "first_seen_at": 4,
+		"last_seen_at": 5, "revoked_at": 6, "revocation_seq": 7, "reason": 8,
+	} {
+		field := projection.Fields().ByName(name)
+		if field == nil || field.Number() != number {
+			t.Fatalf("AccountClientSubjectProjection.%s = %v, want %d", name, field, number)
+		}
+	}
+	for _, forbidden := range []protoreflect.Name{"private_key", "grant", "access_token", "refresh_token"} {
+		if projection.Fields().ByName(forbidden) != nil {
+			t.Fatalf("AccountClientSubjectProjection exposes %s", forbidden)
+		}
+	}
+	revoke := (&RevokeAccountClientSubjectRequest{}).ProtoReflect().Descriptor()
+	if field := revoke.Fields().ByName("subject_key_fingerprint"); field == nil || field.Number() != 1 {
+		t.Fatalf("RevokeAccountClientSubjectRequest.subject_key_fingerprint = %v", field)
+	}
+	if field := revoke.Fields().ByName("reason"); field == nil || field.Number() != 2 {
+		t.Fatalf("RevokeAccountClientSubjectRequest.reason = %v", field)
+	}
+	for _, forbidden := range []protoreflect.Name{"account_id", "refresh_id"} {
+		if revoke.Fields().ByName(forbidden) != nil {
+			t.Fatalf("RevokeAccountClientSubjectRequest accepts caller-supplied %s", forbidden)
+		}
+	}
+	service := File_cloud_v1_account_proto.Services().ByName("AccountService")
+	if service == nil || service.Methods().ByName("ListClientSubjects") == nil || service.Methods().ByName("RevokeClientSubject") == nil {
+		t.Fatalf("AccountService subject methods = %v", service)
 	}
 }
 

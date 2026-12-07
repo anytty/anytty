@@ -13,7 +13,6 @@ import (
 	"log/slog"
 	"strings"
 	"sync"
-	"time"
 
 	"github.com/anytty/anytty/access/desktop"
 	"github.com/anytty/anytty/access/files"
@@ -39,6 +38,8 @@ type Config struct {
 	// Tracker 可选：remoteauth 会话登记表（access/sessions.Registry），
 	// 用于 revoke/过期时关闭客户端 transport，从而释放 provider 附件与桥接。
 	Tracker SessionTracker
+	// EphemeralEnd 在一次性协助会话结束时撤销内存 grant；nil 表示当前进程未启用协助。
+	EphemeralEnd func(grantID string)
 	// Files 配置 access-local 文件服务（路径 roots 与断点续传记录目录）。
 	// 零值时路径不设 roots（legacy 语义），续传记录落在用户 state 目录。
 	Files files.Config
@@ -53,7 +54,7 @@ type Config struct {
 // SessionTracker 登记已认证的远程会话，供撤销/过期踢线。
 // 由 access/sessions.Registry 实现。
 type SessionTracker interface {
-	Track(grantID string, connection transport.Transport, expiresAt time.Time) func()
+	Track(control sessions.SessionControl, onEphemeralEnd func(grantID string)) func()
 }
 
 // Server 监听客户端连接并为每条连接运行一个 access session。
@@ -139,16 +140,17 @@ func (server *Server) ServeTransport(ctx context.Context, connection transport.T
 	if ctx == nil {
 		ctx = context.Background()
 	}
-	if server.cfg.Tracker != nil {
-		if info, ok := sessions.RemoteSessionInfoFromContext(ctx); ok && info.GrantID != "" {
-			release := server.cfg.Tracker.Track(info.GrantID, connection, info.ExpiresAt)
-			defer release()
-		}
-	}
 	session, err := newSession(server, connection)
 	if err != nil {
 		_ = connection.Close()
 		return err
+	}
+	if info, ok := sessions.RemoteSessionInfoFromContext(ctx); ok {
+		session.applyRemoteInfo(info)
+	}
+	if server.cfg.Tracker != nil && session.info.GrantID != "" {
+		release := server.cfg.Tracker.Track(session, server.cfg.EphemeralEnd)
+		defer release()
 	}
 	return session.run(ctx)
 }

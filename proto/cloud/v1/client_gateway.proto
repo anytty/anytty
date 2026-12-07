@@ -2,6 +2,7 @@ syntax = "proto3";
 
 package anytty.cloud.v1;
 
+import "cloud/v1/account.proto";
 import "cloud/v1/common.proto";
 import "cloud/v1/runtime.proto";
 import "cloud/v1/usage.proto";
@@ -45,6 +46,10 @@ message ClientHello {
     SignedEnvelope cloud_route_grant = 10;
     // pairing_admission 只允许 Edge 向在线 daemon 请求一次性 pairing 预检。
     PairingAdmission pairing_admission = 11;
+    // account_admission 是 Controller 签发的 5 分钟短期 AccountDeviceAttestation。
+    // Edge 只使用已知 Controller 公钥本地无状态验签，确认目标 daemon 在线且属于同一账号后放行本次信令；
+    // 这里不承载、不接收 Access/Refresh JWT。DataChannel 建立后仍必须执行 AccountOpen 才能取得授权。
+    AccountDeviceAttestation account_admission = 12;
   }
 }
 

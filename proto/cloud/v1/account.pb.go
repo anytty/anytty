@@ -128,6 +128,66 @@ func (AccountRole) EnumDescriptor() ([]byte, []int) {
 	return file_cloud_v1_account_proto_rawDescGZIP(), []int{1}
 }
 
+// DeviceLoginStatus 是 Device Code 轮询的稳定状态。
+// 客户端只在 APPROVED 时消费 credential；PENDING/SLOW_DOWN 继续按 interval 轮询。
+type DeviceLoginStatus int32
+
+const (
+	DeviceLoginStatus_DEVICE_LOGIN_STATUS_UNSPECIFIED DeviceLoginStatus = 0
+	DeviceLoginStatus_DEVICE_LOGIN_STATUS_PENDING     DeviceLoginStatus = 1
+	DeviceLoginStatus_DEVICE_LOGIN_STATUS_APPROVED    DeviceLoginStatus = 2
+	DeviceLoginStatus_DEVICE_LOGIN_STATUS_DENIED      DeviceLoginStatus = 3
+	DeviceLoginStatus_DEVICE_LOGIN_STATUS_EXPIRED     DeviceLoginStatus = 4
+	DeviceLoginStatus_DEVICE_LOGIN_STATUS_SLOW_DOWN   DeviceLoginStatus = 5
+)
+
+// Enum value maps for DeviceLoginStatus.
+var (
+	DeviceLoginStatus_name = map[int32]string{
+		0: "DEVICE_LOGIN_STATUS_UNSPECIFIED",
+		1: "DEVICE_LOGIN_STATUS_PENDING",
+		2: "DEVICE_LOGIN_STATUS_APPROVED",
+		3: "DEVICE_LOGIN_STATUS_DENIED",
+		4: "DEVICE_LOGIN_STATUS_EXPIRED",
+		5: "DEVICE_LOGIN_STATUS_SLOW_DOWN",
+	}
+	DeviceLoginStatus_value = map[string]int32{
+		"DEVICE_LOGIN_STATUS_UNSPECIFIED": 0,
+		"DEVICE_LOGIN_STATUS_PENDING":     1,
+		"DEVICE_LOGIN_STATUS_APPROVED":    2,
+		"DEVICE_LOGIN_STATUS_DENIED":      3,
+		"DEVICE_LOGIN_STATUS_EXPIRED":     4,
+		"DEVICE_LOGIN_STATUS_SLOW_DOWN":   5,
+	}
+)
+
+func (x DeviceLoginStatus) Enum() *DeviceLoginStatus {
+	p := new(DeviceLoginStatus)
+	*p = x
+	return p
+}
+
+func (x DeviceLoginStatus) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (DeviceLoginStatus) Descriptor() protoreflect.EnumDescriptor {
+	return file_cloud_v1_account_proto_enumTypes[2].Descriptor()
+}
+
+func (DeviceLoginStatus) Type() protoreflect.EnumType {
+	return &file_cloud_v1_account_proto_enumTypes[2]
+}
+
+func (x DeviceLoginStatus) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use DeviceLoginStatus.Descriptor instead.
+func (DeviceLoginStatus) EnumDescriptor() ([]byte, []int) {
+	return file_cloud_v1_account_proto_rawDescGZIP(), []int{2}
+}
+
 // AccountProfile 是账号持久投影，不包含密码 verifier 或 token secret。
 type AccountProfile struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
@@ -1135,6 +1195,286 @@ func (*RevokeAccountRefreshTokenResponse) Descriptor() ([]byte, []int) {
 	return file_cloud_v1_account_proto_rawDescGZIP(), []int{18}
 }
 
+// AccountClientSubjectProjection 是账号所有者的客户端 subject key 撤销台账投影。
+// 它只暴露撤销元数据，不包含客户端私钥、Grant 或账号 token。
+type AccountClientSubjectProjection struct {
+	state                 protoimpl.MessageState `protogen:"open.v1"`
+	SubjectKeyFingerprint string                 `protobuf:"bytes,1,opt,name=subject_key_fingerprint,json=subjectKeyFingerprint,proto3" json:"subject_key_fingerprint,omitempty"`
+	LastDaemonId          string                 `protobuf:"bytes,2,opt,name=last_daemon_id,json=lastDaemonId,proto3" json:"last_daemon_id,omitempty"`
+	Revoked               bool                   `protobuf:"varint,3,opt,name=revoked,proto3" json:"revoked,omitempty"`
+	FirstSeenAt           *timestamppb.Timestamp `protobuf:"bytes,4,opt,name=first_seen_at,json=firstSeenAt,proto3" json:"first_seen_at,omitempty"`
+	LastSeenAt            *timestamppb.Timestamp `protobuf:"bytes,5,opt,name=last_seen_at,json=lastSeenAt,proto3" json:"last_seen_at,omitempty"`
+	RevokedAt             *timestamppb.Timestamp `protobuf:"bytes,6,opt,name=revoked_at,json=revokedAt,proto3" json:"revoked_at,omitempty"`
+	RevocationSeq         uint64                 `protobuf:"varint,7,opt,name=revocation_seq,json=revocationSeq,proto3" json:"revocation_seq,omitempty"`
+	Reason                string                 `protobuf:"bytes,8,opt,name=reason,proto3" json:"reason,omitempty"`
+	unknownFields         protoimpl.UnknownFields
+	sizeCache             protoimpl.SizeCache
+}
+
+func (x *AccountClientSubjectProjection) Reset() {
+	*x = AccountClientSubjectProjection{}
+	mi := &file_cloud_v1_account_proto_msgTypes[19]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AccountClientSubjectProjection) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AccountClientSubjectProjection) ProtoMessage() {}
+
+func (x *AccountClientSubjectProjection) ProtoReflect() protoreflect.Message {
+	mi := &file_cloud_v1_account_proto_msgTypes[19]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AccountClientSubjectProjection.ProtoReflect.Descriptor instead.
+func (*AccountClientSubjectProjection) Descriptor() ([]byte, []int) {
+	return file_cloud_v1_account_proto_rawDescGZIP(), []int{19}
+}
+
+func (x *AccountClientSubjectProjection) GetSubjectKeyFingerprint() string {
+	if x != nil {
+		return x.SubjectKeyFingerprint
+	}
+	return ""
+}
+
+func (x *AccountClientSubjectProjection) GetLastDaemonId() string {
+	if x != nil {
+		return x.LastDaemonId
+	}
+	return ""
+}
+
+func (x *AccountClientSubjectProjection) GetRevoked() bool {
+	if x != nil {
+		return x.Revoked
+	}
+	return false
+}
+
+func (x *AccountClientSubjectProjection) GetFirstSeenAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.FirstSeenAt
+	}
+	return nil
+}
+
+func (x *AccountClientSubjectProjection) GetLastSeenAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.LastSeenAt
+	}
+	return nil
+}
+
+func (x *AccountClientSubjectProjection) GetRevokedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.RevokedAt
+	}
+	return nil
+}
+
+func (x *AccountClientSubjectProjection) GetRevocationSeq() uint64 {
+	if x != nil {
+		return x.RevocationSeq
+	}
+	return 0
+}
+
+func (x *AccountClientSubjectProjection) GetReason() string {
+	if x != nil {
+		return x.Reason
+	}
+	return ""
+}
+
+type ListAccountClientSubjectsRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListAccountClientSubjectsRequest) Reset() {
+	*x = ListAccountClientSubjectsRequest{}
+	mi := &file_cloud_v1_account_proto_msgTypes[20]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListAccountClientSubjectsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListAccountClientSubjectsRequest) ProtoMessage() {}
+
+func (x *ListAccountClientSubjectsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_cloud_v1_account_proto_msgTypes[20]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListAccountClientSubjectsRequest.ProtoReflect.Descriptor instead.
+func (*ListAccountClientSubjectsRequest) Descriptor() ([]byte, []int) {
+	return file_cloud_v1_account_proto_rawDescGZIP(), []int{20}
+}
+
+type ListAccountClientSubjectsResponse struct {
+	state         protoimpl.MessageState            `protogen:"open.v1"`
+	Subjects      []*AccountClientSubjectProjection `protobuf:"bytes,1,rep,name=subjects,proto3" json:"subjects,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListAccountClientSubjectsResponse) Reset() {
+	*x = ListAccountClientSubjectsResponse{}
+	mi := &file_cloud_v1_account_proto_msgTypes[21]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListAccountClientSubjectsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListAccountClientSubjectsResponse) ProtoMessage() {}
+
+func (x *ListAccountClientSubjectsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_cloud_v1_account_proto_msgTypes[21]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListAccountClientSubjectsResponse.ProtoReflect.Descriptor instead.
+func (*ListAccountClientSubjectsResponse) Descriptor() ([]byte, []int) {
+	return file_cloud_v1_account_proto_rawDescGZIP(), []int{21}
+}
+
+func (x *ListAccountClientSubjectsResponse) GetSubjects() []*AccountClientSubjectProjection {
+	if x != nil {
+		return x.Subjects
+	}
+	return nil
+}
+
+// RevokeAccountClientSubjectRequest 只按当前认证账号的 subject fingerprint 撤销，
+// 账号身份永远来自会话，不能由请求体指定。
+type RevokeAccountClientSubjectRequest struct {
+	state                 protoimpl.MessageState `protogen:"open.v1"`
+	SubjectKeyFingerprint string                 `protobuf:"bytes,1,opt,name=subject_key_fingerprint,json=subjectKeyFingerprint,proto3" json:"subject_key_fingerprint,omitempty"`
+	Reason                string                 `protobuf:"bytes,2,opt,name=reason,proto3" json:"reason,omitempty"`
+	unknownFields         protoimpl.UnknownFields
+	sizeCache             protoimpl.SizeCache
+}
+
+func (x *RevokeAccountClientSubjectRequest) Reset() {
+	*x = RevokeAccountClientSubjectRequest{}
+	mi := &file_cloud_v1_account_proto_msgTypes[22]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RevokeAccountClientSubjectRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RevokeAccountClientSubjectRequest) ProtoMessage() {}
+
+func (x *RevokeAccountClientSubjectRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_cloud_v1_account_proto_msgTypes[22]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RevokeAccountClientSubjectRequest.ProtoReflect.Descriptor instead.
+func (*RevokeAccountClientSubjectRequest) Descriptor() ([]byte, []int) {
+	return file_cloud_v1_account_proto_rawDescGZIP(), []int{22}
+}
+
+func (x *RevokeAccountClientSubjectRequest) GetSubjectKeyFingerprint() string {
+	if x != nil {
+		return x.SubjectKeyFingerprint
+	}
+	return ""
+}
+
+func (x *RevokeAccountClientSubjectRequest) GetReason() string {
+	if x != nil {
+		return x.Reason
+	}
+	return ""
+}
+
+type RevokeAccountClientSubjectResponse struct {
+	state         protoimpl.MessageState          `protogen:"open.v1"`
+	Subject       *AccountClientSubjectProjection `protobuf:"bytes,1,opt,name=subject,proto3" json:"subject,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RevokeAccountClientSubjectResponse) Reset() {
+	*x = RevokeAccountClientSubjectResponse{}
+	mi := &file_cloud_v1_account_proto_msgTypes[23]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RevokeAccountClientSubjectResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RevokeAccountClientSubjectResponse) ProtoMessage() {}
+
+func (x *RevokeAccountClientSubjectResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_cloud_v1_account_proto_msgTypes[23]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RevokeAccountClientSubjectResponse.ProtoReflect.Descriptor instead.
+func (*RevokeAccountClientSubjectResponse) Descriptor() ([]byte, []int) {
+	return file_cloud_v1_account_proto_rawDescGZIP(), []int{23}
+}
+
+func (x *RevokeAccountClientSubjectResponse) GetSubject() *AccountClientSubjectProjection {
+	if x != nil {
+		return x.Subject
+	}
+	return nil
+}
+
 // DeleteAccountRequest 由已登录账号所有者提交，永久删除账号及其个人数据（GDPR）。
 type DeleteAccountRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
@@ -1144,7 +1484,7 @@ type DeleteAccountRequest struct {
 
 func (x *DeleteAccountRequest) Reset() {
 	*x = DeleteAccountRequest{}
-	mi := &file_cloud_v1_account_proto_msgTypes[19]
+	mi := &file_cloud_v1_account_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1156,7 +1496,7 @@ func (x *DeleteAccountRequest) String() string {
 func (*DeleteAccountRequest) ProtoMessage() {}
 
 func (x *DeleteAccountRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_account_proto_msgTypes[19]
+	mi := &file_cloud_v1_account_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1169,7 +1509,7 @@ func (x *DeleteAccountRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteAccountRequest.ProtoReflect.Descriptor instead.
 func (*DeleteAccountRequest) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_account_proto_rawDescGZIP(), []int{19}
+	return file_cloud_v1_account_proto_rawDescGZIP(), []int{24}
 }
 
 type DeleteAccountResponse struct {
@@ -1180,7 +1520,7 @@ type DeleteAccountResponse struct {
 
 func (x *DeleteAccountResponse) Reset() {
 	*x = DeleteAccountResponse{}
-	mi := &file_cloud_v1_account_proto_msgTypes[20]
+	mi := &file_cloud_v1_account_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1192,7 +1532,7 @@ func (x *DeleteAccountResponse) String() string {
 func (*DeleteAccountResponse) ProtoMessage() {}
 
 func (x *DeleteAccountResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_account_proto_msgTypes[20]
+	mi := &file_cloud_v1_account_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1205,7 +1545,534 @@ func (x *DeleteAccountResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteAccountResponse.ProtoReflect.Descriptor instead.
 func (*DeleteAccountResponse) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_account_proto_rawDescGZIP(), []int{20}
+	return file_cloud_v1_account_proto_rawDescGZIP(), []int{25}
+}
+
+// BeginDeviceLoginRequest 由无登录墙的 CLI/TUI 发起；device_name 只用于浏览器确认页展示。
+type BeginDeviceLoginRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	DeviceName    string                 `protobuf:"bytes,1,opt,name=device_name,json=deviceName,proto3" json:"device_name,omitempty"`
+	ClientVersion string                 `protobuf:"bytes,2,opt,name=client_version,json=clientVersion,proto3" json:"client_version,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *BeginDeviceLoginRequest) Reset() {
+	*x = BeginDeviceLoginRequest{}
+	mi := &file_cloud_v1_account_proto_msgTypes[26]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *BeginDeviceLoginRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*BeginDeviceLoginRequest) ProtoMessage() {}
+
+func (x *BeginDeviceLoginRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_cloud_v1_account_proto_msgTypes[26]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use BeginDeviceLoginRequest.ProtoReflect.Descriptor instead.
+func (*BeginDeviceLoginRequest) Descriptor() ([]byte, []int) {
+	return file_cloud_v1_account_proto_rawDescGZIP(), []int{26}
+}
+
+func (x *BeginDeviceLoginRequest) GetDeviceName() string {
+	if x != nil {
+		return x.DeviceName
+	}
+	return ""
+}
+
+func (x *BeginDeviceLoginRequest) GetClientVersion() string {
+	if x != nil {
+		return x.ClientVersion
+	}
+	return ""
+}
+
+type BeginDeviceLoginResponse struct {
+	state           protoimpl.MessageState `protogen:"open.v1"`
+	DeviceCode      string                 `protobuf:"bytes,1,opt,name=device_code,json=deviceCode,proto3" json:"device_code,omitempty"`
+	UserCode        string                 `protobuf:"bytes,2,opt,name=user_code,json=userCode,proto3" json:"user_code,omitempty"`
+	VerificationUri string                 `protobuf:"bytes,3,opt,name=verification_uri,json=verificationUri,proto3" json:"verification_uri,omitempty"`
+	ExpiresAt       *timestamppb.Timestamp `protobuf:"bytes,4,opt,name=expires_at,json=expiresAt,proto3" json:"expires_at,omitempty"`
+	IntervalSeconds int64                  `protobuf:"varint,5,opt,name=interval_seconds,json=intervalSeconds,proto3" json:"interval_seconds,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
+}
+
+func (x *BeginDeviceLoginResponse) Reset() {
+	*x = BeginDeviceLoginResponse{}
+	mi := &file_cloud_v1_account_proto_msgTypes[27]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *BeginDeviceLoginResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*BeginDeviceLoginResponse) ProtoMessage() {}
+
+func (x *BeginDeviceLoginResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_cloud_v1_account_proto_msgTypes[27]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use BeginDeviceLoginResponse.ProtoReflect.Descriptor instead.
+func (*BeginDeviceLoginResponse) Descriptor() ([]byte, []int) {
+	return file_cloud_v1_account_proto_rawDescGZIP(), []int{27}
+}
+
+func (x *BeginDeviceLoginResponse) GetDeviceCode() string {
+	if x != nil {
+		return x.DeviceCode
+	}
+	return ""
+}
+
+func (x *BeginDeviceLoginResponse) GetUserCode() string {
+	if x != nil {
+		return x.UserCode
+	}
+	return ""
+}
+
+func (x *BeginDeviceLoginResponse) GetVerificationUri() string {
+	if x != nil {
+		return x.VerificationUri
+	}
+	return ""
+}
+
+func (x *BeginDeviceLoginResponse) GetExpiresAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.ExpiresAt
+	}
+	return nil
+}
+
+func (x *BeginDeviceLoginResponse) GetIntervalSeconds() int64 {
+	if x != nil {
+		return x.IntervalSeconds
+	}
+	return 0
+}
+
+type PollDeviceLoginRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	DeviceCode    string                 `protobuf:"bytes,1,opt,name=device_code,json=deviceCode,proto3" json:"device_code,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PollDeviceLoginRequest) Reset() {
+	*x = PollDeviceLoginRequest{}
+	mi := &file_cloud_v1_account_proto_msgTypes[28]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PollDeviceLoginRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PollDeviceLoginRequest) ProtoMessage() {}
+
+func (x *PollDeviceLoginRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_cloud_v1_account_proto_msgTypes[28]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PollDeviceLoginRequest.ProtoReflect.Descriptor instead.
+func (*PollDeviceLoginRequest) Descriptor() ([]byte, []int) {
+	return file_cloud_v1_account_proto_rawDescGZIP(), []int{28}
+}
+
+func (x *PollDeviceLoginRequest) GetDeviceCode() string {
+	if x != nil {
+		return x.DeviceCode
+	}
+	return ""
+}
+
+type PollDeviceLoginResponse struct {
+	state           protoimpl.MessageState  `protogen:"open.v1"`
+	Status          DeviceLoginStatus       `protobuf:"varint,1,opt,name=status,proto3,enum=anytty.cloud.v1.DeviceLoginStatus" json:"status,omitempty"`
+	Account         *AccountProfile         `protobuf:"bytes,2,opt,name=account,proto3" json:"account,omitempty"`
+	Roles           []AccountRole           `protobuf:"varint,3,rep,packed,name=roles,proto3,enum=anytty.cloud.v1.AccountRole" json:"roles,omitempty"`
+	Credential      *AccountTokenCredential `protobuf:"bytes,4,opt,name=credential,proto3" json:"credential,omitempty"`
+	IntervalSeconds int64                   `protobuf:"varint,5,opt,name=interval_seconds,json=intervalSeconds,proto3" json:"interval_seconds,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
+}
+
+func (x *PollDeviceLoginResponse) Reset() {
+	*x = PollDeviceLoginResponse{}
+	mi := &file_cloud_v1_account_proto_msgTypes[29]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PollDeviceLoginResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PollDeviceLoginResponse) ProtoMessage() {}
+
+func (x *PollDeviceLoginResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_cloud_v1_account_proto_msgTypes[29]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PollDeviceLoginResponse.ProtoReflect.Descriptor instead.
+func (*PollDeviceLoginResponse) Descriptor() ([]byte, []int) {
+	return file_cloud_v1_account_proto_rawDescGZIP(), []int{29}
+}
+
+func (x *PollDeviceLoginResponse) GetStatus() DeviceLoginStatus {
+	if x != nil {
+		return x.Status
+	}
+	return DeviceLoginStatus_DEVICE_LOGIN_STATUS_UNSPECIFIED
+}
+
+func (x *PollDeviceLoginResponse) GetAccount() *AccountProfile {
+	if x != nil {
+		return x.Account
+	}
+	return nil
+}
+
+func (x *PollDeviceLoginResponse) GetRoles() []AccountRole {
+	if x != nil {
+		return x.Roles
+	}
+	return nil
+}
+
+func (x *PollDeviceLoginResponse) GetCredential() *AccountTokenCredential {
+	if x != nil {
+		return x.Credential
+	}
+	return nil
+}
+
+func (x *PollDeviceLoginResponse) GetIntervalSeconds() int64 {
+	if x != nil {
+		return x.IntervalSeconds
+	}
+	return 0
+}
+
+type ApproveDeviceLoginRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	UserCode      string                 `protobuf:"bytes,1,opt,name=user_code,json=userCode,proto3" json:"user_code,omitempty"`
+	Allow         bool                   `protobuf:"varint,2,opt,name=allow,proto3" json:"allow,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ApproveDeviceLoginRequest) Reset() {
+	*x = ApproveDeviceLoginRequest{}
+	mi := &file_cloud_v1_account_proto_msgTypes[30]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ApproveDeviceLoginRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ApproveDeviceLoginRequest) ProtoMessage() {}
+
+func (x *ApproveDeviceLoginRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_cloud_v1_account_proto_msgTypes[30]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ApproveDeviceLoginRequest.ProtoReflect.Descriptor instead.
+func (*ApproveDeviceLoginRequest) Descriptor() ([]byte, []int) {
+	return file_cloud_v1_account_proto_rawDescGZIP(), []int{30}
+}
+
+func (x *ApproveDeviceLoginRequest) GetUserCode() string {
+	if x != nil {
+		return x.UserCode
+	}
+	return ""
+}
+
+func (x *ApproveDeviceLoginRequest) GetAllow() bool {
+	if x != nil {
+		return x.Allow
+	}
+	return false
+}
+
+type ApproveDeviceLoginResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ApproveDeviceLoginResponse) Reset() {
+	*x = ApproveDeviceLoginResponse{}
+	mi := &file_cloud_v1_account_proto_msgTypes[31]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ApproveDeviceLoginResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ApproveDeviceLoginResponse) ProtoMessage() {}
+
+func (x *ApproveDeviceLoginResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_cloud_v1_account_proto_msgTypes[31]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ApproveDeviceLoginResponse.ProtoReflect.Descriptor instead.
+func (*ApproveDeviceLoginResponse) Descriptor() ([]byte, []int) {
+	return file_cloud_v1_account_proto_rawDescGZIP(), []int{31}
+}
+
+// AccountDeviceAttestation 是 Controller 对“同一账号的控制端公钥 + 目标 daemon”
+// 的短期 Ed25519 背书。它不授予 terminal 权限；daemon 仍须校验后自行签发 Grant。
+type AccountDeviceAttestation struct {
+	state           protoimpl.MessageState `protogen:"open.v1"`
+	AccountId       string                 `protobuf:"bytes,1,opt,name=account_id,json=accountId,proto3" json:"account_id,omitempty"`
+	DaemonId        string                 `protobuf:"bytes,2,opt,name=daemon_id,json=daemonId,proto3" json:"daemon_id,omitempty"`
+	ClientPublicKey []byte                 `protobuf:"bytes,3,opt,name=client_public_key,json=clientPublicKey,proto3" json:"client_public_key,omitempty"`
+	IssuedAt        *timestamppb.Timestamp `protobuf:"bytes,4,opt,name=issued_at,json=issuedAt,proto3" json:"issued_at,omitempty"`
+	ExpiresAt       *timestamppb.Timestamp `protobuf:"bytes,5,opt,name=expires_at,json=expiresAt,proto3" json:"expires_at,omitempty"`
+	KeyId           string                 `protobuf:"bytes,6,opt,name=key_id,json=keyId,proto3" json:"key_id,omitempty"`
+	Signature       []byte                 `protobuf:"bytes,7,opt,name=signature,proto3" json:"signature,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
+}
+
+func (x *AccountDeviceAttestation) Reset() {
+	*x = AccountDeviceAttestation{}
+	mi := &file_cloud_v1_account_proto_msgTypes[32]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AccountDeviceAttestation) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AccountDeviceAttestation) ProtoMessage() {}
+
+func (x *AccountDeviceAttestation) ProtoReflect() protoreflect.Message {
+	mi := &file_cloud_v1_account_proto_msgTypes[32]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AccountDeviceAttestation.ProtoReflect.Descriptor instead.
+func (*AccountDeviceAttestation) Descriptor() ([]byte, []int) {
+	return file_cloud_v1_account_proto_rawDescGZIP(), []int{32}
+}
+
+func (x *AccountDeviceAttestation) GetAccountId() string {
+	if x != nil {
+		return x.AccountId
+	}
+	return ""
+}
+
+func (x *AccountDeviceAttestation) GetDaemonId() string {
+	if x != nil {
+		return x.DaemonId
+	}
+	return ""
+}
+
+func (x *AccountDeviceAttestation) GetClientPublicKey() []byte {
+	if x != nil {
+		return x.ClientPublicKey
+	}
+	return nil
+}
+
+func (x *AccountDeviceAttestation) GetIssuedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.IssuedAt
+	}
+	return nil
+}
+
+func (x *AccountDeviceAttestation) GetExpiresAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.ExpiresAt
+	}
+	return nil
+}
+
+func (x *AccountDeviceAttestation) GetKeyId() string {
+	if x != nil {
+		return x.KeyId
+	}
+	return ""
+}
+
+func (x *AccountDeviceAttestation) GetSignature() []byte {
+	if x != nil {
+		return x.Signature
+	}
+	return nil
+}
+
+type IssueAccountDeviceAttestationRequest struct {
+	state           protoimpl.MessageState `protogen:"open.v1"`
+	DaemonId        string                 `protobuf:"bytes,1,opt,name=daemon_id,json=daemonId,proto3" json:"daemon_id,omitempty"`
+	ClientPublicKey []byte                 `protobuf:"bytes,2,opt,name=client_public_key,json=clientPublicKey,proto3" json:"client_public_key,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
+}
+
+func (x *IssueAccountDeviceAttestationRequest) Reset() {
+	*x = IssueAccountDeviceAttestationRequest{}
+	mi := &file_cloud_v1_account_proto_msgTypes[33]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *IssueAccountDeviceAttestationRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*IssueAccountDeviceAttestationRequest) ProtoMessage() {}
+
+func (x *IssueAccountDeviceAttestationRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_cloud_v1_account_proto_msgTypes[33]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use IssueAccountDeviceAttestationRequest.ProtoReflect.Descriptor instead.
+func (*IssueAccountDeviceAttestationRequest) Descriptor() ([]byte, []int) {
+	return file_cloud_v1_account_proto_rawDescGZIP(), []int{33}
+}
+
+func (x *IssueAccountDeviceAttestationRequest) GetDaemonId() string {
+	if x != nil {
+		return x.DaemonId
+	}
+	return ""
+}
+
+func (x *IssueAccountDeviceAttestationRequest) GetClientPublicKey() []byte {
+	if x != nil {
+		return x.ClientPublicKey
+	}
+	return nil
+}
+
+type IssueAccountDeviceAttestationResponse struct {
+	state         protoimpl.MessageState    `protogen:"open.v1"`
+	Attestation   *AccountDeviceAttestation `protobuf:"bytes,1,opt,name=attestation,proto3" json:"attestation,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *IssueAccountDeviceAttestationResponse) Reset() {
+	*x = IssueAccountDeviceAttestationResponse{}
+	mi := &file_cloud_v1_account_proto_msgTypes[34]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *IssueAccountDeviceAttestationResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*IssueAccountDeviceAttestationResponse) ProtoMessage() {}
+
+func (x *IssueAccountDeviceAttestationResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_cloud_v1_account_proto_msgTypes[34]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use IssueAccountDeviceAttestationResponse.ProtoReflect.Descriptor instead.
+func (*IssueAccountDeviceAttestationResponse) Descriptor() ([]byte, []int) {
+	return file_cloud_v1_account_proto_rawDescGZIP(), []int{34}
+}
+
+func (x *IssueAccountDeviceAttestationResponse) GetAttestation() *AccountDeviceAttestation {
+	if x != nil {
+		return x.Attestation
+	}
+	return nil
 }
 
 var File_cloud_v1_account_proto protoreflect.FileDescriptor
@@ -1286,9 +2153,70 @@ const file_cloud_v1_account_proto_rawDesc = "" +
 	" RevokeAccountRefreshTokenRequest\x12\x1d\n" +
 	"\n" +
 	"refresh_id\x18\x01 \x01(\tR\trefreshId\"#\n" +
-	"!RevokeAccountRefreshTokenResponse\"\x1c\n" +
+	"!RevokeAccountRefreshTokenResponse\"\x90\x03\n" +
+	"\x1eAccountClientSubjectProjection\x126\n" +
+	"\x17subject_key_fingerprint\x18\x01 \x01(\tR\x15subjectKeyFingerprint\x12$\n" +
+	"\x0elast_daemon_id\x18\x02 \x01(\tR\flastDaemonId\x12\x18\n" +
+	"\arevoked\x18\x03 \x01(\bR\arevoked\x12>\n" +
+	"\rfirst_seen_at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\vfirstSeenAt\x12<\n" +
+	"\flast_seen_at\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\n" +
+	"lastSeenAt\x129\n" +
+	"\n" +
+	"revoked_at\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampR\trevokedAt\x12%\n" +
+	"\x0erevocation_seq\x18\a \x01(\x04R\rrevocationSeq\x12\x16\n" +
+	"\x06reason\x18\b \x01(\tR\x06reason\"\"\n" +
+	" ListAccountClientSubjectsRequest\"p\n" +
+	"!ListAccountClientSubjectsResponse\x12K\n" +
+	"\bsubjects\x18\x01 \x03(\v2/.anytty.cloud.v1.AccountClientSubjectProjectionR\bsubjects\"s\n" +
+	"!RevokeAccountClientSubjectRequest\x126\n" +
+	"\x17subject_key_fingerprint\x18\x01 \x01(\tR\x15subjectKeyFingerprint\x12\x16\n" +
+	"\x06reason\x18\x02 \x01(\tR\x06reason\"o\n" +
+	"\"RevokeAccountClientSubjectResponse\x12I\n" +
+	"\asubject\x18\x01 \x01(\v2/.anytty.cloud.v1.AccountClientSubjectProjectionR\asubject\"\x1c\n" +
 	"\x14DeleteAccountRequestJ\x04\b\x01\x10\x02\"\x17\n" +
-	"\x15DeleteAccountResponse*~\n" +
+	"\x15DeleteAccountResponse\"a\n" +
+	"\x17BeginDeviceLoginRequest\x12\x1f\n" +
+	"\vdevice_name\x18\x01 \x01(\tR\n" +
+	"deviceName\x12%\n" +
+	"\x0eclient_version\x18\x02 \x01(\tR\rclientVersion\"\xe9\x01\n" +
+	"\x18BeginDeviceLoginResponse\x12\x1f\n" +
+	"\vdevice_code\x18\x01 \x01(\tR\n" +
+	"deviceCode\x12\x1b\n" +
+	"\tuser_code\x18\x02 \x01(\tR\buserCode\x12)\n" +
+	"\x10verification_uri\x18\x03 \x01(\tR\x0fverificationUri\x129\n" +
+	"\n" +
+	"expires_at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\texpiresAt\x12)\n" +
+	"\x10interval_seconds\x18\x05 \x01(\x03R\x0fintervalSeconds\"9\n" +
+	"\x16PollDeviceLoginRequest\x12\x1f\n" +
+	"\vdevice_code\x18\x01 \x01(\tR\n" +
+	"deviceCode\"\xb8\x02\n" +
+	"\x17PollDeviceLoginResponse\x12:\n" +
+	"\x06status\x18\x01 \x01(\x0e2\".anytty.cloud.v1.DeviceLoginStatusR\x06status\x129\n" +
+	"\aaccount\x18\x02 \x01(\v2\x1f.anytty.cloud.v1.AccountProfileR\aaccount\x122\n" +
+	"\x05roles\x18\x03 \x03(\x0e2\x1c.anytty.cloud.v1.AccountRoleR\x05roles\x12G\n" +
+	"\n" +
+	"credential\x18\x04 \x01(\v2'.anytty.cloud.v1.AccountTokenCredentialR\n" +
+	"credential\x12)\n" +
+	"\x10interval_seconds\x18\x05 \x01(\x03R\x0fintervalSeconds\"N\n" +
+	"\x19ApproveDeviceLoginRequest\x12\x1b\n" +
+	"\tuser_code\x18\x01 \x01(\tR\buserCode\x12\x14\n" +
+	"\x05allow\x18\x02 \x01(\bR\x05allow\"\x1c\n" +
+	"\x1aApproveDeviceLoginResponse\"\xab\x02\n" +
+	"\x18AccountDeviceAttestation\x12\x1d\n" +
+	"\n" +
+	"account_id\x18\x01 \x01(\tR\taccountId\x12\x1b\n" +
+	"\tdaemon_id\x18\x02 \x01(\tR\bdaemonId\x12*\n" +
+	"\x11client_public_key\x18\x03 \x01(\fR\x0fclientPublicKey\x127\n" +
+	"\tissued_at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\bissuedAt\x129\n" +
+	"\n" +
+	"expires_at\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\texpiresAt\x12\x15\n" +
+	"\x06key_id\x18\x06 \x01(\tR\x05keyId\x12\x1c\n" +
+	"\tsignature\x18\a \x01(\fR\tsignature\"o\n" +
+	"$IssueAccountDeviceAttestationRequest\x12\x1b\n" +
+	"\tdaemon_id\x18\x01 \x01(\tR\bdaemonId\x12*\n" +
+	"\x11client_public_key\x18\x02 \x01(\fR\x0fclientPublicKey\"t\n" +
+	"%IssueAccountDeviceAttestationResponse\x12K\n" +
+	"\vattestation\x18\x01 \x01(\v2).anytty.cloud.v1.AccountDeviceAttestationR\vattestation*~\n" +
 	"\fAccountState\x12\x1d\n" +
 	"\x19ACCOUNT_STATE_UNSPECIFIED\x10\x00\x12\x19\n" +
 	"\x15ACCOUNT_STATE_PENDING\x10\x01\x12\x18\n" +
@@ -1298,7 +2226,14 @@ const file_cloud_v1_account_proto_rawDesc = "" +
 	"\x18ACCOUNT_ROLE_UNSPECIFIED\x10\x00\x12\x15\n" +
 	"\x11ACCOUNT_ROLE_USER\x10\x01\x12\x19\n" +
 	"\x15ACCOUNT_ROLE_OPERATOR\x10\x02\x12\x16\n" +
-	"\x12ACCOUNT_ROLE_ADMIN\x10\x032\xc1\a\n" +
+	"\x12ACCOUNT_ROLE_ADMIN\x10\x03*\xdf\x01\n" +
+	"\x11DeviceLoginStatus\x12#\n" +
+	"\x1fDEVICE_LOGIN_STATUS_UNSPECIFIED\x10\x00\x12\x1f\n" +
+	"\x1bDEVICE_LOGIN_STATUS_PENDING\x10\x01\x12 \n" +
+	"\x1cDEVICE_LOGIN_STATUS_APPROVED\x10\x02\x12\x1e\n" +
+	"\x1aDEVICE_LOGIN_STATUS_DENIED\x10\x03\x12\x1f\n" +
+	"\x1bDEVICE_LOGIN_STATUS_EXPIRED\x10\x04\x12!\n" +
+	"\x1dDEVICE_LOGIN_STATUS_SLOW_DOWN\x10\x052\xbe\t\n" +
 	"\x0eAccountService\x12T\n" +
 	"\x05Login\x12$.anytty.cloud.v1.LoginAccountRequest\x1a%.anytty.cloud.v1.LoginAccountResponse\x12d\n" +
 	"\aRefresh\x12+.anytty.cloud.v1.RefreshAccountTokenRequest\x1a,.anytty.cloud.v1.RefreshAccountTokenResponse\x12W\n" +
@@ -1308,7 +2243,9 @@ const file_cloud_v1_account_proto_rawDesc = "" +
 	"\x11ListRefreshTokens\x120.anytty.cloud.v1.ListAccountRefreshTokensRequest\x1a1.anytty.cloud.v1.ListAccountRefreshTokensResponse\x12o\n" +
 	"\x0eChangePassword\x12-.anytty.cloud.v1.ChangeAccountPasswordRequest\x1a..anytty.cloud.v1.ChangeAccountPasswordResponse\x12m\n" +
 	"\x12RedeemAccountSetup\x12*.anytty.cloud.v1.RedeemAccountSetupRequest\x1a+.anytty.cloud.v1.RedeemAccountSetupResponse\x12{\n" +
-	"\x12RevokeRefreshToken\x121.anytty.cloud.v1.RevokeAccountRefreshTokenRequest\x1a2.anytty.cloud.v1.RevokeAccountRefreshTokenResponse\x12^\n" +
+	"\x12RevokeRefreshToken\x121.anytty.cloud.v1.RevokeAccountRefreshTokenRequest\x1a2.anytty.cloud.v1.RevokeAccountRefreshTokenResponse\x12{\n" +
+	"\x12ListClientSubjects\x121.anytty.cloud.v1.ListAccountClientSubjectsRequest\x1a2.anytty.cloud.v1.ListAccountClientSubjectsResponse\x12~\n" +
+	"\x13RevokeClientSubject\x122.anytty.cloud.v1.RevokeAccountClientSubjectRequest\x1a3.anytty.cloud.v1.RevokeAccountClientSubjectResponse\x12^\n" +
 	"\rDeleteAccount\x12%.anytty.cloud.v1.DeleteAccountRequest\x1a&.anytty.cloud.v1.DeleteAccountResponseB1Z/github.com/anytty/anytty/proto/cloud/v1;cloudv1b\x06proto3"
 
 var (
@@ -1323,78 +2260,110 @@ func file_cloud_v1_account_proto_rawDescGZIP() []byte {
 	return file_cloud_v1_account_proto_rawDescData
 }
 
-var file_cloud_v1_account_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
-var file_cloud_v1_account_proto_msgTypes = make([]protoimpl.MessageInfo, 21)
+var file_cloud_v1_account_proto_enumTypes = make([]protoimpl.EnumInfo, 3)
+var file_cloud_v1_account_proto_msgTypes = make([]protoimpl.MessageInfo, 35)
 var file_cloud_v1_account_proto_goTypes = []any{
-	(AccountState)(0),                         // 0: anytty.cloud.v1.AccountState
-	(AccountRole)(0),                          // 1: anytty.cloud.v1.AccountRole
-	(*AccountProfile)(nil),                    // 2: anytty.cloud.v1.AccountProfile
-	(*AccountTokenCredential)(nil),            // 3: anytty.cloud.v1.AccountTokenCredential
-	(*LoginAccountRequest)(nil),               // 4: anytty.cloud.v1.LoginAccountRequest
-	(*LoginAccountResponse)(nil),              // 5: anytty.cloud.v1.LoginAccountResponse
-	(*RefreshAccountTokenRequest)(nil),        // 6: anytty.cloud.v1.RefreshAccountTokenRequest
-	(*RefreshAccountTokenResponse)(nil),       // 7: anytty.cloud.v1.RefreshAccountTokenResponse
-	(*LogoutAccountRequest)(nil),              // 8: anytty.cloud.v1.LogoutAccountRequest
-	(*LogoutAccountResponse)(nil),             // 9: anytty.cloud.v1.LogoutAccountResponse
-	(*GetCurrentAccountRequest)(nil),          // 10: anytty.cloud.v1.GetCurrentAccountRequest
-	(*GetCurrentAccountResponse)(nil),         // 11: anytty.cloud.v1.GetCurrentAccountResponse
-	(*AccountRefreshTokenProjection)(nil),     // 12: anytty.cloud.v1.AccountRefreshTokenProjection
-	(*ListAccountRefreshTokensRequest)(nil),   // 13: anytty.cloud.v1.ListAccountRefreshTokensRequest
-	(*ListAccountRefreshTokensResponse)(nil),  // 14: anytty.cloud.v1.ListAccountRefreshTokensResponse
-	(*ChangeAccountPasswordRequest)(nil),      // 15: anytty.cloud.v1.ChangeAccountPasswordRequest
-	(*ChangeAccountPasswordResponse)(nil),     // 16: anytty.cloud.v1.ChangeAccountPasswordResponse
-	(*RedeemAccountSetupRequest)(nil),         // 17: anytty.cloud.v1.RedeemAccountSetupRequest
-	(*RedeemAccountSetupResponse)(nil),        // 18: anytty.cloud.v1.RedeemAccountSetupResponse
-	(*RevokeAccountRefreshTokenRequest)(nil),  // 19: anytty.cloud.v1.RevokeAccountRefreshTokenRequest
-	(*RevokeAccountRefreshTokenResponse)(nil), // 20: anytty.cloud.v1.RevokeAccountRefreshTokenResponse
-	(*DeleteAccountRequest)(nil),              // 21: anytty.cloud.v1.DeleteAccountRequest
-	(*DeleteAccountResponse)(nil),             // 22: anytty.cloud.v1.DeleteAccountResponse
-	(*timestamppb.Timestamp)(nil),             // 23: google.protobuf.Timestamp
+	(AccountState)(0),                             // 0: anytty.cloud.v1.AccountState
+	(AccountRole)(0),                              // 1: anytty.cloud.v1.AccountRole
+	(DeviceLoginStatus)(0),                        // 2: anytty.cloud.v1.DeviceLoginStatus
+	(*AccountProfile)(nil),                        // 3: anytty.cloud.v1.AccountProfile
+	(*AccountTokenCredential)(nil),                // 4: anytty.cloud.v1.AccountTokenCredential
+	(*LoginAccountRequest)(nil),                   // 5: anytty.cloud.v1.LoginAccountRequest
+	(*LoginAccountResponse)(nil),                  // 6: anytty.cloud.v1.LoginAccountResponse
+	(*RefreshAccountTokenRequest)(nil),            // 7: anytty.cloud.v1.RefreshAccountTokenRequest
+	(*RefreshAccountTokenResponse)(nil),           // 8: anytty.cloud.v1.RefreshAccountTokenResponse
+	(*LogoutAccountRequest)(nil),                  // 9: anytty.cloud.v1.LogoutAccountRequest
+	(*LogoutAccountResponse)(nil),                 // 10: anytty.cloud.v1.LogoutAccountResponse
+	(*GetCurrentAccountRequest)(nil),              // 11: anytty.cloud.v1.GetCurrentAccountRequest
+	(*GetCurrentAccountResponse)(nil),             // 12: anytty.cloud.v1.GetCurrentAccountResponse
+	(*AccountRefreshTokenProjection)(nil),         // 13: anytty.cloud.v1.AccountRefreshTokenProjection
+	(*ListAccountRefreshTokensRequest)(nil),       // 14: anytty.cloud.v1.ListAccountRefreshTokensRequest
+	(*ListAccountRefreshTokensResponse)(nil),      // 15: anytty.cloud.v1.ListAccountRefreshTokensResponse
+	(*ChangeAccountPasswordRequest)(nil),          // 16: anytty.cloud.v1.ChangeAccountPasswordRequest
+	(*ChangeAccountPasswordResponse)(nil),         // 17: anytty.cloud.v1.ChangeAccountPasswordResponse
+	(*RedeemAccountSetupRequest)(nil),             // 18: anytty.cloud.v1.RedeemAccountSetupRequest
+	(*RedeemAccountSetupResponse)(nil),            // 19: anytty.cloud.v1.RedeemAccountSetupResponse
+	(*RevokeAccountRefreshTokenRequest)(nil),      // 20: anytty.cloud.v1.RevokeAccountRefreshTokenRequest
+	(*RevokeAccountRefreshTokenResponse)(nil),     // 21: anytty.cloud.v1.RevokeAccountRefreshTokenResponse
+	(*AccountClientSubjectProjection)(nil),        // 22: anytty.cloud.v1.AccountClientSubjectProjection
+	(*ListAccountClientSubjectsRequest)(nil),      // 23: anytty.cloud.v1.ListAccountClientSubjectsRequest
+	(*ListAccountClientSubjectsResponse)(nil),     // 24: anytty.cloud.v1.ListAccountClientSubjectsResponse
+	(*RevokeAccountClientSubjectRequest)(nil),     // 25: anytty.cloud.v1.RevokeAccountClientSubjectRequest
+	(*RevokeAccountClientSubjectResponse)(nil),    // 26: anytty.cloud.v1.RevokeAccountClientSubjectResponse
+	(*DeleteAccountRequest)(nil),                  // 27: anytty.cloud.v1.DeleteAccountRequest
+	(*DeleteAccountResponse)(nil),                 // 28: anytty.cloud.v1.DeleteAccountResponse
+	(*BeginDeviceLoginRequest)(nil),               // 29: anytty.cloud.v1.BeginDeviceLoginRequest
+	(*BeginDeviceLoginResponse)(nil),              // 30: anytty.cloud.v1.BeginDeviceLoginResponse
+	(*PollDeviceLoginRequest)(nil),                // 31: anytty.cloud.v1.PollDeviceLoginRequest
+	(*PollDeviceLoginResponse)(nil),               // 32: anytty.cloud.v1.PollDeviceLoginResponse
+	(*ApproveDeviceLoginRequest)(nil),             // 33: anytty.cloud.v1.ApproveDeviceLoginRequest
+	(*ApproveDeviceLoginResponse)(nil),            // 34: anytty.cloud.v1.ApproveDeviceLoginResponse
+	(*AccountDeviceAttestation)(nil),              // 35: anytty.cloud.v1.AccountDeviceAttestation
+	(*IssueAccountDeviceAttestationRequest)(nil),  // 36: anytty.cloud.v1.IssueAccountDeviceAttestationRequest
+	(*IssueAccountDeviceAttestationResponse)(nil), // 37: anytty.cloud.v1.IssueAccountDeviceAttestationResponse
+	(*timestamppb.Timestamp)(nil),                 // 38: google.protobuf.Timestamp
 }
 var file_cloud_v1_account_proto_depIdxs = []int32{
 	0,  // 0: anytty.cloud.v1.AccountProfile.state:type_name -> anytty.cloud.v1.AccountState
-	23, // 1: anytty.cloud.v1.AccountProfile.created_at:type_name -> google.protobuf.Timestamp
-	23, // 2: anytty.cloud.v1.AccountProfile.updated_at:type_name -> google.protobuf.Timestamp
-	23, // 3: anytty.cloud.v1.AccountTokenCredential.access_expires_at:type_name -> google.protobuf.Timestamp
-	23, // 4: anytty.cloud.v1.AccountTokenCredential.refresh_expires_at:type_name -> google.protobuf.Timestamp
-	2,  // 5: anytty.cloud.v1.LoginAccountResponse.account:type_name -> anytty.cloud.v1.AccountProfile
+	38, // 1: anytty.cloud.v1.AccountProfile.created_at:type_name -> google.protobuf.Timestamp
+	38, // 2: anytty.cloud.v1.AccountProfile.updated_at:type_name -> google.protobuf.Timestamp
+	38, // 3: anytty.cloud.v1.AccountTokenCredential.access_expires_at:type_name -> google.protobuf.Timestamp
+	38, // 4: anytty.cloud.v1.AccountTokenCredential.refresh_expires_at:type_name -> google.protobuf.Timestamp
+	3,  // 5: anytty.cloud.v1.LoginAccountResponse.account:type_name -> anytty.cloud.v1.AccountProfile
 	1,  // 6: anytty.cloud.v1.LoginAccountResponse.roles:type_name -> anytty.cloud.v1.AccountRole
-	3,  // 7: anytty.cloud.v1.LoginAccountResponse.credential:type_name -> anytty.cloud.v1.AccountTokenCredential
-	2,  // 8: anytty.cloud.v1.RefreshAccountTokenResponse.account:type_name -> anytty.cloud.v1.AccountProfile
+	4,  // 7: anytty.cloud.v1.LoginAccountResponse.credential:type_name -> anytty.cloud.v1.AccountTokenCredential
+	3,  // 8: anytty.cloud.v1.RefreshAccountTokenResponse.account:type_name -> anytty.cloud.v1.AccountProfile
 	1,  // 9: anytty.cloud.v1.RefreshAccountTokenResponse.roles:type_name -> anytty.cloud.v1.AccountRole
-	3,  // 10: anytty.cloud.v1.RefreshAccountTokenResponse.credential:type_name -> anytty.cloud.v1.AccountTokenCredential
-	2,  // 11: anytty.cloud.v1.GetCurrentAccountResponse.account:type_name -> anytty.cloud.v1.AccountProfile
+	4,  // 10: anytty.cloud.v1.RefreshAccountTokenResponse.credential:type_name -> anytty.cloud.v1.AccountTokenCredential
+	3,  // 11: anytty.cloud.v1.GetCurrentAccountResponse.account:type_name -> anytty.cloud.v1.AccountProfile
 	1,  // 12: anytty.cloud.v1.GetCurrentAccountResponse.roles:type_name -> anytty.cloud.v1.AccountRole
-	23, // 13: anytty.cloud.v1.AccountRefreshTokenProjection.created_at:type_name -> google.protobuf.Timestamp
-	23, // 14: anytty.cloud.v1.AccountRefreshTokenProjection.expires_at:type_name -> google.protobuf.Timestamp
-	12, // 15: anytty.cloud.v1.ListAccountRefreshTokensResponse.refresh_tokens:type_name -> anytty.cloud.v1.AccountRefreshTokenProjection
-	2,  // 16: anytty.cloud.v1.ChangeAccountPasswordResponse.account:type_name -> anytty.cloud.v1.AccountProfile
-	2,  // 17: anytty.cloud.v1.RedeemAccountSetupResponse.account:type_name -> anytty.cloud.v1.AccountProfile
+	38, // 13: anytty.cloud.v1.AccountRefreshTokenProjection.created_at:type_name -> google.protobuf.Timestamp
+	38, // 14: anytty.cloud.v1.AccountRefreshTokenProjection.expires_at:type_name -> google.protobuf.Timestamp
+	13, // 15: anytty.cloud.v1.ListAccountRefreshTokensResponse.refresh_tokens:type_name -> anytty.cloud.v1.AccountRefreshTokenProjection
+	3,  // 16: anytty.cloud.v1.ChangeAccountPasswordResponse.account:type_name -> anytty.cloud.v1.AccountProfile
+	3,  // 17: anytty.cloud.v1.RedeemAccountSetupResponse.account:type_name -> anytty.cloud.v1.AccountProfile
 	1,  // 18: anytty.cloud.v1.RedeemAccountSetupResponse.roles:type_name -> anytty.cloud.v1.AccountRole
-	3,  // 19: anytty.cloud.v1.RedeemAccountSetupResponse.credential:type_name -> anytty.cloud.v1.AccountTokenCredential
-	4,  // 20: anytty.cloud.v1.AccountService.Login:input_type -> anytty.cloud.v1.LoginAccountRequest
-	6,  // 21: anytty.cloud.v1.AccountService.Refresh:input_type -> anytty.cloud.v1.RefreshAccountTokenRequest
-	8,  // 22: anytty.cloud.v1.AccountService.Logout:input_type -> anytty.cloud.v1.LogoutAccountRequest
-	10, // 23: anytty.cloud.v1.AccountService.GetCurrent:input_type -> anytty.cloud.v1.GetCurrentAccountRequest
-	13, // 24: anytty.cloud.v1.AccountService.ListRefreshTokens:input_type -> anytty.cloud.v1.ListAccountRefreshTokensRequest
-	15, // 25: anytty.cloud.v1.AccountService.ChangePassword:input_type -> anytty.cloud.v1.ChangeAccountPasswordRequest
-	17, // 26: anytty.cloud.v1.AccountService.RedeemAccountSetup:input_type -> anytty.cloud.v1.RedeemAccountSetupRequest
-	19, // 27: anytty.cloud.v1.AccountService.RevokeRefreshToken:input_type -> anytty.cloud.v1.RevokeAccountRefreshTokenRequest
-	21, // 28: anytty.cloud.v1.AccountService.DeleteAccount:input_type -> anytty.cloud.v1.DeleteAccountRequest
-	5,  // 29: anytty.cloud.v1.AccountService.Login:output_type -> anytty.cloud.v1.LoginAccountResponse
-	7,  // 30: anytty.cloud.v1.AccountService.Refresh:output_type -> anytty.cloud.v1.RefreshAccountTokenResponse
-	9,  // 31: anytty.cloud.v1.AccountService.Logout:output_type -> anytty.cloud.v1.LogoutAccountResponse
-	11, // 32: anytty.cloud.v1.AccountService.GetCurrent:output_type -> anytty.cloud.v1.GetCurrentAccountResponse
-	14, // 33: anytty.cloud.v1.AccountService.ListRefreshTokens:output_type -> anytty.cloud.v1.ListAccountRefreshTokensResponse
-	16, // 34: anytty.cloud.v1.AccountService.ChangePassword:output_type -> anytty.cloud.v1.ChangeAccountPasswordResponse
-	18, // 35: anytty.cloud.v1.AccountService.RedeemAccountSetup:output_type -> anytty.cloud.v1.RedeemAccountSetupResponse
-	20, // 36: anytty.cloud.v1.AccountService.RevokeRefreshToken:output_type -> anytty.cloud.v1.RevokeAccountRefreshTokenResponse
-	22, // 37: anytty.cloud.v1.AccountService.DeleteAccount:output_type -> anytty.cloud.v1.DeleteAccountResponse
-	29, // [29:38] is the sub-list for method output_type
-	20, // [20:29] is the sub-list for method input_type
-	20, // [20:20] is the sub-list for extension type_name
-	20, // [20:20] is the sub-list for extension extendee
-	0,  // [0:20] is the sub-list for field type_name
+	4,  // 19: anytty.cloud.v1.RedeemAccountSetupResponse.credential:type_name -> anytty.cloud.v1.AccountTokenCredential
+	38, // 20: anytty.cloud.v1.AccountClientSubjectProjection.first_seen_at:type_name -> google.protobuf.Timestamp
+	38, // 21: anytty.cloud.v1.AccountClientSubjectProjection.last_seen_at:type_name -> google.protobuf.Timestamp
+	38, // 22: anytty.cloud.v1.AccountClientSubjectProjection.revoked_at:type_name -> google.protobuf.Timestamp
+	22, // 23: anytty.cloud.v1.ListAccountClientSubjectsResponse.subjects:type_name -> anytty.cloud.v1.AccountClientSubjectProjection
+	22, // 24: anytty.cloud.v1.RevokeAccountClientSubjectResponse.subject:type_name -> anytty.cloud.v1.AccountClientSubjectProjection
+	38, // 25: anytty.cloud.v1.BeginDeviceLoginResponse.expires_at:type_name -> google.protobuf.Timestamp
+	2,  // 26: anytty.cloud.v1.PollDeviceLoginResponse.status:type_name -> anytty.cloud.v1.DeviceLoginStatus
+	3,  // 27: anytty.cloud.v1.PollDeviceLoginResponse.account:type_name -> anytty.cloud.v1.AccountProfile
+	1,  // 28: anytty.cloud.v1.PollDeviceLoginResponse.roles:type_name -> anytty.cloud.v1.AccountRole
+	4,  // 29: anytty.cloud.v1.PollDeviceLoginResponse.credential:type_name -> anytty.cloud.v1.AccountTokenCredential
+	38, // 30: anytty.cloud.v1.AccountDeviceAttestation.issued_at:type_name -> google.protobuf.Timestamp
+	38, // 31: anytty.cloud.v1.AccountDeviceAttestation.expires_at:type_name -> google.protobuf.Timestamp
+	35, // 32: anytty.cloud.v1.IssueAccountDeviceAttestationResponse.attestation:type_name -> anytty.cloud.v1.AccountDeviceAttestation
+	5,  // 33: anytty.cloud.v1.AccountService.Login:input_type -> anytty.cloud.v1.LoginAccountRequest
+	7,  // 34: anytty.cloud.v1.AccountService.Refresh:input_type -> anytty.cloud.v1.RefreshAccountTokenRequest
+	9,  // 35: anytty.cloud.v1.AccountService.Logout:input_type -> anytty.cloud.v1.LogoutAccountRequest
+	11, // 36: anytty.cloud.v1.AccountService.GetCurrent:input_type -> anytty.cloud.v1.GetCurrentAccountRequest
+	14, // 37: anytty.cloud.v1.AccountService.ListRefreshTokens:input_type -> anytty.cloud.v1.ListAccountRefreshTokensRequest
+	16, // 38: anytty.cloud.v1.AccountService.ChangePassword:input_type -> anytty.cloud.v1.ChangeAccountPasswordRequest
+	18, // 39: anytty.cloud.v1.AccountService.RedeemAccountSetup:input_type -> anytty.cloud.v1.RedeemAccountSetupRequest
+	20, // 40: anytty.cloud.v1.AccountService.RevokeRefreshToken:input_type -> anytty.cloud.v1.RevokeAccountRefreshTokenRequest
+	23, // 41: anytty.cloud.v1.AccountService.ListClientSubjects:input_type -> anytty.cloud.v1.ListAccountClientSubjectsRequest
+	25, // 42: anytty.cloud.v1.AccountService.RevokeClientSubject:input_type -> anytty.cloud.v1.RevokeAccountClientSubjectRequest
+	27, // 43: anytty.cloud.v1.AccountService.DeleteAccount:input_type -> anytty.cloud.v1.DeleteAccountRequest
+	6,  // 44: anytty.cloud.v1.AccountService.Login:output_type -> anytty.cloud.v1.LoginAccountResponse
+	8,  // 45: anytty.cloud.v1.AccountService.Refresh:output_type -> anytty.cloud.v1.RefreshAccountTokenResponse
+	10, // 46: anytty.cloud.v1.AccountService.Logout:output_type -> anytty.cloud.v1.LogoutAccountResponse
+	12, // 47: anytty.cloud.v1.AccountService.GetCurrent:output_type -> anytty.cloud.v1.GetCurrentAccountResponse
+	15, // 48: anytty.cloud.v1.AccountService.ListRefreshTokens:output_type -> anytty.cloud.v1.ListAccountRefreshTokensResponse
+	17, // 49: anytty.cloud.v1.AccountService.ChangePassword:output_type -> anytty.cloud.v1.ChangeAccountPasswordResponse
+	19, // 50: anytty.cloud.v1.AccountService.RedeemAccountSetup:output_type -> anytty.cloud.v1.RedeemAccountSetupResponse
+	21, // 51: anytty.cloud.v1.AccountService.RevokeRefreshToken:output_type -> anytty.cloud.v1.RevokeAccountRefreshTokenResponse
+	24, // 52: anytty.cloud.v1.AccountService.ListClientSubjects:output_type -> anytty.cloud.v1.ListAccountClientSubjectsResponse
+	26, // 53: anytty.cloud.v1.AccountService.RevokeClientSubject:output_type -> anytty.cloud.v1.RevokeAccountClientSubjectResponse
+	28, // 54: anytty.cloud.v1.AccountService.DeleteAccount:output_type -> anytty.cloud.v1.DeleteAccountResponse
+	44, // [44:55] is the sub-list for method output_type
+	33, // [33:44] is the sub-list for method input_type
+	33, // [33:33] is the sub-list for extension type_name
+	33, // [33:33] is the sub-list for extension extendee
+	0,  // [0:33] is the sub-list for field type_name
 }
 
 func init() { file_cloud_v1_account_proto_init() }
@@ -1407,8 +2376,8 @@ func file_cloud_v1_account_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_cloud_v1_account_proto_rawDesc), len(file_cloud_v1_account_proto_rawDesc)),
-			NumEnums:      2,
-			NumMessages:   21,
+			NumEnums:      3,
+			NumMessages:   35,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

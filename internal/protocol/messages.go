@@ -1,6 +1,10 @@
 package protocol
 
-import "fmt"
+import (
+	"fmt"
+
+	"github.com/anytty/anytty/proto/access/remoteauthpb"
+)
 
 const (
 	ProtocolErrorCodeBadRequest        = 400
@@ -79,6 +83,18 @@ func (err *PeerError) Error() string {
 		return "protocol peer failed"
 	}
 	return fmt.Sprintf("protocol peer error %d: %s", err.Code, err.Message)
+}
+
+// SessionClosedError is a daemon-originated terminal close with an authorization reason.
+type SessionClosedError struct {
+	Reason remoteauthpb.SessionCloseReason
+}
+
+func (err *SessionClosedError) Error() string {
+	if err == nil {
+		return "session closed"
+	}
+	return "session closed: " + err.Reason.String()
 }
 
 // ErrorMessage 是 framing 层带 correlation 的错误 envelope。

@@ -70,15 +70,17 @@ rewrite_imports() {
   local file="$1"
   if sed --version >/dev/null 2>&1; then
     sed -i -e 's#import "access/apipb/#import "apipb/#g' \
-      -e 's#import "access/remoteauthpb/#import "remoteauthpb/#g' "$file"
+      -e 's#import "access/remoteauthpb/#import "remoteauthpb/#g' \
+      -e 's#import "access/wirepb/#import "wirepb/#g' "$file"
   else
     sed -i '' -e 's#import "access/apipb/#import "apipb/#g' \
-      -e 's#import "access/remoteauthpb/#import "remoteauthpb/#g' "$file"
+      -e 's#import "access/remoteauthpb/#import "remoteauthpb/#g' \
+      -e 's#import "access/wirepb/#import "wirepb/#g' "$file"
   fi
 }
 while IFS= read -r -d '' file; do
   rewrite_imports "$file"
-done < <(find "$stage/apipb" "$stage/bindingpb" -name '*.proto' -print0)
+done < <(find "$stage/apipb" "$stage/bindingpb" "$stage/wirepb" -name '*.proto' -print0)
 
 cp scripts/buf.gen.access.yaml "$stage/buf.gen.access.yaml"
 
@@ -96,7 +98,7 @@ done
 for proto_path in "$@"; do
   generated="${proto_path%.proto}.pb.go"
   case "$proto_path" in
-    provider/*) target="proto/$generated" ;;
+    provider/*|cloud/*) target="proto/$generated" ;;
     *) target="proto/access/$generated" ;;
   esac
   if [[ ! -f "$stage/$generated" ]]; then

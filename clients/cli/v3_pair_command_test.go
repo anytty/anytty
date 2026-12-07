@@ -8,6 +8,7 @@ import (
 	"errors"
 	"image/png"
 	"io"
+	"net"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -33,14 +34,20 @@ import (
 )
 
 func TestRunningPoolDirectListenPrefersAccessRecord(t *testing.T) {
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer listener.Close()
+	address := listener.Addr().String()
 	socket := filepath.Join(t.TempDir(), "daemon.sock")
 	if err := direct.WriteListenerRecord(direct.RecordPath(socket), direct.ListenerRecord{
-		Listen: "0.0.0.0:41120", Signaling: "192.168.1.8:41120", ICETCP: "192.168.1.8:41120", UpdatedAt: time.Now().UTC(),
+		Listen: address, Signaling: address, ICETCP: address, UpdatedAt: time.Now().UTC(),
 	}); err != nil {
 		t.Fatal(err)
 	}
-	if got := runningPoolDirectListen(socket); got != "0.0.0.0:41120" {
-		t.Fatalf("direct listen = %q", got)
+	if got := runningPoolDirectListen(socket); got != address {
+		t.Fatalf("direct listen = %q, want %q", got, address)
 	}
 }
 
@@ -64,7 +71,7 @@ func TestPairCreateAndImportUsesClaimThenClientBoundCredential(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if bytes.Contains(registryPayload, created) || strings.Contains(string(registryPayload), "capability_grant") || strings.Contains(string(registryPayload), "anytty-grant-v2") {
+	if bytes.Contains(registryPayload, created) || strings.Contains(string(registryPayload), "capability_grant") || strings.Contains(string(registryPayload), "anytty-grant-v3") {
 		t.Fatalf("registry leaked ticket or grant: %s", registryPayload)
 	}
 	registry, err := endpointdomain.Load(registryPath)
@@ -81,14 +88,14 @@ func TestPairCreateAndImportUsesClaimThenClientBoundCredential(t *testing.T) {
 		t.Fatal(err)
 	}
 	grantClaims, err := remoteauth.Verify(credential.CapabilityGrant, identity.DeviceFingerprint, time.Now().UTC(), nil)
-	if err != nil || grantClaims.SubjectKeyFingerprint != credential.Identity.Fingerprint || grantClaims.Version != 2 {
+	if err != nil || grantClaims.SubjectKeyFingerprint != credential.Identity.Fingerprint || grantClaims.Version != 3 {
 		t.Fatalf("stored bound grant = claims %#v credential %#v err=%v", grantClaims, credential, err)
 	}
 	if !strings.Contains(string(imported), "Paired endpoint lab") || strings.Contains(string(imported), credential.CapabilityGrant) {
 		t.Fatalf("pair output lost result or leaked grant: %q", imported)
 	}
 	accessList := executePairCommand(t, nil, "--socket", socket, "access", "list")
-	for _, expected := range []string{"NAME", "App Store review phone", "DEVICE", "iPhone Simulator", "GRANT", grantClaims.GrantID, "SCOPE", "daemon,file-meta,file-read,file-write,file-mutate", "ISSUED", "EXPIRES", "DEVICE KEY", credential.Identity.Fingerprint} {
+	for _, expected := range []string{"NAME", "App Store review phone", "DEVICE", "iPhone Simulator", "GRANT", grantClaims.GrantID, "SCOPE", "full,persistent,qr_claim", "ISSUED", "EXPIRES", "DEVICE KEY", credential.Identity.Fingerprint} {
 		if !strings.Contains(string(accessList), expected) {
 			t.Fatalf("access list missing %q: %s", expected, accessList)
 		}
@@ -489,7 +496,7 @@ func TestPairImportRegistryFailureKeepsRecoverableBoundCredential(t *testing.T) 
 func TestPairImportRequiresExplicitScopeExpansionConfirmation(t *testing.T) {
 	runtimeDir, _, configHome := configurePairCommandTest(t)
 	socket := filepath.Join(runtimeDir, "daemon.sock")
-	narrow := executePairCommand(t, nil, "--socket", socket, "pair", "create", "--raw", "--terminal", "term-1")
+	narrow := executePairCommand(t, nil, "--socket", socket, "pair", "create", "--raw", "--view-only")
 	offer, err := remoteauth.ParsePairingClaimOffer(narrow, time.Now().UTC())
 	if err != nil {
 		t.Fatal(err)
@@ -501,7 +508,7 @@ func TestPairImportRequiresExplicitScopeExpansionConfirmation(t *testing.T) {
 
 	expanded := executePairCommand(t, nil, "--socket", socket, "pair", "create", "--raw")
 	err = executePairCommandError(expanded, "pair", "import", "--id", "lab", "--registry", registryPath, "--pair-socket", pairSocket, "-")
-	if !errors.Is(err, remoteauth.ErrGrantScopeExpansion) {
+	if !errors.Is(err, remoteauth.ErrGrantPolicyExpansion) {
 		t.Fatalf("silent scope expansion error = %v", err)
 	}
 	if err := executePairCommandError(expanded, "pair", "import", "--id", "lab", "--registry", registryPath, "--pair-socket", pairSocket, "--allow-scope-expansion", "-"); err != nil {
@@ -570,14 +577,8 @@ func assertPairImportLocksReleased(t *testing.T, stateHome string, registryPath 
 	}
 }
 
-func TestPairCreateRejectsPipeWithoutExplicitOutputAndRemoteTerminalScope(t *testing.T) {
+func TestPairCreateRejectsPipeWithoutExplicitOutput(t *testing.T) {
 	runtimeDir, _, _ := configurePairCommandTest(t)
-	if id, err := localPairTerminalID("local:term-1"); err != nil || id != "term-1" {
-		t.Fatalf("local terminal scope = (%q, %v)", id, err)
-	}
-	if _, err := localPairTerminalID("west:term-1"); cliExitCode(err) != 2 {
-		t.Fatalf("remote terminal scope error = %v", err)
-	}
 	previousTerminal := v3PairOutputIsTerminal
 	v3PairOutputIsTerminal = func(io.Writer) bool { return false }
 	defer func() { v3PairOutputIsTerminal = previousTerminal }()

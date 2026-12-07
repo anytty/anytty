@@ -548,18 +548,6 @@ func (session *ApplicationSession) RemoteStatus(ctx context.Context, command *ap
 	return result.GetRemoteStatus(), nil
 }
 
-// RemotePairStart executes the remote_pair_start application command.
-func (session *ApplicationSession) RemotePairStart(ctx context.Context, command *apipb.RemotePairStartCommand) (*apipb.RemotePairStartResult, error) {
-	result, err := session.Execute(ctx, &apipb.CommandEnvelope{Command: &apipb.CommandEnvelope_RemotePairStart{RemotePairStart: command}})
-	if err != nil {
-		return nil, err
-	}
-	if result.GetRemotePairStart() == nil {
-		return nil, missingApplicationResult("remote_pair_start")
-	}
-	return result.GetRemotePairStart(), nil
-}
-
 // RemoteLocalEnable executes the remote_local_enable application command.
 func (session *ApplicationSession) RemoteLocalEnable(ctx context.Context, command *apipb.RemoteLocalEnableCommand) (*apipb.RemoteLocalStatusResult, error) {
 	result, err := session.Execute(ctx, &apipb.CommandEnvelope{Command: &apipb.CommandEnvelope_RemoteLocalEnable{RemoteLocalEnable: command}})
@@ -714,4 +702,88 @@ func (session *ApplicationSession) DesktopSessionClose(ctx context.Context, comm
 		return missingApplicationResult("acknowledge")
 	}
 	return nil
+}
+
+// ActiveSessionList executes the active_session_list application command.
+func (session *ApplicationSession) ActiveSessionList(ctx context.Context, command *apipb.ActiveSessionListCommand) (*apipb.ActiveSessionListResult, error) {
+	result, err := session.Execute(ctx, &apipb.CommandEnvelope{Command: &apipb.CommandEnvelope_ActiveSessionList{ActiveSessionList: command}})
+	if err != nil {
+		return nil, err
+	}
+	if result.GetActiveSessionList() == nil {
+		return nil, missingApplicationResult("active_session_list")
+	}
+	return result.GetActiveSessionList(), nil
+}
+
+// ActiveSessionSetViewOnly executes the active_session_set_view_only application command.
+func (session *ApplicationSession) ActiveSessionSetViewOnly(ctx context.Context, command *apipb.ActiveSessionSetViewOnlyCommand) (*apipb.ActiveSessionSetViewOnlyResult, error) {
+	result, err := session.Execute(ctx, &apipb.CommandEnvelope{Command: &apipb.CommandEnvelope_ActiveSessionSetViewOnly{ActiveSessionSetViewOnly: command}})
+	if err != nil {
+		return nil, err
+	}
+	if result.GetActiveSessionSetViewOnly() == nil {
+		return nil, missingApplicationResult("active_session_set_view_only")
+	}
+	return result.GetActiveSessionSetViewOnly(), nil
+}
+
+// ActiveSessionKick executes the active_session_kick application command.
+func (session *ApplicationSession) ActiveSessionKick(ctx context.Context, command *apipb.ActiveSessionKickCommand) (*apipb.ActiveSessionKickResult, error) {
+	result, err := session.Execute(ctx, &apipb.CommandEnvelope{Command: &apipb.CommandEnvelope_ActiveSessionKick{ActiveSessionKick: command}})
+	if err != nil {
+		return nil, err
+	}
+	if result.GetActiveSessionKick() == nil {
+		return nil, missingApplicationResult("active_session_kick")
+	}
+	return result.GetActiveSessionKick(), nil
+}
+
+// AssistCodeCreate executes the assist_code_create application command.
+func (session *ApplicationSession) AssistCodeCreate(ctx context.Context, command *apipb.AssistCodeCreateCommand) (*apipb.AssistCodeCreateResult, error) {
+	result, err := session.Execute(ctx, &apipb.CommandEnvelope{Command: &apipb.CommandEnvelope_AssistCodeCreate{AssistCodeCreate: command}})
+	if err != nil {
+		return nil, err
+	}
+	if result.GetAssistCodeCreate() == nil {
+		return nil, missingApplicationResult("assist_code_create")
+	}
+	return result.GetAssistCodeCreate(), nil
+}
+
+// AssistCodeCancel executes the assist_code_cancel application command.
+func (session *ApplicationSession) AssistCodeCancel(ctx context.Context, command *apipb.AssistCodeCancelCommand) (*apipb.AssistCodeCancelResult, error) {
+	result, err := session.Execute(ctx, &apipb.CommandEnvelope{Command: &apipb.CommandEnvelope_AssistCodeCancel{AssistCodeCancel: command}})
+	if err != nil {
+		return nil, err
+	}
+	if result.GetAssistCodeCancel() == nil {
+		return nil, missingApplicationResult("assist_code_cancel")
+	}
+	return result.GetAssistCodeCancel(), nil
+}
+
+// AssistConsentList executes the assist_consent_list application command.
+func (session *ApplicationSession) AssistConsentList(ctx context.Context, command *apipb.AssistConsentListCommand) (*apipb.AssistConsentListResult, error) {
+	result, err := session.Execute(ctx, &apipb.CommandEnvelope{Command: &apipb.CommandEnvelope_AssistConsentList{AssistConsentList: command}})
+	if err != nil {
+		return nil, err
+	}
+	if result.GetAssistConsentList() == nil {
+		return nil, missingApplicationResult("assist_consent_list")
+	}
+	return result.GetAssistConsentList(), nil
+}
+
+// AssistConsentDecide executes the assist_consent_decide application command.
+func (session *ApplicationSession) AssistConsentDecide(ctx context.Context, command *apipb.AssistConsentDecideCommand) (*apipb.AssistConsentDecideResult, error) {
+	result, err := session.Execute(ctx, &apipb.CommandEnvelope{Command: &apipb.CommandEnvelope_AssistConsentDecide{AssistConsentDecide: command}})
+	if err != nil {
+		return nil, err
+	}
+	if result.GetAssistConsentDecide() == nil {
+		return nil, missingApplicationResult("assist_consent_decide")
+	}
+	return result.GetAssistConsentDecide(), nil
 }

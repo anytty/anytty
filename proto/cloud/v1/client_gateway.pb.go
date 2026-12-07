@@ -334,6 +334,7 @@ type ClientHello struct {
 	//
 	//	*ClientHello_CloudRouteGrant
 	//	*ClientHello_PairingAdmission
+	//	*ClientHello_AccountAdmission
 	Authorization isClientHello_Authorization `protobuf_oneof:"authorization"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -450,6 +451,15 @@ func (x *ClientHello) GetPairingAdmission() *PairingAdmission {
 	return nil
 }
 
+func (x *ClientHello) GetAccountAdmission() *AccountDeviceAttestation {
+	if x != nil {
+		if x, ok := x.Authorization.(*ClientHello_AccountAdmission); ok {
+			return x.AccountAdmission
+		}
+	}
+	return nil
+}
+
 type isClientHello_Authorization interface {
 	isClientHello_Authorization()
 }
@@ -464,9 +474,18 @@ type ClientHello_PairingAdmission struct {
 	PairingAdmission *PairingAdmission `protobuf:"bytes,11,opt,name=pairing_admission,json=pairingAdmission,proto3,oneof"`
 }
 
+type ClientHello_AccountAdmission struct {
+	// account_admission 是 Controller 签发的 5 分钟短期 AccountDeviceAttestation。
+	// Edge 只使用已知 Controller 公钥本地无状态验签，确认目标 daemon 在线且属于同一账号后放行本次信令；
+	// 这里不承载、不接收 Access/Refresh JWT。DataChannel 建立后仍必须执行 AccountOpen 才能取得授权。
+	AccountAdmission *AccountDeviceAttestation `protobuf:"bytes,12,opt,name=account_admission,json=accountAdmission,proto3,oneof"`
+}
+
 func (*ClientHello_CloudRouteGrant) isClientHello_Authorization() {}
 
 func (*ClientHello_PairingAdmission) isClientHello_Authorization() {}
+
+func (*ClientHello_AccountAdmission) isClientHello_Authorization() {}
 
 type ClientReady struct {
 	state      protoimpl.MessageState `protogen:"open.v1"`
@@ -1475,7 +1494,7 @@ var File_cloud_v1_client_gateway_proto protoreflect.FileDescriptor
 
 const file_cloud_v1_client_gateway_proto_rawDesc = "" +
 	"\n" +
-	"\x1dcloud/v1/client_gateway.proto\x12\x0fanytty.cloud.v1\x1a\x15cloud/v1/common.proto\x1a\x16cloud/v1/runtime.proto\x1a\x14cloud/v1/usage.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\x9f\x01\n" +
+	"\x1dcloud/v1/client_gateway.proto\x12\x0fanytty.cloud.v1\x1a\x16cloud/v1/account.proto\x1a\x15cloud/v1/common.proto\x1a\x16cloud/v1/runtime.proto\x1a\x14cloud/v1/usage.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\x9f\x01\n" +
 	"\x11CloudICECandidate\x12\x1c\n" +
 	"\tcandidate\x18\x01 \x01(\tR\tcandidate\x12\x17\n" +
 	"\asdp_mid\x18\x02 \x01(\tR\x06sdpMid\x12&\n" +
@@ -1486,7 +1505,7 @@ const file_cloud_v1_client_gateway_proto_rawDesc = "" +
 	"\tdevice_id\x18\x02 \x01(\tR\bdeviceId\x12*\n" +
 	"\x11device_public_key\x18\x03 \x01(\fR\x0fdevicePublicKey\x120\n" +
 	"\x14pairing_claim_sha256\x18\x04 \x01(\fR\x12pairingClaimSha256\x12/\n" +
-	"\x14expires_at_unix_nano\x18\x05 \x01(\x03R\x11expiresAtUnixNano\"\xe0\x04\n" +
+	"\x14expires_at_unix_nano\x18\x05 \x01(\x03R\x11expiresAtUnixNano\"\xba\x05\n" +
 	"\vClientHello\x12*\n" +
 	"\x11client_public_key\x18\x02 \x01(\fR\x0fclientPublicKey\x12!\n" +
 	"\fclient_proof\x18\x03 \x01(\fR\vclientProof\x128\n" +
@@ -1498,7 +1517,8 @@ const file_cloud_v1_client_gateway_proto_rawDesc = "" +
 	"\x0frelay_transport\x18\t \x01(\x0e2\x1f.anytty.cloud.v1.RelayTransportR\x0erelayTransport\x12M\n" +
 	"\x11cloud_route_grant\x18\n" +
 	" \x01(\v2\x1f.anytty.cloud.v1.SignedEnvelopeH\x00R\x0fcloudRouteGrant\x12P\n" +
-	"\x11pairing_admission\x18\v \x01(\v2!.anytty.cloud.v1.PairingAdmissionH\x00R\x10pairingAdmissionB\x0f\n" +
+	"\x11pairing_admission\x18\v \x01(\v2!.anytty.cloud.v1.PairingAdmissionH\x00R\x10pairingAdmission\x12X\n" +
+	"\x11account_admission\x18\f \x01(\v2).anytty.cloud.v1.AccountDeviceAttestationH\x00R\x10accountAdmissionB\x0f\n" +
 	"\rauthorization\"\xd2\x01\n" +
 	"\vClientReady\x12\x1d\n" +
 	"\n" +
@@ -1624,32 +1644,33 @@ func file_cloud_v1_client_gateway_proto_rawDescGZIP() []byte {
 var file_cloud_v1_client_gateway_proto_enumTypes = make([]protoimpl.EnumInfo, 3)
 var file_cloud_v1_client_gateway_proto_msgTypes = make([]protoimpl.MessageInfo, 15)
 var file_cloud_v1_client_gateway_proto_goTypes = []any{
-	(SelectedCloudPath)(0),          // 0: anytty.cloud.v1.SelectedCloudPath
-	(CloudPathDecision)(0),          // 1: anytty.cloud.v1.CloudPathDecision
-	(SignalSessionCloseCode)(0),     // 2: anytty.cloud.v1.SignalSessionCloseCode
-	(*CloudICECandidate)(nil),       // 3: anytty.cloud.v1.CloudICECandidate
-	(*PairingAdmission)(nil),        // 4: anytty.cloud.v1.PairingAdmission
-	(*ClientHello)(nil),             // 5: anytty.cloud.v1.ClientHello
-	(*ClientReady)(nil),             // 6: anytty.cloud.v1.ClientReady
-	(*ClientPathDecision)(nil),      // 7: anytty.cloud.v1.ClientPathDecision
-	(*EdgePathDecisionAck)(nil),     // 8: anytty.cloud.v1.EdgePathDecisionAck
-	(*ClientSessionRelease)(nil),    // 9: anytty.cloud.v1.ClientSessionRelease
-	(*EdgeSessionReleaseAck)(nil),   // 10: anytty.cloud.v1.EdgeSessionReleaseAck
-	(*ClientOffer)(nil),             // 11: anytty.cloud.v1.ClientOffer
-	(*EdgeAnswer)(nil),              // 12: anytty.cloud.v1.EdgeAnswer
-	(*SignalRejected)(nil),          // 13: anytty.cloud.v1.SignalRejected
-	(*SignalSessionClosed)(nil),     // 14: anytty.cloud.v1.SignalSessionClosed
-	(*DaemonPresence)(nil),          // 15: anytty.cloud.v1.DaemonPresence
-	(*ClientSignal)(nil),            // 16: anytty.cloud.v1.ClientSignal
-	(*EdgeSignal)(nil),              // 17: anytty.cloud.v1.EdgeSignal
-	(ClientProduct)(0),              // 18: anytty.cloud.v1.ClientProduct
-	(RelayPreference)(0),            // 19: anytty.cloud.v1.RelayPreference
-	(RelayTransport)(0),             // 20: anytty.cloud.v1.RelayTransport
-	(*SignedEnvelope)(nil),          // 21: anytty.cloud.v1.SignedEnvelope
-	(*RelayICEConfig)(nil),          // 22: anytty.cloud.v1.RelayICEConfig
-	(*CloudEntitlementFailure)(nil), // 23: anytty.cloud.v1.CloudEntitlementFailure
-	(*timestamppb.Timestamp)(nil),   // 24: google.protobuf.Timestamp
-	(*EdgeChallenge)(nil),           // 25: anytty.cloud.v1.EdgeChallenge
+	(SelectedCloudPath)(0),           // 0: anytty.cloud.v1.SelectedCloudPath
+	(CloudPathDecision)(0),           // 1: anytty.cloud.v1.CloudPathDecision
+	(SignalSessionCloseCode)(0),      // 2: anytty.cloud.v1.SignalSessionCloseCode
+	(*CloudICECandidate)(nil),        // 3: anytty.cloud.v1.CloudICECandidate
+	(*PairingAdmission)(nil),         // 4: anytty.cloud.v1.PairingAdmission
+	(*ClientHello)(nil),              // 5: anytty.cloud.v1.ClientHello
+	(*ClientReady)(nil),              // 6: anytty.cloud.v1.ClientReady
+	(*ClientPathDecision)(nil),       // 7: anytty.cloud.v1.ClientPathDecision
+	(*EdgePathDecisionAck)(nil),      // 8: anytty.cloud.v1.EdgePathDecisionAck
+	(*ClientSessionRelease)(nil),     // 9: anytty.cloud.v1.ClientSessionRelease
+	(*EdgeSessionReleaseAck)(nil),    // 10: anytty.cloud.v1.EdgeSessionReleaseAck
+	(*ClientOffer)(nil),              // 11: anytty.cloud.v1.ClientOffer
+	(*EdgeAnswer)(nil),               // 12: anytty.cloud.v1.EdgeAnswer
+	(*SignalRejected)(nil),           // 13: anytty.cloud.v1.SignalRejected
+	(*SignalSessionClosed)(nil),      // 14: anytty.cloud.v1.SignalSessionClosed
+	(*DaemonPresence)(nil),           // 15: anytty.cloud.v1.DaemonPresence
+	(*ClientSignal)(nil),             // 16: anytty.cloud.v1.ClientSignal
+	(*EdgeSignal)(nil),               // 17: anytty.cloud.v1.EdgeSignal
+	(ClientProduct)(0),               // 18: anytty.cloud.v1.ClientProduct
+	(RelayPreference)(0),             // 19: anytty.cloud.v1.RelayPreference
+	(RelayTransport)(0),              // 20: anytty.cloud.v1.RelayTransport
+	(*SignedEnvelope)(nil),           // 21: anytty.cloud.v1.SignedEnvelope
+	(*AccountDeviceAttestation)(nil), // 22: anytty.cloud.v1.AccountDeviceAttestation
+	(*RelayICEConfig)(nil),           // 23: anytty.cloud.v1.RelayICEConfig
+	(*CloudEntitlementFailure)(nil),  // 24: anytty.cloud.v1.CloudEntitlementFailure
+	(*timestamppb.Timestamp)(nil),    // 25: google.protobuf.Timestamp
+	(*EdgeChallenge)(nil),            // 26: anytty.cloud.v1.EdgeChallenge
 }
 var file_cloud_v1_client_gateway_proto_depIdxs = []int32{
 	18, // 0: anytty.cloud.v1.ClientHello.product:type_name -> anytty.cloud.v1.ClientProduct
@@ -1657,35 +1678,36 @@ var file_cloud_v1_client_gateway_proto_depIdxs = []int32{
 	20, // 2: anytty.cloud.v1.ClientHello.relay_transport:type_name -> anytty.cloud.v1.RelayTransport
 	21, // 3: anytty.cloud.v1.ClientHello.cloud_route_grant:type_name -> anytty.cloud.v1.SignedEnvelope
 	4,  // 4: anytty.cloud.v1.ClientHello.pairing_admission:type_name -> anytty.cloud.v1.PairingAdmission
-	22, // 5: anytty.cloud.v1.ClientReady.relay:type_name -> anytty.cloud.v1.RelayICEConfig
-	23, // 6: anytty.cloud.v1.ClientReady.relay_failure:type_name -> anytty.cloud.v1.CloudEntitlementFailure
-	1,  // 7: anytty.cloud.v1.ClientPathDecision.decision:type_name -> anytty.cloud.v1.CloudPathDecision
-	1,  // 8: anytty.cloud.v1.EdgePathDecisionAck.decision:type_name -> anytty.cloud.v1.CloudPathDecision
-	3,  // 9: anytty.cloud.v1.ClientOffer.candidates:type_name -> anytty.cloud.v1.CloudICECandidate
-	3,  // 10: anytty.cloud.v1.EdgeAnswer.candidates:type_name -> anytty.cloud.v1.CloudICECandidate
-	23, // 11: anytty.cloud.v1.SignalRejected.entitlement_failure:type_name -> anytty.cloud.v1.CloudEntitlementFailure
-	2,  // 12: anytty.cloud.v1.SignalSessionClosed.code:type_name -> anytty.cloud.v1.SignalSessionCloseCode
-	24, // 13: anytty.cloud.v1.ClientSignal.sent_at:type_name -> google.protobuf.Timestamp
-	5,  // 14: anytty.cloud.v1.ClientSignal.hello:type_name -> anytty.cloud.v1.ClientHello
-	11, // 15: anytty.cloud.v1.ClientSignal.offer:type_name -> anytty.cloud.v1.ClientOffer
-	7,  // 16: anytty.cloud.v1.ClientSignal.path_decision:type_name -> anytty.cloud.v1.ClientPathDecision
-	9,  // 17: anytty.cloud.v1.ClientSignal.session_release:type_name -> anytty.cloud.v1.ClientSessionRelease
-	24, // 18: anytty.cloud.v1.EdgeSignal.sent_at:type_name -> google.protobuf.Timestamp
-	6,  // 19: anytty.cloud.v1.EdgeSignal.ready:type_name -> anytty.cloud.v1.ClientReady
-	12, // 20: anytty.cloud.v1.EdgeSignal.answer:type_name -> anytty.cloud.v1.EdgeAnswer
-	13, // 21: anytty.cloud.v1.EdgeSignal.rejected:type_name -> anytty.cloud.v1.SignalRejected
-	25, // 22: anytty.cloud.v1.EdgeSignal.challenge:type_name -> anytty.cloud.v1.EdgeChallenge
-	14, // 23: anytty.cloud.v1.EdgeSignal.closed:type_name -> anytty.cloud.v1.SignalSessionClosed
-	15, // 24: anytty.cloud.v1.EdgeSignal.presence:type_name -> anytty.cloud.v1.DaemonPresence
-	8,  // 25: anytty.cloud.v1.EdgeSignal.path_decision_ack:type_name -> anytty.cloud.v1.EdgePathDecisionAck
-	10, // 26: anytty.cloud.v1.EdgeSignal.session_release_ack:type_name -> anytty.cloud.v1.EdgeSessionReleaseAck
-	16, // 27: anytty.cloud.v1.ClientGateway.Connect:input_type -> anytty.cloud.v1.ClientSignal
-	17, // 28: anytty.cloud.v1.ClientGateway.Connect:output_type -> anytty.cloud.v1.EdgeSignal
-	28, // [28:29] is the sub-list for method output_type
-	27, // [27:28] is the sub-list for method input_type
-	27, // [27:27] is the sub-list for extension type_name
-	27, // [27:27] is the sub-list for extension extendee
-	0,  // [0:27] is the sub-list for field type_name
+	22, // 5: anytty.cloud.v1.ClientHello.account_admission:type_name -> anytty.cloud.v1.AccountDeviceAttestation
+	23, // 6: anytty.cloud.v1.ClientReady.relay:type_name -> anytty.cloud.v1.RelayICEConfig
+	24, // 7: anytty.cloud.v1.ClientReady.relay_failure:type_name -> anytty.cloud.v1.CloudEntitlementFailure
+	1,  // 8: anytty.cloud.v1.ClientPathDecision.decision:type_name -> anytty.cloud.v1.CloudPathDecision
+	1,  // 9: anytty.cloud.v1.EdgePathDecisionAck.decision:type_name -> anytty.cloud.v1.CloudPathDecision
+	3,  // 10: anytty.cloud.v1.ClientOffer.candidates:type_name -> anytty.cloud.v1.CloudICECandidate
+	3,  // 11: anytty.cloud.v1.EdgeAnswer.candidates:type_name -> anytty.cloud.v1.CloudICECandidate
+	24, // 12: anytty.cloud.v1.SignalRejected.entitlement_failure:type_name -> anytty.cloud.v1.CloudEntitlementFailure
+	2,  // 13: anytty.cloud.v1.SignalSessionClosed.code:type_name -> anytty.cloud.v1.SignalSessionCloseCode
+	25, // 14: anytty.cloud.v1.ClientSignal.sent_at:type_name -> google.protobuf.Timestamp
+	5,  // 15: anytty.cloud.v1.ClientSignal.hello:type_name -> anytty.cloud.v1.ClientHello
+	11, // 16: anytty.cloud.v1.ClientSignal.offer:type_name -> anytty.cloud.v1.ClientOffer
+	7,  // 17: anytty.cloud.v1.ClientSignal.path_decision:type_name -> anytty.cloud.v1.ClientPathDecision
+	9,  // 18: anytty.cloud.v1.ClientSignal.session_release:type_name -> anytty.cloud.v1.ClientSessionRelease
+	25, // 19: anytty.cloud.v1.EdgeSignal.sent_at:type_name -> google.protobuf.Timestamp
+	6,  // 20: anytty.cloud.v1.EdgeSignal.ready:type_name -> anytty.cloud.v1.ClientReady
+	12, // 21: anytty.cloud.v1.EdgeSignal.answer:type_name -> anytty.cloud.v1.EdgeAnswer
+	13, // 22: anytty.cloud.v1.EdgeSignal.rejected:type_name -> anytty.cloud.v1.SignalRejected
+	26, // 23: anytty.cloud.v1.EdgeSignal.challenge:type_name -> anytty.cloud.v1.EdgeChallenge
+	14, // 24: anytty.cloud.v1.EdgeSignal.closed:type_name -> anytty.cloud.v1.SignalSessionClosed
+	15, // 25: anytty.cloud.v1.EdgeSignal.presence:type_name -> anytty.cloud.v1.DaemonPresence
+	8,  // 26: anytty.cloud.v1.EdgeSignal.path_decision_ack:type_name -> anytty.cloud.v1.EdgePathDecisionAck
+	10, // 27: anytty.cloud.v1.EdgeSignal.session_release_ack:type_name -> anytty.cloud.v1.EdgeSessionReleaseAck
+	16, // 28: anytty.cloud.v1.ClientGateway.Connect:input_type -> anytty.cloud.v1.ClientSignal
+	17, // 29: anytty.cloud.v1.ClientGateway.Connect:output_type -> anytty.cloud.v1.EdgeSignal
+	29, // [29:30] is the sub-list for method output_type
+	28, // [28:29] is the sub-list for method input_type
+	28, // [28:28] is the sub-list for extension type_name
+	28, // [28:28] is the sub-list for extension extendee
+	0,  // [0:28] is the sub-list for field type_name
 }
 
 func init() { file_cloud_v1_client_gateway_proto_init() }
@@ -1693,12 +1715,14 @@ func file_cloud_v1_client_gateway_proto_init() {
 	if File_cloud_v1_client_gateway_proto != nil {
 		return
 	}
+	file_cloud_v1_account_proto_init()
 	file_cloud_v1_common_proto_init()
 	file_cloud_v1_runtime_proto_init()
 	file_cloud_v1_usage_proto_init()
 	file_cloud_v1_client_gateway_proto_msgTypes[2].OneofWrappers = []any{
 		(*ClientHello_CloudRouteGrant)(nil),
 		(*ClientHello_PairingAdmission)(nil),
+		(*ClientHello_AccountAdmission)(nil),
 	}
 	file_cloud_v1_client_gateway_proto_msgTypes[13].OneofWrappers = []any{
 		(*ClientSignal_Hello)(nil),

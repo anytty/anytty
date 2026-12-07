@@ -8,7 +8,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"sort"
 	"strings"
 	"time"
 	"unicode"
@@ -22,20 +21,12 @@ import (
 const (
 	// PairingBundleVersion 与 connection owner 冻结的 EndpointBootstrapBundleV2 版本一致。
 	// remoteauth 不再维护第二套 JSON bundle 或独立 ticket envelope。
-	PairingBundleVersion     = endpointdomain.EndpointBootstrapBundleVersion
-	pairingTicketVersion     = endpointdomain.PortableSignatureVersion
-	defaultPairingTicketTTL  = 10 * time.Minute
-	maxPairingTicketTTL      = 7 * 24 * time.Hour
-	maxPairingGrantTTL       = 365 * 24 * time.Hour
-	maxPairingLabelBytes     = 128
-	pairingScopeDaemon       = "base:daemon"
-	pairingScopeMachineEvent = "base:machine_events"
-	pairingScopeTerminal     = "base:terminal:"
-	pairingScopeFileMetadata = "file:read_metadata"
-	pairingScopeFileRead     = "file:read_content"
-	pairingScopeFileWrite    = "file:write_content"
-	pairingScopeFileMutate   = "file:mutate"
-	pairingScopeManageAccess = "manage:client_access"
+	PairingBundleVersion    = endpointdomain.EndpointBootstrapBundleVersion
+	pairingTicketVersion    = endpointdomain.PortableSignatureVersion
+	defaultPairingTicketTTL = 10 * time.Minute
+	maxPairingTicketTTL     = 7 * 24 * time.Hour
+	maxPairingGrantTTL      = 365 * 24 * time.Hour
+	maxPairingLabelBytes    = 128
 )
 
 var (
@@ -48,33 +39,33 @@ var (
 )
 
 // PairingTicketClaims 是 DeviceIdentity 签名的一次性配对授权上限。
-// TicketID、scope ceiling、短有效期、nonce 与 MaxRedemptions=1 由 daemon-local AccessStore 持久化；ticket 本身不能访问 terminal protocol。
+// TicketID、policy ceiling、短有效期、nonce 与 MaxRedemptions=1 由 daemon-local AccessStore 持久化；ticket 本身不能访问 terminal protocol。
 type PairingTicketClaims struct {
-	Version                 uint32    `json:"version"`
-	TicketID                string    `json:"ticket_id"`
-	IssuerDeviceID          string    `json:"issuer_device_id"`
-	IssuerDeviceFingerprint string    `json:"issuer_device_fingerprint"`
-	ScopeCeiling            Scope     `json:"scope_ceiling"`
-	IssuedAt                time.Time `json:"issued_at"`
-	NotBefore               time.Time `json:"not_before"`
-	ExpiresAt               time.Time `json:"expires_at"`
-	GrantLifetimeSeconds    int64     `json:"grant_lifetime_seconds"`
-	Nonce                   string    `json:"nonce"`
-	MaxRedemptions          uint32    `json:"max_redemptions"`
+	Version                 uint32       `json:"version"`
+	TicketID                string       `json:"ticket_id"`
+	IssuerDeviceID          string       `json:"issuer_device_id"`
+	IssuerDeviceFingerprint string       `json:"issuer_device_fingerprint"`
+	Policy                  AccessPolicy `json:"policy"`
+	IssuedAt                time.Time    `json:"issued_at"`
+	NotBefore               time.Time    `json:"not_before"`
+	ExpiresAt               time.Time    `json:"expires_at"`
+	GrantLifetimeSeconds    int64        `json:"grant_lifetime_seconds"`
+	Nonce                   string       `json:"nonce"`
+	MaxRedemptions          uint32       `json:"max_redemptions"`
 }
 
 // PairingBundle 是 CONN001 冻结的 deterministic protobuf EndpointBootstrapBundleV2。
 // 二维码、owner-only 文件、CLI 与 App 只能传递这一份签名 wire，不再存在 JSON pairing bundle 或独立 ticket 字符串。
 type PairingBundle = remoteauthpb.EndpointBootstrapBundleV2
 
-// PairingIssueOptions 描述 local owner 或 ManageClientAccess 签发一次性 ticket 的输入。
+// PairingIssueOptions 描述 local owner 或 ManageAccess 签发一次性 ticket 的输入。
 // TicketTTL 只控制兑换窗口；GrantLifetime 控制成功兑换后 client-bound grant 的有效期，零值表示直到主动撤销。
 // 两者都不能被 Cloud 账号扩大。
 type PairingIssueOptions struct {
 	Label         string
 	AccessLabel   string
 	Platform      string
-	Scope         Scope
+	Policy        AccessPolicy
 	TicketTTL     time.Duration
 	GrantLifetime time.Duration
 	Now           time.Time
@@ -86,7 +77,16 @@ func issuePairingBundle(identity Identity, options PairingIssueOptions) (*Pairin
 	if err := identity.Validate(); err != nil {
 		return nil, PairingTicketClaims{}, fmt.Errorf("issue pairing ticket: %w", err)
 	}
-	if err := validateScope(options.Scope); err != nil {
+	if options.Policy.Level == "" {
+		options.Policy.Level = AccessLevelFull
+	}
+	if options.Policy.Mode == "" {
+		options.Policy.Mode = GrantModePersistent
+	}
+	if options.Policy.Origin == "" {
+		options.Policy.Origin = GrantOriginQRClaim
+	}
+	if err := options.Policy.Validate(); err != nil {
 		return nil, PairingTicketClaims{}, err
 	}
 	label, err := normalizePairingLabel(options.Label, "pairing bundle label")
@@ -124,12 +124,8 @@ func issuePairingBundle(identity Identity, options PairingIssueOptions) (*Pairin
 	if _, err := io.ReadFull(randomSource, nonce); err != nil {
 		return nil, PairingTicketClaims{}, fmt.Errorf("generate pairing ticket nonce: %w", err)
 	}
-	scopeCeiling, err := pairingScopeStrings(options.Scope)
-	if err != nil {
-		return nil, PairingTicketClaims{}, err
-	}
 	ticket := &remoteauthpb.PairingTicketDescriptor{
-		TicketId: ticketID, ScopeCeiling: scopeCeiling, IssuedAtUnixNano: now.UnixNano(),
+		TicketId: ticketID, Policy: accessPolicyToProto(options.Policy), IssuedAtUnixNano: now.UnixNano(),
 		ExpiresAtUnixNano: now.Add(ticketTTL).UnixNano(), Nonce: append([]byte(nil), nonce...),
 		MaxRedemptions: 1, GrantLifetimeSeconds: int64(grantLifetime / time.Second),
 	}
@@ -176,7 +172,7 @@ func EncodePairingBundle(bundle *PairingBundle) ([]byte, error) {
 	return endpointdomain.MarshalEndpointBootstrapBundle(bundle)
 }
 
-// ParsePairingBundle 严格解析 bundle 并验证两层 daemon signature、identity、scope ceiling 与短期有效期。
+// ParsePairingBundle 严格解析 bundle 并验证两层 daemon signature、identity、policy ceiling 与短期有效期。
 // 成功只证明 ticket 来源和当前可兑换，不代表 client 已经持有 terminal capability；长期 grant 必须经 PairingExchange 取得。
 func ParsePairingBundle(payload []byte, now time.Time) (*PairingBundle, PairingTicketClaims, error) {
 	if now.IsZero() {
@@ -228,14 +224,14 @@ func pairingTicketClaimsFromBundle(bundle *PairingBundle) (PairingTicketClaims, 
 		return PairingTicketClaims{}, fmt.Errorf("%w: bootstrap does not contain a pairing ticket", ErrPairingTicketMalformed)
 	}
 	ticket := bundle.GetAuthorization().GetPairingTicket()
-	scope, err := pairingScopeFromStrings(ticket.GetScopeCeiling())
+	policy, err := accessPolicyFromProto(ticket.GetPolicy())
 	if err != nil {
 		return PairingTicketClaims{}, err
 	}
 	issuedAt := time.Unix(0, ticket.GetIssuedAtUnixNano()).UTC()
 	claims := normalizePairingTicketClaims(PairingTicketClaims{
 		Version: pairingTicketVersion, TicketID: ticket.GetTicketId(), IssuerDeviceID: bundle.GetIdentity().GetDeviceId(),
-		IssuerDeviceFingerprint: bundle.GetIdentity().GetDeviceFingerprint(), ScopeCeiling: scope,
+		IssuerDeviceFingerprint: bundle.GetIdentity().GetDeviceFingerprint(), Policy: policy,
 		IssuedAt: issuedAt, NotBefore: issuedAt, ExpiresAt: time.Unix(0, ticket.GetExpiresAtUnixNano()).UTC(),
 		GrantLifetimeSeconds: ticket.GetGrantLifetimeSeconds(), Nonce: base64.RawURLEncoding.EncodeToString(ticket.GetNonce()),
 		MaxRedemptions: ticket.GetMaxRedemptions(),
@@ -262,7 +258,9 @@ func normalizePairingTicketClaims(claims PairingTicketClaims) PairingTicketClaim
 	claims.TicketID = strings.TrimSpace(claims.TicketID)
 	claims.IssuerDeviceID = strings.TrimSpace(claims.IssuerDeviceID)
 	claims.IssuerDeviceFingerprint = strings.TrimSpace(claims.IssuerDeviceFingerprint)
-	claims.ScopeCeiling.TerminalID = strings.TrimSpace(claims.ScopeCeiling.TerminalID)
+	claims.Policy.Level = AccessLevel(strings.ToLower(strings.TrimSpace(string(claims.Policy.Level))))
+	claims.Policy.Mode = GrantMode(strings.ToLower(strings.TrimSpace(string(claims.Policy.Mode))))
+	claims.Policy.Origin = GrantOrigin(strings.ToLower(strings.TrimSpace(string(claims.Policy.Origin))))
 	claims.IssuedAt = claims.IssuedAt.UTC()
 	claims.NotBefore = claims.NotBefore.UTC()
 	claims.ExpiresAt = claims.ExpiresAt.UTC()
@@ -277,7 +275,7 @@ func validatePairingTicketClaims(claims PairingTicketClaims) error {
 	if claims.MaxRedemptions != 1 || claims.GrantLifetimeSeconds < 0 || claims.GrantLifetimeSeconds > int64(maxPairingGrantTTL/time.Second) {
 		return fmt.Errorf("%w: ticket must allow exactly one bounded redemption", ErrPairingTicketMalformed)
 	}
-	if err := validateScope(claims.ScopeCeiling); err != nil {
+	if err := claims.Policy.Validate(); err != nil {
 		return err
 	}
 	if claims.IssuedAt.IsZero() || claims.NotBefore.IsZero() || claims.ExpiresAt.IsZero() || claims.NotBefore.Before(claims.IssuedAt) ||
@@ -285,78 +283,6 @@ func validatePairingTicketClaims(claims PairingTicketClaims) error {
 		return fmt.Errorf("%w: invalid time window", ErrPairingTicketMalformed)
 	}
 	return nil
-}
-
-func pairingScopeStrings(scope Scope) ([]string, error) {
-	if err := validateScope(scope); err != nil {
-		return nil, err
-	}
-	values := make([]string, 0, 6)
-	switch {
-	case scope.AllowDaemon:
-		values = append(values, pairingScopeDaemon)
-	case scope.TerminalID != "":
-		values = append(values, pairingScopeTerminal+base64.RawURLEncoding.EncodeToString([]byte(strings.TrimSpace(scope.TerminalID))))
-	case scope.MachineEventsOnly:
-		values = append(values, pairingScopeMachineEvent)
-	}
-	if scope.FileReadMetadata {
-		values = append(values, pairingScopeFileMetadata)
-	}
-	if scope.FileReadContent {
-		values = append(values, pairingScopeFileRead)
-	}
-	if scope.FileWriteContent {
-		values = append(values, pairingScopeFileWrite)
-	}
-	if scope.FileMutate {
-		values = append(values, pairingScopeFileMutate)
-	}
-	if scope.ManageClientAccess {
-		values = append(values, pairingScopeManageAccess)
-	}
-	sort.Strings(values)
-	return values, nil
-}
-
-func pairingScopeFromStrings(values []string) (Scope, error) {
-	var scope Scope
-	previous := ""
-	for _, value := range values {
-		if value == "" || value != strings.TrimSpace(value) || (previous != "" && previous >= value) {
-			return Scope{}, fmt.Errorf("%w: pairing scope list is not canonical", ErrGrantScopeInvalid)
-		}
-		previous = value
-		switch value {
-		case pairingScopeDaemon:
-			scope.AllowDaemon = true
-		case pairingScopeMachineEvent:
-			scope.MachineEventsOnly = true
-		case pairingScopeFileMetadata:
-			scope.FileReadMetadata = true
-		case pairingScopeFileRead:
-			scope.FileReadContent = true
-		case pairingScopeFileWrite:
-			scope.FileWriteContent = true
-		case pairingScopeFileMutate:
-			scope.FileMutate = true
-		case pairingScopeManageAccess:
-			scope.ManageClientAccess = true
-		default:
-			if !strings.HasPrefix(value, pairingScopeTerminal) {
-				return Scope{}, fmt.Errorf("%w: unknown pairing scope %q", ErrGrantScopeInvalid, value)
-			}
-			terminalID, err := base64.RawURLEncoding.DecodeString(strings.TrimPrefix(value, pairingScopeTerminal))
-			if err != nil || len(terminalID) == 0 || string(terminalID) != strings.TrimSpace(string(terminalID)) {
-				return Scope{}, fmt.Errorf("%w: terminal pairing scope is invalid", ErrGrantScopeInvalid)
-			}
-			scope.TerminalID = string(terminalID)
-		}
-	}
-	if err := validateScope(scope); err != nil {
-		return Scope{}, err
-	}
-	return scope, nil
 }
 
 func normalizePairingLabel(value string, field string) (string, error) {
@@ -378,4 +304,99 @@ func randomIdentifier(reader io.Reader, prefix string) (string, error) {
 		return "", err
 	}
 	return prefix + base64.RawURLEncoding.EncodeToString(raw), nil
+}
+
+func accessPolicyToProto(policy AccessPolicy) *remoteauthpb.AccessPolicy {
+	return &remoteauthpb.AccessPolicy{
+		Level:        accessLevelToProto(policy.Level),
+		Mode:         grantModeToProto(policy.Mode),
+		Origin:       grantOriginToProto(policy.Origin),
+		ManageAccess: policy.ManageAccess,
+	}
+}
+
+func accessPolicyFromProto(policy *remoteauthpb.AccessPolicy) (AccessPolicy, error) {
+	if policy == nil {
+		return AccessPolicy{}, fmt.Errorf("%w: access policy is required", ErrGrantPolicyInvalid)
+	}
+	result := AccessPolicy{
+		Level:        accessLevelFromProto(policy.GetLevel()),
+		Mode:         grantModeFromProto(policy.GetMode()),
+		Origin:       grantOriginFromProto(policy.GetOrigin()),
+		ManageAccess: policy.GetManageAccess(),
+	}
+	if err := result.Validate(); err != nil {
+		return AccessPolicy{}, err
+	}
+	return result, nil
+}
+
+func accessLevelToProto(level AccessLevel) remoteauthpb.AccessLevel {
+	switch level {
+	case AccessLevelFull:
+		return remoteauthpb.AccessLevel_ACCESS_LEVEL_FULL
+	case AccessLevelViewOnly:
+		return remoteauthpb.AccessLevel_ACCESS_LEVEL_VIEW_ONLY
+	default:
+		return remoteauthpb.AccessLevel_ACCESS_LEVEL_UNSPECIFIED
+	}
+}
+
+func accessLevelFromProto(level remoteauthpb.AccessLevel) AccessLevel {
+	switch level {
+	case remoteauthpb.AccessLevel_ACCESS_LEVEL_FULL:
+		return AccessLevelFull
+	case remoteauthpb.AccessLevel_ACCESS_LEVEL_VIEW_ONLY:
+		return AccessLevelViewOnly
+	default:
+		return ""
+	}
+}
+
+func grantModeToProto(mode GrantMode) remoteauthpb.GrantMode {
+	switch mode {
+	case GrantModePersistent:
+		return remoteauthpb.GrantMode_GRANT_MODE_PERSISTENT
+	case GrantModeEphemeral:
+		return remoteauthpb.GrantMode_GRANT_MODE_EPHEMERAL
+	default:
+		return remoteauthpb.GrantMode_GRANT_MODE_UNSPECIFIED
+	}
+}
+
+func grantModeFromProto(mode remoteauthpb.GrantMode) GrantMode {
+	switch mode {
+	case remoteauthpb.GrantMode_GRANT_MODE_PERSISTENT:
+		return GrantModePersistent
+	case remoteauthpb.GrantMode_GRANT_MODE_EPHEMERAL:
+		return GrantModeEphemeral
+	default:
+		return ""
+	}
+}
+
+func grantOriginToProto(origin GrantOrigin) remoteauthpb.GrantOrigin {
+	switch origin {
+	case GrantOriginQRClaim:
+		return remoteauthpb.GrantOrigin_GRANT_ORIGIN_QR_CLAIM
+	case GrantOriginAssistCode:
+		return remoteauthpb.GrantOrigin_GRANT_ORIGIN_ASSIST_CODE
+	case GrantOriginAccountAttested:
+		return remoteauthpb.GrantOrigin_GRANT_ORIGIN_ACCOUNT_ATTESTED
+	default:
+		return remoteauthpb.GrantOrigin_GRANT_ORIGIN_UNSPECIFIED
+	}
+}
+
+func grantOriginFromProto(origin remoteauthpb.GrantOrigin) GrantOrigin {
+	switch origin {
+	case remoteauthpb.GrantOrigin_GRANT_ORIGIN_QR_CLAIM:
+		return GrantOriginQRClaim
+	case remoteauthpb.GrantOrigin_GRANT_ORIGIN_ASSIST_CODE:
+		return GrantOriginAssistCode
+	case remoteauthpb.GrantOrigin_GRANT_ORIGIN_ACCOUNT_ATTESTED:
+		return GrantOriginAccountAttested
+	default:
+		return ""
+	}
 }

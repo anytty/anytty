@@ -21,14 +21,47 @@ enum AuthErrorCode {
   AUTH_ERROR_CODE_PAIRING_TICKET_INVALID = 11;
   AUTH_ERROR_CODE_PAIRING_TICKET_EXPIRED = 12;
   AUTH_ERROR_CODE_PAIRING_TICKET_CONSUMED = 13;
+  AUTH_ERROR_CODE_ASSIST_CODE_INVALID = 14;
+  AUTH_ERROR_CODE_ASSIST_HOST_DENIED = 15;
+  AUTH_ERROR_CODE_ASSIST_CONSENT_TIMEOUT = 16;
+  AUTH_ERROR_CODE_ACCOUNT_ATTESTATION_INVALID = 17;
+  AUTH_ERROR_CODE_ACCOUNT_MISMATCH = 18;
 }
 
-// ScopeKind 是 capability 成功映射到 core-v2 前的规范化 scope 分类。
-enum ScopeKind {
-  SCOPE_KIND_UNSPECIFIED = 0;
-  SCOPE_KIND_DAEMON = 1;
-  SCOPE_KIND_TERMINAL = 2;
-  SCOPE_KIND_MACHINE_EVENTS = 3;
+// AccessLevel 是唯一有安全边界差异的两档权限。
+enum AccessLevel {
+  ACCESS_LEVEL_UNSPECIFIED = 0;
+  // 完全访问：terminal / desktop / files / browser 统一放行。
+  ACCESS_LEVEL_FULL = 1;
+  // 仅观看：只允许桌面只读观看，禁键鼠输入、禁终端、禁文件、禁 browser proxy。
+  ACCESS_LEVEL_VIEW_ONLY = 2;
+}
+
+// GrantMode 描述授权生命周期。
+enum GrantMode {
+  GRANT_MODE_UNSPECIFIED = 0;
+  // 持久配对：落盘保存，直到手动撤销或到期。
+  GRANT_MODE_PERSISTENT = 1;
+  // 一次性远程协助：仅内存有效、绑定单次会话，断线/超时/重启即自动作废。
+  GRANT_MODE_EPHEMERAL = 2;
+}
+
+// GrantOrigin 用于审计与 UI 展示，不改变运行时校验规则。
+enum GrantOrigin {
+  GRANT_ORIGIN_UNSPECIFIED = 0;
+  GRANT_ORIGIN_QR_CLAIM = 1;
+  GRANT_ORIGIN_ASSIST_CODE = 2;
+  GRANT_ORIGIN_ACCOUNT_ATTESTED = 3;
+}
+
+// SessionCloseReason 随 TypeSessionClose 或 Session.CloseWithReason 发送。
+enum SessionCloseReason {
+  SESSION_CLOSE_REASON_UNSPECIFIED = 0;
+  SESSION_CLOSE_REASON_NORMAL = 1;
+  SESSION_CLOSE_REASON_AUTH_REVOKED = 2;
+  SESSION_CLOSE_REASON_AUTH_EXPIRED = 3;
+  SESSION_CLOSE_REASON_EPHEMERAL_ENDED = 4;
+  SESSION_CLOSE_REASON_HOST_DENIED = 5;
 }
 
 // ChannelBindingKind 区分实际 transport 提供的安全 channel 证明来源。
@@ -38,6 +71,8 @@ enum ChannelBindingKind {
   CHANNEL_BINDING_KIND_DIRECT_TLS = 1;
   CHANNEL_BINDING_KIND_DTLS = 2;
   CHANNEL_BINDING_KIND_LOCAL_UNIX = 3;
+  CHANNEL_BINDING_KIND_QUIC_TLS_EXPORTER = 4;
+  CHANNEL_BINDING_KIND_SSH_HOST_KEY = 5;
 }
 
 // AuthOpenKind 为客户端签名输入提供明确 domain separation。
@@ -45,6 +80,8 @@ enum AuthOpenKind {
   AUTH_OPEN_KIND_UNSPECIFIED = 0;
   AUTH_OPEN_KIND_CAPABILITY = 1;
   AUTH_OPEN_KIND_PAIRING = 2;
+  AUTH_OPEN_KIND_ASSIST = 3;
+  AUTH_OPEN_KIND_ACCOUNT = 4;
 }
 
 // ChannelBinding 是 transport adapter 从实际 TLS/DTLS/local Unix channel 取得的 SHA-256 binding。
@@ -67,6 +104,9 @@ message AuthEnvelope {
     CapabilityRejected capability_rejected = 7;
     PairingOpen pairing_open = 8;
     PairingAccepted pairing_accepted = 9;
+    AssistOpen assist_open = 10;
+    AssistPending assist_pending = 11;
+    AccountOpen account_open = 12;
   }
 }
 
@@ -101,24 +141,53 @@ message PairingOpen {
   uint32 client_product = 6;
 }
 
-// ScopeSummary 是 daemon 已接受 capability 的最小无歧义投影。
-message ScopeSummary {
-  ScopeKind kind = 1;
-  string terminal_id = 2;
-  bool manage_client_access = 3;
+// AccessPolicy 是 2×2 极简授权策略，替代旧的逐项文件/终端/事件 scope。
+message AccessPolicy {
+  AccessLevel level = 1;
+  GrantMode mode = 2;
+  GrantOrigin origin = 3;
+  // 仅允许本地 owner 显式授予持久管理员设备；ephemeral 模式严禁为 true。
+  bool manage_access = 4;
 }
 
-// ClientAccessScope 是 remote.access 管理 RPC 使用的完整 typed scope。
-// 它与 signed CapabilityGrant scope 一一对应，不通过 Struct 或字符串字段表复制 schema。
-message ClientAccessScope {
-  bool allow_daemon = 1;
-  string terminal_id = 2;
-  bool machine_events_only = 3;
-  bool file_read_metadata = 4;
-  bool file_read_content = 5;
-  bool file_write_content = 6;
-  bool file_mutate = 7;
-  bool manage_client_access = 8;
+// AssistOpen 用 9 位临时协助码发起一次性远程协助。
+message AssistOpen {
+  string assist_code = 1;
+  bytes client_public_key = 2;
+  string client_label = 3;
+  AccessLevel requested_level = 4;
+  bytes client_nonce = 5;
+  bytes proof = 6;
+  uint32 client_product = 7;
+}
+
+// AssistPending 在等待被控端弹窗确认时先回给协助方，避免误判握手超时。
+message AssistPending {
+  string request_id = 1;
+  int64 wait_deadline_unix_nano = 2;
+}
+
+// AccountOpen 使用 Controller 短期 AccountDeviceAttestation 证明同账号控制端。
+// attestation 是 deterministic cloud.v1.AccountDeviceAttestation protobuf bytes；
+// Daemon 永远自行校验签名、账号、Daemon 与客户端公钥后才签发本地 Grant。
+message AccountOpen {
+  bytes attestation = 1;
+  bytes client_public_key = 2;
+  string client_label = 3;
+  bytes client_nonce = 4;
+  bytes proof = 5;
+  // client_product 使用 anytty.cloud.v1.ClientProduct 的数值；0 或未知值必须 fail closed。
+  uint32 client_product = 6;
+}
+
+// AccountRouteProjection 是 AccountOpen 首连成功后 daemon 公开的可用路由投影。
+// identity 必须与 DeviceHello 中被控端一致；routes 只包含公开 locator，
+// 不包含 Cloud token、SSH 私钥或客户端凭据 ref。
+message AccountRouteProjection {
+  EndpointDaemonIdentity identity = 1;
+  string suggested_label = 2;
+  string platform = 3;
+  repeated EndpointRouteConfigV1 routes = 4;
 }
 
 message ClientAccessIdentityResult {
@@ -139,7 +208,7 @@ message DeviceIdentityProofInput {
 
 message ClientAccessTicketCreateRequest {
   string label = 1;
-  ClientAccessScope scope = 2;
+  AccessPolicy policy = 2;
   int64 ticket_ttl_seconds = 3;
   int64 grant_lifetime_seconds = 4;
   repeated EndpointRouteConfigV1 routes = 5;
@@ -163,7 +232,7 @@ message ClientAccessRecord {
   string revocation_id = 2;
   string subject_key_fingerprint = 3;
   string client_label = 4;
-  ClientAccessScope scope = 5;
+  AccessPolicy policy = 5;
   int64 issued_at_unix_nano = 6;
   int64 expires_at_unix_nano = 7;
   int64 revoked_at_unix_nano = 8;
@@ -178,8 +247,16 @@ message ClientAccessListResult {
 // CapabilityAccepted 是 remote auth 到 AnyTTY protocol 的单向切换点。
 message CapabilityAccepted {
   string grant_id = 1;
-  ScopeSummary scope = 2;
+  AccessPolicy policy = 2;
   string subject_key_fingerprint = 3;
+  // AccountOpen 首连需要把 Daemon 新签发的持久 Grant 返回给客户端；
+  // 普通 CapabilityOpen/AssistOpen 保持为空，客户端继续使用本地已有凭据。
+  string grant = 4;
+  // 以下字段只在 AccountOpen 成功且 Daemon 有可用路由材料时填充；
+  // 普通 CapabilityOpen/AssistOpen 必须保持为空。
+  bytes cloud_route_grant = 5;
+  bytes cloud_edge_locator = 6;
+  AccountRouteProjection account_route = 7;
 }
 
 // PairingAccepted 返回本次原子事务已持久化的 client-bound grant 和稳定 delivery receipt。
@@ -188,7 +265,7 @@ message PairingAccepted {
   string grant = 1;
   string delivery_receipt = 2;
   string subject_key_fingerprint = 3;
-  ScopeSummary scope = 4;
+  AccessPolicy policy = 4;
   bytes pairing_bundle = 5;
   bytes cloud_route_grant = 6;
   bytes cloud_edge_locator = 7;
@@ -518,13 +595,14 @@ message EndpointRegistryV1 {
 // PairingTicketDescriptor 是 daemon-local 一次性授权兑换票据的公开部分。
 message PairingTicketDescriptor {
   string ticket_id = 1;
-  repeated string scope_ceiling = 2;
+  reserved 2; // 旧 scope_ceiling 字符串列已由 AccessPolicy 取代。
   int64 expires_at_unix_nano = 3;
   bytes nonce = 4;
   uint32 max_redemptions = 5;
   bytes signature = 6;
   int64 issued_at_unix_nano = 7;
   int64 grant_lifetime_seconds = 8;
+  AccessPolicy policy = 9;
 }
 
 // EndpointAuthorizationBootstrap 只允许携带短期 PairingTicket，或双向离线扫码中已绑定接收方 key 的 grant。
@@ -566,92 +644,4 @@ message EndpointBootstrapSignatureInput {
   string protocol = 1;
   uint32 version = 2;
   EndpointBootstrapBundleV2 bundle = 3;
-}
-
-// ClientEndpointShareBundleV1 是用户确认后通过实时 TLS share session 发送的客户端配置迁移 contract。
-// source EndpointID、runtime、源 credential ref、Cloud token 和源 CapabilityGrant 永远不得进入该消息。
-message ClientEndpointShareBundleV1 {
-  uint32 schema_version = 1;
-  string transfer_id = 2;
-  EndpointDaemonIdentity identity = 3;
-  string suggested_label = 4;
-  repeated EndpointRouteConfigV1 routes = 5;
-  EndpointConnectMode connect_mode = 6;
-  EndpointSelectionPolicy selection_policy = 7;
-  repeated EndpointCredentialDescriptor credential_descriptors = 8;
-  // bound_grant 预留给 CONN002 生成并验证的目标 ClientAccessIdentity-bound grant；不得放入源客户端 bearer grant。
-  bytes bound_grant = 9;
-  int64 issued_at_unix_nano = 10;
-  int64 expires_at_unix_nano = 11;
-  string platform = 12;
-}
-
-// ShareSessionOffer 是静态二维码允许包含的全部内容。
-// endpoint 配置、credential、CapabilityGrant 和 Cloud material 只能在用户确认后的实时 TLS channel 内传输。
-message ShareSessionOffer {
-  uint32 schema_version = 1;
-  string transfer_id = 2;
-  repeated string listener_addresses = 3;
-  string ephemeral_certificate_sha256 = 4;
-  bytes one_time_session_secret = 5;
-  int64 expires_at_unix_nano = 6;
-}
-
-// ShareReceiverHello 证明接收方持有静态 offer 中的一次性 secret，并声明本次会话的临时签名公钥。
-message ShareReceiverHello {
-  uint32 schema_version = 1;
-  string transfer_id = 2;
-  bytes one_time_session_secret = 3;
-  bytes receiver_public_key = 4;
-  bytes receiver_nonce = 5;
-}
-
-// ShareSenderChallenge 把接收方 nonce、发送方 nonce 和 offer 有效期绑定到同一次 TLS 会话。
-message ShareSenderChallenge {
-  uint32 schema_version = 1;
-  string transfer_id = 2;
-  bytes receiver_nonce = 3;
-  bytes sender_nonce = 4;
-  int64 expires_at_unix_nano = 5;
-}
-
-// ShareReceiverProofInput 是 receiver proof 的 deterministic protobuf 签名输入。
-message ShareReceiverProofInput {
-  string protocol = 1;
-  uint32 version = 2;
-  string transfer_id = 3;
-  bytes receiver_nonce = 4;
-  bytes sender_nonce = 5;
-  string ephemeral_certificate_sha256 = 6;
-  bytes one_time_session_secret_sha256 = 7;
-}
-
-// ShareReceiverProof 证明 challenge 的接收者持有 hello 中临时公钥对应的私钥。
-message ShareReceiverProof {
-  uint32 schema_version = 1;
-  string transfer_id = 2;
-  bytes signature = 3;
-}
-
-// ShareSessionClientEnvelope 是一次性 TLS share session 的客户端 framing payload。
-message ShareSessionClientEnvelope {
-  oneof message {
-    ShareReceiverHello hello = 1;
-    ShareReceiverProof proof = 2;
-  }
-}
-
-// ShareSessionError 是 share session fail-closed 后返回的稳定错误投影，不包含 secret 或配置内容。
-message ShareSessionError {
-  string code = 1;
-  string message = 2;
-}
-
-// ShareSessionServerEnvelope 是一次性 TLS share session 的服务端 framing payload。
-message ShareSessionServerEnvelope {
-  oneof message {
-    ShareSenderChallenge challenge = 1;
-    ClientEndpointShareBundleV1 bundle = 2;
-    ShareSessionError error = 3;
-  }
 }

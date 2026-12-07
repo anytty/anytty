@@ -25,7 +25,7 @@ func TestValidateClientAccessIdentityRequiresFreshChallenge(t *testing.T) {
 
 func TestClientAccessOwnerLabelRoundTripsThroughAPIMapping(t *testing.T) {
 	request := ClientAccessTicketRequestFromProto(&apipb.ClientAccessTicketCreateCommand{Request: &remoteauthpb.ClientAccessTicketCreateRequest{
-		Label: "Build host", AccessLabel: "App Store review phone", Scope: &remoteauthpb.ClientAccessScope{AllowDaemon: true}, TicketTtlSeconds: 60,
+		Label: "Build host", AccessLabel: "App Store review phone", Policy: &remoteauthpb.AccessPolicy{Level: remoteauthpb.AccessLevel_ACCESS_LEVEL_FULL, Mode: remoteauthpb.GrantMode_GRANT_MODE_PERSISTENT, Origin: remoteauthpb.GrantOrigin_GRANT_ORIGIN_QR_CLAIM}, TicketTtlSeconds: 60,
 	}})
 	if request.AccessLabel != "App Store review phone" {
 		t.Fatalf("ticket access label = %q", request.AccessLabel)
@@ -42,7 +42,7 @@ func TestValidateClientAccessTicketAllowsDaemonDefaultLabel(t *testing.T) {
 	command := &apipb.CommandEnvelope{
 		Context: terminalRequestContext("default-label"),
 		Command: &apipb.CommandEnvelope_ClientAccessTicketCreate{ClientAccessTicketCreate: &apipb.ClientAccessTicketCreateCommand{Request: &remoteauthpb.ClientAccessTicketCreateRequest{
-			Scope: &remoteauthpb.ClientAccessScope{AllowDaemon: true}, TicketTtlSeconds: 60,
+			Policy: &remoteauthpb.AccessPolicy{Level: remoteauthpb.AccessLevel_ACCESS_LEVEL_FULL, Mode: remoteauthpb.GrantMode_GRANT_MODE_PERSISTENT, Origin: remoteauthpb.GrantOrigin_GRANT_ORIGIN_QR_CLAIM}, TicketTtlSeconds: 60,
 		}}},
 	}
 	if err := ValidateAccessRemoteCommand(command); err != nil {
@@ -67,5 +67,16 @@ func TestRemoteLocalPasswordStateRoundTripsThroughAPIMapping(t *testing.T) {
 	status := RemoteLocalStatusToProto(accesscontract.RemoteLocalStatus{Enabled: true, PasswordProtected: true})
 	if !status.GetPasswordProtected() {
 		t.Fatal("password-protected status was not projected")
+	}
+}
+
+func TestValidateReadOnlyManagementCommands(t *testing.T) {
+	for name, command := range map[string]*apipb.CommandEnvelope{
+		"active session list": {Context: terminalRequestContext("active-list"), Command: &apipb.CommandEnvelope_ActiveSessionList{ActiveSessionList: &apipb.ActiveSessionListCommand{}}},
+		"assist consent list": {Context: terminalRequestContext("consent-list"), Command: &apipb.CommandEnvelope_AssistConsentList{AssistConsentList: &apipb.AssistConsentListCommand{}}},
+	} {
+		if err := ValidateAccessRemoteCommand(command); err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
 	}
 }

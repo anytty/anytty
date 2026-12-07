@@ -3,7 +3,9 @@
 package client
 
 import (
+	"bytes"
 	"context"
+	"crypto/ed25519"
 	"crypto/sha256"
 	"crypto/tls"
 	"crypto/x509"
@@ -147,12 +149,42 @@ func EntitlementFailure(err error) *cloudv1.CloudEntitlementFailure {
 }
 
 // RouteResolution 是一次已认证的目录结果，或者由本机缓存 Edge locator 与原始 pool grant 重建。
+// accountAttestation 只用于同账号首次连接；它从不与 routeGrant/pairing 同时出现。
 type RouteResolution struct {
-	locator          *cloudv1.EdgeLocator
-	routeGrant       *cloudv1.SignedEnvelope
-	pairingBootstrap *remoteauthpb.PairingManagedRouteSeed
-	pairingAdmission *cloudv1.PairingAdmission
-	cachedLocator    bool
+	locator            *cloudv1.EdgeLocator
+	routeGrant         *cloudv1.SignedEnvelope
+	pairingBootstrap   *remoteauthpb.PairingManagedRouteSeed
+	pairingAdmission   *cloudv1.PairingAdmission
+	accountAttestation *cloudv1.AccountDeviceAttestation
+	cachedLocator      bool
+}
+
+// NewAccountRoute 构造同账号首次连接使用的 Edge 信令路由。
+// 它只校验公开 locator 与短期 attestation 的结构；attestation 的 Controller
+// 签名、账号、daemon 与客户端公钥绑定仍由 Edge 和 Daemon 独立验证。
+func NewAccountRoute(locator *cloudv1.EdgeLocator, attestation *cloudv1.AccountDeviceAttestation) (*RouteResolution, error) {
+	if err := validateEdgeLocator(locator); err != nil {
+		return nil, err
+	}
+	if err := validateAccountAttestationBasics(attestation); err != nil {
+		return nil, err
+	}
+	return &RouteResolution{
+		locator:            proto.Clone(locator).(*cloudv1.EdgeLocator),
+		accountAttestation: proto.Clone(attestation).(*cloudv1.AccountDeviceAttestation),
+	}, nil
+}
+
+func validateAccountAttestationBasics(attestation *cloudv1.AccountDeviceAttestation) error {
+	if attestation == nil || strings.TrimSpace(attestation.GetAccountId()) == "" || strings.TrimSpace(attestation.GetDaemonId()) == "" ||
+		strings.TrimSpace(attestation.GetKeyId()) == "" || len(attestation.GetClientPublicKey()) != ed25519.PublicKeySize ||
+		len(attestation.GetSignature()) != ed25519.SignatureSize || attestation.GetIssuedAt() == nil || attestation.GetIssuedAt().CheckValid() != nil ||
+		attestation.GetExpiresAt() == nil || attestation.GetExpiresAt().CheckValid() != nil ||
+		!attestation.GetExpiresAt().AsTime().After(attestation.GetIssuedAt().AsTime()) ||
+		attestation.GetExpiresAt().AsTime().Sub(attestation.GetIssuedAt().AsTime()) > 5*time.Minute {
+		return errors.New("account device attestation is incomplete or outside its 5 minute lifetime")
+	}
+	return nil
 }
 
 func NewCachedRoute(locator *cloudv1.EdgeLocator, routeGrant *cloudv1.SignedEnvelope) (*RouteResolution, error) {
@@ -175,6 +207,15 @@ func (resolution *RouteResolution) Locator() *cloudv1.EdgeLocator {
 		return nil
 	}
 	return proto.Clone(resolution.locator).(*cloudv1.EdgeLocator)
+}
+
+// AccountAttestation returns the short-lived Controller attestation for a
+// same-account first connection. It is nil for capability and pairing routes.
+func (resolution *RouteResolution) AccountAttestation() *cloudv1.AccountDeviceAttestation {
+	if resolution == nil || resolution.accountAttestation == nil {
+		return nil
+	}
+	return proto.Clone(resolution.accountAttestation).(*cloudv1.AccountDeviceAttestation)
 }
 
 // SignalSession 持有一个已经完成 offer/answer 的 ClientGateway 流。
@@ -732,11 +773,23 @@ func normalizeActiveSignalCloseError(err error) error {
 func NewClient(config Config) (*Client, error) {
 	config.ControllerAddress = strings.TrimSpace(config.ControllerAddress)
 	config.ControllerServerName = strings.TrimSpace(config.ControllerServerName)
-	config.BootID = strings.TrimSpace(config.BootID)
-	config.SoftwareVersion = strings.TrimSpace(config.SoftwareVersion)
 	if config.ControllerAddress == "" || config.ControllerServerName == "" {
 		return nil, errors.New("Cloud Controller address and TLS server name are required")
 	}
+	return newBootClient(config)
+}
+
+// NewEdgeClient 构造只访问 Edge ClientGateway 的客户端；同账号首次连接不需要
+// Controller gRPC resolve 地址，但仍要求稳定的 canonical BootID 与 TLS 校验。
+func NewEdgeClient(config Config) (*Client, error) {
+	config.ControllerAddress = strings.TrimSpace(config.ControllerAddress)
+	config.ControllerServerName = strings.TrimSpace(config.ControllerServerName)
+	return newBootClient(config)
+}
+
+func newBootClient(config Config) (*Client, error) {
+	config.BootID = strings.TrimSpace(config.BootID)
+	config.SoftwareVersion = strings.TrimSpace(config.SoftwareVersion)
 	parsedBootID, err := uuid.Parse(config.BootID)
 	if err != nil || parsedBootID == uuid.Nil || parsedBootID.String() != config.BootID {
 		return nil, errors.New("Cloud client boot ID must be a canonical non-zero UUID")
@@ -760,6 +813,9 @@ func (client *Client) Resolve(ctx context.Context, cloudRouteGrant []byte, signe
 	defer func() { trace.End(resultErr) }()
 	if client == nil || signer == nil || len(cloudRouteGrant) == 0 {
 		return nil, errors.New("Cloud route grant and signer are required")
+	}
+	if client.config.ControllerAddress == "" || client.config.ControllerServerName == "" {
+		return nil, errors.New("Cloud Controller address and TLS server name are required to resolve routes")
 	}
 	startedAt := time.Now()
 	lastAt := startedAt
@@ -922,10 +978,14 @@ func (client *Client) ProbePresence(ctx context.Context, resolution *RouteResolu
 // Exchange 连接目标 Edge，并用长期 RouteGrant 或一次性 pairing admission 与本次 client proof 完成 offer/answer。
 // relayTransport 绑定本次 Relay attempt；Edge 必须把它透传给 pool。
 func (client *Client) Exchange(ctx context.Context, resolution *RouteResolution, identity remoteauth.ClientAccessIdentity, signer Signer, product cloudv1.ClientProduct, attemptGeneration uint64, relayPreference cloudv1.RelayPreference, relayTransport cloudv1.RelayTransport, createOffer func(context.Context, *cloudv1.ClientReady) (string, error)) (result *SignalSession, err error) {
-	capabilityRoute := resolution != nil && resolution.locator != nil && resolution.routeGrant != nil && resolution.pairingBootstrap == nil && resolution.pairingAdmission == nil
-	pairingRoute := resolution != nil && resolution.locator == nil && resolution.routeGrant == nil && resolution.pairingBootstrap != nil && resolution.pairingAdmission != nil
-	if ctx == nil || client == nil || (!capabilityRoute && !pairingRoute) || signer == nil || identity.ValidatePublic() != nil || product == cloudv1.ClientProduct_CLIENT_PRODUCT_UNSPECIFIED || attemptGeneration == 0 || createOffer == nil {
+	capabilityRoute := resolution != nil && resolution.locator != nil && resolution.routeGrant != nil && resolution.pairingBootstrap == nil && resolution.pairingAdmission == nil && resolution.accountAttestation == nil
+	accountRoute := resolution != nil && resolution.locator != nil && resolution.routeGrant == nil && resolution.pairingBootstrap == nil && resolution.pairingAdmission == nil && resolution.accountAttestation != nil
+	pairingRoute := resolution != nil && resolution.locator == nil && resolution.routeGrant == nil && resolution.pairingBootstrap != nil && resolution.pairingAdmission != nil && resolution.accountAttestation == nil
+	if ctx == nil || client == nil || (!capabilityRoute && !accountRoute && !pairingRoute) || signer == nil || identity.ValidatePublic() != nil || product == cloudv1.ClientProduct_CLIENT_PRODUCT_UNSPECIFIED || attemptGeneration == 0 || createOffer == nil {
 		return nil, errors.New("Cloud signaling input is incomplete")
+	}
+	if accountRoute && (!bytes.Equal(resolution.accountAttestation.GetClientPublicKey(), identity.PublicKey) || strings.TrimSpace(resolution.accountAttestation.GetDaemonId()) == "") {
+		return nil, errors.New("account device attestation does not match the client identity")
 	}
 	ctx, trace := connecttrace.Start(ctx, "edge_"+relayPreference.String()+"_"+relayTransport.String())
 	defer func() { trace.End(err) }()
@@ -956,7 +1016,7 @@ func (client *Client) Exchange(ctx context.Context, resolution *RouteResolution,
 	}
 	var connection *grpc.ClientConn
 	var release func()
-	if capabilityRoute {
+	if capabilityRoute || accountRoute {
 		connection, release, err = client.acquireTransport(exchangeContext, "edge", resolution.locator.GetPublicEndpoint(), resolution.locator.GetServerName(), resolution.locator.GetCaCertificatePem(), false)
 	} else {
 		connection, release, err = client.acquireTransport(exchangeContext, "pairing", resolution.pairingBootstrap.GetPublicEndpoint(), resolution.pairingBootstrap.GetServerName(), resolution.pairingBootstrap.GetCaCertificateDerSha256(), true)
@@ -995,7 +1055,7 @@ func (client *Client) Exchange(ctx context.Context, resolution *RouteResolution,
 		return nil, markEdgeLocatorUnavailable(err)
 	}
 	expectedEdgeID := resolution.pairingBootstrap.GetEdgeId()
-	if capabilityRoute {
+	if capabilityRoute || accountRoute {
 		expectedEdgeID = resolution.locator.GetEdgeId()
 	}
 	challenge, err := validateClientGatewayChallenge(challengeSignal, expectedEdgeID, client.config.Now().UTC())
@@ -1003,11 +1063,9 @@ func (client *Client) Exchange(ctx context.Context, resolution *RouteResolution,
 		return nil, markEdgeLocatorUnavailable(err)
 	}
 	reportTiming("edge_challenge")
-	clientHello := &cloudv1.ClientHello{ClientPublicKey: append([]byte(nil), identity.PublicKey...), Product: product, SoftwareVersion: client.config.SoftwareVersion, AttemptGeneration: attemptGeneration, RelayPreference: relayPreference, RelayTransport: relayTransport}
-	if capabilityRoute {
-		clientHello.Authorization = &cloudv1.ClientHello_CloudRouteGrant{CloudRouteGrant: proto.Clone(resolution.routeGrant).(*cloudv1.SignedEnvelope)}
-	} else {
-		clientHello.Authorization = &cloudv1.ClientHello_PairingAdmission{PairingAdmission: proto.Clone(resolution.pairingAdmission).(*cloudv1.PairingAdmission)}
+	clientHello, err := client.clientHelloForExchange(resolution, identity, product, attemptGeneration, relayPreference, relayTransport)
+	if err != nil {
+		return nil, err
 	}
 	hello := &cloudv1.ClientSignal{ProtocolVersion: cloudprotocol.ClientGatewayVersion, MessageId: uuid.NewString(), SenderId: identity.Fingerprint, BootId: client.bootID, ConnectionId: sessionID, StreamSeq: 1, SentAt: timestamppb.New(client.config.Now().UTC()), Payload: &cloudv1.ClientSignal_Hello{Hello: clientHello}}
 	canonical, err := ticket.ClientHelloProofBytes(challenge, hello, client.config.Now().UTC())
@@ -1128,6 +1186,31 @@ func (client *Client) Exchange(ctx context.Context, resolution *RouteResolution,
 	}
 	go session.watch()
 	return session, nil
+}
+
+func (client *Client) clientHelloForExchange(resolution *RouteResolution, identity remoteauth.ClientAccessIdentity, product cloudv1.ClientProduct, attemptGeneration uint64, relayPreference cloudv1.RelayPreference, relayTransport cloudv1.RelayTransport) (*cloudv1.ClientHello, error) {
+	capabilityRoute := resolution != nil && resolution.locator != nil && resolution.routeGrant != nil && resolution.pairingBootstrap == nil && resolution.pairingAdmission == nil && resolution.accountAttestation == nil
+	accountRoute := resolution != nil && resolution.locator != nil && resolution.routeGrant == nil && resolution.pairingBootstrap == nil && resolution.pairingAdmission == nil && resolution.accountAttestation != nil
+	pairingRoute := resolution != nil && resolution.locator == nil && resolution.routeGrant == nil && resolution.pairingBootstrap != nil && resolution.pairingAdmission != nil && resolution.accountAttestation == nil
+	if client == nil || (!capabilityRoute && !accountRoute && !pairingRoute) || product == cloudv1.ClientProduct_CLIENT_PRODUCT_UNSPECIFIED || attemptGeneration == 0 {
+		return nil, errors.New("Cloud signaling input is incomplete")
+	}
+	hello := &cloudv1.ClientHello{
+		ClientPublicKey: append([]byte(nil), identity.PublicKey...), Product: product, SoftwareVersion: client.config.SoftwareVersion,
+		AttemptGeneration: attemptGeneration, RelayPreference: relayPreference, RelayTransport: relayTransport,
+	}
+	switch {
+	case capabilityRoute:
+		hello.Authorization = &cloudv1.ClientHello_CloudRouteGrant{CloudRouteGrant: proto.Clone(resolution.routeGrant).(*cloudv1.SignedEnvelope)}
+	case accountRoute:
+		if !bytes.Equal(resolution.accountAttestation.GetClientPublicKey(), identity.PublicKey) {
+			return nil, errors.New("account device attestation does not match the client identity")
+		}
+		hello.Authorization = &cloudv1.ClientHello_AccountAdmission{AccountAdmission: proto.Clone(resolution.accountAttestation).(*cloudv1.AccountDeviceAttestation)}
+	default:
+		hello.Authorization = &cloudv1.ClientHello_PairingAdmission{PairingAdmission: proto.Clone(resolution.pairingAdmission).(*cloudv1.PairingAdmission)}
+	}
+	return hello, nil
 }
 
 type edgeSignalReceiveResult struct {

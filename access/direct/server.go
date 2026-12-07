@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"net"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	remotev2webrtc "github.com/anytty/anytty/access/transport/webrtc"
@@ -35,6 +36,7 @@ type Server struct {
 	ice               string
 	recordPath        string
 	done              chan struct{}
+	closed            atomic.Bool
 }
 
 // Start 绑定 Direct listener 并启动 serve。调用方必须 Close 释放 listener 与 discovery。
@@ -130,11 +132,21 @@ func (server *Server) Addresses() (string, string) {
 	return server.signaling, server.ice
 }
 
+// LiveAddresses 只在 listener 仍然存活时返回地址。AccountOpen 路由投影必须使用
+// 该结果，避免 shutdown 后把已停止监听的地址重新发布给客户端。
+func (server *Server) LiveAddresses() (string, string) {
+	if server == nil || server.closed.Load() {
+		return "", ""
+	}
+	return server.signaling, server.ice
+}
+
 // Close 关闭 discovery、listener 与所有已建立 peer，并等待 Serve 退出。
 func (server *Server) Close() {
 	if server == nil {
 		return
 	}
+	server.closed.Store(true)
 	server.closeDiscovery()
 	_ = server.server.Close()
 	<-server.done

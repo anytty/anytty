@@ -5,6 +5,7 @@ package cli
 import (
 	"bytes"
 	"encoding/json"
+	"net"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -141,7 +142,13 @@ func TestPoolRuntimeRecordRejectsUnsafePermissions(t *testing.T) {
 }
 
 func TestPoolRuntimeRecordKeepsDirectListenerForPairing(t *testing.T) {
-	t.Setenv("ANYTTY_DIRECT_LISTEN", "0.0.0.0:45123")
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer listener.Close()
+	address := listener.Addr().String()
+	t.Setenv("ANYTTY_DIRECT_LISTEN", address)
 	runtimeDir := t.TempDir()
 	socketPath := filepath.Join(runtimeDir, "anytty.sock")
 	release, err := acquirePoolRuntimeRecord(socketPath, filepath.Join(runtimeDir, "anytty.log"), filepath.Join(runtimeDir, "config.json"))
@@ -153,8 +160,8 @@ func TestPoolRuntimeRecordKeepsDirectListenerForPairing(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if record.DirectListen != "0.0.0.0:45123" {
-		t.Fatalf("record Direct listener = %q", record.DirectListen)
+	if record.DirectListen != address {
+		t.Fatalf("record Direct listener = %q, want %q", record.DirectListen, address)
 	}
 	if got := runningPoolDirectListen(socketPath); got != record.DirectListen {
 		t.Fatalf("pairing Direct listener = %q, want %q", got, record.DirectListen)

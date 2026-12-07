@@ -91,11 +91,15 @@ func ValidateListenAddress(address string) error {
 
 // RouteOptions 是一次 Direct pairing Route 投影的输入。
 type RouteOptions struct {
-	DefaultListen      string
-	DirectAddresses    []string
-	SignalingAddresses []string
-	ICETCPAddresses    []string
-	ServerName         string
+	DefaultListen string
+	// DefaultListenerActive 表示 DefaultListen 背后确实有 Direct listener 在
+	// 监听。pair create 只有在 TCP probe 成功后才把它设为 true；stale pool
+	// 记录不能把死地址签进 pairing claim。
+	DefaultListenerActive bool
+	DirectAddresses       []string
+	SignalingAddresses    []string
+	ICETCPAddresses       []string
+	ServerName            string
 }
 
 // PairingRoute 返回 pair create 签名进 bootstrap 的唯一 Direct Route Proto。
@@ -127,6 +131,9 @@ func PairingRoute(options RouteOptions) (*remoteauthpb.EndpointRouteConfigV1, er
 		signalingOverrides = append([]string(nil), directOverrides...)
 		iceOverrides = append([]string(nil), directOverrides...)
 	} else if len(signalingOverrides) == 0 {
+		if strings.TrimSpace(options.DefaultListen) != "" && !options.DefaultListenerActive {
+			return nil, fmt.Errorf("Direct listener %q is not accepting connections; start anytty-access --route %s or pass explicit --direct-address", signalingAddress, signalingAddress)
+		}
 		signalingOverrides, iceOverrides, err = ListenerSeeds(signalingAddress, iceAddress)
 		if err != nil {
 			return nil, err
@@ -144,6 +151,22 @@ func PairingRoute(options RouteOptions) (*remoteauthpb.EndpointRouteConfigV1, er
 			SignalingAddresses: signalingOverrides, IceTcpAddresses: iceOverrides, AdvertisedAddresses: advertised, ServerName: serverName,
 		}},
 	}, nil
+}
+
+// ListenerRoute 把当前实际绑定的 Direct signaling/ICE-TCP listener 投影为一个
+// 可发布的 Direct Route。wildcard listener 会按既有 LAN 语义展开为 RFC1918
+// 地址，绝不把 0.0.0.0/:: 直接签进 AccountOpen 路由投影。
+func ListenerRoute(signalingAddress, iceAddress string) (*remoteauthpb.EndpointRouteConfigV1, error) {
+	signalingAddress = strings.TrimSpace(signalingAddress)
+	iceAddress = strings.TrimSpace(iceAddress)
+	if signalingAddress == "" || iceAddress == "" {
+		return nil, fmt.Errorf("Direct listener addresses are unavailable")
+	}
+	signaling, ice, err := ListenerSeeds(signalingAddress, iceAddress)
+	if err != nil {
+		return nil, err
+	}
+	return PairingRoute(RouteOptions{SignalingAddresses: signaling, ICETCPAddresses: ice})
 }
 
 // ListenerSeeds 把 listener 地址投影为可发布的 Direct signaling/ICE-TCP seed。

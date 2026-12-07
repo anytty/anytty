@@ -63,7 +63,7 @@ func TestCloudManagedSessionTerminalOverRealPionDataChannel(t *testing.T) {
 		t.Fatal(err)
 	}
 	bundle, _, err := store.IssuePairingBundle(remoteauth.PairingIssueOptions{
-		Label: "cloud-e2e", Scope: remoteauth.FullDaemonScope(), TicketTTL: time.Hour, GrantLifetime: time.Hour, Now: now,
+		Label: "cloud-e2e", Policy: remoteauth.DefaultPersistentPolicy(), TicketTTL: time.Hour, GrantLifetime: time.Hour, Now: now,
 	})
 	if err != nil {
 		t.Fatal(err)

@@ -17,7 +17,7 @@ import (
 )
 
 func TestSessionAcceptorAuthenticatesBeforeServingTransport(t *testing.T) {
-	identity, credential, store, now := sessionFixture(t, remoteauth.Scope{TerminalID: "term-1"})
+	identity, credential, store, now := sessionFixture(t, remoteauth.DefaultViewOnlyPolicy())
 	core := &recordingCore{}
 	clientConn, serverConn := memory.NewPair()
 	countedServerConn := &countingSessionTransport{Transport: serverConn}
@@ -47,7 +47,7 @@ func TestSessionAcceptorAuthenticatesBeforeServingTransport(t *testing.T) {
 }
 
 func TestSessionAcceptorRejectsRevokedGrantBeforeCore(t *testing.T) {
-	identity, credential, store, now := sessionFixture(t, remoteauth.Scope{AllowDaemon: true})
+	identity, credential, store, now := sessionFixture(t, remoteauth.DefaultPersistentPolicy())
 	claims, err := remoteauth.Verify(credential.CapabilityGrant, identity.Fingerprint, now, nil)
 	if err != nil {
 		t.Fatal(err)
@@ -82,10 +82,10 @@ func TestSessionAcceptorRejectsRevokedGrantBeforeCore(t *testing.T) {
 }
 
 func TestSessionAcceptorRejectsSignedGrantAbsentFromAccessStore(t *testing.T) {
-	identity, credential, store, now := sessionFixture(t, remoteauth.Scope{AllowDaemon: true})
+	identity, credential, store, now := sessionFixture(t, remoteauth.DefaultPersistentPolicy())
 	unknown, err := remoteauth.Issue(identity.PrivateKey, remoteauth.Claims{
 		GrantID: "grant-not-registered", IssuerDeviceID: identity.DeviceID,
-		SubjectKeyFingerprint: credential.Identity.Fingerprint, Scope: remoteauth.Scope{AllowDaemon: true},
+		SubjectKeyFingerprint: credential.Identity.Fingerprint, Policy: remoteauth.DefaultPersistentPolicy(),
 		IssuedAt: now.Add(-time.Minute), NotBefore: now.Add(-time.Minute), ExpiresAt: now.Add(time.Hour),
 		RevocationID: "grant-not-registered", Nonce: "unregistered-grant-nonce",
 	})
@@ -116,9 +116,9 @@ func TestSessionAcceptorRejectsSignedGrantAbsentFromAccessStore(t *testing.T) {
 }
 
 func TestSessionAcceptorPairingModeNeverStartsCoreProtocol(t *testing.T) {
-	identity, _, store, now := sessionFixture(t, remoteauth.FullDaemonScope())
+	identity, _, store, now := sessionFixture(t, remoteauth.DefaultPersistentPolicy())
 	issued, err := store.IssuePairingClaim(remoteauth.PairingIssueOptions{
-		Scope: remoteauth.FullDaemonScope(), TicketTTL: time.Hour, GrantLifetime: 24 * time.Hour,
+		Policy: remoteauth.DefaultPersistentPolicy(), TicketTTL: time.Hour, GrantLifetime: 24 * time.Hour,
 		Routes: []*remoteauthpb.EndpointRouteConfigV1{{SchemaVersion: 1, RouteId: "direct", Enabled: true, Route: &remoteauthpb.EndpointRouteConfigV1_DirectWebrtcTcp{DirectWebrtcTcp: &remoteauthpb.DirectWebRTCTCPRouteConfig{SignalingAddresses: []string{"127.0.0.1:4040"}, IceTcpAddresses: []string{"127.0.0.1:4041"}}}}},
 	})
 	if err != nil {
@@ -151,7 +151,7 @@ func TestSessionAcceptorPairingModeNeverStartsCoreProtocol(t *testing.T) {
 }
 
 func TestPairingAcceptorRejectsCapabilityMode(t *testing.T) {
-	identity, credential, store, now := sessionFixture(t, remoteauth.FullDaemonScope())
+	identity, credential, store, now := sessionFixture(t, remoteauth.DefaultPersistentPolicy())
 	binding, err := remoteauth.LocalUnixChannelBinding("/tmp/anytty-session-pairing.sock")
 	if err != nil {
 		t.Fatal(err)
@@ -175,7 +175,7 @@ func TestPairingAcceptorRejectsCapabilityMode(t *testing.T) {
 }
 
 func TestSessionAcceptorRejectsLocalUnixBindingBeforeCore(t *testing.T) {
-	identity, _, store, now := sessionFixture(t, remoteauth.FullDaemonScope())
+	identity, _, store, now := sessionFixture(t, remoteauth.DefaultPersistentPolicy())
 	binding, err := remoteauth.LocalUnixChannelBinding("/tmp/anytty-generic-session.sock")
 	if err != nil {
 		t.Fatal(err)
@@ -217,7 +217,7 @@ func (core *recordingCore) ServeTransport(_ context.Context, conn transport.Tran
 	return conn.Close()
 }
 
-func sessionFixture(t *testing.T, scope remoteauth.Scope) (remoteauth.Identity, remoteauth.ClientAccessCredential, *remoteauth.AccessStore, time.Time) {
+func sessionFixture(t *testing.T, policy remoteauth.AccessPolicy) (remoteauth.Identity, remoteauth.ClientAccessCredential, *remoteauth.AccessStore, time.Time) {
 	t.Helper()
 	publicKey, privateKey, err := ed25519.GenerateKey(rand.Reader)
 	if err != nil {
@@ -240,7 +240,7 @@ func sessionFixture(t *testing.T, scope remoteauth.Scope) (remoteauth.Identity, 
 		t.Fatalf("LoadAccessStore: %v", err)
 	}
 	t.Cleanup(func() { _ = store.Close() })
-	bundle, _, err := store.IssuePairingBundle(remoteauth.PairingIssueOptions{Scope: scope, TicketTTL: time.Hour, GrantLifetime: time.Hour, Now: now})
+	bundle, _, err := store.IssuePairingBundle(remoteauth.PairingIssueOptions{Policy: policy, TicketTTL: time.Hour, GrantLifetime: time.Hour, Now: now})
 	if err != nil {
 		t.Fatal(err)
 	}

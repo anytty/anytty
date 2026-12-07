@@ -6,8 +6,6 @@ import (
 	"crypto/sha256"
 	"encoding/base64"
 	"fmt"
-	"net"
-	"strconv"
 	"strings"
 	"time"
 
@@ -20,11 +18,7 @@ import (
 const (
 	// EndpointBootstrapBundleVersion 是 pool-signed bootstrap bundle 的唯一当前版本。
 	EndpointBootstrapBundleVersion uint32 = 2
-	// ClientEndpointShareBundleVersion 是客户端到客户端 share bundle 的唯一当前版本。
-	ClientEndpointShareBundleVersion uint32 = 1
-	// ShareSessionOfferVersion 是静态二维码中一次性 TLS share offer 的唯一当前版本。
-	ShareSessionOfferVersion uint32 = 1
-	// MaxPortableContractBytes 限制二维码、近端文件和实时 share contract，防止不受信输入耗尽内存。
+	// MaxPortableContractBytes 限制二维码、近端文件和 portable contract，防止不受信输入耗尽内存。
 	MaxPortableContractBytes = 256 << 10
 	// EndpointBootstrapSignatureProtocol 是 bootstrap 签名输入的跨语言 domain separator。
 	EndpointBootstrapSignatureProtocol = "anytty.endpoint-bootstrap.signature"
@@ -41,14 +35,6 @@ type PairingTicketDescriptor = remoteauthpb.PairingTicketDescriptor
 // EndpointBootstrapBundleV2 是 generated deterministic protobuf bootstrap contract。
 // pool DeviceIdentity 对 canonical bytes 签名；Cloud、Hub、Relay 和 signaling 永远不得接收该消息中的授权材料。
 type EndpointBootstrapBundleV2 = remoteauthpb.EndpointBootstrapBundleV2
-
-// ClientEndpointShareBundleV1 是 generated deterministic protobuf share contract。
-// 它只允许在用户确认后的实时 TLS share channel 内传输，不携带源 EndpointID、源 credential ref 或源 CapabilityGrant。
-type ClientEndpointShareBundleV1 = remoteauthpb.ClientEndpointShareBundleV1
-
-// ShareSessionOffer 是静态二维码唯一允许携带的 generated protobuf 消息。
-// 二维码只能定位一次性 TLS listener，不包含 Endpoint 配置、SSH credential、Cloud token 或 CapabilityGrant。
-type ShareSessionOffer = remoteauthpb.ShareSessionOffer
 
 // PairingTicketSigningBytes 返回 DeviceIdentity 签名一次性 ticket 的 canonical protobuf bytes。
 // ticket.Signature 在输入中必须为空；issuer identity 会进入签名输入，防止 ticket 被移到另一 pool 的 bootstrap。
@@ -113,49 +99,6 @@ func parseEndpointBootstrapBundle(payload []byte, now time.Time, requireFreshnes
 		return nil, err
 	}
 	return bundle, nil
-}
-
-// MarshalClientEndpointShareBundle 校验并确定性编码客户端 share bundle。
-// credential descriptor 只描述目标端需要的类别，任何源平台 ref 或 secret body 都没有 wire 字段。
-func MarshalClientEndpointShareBundle(bundle *ClientEndpointShareBundleV1) ([]byte, error) {
-	if err := validateClientEndpointShareBundle(bundle); err != nil {
-		return nil, err
-	}
-	return marshalPortableContract(bundle)
-}
-
-// ParseClientEndpointShareBundle 严格解析实时 TLS channel 中的 share bundle。
-// local-unix、未知字段、超限、identity 不完整和不允许导出的 credential descriptor 均被拒绝。
-func ParseClientEndpointShareBundle(payload []byte) (*ClientEndpointShareBundleV1, error) {
-	bundle := &remoteauthpb.ClientEndpointShareBundleV1{}
-	if err := unmarshalPortableContract(payload, bundle); err != nil {
-		return nil, err
-	}
-	if err := validateClientEndpointShareBundle(bundle); err != nil {
-		return nil, err
-	}
-	return bundle, nil
-}
-
-// MarshalShareSessionOffer 校验并确定性编码静态二维码 offer。
-// one-time secret 只用于本次 TLS listener admission，消费或过期后必须销毁。
-func MarshalShareSessionOffer(offer *ShareSessionOffer) ([]byte, error) {
-	if err := validateShareSessionOffer(offer); err != nil {
-		return nil, err
-	}
-	return marshalPortableContract(offer)
-}
-
-// ParseShareSessionOffer 严格解析静态二维码 offer；unknown field、超限、空地址、空 pin 或弱 session secret 直接失败。
-func ParseShareSessionOffer(payload []byte) (*ShareSessionOffer, error) {
-	offer := &remoteauthpb.ShareSessionOffer{}
-	if err := unmarshalPortableContract(payload, offer); err != nil {
-		return nil, err
-	}
-	if err := validateShareSessionOffer(offer); err != nil {
-		return nil, err
-	}
-	return offer, nil
 }
 
 func marshalPortableContract(message proto.Message) ([]byte, error) {
@@ -276,105 +219,6 @@ func validateEndpointBootstrapPayload(bundle *remoteauthpb.EndpointBootstrapBund
 	return nil
 }
 
-func validateClientEndpointShareBundle(bundle *remoteauthpb.ClientEndpointShareBundleV1) error {
-	if bundle == nil || bundle.GetSchemaVersion() != ClientEndpointShareBundleVersion {
-		return connectionError(ErrorUnsupportedVersion, "client endpoint share version or transfer_id is invalid")
-	}
-	if err := validateIdentifier("client endpoint share transfer", bundle.GetTransferId()); err != nil {
-		return connectionError(ErrorConfig, "client endpoint share transfer_id is invalid")
-	}
-	if err := validateWireIdentity(bundle.GetIdentity(), false); err != nil {
-		return fmt.Errorf("client endpoint share identity: %w", err)
-	}
-	if !validEndpointPlatform(bundle.GetPlatform()) {
-		return connectionError(ErrorConfig, "client endpoint share platform is invalid")
-	}
-	now := time.Now()
-	if bundle.GetIssuedAtUnixNano() <= 0 || bundle.GetExpiresAtUnixNano() <= bundle.GetIssuedAtUnixNano() ||
-		bundle.GetExpiresAtUnixNano() <= now.Add(-timepolicy.ClockSkewTolerance).UnixNano() || bundle.GetIssuedAtUnixNano() > now.Add(timepolicy.ClockSkewTolerance).UnixNano() {
-		return connectionError(ErrorConfig, "client endpoint share timestamps are invalid")
-	}
-	switch bundle.GetConnectMode() {
-	case remoteauthpb.EndpointConnectMode_ENDPOINT_CONNECT_MODE_AUTO,
-		remoteauthpb.EndpointConnectMode_ENDPOINT_CONNECT_MODE_ON_DEMAND,
-		remoteauthpb.EndpointConnectMode_ENDPOINT_CONNECT_MODE_MANUAL:
-	default:
-		return connectionError(ErrorConfig, "client endpoint share connect_mode is invalid")
-	}
-	if policy := bundle.GetSelectionPolicy(); policy != nil {
-		if (policy.GetHedgeDelayConfigured() && policy.GetHedgeDelayMillis() > 30_000) || (!policy.GetHedgeDelayConfigured() && policy.GetHedgeDelayMillis() != 0) {
-			return connectionError(ErrorConfig, "client endpoint share hedge delay is invalid")
-		}
-	}
-	seenRoutes := make(map[string]struct{}, len(bundle.GetRoutes()))
-	for _, route := range bundle.GetRoutes() {
-		if err := validatePortableRoute(route, bundle.GetIdentity(), true); err != nil {
-			return fmt.Errorf("client endpoint share route: %w", err)
-		}
-		if _, duplicate := seenRoutes[route.GetRouteId()]; duplicate {
-			return connectionError(ErrorRouteConflict, "client endpoint share repeats route_id %q", route.GetRouteId())
-		}
-		seenRoutes[route.GetRouteId()] = struct{}{}
-	}
-	seenDescriptors := make(map[string]*remoteauthpb.EndpointCredentialDescriptor, len(bundle.GetCredentialDescriptors()))
-	for _, descriptor := range bundle.GetCredentialDescriptors() {
-		if descriptor == nil || validateIdentifier("credential descriptor", descriptor.GetDescriptorId()) != nil {
-			return connectionError(ErrorConfig, "credential descriptor id is required")
-		}
-		switch descriptor.GetKind() {
-		case remoteauthpb.EndpointCredentialKind_ENDPOINT_CREDENTIAL_KIND_SSH_PRIVATE_KEY,
-			remoteauthpb.EndpointCredentialKind_ENDPOINT_CREDENTIAL_KIND_SSH_PASSWORD:
-		case remoteauthpb.EndpointCredentialKind_ENDPOINT_CREDENTIAL_KIND_SSH_AGENT,
-			remoteauthpb.EndpointCredentialKind_ENDPOINT_CREDENTIAL_KIND_CAPABILITY_GRANT,
-			remoteauthpb.EndpointCredentialKind_ENDPOINT_CREDENTIAL_KIND_CLOUD_PROFILE:
-			if descriptor.GetExportable() {
-				return connectionError(ErrorConfig, "credential descriptor %q cannot be exportable", descriptor.GetDescriptorId())
-			}
-		default:
-			return connectionError(ErrorConfig, "credential descriptor %q has unknown kind", descriptor.GetDescriptorId())
-		}
-		if existing, duplicate := seenDescriptors[descriptor.GetDescriptorId()]; duplicate {
-			if existing.GetKind() != descriptor.GetKind() || existing.GetExportable() != descriptor.GetExportable() {
-				return connectionError(ErrorConfig, "credential descriptor %q is defined inconsistently", descriptor.GetDescriptorId())
-			}
-			return connectionError(ErrorConfig, "credential descriptor %q is repeated", descriptor.GetDescriptorId())
-		}
-		seenDescriptors[descriptor.GetDescriptorId()] = descriptor
-	}
-	if len(bundle.GetBoundGrant()) != 0 {
-		// share listener 在 CONN002 前只能迁移配置；目标 client-bound grant 必须由后续 verifier 验证 subject。
-		return connectionError(ErrorAuthorizationRequired, "shared bound capability grant verification is not available")
-	}
-	return nil
-}
-
-func validateShareSessionOffer(offer *remoteauthpb.ShareSessionOffer) error {
-	if offer == nil || offer.GetSchemaVersion() != ShareSessionOfferVersion {
-		return connectionError(ErrorUnsupportedVersion, "share session offer version or transfer_id is invalid")
-	}
-	if err := validateIdentifier("share session transfer", offer.GetTransferId()); err != nil {
-		return connectionError(ErrorConfig, "share session offer transfer_id is invalid")
-	}
-	pin := strings.TrimPrefix(offer.GetEphemeralCertificateSha256(), "sha256:")
-	pinBytes, pinErr := base64.RawURLEncoding.DecodeString(pin)
-	if len(offer.GetListenerAddresses()) == 0 || !strings.HasPrefix(offer.GetEphemeralCertificateSha256(), "sha256:") || pinErr != nil || len(pinBytes) != sha256.Size || len(offer.GetOneTimeSessionSecret()) < 32 || offer.GetExpiresAtUnixNano() <= time.Now().Add(-timepolicy.ClockSkewTolerance).UnixNano() {
-		return connectionError(ErrorConfig, "share session offer is incomplete")
-	}
-	seenAddresses := make(map[string]struct{}, len(offer.GetListenerAddresses()))
-	for _, address := range offer.GetListenerAddresses() {
-		host, portValue, err := net.SplitHostPort(address)
-		port, portErr := strconv.ParseUint(portValue, 10, 16)
-		if address != strings.TrimSpace(address) || err != nil || portErr != nil || port == 0 || strings.TrimSpace(host) == "" || host == "0.0.0.0" || host == "::" {
-			return connectionError(ErrorConfig, "share session offer address is invalid")
-		}
-		if _, duplicate := seenAddresses[address]; duplicate {
-			return connectionError(ErrorConfig, "share session offer repeats listener address")
-		}
-		seenAddresses[address] = struct{}{}
-	}
-	return nil
-}
-
 func validateWireIdentity(identity *remoteauthpb.EndpointDaemonIdentity, requirePublicKey bool) error {
 	if identity == nil {
 		return connectionError(ErrorConfig, "pool identity is required")
@@ -420,7 +264,7 @@ func validatePortableRoute(route *remoteauthpb.EndpointRouteConfigV1, identity *
 
 func validatePairingTicketFields(ticket *remoteauthpb.PairingTicketDescriptor, requireSignature bool, now time.Time, requireFreshness bool) error {
 	if ticket == nil || validateIdentifier("pairing ticket", ticket.GetTicketId()) != nil ||
-		len(ticket.GetScopeCeiling()) == 0 || ticket.GetIssuedAtUnixNano() <= 0 || ticket.GetExpiresAtUnixNano() <= ticket.GetIssuedAtUnixNano() ||
+		!validAccessPolicy(ticket.GetPolicy()) || ticket.GetIssuedAtUnixNano() <= 0 || ticket.GetExpiresAtUnixNano() <= ticket.GetIssuedAtUnixNano() ||
 		len(ticket.GetNonce()) < 16 || ticket.GetMaxRedemptions() != 1 || ticket.GetGrantLifetimeSeconds() < 0 ||
 		ticket.GetGrantLifetimeSeconds() > int64((365*24*time.Hour)/time.Second) {
 		return connectionError(ErrorConfig, "pairing ticket is invalid")
@@ -435,19 +279,6 @@ func validatePairingTicketFields(ticket *remoteauthpb.PairingTicketDescriptor, r
 			return connectionError(ErrorConfig, "pairing ticket is invalid")
 		}
 	}
-	seenScopes := make(map[string]struct{}, len(ticket.GetScopeCeiling()))
-	for index, scope := range ticket.GetScopeCeiling() {
-		if scope != strings.TrimSpace(scope) || scope == "" || strings.ContainsAny(scope, "\r\n") {
-			return connectionError(ErrorConfig, "pairing ticket scope is invalid")
-		}
-		if _, duplicate := seenScopes[scope]; duplicate {
-			return connectionError(ErrorConfig, "pairing ticket scope is repeated")
-		}
-		seenScopes[scope] = struct{}{}
-		if index > 0 && ticket.GetScopeCeiling()[index-1] >= scope {
-			return connectionError(ErrorConfig, "pairing ticket scopes are not canonical")
-		}
-	}
 	if requireSignature && len(ticket.GetSignature()) != ed25519.SignatureSize {
 		return connectionError(ErrorConfig, "pairing ticket signature is invalid")
 	}
@@ -455,6 +286,30 @@ func validatePairingTicketFields(ticket *remoteauthpb.PairingTicketDescriptor, r
 		return connectionError(ErrorConfig, "pairing ticket signature must be empty while signing")
 	}
 	return nil
+}
+
+func validAccessPolicy(policy *remoteauthpb.AccessPolicy) bool {
+	if policy == nil {
+		return false
+	}
+	switch policy.GetLevel() {
+	case remoteauthpb.AccessLevel_ACCESS_LEVEL_FULL, remoteauthpb.AccessLevel_ACCESS_LEVEL_VIEW_ONLY:
+	default:
+		return false
+	}
+	switch policy.GetMode() {
+	case remoteauthpb.GrantMode_GRANT_MODE_PERSISTENT, remoteauthpb.GrantMode_GRANT_MODE_EPHEMERAL:
+	default:
+		return false
+	}
+	switch policy.GetOrigin() {
+	case remoteauthpb.GrantOrigin_GRANT_ORIGIN_QR_CLAIM,
+		remoteauthpb.GrantOrigin_GRANT_ORIGIN_ASSIST_CODE,
+		remoteauthpb.GrantOrigin_GRANT_ORIGIN_ACCOUNT_ATTESTED:
+	default:
+		return false
+	}
+	return !(policy.GetMode() == remoteauthpb.GrantMode_GRANT_MODE_EPHEMERAL && policy.GetManageAccess())
 }
 
 // EndpointCandidateFromBootstrapBundle 把已验证的 pool bootstrap 投影为 assembler candidate。

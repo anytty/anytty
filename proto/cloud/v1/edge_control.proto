@@ -46,6 +46,10 @@ message EdgeWelcome {
   HeartbeatPolicy heartbeat = 2;
   KeyBundle binding_key_bundle = 3;
   reserved 4;
+  // account_attestation_public_key / account_attestation_key_id 是可选成对字段。
+  // 两者必须同时为空或同时设置；设置时 public key 必须恰好 32 字节，key ID 非空。
+  bytes account_attestation_public_key = 7;
+  string account_attestation_key_id = 8;
 }
 
 // SnapshotBegin 开始当前 connection generation 的临时快照命名空间。
@@ -231,6 +235,38 @@ message EdgeCommandResult {
   google.protobuf.Timestamp completed_at = 5;
 }
 
+// AccountSubjectRevocation is one durable same-account client subject-key
+// revocation. It never carries an account JWT or account session token.
+message AccountSubjectRevocation {
+  string account_id = 1;
+  uint64 revocation_seq = 2;
+  string subject_key_fingerprint = 3;
+  google.protobuf.Timestamp revoked_at = 4;
+  string reason = 5;
+}
+
+// AccountSubjectRevocationDelta is pushed by Controller to an online Edge for
+// one owning daemon's AgentGateway.
+message AccountSubjectRevocationDelta {
+  repeated AccountSubjectRevocation revocations = 1;
+}
+
+// AccountRevocationSyncRequest lets an Edge pull revocations it missed while
+// disconnected from Controller.
+message AccountRevocationSyncRequest {
+  string request_id = 1;
+  string account_id = 2;
+  string daemon_id = 3;
+  uint64 after_seq = 4;
+}
+
+// AccountRevocationSyncResponse returns the durable delta after after_seq.
+message AccountRevocationSyncResponse {
+  string request_id = 1;
+  repeated AccountSubjectRevocation revocations = 2;
+  uint64 latest_seq = 3;
+}
+
 // EdgeEvent 是 Edge 向 Controller 发送的单调序列 envelope。
 // hello 之后只允许快照、严格连续增量和可合并心跳。
 message EdgeEvent {
@@ -263,6 +299,7 @@ message EdgeEvent {
     RelayUsageBatch relay_usage_batch = 39;
     DaemonStateSyncRequest daemon_state_sync = 40;
     EdgePublicCertificateRenewRequest public_certificate_renew = 41;
+    AccountRevocationSyncRequest account_revocation_sync = 42;
   }
 }
 
@@ -299,6 +336,8 @@ message ControllerCommand {
     RelayAccountAction relay_account_action = 39;
     DaemonStateSyncChunk daemon_state_sync_chunk = 40;
     DaemonStateSyncEnd daemon_state_sync_end = 41;
+    AccountSubjectRevocationDelta account_subject_revocation_delta = 42;
+    AccountRevocationSyncResponse account_revocation_sync = 43;
   }
 }
 

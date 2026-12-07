@@ -21,7 +21,7 @@ func TestPairingBundleCarriesOnlySignedOneTimeTicket(t *testing.T) {
 	}
 	t.Cleanup(func() { _ = store.Close() })
 	bundle, issued, err := store.IssuePairingBundle(PairingIssueOptions{
-		Label: "Lab daemon", Platform: "darwin", Scope: Scope{AllowDaemon: true}, TicketTTL: time.Hour, GrantLifetime: 24 * time.Hour,
+		Label: "Lab daemon", Platform: "darwin", Policy: DefaultPersistentPolicy(), TicketTTL: time.Hour, GrantLifetime: 24 * time.Hour,
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -37,7 +37,7 @@ func TestPairingBundleCarriesOnlySignedOneTimeTicket(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if parsed.GetIdentity().GetDeviceId() != identity.DeviceID || parsed.GetIdentity().GetDeviceFingerprint() != identity.Fingerprint || parsed.GetSuggestedLabel() != "Lab daemon" || parsed.GetPlatform() != "darwin" || claims.TicketID != issued.TicketID || claims.MaxRedemptions != 1 || !claims.ScopeCeiling.AllowDaemon {
+	if parsed.GetIdentity().GetDeviceId() != identity.DeviceID || parsed.GetIdentity().GetDeviceFingerprint() != identity.Fingerprint || parsed.GetSuggestedLabel() != "Lab daemon" || parsed.GetPlatform() != "darwin" || claims.TicketID != issued.TicketID || claims.MaxRedemptions != 1 || claims.Policy.Level != AccessLevelFull {
 		t.Fatalf("pairing round trip mismatch: bundle=%#v claims=%#v", parsed, claims)
 	}
 }
@@ -48,7 +48,7 @@ func TestPairingBundleRejectsUnknownFieldExpiryAndIdentityMismatch(t *testing.T)
 	now := time.Date(2026, 7, 11, 15, 0, 0, 0, time.UTC)
 	store, _ := LoadAccessStore(t.TempDir(), identity, AccessStoreOptions{Now: func() time.Time { return now }})
 	t.Cleanup(func() { _ = store.Close() })
-	bundle, _, err := store.IssuePairingBundle(PairingIssueOptions{Scope: Scope{TerminalID: "term-1"}, TicketTTL: time.Minute})
+	bundle, _, err := store.IssuePairingBundle(PairingIssueOptions{Policy: DefaultViewOnlyPolicy(), TicketTTL: time.Minute})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -63,7 +63,7 @@ func TestPairingBundleRejectsUnknownFieldExpiryAndIdentityMismatch(t *testing.T)
 	if _, _, err := ParsePairingBundle(payload, now); err == nil {
 		t.Fatal("pairing identity mismatch was accepted")
 	}
-	validBundle, _, err := store.IssuePairingBundle(PairingIssueOptions{Scope: Scope{TerminalID: "term-expiry"}, TicketTTL: time.Minute, Now: now})
+	validBundle, _, err := store.IssuePairingBundle(PairingIssueOptions{Policy: DefaultViewOnlyPolicy(), TicketTTL: time.Minute, Now: now})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -79,22 +79,22 @@ func TestPairingLabelsRejectControlCharactersAndOversizeValues(t *testing.T) {
 	now := time.Date(2026, 7, 11, 15, 0, 0, 0, time.UTC)
 	store, _ := LoadAccessStore(t.TempDir(), identity, AccessStoreOptions{Now: func() time.Time { return now }})
 	t.Cleanup(func() { _ = store.Close() })
-	if _, _, err := store.IssuePairingBundle(PairingIssueOptions{Label: "bad\nlabel", Scope: Scope{AllowDaemon: true}}); err == nil {
+	if _, _, err := store.IssuePairingBundle(PairingIssueOptions{Label: "bad\nlabel", Policy: DefaultPersistentPolicy()}); err == nil {
 		t.Fatal("control character pairing label was accepted")
 	}
-	if _, _, err := store.IssuePairingBundle(PairingIssueOptions{AccessLabel: "bad\taccess", Scope: Scope{AllowDaemon: true}}); err == nil {
+	if _, _, err := store.IssuePairingBundle(PairingIssueOptions{AccessLabel: "bad\taccess", Policy: DefaultPersistentPolicy()}); err == nil {
 		t.Fatal("control character access label was accepted")
 	}
-	if _, _, err := store.IssuePairingBundle(PairingIssueOptions{Scope: Scope{AllowDaemon: true}, TicketTTL: 7 * 24 * time.Hour}); err != nil {
+	if _, _, err := store.IssuePairingBundle(PairingIssueOptions{Policy: DefaultPersistentPolicy(), TicketTTL: 7 * 24 * time.Hour}); err != nil {
 		t.Fatalf("seven-day pairing ticket was rejected: %v", err)
 	}
-	if _, _, err := store.IssuePairingBundle(PairingIssueOptions{Scope: Scope{AllowDaemon: true}, TicketTTL: 7*24*time.Hour + time.Second}); err == nil {
+	if _, _, err := store.IssuePairingBundle(PairingIssueOptions{Policy: DefaultPersistentPolicy(), TicketTTL: 7*24*time.Hour + time.Second}); err == nil {
 		t.Fatal("long-lived pairing ticket was accepted")
 	}
-	if _, _, err := store.IssuePairingBundle(PairingIssueOptions{Scope: Scope{AllowDaemon: true}, GrantLifetime: maxPairingGrantTTL + time.Second}); err == nil {
+	if _, _, err := store.IssuePairingBundle(PairingIssueOptions{Policy: DefaultPersistentPolicy(), GrantLifetime: maxPairingGrantTTL + time.Second}); err == nil {
 		t.Fatal("overlong bound grant lifetime was accepted")
 	}
-	bundle, _, err := store.IssuePairingBundle(PairingIssueOptions{Label: "valid", Scope: Scope{AllowDaemon: true}})
+	bundle, _, err := store.IssuePairingBundle(PairingIssueOptions{Label: "valid", Policy: DefaultPersistentPolicy()})
 	if err != nil {
 		t.Fatal(err)
 	}

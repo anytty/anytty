@@ -6,25 +6,73 @@ import (
 	"encoding/binary"
 	"errors"
 	"fmt"
+	"io"
 	"log"
 	"sync"
+	"sync/atomic"
+	"time"
 
 	"github.com/anytty/anytty/access/desktop"
 	apimapping "github.com/anytty/anytty/api_mapping"
 	"github.com/anytty/anytty/proto/access/apipb"
 	"github.com/anytty/anytty/proto/access/wire"
 	sharedtransport "github.com/anytty/anytty/shared/transport"
+	"github.com/anytty/anytty/shared/transport/datachannel"
+)
+
+const (
+	// Bound SCTP send-queue backlog so high bitrate or high latency cannot
+	// turn into multi-second bufferbloat. A 100 Mbps H.265 IDR can be ~700 KiB
+	// by itself, so a 512 KiB P-frame threshold made every first P-frame after
+	// an IDR look congested: the access server then dropped the whole GOP and
+	// requested another IDR every second. Keep P-frame headroom above a normal
+	// high-bitrate IDR while still bounding queued latency.
+	mediaPFrameMaxBuffered      uint64 = 2 << 20
+	mediaKeyframeMaxBuffered    uint64 = 4 << 20
+	mediaCleanBuffered          uint64 = 512 << 10
+	reliablePFrameMaxBuffered   uint64 = 256 << 10
+	reliableKeyframeMaxBuffered uint64 = 1 << 20
+
+	desktopKeyframeReqCooldown = time.Second
+	desktopCongestCooldown     = 1500 * time.Millisecond
+	desktopCleanSignalInterval = 2 * time.Second
 )
 
 // desktopResource is the access-session binding for one endpoint desktop
 // capture. Video and input travel on the same authenticated resource stream as
 // terminal/file data; it does not own a second WebRTC peer.
 type desktopResource struct {
-	owner    *session
-	channel  uint16
-	session  desktop.EndpointSession
-	mu       sync.Mutex
-	useMedia bool
+	owner   *session
+	channel uint16
+	session desktop.EndpointSession
+	codec   string
+
+	mu                    sync.Mutex
+	useMedia              bool
+	droppingUntilKeyframe bool
+	lastKeyframeReqAt     time.Time
+	lastCongestSignalAt   time.Time
+	lastCleanSignalAt     time.Time
+	mediaErrCount         int
+	active                atomic.Bool
+}
+
+// markActive records that the binding is published and accounts for it in the
+// session projection exactly once.
+func (resource *desktopResource) markActive() {
+	if resource == nil || resource.owner == nil || !resource.active.CompareAndSwap(false, true) {
+		return
+	}
+	resource.owner.retainDesktopResource()
+}
+
+// releaseActive clears the desktop projection contribution exactly once, even
+// when close and stream retirement race.
+func (resource *desktopResource) releaseActive() {
+	if resource == nil || resource.owner == nil || !resource.active.CompareAndSwap(true, false) {
+		return
+	}
+	resource.owner.releaseDesktopResource()
 }
 
 func (resource *desktopResource) HandleFrame(ctx context.Context, typ uint8, payload []byte) (bool, error) {
@@ -43,6 +91,9 @@ func (resource *desktopResource) HandleFrame(ctx context.Context, typ uint8, pay
 		}
 		return false, nil
 	case wire.TypeDesktopInput:
+		if resource.owner.isViewOnly() {
+			return false, resource.owner.requireFullAccess()
+		}
 		input, ok := resource.session.(desktop.EndpointInput)
 		if !ok {
 			return false, errors.New("desktop endpoint does not accept stream input")
@@ -72,26 +123,141 @@ func (resource *desktopResource) mediaChannel() sharedtransport.MediaChannel {
 	return provider.MediaChannel()
 }
 
+func (resource *desktopResource) notifyCongestion(congested, requestKeyframe bool) {
+	now := time.Now()
+	var sendKeyframe, sendCongestion bool
+	resource.mu.Lock()
+	if requestKeyframe && (resource.lastKeyframeReqAt.IsZero() || now.Sub(resource.lastKeyframeReqAt) >= desktopKeyframeReqCooldown) {
+		resource.lastKeyframeReqAt = now
+		sendKeyframe = true
+	}
+	if congested {
+		if resource.lastCongestSignalAt.IsZero() || now.Sub(resource.lastCongestSignalAt) >= desktopCongestCooldown {
+			resource.lastCongestSignalAt = now
+			sendCongestion = true
+		}
+	} else {
+		if resource.lastCleanSignalAt.IsZero() || now.Sub(resource.lastCleanSignalAt) >= desktopCleanSignalInterval {
+			resource.lastCleanSignalAt = now
+			sendCongestion = true
+		}
+	}
+	sess := resource.session
+	resource.mu.Unlock()
+
+	ctrl, ok := sess.(desktop.EndpointCongestion)
+	if !ok || ctrl == nil {
+		return
+	}
+	if sendCongestion {
+		ctrl.ReportTransportBackpressure(congested)
+	}
+	if sendKeyframe {
+		ctrl.RequestKeyframe()
+	}
+}
+
 func (resource *desktopResource) SendVideo(payload []byte) error {
 	if resource == nil || resource.owner == nil || resource.channel == 0 {
 		return desktop.ErrEndpointUnavailable
 	}
+	if len(payload) == 0 {
+		return nil
+	}
+	if len(payload) > wire.MaxFrameSize {
+		log.Printf("anytty desktop dropping oversized video frame size=%d max=%d", len(payload), wire.MaxFrameSize)
+		resource.mu.Lock()
+		resource.droppingUntilKeyframe = true
+		resource.mu.Unlock()
+		resource.notifyCongestion(true, true)
+		return nil
+	}
+
+	isKeyframe := desktop.ContainsKeyframe(resource.codec, payload)
 	resource.mu.Lock()
 	useMedia := resource.useMedia
+	dropping := resource.droppingUntilKeyframe
+	if dropping {
+		if !isKeyframe {
+			resource.mu.Unlock()
+			resource.notifyCongestion(true, true)
+			return nil
+		}
+		resource.droppingUntilKeyframe = false
+	}
 	resource.mu.Unlock()
+
 	if useMedia {
 		if media := resource.mediaChannel(); media != nil {
+			buffered := media.BufferedAmount()
+			limit := mediaPFrameMaxBuffered
+			if isKeyframe {
+				limit = mediaKeyframeMaxBuffered
+			}
+			if buffered > limit {
+				resource.mu.Lock()
+				resource.droppingUntilKeyframe = true
+				resource.mu.Unlock()
+				resource.notifyCongestion(true, true)
+				return nil
+			}
 			if err := media.Send(payload); err == nil {
+				resource.mu.Lock()
+				resource.mediaErrCount = 0
+				resource.mu.Unlock()
+				if buffered <= mediaCleanBuffered {
+					resource.notifyCongestion(false, false)
+				}
 				return nil
 			} else {
-				log.Printf("anytty desktop media send failed; falling back to reliable stream: %v", err)
+				permanent := errors.Is(err, io.EOF) || errors.Is(err, io.ErrClosedPipe)
 				resource.mu.Lock()
-				resource.useMedia = false
+				resource.mediaErrCount++
+				errCount := resource.mediaErrCount
+				if permanent || errCount >= 3 {
+					resource.useMedia = false
+				}
+				resource.droppingUntilKeyframe = true
 				resource.mu.Unlock()
+				if permanent || errCount >= 3 {
+					log.Printf("anytty desktop media send failed (%d); falling back to reliable stream: %v", errCount, err)
+				} else {
+					log.Printf("anytty desktop transient media send error (%d); requesting recovery IDR: %v", errCount, err)
+					resource.notifyCongestion(true, true)
+					return nil
+				}
 			}
 		}
 	}
-	return resource.owner.sendFrame(resource.channel, wire.TypeDesktopVideo, payload)
+
+	// Reliable stream fallback: never allow unbounded queuing or fatal
+	// ErrBackpressure stalls to tear down the desktop capture process.
+	if reporter, ok := resource.owner.conn.(sharedtransport.OutboundBufferReporter); ok {
+		buffered := reporter.OutboundBufferedAmount()
+		limit := reliablePFrameMaxBuffered
+		if isKeyframe {
+			limit = reliableKeyframeMaxBuffered
+		}
+		if buffered > limit {
+			resource.mu.Lock()
+			resource.droppingUntilKeyframe = true
+			resource.mu.Unlock()
+			resource.notifyCongestion(true, true)
+			return nil
+		}
+	}
+	err := resource.owner.sendFrame(resource.channel, wire.TypeDesktopVideo, payload)
+	if errors.Is(err, datachannel.ErrBackpressure) {
+		resource.mu.Lock()
+		resource.droppingUntilKeyframe = true
+		resource.mu.Unlock()
+		resource.notifyCongestion(true, true)
+		return nil
+	}
+	if err == nil {
+		resource.notifyCongestion(false, false)
+	}
+	return err
 }
 
 func (resource *desktopResource) SendControl(payload []byte) error {
@@ -173,8 +339,9 @@ func (session *session) openDesktop(
 	open *apipb.DesktopSessionOpenCommand,
 ) (*apipb.ResultEnvelope, error) {
 	resource := &desktopResource{owner: session}
+	viewOnly := open.GetViewOnly() || session.isViewOnly()
 	capture, offer, err := service.Open(ctx, desktop.EndpointOpenRequest{
-		ViewOnly:    open.GetViewOnly(),
+		ViewOnly:    viewOnly,
 		Width:       int(open.GetWidth()),
 		Height:      int(open.GetHeight()),
 		FPS:         int(open.GetFps()),
@@ -187,6 +354,7 @@ func (session *session) openDesktop(
 		return nil, desktopRouteError(err)
 	}
 	resource.session = capture
+	resource.codec = offer.Codec
 	channel, err := session.allocateLocalChannel()
 	if err != nil {
 		_ = capture.Close()
@@ -202,7 +370,17 @@ func (session *session) openDesktop(
 	}
 	binary.BigEndian.PutUint16(token[:2], channel)
 	resource.channel = channel
-	session.registerLocalBinding(apipb.ResourceKind_RESOURCE_KIND_DESKTOP_SESSION, token, channel, "", resource)
+	binding := session.registerLocalBinding(apipb.ResourceKind_RESOURCE_KIND_DESKTOP_SESSION, token, channel, "", resource)
+	resource.markActive()
+	// The resource may already have reached Done before the binding was
+	// published (the watcher retires the binding without observing markActive).
+	// Recheck so a closed capture cannot leave DesktopActive stuck true.
+	session.streamsMu.Lock()
+	stillPublished := session.channels[channel] == binding
+	session.streamsMu.Unlock()
+	if !stillPublished {
+		resource.releaseActive()
+	}
 
 	envelope := newResultEnvelope(command)
 	envelope.Result = &apipb.ResultEnvelope_DesktopSessionOpen{DesktopSessionOpen: &apipb.DesktopSessionOpenResult{

@@ -195,6 +195,63 @@ func TestDesktopSignalingOverAccessSessionAndGrantRevoke(t *testing.T) {
 	}
 }
 
+func TestActiveSessionProjectionTracksDesktopLifecycle(t *testing.T) {
+	t.Parallel()
+	service := &fakeDesktopService{}
+	registry := sessions.NewRegistry()
+	t.Cleanup(registry.CloseAll)
+	server := newDesktopTestAccessServer(t, service, registry)
+	application, _, _, _, _ := openDesktopTestApplication(t, server, registry, "grant-desktop-projection")
+	events, unsubscribe := registry.Subscribe()
+	defer unsubscribe()
+
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	opened, err := application.DesktopSessionOpen(ctx, &apipb.DesktopSessionOpenCommand{})
+	if err != nil {
+		t.Fatalf("desktop session open: %v", err)
+	}
+	waitDesktopActiveEvent(t, events, true)
+	if active := registry.ListActive(); len(active) != 1 || !active[0].DesktopActive {
+		t.Fatalf("active sessions after open = %+v", active)
+	}
+
+	if err := application.DesktopSessionClose(ctx, &apipb.DesktopSessionCloseCommand{Resource: opened.GetResource()}); err != nil {
+		t.Fatalf("desktop session close: %v", err)
+	}
+	waitDesktopActiveEvent(t, events, false)
+	if active := registry.ListActive(); len(active) != 1 || active[0].DesktopActive {
+		t.Fatalf("active sessions after close = %+v", active)
+	}
+
+	if _, err := application.DesktopSessionOpen(ctx, &apipb.DesktopSessionOpenCommand{}); err != nil {
+		t.Fatalf("second desktop session open: %v", err)
+	}
+	waitDesktopActiveEvent(t, events, true)
+	if closed := registry.CloseGrant("grant-desktop-projection"); closed != 1 {
+		t.Fatalf("CloseGrant closed %d sessions", closed)
+	}
+	waitDesktopActiveEvent(t, events, false)
+	if active := registry.ListActive(); len(active) != 0 {
+		t.Fatalf("active sessions after revoke = %+v", active)
+	}
+}
+
+func waitDesktopActiveEvent(t *testing.T, events <-chan sessions.ActiveSessionEvent, want bool) {
+	t.Helper()
+	deadline := time.After(5 * time.Second)
+	for {
+		select {
+		case event := <-events:
+			if event.Session.DesktopActive == want {
+				return
+			}
+		case <-deadline:
+			t.Fatalf("timed out waiting for desktop_active=%t event", want)
+		}
+	}
+}
+
 func TestDesktopDisplayCatalogRoundTripsThroughAccessSession(t *testing.T) {
 	t.Parallel()
 	service := &fakeDesktopService{

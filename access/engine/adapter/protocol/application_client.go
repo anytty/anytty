@@ -15,6 +15,7 @@ import (
 	internalprotocol "github.com/anytty/anytty/internal/protocol"
 	"github.com/anytty/anytty/internal/screenmodel"
 	"github.com/anytty/anytty/proto/access/apipb"
+	"github.com/anytty/anytty/proto/access/remoteauthpb"
 	"github.com/anytty/anytty/proto/access/wire"
 	"github.com/anytty/anytty/shared/remoteauth"
 	"github.com/anytty/anytty/shared/transport/datachannel"
@@ -410,6 +411,21 @@ func classifyTransportTerminalError(err error) error {
 	var runtimeErr *clientruntime.Error
 	var peerErr *internalprotocol.PeerError
 	var requestErr *internalprotocol.RequestError
+	var closedErr *internalprotocol.SessionClosedError
+	if errors.As(err, &closedErr) {
+		code := clientruntime.ErrorUnavailable
+		switch closedErr.Reason {
+		case remoteauthpb.SessionCloseReason_SESSION_CLOSE_REASON_AUTH_REVOKED:
+			code = clientruntime.ErrorAuthRevoked
+		case remoteauthpb.SessionCloseReason_SESSION_CLOSE_REASON_AUTH_EXPIRED:
+			code = clientruntime.ErrorAuthExpired
+		case remoteauthpb.SessionCloseReason_SESSION_CLOSE_REASON_EPHEMERAL_ENDED:
+			code = clientruntime.ErrorEphemeralEnded
+		case remoteauthpb.SessionCloseReason_SESSION_CLOSE_REASON_HOST_DENIED:
+			code = clientruntime.ErrorHostDenied
+		}
+		return &clientruntime.Error{Code: code, Message: closedErr.Error(), Cause: err, Attempted: true}
+	}
 	if errors.As(err, &runtimeErr) || errors.As(err, &peerErr) || errors.As(err, &requestErr) ||
 		errors.Is(err, datachannel.ErrReceiveQueueExhausted) || errors.Is(err, wire.ErrFrameTooLarge) {
 		return err

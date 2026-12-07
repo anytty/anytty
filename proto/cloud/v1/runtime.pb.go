@@ -89,6 +89,8 @@ const (
 	CloudClientAccessMode_CLOUD_CLIENT_ACCESS_MODE_UNSPECIFIED CloudClientAccessMode = 0
 	CloudClientAccessMode_CLOUD_CLIENT_ACCESS_MODE_CAPABILITY  CloudClientAccessMode = 1
 	CloudClientAccessMode_CLOUD_CLIENT_ACCESS_MODE_PAIRING     CloudClientAccessMode = 2
+	// ACCOUNT 只用于同账号首次连接的短 attestation 信令准入；DataChannel 仍执行 AccountOpen。
+	CloudClientAccessMode_CLOUD_CLIENT_ACCESS_MODE_ACCOUNT CloudClientAccessMode = 3
 )
 
 // Enum value maps for CloudClientAccessMode.
@@ -97,11 +99,13 @@ var (
 		0: "CLOUD_CLIENT_ACCESS_MODE_UNSPECIFIED",
 		1: "CLOUD_CLIENT_ACCESS_MODE_CAPABILITY",
 		2: "CLOUD_CLIENT_ACCESS_MODE_PAIRING",
+		3: "CLOUD_CLIENT_ACCESS_MODE_ACCOUNT",
 	}
 	CloudClientAccessMode_value = map[string]int32{
 		"CLOUD_CLIENT_ACCESS_MODE_UNSPECIFIED": 0,
 		"CLOUD_CLIENT_ACCESS_MODE_CAPABILITY":  1,
 		"CLOUD_CLIENT_ACCESS_MODE_PAIRING":     2,
+		"CLOUD_CLIENT_ACCESS_MODE_ACCOUNT":     3,
 	}
 )
 
@@ -722,11 +726,12 @@ const file_cloud_v1_runtime_proto_rawDesc = "" +
 	"\x12CLIENT_PRODUCT_CLI\x10\x02\x12\x1a\n" +
 	"\x16CLIENT_PRODUCT_ANDROID\x10\x03\x12\x16\n" +
 	"\x12CLIENT_PRODUCT_IOS\x10\x04\x12\x1e\n" +
-	"\x1aCLIENT_PRODUCT_DESKTOP_GUI\x10\x05*\x90\x01\n" +
+	"\x1aCLIENT_PRODUCT_DESKTOP_GUI\x10\x05*\xb6\x01\n" +
 	"\x15CloudClientAccessMode\x12(\n" +
 	"$CLOUD_CLIENT_ACCESS_MODE_UNSPECIFIED\x10\x00\x12'\n" +
 	"#CLOUD_CLIENT_ACCESS_MODE_CAPABILITY\x10\x01\x12$\n" +
-	" CLOUD_CLIENT_ACCESS_MODE_PAIRING\x10\x02B1Z/github.com/anytty/anytty/proto/cloud/v1;cloudv1b\x06proto3"
+	" CLOUD_CLIENT_ACCESS_MODE_PAIRING\x10\x02\x12$\n" +
+	" CLOUD_CLIENT_ACCESS_MODE_ACCOUNT\x10\x03B1Z/github.com/anytty/anytty/proto/cloud/v1;cloudv1b\x06proto3"
 
 var (
 	file_cloud_v1_runtime_proto_rawDescOnce sync.Once

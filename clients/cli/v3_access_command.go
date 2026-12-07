@@ -25,6 +25,9 @@ func v3AccessCommand(socket *string, logFile *string) *cobra.Command {
 	command.AddCommand(v3AccessIdentityCommand(socket, logFile))
 	command.AddCommand(v3AccessListCommand(socket, logFile))
 	command.AddCommand(v3AccessRevokeCommand(socket, logFile))
+	command.AddCommand(v3AccessSessionsCommand(socket, logFile))
+	command.AddCommand(v3AccessSetViewOnlyCommand(socket, logFile))
+	command.AddCommand(v3AccessKickCommand(socket, logFile))
 	return command
 }
 
@@ -117,7 +120,7 @@ func v3AccessListCommand(socket *string, logFile *string) *cobra.Command {
 					device = "(unknown)"
 				}
 				rows = append(rows, []string{
-					name, device, record.GetGrantId(), state, formatClientAccessScope(record.GetScope()),
+					name, device, record.GetGrantId(), state, formatClientAccessPolicy(record.GetPolicy()),
 					formatTerminalTime(time.Unix(0, record.GetIssuedAtUnixNano()).UTC()), expires, record.GetSubjectKeyFingerprint(),
 				})
 			}
@@ -128,35 +131,22 @@ func v3AccessListCommand(socket *string, logFile *string) *cobra.Command {
 	return command
 }
 
-func formatClientAccessScope(scope *remoteauthpb.ClientAccessScope) string {
-	if scope == nil {
+func formatClientAccessPolicy(policy *remoteauthpb.AccessPolicy) string {
+	if policy == nil {
 		return "unknown"
 	}
-	values := make([]string, 0, 6)
-	switch {
-	case scope.GetAllowDaemon():
-		values = append(values, "daemon")
-	case strings.TrimSpace(scope.GetTerminalId()) != "":
-		values = append(values, "terminal:"+strings.TrimSpace(scope.GetTerminalId()))
-	case scope.GetMachineEventsOnly():
-		values = append(values, "machine-events")
-	default:
-		values = append(values, "unknown")
+	level := "view-only"
+	if policy.GetLevel() == remoteauthpb.AccessLevel_ACCESS_LEVEL_FULL {
+		level = "full"
 	}
-	if scope.GetFileReadMetadata() {
-		values = append(values, "file-meta")
+	mode := "persistent"
+	if policy.GetMode() == remoteauthpb.GrantMode_GRANT_MODE_EPHEMERAL {
+		mode = "ephemeral"
 	}
-	if scope.GetFileReadContent() {
-		values = append(values, "file-read")
-	}
-	if scope.GetFileWriteContent() {
-		values = append(values, "file-write")
-	}
-	if scope.GetFileMutate() {
-		values = append(values, "file-mutate")
-	}
-	if scope.GetManageClientAccess() {
-		values = append(values, "access-admin")
+	origin := strings.TrimPrefix(strings.ToLower(policy.GetOrigin().String()), "grant_origin_")
+	values := []string{level, mode, origin}
+	if policy.GetManageAccess() {
+		values = append(values, "manage-access")
 	}
 	return strings.Join(values, ",")
 }
@@ -192,5 +182,90 @@ func v3AccessRevokeCommand(socket *string, logFile *string) *cobra.Command {
 		},
 	}
 	command.Flags().BoolVar(&jsonOutput, "json", false, "print machine-readable JSON")
+	return command
+}
+
+func v3AccessSessionsCommand(socket *string, logFile *string) *cobra.Command {
+	var jsonOutput bool
+	command := &cobra.Command{
+		Use: "sessions", Short: "List active remote sessions", Args: cobra.NoArgs,
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			client, err := dialOrStartV3ClientContext(cmd.Context(), resolveV3Socket(*socket), resolveV3LogFilePath(*logFile), nil)
+			if err != nil {
+				return err
+			}
+			defer client.Close()
+			application, err := newLocalApplicationSession(client)
+			if err != nil {
+				return err
+			}
+			result, err := application.ActiveSessionList(cmd.Context(), &apipb.ActiveSessionListCommand{})
+			if err != nil {
+				return err
+			}
+			if jsonOutput {
+				return json.NewEncoder(cmd.OutOrStdout()).Encode(result.GetSessions())
+			}
+			rows := make([][]string, 0, len(result.GetSessions()))
+			for _, session := range result.GetSessions() {
+				rows = append(rows, []string{session.GetSessionId(), session.GetClientLabel(), session.GetAccessLabel(), session.GetEffectiveLevel().String(), session.GetGrantMode().String(), formatTerminalTime(time.Unix(0, session.GetConnectedAtUnixNano()).UTC())})
+			}
+			return writeCLITable(cmd.OutOrStdout(), []string{"SESSION", "CLIENT", "ACCESS", "LEVEL", "MODE", "CONNECTED"}, rows)
+		},
+	}
+	command.Flags().BoolVar(&jsonOutput, "json", false, "print machine-readable JSON")
+	return command
+}
+
+func v3AccessSetViewOnlyCommand(socket *string, logFile *string) *cobra.Command {
+	var disabled bool
+	command := &cobra.Command{
+		Use: "view-only SESSION_ID", Short: "Pause or resume input for one active session", Args: cobra.ExactArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			client, err := dialOrStartV3ClientContext(cmd.Context(), resolveV3Socket(*socket), resolveV3LogFilePath(*logFile), nil)
+			if err != nil {
+				return err
+			}
+			defer client.Close()
+			application, err := newLocalApplicationSession(client)
+			if err != nil {
+				return err
+			}
+			viewOnly := !disabled
+			result, err := application.ActiveSessionSetViewOnly(cmd.Context(), &apipb.ActiveSessionSetViewOnlyCommand{SessionId: args[0], ViewOnly: viewOnly})
+			if err != nil {
+				return err
+			}
+			fmt.Fprintf(cmd.OutOrStdout(), "%s view-only=%t\n", result.GetSession().GetSessionId(), result.GetSession().GetEffectiveLevel() == remoteauthpb.AccessLevel_ACCESS_LEVEL_VIEW_ONLY)
+			return nil
+		},
+	}
+	command.Flags().BoolVar(&disabled, "off", false, "restore full control")
+	return command
+}
+
+func v3AccessKickCommand(socket *string, logFile *string) *cobra.Command {
+	var revoke bool
+	command := &cobra.Command{
+		Use: "kick SESSION_ID", Short: "Disconnect one active session", Args: cobra.ExactArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			client, err := dialOrStartV3ClientContext(cmd.Context(), resolveV3Socket(*socket), resolveV3LogFilePath(*logFile), nil)
+			if err != nil {
+				return err
+			}
+			defer client.Close()
+			application, err := newLocalApplicationSession(client)
+			if err != nil {
+				return err
+			}
+			result, err := application.ActiveSessionKick(cmd.Context(), &apipb.ActiveSessionKickCommand{SessionId: args[0], RevokeGrant: revoke})
+			if err != nil {
+				return err
+			}
+			fmt.Fprintf(cmd.OutOrStdout(), "kicked %s revoked=%t\n", args[0], result.GetRevoked())
+			return nil
+		},
+	}
+	command.Flags().BoolVar(&revoke, "revoke", false, "also persist revocation of the session grant")
 	return command
 }

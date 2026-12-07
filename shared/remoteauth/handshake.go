@@ -125,7 +125,7 @@ func (handshake ClientHandshake) Authenticate(ctx context.Context, connection tr
 	if accepted == nil {
 		return Claims{}, newHandshakeError(remoteauthpb.AuthErrorCode_AUTH_ERROR_CODE_PROTOCOL, "daemon did not complete capability authorization", nil)
 	}
-	if accepted.GetGrantId() != claims.GrantID || accepted.GetSubjectKeyFingerprint() != claims.SubjectKeyFingerprint || !scopeSummaryMatches(accepted.GetScope(), claims.Scope) {
+	if accepted.GetGrantId() != claims.GrantID || accepted.GetSubjectKeyFingerprint() != claims.SubjectKeyFingerprint || !accessPolicyMatches(accepted.GetPolicy(), claims.Policy) {
 		return Claims{}, newHandshakeError(remoteauthpb.AuthErrorCode_AUTH_ERROR_CODE_SCOPE_INVALID, "daemon accepted a different capability subject or scope", nil)
 	}
 	return claims, nil
@@ -136,6 +136,122 @@ func (handshake ClientHandshake) Authenticate(ctx context.Context, connection tr
 type ClientPairingHandshake struct {
 	Random io.Reader
 	Now    func() time.Time
+}
+
+// ClientAssistRequest is the client-side input for one ephemeral assistance session.
+type ClientAssistRequest struct {
+	ExpectedDeviceID          string
+	ExpectedDeviceFingerprint string
+	AssistCode                string
+	ClientLabel               string
+	RequestedLevel            AccessLevel
+	Identity                  ClientAccessIdentity
+	Signer                    ClientAccessSigner
+	ChannelBinding            ChannelBinding
+	OnWaitingConsent          func(requestID string, deadline time.Time)
+}
+
+// ClientAssistResult is the accepted ephemeral session projection.
+type ClientAssistResult struct {
+	GrantID               string
+	SubjectKeyFingerprint string
+	Policy                AccessPolicy
+}
+
+// ClientAssistHandshake executes AssistOpen and waits for host consent.
+type ClientAssistHandshake struct {
+	Random io.Reader
+	Now    func() time.Time
+}
+
+// Join validates the pinned daemon and channel, sends the code proof, and
+// returns only after the host grants an ephemeral session.
+func (handshake ClientAssistHandshake) Join(ctx context.Context, connection transport.Transport, request ClientAssistRequest) (ClientAssistResult, error) {
+	if connection == nil {
+		return ClientAssistResult{}, newHandshakeError(remoteauthpb.AuthErrorCode_AUTH_ERROR_CODE_PROTOCOL, "assist transport is nil", nil)
+	}
+	if err := validateClientSigner(request.Identity, request.Signer); err != nil {
+		return ClientAssistResult{}, newHandshakeError(remoteauthpb.AuthErrorCode_AUTH_ERROR_CODE_SUBJECT_KEY_MISMATCH, "assist ClientAccessIdentity is invalid", err)
+	}
+	if err := request.ChannelBinding.Validate(); err != nil {
+		return ClientAssistResult{}, err
+	}
+	rawCode, err := NormalizeAssistCode(request.AssistCode)
+	if err != nil {
+		return ClientAssistResult{}, newHandshakeError(remoteauthpb.AuthErrorCode_AUTH_ERROR_CODE_ASSIST_CODE_INVALID, "assist code is invalid", err)
+	}
+	helloEnvelope, err := receiveAuthEnvelope(ctx, connection)
+	if err != nil {
+		return ClientAssistResult{}, err
+	}
+	hello := helloEnvelope.GetDeviceHello()
+	if hello == nil {
+		return ClientAssistResult{}, newHandshakeError(remoteauthpb.AuthErrorCode_AUTH_ERROR_CODE_PROTOCOL, "daemon did not start with DeviceHello", nil)
+	}
+	if err := verifyDeviceHello(helloEnvelope.GetAuthSessionId(), hello, request.ExpectedDeviceID, request.ExpectedDeviceFingerprint, request.ChannelBinding, handshake.now()); err != nil {
+		return ClientAssistResult{}, err
+	}
+	clientNonce, err := randomBytes(handshake.random(), authNonceBytes)
+	if err != nil {
+		return ClientAssistResult{}, err
+	}
+	proof, err := signClientProof(ctx, request.Identity, request.Signer, remoteauthpb.AuthOpenKind_AUTH_OPEN_KIND_ASSIST,
+		AssistCredential(rawCode), helloEnvelope.GetAuthSessionId(), hello.GetServerNonce(), clientNonce, request.ChannelBinding)
+	if err != nil {
+		return ClientAssistResult{}, err
+	}
+	level := request.RequestedLevel
+	if level == "" {
+		level = AccessLevelFull
+	}
+	if err := sendAuthEnvelope(ctx, connection, &remoteauthpb.AuthEnvelope{
+		Protocol: AuthProtocol, Version: AuthVersion, AuthSessionId: helloEnvelope.GetAuthSessionId(),
+		Payload: &remoteauthpb.AuthEnvelope_AssistOpen{AssistOpen: &remoteauthpb.AssistOpen{
+			AssistCode: rawCode, ClientPublicKey: append([]byte(nil), request.Identity.PublicKey...), ClientLabel: strings.TrimSpace(request.ClientLabel),
+			RequestedLevel: accessLevelToProto(level), ClientNonce: clientNonce, Proof: proof,
+		}},
+	}); err != nil {
+		return ClientAssistResult{}, err
+	}
+	for {
+		response, err := receiveAuthEnvelope(ctx, connection)
+		if err != nil {
+			return ClientAssistResult{}, err
+		}
+		if err := validateResultSession(response, helloEnvelope.GetAuthSessionId()); err != nil {
+			return ClientAssistResult{}, err
+		}
+		if pending := response.GetAssistPending(); pending != nil {
+			if request.OnWaitingConsent != nil {
+				request.OnWaitingConsent(pending.GetRequestId(), time.Unix(0, pending.GetWaitDeadlineUnixNano()).UTC())
+			}
+			continue
+		}
+		if rejected := response.GetCapabilityRejected(); rejected != nil {
+			return ClientAssistResult{}, rejectionError(rejected)
+		}
+		accepted := response.GetCapabilityAccepted()
+		if accepted == nil {
+			return ClientAssistResult{}, newHandshakeError(remoteauthpb.AuthErrorCode_AUTH_ERROR_CODE_PROTOCOL, "daemon did not complete assistance authorization", nil)
+		}
+		policy, policyErr := accessPolicyFromProto(accepted.GetPolicy())
+		if policyErr != nil {
+			return ClientAssistResult{}, policyErr
+		}
+		return ClientAssistResult{
+			GrantID: accepted.GetGrantId(), SubjectKeyFingerprint: accepted.GetSubjectKeyFingerprint(),
+			Policy: policy,
+		}, nil
+	}
+}
+
+// AssistCredential returns the domain-separated byte string signed by AssistOpen.
+func AssistCredential(code string) []byte {
+	normalized, err := NormalizeAssistCode(code)
+	if err != nil {
+		return nil
+	}
+	return []byte("anytty-assist-code-v1:" + normalized)
 }
 
 // Redeem 验证 DeviceHello 后，用目标 ClientAccessIdentity 签名 ticket challenge，并验证返回 grant 的 issuer、subject、scope 与 receipt。
@@ -216,7 +332,7 @@ func (handshake ClientPairingHandshake) Redeem(ctx context.Context, connection t
 		return PairingExchangeResult{}, mapGrantError(err)
 	}
 	if claims.IssuerDeviceID != request.ExpectedDeviceID || claims.SubjectKeyFingerprint != request.Identity.Fingerprint ||
-		accepted.GetSubjectKeyFingerprint() != request.Identity.Fingerprint || !scopeSummaryMatches(accepted.GetScope(), claims.Scope) || claims.Scope != ticketClaims.ScopeCeiling {
+		accepted.GetSubjectKeyFingerprint() != request.Identity.Fingerprint || !accessPolicyMatches(accepted.GetPolicy(), claims.Policy) || claims.Policy != ticketClaims.Policy {
 		return PairingExchangeResult{}, newHandshakeError(remoteauthpb.AuthErrorCode_AUTH_ERROR_CODE_SUBJECT_KEY_MISMATCH, "pairing response grant subject or scope is invalid", nil)
 	}
 	if pairingBundleHasManagedRoute(responseBundle) && len(accepted.GetCloudRouteGrant()) == 0 {
@@ -228,7 +344,7 @@ func (handshake ClientPairingHandshake) Redeem(ctx context.Context, connection t
 	return PairingExchangeResult{
 		TicketID: ticketClaims.TicketID, Grant: strings.TrimSpace(accepted.GetGrant()), GrantID: claims.GrantID,
 		DeliveryReceipt: strings.TrimSpace(accepted.GetDeliveryReceipt()), SubjectKeyFingerprint: claims.SubjectKeyFingerprint,
-		Scope: claims.Scope, ExpiresAt: claims.ExpiresAt, Bundle: append([]byte(nil), accepted.GetPairingBundle()...), CloudRouteGrant: append([]byte(nil), accepted.GetCloudRouteGrant()...), CloudEdgeLocator: append([]byte(nil), accepted.GetCloudEdgeLocator()...),
+		Policy: claims.Policy, ExpiresAt: claims.ExpiresAt, Bundle: append([]byte(nil), accepted.GetPairingBundle()...), CloudRouteGrant: append([]byte(nil), accepted.GetCloudRouteGrant()...), CloudEdgeLocator: append([]byte(nil), accepted.GetCloudEdgeLocator()...),
 	}, nil
 }
 
@@ -263,6 +379,10 @@ type ServerHandshakeResult struct {
 type ServerHandshake struct {
 	Identity    Identity
 	AccessStore *AccessStore
+	// Assist is the daemon-local assistance-code consent boundary; nil disables AssistOpen.
+	Assist AssistAuthorizer
+	// Account verifies Controller-signed same-account client attestations; nil disables AccountOpen.
+	Account AccountAttestationVerifier
 	// PairingOnly 把 owner-only listener 限制为 PairingOpen；CapabilityOpen 会在任何 accepted 响应或 core 切换前拒绝。
 	// managed/direct ingress 保持 false，以允许未配对 client 兑换 ticket 或已配对 client 建立业务 session。
 	PairingOnly bool
@@ -350,6 +470,28 @@ func (handshake ServerHandshake) Accept(ctx context.Context, connection transpor
 			return ServerHandshakeResult{}, handshake.reject(ctx, connection, authSessionID, err)
 		}
 		return result, nil
+	case *remoteauthpb.AuthEnvelope_AccountOpen:
+		if handshake.PairingOnly {
+			err := newHandshakeError(remoteauthpb.AuthErrorCode_AUTH_ERROR_CODE_PROTOCOL, "pairing-only transport rejects AccountOpen", nil)
+			return ServerHandshakeResult{}, handshake.reject(ctx, connection, authSessionID, err)
+		}
+		result, err := handshake.acceptAccount(ctx, connection, authSessionID, serverNonce, binding, openNow, payload.AccountOpen)
+		if err != nil {
+			if ctxErr := ctx.Err(); ctxErr != nil {
+				return ServerHandshakeResult{}, ctxErr
+			}
+			return ServerHandshakeResult{}, handshake.reject(ctx, connection, authSessionID, err)
+		}
+		return result, nil
+	case *remoteauthpb.AuthEnvelope_AssistOpen:
+		result, err := handshake.acceptAssist(ctx, connection, authSessionID, serverNonce, binding, openNow, payload.AssistOpen)
+		if err != nil {
+			if ctxErr := ctx.Err(); ctxErr != nil {
+				return ServerHandshakeResult{}, ctxErr
+			}
+			return ServerHandshakeResult{}, handshake.reject(ctx, connection, authSessionID, err)
+		}
+		return result, nil
 	default:
 		err := newHandshakeError(remoteauthpb.AuthErrorCode_AUTH_ERROR_CODE_PROTOCOL, "client did not send a supported auth open", nil)
 		return ServerHandshakeResult{}, handshake.reject(ctx, connection, authSessionID, err)
@@ -375,14 +517,10 @@ func (handshake ServerHandshake) acceptCapability(ctx context.Context, connectio
 	if err != nil || !ed25519.Verify(clientPublicKey, canonical, open.GetProof()) {
 		return ServerHandshakeResult{}, newHandshakeError(remoteauthpb.AuthErrorCode_AUTH_ERROR_CODE_CAPABILITY_PROOF_INVALID, "ClientAccessIdentity proof does not match current challenge", err)
 	}
-	summary, err := scopeSummary(claims.Scope)
-	if err != nil {
-		return ServerHandshakeResult{}, err
-	}
 	if err := sendAuthEnvelope(ctx, connection, &remoteauthpb.AuthEnvelope{
 		Protocol: AuthProtocol, Version: AuthVersion, AuthSessionId: authSessionID,
 		Payload: &remoteauthpb.AuthEnvelope_CapabilityAccepted{CapabilityAccepted: &remoteauthpb.CapabilityAccepted{
-			GrantId: claims.GrantID, Scope: summary, SubjectKeyFingerprint: claims.SubjectKeyFingerprint,
+			GrantId: claims.GrantID, Policy: accessPolicyToProto(claims.Policy), SubjectKeyFingerprint: claims.SubjectKeyFingerprint,
 		}},
 	}); err != nil {
 		return ServerHandshakeResult{}, err
@@ -415,20 +553,83 @@ func (handshake ServerHandshake) acceptPairing(ctx context.Context, connection t
 	if err != nil {
 		return ServerHandshakeResult{}, mapPairingError(err)
 	}
-	summary, err := scopeSummary(result.Scope)
-	if err != nil {
-		return ServerHandshakeResult{}, err
+	receipt := result.DeliveryReceipt
+	if receipt == "" && result.Policy.Mode == GrantModeEphemeral {
+		receipt = "ephemeral-assist"
 	}
 	if err := sendAuthEnvelope(ctx, connection, &remoteauthpb.AuthEnvelope{
 		Protocol: AuthProtocol, Version: AuthVersion, AuthSessionId: authSessionID,
 		Payload: &remoteauthpb.AuthEnvelope_PairingAccepted{PairingAccepted: &remoteauthpb.PairingAccepted{
-			Grant: result.Grant, DeliveryReceipt: result.DeliveryReceipt,
-			SubjectKeyFingerprint: result.SubjectKeyFingerprint, Scope: summary, PairingBundle: append([]byte(nil), bundlePayload...), CloudRouteGrant: append([]byte(nil), result.CloudRouteGrant...), CloudEdgeLocator: append([]byte(nil), result.CloudEdgeLocator...),
+			Grant: result.Grant, DeliveryReceipt: receipt,
+			SubjectKeyFingerprint: result.SubjectKeyFingerprint, Policy: accessPolicyToProto(result.Policy), PairingBundle: append([]byte(nil), bundlePayload...), CloudRouteGrant: append([]byte(nil), result.CloudRouteGrant...), CloudEdgeLocator: append([]byte(nil), result.CloudEdgeLocator...),
 		}},
 	}); err != nil {
 		return ServerHandshakeResult{}, err
 	}
 	return ServerHandshakeResult{Mode: ServerHandshakeModePairing, Pairing: result}, nil
+}
+
+func (handshake ServerHandshake) acceptAssist(ctx context.Context, connection transport.Transport, authSessionID string, serverNonce []byte, binding ChannelBinding, now time.Time, open *remoteauthpb.AssistOpen) (ServerHandshakeResult, error) {
+	if handshake.Assist == nil {
+		return ServerHandshakeResult{}, newHandshakeError(remoteauthpb.AuthErrorCode_AUTH_ERROR_CODE_ASSIST_CODE_INVALID, "assistance is not configured", nil)
+	}
+	if open == nil || len(open.GetClientPublicKey()) != ed25519.PublicKeySize || len(open.GetClientNonce()) != authNonceBytes ||
+		len(open.GetProof()) != ed25519.SignatureSize || strings.TrimSpace(open.GetAssistCode()) == "" {
+		return ServerHandshakeResult{}, newHandshakeError(remoteauthpb.AuthErrorCode_AUTH_ERROR_CODE_PROTOCOL, "client did not send a valid AssistOpen", nil)
+	}
+	rawCode, err := NormalizeAssistCode(open.GetAssistCode())
+	if err != nil {
+		return ServerHandshakeResult{}, newHandshakeError(remoteauthpb.AuthErrorCode_AUTH_ERROR_CODE_ASSIST_CODE_INVALID, "assist code is invalid", err)
+	}
+	clientPublicKey := ed25519.PublicKey(open.GetClientPublicKey())
+	canonical, err := ClientProofSigningBytes(remoteauthpb.AuthOpenKind_AUTH_OPEN_KIND_ASSIST, AssistCredential(rawCode), clientPublicKey, authSessionID, serverNonce, open.GetClientNonce(), binding)
+	if err != nil || !ed25519.Verify(clientPublicKey, canonical, open.GetProof()) {
+		return ServerHandshakeResult{}, newHandshakeError(remoteauthpb.AuthErrorCode_AUTH_ERROR_CODE_CAPABILITY_PROOF_INVALID, "assist proof does not match current challenge", err)
+	}
+	requested := accessLevelFromProto(open.GetRequestedLevel())
+	if requested == "" {
+		requested = AccessLevelFull
+	}
+	granted, err := handshake.Assist.Authorize(ctx, AssistAuthorizeRequest{
+		AssistCode: rawCode, ClientLabel: open.GetClientLabel(), ClientPublicKey: clientPublicKey,
+		SubjectKeyFingerprint: Fingerprint(clientPublicKey), RequestedLevel: requested,
+	}, func(requestID string, deadline time.Time) error {
+		return sendAuthEnvelope(ctx, connection, &remoteauthpb.AuthEnvelope{
+			Protocol: AuthProtocol, Version: AuthVersion, AuthSessionId: authSessionID,
+			Payload: &remoteauthpb.AuthEnvelope_AssistPending{AssistPending: &remoteauthpb.AssistPending{
+				RequestId: requestID, WaitDeadlineUnixNano: deadline.UnixNano(),
+			}},
+		})
+	})
+	if err != nil {
+		code := remoteauthpb.AuthErrorCode_AUTH_ERROR_CODE_ASSIST_CODE_INVALID
+		switch {
+		case errors.Is(err, ErrAssistHostDenied):
+			code = remoteauthpb.AuthErrorCode_AUTH_ERROR_CODE_ASSIST_HOST_DENIED
+		case errors.Is(err, ErrAssistConsentTimeout):
+			code = remoteauthpb.AuthErrorCode_AUTH_ERROR_CODE_ASSIST_CONSENT_TIMEOUT
+		}
+		return ServerHandshakeResult{}, newHandshakeError(code, "assistance authorization failed", err)
+	}
+	policy := DefaultEphemeralPolicy(GrantOriginAssistCode, granted)
+	result, err := handshake.AccessStore.IssueEphemeralGrant(clientPublicKey, open.GetClientLabel(), policy, 15*time.Minute, now)
+	if err != nil {
+		return ServerHandshakeResult{}, newHandshakeError(remoteauthpb.AuthErrorCode_AUTH_ERROR_CODE_INTERNAL, "issue ephemeral assist grant", err)
+	}
+	claims, err := Verify(result.Grant, handshake.Identity.Fingerprint, now, handshake.AccessStore)
+	if err != nil {
+		return ServerHandshakeResult{}, mapGrantError(err)
+	}
+	if err := sendAuthEnvelope(ctx, connection, &remoteauthpb.AuthEnvelope{
+		Protocol: AuthProtocol, Version: AuthVersion, AuthSessionId: authSessionID,
+		Payload: &remoteauthpb.AuthEnvelope_CapabilityAccepted{CapabilityAccepted: &remoteauthpb.CapabilityAccepted{
+			GrantId: claims.GrantID, Policy: accessPolicyToProto(claims.Policy), SubjectKeyFingerprint: claims.SubjectKeyFingerprint,
+		}},
+	}); err != nil {
+		handshake.AccessStore.RevokeEphemeralGrant(claims.GrantID)
+		return ServerHandshakeResult{}, err
+	}
+	return ServerHandshakeResult{Mode: ServerHandshakeModeCapability, Claims: claims}, nil
 }
 
 func verifyDeviceHello(authSessionID string, hello *remoteauthpb.DeviceHello, expectedDeviceID string, expectedFingerprint string, expectedBinding ChannelBinding, now time.Time) error {
@@ -529,25 +730,10 @@ func receiveAuthEnvelope(ctx context.Context, connection transport.Transport) (*
 	}
 }
 
-func scopeSummary(scope Scope) (*remoteauthpb.ScopeSummary, error) {
-	summary := &remoteauthpb.ScopeSummary{ManageClientAccess: scope.ManageClientAccess}
-	switch {
-	case scope.AllowDaemon && scope.TerminalID == "" && !scope.MachineEventsOnly:
-		summary.Kind = remoteauthpb.ScopeKind_SCOPE_KIND_DAEMON
-	case !scope.AllowDaemon && scope.TerminalID != "" && !scope.MachineEventsOnly:
-		summary.Kind = remoteauthpb.ScopeKind_SCOPE_KIND_TERMINAL
-		summary.TerminalId = scope.TerminalID
-	case !scope.AllowDaemon && scope.TerminalID == "" && scope.MachineEventsOnly:
-		summary.Kind = remoteauthpb.ScopeKind_SCOPE_KIND_MACHINE_EVENTS
-	default:
-		return nil, newHandshakeError(remoteauthpb.AuthErrorCode_AUTH_ERROR_CODE_SCOPE_INVALID, "capability scope cannot map to core-v2", ErrGrantScopeInvalid)
-	}
-	return summary, nil
-}
-
-func scopeSummaryMatches(summary *remoteauthpb.ScopeSummary, scope Scope) bool {
-	want, err := scopeSummary(scope)
-	return err == nil && summary != nil && summary.GetKind() == want.GetKind() && summary.GetTerminalId() == want.GetTerminalId() && summary.GetManageClientAccess() == want.GetManageClientAccess()
+func accessPolicyMatches(message *remoteauthpb.AccessPolicy, policy AccessPolicy) bool {
+	want := accessPolicyToProto(policy)
+	return message != nil && message.GetLevel() == want.GetLevel() && message.GetMode() == want.GetMode() &&
+		message.GetOrigin() == want.GetOrigin() && message.GetManageAccess() == want.GetManageAccess()
 }
 
 func mapGrantError(err error) *HandshakeError {
@@ -560,8 +746,8 @@ func mapGrantError(err error) *HandshakeError {
 		return newHandshakeError(remoteauthpb.AuthErrorCode_AUTH_ERROR_CODE_DEVICE_IDENTITY_MISMATCH, "capability issuer fingerprint does not match endpoint pin", err)
 	case errors.Is(err, ErrGrantSubjectMismatch):
 		return newHandshakeError(remoteauthpb.AuthErrorCode_AUTH_ERROR_CODE_SUBJECT_KEY_MISMATCH, "capability subject key is invalid", err)
-	case errors.Is(err, ErrGrantScopeInvalid):
-		return newHandshakeError(remoteauthpb.AuthErrorCode_AUTH_ERROR_CODE_SCOPE_INVALID, "capability scope is invalid", err)
+	case errors.Is(err, ErrGrantPolicyInvalid):
+		return newHandshakeError(remoteauthpb.AuthErrorCode_AUTH_ERROR_CODE_SCOPE_INVALID, "capability policy is invalid", err)
 	default:
 		return newHandshakeError(remoteauthpb.AuthErrorCode_AUTH_ERROR_CODE_CAPABILITY_INVALID, "capability verification failed", err)
 	}
@@ -573,8 +759,8 @@ func mapPairingError(err error) *HandshakeError {
 		return newHandshakeError(remoteauthpb.AuthErrorCode_AUTH_ERROR_CODE_PAIRING_TICKET_EXPIRED, "pairing ticket time window is invalid", err)
 	case errors.Is(err, ErrPairingTicketConsumed):
 		return newHandshakeError(remoteauthpb.AuthErrorCode_AUTH_ERROR_CODE_PAIRING_TICKET_CONSUMED, "pairing ticket is bound to another client", err)
-	case errors.Is(err, ErrGrantScopeInvalid):
-		return newHandshakeError(remoteauthpb.AuthErrorCode_AUTH_ERROR_CODE_SCOPE_INVALID, "pairing scope ceiling is invalid", err)
+	case errors.Is(err, ErrGrantPolicyInvalid):
+		return newHandshakeError(remoteauthpb.AuthErrorCode_AUTH_ERROR_CODE_SCOPE_INVALID, "pairing policy ceiling is invalid", err)
 	default:
 		return newHandshakeError(remoteauthpb.AuthErrorCode_AUTH_ERROR_CODE_PAIRING_TICKET_INVALID, "pairing ticket verification failed", err)
 	}
@@ -625,6 +811,20 @@ func (handshake ClientPairingHandshake) random() io.Reader {
 		return handshake.Random
 	}
 	return rand.Reader
+}
+
+func (handshake ClientAssistHandshake) random() io.Reader {
+	if handshake.Random != nil {
+		return handshake.Random
+	}
+	return rand.Reader
+}
+
+func (handshake ClientAssistHandshake) now() time.Time {
+	if handshake.Now != nil {
+		return handshake.Now().UTC()
+	}
+	return time.Now().UTC()
 }
 
 func (handshake ClientPairingHandshake) now() time.Time {

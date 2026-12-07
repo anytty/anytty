@@ -10,6 +10,7 @@ import (
 	"log/slog"
 	"math"
 	mathrand "math/rand/v2"
+	"sort"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -35,11 +36,14 @@ import (
 
 // Config 是 pool Cloud owner 的稳定 identity、发现记录和真实 P2P answerer 装配。
 type Config struct {
-	Record                EnrollmentRecord
-	RecordPath            string
-	Identity              remoteauth.Identity
-	Answerer              webrtc.Answerer
-	AccessStore           *remoteauth.AccessStore
+	Record      EnrollmentRecord
+	RecordPath  string
+	Identity    remoteauth.Identity
+	Answerer    webrtc.Answerer
+	AccessStore *remoteauth.AccessStore
+	// Account verifies same-account Controller attestations for Cloud relay
+	// admission. It is only a precheck; AccountOpen remains the authority.
+	Account               remoteauth.AccountAttestationVerifier
 	SoftwareVersion       string
 	ControllerAddress     string
 	ControllerServerName  string
@@ -50,7 +54,14 @@ type Config struct {
 	BindingRefreshMinimum time.Duration
 	BindingRefreshBefore  time.Duration
 	ConnectAttemptTimeout time.Duration
-	SessionCleanupTimeout time.Duration
+	// AssistRegistrationTimeout bounds one AgentGateway assist code registration.
+	// It never runs under a broker lock; nonpositive uses five seconds.
+	AssistRegistrationTimeout time.Duration
+	SessionCleanupTimeout     time.Duration
+	// GrantRevoker closes daemon-local sessions after an account-subject
+	// revocation has already been persisted in AccessStore. It must only consume
+	// grant IDs and must not mutate authorization truth.
+	GrantRevoker func([]string)
 	// MaxCloudSessions includes active and closing peers; nonpositive uses 256.
 	MaxCloudSessions int
 	Now              func() time.Time
@@ -65,6 +76,7 @@ type Runtime struct {
 	agentReadyAt         atomic.Int64
 	recordMu             sync.RWMutex
 	record               EnrollmentRecord
+	recordPersistMu      sync.Mutex
 	lifecycleMu          sync.Mutex
 	daemonState          *cloudv1.DaemonStateRecord
 	readyConnectionID    string
@@ -80,6 +92,7 @@ type Runtime struct {
 	activeCancel         context.CancelFunc
 	connectionFailureMu  sync.RWMutex
 	connectionFailure    *cloudv1.CloudEntitlementFailure
+	assist               assistBridge
 }
 
 var errEdgeReselected = errors.New("pool Edge reselection requested")
@@ -131,6 +144,9 @@ type authorizedRuntimeOptions struct {
 	controllerAddress    string
 	controllerServerName string
 	controllerCAPEM      []byte
+	assist               remoteauth.AssistAuthorizer
+	account              remoteauth.AccountAttestationVerifier
+	grantRevoker         func([]string)
 }
 
 type cloudSession struct {
@@ -153,6 +169,29 @@ func WithPionLogger(logger *slog.Logger) AuthorizedRuntimeOption {
 func WithEnrollmentRecordPath(path string) AuthorizedRuntimeOption {
 	return func(options *authorizedRuntimeOptions) {
 		options.recordPath = strings.TrimSpace(path)
+	}
+}
+
+// WithAssistAuthorizer enables AssistOpen on the Cloud WebRTC answerer.
+func WithAssistAuthorizer(authorizer remoteauth.AssistAuthorizer) AuthorizedRuntimeOption {
+	return func(options *authorizedRuntimeOptions) {
+		options.assist = authorizer
+	}
+}
+
+// WithAccountAttestationVerifier enables AccountOpen on the Cloud WebRTC answerer.
+func WithAccountAttestationVerifier(verifier remoteauth.AccountAttestationVerifier) AuthorizedRuntimeOption {
+	return func(options *authorizedRuntimeOptions) {
+		options.account = verifier
+	}
+}
+
+// WithGrantRevoker installs the daemon-local session closer used after an
+// account-subject revocation is durably persisted. The callback receives only
+// revoked grant IDs; it cannot change the AccessStore.
+func WithGrantRevoker(revoker func([]string)) AuthorizedRuntimeOption {
+	return func(options *authorizedRuntimeOptions) {
+		options.grantRevoker = revoker
 	}
 }
 
@@ -179,20 +218,23 @@ func NewAuthorizedRuntime(record EnrollmentRecord, identity remoteauth.Identity,
 		}
 	}
 	answerer := webrtc.Answerer{
-		Handler:        remote.SessionAcceptor{Core: core, Identity: identity, AccessStore: accessStore},
+		Handler:        remote.SessionAcceptor{Core: core, Identity: identity, AccessStore: accessStore, Assist: options.assist, Account: options.account},
 		PionLogger:     options.pionLogger,
 		OnSessionStart: onSessionStart,
 		OnSessionError: onSessionError,
 	}
 	runtime, err := NewRuntime(Config{
-		Record: record, RecordPath: options.recordPath, Identity: identity, Answerer: answerer, AccessStore: accessStore, SoftwareVersion: softwareVersion,
+		Record: record, RecordPath: options.recordPath, Identity: identity, Answerer: answerer, AccessStore: accessStore, Account: options.account, SoftwareVersion: softwareVersion,
 		ControllerAddress: options.controllerAddress, ControllerServerName: options.controllerServerName, ControllerCAPEM: options.controllerCAPEM,
-		Logger: options.pionLogger,
+		Logger: options.pionLogger, GrantRevoker: options.grantRevoker,
 	})
 	if err != nil {
 		return nil, err
 	}
 	if err := accessStore.ConfigureManagedRouteGrantIssuer(runtime.issueCloudRouteGrant); err != nil {
+		return nil, err
+	}
+	if err := accessStore.ConfigureManagedAccountRouteIssuer(runtime.issueAccountCloudRouteGrant); err != nil {
 		return nil, err
 	}
 	if err := accessStore.ConfigureManagedPairingBootstrapIssuer(runtime.managedPairingBootstrap); err != nil {
@@ -356,6 +398,14 @@ func (runtime *Runtime) connectOnce(ctx context.Context) error {
 	return runtime.connectEdge(ctx, record.DaemonID, binding, locator, runtime.config.ConnectAttemptTimeout)
 }
 
+func (runtime *Runtime) newAgentHello(binding *cloudv1.SignedEnvelope, attemptGeneration uint64) *cloudv1.AgentHello {
+	record := runtime.currentRecord()
+	return &cloudv1.AgentHello{
+		DaemonBinding: binding, SoftwareVersion: runtime.config.SoftwareVersion, AttemptGeneration: attemptGeneration,
+		AppliedAccountRevocationSeq: record.AccountRevocationSeq,
+	}
+}
+
 func (runtime *Runtime) connectEdge(ctx context.Context, daemonID string, binding *cloudv1.SignedEnvelope, locator *cloudv1.EdgeLocator, connectAttemptTimeout time.Duration) (err error) {
 	// A Runtime owns one AgentGateway and one Cloud session registry. Keep
 	// attempts serial so stale cleanup cannot account for a different attempt.
@@ -416,7 +466,7 @@ func (runtime *Runtime) connectEdge(ctx context.Context, daemonID string, bindin
 	connectionID := uuid.NewString()
 	attemptGeneration := runtime.attemptGeneration.Add(1)
 	runtime.reportAgentDiagnostic(agentDiagnosticEdgeChallenge, attemptGeneration, nil)
-	hello := &cloudv1.AgentEvent{ProtocolVersion: cloudprotocol.AgentGatewayVersion, MessageId: uuid.NewString(), SenderId: daemonID, BootId: runtime.bootID, ConnectionId: connectionID, StreamSeq: 1, SentAt: timestamppb.Now(), Payload: &cloudv1.AgentEvent_Hello{Hello: &cloudv1.AgentHello{DaemonBinding: binding, SoftwareVersion: runtime.config.SoftwareVersion, AttemptGeneration: attemptGeneration}}}
+	hello := &cloudv1.AgentEvent{ProtocolVersion: cloudprotocol.AgentGatewayVersion, MessageId: uuid.NewString(), SenderId: daemonID, BootId: runtime.bootID, ConnectionId: connectionID, StreamSeq: 1, SentAt: timestamppb.Now(), Payload: &cloudv1.AgentEvent_Hello{Hello: runtime.newAgentHello(binding, attemptGeneration)}}
 	proof, err := ticket.SignAgentHelloProof(runtime.config.Identity, challenge, hello, time.Now().UTC())
 	if err != nil {
 		return err
@@ -456,6 +506,8 @@ func (runtime *Runtime) connectEdge(ctx context.Context, daemonID string, bindin
 		defer func() { workerDone <- struct{}{} }()
 		runtime.runEdgeCommands(attemptCtx, stream, command.GetReady().GetGeneration(), outbound, receive, &peers)
 	}()
+	runtime.installAssistTransport(connectionID, outbound)
+	defer runtime.clearAssistTransport(connectionID)
 	outbound <- lifecycleResult(command.GetReady().GetGeneration(), daemonState, nil)
 	ticker := time.NewTicker(interval)
 	defer ticker.Stop()
@@ -623,6 +675,19 @@ func (runtime *Runtime) runEdgeCommands(ctx context.Context, stream cloudv1.Agen
 			}
 			failures <- errEdgeReselected
 			return
+		case command.GetDaemonSubjectRevocation() != nil:
+			result := runtime.applySubjectRevocations(generation, command.GetDaemonSubjectRevocation())
+			response = &cloudv1.AgentEvent{Payload: &cloudv1.AgentEvent_DaemonSubjectRevocationResult{DaemonSubjectRevocationResult: result}}
+		case command.GetAssistCodeResult() != nil:
+			result := command.GetAssistCodeResult()
+			if strings.TrimSpace(result.GetCorrelationId()) == "" || (!result.GetApplied() && strings.TrimSpace(result.GetErrorCode()) == "") || (result.GetApplied() && strings.TrimSpace(result.GetErrorCode()) != "") {
+				failures <- errors.New("Edge assist code result is invalid")
+				return
+			}
+			// A late result for a timed-out or cancelled request is safe to
+			// ignore: the local broker already decided based on its own bound.
+			runtime.deliverAssistResult(result)
+			continue
 		default:
 			failures <- errors.New("Edge command payload is unsupported")
 			return
@@ -718,6 +783,112 @@ func lifecycleResult(generation uint64, state *cloudv1.DaemonStateRecord, applyE
 	return &cloudv1.AgentEvent{Payload: &cloudv1.AgentEvent_LifecycleResult{LifecycleResult: result}}
 }
 
+type subjectRevocationCandidate struct {
+	seq         uint64
+	fingerprint string
+}
+
+// applySubjectRevocations validates the entire batch before mutating local
+// truth. Revocation durability order is deliberate:
+//  1. AccessStore persists RevokedAt and only then returns grant IDs;
+//  2. GrantRevoker closes matching local sessions;
+//  3. the EnrollmentRecord cursor is persisted;
+//  4. the in-memory record advances only after SaveRecord succeeds.
+//
+// A crash between (1) and (3) replays the same revocation on reconnect; the
+// store call is idempotent. A failed SaveRecord therefore reports applied=false
+// with the previous cursor, never a cursor that does not cover durable state.
+// Harness-only runtimes with an empty RecordPath advance the in-memory cursor;
+// production always configures a durable path.
+func (runtime *Runtime) applySubjectRevocations(expectedGeneration uint64, command *cloudv1.DaemonSubjectRevocationCommand) *cloudv1.DaemonSubjectRevocationResult {
+	result := &cloudv1.DaemonSubjectRevocationResult{}
+	if command == nil {
+		result.ErrorMessage = "account subject revocation command is missing"
+		return result
+	}
+	result.AgentGeneration = command.GetAgentGeneration()
+	record := runtime.currentRecord()
+	result.AppliedRevocationSeq = record.AccountRevocationSeq
+	fail := func(message string) *cloudv1.DaemonSubjectRevocationResult {
+		result.Applied = false
+		result.ErrorMessage = message
+		return result
+	}
+	if command.GetAgentGeneration() != expectedGeneration {
+		return fail("account subject revocation agent generation is stale")
+	}
+	if runtime.config.AccessStore == nil {
+		return fail("client access store is unavailable")
+	}
+	if strings.TrimSpace(record.AccountID) == "" {
+		return fail("Cloud enrollment account is unavailable")
+	}
+	seen := make(map[uint64]string, len(command.GetRevocations()))
+	candidates := make([]subjectRevocationCandidate, 0, len(command.GetRevocations()))
+	for _, revocation := range command.GetRevocations() {
+		if revocation == nil {
+			return fail("account subject revocation entry is missing")
+		}
+		if revocation.GetAccountId() != record.AccountID {
+			return fail("account subject revocation account does not match enrollment")
+		}
+		fingerprint := strings.TrimSpace(revocation.GetSubjectKeyFingerprint())
+		if fingerprint == "" {
+			return fail("account subject revocation requires subject_key_fingerprint")
+		}
+		seq := revocation.GetRevocationSeq()
+		if seq == 0 {
+			return fail("account subject revocation sequence is invalid")
+		}
+		if revokedAt := revocation.GetRevokedAt(); revokedAt != nil {
+			if err := revokedAt.CheckValid(); err != nil {
+				return fail("account subject revocation timestamp is invalid")
+			}
+		}
+		if previous, duplicate := seen[seq]; duplicate {
+			if previous != fingerprint {
+				return fail("account subject revocation sequence is ambiguous")
+			}
+			continue
+		}
+		seen[seq] = fingerprint
+		candidates = append(candidates, subjectRevocationCandidate{seq: seq, fingerprint: fingerprint})
+	}
+	sort.Slice(candidates, func(i, j int) bool { return candidates[i].seq < candidates[j].seq })
+	for _, candidate := range candidates {
+		if candidate.seq <= record.AccountRevocationSeq {
+			continue
+		}
+		revokedGrantIDs, err := runtime.config.AccessStore.RevokeSubjectKeyByOrigin(candidate.fingerprint, remoteauth.GrantOriginAccountAttested)
+		if err != nil {
+			return fail("account subject revocation could not be persisted: " + err.Error())
+		}
+		runtime.notifyGrantRevoked(revokedGrantIDs)
+		runtime.recordPersistMu.Lock()
+		updated := runtime.currentRecord()
+		updated.AccountRevocationSeq = candidate.seq
+		if path := strings.TrimSpace(runtime.config.RecordPath); path != "" {
+			if err := SaveRecord(path, updated); err != nil {
+				runtime.recordPersistMu.Unlock()
+				return fail("account revocation cursor could not be persisted: " + err.Error())
+			}
+		}
+		runtime.replaceRecord(updated)
+		runtime.recordPersistMu.Unlock()
+		record = updated
+		result.AppliedRevocationSeq = candidate.seq
+	}
+	result.Applied = true
+	return result
+}
+
+func (runtime *Runtime) notifyGrantRevoked(grantIDs []string) {
+	if runtime == nil || runtime.config.GrantRevoker == nil || len(grantIDs) == 0 {
+		return
+	}
+	runtime.config.GrantRevoker(append([]string(nil), grantIDs...))
+}
+
 func (runtime *Runtime) applyDaemonState(ctx context.Context, state *cloudv1.DaemonStateRecord) error {
 	if err := validateDaemonState(state, runtime.currentRecord().DaemonID); err != nil {
 		return err
@@ -763,11 +934,19 @@ func (runtime *Runtime) applyDaemonState(ctx context.Context, state *cloudv1.Dae
 		if runtime.config.AccessStore == nil {
 			return errors.New("client access store is unavailable")
 		}
-		if err := runtime.config.AccessStore.DisableManagedCloudRoute(); err != nil {
-			return err
-		}
 		if runtime.config.RecordPath == "" {
 			return errors.New("Cloud enrollment record path is unavailable")
+		}
+		// Revoke account-attested grants first and delete the enrollment record
+		// last. The record is the only way this daemon can reconnect and retry a
+		// partially failed DELETED transition after a crash or Store failure.
+		revokedGrantIDs, err := runtime.config.AccessStore.RevokeAllByOrigin(remoteauth.GrantOriginAccountAttested)
+		if err != nil {
+			return err
+		}
+		runtime.notifyGrantRevoked(revokedGrantIDs)
+		if err := runtime.config.AccessStore.DisableManagedCloudRoute(); err != nil {
+			return err
 		}
 		if err := DeleteRecord(runtime.config.RecordPath); err != nil {
 			return err
@@ -939,16 +1118,26 @@ func (runtime *Runtime) allowsCloudAccess(clientPublicKey []byte, mode cloudv1.C
 		return len(pairingClaimDigest) == 0 && runtime.config.AccessStore.AllowsClientPublicKey(publicKey, now)
 	case cloudv1.CloudClientAccessMode_CLOUD_CLIENT_ACCESS_MODE_PAIRING:
 		return runtime.config.AccessStore.AllowsPairingClaimDigest(pairingClaimDigest, publicKey, now)
+	case cloudv1.CloudClientAccessMode_CLOUD_CLIENT_ACCESS_MODE_ACCOUNT:
+		// Account admission is deliberately independent of a long-lived
+		// CloudRouteGrant: the first same-account connection has none yet. Edge
+		// only relays signaling after this precheck; AccountOpen inside the
+		// DataChannel re-verifies the attestation, account, and daemon binding.
+		return len(pairingClaimDigest) == 0 && runtime.config.Account != nil
 	default:
 		return false
 	}
 }
 
 func cloudAccessRejection(mode cloudv1.CloudClientAccessMode) (string, string) {
-	if mode == cloudv1.CloudClientAccessMode_CLOUD_CLIENT_ACCESS_MODE_CAPABILITY {
+	switch mode {
+	case cloudv1.CloudClientAccessMode_CLOUD_CLIENT_ACCESS_MODE_CAPABILITY:
 		return "CLIENT_REVOKED", "client access is not active"
+	case cloudv1.CloudClientAccessMode_CLOUD_CLIENT_ACCESS_MODE_ACCOUNT:
+		return "ACCOUNT_ADMISSION_UNAVAILABLE", "same-account Cloud admission is not available"
+	default:
+		return "PAIRING_CLAIM_INVALID", "pairing claim is not active"
 	}
-	return "PAIRING_CLAIM_INVALID", "pairing claim is not active"
 }
 
 func cloneEnrollmentRecord(record EnrollmentRecord) EnrollmentRecord {
@@ -987,6 +1176,26 @@ func (runtime *Runtime) issueCloudRouteGrant(clientPublicKey ed25519.PublicKey, 
 	if err != nil {
 		return nil, nil, err
 	}
+	return runtime.signCloudRouteGrant(record, clientPublicKey, product, issuedAt, expiresAt)
+}
+
+// issueAccountCloudRouteGrant signs AccountOpen route material from the
+// persisted enrollment record. It deliberately does not require an active
+// AgentGateway or a cloudActiveLocked() lifecycle acknowledgement: Cloud quota or
+// an offline Edge degrades only the Cloud route, never local account grants.
+func (runtime *Runtime) issueAccountCloudRouteGrant(clientPublicKey ed25519.PublicKey, product uint32, issuedAt, expiresAt time.Time) ([]byte, []byte, error) {
+	return runtime.signCloudRouteGrant(runtime.currentRecord(), clientPublicKey, product, issuedAt, expiresAt)
+}
+
+func (runtime *Runtime) signCloudRouteGrant(record EnrollmentRecord, clientPublicKey ed25519.PublicKey, product uint32, issuedAt, expiresAt time.Time) ([]byte, []byte, error) {
+	if strings.TrimSpace(record.DaemonID) == "" || len(record.EdgeLocator) == 0 {
+		return nil, nil, errors.New("Cloud enrollment record is unavailable for CloudRouteGrant")
+	}
+	locator := &cloudv1.EdgeLocator{}
+	if err := proto.Unmarshal(record.EdgeLocator, locator); err != nil || strings.TrimSpace(locator.GetEdgeId()) == "" ||
+		strings.TrimSpace(locator.GetPublicEndpoint()) == "" || strings.TrimSpace(locator.GetServerName()) == "" || len(locator.GetCaCertificatePem()) == 0 {
+		return nil, nil, errors.New("Cloud enrollment Edge locator is invalid for CloudRouteGrant")
+	}
 	clientProduct := cloudv1.ClientProduct(product)
 	if clientProduct == cloudv1.ClientProduct_CLIENT_PRODUCT_UNSPECIFIED || clientProduct > cloudv1.ClientProduct_CLIENT_PRODUCT_DESKTOP_GUI {
 		return nil, nil, errors.New("CloudRouteGrant client product is invalid")
@@ -1004,7 +1213,7 @@ func (runtime *Runtime) issueCloudRouteGrant(clientPublicKey ed25519.PublicKey, 
 		return nil, nil, err
 	}
 	grant, err := proto.MarshalOptions{Deterministic: true}.Marshal(envelope)
-	return grant, record.EdgeLocator, err
+	return grant, append([]byte(nil), record.EdgeLocator...), err
 }
 
 func (runtime *Runtime) managedPairingBootstrap() (*remoteauthpb.PairingManagedRouteSeed, error) {
@@ -1171,6 +1380,8 @@ func (runtime *Runtime) refreshBindingRequest(ctx context.Context, measurements 
 	updated := EnrollmentRecord{
 		Version: recordVersion, DaemonID: record.DaemonID, AccountID: record.AccountID, DisplayName: pool.GetDisplayName(),
 		DaemonBinding: binding, EdgeLocator: locatorPayload, EnrolledAt: record.EnrolledAt,
+		AccountAttestationPublicKey: append([]byte(nil), completed.GetAccountAttestationPublicKey()...),
+		AccountAttestationKeyID:     strings.TrimSpace(completed.GetAccountAttestationKeyId()),
 	}
 	if err := updated.Validate(); err != nil {
 		return nil, err
@@ -1178,10 +1389,16 @@ func (runtime *Runtime) refreshBindingRequest(ctx context.Context, measurements 
 	if runtime.config.RecordPath == "" {
 		return nil, errors.New("Cloud enrollment record path is unavailable")
 	}
+	runtime.recordPersistMu.Lock()
+	// Read the cursor under the same serialization used by revocation cursor
+	// persistence so a concurrent binding refresh cannot roll it back.
+	updated.AccountRevocationSeq = runtime.currentRecord().AccountRevocationSeq
 	if err := SaveRecord(runtime.config.RecordPath, updated); err != nil {
+		runtime.recordPersistMu.Unlock()
 		return nil, err
 	}
 	runtime.replaceRecord(updated)
+	runtime.recordPersistMu.Unlock()
 	return completed.GetEdgeSelection(), runtime.applyDaemonState(ctx, state)
 }
 

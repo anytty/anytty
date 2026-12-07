@@ -909,6 +909,12 @@ func (c *Client) handleControlFrame(typ uint8, payload []byte) error {
 			return &PeerError{Code: ProtocolErrorCodeBadRequest, Message: "malformed binary protocol response"}
 		}
 		return c.deliverResponse(id, result{payload: responsePayload})
+	case wire.TypeSessionClose:
+		reason, err := DecodeSessionClosePayloadReason(payload)
+		if err != nil {
+			return &PeerError{Code: ProtocolErrorCodeBadRequest, Message: "malformed session close"}
+		}
+		return &SessionClosedError{Reason: reason}
 	case wire.TypeError:
 		message, err := DecodeErrorPayload(payload)
 		if err != nil {

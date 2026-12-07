@@ -2552,433 +2552,6 @@ func (x *EndpointDeleteResult) GetError() *apipb.ApiError {
 	return nil
 }
 
-// EndpointShareReceiveRequest 通过 Go Client Engine 接收一次性 TLS share bundle，只生成待确认预览。
-type EndpointShareReceiveRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	RequestId     string                 `protobuf:"bytes,1,opt,name=request_id,json=requestId,proto3" json:"request_id,omitempty"`
-	PortableOffer string                 `protobuf:"bytes,2,opt,name=portable_offer,json=portableOffer,proto3" json:"portable_offer,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *EndpointShareReceiveRequest) Reset() {
-	*x = EndpointShareReceiveRequest{}
-	mi := &file_bindingpb_client_binding_proto_msgTypes[27]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *EndpointShareReceiveRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*EndpointShareReceiveRequest) ProtoMessage() {}
-
-func (x *EndpointShareReceiveRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_bindingpb_client_binding_proto_msgTypes[27]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use EndpointShareReceiveRequest.ProtoReflect.Descriptor instead.
-func (*EndpointShareReceiveRequest) Descriptor() ([]byte, []int) {
-	return file_bindingpb_client_binding_proto_rawDescGZIP(), []int{27}
-}
-
-func (x *EndpointShareReceiveRequest) GetRequestId() string {
-	if x != nil {
-		return x.RequestId
-	}
-	return ""
-}
-
-func (x *EndpointShareReceiveRequest) GetPortableOffer() string {
-	if x != nil {
-		return x.PortableOffer
-	}
-	return ""
-}
-
-type EndpointShareRouteDiff struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	RouteId       string                 `protobuf:"bytes,1,opt,name=route_id,json=routeId,proto3" json:"route_id,omitempty"`
-	RouteKind     string                 `protobuf:"bytes,2,opt,name=route_kind,json=routeKind,proto3" json:"route_kind,omitempty"`
-	Action        string                 `protobuf:"bytes,3,opt,name=action,proto3" json:"action,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *EndpointShareRouteDiff) Reset() {
-	*x = EndpointShareRouteDiff{}
-	mi := &file_bindingpb_client_binding_proto_msgTypes[28]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *EndpointShareRouteDiff) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*EndpointShareRouteDiff) ProtoMessage() {}
-
-func (x *EndpointShareRouteDiff) ProtoReflect() protoreflect.Message {
-	mi := &file_bindingpb_client_binding_proto_msgTypes[28]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use EndpointShareRouteDiff.ProtoReflect.Descriptor instead.
-func (*EndpointShareRouteDiff) Descriptor() ([]byte, []int) {
-	return file_bindingpb_client_binding_proto_rawDescGZIP(), []int{28}
-}
-
-func (x *EndpointShareRouteDiff) GetRouteId() string {
-	if x != nil {
-		return x.RouteId
-	}
-	return ""
-}
-
-func (x *EndpointShareRouteDiff) GetRouteKind() string {
-	if x != nil {
-		return x.RouteKind
-	}
-	return ""
-}
-
-func (x *EndpointShareRouteDiff) GetAction() string {
-	if x != nil {
-		return x.Action
-	}
-	return ""
-}
-
-// EndpointSharePreview 是 Go 根据当前 registry 与已验证 share bundle 计算的确认信息。
-type EndpointSharePreview struct {
-	state                  protoimpl.MessageState                       `protogen:"open.v1"`
-	ImportToken            string                                       `protobuf:"bytes,1,opt,name=import_token,json=importToken,proto3" json:"import_token,omitempty"`
-	EndpointId             string                                       `protobuf:"bytes,2,opt,name=endpoint_id,json=endpointId,proto3" json:"endpoint_id,omitempty"`
-	Label                  string                                       `protobuf:"bytes,3,opt,name=label,proto3" json:"label,omitempty"`
-	Identity               *remoteauthpb.EndpointDaemonIdentity         `protobuf:"bytes,4,opt,name=identity,proto3" json:"identity,omitempty"`
-	RouteDiffs             []*EndpointShareRouteDiff                    `protobuf:"bytes,5,rep,name=route_diffs,json=routeDiffs,proto3" json:"route_diffs,omitempty"`
-	ConnectModeChanged     bool                                         `protobuf:"varint,6,opt,name=connect_mode_changed,json=connectModeChanged,proto3" json:"connect_mode_changed,omitempty"`
-	SelectionPolicyChanged bool                                         `protobuf:"varint,7,opt,name=selection_policy_changed,json=selectionPolicyChanged,proto3" json:"selection_policy_changed,omitempty"`
-	CredentialDescriptors  []*remoteauthpb.EndpointCredentialDescriptor `protobuf:"bytes,8,rep,name=credential_descriptors,json=credentialDescriptors,proto3" json:"credential_descriptors,omitempty"`
-	ExpiresAtUnixNano      int64                                        `protobuf:"varint,9,opt,name=expires_at_unix_nano,json=expiresAtUnixNano,proto3" json:"expires_at_unix_nano,omitempty"`
-	unknownFields          protoimpl.UnknownFields
-	sizeCache              protoimpl.SizeCache
-}
-
-func (x *EndpointSharePreview) Reset() {
-	*x = EndpointSharePreview{}
-	mi := &file_bindingpb_client_binding_proto_msgTypes[29]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *EndpointSharePreview) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*EndpointSharePreview) ProtoMessage() {}
-
-func (x *EndpointSharePreview) ProtoReflect() protoreflect.Message {
-	mi := &file_bindingpb_client_binding_proto_msgTypes[29]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use EndpointSharePreview.ProtoReflect.Descriptor instead.
-func (*EndpointSharePreview) Descriptor() ([]byte, []int) {
-	return file_bindingpb_client_binding_proto_rawDescGZIP(), []int{29}
-}
-
-func (x *EndpointSharePreview) GetImportToken() string {
-	if x != nil {
-		return x.ImportToken
-	}
-	return ""
-}
-
-func (x *EndpointSharePreview) GetEndpointId() string {
-	if x != nil {
-		return x.EndpointId
-	}
-	return ""
-}
-
-func (x *EndpointSharePreview) GetLabel() string {
-	if x != nil {
-		return x.Label
-	}
-	return ""
-}
-
-func (x *EndpointSharePreview) GetIdentity() *remoteauthpb.EndpointDaemonIdentity {
-	if x != nil {
-		return x.Identity
-	}
-	return nil
-}
-
-func (x *EndpointSharePreview) GetRouteDiffs() []*EndpointShareRouteDiff {
-	if x != nil {
-		return x.RouteDiffs
-	}
-	return nil
-}
-
-func (x *EndpointSharePreview) GetConnectModeChanged() bool {
-	if x != nil {
-		return x.ConnectModeChanged
-	}
-	return false
-}
-
-func (x *EndpointSharePreview) GetSelectionPolicyChanged() bool {
-	if x != nil {
-		return x.SelectionPolicyChanged
-	}
-	return false
-}
-
-func (x *EndpointSharePreview) GetCredentialDescriptors() []*remoteauthpb.EndpointCredentialDescriptor {
-	if x != nil {
-		return x.CredentialDescriptors
-	}
-	return nil
-}
-
-func (x *EndpointSharePreview) GetExpiresAtUnixNano() int64 {
-	if x != nil {
-		return x.ExpiresAtUnixNano
-	}
-	return 0
-}
-
-type EndpointShareReceiveResult struct {
-	state           protoimpl.MessageState `protogen:"open.v1"`
-	RequestId       string                 `protobuf:"bytes,1,opt,name=request_id,json=requestId,proto3" json:"request_id,omitempty"`
-	OperationHandle uint64                 `protobuf:"varint,2,opt,name=operation_handle,json=operationHandle,proto3" json:"operation_handle,omitempty"`
-	Preview         *EndpointSharePreview  `protobuf:"bytes,3,opt,name=preview,proto3" json:"preview,omitempty"`
-	Error           *apipb.ApiError        `protobuf:"bytes,4,opt,name=error,proto3" json:"error,omitempty"`
-	unknownFields   protoimpl.UnknownFields
-	sizeCache       protoimpl.SizeCache
-}
-
-func (x *EndpointShareReceiveResult) Reset() {
-	*x = EndpointShareReceiveResult{}
-	mi := &file_bindingpb_client_binding_proto_msgTypes[30]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *EndpointShareReceiveResult) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*EndpointShareReceiveResult) ProtoMessage() {}
-
-func (x *EndpointShareReceiveResult) ProtoReflect() protoreflect.Message {
-	mi := &file_bindingpb_client_binding_proto_msgTypes[30]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use EndpointShareReceiveResult.ProtoReflect.Descriptor instead.
-func (*EndpointShareReceiveResult) Descriptor() ([]byte, []int) {
-	return file_bindingpb_client_binding_proto_rawDescGZIP(), []int{30}
-}
-
-func (x *EndpointShareReceiveResult) GetRequestId() string {
-	if x != nil {
-		return x.RequestId
-	}
-	return ""
-}
-
-func (x *EndpointShareReceiveResult) GetOperationHandle() uint64 {
-	if x != nil {
-		return x.OperationHandle
-	}
-	return 0
-}
-
-func (x *EndpointShareReceiveResult) GetPreview() *EndpointSharePreview {
-	if x != nil {
-		return x.Preview
-	}
-	return nil
-}
-
-func (x *EndpointShareReceiveResult) GetError() *apipb.ApiError {
-	if x != nil {
-		return x.Error
-	}
-	return nil
-}
-
-// EndpointShareCommitRequest 仅提交当前 generation 内尚未过期的 preview token。
-type EndpointShareCommitRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	RequestId     string                 `protobuf:"bytes,1,opt,name=request_id,json=requestId,proto3" json:"request_id,omitempty"`
-	ImportToken   string                 `protobuf:"bytes,2,opt,name=import_token,json=importToken,proto3" json:"import_token,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *EndpointShareCommitRequest) Reset() {
-	*x = EndpointShareCommitRequest{}
-	mi := &file_bindingpb_client_binding_proto_msgTypes[31]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *EndpointShareCommitRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*EndpointShareCommitRequest) ProtoMessage() {}
-
-func (x *EndpointShareCommitRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_bindingpb_client_binding_proto_msgTypes[31]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use EndpointShareCommitRequest.ProtoReflect.Descriptor instead.
-func (*EndpointShareCommitRequest) Descriptor() ([]byte, []int) {
-	return file_bindingpb_client_binding_proto_rawDescGZIP(), []int{31}
-}
-
-func (x *EndpointShareCommitRequest) GetRequestId() string {
-	if x != nil {
-		return x.RequestId
-	}
-	return ""
-}
-
-func (x *EndpointShareCommitRequest) GetImportToken() string {
-	if x != nil {
-		return x.ImportToken
-	}
-	return ""
-}
-
-type EndpointShareCommitResult struct {
-	state                 protoimpl.MessageState           `protogen:"open.v1"`
-	RequestId             string                           `protobuf:"bytes,1,opt,name=request_id,json=requestId,proto3" json:"request_id,omitempty"`
-	OperationHandle       uint64                           `protobuf:"varint,2,opt,name=operation_handle,json=operationHandle,proto3" json:"operation_handle,omitempty"`
-	Endpoint              *remoteauthpb.EndpointConfigV1   `protobuf:"bytes,3,opt,name=endpoint,proto3" json:"endpoint,omitempty"`
-	Registry              *remoteauthpb.EndpointRegistryV1 `protobuf:"bytes,4,opt,name=registry,proto3" json:"registry,omitempty"`
-	AuthorizationRequired bool                             `protobuf:"varint,5,opt,name=authorization_required,json=authorizationRequired,proto3" json:"authorization_required,omitempty"`
-	Error                 *apipb.ApiError                  `protobuf:"bytes,6,opt,name=error,proto3" json:"error,omitempty"`
-	unknownFields         protoimpl.UnknownFields
-	sizeCache             protoimpl.SizeCache
-}
-
-func (x *EndpointShareCommitResult) Reset() {
-	*x = EndpointShareCommitResult{}
-	mi := &file_bindingpb_client_binding_proto_msgTypes[32]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *EndpointShareCommitResult) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*EndpointShareCommitResult) ProtoMessage() {}
-
-func (x *EndpointShareCommitResult) ProtoReflect() protoreflect.Message {
-	mi := &file_bindingpb_client_binding_proto_msgTypes[32]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use EndpointShareCommitResult.ProtoReflect.Descriptor instead.
-func (*EndpointShareCommitResult) Descriptor() ([]byte, []int) {
-	return file_bindingpb_client_binding_proto_rawDescGZIP(), []int{32}
-}
-
-func (x *EndpointShareCommitResult) GetRequestId() string {
-	if x != nil {
-		return x.RequestId
-	}
-	return ""
-}
-
-func (x *EndpointShareCommitResult) GetOperationHandle() uint64 {
-	if x != nil {
-		return x.OperationHandle
-	}
-	return 0
-}
-
-func (x *EndpointShareCommitResult) GetEndpoint() *remoteauthpb.EndpointConfigV1 {
-	if x != nil {
-		return x.Endpoint
-	}
-	return nil
-}
-
-func (x *EndpointShareCommitResult) GetRegistry() *remoteauthpb.EndpointRegistryV1 {
-	if x != nil {
-		return x.Registry
-	}
-	return nil
-}
-
-func (x *EndpointShareCommitResult) GetAuthorizationRequired() bool {
-	if x != nil {
-		return x.AuthorizationRequired
-	}
-	return false
-}
-
-func (x *EndpointShareCommitResult) GetError() *apipb.ApiError {
-	if x != nil {
-		return x.Error
-	}
-	return nil
-}
-
 // SSHCredentialProvisionRequest 让 Go Client Engine 为已存在的 SSH Route 准备目标平台 signer。
 // endpoint_id/route_id 只定位 Go registry 中的 Route；平台不会收到或解析 Endpoint 配置。
 type SSHCredentialProvisionRequest struct {
@@ -2992,7 +2565,7 @@ type SSHCredentialProvisionRequest struct {
 
 func (x *SSHCredentialProvisionRequest) Reset() {
 	*x = SSHCredentialProvisionRequest{}
-	mi := &file_bindingpb_client_binding_proto_msgTypes[33]
+	mi := &file_bindingpb_client_binding_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3004,7 +2577,7 @@ func (x *SSHCredentialProvisionRequest) String() string {
 func (*SSHCredentialProvisionRequest) ProtoMessage() {}
 
 func (x *SSHCredentialProvisionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_bindingpb_client_binding_proto_msgTypes[33]
+	mi := &file_bindingpb_client_binding_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3017,7 +2590,7 @@ func (x *SSHCredentialProvisionRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SSHCredentialProvisionRequest.ProtoReflect.Descriptor instead.
 func (*SSHCredentialProvisionRequest) Descriptor() ([]byte, []int) {
-	return file_bindingpb_client_binding_proto_rawDescGZIP(), []int{33}
+	return file_bindingpb_client_binding_proto_rawDescGZIP(), []int{27}
 }
 
 func (x *SSHCredentialProvisionRequest) GetRequestId() string {
@@ -3059,7 +2632,7 @@ type SSHCredentialProvisionResult struct {
 
 func (x *SSHCredentialProvisionResult) Reset() {
 	*x = SSHCredentialProvisionResult{}
-	mi := &file_bindingpb_client_binding_proto_msgTypes[34]
+	mi := &file_bindingpb_client_binding_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3071,7 +2644,7 @@ func (x *SSHCredentialProvisionResult) String() string {
 func (*SSHCredentialProvisionResult) ProtoMessage() {}
 
 func (x *SSHCredentialProvisionResult) ProtoReflect() protoreflect.Message {
-	mi := &file_bindingpb_client_binding_proto_msgTypes[34]
+	mi := &file_bindingpb_client_binding_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3084,7 +2657,7 @@ func (x *SSHCredentialProvisionResult) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SSHCredentialProvisionResult.ProtoReflect.Descriptor instead.
 func (*SSHCredentialProvisionResult) Descriptor() ([]byte, []int) {
-	return file_bindingpb_client_binding_proto_rawDescGZIP(), []int{34}
+	return file_bindingpb_client_binding_proto_rawDescGZIP(), []int{28}
 }
 
 func (x *SSHCredentialProvisionResult) GetRequestId() string {
@@ -3156,7 +2729,7 @@ type BrowserProxyListenRequest struct {
 
 func (x *BrowserProxyListenRequest) Reset() {
 	*x = BrowserProxyListenRequest{}
-	mi := &file_bindingpb_client_binding_proto_msgTypes[35]
+	mi := &file_bindingpb_client_binding_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3168,7 +2741,7 @@ func (x *BrowserProxyListenRequest) String() string {
 func (*BrowserProxyListenRequest) ProtoMessage() {}
 
 func (x *BrowserProxyListenRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_bindingpb_client_binding_proto_msgTypes[35]
+	mi := &file_bindingpb_client_binding_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3181,7 +2754,7 @@ func (x *BrowserProxyListenRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BrowserProxyListenRequest.ProtoReflect.Descriptor instead.
 func (*BrowserProxyListenRequest) Descriptor() ([]byte, []int) {
-	return file_bindingpb_client_binding_proto_rawDescGZIP(), []int{35}
+	return file_bindingpb_client_binding_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *BrowserProxyListenRequest) GetRequestId() string {
@@ -3225,7 +2798,7 @@ type BrowserProxyListenResult struct {
 
 func (x *BrowserProxyListenResult) Reset() {
 	*x = BrowserProxyListenResult{}
-	mi := &file_bindingpb_client_binding_proto_msgTypes[36]
+	mi := &file_bindingpb_client_binding_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3237,7 +2810,7 @@ func (x *BrowserProxyListenResult) String() string {
 func (*BrowserProxyListenResult) ProtoMessage() {}
 
 func (x *BrowserProxyListenResult) ProtoReflect() protoreflect.Message {
-	mi := &file_bindingpb_client_binding_proto_msgTypes[36]
+	mi := &file_bindingpb_client_binding_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3250,7 +2823,7 @@ func (x *BrowserProxyListenResult) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BrowserProxyListenResult.ProtoReflect.Descriptor instead.
 func (*BrowserProxyListenResult) Descriptor() ([]byte, []int) {
-	return file_bindingpb_client_binding_proto_rawDescGZIP(), []int{36}
+	return file_bindingpb_client_binding_proto_rawDescGZIP(), []int{30}
 }
 
 func (x *BrowserProxyListenResult) GetRequestId() string {
@@ -3297,8 +2870,6 @@ type EngineCommand struct {
 	//	*EngineCommand_EndpointRegistryGet
 	//	*EngineCommand_EndpointUpsert
 	//	*EngineCommand_EndpointDelete
-	//	*EngineCommand_EndpointShareReceive
-	//	*EngineCommand_EndpointShareCommit
 	//	*EngineCommand_SshCredentialProvision
 	//	*EngineCommand_ConnectionPolicyGet
 	//	*EngineCommand_ConnectionPolicyApply
@@ -3314,7 +2885,7 @@ type EngineCommand struct {
 
 func (x *EngineCommand) Reset() {
 	*x = EngineCommand{}
-	mi := &file_bindingpb_client_binding_proto_msgTypes[37]
+	mi := &file_bindingpb_client_binding_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3326,7 +2897,7 @@ func (x *EngineCommand) String() string {
 func (*EngineCommand) ProtoMessage() {}
 
 func (x *EngineCommand) ProtoReflect() protoreflect.Message {
-	mi := &file_bindingpb_client_binding_proto_msgTypes[37]
+	mi := &file_bindingpb_client_binding_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3339,7 +2910,7 @@ func (x *EngineCommand) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EngineCommand.ProtoReflect.Descriptor instead.
 func (*EngineCommand) Descriptor() ([]byte, []int) {
-	return file_bindingpb_client_binding_proto_rawDescGZIP(), []int{37}
+	return file_bindingpb_client_binding_proto_rawDescGZIP(), []int{31}
 }
 
 func (x *EngineCommand) GetCommand() isEngineCommand_Command {
@@ -3389,24 +2960,6 @@ func (x *EngineCommand) GetEndpointDelete() *EndpointDeleteRequest {
 	if x != nil {
 		if x, ok := x.Command.(*EngineCommand_EndpointDelete); ok {
 			return x.EndpointDelete
-		}
-	}
-	return nil
-}
-
-func (x *EngineCommand) GetEndpointShareReceive() *EndpointShareReceiveRequest {
-	if x != nil {
-		if x, ok := x.Command.(*EngineCommand_EndpointShareReceive); ok {
-			return x.EndpointShareReceive
-		}
-	}
-	return nil
-}
-
-func (x *EngineCommand) GetEndpointShareCommit() *EndpointShareCommitRequest {
-	if x != nil {
-		if x, ok := x.Command.(*EngineCommand_EndpointShareCommit); ok {
-			return x.EndpointShareCommit
 		}
 	}
 	return nil
@@ -3508,14 +3061,6 @@ type EngineCommand_EndpointDelete struct {
 	EndpointDelete *EndpointDeleteRequest `protobuf:"bytes,5,opt,name=endpoint_delete,json=endpointDelete,proto3,oneof"`
 }
 
-type EngineCommand_EndpointShareReceive struct {
-	EndpointShareReceive *EndpointShareReceiveRequest `protobuf:"bytes,6,opt,name=endpoint_share_receive,json=endpointShareReceive,proto3,oneof"`
-}
-
-type EngineCommand_EndpointShareCommit struct {
-	EndpointShareCommit *EndpointShareCommitRequest `protobuf:"bytes,7,opt,name=endpoint_share_commit,json=endpointShareCommit,proto3,oneof"`
-}
-
 type EngineCommand_SshCredentialProvision struct {
 	SshCredentialProvision *SSHCredentialProvisionRequest `protobuf:"bytes,8,opt,name=ssh_credential_provision,json=sshCredentialProvision,proto3,oneof"`
 }
@@ -3558,10 +3103,6 @@ func (*EngineCommand_EndpointUpsert) isEngineCommand_Command() {}
 
 func (*EngineCommand_EndpointDelete) isEngineCommand_Command() {}
 
-func (*EngineCommand_EndpointShareReceive) isEngineCommand_Command() {}
-
-func (*EngineCommand_EndpointShareCommit) isEngineCommand_Command() {}
-
 func (*EngineCommand_SshCredentialProvision) isEngineCommand_Command() {}
 
 func (*EngineCommand_ConnectionPolicyGet) isEngineCommand_Command() {}
@@ -3592,7 +3133,7 @@ type OpenSessionResult struct {
 
 func (x *OpenSessionResult) Reset() {
 	*x = OpenSessionResult{}
-	mi := &file_bindingpb_client_binding_proto_msgTypes[38]
+	mi := &file_bindingpb_client_binding_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3604,7 +3145,7 @@ func (x *OpenSessionResult) String() string {
 func (*OpenSessionResult) ProtoMessage() {}
 
 func (x *OpenSessionResult) ProtoReflect() protoreflect.Message {
-	mi := &file_bindingpb_client_binding_proto_msgTypes[38]
+	mi := &file_bindingpb_client_binding_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3617,7 +3158,7 @@ func (x *OpenSessionResult) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OpenSessionResult.ProtoReflect.Descriptor instead.
 func (*OpenSessionResult) Descriptor() ([]byte, []int) {
-	return file_bindingpb_client_binding_proto_rawDescGZIP(), []int{38}
+	return file_bindingpb_client_binding_proto_rawDescGZIP(), []int{32}
 }
 
 func (x *OpenSessionResult) GetRequestId() string {
@@ -3674,7 +3215,7 @@ type ExecuteResult struct {
 
 func (x *ExecuteResult) Reset() {
 	*x = ExecuteResult{}
-	mi := &file_bindingpb_client_binding_proto_msgTypes[39]
+	mi := &file_bindingpb_client_binding_proto_msgTypes[33]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3686,7 +3227,7 @@ func (x *ExecuteResult) String() string {
 func (*ExecuteResult) ProtoMessage() {}
 
 func (x *ExecuteResult) ProtoReflect() protoreflect.Message {
-	mi := &file_bindingpb_client_binding_proto_msgTypes[39]
+	mi := &file_bindingpb_client_binding_proto_msgTypes[33]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3699,7 +3240,7 @@ func (x *ExecuteResult) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ExecuteResult.ProtoReflect.Descriptor instead.
 func (*ExecuteResult) Descriptor() ([]byte, []int) {
-	return file_bindingpb_client_binding_proto_rawDescGZIP(), []int{39}
+	return file_bindingpb_client_binding_proto_rawDescGZIP(), []int{33}
 }
 
 func (x *ExecuteResult) GetOperationHandle() uint64 {
@@ -3740,7 +3281,7 @@ type ApplicationEvent struct {
 
 func (x *ApplicationEvent) Reset() {
 	*x = ApplicationEvent{}
-	mi := &file_bindingpb_client_binding_proto_msgTypes[40]
+	mi := &file_bindingpb_client_binding_proto_msgTypes[34]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3752,7 +3293,7 @@ func (x *ApplicationEvent) String() string {
 func (*ApplicationEvent) ProtoMessage() {}
 
 func (x *ApplicationEvent) ProtoReflect() protoreflect.Message {
-	mi := &file_bindingpb_client_binding_proto_msgTypes[40]
+	mi := &file_bindingpb_client_binding_proto_msgTypes[34]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3765,7 +3306,7 @@ func (x *ApplicationEvent) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ApplicationEvent.ProtoReflect.Descriptor instead.
 func (*ApplicationEvent) Descriptor() ([]byte, []int) {
-	return file_bindingpb_client_binding_proto_rawDescGZIP(), []int{40}
+	return file_bindingpb_client_binding_proto_rawDescGZIP(), []int{34}
 }
 
 func (x *ApplicationEvent) GetSessionHandle() uint64 {
@@ -3792,7 +3333,7 @@ type OpenResourceStreamRequest struct {
 
 func (x *OpenResourceStreamRequest) Reset() {
 	*x = OpenResourceStreamRequest{}
-	mi := &file_bindingpb_client_binding_proto_msgTypes[41]
+	mi := &file_bindingpb_client_binding_proto_msgTypes[35]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3804,7 +3345,7 @@ func (x *OpenResourceStreamRequest) String() string {
 func (*OpenResourceStreamRequest) ProtoMessage() {}
 
 func (x *OpenResourceStreamRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_bindingpb_client_binding_proto_msgTypes[41]
+	mi := &file_bindingpb_client_binding_proto_msgTypes[35]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3817,7 +3358,7 @@ func (x *OpenResourceStreamRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OpenResourceStreamRequest.ProtoReflect.Descriptor instead.
 func (*OpenResourceStreamRequest) Descriptor() ([]byte, []int) {
-	return file_bindingpb_client_binding_proto_rawDescGZIP(), []int{41}
+	return file_bindingpb_client_binding_proto_rawDescGZIP(), []int{35}
 }
 
 func (x *OpenResourceStreamRequest) GetResource() *apipb.ResourceHandle {
@@ -3845,7 +3386,7 @@ type ResourceStreamFrame struct {
 
 func (x *ResourceStreamFrame) Reset() {
 	*x = ResourceStreamFrame{}
-	mi := &file_bindingpb_client_binding_proto_msgTypes[42]
+	mi := &file_bindingpb_client_binding_proto_msgTypes[36]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3857,7 +3398,7 @@ func (x *ResourceStreamFrame) String() string {
 func (*ResourceStreamFrame) ProtoMessage() {}
 
 func (x *ResourceStreamFrame) ProtoReflect() protoreflect.Message {
-	mi := &file_bindingpb_client_binding_proto_msgTypes[42]
+	mi := &file_bindingpb_client_binding_proto_msgTypes[36]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3870,7 +3411,7 @@ func (x *ResourceStreamFrame) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ResourceStreamFrame.ProtoReflect.Descriptor instead.
 func (*ResourceStreamFrame) Descriptor() ([]byte, []int) {
-	return file_bindingpb_client_binding_proto_rawDescGZIP(), []int{42}
+	return file_bindingpb_client_binding_proto_rawDescGZIP(), []int{36}
 }
 
 func (x *ResourceStreamFrame) GetStreamHandle() uint64 {
@@ -3904,7 +3445,7 @@ type ResourceStreamClosedEvent struct {
 
 func (x *ResourceStreamClosedEvent) Reset() {
 	*x = ResourceStreamClosedEvent{}
-	mi := &file_bindingpb_client_binding_proto_msgTypes[43]
+	mi := &file_bindingpb_client_binding_proto_msgTypes[37]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3916,7 +3457,7 @@ func (x *ResourceStreamClosedEvent) String() string {
 func (*ResourceStreamClosedEvent) ProtoMessage() {}
 
 func (x *ResourceStreamClosedEvent) ProtoReflect() protoreflect.Message {
-	mi := &file_bindingpb_client_binding_proto_msgTypes[43]
+	mi := &file_bindingpb_client_binding_proto_msgTypes[37]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3929,7 +3470,7 @@ func (x *ResourceStreamClosedEvent) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ResourceStreamClosedEvent.ProtoReflect.Descriptor instead.
 func (*ResourceStreamClosedEvent) Descriptor() ([]byte, []int) {
-	return file_bindingpb_client_binding_proto_rawDescGZIP(), []int{43}
+	return file_bindingpb_client_binding_proto_rawDescGZIP(), []int{37}
 }
 
 func (x *ResourceStreamClosedEvent) GetStreamHandle() uint64 {
@@ -3957,7 +3498,7 @@ type SessionClosedEvent struct {
 
 func (x *SessionClosedEvent) Reset() {
 	*x = SessionClosedEvent{}
-	mi := &file_bindingpb_client_binding_proto_msgTypes[44]
+	mi := &file_bindingpb_client_binding_proto_msgTypes[38]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3969,7 +3510,7 @@ func (x *SessionClosedEvent) String() string {
 func (*SessionClosedEvent) ProtoMessage() {}
 
 func (x *SessionClosedEvent) ProtoReflect() protoreflect.Message {
-	mi := &file_bindingpb_client_binding_proto_msgTypes[44]
+	mi := &file_bindingpb_client_binding_proto_msgTypes[38]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3982,7 +3523,7 @@ func (x *SessionClosedEvent) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SessionClosedEvent.ProtoReflect.Descriptor instead.
 func (*SessionClosedEvent) Descriptor() ([]byte, []int) {
-	return file_bindingpb_client_binding_proto_rawDescGZIP(), []int{44}
+	return file_bindingpb_client_binding_proto_rawDescGZIP(), []int{38}
 }
 
 func (x *SessionClosedEvent) GetSessionHandle() uint64 {
@@ -4031,7 +3572,7 @@ type EndpointConnectionEvent struct {
 
 func (x *EndpointConnectionEvent) Reset() {
 	*x = EndpointConnectionEvent{}
-	mi := &file_bindingpb_client_binding_proto_msgTypes[45]
+	mi := &file_bindingpb_client_binding_proto_msgTypes[39]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4043,7 +3584,7 @@ func (x *EndpointConnectionEvent) String() string {
 func (*EndpointConnectionEvent) ProtoMessage() {}
 
 func (x *EndpointConnectionEvent) ProtoReflect() protoreflect.Message {
-	mi := &file_bindingpb_client_binding_proto_msgTypes[45]
+	mi := &file_bindingpb_client_binding_proto_msgTypes[39]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4056,7 +3597,7 @@ func (x *EndpointConnectionEvent) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EndpointConnectionEvent.ProtoReflect.Descriptor instead.
 func (*EndpointConnectionEvent) Descriptor() ([]byte, []int) {
-	return file_bindingpb_client_binding_proto_rawDescGZIP(), []int{45}
+	return file_bindingpb_client_binding_proto_rawDescGZIP(), []int{39}
 }
 
 func (x *EndpointConnectionEvent) GetRequestId() string {
@@ -4146,8 +3687,6 @@ type EventEnvelope struct {
 	//	*EventEnvelope_EndpointRegistryGet
 	//	*EventEnvelope_EndpointUpsert
 	//	*EventEnvelope_EndpointDelete
-	//	*EventEnvelope_EndpointShareReceive
-	//	*EventEnvelope_EndpointShareCommit
 	//	*EventEnvelope_SshCredentialProvision
 	//	*EventEnvelope_ConnectionPolicyGet
 	//	*EventEnvelope_ConnectionPolicyApply
@@ -4164,7 +3703,7 @@ type EventEnvelope struct {
 
 func (x *EventEnvelope) Reset() {
 	*x = EventEnvelope{}
-	mi := &file_bindingpb_client_binding_proto_msgTypes[46]
+	mi := &file_bindingpb_client_binding_proto_msgTypes[40]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4176,7 +3715,7 @@ func (x *EventEnvelope) String() string {
 func (*EventEnvelope) ProtoMessage() {}
 
 func (x *EventEnvelope) ProtoReflect() protoreflect.Message {
-	mi := &file_bindingpb_client_binding_proto_msgTypes[46]
+	mi := &file_bindingpb_client_binding_proto_msgTypes[40]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4189,7 +3728,7 @@ func (x *EventEnvelope) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EventEnvelope.ProtoReflect.Descriptor instead.
 func (*EventEnvelope) Descriptor() ([]byte, []int) {
-	return file_bindingpb_client_binding_proto_rawDescGZIP(), []int{46}
+	return file_bindingpb_client_binding_proto_rawDescGZIP(), []int{40}
 }
 
 func (x *EventEnvelope) GetAbiVersion() uint32 {
@@ -4307,24 +3846,6 @@ func (x *EventEnvelope) GetEndpointDelete() *EndpointDeleteResult {
 	if x != nil {
 		if x, ok := x.Event.(*EventEnvelope_EndpointDelete); ok {
 			return x.EndpointDelete
-		}
-	}
-	return nil
-}
-
-func (x *EventEnvelope) GetEndpointShareReceive() *EndpointShareReceiveResult {
-	if x != nil {
-		if x, ok := x.Event.(*EventEnvelope_EndpointShareReceive); ok {
-			return x.EndpointShareReceive
-		}
-	}
-	return nil
-}
-
-func (x *EventEnvelope) GetEndpointShareCommit() *EndpointShareCommitResult {
-	if x != nil {
-		if x, ok := x.Event.(*EventEnvelope_EndpointShareCommit); ok {
-			return x.EndpointShareCommit
 		}
 	}
 	return nil
@@ -4459,14 +3980,6 @@ type EventEnvelope_EndpointDelete struct {
 	EndpointDelete *EndpointDeleteResult `protobuf:"bytes,20,opt,name=endpoint_delete,json=endpointDelete,proto3,oneof"`
 }
 
-type EventEnvelope_EndpointShareReceive struct {
-	EndpointShareReceive *EndpointShareReceiveResult `protobuf:"bytes,21,opt,name=endpoint_share_receive,json=endpointShareReceive,proto3,oneof"`
-}
-
-type EventEnvelope_EndpointShareCommit struct {
-	EndpointShareCommit *EndpointShareCommitResult `protobuf:"bytes,22,opt,name=endpoint_share_commit,json=endpointShareCommit,proto3,oneof"`
-}
-
 type EventEnvelope_SshCredentialProvision struct {
 	SshCredentialProvision *SSHCredentialProvisionResult `protobuf:"bytes,23,opt,name=ssh_credential_provision,json=sshCredentialProvision,proto3,oneof"`
 }
@@ -4525,10 +4038,6 @@ func (*EventEnvelope_EndpointUpsert) isEventEnvelope_Event() {}
 
 func (*EventEnvelope_EndpointDelete) isEventEnvelope_Event() {}
 
-func (*EventEnvelope_EndpointShareReceive) isEventEnvelope_Event() {}
-
-func (*EventEnvelope_EndpointShareCommit) isEventEnvelope_Event() {}
-
 func (*EventEnvelope_SshCredentialProvision) isEventEnvelope_Event() {}
 
 func (*EventEnvelope_ConnectionPolicyGet) isEventEnvelope_Event() {}
@@ -4557,7 +4066,7 @@ type CredentialResolveRequest struct {
 
 func (x *CredentialResolveRequest) Reset() {
 	*x = CredentialResolveRequest{}
-	mi := &file_bindingpb_client_binding_proto_msgTypes[47]
+	mi := &file_bindingpb_client_binding_proto_msgTypes[41]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4569,7 +4078,7 @@ func (x *CredentialResolveRequest) String() string {
 func (*CredentialResolveRequest) ProtoMessage() {}
 
 func (x *CredentialResolveRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_bindingpb_client_binding_proto_msgTypes[47]
+	mi := &file_bindingpb_client_binding_proto_msgTypes[41]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4582,7 +4091,7 @@ func (x *CredentialResolveRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CredentialResolveRequest.ProtoReflect.Descriptor instead.
 func (*CredentialResolveRequest) Descriptor() ([]byte, []int) {
-	return file_bindingpb_client_binding_proto_rawDescGZIP(), []int{47}
+	return file_bindingpb_client_binding_proto_rawDescGZIP(), []int{41}
 }
 
 func (x *CredentialResolveRequest) GetEndpointId() string {
@@ -4609,7 +4118,7 @@ type CredentialPrepareRequest struct {
 
 func (x *CredentialPrepareRequest) Reset() {
 	*x = CredentialPrepareRequest{}
-	mi := &file_bindingpb_client_binding_proto_msgTypes[48]
+	mi := &file_bindingpb_client_binding_proto_msgTypes[42]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4621,7 +4130,7 @@ func (x *CredentialPrepareRequest) String() string {
 func (*CredentialPrepareRequest) ProtoMessage() {}
 
 func (x *CredentialPrepareRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_bindingpb_client_binding_proto_msgTypes[48]
+	mi := &file_bindingpb_client_binding_proto_msgTypes[42]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4634,7 +4143,7 @@ func (x *CredentialPrepareRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CredentialPrepareRequest.ProtoReflect.Descriptor instead.
 func (*CredentialPrepareRequest) Descriptor() ([]byte, []int) {
-	return file_bindingpb_client_binding_proto_rawDescGZIP(), []int{48}
+	return file_bindingpb_client_binding_proto_rawDescGZIP(), []int{42}
 }
 
 func (x *CredentialPrepareRequest) GetEndpointId() string {
@@ -4660,7 +4169,7 @@ type CredentialDeleteRequest struct {
 
 func (x *CredentialDeleteRequest) Reset() {
 	*x = CredentialDeleteRequest{}
-	mi := &file_bindingpb_client_binding_proto_msgTypes[49]
+	mi := &file_bindingpb_client_binding_proto_msgTypes[43]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4672,7 +4181,7 @@ func (x *CredentialDeleteRequest) String() string {
 func (*CredentialDeleteRequest) ProtoMessage() {}
 
 func (x *CredentialDeleteRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_bindingpb_client_binding_proto_msgTypes[49]
+	mi := &file_bindingpb_client_binding_proto_msgTypes[43]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4685,7 +4194,7 @@ func (x *CredentialDeleteRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CredentialDeleteRequest.ProtoReflect.Descriptor instead.
 func (*CredentialDeleteRequest) Descriptor() ([]byte, []int) {
-	return file_bindingpb_client_binding_proto_rawDescGZIP(), []int{49}
+	return file_bindingpb_client_binding_proto_rawDescGZIP(), []int{43}
 }
 
 func (x *CredentialDeleteRequest) GetCredentialRef() string {
@@ -4709,7 +4218,7 @@ type CredentialBindRequest struct {
 
 func (x *CredentialBindRequest) Reset() {
 	*x = CredentialBindRequest{}
-	mi := &file_bindingpb_client_binding_proto_msgTypes[50]
+	mi := &file_bindingpb_client_binding_proto_msgTypes[44]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4721,7 +4230,7 @@ func (x *CredentialBindRequest) String() string {
 func (*CredentialBindRequest) ProtoMessage() {}
 
 func (x *CredentialBindRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_bindingpb_client_binding_proto_msgTypes[50]
+	mi := &file_bindingpb_client_binding_proto_msgTypes[44]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4734,7 +4243,7 @@ func (x *CredentialBindRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CredentialBindRequest.ProtoReflect.Descriptor instead.
 func (*CredentialBindRequest) Descriptor() ([]byte, []int) {
-	return file_bindingpb_client_binding_proto_rawDescGZIP(), []int{50}
+	return file_bindingpb_client_binding_proto_rawDescGZIP(), []int{44}
 }
 
 func (x *CredentialBindRequest) GetEndpointId() string {
@@ -4788,7 +4297,7 @@ type CredentialRecord struct {
 
 func (x *CredentialRecord) Reset() {
 	*x = CredentialRecord{}
-	mi := &file_bindingpb_client_binding_proto_msgTypes[51]
+	mi := &file_bindingpb_client_binding_proto_msgTypes[45]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4800,7 +4309,7 @@ func (x *CredentialRecord) String() string {
 func (*CredentialRecord) ProtoMessage() {}
 
 func (x *CredentialRecord) ProtoReflect() protoreflect.Message {
-	mi := &file_bindingpb_client_binding_proto_msgTypes[51]
+	mi := &file_bindingpb_client_binding_proto_msgTypes[45]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4813,7 +4322,7 @@ func (x *CredentialRecord) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CredentialRecord.ProtoReflect.Descriptor instead.
 func (*CredentialRecord) Descriptor() ([]byte, []int) {
-	return file_bindingpb_client_binding_proto_rawDescGZIP(), []int{51}
+	return file_bindingpb_client_binding_proto_rawDescGZIP(), []int{45}
 }
 
 func (x *CredentialRecord) GetEndpointId() string {
@@ -4882,7 +4391,7 @@ type CredentialSignRequest struct {
 
 func (x *CredentialSignRequest) Reset() {
 	*x = CredentialSignRequest{}
-	mi := &file_bindingpb_client_binding_proto_msgTypes[52]
+	mi := &file_bindingpb_client_binding_proto_msgTypes[46]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4894,7 +4403,7 @@ func (x *CredentialSignRequest) String() string {
 func (*CredentialSignRequest) ProtoMessage() {}
 
 func (x *CredentialSignRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_bindingpb_client_binding_proto_msgTypes[52]
+	mi := &file_bindingpb_client_binding_proto_msgTypes[46]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4907,7 +4416,7 @@ func (x *CredentialSignRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CredentialSignRequest.ProtoReflect.Descriptor instead.
 func (*CredentialSignRequest) Descriptor() ([]byte, []int) {
-	return file_bindingpb_client_binding_proto_rawDescGZIP(), []int{52}
+	return file_bindingpb_client_binding_proto_rawDescGZIP(), []int{46}
 }
 
 func (x *CredentialSignRequest) GetCredentialRef() string {
@@ -4933,7 +4442,7 @@ type CredentialSignResponse struct {
 
 func (x *CredentialSignResponse) Reset() {
 	*x = CredentialSignResponse{}
-	mi := &file_bindingpb_client_binding_proto_msgTypes[53]
+	mi := &file_bindingpb_client_binding_proto_msgTypes[47]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4945,7 +4454,7 @@ func (x *CredentialSignResponse) String() string {
 func (*CredentialSignResponse) ProtoMessage() {}
 
 func (x *CredentialSignResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_bindingpb_client_binding_proto_msgTypes[53]
+	mi := &file_bindingpb_client_binding_proto_msgTypes[47]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4958,7 +4467,7 @@ func (x *CredentialSignResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CredentialSignResponse.ProtoReflect.Descriptor instead.
 func (*CredentialSignResponse) Descriptor() ([]byte, []int) {
-	return file_bindingpb_client_binding_proto_rawDescGZIP(), []int{53}
+	return file_bindingpb_client_binding_proto_rawDescGZIP(), []int{47}
 }
 
 func (x *CredentialSignResponse) GetSignature() []byte {
@@ -4979,7 +4488,7 @@ type CloudProfileResolveRequest struct {
 
 func (x *CloudProfileResolveRequest) Reset() {
 	*x = CloudProfileResolveRequest{}
-	mi := &file_bindingpb_client_binding_proto_msgTypes[54]
+	mi := &file_bindingpb_client_binding_proto_msgTypes[48]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4991,7 +4500,7 @@ func (x *CloudProfileResolveRequest) String() string {
 func (*CloudProfileResolveRequest) ProtoMessage() {}
 
 func (x *CloudProfileResolveRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_bindingpb_client_binding_proto_msgTypes[54]
+	mi := &file_bindingpb_client_binding_proto_msgTypes[48]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5004,7 +4513,7 @@ func (x *CloudProfileResolveRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CloudProfileResolveRequest.ProtoReflect.Descriptor instead.
 func (*CloudProfileResolveRequest) Descriptor() ([]byte, []int) {
-	return file_bindingpb_client_binding_proto_rawDescGZIP(), []int{54}
+	return file_bindingpb_client_binding_proto_rawDescGZIP(), []int{48}
 }
 
 func (x *CloudProfileResolveRequest) GetAccountProfileRef() string {
@@ -5026,7 +4535,7 @@ type CloudProfileRecord struct {
 
 func (x *CloudProfileRecord) Reset() {
 	*x = CloudProfileRecord{}
-	mi := &file_bindingpb_client_binding_proto_msgTypes[55]
+	mi := &file_bindingpb_client_binding_proto_msgTypes[49]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5038,7 +4547,7 @@ func (x *CloudProfileRecord) String() string {
 func (*CloudProfileRecord) ProtoMessage() {}
 
 func (x *CloudProfileRecord) ProtoReflect() protoreflect.Message {
-	mi := &file_bindingpb_client_binding_proto_msgTypes[55]
+	mi := &file_bindingpb_client_binding_proto_msgTypes[49]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5051,7 +4560,7 @@ func (x *CloudProfileRecord) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CloudProfileRecord.ProtoReflect.Descriptor instead.
 func (*CloudProfileRecord) Descriptor() ([]byte, []int) {
-	return file_bindingpb_client_binding_proto_rawDescGZIP(), []int{55}
+	return file_bindingpb_client_binding_proto_rawDescGZIP(), []int{49}
 }
 
 func (x *CloudProfileRecord) GetAccountProfileRef() string {
@@ -5094,7 +4603,7 @@ type SSHCredentialLookupRequest struct {
 
 func (x *SSHCredentialLookupRequest) Reset() {
 	*x = SSHCredentialLookupRequest{}
-	mi := &file_bindingpb_client_binding_proto_msgTypes[56]
+	mi := &file_bindingpb_client_binding_proto_msgTypes[50]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5106,7 +4615,7 @@ func (x *SSHCredentialLookupRequest) String() string {
 func (*SSHCredentialLookupRequest) ProtoMessage() {}
 
 func (x *SSHCredentialLookupRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_bindingpb_client_binding_proto_msgTypes[56]
+	mi := &file_bindingpb_client_binding_proto_msgTypes[50]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5119,7 +4628,7 @@ func (x *SSHCredentialLookupRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SSHCredentialLookupRequest.ProtoReflect.Descriptor instead.
 func (*SSHCredentialLookupRequest) Descriptor() ([]byte, []int) {
-	return file_bindingpb_client_binding_proto_rawDescGZIP(), []int{56}
+	return file_bindingpb_client_binding_proto_rawDescGZIP(), []int{50}
 }
 
 func (x *SSHCredentialLookupRequest) GetCredentialRef() string {
@@ -5145,7 +4654,7 @@ type SSHCredentialDeleteRequest struct {
 
 func (x *SSHCredentialDeleteRequest) Reset() {
 	*x = SSHCredentialDeleteRequest{}
-	mi := &file_bindingpb_client_binding_proto_msgTypes[57]
+	mi := &file_bindingpb_client_binding_proto_msgTypes[51]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5157,7 +4666,7 @@ func (x *SSHCredentialDeleteRequest) String() string {
 func (*SSHCredentialDeleteRequest) ProtoMessage() {}
 
 func (x *SSHCredentialDeleteRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_bindingpb_client_binding_proto_msgTypes[57]
+	mi := &file_bindingpb_client_binding_proto_msgTypes[51]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5170,7 +4679,7 @@ func (x *SSHCredentialDeleteRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SSHCredentialDeleteRequest.ProtoReflect.Descriptor instead.
 func (*SSHCredentialDeleteRequest) Descriptor() ([]byte, []int) {
-	return file_bindingpb_client_binding_proto_rawDescGZIP(), []int{57}
+	return file_bindingpb_client_binding_proto_rawDescGZIP(), []int{51}
 }
 
 func (x *SSHCredentialDeleteRequest) GetCredentialRef() string {
@@ -5192,7 +4701,7 @@ type SSHCredentialRecord struct {
 
 func (x *SSHCredentialRecord) Reset() {
 	*x = SSHCredentialRecord{}
-	mi := &file_bindingpb_client_binding_proto_msgTypes[58]
+	mi := &file_bindingpb_client_binding_proto_msgTypes[52]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5204,7 +4713,7 @@ func (x *SSHCredentialRecord) String() string {
 func (*SSHCredentialRecord) ProtoMessage() {}
 
 func (x *SSHCredentialRecord) ProtoReflect() protoreflect.Message {
-	mi := &file_bindingpb_client_binding_proto_msgTypes[58]
+	mi := &file_bindingpb_client_binding_proto_msgTypes[52]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5217,7 +4726,7 @@ func (x *SSHCredentialRecord) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SSHCredentialRecord.ProtoReflect.Descriptor instead.
 func (*SSHCredentialRecord) Descriptor() ([]byte, []int) {
-	return file_bindingpb_client_binding_proto_rawDescGZIP(), []int{58}
+	return file_bindingpb_client_binding_proto_rawDescGZIP(), []int{52}
 }
 
 func (x *SSHCredentialRecord) GetCredentialRef() string {
@@ -5254,7 +4763,7 @@ type SSHCredentialSignRequest struct {
 
 func (x *SSHCredentialSignRequest) Reset() {
 	*x = SSHCredentialSignRequest{}
-	mi := &file_bindingpb_client_binding_proto_msgTypes[59]
+	mi := &file_bindingpb_client_binding_proto_msgTypes[53]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5266,7 +4775,7 @@ func (x *SSHCredentialSignRequest) String() string {
 func (*SSHCredentialSignRequest) ProtoMessage() {}
 
 func (x *SSHCredentialSignRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_bindingpb_client_binding_proto_msgTypes[59]
+	mi := &file_bindingpb_client_binding_proto_msgTypes[53]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5279,7 +4788,7 @@ func (x *SSHCredentialSignRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SSHCredentialSignRequest.ProtoReflect.Descriptor instead.
 func (*SSHCredentialSignRequest) Descriptor() ([]byte, []int) {
-	return file_bindingpb_client_binding_proto_rawDescGZIP(), []int{59}
+	return file_bindingpb_client_binding_proto_rawDescGZIP(), []int{53}
 }
 
 func (x *SSHCredentialSignRequest) GetCredentialRef() string {
@@ -5312,7 +4821,7 @@ type SSHCredentialSignResponse struct {
 
 func (x *SSHCredentialSignResponse) Reset() {
 	*x = SSHCredentialSignResponse{}
-	mi := &file_bindingpb_client_binding_proto_msgTypes[60]
+	mi := &file_bindingpb_client_binding_proto_msgTypes[54]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5324,7 +4833,7 @@ func (x *SSHCredentialSignResponse) String() string {
 func (*SSHCredentialSignResponse) ProtoMessage() {}
 
 func (x *SSHCredentialSignResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_bindingpb_client_binding_proto_msgTypes[60]
+	mi := &file_bindingpb_client_binding_proto_msgTypes[54]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5337,7 +4846,7 @@ func (x *SSHCredentialSignResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SSHCredentialSignResponse.ProtoReflect.Descriptor instead.
 func (*SSHCredentialSignResponse) Descriptor() ([]byte, []int) {
-	return file_bindingpb_client_binding_proto_rawDescGZIP(), []int{60}
+	return file_bindingpb_client_binding_proto_rawDescGZIP(), []int{54}
 }
 
 func (x *SSHCredentialSignResponse) GetSignature() []byte {
@@ -5356,7 +4865,7 @@ type EndpointRegistryLoadRequest struct {
 
 func (x *EndpointRegistryLoadRequest) Reset() {
 	*x = EndpointRegistryLoadRequest{}
-	mi := &file_bindingpb_client_binding_proto_msgTypes[61]
+	mi := &file_bindingpb_client_binding_proto_msgTypes[55]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5368,7 +4877,7 @@ func (x *EndpointRegistryLoadRequest) String() string {
 func (*EndpointRegistryLoadRequest) ProtoMessage() {}
 
 func (x *EndpointRegistryLoadRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_bindingpb_client_binding_proto_msgTypes[61]
+	mi := &file_bindingpb_client_binding_proto_msgTypes[55]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5381,7 +4890,7 @@ func (x *EndpointRegistryLoadRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EndpointRegistryLoadRequest.ProtoReflect.Descriptor instead.
 func (*EndpointRegistryLoadRequest) Descriptor() ([]byte, []int) {
-	return file_bindingpb_client_binding_proto_rawDescGZIP(), []int{61}
+	return file_bindingpb_client_binding_proto_rawDescGZIP(), []int{55}
 }
 
 type EndpointRegistryStoreRequest struct {
@@ -5394,7 +4903,7 @@ type EndpointRegistryStoreRequest struct {
 
 func (x *EndpointRegistryStoreRequest) Reset() {
 	*x = EndpointRegistryStoreRequest{}
-	mi := &file_bindingpb_client_binding_proto_msgTypes[62]
+	mi := &file_bindingpb_client_binding_proto_msgTypes[56]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5406,7 +4915,7 @@ func (x *EndpointRegistryStoreRequest) String() string {
 func (*EndpointRegistryStoreRequest) ProtoMessage() {}
 
 func (x *EndpointRegistryStoreRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_bindingpb_client_binding_proto_msgTypes[62]
+	mi := &file_bindingpb_client_binding_proto_msgTypes[56]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5419,7 +4928,7 @@ func (x *EndpointRegistryStoreRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EndpointRegistryStoreRequest.ProtoReflect.Descriptor instead.
 func (*EndpointRegistryStoreRequest) Descriptor() ([]byte, []int) {
-	return file_bindingpb_client_binding_proto_rawDescGZIP(), []int{62}
+	return file_bindingpb_client_binding_proto_rawDescGZIP(), []int{56}
 }
 
 func (x *EndpointRegistryStoreRequest) GetRegistryProto() []byte {
@@ -5445,7 +4954,7 @@ type EndpointRegistryLoaded struct {
 
 func (x *EndpointRegistryLoaded) Reset() {
 	*x = EndpointRegistryLoaded{}
-	mi := &file_bindingpb_client_binding_proto_msgTypes[63]
+	mi := &file_bindingpb_client_binding_proto_msgTypes[57]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5457,7 +4966,7 @@ func (x *EndpointRegistryLoaded) String() string {
 func (*EndpointRegistryLoaded) ProtoMessage() {}
 
 func (x *EndpointRegistryLoaded) ProtoReflect() protoreflect.Message {
-	mi := &file_bindingpb_client_binding_proto_msgTypes[63]
+	mi := &file_bindingpb_client_binding_proto_msgTypes[57]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5470,7 +4979,7 @@ func (x *EndpointRegistryLoaded) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EndpointRegistryLoaded.ProtoReflect.Descriptor instead.
 func (*EndpointRegistryLoaded) Descriptor() ([]byte, []int) {
-	return file_bindingpb_client_binding_proto_rawDescGZIP(), []int{63}
+	return file_bindingpb_client_binding_proto_rawDescGZIP(), []int{57}
 }
 
 func (x *EndpointRegistryLoaded) GetRegistryProto() []byte {
@@ -5492,7 +5001,7 @@ type LocalDiscoveryLookupRequest struct {
 
 func (x *LocalDiscoveryLookupRequest) Reset() {
 	*x = LocalDiscoveryLookupRequest{}
-	mi := &file_bindingpb_client_binding_proto_msgTypes[64]
+	mi := &file_bindingpb_client_binding_proto_msgTypes[58]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5504,7 +5013,7 @@ func (x *LocalDiscoveryLookupRequest) String() string {
 func (*LocalDiscoveryLookupRequest) ProtoMessage() {}
 
 func (x *LocalDiscoveryLookupRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_bindingpb_client_binding_proto_msgTypes[64]
+	mi := &file_bindingpb_client_binding_proto_msgTypes[58]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5517,7 +5026,7 @@ func (x *LocalDiscoveryLookupRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LocalDiscoveryLookupRequest.ProtoReflect.Descriptor instead.
 func (*LocalDiscoveryLookupRequest) Descriptor() ([]byte, []int) {
-	return file_bindingpb_client_binding_proto_rawDescGZIP(), []int{64}
+	return file_bindingpb_client_binding_proto_rawDescGZIP(), []int{58}
 }
 
 func (x *LocalDiscoveryLookupRequest) GetDeviceId() string {
@@ -5549,7 +5058,7 @@ type LocalDiscoveryCandidate struct {
 
 func (x *LocalDiscoveryCandidate) Reset() {
 	*x = LocalDiscoveryCandidate{}
-	mi := &file_bindingpb_client_binding_proto_msgTypes[65]
+	mi := &file_bindingpb_client_binding_proto_msgTypes[59]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5561,7 +5070,7 @@ func (x *LocalDiscoveryCandidate) String() string {
 func (*LocalDiscoveryCandidate) ProtoMessage() {}
 
 func (x *LocalDiscoveryCandidate) ProtoReflect() protoreflect.Message {
-	mi := &file_bindingpb_client_binding_proto_msgTypes[65]
+	mi := &file_bindingpb_client_binding_proto_msgTypes[59]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5574,7 +5083,7 @@ func (x *LocalDiscoveryCandidate) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LocalDiscoveryCandidate.ProtoReflect.Descriptor instead.
 func (*LocalDiscoveryCandidate) Descriptor() ([]byte, []int) {
-	return file_bindingpb_client_binding_proto_rawDescGZIP(), []int{65}
+	return file_bindingpb_client_binding_proto_rawDescGZIP(), []int{59}
 }
 
 func (x *LocalDiscoveryCandidate) GetAddress() string {
@@ -5621,7 +5130,7 @@ type LocalDiscoveryLookupResult struct {
 
 func (x *LocalDiscoveryLookupResult) Reset() {
 	*x = LocalDiscoveryLookupResult{}
-	mi := &file_bindingpb_client_binding_proto_msgTypes[66]
+	mi := &file_bindingpb_client_binding_proto_msgTypes[60]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5633,7 +5142,7 @@ func (x *LocalDiscoveryLookupResult) String() string {
 func (*LocalDiscoveryLookupResult) ProtoMessage() {}
 
 func (x *LocalDiscoveryLookupResult) ProtoReflect() protoreflect.Message {
-	mi := &file_bindingpb_client_binding_proto_msgTypes[66]
+	mi := &file_bindingpb_client_binding_proto_msgTypes[60]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5646,7 +5155,7 @@ func (x *LocalDiscoveryLookupResult) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LocalDiscoveryLookupResult.ProtoReflect.Descriptor instead.
 func (*LocalDiscoveryLookupResult) Descriptor() ([]byte, []int) {
-	return file_bindingpb_client_binding_proto_rawDescGZIP(), []int{66}
+	return file_bindingpb_client_binding_proto_rawDescGZIP(), []int{60}
 }
 
 func (x *LocalDiscoveryLookupResult) GetCandidates() []*LocalDiscoveryCandidate {
@@ -5666,7 +5175,7 @@ type PlatformEvent struct {
 
 func (x *PlatformEvent) Reset() {
 	*x = PlatformEvent{}
-	mi := &file_bindingpb_client_binding_proto_msgTypes[67]
+	mi := &file_bindingpb_client_binding_proto_msgTypes[61]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5678,7 +5187,7 @@ func (x *PlatformEvent) String() string {
 func (*PlatformEvent) ProtoMessage() {}
 
 func (x *PlatformEvent) ProtoReflect() protoreflect.Message {
-	mi := &file_bindingpb_client_binding_proto_msgTypes[67]
+	mi := &file_bindingpb_client_binding_proto_msgTypes[61]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5691,7 +5200,7 @@ func (x *PlatformEvent) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PlatformEvent.ProtoReflect.Descriptor instead.
 func (*PlatformEvent) Descriptor() ([]byte, []int) {
-	return file_bindingpb_client_binding_proto_rawDescGZIP(), []int{67}
+	return file_bindingpb_client_binding_proto_rawDescGZIP(), []int{61}
 }
 
 type PlatformRequest struct {
@@ -5718,7 +5227,7 @@ type PlatformRequest struct {
 
 func (x *PlatformRequest) Reset() {
 	*x = PlatformRequest{}
-	mi := &file_bindingpb_client_binding_proto_msgTypes[68]
+	mi := &file_bindingpb_client_binding_proto_msgTypes[62]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5730,7 +5239,7 @@ func (x *PlatformRequest) String() string {
 func (*PlatformRequest) ProtoMessage() {}
 
 func (x *PlatformRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_bindingpb_client_binding_proto_msgTypes[68]
+	mi := &file_bindingpb_client_binding_proto_msgTypes[62]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5743,7 +5252,7 @@ func (x *PlatformRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PlatformRequest.ProtoReflect.Descriptor instead.
 func (*PlatformRequest) Descriptor() ([]byte, []int) {
-	return file_bindingpb_client_binding_proto_rawDescGZIP(), []int{68}
+	return file_bindingpb_client_binding_proto_rawDescGZIP(), []int{62}
 }
 
 func (x *PlatformRequest) GetRequestId() uint64 {
@@ -5964,7 +5473,7 @@ type PlatformResponse struct {
 
 func (x *PlatformResponse) Reset() {
 	*x = PlatformResponse{}
-	mi := &file_bindingpb_client_binding_proto_msgTypes[69]
+	mi := &file_bindingpb_client_binding_proto_msgTypes[63]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5976,7 +5485,7 @@ func (x *PlatformResponse) String() string {
 func (*PlatformResponse) ProtoMessage() {}
 
 func (x *PlatformResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_bindingpb_client_binding_proto_msgTypes[69]
+	mi := &file_bindingpb_client_binding_proto_msgTypes[63]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5989,7 +5498,7 @@ func (x *PlatformResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PlatformResponse.ProtoReflect.Descriptor instead.
 func (*PlatformResponse) Descriptor() ([]byte, []int) {
-	return file_bindingpb_client_binding_proto_rawDescGZIP(), []int{69}
+	return file_bindingpb_client_binding_proto_rawDescGZIP(), []int{63}
 }
 
 func (x *PlatformResponse) GetRequestId() uint64 {
@@ -6131,7 +5640,7 @@ type PTYStreamSyncLost struct {
 
 func (x *PTYStreamSyncLost) Reset() {
 	*x = PTYStreamSyncLost{}
-	mi := &file_bindingpb_client_binding_proto_msgTypes[70]
+	mi := &file_bindingpb_client_binding_proto_msgTypes[64]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6143,7 +5652,7 @@ func (x *PTYStreamSyncLost) String() string {
 func (*PTYStreamSyncLost) ProtoMessage() {}
 
 func (x *PTYStreamSyncLost) ProtoReflect() protoreflect.Message {
-	mi := &file_bindingpb_client_binding_proto_msgTypes[70]
+	mi := &file_bindingpb_client_binding_proto_msgTypes[64]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6156,7 +5665,7 @@ func (x *PTYStreamSyncLost) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PTYStreamSyncLost.ProtoReflect.Descriptor instead.
 func (*PTYStreamSyncLost) Descriptor() ([]byte, []int) {
-	return file_bindingpb_client_binding_proto_rawDescGZIP(), []int{70}
+	return file_bindingpb_client_binding_proto_rawDescGZIP(), []int{64}
 }
 
 func (x *PTYStreamSyncLost) GetDroppedBytes() uint64 {
@@ -6175,7 +5684,7 @@ type PTYStreamClosed struct {
 
 func (x *PTYStreamClosed) Reset() {
 	*x = PTYStreamClosed{}
-	mi := &file_bindingpb_client_binding_proto_msgTypes[71]
+	mi := &file_bindingpb_client_binding_proto_msgTypes[65]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6187,7 +5696,7 @@ func (x *PTYStreamClosed) String() string {
 func (*PTYStreamClosed) ProtoMessage() {}
 
 func (x *PTYStreamClosed) ProtoReflect() protoreflect.Message {
-	mi := &file_bindingpb_client_binding_proto_msgTypes[71]
+	mi := &file_bindingpb_client_binding_proto_msgTypes[65]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6200,7 +5709,7 @@ func (x *PTYStreamClosed) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PTYStreamClosed.ProtoReflect.Descriptor instead.
 func (*PTYStreamClosed) Descriptor() ([]byte, []int) {
-	return file_bindingpb_client_binding_proto_rawDescGZIP(), []int{71}
+	return file_bindingpb_client_binding_proto_rawDescGZIP(), []int{65}
 }
 
 func (x *PTYStreamClosed) GetExitCode() int32 {
@@ -6220,7 +5729,7 @@ type EndpointSupervisorDemand struct {
 
 func (x *EndpointSupervisorDemand) Reset() {
 	*x = EndpointSupervisorDemand{}
-	mi := &file_bindingpb_client_binding_proto_msgTypes[72]
+	mi := &file_bindingpb_client_binding_proto_msgTypes[66]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6232,7 +5741,7 @@ func (x *EndpointSupervisorDemand) String() string {
 func (*EndpointSupervisorDemand) ProtoMessage() {}
 
 func (x *EndpointSupervisorDemand) ProtoReflect() protoreflect.Message {
-	mi := &file_bindingpb_client_binding_proto_msgTypes[72]
+	mi := &file_bindingpb_client_binding_proto_msgTypes[66]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6245,7 +5754,7 @@ func (x *EndpointSupervisorDemand) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EndpointSupervisorDemand.ProtoReflect.Descriptor instead.
 func (*EndpointSupervisorDemand) Descriptor() ([]byte, []int) {
-	return file_bindingpb_client_binding_proto_rawDescGZIP(), []int{72}
+	return file_bindingpb_client_binding_proto_rawDescGZIP(), []int{66}
 }
 
 func (x *EndpointSupervisorDemand) GetEndpointId() string {
@@ -6273,7 +5782,7 @@ type EndpointSupervisorDemandSnapshot struct {
 
 func (x *EndpointSupervisorDemandSnapshot) Reset() {
 	*x = EndpointSupervisorDemandSnapshot{}
-	mi := &file_bindingpb_client_binding_proto_msgTypes[73]
+	mi := &file_bindingpb_client_binding_proto_msgTypes[67]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6285,7 +5794,7 @@ func (x *EndpointSupervisorDemandSnapshot) String() string {
 func (*EndpointSupervisorDemandSnapshot) ProtoMessage() {}
 
 func (x *EndpointSupervisorDemandSnapshot) ProtoReflect() protoreflect.Message {
-	mi := &file_bindingpb_client_binding_proto_msgTypes[73]
+	mi := &file_bindingpb_client_binding_proto_msgTypes[67]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6298,7 +5807,7 @@ func (x *EndpointSupervisorDemandSnapshot) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EndpointSupervisorDemandSnapshot.ProtoReflect.Descriptor instead.
 func (*EndpointSupervisorDemandSnapshot) Descriptor() ([]byte, []int) {
-	return file_bindingpb_client_binding_proto_rawDescGZIP(), []int{73}
+	return file_bindingpb_client_binding_proto_rawDescGZIP(), []int{67}
 }
 
 func (x *EndpointSupervisorDemandSnapshot) GetAttachmentId() string {
@@ -6336,7 +5845,7 @@ type EndpointSupervisorHostSignal struct {
 
 func (x *EndpointSupervisorHostSignal) Reset() {
 	*x = EndpointSupervisorHostSignal{}
-	mi := &file_bindingpb_client_binding_proto_msgTypes[74]
+	mi := &file_bindingpb_client_binding_proto_msgTypes[68]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6348,7 +5857,7 @@ func (x *EndpointSupervisorHostSignal) String() string {
 func (*EndpointSupervisorHostSignal) ProtoMessage() {}
 
 func (x *EndpointSupervisorHostSignal) ProtoReflect() protoreflect.Message {
-	mi := &file_bindingpb_client_binding_proto_msgTypes[74]
+	mi := &file_bindingpb_client_binding_proto_msgTypes[68]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6361,7 +5870,7 @@ func (x *EndpointSupervisorHostSignal) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EndpointSupervisorHostSignal.ProtoReflect.Descriptor instead.
 func (*EndpointSupervisorHostSignal) Descriptor() ([]byte, []int) {
-	return file_bindingpb_client_binding_proto_rawDescGZIP(), []int{74}
+	return file_bindingpb_client_binding_proto_rawDescGZIP(), []int{68}
 }
 
 func (x *EndpointSupervisorHostSignal) GetRevision() uint64 {
@@ -6411,7 +5920,7 @@ type EndpointSupervisorProjection struct {
 
 func (x *EndpointSupervisorProjection) Reset() {
 	*x = EndpointSupervisorProjection{}
-	mi := &file_bindingpb_client_binding_proto_msgTypes[75]
+	mi := &file_bindingpb_client_binding_proto_msgTypes[69]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6423,7 +5932,7 @@ func (x *EndpointSupervisorProjection) String() string {
 func (*EndpointSupervisorProjection) ProtoMessage() {}
 
 func (x *EndpointSupervisorProjection) ProtoReflect() protoreflect.Message {
-	mi := &file_bindingpb_client_binding_proto_msgTypes[75]
+	mi := &file_bindingpb_client_binding_proto_msgTypes[69]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6436,7 +5945,7 @@ func (x *EndpointSupervisorProjection) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EndpointSupervisorProjection.ProtoReflect.Descriptor instead.
 func (*EndpointSupervisorProjection) Descriptor() ([]byte, []int) {
-	return file_bindingpb_client_binding_proto_rawDescGZIP(), []int{75}
+	return file_bindingpb_client_binding_proto_rawDescGZIP(), []int{69}
 }
 
 func (x *EndpointSupervisorProjection) GetEndpointId() string {
@@ -6525,7 +6034,7 @@ type EndpointSupervisorSnapshot struct {
 
 func (x *EndpointSupervisorSnapshot) Reset() {
 	*x = EndpointSupervisorSnapshot{}
-	mi := &file_bindingpb_client_binding_proto_msgTypes[76]
+	mi := &file_bindingpb_client_binding_proto_msgTypes[70]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6537,7 +6046,7 @@ func (x *EndpointSupervisorSnapshot) String() string {
 func (*EndpointSupervisorSnapshot) ProtoMessage() {}
 
 func (x *EndpointSupervisorSnapshot) ProtoReflect() protoreflect.Message {
-	mi := &file_bindingpb_client_binding_proto_msgTypes[76]
+	mi := &file_bindingpb_client_binding_proto_msgTypes[70]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6550,7 +6059,7 @@ func (x *EndpointSupervisorSnapshot) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EndpointSupervisorSnapshot.ProtoReflect.Descriptor instead.
 func (*EndpointSupervisorSnapshot) Descriptor() ([]byte, []int) {
-	return file_bindingpb_client_binding_proto_rawDescGZIP(), []int{76}
+	return file_bindingpb_client_binding_proto_rawDescGZIP(), []int{70}
 }
 
 func (x *EndpointSupervisorSnapshot) GetEndpoints() []*EndpointSupervisorProjection {
@@ -6759,46 +6268,7 @@ const file_bindingpb_client_binding_proto_rawDesc = "" +
 	"\vendpoint_id\x18\x03 \x01(\tR\n" +
 	"endpointId\x12E\n" +
 	"\bregistry\x18\x04 \x01(\v2).anytty.remote.auth.v1.EndpointRegistryV1R\bregistry\x12-\n" +
-	"\x05error\x18\x05 \x01(\v2\x17.anytty.api.v1.ApiErrorR\x05error\"c\n" +
-	"\x1bEndpointShareReceiveRequest\x12\x1d\n" +
-	"\n" +
-	"request_id\x18\x01 \x01(\tR\trequestId\x12%\n" +
-	"\x0eportable_offer\x18\x02 \x01(\tR\rportableOffer\"j\n" +
-	"\x16EndpointShareRouteDiff\x12\x19\n" +
-	"\broute_id\x18\x01 \x01(\tR\arouteId\x12\x1d\n" +
-	"\n" +
-	"route_kind\x18\x02 \x01(\tR\trouteKind\x12\x16\n" +
-	"\x06action\x18\x03 \x01(\tR\x06action\"\x97\x04\n" +
-	"\x14EndpointSharePreview\x12!\n" +
-	"\fimport_token\x18\x01 \x01(\tR\vimportToken\x12\x1f\n" +
-	"\vendpoint_id\x18\x02 \x01(\tR\n" +
-	"endpointId\x12\x14\n" +
-	"\x05label\x18\x03 \x01(\tR\x05label\x12I\n" +
-	"\bidentity\x18\x04 \x01(\v2-.anytty.remote.auth.v1.EndpointDaemonIdentityR\bidentity\x12Q\n" +
-	"\vroute_diffs\x18\x05 \x03(\v20.anytty.client.binding.v1.EndpointShareRouteDiffR\n" +
-	"routeDiffs\x120\n" +
-	"\x14connect_mode_changed\x18\x06 \x01(\bR\x12connectModeChanged\x128\n" +
-	"\x18selection_policy_changed\x18\a \x01(\bR\x16selectionPolicyChanged\x12j\n" +
-	"\x16credential_descriptors\x18\b \x03(\v23.anytty.remote.auth.v1.EndpointCredentialDescriptorR\x15credentialDescriptors\x12/\n" +
-	"\x14expires_at_unix_nano\x18\t \x01(\x03R\x11expiresAtUnixNano\"\xdf\x01\n" +
-	"\x1aEndpointShareReceiveResult\x12\x1d\n" +
-	"\n" +
-	"request_id\x18\x01 \x01(\tR\trequestId\x12)\n" +
-	"\x10operation_handle\x18\x02 \x01(\x04R\x0foperationHandle\x12H\n" +
-	"\apreview\x18\x03 \x01(\v2..anytty.client.binding.v1.EndpointSharePreviewR\apreview\x12-\n" +
-	"\x05error\x18\x04 \x01(\v2\x17.anytty.api.v1.ApiErrorR\x05error\"^\n" +
-	"\x1aEndpointShareCommitRequest\x12\x1d\n" +
-	"\n" +
-	"request_id\x18\x01 \x01(\tR\trequestId\x12!\n" +
-	"\fimport_token\x18\x02 \x01(\tR\vimportToken\"\xd7\x02\n" +
-	"\x19EndpointShareCommitResult\x12\x1d\n" +
-	"\n" +
-	"request_id\x18\x01 \x01(\tR\trequestId\x12)\n" +
-	"\x10operation_handle\x18\x02 \x01(\x04R\x0foperationHandle\x12C\n" +
-	"\bendpoint\x18\x03 \x01(\v2'.anytty.remote.auth.v1.EndpointConfigV1R\bendpoint\x12E\n" +
-	"\bregistry\x18\x04 \x01(\v2).anytty.remote.auth.v1.EndpointRegistryV1R\bregistry\x125\n" +
-	"\x16authorization_required\x18\x05 \x01(\bR\x15authorizationRequired\x12-\n" +
-	"\x05error\x18\x06 \x01(\v2\x17.anytty.api.v1.ApiErrorR\x05error\"z\n" +
+	"\x05error\x18\x05 \x01(\v2\x17.anytty.api.v1.ApiErrorR\x05error\"z\n" +
 	"\x1dSSHCredentialProvisionRequest\x12\x1d\n" +
 	"\n" +
 	"request_id\x18\x01 \x01(\tR\trequestId\x12\x1f\n" +
@@ -6827,15 +6297,14 @@ const file_bindingpb_client_binding_proto_rawDesc = "" +
 	"\x10operation_handle\x18\x02 \x01(\x04R\x0foperationHandle\x12%\n" +
 	"\x0esession_handle\x18\x03 \x01(\x04R\rsessionHandle\x12\x12\n" +
 	"\x04port\x18\x04 \x01(\rR\x04port\x12-\n" +
-	"\x05error\x18\x05 \x01(\v2\x17.anytty.api.v1.ApiErrorR\x05error\"\xcb\f\n" +
+	"\x05error\x18\x05 \x01(\v2\x17.anytty.api.v1.ApiErrorR\x05error\"\xf0\n" +
+	"\n" +
 	"\rEngineCommand\x12W\n" +
 	"\x0eimport_pairing\x18\x01 \x01(\v2..anytty.client.binding.v1.ImportPairingRequestH\x00R\rimportPairing\x12`\n" +
 	"\x11delete_credential\x18\x02 \x01(\v21.anytty.client.binding.v1.DeleteCredentialRequestH\x00R\x10deleteCredential\x12j\n" +
 	"\x15endpoint_registry_get\x18\x03 \x01(\v24.anytty.client.binding.v1.EndpointRegistryGetRequestH\x00R\x13endpointRegistryGet\x12Z\n" +
 	"\x0fendpoint_upsert\x18\x04 \x01(\v2/.anytty.client.binding.v1.EndpointUpsertRequestH\x00R\x0eendpointUpsert\x12Z\n" +
-	"\x0fendpoint_delete\x18\x05 \x01(\v2/.anytty.client.binding.v1.EndpointDeleteRequestH\x00R\x0eendpointDelete\x12m\n" +
-	"\x16endpoint_share_receive\x18\x06 \x01(\v25.anytty.client.binding.v1.EndpointShareReceiveRequestH\x00R\x14endpointShareReceive\x12j\n" +
-	"\x15endpoint_share_commit\x18\a \x01(\v24.anytty.client.binding.v1.EndpointShareCommitRequestH\x00R\x13endpointShareCommit\x12s\n" +
+	"\x0fendpoint_delete\x18\x05 \x01(\v2/.anytty.client.binding.v1.EndpointDeleteRequestH\x00R\x0eendpointDelete\x12s\n" +
 	"\x18ssh_credential_provision\x18\b \x01(\v27.anytty.client.binding.v1.SSHCredentialProvisionRequestH\x00R\x16sshCredentialProvision\x12j\n" +
 	"\x15connection_policy_get\x18\t \x01(\v24.anytty.client.binding.v1.ConnectionPolicyGetRequestH\x00R\x13connectionPolicyGet\x12p\n" +
 	"\x17connection_policy_apply\x18\n" +
@@ -6891,7 +6360,7 @@ const file_bindingpb_client_binding_proto_rawDesc = "" +
 	"\x05error\x18\b \x01(\v2\x17.anytty.api.v1.ApiErrorR\x05error\x12_\n" +
 	"\x14attempted_route_kind\x18\t \x01(\x0e2-.anytty.client.binding.v1.ConnectionRouteKindR\x12attemptedRouteKind\x12)\n" +
 	"\x10connection_stage\x18\n" +
-	" \x01(\tR\x0fconnectionStage\"\xed\x11\n" +
+	" \x01(\tR\x0fconnectionStage\"\x94\x10\n" +
 	"\rEventEnvelope\x12\x1f\n" +
 	"\vabi_version\x18\x01 \x01(\rR\n" +
 	"abiVersion\x12\x1a\n" +
@@ -6907,9 +6376,7 @@ const file_bindingpb_client_binding_proto_rawDesc = "" +
 	"\x16resource_stream_closed\x18\x11 \x01(\v23.anytty.client.binding.v1.ResourceStreamClosedEventH\x00R\x14resourceStreamClosed\x12i\n" +
 	"\x15endpoint_registry_get\x18\x12 \x01(\v23.anytty.client.binding.v1.EndpointRegistryGetResultH\x00R\x13endpointRegistryGet\x12Y\n" +
 	"\x0fendpoint_upsert\x18\x13 \x01(\v2..anytty.client.binding.v1.EndpointUpsertResultH\x00R\x0eendpointUpsert\x12Y\n" +
-	"\x0fendpoint_delete\x18\x14 \x01(\v2..anytty.client.binding.v1.EndpointDeleteResultH\x00R\x0eendpointDelete\x12l\n" +
-	"\x16endpoint_share_receive\x18\x15 \x01(\v24.anytty.client.binding.v1.EndpointShareReceiveResultH\x00R\x14endpointShareReceive\x12i\n" +
-	"\x15endpoint_share_commit\x18\x16 \x01(\v23.anytty.client.binding.v1.EndpointShareCommitResultH\x00R\x13endpointShareCommit\x12r\n" +
+	"\x0fendpoint_delete\x18\x14 \x01(\v2..anytty.client.binding.v1.EndpointDeleteResultH\x00R\x0eendpointDelete\x12r\n" +
 	"\x18ssh_credential_provision\x18\x17 \x01(\v26.anytty.client.binding.v1.SSHCredentialProvisionResultH\x00R\x16sshCredentialProvision\x12i\n" +
 	"\x15connection_policy_get\x18\x18 \x01(\v23.anytty.client.binding.v1.ConnectionPolicyGetResultH\x00R\x13connectionPolicyGet\x12o\n" +
 	"\x17connection_policy_apply\x18\x19 \x01(\v25.anytty.client.binding.v1.ConnectionPolicyApplyResultH\x00R\x15connectionPolicyApply\x12o\n" +
@@ -7149,106 +6616,98 @@ func file_bindingpb_client_binding_proto_rawDescGZIP() []byte {
 }
 
 var file_bindingpb_client_binding_proto_enumTypes = make([]protoimpl.EnumInfo, 9)
-var file_bindingpb_client_binding_proto_msgTypes = make([]protoimpl.MessageInfo, 77)
+var file_bindingpb_client_binding_proto_msgTypes = make([]protoimpl.MessageInfo, 71)
 var file_bindingpb_client_binding_proto_goTypes = []any{
-	(ConnectIntent)(0),                                // 0: anytty.client.binding.v1.ConnectIntent
-	(ResourceStreamFrameType)(0),                      // 1: anytty.client.binding.v1.ResourceStreamFrameType
-	(ConnectionRouteKind)(0),                          // 2: anytty.client.binding.v1.ConnectionRouteKind
-	(ConnectionObservedPath)(0),                       // 3: anytty.client.binding.v1.ConnectionObservedPath
-	(ConnectionCandidateType)(0),                      // 4: anytty.client.binding.v1.ConnectionCandidateType
-	(ConnectionTransport)(0),                          // 5: anytty.client.binding.v1.ConnectionTransport
-	(ConnectionPolicyAvailabilityReason)(0),           // 6: anytty.client.binding.v1.ConnectionPolicyAvailabilityReason
-	(EndpointConnectionPhase)(0),                      // 7: anytty.client.binding.v1.EndpointConnectionPhase
-	(EndpointSupervisorMode)(0),                       // 8: anytty.client.binding.v1.EndpointSupervisorMode
-	(*ConnectionSnapshot)(nil),                        // 9: anytty.client.binding.v1.ConnectionSnapshot
-	(*ConnectionPolicy)(nil),                          // 10: anytty.client.binding.v1.ConnectionPolicy
-	(*ConnectionPolicyRouteAvailability)(nil),         // 11: anytty.client.binding.v1.ConnectionPolicyRouteAvailability
-	(*ConnectionPolicyState)(nil),                     // 12: anytty.client.binding.v1.ConnectionPolicyState
-	(*ConnectionPolicyGetRequest)(nil),                // 13: anytty.client.binding.v1.ConnectionPolicyGetRequest
-	(*ConnectionPolicyGetResult)(nil),                 // 14: anytty.client.binding.v1.ConnectionPolicyGetResult
-	(*ConnectionPolicyApplyRequest)(nil),              // 15: anytty.client.binding.v1.ConnectionPolicyApplyRequest
-	(*ConnectionPolicyApplyResult)(nil),               // 16: anytty.client.binding.v1.ConnectionPolicyApplyResult
-	(*ConnectionSnapshotGetRequest)(nil),              // 17: anytty.client.binding.v1.ConnectionSnapshotGetRequest
-	(*ConnectionSnapshotGetResult)(nil),               // 18: anytty.client.binding.v1.ConnectionSnapshotGetResult
-	(*SessionInvalidateRequest)(nil),                  // 19: anytty.client.binding.v1.SessionInvalidateRequest
-	(*SessionInvalidateResult)(nil),                   // 20: anytty.client.binding.v1.SessionInvalidateResult
-	(*EndpointDisconnectRequest)(nil),                 // 21: anytty.client.binding.v1.EndpointDisconnectRequest
-	(*EndpointDisconnectResult)(nil),                  // 22: anytty.client.binding.v1.EndpointDisconnectResult
-	(*EndpointCloudPresenceGetRequest)(nil),           // 23: anytty.client.binding.v1.EndpointCloudPresenceGetRequest
-	(*EndpointCloudPresenceGetResult)(nil),            // 24: anytty.client.binding.v1.EndpointCloudPresenceGetResult
-	(*OpenSessionRequest)(nil),                        // 25: anytty.client.binding.v1.OpenSessionRequest
-	(*ImportPairingRequest)(nil),                      // 26: anytty.client.binding.v1.ImportPairingRequest
-	(*ImportPairingResult)(nil),                       // 27: anytty.client.binding.v1.ImportPairingResult
-	(*DeleteCredentialRequest)(nil),                   // 28: anytty.client.binding.v1.DeleteCredentialRequest
-	(*DeleteCredentialResult)(nil),                    // 29: anytty.client.binding.v1.DeleteCredentialResult
-	(*EndpointRegistryGetRequest)(nil),                // 30: anytty.client.binding.v1.EndpointRegistryGetRequest
-	(*EndpointRegistryGetResult)(nil),                 // 31: anytty.client.binding.v1.EndpointRegistryGetResult
-	(*EndpointUpsertRequest)(nil),                     // 32: anytty.client.binding.v1.EndpointUpsertRequest
-	(*EndpointUpsertResult)(nil),                      // 33: anytty.client.binding.v1.EndpointUpsertResult
-	(*EndpointDeleteRequest)(nil),                     // 34: anytty.client.binding.v1.EndpointDeleteRequest
-	(*EndpointDeleteResult)(nil),                      // 35: anytty.client.binding.v1.EndpointDeleteResult
-	(*EndpointShareReceiveRequest)(nil),               // 36: anytty.client.binding.v1.EndpointShareReceiveRequest
-	(*EndpointShareRouteDiff)(nil),                    // 37: anytty.client.binding.v1.EndpointShareRouteDiff
-	(*EndpointSharePreview)(nil),                      // 38: anytty.client.binding.v1.EndpointSharePreview
-	(*EndpointShareReceiveResult)(nil),                // 39: anytty.client.binding.v1.EndpointShareReceiveResult
-	(*EndpointShareCommitRequest)(nil),                // 40: anytty.client.binding.v1.EndpointShareCommitRequest
-	(*EndpointShareCommitResult)(nil),                 // 41: anytty.client.binding.v1.EndpointShareCommitResult
-	(*SSHCredentialProvisionRequest)(nil),             // 42: anytty.client.binding.v1.SSHCredentialProvisionRequest
-	(*SSHCredentialProvisionResult)(nil),              // 43: anytty.client.binding.v1.SSHCredentialProvisionResult
-	(*BrowserProxyListenRequest)(nil),                 // 44: anytty.client.binding.v1.BrowserProxyListenRequest
-	(*BrowserProxyListenResult)(nil),                  // 45: anytty.client.binding.v1.BrowserProxyListenResult
-	(*EngineCommand)(nil),                             // 46: anytty.client.binding.v1.EngineCommand
-	(*OpenSessionResult)(nil),                         // 47: anytty.client.binding.v1.OpenSessionResult
-	(*ExecuteResult)(nil),                             // 48: anytty.client.binding.v1.ExecuteResult
-	(*ApplicationEvent)(nil),                          // 49: anytty.client.binding.v1.ApplicationEvent
-	(*OpenResourceStreamRequest)(nil),                 // 50: anytty.client.binding.v1.OpenResourceStreamRequest
-	(*ResourceStreamFrame)(nil),                       // 51: anytty.client.binding.v1.ResourceStreamFrame
-	(*ResourceStreamClosedEvent)(nil),                 // 52: anytty.client.binding.v1.ResourceStreamClosedEvent
-	(*SessionClosedEvent)(nil),                        // 53: anytty.client.binding.v1.SessionClosedEvent
-	(*EndpointConnectionEvent)(nil),                   // 54: anytty.client.binding.v1.EndpointConnectionEvent
-	(*EventEnvelope)(nil),                             // 55: anytty.client.binding.v1.EventEnvelope
-	(*CredentialResolveRequest)(nil),                  // 56: anytty.client.binding.v1.CredentialResolveRequest
-	(*CredentialPrepareRequest)(nil),                  // 57: anytty.client.binding.v1.CredentialPrepareRequest
-	(*CredentialDeleteRequest)(nil),                   // 58: anytty.client.binding.v1.CredentialDeleteRequest
-	(*CredentialBindRequest)(nil),                     // 59: anytty.client.binding.v1.CredentialBindRequest
-	(*CredentialRecord)(nil),                          // 60: anytty.client.binding.v1.CredentialRecord
-	(*CredentialSignRequest)(nil),                     // 61: anytty.client.binding.v1.CredentialSignRequest
-	(*CredentialSignResponse)(nil),                    // 62: anytty.client.binding.v1.CredentialSignResponse
-	(*CloudProfileResolveRequest)(nil),                // 63: anytty.client.binding.v1.CloudProfileResolveRequest
-	(*CloudProfileRecord)(nil),                        // 64: anytty.client.binding.v1.CloudProfileRecord
-	(*SSHCredentialLookupRequest)(nil),                // 65: anytty.client.binding.v1.SSHCredentialLookupRequest
-	(*SSHCredentialDeleteRequest)(nil),                // 66: anytty.client.binding.v1.SSHCredentialDeleteRequest
-	(*SSHCredentialRecord)(nil),                       // 67: anytty.client.binding.v1.SSHCredentialRecord
-	(*SSHCredentialSignRequest)(nil),                  // 68: anytty.client.binding.v1.SSHCredentialSignRequest
-	(*SSHCredentialSignResponse)(nil),                 // 69: anytty.client.binding.v1.SSHCredentialSignResponse
-	(*EndpointRegistryLoadRequest)(nil),               // 70: anytty.client.binding.v1.EndpointRegistryLoadRequest
-	(*EndpointRegistryStoreRequest)(nil),              // 71: anytty.client.binding.v1.EndpointRegistryStoreRequest
-	(*EndpointRegistryLoaded)(nil),                    // 72: anytty.client.binding.v1.EndpointRegistryLoaded
-	(*LocalDiscoveryLookupRequest)(nil),               // 73: anytty.client.binding.v1.LocalDiscoveryLookupRequest
-	(*LocalDiscoveryCandidate)(nil),                   // 74: anytty.client.binding.v1.LocalDiscoveryCandidate
-	(*LocalDiscoveryLookupResult)(nil),                // 75: anytty.client.binding.v1.LocalDiscoveryLookupResult
-	(*PlatformEvent)(nil),                             // 76: anytty.client.binding.v1.PlatformEvent
-	(*PlatformRequest)(nil),                           // 77: anytty.client.binding.v1.PlatformRequest
-	(*PlatformResponse)(nil),                          // 78: anytty.client.binding.v1.PlatformResponse
-	(*PTYStreamSyncLost)(nil),                         // 79: anytty.client.binding.v1.PTYStreamSyncLost
-	(*PTYStreamClosed)(nil),                           // 80: anytty.client.binding.v1.PTYStreamClosed
-	(*EndpointSupervisorDemand)(nil),                  // 81: anytty.client.binding.v1.EndpointSupervisorDemand
-	(*EndpointSupervisorDemandSnapshot)(nil),          // 82: anytty.client.binding.v1.EndpointSupervisorDemandSnapshot
-	(*EndpointSupervisorHostSignal)(nil),              // 83: anytty.client.binding.v1.EndpointSupervisorHostSignal
-	(*EndpointSupervisorProjection)(nil),              // 84: anytty.client.binding.v1.EndpointSupervisorProjection
-	(*EndpointSupervisorSnapshot)(nil),                // 85: anytty.client.binding.v1.EndpointSupervisorSnapshot
-	(remoteauthpb.EndpointRoutePreference)(0),         // 86: anytty.remote.auth.v1.EndpointRoutePreference
-	(remoteauthpb.ManagedWebRTCRelayMode)(0),          // 87: anytty.remote.auth.v1.ManagedWebRTCRelayMode
-	(remoteauthpb.ManagedWebRTCRelayTransport)(0),     // 88: anytty.remote.auth.v1.ManagedWebRTCRelayTransport
-	(*apipb.ApiError)(nil),                            // 89: anytty.api.v1.ApiError
-	(*remoteauthpb.EndpointConfigV1)(nil),             // 90: anytty.remote.auth.v1.EndpointConfigV1
-	(*remoteauthpb.EndpointRegistryV1)(nil),           // 91: anytty.remote.auth.v1.EndpointRegistryV1
-	(*remoteauthpb.EndpointDaemonIdentity)(nil),       // 92: anytty.remote.auth.v1.EndpointDaemonIdentity
-	(*remoteauthpb.EndpointCredentialDescriptor)(nil), // 93: anytty.remote.auth.v1.EndpointCredentialDescriptor
-	(*apipb.EndpointSessionStamp)(nil),                // 94: anytty.api.v1.EndpointSessionStamp
-	(*apipb.ResultEnvelope)(nil),                      // 95: anytty.api.v1.ResultEnvelope
-	(*apipb.EventEnvelope)(nil),                       // 96: anytty.api.v1.EventEnvelope
-	(*apipb.ResourceHandle)(nil),                      // 97: anytty.api.v1.ResourceHandle
+	(ConnectIntent)(0),                            // 0: anytty.client.binding.v1.ConnectIntent
+	(ResourceStreamFrameType)(0),                  // 1: anytty.client.binding.v1.ResourceStreamFrameType
+	(ConnectionRouteKind)(0),                      // 2: anytty.client.binding.v1.ConnectionRouteKind
+	(ConnectionObservedPath)(0),                   // 3: anytty.client.binding.v1.ConnectionObservedPath
+	(ConnectionCandidateType)(0),                  // 4: anytty.client.binding.v1.ConnectionCandidateType
+	(ConnectionTransport)(0),                      // 5: anytty.client.binding.v1.ConnectionTransport
+	(ConnectionPolicyAvailabilityReason)(0),       // 6: anytty.client.binding.v1.ConnectionPolicyAvailabilityReason
+	(EndpointConnectionPhase)(0),                  // 7: anytty.client.binding.v1.EndpointConnectionPhase
+	(EndpointSupervisorMode)(0),                   // 8: anytty.client.binding.v1.EndpointSupervisorMode
+	(*ConnectionSnapshot)(nil),                    // 9: anytty.client.binding.v1.ConnectionSnapshot
+	(*ConnectionPolicy)(nil),                      // 10: anytty.client.binding.v1.ConnectionPolicy
+	(*ConnectionPolicyRouteAvailability)(nil),     // 11: anytty.client.binding.v1.ConnectionPolicyRouteAvailability
+	(*ConnectionPolicyState)(nil),                 // 12: anytty.client.binding.v1.ConnectionPolicyState
+	(*ConnectionPolicyGetRequest)(nil),            // 13: anytty.client.binding.v1.ConnectionPolicyGetRequest
+	(*ConnectionPolicyGetResult)(nil),             // 14: anytty.client.binding.v1.ConnectionPolicyGetResult
+	(*ConnectionPolicyApplyRequest)(nil),          // 15: anytty.client.binding.v1.ConnectionPolicyApplyRequest
+	(*ConnectionPolicyApplyResult)(nil),           // 16: anytty.client.binding.v1.ConnectionPolicyApplyResult
+	(*ConnectionSnapshotGetRequest)(nil),          // 17: anytty.client.binding.v1.ConnectionSnapshotGetRequest
+	(*ConnectionSnapshotGetResult)(nil),           // 18: anytty.client.binding.v1.ConnectionSnapshotGetResult
+	(*SessionInvalidateRequest)(nil),              // 19: anytty.client.binding.v1.SessionInvalidateRequest
+	(*SessionInvalidateResult)(nil),               // 20: anytty.client.binding.v1.SessionInvalidateResult
+	(*EndpointDisconnectRequest)(nil),             // 21: anytty.client.binding.v1.EndpointDisconnectRequest
+	(*EndpointDisconnectResult)(nil),              // 22: anytty.client.binding.v1.EndpointDisconnectResult
+	(*EndpointCloudPresenceGetRequest)(nil),       // 23: anytty.client.binding.v1.EndpointCloudPresenceGetRequest
+	(*EndpointCloudPresenceGetResult)(nil),        // 24: anytty.client.binding.v1.EndpointCloudPresenceGetResult
+	(*OpenSessionRequest)(nil),                    // 25: anytty.client.binding.v1.OpenSessionRequest
+	(*ImportPairingRequest)(nil),                  // 26: anytty.client.binding.v1.ImportPairingRequest
+	(*ImportPairingResult)(nil),                   // 27: anytty.client.binding.v1.ImportPairingResult
+	(*DeleteCredentialRequest)(nil),               // 28: anytty.client.binding.v1.DeleteCredentialRequest
+	(*DeleteCredentialResult)(nil),                // 29: anytty.client.binding.v1.DeleteCredentialResult
+	(*EndpointRegistryGetRequest)(nil),            // 30: anytty.client.binding.v1.EndpointRegistryGetRequest
+	(*EndpointRegistryGetResult)(nil),             // 31: anytty.client.binding.v1.EndpointRegistryGetResult
+	(*EndpointUpsertRequest)(nil),                 // 32: anytty.client.binding.v1.EndpointUpsertRequest
+	(*EndpointUpsertResult)(nil),                  // 33: anytty.client.binding.v1.EndpointUpsertResult
+	(*EndpointDeleteRequest)(nil),                 // 34: anytty.client.binding.v1.EndpointDeleteRequest
+	(*EndpointDeleteResult)(nil),                  // 35: anytty.client.binding.v1.EndpointDeleteResult
+	(*SSHCredentialProvisionRequest)(nil),         // 36: anytty.client.binding.v1.SSHCredentialProvisionRequest
+	(*SSHCredentialProvisionResult)(nil),          // 37: anytty.client.binding.v1.SSHCredentialProvisionResult
+	(*BrowserProxyListenRequest)(nil),             // 38: anytty.client.binding.v1.BrowserProxyListenRequest
+	(*BrowserProxyListenResult)(nil),              // 39: anytty.client.binding.v1.BrowserProxyListenResult
+	(*EngineCommand)(nil),                         // 40: anytty.client.binding.v1.EngineCommand
+	(*OpenSessionResult)(nil),                     // 41: anytty.client.binding.v1.OpenSessionResult
+	(*ExecuteResult)(nil),                         // 42: anytty.client.binding.v1.ExecuteResult
+	(*ApplicationEvent)(nil),                      // 43: anytty.client.binding.v1.ApplicationEvent
+	(*OpenResourceStreamRequest)(nil),             // 44: anytty.client.binding.v1.OpenResourceStreamRequest
+	(*ResourceStreamFrame)(nil),                   // 45: anytty.client.binding.v1.ResourceStreamFrame
+	(*ResourceStreamClosedEvent)(nil),             // 46: anytty.client.binding.v1.ResourceStreamClosedEvent
+	(*SessionClosedEvent)(nil),                    // 47: anytty.client.binding.v1.SessionClosedEvent
+	(*EndpointConnectionEvent)(nil),               // 48: anytty.client.binding.v1.EndpointConnectionEvent
+	(*EventEnvelope)(nil),                         // 49: anytty.client.binding.v1.EventEnvelope
+	(*CredentialResolveRequest)(nil),              // 50: anytty.client.binding.v1.CredentialResolveRequest
+	(*CredentialPrepareRequest)(nil),              // 51: anytty.client.binding.v1.CredentialPrepareRequest
+	(*CredentialDeleteRequest)(nil),               // 52: anytty.client.binding.v1.CredentialDeleteRequest
+	(*CredentialBindRequest)(nil),                 // 53: anytty.client.binding.v1.CredentialBindRequest
+	(*CredentialRecord)(nil),                      // 54: anytty.client.binding.v1.CredentialRecord
+	(*CredentialSignRequest)(nil),                 // 55: anytty.client.binding.v1.CredentialSignRequest
+	(*CredentialSignResponse)(nil),                // 56: anytty.client.binding.v1.CredentialSignResponse
+	(*CloudProfileResolveRequest)(nil),            // 57: anytty.client.binding.v1.CloudProfileResolveRequest
+	(*CloudProfileRecord)(nil),                    // 58: anytty.client.binding.v1.CloudProfileRecord
+	(*SSHCredentialLookupRequest)(nil),            // 59: anytty.client.binding.v1.SSHCredentialLookupRequest
+	(*SSHCredentialDeleteRequest)(nil),            // 60: anytty.client.binding.v1.SSHCredentialDeleteRequest
+	(*SSHCredentialRecord)(nil),                   // 61: anytty.client.binding.v1.SSHCredentialRecord
+	(*SSHCredentialSignRequest)(nil),              // 62: anytty.client.binding.v1.SSHCredentialSignRequest
+	(*SSHCredentialSignResponse)(nil),             // 63: anytty.client.binding.v1.SSHCredentialSignResponse
+	(*EndpointRegistryLoadRequest)(nil),           // 64: anytty.client.binding.v1.EndpointRegistryLoadRequest
+	(*EndpointRegistryStoreRequest)(nil),          // 65: anytty.client.binding.v1.EndpointRegistryStoreRequest
+	(*EndpointRegistryLoaded)(nil),                // 66: anytty.client.binding.v1.EndpointRegistryLoaded
+	(*LocalDiscoveryLookupRequest)(nil),           // 67: anytty.client.binding.v1.LocalDiscoveryLookupRequest
+	(*LocalDiscoveryCandidate)(nil),               // 68: anytty.client.binding.v1.LocalDiscoveryCandidate
+	(*LocalDiscoveryLookupResult)(nil),            // 69: anytty.client.binding.v1.LocalDiscoveryLookupResult
+	(*PlatformEvent)(nil),                         // 70: anytty.client.binding.v1.PlatformEvent
+	(*PlatformRequest)(nil),                       // 71: anytty.client.binding.v1.PlatformRequest
+	(*PlatformResponse)(nil),                      // 72: anytty.client.binding.v1.PlatformResponse
+	(*PTYStreamSyncLost)(nil),                     // 73: anytty.client.binding.v1.PTYStreamSyncLost
+	(*PTYStreamClosed)(nil),                       // 74: anytty.client.binding.v1.PTYStreamClosed
+	(*EndpointSupervisorDemand)(nil),              // 75: anytty.client.binding.v1.EndpointSupervisorDemand
+	(*EndpointSupervisorDemandSnapshot)(nil),      // 76: anytty.client.binding.v1.EndpointSupervisorDemandSnapshot
+	(*EndpointSupervisorHostSignal)(nil),          // 77: anytty.client.binding.v1.EndpointSupervisorHostSignal
+	(*EndpointSupervisorProjection)(nil),          // 78: anytty.client.binding.v1.EndpointSupervisorProjection
+	(*EndpointSupervisorSnapshot)(nil),            // 79: anytty.client.binding.v1.EndpointSupervisorSnapshot
+	(remoteauthpb.EndpointRoutePreference)(0),     // 80: anytty.remote.auth.v1.EndpointRoutePreference
+	(remoteauthpb.ManagedWebRTCRelayMode)(0),      // 81: anytty.remote.auth.v1.ManagedWebRTCRelayMode
+	(remoteauthpb.ManagedWebRTCRelayTransport)(0), // 82: anytty.remote.auth.v1.ManagedWebRTCRelayTransport
+	(*apipb.ApiError)(nil),                        // 83: anytty.api.v1.ApiError
+	(*remoteauthpb.EndpointConfigV1)(nil),         // 84: anytty.remote.auth.v1.EndpointConfigV1
+	(*remoteauthpb.EndpointRegistryV1)(nil),       // 85: anytty.remote.auth.v1.EndpointRegistryV1
+	(*apipb.EndpointSessionStamp)(nil),            // 86: anytty.api.v1.EndpointSessionStamp
+	(*apipb.ResultEnvelope)(nil),                  // 87: anytty.api.v1.ResultEnvelope
+	(*apipb.EventEnvelope)(nil),                   // 88: anytty.api.v1.EventEnvelope
+	(*apipb.ResourceHandle)(nil),                  // 89: anytty.api.v1.ResourceHandle
 }
 var file_bindingpb_client_binding_proto_depIdxs = []int32{
 	2,   // 0: anytty.client.binding.v1.ConnectionSnapshot.route_kind:type_name -> anytty.client.binding.v1.ConnectionRouteKind
@@ -7258,132 +6717,120 @@ var file_bindingpb_client_binding_proto_depIdxs = []int32{
 	5,   // 4: anytty.client.binding.v1.ConnectionSnapshot.local_protocol:type_name -> anytty.client.binding.v1.ConnectionTransport
 	5,   // 5: anytty.client.binding.v1.ConnectionSnapshot.remote_protocol:type_name -> anytty.client.binding.v1.ConnectionTransport
 	5,   // 6: anytty.client.binding.v1.ConnectionSnapshot.relay_transport:type_name -> anytty.client.binding.v1.ConnectionTransport
-	86,  // 7: anytty.client.binding.v1.ConnectionPolicy.route_preference:type_name -> anytty.remote.auth.v1.EndpointRoutePreference
-	87,  // 8: anytty.client.binding.v1.ConnectionPolicy.cloud_relay_mode:type_name -> anytty.remote.auth.v1.ManagedWebRTCRelayMode
-	88,  // 9: anytty.client.binding.v1.ConnectionPolicy.relay_transport:type_name -> anytty.remote.auth.v1.ManagedWebRTCRelayTransport
+	80,  // 7: anytty.client.binding.v1.ConnectionPolicy.route_preference:type_name -> anytty.remote.auth.v1.EndpointRoutePreference
+	81,  // 8: anytty.client.binding.v1.ConnectionPolicy.cloud_relay_mode:type_name -> anytty.remote.auth.v1.ManagedWebRTCRelayMode
+	82,  // 9: anytty.client.binding.v1.ConnectionPolicy.relay_transport:type_name -> anytty.remote.auth.v1.ManagedWebRTCRelayTransport
 	2,   // 10: anytty.client.binding.v1.ConnectionPolicyRouteAvailability.route_kind:type_name -> anytty.client.binding.v1.ConnectionRouteKind
 	6,   // 11: anytty.client.binding.v1.ConnectionPolicyRouteAvailability.reason:type_name -> anytty.client.binding.v1.ConnectionPolicyAvailabilityReason
 	10,  // 12: anytty.client.binding.v1.ConnectionPolicyState.policy:type_name -> anytty.client.binding.v1.ConnectionPolicy
 	11,  // 13: anytty.client.binding.v1.ConnectionPolicyState.routes:type_name -> anytty.client.binding.v1.ConnectionPolicyRouteAvailability
 	12,  // 14: anytty.client.binding.v1.ConnectionPolicyGetResult.state:type_name -> anytty.client.binding.v1.ConnectionPolicyState
-	89,  // 15: anytty.client.binding.v1.ConnectionPolicyGetResult.error:type_name -> anytty.api.v1.ApiError
+	83,  // 15: anytty.client.binding.v1.ConnectionPolicyGetResult.error:type_name -> anytty.api.v1.ApiError
 	10,  // 16: anytty.client.binding.v1.ConnectionPolicyApplyRequest.policy:type_name -> anytty.client.binding.v1.ConnectionPolicy
 	12,  // 17: anytty.client.binding.v1.ConnectionPolicyApplyResult.state:type_name -> anytty.client.binding.v1.ConnectionPolicyState
-	89,  // 18: anytty.client.binding.v1.ConnectionPolicyApplyResult.error:type_name -> anytty.api.v1.ApiError
+	83,  // 18: anytty.client.binding.v1.ConnectionPolicyApplyResult.error:type_name -> anytty.api.v1.ApiError
 	9,   // 19: anytty.client.binding.v1.ConnectionSnapshotGetResult.connection:type_name -> anytty.client.binding.v1.ConnectionSnapshot
-	89,  // 20: anytty.client.binding.v1.ConnectionSnapshotGetResult.error:type_name -> anytty.api.v1.ApiError
-	89,  // 21: anytty.client.binding.v1.SessionInvalidateResult.error:type_name -> anytty.api.v1.ApiError
-	89,  // 22: anytty.client.binding.v1.EndpointDisconnectResult.error:type_name -> anytty.api.v1.ApiError
-	89,  // 23: anytty.client.binding.v1.EndpointCloudPresenceGetResult.error:type_name -> anytty.api.v1.ApiError
+	83,  // 20: anytty.client.binding.v1.ConnectionSnapshotGetResult.error:type_name -> anytty.api.v1.ApiError
+	83,  // 21: anytty.client.binding.v1.SessionInvalidateResult.error:type_name -> anytty.api.v1.ApiError
+	83,  // 22: anytty.client.binding.v1.EndpointDisconnectResult.error:type_name -> anytty.api.v1.ApiError
+	83,  // 23: anytty.client.binding.v1.EndpointCloudPresenceGetResult.error:type_name -> anytty.api.v1.ApiError
 	0,   // 24: anytty.client.binding.v1.OpenSessionRequest.intent:type_name -> anytty.client.binding.v1.ConnectIntent
-	90,  // 25: anytty.client.binding.v1.ImportPairingResult.endpoint:type_name -> anytty.remote.auth.v1.EndpointConfigV1
-	89,  // 26: anytty.client.binding.v1.ImportPairingResult.error:type_name -> anytty.api.v1.ApiError
-	91,  // 27: anytty.client.binding.v1.ImportPairingResult.registry:type_name -> anytty.remote.auth.v1.EndpointRegistryV1
-	89,  // 28: anytty.client.binding.v1.DeleteCredentialResult.error:type_name -> anytty.api.v1.ApiError
-	91,  // 29: anytty.client.binding.v1.EndpointRegistryGetResult.registry:type_name -> anytty.remote.auth.v1.EndpointRegistryV1
-	89,  // 30: anytty.client.binding.v1.EndpointRegistryGetResult.error:type_name -> anytty.api.v1.ApiError
-	90,  // 31: anytty.client.binding.v1.EndpointUpsertRequest.endpoint:type_name -> anytty.remote.auth.v1.EndpointConfigV1
-	90,  // 32: anytty.client.binding.v1.EndpointUpsertResult.endpoint:type_name -> anytty.remote.auth.v1.EndpointConfigV1
-	91,  // 33: anytty.client.binding.v1.EndpointUpsertResult.registry:type_name -> anytty.remote.auth.v1.EndpointRegistryV1
-	89,  // 34: anytty.client.binding.v1.EndpointUpsertResult.error:type_name -> anytty.api.v1.ApiError
-	91,  // 35: anytty.client.binding.v1.EndpointDeleteResult.registry:type_name -> anytty.remote.auth.v1.EndpointRegistryV1
-	89,  // 36: anytty.client.binding.v1.EndpointDeleteResult.error:type_name -> anytty.api.v1.ApiError
-	92,  // 37: anytty.client.binding.v1.EndpointSharePreview.identity:type_name -> anytty.remote.auth.v1.EndpointDaemonIdentity
-	37,  // 38: anytty.client.binding.v1.EndpointSharePreview.route_diffs:type_name -> anytty.client.binding.v1.EndpointShareRouteDiff
-	93,  // 39: anytty.client.binding.v1.EndpointSharePreview.credential_descriptors:type_name -> anytty.remote.auth.v1.EndpointCredentialDescriptor
-	38,  // 40: anytty.client.binding.v1.EndpointShareReceiveResult.preview:type_name -> anytty.client.binding.v1.EndpointSharePreview
-	89,  // 41: anytty.client.binding.v1.EndpointShareReceiveResult.error:type_name -> anytty.api.v1.ApiError
-	90,  // 42: anytty.client.binding.v1.EndpointShareCommitResult.endpoint:type_name -> anytty.remote.auth.v1.EndpointConfigV1
-	91,  // 43: anytty.client.binding.v1.EndpointShareCommitResult.registry:type_name -> anytty.remote.auth.v1.EndpointRegistryV1
-	89,  // 44: anytty.client.binding.v1.EndpointShareCommitResult.error:type_name -> anytty.api.v1.ApiError
-	90,  // 45: anytty.client.binding.v1.SSHCredentialProvisionResult.endpoint:type_name -> anytty.remote.auth.v1.EndpointConfigV1
-	91,  // 46: anytty.client.binding.v1.SSHCredentialProvisionResult.registry:type_name -> anytty.remote.auth.v1.EndpointRegistryV1
-	89,  // 47: anytty.client.binding.v1.SSHCredentialProvisionResult.error:type_name -> anytty.api.v1.ApiError
-	89,  // 48: anytty.client.binding.v1.BrowserProxyListenResult.error:type_name -> anytty.api.v1.ApiError
-	26,  // 49: anytty.client.binding.v1.EngineCommand.import_pairing:type_name -> anytty.client.binding.v1.ImportPairingRequest
-	28,  // 50: anytty.client.binding.v1.EngineCommand.delete_credential:type_name -> anytty.client.binding.v1.DeleteCredentialRequest
-	30,  // 51: anytty.client.binding.v1.EngineCommand.endpoint_registry_get:type_name -> anytty.client.binding.v1.EndpointRegistryGetRequest
-	32,  // 52: anytty.client.binding.v1.EngineCommand.endpoint_upsert:type_name -> anytty.client.binding.v1.EndpointUpsertRequest
-	34,  // 53: anytty.client.binding.v1.EngineCommand.endpoint_delete:type_name -> anytty.client.binding.v1.EndpointDeleteRequest
-	36,  // 54: anytty.client.binding.v1.EngineCommand.endpoint_share_receive:type_name -> anytty.client.binding.v1.EndpointShareReceiveRequest
-	40,  // 55: anytty.client.binding.v1.EngineCommand.endpoint_share_commit:type_name -> anytty.client.binding.v1.EndpointShareCommitRequest
-	42,  // 56: anytty.client.binding.v1.EngineCommand.ssh_credential_provision:type_name -> anytty.client.binding.v1.SSHCredentialProvisionRequest
-	13,  // 57: anytty.client.binding.v1.EngineCommand.connection_policy_get:type_name -> anytty.client.binding.v1.ConnectionPolicyGetRequest
-	15,  // 58: anytty.client.binding.v1.EngineCommand.connection_policy_apply:type_name -> anytty.client.binding.v1.ConnectionPolicyApplyRequest
-	17,  // 59: anytty.client.binding.v1.EngineCommand.connection_snapshot_get:type_name -> anytty.client.binding.v1.ConnectionSnapshotGetRequest
-	19,  // 60: anytty.client.binding.v1.EngineCommand.session_invalidate:type_name -> anytty.client.binding.v1.SessionInvalidateRequest
-	21,  // 61: anytty.client.binding.v1.EngineCommand.endpoint_disconnect:type_name -> anytty.client.binding.v1.EndpointDisconnectRequest
-	23,  // 62: anytty.client.binding.v1.EngineCommand.endpoint_cloud_presence_get:type_name -> anytty.client.binding.v1.EndpointCloudPresenceGetRequest
-	44,  // 63: anytty.client.binding.v1.EngineCommand.browser_proxy_listen:type_name -> anytty.client.binding.v1.BrowserProxyListenRequest
-	94,  // 64: anytty.client.binding.v1.OpenSessionResult.session:type_name -> anytty.api.v1.EndpointSessionStamp
-	89,  // 65: anytty.client.binding.v1.OpenSessionResult.error:type_name -> anytty.api.v1.ApiError
-	9,   // 66: anytty.client.binding.v1.OpenSessionResult.connection:type_name -> anytty.client.binding.v1.ConnectionSnapshot
-	95,  // 67: anytty.client.binding.v1.ExecuteResult.result:type_name -> anytty.api.v1.ResultEnvelope
-	89,  // 68: anytty.client.binding.v1.ExecuteResult.error:type_name -> anytty.api.v1.ApiError
-	96,  // 69: anytty.client.binding.v1.ApplicationEvent.event:type_name -> anytty.api.v1.EventEnvelope
-	97,  // 70: anytty.client.binding.v1.OpenResourceStreamRequest.resource:type_name -> anytty.api.v1.ResourceHandle
-	1,   // 71: anytty.client.binding.v1.ResourceStreamFrame.type:type_name -> anytty.client.binding.v1.ResourceStreamFrameType
-	89,  // 72: anytty.client.binding.v1.ResourceStreamClosedEvent.error:type_name -> anytty.api.v1.ApiError
-	94,  // 73: anytty.client.binding.v1.SessionClosedEvent.session:type_name -> anytty.api.v1.EndpointSessionStamp
-	89,  // 74: anytty.client.binding.v1.SessionClosedEvent.error:type_name -> anytty.api.v1.ApiError
-	94,  // 75: anytty.client.binding.v1.EndpointConnectionEvent.session:type_name -> anytty.api.v1.EndpointSessionStamp
-	7,   // 76: anytty.client.binding.v1.EndpointConnectionEvent.phase:type_name -> anytty.client.binding.v1.EndpointConnectionPhase
-	3,   // 77: anytty.client.binding.v1.EndpointConnectionEvent.observed_path:type_name -> anytty.client.binding.v1.ConnectionObservedPath
-	89,  // 78: anytty.client.binding.v1.EndpointConnectionEvent.error:type_name -> anytty.api.v1.ApiError
-	2,   // 79: anytty.client.binding.v1.EndpointConnectionEvent.attempted_route_kind:type_name -> anytty.client.binding.v1.ConnectionRouteKind
-	47,  // 80: anytty.client.binding.v1.EventEnvelope.open_session:type_name -> anytty.client.binding.v1.OpenSessionResult
-	48,  // 81: anytty.client.binding.v1.EventEnvelope.execute:type_name -> anytty.client.binding.v1.ExecuteResult
-	49,  // 82: anytty.client.binding.v1.EventEnvelope.application:type_name -> anytty.client.binding.v1.ApplicationEvent
-	53,  // 83: anytty.client.binding.v1.EventEnvelope.session_closed:type_name -> anytty.client.binding.v1.SessionClosedEvent
-	27,  // 84: anytty.client.binding.v1.EventEnvelope.import_pairing:type_name -> anytty.client.binding.v1.ImportPairingResult
-	29,  // 85: anytty.client.binding.v1.EventEnvelope.delete_credential:type_name -> anytty.client.binding.v1.DeleteCredentialResult
-	51,  // 86: anytty.client.binding.v1.EventEnvelope.resource_stream_frame:type_name -> anytty.client.binding.v1.ResourceStreamFrame
-	52,  // 87: anytty.client.binding.v1.EventEnvelope.resource_stream_closed:type_name -> anytty.client.binding.v1.ResourceStreamClosedEvent
-	31,  // 88: anytty.client.binding.v1.EventEnvelope.endpoint_registry_get:type_name -> anytty.client.binding.v1.EndpointRegistryGetResult
-	33,  // 89: anytty.client.binding.v1.EventEnvelope.endpoint_upsert:type_name -> anytty.client.binding.v1.EndpointUpsertResult
-	35,  // 90: anytty.client.binding.v1.EventEnvelope.endpoint_delete:type_name -> anytty.client.binding.v1.EndpointDeleteResult
-	39,  // 91: anytty.client.binding.v1.EventEnvelope.endpoint_share_receive:type_name -> anytty.client.binding.v1.EndpointShareReceiveResult
-	41,  // 92: anytty.client.binding.v1.EventEnvelope.endpoint_share_commit:type_name -> anytty.client.binding.v1.EndpointShareCommitResult
-	43,  // 93: anytty.client.binding.v1.EventEnvelope.ssh_credential_provision:type_name -> anytty.client.binding.v1.SSHCredentialProvisionResult
-	14,  // 94: anytty.client.binding.v1.EventEnvelope.connection_policy_get:type_name -> anytty.client.binding.v1.ConnectionPolicyGetResult
-	16,  // 95: anytty.client.binding.v1.EventEnvelope.connection_policy_apply:type_name -> anytty.client.binding.v1.ConnectionPolicyApplyResult
-	18,  // 96: anytty.client.binding.v1.EventEnvelope.connection_snapshot_get:type_name -> anytty.client.binding.v1.ConnectionSnapshotGetResult
-	20,  // 97: anytty.client.binding.v1.EventEnvelope.session_invalidate:type_name -> anytty.client.binding.v1.SessionInvalidateResult
-	54,  // 98: anytty.client.binding.v1.EventEnvelope.endpoint_connection:type_name -> anytty.client.binding.v1.EndpointConnectionEvent
-	22,  // 99: anytty.client.binding.v1.EventEnvelope.endpoint_disconnect:type_name -> anytty.client.binding.v1.EndpointDisconnectResult
-	24,  // 100: anytty.client.binding.v1.EventEnvelope.endpoint_cloud_presence_get:type_name -> anytty.client.binding.v1.EndpointCloudPresenceGetResult
-	45,  // 101: anytty.client.binding.v1.EventEnvelope.browser_proxy_listen:type_name -> anytty.client.binding.v1.BrowserProxyListenResult
-	74,  // 102: anytty.client.binding.v1.LocalDiscoveryLookupResult.candidates:type_name -> anytty.client.binding.v1.LocalDiscoveryCandidate
-	56,  // 103: anytty.client.binding.v1.PlatformRequest.credential_resolve:type_name -> anytty.client.binding.v1.CredentialResolveRequest
-	57,  // 104: anytty.client.binding.v1.PlatformRequest.credential_prepare:type_name -> anytty.client.binding.v1.CredentialPrepareRequest
-	58,  // 105: anytty.client.binding.v1.PlatformRequest.credential_delete:type_name -> anytty.client.binding.v1.CredentialDeleteRequest
-	61,  // 106: anytty.client.binding.v1.PlatformRequest.credential_sign:type_name -> anytty.client.binding.v1.CredentialSignRequest
-	59,  // 107: anytty.client.binding.v1.PlatformRequest.credential_bind:type_name -> anytty.client.binding.v1.CredentialBindRequest
-	70,  // 108: anytty.client.binding.v1.PlatformRequest.endpoint_registry_load:type_name -> anytty.client.binding.v1.EndpointRegistryLoadRequest
-	71,  // 109: anytty.client.binding.v1.PlatformRequest.endpoint_registry_store:type_name -> anytty.client.binding.v1.EndpointRegistryStoreRequest
-	65,  // 110: anytty.client.binding.v1.PlatformRequest.ssh_credential_lookup:type_name -> anytty.client.binding.v1.SSHCredentialLookupRequest
-	68,  // 111: anytty.client.binding.v1.PlatformRequest.ssh_credential_sign:type_name -> anytty.client.binding.v1.SSHCredentialSignRequest
-	66,  // 112: anytty.client.binding.v1.PlatformRequest.ssh_credential_delete:type_name -> anytty.client.binding.v1.SSHCredentialDeleteRequest
-	63,  // 113: anytty.client.binding.v1.PlatformRequest.cloud_profile_resolve:type_name -> anytty.client.binding.v1.CloudProfileResolveRequest
-	73,  // 114: anytty.client.binding.v1.PlatformRequest.local_discovery_lookup:type_name -> anytty.client.binding.v1.LocalDiscoveryLookupRequest
-	89,  // 115: anytty.client.binding.v1.PlatformResponse.error:type_name -> anytty.api.v1.ApiError
-	60,  // 116: anytty.client.binding.v1.PlatformResponse.credential:type_name -> anytty.client.binding.v1.CredentialRecord
-	62,  // 117: anytty.client.binding.v1.PlatformResponse.credential_sign:type_name -> anytty.client.binding.v1.CredentialSignResponse
-	72,  // 118: anytty.client.binding.v1.PlatformResponse.endpoint_registry:type_name -> anytty.client.binding.v1.EndpointRegistryLoaded
-	67,  // 119: anytty.client.binding.v1.PlatformResponse.ssh_credential:type_name -> anytty.client.binding.v1.SSHCredentialRecord
-	69,  // 120: anytty.client.binding.v1.PlatformResponse.ssh_credential_sign:type_name -> anytty.client.binding.v1.SSHCredentialSignResponse
-	64,  // 121: anytty.client.binding.v1.PlatformResponse.cloud_profile:type_name -> anytty.client.binding.v1.CloudProfileRecord
-	75,  // 122: anytty.client.binding.v1.PlatformResponse.local_discovery:type_name -> anytty.client.binding.v1.LocalDiscoveryLookupResult
-	8,   // 123: anytty.client.binding.v1.EndpointSupervisorDemand.mode:type_name -> anytty.client.binding.v1.EndpointSupervisorMode
-	81,  // 124: anytty.client.binding.v1.EndpointSupervisorDemandSnapshot.endpoints:type_name -> anytty.client.binding.v1.EndpointSupervisorDemand
-	8,   // 125: anytty.client.binding.v1.EndpointSupervisorProjection.mode:type_name -> anytty.client.binding.v1.EndpointSupervisorMode
-	94,  // 126: anytty.client.binding.v1.EndpointSupervisorProjection.session:type_name -> anytty.api.v1.EndpointSessionStamp
-	84,  // 127: anytty.client.binding.v1.EndpointSupervisorSnapshot.endpoints:type_name -> anytty.client.binding.v1.EndpointSupervisorProjection
-	128, // [128:128] is the sub-list for method output_type
-	128, // [128:128] is the sub-list for method input_type
-	128, // [128:128] is the sub-list for extension type_name
-	128, // [128:128] is the sub-list for extension extendee
-	0,   // [0:128] is the sub-list for field type_name
+	84,  // 25: anytty.client.binding.v1.ImportPairingResult.endpoint:type_name -> anytty.remote.auth.v1.EndpointConfigV1
+	83,  // 26: anytty.client.binding.v1.ImportPairingResult.error:type_name -> anytty.api.v1.ApiError
+	85,  // 27: anytty.client.binding.v1.ImportPairingResult.registry:type_name -> anytty.remote.auth.v1.EndpointRegistryV1
+	83,  // 28: anytty.client.binding.v1.DeleteCredentialResult.error:type_name -> anytty.api.v1.ApiError
+	85,  // 29: anytty.client.binding.v1.EndpointRegistryGetResult.registry:type_name -> anytty.remote.auth.v1.EndpointRegistryV1
+	83,  // 30: anytty.client.binding.v1.EndpointRegistryGetResult.error:type_name -> anytty.api.v1.ApiError
+	84,  // 31: anytty.client.binding.v1.EndpointUpsertRequest.endpoint:type_name -> anytty.remote.auth.v1.EndpointConfigV1
+	84,  // 32: anytty.client.binding.v1.EndpointUpsertResult.endpoint:type_name -> anytty.remote.auth.v1.EndpointConfigV1
+	85,  // 33: anytty.client.binding.v1.EndpointUpsertResult.registry:type_name -> anytty.remote.auth.v1.EndpointRegistryV1
+	83,  // 34: anytty.client.binding.v1.EndpointUpsertResult.error:type_name -> anytty.api.v1.ApiError
+	85,  // 35: anytty.client.binding.v1.EndpointDeleteResult.registry:type_name -> anytty.remote.auth.v1.EndpointRegistryV1
+	83,  // 36: anytty.client.binding.v1.EndpointDeleteResult.error:type_name -> anytty.api.v1.ApiError
+	84,  // 37: anytty.client.binding.v1.SSHCredentialProvisionResult.endpoint:type_name -> anytty.remote.auth.v1.EndpointConfigV1
+	85,  // 38: anytty.client.binding.v1.SSHCredentialProvisionResult.registry:type_name -> anytty.remote.auth.v1.EndpointRegistryV1
+	83,  // 39: anytty.client.binding.v1.SSHCredentialProvisionResult.error:type_name -> anytty.api.v1.ApiError
+	83,  // 40: anytty.client.binding.v1.BrowserProxyListenResult.error:type_name -> anytty.api.v1.ApiError
+	26,  // 41: anytty.client.binding.v1.EngineCommand.import_pairing:type_name -> anytty.client.binding.v1.ImportPairingRequest
+	28,  // 42: anytty.client.binding.v1.EngineCommand.delete_credential:type_name -> anytty.client.binding.v1.DeleteCredentialRequest
+	30,  // 43: anytty.client.binding.v1.EngineCommand.endpoint_registry_get:type_name -> anytty.client.binding.v1.EndpointRegistryGetRequest
+	32,  // 44: anytty.client.binding.v1.EngineCommand.endpoint_upsert:type_name -> anytty.client.binding.v1.EndpointUpsertRequest
+	34,  // 45: anytty.client.binding.v1.EngineCommand.endpoint_delete:type_name -> anytty.client.binding.v1.EndpointDeleteRequest
+	36,  // 46: anytty.client.binding.v1.EngineCommand.ssh_credential_provision:type_name -> anytty.client.binding.v1.SSHCredentialProvisionRequest
+	13,  // 47: anytty.client.binding.v1.EngineCommand.connection_policy_get:type_name -> anytty.client.binding.v1.ConnectionPolicyGetRequest
+	15,  // 48: anytty.client.binding.v1.EngineCommand.connection_policy_apply:type_name -> anytty.client.binding.v1.ConnectionPolicyApplyRequest
+	17,  // 49: anytty.client.binding.v1.EngineCommand.connection_snapshot_get:type_name -> anytty.client.binding.v1.ConnectionSnapshotGetRequest
+	19,  // 50: anytty.client.binding.v1.EngineCommand.session_invalidate:type_name -> anytty.client.binding.v1.SessionInvalidateRequest
+	21,  // 51: anytty.client.binding.v1.EngineCommand.endpoint_disconnect:type_name -> anytty.client.binding.v1.EndpointDisconnectRequest
+	23,  // 52: anytty.client.binding.v1.EngineCommand.endpoint_cloud_presence_get:type_name -> anytty.client.binding.v1.EndpointCloudPresenceGetRequest
+	38,  // 53: anytty.client.binding.v1.EngineCommand.browser_proxy_listen:type_name -> anytty.client.binding.v1.BrowserProxyListenRequest
+	86,  // 54: anytty.client.binding.v1.OpenSessionResult.session:type_name -> anytty.api.v1.EndpointSessionStamp
+	83,  // 55: anytty.client.binding.v1.OpenSessionResult.error:type_name -> anytty.api.v1.ApiError
+	9,   // 56: anytty.client.binding.v1.OpenSessionResult.connection:type_name -> anytty.client.binding.v1.ConnectionSnapshot
+	87,  // 57: anytty.client.binding.v1.ExecuteResult.result:type_name -> anytty.api.v1.ResultEnvelope
+	83,  // 58: anytty.client.binding.v1.ExecuteResult.error:type_name -> anytty.api.v1.ApiError
+	88,  // 59: anytty.client.binding.v1.ApplicationEvent.event:type_name -> anytty.api.v1.EventEnvelope
+	89,  // 60: anytty.client.binding.v1.OpenResourceStreamRequest.resource:type_name -> anytty.api.v1.ResourceHandle
+	1,   // 61: anytty.client.binding.v1.ResourceStreamFrame.type:type_name -> anytty.client.binding.v1.ResourceStreamFrameType
+	83,  // 62: anytty.client.binding.v1.ResourceStreamClosedEvent.error:type_name -> anytty.api.v1.ApiError
+	86,  // 63: anytty.client.binding.v1.SessionClosedEvent.session:type_name -> anytty.api.v1.EndpointSessionStamp
+	83,  // 64: anytty.client.binding.v1.SessionClosedEvent.error:type_name -> anytty.api.v1.ApiError
+	86,  // 65: anytty.client.binding.v1.EndpointConnectionEvent.session:type_name -> anytty.api.v1.EndpointSessionStamp
+	7,   // 66: anytty.client.binding.v1.EndpointConnectionEvent.phase:type_name -> anytty.client.binding.v1.EndpointConnectionPhase
+	3,   // 67: anytty.client.binding.v1.EndpointConnectionEvent.observed_path:type_name -> anytty.client.binding.v1.ConnectionObservedPath
+	83,  // 68: anytty.client.binding.v1.EndpointConnectionEvent.error:type_name -> anytty.api.v1.ApiError
+	2,   // 69: anytty.client.binding.v1.EndpointConnectionEvent.attempted_route_kind:type_name -> anytty.client.binding.v1.ConnectionRouteKind
+	41,  // 70: anytty.client.binding.v1.EventEnvelope.open_session:type_name -> anytty.client.binding.v1.OpenSessionResult
+	42,  // 71: anytty.client.binding.v1.EventEnvelope.execute:type_name -> anytty.client.binding.v1.ExecuteResult
+	43,  // 72: anytty.client.binding.v1.EventEnvelope.application:type_name -> anytty.client.binding.v1.ApplicationEvent
+	47,  // 73: anytty.client.binding.v1.EventEnvelope.session_closed:type_name -> anytty.client.binding.v1.SessionClosedEvent
+	27,  // 74: anytty.client.binding.v1.EventEnvelope.import_pairing:type_name -> anytty.client.binding.v1.ImportPairingResult
+	29,  // 75: anytty.client.binding.v1.EventEnvelope.delete_credential:type_name -> anytty.client.binding.v1.DeleteCredentialResult
+	45,  // 76: anytty.client.binding.v1.EventEnvelope.resource_stream_frame:type_name -> anytty.client.binding.v1.ResourceStreamFrame
+	46,  // 77: anytty.client.binding.v1.EventEnvelope.resource_stream_closed:type_name -> anytty.client.binding.v1.ResourceStreamClosedEvent
+	31,  // 78: anytty.client.binding.v1.EventEnvelope.endpoint_registry_get:type_name -> anytty.client.binding.v1.EndpointRegistryGetResult
+	33,  // 79: anytty.client.binding.v1.EventEnvelope.endpoint_upsert:type_name -> anytty.client.binding.v1.EndpointUpsertResult
+	35,  // 80: anytty.client.binding.v1.EventEnvelope.endpoint_delete:type_name -> anytty.client.binding.v1.EndpointDeleteResult
+	37,  // 81: anytty.client.binding.v1.EventEnvelope.ssh_credential_provision:type_name -> anytty.client.binding.v1.SSHCredentialProvisionResult
+	14,  // 82: anytty.client.binding.v1.EventEnvelope.connection_policy_get:type_name -> anytty.client.binding.v1.ConnectionPolicyGetResult
+	16,  // 83: anytty.client.binding.v1.EventEnvelope.connection_policy_apply:type_name -> anytty.client.binding.v1.ConnectionPolicyApplyResult
+	18,  // 84: anytty.client.binding.v1.EventEnvelope.connection_snapshot_get:type_name -> anytty.client.binding.v1.ConnectionSnapshotGetResult
+	20,  // 85: anytty.client.binding.v1.EventEnvelope.session_invalidate:type_name -> anytty.client.binding.v1.SessionInvalidateResult
+	48,  // 86: anytty.client.binding.v1.EventEnvelope.endpoint_connection:type_name -> anytty.client.binding.v1.EndpointConnectionEvent
+	22,  // 87: anytty.client.binding.v1.EventEnvelope.endpoint_disconnect:type_name -> anytty.client.binding.v1.EndpointDisconnectResult
+	24,  // 88: anytty.client.binding.v1.EventEnvelope.endpoint_cloud_presence_get:type_name -> anytty.client.binding.v1.EndpointCloudPresenceGetResult
+	39,  // 89: anytty.client.binding.v1.EventEnvelope.browser_proxy_listen:type_name -> anytty.client.binding.v1.BrowserProxyListenResult
+	68,  // 90: anytty.client.binding.v1.LocalDiscoveryLookupResult.candidates:type_name -> anytty.client.binding.v1.LocalDiscoveryCandidate
+	50,  // 91: anytty.client.binding.v1.PlatformRequest.credential_resolve:type_name -> anytty.client.binding.v1.CredentialResolveRequest
+	51,  // 92: anytty.client.binding.v1.PlatformRequest.credential_prepare:type_name -> anytty.client.binding.v1.CredentialPrepareRequest
+	52,  // 93: anytty.client.binding.v1.PlatformRequest.credential_delete:type_name -> anytty.client.binding.v1.CredentialDeleteRequest
+	55,  // 94: anytty.client.binding.v1.PlatformRequest.credential_sign:type_name -> anytty.client.binding.v1.CredentialSignRequest
+	53,  // 95: anytty.client.binding.v1.PlatformRequest.credential_bind:type_name -> anytty.client.binding.v1.CredentialBindRequest
+	64,  // 96: anytty.client.binding.v1.PlatformRequest.endpoint_registry_load:type_name -> anytty.client.binding.v1.EndpointRegistryLoadRequest
+	65,  // 97: anytty.client.binding.v1.PlatformRequest.endpoint_registry_store:type_name -> anytty.client.binding.v1.EndpointRegistryStoreRequest
+	59,  // 98: anytty.client.binding.v1.PlatformRequest.ssh_credential_lookup:type_name -> anytty.client.binding.v1.SSHCredentialLookupRequest
+	62,  // 99: anytty.client.binding.v1.PlatformRequest.ssh_credential_sign:type_name -> anytty.client.binding.v1.SSHCredentialSignRequest
+	60,  // 100: anytty.client.binding.v1.PlatformRequest.ssh_credential_delete:type_name -> anytty.client.binding.v1.SSHCredentialDeleteRequest
+	57,  // 101: anytty.client.binding.v1.PlatformRequest.cloud_profile_resolve:type_name -> anytty.client.binding.v1.CloudProfileResolveRequest
+	67,  // 102: anytty.client.binding.v1.PlatformRequest.local_discovery_lookup:type_name -> anytty.client.binding.v1.LocalDiscoveryLookupRequest
+	83,  // 103: anytty.client.binding.v1.PlatformResponse.error:type_name -> anytty.api.v1.ApiError
+	54,  // 104: anytty.client.binding.v1.PlatformResponse.credential:type_name -> anytty.client.binding.v1.CredentialRecord
+	56,  // 105: anytty.client.binding.v1.PlatformResponse.credential_sign:type_name -> anytty.client.binding.v1.CredentialSignResponse
+	66,  // 106: anytty.client.binding.v1.PlatformResponse.endpoint_registry:type_name -> anytty.client.binding.v1.EndpointRegistryLoaded
+	61,  // 107: anytty.client.binding.v1.PlatformResponse.ssh_credential:type_name -> anytty.client.binding.v1.SSHCredentialRecord
+	63,  // 108: anytty.client.binding.v1.PlatformResponse.ssh_credential_sign:type_name -> anytty.client.binding.v1.SSHCredentialSignResponse
+	58,  // 109: anytty.client.binding.v1.PlatformResponse.cloud_profile:type_name -> anytty.client.binding.v1.CloudProfileRecord
+	69,  // 110: anytty.client.binding.v1.PlatformResponse.local_discovery:type_name -> anytty.client.binding.v1.LocalDiscoveryLookupResult
+	8,   // 111: anytty.client.binding.v1.EndpointSupervisorDemand.mode:type_name -> anytty.client.binding.v1.EndpointSupervisorMode
+	75,  // 112: anytty.client.binding.v1.EndpointSupervisorDemandSnapshot.endpoints:type_name -> anytty.client.binding.v1.EndpointSupervisorDemand
+	8,   // 113: anytty.client.binding.v1.EndpointSupervisorProjection.mode:type_name -> anytty.client.binding.v1.EndpointSupervisorMode
+	86,  // 114: anytty.client.binding.v1.EndpointSupervisorProjection.session:type_name -> anytty.api.v1.EndpointSessionStamp
+	78,  // 115: anytty.client.binding.v1.EndpointSupervisorSnapshot.endpoints:type_name -> anytty.client.binding.v1.EndpointSupervisorProjection
+	116, // [116:116] is the sub-list for method output_type
+	116, // [116:116] is the sub-list for method input_type
+	116, // [116:116] is the sub-list for extension type_name
+	116, // [116:116] is the sub-list for extension extendee
+	0,   // [0:116] is the sub-list for field type_name
 }
 
 func init() { file_bindingpb_client_binding_proto_init() }
@@ -7391,14 +6838,12 @@ func file_bindingpb_client_binding_proto_init() {
 	if File_bindingpb_client_binding_proto != nil {
 		return
 	}
-	file_bindingpb_client_binding_proto_msgTypes[37].OneofWrappers = []any{
+	file_bindingpb_client_binding_proto_msgTypes[31].OneofWrappers = []any{
 		(*EngineCommand_ImportPairing)(nil),
 		(*EngineCommand_DeleteCredential)(nil),
 		(*EngineCommand_EndpointRegistryGet)(nil),
 		(*EngineCommand_EndpointUpsert)(nil),
 		(*EngineCommand_EndpointDelete)(nil),
-		(*EngineCommand_EndpointShareReceive)(nil),
-		(*EngineCommand_EndpointShareCommit)(nil),
 		(*EngineCommand_SshCredentialProvision)(nil),
 		(*EngineCommand_ConnectionPolicyGet)(nil),
 		(*EngineCommand_ConnectionPolicyApply)(nil),
@@ -7408,7 +6853,7 @@ func file_bindingpb_client_binding_proto_init() {
 		(*EngineCommand_EndpointCloudPresenceGet)(nil),
 		(*EngineCommand_BrowserProxyListen)(nil),
 	}
-	file_bindingpb_client_binding_proto_msgTypes[46].OneofWrappers = []any{
+	file_bindingpb_client_binding_proto_msgTypes[40].OneofWrappers = []any{
 		(*EventEnvelope_OpenSession)(nil),
 		(*EventEnvelope_Execute)(nil),
 		(*EventEnvelope_Application)(nil),
@@ -7420,8 +6865,6 @@ func file_bindingpb_client_binding_proto_init() {
 		(*EventEnvelope_EndpointRegistryGet)(nil),
 		(*EventEnvelope_EndpointUpsert)(nil),
 		(*EventEnvelope_EndpointDelete)(nil),
-		(*EventEnvelope_EndpointShareReceive)(nil),
-		(*EventEnvelope_EndpointShareCommit)(nil),
 		(*EventEnvelope_SshCredentialProvision)(nil),
 		(*EventEnvelope_ConnectionPolicyGet)(nil),
 		(*EventEnvelope_ConnectionPolicyApply)(nil),
@@ -7432,7 +6875,7 @@ func file_bindingpb_client_binding_proto_init() {
 		(*EventEnvelope_EndpointCloudPresenceGet)(nil),
 		(*EventEnvelope_BrowserProxyListen)(nil),
 	}
-	file_bindingpb_client_binding_proto_msgTypes[68].OneofWrappers = []any{
+	file_bindingpb_client_binding_proto_msgTypes[62].OneofWrappers = []any{
 		(*PlatformRequest_CredentialResolve)(nil),
 		(*PlatformRequest_CredentialPrepare)(nil),
 		(*PlatformRequest_CredentialDelete)(nil),
@@ -7446,7 +6889,7 @@ func file_bindingpb_client_binding_proto_init() {
 		(*PlatformRequest_CloudProfileResolve)(nil),
 		(*PlatformRequest_LocalDiscoveryLookup)(nil),
 	}
-	file_bindingpb_client_binding_proto_msgTypes[69].OneofWrappers = []any{
+	file_bindingpb_client_binding_proto_msgTypes[63].OneofWrappers = []any{
 		(*PlatformResponse_Credential)(nil),
 		(*PlatformResponse_CredentialSign)(nil),
 		(*PlatformResponse_EndpointRegistry)(nil),
@@ -7461,7 +6904,7 @@ func file_bindingpb_client_binding_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_bindingpb_client_binding_proto_rawDesc), len(file_bindingpb_client_binding_proto_rawDesc)),
 			NumEnums:      9,
-			NumMessages:   77,
+			NumMessages:   71,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

@@ -23,8 +23,14 @@ import (
 const defaultCloudConsoleOrigin = "https://cloud.anytty.com/app"
 
 func cloudCommand(socket, logFile, configPath *string) *cobra.Command {
-	command := &cobra.Command{Use: "cloud", Short: "Manage AnyTTY Cloud enrollment", Args: cobra.NoArgs}
+	command := &cobra.Command{Use: "cloud", Short: "Manage AnyTTY Cloud enrollment and optional account login", Args: cobra.NoArgs}
 	command.AddCommand(cloudEnrollCommand(socket, logFile, configPath))
+	command.AddCommand(cloudLoginCommand())
+	command.AddCommand(cloudAccountCommand())
+	command.AddCommand(cloudDevicesCommand())
+	command.AddCommand(cloudConnectCommand())
+	command.AddCommand(cloudUsageCommand())
+	command.AddCommand(cloudLogoutCommand())
 	command.AddCommand(cloudStatusCommand(socket, logFile, configPath))
 	command.AddCommand(cloudEnableCommand(socket, logFile, configPath))
 	command.AddCommand(cloudDisableCommand(socket, logFile, configPath))
@@ -297,31 +303,36 @@ func writeCloudEdgeSelection(cmd *cobra.Command, selection *cloudv1.DaemonEdgeSe
 	return writeCLITable(cmd.OutOrStdout(), []string{"EDGE ID", "NAME", "REGION", "LATENCY", "CONNECT FAIL", "SCORE", "STATUS", "FLAGS"}, rows)
 }
 
+const cloudLocalFallbackNote = "Local, LAN, SSH, pair, and assist connections remain available without AnyTTY Cloud."
+
 type cloudStatusView struct {
-	Enrolled          bool   `json:"enrolled"`
-	Enabled           bool   `json:"enabled"`
-	Running           bool   `json:"running"`
-	Ready             bool   `json:"ready"`
-	State             string `json:"state"`
-	Detail            string `json:"detail,omitempty"`
-	DaemonID          string `json:"daemon_id,omitempty"`
-	AccountID         string `json:"account_id,omitempty"`
-	EdgeID            string `json:"edge_id,omitempty"`
-	EdgeName          string `json:"edge_name,omitempty"`
-	EdgeRegion        string `json:"edge_region,omitempty"`
-	PublicEndpoint    string `json:"public_endpoint,omitempty"`
-	ServerName        string `json:"server_name,omitempty"`
-	LifecycleState    string `json:"lifecycle_state,omitempty"`
-	LifecycleRevision uint64 `json:"lifecycle_revision,omitempty"`
-	ActiveSessions    int    `json:"active_sessions,omitempty"`
-	EnrolledAt        string `json:"enrolled_at,omitempty"`
-	UpdatedAt         string `json:"updated_at,omitempty"`
-	RecordPath        string `json:"record_path,omitempty"`
-	DisabledPath      string `json:"disabled_path,omitempty"`
+	Enrolled          bool                           `json:"enrolled"`
+	Enabled           bool                           `json:"enabled"`
+	Running           bool                           `json:"running"`
+	Ready             bool                           `json:"ready"`
+	State             string                         `json:"state"`
+	Detail            string                         `json:"detail,omitempty"`
+	CloudRouteState   accesscontract.CloudRouteState `json:"cloud_route_state"`
+	CloudRouteDetail  string                         `json:"cloud_route_detail,omitempty"`
+	LocalFallbackNote string                         `json:"local_fallback_note,omitempty"`
+	DaemonID          string                         `json:"daemon_id,omitempty"`
+	AccountID         string                         `json:"account_id,omitempty"`
+	EdgeID            string                         `json:"edge_id,omitempty"`
+	EdgeName          string                         `json:"edge_name,omitempty"`
+	EdgeRegion        string                         `json:"edge_region,omitempty"`
+	PublicEndpoint    string                         `json:"public_endpoint,omitempty"`
+	ServerName        string                         `json:"server_name,omitempty"`
+	LifecycleState    string                         `json:"lifecycle_state,omitempty"`
+	LifecycleRevision uint64                         `json:"lifecycle_revision,omitempty"`
+	ActiveSessions    int                            `json:"active_sessions,omitempty"`
+	EnrolledAt        string                         `json:"enrolled_at,omitempty"`
+	UpdatedAt         string                         `json:"updated_at,omitempty"`
+	RecordPath        string                         `json:"record_path,omitempty"`
+	DisabledPath      string                         `json:"disabled_path,omitempty"`
 }
 
 func cloudStatusViewFromCore(status accesscontract.RemoteCloudStatus) cloudStatusView {
-	return cloudStatusView{
+	view := cloudStatusView{
 		Enrolled: status.Enrolled, Enabled: status.Enabled, Running: status.Running, Ready: status.Ready,
 		State: status.State, Detail: status.Detail, DaemonID: status.DaemonID, AccountID: status.AccountID,
 		EdgeID: status.EdgeID, EdgeName: status.EdgeName, EdgeRegion: status.EdgeRegion,
@@ -330,13 +341,15 @@ func cloudStatusViewFromCore(status accesscontract.RemoteCloudStatus) cloudStatu
 		EnrolledAt: formatCloudTime(status.EnrolledAt), UpdatedAt: formatCloudTime(status.UpdatedAt),
 		RecordPath: status.RecordPath, DisabledPath: status.DisabledPath,
 	}
+	applyCloudRouteState(&view, status)
+	return view
 }
 
 func cloudStatusViewFromProto(status *apipb.RemoteCloudStatusResult) cloudStatusView {
 	if status == nil {
 		return cloudStatusView{}
 	}
-	return cloudStatusView{
+	view := cloudStatusView{
 		Enrolled: status.GetEnrolled(), Enabled: status.GetEnabled(), Running: status.GetRunning(), Ready: status.GetReady(),
 		State: status.GetState(), Detail: status.GetDetail(), DaemonID: status.GetDaemonId(), AccountID: status.GetAccountId(),
 		EdgeID: status.GetEdgeId(), EdgeName: status.GetEdgeName(), EdgeRegion: status.GetEdgeRegion(),
@@ -345,11 +358,33 @@ func cloudStatusViewFromProto(status *apipb.RemoteCloudStatusResult) cloudStatus
 		EnrolledAt: formatCloudUnixNano(status.GetEnrolledAtUnixNano()), UpdatedAt: formatCloudUnixNano(status.GetUpdatedAtUnixNano()),
 		RecordPath: status.GetRecordPath(), DisabledPath: status.GetDisabledPath(),
 	}
+	applyCloudRouteState(&view, accesscontract.RemoteCloudStatus{
+		Enrolled: view.Enrolled, Enabled: view.Enabled, Running: view.Running, Ready: view.Ready,
+		State: view.State, Detail: view.Detail,
+	})
+	return view
+}
+
+func applyCloudRouteState(view *cloudStatusView, status accesscontract.RemoteCloudStatus) {
+	if view == nil {
+		return
+	}
+	view.CloudRouteState = accesscontract.CloudRouteStateForStatus(status)
+	view.CloudRouteDetail = status.Detail
+	view.LocalFallbackNote = cloudLocalFallbackNote
+}
+
+func (view cloudStatusView) routeState() accesscontract.CloudRouteState {
+	if view.CloudRouteState == "" {
+		return accesscontract.CloudRouteDegraded
+	}
+	return view.CloudRouteState
 }
 
 func writeCloudStatus(cmd *cobra.Command, status cloudStatusView) error {
 	fields := []cliField{
 		{Label: "State", Value: status.State},
+		{Label: "Cloud route", Value: string(status.routeState())},
 		{Label: "Enrolled", Value: formatCloudBool(status.Enrolled)},
 		{Label: "Enabled", Value: formatCloudBool(status.Enabled)},
 		{Label: "Running", Value: formatCloudBool(status.Running)},
@@ -357,6 +392,9 @@ func writeCloudStatus(cmd *cobra.Command, status cloudStatusView) error {
 	}
 	if status.Detail != "" {
 		fields = append(fields, cliField{Label: "Detail", Value: status.Detail})
+	}
+	if status.LocalFallbackNote != "" {
+		fields = append(fields, cliField{Label: "Fallback", Value: status.LocalFallbackNote})
 	}
 	if status.DaemonID != "" {
 		fields = append(fields, cliField{Label: "Daemon", Value: status.DaemonID})

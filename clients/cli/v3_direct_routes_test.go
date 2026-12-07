@@ -78,7 +78,7 @@ func TestDirectPairingRouteUsesRecordedPoolListenerByDefault(t *testing.T) {
 	previous := direct.PrivateLANAddresses
 	direct.PrivateLANAddresses = func() ([]string, error) { return []string{"192.168.1.28"}, nil }
 	t.Cleanup(func() { direct.PrivateLANAddresses = previous })
-	route, err := v3DirectPairingRoute(v3DirectPairingRouteOptions{DefaultListen: "0.0.0.0:45000"})
+	route, err := v3DirectPairingRoute(v3DirectPairingRouteOptions{DefaultListen: "0.0.0.0:45000", DefaultListenerActive: true})
 	if err != nil {
 		t.Fatal(err)
 	}

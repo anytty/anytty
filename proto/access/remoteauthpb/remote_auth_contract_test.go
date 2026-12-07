@@ -19,9 +19,14 @@ func TestRawGrantOnlyCrossesEndToEndCapabilityOrPairingFrames(t *testing.T) {
 			}
 		}
 	}
-	want := []string{"anytty.remote.auth.v1.CapabilityOpen.grant", "anytty.remote.auth.v1.PairingAccepted.grant"}
-	if len(grantFields) != len(want) || grantFields[0] != want[0] || grantFields[1] != want[1] {
+	want := []string{"anytty.remote.auth.v1.CapabilityOpen.grant", "anytty.remote.auth.v1.CapabilityAccepted.grant", "anytty.remote.auth.v1.PairingAccepted.grant"}
+	if len(grantFields) != len(want) {
 		t.Fatalf("raw grant fields = %v, want %v", grantFields, want)
+	}
+	for index := range want {
+		if grantFields[index] != want[index] {
+			t.Fatalf("raw grant fields = %v, want %v", grantFields, want)
+		}
 	}
 }
 
@@ -38,8 +43,8 @@ func TestAuthEnvelopeHasSinglePayloadOneof(t *testing.T) {
 	if descriptor.Oneofs().Len() != 1 || descriptor.Oneofs().Get(0).Name() != "payload" {
 		t.Fatalf("AuthEnvelope oneofs = %v, want one payload", descriptor.Oneofs())
 	}
-	if descriptor.Oneofs().Get(0).Fields().Len() != 6 {
-		t.Fatalf("AuthEnvelope payload variants = %d, want 6", descriptor.Oneofs().Get(0).Fields().Len())
+	if descriptor.Oneofs().Get(0).Fields().Len() != 9 {
+		t.Fatalf("AuthEnvelope payload variants = %d, want 9", descriptor.Oneofs().Get(0).Fields().Len())
 	}
 }
 

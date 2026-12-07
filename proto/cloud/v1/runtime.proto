@@ -23,6 +23,8 @@ enum CloudClientAccessMode {
   CLOUD_CLIENT_ACCESS_MODE_UNSPECIFIED = 0;
   CLOUD_CLIENT_ACCESS_MODE_CAPABILITY = 1;
   CLOUD_CLIENT_ACCESS_MODE_PAIRING = 2;
+  // ACCOUNT 只用于同账号首次连接的短 attestation 信令准入；DataChannel 仍执行 AccountOpen。
+  CLOUD_CLIENT_ACCESS_MODE_ACCOUNT = 3;
 }
 
 // AgentPresence 是 Edge 内存中一个已认证 daemon 连接的实时投影。

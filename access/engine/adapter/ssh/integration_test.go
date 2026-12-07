@@ -203,7 +203,7 @@ func newSSHWebRTCFixture(t *testing.T) *sshWebRTCFixture {
 	}
 	t.Cleanup(func() { _ = store.Close() })
 	bundle, _, err := store.IssuePairingBundle(remoteauth.PairingIssueOptions{
-		Scope: remoteauth.Scope{AllowDaemon: true}, TicketTTL: time.Hour, GrantLifetime: time.Hour, Now: now,
+		Policy: remoteauth.DefaultPersistentPolicy(), TicketTTL: time.Hour, GrantLifetime: time.Hour, Now: now,
 	})
 	if err != nil {
 		t.Fatal(err)

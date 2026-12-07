@@ -188,7 +188,7 @@ func TestDirectICETCPFullSessionTerminalAndFileRoundTrip(t *testing.T) {
 func TestDirectICETCPRedeemsShortClaimAndReturnsSignedBundle(t *testing.T) {
 	fixture := newDirectFixture(t)
 	issued, err := fixture.store.IssuePairingClaim(remoteauth.PairingIssueOptions{
-		Scope: remoteauth.Scope{AllowDaemon: true}, TicketTTL: 10 * time.Minute, GrantLifetime: time.Hour, Now: fixture.now,
+		Policy: remoteauth.DefaultPersistentPolicy(), TicketTTL: 10 * time.Minute, GrantLifetime: time.Hour, Now: fixture.now,
 		Routes: []*remoteauthpb.EndpointRouteConfigV1{{SchemaVersion: 1, RouteId: "direct", Enabled: true, Route: &remoteauthpb.EndpointRouteConfigV1_DirectWebrtcTcp{DirectWebrtcTcp: &remoteauthpb.DirectWebRTCTCPRouteConfig{SignalingAddresses: []string{fixture.signalingAddress}, IceTcpAddresses: []string{fixture.iceAddress}}}}},
 	})
 	if err != nil {
@@ -455,7 +455,7 @@ func newDirectFixtureWithPortMode(t *testing.T, sharedPort bool) *directFixture 
 	}
 	t.Cleanup(func() { _ = store.Close() })
 	bundle, _, err := store.IssuePairingBundle(remoteauth.PairingIssueOptions{
-		Scope: remoteauth.Scope{AllowDaemon: true}, TicketTTL: time.Hour, GrantLifetime: time.Hour, Now: now,
+		Policy: remoteauth.DefaultPersistentPolicy(), TicketTTL: time.Hour, GrantLifetime: time.Hour, Now: now,
 	})
 	if err != nil {
 		t.Fatal(err)

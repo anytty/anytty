@@ -113,7 +113,6 @@ func newEndpointCommand(socket, logFile *string) *cobra.Command {
 		newEndpointRouteCommand(runtime),
 		newEndpointPolicyCommand(runtime),
 		newEndpointTestCommand(runtime),
-		newEndpointShareCommand(runtime),
 	)
 	return command
 }

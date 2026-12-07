@@ -16,6 +16,7 @@ import (
 	"github.com/anytty/anytty/access/localweb"
 	remote "github.com/anytty/anytty/access/remote"
 	cloudv1 "github.com/anytty/anytty/proto/cloud/v1"
+	"github.com/anytty/anytty/shared/remoteauth"
 )
 
 const cloudRuntimeCurrentWait = 3 * time.Second
@@ -35,6 +36,9 @@ type CloudControl struct {
 	localWebCore      localweb.Core
 	localWeb          *localweb.Server
 	localWebUpdated   time.Time
+	assist            remoteauth.AssistAuthorizer
+	account           remoteauth.AccountAttestationVerifier
+	grantRevoker      func([]string)
 }
 
 type cloudEnrollmentIdentity struct {
@@ -56,6 +60,36 @@ func (control *CloudControl) Configure(recordPath, disabledPath string) {
 	control.recordPath = recordPath
 	control.disabledPath = disabledPath
 	control.mu.Unlock()
+}
+
+// ConfigureSessionAuth 注入 Cloud WebRTC answerer 的 Assist 授权边界。
+func (control *CloudControl) ConfigureSessionAuth(assist remoteauth.AssistAuthorizer) {
+	control.mu.Lock()
+	control.assist = assist
+	control.mu.Unlock()
+}
+
+// ConfigureAccountAuth enables optional same-account AccountOpen on managed
+// and Direct transports. A nil verifier disables the mode without fallback.
+func (control *CloudControl) ConfigureAccountAuth(account remoteauth.AccountAttestationVerifier) {
+	control.mu.Lock()
+	control.account = account
+	control.mu.Unlock()
+}
+
+// ConfigureGrantRevoker installs the daemon-local session closer used after an
+// account-subject revocation is already durable in AccessStore. The callback
+// only receives revoked grant IDs and must not mutate authorization truth.
+func (control *CloudControl) ConfigureGrantRevoker(revoker func([]string)) {
+	control.mu.Lock()
+	control.grantRevoker = revoker
+	control.mu.Unlock()
+}
+
+func (control *CloudControl) grantRevokerCallback() func([]string) {
+	control.mu.RLock()
+	defer control.mu.RUnlock()
+	return control.grantRevoker
 }
 
 // ConfigureLocalWeb 注入 local web 的 core 边界。
@@ -265,11 +299,6 @@ func (*CloudControl) Status(context.Context) (accesscontract.RemoteStatus, error
 	return accesscontract.RemoteStatus{}, accesscontract.ErrRemoteServiceUnavailable
 }
 
-// PairStart 实现 core.RemoteService；旧 remote 配对已由本机 pairing socket 取代。
-func (*CloudControl) PairStart(context.Context, accesscontract.RemotePairStartRequest) (accesscontract.RemotePairStartResult, error) {
-	return accesscontract.RemotePairStartResult{}, accesscontract.ErrRemoteServiceUnavailable
-}
-
 func (control *CloudControl) LocalEnable(_ context.Context, request accesscontract.RemoteLocalEnableRequest) (accesscontract.RemoteLocalStatus, error) {
 	defer clear(request.LocalWebPassword)
 	control.mu.Lock()
@@ -449,7 +478,7 @@ func StartCloud(ctx context.Context, core remote.TransportServer, access Runtime
 	}
 	if record.DaemonID != "" {
 		var err error
-		initial, err = newCloudRuntime(record, recordPath, core, access, logger)
+		initial, err = newCloudRuntime(record, recordPath, core, access, logger, control)
 		if err != nil {
 			return nil, err
 		}
@@ -487,7 +516,7 @@ func StartCloud(ctx context.Context, core remote.TransportServer, access Runtime
 					logger.Error("AnyTTY Cloud enrollment could not be loaded", "error", loadErr)
 					return
 				}
-				runtime, loadErr = newCloudRuntime(next, recordPath, core, access, logger)
+				runtime, loadErr = newCloudRuntime(next, recordPath, core, access, logger, control)
 				if loadErr != nil {
 					control.setRuntimeError(loadErr)
 					logger.Error("AnyTTY Cloud pool runtime could not start", "error", loadErr)
@@ -519,10 +548,20 @@ func StartCloud(ctx context.Context, core remote.TransportServer, access Runtime
 	return func() { cancel(); <-done }, nil
 }
 
-func newCloudRuntime(record cloud.EnrollmentRecord, recordPath string, core remote.TransportServer, access Runtime, logger *slog.Logger) (*cloud.Runtime, error) {
+func newCloudRuntime(record cloud.EnrollmentRecord, recordPath string, core remote.TransportServer, access Runtime, logger *slog.Logger, control *CloudControl) (*cloud.Runtime, error) {
 	controller, err := CloudControllerEndpointFromEnvironment()
 	if err != nil {
 		return nil, err
+	}
+	options := []cloud.AuthorizedRuntimeOption{
+		cloud.WithPionLogger(logger),
+		cloud.WithEnrollmentRecordPath(recordPath),
+		cloud.WithControllerEndpoint(controller.Address, controller.ServerName, controller.CAPEM),
+		cloud.WithAssistAuthorizer(control.assist),
+		cloud.WithAccountAttestationVerifier(control.account),
+	}
+	if revoker := control.grantRevokerCallback(); revoker != nil {
+		options = append(options, cloud.WithGrantRevoker(revoker))
 	}
 	return cloud.NewAuthorizedRuntime(
 		record, access.Identity, access.Store, core, "development",
@@ -535,9 +574,7 @@ func newCloudRuntime(record cloud.EnrollmentRecord, recordPath string, core remo
 			}
 			logger.Warn("AnyTTY Cloud DataChannel 会话异常结束", "daemon_id", record.DaemonID, "error", sessionErr)
 		},
-		cloud.WithPionLogger(logger),
-		cloud.WithEnrollmentRecordPath(recordPath),
-		cloud.WithControllerEndpoint(controller.Address, controller.ServerName, controller.CAPEM),
+		options...,
 	)
 }
 

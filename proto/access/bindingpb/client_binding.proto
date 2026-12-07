@@ -313,53 +313,6 @@ message EndpointDeleteResult {
   anytty.api.v1.ApiError error = 5;
 }
 
-// EndpointShareReceiveRequest 通过 Go Client Engine 接收一次性 TLS share bundle，只生成待确认预览。
-message EndpointShareReceiveRequest {
-  string request_id = 1;
-  string portable_offer = 2;
-}
-
-message EndpointShareRouteDiff {
-  string route_id = 1;
-  string route_kind = 2;
-  string action = 3;
-}
-
-// EndpointSharePreview 是 Go 根据当前 registry 与已验证 share bundle 计算的确认信息。
-message EndpointSharePreview {
-  string import_token = 1;
-  string endpoint_id = 2;
-  string label = 3;
-  anytty.remote.auth.v1.EndpointDaemonIdentity identity = 4;
-  repeated EndpointShareRouteDiff route_diffs = 5;
-  bool connect_mode_changed = 6;
-  bool selection_policy_changed = 7;
-  repeated anytty.remote.auth.v1.EndpointCredentialDescriptor credential_descriptors = 8;
-  int64 expires_at_unix_nano = 9;
-}
-
-message EndpointShareReceiveResult {
-  string request_id = 1;
-  uint64 operation_handle = 2;
-  EndpointSharePreview preview = 3;
-  anytty.api.v1.ApiError error = 4;
-}
-
-// EndpointShareCommitRequest 仅提交当前 generation 内尚未过期的 preview token。
-message EndpointShareCommitRequest {
-  string request_id = 1;
-  string import_token = 2;
-}
-
-message EndpointShareCommitResult {
-  string request_id = 1;
-  uint64 operation_handle = 2;
-  anytty.remote.auth.v1.EndpointConfigV1 endpoint = 3;
-  anytty.remote.auth.v1.EndpointRegistryV1 registry = 4;
-  bool authorization_required = 5;
-  anytty.api.v1.ApiError error = 6;
-}
-
 // SSHCredentialProvisionRequest 让 Go Client Engine 为已存在的 SSH Route 准备目标平台 signer。
 // endpoint_id/route_id 只定位 Go registry 中的 Route；平台不会收到或解析 Endpoint 配置。
 message SSHCredentialProvisionRequest {
@@ -404,8 +357,6 @@ message EngineCommand {
     EndpointRegistryGetRequest endpoint_registry_get = 3;
     EndpointUpsertRequest endpoint_upsert = 4;
     EndpointDeleteRequest endpoint_delete = 5;
-    EndpointShareReceiveRequest endpoint_share_receive = 6;
-    EndpointShareCommitRequest endpoint_share_commit = 7;
     SSHCredentialProvisionRequest ssh_credential_provision = 8;
     ConnectionPolicyGetRequest connection_policy_get = 9;
     ConnectionPolicyApplyRequest connection_policy_apply = 10;
@@ -507,8 +458,6 @@ message EventEnvelope {
     EndpointRegistryGetResult endpoint_registry_get = 18;
     EndpointUpsertResult endpoint_upsert = 19;
     EndpointDeleteResult endpoint_delete = 20;
-    EndpointShareReceiveResult endpoint_share_receive = 21;
-    EndpointShareCommitResult endpoint_share_commit = 22;
     SSHCredentialProvisionResult ssh_credential_provision = 23;
     ConnectionPolicyGetResult connection_policy_get = 24;
     ConnectionPolicyApplyResult connection_policy_apply = 25;

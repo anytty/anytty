@@ -2,6 +2,7 @@ package server
 
 import (
 	"context"
+	"time"
 
 	accesscontract "github.com/anytty/anytty/access/contract"
 	apimapping "github.com/anytty/anytty/api_mapping"
@@ -14,6 +15,8 @@ import (
 type AuthServices struct {
 	Access accesscontract.ClientAccessService
 	Remote accesscontract.RemoteService
+	Active accesscontract.ActiveSessionService
+	Assist accesscontract.AssistService
 }
 
 // executeAuth 在 access 本地终结鉴权/配对/Cloud 命令。
@@ -22,7 +25,7 @@ func (session *session) executeAuth(ctx context.Context, command *apipb.CommandE
 		return nil, &routeError{apiError: apimapping.ErrorToProto(err, false)}
 	}
 	auth := session.server.cfg.Auth
-	if auth == nil || (auth.Access == nil && auth.Remote == nil) {
+	if auth == nil || (auth.Access == nil && auth.Remote == nil && auth.Active == nil && auth.Assist == nil) {
 		return nil, &routeError{apiError: &apipb.ApiError{
 			Code: apipb.ApiErrorCode_API_ERROR_CODE_UNAVAILABLE, Message: "access runtime is unavailable", Retryable: true,
 		}}
@@ -74,15 +77,6 @@ func (session *session) executeAuth(ctx context.Context, command *apipb.CommandE
 			return nil, authRouteError(err)
 		}
 		envelope.Result = &apipb.ResultEnvelope_RemoteStatus{RemoteStatus: apimapping.RemoteStatusToProto(status)}
-	case *apipb.CommandEnvelope_RemotePairStart:
-		if auth.Remote == nil {
-			return nil, errUnsupportedCommand
-		}
-		result, err := auth.Remote.PairStart(ctx, apimapping.RemotePairStartRequestFromProto(value.RemotePairStart))
-		if err != nil {
-			return nil, authRouteError(err)
-		}
-		envelope.Result = &apipb.ResultEnvelope_RemotePairStart{RemotePairStart: apimapping.RemotePairStartToProto(result)}
 	case *apipb.CommandEnvelope_RemoteLocalEnable:
 		if auth.Remote == nil {
 			return nil, errUnsupportedCommand
@@ -164,6 +158,67 @@ func (session *session) executeAuth(ctx context.Context, command *apipb.CommandE
 			return nil, authRouteError(err)
 		}
 		envelope.Result = &apipb.ResultEnvelope_RemoteCloudEdges{RemoteCloudEdges: apimapping.RemoteCloudEdgeSelectionToProto(result)}
+	case *apipb.CommandEnvelope_ActiveSessionList:
+		if auth.Active == nil {
+			return nil, errUnsupportedCommand
+		}
+		sessions, err := auth.Active.ListActive(ctx)
+		if err != nil {
+			return nil, authRouteError(err)
+		}
+		envelope.Result = &apipb.ResultEnvelope_ActiveSessionList{ActiveSessionList: apimapping.ActiveSessionListToProto(sessions)}
+	case *apipb.CommandEnvelope_ActiveSessionSetViewOnly:
+		if auth.Active == nil {
+			return nil, errUnsupportedCommand
+		}
+		session, err := auth.Active.SetViewOnly(ctx, value.ActiveSessionSetViewOnly.GetSessionId(), value.ActiveSessionSetViewOnly.GetViewOnly())
+		if err != nil {
+			return nil, authRouteError(err)
+		}
+		envelope.Result = &apipb.ResultEnvelope_ActiveSessionSetViewOnly{ActiveSessionSetViewOnly: &apipb.ActiveSessionSetViewOnlyResult{Session: apimapping.ActiveSessionToProto(session)}}
+	case *apipb.CommandEnvelope_ActiveSessionKick:
+		if auth.Active == nil {
+			return nil, errUnsupportedCommand
+		}
+		revoked, err := auth.Active.Kick(ctx, value.ActiveSessionKick.GetSessionId(), value.ActiveSessionKick.GetRevokeGrant())
+		if err != nil {
+			return nil, authRouteError(err)
+		}
+		envelope.Result = &apipb.ResultEnvelope_ActiveSessionKick{ActiveSessionKick: &apipb.ActiveSessionKickResult{Revoked: revoked}}
+	case *apipb.CommandEnvelope_AssistCodeCreate:
+		if auth.Assist == nil {
+			return nil, errUnsupportedCommand
+		}
+		record, err := auth.Assist.CreateCode(ctx, time.Duration(value.AssistCodeCreate.GetTtlSeconds())*time.Second, apimapping.AccessLevelFromProto(value.AssistCodeCreate.GetMaxLevel()))
+		if err != nil {
+			return nil, authRouteError(err)
+		}
+		envelope.Result = &apipb.ResultEnvelope_AssistCodeCreate{AssistCodeCreate: apimapping.AssistCodeToProto(record)}
+	case *apipb.CommandEnvelope_AssistCodeCancel:
+		if auth.Assist == nil {
+			return nil, errUnsupportedCommand
+		}
+		if err := auth.Assist.CancelCode(ctx, value.AssistCodeCancel.GetAssistCode()); err != nil {
+			return nil, authRouteError(err)
+		}
+		envelope.Result = &apipb.ResultEnvelope_AssistCodeCancel{AssistCodeCancel: &apipb.AssistCodeCancelResult{}}
+	case *apipb.CommandEnvelope_AssistConsentList:
+		if auth.Assist == nil {
+			return nil, errUnsupportedCommand
+		}
+		records, err := auth.Assist.ListPendingConsent(ctx)
+		if err != nil {
+			return nil, authRouteError(err)
+		}
+		envelope.Result = &apipb.ResultEnvelope_AssistConsentList{AssistConsentList: apimapping.PendingConsentListToProto(records)}
+	case *apipb.CommandEnvelope_AssistConsentDecide:
+		if auth.Assist == nil {
+			return nil, errUnsupportedCommand
+		}
+		if err := auth.Assist.DecideConsent(ctx, value.AssistConsentDecide.GetRequestId(), value.AssistConsentDecide.GetAllow(), apimapping.AccessLevelFromProto(value.AssistConsentDecide.GetGrantedLevel())); err != nil {
+			return nil, authRouteError(err)
+		}
+		envelope.Result = &apipb.ResultEnvelope_AssistConsentDecide{AssistConsentDecide: &apipb.AssistConsentDecideResult{Accepted: value.AssistConsentDecide.GetAllow()}}
 	default:
 		return nil, errUnsupportedCommand
 	}

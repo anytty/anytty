@@ -1,6 +1,7 @@
 package remoteauth
 
 import (
+	"bytes"
 	"context"
 	"crypto/ed25519"
 	"encoding/base64"
@@ -24,19 +25,24 @@ const clientCredentialVersion = 3
 var grantRefPattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$`)
 
 var (
-	// ErrGrantScopeExpansion 表示新 grant 扩大了同一 Endpoint 已保存的能力边界，必须由用户显式确认。
-	ErrGrantScopeExpansion = errors.New("remote capability grant expands existing scope")
+	// ErrGrantPolicyExpansion 表示新 grant 扩大了同一 Endpoint 已保存的权限边界，必须由用户显式确认。
+	ErrGrantPolicyExpansion = errors.New("remote capability grant expands existing policy")
+	// ErrGrantScopeExpansion 保留为旧调用方的兼容别名。
+	ErrGrantScopeExpansion = ErrGrantPolicyExpansion
 )
 
 // ClientAccessCredential 是客户端 secure store 中一个 Endpoint 的完整授权真值。
 // Identity private key 与 CapabilityGrant 必须原子保存在 owner-only 文件；普通 endpoint registry 只能保存 ref，不能保存本结构任何 secret 字段。
 type ClientAccessCredential struct {
-	Version                uint32
-	EndpointID             string
-	Identity               ClientAccessIdentity
-	CapabilityGrant        string
-	CloudRouteGrant        []byte
-	CloudEdgeLocator       []byte
+	Version          uint32
+	EndpointID       string
+	Identity         ClientAccessIdentity
+	CapabilityGrant  string
+	CloudRouteGrant  []byte
+	CloudEdgeLocator []byte
+	// AccountRoute is the deterministic AccountRouteProjection bytes returned
+	// by AccountOpen. It is empty for QR/MXP2 pairing and legacy records.
+	AccountRoute           []byte
 	LastPairingClaimDigest string
 	UpdatedAt              time.Time
 }
@@ -67,6 +73,7 @@ type storedClientAccessCredential struct {
 	CapabilityGrant        string    `json:"capability_grant,omitempty"`
 	CloudRouteGrant        []byte    `json:"cloud_route_grant,omitempty"`
 	CloudEdgeLocator       []byte    `json:"cloud_edge_locator,omitempty"`
+	AccountRoute           []byte    `json:"account_route,omitempty"`
 	LastPairingClaimDigest string    `json:"last_pairing_claim_digest,omitempty"`
 	UpdatedAt              time.Time `json:"updated_at"`
 }
@@ -180,16 +187,16 @@ func (store *CredentialStore) PairAndBind(
 	if claims.SubjectKeyFingerprint != credential.Identity.Fingerprint || result.SubjectKeyFingerprint != credential.Identity.Fingerprint {
 		return ClientAccessCredential{}, ErrGrantSubjectMismatch
 	}
-	if !scopeContains(ticketClaims.ScopeCeiling, claims.Scope) {
-		return ClientAccessCredential{}, fmt.Errorf("%w: pairing exchange grant exceeds ticket scope", ErrGrantScopeInvalid)
+	if !ticketClaims.Policy.Contains(claims.Policy) {
+		return ClientAccessCredential{}, fmt.Errorf("%w: pairing exchange grant exceeds ticket policy", ErrGrantPolicyInvalid)
 	}
 	if credential.Ready() {
 		currentClaims, currentErr := verifyGrantEnvelope(credential.CapabilityGrant, expectedFingerprint)
 		if currentErr != nil {
 			return ClientAccessCredential{}, fmt.Errorf("verify existing client access grant: %w", currentErr)
 		}
-		if !scopeContains(currentClaims.Scope, claims.Scope) && !options.AllowScopeExpansion {
-			return ClientAccessCredential{}, ErrGrantScopeExpansion
+		if !currentClaims.Policy.Contains(claims.Policy) && !options.AllowScopeExpansion {
+			return ClientAccessCredential{}, ErrGrantPolicyExpansion
 		}
 	}
 	credential.CapabilityGrant = strings.TrimSpace(result.Grant)
@@ -232,8 +239,8 @@ func (store *CredentialStore) BindGrant(ref string, grant string, expectedDaemon
 		if currentErr != nil {
 			return ClientAccessCredential{}, fmt.Errorf("verify existing client access grant: %w", currentErr)
 		}
-		if !scopeContains(currentClaims.Scope, claims.Scope) && !options.AllowScopeExpansion {
-			return ClientAccessCredential{}, ErrGrantScopeExpansion
+		if !currentClaims.Policy.Contains(claims.Policy) && !options.AllowScopeExpansion {
+			return ClientAccessCredential{}, ErrGrantPolicyExpansion
 		}
 		if strings.TrimSpace(credential.CapabilityGrant) == strings.TrimSpace(grant) {
 			return credential, nil
@@ -241,6 +248,78 @@ func (store *CredentialStore) BindGrant(ref string, grant string, expectedDaemon
 	}
 	credential.CapabilityGrant = strings.TrimSpace(grant)
 	credential.UpdatedAt = time.Now().UTC()
+	if err := store.persistLocked(ref, credential); err != nil {
+		return ClientAccessCredential{}, err
+	}
+	return credential, nil
+}
+
+// BindAccountGrant 把 AccountOpen 返回的 daemon-signed Grant 与公开 Cloud/route
+// 材料原子写入既有 credential ref。CloudRouteGrant 的签名与 product 校验属于
+// Cloud 客户端适配层；这里只验证 CapabilityGrant 的 issuer/subject/policy 边界
+// 以及公开 route projection 与 daemon identity 的一致性。
+func (store *CredentialStore) BindAccountGrant(ref string, grant string, expectedDaemonFingerprint string, cloudRouteGrant, cloudEdgeLocator, accountRoute []byte, now time.Time, options BindGrantOptions) (ClientAccessCredential, error) {
+	if err := store.validate(ref); err != nil {
+		return ClientAccessCredential{}, err
+	}
+	if (len(cloudRouteGrant) == 0) != (len(cloudEdgeLocator) == 0) {
+		return ClientAccessCredential{}, errors.New("account Cloud route material must be supplied as a complete pair")
+	}
+	if now.IsZero() {
+		now = time.Now().UTC()
+	} else {
+		now = now.UTC()
+	}
+	store.mu.Lock()
+	defer store.mu.Unlock()
+	lock, err := store.acquireRefLockLocked(context.Background(), ref)
+	if err != nil {
+		return ClientAccessCredential{}, err
+	}
+	defer lock.Close()
+	credential, err := store.resolveLocked(ref)
+	if err != nil {
+		return ClientAccessCredential{}, err
+	}
+	claims, err := Verify(grant, expectedDaemonFingerprint, now, nil)
+	if err != nil {
+		return ClientAccessCredential{}, err
+	}
+	if claims.SubjectKeyFingerprint != credential.Identity.Fingerprint {
+		return ClientAccessCredential{}, ErrGrantSubjectMismatch
+	}
+	if len(accountRoute) != 0 {
+		projection, err := decodeAccountRouteProjection(accountRoute)
+		if err != nil {
+			return ClientAccessCredential{}, err
+		}
+		if projection == nil || projection.GetIdentity().GetDeviceFingerprint() != expectedDaemonFingerprint {
+			return ClientAccessCredential{}, ErrGrantFingerprintMismatch
+		}
+	}
+	if credential.Ready() {
+		currentClaims, currentErr := verifyGrantEnvelope(credential.CapabilityGrant, expectedDaemonFingerprint)
+		if currentErr != nil {
+			return ClientAccessCredential{}, fmt.Errorf("verify existing client access grant: %w", currentErr)
+		}
+		if currentClaims.SubjectKeyFingerprint != credential.Identity.Fingerprint {
+			return ClientAccessCredential{}, ErrGrantSubjectMismatch
+		}
+		if !currentClaims.Policy.Contains(claims.Policy) && !options.AllowScopeExpansion {
+			return ClientAccessCredential{}, ErrGrantPolicyExpansion
+		}
+		if strings.TrimSpace(credential.CapabilityGrant) == strings.TrimSpace(grant) &&
+			bytes.Equal(credential.CloudRouteGrant, cloudRouteGrant) && bytes.Equal(credential.CloudEdgeLocator, cloudEdgeLocator) &&
+			bytes.Equal(credential.AccountRoute, accountRoute) {
+			return credential, nil
+		}
+	}
+	credential.CapabilityGrant = strings.TrimSpace(grant)
+	credential.CloudRouteGrant = append([]byte(nil), cloudRouteGrant...)
+	credential.CloudEdgeLocator = append([]byte(nil), cloudEdgeLocator...)
+	credential.AccountRoute = append([]byte(nil), accountRoute...)
+	credential.LastPairingClaimDigest = ""
+	credential.UpdatedAt = now
 	if err := store.persistLocked(ref, credential); err != nil {
 		return ClientAccessCredential{}, err
 	}
@@ -370,6 +449,7 @@ func (store *CredentialStore) resolveLocked(ref string) (ClientAccessCredential,
 		CapabilityGrant: strings.TrimSpace(stored.CapabilityGrant), LastPairingClaimDigest: strings.TrimSpace(stored.LastPairingClaimDigest),
 		CloudRouteGrant:  append([]byte(nil), stored.CloudRouteGrant...),
 		CloudEdgeLocator: append([]byte(nil), stored.CloudEdgeLocator...),
+		AccountRoute:     append([]byte(nil), stored.AccountRoute...),
 		UpdatedAt:        stored.UpdatedAt.UTC(),
 	}, nil
 }
@@ -415,6 +495,7 @@ func (store *CredentialStore) persistLocked(ref string, credential ClientAccessC
 		CapabilityGrant:        strings.TrimSpace(credential.CapabilityGrant),
 		CloudRouteGrant:        append([]byte(nil), credential.CloudRouteGrant...),
 		CloudEdgeLocator:       append([]byte(nil), credential.CloudEdgeLocator...),
+		AccountRoute:           append([]byte(nil), credential.AccountRoute...),
 		LastPairingClaimDigest: strings.TrimSpace(credential.LastPairingClaimDigest), UpdatedAt: credential.UpdatedAt.UTC(),
 	}
 	payload, err := json.MarshalIndent(stored, "", "  ")
@@ -441,22 +522,8 @@ func (store *CredentialStore) acquireRefLockLocked(ctx context.Context, ref stri
 	return lock, nil
 }
 
-func scopeContains(current Scope, candidate Scope) bool {
-	baseContains := false
-	switch {
-	case current.AllowDaemon:
-		baseContains = candidate.AllowDaemon || candidate.TerminalID != "" || candidate.MachineEventsOnly
-	case current.TerminalID != "":
-		baseContains = candidate.TerminalID == current.TerminalID
-	case current.MachineEventsOnly:
-		baseContains = candidate.MachineEventsOnly
-	}
-	return baseContains &&
-		(!candidate.FileReadMetadata || current.FileReadMetadata) &&
-		(!candidate.FileReadContent || current.FileReadContent) &&
-		(!candidate.FileWriteContent || current.FileWriteContent) &&
-		(!candidate.FileMutate || current.FileMutate) &&
-		(!candidate.ManageClientAccess || current.ManageClientAccess)
+func policyContains(current AccessPolicy, candidate AccessPolicy) bool {
+	return current.Contains(candidate)
 }
 
 func validateGrantRef(ref string) error {

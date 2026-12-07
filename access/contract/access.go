@@ -9,17 +9,12 @@ import (
 	"time"
 
 	"github.com/anytty/anytty/proto/access/remoteauthpb"
+	"github.com/anytty/anytty/shared/remoteauth"
 )
 
 // ErrClientAccessServiceUnavailable 表示当前 access 未装配 DeviceIdentity/AccessStore 管理边界。
-// local owner 与 ManageClientAccess session 都必须 fail closed，不能回退到旧 bearer pair 命令或直接写 credential 文件。
+// local owner 与 ManageAccess session 都必须 fail closed，不能回退到旧 bearer pair 命令或直接写 credential 文件。
 var ErrClientAccessServiceUnavailable = errors.New("client access service is not configured")
-
-// ClientAccessScope 是 access capability scope 的 core-native 投影。
-type ClientAccessScope struct {
-	AllowDaemon, MachineEventsOnly, FileReadMetadata, FileReadContent, FileWriteContent, FileMutate, ManageClientAccess bool
-	TerminalID                                                                                                          string
-}
 
 // ClientAccessIdentity 是 access DeviceIdentity 的公开 core-native 投影。
 type ClientAccessIdentity struct {
@@ -31,7 +26,7 @@ type ClientAccessIdentity struct {
 // ClientAccessTicketRequest 是一次 pairing ticket 签发请求。
 type ClientAccessTicketRequest struct {
 	Label, AccessLabel       string
-	Scope                    ClientAccessScope
+	Policy                   remoteauth.AccessPolicy
 	TicketTTL, GrantLifetime time.Duration
 	Routes                   []*remoteauthpb.EndpointRouteConfigV1
 }
@@ -47,7 +42,7 @@ type ClientAccessTicket struct {
 // ClientAccessRecord 是 access 持久化 grant 的脱敏投影。
 type ClientAccessRecord struct {
 	GrantID, RevocationID, SubjectKeyFingerprint, AccessLabel, ClientLabel string
-	Scope                                                                  ClientAccessScope
+	Policy                                                                 remoteauth.AccessPolicy
 	IssuedAt, ExpiresAt, RevokedAt                                         time.Time
 }
 
@@ -63,4 +58,46 @@ type ClientAccessService interface {
 	List(ctx context.Context) ([]ClientAccessRecord, error)
 	// Revoke 按 GrantID 持久化撤销；实现失败时不得只修改 session 内存。
 	Revoke(ctx context.Context, grantID string) (ClientAccessRecord, error)
+}
+
+// ActiveSessionRecord 是活动会话的 core-native 投影。
+type ActiveSessionRecord struct {
+	SessionID, GrantID, ClientLabel, AccessLabel string
+	Level                                        remoteauth.AccessLevel
+	Mode                                         remoteauth.GrantMode
+	Origin                                       remoteauth.GrantOrigin
+	ConnectedAt, ExpiresAt                       time.Time
+	DesktopActive                                bool
+}
+
+// ActiveSessionService 管理在线远程会话，供 CLI 与悬浮控制条使用。
+type ActiveSessionService interface {
+	ListActive(ctx context.Context) ([]ActiveSessionRecord, error)
+	SetViewOnly(ctx context.Context, sessionID string, viewOnly bool) (ActiveSessionRecord, error)
+	Kick(ctx context.Context, sessionID string, revokeGrant bool) (revoked bool, err error)
+}
+
+// AssistCodeRecord 是一次性远程协助短码投影。
+type AssistCodeRecord struct {
+	Code      string
+	LANPin    string
+	ExpiresAt time.Time
+}
+
+// PendingConsentRecord 是被控端待审批的协助请求投影。
+type PendingConsentRecord struct {
+	RequestID             string
+	AssistCode            string
+	ClientLabel           string
+	SubjectKeyFingerprint string
+	RequestedLevel        remoteauth.AccessLevel
+	ExpiresAt             time.Time
+}
+
+// AssistService 是远程协助管理面。
+type AssistService interface {
+	CreateCode(ctx context.Context, ttl time.Duration, maxLevel remoteauth.AccessLevel) (AssistCodeRecord, error)
+	CancelCode(ctx context.Context, code string) error
+	ListPendingConsent(ctx context.Context) ([]PendingConsentRecord, error)
+	DecideConsent(ctx context.Context, requestID string, allow bool, grantedLevel remoteauth.AccessLevel) error
 }

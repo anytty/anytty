@@ -331,6 +331,12 @@ func ClientHelloProofBytes(challenge *cloudv1.EdgeChallenge, event *cloudv1.Clie
 		}
 		authorization = value.PairingAdmission
 		accessMode = cloudv1.CloudClientAccessMode_CLOUD_CLIENT_ACCESS_MODE_PAIRING
+	case *cloudv1.ClientHello_AccountAdmission:
+		if value.AccountAdmission == nil || len(value.AccountAdmission.GetSignature()) == 0 {
+			return nil, errors.New("ClientHello authorization is missing")
+		}
+		authorization = value.AccountAdmission
+		accessMode = cloudv1.CloudClientAccessMode_CLOUD_CLIENT_ACCESS_MODE_ACCOUNT
 	default:
 		return nil, errors.New("ClientHello authorization is missing")
 	}
