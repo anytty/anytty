@@ -322,6 +322,12 @@ func (s *streamStats) observe(unit []byte) {
 	s.lastLog = now
 }
 
+// ContainsKeyframe reports whether an Annex-B H.264/H.265 access unit carries
+// a random-access picture (IDR / CRA). Empty codec defaults to H.264.
+func ContainsKeyframe(codec string, unit []byte) bool {
+	return annexBContainsKeyframe(codec, unit)
+}
+
 func annexBContainsKeyframe(codec string, unit []byte) bool {
 	for offset := 0; offset+4 < len(unit); {
 		index := bytes.Index(unit[offset:], []byte{0, 0, 1})

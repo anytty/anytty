@@ -110,6 +110,14 @@ type EndpointInput interface {
 	HandleInput([]byte)
 }
 
+// EndpointCongestion is optionally implemented by stream-backed endpoint
+// sessions so the access transport can request recovery keyframes and signal
+// SCTP/DataChannel send backpressure for dynamic bitrate adaptation.
+type EndpointCongestion interface {
+	RequestKeyframe()
+	ReportTransportBackpressure(congested bool)
+}
+
 // EndpointService creates desktop peers for the access server. Implementations
 // own capture, encoding and the platform input adapter.
 type EndpointService interface {
