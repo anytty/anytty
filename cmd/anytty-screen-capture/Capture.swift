@@ -2470,7 +2470,7 @@ private final class VideoEncoder: DesktopVideoEncoder {
   func requestKeyframe() {
     let now = Date().timeIntervalSince1970
     keyframeLock.lock()
-    if now - lastKeyframeRequestWall < 0.5 {
+    if now - lastKeyframeRequestWall < 0.25 {
       keyframeLock.unlock()
       return
     }

@@ -25,6 +25,16 @@ const (
 	// WebRTC peer exposes one media channel; the bound only protects capture
 	// from a broken adapter that never attaches.
 	desktopMediaAttachTimeout = 15 * time.Second
+
+	// Bound sender SCTP backlog above a single high-bitrate IDR (~500-700 KiB)
+	// while preventing multi-second bufferbloat. When a P-frame is dropped on
+	// congestion, the remaining inter-frame GOP is skipped until the next IDR.
+	desktopMediaPFrameMaxBuffered   uint64 = 2 << 20
+	desktopMediaKeyframeMaxBuffered uint64 = 4 << 20
+	desktopMediaCleanBuffered       uint64 = 512 << 10
+	desktopKeyframeReqCooldown             = 500 * time.Millisecond
+	desktopCongestCooldown                 = 1500 * time.Millisecond
+	desktopCleanSignalInterval             = 2 * time.Second
 )
 
 // desktopResource is the access-session binding for one endpoint desktop
@@ -35,8 +45,13 @@ type desktopResource struct {
 	channel uint16
 	session desktop.EndpointSession
 
-	mu     sync.Mutex
-	active atomic.Bool
+	mu                    sync.Mutex
+	active                atomic.Bool
+	congested             bool
+	droppingUntilKeyframe bool
+	lastKeyframeReqAt     time.Time
+	lastCongestSignalAt   time.Time
+	lastCleanSignalAt     time.Time
 
 	// The resource owns one transport.MediaSession. mediaReady is closed
 	// exactly once after AcceptMedia succeeds or fails so capture's WaitReady
@@ -104,7 +119,9 @@ func (resource *desktopResource) HandleFrame(ctx context.Context, typ uint8, pay
 }
 
 // SendFrame implements desktop.MediaSink. Every complete neutral frame (video,
-// audio, cursor) is forwarded to the transport.MediaSession.
+// audio, cursor) is forwarded to the transport.MediaSession. For inter-frame
+// video (H.264/H.265), congestion skips the rest of the damaged GOP cleanly
+// until a recovery IDR arrives rather than leaking broken P-frames.
 func (resource *desktopResource) SendFrame(ctx context.Context, frame sharedtransport.MediaFrame) error {
 	if resource == nil {
 		return desktop.ErrEndpointUnavailable
@@ -116,7 +133,80 @@ func (resource *desktopResource) SendFrame(ctx context.Context, frame sharedtran
 	if media == nil {
 		return fmt.Errorf("desktop: media session is not attached: %w", sharedtransport.ErrMediaUnsupported)
 	}
+	if frame.Track == sharedtransport.MediaTrackVideo {
+		interFrame := desktop.NormalizeVideoCodec(frame.Codec) != desktop.VideoCodecPyroWave
+		if interFrame {
+			resource.mu.Lock()
+			dropping := resource.droppingUntilKeyframe
+			if dropping {
+				if !frame.IsKeyframe {
+					resource.mu.Unlock()
+					resource.notifyCongestion(true, true)
+					return nil
+				}
+				resource.droppingUntilKeyframe = false
+			}
+			resource.mu.Unlock()
+		}
+		buffered := media.Stats().QueueBytes
+		limit := desktopMediaPFrameMaxBuffered
+		if frame.IsKeyframe {
+			limit = desktopMediaKeyframeMaxBuffered
+		}
+		if buffered > limit {
+			if interFrame {
+				resource.mu.Lock()
+				resource.droppingUntilKeyframe = true
+				resource.mu.Unlock()
+				resource.notifyCongestion(true, true)
+			} else {
+				resource.notifyCongestion(true, false)
+			}
+			return nil
+		}
+		if buffered <= desktopMediaCleanBuffered {
+			resource.notifyCongestion(false, false)
+		}
+	}
 	return media.SendFrame(ctx, frame)
+}
+
+// SendControl delivers reliable desktop control messages (clockSync replies,
+// host cursor artwork) over the authenticated desktop resource stream.
+func (resource *desktopResource) SendControl(payload []byte) error {
+	if resource == nil || resource.owner == nil || resource.channel == 0 {
+		return desktop.ErrEndpointUnavailable
+	}
+	return resource.owner.sendFrame(resource.channel, wire.TypeDesktopControl, payload)
+}
+
+func (resource *desktopResource) notifyCongestion(congested, requestKeyframe bool) {
+	now := time.Now()
+	var sendKeyframe, sendCongestion bool
+	resource.mu.Lock()
+	if requestKeyframe && (resource.lastKeyframeReqAt.IsZero() || now.Sub(resource.lastKeyframeReqAt) >= desktopKeyframeReqCooldown) {
+		resource.lastKeyframeReqAt = now
+		sendKeyframe = true
+	}
+	if congested {
+		resource.congested = true
+		if resource.lastCongestSignalAt.IsZero() || now.Sub(resource.lastCongestSignalAt) >= desktopCongestCooldown {
+			resource.lastCongestSignalAt = now
+			sendCongestion = true
+		}
+	} else if resource.congested && (resource.lastCleanSignalAt.IsZero() || now.Sub(resource.lastCleanSignalAt) >= desktopCleanSignalInterval) {
+		resource.congested = false
+		resource.lastCleanSignalAt = now
+		sendCongestion = true
+	}
+	resource.mu.Unlock()
+
+	if sendCongestion {
+		resource.handleBackpressure(congested)
+	}
+	if sendKeyframe {
+		resource.RequestKeyframe()
+	}
 }
 
 // beginMediaAttach prepares the readiness gate before the accept goroutine is

@@ -178,3 +178,94 @@ func TestDesktopMediaSessionFeedsCompleteFramesAndClose(t *testing.T) {
 		t.Fatal("media Session was not closed with the desktop control stream")
 	}
 }
+
+func TestDesktopMediaSessionH265DiscontinuityEmitsDamageAndRecoversOnIDR(t *testing.T) {
+	t.Parallel()
+	control := newDesktopTestStream()
+	media := newDesktopTestMediaSession()
+	host := &Host{}
+	if err := host.StartDesktopMediaSession(context.Background(), media, control); err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = host.CloseDesktop() }()
+
+	// Drain ready frame.
+	<-control.sent
+
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+
+	idr1 := []byte{0, 0, 0, 1, 0x26, 0x01, 0x01}
+	p2 := []byte{0, 0, 0, 1, 0x02, 0x01, 0x02}
+	p4 := []byte{0, 0, 0, 1, 0x02, 0x01, 0x04}
+	p5 := []byte{0, 0, 0, 1, 0x02, 0x01, 0x05}
+	idr6 := []byte{0, 0, 0, 1, 0x26, 0x01, 0x06}
+	p7 := []byte{0, 0, 0, 1, 0x02, 0x01, 0x07}
+
+	media.deliver(sharedtransport.MediaFrame{Track: sharedtransport.MediaTrackVideo, FrameID: 1, Codec: "h265", IsKeyframe: true, Data: idr1})
+	media.deliver(sharedtransport.MediaFrame{Track: sharedtransport.MediaTrackVideo, FrameID: 2, Codec: "h265", Data: p2})
+
+	got, err := host.NextDesktopVideo(ctx)
+	if err != nil || string(got) != string(idr1) {
+		t.Fatalf("frame 1 = %x err=%v, want %x", got, err, idr1)
+	}
+	got, err = host.NextDesktopVideo(ctx)
+	if err != nil || string(got) != string(p2) {
+		t.Fatalf("frame 2 = %x err=%v, want %x", got, err, p2)
+	}
+
+	// Skip FrameID 3: FrameID 4 must trigger ATDR and drop p4/p5 until idr6.
+	media.deliver(sharedtransport.MediaFrame{Track: sharedtransport.MediaTrackVideo, FrameID: 4, Codec: "h265", Data: p4})
+	media.deliver(sharedtransport.MediaFrame{Track: sharedtransport.MediaTrackVideo, FrameID: 5, Codec: "h265", Data: p5})
+	media.deliver(sharedtransport.MediaFrame{Track: sharedtransport.MediaTrackVideo, FrameID: 6, Codec: "h265", IsKeyframe: true, Data: idr6})
+	media.deliver(sharedtransport.MediaFrame{Track: sharedtransport.MediaTrackVideo, FrameID: 7, Codec: "h265", Data: p7})
+
+	got, err = host.NextDesktopVideo(ctx)
+	if err != nil || string(got) != desktopVideoDamageMarker {
+		t.Fatalf("after gap got %q err=%v, want %q", got, err, desktopVideoDamageMarker)
+	}
+	select {
+	case <-media.keyframes:
+	case <-time.After(time.Second):
+		t.Fatal("media.RequestKeyframe was not called on H.265 frame gap")
+	}
+	waitForDesktopInput(t, control, []byte(`{"type":"keyframe"}`))
+
+	got, err = host.NextDesktopVideo(ctx)
+	if err != nil || string(got) != string(idr6) {
+		t.Fatalf("recovery IDR = %x err=%v, want %x", got, err, idr6)
+	}
+	got, err = host.NextDesktopVideo(ctx)
+	if err != nil || string(got) != string(p7) {
+		t.Fatalf("post-recovery P = %x err=%v, want %x", got, err, p7)
+	}
+}
+
+func TestDesktopMediaSessionPyroWaveAllowsFrameGapsWithoutDamage(t *testing.T) {
+	t.Parallel()
+	control := newDesktopTestStream()
+	media := newDesktopTestMediaSession()
+	host := &Host{}
+	if err := host.StartDesktopMediaSession(context.Background(), media, control); err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = host.CloseDesktop() }()
+	<-control.sent
+
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+
+	f1 := []byte("PYW1frame1")
+	f3 := []byte("PYW1frame3")
+	media.deliver(sharedtransport.MediaFrame{Track: sharedtransport.MediaTrackVideo, FrameID: 1, Codec: "pyrowave", IsKeyframe: true, Data: f1})
+	media.deliver(sharedtransport.MediaFrame{Track: sharedtransport.MediaTrackVideo, FrameID: 3, Codec: "pyrowave", IsKeyframe: true, Data: f3})
+
+	got, err := host.NextDesktopVideo(ctx)
+	if err != nil || string(got) != string(f1) {
+		t.Fatalf("pyrowave frame 1 = %q err=%v", got, err)
+	}
+	got, err = host.NextDesktopVideo(ctx)
+	if err != nil || string(got) != string(f3) {
+		t.Fatalf("pyrowave frame 3 = %q err=%v, want %q", got, err, f3)
+	}
+}

@@ -116,7 +116,8 @@ func (host *Host) StartDesktop(ctx context.Context, offer string) (string, error
 
 	client, err := transportwebrtc.NewDesktopClient(transportwebrtc.DesktopClientOptions{
 		OnVideo: func(frame sharedtransport.MediaFrame) {
-			if !enqueueDesktopFrame(frames, frame.Data) {
+			intraOnly := desktop.NormalizeVideoCodec(frame.Codec) == desktop.VideoCodecPyroWave
+			if !enqueueDesktopFrameWithMode(frames, frame.Data, intraOnly) {
 				host.noteDesktopFrameDrop(done)
 			}
 		},
@@ -253,6 +254,16 @@ func (host *Host) StartDesktopMediaSession(ctx context.Context, mediaSession sha
 
 func (host *Host) readDesktopMediaFrames(ctx context.Context, done chan struct{}, media sharedtransport.MediaSession, frames, audio chan []byte) {
 	defer signalDesktopDoneLocked(done)
+	var (
+		haveVideoFrame     bool
+		lastVideoFrameID   uint64
+		waitingForKeyframe bool
+	)
+	requestRecovery := func() {
+		if host.noteDesktopFrameDrop(done) {
+			media.RequestKeyframe()
+		}
+	}
 	for {
 		frame, err := media.RecvFrame(ctx)
 		if err != nil {
@@ -260,9 +271,47 @@ func (host *Host) readDesktopMediaFrames(ctx context.Context, done chan struct{}
 		}
 		switch frame.Track {
 		case sharedtransport.MediaTrackVideo:
-			if !enqueueDesktopFrame(frames, frame.Data) {
-				host.noteDesktopFrameDrop(done)
-				media.RequestKeyframe()
+			intraOnly := desktop.NormalizeVideoCodec(frame.Codec) == desktop.VideoCodecPyroWave
+			if !intraOnly {
+				if frame.IsKeyframe {
+					waitingForKeyframe = false
+					if frame.FrameID > 0 {
+						haveVideoFrame = true
+						lastVideoFrameID = frame.FrameID
+					}
+				} else {
+					if waitingForKeyframe {
+						requestRecovery()
+						continue
+					}
+					if frame.FrameID > 0 {
+						if !haveVideoFrame {
+							waitingForKeyframe = true
+							markDesktopFrameDamaged(frames)
+							requestRecovery()
+							continue
+						}
+						if frame.FrameID != lastVideoFrameID+1 {
+							log.Printf(
+								"anytty desktop video frame discontinuity got=%d want=%d codec=%s; waiting for recovery IDR",
+								frame.FrameID,
+								lastVideoFrameID+1,
+								frame.Codec,
+							)
+							waitingForKeyframe = true
+							markDesktopFrameDamaged(frames)
+							requestRecovery()
+							continue
+						}
+						lastVideoFrameID = frame.FrameID
+					}
+				}
+			}
+			if !enqueueDesktopFrameWithMode(frames, frame.Data, intraOnly) {
+				if !intraOnly {
+					waitingForKeyframe = true
+				}
+				requestRecovery()
 			}
 		case sharedtransport.MediaTrackAudio:
 			if !enqueueDesktopAudio(audio, frame.Data) {
@@ -424,32 +473,32 @@ func (host *Host) noteDesktopHostMessage(done chan struct{}, message []byte) {
 
 // noteDesktopFrameDrop records a compressed-frame loss and asks the host for a
 // recovery IDR. Requests are coalesced so a transient stall cannot create a
-// keyframe storm. A dropped P-frame breaks the reference chain; the IDR is what
-// makes the stream recover instead of showing persistent mosaic.
-func (host *Host) noteDesktopFrameDrop(done chan struct{}) {
+// keyframe storm. Returns true when a keyframe request was dispatched.
+func (host *Host) noteDesktopFrameDrop(done chan struct{}) bool {
 	host.desktop.mu.Lock()
 	if host.desktop.done != done {
 		host.desktop.mu.Unlock()
-		return
+		return false
 	}
 	host.desktop.engineDrops.Add(1)
 	client := host.desktop.client
 	stream := host.desktop.stream
 	mediaSession := host.desktop.mediaSession
 	now := time.Now().UnixMilli()
-	request := now-host.desktop.lastKeyframeAtUnix.Load() >= 2000
+	request := now-host.desktop.lastKeyframeAtUnix.Load() >= 500
 	if request {
 		host.desktop.lastKeyframeAtUnix.Store(now)
 	}
 	host.desktop.mu.Unlock()
 	if !request || (client == nil && stream == nil && mediaSession == nil) {
-		return
+		return false
 	}
 	go func() {
 		if err := host.SendDesktopInput([]byte(`{"type":"keyframe"}`)); err != nil {
 			log.Printf("anytty desktop engine drop keyframe request failed: %v", err)
 		}
 	}()
+	return true
 }
 
 // SendDesktopInput forwards one input event to the endpoint over the input
@@ -552,7 +601,26 @@ func (host *Host) noteDesktopAudioDrop(done chan struct{}) {
 	}
 }
 
+func markDesktopFrameDamaged(frames chan []byte) {
+	for {
+		select {
+		case <-frames:
+			continue
+		default:
+		}
+		break
+	}
+	select {
+	case frames <- []byte(desktopVideoDamageMarker):
+	default:
+	}
+}
+
 func enqueueDesktopFrame(frames chan []byte, data []byte) bool {
+	return enqueueDesktopFrameWithMode(frames, data, false)
+}
+
+func enqueueDesktopFrameWithMode(frames chan []byte, data []byte, intraOnly bool) bool {
 	if len(data) == 0 {
 		return true
 	}
@@ -561,23 +629,25 @@ func enqueueDesktopFrame(frames chan []byte, data []byte) bool {
 	case frames <- frame:
 		return true
 	default:
+		if intraOnly {
+			// Intra-only codecs (PyroWave) have no reference chain; drop only
+			// the oldest queued frame without tearing down the decoder.
+			select {
+			case <-frames:
+			default:
+			}
+			select {
+			case frames <- frame:
+			default:
+			}
+			return false
+		}
 		// Keep latency bounded, but make the loss explicit and recoverable.
 		// Discard the stale encoded backlog and put a damage marker ahead of
 		// the newest frame. The native decoder then drops non-keyframes until
 		// an IDR arrives instead of displaying a broken reference chain.
 		log.Printf("anytty desktop engine video queue full; dropping stale backlog")
-		for {
-			select {
-			case <-frames:
-				continue
-			default:
-			}
-			break
-		}
-		select {
-		case frames <- []byte(desktopVideoDamageMarker):
-		default:
-		}
+		markDesktopFrameDamaged(frames)
 		select {
 		case frames <- frame:
 		default:

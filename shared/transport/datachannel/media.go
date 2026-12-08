@@ -59,7 +59,10 @@ const (
 	// instead of single 100+ KiB messages that amplify single-packet loss.
 	mediaSendFragmentBytes = 16 << 10
 
-	mediaBackpressureHigh = 512 << 10
+	// mediaBackpressureHigh matches the high-bitrate H.265/PyroWave IDR budget
+	// (a 100 Mbps H.265 IDR is ~500-700 KiB by itself; a 512 KiB threshold
+	// falsely throttles bitrate after every keyframe).
+	mediaBackpressureHigh = 2 << 20
 )
 
 // Stable errors for dropped/invalid media messages. RecvFrame never returns a
@@ -148,7 +151,8 @@ type MediaSession struct {
 	onBackpressure    func(bool)
 	onTargetBitrate   func(int64)
 	onKeyframeRequest func()
-	lastDropErr       error
+	lastDropErr               error
+	lastReassemblyKeyframeAt  time.Time
 
 	keyframeRequests atomic.Uint64
 }
@@ -226,10 +230,25 @@ func (m *MediaSession) acceptFragment(fragment mediaFragment) {
 			dropped = 1
 		}
 		m.recordDrops(dropped, result.dropErr)
+		if fragment.track == transport.MediaTrackVideo && result.droppedFrames > 0 {
+			m.requestReassemblyKeyframe()
+		}
 	}
 	if result.complete {
 		m.enqueue(result.frame)
 	}
+}
+
+func (m *MediaSession) requestReassemblyKeyframe() {
+	now := time.Now()
+	m.mu.Lock()
+	if !m.lastReassemblyKeyframeAt.IsZero() && now.Sub(m.lastReassemblyKeyframeAt) < mediaDefaultKeyframeCooldown {
+		m.mu.Unlock()
+		return
+	}
+	m.lastReassemblyKeyframeAt = now
+	m.mu.Unlock()
+	m.RequestKeyframe()
 }
 
 func (m *MediaSession) recordDrop(err error) {

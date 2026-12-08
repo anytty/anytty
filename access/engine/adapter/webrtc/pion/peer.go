@@ -261,9 +261,19 @@ func openPeer(
 		}
 		return nil, err
 	}
-	maxRetransmits := uint16(0)
-	ordered := false
-	media, err := peer.CreateDataChannel(mediaChannelLabel, &pionwebrtc.DataChannelInit{Ordered: &ordered, MaxRetransmits: &maxRetransmits})
+	// Use ordered timed PR-SCTP (150 ms) on the media DataChannel:
+	//  - Ordered delivery prevents a smaller newer P-frame from overtaking an
+	//    older multi-fragment P-frame and breaking H.264/H.265 reference chains.
+	//  - Short timed retransmission recovers transient single-packet Wi-Fi loss
+	//    in 1 RTT instead of dropping whole H.265 IDRs/P-frames, while still
+	//    bounding latency under sustained outages (PR-SCTP abandons chunks older
+	//    than 150 ms instead of building multi-second TCP head-of-line lag).
+	ordered := true
+	maxPacketLifeTime := uint16(150)
+	media, err := peer.CreateDataChannel(mediaChannelLabel, &pionwebrtc.DataChannelInit{
+		Ordered:           &ordered,
+		MaxPacketLifeTime: &maxPacketLifeTime,
+	})
 	if err != nil {
 		_ = peer.Close()
 		if peerResource != nil {
