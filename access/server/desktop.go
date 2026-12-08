@@ -29,18 +29,19 @@ const (
 
 	// Two-tier low-latency backpressure for desktop media (applies to both
 	// QUIC and WebRTC MediaSessions):
-	//  - Soft warning (256 KiB): gently reduce encoder bitrate early without
+	//  - Soft warning (384 KiB): gently reduce encoder bitrate early without
 	//    dropping frames or forcing a large IDR.
-	//  - Hard fast-forward cap (512 KiB P-frame / 1.5 MiB IDR): immediately
-	//    skip stale P-frames and recover at the next clean IDR instead of
-	//    building 1000+ ms bufferbloat.
-	desktopMediaWarnBuffered        uint64 = 256 << 10
-	desktopMediaPFrameMaxBuffered   uint64 = 512 << 10
-	desktopMediaKeyframeMaxBuffered uint64 = 1536 << 10
-	desktopMediaCleanBuffered       uint64 = 128 << 10
-	desktopKeyframeReqCooldown             = 500 * time.Millisecond
-	desktopCongestCooldown                 = 1200 * time.Millisecond
-	desktopCleanSignalInterval             = 2 * time.Second
+	//  - Hard fast-forward cap (1.5-3 MiB P-frame / 3-6 MiB IDR, scaled by
+	//    active target bitrate): absorb normal 2K60 BDP cleanly without
+	//    false 14<->50 FPS drops, and only skip a genuinely stalled GOP.
+	desktopMediaWarnBuffered           uint64 = 384 << 10
+	desktopMediaPFrameMaxBuffered      uint64 = 1536 << 10
+	desktopMediaPFrameMaxBufferedCap   uint64 = 3072 << 10
+	desktopMediaKeyframeMaxBuffered    uint64 = 3072 << 10
+	desktopMediaCleanBuffered          uint64 = 192 << 10
+	desktopKeyframeReqCooldown                = 1200 * time.Millisecond
+	desktopCongestCooldown                    = 1200 * time.Millisecond
+	desktopCleanSignalInterval                = 2 * time.Second
 )
 
 // activeDesktopEntry tracks the single endpoint desktop binding owned by a
@@ -253,10 +254,20 @@ func (resource *desktopResource) SendFrame(ctx context.Context, frame sharedtran
 			}
 			resource.mu.Unlock()
 		}
-		buffered := media.Stats().QueueBytes
-		limit := desktopMediaPFrameMaxBuffered
+		stats := media.Stats()
+		buffered := stats.QueueBytes
+		pFrameLimit := desktopMediaPFrameMaxBuffered
+		if stats.TargetBitrateBPS > 0 {
+			// Allow ~250ms of active target bitrate in flight so high-bitrate
+			// 2K60 bursts do not prematurely break GOPs and cause FPS sawtooth.
+			scaled := uint64(stats.TargetBitrateBPS) / 8 / 4
+			if scaled > pFrameLimit {
+				pFrameLimit = min(scaled, desktopMediaPFrameMaxBufferedCap)
+			}
+		}
+		limit := pFrameLimit
 		if frame.IsKeyframe {
-			limit = desktopMediaKeyframeMaxBuffered
+			limit = max(desktopMediaKeyframeMaxBuffered, pFrameLimit*2)
 		}
 		if buffered > limit {
 			if interFrame {
@@ -269,11 +280,12 @@ func (resource *desktopResource) SendFrame(ctx context.Context, frame sharedtran
 			}
 			return nil
 		}
+		_, autoRate := media.(interface{ HasAutoBitrateControl() bool })
 		if buffered > desktopMediaWarnBuffered {
 			// Early bitrate adaptation before hard fast-forward drop; do not
 			// request an extra IDR while frames are still intact.
 			resource.notifyCongestion(true, false)
-		} else if buffered <= desktopMediaCleanBuffered {
+		} else if !autoRate && buffered <= desktopMediaCleanBuffered {
 			resource.notifyCongestion(false, false)
 		}
 	}

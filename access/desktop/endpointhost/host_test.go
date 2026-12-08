@@ -61,6 +61,24 @@ func TestAdaptiveEncoderBitratePolicy(t *testing.T) {
 	}
 }
 
+func TestInitialAdaptiveBitrateCapsStartupBurst(t *testing.T) {
+	if got := initialAdaptiveBitrateKbps(2560, 1600, 60, 100000); got != 16000 {
+		t.Fatalf("2K60 with 100Mbps ceiling started at %d kbps, want 16000", got)
+	}
+	if got := initialAdaptiveBitrateKbps(1920, 1080, 60, 100000); got != 16000 {
+		t.Fatalf("1080p60 with 100Mbps ceiling started at %d kbps, want 16000", got)
+	}
+	if got := initialAdaptiveBitrateKbps(1710, 1112, 60, 100000); got != 12000 {
+		t.Fatalf("1710x1112@60 with 100Mbps ceiling started at %d kbps, want 12000", got)
+	}
+	if got := initialAdaptiveBitrateKbps(1280, 832, 30, 8000); got != 8000 {
+		t.Fatalf("default 1280x832@30 with 8Mbps ceiling started at %d kbps, want 8000", got)
+	}
+	if got := initialAdaptiveBitrateKbps(2560, 1600, 60, 6000); got != 6000 {
+		t.Fatalf("low 6Mbps ceiling started at %d kbps, want 6000", got)
+	}
+}
+
 func TestAdaptiveBitrateWritesOnlyForNativeScreenSource(t *testing.T) {
 	var output bytes.Buffer
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))

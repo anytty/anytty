@@ -41,16 +41,16 @@ const (
 
 	// Bounded non-blocking send queue keeps SendFrame decoupled from QUIC I/O
 	// so the host screen-capture stdout pipe can never back up and inflate
-	// VideoToolbox/QSV encode latency. Sized for ~250ms at 60fps so brief
-	// Wi-Fi jitter never drops a lone mid-GOP P-frame before desktop.go's
-	// byte-budgeted GOP-clean backpressure kicks in.
-	mediaSendQueueCapacity = 16
+	// VideoToolbox/QSV encode latency. Sized for ~400ms at 60fps so brief
+	// Wi-Fi jitter never drops a lone mid-GOP P-frame before congestion control
+	// adapts bitrate cleanly.
+	mediaSendQueueCapacity = 24
 	// Bounded receive queue drops stale frames on consumer lag instead of
 	// accumulating multi-second latency.
 	mediaRecvQueueCapacity = 12
 	// Cancel the previous GOP stream on a new keyframe when more than this many
 	// bytes remain unacked in flight; otherwise finish closing it cleanly.
-	mediaKeyframeCancelThreshold = 128 * 1024
+	mediaKeyframeCancelThreshold = 512 * 1024
 )
 
 type outboundMediaItem struct {
@@ -95,6 +95,10 @@ type MediaSession struct {
 	inFlightBytes         int64
 	pendingSendBytes      atomic.Int64
 	recvQueuedBytes       atomic.Int64
+	sentVideoBytes        atomic.Int64
+	ackedVideoBytes       atomic.Int64
+	rateCtrlMu            sync.Mutex
+	rateCtrl              *quicRateController
 
 	videoStream            *quicgo.SendStream
 	dropVideoUntilKeyframe bool
@@ -112,6 +116,7 @@ func newMediaSession(session *Session, ctrl *quicgo.Stream, spec transport.Media
 		ctrl:     ctrl,
 		spec:     spec,
 		inFlight: make(map[uint64]inFlightFrame, 32),
+		rateCtrl: newQUICRateController(spec.BitrateBPS),
 		sendCh:   make(chan outboundMediaItem, mediaSendQueueCapacity),
 		recvCh:   make(chan transport.MediaFrame, mediaRecvQueueCapacity),
 		done:     make(chan struct{}),
@@ -119,6 +124,7 @@ func newMediaSession(session *Session, ctrl *quicgo.Stream, spec transport.Media
 	m.stats.TargetBitrateBPS = spec.BitrateBPS
 	go m.sendLoop()
 	go m.controlReadLoop()
+	go m.rateControlLoop()
 	return m
 }
 
@@ -322,6 +328,7 @@ func (m *MediaSession) writeOutboundItem(frame transport.MediaFrame, encoded []b
 		m.recordDrop(err)
 		return m.session.mapConnError(err)
 	}
+	m.sentVideoBytes.Add(size)
 	m.recordSent(frame)
 	return nil
 }
@@ -535,9 +542,69 @@ func (m *MediaSession) trackInFlight(frameID uint64, size int64) {
 	m.inFlightMu.Unlock()
 }
 
+// HasAutoBitrateControl reports that QUIC MediaSession runs its own closed-loop
+// RTT-gradient and delivery-rate bitrate controller.
+func (m *MediaSession) HasAutoBitrateControl() bool {
+	return m != nil
+}
+
+// SeedTargetBitrate updates the local rate controller's starting target bitrate
+// without emitting a control frame to the remote peer.
+func (m *MediaSession) SeedTargetBitrate(bps int64) {
+	if m == nil || bps <= 0 {
+		return
+	}
+	m.rateCtrlMu.Lock()
+	if m.rateCtrl != nil {
+		m.rateCtrl.SetInitialTarget(bps)
+	}
+	m.rateCtrlMu.Unlock()
+	m.mu.Lock()
+	m.stats.TargetBitrateBPS = bps
+	m.mu.Unlock()
+}
+
+func (m *MediaSession) rateControlLoop() {
+	ticker := time.NewTicker(rateControlInterval)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-m.done:
+			return
+		case now := <-ticker.C:
+			if m.session == nil || m.session.conn == nil || m.isClosed() {
+				return
+			}
+			sent := m.sentVideoBytes.Swap(0)
+			acked := m.ackedVideoBytes.Swap(0)
+			inFlight := m.currentInFlightBytes() + m.pendingSendBytes.Load()
+			connStats := m.session.conn.ConnectionStats()
+
+			m.rateCtrlMu.Lock()
+			nextBPS, changed := m.rateCtrl.Step(quicRateSample{
+				Now:            now,
+				SentVideoBytes: sent,
+				AckedBytes:     acked,
+				InFlightBytes:  inFlight,
+				MinRTT:         connStats.MinRTT,
+				SmoothedRTT:    connStats.SmoothedRTT,
+				LatestRTT:      connStats.LatestRTT,
+				PacketsSent:    connStats.PacketsSent,
+				PacketsLost:    connStats.PacketsLost,
+			})
+			m.rateCtrlMu.Unlock()
+			if changed && nextBPS > 0 {
+				m.EmitTargetBitrate(nextBPS)
+			}
+		}
+	}
+}
+
 func (m *MediaSession) ackInFlight(frameID uint64) {
+	var ackedBytes int64
 	m.inFlightMu.Lock()
 	if entry, exists := m.inFlight[frameID]; exists {
+		ackedBytes = entry.bytes
 		m.inFlightBytes -= entry.bytes
 		delete(m.inFlight, frameID)
 		if m.inFlightBytes < 0 {
@@ -545,6 +612,9 @@ func (m *MediaSession) ackInFlight(frameID uint64) {
 		}
 	}
 	m.inFlightMu.Unlock()
+	if ackedBytes > 0 {
+		m.ackedVideoBytes.Add(ackedBytes)
+	}
 }
 
 func (m *MediaSession) clearInFlight() {

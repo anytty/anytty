@@ -416,6 +416,11 @@ func (host *Host) newSession(request desktop.OpenRequest, sink desktop.MediaSink
 	// synthetic video, so both stay video-only instead of advertising a track
 	// that can never produce samples.
 	audioEnabled := !host.cfg.DisableAudio && host.cfg.Source == "screen" && runtime.GOOS == "darwin"
+	adaptiveBitrate := host.cfg.Source == "screen"
+	initialBitrateKbps := bitrateKbps
+	if adaptiveBitrate {
+		initialBitrateKbps = initialAdaptiveBitrateKbps(width, height, fps, bitrateKbps)
+	}
 	ctx, cancel := context.WithCancel(context.Background())
 	session := &Session{
 		host:                   host,
@@ -425,6 +430,7 @@ func (host *Host) newSession(request desktop.OpenRequest, sink desktop.MediaSink
 		height:                 height,
 		fps:                    fps,
 		bitrateKbps:            bitrateKbps,
+		initialBitrateKbps:     initialBitrateKbps,
 		codec:                  codec,
 		displays:               append([]desktop.DisplayInfo(nil), displays...),
 		selectedDisplayID:      selectedDisplayID,
@@ -432,8 +438,8 @@ func (host *Host) newSession(request desktop.OpenRequest, sink desktop.MediaSink
 		audioEnabled:           audioEnabled,
 		forceViewOnly:          host.cfg.ViewOnly,
 		logger:                 host.cfg.Logger,
-		adaptiveBitrate:        host.cfg.Source == "screen",
-		lastEncoderBitrateKbps: bitrateKbps,
+		adaptiveBitrate:        adaptiveBitrate,
+		lastEncoderBitrateKbps: initialBitrateKbps,
 		done:                   make(chan struct{}),
 	}
 	session.viewOnly.Store(viewOnly)
@@ -454,6 +460,7 @@ type Session struct {
 
 	width, height, fps int
 	bitrateKbps        int
+	initialBitrateKbps int
 	codec              string
 	displays           []desktop.DisplayInfo
 	selectedDisplayID  uint32
@@ -636,7 +643,11 @@ func (session *Session) runCapture() {
 		closeOnError = true
 		return
 	}
-	cmd := command(session.width, session.height, session.fps, session.bitrateKbps, session.codec, session.selectedDisplayID)
+	startBitrateKbps := session.initialBitrateKbps
+	if startBitrateKbps <= 0 {
+		startBitrateKbps = session.bitrateKbps
+	}
+	cmd := command(session.width, session.height, session.fps, startBitrateKbps, session.codec, session.selectedDisplayID)
 	cmd.Stderr = os.Stderr
 	stdout, err := cmd.StdoutPipe()
 	if err != nil {
@@ -701,7 +712,8 @@ func (session *Session) runCapture() {
 		"width", session.width,
 		"height", session.height,
 		"fps", session.fps,
-		"bitrate_kbps", session.bitrateKbps,
+		"bitrate_kbps", startBitrateKbps,
+		"ceiling_kbps", session.bitrateKbps,
 		"codec", session.codec,
 		"display_id", session.selectedDisplayID,
 		"audio", session.audioEnabled,
@@ -811,6 +823,17 @@ func (session *Session) handleTargetBitrate(bitrateBPS int64) {
 	lastKbps := session.lastEncoderBitrateKbps
 	lastAt := session.lastBitrateChangeAt
 	apply := shouldApplyEncoderBitrate(now, lastKbps, lastAt, targetKbps, session.bitrateKbps)
+	if apply <= 0 && targetKbps < lastKbps && lastKbps > 0 {
+		// Allow faster downward congestion cuts (>=10% drop after 1s) so
+		// router bufferbloat drains immediately instead of waiting 2s.
+		clamped := targetKbps
+		if clamped < minAdaptiveEncoderKbps {
+			clamped = minAdaptiveEncoderKbps
+		}
+		if (lastKbps-clamped)*100 >= lastKbps*10 && (lastAt.IsZero() || now.Sub(lastAt) >= time.Second) {
+			apply = clamped
+		}
+	}
 	if apply <= 0 {
 		return
 	}
@@ -1043,6 +1066,31 @@ func (session *Session) ReportTransportBackpressure(congested bool) {
 // dropped and breaks the GOP reference chain, avoiding IDR storms under load.
 func (session *Session) handleBackpressure(congested bool) {
 	session.ReportTransportBackpressure(congested)
+}
+
+// initialAdaptiveBitrateKbps chooses a smooth, non-congesting starting bitrate
+// when the user configures a high ceiling (e.g. 100 Mbps at 2K60). Starting at
+// 100 Mbps on frame 1 floods Wi-Fi queues and causes multi-second initial
+// stutter; starting at 8-16 Mbps gives crisp immediate video while letting the
+// transport rate controller probe smoothly up to the user's ceiling.
+func initialAdaptiveBitrateKbps(width, height, fps, ceilingKbps int) int {
+	if ceilingKbps <= 0 {
+		return minAdaptiveEncoderKbps
+	}
+	pixelsPerSec := int64(width) * int64(height) * int64(fps)
+	var startCap int
+	switch {
+	case pixelsPerSec <= 50_000_000:
+		startCap = 8000
+	case pixelsPerSec <= 120_000_000:
+		startCap = 12000
+	default:
+		startCap = 16000
+	}
+	if ceilingKbps <= startCap {
+		return ceilingKbps
+	}
+	return startCap
 }
 
 func evenAtLeastTwo(value int) int {

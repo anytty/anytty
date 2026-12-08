@@ -11,6 +11,7 @@ import '../../../app/anytty_localizations.dart';
 import '../../../app/anytty_theme.dart';
 import '../data/desktop_signaling.dart';
 import '../data/desktop_hud_controller.dart';
+import '../data/desktop_stream_preferences.dart';
 import '../data/desktop_texture_platform.dart';
 import '../domain/desktop_session.dart';
 import '../domain/desktop_transport.dart';
@@ -93,6 +94,9 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
   bool _landscape = true;
   DesktopTouchMode _touchMode = DesktopTouchMode.trackpad;
   DesktopStreamSettings _streamSettings = const DesktopStreamSettings();
+  final DesktopStreamPreferencesStore _streamPreferencesStore =
+      DesktopStreamPreferencesStore();
+  bool _userModifiedStreamPreferences = false;
   List<int> _supportedFrameRates = const [30, 60, 90, 120];
   bool _pyrowaveSupported = false;
 
@@ -247,8 +251,53 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
       _syncNativeCursorStyle();
     }
     if (widget.autoConnect) {
-      unawaited(_controller.connect());
+      unawaited(_loadStreamPreferencesAndConnect());
+    } else {
+      unawaited(_loadStreamPreferences());
     }
+  }
+
+  Future<void> _loadStreamPreferences() async {
+    final prefs = await _streamPreferencesStore.load();
+    if (!mounted || _userModifiedStreamPreferences) return;
+    var restored = prefs.streamSettings;
+    if (_supportedFrameRates.isNotEmpty &&
+        !_supportedFrameRates.contains(restored.fps)) {
+      restored = restored.copyWith(fps: _supportedFrameRates.last);
+    }
+    setState(() {
+      _streamSettings = restored;
+      _performanceHud = prefs.showPerformanceHud;
+    });
+    final transport = widget.transport;
+    if (transport is DesktopStreamSettingsTransport) {
+      (transport as DesktopStreamSettingsTransport).setStreamSettings(
+        _streamSettings,
+      );
+    }
+    _controlHud.updateTelemetry(
+      codec: _state.codec,
+      stats: _state.stats,
+      visible: _performanceHud,
+    );
+  }
+
+  Future<void> _loadStreamPreferencesAndConnect() async {
+    await _loadStreamPreferences();
+    if (!mounted) return;
+    await _controller.connect();
+  }
+
+  void _persistStreamPreferences() {
+    _userModifiedStreamPreferences = true;
+    unawaited(
+      _streamPreferencesStore.save(
+        DesktopStreamPreferences(
+          streamSettings: _streamSettings,
+          showPerformanceHud: _performanceHud,
+        ),
+      ),
+    );
   }
 
   void _syncNativeCursorStyle() {
@@ -1842,6 +1891,19 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
 
   void _onNativeSettingsChanged(Map<String, Object?> values) {
     switch (values['type']) {
+      case 'hud':
+        if (values['performanceHud'] is bool) {
+          final visible = values['performanceHud'] as bool;
+          setState(() {
+            _performanceHud = visible;
+            _controlHud.updateTelemetry(
+              codec: _state.codec,
+              stats: _state.stats,
+              visible: visible,
+            );
+          });
+          _persistStreamPreferences();
+        }
       case 'stream':
         setState(() {
           _streamSettings = _streamSettings.copyWith(
@@ -1866,6 +1928,7 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
             );
           }
         });
+        _persistStreamPreferences();
         _applyStreamSettingsAndReconnect();
       case 'input':
         final key = values['key'];
@@ -2023,6 +2086,7 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
   }
 
   void _applyStreamSettingsAndReconnect() {
+    _persistStreamPreferences();
     final transport = widget.transport;
     unawaited(_loadSupportedFrameRates(transport));
     unawaited(_loadSupportedCodecs(transport));
@@ -2243,19 +2307,27 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
       zoom: _zoom,
       onTabChanged: (value) => setState(() => _contextTab = value),
       onClose: _closeContextPanel,
-      onStreamSettingsChanged: (value) =>
-          setState(() => _streamSettings = value),
-      onDisplaySelected: (displayId) => setState(() {
-        _streamSettings = _streamSettings.copyWith(displayId: displayId);
-      }),
-      onShowPerformanceHudChanged: (value) => setState(() {
-        _performanceHud = value;
-        _controlHud.updateTelemetry(
-          codec: _state.codec,
-          stats: _state.stats,
-          visible: value,
-        );
-      }),
+      onStreamSettingsChanged: (value) {
+        setState(() => _streamSettings = value);
+        _persistStreamPreferences();
+      },
+      onDisplaySelected: (displayId) {
+        setState(() {
+          _streamSettings = _streamSettings.copyWith(displayId: displayId);
+        });
+        _persistStreamPreferences();
+      },
+      onShowPerformanceHudChanged: (value) {
+        setState(() {
+          _performanceHud = value;
+          _controlHud.updateTelemetry(
+            codec: _state.codec,
+            stats: _state.stats,
+            visible: value,
+          );
+        });
+        _persistStreamPreferences();
+      },
       onTouchModeChanged: _setTouchMode,
       onRemoteOsProfileChanged: _setRemoteOsProfile,
       onNaturalScrollChanged: _setNaturalScroll,

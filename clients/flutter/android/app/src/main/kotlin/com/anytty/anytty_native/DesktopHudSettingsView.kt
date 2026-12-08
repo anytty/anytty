@@ -373,7 +373,7 @@ internal class DesktopHudSettingsView(
         val bitrateBadge = HudComponents.badge(context, "$initialMbps Mbps", accent = true)
         root.addView(
             HudComponents.sectionCard(context, "画质与编码", "修改后点击底部应用并重连", bitrateBadge) {
-                addView(subLabel("码率上限（2–100 Mbps · GCC 自适应）"))
+                addView(subLabel("码率上限（2–100 Mbps · 自适应）"))
                 addView(
                     HudSlider(
                         context = context,
@@ -451,6 +451,12 @@ internal class DesktopHudSettingsView(
                         checked = streamState.optBoolean("performanceHud", true),
                     ) { visible ->
                         streamState.put("performanceHud", visible)
+                        onChanged(
+                            mapOf(
+                                "type" to "hud",
+                                "performanceHud" to visible,
+                            ),
+                        )
                     },
                 )
 
