@@ -66,6 +66,14 @@ type Server struct {
 	proxy       *proxy.Service
 	desktopQUIC *desktopQUICHub
 
+	// desktopOpenMu serializes DesktopSessionOpen and ownership-aware preemption
+	// so quick reconnects never race into ErrEndpointBusy. Resource close paths
+	// never acquire desktopOpenMu.
+	desktopOpenMu sync.Mutex
+
+	activeDesktopMu sync.Mutex
+	activeDesktop   *activeDesktopEntry
+
 	listenerMu sync.Mutex
 	listener   transport.SessionListener
 	closed     bool

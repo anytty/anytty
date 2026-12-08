@@ -602,7 +602,14 @@ func (session *Session) startCapture() {
 }
 
 func (session *Session) runCapture() {
+	closeOnError := false
+	defer func() {
+		if closeOnError {
+			_ = session.Close()
+		}
+	}()
 	if err := session.media.WaitReady(session.ctx); err != nil {
+		closeOnError = true
 		return
 	}
 	command := session.host.cfg.CaptureCommandForDisplay
@@ -626,6 +633,7 @@ func (session *Session) runCapture() {
 	}
 	if command == nil {
 		session.logger.Warn("desktop endpoint has no capture command", "source", session.host.cfg.Source)
+		closeOnError = true
 		return
 	}
 	cmd := command(session.width, session.height, session.fps, session.bitrateKbps, session.codec, session.selectedDisplayID)
@@ -633,11 +641,13 @@ func (session *Session) runCapture() {
 	stdout, err := cmd.StdoutPipe()
 	if err != nil {
 		session.logger.Warn("desktop endpoint stdout pipe failed", "error", err)
+		closeOnError = true
 		return
 	}
 	stdin, err := cmd.StdinPipe()
 	if err != nil {
 		session.logger.Warn("desktop endpoint stdin pipe failed", "error", err)
+		closeOnError = true
 		return
 	}
 	var audioPipe *AudioPipe
@@ -658,6 +668,7 @@ func (session *Session) runCapture() {
 			audioPipe.Close()
 		}
 		session.logger.Warn("desktop endpoint capture failed to start", "error", err, "source", session.host.cfg.Source)
+		closeOnError = true
 		return
 	}
 	if audioPipe != nil {
@@ -730,6 +741,7 @@ func (session *Session) runCapture() {
 		if cmd.Process != nil {
 			_ = cmd.Process.Kill()
 		}
+		closeOnError = true
 	}
 	_ = cmd.Wait()
 	session.captureMu.Lock()

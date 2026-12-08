@@ -15,6 +15,7 @@ import (
 	apimapping "github.com/anytty/anytty/api_mapping"
 	"github.com/anytty/anytty/proto/access/apipb"
 	"github.com/anytty/anytty/proto/access/wire"
+	"github.com/anytty/anytty/shared/remoteauth"
 	sharedtransport "github.com/anytty/anytty/shared/transport"
 )
 
@@ -41,6 +42,98 @@ const (
 	desktopCongestCooldown                 = 1200 * time.Millisecond
 	desktopCleanSignalInterval             = 2 * time.Second
 )
+
+// activeDesktopEntry tracks the single endpoint desktop binding owned by a
+// Server so a reconnecting owner or same-session reopen can cleanly retire a
+// stale binding instead of failing with ErrEndpointBusy.
+type activeDesktopEntry struct {
+	owner    *session
+	binding  *streamBinding
+	resource *desktopResource
+}
+
+func (server *Server) currentActiveDesktop() *activeDesktopEntry {
+	if server == nil {
+		return nil
+	}
+	server.activeDesktopMu.Lock()
+	entry := server.activeDesktop
+	server.activeDesktopMu.Unlock()
+	return entry
+}
+
+func (server *Server) setActiveDesktop(entry *activeDesktopEntry) {
+	if server == nil || entry == nil || entry.resource == nil {
+		return
+	}
+	server.activeDesktopMu.Lock()
+	if !entry.resource.isClosed() {
+		server.activeDesktop = entry
+	}
+	server.activeDesktopMu.Unlock()
+}
+
+func (server *Server) clearActiveDesktop(resource *desktopResource) {
+	if server == nil || resource == nil {
+		return
+	}
+	server.activeDesktopMu.Lock()
+	if server.activeDesktop != nil && server.activeDesktop.resource == resource {
+		server.activeDesktop = nil
+	}
+	server.activeDesktopMu.Unlock()
+}
+
+// canPreemptDesktop decides whether an incoming DesktopSessionOpen may replace
+// an existing server-tracked desktop binding. Dead sessions, same-session
+// reopens, same principal/grant reconnects, and persistent full-access owners
+// may take over cleanly; ephemeral/view-only guests cannot displace another
+// active user's desktop session.
+func canPreemptDesktop(existing *activeDesktopEntry, incoming *session) bool {
+	if existing == nil || existing.owner == nil || existing.binding == nil || existing.resource == nil {
+		return true
+	}
+	if incoming == nil {
+		return false
+	}
+	if existing.owner == incoming {
+		return true
+	}
+	if existing.owner.lifetimeContext().Err() != nil || existing.resource.isClosed() {
+		return true
+	}
+	select {
+	case <-existing.resource.Done():
+		return true
+	default:
+	}
+
+	existingInfo := existing.owner.Info()
+	incomingInfo := incoming.Info()
+	if incomingInfo.PrincipalID != "" && incomingInfo.PrincipalID == existingInfo.PrincipalID {
+		return true
+	}
+	if incomingInfo.GrantID != "" && incomingInfo.GrantID == existingInfo.GrantID {
+		return true
+	}
+	if incomingInfo.GrantID == "" && existingInfo.GrantID == "" && incomingInfo.PrincipalID == "" && existingInfo.PrincipalID == "" {
+		return true
+	}
+	if !incoming.isViewOnly() && incomingInfo.Mode != remoteauth.GrantModeEphemeral {
+		return true
+	}
+	return false
+}
+
+func (resource *desktopResource) isClosed() bool {
+	if resource == nil {
+		return true
+	}
+	resource.mu.Lock()
+	closed := resource.mediaClosed
+	resource.mu.Unlock()
+	return closed
+}
 
 // desktopResource is the access-session binding for one endpoint desktop
 // capture. Video and input travel on the same authenticated resource stream as
@@ -569,6 +662,9 @@ func (resource *desktopResource) Close() error {
 		if tokenActive && resource.owner != nil && resource.owner.server != nil && resource.owner.server.desktopQUIC != nil {
 			resource.owner.server.desktopQUIC.Unregister(token)
 		}
+		if resource.owner != nil && resource.owner.server != nil {
+			resource.owner.server.clearActiveDesktop(resource)
+		}
 		if capture != nil {
 			errs = append(errs, capture.Close())
 		}
@@ -636,6 +732,22 @@ func (session *session) openDesktop(
 	command *apipb.CommandEnvelope,
 	open *apipb.DesktopSessionOpenCommand,
 ) (*apipb.ResultEnvelope, error) {
+	if session.server != nil {
+		session.server.desktopOpenMu.Lock()
+		defer session.server.desktopOpenMu.Unlock()
+
+		if existing := session.server.currentActiveDesktop(); existing != nil && canPreemptDesktop(existing, session) {
+			if session.logger != nil {
+				session.logger.Info(
+					"desktop session preempting existing active binding",
+					"previous_session_id", existing.owner.Info().SessionID,
+					"new_session_id", session.Info().SessionID,
+				)
+			}
+			existing.owner.retireBinding(existing.binding)
+		}
+	}
+
 	resource := &desktopResource{owner: session}
 	viewOnly := open.GetViewOnly() || session.isViewOnly()
 	capture, result, err := service.Open(ctx, desktop.OpenRequest{
@@ -676,6 +788,12 @@ func (session *session) openDesktop(
 	session.streamsMu.Unlock()
 	if !stillPublished {
 		resource.releaseActive()
+	} else if session.server != nil {
+		session.server.setActiveDesktop(&activeDesktopEntry{
+			owner:    session,
+			binding:  binding,
+			resource: resource,
+		})
 	}
 
 	envelope := newResultEnvelope(command)

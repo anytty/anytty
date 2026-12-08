@@ -295,6 +295,42 @@ func TestEndpointStartsOnlyOneDesktopSession(t *testing.T) {
 	}
 }
 
+func TestEndpointReleasesHostSlotWhenCaptureFails(t *testing.T) {
+	host, err := New(Config{
+		Source: "test", Width: 320, Height: 180, FPS: 30, Inject: false,
+		CaptureCommand: func(int, int, int, int) *exec.Cmd {
+			// Command guaranteed to fail on Start.
+			return exec.Command("/nonexistent/anytty-capture-helper-missing")
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = host.Close() }()
+
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+
+	first, _, err := host.Open(ctx, desktop.OpenRequest{}, newFakeMediaSink())
+	if err != nil {
+		t.Fatalf("first Open: %v", err)
+	}
+	if err := first.Start(ctx); err != nil {
+		t.Fatalf("first Start: %v", err)
+	}
+	select {
+	case <-first.Done():
+	case <-time.After(3 * time.Second):
+		t.Fatal("failed capture did not close session and release host slot")
+	}
+
+	second, _, err := host.Open(ctx, desktop.OpenRequest{}, newFakeMediaSink())
+	if err != nil {
+		t.Fatalf("second Open after failed capture returned error (slot leaked): %v", err)
+	}
+	_ = second.Close()
+}
+
 func TestEndpointStreamsH265TestPattern(t *testing.T) {
 	if _, err := exec.LookPath("ffmpeg"); err != nil {
 		t.Skip("ffmpeg is not installed")

@@ -57,8 +57,8 @@ const (
 func DefaultQUICConfig() *quicgo.Config {
 	return &quicgo.Config{
 		HandshakeIdleTimeout:           5 * time.Second,
-		MaxIdleTimeout:                 30 * time.Second,
-		KeepAlivePeriod:                10 * time.Second,
+		MaxIdleTimeout:                 10 * time.Second,
+		KeepAlivePeriod:                3 * time.Second,
 		InitialStreamReceiveWindow:     2 << 20,
 		MaxStreamReceiveWindow:         8 << 20,
 		InitialConnectionReceiveWindow: 4 << 20,

@@ -8,6 +8,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -22,6 +23,7 @@ import (
 	internalprotocol "github.com/anytty/anytty/internal/protocol"
 	"github.com/anytty/anytty/proto/access/apipb"
 	"github.com/anytty/anytty/proto/access/wire"
+	"github.com/anytty/anytty/shared/remoteauth"
 	"github.com/anytty/anytty/shared/transport"
 )
 
@@ -500,5 +502,110 @@ func TestDesktopReleaseResourceClosesPeer(t *testing.T) {
 	case <-session.Done():
 	case <-time.After(5 * time.Second):
 		t.Fatal("releasing the resource did not close the desktop peer")
+	}
+}
+
+func openDesktopTestApplicationWithInfo(t *testing.T, server *accessserver.Server, info sessions.RemoteSessionInfo) *clientruntime.ApplicationSession {
+	t.Helper()
+	ctx, cancel := context.WithCancel(context.Background())
+	if info.ExpiresAt.IsZero() {
+		info.ExpiresAt = time.Now().Add(time.Hour)
+	}
+	ctx = sessions.WithRemoteSessionInfo(ctx, info)
+	client, serverSession := newMemorySessionAccessClient(t, ctx, "desktop-e2e-info")
+	media := newDesktopE2EMedia()
+	serverSession = &desktopE2ESession{Session: serverSession, media: media}
+	go func() { _ = server.ServeSession(ctx, serverSession) }()
+	if err := client.Hello(ctx, internalprotocol.Hello{Version: wire.Version, Client: "desktop-e2e-info"}); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		cancel()
+		_ = client.Close()
+		_ = media.Close()
+	})
+	application, err := clientruntime.NewApplicationSession(clientruntime.EndpointSessionStamp{
+		EndpointID: clientendpoint.EndpointID("local"),
+		RouteID:    clientendpoint.RouteID("access-desktop-test"),
+		Generation: 1,
+	}, client)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return application
+}
+
+func TestDesktopSessionPreemptsStaleOwnerAndBlocksEphemeralGuest(t *testing.T) {
+	t.Parallel()
+	host, err := endpointhost.New(endpointhost.Config{
+		Source: "test", Width: 320, Height: 180, FPS: 30, Inject: false,
+		CaptureCommand: func(int, int, int, int) *exec.Cmd {
+			return exec.Command("true")
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = host.Close() })
+
+	registry := sessions.NewRegistry()
+	t.Cleanup(registry.CloseAll)
+	server := newDesktopTestAccessServer(t, host, registry)
+
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+
+	// 1. Owner opens desktop on session 1 (simulating a connection that later
+	// drops abruptly while still half-open on the server).
+	ownerFirst := openDesktopTestApplicationWithInfo(t, server, sessions.RemoteSessionInfo{
+		SessionID:   "owner-session-1",
+		GrantID:     "grant-owner-phone",
+		PrincipalID: "principal-owner-phone",
+		Level:       remoteauth.AccessLevelFull,
+		Mode:        remoteauth.GrantModePersistent,
+	})
+	if _, err := ownerFirst.DesktopSessionOpen(ctx, &apipb.DesktopSessionOpenCommand{}); err != nil {
+		t.Fatalf("first owner desktop open: %v", err)
+	}
+
+	// 2. Same owner reconnects on a new session BEFORE session 1 times out.
+	// It must preempt the stale binding cleanly instead of failing with ErrEndpointBusy.
+	ownerReconnect := openDesktopTestApplicationWithInfo(t, server, sessions.RemoteSessionInfo{
+		SessionID:   "owner-session-2",
+		GrantID:     "grant-owner-phone",
+		PrincipalID: "principal-owner-phone",
+		Level:       remoteauth.AccessLevelFull,
+		Mode:        remoteauth.GrantModePersistent,
+	})
+	if _, err := ownerReconnect.DesktopSessionOpen(ctx, &apipb.DesktopSessionOpenCommand{}); err != nil {
+		t.Fatalf("reconnecting owner desktop open should preempt stale binding, got: %v", err)
+	}
+
+	// 3. Another persistent full-access owner device (e.g. second phone) may
+	// also take over the desktop cleanly.
+	ownerSecondDevice := openDesktopTestApplicationWithInfo(t, server, sessions.RemoteSessionInfo{
+		SessionID:   "owner-session-3",
+		GrantID:     "grant-owner-tablet",
+		PrincipalID: "principal-owner-tablet",
+		Level:       remoteauth.AccessLevelFull,
+		Mode:        remoteauth.GrantModePersistent,
+	})
+	if _, err := ownerSecondDevice.DesktopSessionOpen(ctx, &apipb.DesktopSessionOpenCommand{}); err != nil {
+		t.Fatalf("second full-access owner desktop open should preempt cleanly, got: %v", err)
+	}
+
+	// 4. An ephemeral view-only assist guest must NOT displace an active
+	// owner's desktop session and still receives the busy conflict error.
+	assistGuest := openDesktopTestApplicationWithInfo(t, server, sessions.RemoteSessionInfo{
+		SessionID:   "assist-session-1",
+		GrantID:     "grant-assist-guest",
+		PrincipalID: "principal-assist-guest",
+		Level:       remoteauth.AccessLevelViewOnly,
+		Mode:        remoteauth.GrantModeEphemeral,
+	})
+	if _, err := assistGuest.DesktopSessionOpen(ctx, &apipb.DesktopSessionOpenCommand{ViewOnly: true}); err == nil {
+		t.Fatal("ephemeral view-only guest unexpectedly displaced active owner desktop session")
+	} else if !strings.Contains(err.Error(), "endpoint already has an active desktop session") {
+		t.Fatalf("guest error = %v, want active desktop session conflict", err)
 	}
 }
