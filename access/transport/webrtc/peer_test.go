@@ -4,8 +4,10 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"reflect"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/anytty/anytty/proto/access/wire"
 	pion "github.com/pion/webrtc/v4"
@@ -61,4 +63,51 @@ func TestContainsLoopbackTURNOnlyAcceptsExplicitLoopbackRelay(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestApplyDirectICEAcceptanceMinWait(t *testing.T) {
+	readDurationField := func(settings pion.SettingEngine, name string) (time.Duration, bool) {
+		field := reflect.ValueOf(settings).FieldByName("timeout").FieldByName(name)
+		if !field.IsValid() || field.IsNil() {
+			return 0, false
+		}
+		return time.Duration(field.Elem().Int()), true
+	}
+
+	// Nil safety
+	ApplyDirectICEAcceptanceMinWait(nil, pion.ICETransportPolicyAll)
+
+	t.Run("ICETransportPolicyAll configures 0ms/50ms/100ms and leaves relay unset", func(t *testing.T) {
+		var settings pion.SettingEngine
+		ApplyDirectICEAcceptanceMinWait(&settings, pion.ICETransportPolicyAll)
+
+		if got, ok := readDurationField(settings, "ICEHostAcceptanceMinWait"); !ok || got != 0 {
+			t.Fatalf("ICEHostAcceptanceMinWait = (%v, %t), want (0s, true)", got, ok)
+		}
+		if got, ok := readDurationField(settings, "ICESrflxAcceptanceMinWait"); !ok || got != 50*time.Millisecond {
+			t.Fatalf("ICESrflxAcceptanceMinWait = (%v, %t), want (50ms, true)", got, ok)
+		}
+		if got, ok := readDurationField(settings, "ICEPrflxAcceptanceMinWait"); !ok || got != 100*time.Millisecond {
+			t.Fatalf("ICEPrflxAcceptanceMinWait = (%v, %t), want (100ms, true)", got, ok)
+		}
+		if got, ok := readDurationField(settings, "ICERelayAcceptanceMinWait"); ok {
+			t.Fatalf("ICERelayAcceptanceMinWait = (%v, true), want unset", got)
+		}
+	})
+
+	t.Run("ICETransportPolicyRelay leaves all acceptance waits untouched", func(t *testing.T) {
+		var settings pion.SettingEngine
+		ApplyDirectICEAcceptanceMinWait(&settings, pion.ICETransportPolicyRelay)
+
+		for _, name := range []string{
+			"ICEHostAcceptanceMinWait",
+			"ICESrflxAcceptanceMinWait",
+			"ICEPrflxAcceptanceMinWait",
+			"ICERelayAcceptanceMinWait",
+		} {
+			if got, ok := readDurationField(settings, name); ok {
+				t.Fatalf("%s = (%v, true), want unset for RelayOnly", name, got)
+			}
+		}
+	})
 }

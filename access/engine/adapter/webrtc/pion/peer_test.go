@@ -209,8 +209,18 @@ func TestCloudOfferWaitsForRelayOnlyWhenTURNIsConfigured(t *testing.T) {
 	if !hasTURNServer([]port.ICEServer{{URLs: []string{" turns:relay.example:5349 "}}}) {
 		t.Fatal("TURN config did not request a relay candidate")
 	}
-	if got := cloudOfferGatheringGrace(true); got != remotewebrtc.ICEGatheringCloudGrace {
-		t.Fatalf("managed ICE offer grace = %v", got)
+	stunPolicy, stunTimeout := cloudOfferGatheringPolicy(port.WebRTCConfig{
+		Servers: []port.ICEServer{{URLs: []string{"stun:relay.example:3478"}}},
+	})
+	if stunPolicy.RequireRelay || !stunPolicy.HasSTUN || stunPolicy.PreferredGrace != remotewebrtc.ICEGatheringClientSrflxGrace || stunPolicy.SrflxWaitCap != remotewebrtc.ICEGatheringSrflxWaitCap || stunTimeout != cloudGatherTimeout {
+		t.Fatalf("STUN-only policy = %+v, timeout = %v", stunPolicy, stunTimeout)
+	}
+	relayPolicy, relayTimeout := cloudOfferGatheringPolicy(port.WebRTCConfig{
+		Servers: []port.ICEServer{{URLs: []string{"turn:relay.example:3478?transport=tcp"}}},
+		Policy:  port.ICETransportRelayOnly,
+	})
+	if !relayPolicy.RequireRelay || relayPolicy.PreferredGrace != remotewebrtc.ICEGatheringCloudGrace || relayTimeout != cloudGatherTimeout {
+		t.Fatalf("Relay-only policy = %+v, timeout = %v", relayPolicy, relayTimeout)
 	}
 }
 
@@ -220,12 +230,15 @@ func TestCloudPeerGatheringWaitsBrieflyForRelayCandidateInAutomaticMode(t *testi
 		name              string
 		config            port.WebRTCConfig
 		wantPreferRelay   bool
+		wantHasSTUN       bool
+		wantGrace         time.Duration
 		wantGatherTimeout time.Duration
 		wantMode          peerDiagnosticMode
 	}{
-		{name: "direct only", config: port.WebRTCConfig{}, wantGatherTimeout: cloudGatherTimeout, wantMode: peerDiagnosticCloudDirect},
-		{name: "automatic", config: port.WebRTCConfig{Servers: []port.ICEServer{{URLs: []string{"turn:127.0.0.1:3478"}, Username: "user", Credential: "credential"}}}, wantPreferRelay: true, wantGatherTimeout: autoGatherTimeout, wantMode: peerDiagnosticCloudAuto},
-		{name: "relay only", config: port.WebRTCConfig{Servers: []port.ICEServer{{URLs: []string{"turn:127.0.0.1:3478"}, Username: "user", Credential: "credential"}}, Policy: port.ICETransportRelayOnly}, wantPreferRelay: true, wantGatherTimeout: cloudGatherTimeout, wantMode: peerDiagnosticCloudRelay},
+		{name: "direct only no servers", config: port.WebRTCConfig{}, wantGrace: remotewebrtc.ICEGatheringDirectGrace, wantGatherTimeout: cloudGatherTimeout, wantMode: peerDiagnosticCloudDirect},
+		{name: "direct with stun", config: port.WebRTCConfig{Servers: []port.ICEServer{{URLs: []string{"stun:127.0.0.1:3478"}}}}, wantHasSTUN: true, wantGrace: remotewebrtc.ICEGatheringClientSrflxGrace, wantGatherTimeout: cloudGatherTimeout, wantMode: peerDiagnosticCloudAuto},
+		{name: "automatic", config: port.WebRTCConfig{Servers: []port.ICEServer{{URLs: []string{"turn:127.0.0.1:3478"}, Username: "user", Credential: "credential"}}}, wantPreferRelay: true, wantGrace: remotewebrtc.ICEGatheringCloudGrace, wantGatherTimeout: autoGatherTimeout, wantMode: peerDiagnosticCloudAuto},
+		{name: "relay only", config: port.WebRTCConfig{Servers: []port.ICEServer{{URLs: []string{"turn:127.0.0.1:3478"}, Username: "user", Credential: "credential"}}, Policy: port.ICETransportRelayOnly}, wantPreferRelay: true, wantGrace: remotewebrtc.ICEGatheringCloudGrace, wantGatherTimeout: cloudGatherTimeout, wantMode: peerDiagnosticCloudRelay},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
@@ -235,8 +248,12 @@ func TestCloudPeerGatheringWaitsBrieflyForRelayCandidateInAutomaticMode(t *testi
 			}
 			defer opened.Close()
 			peer := opened.(*webRTCPeer)
-			if peer.waitForRelayCandidate != test.wantPreferRelay || peer.gatherTimeout != test.wantGatherTimeout || peer.diagnosticMode != test.wantMode {
-				t.Fatalf("prefer relay = %t, gather timeout = %s, mode = %s", peer.waitForRelayCandidate, peer.gatherTimeout, peer.diagnosticMode)
+			if peer.gatheringPolicy.RequireRelay != test.wantPreferRelay ||
+				peer.gatheringPolicy.HasSTUN != test.wantHasSTUN ||
+				peer.gatheringPolicy.PreferredGrace != test.wantGrace ||
+				peer.gatherTimeout != test.wantGatherTimeout ||
+				peer.diagnosticMode != test.wantMode {
+				t.Fatalf("policy = %+v, gather timeout = %s, mode = %s", peer.gatheringPolicy, peer.gatherTimeout, peer.diagnosticMode)
 			}
 		})
 	}

@@ -12,8 +12,14 @@ func requiresPoolRelayCandidate(offer *cloudv1.AgentOffer) bool {
 	if offer.GetRelay() == nil {
 		return false
 	}
-	return offer.GetRelayTransport() == cloudv1.RelayTransport_RELAY_TRANSPORT_TCP ||
-		offer.GetRelayTransport() == cloudv1.RelayTransport_RELAY_TRANSPORT_TLS
+	switch offer.GetRelayTransport() {
+	case cloudv1.RelayTransport_RELAY_TRANSPORT_UDP,
+		cloudv1.RelayTransport_RELAY_TRANSPORT_TCP,
+		cloudv1.RelayTransport_RELAY_TRANSPORT_TLS:
+		return true
+	default:
+		return false
+	}
 }
 
 // filterPoolRelayICEURLs keeps both peers on the transport selected by the

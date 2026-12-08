@@ -337,7 +337,7 @@ func (answerer Answerer) Answer(ctx context.Context, offer *SignalingOffer, iceS
 	lifecycle := newPeerLifecycle(ctx, peer, cancel, answerer.OnPeerClosed, answerer.closePeerForTest)
 	var candidateMu sync.Mutex
 	candidates := make([]ICECandidate, 0, 4)
-	gathering := NewICEGatheringWaiter(answerer.RequireRelay, len(iceServers) == 0, ICEGatheringPreferredGrace(len(iceServers) > 0))
+	gathering := NewICEGatheringWaiterWithPolicy(answererGatheringPolicy(answerer.RequireRelay, iceServers))
 	peer.OnICECandidate(func(candidate *pion.ICECandidate) {
 		if candidate == nil {
 			return
@@ -544,4 +544,64 @@ func toPionCandidate(candidate ICECandidate) pion.ICECandidateInit {
 		result.UsernameFragment = &fragment
 	}
 	return result
+}
+
+func answererGatheringPolicy(requireRelay bool, iceServers []ICEServer) ICEGatheringPolicy {
+	hasSTUN := hasSTUNICEServer(iceServers)
+	hasTURN := hasTURNICEServer(iceServers)
+	switch {
+	case requireRelay:
+		return ICEGatheringPolicy{
+			RequireRelay:   true,
+			AllowEmpty:     false,
+			PreferredGrace: ICEGatheringCloudGrace,
+		}
+	case hasSTUN && !hasTURN:
+		return ICEGatheringPolicy{
+			RequireRelay:   false,
+			HasSTUN:        true,
+			AllowEmpty:     false,
+			PreferredGrace: ICEGatheringDaemonSrflxGrace,
+			SrflxWaitCap:   ICEGatheringSrflxWaitCap,
+		}
+	case hasTURN:
+		return ICEGatheringPolicy{
+			RequireRelay:   false,
+			HasSTUN:        hasSTUN,
+			AllowEmpty:     false,
+			PreferredGrace: ICEGatheringCloudGrace,
+			SrflxWaitCap:   ICEGatheringSrflxWaitCap,
+		}
+	default:
+		return ICEGatheringPolicy{
+			RequireRelay:   false,
+			HasSTUN:        false,
+			AllowEmpty:     len(iceServers) == 0,
+			PreferredGrace: ICEGatheringDirectGrace,
+		}
+	}
+}
+
+func hasSTUNICEServer(servers []ICEServer) bool {
+	for _, server := range servers {
+		for _, raw := range server.URLs {
+			value := strings.ToLower(strings.TrimSpace(raw))
+			if strings.HasPrefix(value, "stun:") || strings.HasPrefix(value, "stuns:") {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+func hasTURNICEServer(servers []ICEServer) bool {
+	for _, server := range servers {
+		for _, raw := range server.URLs {
+			value := strings.ToLower(strings.TrimSpace(raw))
+			if strings.HasPrefix(value, "turn:") || strings.HasPrefix(value, "turns:") {
+				return true
+			}
+		}
+	}
+	return false
 }

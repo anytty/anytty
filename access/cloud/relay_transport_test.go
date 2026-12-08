@@ -19,7 +19,9 @@ func TestRequiresDaemonRelayCandidate(t *testing.T) {
 			if hasRelay {
 				offer.Relay = &cloudv1.RelayICEConfig{}
 			}
-			want := hasRelay && (transport == cloudv1.RelayTransport_RELAY_TRANSPORT_TCP || transport == cloudv1.RelayTransport_RELAY_TRANSPORT_TLS)
+			want := hasRelay && (transport == cloudv1.RelayTransport_RELAY_TRANSPORT_UDP ||
+				transport == cloudv1.RelayTransport_RELAY_TRANSPORT_TCP ||
+				transport == cloudv1.RelayTransport_RELAY_TRANSPORT_TLS)
 			if got := requiresPoolRelayCandidate(offer); got != want {
 				t.Fatalf("transport=%s relay=%t: got %t, want %t", transport, hasRelay, got, want)
 			}

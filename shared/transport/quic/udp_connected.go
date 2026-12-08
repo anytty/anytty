@@ -6,6 +6,8 @@ import (
 	"net"
 	"sync"
 	"time"
+
+	"github.com/anytty/anytty/shared/netpath"
 )
 
 // connectedPacketConn wraps a 4-tuple connected *net.UDPConn as a
@@ -76,7 +78,8 @@ func listenAutoConnectUDP(address string) (*autoConnectPacketConn, error) {
 		_ = pc.Close()
 		return nil, errors.New("transport/quic: expected *net.UDPConn")
 	}
-	tuneUDPBuffers(uc)
+	netpath.TuneUDPBuffers(uc)
+	netpath.DisableUDPConnReset(uc)
 	la := uc.LocalAddr().(*net.UDPAddr)
 	var bindIP net.IP
 	if la.IP != nil && !la.IP.IsUnspecified() {
@@ -117,7 +120,7 @@ func (a *autoConnectPacketConn) promote(raddr *net.UDPAddr) {
 		_ = c.Close()
 		return
 	}
-	tuneUDPBuffers(uc)
+	netpath.TuneUDPBuffers(uc)
 	old := a.conn
 	a.conn = uc
 	a.remote = raddr
@@ -145,7 +148,8 @@ func (a *autoConnectPacketConn) Demote() {
 		_ = pc.Close()
 		return
 	}
-	tuneUDPBuffers(uc)
+	netpath.TuneUDPBuffers(uc)
+	netpath.DisableUDPConnReset(uc)
 	old := a.conn
 	a.conn = uc
 	a.remote = nil

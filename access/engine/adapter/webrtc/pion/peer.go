@@ -132,12 +132,31 @@ func (factory Factory) openDirectPeer(_ context.Context, publishPassiveTCP bool)
 		}
 		peerFactory = newPeerConnectionAPI(settings).NewPeerConnection
 	}
-	return openPeer(peerFactory, pionwebrtc.Configuration{}, false, true, directGatherTimeout, remotewebrtc.ICEGatheringDirectGrace, peerDiagnosticDirect, peerResource)
+	return openPeer(
+		peerFactory,
+		pionwebrtc.Configuration{},
+		remotewebrtc.ICEGatheringPolicy{
+			RequireRelay:   false,
+			HasSTUN:        false,
+			AllowEmpty:     true,
+			PreferredGrace: remotewebrtc.ICEGatheringDirectGrace,
+		},
+		directGatherTimeout,
+		peerDiagnosticDirect,
+		peerResource,
+	)
 }
 
 // OpenCloudPeer 创建允许 ICE-UDP host/srflx candidate 的 native Pion peer。
 // TURN server 与 ICE transport policy 由 Cloud adapter 按当前 attempt 显式传入。
 func (factory Factory) OpenCloudPeer(_ context.Context, config port.WebRTCConfig) (port.WebRTCPeer, error) {
+	configuration := pionwebrtc.Configuration{ICEServers: make([]pionwebrtc.ICEServer, 0, len(config.Servers))}
+	for _, server := range config.Servers {
+		configuration.ICEServers = append(configuration.ICEServers, pionwebrtc.ICEServer{URLs: append([]string(nil), server.URLs...), Username: server.Username, Credential: server.Credential})
+	}
+	if config.Policy == port.ICETransportRelayOnly {
+		configuration.ICETransportPolicy = pionwebrtc.ICETransportPolicyRelay
+	}
 	peerFactory := factory.PeerConnections
 	if peerFactory == nil {
 		network, err := factory.network()
@@ -153,15 +172,9 @@ func (factory Factory) OpenCloudPeer(_ context.Context, config port.WebRTCConfig
 			settings.LoggerFactory = remotewebrtc.NewLoggerFactory(factory.Logger)
 			settings.SetNet(network)
 			settings.SetICEMulticastDNSMode(pionice.MulticastDNSModeDisabled)
+			remotewebrtc.ApplyDirectICEAcceptanceMinWait(&settings, configuration.ICETransportPolicy)
 			peerFactory = newPeerConnectionAPI(settings).NewPeerConnection
 		}
-	}
-	configuration := pionwebrtc.Configuration{ICEServers: make([]pionwebrtc.ICEServer, 0, len(config.Servers))}
-	for _, server := range config.Servers {
-		configuration.ICEServers = append(configuration.ICEServers, pionwebrtc.ICEServer{URLs: append([]string(nil), server.URLs...), Username: server.Username, Credential: server.Credential})
-	}
-	if config.Policy == port.ICETransportRelayOnly {
-		configuration.ICETransportPolicy = pionwebrtc.ICETransportPolicyRelay
 	}
 	diagnosticMode := peerDiagnosticCloudDirect
 	if len(config.Servers) > 0 {
@@ -170,28 +183,59 @@ func (factory Factory) OpenCloudPeer(_ context.Context, config port.WebRTCConfig
 	if config.Policy == port.ICETransportRelayOnly {
 		diagnosticMode = peerDiagnosticCloudRelay
 	}
-	preferRelayCandidate := hasTURNServer(config.Servers)
-	gatherTimeout := cloudGatherTimeout
-	if preferRelayCandidate && config.Policy != port.ICETransportRelayOnly {
-		gatherTimeout = autoGatherTimeout
-	}
+	gatheringPolicy, gatherTimeout := cloudOfferGatheringPolicy(config)
 	return openPeer(
 		peerFactory,
 		configuration,
-		preferRelayCandidate,
-		false,
+		gatheringPolicy,
 		gatherTimeout,
-		cloudOfferGatheringGrace(len(config.Servers) > 0),
 		diagnosticMode,
 		nil,
 	)
 }
 
-func cloudOfferGatheringGrace(hasManagedICEServer bool) time.Duration {
-	if hasManagedICEServer {
-		return remotewebrtc.ICEGatheringCloudGrace
+func cloudOfferGatheringPolicy(config port.WebRTCConfig) (remotewebrtc.ICEGatheringPolicy, time.Duration) {
+	preferRelayCandidate := hasTURNServer(config.Servers)
+	hasSTUN := hasSTUNServer(config.Servers)
+	gatherTimeout := cloudGatherTimeout
+	if preferRelayCandidate && config.Policy != port.ICETransportRelayOnly {
+		gatherTimeout = autoGatherTimeout
 	}
-	return remotewebrtc.ICEGatheringDirectGrace
+	switch {
+	case config.Policy == port.ICETransportRelayOnly || preferRelayCandidate:
+		return remotewebrtc.ICEGatheringPolicy{
+			RequireRelay:   true,
+			AllowEmpty:     false,
+			PreferredGrace: remotewebrtc.ICEGatheringCloudGrace,
+		}, gatherTimeout
+	case hasSTUN:
+		return remotewebrtc.ICEGatheringPolicy{
+			RequireRelay:   false,
+			HasSTUN:        true,
+			AllowEmpty:     false,
+			PreferredGrace: remotewebrtc.ICEGatheringClientSrflxGrace,
+			SrflxWaitCap:   remotewebrtc.ICEGatheringSrflxWaitCap,
+		}, gatherTimeout
+	default:
+		return remotewebrtc.ICEGatheringPolicy{
+			RequireRelay:   false,
+			HasSTUN:        false,
+			AllowEmpty:     false,
+			PreferredGrace: remotewebrtc.ICEGatheringDirectGrace,
+		}, gatherTimeout
+	}
+}
+
+func hasSTUNServer(servers []port.ICEServer) bool {
+	for _, server := range servers {
+		for _, raw := range server.URLs {
+			value := strings.ToLower(strings.TrimSpace(raw))
+			if strings.HasPrefix(value, "stun:") || strings.HasPrefix(value, "stuns:") {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 func hasTURNServer(servers []port.ICEServer) bool {
@@ -235,14 +279,16 @@ func newPeerConnectionAPI(settings pionwebrtc.SettingEngine) *pionwebrtc.API {
 	settings.SetSCTPMaxReceiveBufferSize(8 << 20)
 	settings.SetSCTPMinCwnd(65536)
 	settings.SetSCTPRTOMax(2 * time.Second)
+	// Match Daemon's ICE timeouts regardless of whether a custom netpath transport is attached.
+	settings.SetICETimeouts(4*time.Second, 8*time.Second, time.Second)
 	return pionwebrtc.NewAPI(pionwebrtc.WithSettingEngine(settings))
 }
 
 func openPeer(
 	peerFactory remotewebrtc.PeerConnectionFactory,
 	configuration pionwebrtc.Configuration,
-	waitForRelayCandidate, allowEmptyCandidates bool,
-	gatherTimeout, gatheringGrace time.Duration,
+	gatheringPolicy remotewebrtc.ICEGatheringPolicy,
+	gatherTimeout time.Duration,
 	diagnosticMode peerDiagnosticMode,
 	peerResource io.Closer,
 ) (port.WebRTCPeer, error) {
@@ -281,6 +327,7 @@ func openPeer(
 		return nil, err
 	}
 	ready := make(chan struct{})
+	iceConnected := make(chan struct{})
 	closed := make(chan struct{})
 	mediaReady := make(chan struct{})
 	var mediaReadyOnce sync.Once
@@ -289,13 +336,14 @@ func openPeer(
 	mediaAdapter := remotewebrtc.NewChannel(media)
 	value := &webRTCPeer{
 		peer: peer, channel: channelAdapter, mediaChannel: mediaAdapter,
-		ready: ready, mediaReady: mediaReady, channelClosed: closed,
+		ready: ready, iceConnected: iceConnected, mediaReady: mediaReady, channelClosed: closed,
 		connectionFailed: connectionFailed, readyTimeout: peerReadyTimeout,
-		waitForRelayCandidate: waitForRelayCandidate, allowEmptyCandidates: allowEmptyCandidates,
-		gatherTimeout: gatherTimeout, gatheringGrace: gatheringGrace, diagnosticMode: diagnosticMode,
+		gatheringPolicy: gatheringPolicy,
+		gatherTimeout:   gatherTimeout, diagnosticMode: diagnosticMode,
 		peerResource: peerResource,
 	}
 	channel.OnOpen(func() {
+		value.iceConnectedOnce.Do(func() { close(iceConnected) })
 		value.readyOnce.Do(func() { close(ready) })
 		value.logSelectedCandidatePair("datachannel_open")
 	})
@@ -303,11 +351,17 @@ func openPeer(
 	channelAdapter.SetCloseHandler(func() { value.channelClosedOnce.Do(func() { close(closed) }) })
 	peer.OnConnectionStateChange(func(state pionwebrtc.PeerConnectionState) {
 		log.Printf("anytty webrtc state mode=%s component=peer value=%s", diagnosticMode, state.String())
+		if state == pionwebrtc.PeerConnectionStateConnected {
+			value.iceConnectedOnce.Do(func() { close(iceConnected) })
+		}
 		value.logSelectedCandidatePair("peer_" + state.String())
 		value.handleConnectionState(state)
 	})
 	peer.OnICEConnectionStateChange(func(state pionwebrtc.ICEConnectionState) {
 		log.Printf("anytty webrtc state mode=%s component=ice value=%s", diagnosticMode, state.String())
+		if state == pionwebrtc.ICEConnectionStateConnected || state == pionwebrtc.ICEConnectionStateCompleted {
+			value.iceConnectedOnce.Do(func() { close(iceConnected) })
+		}
 		value.logSelectedCandidatePair("ice_" + state.String())
 	})
 	peer.OnICEGatheringStateChange(func(state pionwebrtc.ICEGatheringState) {
@@ -321,8 +375,10 @@ type webRTCPeer struct {
 	channel               port.WebRTCMessageChannel
 	mediaChannel          port.WebRTCMessageChannel
 	ready                 chan struct{}
+	iceConnected          chan struct{}
 	mediaReady            chan struct{}
 	readyOnce             sync.Once
+	iceConnectedOnce      sync.Once
 	channelClosed         chan struct{}
 	channelClosedOnce     sync.Once
 	channelCloseOnce      sync.Once
@@ -335,10 +391,8 @@ type webRTCPeer struct {
 	disconnectGrace       time.Duration
 	connectionState       func() pionwebrtc.PeerConnectionState
 	readyTimeout          time.Duration
-	waitForRelayCandidate bool
-	allowEmptyCandidates  bool
+	gatheringPolicy       remotewebrtc.ICEGatheringPolicy
 	gatherTimeout         time.Duration
-	gatheringGrace        time.Duration
 	diagnosticMode        peerDiagnosticMode
 	peerResource          io.Closer
 	closeOnce             sync.Once
@@ -443,13 +497,16 @@ func (peer *webRTCPeer) MediaChannel() port.WebRTCMessageChannel { return peer.m
 
 func (peer *webRTCPeer) MediaChannelReady() <-chan struct{} { return peer.mediaReady }
 
+// ICEConnected closes once the underlying ICE transport reaches Connected or Completed.
+func (peer *webRTCPeer) ICEConnected() <-chan struct{} { return peer.iceConnected }
+
 func (peer *webRTCPeer) CreateOffer(ctx context.Context) (string, error) {
 	offer, err := peer.peer.CreateOffer(nil)
 	if err != nil {
 		return "", err
 	}
 	gatherComplete := pionwebrtc.GatheringCompletePromise(peer.peer)
-	gathering := remotewebrtc.NewICEGatheringWaiter(peer.waitForRelayCandidate, peer.allowEmptyCandidates, peer.gatheringGrace)
+	gathering := remotewebrtc.NewICEGatheringWaiterWithPolicy(peer.gatheringPolicy)
 	peer.peer.OnICECandidate(func(candidate *pionwebrtc.ICECandidate) {
 		gathering.Observe(candidate)
 		candidateType := "complete"

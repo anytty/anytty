@@ -51,6 +51,26 @@ func NewDesktopPeerConnection(configuration pion.Configuration, options DesktopP
 	return api.NewPeerConnection(configuration)
 }
 
+// Acceptance minimum wait times for direct-capable (!RequireRelay) WebRTC peers.
+// Keeping host at 0ms ensures LAN host pairs still beat hairpinned srflx, while
+// trimming Pion's 500ms/1000ms defaults by 90% cuts WAN P2P nomination latency.
+const (
+	DirectHostAcceptanceMinWait  = time.Duration(0)
+	DirectSrflxAcceptanceMinWait = 50 * time.Millisecond
+	DirectPrflxAcceptanceMinWait = 100 * time.Millisecond
+)
+
+// ApplyDirectICEAcceptanceMinWait configures faster srflx/prflx nomination
+// waits when the peer is not restricted to relay-only ICE transport.
+func ApplyDirectICEAcceptanceMinWait(settingEngine *pion.SettingEngine, policy pion.ICETransportPolicy) {
+	if settingEngine == nil || policy == pion.ICETransportPolicyRelay {
+		return
+	}
+	settingEngine.SetHostAcceptanceMinWait(DirectHostAcceptanceMinWait)
+	settingEngine.SetSrflxAcceptanceMinWait(DirectSrflxAcceptanceMinWait)
+	settingEngine.SetPrflxAcceptanceMinWait(DirectPrflxAcceptanceMinWait)
+}
+
 func newTrustedSettingEngine(configuration pion.Configuration, logger *slog.Logger) pion.SettingEngine {
 	settingEngine := pion.SettingEngine{}
 	EnsureLoggerFactory(&settingEngine, logger)
@@ -59,6 +79,7 @@ func newTrustedSettingEngine(configuration pion.Configuration, logger *slog.Logg
 	} else if network, err := netpath.NewICENetwork(); err == nil {
 		settingEngine.SetNet(network)
 	}
+	ApplyDirectICEAcceptanceMinWait(&settingEngine, configuration.ICETransportPolicy)
 	applyICEOverrides(&settingEngine)
 	return settingEngine
 }
@@ -270,6 +291,7 @@ func NewAnswererPeerConnection(configuration pion.Configuration, logger *slog.Lo
 	}
 	settingEngine.SetSCTPMaxReceiveBufferSize(8 << 20)
 	settingEngine.SetICETimeouts(4*time.Second, 8*time.Second, time.Second)
+	ApplyDirectICEAcceptanceMinWait(&settingEngine, configuration.ICETransportPolicy)
 	return newPeerConnectionAPI(settingEngine).NewPeerConnection(configuration)
 }
 

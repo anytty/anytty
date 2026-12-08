@@ -793,36 +793,75 @@ func (a *Agent) gatherCandidatesSrflxOnNetwork(ctx context.Context, urls []*stun
 					return
 				}
 
-				conn, err := listenUDPInPortRange(
-					networkTransport,
-					a.log,
-					int(a.portMax),
-					int(a.portMin),
-					network,
-					&net.UDPAddr{IP: nil, Port: 0},
+				const maxSrflxLowPortAttempts = 3
+				var (
+					conn       net.PacketConn
+					xorAddr    *stun.XORMappedAddress
+					cancelFunc context.CancelFunc
 				)
-				if err != nil {
-					closeConnAndLog(conn, a.log, "failed to listen for %s: %v", serverAddr.String(), err)
-
-					return
-				}
-				// If the agent closes midway through the connection
-				// we end it early to prevent close delay.
-				cancelCtx, cancelFunc := context.WithCancel(ctx)
-				defer cancelFunc()
-				go func() {
-					select {
-					case <-cancelCtx.Done():
-						return
-					case <-a.loop.Done():
-						_ = conn.Close()
+				defer func() {
+					if cancelFunc != nil {
+						cancelFunc()
 					}
 				}()
 
-				xorAddr, err := stunx.GetXORMappedAddr(conn, serverAddr, a.stunGatherTimeout)
-				if err != nil {
-					closeConnAndLog(conn, a.log, "failed to get server reflexive address %s %s: %v", network, url, err)
+				for attempt := 0; attempt < maxSrflxLowPortAttempts; attempt++ {
+					if ctx.Err() != nil {
+						return
+					}
+					candidateConn, listenErr := listenUDPInPortRange(
+						networkTransport,
+						a.log,
+						int(a.portMax),
+						int(a.portMin),
+						network,
+						&net.UDPAddr{IP: nil, Port: 0},
+					)
+					if listenErr != nil {
+						closeConnAndLog(candidateConn, a.log, "failed to listen for %s: %v", serverAddr.String(), listenErr)
 
+						return
+					}
+					// If the agent closes midway through the connection
+					// we end it early to prevent close delay.
+					attemptCtx, attemptCancel := context.WithCancel(ctx)
+					go func(closeTarget net.PacketConn) {
+						select {
+						case <-attemptCtx.Done():
+							return
+						case <-a.loop.Done():
+							_ = closeTarget.Close()
+						}
+					}(candidateConn)
+
+					mapped, stunErr := stunx.GetXORMappedAddr(candidateConn, serverAddr, a.stunGatherTimeout)
+					if stunErr != nil {
+						attemptCancel()
+						closeConnAndLog(candidateConn, a.log, "failed to get server reflexive address %s %s: %v", network, url, stunErr)
+
+						return
+					}
+					if mapped.Port < 1024 {
+						attemptCancel()
+						closeConnAndLog(
+							candidateConn,
+							a.log,
+							"discarding server reflexive address with low port %s %s:%d (attempt %d/%d)",
+							network,
+							mapped.IP,
+							mapped.Port,
+							attempt+1,
+							maxSrflxLowPortAttempts,
+						)
+
+						continue
+					}
+					conn = candidateConn
+					xorAddr = mapped
+					cancelFunc = attemptCancel
+					break
+				}
+				if conn == nil || xorAddr == nil {
 					return
 				}
 

@@ -108,7 +108,10 @@ func (value *ICENetwork) ListenUDP(network string, local *net.UDPAddr) (transpor
 	if err != nil {
 		return nil, err
 	}
-	return conn.(*net.UDPConn), nil
+	udpConn := conn.(*net.UDPConn)
+	TuneUDPBuffers(udpConn)
+	DisableUDPConnReset(udpConn)
+	return udpConn, nil
 }
 func (value *ICENetwork) DialUDP(network string, local, remote *net.UDPAddr) (transport.UDPConn, error) {
 	path := value.source(nil)
@@ -121,7 +124,9 @@ func (value *ICENetwork) DialUDP(network string, local, remote *net.UDPAddr) (tr
 	if err != nil {
 		return nil, err
 	}
-	return conn.(*net.UDPConn), nil
+	udpConn := conn.(*net.UDPConn)
+	TuneUDPBuffers(udpConn)
+	return udpConn, nil
 }
 func (value *ICENetwork) Dial(network, address string) (net.Conn, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)

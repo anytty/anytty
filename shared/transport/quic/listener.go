@@ -17,6 +17,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/anytty/anytty/shared/netpath"
 	"github.com/anytty/anytty/shared/transport"
 	quicgo "github.com/quic-go/quic-go"
 )
@@ -57,7 +58,8 @@ func Listen(address string, tlsConf *tls.Config, quicConf *quicgo.Config) (*List
 	}
 	// Bound OS UDP socket buffers cleanly (macOS rejects >= 8 MiB because of
 	// kernel mbuf overhead, so step down to the highest accepted size).
-	tuneUDPBuffers(udpConn)
+	netpath.TuneUDPBuffers(udpConn)
+	netpath.DisableUDPConnReset(udpConn)
 
 	ql, err := quicgo.Listen(udpConn, clonedTLS, quicConf)
 	if err != nil {
@@ -339,7 +341,7 @@ func dialUDPConn(ctx context.Context, address string, tlsConf *tls.Config, quicC
 	if err != nil {
 		return nil, nil, fmt.Errorf("transport/quic: dial client udp: %w", err)
 	}
-	tuneUDPBuffers(udpConn)
+	netpath.TuneUDPBuffers(udpConn)
 	pc := newConnectedPacketConn(udpConn, remoteAddr)
 	tr := &quicgo.Transport{Conn: pc}
 	conn, err := tr.Dial(ctx, remoteAddr, tlsConf, quicConf)
@@ -353,22 +355,6 @@ func dialUDPConn(ctx context.Context, address string, tlsConf *tls.Config, quicC
 		_ = udpConn.Close()
 	}
 	return conn, cleanup, nil
-}
-
-func tuneUDPBuffers(conn *net.UDPConn) {
-	if conn == nil {
-		return
-	}
-	for _, size := range []int{4 << 20, 2 << 20, 1 << 20, 512 << 10} {
-		if err := conn.SetReadBuffer(size); err == nil {
-			break
-		}
-	}
-	for _, size := range []int{4 << 20, 2 << 20, 1 << 20, 512 << 10} {
-		if err := conn.SetWriteBuffer(size); err == nil {
-			break
-		}
-	}
 }
 
 // GenerateSelfSignedCert creates an ephemeral P-256 TLS certificate suitable

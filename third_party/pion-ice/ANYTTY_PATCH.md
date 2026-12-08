@@ -22,3 +22,12 @@ defaults leave a two-second wait even when WebRTC requests Relay-only gathering.
 The legacy constructor already defaults Relay-only to zero. Explicit waits from
 either API retain precedence, independent of option ordering. Connectivity
 checks, nomination validation, DTLS, and application authorization are unchanged.
+
+## CGNAT Low-Port Srflx Retry
+
+In `gatherCandidatesSrflxOnNetwork`, if STUN returns an `XOR-MAPPED-ADDRESS`
+with `Port < 1024` (observed on carrier 5G CGNAT pools where low external ports
+are blocked for inbound traffic), the agent closes that UDP socket and retries
+with a fresh ephemeral UDP socket up to 3 attempts total. It keeps the first
+mapped port `>= 1024`, and discards the candidate only if all 3 attempts return
+`< 1024`.

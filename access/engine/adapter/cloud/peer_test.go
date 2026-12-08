@@ -3,6 +3,7 @@ package cloud
 import (
 	"context"
 	"errors"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -26,16 +27,23 @@ func TestCloudPeerRaceWaitsForAuthenticationAndClosesLatePeer(t *testing.T) {
 	defer winner.Close()
 	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
 	defer cancel()
-	got, err := raceCloudPeerAttempts(ctx, attempts, func(ctx context.Context, attempt cloudPeerAttempt) (*openedCloudPeer, error) {
-		if attempt.icePolicy == port.ICETransportAll {
-			// This transport connected first, but has not completed authentication.
-			close(directConnected)
-			<-ctx.Done()
-			return &openedCloudPeer{connection: lateConn}, nil
-		}
-		<-directConnected
-		return winner, nil
-	})
+	got, err := hedgeCloudPeerAttempts(
+		ctx,
+		attempts,
+		relayHedgeConfig{postAnswerWait: 30 * time.Millisecond, maxDelay: 100 * time.Millisecond},
+		func(ctx context.Context, attempt cloudPeerAttempt, events *directAttemptEvents) (*openedCloudPeer, error) {
+			if attempt.icePolicy == port.ICETransportAll {
+				// This transport connected first, but has not completed authentication.
+				events.ReportOfferGathered(true)
+				events.ReportAnswerApplied()
+				close(directConnected)
+				<-ctx.Done()
+				return &openedCloudPeer{connection: lateConn}, nil
+			}
+			<-directConnected
+			return winner, nil
+		},
+	)
 	if err != nil || got != winner {
 		t.Fatalf("authenticated winner = %p, err=%v", got, err)
 	}
@@ -53,18 +61,317 @@ func TestCloudPeerRaceWaitsForAuthenticationAndClosesLatePeer(t *testing.T) {
 
 func TestCloudPeerRaceRetainsEveryAuthenticationFailure(t *testing.T) {
 	attempts := []cloudPeerAttempt{
-		{relayTransport: endpoint.RelayTransportTCP},
-		{relayTransport: endpoint.RelayTransportUDP},
+		{preference: cloudv1.RelayPreference_RELAY_PREFERENCE_DIRECT_ONLY, icePolicy: port.ICETransportAll},
+		{preference: cloudv1.RelayPreference_RELAY_PREFERENCE_RELAY_ONLY, icePolicy: port.ICETransportRelayOnly, relayTransport: endpoint.RelayTransportTCP},
 	}
-	tcpErr, udpErr := errors.New("TCP certificate mismatch"), errors.New("UDP capability rejected")
-	opened, err := raceCloudPeerAttempts(context.Background(), attempts, func(_ context.Context, attempt cloudPeerAttempt) (*openedCloudPeer, error) {
-		if attempt.relayTransport == endpoint.RelayTransportTCP {
+	directErr, tcpErr := errors.New("Direct certificate mismatch"), errors.New("TCP capability rejected")
+	opened, err := hedgeCloudPeerAttempts(
+		context.Background(),
+		attempts,
+		defaultRelayHedgeConfig(),
+		func(_ context.Context, attempt cloudPeerAttempt, _ *directAttemptEvents) (*openedCloudPeer, error) {
+			if attempt.preference == cloudv1.RelayPreference_RELAY_PREFERENCE_DIRECT_ONLY {
+				return nil, directErr
+			}
 			return nil, tcpErr
-		}
-		return nil, udpErr
-	})
-	if opened != nil || !errors.Is(err, tcpErr) || !errors.Is(err, udpErr) {
+		},
+	)
+	if opened != nil || !errors.Is(err, directErr) || !errors.Is(err, tcpErr) {
 		t.Fatalf("authentication failures lost: opened=%v err=%v", opened, err)
+	}
+}
+
+func TestSDPHasSrflxCandidate(t *testing.T) {
+	tests := []struct {
+		name string
+		sdp  string
+		want bool
+	}{
+		{name: "empty", sdp: "", want: false},
+		{name: "host only", sdp: "v=0\r\na=candidate:1 1 udp 2122260223 192.168.1.10 50000 typ host\r\n", want: false},
+		{name: "relay only", sdp: "v=0\na=candidate:2 1 udp 16777215 1.2.3.4 50001 typ relay raddr 0.0.0.0 rport 0\n", want: false},
+		{name: "srflx present", sdp: "v=0\r\na=candidate:1 1 udp 2122260223 192.168.1.10 50000 typ host\r\na=candidate:2 1 udp 1686052607 203.0.113.5 54321 typ srflx raddr 192.168.1.10 rport 50000\r\n", want: true},
+		{name: "srflx at end of line", sdp: "a=candidate:2 1 udp 1686052607 203.0.113.5 54321 typ srflx", want: true},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := sdpHasSrflxCandidate(tc.sdp); got != tc.want {
+				t.Fatalf("sdpHasSrflxCandidate() = %t, want %t", got, tc.want)
+			}
+		})
+	}
+}
+
+func TestCloudPeerHedgeFastDirectNeverLaunchesRelay(t *testing.T) {
+	attempts, err := planCloudPeerAttempts(endpoint.RelayAuto, endpoint.RelayTransportTCP)
+	if err != nil {
+		t.Fatal(err)
+	}
+	directWinner := &openedCloudPeer{}
+	var relayCalls atomic.Int32
+
+	got, err := hedgeCloudPeerAttempts(
+		context.Background(),
+		attempts,
+		relayHedgeConfig{postAnswerWait: 60 * time.Millisecond, maxDelay: 250 * time.Millisecond},
+		func(_ context.Context, attempt cloudPeerAttempt, events *directAttemptEvents) (*openedCloudPeer, error) {
+			if attempt.preference == cloudv1.RelayPreference_RELAY_PREFERENCE_DIRECT_ONLY {
+				events.ReportOfferGathered(true)
+				events.ReportAnswerApplied()
+				time.Sleep(15 * time.Millisecond)
+				events.ReportICEConnected()
+				return directWinner, nil
+			}
+			relayCalls.Add(1)
+			return &openedCloudPeer{}, nil
+		},
+	)
+	if err != nil || got != directWinner {
+		t.Fatalf("got=%p err=%v, want directWinner", got, err)
+	}
+	if relayCalls.Load() != 0 {
+		t.Fatalf("relay calls = %d, want 0 when fast direct succeeds", relayCalls.Load())
+	}
+}
+
+func TestCloudPeerHedgeTriggerNoSrflxLaunchesRelayImmediately(t *testing.T) {
+	attempts, err := planCloudPeerAttempts(endpoint.RelaySmart, endpoint.RelayTransportTCP)
+	if err != nil {
+		t.Fatal(err)
+	}
+	relayWinner := &openedCloudPeer{}
+	relayStarted := make(chan time.Time, 1)
+
+	startedAt := time.Now()
+	got, err := hedgeCloudPeerAttempts(
+		context.Background(),
+		attempts,
+		relayHedgeConfig{postAnswerWait: 2 * time.Second, maxDelay: 5 * time.Second},
+		func(ctx context.Context, attempt cloudPeerAttempt, events *directAttemptEvents) (*openedCloudPeer, error) {
+			if attempt.preference == cloudv1.RelayPreference_RELAY_PREFERENCE_DIRECT_ONLY {
+				events.ReportOfferGathered(false)
+				<-ctx.Done()
+				return nil, ctx.Err()
+			}
+			relayStarted <- time.Now()
+			return relayWinner, nil
+		},
+	)
+	if err != nil || got != relayWinner {
+		t.Fatalf("got=%p err=%v, want relayWinner", got, err)
+	}
+	delay := (<-relayStarted).Sub(startedAt)
+	if delay > 200*time.Millisecond {
+		t.Fatalf("relay started after %v on 0-srflx offer, want immediate trigger", delay)
+	}
+}
+
+func TestCloudPeerHedgeTriggerDirectFailureLaunchesRelayImmediately(t *testing.T) {
+	attempts, err := planCloudPeerAttempts(endpoint.RelayAuto, endpoint.RelayTransportTCP)
+	if err != nil {
+		t.Fatal(err)
+	}
+	relayWinner := &openedCloudPeer{}
+	relayStarted := make(chan time.Time, 1)
+
+	startedAt := time.Now()
+	got, err := hedgeCloudPeerAttempts(
+		context.Background(),
+		attempts,
+		relayHedgeConfig{postAnswerWait: 2 * time.Second, maxDelay: 5 * time.Second},
+		func(_ context.Context, attempt cloudPeerAttempt, _ *directAttemptEvents) (*openedCloudPeer, error) {
+			if attempt.preference == cloudv1.RelayPreference_RELAY_PREFERENCE_DIRECT_ONLY {
+				return nil, errors.New("signaling failed")
+			}
+			relayStarted <- time.Now()
+			return relayWinner, nil
+		},
+	)
+	if err != nil || got != relayWinner {
+		t.Fatalf("got=%p err=%v, want relayWinner", got, err)
+	}
+	delay := (<-relayStarted).Sub(startedAt)
+	if delay > 200*time.Millisecond {
+		t.Fatalf("relay started after %v on direct failure, want immediate trigger", delay)
+	}
+}
+
+func TestCloudPeerHedgeTriggerPostAnswerTimeoutWithoutICEConnected(t *testing.T) {
+	attempts, err := planCloudPeerAttempts(endpoint.RelayAuto, endpoint.RelayTransportTCP)
+	if err != nil {
+		t.Fatal(err)
+	}
+	relayWinner := &openedCloudPeer{}
+	answerAppliedAt := make(chan time.Time, 1)
+	relayStartedAt := make(chan time.Time, 1)
+
+	got, err := hedgeCloudPeerAttempts(
+		context.Background(),
+		attempts,
+		relayHedgeConfig{postAnswerWait: 50 * time.Millisecond, maxDelay: 2 * time.Second},
+		func(ctx context.Context, attempt cloudPeerAttempt, events *directAttemptEvents) (*openedCloudPeer, error) {
+			if attempt.preference == cloudv1.RelayPreference_RELAY_PREFERENCE_DIRECT_ONLY {
+				events.ReportOfferGathered(true)
+				answerAppliedAt <- time.Now()
+				events.ReportAnswerApplied()
+				<-ctx.Done()
+				return nil, ctx.Err()
+			}
+			relayStartedAt <- time.Now()
+			return relayWinner, nil
+		},
+	)
+	if err != nil || got != relayWinner {
+		t.Fatalf("got=%p err=%v, want relayWinner", got, err)
+	}
+	sinceAnswer := (<-relayStartedAt).Sub(<-answerAppliedAt)
+	if sinceAnswer < 40*time.Millisecond || sinceAnswer > 500*time.Millisecond {
+		t.Fatalf("relay started %v after ApplyAnswer, want ~50ms (well before 2s maxDelay)", sinceAnswer)
+	}
+}
+
+func TestCloudPeerHedgeICEConnectedSuppressesPostAnswerTrigger(t *testing.T) {
+	attempts, err := planCloudPeerAttempts(endpoint.RelayAuto, endpoint.RelayTransportTCP)
+	if err != nil {
+		t.Fatal(err)
+	}
+	directWinner := &openedCloudPeer{}
+	var relayCalls atomic.Int32
+
+	got, err := hedgeCloudPeerAttempts(
+		context.Background(),
+		attempts,
+		relayHedgeConfig{postAnswerWait: 40 * time.Millisecond, maxDelay: 500 * time.Millisecond},
+		func(_ context.Context, attempt cloudPeerAttempt, events *directAttemptEvents) (*openedCloudPeer, error) {
+			if attempt.preference == cloudv1.RelayPreference_RELAY_PREFERENCE_DIRECT_ONLY {
+				events.ReportOfferGathered(true)
+				events.ReportAnswerApplied()
+				time.Sleep(10 * time.Millisecond)
+				events.ReportICEConnected()
+				// Verification finishes after postAnswerWait (40ms) but before maxDelay (500ms).
+				time.Sleep(80 * time.Millisecond)
+				return directWinner, nil
+			}
+			relayCalls.Add(1)
+			return &openedCloudPeer{}, nil
+		},
+	)
+	if err != nil || got != directWinner {
+		t.Fatalf("got=%p err=%v, want directWinner", got, err)
+	}
+	if relayCalls.Load() != 0 {
+		t.Fatalf("relay calls = %d, want 0 after ICEConnected cancelled postAnswerWait", relayCalls.Load())
+	}
+}
+
+func TestCloudPeerHedgeICEConnectedExtendsHandshakeBudget(t *testing.T) {
+	attempts, err := planCloudPeerAttempts(endpoint.RelayAuto, endpoint.RelayTransportTCP)
+	if err != nil {
+		t.Fatal(err)
+	}
+	directWinner := &openedCloudPeer{}
+	var relayCalls atomic.Int32
+
+	got, err := hedgeCloudPeerAttempts(
+		context.Background(),
+		attempts,
+		relayHedgeConfig{
+			postAnswerWait: 30 * time.Millisecond,
+			maxDelay:       60 * time.Millisecond,
+			postICEWait:    300 * time.Millisecond,
+		},
+		func(_ context.Context, attempt cloudPeerAttempt, events *directAttemptEvents) (*openedCloudPeer, error) {
+			if attempt.preference == cloudv1.RelayPreference_RELAY_PREFERENCE_DIRECT_ONLY {
+				events.ReportOfferGathered(true)
+				events.ReportAnswerApplied()
+				time.Sleep(15 * time.Millisecond)
+				events.ReportICEConnected()
+				// High-RTT DTLS/remoteauth finishes past both postAnswerWait (30ms) and original maxDelay (60ms),
+				// but within postICEWait (300ms): Relay must not be launched spuriously.
+				time.Sleep(100 * time.Millisecond)
+				return directWinner, nil
+			}
+			relayCalls.Add(1)
+			return &openedCloudPeer{}, nil
+		},
+	)
+	if err != nil || got != directWinner {
+		t.Fatalf("got=%p err=%v, want directWinner", got, err)
+	}
+	if relayCalls.Load() != 0 {
+		t.Fatalf("relay calls = %d, want 0 while direct completes within post-ICE handshake budget", relayCalls.Load())
+	}
+}
+
+func TestCloudPeerHedgeStalledHandshakeAfterICEConnectedStillTriggersRelay(t *testing.T) {
+	attempts, err := planCloudPeerAttempts(endpoint.RelayAuto, endpoint.RelayTransportTCP)
+	if err != nil {
+		t.Fatal(err)
+	}
+	relayWinner := &openedCloudPeer{}
+	iceConnectedAt := make(chan time.Time, 1)
+	relayStartedAt := make(chan time.Time, 1)
+
+	got, err := hedgeCloudPeerAttempts(
+		context.Background(),
+		attempts,
+		relayHedgeConfig{
+			postAnswerWait: 2 * time.Second,
+			maxDelay:       2 * time.Second,
+			postICEWait:    50 * time.Millisecond,
+		},
+		func(ctx context.Context, attempt cloudPeerAttempt, events *directAttemptEvents) (*openedCloudPeer, error) {
+			if attempt.preference == cloudv1.RelayPreference_RELAY_PREFERENCE_DIRECT_ONLY {
+				events.ReportOfferGathered(true)
+				events.ReportAnswerApplied()
+				iceConnectedAt <- time.Now()
+				events.ReportICEConnected()
+				// Simulate DTLS/remoteauth stalling indefinitely after ICEConnected.
+				<-ctx.Done()
+				return nil, ctx.Err()
+			}
+			relayStartedAt <- time.Now()
+			return relayWinner, nil
+		},
+	)
+	if err != nil || got != relayWinner {
+		t.Fatalf("got=%p err=%v, want relayWinner", got, err)
+	}
+	sinceICE := (<-relayStartedAt).Sub(<-iceConnectedAt)
+	if sinceICE < 40*time.Millisecond || sinceICE > 500*time.Millisecond {
+		t.Fatalf("relay started %v after ICEConnected, want ~50ms postICEWait", sinceICE)
+	}
+}
+
+func TestCloudPeerHedgeTriggerMaxDelayCeiling(t *testing.T) {
+	attempts, err := planCloudPeerAttempts(endpoint.RelayAuto, endpoint.RelayTransportTCP)
+	if err != nil {
+		t.Fatal(err)
+	}
+	relayWinner := &openedCloudPeer{}
+	relayStartedAt := make(chan time.Time, 1)
+
+	startedAt := time.Now()
+	got, err := hedgeCloudPeerAttempts(
+		context.Background(),
+		attempts,
+		relayHedgeConfig{postAnswerWait: 2 * time.Second, maxDelay: 60 * time.Millisecond},
+		func(ctx context.Context, attempt cloudPeerAttempt, _ *directAttemptEvents) (*openedCloudPeer, error) {
+			if attempt.preference == cloudv1.RelayPreference_RELAY_PREFERENCE_DIRECT_ONLY {
+				// Simulate hung signaling (no offer gathered, no answer applied).
+				<-ctx.Done()
+				return nil, ctx.Err()
+			}
+			relayStartedAt <- time.Now()
+			return relayWinner, nil
+		},
+	)
+	if err != nil || got != relayWinner {
+		t.Fatalf("got=%p err=%v, want relayWinner", got, err)
+	}
+	elapsed := (<-relayStartedAt).Sub(startedAt)
+	if elapsed < 50*time.Millisecond || elapsed > 500*time.Millisecond {
+		t.Fatalf("relay started after %v, want ~60ms maxDelay ceiling", elapsed)
 	}
 }
 

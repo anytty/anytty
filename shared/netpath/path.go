@@ -5,6 +5,7 @@ import (
 	"context"
 	"fmt"
 	"net"
+	"net/netip"
 	"strings"
 	"sync"
 	"syscall"
@@ -17,6 +18,97 @@ type Path struct {
 	Addresses []net.IPNet
 	DNS       []string
 	Bind      func(uintptr, string) error
+	Virtual   bool
+}
+
+var (
+	fakeIPPrefix = netip.MustParsePrefix("198.18.0.0/15")
+
+	virtualInterfacePrefixes = []string{
+		"utun",
+		"tun",
+		"tap",
+		"wg",
+		"br-",
+		"veth",
+		"docker",
+		"awdl",
+		"llw",
+	}
+
+	virtualInterfaceSubstrings = []string{
+		"tailscale",
+		"mihomo",
+		"singbox",
+		"sing-box",
+		"clash",
+		"wintun",
+	}
+)
+
+// IsFakeIP reports whether addr lies inside RFC 2544's 198.18.0.0/15 range,
+// commonly used by Clash/Mihomo/sing-box TUN Fake-IP DNS pools.
+func IsFakeIP(addr netip.Addr) bool {
+	if !addr.IsValid() {
+		return false
+	}
+	addr = addr.Unmap()
+	return addr.Is4() && fakeIPPrefix.Contains(addr)
+}
+
+func isFakeNetIP(ip net.IP) bool {
+	addr, ok := netip.AddrFromSlice(ip)
+	if !ok {
+		return false
+	}
+	return IsFakeIP(addr)
+}
+
+// IsVirtualInterfaceName reports whether an OS network interface name matches
+// known tunnel, VPN, proxy TUN, container bridge, or Apple peer-to-peer
+// virtual interfaces that should be deprioritized for P2P candidate gathering.
+func IsVirtualInterfaceName(name string) bool {
+	lower := strings.ToLower(strings.TrimSpace(name))
+	if lower == "" {
+		return false
+	}
+	for _, prefix := range virtualInterfacePrefixes {
+		if strings.HasPrefix(lower, prefix) {
+			return true
+		}
+	}
+	for _, sub := range virtualInterfaceSubstrings {
+		if strings.Contains(lower, sub) {
+			return true
+		}
+	}
+	return isMetaVirtualInterfaceName(lower)
+}
+
+func isMetaVirtualInterfaceName(lower string) bool {
+	if lower == "meta" {
+		return true
+	}
+	for _, token := range strings.FieldsFunc(lower, func(r rune) bool {
+		return r == '-' || r == '_' || r == ' '
+	}) {
+		if token == "meta" {
+			return true
+		}
+		if strings.HasPrefix(token, "meta") && len(token) > len("meta") && isASCIIAllDigits(token[len("meta"):]) {
+			return true
+		}
+	}
+	return false
+}
+
+func isASCIIAllDigits(s string) bool {
+	for i := 0; i < len(s); i++ {
+		if s[i] < '0' || s[i] > '9' {
+			return false
+		}
+	}
+	return len(s) > 0
 }
 
 var provider = struct {
@@ -85,17 +177,21 @@ func (path Path) Key() string {
 }
 
 func systemPaths() []Path {
-	paths := []Path{{ID: "default", Name: "system default"}}
 	interfaces, _ := net.Interfaces()
+	raw := make([]Path, 0, len(interfaces))
 	for _, iface := range interfaces {
 		if iface.Flags&net.FlagUp == 0 || iface.Flags&net.FlagLoopback != 0 {
 			continue
 		}
-		path := Path{ID: fmt.Sprintf("interface:%d", iface.Index), Name: iface.Name}
+		path := Path{
+			ID:      fmt.Sprintf("interface:%d", iface.Index),
+			Name:    iface.Name,
+			Virtual: IsVirtualInterfaceName(iface.Name),
+		}
 		addresses, _ := iface.Addrs()
 		for _, address := range addresses {
 			ip, prefix, err := net.ParseCIDR(address.String())
-			if err != nil || ip.IsUnspecified() || ip.IsMulticast() || ip.IsLoopback() {
+			if err != nil || ip.IsUnspecified() || ip.IsMulticast() || ip.IsLoopback() || isFakeNetIP(ip) {
 				continue
 			}
 			prefix.IP = ip
@@ -109,7 +205,36 @@ func systemPaths() []Path {
 			continue
 		}
 		path.Bind = bind
-		paths = append(paths, path)
+		raw = append(raw, path)
 	}
-	return paths
+	return selectSystemPaths(raw)
+}
+
+func selectSystemPaths(candidates []Path) []Path {
+	paths := []Path{{ID: "default", Name: "system default"}}
+	physical := make([]Path, 0, len(candidates))
+	virtual := make([]Path, 0, len(candidates))
+	for _, candidate := range candidates {
+		filteredAddrs := make([]net.IPNet, 0, len(candidate.Addresses))
+		for _, addr := range candidate.Addresses {
+			if addr.IP == nil || addr.IP.IsUnspecified() || addr.IP.IsMulticast() || addr.IP.IsLoopback() || isFakeNetIP(addr.IP) {
+				continue
+			}
+			filteredAddrs = append(filteredAddrs, addr)
+		}
+		if len(filteredAddrs) == 0 {
+			continue
+		}
+		candidate.Addresses = filteredAddrs
+		if candidate.Virtual || IsVirtualInterfaceName(candidate.Name) {
+			candidate.Virtual = true
+			virtual = append(virtual, candidate)
+		} else {
+			physical = append(physical, candidate)
+		}
+	}
+	if len(physical) > 0 {
+		return append(paths, physical...)
+	}
+	return append(paths, virtual...)
 }
