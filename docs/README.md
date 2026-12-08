@@ -5,6 +5,7 @@
 ## Product and security
 
 - [Project overview](../README.md)
+- [Usage and development guide (zh-CN)](GUIDE.zh-CN.md)
 - [Architecture overview (zh-CN)](ARCHITECTURE.zh-CN.md)
 - [Security boundary](SECURITY_BOUNDARY.md)
 - [Terminal delivery model](TERMINAL_DELIVERY.md)

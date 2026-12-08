@@ -1,6 +1,7 @@
 # AnyTTY 中文文档索引
 
 - [项目说明](../../README.zh-CN.md)
+- [完整使用与开发指南](../GUIDE.zh-CN.md)
 - [系统架构总览](../ARCHITECTURE.zh-CN.md)
 - [安全边界](SECURITY_BOUNDARY.md)
 - [终端交付模型](../TERMINAL_DELIVERY.md)
