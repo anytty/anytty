@@ -491,4 +491,76 @@ void main() {
     expect(fake.state.value.phase, DesktopSessionPhase.connected);
     await tester.pumpWidget(const SizedBox());
   });
+
+  testWidgets(
+    'hold-to-zoom intercepts pinch and pan locally without sending remote input and double-tap resets',
+    (tester) async {
+      final fake = await _pumpScreen(tester);
+      final zoomFinder = find.byKey(const ValueKey('desktop-quick-zoom'));
+      final transformFinder = find.byKey(
+        const ValueKey('desktop-video-transform'),
+      );
+      expect(zoomFinder, findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('desktop-quick-system-keyboard')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const ValueKey('desktop-quick-shortcut-keyboard')),
+        findsOneWidget,
+      );
+
+      final beforeInputs = fake.inputs.length;
+      final holdGesture = await tester.startGesture(
+        tester.getCenter(zoomFinder),
+      );
+      await tester.pump();
+
+      // Pinch outward with two fingers on the video while holding zoom.
+      final f1 = await tester.startGesture(const Offset(360, 200));
+      final f2 = await tester.startGesture(const Offset(440, 200));
+      await tester.pump();
+      await f1.moveTo(const Offset(300, 200));
+      await f2.moveTo(const Offset(500, 200));
+      await tester.pump();
+
+      final zoomed = tester.widget<Transform>(transformFinder).transform;
+      expect(zoomed.storage[0], greaterThan(2.0));
+
+      // Lift second finger and pan with first finger.
+      await f2.up();
+      await tester.pump();
+      await f1.moveBy(const Offset(60, 30));
+      await tester.pump();
+
+      final panned = tester.widget<Transform>(transformFinder).transform;
+      expect(panned.storage[12], isNot(0.0));
+
+      // Release zoom button BEFORE lifting pan finger; residual movement must
+      // not leak to the remote host.
+      await holdGesture.up();
+      await tester.pump();
+      await f1.moveBy(const Offset(25, 10));
+      await f1.up();
+      await tester.pump();
+
+      expect(fake.inputs.length, beforeInputs);
+
+      // Zoom stays persisted after releasing the hold button.
+      final afterRelease = tester.widget<Transform>(transformFinder).transform;
+      expect(afterRelease.storage[0], greaterThan(2.0));
+
+      // Double-tap zoom button to reset back to 1.0x.
+      await tester.tap(zoomFinder);
+      await tester.pump(const Duration(milliseconds: 80));
+      await tester.tap(zoomFinder);
+      await tester.pump();
+
+      final reset = tester.widget<Transform>(transformFinder).transform;
+      expect(reset.storage[0], closeTo(1.0, 1e-6));
+      expect(reset.storage[12], closeTo(0.0, 1e-6));
+      expect(reset.storage[13], closeTo(0.0, 1e-6));
+      await tester.pumpWidget(const SizedBox());
+    },
+  );
 }

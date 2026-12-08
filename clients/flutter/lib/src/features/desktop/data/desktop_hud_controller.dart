@@ -31,12 +31,15 @@ final class DesktopHudController {
   final Map<String, List<double>> _sticks = <String, List<double>>{};
   bool _leftMouseDown = false;
   bool _rightMouseDown = false;
+  bool _zoomHoldActive = false;
+  double _zoomScale = 1.0;
   String? _lastSent;
 
   void Function(String action)? _onMenuAction;
   void Function()? _onMenuDismissed;
   void Function(Map<String, Object?> values)? _onSettingsChanged;
   void Function()? _onSettingsClosed;
+  void Function(String text, bool sendEnter)? _onKeyboardSendText;
   void Function(int removed, String inserted)? _onKeyboardDelta;
   void Function()? _onKeyboardEnter;
   void Function(int hid, List<int> modifiers)? _onKeyboardKeyTap;
@@ -84,6 +87,13 @@ final class DesktopHudController {
         }
       case 'settingsClosed':
         _onSettingsClosed?.call();
+      case 'keyboardSendText':
+        final args = call.arguments;
+        if (args is Map) {
+          final text = args['text'] is String ? args['text'] as String : '';
+          final sendEnter = args['sendEnter'] == true;
+          _onKeyboardSendText?.call(text, sendEnter);
+        }
       case 'keyboardDelta':
         final args = call.arguments;
         if (args is Map) {
@@ -266,21 +276,26 @@ final class DesktopHudController {
   }
 
   void setKeyboardCallbacks({
+    void Function(String text, bool sendEnter)? onSendText,
     void Function(int removed, String inserted)? onDelta,
     void Function()? onEnter,
     void Function(int hid, List<int> modifiers)? onKeyTap,
     void Function()? onClosed,
   }) {
+    _onKeyboardSendText = onSendText;
     _onKeyboardDelta = onDelta;
     _onKeyboardEnter = onEnter;
     _onKeyboardKeyTap = onKeyTap;
     _onKeyboardClosed = onClosed;
   }
 
-  void showKeyboard() {
+  void showKeyboard({String mode = 'system', String remoteOs = 'macos'}) {
     if (!isSupported) return;
     _channel
-        .invokeMethod<void>('showKeyboard')
+        .invokeMethod<void>('showKeyboard', <String, Object?>{
+          'mode': mode,
+          'remoteOs': remoteOs,
+        })
         .catchError((Object _) => _onKeyboardClosed?.call());
   }
 
@@ -432,6 +447,8 @@ final class DesktopHudController {
       'sticks': _sticks,
       'mouseLeft': _leftMouseDown,
       'mouseRight': _rightMouseDown,
+      'zoomHoldActive': _zoomHoldActive,
+      'zoomScale': _zoomScale,
       'telemetry': _telemetry,
     };
     _send();
@@ -498,6 +515,21 @@ final class DesktopHudController {
       _sticks[id] = <double>[vector.dx, vector.dy];
     }
     _display = <String, Object?>{..._display, 'sticks': _sticks};
+    _send();
+  }
+
+  void setZoomState({required bool active, required double zoom}) {
+    if (_zoomHoldActive == active && (_zoomScale - zoom).abs() < 0.01) {
+      return;
+    }
+    _zoomHoldActive = active;
+    _zoomScale = zoom;
+    if (_display.isEmpty) return;
+    _display = <String, Object?>{
+      ..._display,
+      'zoomHoldActive': _zoomHoldActive,
+      'zoomScale': _zoomScale,
+    };
     _send();
   }
 
@@ -587,11 +619,14 @@ final class DesktopHudController {
     _sticks.clear();
     _leftMouseDown = false;
     _rightMouseDown = false;
+    _zoomHoldActive = false;
+    _zoomScale = 1.0;
     _lastSent = null;
     _onMenuAction = null;
     _onMenuDismissed = null;
     _onSettingsChanged = null;
     _onSettingsClosed = null;
+    _onKeyboardSendText = null;
     _onKeyboardDelta = null;
     _onKeyboardEnter = null;
     _onKeyboardKeyTap = null;

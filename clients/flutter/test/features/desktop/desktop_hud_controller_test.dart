@@ -197,6 +197,50 @@ void main() {
     expect(payload['pressedButtons'], isEmpty);
   });
 
+  test('forwards keyboardSendText, showKeyboard mode, and zoom HUD state', () async {
+    final hud = DesktopHudController(isSupported: true);
+    addTearDown(hud.dispose);
+
+    String? sentText;
+    bool? sentEnter;
+    hud.setKeyboardCallbacks(
+      onSendText: (text, sendEnter) {
+        sentText = text;
+        sentEnter = sendEnter;
+      },
+    );
+
+    hud.showKeyboard(mode: 'shortcut', remoteOs: 'windows');
+    final kbCall = sentCalls.where((c) => c.method == 'showKeyboard').last;
+    expect((kbCall.arguments as Map)['mode'], 'shortcut');
+    expect((kbCall.arguments as Map)['remoteOs'], 'windows');
+
+    await simulateNative('keyboardSendText', {
+      'text': '你好 world',
+      'sendEnter': true,
+    });
+    expect(sentText, '你好 world');
+    expect(sentEnter, isTrue);
+
+    hud.updateDisplay(
+      width: 900,
+      height: 410,
+      config: DesktopControlConfig.defaults,
+      editing: false,
+      selected: null,
+      order: const [],
+      visible: true,
+      topInset: 0,
+    );
+    hud.setZoomState(active: true, zoom: 2.25);
+    final lastUpdate = sentCalls.where((c) => c.method == 'update').last;
+    final payload =
+        jsonDecode((lastUpdate.arguments as Map)['state'] as String)
+            as Map<String, Object?>;
+    expect(payload['zoomHoldActive'], isTrue);
+    expect(payload['zoomScale'], closeTo(2.25, 1e-6));
+  });
+
   test('sends updateProfiles and settings payload to native channel', () {
     final hud = DesktopHudController(isSupported: true);
     addTearDown(hud.dispose);

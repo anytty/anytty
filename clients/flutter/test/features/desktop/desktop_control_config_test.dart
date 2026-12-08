@@ -181,4 +181,29 @@ void main() {
     expect(switched.active.config.showGamepad, isTrue);
     expect(decoded.remove('office').activeId, 'game');
   });
+
+  test('quick action positions and visibility round-trip and reset', () {
+    final custom = DesktopControlConfig.defaults.copyWith(
+      showQuickActions: false,
+      zoomHold: const Offset(0.12, 0.48),
+      systemKeyboard: const Offset(0.88, 0.25),
+      shortcutKeyboard: const Offset(0.88, 0.40),
+    );
+    final decoded = DesktopControlConfig.fromJson(
+      jsonDecode(jsonEncode(custom.toJson())),
+    )!;
+    expect(decoded.showQuickActions, isFalse);
+    expect(decoded.zoomHold, const Offset(0.12, 0.48));
+    expect(decoded.systemKeyboard, const Offset(0.88, 0.25));
+    expect(decoded.shortcutKeyboard, const Offset(0.88, 0.40));
+
+    final reset = decoded.resetLayoutPreservingVisibility();
+    expect(reset.showQuickActions, isFalse);
+    expect(reset.zoomHold, DesktopControlConfig.defaults.zoomHold);
+    expect(reset.systemKeyboard, DesktopControlConfig.defaults.systemKeyboard);
+    expect(
+      reset.shortcutKeyboard,
+      DesktopControlConfig.defaults.shortcutKeyboard,
+    );
+  });
 }

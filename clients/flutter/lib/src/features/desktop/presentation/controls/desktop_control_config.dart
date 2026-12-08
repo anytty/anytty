@@ -478,8 +478,12 @@ final class DesktopControlConfig {
     required this.sticks,
     required this.leftMouse,
     required this.rightMouse,
+    this.zoomHold = const Offset(0.055, 0.32),
+    this.systemKeyboard = const Offset(0.945, 0.23),
+    this.shortcutKeyboard = const Offset(0.945, 0.36),
     this.showGamepad = false,
     this.showMouseButtons = true,
+    this.showQuickActions = true,
     this.leftMouseWidth = 0.06,
     this.leftMouseHeight = 0.10,
     this.rightMouseWidth = 0.06,
@@ -495,8 +499,12 @@ final class DesktopControlConfig {
   final List<DesktopControlStick> sticks;
   final Offset leftMouse;
   final Offset rightMouse;
+  final Offset zoomHold;
+  final Offset systemKeyboard;
+  final Offset shortcutKeyboard;
   final bool showGamepad;
   final bool showMouseButtons;
+  final bool showQuickActions;
   final double leftMouseWidth;
   final double leftMouseHeight;
   final double rightMouseWidth;
@@ -552,8 +560,12 @@ final class DesktopControlConfig {
     List<DesktopControlStick>? sticks,
     Offset? leftMouse,
     Offset? rightMouse,
+    Offset? zoomHold,
+    Offset? systemKeyboard,
+    Offset? shortcutKeyboard,
     bool? showGamepad,
     bool? showMouseButtons,
+    bool? showQuickActions,
     double? leftMouseWidth,
     double? leftMouseHeight,
     double? rightMouseWidth,
@@ -568,8 +580,12 @@ final class DesktopControlConfig {
     sticks: sticks ?? this.sticks,
     leftMouse: leftMouse ?? this.leftMouse,
     rightMouse: rightMouse ?? this.rightMouse,
+    zoomHold: zoomHold ?? this.zoomHold,
+    systemKeyboard: systemKeyboard ?? this.systemKeyboard,
+    shortcutKeyboard: shortcutKeyboard ?? this.shortcutKeyboard,
     showGamepad: showGamepad ?? this.showGamepad,
     showMouseButtons: showMouseButtons ?? this.showMouseButtons,
+    showQuickActions: showQuickActions ?? this.showQuickActions,
     leftMouseWidth: leftMouseWidth ?? this.leftMouseWidth,
     leftMouseHeight: leftMouseHeight ?? this.leftMouseHeight,
     rightMouseWidth: rightMouseWidth ?? this.rightMouseWidth,
@@ -585,6 +601,7 @@ final class DesktopControlConfig {
   DesktopControlConfig resetLayoutPreservingVisibility() => defaults.copyWith(
     showGamepad: showGamepad,
     showMouseButtons: showMouseButtons,
+    showQuickActions: showQuickActions,
   );
 
   DesktopControlConfig withButton(DesktopControlButton button) => copyWith(
@@ -620,8 +637,15 @@ final class DesktopControlConfig {
     'leftMouseY': leftMouse.dy,
     'rightMouseX': rightMouse.dx,
     'rightMouseY': rightMouse.dy,
+    'zoomHoldX': zoomHold.dx,
+    'zoomHoldY': zoomHold.dy,
+    'systemKeyboardX': systemKeyboard.dx,
+    'systemKeyboardY': systemKeyboard.dy,
+    'shortcutKeyboardX': shortcutKeyboard.dx,
+    'shortcutKeyboardY': shortcutKeyboard.dy,
     'showGamepad': showGamepad,
     'showMouseButtons': showMouseButtons,
+    'showQuickActions': showQuickActions,
     'leftMouseWidth': leftMouseWidth,
     'leftMouseHeight': leftMouseHeight,
     'rightMouseWidth': rightMouseWidth,
@@ -658,6 +682,12 @@ final class DesktopControlConfig {
     final leftMouseY = value['leftMouseY'];
     final rightMouseX = value['rightMouseX'];
     final rightMouseY = value['rightMouseY'];
+    final zoomHoldX = value['zoomHoldX'];
+    final zoomHoldY = value['zoomHoldY'];
+    final systemKeyboardX = value['systemKeyboardX'];
+    final systemKeyboardY = value['systemKeyboardY'];
+    final shortcutKeyboardX = value['shortcutKeyboardX'];
+    final shortcutKeyboardY = value['shortcutKeyboardY'];
     return DesktopControlConfig(
       anchor: Offset(
         anchorX is num ? anchorX.toDouble().clamp(0.03, 0.97) : 0.07,
@@ -673,8 +703,29 @@ final class DesktopControlConfig {
         rightMouseX is num ? rightMouseX.toDouble().clamp(0.03, 0.97) : 0.945,
         rightMouseY is num ? rightMouseY.toDouble().clamp(0.03, 0.97) : 0.78,
       ),
+      zoomHold: Offset(
+        zoomHoldX is num ? zoomHoldX.toDouble().clamp(0.03, 0.97) : 0.055,
+        zoomHoldY is num ? zoomHoldY.toDouble().clamp(0.05, 0.96) : 0.32,
+      ),
+      systemKeyboard: Offset(
+        systemKeyboardX is num
+            ? systemKeyboardX.toDouble().clamp(0.03, 0.97)
+            : 0.945,
+        systemKeyboardY is num
+            ? systemKeyboardY.toDouble().clamp(0.05, 0.96)
+            : 0.23,
+      ),
+      shortcutKeyboard: Offset(
+        shortcutKeyboardX is num
+            ? shortcutKeyboardX.toDouble().clamp(0.03, 0.97)
+            : 0.945,
+        shortcutKeyboardY is num
+            ? shortcutKeyboardY.toDouble().clamp(0.05, 0.96)
+            : 0.36,
+      ),
       showGamepad: value['showGamepad'] == true,
       showMouseButtons: value['showMouseButtons'] != false,
+      showQuickActions: value['showQuickActions'] != false,
       leftMouseWidth: value['leftMouseWidth'] is num
           ? (value['leftMouseWidth'] as num).toDouble().clamp(0.03, 0.95)
           : 0.06,

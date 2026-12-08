@@ -118,7 +118,7 @@ internal class DesktopHudEditorView(
         val added = nextIds.firstOrNull { it !in prevIds }
         if (added != null) {
             selected = added
-        } else if (selected.isNotEmpty() && selected != "leftMouse" && selected != "rightMouse" &&
+        } else if (selected.isNotEmpty() && !isUtilityId(selected) &&
             findControl(nextConfig, selected) == null
         ) {
             selected = ""
@@ -202,6 +202,43 @@ internal class DesktopHudEditorView(
         return RectF(cx - w / 2f, cy - h / 2f, cx + w / 2f, cy + h / 2f)
     }
 
+    private fun isUtilityId(id: String): Boolean =
+        id == "leftMouse" || id == "rightMouse" ||
+            id == "zoomHold" || id == "systemKeyboard" || id == "shortcutKeyboard"
+
+    private fun utilityRect(config: JSONObject, id: String): RectF = when (id) {
+        "leftMouse" -> mouseRailRect(config, left = true)
+        "rightMouse" -> mouseRailRect(config, left = false)
+        else -> DesktopControlCanvas.quickActionRect(
+            config,
+            width.toFloat(),
+            height.toFloat(),
+            id,
+            width / logical(true),
+        )
+    }
+
+    private fun utilitySide(id: String): String = when (id) {
+        "leftMouse" -> "left"
+        "rightMouse" -> "right"
+        else -> id
+    }
+
+    private fun utilityDefaultPos(id: String): Pair<Double, Double> = when (id) {
+        "leftMouse" -> 0.055 to 0.78
+        "rightMouse" -> 0.945 to 0.78
+        else -> DesktopControlCanvas.quickActionDefaultPos(id)
+    }
+
+    private fun utilityTitle(id: String): String = when (id) {
+        "leftMouse" -> "左侧鼠标按键"
+        "rightMouse" -> "右侧鼠标按键"
+        "zoomHold" -> "按住缩放键"
+        "systemKeyboard" -> "系统键盘键"
+        "shortcutKeyboard" -> "快捷键键盘键"
+        else -> "快捷按键"
+    }
+
     private fun allControlRects(config: JSONObject): List<Pair<String, RectF>> {
         val result = mutableListOf<Pair<String, RectF>>()
         for (key in listOf("buttons", "sticks")) {
@@ -214,6 +251,11 @@ internal class DesktopHudEditorView(
         if (config.optBoolean("showMouseButtons", true)) {
             result += "leftMouse" to mouseRailRect(config, left = true)
             result += "rightMouse" to mouseRailRect(config, left = false)
+        }
+        if (config.optBoolean("showQuickActions", true)) {
+            result += "zoomHold" to utilityRect(config, "zoomHold")
+            result += "systemKeyboard" to utilityRect(config, "systemKeyboard")
+            result += "shortcutKeyboard" to utilityRect(config, "shortcutKeyboard")
         }
         return result
     }
@@ -246,9 +288,9 @@ internal class DesktopHudEditorView(
         // Selected control outline & 4 corner resize handles
         handles.clear()
         if (selected.isNotEmpty()) {
-            val isMouseRail = selected == "leftMouse" || selected == "rightMouse"
+            val isMouseRail = isUtilityId(selected)
             val selRect = if (isMouseRail) {
-                mouseRailRect(config, left = selected == "leftMouse")
+                utilityRect(config, selected)
             } else {
                 findControl(config, selected)?.first?.let { controlRect(it) }
             }
@@ -317,6 +359,29 @@ internal class DesktopHudEditorView(
                 left = false, sx = sx, down = false,
                 opacity = opacity, showBorders = showBorders,
                 fill = fill, border = stroke, icon = iconPaint,
+            )
+        }
+        if (config.optBoolean("showQuickActions", true)) {
+            DesktopControlCanvas.drawQuickAction(
+                canvas, config, width.toFloat(), height.toFloat(),
+                kind = "zoomHold", label = "缩放", sx = sx,
+                active = false, highlighted = false,
+                opacity = opacity, showBorders = showBorders,
+                fill = fill, border = stroke, icon = iconPaint, text = text,
+            )
+            DesktopControlCanvas.drawQuickAction(
+                canvas, config, width.toFloat(), height.toFloat(),
+                kind = "systemKeyboard", label = "输入", sx = sx,
+                active = false, highlighted = false,
+                opacity = opacity, showBorders = showBorders,
+                fill = fill, border = stroke, icon = iconPaint, text = text,
+            )
+            DesktopControlCanvas.drawQuickAction(
+                canvas, config, width.toFloat(), height.toFloat(),
+                kind = "shortcutKeyboard", label = "快捷", sx = sx,
+                active = false, highlighted = false,
+                opacity = opacity, showBorders = showBorders,
+                fill = fill, border = stroke, icon = iconPaint, text = text,
             )
         }
         val buttons = config.optJSONArray("buttons")
@@ -411,7 +476,7 @@ internal class DesktopHudEditorView(
     }
 
     private fun drawQuickBar(canvas: Canvas, config: JSONObject) {
-        val isMouseRail = selected == "leftMouse" || selected == "rightMouse"
+        val isMouseRail = isUtilityId(selected)
         val control = if (isMouseRail) null else findControl(config, selected)
         if (!isMouseRail && control == null) return
 
@@ -430,7 +495,7 @@ internal class DesktopHudEditorView(
         val titleLabel: String
         val summaryLabel: String
         if (isMouseRail) {
-            titleLabel = if (selected == "leftMouse") "左侧鼠标按键" else "右侧鼠标按键"
+            titleLabel = utilityTitle(selected)
             summaryLabel = "拖动调整位置"
         } else {
             val (item, isStick) = control!!
@@ -654,10 +719,11 @@ internal class DesktopHudEditorView(
                         selected = id
                         dragStartX = event.x
                         dragStartY = event.y
-                        if (id == "leftMouse" || id == "rightMouse") {
+                        if (isUtilityId(id)) {
                             dragMode = 3
-                            startX = config.optDouble("${id}X", if (id == "leftMouse") 0.055 else 0.945).toFloat()
-                            startY = config.optDouble("${id}Y", 0.78).toFloat()
+                            val (defX, defY) = utilityDefaultPos(id)
+                            startX = config.optDouble("${id}X", defX).toFloat()
+                            startY = config.optDouble("${id}Y", defY).toFloat()
                             liveDimLabel = "${(startX * 100).roundToInt()}%, ${(startY * 100).roundToInt()}%"
                         } else {
                             val item = findControl(config, id)?.first ?: return true
@@ -734,8 +800,7 @@ internal class DesktopHudEditorView(
                         config.put("${selected}X", x.toDouble())
                         config.put("${selected}Y", y.toDouble())
                         liveDimLabel = "${(x * 100).roundToInt()}%, ${(y * 100).roundToInt()}%"
-                        val side = if (selected == "leftMouse") "left" else "right"
-                        onMouseRail(side, x, y)
+                        onMouseRail(utilitySide(selected), x, y)
                     }
                 }
                 invalidate()

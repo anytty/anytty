@@ -11,6 +11,7 @@ import 'desktop_control_config.dart';
 
 enum DesktopControlMenuAction {
   keyboard,
+  shortcutKeyboard,
   streamSettings,
   inputSettings,
   displaySettings,
@@ -40,6 +41,10 @@ final class DesktopControlOverlay extends StatefulWidget {
     this.hud,
     this.canControl = true,
     this.suspended = false,
+    this.zoomScale = 1.0,
+    this.zoomHoldActive = false,
+    this.onZoomHoldChanged,
+    this.onZoomReset,
   });
 
   final DesktopControlConfig config;
@@ -55,6 +60,10 @@ final class DesktopControlOverlay extends StatefulWidget {
   final DesktopHudController? hud;
   final bool canControl;
   final bool suspended;
+  final double zoomScale;
+  final bool zoomHoldActive;
+  final ValueChanged<bool>? onZoomHoldChanged;
+  final VoidCallback? onZoomReset;
 
   @override
   State<DesktopControlOverlay> createState() => _DesktopControlOverlayState();
@@ -130,6 +139,11 @@ final class _DesktopControlOverlayState extends State<DesktopControlOverlay> {
       case 'toggleMouseRails':
         widget.onConfigChanged(
           _config.copyWith(showMouseButtons: !_config.showMouseButtons),
+        );
+        break;
+      case 'toggleQuickActions':
+        widget.onConfigChanged(
+          _config.copyWith(showQuickActions: !_config.showQuickActions),
         );
         break;
       default:
@@ -238,9 +252,26 @@ final class _DesktopControlOverlayState extends State<DesktopControlOverlay> {
         'trailing': _config.showMouseButtons ? 'ON' : 'OFF',
       },
       <String, Object?>{
+        'id': 'toggleQuickActions',
+        'icon': 'keyboard',
+        'label': anyttyText(
+          context,
+          en: _config.showQuickActions
+              ? 'Hide quick action pills'
+              : 'Show quick action pills',
+          zh: _config.showQuickActions ? '隐藏悬浮工具键' : '显示悬浮工具键',
+        ),
+        'trailing': _config.showQuickActions ? 'ON' : 'OFF',
+      },
+      <String, Object?>{
         'id': 'keyboard',
         'icon': 'keyboard',
-        'label': anyttyText(context, en: 'Keyboard', zh: '键盘'),
+        'label': anyttyText(context, en: 'System keyboard', zh: '系统键盘'),
+      },
+      <String, Object?>{
+        'id': 'shortcutKeyboard',
+        'icon': 'keyboard',
+        'label': anyttyText(context, en: 'Shortcut keyboard', zh: '快捷键键盘'),
       },
       <String, Object?>{
         'id': 'streamSettings',
@@ -500,6 +531,8 @@ final class _DesktopControlOverlayState extends State<DesktopControlOverlay> {
                   !widget.suspended &&
                   !_menuOpen)
                 _mouseButtons(size),
+              if (_config.showQuickActions && !widget.suspended && !_menuOpen)
+                _quickActionButtons(size),
               if (widget.editing && !_nativeVisuals) _editBar(context, size),
               if (showControls) _controls(size),
               if (!_nativeVisuals) _anchor(size),
@@ -1077,6 +1110,134 @@ final class _DesktopControlOverlayState extends State<DesktopControlOverlay> {
                 )
               : null,
         ),
+      ],
+    );
+  }
+
+  Widget _quickActionButtons(Size size) {
+    const diameter = 46.0;
+    final zoomCenter = _clampControlCenter(
+      _config.zoomHold,
+      diameter,
+      diameter,
+      size,
+    );
+    final sysKbCenter = _clampControlCenter(
+      _config.systemKeyboard,
+      diameter,
+      diameter,
+      size,
+    );
+    final shortcutKbCenter = _clampControlCenter(
+      _config.shortcutKeyboard,
+      diameter,
+      diameter,
+      size,
+    );
+    final zoomLabel = widget.zoomScale > 1.02
+        ? '${widget.zoomScale.toStringAsFixed(1)}×'
+        : '缩放';
+    return Stack(
+      children: [
+        _QuickActionControl(
+          key: const ValueKey('desktop-quick-zoom'),
+          center: Offset(
+            zoomCenter.dx * size.width,
+            zoomCenter.dy * size.height,
+          ),
+          diameter: diameter,
+          icon: Icons.zoom_in_rounded,
+          label: zoomLabel,
+          holdMode: true,
+          active: widget.zoomHoldActive,
+          highlighted: widget.zoomScale > 1.02,
+          editing: widget.editing,
+          nativeVisuals: _nativeVisuals,
+          controlOpacity: _config.controlOpacity,
+          showBorders: _config.showControlBorders,
+          onHoldChanged: (down) {
+            if (widget.editing) return;
+            widget.onZoomHoldChanged?.call(down);
+          },
+          onDoubleTap: () {
+            if (widget.editing) return;
+            widget.onZoomReset?.call();
+          },
+          onMove: (center) => widget.onConfigChanged(
+            _config.copyWith(
+              zoomHold: _clampControlCenter(
+                Offset(center.dx / size.width, center.dy / size.height),
+                diameter,
+                diameter,
+                size,
+              ),
+            ),
+          ),
+        ),
+        if (widget.canControl) ...[
+          _QuickActionControl(
+            key: const ValueKey('desktop-quick-system-keyboard'),
+            center: Offset(
+              sysKbCenter.dx * size.width,
+              sysKbCenter.dy * size.height,
+            ),
+            diameter: diameter,
+            icon: Icons.keyboard_alt_outlined,
+            label: '输入',
+            holdMode: false,
+            active: false,
+            highlighted: false,
+            editing: widget.editing,
+            nativeVisuals: _nativeVisuals,
+            controlOpacity: _config.controlOpacity,
+            showBorders: _config.showControlBorders,
+            onTap: () {
+              if (widget.editing) return;
+              widget.onMenuAction(DesktopControlMenuAction.keyboard);
+            },
+            onMove: (center) => widget.onConfigChanged(
+              _config.copyWith(
+                systemKeyboard: _clampControlCenter(
+                  Offset(center.dx / size.width, center.dy / size.height),
+                  diameter,
+                  diameter,
+                  size,
+                ),
+              ),
+            ),
+          ),
+          _QuickActionControl(
+            key: const ValueKey('desktop-quick-shortcut-keyboard'),
+            center: Offset(
+              shortcutKbCenter.dx * size.width,
+              shortcutKbCenter.dy * size.height,
+            ),
+            diameter: diameter,
+            icon: Icons.keyboard_command_key_rounded,
+            label: '快捷',
+            holdMode: false,
+            active: false,
+            highlighted: false,
+            editing: widget.editing,
+            nativeVisuals: _nativeVisuals,
+            controlOpacity: _config.controlOpacity,
+            showBorders: _config.showControlBorders,
+            onTap: () {
+              if (widget.editing) return;
+              widget.onMenuAction(DesktopControlMenuAction.shortcutKeyboard);
+            },
+            onMove: (center) => widget.onConfigChanged(
+              _config.copyWith(
+                shortcutKeyboard: _clampControlCenter(
+                  Offset(center.dx / size.width, center.dy / size.height),
+                  diameter,
+                  diameter,
+                  size,
+                ),
+              ),
+            ),
+          ),
+        ],
       ],
     );
   }
@@ -2897,4 +3058,238 @@ final class _MouseGlyphPainter extends CustomPainter {
   @override
   bool shouldRepaint(covariant _MouseGlyphPainter oldDelegate) =>
       oldDelegate.right != right;
+}
+
+/// Draggable circular floating utility button (zoom-hold, system keyboard,
+/// custom shortcut keyboard).
+///
+/// - When [holdMode] is true (`zoomHold`), pressing engages hold immediately
+///   via a raw [Listener] with zero gesture-arena delay, and double-tapping
+///   resets zoom. Dragging is available in edit mode.
+/// - When [holdMode] is false (keyboard launchers), short tap triggers [onTap]
+///   immediately, while long-press-and-drag (or direct drag in edit mode)
+///   repositions the button freely.
+final class _QuickActionControl extends StatefulWidget {
+  const _QuickActionControl({
+    super.key,
+    required this.center,
+    required this.diameter,
+    required this.icon,
+    required this.label,
+    required this.holdMode,
+    required this.active,
+    required this.highlighted,
+    required this.editing,
+    required this.nativeVisuals,
+    required this.controlOpacity,
+    required this.showBorders,
+    required this.onMove,
+    this.onTap,
+    this.onHoldChanged,
+    this.onDoubleTap,
+  });
+
+  final Offset center;
+  final double diameter;
+  final IconData icon;
+  final String label;
+  final bool holdMode;
+  final bool active;
+  final bool highlighted;
+  final bool editing;
+  final bool nativeVisuals;
+  final double controlOpacity;
+  final bool showBorders;
+  final ValueChanged<Offset> onMove;
+  final VoidCallback? onTap;
+  final ValueChanged<bool>? onHoldChanged;
+  final VoidCallback? onDoubleTap;
+
+  @override
+  State<_QuickActionControl> createState() => _QuickActionControlState();
+}
+
+final class _QuickActionControlState extends State<_QuickActionControl> {
+  int? _activePointer;
+  DateTime? _downAt;
+  DateTime? _lastShortTapAt;
+  Offset? _dragStartCenter;
+  Offset _dragDelta = Offset.zero;
+  Offset? _longPressStartGlobal;
+  bool _dragging = false;
+
+  @override
+  void didUpdateWidget(covariant _QuickActionControl oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.editing && !oldWidget.editing && _activePointer != null) {
+      _releaseHold();
+    }
+  }
+
+  @override
+  void dispose() {
+    if (_activePointer != null) {
+      _activePointer = null;
+      widget.onHoldChanged?.call(false);
+    }
+    super.dispose();
+  }
+
+  void _releaseHold() {
+    if (_activePointer == null) return;
+    _activePointer = null;
+    widget.onHoldChanged?.call(false);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final active = widget.active;
+    final highlighted = widget.highlighted;
+    final visual = Opacity(
+      opacity: widget.nativeVisuals ? 0 : widget.controlOpacity.clamp(0.2, 1.0),
+      child: Container(
+        width: widget.diameter,
+        height: widget.diameter,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          color: active
+              ? const Color(0xFF2DD4BF).withValues(alpha: 0.72)
+              : highlighted
+              ? const Color(0xFF123030).withValues(alpha: 0.76)
+              : const Color(0xFF0C1219).withValues(alpha: 0.68),
+          border: (active || highlighted || widget.showBorders)
+              ? Border.all(
+                  color: active
+                      ? const Color(0xFF5EEAD4)
+                      : highlighted
+                      ? const Color(0xFF2DD4BF).withValues(alpha: 0.65)
+                      : Colors.white.withValues(alpha: 0.36),
+                  width: active ? 2 : 1.2,
+                )
+              : null,
+        ),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(
+              widget.icon,
+              size: 16,
+              color: active
+                  ? const Color(0xFF042F2E)
+                  : highlighted
+                  ? const Color(0xFF5EEAD4)
+                  : Colors.white.withValues(alpha: 0.92),
+            ),
+            Text(
+              widget.label,
+              style: TextStyle(
+                fontSize: 9,
+                fontWeight: FontWeight.w600,
+                height: 1.1,
+                color: active
+                    ? const Color(0xFF042F2E)
+                    : highlighted
+                    ? const Color(0xFF5EEAD4)
+                    : Colors.white.withValues(alpha: 0.92),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    Widget interactive;
+    if (widget.editing) {
+      interactive = GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onPanStart: (_) {
+          _dragStartCenter = widget.center;
+          _dragDelta = Offset.zero;
+        },
+        onPanUpdate: (details) {
+          final start = _dragStartCenter;
+          if (start == null) return;
+          _dragDelta += details.delta;
+          widget.onMove(start + _dragDelta);
+        },
+        onPanEnd: (_) => _dragStartCenter = null,
+        onPanCancel: () => _dragStartCenter = null,
+        child: visual,
+      );
+    } else if (widget.holdMode) {
+      interactive = Listener(
+        behavior: HitTestBehavior.opaque,
+        onPointerDown: (event) {
+          if (_activePointer != null) return;
+          _activePointer = event.pointer;
+          _downAt = DateTime.now();
+          widget.onHoldChanged?.call(true);
+        },
+        onPointerUp: (event) {
+          if (_activePointer != event.pointer) return;
+          final downAt = _downAt;
+          _downAt = null;
+          _releaseHold();
+          if (downAt != null &&
+              DateTime.now().difference(downAt) <
+                  const Duration(milliseconds: 240)) {
+            final now = DateTime.now();
+            final previous = _lastShortTapAt;
+            if (previous != null &&
+                now.difference(previous) < const Duration(milliseconds: 420)) {
+              _lastShortTapAt = null;
+              widget.onDoubleTap?.call();
+            } else {
+              _lastShortTapAt = now;
+            }
+          }
+        },
+        onPointerCancel: (event) {
+          if (_activePointer != event.pointer) return;
+          _downAt = null;
+          _releaseHold();
+        },
+        child: visual,
+      );
+    } else {
+      interactive = GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () {
+          if (_dragging) return;
+          HapticFeedback.selectionClick();
+          widget.onTap?.call();
+        },
+        onLongPressStart: (details) {
+          _dragging = true;
+          _dragStartCenter = widget.center;
+          _longPressStartGlobal = details.globalPosition;
+          HapticFeedback.mediumImpact();
+        },
+        onLongPressMoveUpdate: (details) {
+          final start = _dragStartCenter;
+          final origin = _longPressStartGlobal;
+          if (start == null || origin == null) return;
+          widget.onMove(start + (details.globalPosition - origin));
+        },
+        onLongPressEnd: (_) {
+          _dragging = false;
+          _dragStartCenter = null;
+          _longPressStartGlobal = null;
+          HapticFeedback.selectionClick();
+        },
+        onLongPressCancel: () {
+          _dragging = false;
+          _dragStartCenter = null;
+          _longPressStartGlobal = null;
+        },
+        child: visual,
+      );
+    }
+
+    return Positioned(
+      left: widget.center.dx - widget.diameter / 2,
+      top: widget.center.dy - widget.diameter / 2,
+      child: interactive,
+    );
+  }
 }

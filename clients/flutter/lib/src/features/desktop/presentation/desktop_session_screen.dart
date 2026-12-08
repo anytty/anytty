@@ -99,12 +99,20 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
   Offset _zoomStartPan = Offset.zero;
   Offset _zoomStartFocal = Offset.zero;
 
-  /// Video-surface touches that are currently down. The anchor hold needs to
-  /// take over fingers that were already on the video when it engaged.
+  /// Video-surface touches that are currently down. The zoom-hold button takes
+  /// over any fingers already on the video when engaged so pinch/pan stays
+  /// purely local.
   final Map<int, Offset> _activeTouchPointers = <int, Offset>{};
 
-  /// Touch pointers owned by the temporary local viewport while the anchor is
-  /// held. They never reach the pointer engine or the remote host.
+  /// Touch pointers owned by the temporary local viewport while the zoom-hold
+  /// button is pressed. They never reach the pointer engine or the remote host.
+  bool _zoomHoldActive = false;
+  final Map<int, Offset> _zoomViewportPointers = <int, Offset>{};
+  final Set<int> _suppressedTouchPointers = <int>{};
+  double _zoomHoldStartScale = 1.0;
+  Offset _zoomHoldStartPan = Offset.zero;
+  Offset _zoomHoldStartFocal = Offset.zero;
+  double _zoomHoldStartSpan = 0.0;
 
   DesktopRemoteOsProfile _remoteOsProfile = DesktopRemoteOsProfile.macOS;
   bool _naturalScroll = true;
@@ -295,6 +303,8 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
       _zoom = (_zoomStartScale * scale).clamp(1.0, 5.0).toDouble();
       _pan = _clampPan(_zoomStartPan + (focalPoint - _zoomStartFocal));
     });
+    _controlHud.setZoomState(active: _zoomHoldActive, zoom: _zoom);
+    _syncNativeCursor();
   }
 
   double _dockSwipeProgress = 0;
@@ -582,11 +592,13 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
     return Size(stats.width!.toDouble(), stats.height!.toDouble());
   }
 
-  Offset _clampPan(Offset value) {
+  Offset _clampPan(Offset value) => _clampPanForZoom(value, _zoom);
+
+  Offset _clampPanForZoom(Offset value, double zoom) {
     if (_videoViewport.isEmpty) return Offset.zero;
     final fitted = applyBoxFit(_effectiveFit, _videoSize, _videoViewport);
-    final scaledWidth = fitted.destination.width * _zoom;
-    final scaledHeight = fitted.destination.height * _zoom;
+    final scaledWidth = fitted.destination.width * zoom;
+    final scaledHeight = fitted.destination.height * zoom;
     final maxX = math.max(0.0, (scaledWidth - _videoViewport.width) / 2);
     final maxY = math.max(0.0, (scaledHeight - _videoViewport.height) / 2);
     return Offset(
@@ -601,6 +613,100 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
       _zoom = 1.0;
       _pan = Offset.zero;
     });
+    _controlHud.setZoomState(active: _zoomHoldActive, zoom: _zoom);
+    _syncNativeCursor();
+    _showToast(
+      anyttyText(context, en: 'Zoom reset to 1.0×', zh: '已恢复原始缩放 (1.0×)'),
+    );
+  }
+
+  void _setZoomHold(bool active) {
+    if (_zoomHoldActive == active) return;
+    if (active) {
+      _pointerEngine.releaseAll();
+      if (_activeTouchPointers.isNotEmpty) {
+        _zoomViewportPointers.addAll(_activeTouchPointers);
+        _activeTouchPointers.clear();
+      }
+      _suppressedTouchPointers.clear();
+      _resetZoomHoldBaseline();
+    } else {
+      _suppressedTouchPointers.addAll(_zoomViewportPointers.keys);
+      _zoomViewportPointers.clear();
+      _zoomHoldStartSpan = 0.0;
+    }
+    setState(() => _zoomHoldActive = active);
+    _controlHud.setZoomState(active: active, zoom: _zoom);
+  }
+
+  void _resetZoomHoldBaseline() {
+    _zoomHoldStartScale = _zoom;
+    _zoomHoldStartPan = _pan;
+    if (_zoomViewportPointers.isEmpty) {
+      _zoomHoldStartFocal = Offset.zero;
+      _zoomHoldStartSpan = 0.0;
+      return;
+    }
+    final focal = _centroidOf(_zoomViewportPointers.values);
+    _zoomHoldStartFocal = focal;
+    _zoomHoldStartSpan = _zoomViewportPointers.length >= 2
+        ? _spanAround(_zoomViewportPointers.values, focal)
+        : 0.0;
+  }
+
+  Offset _centroidOf(Iterable<Offset> points) {
+    var sumX = 0.0;
+    var sumY = 0.0;
+    var count = 0;
+    for (final p in points) {
+      sumX += p.dx;
+      sumY += p.dy;
+      count++;
+    }
+    if (count == 0) return Offset.zero;
+    return Offset(sumX / count, sumY / count);
+  }
+
+  double _spanAround(Iterable<Offset> points, Offset focal) {
+    var sum = 0.0;
+    var count = 0;
+    for (final p in points) {
+      sum += (p - focal).distance;
+      count++;
+    }
+    if (count == 0) return 0.0;
+    return (sum / count) * 2.0;
+  }
+
+  void _updateZoomHoldViewport() {
+    if (_zoomViewportPointers.isEmpty) return;
+    final focal = _centroidOf(_zoomViewportPointers.values);
+    var nextZoom = _zoomHoldStartScale;
+    if (_zoomViewportPointers.length >= 2 && _zoomHoldStartSpan > 12.0) {
+      final currentSpan = _spanAround(_zoomViewportPointers.values, focal);
+      if (currentSpan > 0.0) {
+        nextZoom = (_zoomHoldStartScale * (currentSpan / _zoomHoldStartSpan))
+            .clamp(1.0, 5.0)
+            .toDouble();
+      }
+    }
+    final center = _videoViewport.isEmpty
+        ? Offset.zero
+        : Offset(_videoViewport.width / 2, _videoViewport.height / 2);
+    final ratio = _zoomHoldStartScale > 0
+        ? nextZoom / _zoomHoldStartScale
+        : 1.0;
+    final rawPan =
+        (focal - center) -
+        ((_zoomHoldStartFocal - center) - _zoomHoldStartPan) * ratio;
+    final nextPan = _clampPanForZoom(rawPan, nextZoom);
+    if (nextZoom == _zoom && nextPan == _pan) return;
+    setState(() {
+      _zoom = nextZoom;
+      _pan = nextPan;
+    });
+    _controlHud.setZoomState(active: _zoomHoldActive, zoom: _zoom);
+    _syncNativeCursor();
   }
 
   void _sendPointerAt(
@@ -747,6 +853,11 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
   }
 
   void _handlePointerDown(PointerDownEvent event) {
+    if (event.kind == PointerDeviceKind.touch && _zoomHoldActive) {
+      _zoomViewportPointers[event.pointer] = event.localPosition;
+      _resetZoomHoldBaseline();
+      return;
+    }
     _videoFocus.requestFocus();
     if (!_state.canControl) return;
     if (_isMouseLike(event)) {
@@ -769,6 +880,21 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
   }
 
   void _handlePointerMove(PointerMoveEvent event) {
+    if (event.kind == PointerDeviceKind.touch &&
+        _suppressedTouchPointers.contains(event.pointer)) {
+      return;
+    }
+    if (event.kind == PointerDeviceKind.touch &&
+        (_zoomHoldActive || _zoomViewportPointers.containsKey(event.pointer))) {
+      if (_zoomViewportPointers.containsKey(event.pointer)) {
+        _zoomViewportPointers[event.pointer] = event.localPosition;
+        _updateZoomHoldViewport();
+      } else {
+        _zoomViewportPointers[event.pointer] = event.localPosition;
+        _resetZoomHoldBaseline();
+      }
+      return;
+    }
     if (_isMouseLike(event)) {
       if (_nativePointerCapture) return;
       final button =
@@ -789,6 +915,15 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
   }
 
   void _handlePointerUp(PointerUpEvent event) {
+    if (event.kind == PointerDeviceKind.touch &&
+        _suppressedTouchPointers.remove(event.pointer)) {
+      return;
+    }
+    if (event.kind == PointerDeviceKind.touch &&
+        _zoomViewportPointers.remove(event.pointer) != null) {
+      _resetZoomHoldBaseline();
+      return;
+    }
     if (_isMouseLike(event)) {
       final button = _mouseButtons.remove(event.pointer);
       _mousePositions.remove(event.pointer);
@@ -812,6 +947,15 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
   }
 
   void _handlePointerCancel(PointerCancelEvent event) {
+    if (event.kind == PointerDeviceKind.touch &&
+        _suppressedTouchPointers.remove(event.pointer)) {
+      return;
+    }
+    if (event.kind == PointerDeviceKind.touch &&
+        _zoomViewportPointers.remove(event.pointer) != null) {
+      _resetZoomHoldBaseline();
+      return;
+    }
     if (_isMouseLike(event)) {
       final button = _mouseButtons.remove(event.pointer);
       _mousePositions.remove(event.pointer);
@@ -868,11 +1012,14 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
     return KeyEventResult.handled;
   }
 
-  Future<void> _openKeyboard() async {
+  Future<void> _openKeyboard({String mode = 'system'}) async {
     if (!_state.canControl) return;
     if (_controlHud.isSupported) {
+      // Release Flutter's video focus node before attaching the native EditText
+      // so Android's InputMethodManager routes IME focus directly to it.
+      _videoFocus.unfocus();
       _beginHudModal();
-      _controlHud.showKeyboard();
+      _controlHud.showKeyboard(mode: mode, remoteOs: _remoteOsProfile.name);
       return;
     }
     _beginHudModal();
@@ -1220,13 +1367,24 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
       );
     }
     _releaseOverlayMouseButtons();
+    if (_zoomHoldActive ||
+        _zoomViewportPointers.isNotEmpty ||
+        _suppressedTouchPointers.isNotEmpty) {
+      _zoomHoldActive = false;
+      _zoomViewportPointers.clear();
+      _suppressedTouchPointers.clear();
+      _zoomHoldStartSpan = 0.0;
+      _controlHud.setZoomState(active: false, zoom: _zoom);
+    }
     _controlHud.clearTransientState();
   }
 
   void _handleControlMenu(DesktopControlMenuAction action) {
     switch (action) {
       case DesktopControlMenuAction.keyboard:
-        unawaited(_openKeyboard());
+        unawaited(_openKeyboard(mode: 'system'));
+      case DesktopControlMenuAction.shortcutKeyboard:
+        unawaited(_openKeyboard(mode: 'shortcut'));
       case DesktopControlMenuAction.streamSettings:
         if (_controlHud.isSupported) {
           _openNativeSettings(DesktopSettingsTab.stream);
@@ -1264,6 +1422,7 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
       onClosed: _onNativeSettingsClosed,
     );
     _controlHud.setKeyboardCallbacks(
+      onSendText: _onNativeKeyboardSendText,
       onDelta: _onNativeKeyboardDelta,
       onEnter: _onNativeKeyboardEnter,
       onKeyTap: _onNativeKeyboardKeyTap,
@@ -1370,11 +1529,14 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
 
   void _onNativeEditMouseRail(String side, double x, double y) {
     final next = Offset(x.clamp(0.03, 0.97), y.clamp(0.05, 0.96));
-    _saveControlConfig(
-      side == 'left'
-          ? _controlConfig.copyWith(leftMouse: next)
-          : _controlConfig.copyWith(rightMouse: next),
-    );
+    _saveControlConfig(switch (side) {
+      'left' => _controlConfig.copyWith(leftMouse: next),
+      'right' => _controlConfig.copyWith(rightMouse: next),
+      'zoomHold' => _controlConfig.copyWith(zoomHold: next),
+      'systemKeyboard' => _controlConfig.copyWith(systemKeyboard: next),
+      'shortcutKeyboard' => _controlConfig.copyWith(shortcutKeyboard: next),
+      _ => _controlConfig.copyWith(rightMouse: next),
+    });
   }
 
   void _onNativeEditDelete(String id) {
@@ -1571,6 +1733,21 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
 
   void _onNativeKeyboardClosed() {
     _endHudModal();
+    if (mounted) _videoFocus.requestFocus();
+  }
+
+  void _onNativeKeyboardSendText(String text, bool sendEnter) {
+    if (!_state.canControl) return;
+    unawaited(_sendNativeKeyboardMessage(text, sendEnter));
+  }
+
+  Future<void> _sendNativeKeyboardMessage(String text, bool sendEnter) async {
+    if (text.isNotEmpty) {
+      await _controller.sendText(text);
+    }
+    if (sendEnter) {
+      await _sendNativeKeyTap(0x28);
+    }
   }
 
   void _onNativeKeyboardDelta(int removed, String inserted) {
@@ -2323,6 +2500,10 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
                   onReleaseControls: _releaseAllControls,
                   profileName: _controlProfiles?.active.name ?? '默认',
                   hud: _controlHud,
+                  zoomScale: _zoom,
+                  zoomHoldActive: _zoomHoldActive,
+                  onZoomHoldChanged: _setZoomHold,
+                  onZoomReset: _resetZoom,
                 ),
               ),
             if (!_controlHud.isSupported)

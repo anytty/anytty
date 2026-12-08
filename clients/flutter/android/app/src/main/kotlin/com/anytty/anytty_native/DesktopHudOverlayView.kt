@@ -107,7 +107,10 @@ class DesktopHudOverlayBridge(
                     result.success(null)
                 }
                 "showKeyboard" -> {
-                    showKeyboard()
+                    val args = call.arguments as? Map<*, *>
+                    val mode = args?.get("mode") as? String ?: DesktopHudKeyboardView.MODE_SYSTEM
+                    val remoteOs = args?.get("remoteOs") as? String ?: "macos"
+                    showKeyboard(mode = mode, remoteOs = remoteOs)
                     result.success(null)
                 }
                 "hideKeyboard" -> {
@@ -312,15 +315,17 @@ class DesktopHudOverlayBridge(
         if (notify) channel.invokeMethod("settingsClosed", null)
     }
 
-    private fun showKeyboard() {
-        Log.i(TAG, "showKeyboard")
+    private fun showKeyboard(mode: String, remoteOs: String) {
+        Log.i(TAG, "showKeyboard mode=$mode remoteOs=$remoteOs")
         hideKeyboard(notify = false)
         val keyboard = DesktopHudKeyboardView(
             activity,
-            onDelta = { removed, inserted ->
+            initialMode = mode,
+            remoteOs = remoteOs,
+            onSendText = { text, sendEnter ->
                 channel.invokeMethod(
-                    "keyboardDelta",
-                    mapOf("removed" to removed, "inserted" to inserted),
+                    "keyboardSendText",
+                    mapOf("text" to text, "sendEnter" to sendEnter),
                 )
             },
             onEnter = { channel.invokeMethod("keyboardEnter", null) },
@@ -568,6 +573,7 @@ class DesktopHudOverlayBridge(
             visibility = GONE
             isClickable = true
             isFocusable = false
+            descendantFocusability = ViewGroup.FOCUS_AFTER_DESCENDANTS
             setBackgroundColor(Color.TRANSPARENT)
         }
 
@@ -728,6 +734,40 @@ private class DesktopHudOverlayView(context: Context) : View(context) {
                             down = state.optBoolean("mouseRight", false),
                             opacity = opacity, showBorders = showBorders,
                             fill = fill, border = border, icon = muted,
+                        )
+                    }
+                    if (config.optBoolean("showQuickActions", true)) {
+                        val zoomActive = state.optBoolean("zoomHoldActive", false)
+                        val zoomScale = state.optDouble("zoomScale", 1.0).toFloat()
+                        val zoomLabel = if (zoomScale > 1.02f) {
+                            String.format(Locale.US, "%.1f×", zoomScale)
+                        } else {
+                            "缩放"
+                        }
+                        DesktopControlCanvas.drawQuickAction(
+                            canvas, config, width.toFloat(), height.toFloat(),
+                            kind = "zoomHold", label = zoomLabel,
+                            sx = sx,
+                            active = zoomActive,
+                            highlighted = zoomScale > 1.02f,
+                            opacity = opacity, showBorders = showBorders,
+                            fill = fill, border = border, icon = muted, text = text,
+                        )
+                        DesktopControlCanvas.drawQuickAction(
+                            canvas, config, width.toFloat(), height.toFloat(),
+                            kind = "systemKeyboard", label = "输入",
+                            sx = sx,
+                            active = false, highlighted = false,
+                            opacity = opacity, showBorders = showBorders,
+                            fill = fill, border = border, icon = muted, text = text,
+                        )
+                        DesktopControlCanvas.drawQuickAction(
+                            canvas, config, width.toFloat(), height.toFloat(),
+                            kind = "shortcutKeyboard", label = "快捷",
+                            sx = sx,
+                            active = false, highlighted = false,
+                            opacity = opacity, showBorders = showBorders,
+                            fill = fill, border = border, icon = muted, text = text,
                         )
                     }
                     if (config.optBoolean("showGamepad", false)) {
@@ -1155,5 +1195,122 @@ internal object DesktopControlCanvas {
             body.top + body.height() * 0.36f,
         )
         canvas.drawRoundRect(half, w * 0.06f, w * 0.06f, fill)
+    }
+
+    fun quickActionDefaultPos(kind: String): Pair<Double, Double> = when (kind) {
+        "zoomHold" -> 0.055 to 0.32
+        "systemKeyboard" -> 0.945 to 0.23
+        "shortcutKeyboard" -> 0.945 to 0.36
+        else -> 0.5 to 0.5
+    }
+
+    fun quickActionRect(
+        config: JSONObject,
+        viewW: Float,
+        viewH: Float,
+        kind: String,
+        sx: Float,
+    ): RectF {
+        val (defX, defY) = quickActionDefaultPos(kind)
+        val cx = config.optDouble("${kind}X", defX).toFloat() * viewW
+        val cy = config.optDouble("${kind}Y", defY).toFloat() * viewH
+        val size = 46f * sx
+        return RectF(cx - size / 2f, cy - size / 2f, cx + size / 2f, cy + size / 2f)
+    }
+
+    fun drawQuickAction(
+        canvas: Canvas,
+        config: JSONObject,
+        viewW: Float,
+        viewH: Float,
+        kind: String,
+        label: String,
+        sx: Float,
+        active: Boolean,
+        highlighted: Boolean,
+        opacity: Float,
+        showBorders: Boolean,
+        fill: Paint,
+        border: Paint,
+        icon: Paint,
+        text: Paint,
+    ) {
+        val rect = quickActionRect(config, viewW, viewH, kind, sx)
+        val r = rect.width() / 2f
+        val cx = rect.centerX()
+        val cy = rect.centerY()
+
+        fill.color = scaleAlpha(
+            when {
+                active -> Color.argb(185, 45, 212, 191)
+                highlighted -> Color.argb(150, 18, 48, 48)
+                else -> Color.argb(132, 12, 18, 25)
+            },
+            opacity,
+        )
+        canvas.drawCircle(cx, cy, r, fill)
+
+        if (active || highlighted || showBorders) {
+            border.color = scaleAlpha(
+                when {
+                    active -> HudTokens.ACCENT_BRIGHT
+                    highlighted -> HudTokens.BORDER_ACCENT
+                    else -> Color.argb(96, 255, 255, 255)
+                },
+                opacity,
+            )
+            border.strokeWidth = (if (active) 2.2f else 1.25f) * sx
+            canvas.drawCircle(cx, cy, r, border)
+        }
+
+        val glyphColor = scaleAlpha(
+            when {
+                active -> HudTokens.ACCENT_ON
+                highlighted -> HudTokens.ACCENT_BRIGHT
+                else -> Color.argb(230, 240, 246, 252)
+            },
+            opacity,
+        )
+        icon.color = glyphColor
+        icon.strokeWidth = 1.6f * sx
+        val iconY = cy - 5.5f * sx
+        when (kind) {
+            "zoomHold" -> {
+                val lensR = 5.8f * sx
+                canvas.drawCircle(cx - 1.5f * sx, iconY - 1f * sx, lensR, icon)
+                canvas.drawLine(
+                    cx + 2.8f * sx,
+                    iconY + 3.2f * sx,
+                    cx + 7.2f * sx,
+                    iconY + 7.5f * sx,
+                    icon,
+                )
+            }
+            "systemKeyboard" -> {
+                val kb = RectF(cx - 9f * sx, iconY - 5.5f * sx, cx + 9f * sx, iconY + 5.5f * sx)
+                canvas.drawRoundRect(kb, 2.5f * sx, 2.5f * sx, icon)
+                // Mini key dots inside
+                for (dx in listOf(-4.5f, 0f, 4.5f)) {
+                    canvas.drawPoint(cx + dx * sx, iconY - 1.5f * sx, icon)
+                }
+                canvas.drawLine(cx - 4.5f * sx, iconY + 2.5f * sx, cx + 4.5f * sx, iconY + 2.5f * sx, icon)
+            }
+            "shortcutKeyboard" -> {
+                // Command / shortcut badge glyph
+                val box = RectF(cx - 5f * sx, iconY - 4.5f * sx, cx + 5f * sx, iconY + 4.5f * sx)
+                canvas.drawRoundRect(box, 2f * sx, 2f * sx, icon)
+                val loopR = 2.4f * sx
+                canvas.drawCircle(box.left - loopR * 0.6f, box.top - loopR * 0.6f, loopR, icon)
+                canvas.drawCircle(box.right + loopR * 0.6f, box.top - loopR * 0.6f, loopR, icon)
+                canvas.drawCircle(box.left - loopR * 0.6f, box.bottom + loopR * 0.6f, loopR, icon)
+                canvas.drawCircle(box.right + loopR * 0.6f, box.bottom + loopR * 0.6f, loopR, icon)
+            }
+        }
+
+        text.textAlign = Paint.Align.CENTER
+        text.typeface = if (active || highlighted) HudTokens.SANS_BOLD else HudTokens.SANS_MEDIUM
+        text.textSize = 9.5f * sx
+        text.color = glyphColor
+        canvas.drawText(label, cx, cy + 14.5f * sx, text)
     }
 }
