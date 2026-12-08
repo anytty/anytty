@@ -409,6 +409,7 @@ func (resource *desktopResource) attachMedia(media sharedtransport.MediaSession)
 
 	media.OnTargetBitrate(resource.handleTargetBitrate)
 	media.OnBackpressure(resource.handleBackpressure)
+	resource.seedMediaBitrate(media)
 	// Session media delivers peer keyframe recovery requests as control
 	// messages. Forward them to capture so repeated queue drops can actually
 	// produce a fresh IDR. The callback is optional for non-datachannel
@@ -482,6 +483,7 @@ func (resource *desktopResource) upgradeMedia(quicSess sharedtransport.Session, 
 
 	quicMedia.OnTargetBitrate(resource.handleTargetBitrate)
 	quicMedia.OnBackpressure(resource.handleBackpressure)
+	resource.seedMediaBitrate(quicMedia)
 	if probe, ok := quicMedia.(interface{ OnKeyframeRequest(func()) }); ok {
 		probe.OnKeyframeRequest(resource.RequestKeyframe)
 	}
@@ -595,6 +597,23 @@ func (resource *desktopResource) WaitReady(ctx context.Context) error {
 		return desktop.ErrEndpointUnavailable
 	}
 	return nil
+}
+
+func (resource *desktopResource) seedMediaBitrate(media sharedtransport.MediaSession) {
+	if resource == nil || resource.session == nil || media == nil {
+		return
+	}
+	seeder, ok := media.(interface{ SeedTargetBitrate(int64) })
+	if !ok {
+		return
+	}
+	provider, ok := resource.session.(interface{ InitialBitrateBPS() int64 })
+	if !ok {
+		return
+	}
+	if bps := provider.InitialBitrateBPS(); bps > 0 {
+		seeder.SeedTargetBitrate(bps)
+	}
 }
 
 // RequestKeyframe forwards a transport recovery request to the capture side.

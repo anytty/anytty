@@ -996,6 +996,19 @@ func (session *Session) RequestKeyframe() {
 	session.requestKeyframe()
 }
 
+// InitialBitrateBPS returns the encoder's starting target bitrate in bits per
+// second so transport rate controllers initialize from the real encoder rate.
+func (session *Session) InitialBitrateBPS() int64 {
+	if session == nil {
+		return 0
+	}
+	kbps := session.initialBitrateKbps
+	if kbps <= 0 {
+		kbps = session.bitrateKbps
+	}
+	return int64(kbps) * 1000
+}
+
 // ReportTransportBackpressure adapts encoder bitrate on the MediaSession
 // stream where Pion's RTP GCC interceptor is not in the path.
 func (session *Session) ReportTransportBackpressure(congested bool) {

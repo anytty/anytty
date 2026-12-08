@@ -50,6 +50,7 @@ type quicRateController struct {
 
 	targetBPS          int64
 	softCapBPS         int64
+	congestedTicks     int
 	congestedHoldUntil time.Time
 	lastAdjustAt       time.Time
 	cleanSince         time.Time
@@ -127,6 +128,7 @@ func (c *quicRateController) Step(sample quicRateSample) (int64, bool) {
 	// Idle/static desktop guard: never inflate or disturb target bitrate when
 	// the encoder is only emitting low-rate heartbeat frames.
 	if sentBPS < rateControlIdleBPS && sample.InFlightBytes < rateControlCleanInFlight {
+		c.congestedTicks = 0
 		c.cleanSince = time.Time{}
 		return 0, false
 	}
@@ -159,23 +161,36 @@ func (c *quicRateController) Step(sample quicRateSample) (int64, bool) {
 	congestedInFlight := max(rateControlMinInFlight, c.targetBPS/8*80/1000)
 	cleanInFlight := max(rateControlCleanInFlight, c.targetBPS/8*35/1000)
 
-	severe := queueDelay >= rateControlSevereDelay ||
+	// Only attribute RTT inflation to self-induced bufferbloat when there is
+	// actually data queued in flight (prevents single-frame Wi-Fi beacon jitter
+	// on an idle desktop from falsely crushing encoder bitrate).
+	delayWithQueue := queueDelay >= rateControlModerateDelay && sample.InFlightBytes >= 64<<10
+	severeDelayWithQueue := queueDelay >= rateControlSevereDelay && sample.InFlightBytes >= 192<<10
+
+	severe := severeDelayWithQueue ||
 		lossRate >= rateControlSevereLoss ||
 		sample.InFlightBytes >= congestedInFlight*2
 	moderate := severe ||
-		queueDelay >= rateControlModerateDelay ||
+		delayWithQueue ||
 		lossRate >= rateControlModerateLoss ||
 		sample.InFlightBytes >= congestedInFlight
 
 	if moderate {
 		c.cleanSince = time.Time{}
+		c.congestedTicks++
+		// Moderate delay requires 2 consecutive ticks (~800ms) to filter out
+		// transient single-packet Wi-Fi jitter; severe congestion acts on tick 1.
+		if !severe && c.congestedTicks < 2 {
+			return 0, false
+		}
 		c.congestedHoldUntil = now.Add(rateControlCongestionHold)
 
-		// Anchor backoff to actual delivery rate when available so a 100 Mbps
-		// ceiling converges to a 25 Mbps Wi-Fi link in one step instead of
-		// slowly stepping down for 40+ seconds.
+		// Anchor backoff to actual delivery rate only when the sender is truly
+		// queue-limited (sending >=50% of target or holding a large queue), so
+		// a single startup IDR never anchors bitrate down to an idle average.
 		anchor := c.targetBPS
-		if ackedBPS >= rateControlMinBPS && ackedBPS < anchor {
+		queueLimited := sentBPS >= c.targetBPS/2 || sample.InFlightBytes >= congestedInFlight
+		if queueLimited && ackedBPS >= rateControlMinBPS && ackedBPS < anchor {
 			anchor = ackedBPS
 		}
 
@@ -201,6 +216,8 @@ func (c *quicRateController) Step(sample quicRateSample) (int64, bool) {
 		}
 		return 0, false
 	}
+
+	c.congestedTicks = 0
 
 	// Clean link check: require low queue delay, low loss, low in-flight bytes,
 	// holdoff expired, and the encoder actually saturating the current target.

@@ -52,9 +52,11 @@ func TestQUICRateControllerAnchorsCongestionAndDampsSawtooth(t *testing.T) {
 	})
 
 	// Router bufferbloat spikes RTT to 45ms (+35ms queue delay) while actual
-	// ACKed delivery throughput is 28 Mbps (1.4 MB in 400ms).
+	// ACKed delivery throughput is 28 Mbps (1.4 MB in 400ms). Moderate delay
+	// confirms on 2 consecutive ticks (~800ms) so single-packet Wi-Fi jitter
+	// does not trigger false drops.
 	now = now.Add(400 * time.Millisecond)
-	next, changed := ctrl.Step(quicRateSample{
+	if _, changed := ctrl.Step(quicRateSample{
 		Now:            now,
 		SentVideoBytes: 2_500_000, // 50 Mbps sent
 		AckedBytes:     1_400_000, // 28 Mbps delivered
@@ -64,9 +66,23 @@ func TestQUICRateControllerAnchorsCongestionAndDampsSawtooth(t *testing.T) {
 		LatestRTT:      48 * time.Millisecond,
 		PacketsSent:    200,
 		PacketsLost:    1,
+	}); changed {
+		t.Fatal("first moderate congestion tick should wait for confirmation tick")
+	}
+	now = now.Add(400 * time.Millisecond)
+	next, changed := ctrl.Step(quicRateSample{
+		Now:            now,
+		SentVideoBytes: 2_500_000, // 50 Mbps sent
+		AckedBytes:     1_400_000, // 28 Mbps delivered
+		InFlightBytes:  700_000,
+		MinRTT:         10 * time.Millisecond,
+		SmoothedRTT:    45 * time.Millisecond,
+		LatestRTT:      48 * time.Millisecond,
+		PacketsSent:    300,
+		PacketsLost:    1,
 	})
 	if !changed {
-		t.Fatal("expected congestion backoff on +35ms queue delay")
+		t.Fatal("expected congestion backoff on sustained +35ms queue delay")
 	}
 	// Backoff must anchor to 28 Mbps * 0.85 = ~23.8 Mbps (NOT 50 Mbps * 0.85 = 42.5 Mbps).
 	if next < 20_000_000 || next > 26_000_000 {
