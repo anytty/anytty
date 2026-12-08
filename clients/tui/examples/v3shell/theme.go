@@ -16,7 +16,10 @@ import "strings"
 // ---------------------------------------------------------------- palette
 //
 // coralline-candy tokens (tui-v3.recommended.yaml) as explicit style strings.
-const (
+// Declared as vars so theme presets / config overrides can update them via
+// applyThemePreset / refreshThemeStyles while keeping dark coralline-candy as
+// the default.
+var (
 	colorFG        = "#f8f4ff"
 	colorPrimary   = "#f0abfc"
 	colorSecondary = "#3b2f63"
@@ -163,7 +166,7 @@ const (
 
 // ---------------------------------------------------------------- glyphs
 
-const (
+var (
 	wsIcon       = "\U000f0645" // nf-md-folder
 	tabIcon      = "\u2387"     // ⎇
 	tabClose     = "\U000f0156" // nf-md-close
@@ -368,7 +371,7 @@ var scenes = map[string]sceneSpec{
 	}},
 }
 
-const (
+var (
 	modeIconLive   = "\U000f030c"
 	modeIconCopy   = "\U000f018f"
 	modeIconPane   = "\uebeb"

@@ -842,6 +842,14 @@ func (m *model) runCommand(command string) app.Cmd {
 		m.toggleZoom(m.focusPane())
 	case "balance panes", "panel.balance":
 		m.resetTabSplits(m.activeTab())
+	case "card presentation", "panel.presentation_card":
+		m.presentation = "card"
+		m.markWorkbenchDirty()
+		m.notice("presentation: card")
+	case "split-line presentation", "panel.presentation_split_line":
+		m.presentation = "split-line"
+		m.markWorkbenchDirty()
+		m.notice("presentation: split-line")
 	case "new tab", "tab.new", "tab.create":
 		m.newTab()
 	case "close tab", "tab.close":

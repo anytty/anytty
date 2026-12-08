@@ -34,14 +34,22 @@ func (m *model) claim() sdk.Keys {
 	for n := 1; n <= 5; n++ {
 		base = append(base, fmt.Sprintf("ctrl-alt-%d", n))
 	}
+	for custom := range m.shortcutRemap {
+		if custom != "" {
+			base = append(base, custom)
+		}
+	}
 	return sdk.Keys{Claim: base}
 }
 
 // ------------------------------------------------------------------- input
 
-// ------------------------------------------------------------------- input
-
 func (m *model) onKey(key, char string) app.Cmd {
+	if m.overlay == "" && m.mode == modeLive && !m.copyActive() && len(m.shortcutRemap) > 0 {
+		if mapped, ok := m.shortcutRemap[strings.ToLower(key)]; ok && mapped != "" {
+			key = mapped
+		}
+	}
 	if m.overlay != "" {
 		return m.handleOverlayKey(key, char)
 	}
@@ -261,8 +269,14 @@ func (m *model) handlePaneKey(key string) app.Cmd {
 		}
 	case "b":
 		m.resetTabSplits(t)
-	case "c", "p":
-		m.notice("presentation: card (default)")
+	case "c":
+		m.presentation = "card"
+		m.markWorkbenchDirty()
+		m.notice("presentation: card")
+	case "p":
+		m.presentation = "split-line"
+		m.markWorkbenchDirty()
+		m.notice("presentation: split-line")
 	case "d":
 		if target != nil && target.sourceID != "" {
 			return m.emit("terminal.detach", m.clipboardPasteParams(target), opMsg{op: "detach", ref: target.id})

@@ -196,17 +196,38 @@ func (st *solvedTab) finish(t *tab) {
 	}
 }
 
+func (m *model) isSplitLine() bool {
+	return m.presentation == "split-line" && m.zoomPane == ""
+}
+
 // layoutNode mirrors the old recursive split solver without the rect writes.
 func (m *model) layoutNode(node treeNode, r rect, tabID string, out *solvedTab) {
+	splitLine := m.isSplitLine()
 	switch n := node.(type) {
 	case *leaf:
 		index := len(out.leaves)
+		cr := contentRect(r)
+		if splitLine {
+			cr = rect{r.x, r.y + 1, r.w, maxInt(0, r.h-1)}
+		}
 		out.leaves = append(out.leaves, SolvedLeaf{
-			Pane: n.pane, CardRect: r, ContentRect: contentRect(r),
+			Pane: n.pane, CardRect: r, ContentRect: cr,
 		})
 		out.order = append(out.order, solvedEntry{index: index})
 	case *split:
 		if n.orient == "row" {
+			if splitLine && r.w >= 3 {
+				first := n.splitFirstExtent(r.w - 1)
+				m.layoutNode(n.a, rect{r.x, r.y, first, r.h}, tabID, out)
+				index := len(out.dividers)
+				out.dividers = append(out.dividers, SolvedDivider{
+					Split: n, Rect: r, Boundary: rect{r.x + first, r.y, 1, r.h},
+					Orient: "row", TabID: tabID,
+				})
+				out.order = append(out.order, solvedEntry{divider: true, index: index})
+				m.layoutNode(n.b, rect{r.x + first + 1, r.y, r.w - first - 1, r.h}, tabID, out)
+				return
+			}
 			first := n.splitFirstExtent(r.w)
 			m.layoutNode(n.a, rect{r.x, r.y, first, r.h}, tabID, out)
 			index := len(out.dividers)
@@ -216,6 +237,18 @@ func (m *model) layoutNode(node treeNode, r rect, tabID string, out *solvedTab) 
 			})
 			out.order = append(out.order, solvedEntry{divider: true, index: index})
 			m.layoutNode(n.b, rect{r.x + first, r.y, r.w - first, r.h}, tabID, out)
+			return
+		}
+		if splitLine && r.h >= 3 {
+			first := n.splitFirstExtent(r.h - 1)
+			m.layoutNode(n.a, rect{r.x, r.y, r.w, first}, tabID, out)
+			index := len(out.dividers)
+			out.dividers = append(out.dividers, SolvedDivider{
+				Split: n, Rect: r, Boundary: rect{r.x, r.y + first, r.w, 1},
+				Orient: "col", TabID: tabID,
+			})
+			out.order = append(out.order, solvedEntry{divider: true, index: index})
+			m.layoutNode(n.b, rect{r.x, r.y + first + 1, r.w, r.h - first - 1}, tabID, out)
 			return
 		}
 		first := n.splitFirstExtent(r.h)

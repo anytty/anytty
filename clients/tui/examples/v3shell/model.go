@@ -105,8 +105,11 @@ type model struct {
 	cols         int
 	rows         int
 
-	headerVisible bool
-	footerVisible bool
+	headerVisible     bool
+	footerVisible     bool
+	presentation      string // "card" (default) or "split-line"
+	dimInactivePanels bool
+	shortcutRemap     map[string]string
 
 	spaces []*workspace
 	space  int
@@ -284,6 +287,8 @@ func newModel(client emitter, demo bool) *model {
 		rows:              32,
 		headerVisible:     true,
 		footerVisible:     true,
+		presentation:      "card",
+		dimInactivePanels: true,
 		mode:              modeLive,
 		stickyTimeout:     stickyTimeout,
 		passthroughWindow: 1 * time.Second,

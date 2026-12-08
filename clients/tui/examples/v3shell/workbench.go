@@ -201,11 +201,12 @@ const (
 // workbenchDoc is the persisted workbench: workspaces/tabs/panes, the recursive
 // split tree with its size hints, focus, and the header/footer visibility.
 type workbenchDoc struct {
-	Version         int                  `json:"version"`
-	ActiveWorkspace int                  `json:"active_workspace"`
-	HeaderVisible   bool                 `json:"header_visible"`
-	FooterVisible   bool                 `json:"footer_visible"`
-	Workspaces      []workbenchWorkspace `json:"workspaces"`
+	Version           int                  `json:"version"`
+	ActiveWorkspace   int                  `json:"active_workspace"`
+	HeaderVisible     bool                 `json:"header_visible"`
+	FooterVisible     bool                 `json:"footer_visible"`
+	PanelPresentation string               `json:"panel_presentation,omitempty"`
+	Workspaces        []workbenchWorkspace `json:"workspaces"`
 }
 
 type workbenchWorkspace struct {
@@ -243,6 +244,7 @@ type workbenchPane struct {
 	Title            string `json:"title,omitempty"`
 	SourceID         string `json:"source_id,omitempty"`
 	DetachedSourceID string `json:"detached_source_id,omitempty"`
+	Locked           bool   `json:"locked,omitempty"`
 	// Layout is the pane's view-local content layout. It is omitempty and every
 	// field defaults to the legacy auto/start/start/0/0, so older documents
 	// (and default panes) stay byte-identical and restore compatibly.
@@ -275,12 +277,17 @@ type workbenchNode struct {
 // workbenchDoc snapshots the in-memory model. Panes carry their source binding
 // so a restart can re-bind by id once the next sources snapshot arrives.
 func (m *model) workbenchDoc() workbenchDoc {
+	pres := ""
+	if m.presentation == "split-line" {
+		pres = "split-line"
+	}
 	doc := workbenchDoc{
-		Version:         workbenchDocVer,
-		ActiveWorkspace: m.space,
-		HeaderVisible:   m.headerVisible,
-		FooterVisible:   m.footerVisible,
-		Workspaces:      make([]workbenchWorkspace, 0, len(m.spaces)),
+		Version:           workbenchDocVer,
+		ActiveWorkspace:   m.space,
+		HeaderVisible:     m.headerVisible,
+		FooterVisible:     m.footerVisible,
+		PanelPresentation: pres,
+		Workspaces:        make([]workbenchWorkspace, 0, len(m.spaces)),
 	}
 	for _, ws := range m.spaces {
 		entry := workbenchWorkspace{Name: ws.name, ActiveTab: ws.active, Tabs: make([]workbenchTab, 0, len(ws.tabs))}
@@ -289,7 +296,7 @@ func (m *model) workbenchDoc() workbenchDoc {
 			for _, p := range t.panes {
 				tabEntry.Panes = append(tabEntry.Panes, workbenchPane{
 					ID: p.id, Title: p.title, SourceID: p.sourceID, DetachedSourceID: p.detachedSourceID,
-					Layout: workbenchLayoutOf(p.layout),
+					Locked: p.locked, Layout: workbenchLayoutOf(p.layout),
 				})
 			}
 			for _, f := range m.floatings {
@@ -373,7 +380,7 @@ func (m *model) applyWorkbenchDoc(doc workbenchDoc) bool {
 				if pe.ID == "" {
 					continue
 				}
-				p := &pane{id: pe.ID, title: pe.Title, sourceID: pe.SourceID, detachedSourceID: pe.DetachedSourceID, layout: contentLayoutFromWorkbench(pe.Layout)}
+				p := &pane{id: pe.ID, title: pe.Title, sourceID: pe.SourceID, detachedSourceID: pe.DetachedSourceID, locked: pe.Locked, layout: contentLayoutFromWorkbench(pe.Layout)}
 				panes[pe.ID] = p
 				ordered = append(ordered, p)
 			}
@@ -405,6 +412,11 @@ func (m *model) applyWorkbenchDoc(doc workbenchDoc) bool {
 	m.space = clampInt(doc.ActiveWorkspace, 0, len(spaces)-1)
 	m.headerVisible = doc.HeaderVisible
 	m.footerVisible = doc.FooterVisible
+	if doc.PanelPresentation == "split-line" {
+		m.presentation = "split-line"
+	} else {
+		m.presentation = "card"
+	}
 	m.zoomPane = ""
 	m.tabSeq = maxInt(m.tabSeq, maxTabSeq(spaces))
 	m.paneSeq = maxInt(m.paneSeq, maxPaneSeq(spaces))

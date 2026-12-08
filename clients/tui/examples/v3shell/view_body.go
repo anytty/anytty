@@ -729,12 +729,20 @@ func (m *model) bodyNodes(out *[]*sdk.Builder, sl SolvedLayout) {
 		// tiled pane and the float both keep the accent frame and the user sees
 		// two purple windows.
 		active := leaf.Focused && (paneFocus || m.copyActive())
-		chromeDimmed := m.overlay == "" && focused != nil && p != focused
+		chromeDimmed := m.dimInactivePanels && m.overlay == "" && focused != nil && p != focused
 		if m.activeFloat != "" || (m.mode != modeLive && !m.copyActive()) {
 			chromeDimmed = true
 		}
-		contentDimmed := m.overlay == "" && focused != nil && p != focused
-		m.cardNodes(out, leaf, active, paneFocus && leaf.Focused, chromeDimmed, contentDimmed)
+		contentDimmed := m.dimInactivePanels && m.overlay == "" && focused != nil && p != focused
+		if m.isSplitLine() {
+			m.splitLineCardNodes(out, leaf, active, paneFocus && leaf.Focused, chromeDimmed, contentDimmed)
+		} else {
+			m.cardNodes(out, leaf, active, paneFocus && leaf.Focused, chromeDimmed, contentDimmed)
+		}
+	}
+	if m.isSplitLine() {
+		m.splitLineDividerNodes(out, sl)
+		return
 	}
 	for _, entry := range sl.order {
 		if !entry.divider {
@@ -877,6 +885,129 @@ func (m *model) cardNodes(out *[]*sdk.Builder, leaf SolvedLeaf, active, contentF
 	// declares key/paste/wheel input; without this hit the click has no node
 	// and the float keeps focus.
 	*out = append(*out, sdk.Box().ID("pane:"+p.id+":focus").Pos(r.x, r.y).Width(r.w).Height(r.h).Input("mouse"))
+}
+
+// splitLineCardNodes draws one leaf in split-line presentation: 1-row top
+// chrome bar + full-width content without redundant double side/bottom borders.
+func (m *model) splitLineCardNodes(out *[]*sdk.Builder, leaf SolvedLeaf, active, contentFocus, chromeDimmed, contentDimmed bool) {
+	p := leaf.Pane
+	r := leaf.CardRect
+	addFillBox(out, r, "bg:"+colorBG)
+	runs := m.paneRunsRect(p, active, r.w, r.h)
+	focusNode := ""
+	if m.paneSource(p) == nil {
+		focusNode = "pane:" + p.id + ":focus"
+	}
+	rx := r.x
+	for _, run := range runs {
+		width := sdk.DisplayWidth(run.text)
+		if rx >= r.x+r.w || rx >= m.cols {
+			break
+		}
+		text := run.text
+		if rx+width > r.x+r.w {
+			text = sdk.Truncate(text, r.x+r.w-rx)
+			width = sdk.DisplayWidth(text)
+		}
+		// Replace card corners with clean horizontal rule ends in split-line mode.
+		if text == "\u250c" || text == "\u2510" {
+			text = "\u2500"
+		}
+		style := run.style
+		if chromeDimmed {
+			style = dimChromeStyle(style)
+		}
+		node, mouse := run.node, run.mouse
+		if node == "" && focusNode != "" {
+			node, mouse = focusNode, true
+		}
+		addRun(out, rx, r.y, text, style, node, mouse, width)
+		rx += width
+	}
+	m.subPaneNodes(out, p, leaf.ContentRect, contentFocus, contentDimmed)
+	*out = append(*out, sdk.Box().ID("pane:"+p.id+":focus").Pos(r.x, r.y).Width(r.w).Height(r.h).Input("mouse"))
+}
+
+// splitLineDividerNodes renders shared 1-cell split dividers with box-drawing
+// junction merging (├ ┤ ┬ ┴ ┼) and drag hit targets.
+func (m *model) splitLineDividerNodes(out *[]*sdk.Builder, sl SolvedLayout) {
+	type cellKey struct{ x, y int }
+	const (
+		dirUp    = 1
+		dirRight = 2
+		dirDown  = 4
+		dirLeft  = 8
+	)
+	mask := map[cellKey]int{}
+	nodeAt := map[cellKey]string{}
+	for _, d := range sl.Dividers {
+		if d.Split == nil {
+			continue
+		}
+		node := "divider:" + d.TabID + ":" + strconv.Itoa(d.Split.seq)
+		if d.Orient == "row" {
+			x := d.Boundary.x
+			for y := d.Boundary.y; y < d.Boundary.y+d.Boundary.h; y++ {
+				k := cellKey{x, y}
+				mask[k] |= dirUp | dirDown
+				nodeAt[k] = node
+			}
+		} else {
+			y := d.Boundary.y
+			for x := d.Boundary.x; x < d.Boundary.x+d.Boundary.w; x++ {
+				k := cellKey{x, y}
+				mask[k] |= dirLeft | dirRight
+				nodeAt[k] = node
+			}
+		}
+	}
+	// Connect T-junctions where one divider terminates adjacent to another.
+	for _, d := range sl.Dividers {
+		if d.Orient == "row" {
+			x := d.Boundary.x
+			if top := (cellKey{x, d.Boundary.y - 1}); mask[top] != 0 {
+				mask[top] |= dirDown
+			}
+			if bot := (cellKey{x, d.Boundary.y + d.Boundary.h}); mask[bot] != 0 {
+				mask[bot] |= dirUp
+			}
+		} else {
+			y := d.Boundary.y
+			if left := (cellKey{d.Boundary.x - 1, y}); mask[left] != 0 {
+				mask[left] |= dirRight
+			}
+			if right := (cellKey{d.Boundary.x + d.Boundary.w, y}); mask[right] != 0 {
+				mask[right] |= dirLeft
+			}
+		}
+	}
+	glyphFor := func(bits int) string {
+		switch bits {
+		case dirUp | dirDown:
+			return "\u2502" // │
+		case dirLeft | dirRight:
+			return "\u2500" // ─
+		case dirUp | dirDown | dirRight:
+			return "\u251c" // ├
+		case dirUp | dirDown | dirLeft:
+			return "\u2524" // ┤
+		case dirLeft | dirRight | dirDown:
+			return "\u252c" // ┬
+		case dirLeft | dirRight | dirUp:
+			return "\u2534" // ┴
+		case dirUp | dirDown | dirLeft | dirRight:
+			return "\u253c" // ┼
+		default:
+			if bits&(dirUp|dirDown) != 0 {
+				return "\u2502"
+			}
+			return "\u2500"
+		}
+	}
+	divStyle := dimChromeStyle(stPanelBorder)
+	for k, bits := range mask {
+		addRun(out, k.x, k.y, glyphFor(bits), divStyle, nodeAt[k], true, 1)
+	}
 }
 
 // paneOverflow reports the directions a pane's content is clipped. It merges
