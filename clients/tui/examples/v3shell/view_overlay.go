@@ -24,6 +24,7 @@ func run(text, style string) overlayRun { return overlayRun{text: text, style: s
 type overlayRow struct {
 	runs       []overlayRun
 	selectable bool
+	selected   bool
 	cursor     bool
 	cursorCol  int
 	node       string
@@ -118,6 +119,7 @@ func (m *model) overlayRowsWithInnerW(innerW int) []overlayRow {
 				rows = append(rows, overlayRow{
 					runs:       m.pickerSourceRuns(row.source, innerW, selected),
 					selectable: true,
+					selected:   selected,
 					node:       "picker:" + strconv.Itoa(index),
 				})
 				continue
@@ -135,6 +137,7 @@ func (m *model) overlayRowsWithInnerW(innerW int) []overlayRow {
 					run(" New terminal", stContent),
 				},
 				selectable: true,
+				selected:   selected,
 				node:       "picker:" + strconv.Itoa(index),
 			})
 		}
@@ -173,12 +176,33 @@ func (m *model) overlayRowsWithInnerW(innerW int) []overlayRow {
 			rows = append(rows, overlayRow{runs: []overlayRun{{text: "Enter create · Tab field · Esc cancel", style: stMuted}}})
 			return rows
 		}
+		if m.promptKind == "rename" || m.promptKind == "terminal.rename" {
+			promptRunes := []rune(m.prompt)
+			cursor := clampInt(m.promptCursor, 0, len(promptRunes))
+			prefix := "Name: "
+			rows := []overlayRow{
+				{
+					runs:      []overlayRun{run(prefix+m.prompt, stAccent)},
+					cursor:    true,
+					cursorCol: sdk.DisplayWidth(prefix + string(promptRunes[:cursor])),
+				},
+			}
+			if m.promptError != "" {
+				rows = append(rows, overlayRow{runs: []overlayRun{{text: "error: " + m.promptError, style: stWarning}}})
+			}
+			rows = append(rows, overlayRow{runs: []overlayRun{{text: "Enter save · Esc cancel", style: stMuted}}})
+			return rows
+		}
 		matches := m.promptMatches()
 		promptRunes := []rune(m.prompt)
 		cursor := clampInt(m.promptCursor, 0, len(promptRunes))
 		rows := []overlayRow{{runs: []overlayRun{run(": "+m.prompt, stOverlay)}, cursor: true, cursorCol: sdk.DisplayWidth(": " + string(promptRunes[:cursor]))}}
-		for _, command := range matches {
-			rows = append(rows, overlayRow{runs: []overlayRun{{text: command, style: stOverlay}}, selectable: true})
+		for i, command := range matches {
+			rows = append(rows, overlayRow{
+				runs:       []overlayRun{{text: command, style: stOverlay}},
+				selectable: true,
+				selected:   i == m.promptSel,
+			})
 		}
 		return rows
 	case overlayHelp:
@@ -371,17 +395,29 @@ func (m *model) promptSuggestionNodes(out *[]*sdk.Builder, sl SolvedLayout) {
 		return
 	}
 	popup := *sl.Popup
-	// The completion dropdown is one opaque panel: the single fill uses the
-	// same raised surface as every other modal, not the app background (which
-	// would let code-block colours show through the dropdown).
+	// The completion dropdown is one opaque bordered panel.
 	addFillBox(out, popup, overlaySurfaceStyle())
+	borderStyle := stMuted
+	if m.promptSuggestionFocused {
+		borderStyle = stAccent
+	}
+	innerX, innerY, innerW, innerH := popup.x, popup.y, popup.w, popup.h
+	if popup.w >= 4 && popup.h >= 3 {
+		addSurfaceRun(out, popup.x, popup.y, "\u250c"+strings.Repeat("\u2500", popup.w-2)+"\u2510", borderStyle, "", false, popup.w)
+		for row := 1; row < popup.h-1; row++ {
+			addSurfaceRun(out, popup.x, popup.y+row, "\u2502", borderStyle, "", false, 1)
+			addSurfaceRun(out, popup.x+popup.w-1, popup.y+row, "\u2502", borderStyle, "", false, 1)
+		}
+		addSurfaceRun(out, popup.x, popup.y+popup.h-1, "\u2514"+strings.Repeat("\u2500", popup.w-2)+"\u2518", borderStyle, "", false, popup.w)
+		innerX, innerY, innerW, innerH = popup.x+1, popup.y+1, popup.w-2, popup.h-2
+	}
 	for index, line := range lines {
-		if popup.y+index < 0 || popup.y+index >= m.rows {
+		if index >= innerH || innerY+index < 0 || innerY+index >= m.rows {
 			continue
 		}
-		style := stMuted
-		if index >= 0 && strings.HasPrefix(line, "▸ ") {
-			style = stAccent
+		rowStyle := stMuted
+		if strings.HasPrefix(line, "▸ ") {
+			rowStyle = stSelectedRow
 		}
 		node := ""
 		if m.promptSuggestionField >= 0 && len(m.promptSuggestions) > 0 {
@@ -396,8 +432,39 @@ func (m *model) promptSuggestionNodes(out *[]*sdk.Builder, sl SolvedLayout) {
 				}
 			}
 		}
-		addSurfaceRun(out, popup.x, popup.y+index, sdk.Truncate(line, popup.w), style, node, node != "", popup.w)
+		display := padRightStr(sdk.Truncate(line, innerW), innerW)
+		addSurfaceRun(out, innerX, innerY+index, display, rowStyle, node, node != "", innerW)
 	}
+}
+
+func (m *model) overlayScrollBadge() string {
+	switch m.overlay {
+	case overlayPicker:
+		if m.pickerTagsOpen {
+			n := len(m.pickerTagOptions())
+			if n > 0 {
+				return fmt.Sprintf(" %d/%d ", clampInt(m.pickerTagSel, 0, n-1)+1, n)
+			}
+			return ""
+		}
+		n := len(m.pickerRowsFor(m.pickerTabNameReadonly()))
+		if n > 0 {
+			return fmt.Sprintf(" %d/%d ", clampInt(m.picker, 0, n-1)+1, n)
+		}
+	case overlayLog:
+		if n := len(m.logLines); n > 0 {
+			return fmt.Sprintf(" %d/%d ", clampInt(m.logSel, 0, n-1)+1, n)
+		}
+	case overlayConnections:
+		if n := len(m.connections); n > 0 {
+			return fmt.Sprintf(" %d/%d ", clampInt(m.connSel, 0, n-1)+1, n)
+		}
+	case overlayClipboard:
+		if n := len(m.clipboard); n > 0 {
+			return fmt.Sprintf(" %d/%d ", clampInt(m.clipSel, 0, n-1)+1, n)
+		}
+	}
+	return ""
 }
 
 func (m *model) overlayNodes(out *[]*sdk.Builder, sl SolvedLayout) {
@@ -424,40 +491,50 @@ func (m *model) overlayNodes(out *[]*sdk.Builder, sl SolvedLayout) {
 	// foreground styles.
 	addFillBox(out, ov.FrameRect, overlaySurfaceStyle())
 	titleText := " " + title + " "
+	escHint := " esc "
 	top := "\u250c" + strings.Repeat("\u2500", maxInt(0, width-2)) + "\u2510"
-	if width >= 3 && 3+sdk.DisplayWidth(titleText) <= width {
-		top = "\u250c\u2500" + titleText + strings.Repeat("\u2500", width-3-sdk.DisplayWidth(titleText)) + "\u2510"
+	titleW := sdk.DisplayWidth(titleText)
+	escW := sdk.DisplayWidth(escHint)
+	if width >= 3 && 3+titleW <= width {
+		mid := width - 3 - titleW
+		if mid >= escW+2 {
+			top = "\u250c\u2500" + titleText + strings.Repeat("\u2500", mid-escW-1) + escHint + "\u2500\u2510"
+		} else {
+			top = "\u250c\u2500" + titleText + strings.Repeat("\u2500", mid) + "\u2510"
+		}
 	}
 	addSurfaceRun(out, x, y, top, frame, "", false, 0)
 	for row := 1; row < height-1; row++ {
 		addSurfaceRun(out, x, y+row, "\u2502", frame, "", false, 1)
 		addSurfaceRun(out, x+width-1, y+row, "\u2502", frame, "", false, 1)
 	}
-	addSurfaceRun(out, x, y+height-1, "\u2514"+strings.Repeat("\u2500", maxInt(0, width-2))+"\u2518", frame, "", false, 0)
+	bottom := "\u2514" + strings.Repeat("\u2500", maxInt(0, width-2)) + "\u2518"
+	if badge := m.overlayScrollBadge(); badge != "" {
+		bw := sdk.DisplayWidth(badge)
+		if width >= bw+4 {
+			bottom = "\u2514" + strings.Repeat("\u2500", width-3-bw) + badge + "\u2500\u2518"
+		}
+	}
+	addSurfaceRun(out, x, y+height-1, bottom, frame, "", false, 0)
 	selectable := 0
 	for index, row := range rows {
 		if index >= height-2 {
 			break
 		}
-		selected := false
+		selected := row.selected
 		if row.selectable {
-			switch m.overlay {
-			case overlayPicker:
-				selected = selectable == m.picker
-			case overlayPrompt:
-				selected = selectable == m.promptSel
-			case overlayClipboard:
-				selected = selectable == m.clipSel
-			case overlayConnections:
-				selected = selectable == m.connSel
-			case overlayWorkbenchTree:
-				selected = selectable == m.treeSel
-			case overlayLog:
-				// The rows are a window over logLines, so the selectable
-				// counter is an offset from the window start, not an absolute
-				// log index.
-				start, _ := m.logWindow(logOverlayMaxRows)
-				selected = start+selectable == m.logSel
+			if !selected {
+				switch m.overlay {
+				case overlayClipboard:
+					selected = selectable == m.clipSel
+				case overlayConnections:
+					selected = selectable == m.connSel
+				case overlayWorkbenchTree:
+					selected = selectable == m.treeSel
+				case overlayLog:
+					start, _ := m.logWindow(logOverlayMaxRows)
+					selected = start+selectable == m.logSel
+				}
 			}
 			selectable++
 		}

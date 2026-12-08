@@ -130,6 +130,7 @@ type model struct {
 	promptCursor                   int
 	promptSel                      int
 	promptKind                     string
+	promptTargetKind               string // disambiguates rename target: "workspace", "tab", "pane", "terminal"
 	promptRef                      string
 	promptEndpoint                 string
 	promptFields                   []string
@@ -187,6 +188,9 @@ type model struct {
 	logLines []string
 	// logSel is the selected row of the log overlay (an index into logLines).
 	logSel int
+	// headerWarning holds the latest warning/error notice shown in the header's
+	// right-hand warning slot (legacy RenderHeader warning badge).
+	headerWarning string
 
 	sources       []*pb.Source
 	sourcesReady  bool
@@ -414,13 +418,29 @@ func (m *model) Init() app.Cmd {
 // log (newest last). The legacy v3 TUI suppressed the top-right toast card
 // ("暂时屏蔽右上角 toast 卡片"), so nothing is drawn persistently; the `log`
 // overlay is the on-demand view. Empty messages are ignored.
+func isWarningNotice(msg string) bool {
+	lower := strings.ToLower(msg)
+	for _, kw := range []string{"failed", "error", "denied", "offline", "unavailable", "timeout", "warning", "unreachable", "exited"} {
+		if strings.Contains(lower, kw) {
+			return true
+		}
+	}
+	return false
+}
+
 func (m *model) notice(msg string) {
-	if strings.TrimSpace(msg) == "" {
+	trimmed := strings.TrimSpace(msg)
+	if trimmed == "" {
 		return
 	}
-	m.logLines = append(m.logLines, msg)
+	m.logLines = append(m.logLines, trimmed)
 	if len(m.logLines) > logMaxLines {
 		m.logLines = m.logLines[len(m.logLines)-logMaxLines:]
+	}
+	if isWarningNotice(trimmed) {
+		m.headerWarning = trimmed
+	} else {
+		m.headerWarning = ""
 	}
 }
 

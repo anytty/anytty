@@ -555,8 +555,8 @@ func (m *model) pickerSourceRuns(src *pb.Source, innerW int, selected bool) []ov
 		title += " · " + strings.Join(labels, " · ")
 	}
 	stateText, stateStyle := pickerStateLabel(src)
-	viewCount := 0
-	if src.GetAttached() {
+	viewCount := int(src.GetAttachmentCount())
+	if viewCount <= 0 && src.GetAttached() {
 		viewCount = 1
 	}
 	viewText := "x" + strconv.Itoa(viewCount)
@@ -597,7 +597,11 @@ func (m *model) pickerSourceRuns(src *pb.Source, innerW int, selected bool) []ov
 	runs = append(runs, run(strings.Repeat(" ", pickerColGapWidth), stContent))
 	runs = append(runs, pickerHighlightedRuns(size, pickerSizeColWidth, m.pickerQuery, titleStyle)...)
 	runs = append(runs, run(strings.Repeat(" ", pickerColGapWidth), stContent))
-	return append(runs, pickerHighlightedRuns(activity, pickerLastColWidth, m.pickerQuery, stMuted)...)
+	activityStyle := stMuted
+	if activity == "now" {
+		activityStyle = stFooterInfo
+	}
+	return append(runs, pickerHighlightedRuns(activity, pickerLastColWidth, m.pickerQuery, activityStyle)...)
 }
 
 // pickerHighlightedRuns splits one picker cell value into runs, emphasizing
@@ -739,12 +743,17 @@ func (m *model) pickerTagRows(innerW int) []overlayRow {
 	if len(options) == 0 {
 		return append(rows, overlayRow{runs: []overlayRun{{text: "No tags", style: stMuted}}})
 	}
-	for index, option := range options {
+	start, end := pickerWindow(m.pickerTagSel, len(options), maxInt(1, pickerMaxContentRows-1))
+	for index := start; index < end; index++ {
+		option := options[index]
+		selected := index == m.pickerTagSel
 		marker := "  "
 		markerStyle := stMuted
-		if index == m.pickerTagSel {
+		labelStyle := stContent
+		if selected {
 			marker = "\u25b8 "
 			markerStyle = stAccent
+			labelStyle = stAccent
 		}
 		check := "\u25cb"
 		checkStyle := stMuted
@@ -757,11 +766,12 @@ func (m *model) pickerTagRows(innerW int) []overlayRow {
 			runs: []overlayRun{
 				run(marker, markerStyle),
 				run(check, checkStyle),
-				run(" ", stContent),
-				run(label, stContent),
+				run(" ", labelStyle),
+				run(label, labelStyle),
 				run(strconv.Itoa(option.count), stMuted),
 			},
 			selectable: true,
+			selected:   selected,
 			node:       "picker-tag:" + strconv.Itoa(index),
 		})
 	}

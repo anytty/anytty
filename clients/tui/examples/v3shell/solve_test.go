@@ -20,11 +20,11 @@ type refEntry struct {
 
 func refBody(m *model) rect {
 	y := 0
-	if m.headerVisible {
+	if m.headerVisible && m.zoomPane == "" {
 		y = 1
 	}
 	h := m.rows - y
-	if m.footerVisible {
+	if (m.footerVisible && m.zoomPane == "") || m.copySearchFooterState() != nil {
 		h--
 	}
 	return rect{0, y, m.cols, maxInt(0, h)}

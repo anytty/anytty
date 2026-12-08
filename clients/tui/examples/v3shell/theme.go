@@ -125,10 +125,11 @@ var (
 	// from the overlay's chrome.fill, so a run can never paint a saturated
 	// block (or punch a hole) inside the modal.
 	stOverlay = style(colorFG, "")
-	// stEmptyCTA keeps the legacy overlay tint for the empty-pane call to
-	// action; it is two short lines, not a modal surface.
-	stEmptyCTA = style(colorFG, colorOverlayBG)
-	stContent  = style(colorFG, "")
+	// stEmptyCTA keeps foreground-only styling so empty-pane CTA text inherits
+	// the pane background cleanly instead of painting a stray tinted strip.
+	stEmptyCTA    = style(colorFG, "")
+	stSelectedRow = style(colorFG, colorOverlayBG, "bold")
+	stContent     = style(colorFG, "")
 	// stPickerMatch is main's `picker-match`: the warning foreground in bold,
 	// used to mark query matches in picker rows (no background).
 	stPickerMatch = style(colorWarning, "", "bold")
@@ -179,8 +180,10 @@ const (
 	glyphRunning = "\u25cf" // ●
 	glyphCenter  = "\u25ce" // ◎
 	glyphCollaps = "\u25be" // ▾
-	glyphFloat   = "\U000f0e59"
-	glyphTerm    = "\uf489"
+	glyphFloat       = "\U000f0e59"
+	glyphFloatHidden = "\U000f00c4"
+	glyphKeyLock     = "\U000f033e"
+	glyphTerm        = "\uf489"
 	glyphTabs    = "\U000f04e9"
 	glyphPanes   = "\uebeb"
 	glyphGutter  = "\u2503" // ┃
@@ -365,6 +368,7 @@ var shortcutActionStyles = map[string]string{
 	"system.toggle_footer":   "success",
 	"system.quit":            "danger-strong",
 	"panel.close":            "danger",
+	"floating.close":         "danger",
 	"panel.kill":             "danger-strong",
 	"panel.kill_and_close":   "danger-strong",
 	"clipboard.paste_latest": "success",

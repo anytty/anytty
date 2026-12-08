@@ -61,23 +61,18 @@ func (m *model) View() *pb.Box {
 	// shows the terminal's default colour, which is black in most themes and
 	// read as black blocks around panels and floating windows.
 	addFillBox(&out, sl.Body, "bg:"+colorBG)
-	if m.headerVisible {
+	if m.headerShown() {
 		m.headerNodes(&out, sl)
 	}
-	// Legacy overlayHidesShellBackground: an opaque route owns the body. The
-	// picker sits on the viewport background instead of on top of the app, so
-	// its default-background surface cannot form a hard black rectangle against
-	// a coloured app (the black blocks at the picker corners). Header/footer
-	// stay; the overlay is declared after them so it can cover the footer when
-	// it is tall.
-	m.bodyNodes(&out, sl)
-	// No scrim: a float or modal is a normal window on top of the app. The app
-	// keeps its own colours around the window; the window's opaque panel and
-	// border provide the separation.
-	for _, f := range sl.Floats {
-		m.floatingNodes(&out, f)
+	// Legacy overlayHidesShellBackground: fullscreen routes own the body
+	// directly so tiled panes and floats never bleed behind them.
+	if !m.overlayHidesShellBackground() {
+		m.bodyNodes(&out, sl)
+		for _, f := range sl.Floats {
+			m.floatingNodes(&out, f)
+		}
 	}
-	if m.footerVisible {
+	if m.footerShown() {
 		// The active panel's copy search replaces the global footer row, like
 		// the legacy SearchBarVM.
 		if st := m.copySearchFooterState(); st != nil {
@@ -115,7 +110,7 @@ func (m *model) copySearchFooterState() *copyState {
 // editing (the legacy bar cursor).
 func (m *model) copySearchFooterNodes(out *[]*sdk.Builder, st *copyState, sl SolvedLayout) {
 	y := sl.FooterRow
-	left, right := m.copySearchFooterRuns(st)
+	left, right, valueStart := m.copySearchFooterLayout(st)
 	left = trimRuns(left, m.cols)
 	leftWidth := runsWidth(left)
 	right = trimRuns(right, m.cols-leftWidth)
@@ -151,19 +146,32 @@ func (m *model) copySearchFooterNodes(out *[]*sdk.Builder, st *copyState, sl Sol
 		x += width
 	}
 	if st.searching {
-		col := minInt(maxInt(0, m.cols-1), m.copySearchCaretCol(st, prefixEnd, valueX))
-		addRun(out, col, y, " ", copySearchCaretStyle, "", false, 1)
+		col, caretText, caretW := m.copySearchCaret(st, prefixEnd, valueX, valueStart)
+		col = minInt(maxInt(0, m.cols-caretW), maxInt(0, col))
+		addRun(out, col, y, caretText, copySearchCaretStyle, "", false, caretW)
 	}
 }
 
-// copySearchCaretCol is the footer column of the edit caret: the prefix end
-// when the query is empty, otherwise prefix + the display width of the query
-// runes before the cursor.
-func (m *model) copySearchCaretCol(st *copyState, prefixEnd, valueX int) int {
-	if valueX < 0 || prefixEnd < 0 {
-		return maxInt(0, prefixEnd)
-	}
+// copySearchCaret computes the caret screen column, the underlying rune (or
+// space at EOL) so reverse-video highlights rather than erases it, and its cell
+// width, accounting for any horizontal query window scroll (valueStart).
+func (m *model) copySearchCaret(st *copyState, prefixEnd, valueX, valueStart int) (int, string, int) {
 	runes := []rune(st.query)
 	col := minInt(maxInt(0, st.searchCol), len(runes))
-	return valueX + sdk.DisplayWidth(string(runes[:col]))
+	caretText := " "
+	caretW := 1
+	if col < len(runes) {
+		caretText = string(runes[col])
+		if w := sdk.RuneWidth(runes[col]); w > 0 {
+			caretW = w
+		}
+	}
+	if valueX < 0 || prefixEnd < 0 {
+		return maxInt(0, prefixEnd), caretText, caretW
+	}
+	rel := sdk.DisplayWidth(string(runes[:col])) - valueStart
+	if rel < 0 {
+		rel = 0
+	}
+	return valueX + rel, caretText, caretW
 }

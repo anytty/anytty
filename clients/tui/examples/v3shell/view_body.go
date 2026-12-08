@@ -119,6 +119,9 @@ func (m *model) paneState(p *pane, active bool) (string, string) {
 		}
 		return glyphRunning, stMuted
 	}
+	if p.sourceID == "" && len(p.lines) == 0 {
+		return "empty", stMuted
+	}
 	if active {
 		return "active", stSuccess
 	}
@@ -204,7 +207,15 @@ func (m *model) paneRunsRect(p *pane, active bool, width, height int) []paneRun 
 		glyph string
 	}
 	var actions []glyphAction
-	if terminal {
+	if m.zoomPane == p.id {
+		// Legacy zoomed pane reduces top-right actions to [unzoom, close].
+		full := []glyphAction{{"zoom", m.zoomGlyph(p)}, {"close", glyphClose}}
+		if actionGroupWidth(len(full)) <= width-6 {
+			actions = full
+		} else if actionGroupWidth(1) <= width-5 {
+			actions = full[len(full)-1:]
+		}
+	} else if terminal {
 		full := []glyphAction{{"zoom", m.zoomGlyph(p)}, {"split-v", glyphSplitV}, {"split-h", glyphSplitH}, {"close", glyphClose}}
 		if actionGroupWidth(len(full)) <= width-6 {
 			actions = full
@@ -371,39 +382,93 @@ func (m *model) zoomGlyph(p *pane) string {
 
 // --------------------------------------------------------------- header
 
+func paneRunsWidth(runs []paneRun) int {
+	w := 0
+	for _, r := range runs {
+		w += sdk.DisplayWidth(r.text)
+	}
+	return w
+}
+
+func (m *model) headerTabRuns(ws *workspace, index int) []paneRun {
+	t := ws.tabs[index]
+	active := index == ws.active
+	edgeLeft, body, edgeRight := stITabL, stITabBody, stITabR
+	space, closeStyle := stITabSpace, stITabClose
+	if active {
+		edgeLeft, body, edgeRight = stTabL, stTabBody, stTabR
+		space, closeStyle = stTabSpace, stTabClose
+	}
+	selectNode := "hdr:tab:" + strconv.Itoa(index)
+	closeNode := "hdr:tabclose:" + strconv.Itoa(index)
+	label := " " + tabIcon + " " + sdk.Truncate(t.title, 14) + " \u00b7 T" + strconv.Itoa(index+1) + " "
+	return []paneRun{
+		{edgeR, edgeLeft, selectNode, true},
+		{label, body, selectNode, true},
+		{edgeR, edgeRight, selectNode, true},
+		{" ", space, selectNode, true},
+		{tabClose, closeStyle, closeNode, true},
+		{" ", space, selectNode, true},
+	}
+}
+
 func (m *model) headerRuns() []paneRun {
 	ws := m.ws()
-	runs := []paneRun{
+	wsLabel := sdk.Truncate(ws.name, 18)
+	wsRuns := []paneRun{
 		{edgeL, stWSL, "", false},
-		{" " + wsIcon + " " + ws.name + " ", stWSBody, "hdr:workspace", true},
+		{" " + wsIcon + " " + wsLabel + " ", stWSBody, "hdr:workspace", true},
 		{edgeR, stWSR, "hdr:workspace", true},
 	}
-	for index, t := range ws.tabs {
-		active := index == ws.active
-		edgeLeft, body, edgeRight := stITabL, stITabBody, stITabR
-		space, closeStyle := stITabSpace, stITabClose
-		if active {
-			edgeLeft, body, edgeRight = stTabL, stTabBody, stTabR
-			space, closeStyle = stTabSpace, stTabClose
-		}
-		selectNode := "hdr:tab:" + strconv.Itoa(index)
-		closeNode := "hdr:tabclose:" + strconv.Itoa(index)
-		label := " " + tabIcon + " " + sdk.Truncate(t.title, 14) + " \u00b7 T" + strconv.Itoa(index+1) + " "
-		runs = append(runs,
-			paneRun{edgeR, edgeLeft, selectNode, true},
-			paneRun{label, body, selectNode, true},
-			paneRun{edgeR, edgeRight, selectNode, true},
-			paneRun{" ", space, selectNode, true},
-			paneRun{tabClose, closeStyle, closeNode, true},
-			paneRun{" ", space, selectNode, true},
-		)
+	createRuns := []paneRun{
+		{edgeR, stCreateL, "hdr:create", true},
+		{" " + tabCreate + " ", stCreateBody, "hdr:create", true},
+		{edgeRoundR, stCreateR, "hdr:create", true},
 	}
-	runs = append(runs,
-		paneRun{edgeR, stCreateL, "hdr:create", true},
-		paneRun{" " + tabCreate + " ", stCreateBody, "hdr:create", true},
-		paneRun{edgeRoundR, stCreateR, "hdr:create", true},
-	)
-	return runs
+	tabChunks := make([][]paneRun, len(ws.tabs))
+	tabWidths := make([]int, len(ws.tabs))
+	totalTabsW := 0
+	for index := range ws.tabs {
+		tabChunks[index] = m.headerTabRuns(ws, index)
+		tabWidths[index] = paneRunsWidth(tabChunks[index])
+		totalTabsW += tabWidths[index]
+	}
+	wsW := paneRunsWidth(wsRuns)
+	createW := paneRunsWidth(createRuns)
+
+	runs := append([]paneRun(nil), wsRuns...)
+	if m.cols <= 0 || wsW+totalTabsW+createW <= m.cols || len(ws.tabs) == 0 {
+		for _, chunk := range tabChunks {
+			runs = append(runs, chunk...)
+		}
+		return append(runs, createRuns...)
+	}
+	// Overflow: keep the active tab visible and reserve room for the trailing +
+	// create button so creating a new tab stays reachable on narrow widths.
+	avail := maxInt(0, m.cols-wsW-createW)
+	active := clampInt(ws.active, 0, len(ws.tabs)-1)
+	start, end := active, active+1
+	used := tabWidths[active]
+	for {
+		progressed := false
+		if end < len(ws.tabs) && used+tabWidths[end] <= avail {
+			used += tabWidths[end]
+			end++
+			progressed = true
+		}
+		if start > 0 && used+tabWidths[start-1] <= avail {
+			used += tabWidths[start-1]
+			start--
+			progressed = true
+		}
+		if !progressed {
+			break
+		}
+	}
+	for i := start; i < end; i++ {
+		runs = append(runs, tabChunks[i]...)
+	}
+	return append(runs, createRuns...)
 }
 
 // --------------------------------------------------------------- footer
@@ -448,12 +513,29 @@ type footerRun struct {
 }
 
 func (m *model) footerRightRuns() []footerRun {
-	return []footerRun{
-		{" " + wsIcon + " " + m.ws().name, stFooter, "", 2},
-		{" " + glyphFloat + " " + strconv.Itoa(len(m.floatings)), stFooterAccent, "fs:float:show", 1},
-		{" " + glyphTerm + " " + strconv.Itoa(m.terminalCount), stFooter, "", 4},
-		{" ", stFooter, "", 4},
+	var runs []footerRun
+	if m.shortcutLocked {
+		runs = append(runs, footerRun{" " + glyphKeyLock + " KEYLOCK", stWarning, "", 0})
 	}
+	tabFloats := m.tabFloatings()
+	hidden := 0
+	for _, f := range tabFloats {
+		if f.collapsed {
+			hidden++
+		}
+	}
+	runs = append(runs,
+		footerRun{" " + wsIcon + " " + sdk.Truncate(m.ws().name, 18), stFooter, "", 2},
+		footerRun{" " + glyphFloat + " " + strconv.Itoa(len(tabFloats)), stFooterAccent, "fs:float:show", 1},
+	)
+	if hidden > 0 {
+		runs = append(runs, footerRun{" " + glyphFloatHidden + " " + strconv.Itoa(hidden), stWarning, "fs:float:show", 3})
+	}
+	runs = append(runs,
+		footerRun{" " + glyphTerm + " " + strconv.Itoa(m.terminalCount), stFooter, "", 4},
+		footerRun{" ", stFooter, "", 4},
+	)
+	return runs
 }
 
 // selectActions ports selectFooterActionTokens: greedy fill, then tail.
@@ -520,11 +602,26 @@ func (m *model) footerRuns() ([]footerRun, []footerRun) {
 	right := m.footerRightRuns()
 	reserve := 0
 	for _, run := range right {
+		if run.priority == 3 {
+			continue
+		}
 		reserve += sdk.DisplayWidth(run.text)
 	}
 	limit := m.cols
 	if m.cols >= 120 && m.scene() == "live" {
 		limit = maxInt(0, m.cols-reserve)
+	} else if m.cols < 100 {
+		// Responsive narrow-width budget: leave space for the mode badge and
+		// high-priority right indicators (keylock/float badge) instead of letting
+		// action tokens crowd them out.
+		badgeW := runsWidth(runs)
+		rightMin := minInt(reserve, maxInt(8, m.cols/3))
+		limit = maxInt(0, m.cols-badgeW-rightMin)
+		if m.cols < 56 {
+			limit = minInt(limit, 18)
+		} else if m.cols < 72 {
+			limit = minInt(limit, 32)
+		}
 	}
 	selected := selectActions(spec.actions, limit)
 	for _, action := range selected {
@@ -654,6 +751,17 @@ func (m *model) headerNodes(out *[]*sdk.Builder, sl SolvedLayout) {
 	}
 }
 
+// dimChromeStyle dims bright chrome runs while keeping dark inactive panel
+// borders legible: #3b2f63 + dim is nearly invisible on #070611, so dimmed
+// panel borders lift to muted+dim (#9ca3c9;dim) — still dimmer than the active
+// accent border and still carrying the dim attribute.
+func dimChromeStyle(s string) string {
+	if s == stPanelBorder {
+		return style(colorMuted, "", "dim")
+	}
+	return dimStyle(s)
+}
+
 // cardNodes draws one leaf card: full border + pane title/action chrome +
 // content. The focused card keeps its accent frame in every mode;
 // contentFocus only controls the embedded terminal box.
@@ -683,7 +791,7 @@ func (m *model) cardNodes(out *[]*sdk.Builder, leaf SolvedLeaf, active, contentF
 		}
 		style := run.style
 		if chromeDimmed {
-			style = dimStyle(style)
+			style = dimChromeStyle(style)
 		}
 		node, mouse := run.node, run.mouse
 		if node == "" && focusNode != "" {
@@ -705,7 +813,7 @@ func (m *model) cardNodes(out *[]*sdk.Builder, leaf SolvedLeaf, active, contentF
 		frame = stHistoryBorder
 	}
 	if chromeDimmed {
-		frame = dimStyle(frame)
+		frame = dimChromeStyle(frame)
 	}
 	borderNode := ""
 	if focusNode != "" {
@@ -1063,7 +1171,7 @@ func (m *model) emptyPaneNodes(out *[]*sdk.Builder, p *pane, r rect, active, dim
 		{"Attach existing terminal", stAccent, "empty-attach"},
 		{"Create new terminal", stSuccess, "empty-create"},
 		{"Open terminal manager", stEmptyCTA, "empty-manager"},
-		{"Close pane", stDanger, "close"},
+		{"Close pane", stDangerStrong, "close"},
 	}
 	selected := 0
 	if active {

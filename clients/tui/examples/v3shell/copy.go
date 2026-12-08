@@ -1034,8 +1034,13 @@ func copySearchLabel(mode int) string {
 // The query is windowed around the edit cursor so a long query still shows the
 // caret (legacy searchBarPresentation).
 func (m *model) copySearchFooterRuns(st *copyState) (left, right []footerRun) {
+	left, right, _ = m.copySearchFooterLayout(st)
+	return left, right
+}
+
+func (m *model) copySearchFooterLayout(st *copyState) (left, right []footerRun, valueStart int) {
 	if st == nil {
-		return nil, nil
+		return nil, nil, 0
 	}
 	prefix := "\u2315 [" + copySearchLabel(st.searchMode) + "] "
 	hint := "  /edit Tab mode N\u2191 n\u2193 Esc\u00d7"
@@ -1046,8 +1051,10 @@ func (m *model) copySearchFooterRuns(st *copyState) (left, right []footerRun) {
 	// Right side: status (styled) then the wide hint (legacy WideMinWidth 58).
 	if status != "" {
 		style := stMuted
-		if st.searchErr != "" {
+		if st.searchErr != "" || status == "no match" {
 			style = stWarning
+		} else if st.searchPending {
+			style = stFooterInfo
 		}
 		right = append(right, footerRun{status, style, "", 1})
 	}
@@ -1059,7 +1066,7 @@ func (m *model) copySearchFooterRuns(st *copyState) (left, right []footerRun) {
 	avail := maxInt(1, m.cols-sdk.DisplayWidth(prefix)-runsWidth(right))
 	value := st.query
 	cursor := minInt(maxInt(0, st.searchCol), len([]rune(value)))
-	valueStart := 0
+	valueStart = 0
 	if sdk.DisplayWidth(value) > avail {
 		valueCursor := sdk.DisplayWidth(string([]rune(value)[:cursor]))
 		valueStart = minInt(maxInt(0, valueCursor-avail/2), sdk.DisplayWidth(value)-avail)
@@ -1069,7 +1076,7 @@ func (m *model) copySearchFooterRuns(st *copyState) (left, right []footerRun) {
 	if value != "" {
 		left = append(left, footerRun{value, stContent, "", 1})
 	}
-	return left, right
+	return left, right, valueStart
 }
 
 // copySearchStatus is the legacy search status string (the right-aligned badge).
@@ -1079,6 +1086,11 @@ func (m *model) copySearchStatus(st *copyState) string {
 		return st.searchErr
 	case strings.TrimSpace(st.query) == "":
 		return ""
+	case st.searchPending:
+		if st.searchTotal > 0 {
+			return "\u280b " + strconv.Itoa(st.searchTotal)
+		}
+		return "\u280b scanning"
 	case st.searchTotal == 0:
 		return "no match"
 	case st.searchCurrent > 0:

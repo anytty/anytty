@@ -79,6 +79,25 @@ type SolvedLayout struct {
 	order []solvedEntry
 }
 
+func (m *model) headerShown() bool {
+	return m.headerVisible && m.zoomPane == ""
+}
+
+func (m *model) footerShown() bool {
+	if m.copySearchFooterState() != nil {
+		return true
+	}
+	return m.footerVisible && m.zoomPane == ""
+}
+
+func (m *model) overlayHidesShellBackground() bool {
+	switch m.overlay {
+	case overlayWorkbenchTree, overlayConnections:
+		return true
+	}
+	return false
+}
+
 // Solve solves the active tab, the floating windows and the modal overlay
 // without touching any model field (the old paneRects/layoutNode wrote
 // leaf.rect/split.rect; this version collects the same geometry instead).
@@ -89,10 +108,10 @@ func Solve(m *model) SolvedLayout {
 		HeaderRow: -1,
 		FooterRow: -1,
 	}
-	if m.headerVisible {
+	if m.headerShown() {
 		sl.HeaderRow = 0
 	}
-	if m.footerVisible {
+	if m.footerShown() {
 		sl.FooterRow = m.rows - 1
 	}
 	st := m.solveTab(m.activeTabReadonly())
@@ -228,11 +247,11 @@ type layoutEntry struct {
 
 func (m *model) bodyRect() rect {
 	y := 0
-	if m.headerVisible {
+	if m.headerShown() {
 		y = 1
 	}
 	h := m.rows - y
-	if m.footerVisible {
+	if m.footerShown() {
 		h--
 	}
 	return rect{0, y, m.cols, maxInt(0, h)}
@@ -269,10 +288,19 @@ func (m *model) splitEntries(t *tab) []layoutEntry {
 }
 
 func (m *model) centerRect(width, height int) (int, int, int, int) {
-	width = minInt(width, m.cols)
-	height = minInt(height, m.rows)
-	x := maxInt(0, (m.cols-width)/2)
-	y := maxInt(0, (m.rows-height)/2)
+	body := m.bodyRect()
+	maxW := body.w
+	if maxW <= 0 {
+		maxW = m.cols
+	}
+	maxH := body.h
+	if maxH <= 0 {
+		maxH = m.rows
+	}
+	width = minInt(width, maxW)
+	height = minInt(height, maxH)
+	x := body.x + maxInt(0, (maxW-width)/2)
+	y := body.y + maxInt(0, (maxH-height)/2)
 	return width, height, x, y
 }
 
@@ -283,12 +311,26 @@ func (m *model) overlayFrameSpec() (string, int, int) {
 	case overlayPicker:
 		return "Terminal Picker", 80, 10
 	case overlayPrompt:
-		if m.promptKind == "terminal.create" {
+		switch m.promptKind {
+		case "terminal.create":
 			return "Create Terminal", 64, 10
+		case "terminal.rename":
+			return "Rename Terminal", 56, 5
+		case "rename":
+			switch m.promptTargetKind {
+			case "workspace":
+				return "Rename Workspace", 56, 5
+			case "tab":
+				return "Rename Tab", 56, 5
+			case "pane":
+				return "Rename Pane", 56, 5
+			default:
+				return "Rename", 56, 5
+			}
 		}
 		return "Command", 56, 6
 	case overlayHelp:
-		return "Help", 62, 8
+		return "Help", 68, 8
 	case overlayClipboard:
 		return "Clipboard", 60, 8
 	case overlayConnections:
@@ -306,13 +348,16 @@ func (m *model) solveOverlay() *SolvedOverlay {
 	if width == 0 {
 		return nil
 	}
-	frameW := minInt(width, m.cols)
+	body := m.bodyRect()
+	maxW := maxInt(1, body.w)
+	maxH := maxInt(1, body.h)
+	frameW := minInt(width, maxW)
 	innerW := maxInt(0, frameW-2)
 	rows := m.overlayRowsWithInnerW(innerW)
-	height := minInt(m.rows, maxInt(minHeight, len(rows)+4))
+	height := minInt(maxH, maxInt(minHeight, len(rows)+4))
 	if m.overlay == overlayPicker {
-		// main caps the terminal picker overlay at 24 rows.
-		height = minInt(height, 24)
+		// main caps the terminal picker overlay at 24 rows (inside body).
+		height = minInt(height, minInt(24, maxH))
 	}
 	width, height, x, y := m.centerRect(width, height)
 	frame := rect{x, y, width, height}
@@ -356,19 +401,23 @@ func (m *model) promptSuggestionPopup(overlay *SolvedOverlay) (rect, bool) {
 	for _, line := range lines {
 		popupW = maxInt(popupW, sdk.DisplayWidth(line))
 	}
-	popupW = minInt(maxInt(1, popupW), maxInt(1, m.cols))
+	// Reserve 2 cells horizontally and vertically for the popup border when the
+	// terminal is large enough.
+	popupH := len(lines) + 2
+	popupW = minInt(maxInt(4, popupW+2), maxInt(1, m.cols))
 	if anchorX+popupW > m.cols {
 		anchorX = maxInt(0, m.cols-popupW)
 	}
 	popupY := anchorY
 	bottom := m.rows
-	if m.footerVisible {
+	if m.footerShown() {
 		bottom--
 	}
-	if popupY+len(lines) > bottom {
-		popupY = maxInt(0, anchorY-len(lines)-1)
+	if popupY+popupH > bottom {
+		popupY = maxInt(0, anchorY-popupH-1)
 	}
-	return rect{anchorX, popupY, popupW, len(lines)}, true
+	popupH = minInt(popupH, maxInt(1, bottom-popupY))
+	return rect{anchorX, popupY, popupW, popupH}, true
 }
 
 // dividerNodeSeq extracts the split sequence from "divider:<tab>:<seq>".
