@@ -522,6 +522,8 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
     _controller.removeListener(_onState);
     _localCursor.removeListener(_syncNativeCursor);
     _cursorStyleSource?.removeListener(_syncNativeCursorStyle);
+    _controlHud.updateStatus(const <String, Object?>{'kind': 'hidden'});
+    _controlHud.hide();
     _controlHud.hideSettings();
     _controlHud.hideKeyboard();
     _controlHud.hideProfiles();

@@ -405,6 +405,8 @@ final class DesktopHudController {
   }
 
   void dispose() {
+    updateStatus(const <String, Object?>{'kind': 'hidden'});
+    hide();
     _display = const <String, Object?>{};
     _cursor = null;
     _pressedButtons.clear();

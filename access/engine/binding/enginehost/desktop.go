@@ -218,7 +218,7 @@ func (host *Host) StartDesktopMediaSession(ctx context.Context, mediaSession sha
 	if previousStream != nil {
 		_ = previousStream.Close()
 	}
-	if previousMediaSession != nil {
+	if previousMediaSession != nil && previousMediaSession != mediaSession {
 		_ = previousMediaSession.Close()
 	}
 	if previousClient != nil {

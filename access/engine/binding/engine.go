@@ -68,6 +68,17 @@ type MediaSessionProvider interface {
 	MediaSession() transport.MediaSession
 }
 
+func resolveMediaSessionProvider(session clientruntime.ApplicationReadyPeerSession) (MediaSessionProvider, bool) {
+	if provider, ok := session.(MediaSessionProvider); ok {
+		return provider, true
+	}
+	if unwrapped := clientruntime.UnwrapReadySession(session); unwrapped != nil {
+		provider, ok := unwrapped.(MediaSessionProvider)
+		return provider, ok
+	}
+	return nil, false
+}
+
 // Engine 持有当前跨语言实例的 operation/session handle registry 和有界事件队列。
 // handle 只在单个 Engine 内有效且永不复用；业务资源仍由 apipb.ResourceHandle 与 API Layer 管理，不能混入本 registry。
 type Engine struct {
@@ -368,7 +379,7 @@ func (engine *Engine) StartDesktopStream(sessionHandle uint64, payload []byte) e
 	if !ok {
 		return fmt.Errorf("application session does not support resource streams")
 	}
-	mediaProvider, ok := session.(MediaSessionProvider)
+	mediaProvider, ok := resolveMediaSessionProvider(session)
 	if !ok {
 		return fmt.Errorf("application session does not expose desktop media")
 	}

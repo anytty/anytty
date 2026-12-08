@@ -308,7 +308,11 @@ func (runtime *Runtime) Run(ctx context.Context) error {
 	var lastRefresh time.Time
 	if runtime.config.ControllerAddress != "" {
 		lastRefresh = runtime.now()
-		if _, err := runtime.reselect(ctx, false, "", 0, true, false, ""); err == nil && runtime.daemonDeleted() {
+		if _, err := runtime.reselect(ctx, false, "", 0, true, false, ""); err != nil {
+			if runtime.config.Logger != nil {
+				runtime.config.Logger.Warn("anytty cloud initial Edge selection failed; continuing with cached enrollment", "error", err)
+			}
+		} else if runtime.daemonDeleted() {
 			return nil
 		}
 	}
@@ -1345,8 +1349,18 @@ func (runtime *Runtime) refreshBindingRequest(ctx context.Context, measurements 
 		return nil, err
 	}
 	defer connection.Close()
+	rpcCtx := ctx
+	if _, hasDeadline := ctx.Deadline(); !hasDeadline {
+		timeout := runtime.config.ConnectAttemptTimeout
+		if timeout <= 0 {
+			timeout = 15 * time.Second
+		}
+		var cancel context.CancelFunc
+		rpcCtx, cancel = context.WithTimeout(ctx, timeout)
+		defer cancel()
+	}
 	client := cloudv1.NewEnrollmentServiceClient(connection)
-	challenge, err := client.BeginDaemonBindingRefresh(ctx, &cloudv1.BeginDaemonBindingRefreshRequest{DaemonId: record.DaemonID})
+	challenge, err := client.BeginDaemonBindingRefresh(rpcCtx, &cloudv1.BeginDaemonBindingRefreshRequest{DaemonId: record.DaemonID})
 	if err != nil {
 		return nil, err
 	}
@@ -1354,7 +1368,7 @@ func (runtime *Runtime) refreshBindingRequest(ctx context.Context, measurements 
 	if err != nil {
 		return nil, err
 	}
-	completed, err := client.CompleteDaemonBindingRefresh(ctx, &cloudv1.CompleteDaemonBindingRefreshRequest{ChallengeId: challenge.GetChallengeId(), DeviceProof: proof, EdgeMeasurements: measurements, ChangePreference: changePreference, PreferredEdgeId: strings.TrimSpace(preferredEdgeID), ExpectedPreferenceRevision: expectedPreferenceRevision})
+	completed, err := client.CompleteDaemonBindingRefresh(rpcCtx, &cloudv1.CompleteDaemonBindingRefreshRequest{ChallengeId: challenge.GetChallengeId(), DeviceProof: proof, EdgeMeasurements: measurements, ChangePreference: changePreference, PreferredEdgeId: strings.TrimSpace(preferredEdgeID), ExpectedPreferenceRevision: expectedPreferenceRevision})
 	if err != nil {
 		return nil, err
 	}
