@@ -322,6 +322,221 @@ func TestEndpointSupervisorRequiresDemandIdentity(t *testing.T) {
 	}
 }
 
+func TestEndpointSupervisorBackgroundSuppressesBackoffRetriesAndResumesOnForeground(t *testing.T) {
+	controller := newSupervisorController("studio", 0)
+	// Supply many transient failures so foreground backoff would keep retrying.
+	controller.connectFailures = []error{io.EOF, io.EOF, io.EOF, io.EOF, io.EOF, io.EOF}
+	supervisor, err := NewEndpointSupervisor(controller, EndpointSupervisorOptions{
+		ProbeTimeout: time.Second,
+		DialTimeout:  time.Second,
+		Backoff:      []time.Duration{5 * time.Millisecond},
+		Logf:         func(string, ...any) {},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer supervisor.Close()
+
+	replaceTestDemand(t, supervisor, 1, EndpointSupervisorTakeover)
+	waitSupervisorPhase(t, supervisor, EndpointSupervisorBackoff)
+
+	// Transition to background: backoff timers must stop firing.
+	if err := supervisor.Signal(EndpointHostSignal{
+		Revision:   1,
+		Connected:  true,
+		Foreground: false,
+		Reason:     "background",
+	}); err != nil {
+		t.Fatal(err)
+	}
+	time.Sleep(15 * time.Millisecond)
+	dialsWhileBG := controller.connectCount()
+
+	// Network-only signal while backgrounded must preserve background=true and not dial.
+	if err := supervisor.Signal(EndpointHostSignal{
+		Revision:   2,
+		Connected:  true,
+		Foreground: false,
+		Reason:     "path_changed",
+	}); err != nil {
+		t.Fatal(err)
+	}
+	time.Sleep(40 * time.Millisecond)
+	if got := controller.connectCount(); got != dialsWhileBG {
+		t.Fatalf("connect count incremented while backgrounded: before=%d after=%d", dialsWhileBG, got)
+	}
+
+	// Clear remaining failures and resume foreground: supervisor must immediately recover.
+	controller.mu.Lock()
+	controller.connectFailures = nil
+	controller.mu.Unlock()
+
+	if err := supervisor.Signal(EndpointHostSignal{
+		Revision:   3,
+		Connected:  true,
+		Foreground: true,
+		Reason:     "foreground_resume",
+	}); err != nil {
+		t.Fatal(err)
+	}
+	waitSupervisorPhase(t, supervisor, EndpointSupervisorReady)
+	if controller.connectCount() != dialsWhileBG+1 {
+		t.Fatalf("connect count after foreground resume = %d, want %d", controller.connectCount(), dialsWhileBG+1)
+	}
+}
+
+func TestEndpointSupervisorBackgroundSessionDropWaitsForForegroundResume(t *testing.T) {
+	controller := newSupervisorController("studio", 7)
+	supervisor := newTestEndpointSupervisor(t, controller, nil)
+	defer supervisor.Close()
+
+	replaceTestDemand(t, supervisor, 1, EndpointSupervisorTakeover)
+	waitSupervisorPhase(t, supervisor, EndpointSupervisorReady)
+	beforeBG := onlySupervisorProjection(t, supervisor)
+
+	// Going to background must not trigger redundant probes on a Ready session.
+	if err := supervisor.Signal(EndpointHostSignal{
+		Revision:   1,
+		Connected:  true,
+		Foreground: false,
+		Reason:     "background",
+	}); err != nil {
+		t.Fatal(err)
+	}
+	time.Sleep(25 * time.Millisecond)
+	afterBG := onlySupervisorProjection(t, supervisor)
+	if afterBG.Phase != EndpointSupervisorReady || afterBG.ProbeCount != beforeBG.ProbeCount || controller.connectCount() != 0 {
+		t.Fatalf("background disturbed ready session: before=%+v after=%+v connects=%d", beforeBG, afterBG, controller.connectCount())
+	}
+
+	// If the session drops while backgrounded, supervisor must NOT dial until foreground resumes.
+	controller.finishCurrent(io.EOF)
+	waitSupervisorPhase(t, supervisor, EndpointSupervisorBackoff)
+	time.Sleep(30 * time.Millisecond)
+	if controller.connectCount() != 0 {
+		t.Fatalf("expected 0 reconnect dials while backgrounded, got %d", controller.connectCount())
+	}
+
+	// Transitioning false -> true must immediately trigger recovery and reach Ready.
+	if err := supervisor.Signal(EndpointHostSignal{
+		Revision:   2,
+		Connected:  true,
+		Foreground: true,
+		Reason:     "foreground_resume",
+	}); err != nil {
+		t.Fatal(err)
+	}
+	waitSupervisorPhase(t, supervisor, EndpointSupervisorReady)
+	if controller.connectCount() != 1 {
+		t.Fatalf("connect count after foreground resume = %d, want 1", controller.connectCount())
+	}
+}
+
+func TestEndpointSupervisorNetworkChangeSignalDoesNotFlipForegroundOff(t *testing.T) {
+	controller := newSupervisorController("studio", 0)
+	supervisor := newTestEndpointSupervisor(t, controller, nil)
+	defer supervisor.Close()
+
+	// Send a network-only signal where Foreground was left at its zero value (false).
+	if err := supervisor.Signal(EndpointHostSignal{
+		Revision:  1,
+		Connected: true,
+		Reason:    "network_change",
+	}); err != nil {
+		t.Fatal(err)
+	}
+	replaceTestDemand(t, supervisor, 1, EndpointSupervisorTakeover)
+	waitSupervisorPhase(t, supervisor, EndpointSupervisorReady)
+	if controller.connectCount() != 1 {
+		t.Fatalf("connect count = %d, want 1 (network_change must not flip foreground=false)", controller.connectCount())
+	}
+}
+
+func TestEndpointSupervisorEmptyReasonSignalPreservesForegroundState(t *testing.T) {
+	controller := newSupervisorController("studio", 0)
+	supervisor := newTestEndpointSupervisor(t, controller, nil)
+	defer supervisor.Close()
+
+	// Empty Reason with zero-value Foreground must NOT flip foreground=false.
+	if err := supervisor.Signal(EndpointHostSignal{
+		Revision:  1,
+		Connected: true,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	replaceTestDemand(t, supervisor, 1, EndpointSupervisorTakeover)
+	waitSupervisorPhase(t, supervisor, EndpointSupervisorReady)
+	if controller.connectCount() != 1 {
+		t.Fatalf("connect count = %d, want 1 (empty Reason must preserve foreground=true)", controller.connectCount())
+	}
+}
+
+func TestEndpointSupervisorBackgroundDuringBackgroundInitialProbeDoesNotInvalidateSession(t *testing.T) {
+	controller := newSupervisorController("studio", 0)
+	controller.probeStarted = make(chan struct{}, 1)
+	controller.blockFirstProbe = make(chan struct{})
+	supervisor, err := NewEndpointSupervisor(controller, EndpointSupervisorOptions{
+		BackgroundInitialProbe: true,
+		ProbeTimeout:           time.Second,
+		DialTimeout:            time.Second,
+		Backoff:                []time.Duration{time.Millisecond},
+		Logf:                   func(string, ...any) {},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer supervisor.Close()
+
+	replaceTestDemand(t, supervisor, 1, EndpointSupervisorTakeover)
+	select {
+	case <-controller.probeStarted:
+	case <-time.After(time.Second):
+		t.Fatal("initial background probe did not start")
+	}
+
+	// Backgrounding mid-probe cancels the probe context; it must NOT invalidate
+	// or tear down the already-ready session.
+	if err := supervisor.Signal(EndpointHostSignal{
+		Revision:   1,
+		Connected:  true,
+		Foreground: false,
+		Reason:     "background",
+	}); err != nil {
+		t.Fatal(err)
+	}
+	time.Sleep(30 * time.Millisecond)
+
+	if invalidated := controller.invalidatedStamps(); len(invalidated) != 0 {
+		t.Fatalf("session was unexpectedly invalidated on background during probe: %#v", invalidated)
+	}
+	projection := onlySupervisorProjection(t, supervisor)
+	if projection.Phase != EndpointSupervisorReady || projection.SessionStamp.Generation != 1 || controller.connectCount() != 1 {
+		t.Fatalf("expected Ready generation 1 preserved in background, got projection=%#v connects=%d", projection, controller.connectCount())
+	}
+	if lease, err := controller.AcquireCurrent("studio"); err != nil {
+		t.Fatalf("expected physical session still alive after backgrounding mid-probe: %v", err)
+	} else {
+		_ = lease.Close()
+	}
+
+	// Resuming foreground should probe and retain generation 1 without redialing.
+	close(controller.blockFirstProbe)
+	if err := supervisor.Signal(EndpointHostSignal{
+		Revision:   2,
+		Connected:  true,
+		Foreground: true,
+		Reason:     "foreground_resume",
+	}); err != nil {
+		t.Fatal(err)
+	}
+	waitForSupervisorCount(t, supervisor, func(v EndpointSupervisorProjection) bool {
+		return v.Phase == EndpointSupervisorReady && v.ProbeCount >= 2
+	})
+	if controller.connectCount() != 1 || len(controller.invalidatedStamps()) != 0 {
+		t.Fatalf("expected zero redials and zero invalidations, connects=%d invalidated=%#v", controller.connectCount(), controller.invalidatedStamps())
+	}
+}
+
 type blockingSupervisorController struct {
 	blockedStarted chan struct{}
 	slowStarted    chan struct{}
@@ -367,8 +582,11 @@ type supervisorController struct {
 	probeFailures     []error
 	connectFailures   []error
 	connects          int
+	probes            int
 	invalidated       []EndpointSessionStamp
 	blockFirstConnect chan struct{}
+	probeStarted      chan struct{}
+	blockFirstProbe   chan struct{}
 }
 
 func newSupervisorController(endpointID endpoint.EndpointID, generation SessionGeneration) *supervisorController {
@@ -422,12 +640,29 @@ func (controller *supervisorController) Connect(ctx context.Context, endpointID 
 
 func (controller *supervisorController) Probe(ctx context.Context, _ ApplicationReadyPeerSession) error {
 	controller.mu.Lock()
+	controller.probes++
+	probeIndex := controller.probes
 	var failure error
 	if len(controller.probeFailures) > 0 {
 		failure = controller.probeFailures[0]
 		controller.probeFailures = controller.probeFailures[1:]
 	}
+	started := controller.probeStarted
+	block := controller.blockFirstProbe
 	controller.mu.Unlock()
+	if probeIndex == 1 && started != nil {
+		select {
+		case started <- struct{}{}:
+		default:
+		}
+	}
+	if probeIndex == 1 && block != nil {
+		select {
+		case <-block:
+		case <-ctx.Done():
+			return ctx.Err()
+		}
+	}
 	select {
 	case <-ctx.Done():
 		return ctx.Err()

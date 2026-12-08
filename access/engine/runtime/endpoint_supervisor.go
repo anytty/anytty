@@ -110,6 +110,7 @@ type EndpointSupervisor struct {
 	demandRevision     uint64
 	hostRevision       uint64
 	connected          bool
+	foreground         bool
 	endpoints          map[endpoint.EndpointID]*endpointControl
 	changed            chan struct{}
 }
@@ -146,6 +147,8 @@ type endpointControlSnapshot struct {
 	mode            EndpointSupervisorMode
 	demanded        bool
 	connected       bool
+	foreground      bool
+	phase           EndpointSupervisorPhase
 	controlRevision uint64
 	demandEpoch     uint64
 	stopped         bool
@@ -179,6 +182,7 @@ func NewEndpointSupervisor(controller EndpointSupervisorController, options Endp
 		cancel:     cancel,
 		options:    options,
 		connected:  true,
+		foreground: true,
 		endpoints:  make(map[endpoint.EndpointID]*endpointControl),
 		changed:    make(chan struct{}),
 	}, nil
@@ -283,13 +287,42 @@ func (supervisor *EndpointSupervisor) Signal(signal EndpointHostSignal) error {
 	}
 	supervisor.hostRevision = signal.Revision
 	supervisor.connected = signal.Connected
+	supervisor.foreground = nextForegroundState(supervisor.foreground, signal)
 	for _, control := range supervisor.endpoints {
 		if !control.demanded {
 			continue
 		}
-		supervisor.advanceControlLocked(control)
+		if supervisor.foreground {
+			supervisor.advanceControlLocked(control)
+		} else {
+			// While backgrounded, cancel any in-flight dial/probe and wake the
+			// loop so active backoff/maintenance timers pause without waking
+			// the mobile radio, while leaving any already-ready session intact.
+			if control.attemptCancel != nil {
+				control.attemptCancel()
+			}
+			supervisor.notifyLocked(control)
+			supervisor.wakeLocked(control)
+		}
 	}
 	return nil
+}
+
+func nextForegroundState(current bool, signal EndpointHostSignal) bool {
+	if signal.Foreground {
+		return true
+	}
+	reason := strings.ToLower(strings.TrimSpace(signal.Reason))
+	switch reason {
+	case "background", "background_suspend", "suspend", "suspended", "paused", "hidden", "detached", "inactive":
+		return false
+	default:
+		// Empty or network-only signals (e.g. "", "offline", "available",
+		// "startup", "path_changed", "network_change", "network_replaced")
+		// often leave Foreground at its zero value without intending a
+		// lifecycle change.
+		return current
+	}
 }
 
 func (supervisor *EndpointSupervisor) Mode(endpointID endpoint.EndpointID) EndpointSupervisorMode {
@@ -512,6 +545,33 @@ func (supervisor *EndpointSupervisor) runEndpoint(control *endpointControl) {
 			}
 			continue
 		}
+		if !snapshot.foreground {
+			maintenance := supervisor.maintenanceSession(control)
+			if maintenance == nil {
+				if snapshot.phase == EndpointSupervisorReady {
+					supervisor.publish(control, snapshot.controlRevision, EndpointSupervisorBackoff, EndpointSessionStamp{}, nil)
+				}
+				if !supervisor.waitWake(control, nil, -1) {
+					return
+				}
+				continue
+			}
+			if !supervisor.waitWake(control, maintenance.Done(), -1) {
+				return
+			}
+			select {
+			case <-maintenance.Done():
+				if failure := maintenance.Err(); failure != nil && CodeOf(failure) == ErrorConnectionStopped {
+					if !supervisor.stopAfterFailure(control, snapshot, failure) {
+						return
+					}
+					continue
+				}
+				supervisor.publish(control, snapshot.controlRevision, EndpointSupervisorBackoff, EndpointSessionStamp{}, maintenance.Err())
+			default:
+			}
+			continue
+		}
 
 		lease := supervisor.takeOrAcquireCurrent(control)
 		if lease != nil {
@@ -526,6 +586,9 @@ func (supervisor *EndpointSupervisor) runEndpoint(control *endpointControl) {
 			}
 			supervisor.setMaintenance(control, snapshot.controlRevision, lease)
 			supervisor.publish(control, snapshot.controlRevision, EndpointSupervisorReady, lease.Stamp(), nil)
+			if !supervisor.isForeground() {
+				continue
+			}
 			if !supervisor.waitReadySession(control, snapshot, lease) {
 				return
 			}
@@ -534,6 +597,11 @@ func (supervisor *EndpointSupervisor) runEndpoint(control *endpointControl) {
 
 		connected, failure := supervisor.connect(control, snapshot)
 		if connected != nil {
+			if !supervisor.isForeground() {
+				supervisor.setMaintenance(control, snapshot.controlRevision, connected)
+				supervisor.publish(control, snapshot.controlRevision, EndpointSupervisorReady, connected.Stamp(), nil)
+				continue
+			}
 			background := supervisor.options.BackgroundInitialProbe
 			if background {
 				supervisor.setMaintenance(control, snapshot.controlRevision, connected)
@@ -550,6 +618,9 @@ func (supervisor *EndpointSupervisor) runEndpoint(control *endpointControl) {
 			}
 			supervisor.setMaintenance(control, snapshot.controlRevision, connected)
 			supervisor.publish(control, snapshot.controlRevision, EndpointSupervisorReady, connected.Stamp(), nil)
+			if !supervisor.isForeground() {
+				continue
+			}
 			if !supervisor.waitReadySession(control, snapshot, connected) {
 				return
 			}
@@ -562,13 +633,21 @@ func (supervisor *EndpointSupervisor) runEndpoint(control *endpointControl) {
 }
 
 func (supervisor *EndpointSupervisor) verify(control *endpointControl, snapshot endpointControlSnapshot, lease ApplicationReadyPeerSession, background ...bool) (bool, error) {
+	isBackground := len(background) > 0 && background[0]
 	started := time.Now()
 	attemptID, ctx, cancel, ok := supervisor.beginAttempt(control, snapshot.controlRevision, EndpointSupervisorActionProbe)
 	if !ok {
+		if !supervisor.isForeground() && isBackground {
+			return true, nil
+		}
+		supervisor.clearMaintenance(control, lease)
 		_ = lease.Close()
+		if !supervisor.isForeground() {
+			return false, nil
+		}
 		return false, runtimeError(ErrorCanceled, "endpoint supervisor probe was superseded", nil)
 	}
-	if len(background) == 0 || !background[0] {
+	if !isBackground {
 		supervisor.publish(control, snapshot.controlRevision, EndpointSupervisorVerifying, lease.Stamp(), nil)
 	}
 	failure := supervisor.inject(EndpointSupervisorActionProbe, control.endpointID, attemptID)
@@ -582,7 +661,18 @@ func (supervisor *EndpointSupervisor) verify(control *endpointControl, snapshot 
 		supervisor.resetBackoff(control)
 		return true, nil
 	}
+	if !supervisor.isForeground() && errors.Is(failure, context.Canceled) {
+		// Backgrounding canceled the in-flight probe; never invalidate the
+		// underlying session. Leave BackgroundInitialProbe maintenance intact.
+		if isBackground {
+			return true, nil
+		}
+		supervisor.clearMaintenance(control, lease)
+		_ = lease.Close()
+		return false, nil
+	}
 	if !supervisor.isCurrent(control, snapshot.controlRevision) {
+		supervisor.clearMaintenance(control, lease)
 		_ = lease.Close()
 		return false, runtimeError(ErrorCanceled, "endpoint supervisor probe completed after control changed", failure)
 	}
@@ -594,8 +684,8 @@ func (supervisor *EndpointSupervisor) verify(control *endpointControl, snapshot 
 	if invalidateFailure != nil && CodeOf(invalidateFailure) != ErrorStaleSession {
 		supervisor.options.Logf("anytty endpoint_supervisor endpoint=%s control_revision=%d attempt_id=%d invalidate_error=%v", control.endpointID, snapshot.controlRevision, attemptID, invalidateFailure)
 	}
-	_ = lease.Close()
 	supervisor.clearMaintenance(control, lease)
+	_ = lease.Close()
 	return false, failure
 }
 
@@ -610,10 +700,17 @@ func (supervisor *EndpointSupervisor) pauseAfterFailure(control *endpointControl
 		supervisor.publish(control, snapshot.controlRevision, EndpointSupervisorBlocked, EndpointSessionStamp{}, failure)
 		return supervisor.waitWake(control, nil, -1)
 	}
+	if !supervisor.isForeground() {
+		supervisor.publish(control, snapshot.controlRevision, EndpointSupervisorBackoff, EndpointSessionStamp{}, failure)
+		return supervisor.waitWake(control, nil, -1)
+	}
 	delay := supervisor.nextBackoff(control, snapshot.controlRevision)
 	supervisor.publish(control, snapshot.controlRevision, EndpointSupervisorBackoff, EndpointSessionStamp{}, failure)
 	if !supervisor.waitWake(control, nil, delay) {
 		return false
+	}
+	if !supervisor.isForeground() {
+		return true
 	}
 	supervisor.advanceRetryRevision(control, snapshot.controlRevision)
 	return true
@@ -687,7 +784,7 @@ func (supervisor *EndpointSupervisor) connect(control *endpointControl, snapshot
 func (supervisor *EndpointSupervisor) beginAttempt(control *endpointControl, revision uint64, action EndpointSupervisorAction) (uint64, context.Context, context.CancelFunc, bool) {
 	supervisor.mu.Lock()
 	defer supervisor.mu.Unlock()
-	if supervisor.closed || !control.demanded || control.mode != EndpointSupervisorTakeover || control.controlRevision != revision {
+	if supervisor.closed || !supervisor.foreground || !control.demanded || control.mode != EndpointSupervisorTakeover || control.controlRevision != revision {
 		ctx, cancel := context.WithCancel(supervisor.ctx)
 		cancel()
 		return 0, ctx, func() {}, false
@@ -721,10 +818,24 @@ func (supervisor *EndpointSupervisor) controlSnapshot(control *endpointControl) 
 		mode:            control.mode,
 		demanded:        control.demanded,
 		connected:       supervisor.connected,
+		foreground:      supervisor.foreground,
+		phase:           control.phase,
 		controlRevision: control.controlRevision,
 		demandEpoch:     control.demandEpoch,
 		stopped:         control.stopped,
 	}
+}
+
+func (supervisor *EndpointSupervisor) isForeground() bool {
+	supervisor.mu.Lock()
+	defer supervisor.mu.Unlock()
+	return supervisor.foreground
+}
+
+func (supervisor *EndpointSupervisor) maintenanceSession(control *endpointControl) ApplicationReadyPeerSession {
+	supervisor.mu.Lock()
+	defer supervisor.mu.Unlock()
+	return control.maintenance
 }
 
 func (supervisor *EndpointSupervisor) isCurrent(control *endpointControl, revision uint64) bool {
