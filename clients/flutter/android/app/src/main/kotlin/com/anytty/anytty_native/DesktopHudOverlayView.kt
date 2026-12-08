@@ -33,16 +33,16 @@ import kotlin.math.roundToInt
  * Bridge between Flutter's headless desktop session logic and all native
  * Android streaming surfaces.
  *
- * - The zero-latency HUD (gamepad controls, mouse rails, cursor, right menu
- *   button, native toast) renders in a non-touchable transparent [PopupWindow].
- * - All modal interactive surfaces (session menu, settings drawer, live
- *   keyboard dock, profile manager, layout editor, control inspector, session
- *   status) are hosted inside a single in-Activity [FrameLayout] attached to
- *   `android.R.id.content`. This avoids creating secondary `Dialog` windows
- *   (which can disrupt Hybrid Composition `SurfaceView` and Activity focus on
- *   OEM ROMs), guarantees airtight touch isolation, natively participates in
- *   `MainActivity` Back handling, and binds the system IME directly to the
- *   Activity window just like [AndroidTerminalInputBridge].
+ * - Both the zero-latency HUD (gamepad controls, mouse rails, cursor, right
+ *   menu button, native toast) and all modal interactive surfaces (session
+ *   menu, settings drawer, shortcut keyboard dock, profile manager, layout
+ *   editor, control inspector, session status) are hosted inside
+ *   `android.R.id.content` within `MainActivity`'s own window.
+ * - Keeping the HUD inside `android.R.id.content` (instead of a separate
+ *   `PopupWindow`) guarantees it renders above `DesktopSurfaceView`
+ *   (`setZOrderMediaOverlay(false)`) while staying strictly BELOW Android's
+ *   `InputMethod` and floating IME popups (e.g. WeType / Gboard floating
+ *   keyboards), avoiding Android 12+ `Untrusted touch due to occlusion` drops.
  */
 class DesktopHudOverlayBridge(
     private val activity: Activity,
@@ -54,7 +54,6 @@ class DesktopHudOverlayBridge(
 
     private val channel = MethodChannel(messenger, "com.anytty.app/desktop-hud")
     private var hudView: DesktopHudOverlayView? = null
-    private var hudPopup: PopupWindow? = null
 
     private var modalHost: ModalHostLayout? = null
     private var directImeView: DesktopDirectImeView? = null
@@ -167,49 +166,37 @@ class DesktopHudOverlayBridge(
 
     /** Called from onPostResume; FlutterActivity may replace/clear its content. */
     fun ensureAttached() {
-        ensureModalHost()
-        if (attached && hudPopup?.isShowing == true && hudView?.isAttachedToWindow == true) {
-            return
-        }
         if (activity.isFinishing || activity.isDestroyed) return
-        val decor = activity.window?.decorView ?: run {
-            Log.w(TAG, "decorView unavailable")
+        val content = activity.findViewById<ViewGroup>(android.R.id.content) ?: run {
+            Log.w(TAG, "content view unavailable")
             return
         }
-        if (decor.windowToken == null) {
-            decor.postDelayed({ ensureAttached() }, 150)
+        val existingHud = hudView
+        if (attached && existingHud != null && existingHud.parent === content && existingHud.isAttachedToWindow) {
+            ensureModalHost()
+            modalHost?.bringToFront()
             return
         }
-        val hud = hudView ?: DesktopHudOverlayView(activity).also { hudView = it }
+        val hud = existingHud ?: DesktopHudOverlayView(activity).also {
+            it.isClickable = false
+            it.isFocusable = false
+            hudView = it
+        }
         hud.update(pendingState)
         pendingCursorStyle?.let { hud.updateCursorStyle(it) }
-        hudPopup?.dismiss()
-        val window = PopupWindow(
+        (hud.parent as? ViewGroup)?.removeView(hud)
+        content.addView(
             hud,
-            ViewGroup.LayoutParams.MATCH_PARENT,
-            ViewGroup.LayoutParams.MATCH_PARENT,
-            false,
-        ).apply {
-            isTouchable = false
-            isFocusable = false
-            isOutsideTouchable = false
-            isClippingEnabled = false
-            setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
-        }
-        hudPopup = window
-        try {
-            window.showAtLocation(decor, Gravity.TOP or Gravity.START, 0, 0)
-        } catch (error: Throwable) {
-            Log.e(TAG, "unable to show HUD popup", error)
-            attached = false
-            if (!activity.isFinishing) {
-                decor.postDelayed({ ensureAttached() }, 250)
-            }
-            return
-        }
+            FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT,
+            ),
+        )
+        ensureModalHost()
+        modalHost?.bringToFront()
         attached = true
         syncHudModalSuppression()
-        Log.i(TAG, "native HUD popup attached size=${decor.width}x${decor.height}")
+        Log.i(TAG, "native HUD view attached size=${content.width}x${content.height}")
     }
 
     private fun ensureModalHost(): ModalHostLayout? {
@@ -622,8 +609,7 @@ class DesktopHudOverlayBridge(
         if (hadEditor) channel.invokeMethod("editDone", null)
 
         channel.setMethodCallHandler(null)
-        hudPopup?.dismiss()
-        hudPopup = null
+        (hudView?.parent as? ViewGroup)?.removeView(hudView)
         attached = false
         hudView = null
         (modalHost?.parent as? ViewGroup)?.removeView(modalHost)
