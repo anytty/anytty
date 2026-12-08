@@ -17,6 +17,12 @@ abstract interface class DesktopFrameRateCapabilities {
   Future<List<int>> supportedFrameRates();
 }
 
+/// Optional codec capability exposed by transports that can probe hardware
+/// decoder support (for example Vulkan PyroWave and hardware HEVC).
+abstract interface class DesktopVideoCodecCapabilities {
+  Future<List<String>> supportedVideoCodecs();
+}
+
 abstract interface class DesktopTransport {
   ValueListenable<DesktopSessionState> get state;
 

@@ -91,6 +91,7 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
   DesktopTouchMode _touchMode = DesktopTouchMode.trackpad;
   DesktopStreamSettings _streamSettings = const DesktopStreamSettings();
   List<int> _supportedFrameRates = const [30, 60, 90, 120];
+  bool _pyrowaveSupported = false;
 
   double _zoom = 1.0;
   Offset _pan = Offset.zero;
@@ -142,6 +143,26 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
   ];
   static const _portraitOrientations = [DeviceOrientation.portraitUp];
 
+  Future<void> _loadSupportedCodecs(DesktopTransport transport) async {
+    if (transport is! DesktopVideoCodecCapabilities) return;
+    try {
+      final codecs = await (transport as DesktopVideoCodecCapabilities)
+          .supportedVideoCodecs();
+      if (!mounted) return;
+      final supported = codecs.any((c) {
+        final lower = c.toLowerCase();
+        return lower == 'pyrowave' || lower == 'pyro';
+      });
+      if (_pyrowaveSupported != supported) {
+        setState(() {
+          _pyrowaveSupported = supported;
+        });
+      }
+    } catch (_) {
+      // Capability probe is advisory; keep PyroWave hidden unless verified.
+    }
+  }
+
   Future<void> _loadSupportedFrameRates(DesktopTransport transport) async {
     if (transport is! DesktopFrameRateCapabilities) return;
     try {
@@ -182,6 +203,7 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
     unawaited(_loadControlConfig());
     final transport = widget.transport;
     unawaited(_loadSupportedFrameRates(transport));
+    unawaited(_loadSupportedCodecs(transport));
     if (transport is DesktopStreamSettingsTransport) {
       // The transport owns the initial offer settings; the screen only holds
       // the editable copy. Keep them in sync before the first offer.
@@ -1609,6 +1631,7 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
             codecPreference: switch (values['codecPreference']) {
               'h264' => DesktopVideoCodecPreference.h264,
               'h265' => DesktopVideoCodecPreference.h265,
+              'pyrowave' => DesktopVideoCodecPreference.pyrowave,
               _ => DesktopVideoCodecPreference.auto,
             },
             displayId: (values['displayId'] as num?)?.toInt(),
@@ -1714,6 +1737,7 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
           <String, Object?>{'id': display.id, 'name': display.label},
       ],
       'supportedFps': _supportedFrameRates,
+      'pyrowaveSupported': _pyrowaveSupported,
       if (audio != null)
         'audio': <String, Object?>{
           'supported': audio.supported,
@@ -1778,6 +1802,7 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
   void _applyStreamSettingsAndReconnect() {
     final transport = widget.transport;
     unawaited(_loadSupportedFrameRates(transport));
+    unawaited(_loadSupportedCodecs(transport));
     if (transport is DesktopStreamSettingsTransport) {
       (transport as DesktopStreamSettingsTransport).setStreamSettings(
         _streamSettings,
@@ -1980,6 +2005,7 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
       displays: state.displays,
       selectedDisplayId: _streamSettings.displayId,
       supportedFrameRates: _supportedFrameRates,
+      pyrowaveSupported: _pyrowaveSupported,
       showPerformanceHud: _performanceHud,
       touchMode: _touchMode,
       remoteOsProfile: _remoteOsProfile,

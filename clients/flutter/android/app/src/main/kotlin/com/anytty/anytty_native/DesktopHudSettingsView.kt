@@ -400,19 +400,50 @@ internal class DesktopHudSettingsView(
                 )
 
                 addView(HudComponents.divider(context))
+                val pyrowaveSupported = state.optBoolean("pyrowaveSupported", PyroWaveDecoder.isAvailable())
+                var selectedCodec = streamState.optString("codecPreference", "auto")
+                if (selectedCodec == "pyrowave" && !pyrowaveSupported) {
+                    selectedCodec = "auto"
+                    streamState.put("codecPreference", "auto")
+                }
+                val codecOptions = buildList {
+                    add("auto" to "自动")
+                    add("h265" to "H.265")
+                    add("h264" to "H.264")
+                    if (pyrowaveSupported) {
+                        add("pyrowave" to "PyroWave")
+                    }
+                }
                 addView(subLabel("编码器"))
                 addView(
                     HudComponents.segmentedBar(
                         context = context,
-                        options = listOf(
-                            "auto" to "自动",
-                            "h265" to "H.26x",
-                            "h264" to "仅 H.264",
-                        ),
-                        selectedValue = streamState.optString("codecPreference", "auto"),
-                    ) { value -> streamState.put("codecPreference", value) },
+                        options = codecOptions,
+                        selectedValue = selectedCodec,
+                    ) { value ->
+                        streamState.put("codecPreference", value)
+                        rebuildBody()
+                    },
                 )
-                addView(subLabel("自动包含 PyroWave；H.26x 关闭 PyroWave，优先 H.265/H.264"))
+                val codecHint = when {
+                    selectedCodec == "pyrowave" ->
+                        "适合局域网/高带宽环境；需双端支持硬件加速（macOS Metal / Windows Vulkan + 本机 Vulkan），不支持时自动回退 H.265/H.264"
+                    pyrowaveSupported ->
+                        "自动优先 H.265，其次 H.264；PyroWave 需手动选择，建议带宽充足且双端支持 Metal/Vulkan 硬件加速时使用"
+                    else ->
+                        "自动优先 H.265，其次 H.264（当前设备不支持 Vulkan 硬件加速，PyroWave 不可用）"
+                }
+                addView(
+                    TextView(context).apply {
+                        text = codecHint
+                        setTextColor(
+                            if (selectedCodec == "pyrowave") HudTokens.ACCENT_BRIGHT else HudTokens.TEXT_MUTED,
+                        )
+                        textSize = 11f
+                        typeface = HudTokens.SANS_REGULAR
+                        setPadding(0, HudTokens.dp(context, 4f), 0, HudTokens.dp(context, 4f))
+                    },
+                )
                 addView(
                     HudComponents.toggleRow(
                         context = context,

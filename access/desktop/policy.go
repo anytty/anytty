@@ -18,8 +18,9 @@ type DecoderCapability struct {
 }
 
 // OrderClientCodecs returns the ordered codec capability list advertised to an
-// endpoint. H.265 is preferred only when the platform has a hardware decoder
-// that is not blacklisted; H.264 is always retained as the universal fallback.
+// endpoint. Auto prefers hardware H.265, then H.264. PyroWave requires hardware
+// GPU acceleration (Metal/Vulkan) and is placed at the end as a manual opt-in
+// capability so Auto never selects it by default.
 func OrderClientCodecs(capabilities []DecoderCapability) []string {
 	hasH264 := false
 	hasH265 := false
@@ -34,20 +35,20 @@ func OrderClientCodecs(capabilities []DecoderCapability) []string {
 				hasH265 = true
 			}
 		case VideoCodecPyroWave:
-			if !capability.Blacklisted {
+			if capability.Hardware && !capability.Blacklisted {
 				hasPyroWave = true
 			}
 		}
 	}
 	ordered := make([]string, 0, 3)
-	if hasPyroWave {
-		ordered = append(ordered, VideoCodecPyroWave)
-	}
 	if hasH265 {
 		ordered = append(ordered, VideoCodecH265)
 	}
 	if hasH264 {
 		ordered = append(ordered, VideoCodecH264)
+	}
+	if hasPyroWave {
+		ordered = append(ordered, VideoCodecPyroWave)
 	}
 	// A machine may expose H.265 only (rare); H.264 is still the baseline
 	// fallback every shipped decoder is expected to have.

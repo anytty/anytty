@@ -249,6 +249,97 @@ void main() {
     },
   );
 
+  test('Auto prefers H.265 then H.264 and does not auto-select PyroWave', () async {
+    final requests = <http.Request>[];
+    final platform = _FakeDesktopTexturePlatform()
+      ..supportedCodecs = const <String>['h265', 'h264', 'pyrowave'];
+    final transport = NativeDesktopTransport(
+      engineHandle: 6,
+      signaling: DevHttpDesktopSignaling(
+        host: Uri.parse('http://127.0.0.1:8787'),
+        httpClient: _signalingClient(requests),
+      ),
+      platform: platform,
+      statsPollInterval: Duration.zero,
+    );
+    transport.setStreamSettings(
+      const DesktopStreamSettings(
+        codecPreference: DesktopVideoCodecPreference.auto,
+      ),
+    );
+
+    await transport.connect();
+    final offer = requests.firstWhere(
+      (request) => request.url.path == '/v1/desktop/offer',
+    );
+    expect((jsonDecode(offer.body) as Map<String, Object?>)['codecs'], <String>[
+      'h265',
+      'h264',
+    ]);
+    await transport.dispose();
+  });
+
+  test('Manual PyroWave preference advertises PyroWave first with H.265/H.264 fallback', () async {
+    final requests = <http.Request>[];
+    final platform = _FakeDesktopTexturePlatform()
+      ..supportedCodecs = const <String>['h265', 'h264', 'pyrowave'];
+    final transport = NativeDesktopTransport(
+      engineHandle: 6,
+      signaling: DevHttpDesktopSignaling(
+        host: Uri.parse('http://127.0.0.1:8787'),
+        httpClient: _signalingClient(requests),
+      ),
+      platform: platform,
+      statsPollInterval: Duration.zero,
+    );
+    transport.setStreamSettings(
+      const DesktopStreamSettings(
+        codecPreference: DesktopVideoCodecPreference.pyrowave,
+      ),
+    );
+
+    await transport.connect();
+    final offer = requests.firstWhere(
+      (request) => request.url.path == '/v1/desktop/offer',
+    );
+    expect((jsonDecode(offer.body) as Map<String, Object?>)['codecs'], <String>[
+      'pyrowave',
+      'h265',
+      'h264',
+    ]);
+    await transport.dispose();
+  });
+
+  test('Manual PyroWave preference falls back to H.265/H.264 when client lacks Vulkan PyroWave', () async {
+    final requests = <http.Request>[];
+    final platform = _FakeDesktopTexturePlatform()
+      ..supportedCodecs = const <String>['h265', 'h264'];
+    final transport = NativeDesktopTransport(
+      engineHandle: 6,
+      signaling: DevHttpDesktopSignaling(
+        host: Uri.parse('http://127.0.0.1:8787'),
+        httpClient: _signalingClient(requests),
+      ),
+      platform: platform,
+      statsPollInterval: Duration.zero,
+    );
+    transport.setStreamSettings(
+      const DesktopStreamSettings(
+        codecPreference: DesktopVideoCodecPreference.pyrowave,
+      ),
+    );
+
+    await transport.connect();
+    final offer = requests.firstWhere(
+      (request) => request.url.path == '/v1/desktop/offer',
+    );
+    expect((jsonDecode(offer.body) as Map<String, Object?>)['codecs'], <String>[
+      'h265',
+      'h264',
+    ]);
+    await transport.dispose();
+  });
+
   test('H.265-only preference disables PyroWave', () async {
     final requests = <http.Request>[];
     final platform = _FakeDesktopTexturePlatform()

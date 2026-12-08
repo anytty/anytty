@@ -1302,14 +1302,13 @@ class DesktopTextureBridge(
                 Log.w(TAG, "codec policy failed, using local defaults: ${error.message}")
             }
         }
-        // H.264 is the baseline fallback; keep it even if the codec list is
-        // incomplete on a vendor device. The decoder start will surface a
-        // real failure instead of hiding it behind capability probing.
+        // Auto prefers H.265 -> H.264; PyroWave is hardware-gated (Vulkan) and
+        // kept at the end so UI can expose it as a manual high-bandwidth opt-in.
         val pyrowave = PyroWaveDecoder.isAvailable()
         return when {
-            pyrowave && hevc -> listOf("pyrowave", "h265", "h264")
-            pyrowave -> listOf("pyrowave", "h264")
+            hevc && pyrowave -> listOf("h265", "h264", "pyrowave")
             hevc -> listOf("h265", "h264")
+            pyrowave -> listOf("h264", "pyrowave")
             else -> listOf("h264")
         }
     }

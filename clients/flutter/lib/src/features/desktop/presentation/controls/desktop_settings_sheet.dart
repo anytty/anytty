@@ -28,6 +28,7 @@ final class DesktopSettingsSheet extends StatelessWidget {
     required this.displays,
     required this.selectedDisplayId,
     required this.supportedFrameRates,
+    this.pyrowaveSupported = false,
     required this.showPerformanceHud,
     required this.touchMode,
     required this.remoteOsProfile,
@@ -67,6 +68,7 @@ final class DesktopSettingsSheet extends StatelessWidget {
   final List<DesktopDisplay> displays;
   final int selectedDisplayId;
   final List<int> supportedFrameRates;
+  final bool pyrowaveSupported;
   final bool showPerformanceHud;
   final DesktopTouchMode touchMode;
   final DesktopRemoteOsProfile remoteOsProfile;
@@ -148,6 +150,7 @@ final class DesktopSettingsSheet extends StatelessWidget {
                           displays: displays,
                           selectedDisplayId: selectedDisplayId,
                           supportedFrameRates: supportedFrameRates,
+                          pyrowaveSupported: pyrowaveSupported,
                           showPerformanceHud: showPerformanceHud,
                           onChanged: onStreamSettingsChanged,
                           onDisplaySelected: onDisplaySelected,
@@ -330,6 +333,7 @@ final class _StreamSettings extends StatelessWidget {
     required this.displays,
     required this.selectedDisplayId,
     required this.supportedFrameRates,
+    this.pyrowaveSupported = false,
     required this.showPerformanceHud,
     required this.onChanged,
     required this.onDisplaySelected,
@@ -343,6 +347,7 @@ final class _StreamSettings extends StatelessWidget {
   final List<DesktopDisplay> displays;
   final int selectedDisplayId;
   final List<int> supportedFrameRates;
+  final bool pyrowaveSupported;
   final bool showPerformanceHud;
   final ValueChanged<DesktopStreamSettings> onChanged;
   final ValueChanged<int> onDisplaySelected;
@@ -401,27 +406,51 @@ final class _StreamSettings extends StatelessWidget {
         ),
         _Section(
           title: anyttyText(context, en: 'Codec', zh: '编码格式'),
-          subtitle: anyttyText(
-            context,
-            en: 'Auto includes PyroWave; H.26x disables it',
-            zh: '自动包含 PyroWave；H.26x 关闭 PyroWave',
-          ),
+          subtitle: settings.codecPreference ==
+                  DesktopVideoCodecPreference.pyrowave
+              ? anyttyText(
+                  context,
+                  en: 'Best on high-bandwidth / LAN links; requires GPU acceleration on both sides (macOS Metal / Windows Vulkan + client Vulkan), falls back to H.265/H.264 if unsupported',
+                  zh: '适合局域网/高带宽环境；需双端硬件加速（macOS Metal / Windows Vulkan + 本机 Vulkan），不支持时自动回退 H.265/H.264',
+                )
+              : pyrowaveSupported
+              ? anyttyText(
+                  context,
+                  en: 'Auto prefers H.265 then H.264; select PyroWave manually on high-bandwidth links with Metal/Vulkan GPU support on both sides',
+                  zh: '自动优先 H.265，其次 H.264；PyroWave 需手动选择，建议带宽充足且双端支持 Metal/Vulkan 硬件加速时使用',
+                )
+              : anyttyText(
+                  context,
+                  en: 'Auto prefers H.265 then H.264 (PyroWave requires Vulkan hardware acceleration)',
+                  zh: '自动优先 H.265，其次 H.264（当前设备不支持 Vulkan 硬件加速，PyroWave 不可用）',
+                ),
           child: SegmentedButton<DesktopVideoCodecPreference>(
-            segments: const [
-              ButtonSegment(
+            segments: [
+              const ButtonSegment(
                 value: DesktopVideoCodecPreference.auto,
                 label: Text('Auto'),
               ),
-              ButtonSegment(
+              const ButtonSegment(
                 value: DesktopVideoCodecPreference.h265,
-                label: Text('H.26x'),
+                label: Text('H.265'),
               ),
-              ButtonSegment(
+              const ButtonSegment(
                 value: DesktopVideoCodecPreference.h264,
                 label: Text('H.264'),
               ),
+              if (pyrowaveSupported)
+                const ButtonSegment(
+                  value: DesktopVideoCodecPreference.pyrowave,
+                  label: Text('PyroWave'),
+                ),
             ],
-            selected: {settings.codecPreference},
+            selected: {
+              settings.codecPreference ==
+                          DesktopVideoCodecPreference.pyrowave &&
+                      !pyrowaveSupported
+                  ? DesktopVideoCodecPreference.auto
+                  : settings.codecPreference,
+            },
             onSelectionChanged: (value) =>
                 onChanged(settings.copyWith(codecPreference: value.first)),
           ),

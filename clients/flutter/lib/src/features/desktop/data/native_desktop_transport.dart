@@ -30,7 +30,8 @@ final class NativeDesktopTransport
         DesktopCursorStyleSource,
         DesktopPointerCapture,
         DesktopAudioControls,
-        DesktopFrameRateCapabilities {
+        DesktopFrameRateCapabilities,
+        DesktopVideoCodecCapabilities {
   NativeDesktopTransport({
     required this.engineHandle,
     this.sessionHandle = 0,
@@ -123,6 +124,9 @@ final class NativeDesktopTransport
     }
     return const <int>[30, 60];
   }
+
+  @override
+  Future<List<String>> supportedVideoCodecs() => _supportedCodecs();
 
   @override
   Widget buildVideo(BuildContext context) {
@@ -390,27 +394,37 @@ final class NativeDesktopTransport
         _streamSettings.codecPreference == DesktopVideoCodecPreference.h264) {
       return const <String>['h264'];
     }
-    final allowPyroWave =
-        _streamSettings.codecPreference == DesktopVideoCodecPreference.auto &&
-        !_disablePyroWave;
-    final ordered = <String>[];
+    var hasPyroWave = false;
+    var hasH265 = false;
+    var hasH264 = false;
     for (final codec in supported) {
       final normalized = codec.toLowerCase();
-      if ((normalized == 'pyrowave' || normalized == 'pyro') &&
-          allowPyroWave &&
-          !ordered.contains('pyrowave')) {
-        ordered.add('pyrowave');
-      } else if ((normalized == 'h265' || normalized == 'hevc') &&
-          !ordered.contains('h265')) {
-        ordered.add('h265');
-      } else if ((normalized == 'h264' || normalized == 'avc') &&
-          !ordered.contains('h264')) {
-        ordered.add('h264');
+      if (normalized == 'pyrowave' || normalized == 'pyro') {
+        hasPyroWave = true;
+      } else if (normalized == 'h265' || normalized == 'hevc') {
+        hasH265 = true;
+      } else if (normalized == 'h264' || normalized == 'avc') {
+        hasH264 = true;
       }
     }
-    // Auto and H.265-only must retain H.264 as the last-resort fallback even
-    // if a vendor capability probe omitted it.
-    if (!ordered.contains('h264')) ordered.add('h264');
+    final ordered = <String>[];
+    // PyroWave is manual opt-in only (requires hardware Metal/Vulkan on both
+    // sides and is recommended on high-bandwidth links). Auto always prefers
+    // hardware H.265 -> H.264.
+    final wantPyroWave =
+        _streamSettings.codecPreference ==
+            DesktopVideoCodecPreference.pyrowave &&
+        !_disablePyroWave &&
+        hasPyroWave;
+    if (wantPyroWave) {
+      ordered.add('pyrowave');
+    }
+    if (hasH265) {
+      ordered.add('h265');
+    }
+    if (hasH264 || !ordered.contains('h264')) {
+      ordered.add('h264');
+    }
     return ordered;
   }
 

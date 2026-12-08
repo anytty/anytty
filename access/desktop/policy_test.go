@@ -31,6 +31,31 @@ func TestOrderClientCodecsRejectsSoftwareOrBlacklistedH265(t *testing.T) {
 	}
 }
 
+func TestOrderClientCodecsKeepsPyroWaveManualOptInBehindH26x(t *testing.T) {
+	got := OrderClientCodecs([]DecoderCapability{
+		{Codec: "pyrowave", Hardware: true},
+		{Codec: "h264", Hardware: true},
+		{Codec: "h265", Hardware: true},
+	})
+	if len(got) != 3 || got[0] != VideoCodecH265 || got[1] != VideoCodecH264 || got[2] != VideoCodecPyroWave {
+		t.Fatalf("codec order = %v, want [h265 h264 pyrowave]", got)
+	}
+
+	for _, capability := range []DecoderCapability{
+		{Codec: "pyrowave", Hardware: false},
+		{Codec: "pyrowave", Hardware: true, Blacklisted: true},
+	} {
+		filtered := OrderClientCodecs([]DecoderCapability{
+			capability,
+			{Codec: "h265", Hardware: true},
+			{Codec: "h264", Hardware: true},
+		})
+		if len(filtered) != 2 || filtered[0] != VideoCodecH265 || filtered[1] != VideoCodecH264 {
+			t.Fatalf("capability %+v -> %v, want [h265 h264]", capability, filtered)
+		}
+	}
+}
+
 func TestParseDecoderCapabilities(t *testing.T) {
 	caps := ParseDecoderCapabilities("h265:1:1:0,h264:1:0:1,bogus:1:0:0")
 	if len(caps) != 2 {
