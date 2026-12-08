@@ -79,6 +79,30 @@ func resolveMediaSessionProvider(session clientruntime.ApplicationReadyPeerSessi
 	return nil, false
 }
 
+type transportSessionProvider interface {
+	TransportSession() transport.Session
+}
+
+func resolveDesktopMediaSession(ctx context.Context, session clientruntime.ApplicationReadyPeerSession) (transport.MediaSession, error) {
+	if provider, ok := session.(transportSessionProvider); ok && provider.TransportSession() != nil {
+		return provider.TransportSession().OpenMedia(ctx, transport.MediaSpec{})
+	}
+	if unwrapped := clientruntime.UnwrapReadySession(session); unwrapped != nil {
+		if provider, ok := unwrapped.(transportSessionProvider); ok && provider.TransportSession() != nil {
+			return provider.TransportSession().OpenMedia(ctx, transport.MediaSpec{})
+		}
+	}
+	mediaProvider, ok := resolveMediaSessionProvider(session)
+	if !ok {
+		return nil, fmt.Errorf("application session does not expose desktop media")
+	}
+	media := mediaProvider.MediaSession()
+	if media == nil {
+		return nil, fmt.Errorf("application session has no desktop media session")
+	}
+	return media, nil
+}
+
 // Engine 持有当前跨语言实例的 operation/session handle registry 和有界事件队列。
 // handle 只在单个 Engine 内有效且永不复用；业务资源仍由 apipb.ResourceHandle 与 API Layer 管理，不能混入本 registry。
 type Engine struct {
@@ -379,13 +403,9 @@ func (engine *Engine) StartDesktopStream(sessionHandle uint64, payload []byte) e
 	if !ok {
 		return fmt.Errorf("application session does not support resource streams")
 	}
-	mediaProvider, ok := resolveMediaSessionProvider(session)
-	if !ok {
-		return fmt.Errorf("application session does not expose desktop media")
-	}
-	media := mediaProvider.MediaSession()
-	if media == nil {
-		return fmt.Errorf("application session has no desktop media session")
+	media, err := resolveDesktopMediaSession(engine.ctx, session)
+	if err != nil {
+		return err
 	}
 	stream, err := provider.OpenResourceStream(proto.Clone(resource).(*apipb.ResourceHandle))
 	if err != nil {

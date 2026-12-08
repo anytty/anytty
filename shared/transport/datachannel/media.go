@@ -54,6 +54,11 @@ const (
 	// matches the raw datachannel transport's wire frame ceiling.
 	mediaMaxMessageBytes = maxLogicalFrameSize
 
+	// mediaSendFragmentBytes caps outbound ATMF v2 fragments so large IDR frames
+	// travel as SCTP-friendly chunks over unordered PR-SCTP DataChannels
+	// instead of single 100+ KiB messages that amplify single-packet loss.
+	mediaSendFragmentBytes = 16 << 10
+
 	mediaBackpressureHigh = 512 << 10
 )
 
@@ -287,7 +292,11 @@ func (m *MediaSession) SendFrame(ctx context.Context, frame transport.MediaFrame
 	if closed {
 		return transport.ErrStreamClosed
 	}
-	messages, err := encodeMediaFrameV2Fragments(frame, m.maxMessageBytes, m.maxFrameBytes, epoch)
+	sendLimit := m.maxMessageBytes
+	if sendLimit <= 0 || sendLimit > mediaSendFragmentBytes {
+		sendLimit = mediaSendFragmentBytes
+	}
+	messages, err := encodeMediaFrameV2Fragments(frame, sendLimit, m.maxFrameBytes, epoch)
 	if err != nil {
 		return err
 	}
@@ -579,4 +588,156 @@ func signalMedia(ch chan struct{}) {
 	case ch <- struct{}{}:
 	default:
 	}
+}
+
+// mediaSessionLease wraps the Session's single unordered MediaSession so each
+// desktop open/close owns an independent lifecycle. Closing a lease stops its
+// SendFrame/RecvFrame calls and clears callbacks without closing the underlying
+// WebRTC DataChannel, allowing subsequent desktop sessions on the same Session.
+type mediaSessionLease struct {
+	parent    *MediaSession
+	done      chan struct{}
+	closeOnce sync.Once
+	closed    atomic.Bool
+}
+
+var _ transport.MediaSession = (*mediaSessionLease)(nil)
+
+func (m *MediaSession) openLease() *mediaSessionLease {
+	m.mu.Lock()
+	m.sendEpoch++
+	m.mu.Unlock()
+	m.reassemblyMu.Lock()
+	m.reassembler.reset()
+	m.reassemblyMu.Unlock()
+	m.queue.reset()
+	return &mediaSessionLease{
+		parent: m,
+		done:   make(chan struct{}),
+	}
+}
+
+func (l *mediaSessionLease) SendFrame(ctx context.Context, frame transport.MediaFrame) error {
+	if l == nil || l.parent == nil || l.closed.Load() {
+		return transport.ErrStreamClosed
+	}
+	return l.parent.SendFrame(ctx, frame)
+}
+
+func (l *mediaSessionLease) RecvFrame(ctx context.Context) (transport.MediaFrame, error) {
+	if l == nil || l.parent == nil || l.closed.Load() {
+		return transport.MediaFrame{}, transport.ErrStreamClosed
+	}
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	leaseCtx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	stop := make(chan struct{})
+	defer close(stop)
+	go func() {
+		select {
+		case <-l.done:
+			cancel()
+		case <-stop:
+		}
+	}()
+	frame, err := l.parent.RecvFrame(leaseCtx)
+	if l.closed.Load() {
+		return transport.MediaFrame{}, transport.ErrStreamClosed
+	}
+	return frame, err
+}
+
+func (l *mediaSessionLease) RequestKeyframe() {
+	if l == nil || l.parent == nil || l.closed.Load() {
+		return
+	}
+	l.parent.RequestKeyframe()
+}
+
+func (l *mediaSessionLease) SetBitrate(bps int64) {
+	if l == nil || l.parent == nil || l.closed.Load() {
+		return
+	}
+	l.parent.SetBitrate(bps)
+}
+
+func (l *mediaSessionLease) OnBackpressure(fn func(bool)) {
+	if l == nil || l.parent == nil || l.closed.Load() {
+		return
+	}
+	l.parent.OnBackpressure(fn)
+}
+
+func (l *mediaSessionLease) OnTargetBitrate(fn func(int64)) {
+	if l == nil || l.parent == nil || l.closed.Load() {
+		return
+	}
+	l.parent.OnTargetBitrate(fn)
+}
+
+func (l *mediaSessionLease) OnKeyframeRequest(fn func()) {
+	if l == nil || l.parent == nil || l.closed.Load() {
+		return
+	}
+	l.parent.OnKeyframeRequest(fn)
+}
+
+func (l *mediaSessionLease) EmitBackpressure(congested bool) {
+	if l == nil || l.parent == nil || l.closed.Load() {
+		return
+	}
+	l.parent.EmitBackpressure(congested)
+}
+
+func (l *mediaSessionLease) EmitTargetBitrate(bps int64) {
+	if l == nil || l.parent == nil || l.closed.Load() {
+		return
+	}
+	l.parent.EmitTargetBitrate(bps)
+}
+
+func (l *mediaSessionLease) KeyframeRequestCount() uint64 {
+	if l == nil || l.parent == nil {
+		return 0
+	}
+	return l.parent.KeyframeRequestCount()
+}
+
+func (l *mediaSessionLease) LastDropError() error {
+	if l == nil || l.parent == nil {
+		return nil
+	}
+	return l.parent.LastDropError()
+}
+
+func (l *mediaSessionLease) SetTargetLatency(latency time.Duration) {
+	if l == nil || l.parent == nil || l.closed.Load() {
+		return
+	}
+	l.parent.SetTargetLatency(latency)
+}
+
+func (l *mediaSessionLease) Stats() transport.MediaStats {
+	if l == nil || l.parent == nil {
+		return transport.MediaStats{}
+	}
+	return l.parent.Stats()
+}
+
+func (l *mediaSessionLease) Close() error {
+	if l == nil {
+		return nil
+	}
+	l.closeOnce.Do(func() {
+		l.closed.Store(true)
+		close(l.done)
+		if l.parent != nil {
+			l.parent.OnBackpressure(nil)
+			l.parent.OnTargetBitrate(nil)
+			l.parent.OnKeyframeRequest(nil)
+		}
+	})
+	return nil
 }

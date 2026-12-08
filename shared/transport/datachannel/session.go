@@ -110,9 +110,10 @@ func (s *Session) AcceptStream(ctx context.Context) (transport.MessageStream, er
 	return s.mux.AcceptStream(ctx)
 }
 
-// OpenMedia returns the single MediaSession bound to this DataChannel peer.
-// The MediaSpec is advisory in Phase 1 because one WebRTC media channel exists
-// per peer; its MaxFrameBytes is still checked against the transport ceiling.
+// OpenMedia returns a per-desktop-session media lease bound to this DataChannel
+// peer. Closing a lease detaches that desktop session without closing the
+// underlying unordered DataChannel, so desktop can be re-opened on the same
+// Session.
 func (s *Session) OpenMedia(ctx context.Context, spec transport.MediaSpec) (transport.MediaSession, error) {
 	media, err := s.mediaEndpoint(ctx)
 	if err != nil {
@@ -121,14 +122,17 @@ func (s *Session) OpenMedia(ctx context.Context, spec transport.MediaSpec) (tran
 	if spec.MaxFrameBytes > 0 && spec.MaxFrameBytes > media.maxFrameBytes {
 		return nil, transport.ErrFrameTooLarge
 	}
-	return media, nil
+	return media.openLease(), nil
 }
 
-// AcceptMedia returns the same single MediaSession as OpenMedia. WebRTC media
-// is one bidirectional unordered DataChannel, not a set of independently
-// negotiated streams.
+// AcceptMedia returns a per-desktop-session media lease backed by the same
+// unordered DataChannel as OpenMedia.
 func (s *Session) AcceptMedia(ctx context.Context) (transport.MediaSession, error) {
-	return s.mediaEndpoint(ctx)
+	media, err := s.mediaEndpoint(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return media.openLease(), nil
 }
 
 func (s *Session) mediaEndpoint(ctx context.Context) (*MediaSession, error) {
