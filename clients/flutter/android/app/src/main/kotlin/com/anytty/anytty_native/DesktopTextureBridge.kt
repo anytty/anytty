@@ -1228,6 +1228,7 @@ class DesktopTextureBridge(
             val hadSession = decoder != null || pyroDecoder != null
             directViewId = -1
             decoderRequested = false
+            lastFrameAtMs = 0L
             lastTransportMs = -1L
             lastCaptureToLocalMs = -1L
             lastPresentMs = -1L
@@ -1277,6 +1278,7 @@ class DesktopTextureBridge(
 
     private fun releaseDecoderLocked() {
         stopNativeReader()
+        lastFrameAtMs = 0L
         decoder?.stop()
         decoder = null
         pyroDecoder?.stop()

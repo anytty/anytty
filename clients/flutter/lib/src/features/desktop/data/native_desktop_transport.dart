@@ -108,6 +108,7 @@ final class NativeDesktopTransport
   bool _fallbackResolutionApplied = false;
   DesktopTextureStats? _lastPlatformStats;
   DateTime? _lastStatsAt;
+  DateTime? _connectedAt;
   DateTime? _lastKeyframeRequestAt;
   Future<void>? _cleanup;
   bool _disposed = false;
@@ -169,6 +170,7 @@ final class NativeDesktopTransport
     _statsTimer = null;
     _lastPlatformStats = null;
     _lastStatsAt = null;
+    _connectedAt = null;
     _lastKeyframeRequestAt = null;
     _textureId = null;
     _audioSupported = false;
@@ -284,6 +286,7 @@ final class NativeDesktopTransport
       }
 
       _textureId = startedTexture.textureId;
+      _connectedAt = DateTime.now();
       _state.value = _state.value.copyWith(
         phase: DesktopSessionPhase.connected,
         controlMode: offer.viewOnly
@@ -298,7 +301,6 @@ final class NativeDesktopTransport
         selectedDisplayId: offer.selectedDisplayId,
         clearError: true,
       );
-      _reconnectAttempts = 0;
       _startStatsPolling(generation);
       await _sendControlMode(_state.value.controlMode);
     } catch (error) {
@@ -329,6 +331,7 @@ final class NativeDesktopTransport
     _statsTimer = null;
     _lastPlatformStats = null;
     _lastStatsAt = null;
+    _connectedAt = null;
     _lastKeyframeRequestAt = null;
     _textureId = null;
     _audioSupported = false;
@@ -657,7 +660,15 @@ final class NativeDesktopTransport
     }
 
     final age = sample.lastFrameAge;
+    final connectedAt = _connectedAt;
+    if (age != null && age < const Duration(seconds: 2)) {
+      _reconnectAttempts = 0;
+    }
+    final connectedLongEnough =
+        connectedAt == null ||
+        DateTime.now().difference(connectedAt) > frameStallTimeout;
     if (frameStallTimeout > Duration.zero &&
+        connectedLongEnough &&
         age != null &&
         age > frameStallTimeout) {
       await _fail(
@@ -727,6 +738,7 @@ final class NativeDesktopTransport
     _statsTimer = null;
     _lastPlatformStats = null;
     _lastStatsAt = null;
+    _connectedAt = null;
     _lastKeyframeRequestAt = null;
     // Drop the texture before notifying listeners so the next frame can never
     // paint the last image of a dead session under a "connected" header.
