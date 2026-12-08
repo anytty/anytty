@@ -217,6 +217,8 @@ func (m *model) overlayRowsWithInnerW(innerW int) []overlayRow {
 			rows = append(rows, overlayRow{
 				runs:       []overlayRun{{text: "[" + strconv.Itoa(i) + "] " + item, style: stOverlay}},
 				selectable: true,
+				selected:   i == m.clipSel,
+				node:       "clip:" + strconv.Itoa(i),
 			})
 		}
 		return rows
@@ -484,26 +486,41 @@ func (m *model) overlayNodes(out *[]*sdk.Builder, sl SolvedLayout) {
 	x, y := ov.FrameRect.x, ov.FrameRect.y
 	width, height := ov.FrameRect.w, ov.FrameRect.h
 	innerW := ov.InnerW
+	// Clicking outside a modal dialog dismisses it (backdrop hit box covers
+	// body only, leaving footer untouched). Inside the frame, overlay:frame
+	// absorbs stray clicks and captures wheel events for modal scrolling.
+	if !m.overlayHidesShellBackground() && sl.Body.w > 0 && sl.Body.h > 0 {
+		*out = append(*out, sdk.Box().ID("overlay:backdrop").
+			Pos(sl.Body.x, sl.Body.y).Width(sl.Body.w).Height(sl.Body.h).Input("mouse", "wheel"))
+	}
 	// An overlay is one opaque panel exactly as large as its frame. There is
 	// deliberately no extra gutter around the frame: a one-cell surface ring
 	// made the modal look like a coloured block spilling over the app. The
 	// border and title runs are declared after the fill and keep their own
 	// foreground styles.
 	addFillBox(out, ov.FrameRect, overlaySurfaceStyle())
+	*out = append(*out, sdk.Box().ID("overlay:frame").
+		Pos(x, y).Width(width).Height(height).Input("mouse", "wheel"))
 	titleText := " " + title + " "
 	escHint := " esc "
-	top := "\u250c" + strings.Repeat("\u2500", maxInt(0, width-2)) + "\u2510"
 	titleW := sdk.DisplayWidth(titleText)
 	escW := sdk.DisplayWidth(escHint)
 	if width >= 3 && 3+titleW <= width {
 		mid := width - 3 - titleW
 		if mid >= escW+2 {
-			top = "\u250c\u2500" + titleText + strings.Repeat("\u2500", mid-escW-1) + escHint + "\u2500\u2510"
+			leftTop := "\u250c\u2500" + titleText + strings.Repeat("\u2500", mid-escW-1)
+			leftW := sdk.DisplayWidth(leftTop)
+			addSurfaceRun(out, x, y, leftTop, frame, "", false, leftW)
+			addSurfaceRun(out, x+leftW, y, escHint, stMuted, "overlay:esc", true, escW)
+			addSurfaceRun(out, x+leftW+escW, y, "\u2500\u2510", frame, "", false, 2)
 		} else {
-			top = "\u250c\u2500" + titleText + strings.Repeat("\u2500", mid) + "\u2510"
+			top := "\u250c\u2500" + titleText + strings.Repeat("\u2500", mid) + "\u2510"
+			addSurfaceRun(out, x, y, top, frame, "", false, 0)
 		}
+	} else {
+		top := "\u250c" + strings.Repeat("\u2500", maxInt(0, width-2)) + "\u2510"
+		addSurfaceRun(out, x, y, top, frame, "", false, 0)
 	}
-	addSurfaceRun(out, x, y, top, frame, "", false, 0)
 	for row := 1; row < height-1; row++ {
 		addSurfaceRun(out, x, y+row, "\u2502", frame, "", false, 1)
 		addSurfaceRun(out, x+width-1, y+row, "\u2502", frame, "", false, 1)

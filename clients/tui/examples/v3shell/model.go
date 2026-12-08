@@ -110,8 +110,15 @@ type model struct {
 
 	tabSeq, paneSeq, floatSeq int
 
-	mode           string
-	shortcutLocked bool
+	mode              string
+	modeEnteredAt     time.Time
+	stickyTimeout     time.Duration
+	passthroughWindow time.Duration
+	lastPrefixKey     string
+	lastPrefixAt      time.Time
+	currentKeyEventID string
+	modeTickArmed     bool
+	shortcutLocked    bool
 	overlay        string
 	picker         int
 	pickerTab      int
@@ -248,15 +255,21 @@ type createDraft struct {
 const promptSuggestionVisibleRows = 6
 
 func newModel(client emitter, demo bool) *model {
+	stickyTimeout := time.Duration(0)
+	if client != nil {
+		stickyTimeout = 3 * time.Second
+	}
 	m := &model{
-		client:        client,
-		host:          client != nil,
-		demo:          demo,
-		cols:          120,
-		rows:          32,
-		headerVisible: true,
-		footerVisible: true,
-		mode:          modeLive,
+		client:            client,
+		host:              client != nil,
+		demo:              demo,
+		cols:              120,
+		rows:              32,
+		headerVisible:     true,
+		footerVisible:     true,
+		mode:              modeLive,
+		stickyTimeout:     stickyTimeout,
+		passthroughWindow: 1 * time.Second,
 	}
 	m.copyPanes = map[string]*copyState{}
 	m.ownerPaneBySource = map[string]string{}
@@ -491,20 +504,56 @@ func (m *model) Update(msg app.Msg) app.Cmd {
 			cmd = chain(cmd, extra)
 		}
 	case app.TickMsg:
-		cmd = chain(m.applySearchScan(), m.applyCopyEdgeAutoScroll(), m.applyWorkbenchSaveTick())
+		cmd = chain(m.applySearchScan(), m.applyCopyEdgeAutoScroll(), m.applyWorkbenchSaveTick(), m.applyStickyModeTimeout())
 	case app.ResizeMsg:
 		m.cols, m.rows = v.Cols, v.Rows
 		m.clampFloatings()
 	case app.KeyMsg:
+		m.currentKeyEventID = v.Key.GetId()
 		cmd = m.onKey(v.Key.GetKey(), v.Key.GetChar())
+		m.currentKeyEventID = ""
 	case app.PasteMsg:
-		if m.overlay == overlayPrompt && m.promptKind == "terminal.create" && v.Paste != nil && v.Paste.GetText() != "" {
-			cmd = m.insertCreatePromptText(v.Paste.GetText())
-		} else if m.overlay == overlayPrompt && m.promptKind != "terminal.create" && v.Paste != nil && v.Paste.GetText() != "" {
-			m.insertPromptText(v.Paste.GetText())
-		} else if v.Paste != nil {
-			if p := m.focusContentPane(); p != nil && p.sourceID == "" && v.Paste.GetText() != "" {
-				p.lines = append(p.lines, "> "+v.Paste.GetText())
+		text := ""
+		if v.Paste != nil {
+			text = v.Paste.GetText()
+		}
+		if text != "" {
+			switch {
+			case m.overlay == overlayPrompt && m.promptKind == "terminal.create":
+				cmd = m.insertCreatePromptText(text)
+			case m.overlay == overlayPrompt:
+				m.insertPromptText(text)
+				m.promptSel = 0
+			case m.overlay == overlayPicker && m.pickerTagsOpen:
+				m.pickerTagQuery += strings.ReplaceAll(strings.ReplaceAll(text, "\r", ""), "\n", "")
+				m.pickerTagSel = 0
+			case m.overlay == overlayPicker:
+				m.pickerQuery += strings.ReplaceAll(strings.ReplaceAll(text, "\r", ""), "\n", "")
+				m.picker = 0
+			case m.overlay == "" && m.mode == modeLive && m.copyActive():
+				if p := m.focusContentPane(); p != nil {
+					if st := m.copyFor(p); st != nil && st.searching {
+						clean := strings.ReplaceAll(strings.ReplaceAll(text, "\r", ""), "\n", "")
+						if clean != "" {
+							runes := []rune(st.query)
+							col := clampInt(st.searchCol, 0, len(runes))
+							ins := []rune(clean)
+							next := make([]rune, 0, len(runes)+len(ins))
+							next = append(next, runes[:col]...)
+							next = append(next, ins...)
+							next = append(next, runes[col:]...)
+							st.query = string(next)
+							st.searchCol = col + len(ins)
+							st.searchErr = ""
+							st.searchDirty = true
+							cmd = app.Tick(copySearchDebounce)
+						}
+					}
+				}
+			default:
+				if p := m.focusContentPane(); p != nil && p.sourceID == "" {
+					p.lines = append(p.lines, "> "+text)
+				}
 			}
 		}
 	case app.MouseMsg:

@@ -58,8 +58,16 @@ func (m *model) handlePress(node string, x, y int) app.Cmd {
 	// Modal guard: while an overlay is open only its own nodes may react.
 	// Divider/pane/float/header/footer nodes are ignored outright, so a click
 	// or drag can never fall through to the layout below the dialog.
-	if m.overlay != "" && !m.overlayOwnsNode(node) {
-		return nil
+	if m.overlay != "" {
+		if node == "overlay:backdrop" || node == "overlay:esc" {
+			return m.dismissOverlay()
+		}
+		if node == "overlay:frame" {
+			return nil
+		}
+		if !m.overlayOwnsNode(node) {
+			return nil
+		}
 	}
 	if strings.HasPrefix(node, "divider:") {
 		m.dragging = node
@@ -206,6 +214,17 @@ func (m *model) handlePress(node string, x, y int) app.Cmd {
 		m.selectTreeRow(rows[index])
 		return nil
 	}
+	if strings.HasPrefix(node, "clip:") && m.overlay == overlayClipboard {
+		index := atoiNode(node, "clip:")
+		if index < 0 || index >= len(m.clipboard) {
+			return nil
+		}
+		if m.clipSel != index {
+			m.clipSel = index
+			return nil
+		}
+		return m.pasteClipboardSelection()
+	}
 	if strings.HasPrefix(node, "log:") && m.overlay == overlayLog {
 		// Clicking a log row selects it; clicking elsewhere in the overlay does
 		// not dismiss it.
@@ -258,6 +277,7 @@ func (m *model) handlePress(node string, x, y int) app.Cmd {
 			m.ws().active = index
 			m.syncActiveFloat()
 			m.mode = modeLive
+			m.markWorkbenchDirty()
 		}
 	case node == "hdr:create":
 		m.newTab()
@@ -284,9 +304,42 @@ func (m *model) handlePress(node string, x, y int) app.Cmd {
 //	connections       connection:N
 //
 // help and clipboard expose no hit nodes, so nothing is accepted there.
+func (m *model) dismissOverlay() app.Cmd {
+	if m.overlay == overlayPicker && m.pickerTagsOpen {
+		m.pickerTagsOpen = false
+		return nil
+	}
+	m.overlay = ""
+	m.mode = modeLive
+	m.promptTargetKind = ""
+	return nil
+}
+
+func (m *model) pasteClipboardSelection() app.Cmd {
+	if len(m.clipboard) == 0 {
+		return nil
+	}
+	idx := clampInt(m.clipSel, 0, len(m.clipboard)-1)
+	m.overlay = ""
+	m.mode = modeLive
+	p := m.focusContentPane()
+	if p == nil || p.sourceID == "" {
+		m.notice("clipboard: no focused terminal")
+		return nil
+	}
+	params := m.clipboardPasteParams(p)
+	if len(m.clipboardIDs) > idx && m.clipboardIDs[idx] != "" {
+		params.ClipboardId = m.clipboardIDs[idx]
+	}
+	return m.emit("clipboard.paste", params, opMsg{op: "paste"})
+}
+
 func (m *model) overlayOwnsNode(node string) bool {
 	if node == "" {
 		return false
+	}
+	if node == "overlay:backdrop" || node == "overlay:frame" || node == "overlay:esc" {
+		return true
 	}
 	switch m.overlay {
 	case overlayPicker:
@@ -299,6 +352,10 @@ func (m *model) overlayOwnsNode(node string) bool {
 		return strings.HasPrefix(node, "log:")
 	case overlayConnections:
 		return strings.HasPrefix(node, "connection:")
+	case overlayClipboard:
+		return strings.HasPrefix(node, "clip:")
+	case overlayHelp:
+		return strings.HasPrefix(node, "help:")
 	}
 	return false
 }
@@ -423,7 +480,7 @@ func (m *model) handleFooterNode(node string) app.Cmd {
 		m.openPicker()
 	case "fs:float:close":
 		if f := m.activeFloating(); f != nil {
-			m.closeFloating(f)
+			return m.closeFloating(f)
 		}
 	case "fs:float:collapse":
 		if f := m.activeFloating(); f != nil {
@@ -467,6 +524,7 @@ func (m *model) tabStep(delta int) {
 		return
 	}
 	ws.active = (ws.active + delta + len(ws.tabs)) % len(ws.tabs)
+	m.syncActiveFloat()
 	m.markWorkbenchDirty()
 }
 
@@ -476,6 +534,7 @@ func (m *model) spaceStep(delta int) {
 		return
 	}
 	m.space = (m.space + delta + len(m.spaces)) % len(m.spaces)
+	m.syncActiveFloat()
 	m.markWorkbenchDirty()
 }
 
@@ -533,7 +592,7 @@ func (m *model) handleChromeClick(node string) app.Cmd {
 		case "lock":
 			f.pane.locked = !f.pane.locked
 		case "close":
-			m.closeFloating(f)
+			return m.closeFloating(f)
 		case "collapse":
 			m.toggleFloatingCollapse(f)
 		case "center":
@@ -550,6 +609,41 @@ func (m *model) handleChromeClick(node string) app.Cmd {
 func (m *model) onWheel(ev *pb.WheelEvent) app.Cmd {
 	node := ev.GetNode()
 	delta := int(ev.GetDelta())
+	if m.overlay != "" {
+		// Route wheel events to the active overlay instead of leaking through
+		// to terminal panes behind the modal. Positive delta scrolls up.
+		step := 1
+		if delta > 0 {
+			step = -1
+		} else if delta == 0 {
+			return nil
+		}
+		switch m.overlay {
+		case overlayPicker:
+			if m.pickerTagsOpen {
+				opts := m.pickerTagOptions()
+				m.pickerTagSel = clampInt(m.pickerTagSel+step, 0, maxInt(0, len(opts)-1))
+			} else {
+				rows := m.pickerRows()
+				m.picker = clampInt(m.picker+step, 0, maxInt(0, len(rows)-1))
+			}
+		case overlayClipboard:
+			m.clipSel = clampInt(m.clipSel+step, 0, maxInt(0, len(m.clipboard)-1))
+		case overlayConnections:
+			m.connSel = clampInt(m.connSel+step, 0, maxInt(0, len(m.connections)-1))
+		case overlayWorkbenchTree:
+			rows := m.treeRows()
+			m.treeSel = clampInt(m.treeSel+step, 0, maxInt(0, len(rows)-1))
+		case overlayLog:
+			m.logSel = clampInt(m.logSel+step, 0, maxInt(0, len(m.logLines)-1))
+		case overlayPrompt:
+			if m.promptKind == "command" || m.promptKind == "" {
+				matches := m.promptMatches()
+				m.promptSel = clampInt(m.promptSel+step, 0, maxInt(0, len(matches)-1))
+			}
+		}
+		return nil
+	}
 	p := m.paneByID(node)
 	if p == nil {
 		return nil

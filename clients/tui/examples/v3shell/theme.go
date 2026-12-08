@@ -447,10 +447,16 @@ func footerActionStyle(a footerAction) string {
 	return footerFallbackStyle(a.key, a.label)
 }
 
-// promptCommands is the prompt scene's command catalog.
+// promptCommands is the prompt scene's command catalog. The first 9 entries
+// keep their historical order (pinned by command-palette tests).
 var promptCommands = []string{
 	"split row", "split col", "close pane", "kill pane", "new tab",
 	"close tab", "help", "logs", "quit",
+	"restart pane", "detach pane", "reconnect pane", "take owner", "zoom pane", "balance panes",
+	"next tab", "prev tab", "rename tab",
+	"new workspace", "delete workspace", "next workspace", "prev workspace", "rename workspace",
+	"new float", "show floats", "toggle header", "toggle footer", "lock shortcuts",
+	"picker", "connections", "workbench", "clipboard", "copy",
 }
 
 // helpLines is the help overlay body (v3ui.py HELP_LINES, extended with the

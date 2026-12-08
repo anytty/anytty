@@ -202,6 +202,22 @@ func (m *model) handleCopyKey(key, char string) app.Cmd {
 		return m.handleCopySearchKey(p, st, key, char)
 	}
 	switch key {
+	case "esc":
+		// When a non-empty search query/error persists in the bar, Esc clears
+		// and hides the search bar; when no search bar is visible, Esc stays in
+		// copy mode (legacy copy scene exits on G / ctrl-p / ctrl-shift-c).
+		if strings.TrimSpace(st.query) != "" || st.searchErr != "" {
+			st.query = ""
+			st.searchCol = 0
+			st.searchErr = ""
+			st.matches = nil
+			st.currentMatch = nil
+			st.searchTotal = 0
+			st.searchCurrent = 0
+			st.searchPending = false
+			st.searchDirty = false
+		}
+		return nil
 	case "ctrl-p":
 		return m.endCopy(p)
 	case "ctrl-shift-c":

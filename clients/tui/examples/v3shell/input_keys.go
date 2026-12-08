@@ -4,9 +4,11 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/anytty/anytty/clients/tui/sdk"
 	"github.com/anytty/anytty/clients/tui/sdk/app"
+	pb "github.com/anytty/anytty/proto/ui/protobuf"
 )
 
 // -------------------------------------------------------------- claims
@@ -46,10 +48,11 @@ func (m *model) onKey(key, char string) app.Cmd {
 	if m.mode == modeLive && m.copyActive() {
 		return m.handleCopyKey(key, char)
 	}
-	// A focused empty panel owns Up/Down/Enter for its CTA list in every scene
-	// (main's EmptyPaneCTA keyboard selection); other keys fall through so the
-	// global chords keep working.
-	if p := m.focusedEmptyPane(); p != nil {
+	// A focused empty panel owns Up/Down/Enter for its CTA list in live/pane
+	// scenes (main's EmptyPaneCTA keyboard selection); resize/floating/tab/ws/
+	// system scenes keep Up/Down/Enter for their own navigation.
+	if (m.mode == modeLive || m.mode == modePane) && m.focusedEmptyPane() != nil {
+		p := m.focusedEmptyPane()
 		switch key {
 		case "up":
 			m.moveEmptyPaneSelection(-1)
@@ -78,23 +81,98 @@ func (m *model) onKey(key, char string) app.Cmd {
 	return m.handleLiveKey(key)
 }
 
+func (m *model) enterStickyMode(mode, prefixKey string) app.Cmd {
+	now := time.Now()
+	m.mode = mode
+	m.modeEnteredAt = now
+	m.lastPrefixKey = prefixKey
+	m.lastPrefixAt = now
+	if m.host && m.stickyTimeout > 0 && !m.modeTickArmed {
+		m.modeTickArmed = true
+		return app.Tick(m.stickyTimeout)
+	}
+	return nil
+}
+
+func (m *model) touchStickyMode() {
+	if m.mode != modeLive {
+		m.modeEnteredAt = time.Now()
+	}
+}
+
+func (m *model) applyStickyModeTimeout() app.Cmd {
+	if !m.modeTickArmed {
+		return nil
+	}
+	m.modeTickArmed = false
+	if m.mode == modeLive || m.overlay != "" || m.stickyTimeout <= 0 {
+		return nil
+	}
+	elapsed := time.Since(m.modeEnteredAt)
+	if elapsed >= m.stickyTimeout {
+		m.mode = modeLive
+		return nil
+	}
+	m.modeTickArmed = true
+	return app.Tick(m.stickyTimeout - elapsed)
+}
+
+func (m *model) forwardPrefixKey(key string) app.Cmd {
+	if m.client == nil || m.currentKeyEventID == "" {
+		return nil
+	}
+	p := m.focusContentPane()
+	if p == nil || p.sourceID == "" {
+		return nil
+	}
+	return m.emit("input.forward", &pb.MethodParams{
+		EventId: m.currentKeyEventID,
+		Source:  p.sourceID,
+	}, opMsg{op: "forward"})
+}
+
+// handleModePrefixKey implements legacy double-tap prefix passthrough (e.g.
+// Ctrl-P Ctrl-P forwards Ctrl-P to the PTY) and direct mode-to-mode switching
+// between sticky scenes without pressing Esc first.
+func (m *model) handleModePrefixKey(currentPrefix, key string) (bool, app.Cmd) {
+	if key == currentPrefix {
+		m.mode = modeLive
+		if m.passthroughWindow > 0 && m.lastPrefixKey == key && !m.lastPrefixAt.IsZero() && time.Since(m.lastPrefixAt) <= m.passthroughWindow {
+			m.lastPrefixKey = ""
+			return true, m.forwardPrefixKey(key)
+		}
+		m.lastPrefixKey = ""
+		return true, nil
+	}
+	switch key {
+	case "ctrl-p", "ctrl-r", "ctrl-o", "ctrl-t", "ctrl-w", "ctrl-f", "ctrl-g",
+		"ctrl-shift-c", "ctrl-shift-h", "ctrl-shift-v", "ctrl-q":
+		m.mode = modeLive
+		return true, m.handleLiveKey(key)
+	}
+	return false, nil
+}
+
 func (m *model) handleLiveKey(key string) app.Cmd {
 	switch key {
 	case "ctrl-p":
-		m.mode = modePane
+		return m.enterStickyMode(modePane, "ctrl-p")
 	case "ctrl-r":
-		m.mode = modeResize
+		return m.enterStickyMode(modeResize, "ctrl-r")
 	case "ctrl-o":
-		m.mode = modeFloating
+		cmd := m.enterStickyMode(modeFloating, "ctrl-o")
 		m.openFloatMenu()
+		return cmd
 	case "ctrl-t":
-		m.mode = modeTab
+		return m.enterStickyMode(modeTab, "ctrl-t")
 	case "ctrl-w":
-		m.mode = modeWorkspace
+		return m.enterStickyMode(modeWorkspace, "ctrl-w")
 	case "ctrl-f":
+		m.lastPrefixKey = "ctrl-f"
+		m.lastPrefixAt = time.Now()
 		m.openPicker()
 	case "ctrl-g":
-		m.mode = modeSystem
+		return m.enterStickyMode(modeSystem, "ctrl-g")
 	case "ctrl-shift-c", "ctrl-v", "page-up":
 		// Legacy global copy.enter binds Ctrl-V and PageUp too.
 		if p := m.focusContentPane(); p != nil {
@@ -119,7 +197,7 @@ func (m *model) handleLiveKey(key string) app.Cmd {
 				if index >= 0 && index < len(m.ws().tabs) {
 					m.ws().active = index
 					m.syncActiveFloat()
-					m.syncActiveFloat()
+					m.markWorkbenchDirty()
 					m.mode = modeLive
 				}
 			}
@@ -129,24 +207,15 @@ func (m *model) handleLiveKey(key string) app.Cmd {
 }
 
 func (m *model) handlePaneKey(key string) app.Cmd {
+	if handled, cmd := m.handleModePrefixKey("ctrl-p", key); handled {
+		return cmd
+	}
 	t := m.activeTab()
 	p := m.focusPane()
+	m.touchStickyMode()
 	switch key {
-	case "ctrl-p", "esc":
+	case "esc":
 		m.mode = modeLive
-	case "ctrl-f":
-		m.mode = modeLive
-		m.openPicker()
-	case "ctrl-t":
-		m.mode = modeLive
-		m.newTab()
-	case "ctrl-o":
-		m.mode = modeFloating
-		m.openFloatMenu()
-	case "ctrl-g":
-		m.mode = modeSystem
-	case "ctrl-shift-c":
-		return m.enterCopy()
 	case "x", "w":
 		// Legacy panel.close binds both x and w.
 		m.closePane(t, p)
@@ -175,6 +244,7 @@ func (m *model) handlePaneKey(key string) app.Cmd {
 	case "s":
 		if p != nil {
 			p.locked = !p.locked
+			m.markWorkbenchDirty()
 		}
 	case "z":
 		m.toggleZoom(p)
@@ -198,9 +268,9 @@ func (m *model) handlePaneKey(key string) app.Cmd {
 			}
 		}
 		m.notice("reconnect: no terminal")
-	case "h", "left", "up":
+	case "h", "left", "up", "N":
 		m.focusPaneDelta(-1)
-	case "l", "right", "down":
+	case "l", "right", "down", "j", "n":
 		m.focusPaneDelta(1)
 	case ":":
 		m.mode = modeLive
@@ -213,6 +283,8 @@ func (m *model) handlePaneKey(key string) app.Cmd {
 			index := n - 1
 			if index < len(m.ws().tabs) {
 				m.ws().active = index
+				m.syncActiveFloat()
+				m.markWorkbenchDirty()
 				m.mode = modeLive
 			}
 		}
@@ -221,13 +293,15 @@ func (m *model) handlePaneKey(key string) app.Cmd {
 }
 
 func (m *model) handleResizeKey(key string) app.Cmd {
+	if handled, cmd := m.handleModePrefixKey("ctrl-r", key); handled {
+		return cmd
+	}
 	t := m.activeTab()
 	p := m.focusPane()
+	m.touchStickyMode()
 	switch key {
-	case "ctrl-p", "esc":
+	case "esc":
 		m.mode = modeLive
-	case "ctrl-g":
-		m.mode = modeSystem
 	case "?":
 		// Discoverability affordance: the resize scene owns most of the new
 		// keys (align/center/pan), but the full list lives in the `?` help
@@ -388,9 +462,13 @@ func (m *model) resetFocusedContentLayout() {
 }
 
 func (m *model) handleTabKey(key string) app.Cmd {
+	if handled, cmd := m.handleModePrefixKey("ctrl-t", key); handled {
+		return cmd
+	}
 	ws := m.ws()
+	m.touchStickyMode()
 	switch key {
-	case "ctrl-t", "esc":
+	case "esc":
 		m.mode = modeLive
 	case "c":
 		m.newTab()
@@ -431,8 +509,12 @@ func (m *model) handleTabKey(key string) app.Cmd {
 }
 
 func (m *model) handleWorkspaceKey(key string) app.Cmd {
+	if handled, cmd := m.handleModePrefixKey("ctrl-w", key); handled {
+		return cmd
+	}
+	m.touchStickyMode()
 	switch key {
-	case "ctrl-w", "esc":
+	case "esc":
 		m.mode = modeLive
 	case "c":
 		m.createWorkspace()
@@ -458,12 +540,16 @@ func (m *model) handleWorkspaceKey(key string) app.Cmd {
 }
 
 func (m *model) handleSystemKey(key string) app.Cmd {
+	if handled, cmd := m.handleModePrefixKey("ctrl-g", key); handled {
+		return cmd
+	}
+	m.touchStickyMode()
 	switch key {
-	case "ctrl-g", "esc":
+	case "esc":
 		m.mode = modeLive
 	case "q":
 		return m.quitCmd()
-	case "o":
+	case "o", ":":
 		m.mode = modeLive
 		m.openPrompt()
 	case "?":
@@ -510,10 +596,14 @@ func (m *model) handleSystemKey(key string) app.Cmd {
 }
 
 func (m *model) handleFloatingKey(key string) app.Cmd {
-	if key == "ctrl-o" || key == "esc" {
+	if handled, cmd := m.handleModePrefixKey("ctrl-o", key); handled {
+		return cmd
+	}
+	if key == "esc" {
 		m.mode = modeLive
 		return nil
 	}
+	m.touchStickyMode()
 	f := m.activeFloating()
 	switch key {
 	case "n":
@@ -522,7 +612,7 @@ func (m *model) handleFloatingKey(key string) app.Cmd {
 		return m.showHiddenFloats()
 	case "x":
 		if f != nil {
-			m.closeFloating(f)
+			return m.closeFloating(f)
 		}
 	case "z", "m":
 		if f != nil {
@@ -648,8 +738,18 @@ func (m *model) handleOverlayKey(key, char string) app.Cmd {
 			m.picker = clampInt(m.picker+1, 0, maxInt(0, len(rows)-1))
 		case "enter", "tab":
 			return m.attach(m.picker, key == "tab")
+		case "ctrl-f":
+			m.overlay = ""
+			m.mode = modeLive
+			if m.passthroughWindow > 0 && m.lastPrefixKey == "ctrl-f" && !m.lastPrefixAt.IsZero() && time.Since(m.lastPrefixAt) <= m.passthroughWindow {
+				m.lastPrefixKey = ""
+				return m.forwardPrefixKey("ctrl-f")
+			}
+			m.lastPrefixKey = ""
 		case "esc":
 			m.overlay = ""
+			m.mode = modeLive
+			m.promptTargetKind = ""
 		case "left":
 			m.pickerTab--
 			m.picker = 0
@@ -687,8 +787,18 @@ func (m *model) handleOverlayKey(key, char string) app.Cmd {
 		}
 		matches := m.promptMatches()
 		switch key {
+		case "ctrl-f":
+			m.overlay = ""
+			m.mode = modeLive
+			if m.passthroughWindow > 0 && m.lastPrefixKey == "ctrl-f" && !m.lastPrefixAt.IsZero() && time.Since(m.lastPrefixAt) <= m.passthroughWindow {
+				m.lastPrefixKey = ""
+				return m.forwardPrefixKey("ctrl-f")
+			}
+			m.lastPrefixKey = ""
 		case "esc":
 			m.overlay = ""
+			m.mode = modeLive
+			m.promptTargetKind = ""
 		case "up":
 			m.promptSel = clampInt(m.promptSel-1, 0, maxInt(0, len(matches)-1))
 		case "down":
@@ -722,7 +832,7 @@ func (m *model) handleOverlayKey(key, char string) app.Cmd {
 			if m.promptKind == "rename" || m.promptKind == "terminal.rename" {
 				return m.applyRename()
 			} else if m.promptSel >= 0 && m.promptSel < len(matches) {
-				m.runCommand(matches[m.promptSel])
+				return m.runCommand(matches[m.promptSel])
 			}
 		default:
 			if char != "" && !strings.HasPrefix(key, "ctrl-") && !strings.HasPrefix(key, "alt-") {
@@ -740,8 +850,18 @@ func (m *model) handleOverlayKey(key, char string) app.Cmd {
 		}
 	case overlayClipboard:
 		switch key {
+		case "ctrl-f":
+			m.overlay = ""
+			m.mode = modeLive
+			if m.passthroughWindow > 0 && m.lastPrefixKey == "ctrl-f" && !m.lastPrefixAt.IsZero() && time.Since(m.lastPrefixAt) <= m.passthroughWindow {
+				m.lastPrefixKey = ""
+				return m.forwardPrefixKey("ctrl-f")
+			}
+			m.lastPrefixKey = ""
 		case "esc":
 			m.overlay = ""
+			m.mode = modeLive
+			m.promptTargetKind = ""
 		case "up":
 			m.clipSel = clampInt(m.clipSel-1, 0, maxInt(0, len(m.clipboard)-1))
 		case "down":
@@ -763,8 +883,18 @@ func (m *model) handleOverlayKey(key, char string) app.Cmd {
 		}
 	case overlayConnections:
 		switch key {
+		case "ctrl-f":
+			m.overlay = ""
+			m.mode = modeLive
+			if m.passthroughWindow > 0 && m.lastPrefixKey == "ctrl-f" && !m.lastPrefixAt.IsZero() && time.Since(m.lastPrefixAt) <= m.passthroughWindow {
+				m.lastPrefixKey = ""
+				return m.forwardPrefixKey("ctrl-f")
+			}
+			m.lastPrefixKey = ""
 		case "esc":
 			m.overlay = ""
+			m.mode = modeLive
+			m.promptTargetKind = ""
 		case "up":
 			m.connSel = clampInt(m.connSel-1, 0, maxInt(0, len(m.connections)-1))
 		case "down":
@@ -780,8 +910,18 @@ func (m *model) handleOverlayKey(key, char string) app.Cmd {
 	case overlayWorkbenchTree:
 		rows := m.treeRows()
 		switch key {
+		case "ctrl-f":
+			m.overlay = ""
+			m.mode = modeLive
+			if m.passthroughWindow > 0 && m.lastPrefixKey == "ctrl-f" && !m.lastPrefixAt.IsZero() && time.Since(m.lastPrefixAt) <= m.passthroughWindow {
+				m.lastPrefixKey = ""
+				return m.forwardPrefixKey("ctrl-f")
+			}
+			m.lastPrefixKey = ""
 		case "esc":
 			m.overlay = ""
+			m.mode = modeLive
+			m.promptTargetKind = ""
 		case "up":
 			m.treeSel = clampInt(m.treeSel-1, 0, maxInt(0, len(rows)-1))
 		case "down":

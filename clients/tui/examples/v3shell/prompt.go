@@ -683,6 +683,7 @@ func (m *model) openRename(kind, ref, current string) {
 	m.promptCursor = len([]rune(current))
 	m.promptSel = 0
 	m.promptKind = "rename"
+	m.promptTargetKind = kind
 	if kind == "terminal.rename" {
 		m.promptKind = kind
 	}
@@ -700,13 +701,39 @@ func (m *model) applyRename() app.Cmd {
 	if value != "" {
 		switch m.promptKind {
 		case "rename":
-			for _, t := range m.ws().tabs {
-				if t.id == m.promptRef {
-					t.title = value
+			switch m.promptTargetKind {
+			case "workspace":
+				if m.promptRef == m.ws().name {
+					m.ws().name = value
+				} else {
+					for _, ws := range m.spaces {
+						if ws.name == m.promptRef {
+							ws.name = value
+							break
+						}
+					}
 				}
-			}
-			if m.promptRef == m.ws().name {
-				m.ws().name = value
+			case "tab":
+				for _, ws := range m.spaces {
+					for _, t := range ws.tabs {
+						if t.id == m.promptRef {
+							t.title = value
+						}
+					}
+				}
+			case "pane":
+				if p := m.paneByID(m.promptRef); p != nil {
+					p.title = value
+				}
+			default:
+				for _, t := range m.ws().tabs {
+					if t.id == m.promptRef {
+						t.title = value
+					}
+				}
+				if m.promptRef == m.ws().name {
+					m.ws().name = value
+				}
 			}
 			m.markWorkbenchDirty()
 		case "terminal.rename":
@@ -722,9 +749,11 @@ func (m *model) applyRename() app.Cmd {
 		}
 	}
 	m.overlay = ""
+	m.mode = modeLive
 	m.prompt = ""
 	m.promptCursor = 0
 	m.promptKind = "command"
+	m.promptTargetKind = ""
 	return cmd
 }
 
@@ -761,27 +790,112 @@ func (m *model) insertPromptText(text string) {
 
 func (m *model) runCommand(command string) app.Cmd {
 	m.overlay = ""
-	switch command {
-	case "split row":
+	m.mode = modeLive
+	cmd := strings.TrimSpace(strings.ToLower(command))
+	if strings.HasPrefix(cmd, "tab.jump.") {
+		if n, err := strconv.Atoi(strings.TrimPrefix(cmd, "tab.jump.")); err == nil && n >= 1 && n <= len(m.ws().tabs) {
+			m.ws().active = n - 1
+			m.syncActiveFloat()
+			m.markWorkbenchDirty()
+		}
+		return nil
+	}
+	switch cmd {
+	case "split row", "panel.split_right", "vsplit":
 		return m.splitPane("row")
-	case "split col":
+	case "split col", "panel.split_down", "hsplit":
 		return m.splitPane("col")
-	case "close pane":
+	case "close pane", "panel.close":
+		if f := m.activeFloating(); f != nil {
+			return m.closeFloating(f)
+		}
 		t := m.activeTab()
 		m.closePane(t, m.focusPane())
-	case "new tab":
+	case "kill pane", "panel.kill":
+		return m.killPane(m.focusContentPane())
+	case "panel.kill_and_close":
+		if f := m.activeFloating(); f != nil {
+			return chain(m.killPane(f.pane), m.closeFloating(f))
+		}
+		return m.killClosePane(m.activeTab(), m.focusPane())
+	case "restart pane", "panel.restart":
+		return m.restartPane(m.focusContentPane())
+	case "detach pane", "panel.detach":
+		if p := m.focusContentPane(); p != nil && p.sourceID != "" {
+			return m.emit("terminal.detach", m.clipboardPasteParams(p), opMsg{op: "detach", ref: p.id})
+		}
+		m.notice("detach: no terminal")
+	case "reconnect pane", "panel.reconnect":
+		if p := m.focusContentPane(); p != nil {
+			sourceID := p.sourceID
+			if sourceID == "" {
+				sourceID = p.detachedSourceID
+			}
+			if sourceID != "" {
+				return m.emit("terminal.reconnect", m.terminalParamsForSource(sourceID), opMsg{op: "reconnect", ref: p.id, source: sourceID})
+			}
+		}
+		m.notice("reconnect: no terminal")
+	case "take owner", "panel.take_owner":
+		return m.takeOwner(m.focusContentPane())
+	case "zoom pane", "panel.zoom":
+		m.toggleZoom(m.focusPane())
+	case "balance panes", "panel.balance":
+		m.resetTabSplits(m.activeTab())
+	case "new tab", "tab.new", "tab.create":
 		m.newTab()
-	case "close tab":
+	case "close tab", "tab.close":
 		return m.closeTab(m.ws().active)
-	case "kill pane":
-		return m.killPane(m.focusPane())
-	case "help":
+	case "next tab", "tab.next":
+		m.tabStep(1)
+	case "prev tab", "tab.previous":
+		m.tabStep(-1)
+	case "rename tab", "tab.rename":
+		if t := m.activeTab(); t != nil {
+			m.openRename("tab", t.id, t.title)
+		}
+	case "new workspace", "workspace.new", "workspace.create":
+		m.createWorkspace()
+	case "delete workspace", "workspace.delete", "workspace.close":
+		return m.deleteWorkspace(m.space)
+	case "next workspace", "workspace.next":
+		m.spaceStep(1)
+	case "prev workspace", "workspace.previous":
+		m.spaceStep(-1)
+	case "rename workspace", "workspace.rename":
+		m.openRename("workspace", m.ws().name, m.ws().name)
+	case "new float", "floating.new":
+		return m.newFloating()
+	case "show floats", "floating.overview", "floating.show":
+		return m.showHiddenFloats()
+	case "toggle header", "system.toggle_header":
+		m.headerVisible = !m.headerVisible
+		m.markWorkbenchDirty()
+	case "toggle footer", "system.toggle_footer":
+		m.footerVisible = !m.footerVisible
+		m.markWorkbenchDirty()
+	case "lock shortcuts", "system.toggle_shortcut_lock":
+		m.shortcutLocked = !m.shortcutLocked
+		if m.shortcutLocked {
+			m.notice("shortcut lock: on")
+		} else {
+			m.notice("shortcut lock: off")
+		}
+	case "picker", "terminal_picker.open", "system.open_terminal_picker":
+		m.openPicker()
+	case "connections", "system.open_connections":
+		return m.openConnections()
+	case "workbench", "system.open_workbench_tree":
+		m.openWorkbenchTree()
+	case "clipboard", "menu.clipboard_history":
+		return m.openClipboardHistory()
+	case "copy", "copy.enter":
+		return m.enterCopy()
+	case "help", "menu.help", "system.open_help":
 		m.overlay = overlayHelp
-	case "logs":
-		// The `:` palette opens the bounded message log (same destination as
-		// the SYSTEM `g` key).
+	case "logs", "system.open_logs":
 		m.openLog()
-	case "quit":
+	case "quit", "system.quit":
 		return m.quitCmd()
 	}
 	return nil

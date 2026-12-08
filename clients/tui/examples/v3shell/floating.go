@@ -265,7 +265,11 @@ func (m *model) newFloating() app.Cmd {
 	return nil
 }
 
-func (m *model) closeFloating(f *floating) {
+func (m *model) closeFloating(f *floating) app.Cmd {
+	if f == nil {
+		return nil
+	}
+	cmd := m.dropPane(f.pane)
 	for i, candidate := range m.floatings {
 		if candidate == f {
 			m.floatings = append(m.floatings[:i], m.floatings[i+1:]...)
@@ -277,6 +281,7 @@ func (m *model) closeFloating(f *floating) {
 	if len(m.tabFloatings()) == 0 {
 		m.mode = modeLive
 	}
+	return cmd
 }
 
 // fitFloating sizes the window to the terminal content (v3 floating.fit:
