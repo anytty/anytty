@@ -5,8 +5,7 @@
 仅在消息存在时出现的瞬时 toast 浮层。它只使用官方 Go SDK（`clients/tui/sdk`、
 `sdk/app`、`sdk/widgets`）：宿主拥有终端，`herdr` 拥有全部盒子，不碰协议字节。
 
-**产品与交互契约是 [`SPEC.zh-CN.md`](SPEC.zh-CN.md)**（本文件只做导读；两者冲突时以
-SPEC 为准）。它对齐 herdr.dev，但明确不做 agent 状态猜测（blocked/working/done）、
+`herdr` 对齐 herdr.dev 的工作区交互，但不做 agent 状态猜测（blocked/working/done）、
 session/CLI socket、worktree/git、通知声音、多行拖选。
 
 ## 数据模型与状态

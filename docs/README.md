@@ -5,8 +5,10 @@
 ## Product and security
 
 - [Project overview](../README.md)
+- [Architecture overview (zh-CN)](ARCHITECTURE.zh-CN.md)
 - [Security boundary](SECURITY_BOUNDARY.md)
 - [Terminal delivery model](TERMINAL_DELIVERY.md)
+- [TUI host-program protocol (zh-CN)](../clients/tui/docs/PROTOCOL.zh-CN.md)
 - [Android release process](ANDROID_RELEASE.md)
 
 ## Project participation

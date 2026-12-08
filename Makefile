@@ -43,8 +43,7 @@ local-web-bundle:
 	GOWORK=off go run ./internal/cmd/localwebbundle
 
 # Development-only desktop host: builds the ScreenCaptureKit helper, then runs
-# the token-protected HTTP signaling harness. See
-# clients/flutter/docs/remote-desktop.md for permissions and client defines.
+# the token-protected HTTP signaling harness.
 desktop-helper:
 	scripts/build-screen-capture.sh
 

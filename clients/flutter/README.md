@@ -54,7 +54,6 @@ Android native libraries are built by the Flutter Gradle hook through
 ## Remote desktop (development)
 
 The `/desktop` route uses the fake preview unless the dev signaling defines are
-set. The full host/client runbook, input protocol, macOS permissions, stats,
-failure behavior, dev-vs-production signaling and known limitations live in
-[`docs/remote-desktop.md`](docs/remote-desktop.md). The short host command is
+set. See [`docs/ARCHITECTURE.zh-CN.md`](../../docs/ARCHITECTURE.zh-CN.md) for the
+current desktop streaming and transport overview. The short host command is
 `make desktop-host` from the repository root.

@@ -1,8 +1,10 @@
 # AnyTTY 中文文档索引
 
 - [项目说明](../../README.zh-CN.md)
+- [系统架构总览](../ARCHITECTURE.zh-CN.md)
 - [安全边界](SECURITY_BOUNDARY.md)
 - [终端交付模型](../TERMINAL_DELIVERY.md)
+- [TUI 宿主与布局程序协议](../../clients/tui/docs/PROTOCOL.zh-CN.md)
 - [Android 发布流程](ANDROID_RELEASE.md)
 - [贡献指南](CONTRIBUTING.md)
 - [安全策略](SECURITY.md)
