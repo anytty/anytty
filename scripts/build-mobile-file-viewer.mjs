@@ -1,5 +1,5 @@
 import { build } from 'esbuild';
-import { mkdir, writeFile } from 'node:fs/promises';
+import { mkdir, writeFile, copyFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -29,4 +29,5 @@ const html = `<!doctype html><html><head><meta charset="utf-8">
 </head><body><div id="root"></div><script id="preview-data" type="application/json">__ANYTTY_PREVIEW_DATA__</script><script nonce="__ANYTTY_NONCE__">${script}</script></body></html>`;
 await mkdir(output, { recursive: true });
 await writeFile(join(output, 'viewer.html'), html);
+await copyFile(join(root, 'clients/web/public/third-party/NPM_NOTICES.txt'), join(output, 'NPM_NOTICES.txt'));
 console.log(`Built offline mobile file viewer: ${(Buffer.byteLength(html) / 1024 / 1024).toFixed(2)} MB`);

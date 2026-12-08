@@ -221,7 +221,7 @@ npm ci
 make build
 ```
 
-二进制输出到 `.artifacts/bin/anytty`。主要检查命令为 `make test`、`make test-clients` 和 `npm run public:check`。Android 构建还需要 Java 21、Flutter、Zig 与 Android SDK/NDK；iOS 构建需要 Flutter、Zig、macOS 与 Xcode。
+二进制输出到 `.artifacts/bin/anytty`。浏览器 UI 以可复现的资源包嵌入二进制；修改 `clients/ui` 或 `clients/web` 后需执行 `make local-web-bundle` 更新。主要检查命令为 `make test`、`make test-clients` 和 `npm run public:check`。Android 构建还需要 Java 21、Flutter、Zig 与 Android SDK/NDK；iOS 构建需要 Flutter、Zig、macOS 与 Xcode。
 
 ## 开源版本与 AnyTTY Cloud
 

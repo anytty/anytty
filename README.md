@@ -231,7 +231,7 @@ npm ci
 make build
 ```
 
-The binary is written to `.artifacts/bin/anytty`. Run the main checks with `make test`, `make test-clients`, and `npm run public:check`. Android builds additionally require Java 21, Flutter, Zig, and the Android SDK/NDK; iOS builds require Flutter, Zig, macOS, and Xcode.
+The binary is written to `.artifacts/bin/anytty`. The browser UI is committed as a deterministic embedded asset bundle; after changing `clients/ui` or `clients/web`, refresh it with `make local-web-bundle`. Run the main checks with `make test`, `make test-clients`, and `npm run public:check`. Android builds additionally require Java 21, Flutter, Zig, and the Android SDK/NDK; iOS builds require Flutter, Zig, macOS, and Xcode.
 
 ## Open source and AnyTTY Cloud
 

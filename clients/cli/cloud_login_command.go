@@ -6,8 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"os/exec"
-	"runtime"
 	"strings"
 	"time"
 
@@ -503,20 +501,4 @@ func formatCloudBytes(value uint64) string {
 	default:
 		return fmt.Sprintf("%d B", value)
 	}
-}
-
-func openBrowser(url string) error {
-	if strings.TrimSpace(url) == "" {
-		return errors.New("browser URL is empty")
-	}
-	var command *exec.Cmd
-	switch runtime.GOOS {
-	case "darwin":
-		command = exec.Command("open", url)
-	case "windows":
-		command = exec.Command("rundll32", "url.dll,FileProtocolHandler", url)
-	default:
-		command = exec.Command("xdg-open", url)
-	}
-	return command.Start()
 }

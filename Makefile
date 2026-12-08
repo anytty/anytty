@@ -13,7 +13,7 @@ DESKTOP_SOURCE ?= screen
 DESKTOP_FPS ?= 30
 DESKTOP_BITRATE ?= 8000
 
-.PHONY: build release sync-version test test-clients test-android test-release public-check clean desktop-helper desktop-host
+.PHONY: build release sync-version test test-clients test-android test-release local-web-bundle public-check clean desktop-helper desktop-host
 
 build:
 	mkdir -p "$(dir $(ANYTTY_BIN))"
@@ -36,6 +36,11 @@ test-clients:
 	npm run test
 	npm run typecheck
 	npm run build
+	GOWORK=off go run ./internal/cmd/localwebbundle --check
+
+local-web-bundle:
+	npm run build --workspace @anytty/web
+	GOWORK=off go run ./internal/cmd/localwebbundle
 
 # Development-only desktop host: builds the ScreenCaptureKit helper, then runs
 # the token-protected HTTP signaling harness.
@@ -63,4 +68,4 @@ public-check:
 	npm run public:check
 
 clean:
-	rm -rf "$(ARTIFACT_DIR)" clients/ui/dist clients/flutter/build
+	rm -rf "$(ARTIFACT_DIR)" clients/ui/dist clients/web/dist clients/flutter/build
