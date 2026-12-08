@@ -242,13 +242,12 @@ final class NativeDesktopTransport
         return;
       }
 
-      // Negotiate audio from the host offer, not from a device capability:
-      // `test` and `ffmpeg-screen` sources deliberately have no audio m-line.
-      // The m-line is authoritative even before the first RTP packet, so the
-      // AudioTrack can be ready when the Opus stream starts.
+      // Unified MediaSession/QUIC sessions carry system audio on the
+      // MediaTrackAudio channel (Opus datagrams) without SDP m=audio lines;
+      // legacy SDP sessions negotiate audio via the offer's m=audio line.
       final audioSink = _audioSink;
       final hasAudio =
-          !streamed &&
+          streamed ||
           RegExp(r'^m=audio ', multiLine: true).hasMatch(offer.sdp);
       if (audioSink != null && hasAudio) {
         _audioSupported = true;

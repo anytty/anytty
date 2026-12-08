@@ -47,7 +47,8 @@ type endpointMedia interface {
 }
 
 type sinkMedia struct {
-	sink desktop.MediaSink
+	sink  desktop.MediaSink
+	audio *sinkAudioEncoder
 }
 
 func (media sinkMedia) WaitReady(ctx context.Context) error {
@@ -96,6 +97,9 @@ func (media sinkMedia) WriteAudioPCM(pcm []byte) error {
 	if writer, ok := media.sink.(interface{ WriteAudioPCM([]byte) error }); ok {
 		return writer.WriteAudioPCM(pcm)
 	}
+	if media.audio != nil {
+		return media.audio.PushPCM(pcm)
+	}
 	if audio, ok := media.sink.(interface{ SendAudio([]byte) error }); ok {
 		return audio.SendAudio(pcm)
 	}
@@ -109,10 +113,18 @@ func (media sinkMedia) AudioStats() desktop.HostAudioStats {
 	if stats, ok := media.sink.(interface{ AudioStats() desktop.HostAudioStats }); ok {
 		return stats.AudioStats()
 	}
+	if media.audio != nil {
+		return media.audio.Stats()
+	}
 	return desktop.HostAudioStats{}
 }
 
-func (media sinkMedia) Close() error { return nil }
+func (media sinkMedia) Close() error {
+	if media.audio != nil {
+		media.audio.Close()
+	}
+	return nil
+}
 
 // Config configures the endpoint desktop service.
 type Config struct {
@@ -443,7 +455,16 @@ func (host *Host) newSession(request desktop.OpenRequest, sink desktop.MediaSink
 		done:                   make(chan struct{}),
 	}
 	session.viewOnly.Store(viewOnly)
-	session.media = sinkMedia{sink: sink}
+	var audioEncoder *sinkAudioEncoder
+	if audioEnabled {
+		if enc, encErr := newSinkAudioEncoder(ctx, sink, host.cfg.Logger); encErr != nil {
+			host.cfg.Logger.Warn("desktop opus audio encoder unavailable; continuing video-only", "error", encErr)
+			session.audioEnabled = false
+		} else {
+			audioEncoder = enc
+		}
+	}
+	session.media = sinkMedia{sink: sink, audio: audioEncoder}
 	sink.OnTargetBitrate(session.handleTargetBitrate)
 	sink.OnBackpressure(session.handleBackpressure)
 	return session, nil

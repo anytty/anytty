@@ -41,11 +41,12 @@ type desktopState struct {
 	mu           sync.Mutex
 	client       *transportwebrtc.DesktopClient
 	stream       clientruntime.ResourceStream
-	mediaSession sharedtransport.MediaSession
-	quicSession  sharedtransport.Session
-	quicMedia    sharedtransport.MediaSession
-	quicActive   atomic.Bool
-	streamCtx    context.Context
+	mediaSession  sharedtransport.MediaSession
+	quicSession   sharedtransport.Session
+	quicMedia     sharedtransport.MediaSession
+	quicActive    atomic.Bool
+	audioReceiver *desktopOpusReceiver
+	streamCtx     context.Context
 	streamCancel context.CancelFunc
 	frames       chan []byte
 	audio        chan []byte
@@ -100,6 +101,7 @@ func (host *Host) StartDesktop(ctx context.Context, offer string) (string, error
 	host.desktop.quicMedia = nil
 	host.desktop.quicSession = nil
 	host.desktop.quicActive.Store(false)
+	host.desktop.audioReceiver = nil
 	host.desktop.streamCtx = nil
 	host.desktop.streamCancel = nil
 	host.desktop.engineDrops.Store(0)
@@ -222,6 +224,17 @@ func (host *Host) StartDesktopMediaSession(ctx context.Context, mediaSession sha
 	host.desktop.quicMedia = nil
 	host.desktop.quicSession = nil
 	host.desktop.quicActive.Store(false)
+	var opusRx *desktopOpusReceiver
+	if rx, rxErr := newDesktopOpusReceiver(func(pcm []byte) {
+		if !enqueueDesktopAudio(audio, pcm) {
+			host.noteDesktopAudioDrop(done)
+		}
+	}, done); rxErr == nil {
+		opusRx = rx
+	} else {
+		log.Printf("anytty desktop opus receiver unavailable: %v", rxErr)
+	}
+	host.desktop.audioReceiver = opusRx
 	host.desktop.streamCtx = streamCtx
 	host.desktop.streamCancel = cancel
 	host.desktop.engineDrops.Store(0)
@@ -371,6 +384,12 @@ func (host *Host) readDesktopMediaFrames(ctx context.Context, done chan struct{}
 				requestRecovery()
 			}
 		case sharedtransport.MediaTrackAudio:
+			if strings.EqualFold(frame.Codec, "opus") {
+				if rx := host.desktopAudioReceiver(done); rx != nil {
+					rx.Push(frame.FrameID, frame.Data)
+				}
+				continue
+			}
 			if !enqueueDesktopAudio(audio, frame.Data) {
 				host.noteDesktopAudioDrop(done)
 			}
@@ -504,10 +523,13 @@ func (host *Host) applyDesktopClockSyncSample(t0, t1, t2 int64) {
 func (host *Host) DesktopMetrics() desktop.ClientMetrics {
 	host.desktop.mu.Lock()
 	client := host.desktop.client
+	audioRx := host.desktop.audioReceiver
 	host.desktop.mu.Unlock()
 	metrics := desktop.ClientMetrics{}
 	if client != nil {
 		metrics = client.Metrics()
+	} else if audioRx != nil {
+		audioRx.FillMetrics(&metrics)
 	}
 	metrics.EngineVideoDrops = host.desktop.engineDrops.Load()
 	metrics.EngineAudioDrops = host.desktop.engineAudioDrops.Load()
@@ -517,6 +539,15 @@ func (host *Host) DesktopMetrics() desktop.ClientMetrics {
 		metrics.ClockSynced = true
 	}
 	return metrics
+}
+
+func (host *Host) desktopAudioReceiver(done chan struct{}) *desktopOpusReceiver {
+	host.desktop.mu.Lock()
+	defer host.desktop.mu.Unlock()
+	if host.desktop.done != done {
+		return nil
+	}
+	return host.desktop.audioReceiver
 }
 
 // DesktopCursorStyle returns the latest host-provided cursor artwork JSON.
@@ -639,6 +670,7 @@ func (host *Host) CloseDesktop() error {
 	host.desktop.quicMedia = nil
 	host.desktop.quicSession = nil
 	host.desktop.quicActive.Store(false)
+	host.desktop.audioReceiver = nil
 	host.desktop.streamCtx = nil
 	host.desktop.streamCancel = nil
 	host.desktop.frames = nil
