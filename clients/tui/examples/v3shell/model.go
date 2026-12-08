@@ -52,6 +52,7 @@ const (
 	overlayWorkbenchTree = "workbench-tree"
 	overlayLog           = "log"
 	overlayFloatOverview = "float-overview"
+	overlayTerminalPool  = "terminal-pool"
 )
 
 // logMaxLines bounds the message log; the oldest lines are dropped once it is
@@ -66,10 +67,11 @@ const (
 // current health. The legacy TUI showed this same table behind
 // system.open_connections.
 type connectionRow struct {
-	name   string
-	label  string
-	kind   string
-	health string
+	name      string
+	label     string
+	kind      string
+	health    string
+	needsPair bool
 }
 
 // Picker status filter order matches main's terminal_picker.status_next cycle:
@@ -128,10 +130,16 @@ type model struct {
 	attachTargetRef string
 	pickerQuery     string
 	pickerFilter    int      // pickerFilterRunning/Exited/All
-	pickerTagsOpen  bool     // Ctrl-T opens the tag checkbox sub-view
-	pickerTags      []string // selected public tag labels
-	pickerTagSel    int
-	pickerTagQuery  string
+	pickerTagsOpen      bool     // Ctrl-T opens the tag checkbox sub-view
+	pickerTags          []string // selected public tag labels
+	pickerTagSel        int
+	pickerTagQuery      string
+	pickerEndpointsOpen bool // Ctrl-O opens the endpoint selector sub-popup
+	pickerEndpointSel   int
+	pickerEndpointQuery string
+	// Terminal Pool / Manager overlay state (Ctrl-G p/m/t).
+	poolSel   int
+	poolQuery string
 	// empty CTA selection lives on the pane (pane.emptySel), not the model, so
 	// selecting Close in one empty panel never carries over to another.
 	prompt                         string
@@ -160,10 +168,15 @@ type model struct {
 	promptDefaults                 createDefaults
 	createDefaults                 map[string]createDefaults
 	createDrafts                   map[string]createDraft
-	clipboard                      []string
-	clipboardIDs                   []string
-	pasteLatestRef                 string
-	clipSel                        int
+	clipboard        []string
+	clipboardIDs     []string
+	customClipboard  []string
+	clipQuery        string
+	clipSplitRatio   float64
+	pasteLatestRef   string
+	clipSel          int
+	clipEditIndex    int
+	helpScroll       int
 
 	// connections backs the SYSTEM connections overlay (legacy
 	// system.open_connections): the parsed endpoint.list rows and the selected
@@ -172,8 +185,10 @@ type model struct {
 	connSel     int
 
 	// treeSel is the selected row of the workbench-tree overlay (a flattened
-	// workspace -> tab list). Clicking/Enter jumps to that workspace+tab.
-	treeSel int
+	// workspace -> tab -> optional pane/float tree). Clicking/Enter jumps.
+	treeSel      int
+	treeQuery    string
+	treeExpanded map[string]bool
 
 	// workbench persistence via access.call storage (README §4). workbenchDirty
 	// is set by every structural mutation; scheduleWorkbenchSave coalesces a
@@ -278,6 +293,8 @@ func newModel(client emitter, demo bool) *model {
 	m.attachStates = map[string]*sourceAttachState{}
 	m.createDefaults = map[string]createDefaults{}
 	m.createDrafts = map[string]createDraft{}
+	m.treeExpanded = map[string]bool{}
+	m.clipSplitRatio = 0.45
 	m.spaces = []*workspace{{name: "main"}}
 	m.ws().tabs = []*tab{makeTab("tab-1", "main", []*pane{m.newPane("empty", nil)}, "row")}
 	m.tabSeq = 1
@@ -526,12 +543,24 @@ func (m *model) Update(msg app.Msg) app.Cmd {
 			case m.overlay == overlayPrompt:
 				m.insertPromptText(text)
 				m.promptSel = 0
+			case m.overlay == overlayPicker && m.pickerEndpointsOpen:
+				m.pickerEndpointQuery += strings.ReplaceAll(strings.ReplaceAll(text, "\r", ""), "\n", "")
+				m.pickerEndpointSel = 0
 			case m.overlay == overlayPicker && m.pickerTagsOpen:
 				m.pickerTagQuery += strings.ReplaceAll(strings.ReplaceAll(text, "\r", ""), "\n", "")
 				m.pickerTagSel = 0
 			case m.overlay == overlayPicker:
 				m.pickerQuery += strings.ReplaceAll(strings.ReplaceAll(text, "\r", ""), "\n", "")
 				m.picker = 0
+			case m.overlay == overlayTerminalPool:
+				m.poolQuery += strings.ReplaceAll(strings.ReplaceAll(text, "\r", ""), "\n", "")
+				m.poolSel = 0
+			case m.overlay == overlayClipboard:
+				m.clipQuery += strings.ReplaceAll(strings.ReplaceAll(text, "\r", ""), "\n", "")
+				m.clipSel = 0
+			case m.overlay == overlayWorkbenchTree:
+				m.treeQuery += strings.ReplaceAll(strings.ReplaceAll(text, "\r", ""), "\n", "")
+				m.treeSel = 0
 			case m.overlay == "" && m.mode == modeLive && m.copyActive():
 				if p := m.focusContentPane(); p != nil {
 					if st := m.copyFor(p); st != nil && st.searching {

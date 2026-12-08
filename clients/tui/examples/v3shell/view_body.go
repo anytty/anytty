@@ -264,6 +264,9 @@ func (m *model) paneRunsRect(p *pane, active bool, width, height int) []paneRun 
 		right = []rightSlot{{centerPad(" "+stateText+" ", 12), stateStyle, "", false}}
 	}
 
+	if st := m.copyFor(p); st != nil && st.offset > 0 {
+		right = append([]rightSlot{{centerPad("+"+strconv.Itoa(st.offset)+"L", 6), stWarning, "", false}}, right...)
+	}
 	rightWidth := 0
 	for _, slot := range right {
 		rightWidth += sdk.DisplayWidth(slot.text)
@@ -476,10 +479,15 @@ func (m *model) headerRuns() []paneRun {
 func (m *model) scene() string {
 	switch m.overlay {
 	case overlayPicker:
+		if m.pickerEndpointsOpen {
+			return "terminal-picker-endpoints"
+		}
 		if m.pickerTagsOpen {
 			return "terminal-picker-tags"
 		}
 		return "terminal-picker"
+	case overlayTerminalPool:
+		return "terminal-pool"
 	case overlayHelp:
 		return "help"
 	case overlayPrompt:
@@ -532,6 +540,9 @@ func (m *model) footerRightRuns() []footerRun {
 	)
 	if hidden > 0 {
 		runs = append(runs, footerRun{" " + glyphFloatHidden + " " + strconv.Itoa(hidden), stWarning, "fs:float:show", 3})
+	}
+	if cloudRun, ok := m.cloudFooterRun(); ok {
+		runs = append(runs, cloudRun)
 	}
 	runs = append(runs,
 		footerRun{" " + glyphTerm + " " + strconv.Itoa(m.terminalCount), stFooter, "", 4},

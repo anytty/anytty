@@ -82,6 +82,7 @@ type copyState struct {
 	searchCurrent int
 	searchTotal   int
 	searchPending bool
+	searchWrapped bool
 	currentMatch  []copyMatch // authoritative match, including soft-wrapped rows
 	rows          []string    // the window the host last showed
 	cols          int         // content width (PTY cols) used for linear indices
@@ -941,6 +942,8 @@ func (m *model) applyTerminalSearch(st *copyState, result opMsg) {
 		return
 	}
 	st.searchErr = ""
+	st.searchWrapped = result.wrapped
+	st.searchPending = false
 	if st.marked {
 		st.markRow += result.offset - st.offset
 	}
@@ -1110,7 +1113,11 @@ func (m *model) copySearchStatus(st *copyState) string {
 	case st.searchTotal == 0:
 		return "no match"
 	case st.searchCurrent > 0:
-		return strconv.Itoa(st.searchCurrent) + "/" + strconv.Itoa(st.searchTotal)
+		prefix := ""
+		if st.searchWrapped {
+			prefix = "\u21bb "
+		}
+		return prefix + strconv.Itoa(st.searchCurrent) + "/" + strconv.Itoa(st.searchTotal)
 	default:
 		return "\u2013/" + strconv.Itoa(st.searchTotal)
 	}

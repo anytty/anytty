@@ -99,6 +99,9 @@ func (m *model) overlayRows() []overlayRow {
 func (m *model) overlayRowsWithInnerW(innerW int) []overlayRow {
 	switch m.overlay {
 	case overlayPicker:
+		if m.pickerEndpointsOpen {
+			return m.pickerEndpointRows(innerW)
+		}
 		if m.pickerTagsOpen {
 			return m.pickerTagRows(innerW)
 		}
@@ -142,6 +145,8 @@ func (m *model) overlayRowsWithInnerW(innerW int) []overlayRow {
 			})
 		}
 		return rows
+	case overlayTerminalPool:
+		return m.poolRows(m.overlaySplitLeftWidth(innerW))
 	case overlayPrompt:
 		if m.promptKind == "terminal.create" {
 			labels := []string{"name*", "command", "server*", "workdir", "tags"}
@@ -176,10 +181,13 @@ func (m *model) overlayRowsWithInnerW(innerW int) []overlayRow {
 			rows = append(rows, overlayRow{runs: []overlayRun{{text: "Enter create · Tab field · Esc cancel", style: stMuted}}})
 			return rows
 		}
-		if m.promptKind == "rename" || m.promptKind == "terminal.rename" {
+		if m.promptKind == "rename" || m.promptKind == "terminal.rename" || m.promptKind == "clipboard.new" || m.promptKind == "clipboard.edit" {
 			promptRunes := []rune(m.prompt)
 			cursor := clampInt(m.promptCursor, 0, len(promptRunes))
 			prefix := "Name: "
+			if m.promptKind == "clipboard.new" || m.promptKind == "clipboard.edit" {
+				prefix = "Text: "
+			}
 			rows := []overlayRow{
 				{
 					runs:      []overlayRun{run(prefix+m.prompt, stAccent)},
@@ -206,56 +214,87 @@ func (m *model) overlayRowsWithInnerW(innerW int) []overlayRow {
 		}
 		return rows
 	case overlayHelp:
+		maxVis := maxInt(1, m.bodyRect().h-4)
+		start := clampInt(m.helpScroll, 0, maxInt(0, len(helpLines)-maxVis))
+		end := minInt(len(helpLines), start+maxVis)
 		var rows []overlayRow
-		for _, line := range helpLines {
+		for _, line := range helpLines[start:end] {
 			rows = append(rows, textRow(line, stOverlay))
 		}
 		return rows
 	case overlayClipboard:
+		indices := m.clipboardFilteredIndices()
+		if len(indices) == 0 && len(m.clipboard) == 0 && strings.TrimSpace(m.clipQuery) == "" {
+			return []overlayRow{textRow("No clipboard entries", stMuted)}
+		}
 		var rows []overlayRow
-		for i, item := range m.clipboard {
+		selPos := clampInt(m.clipSel, 0, maxInt(0, len(indices)-1))
+		for pos, rawIdx := range indices {
+			item := strings.ReplaceAll(m.clipboard[rawIdx], "\n", " \u21b5 ")
 			rows = append(rows, overlayRow{
-				runs:       []overlayRun{{text: "[" + strconv.Itoa(i) + "] " + item, style: stOverlay}},
+				runs:       []overlayRun{{text: "[" + strconv.Itoa(rawIdx) + "] " + item, style: stOverlay}},
 				selectable: true,
-				selected:   i == m.clipSel,
-				node:       "clip:" + strconv.Itoa(i),
+				selected:   pos == selPos,
+				node:       "clip:" + strconv.Itoa(pos),
 			})
 		}
 		return rows
 	case overlayWorkbenchTree:
-		// Legacy system.open_workbench_tree navigator: every workspace with
-		// its tabs. Header rows are muted; tab rows are selectable and their
-		// node index matches treeRows() (the selection space).
+		// Workbench navigator: workspaces with tabs and optionally expanded
+		// panes/floats. Clickable node index matches treeRows().
 		var rows []overlayRow
-		selectable := 0
-		for si, ws := range m.spaces {
-			style := stMuted
-			if si == m.space {
-				style = stAccent
-			}
-			rows = append(rows, overlayRow{runs: []overlayRun{
-				run(" "+wsIcon+" "+ws.name, style),
-			}})
-			for _, tab := range ws.tabs {
-				marker := "    "
-				markerStyle := stMuted
-				if selectable == m.treeSel {
-					marker = "  \u25b8 "
-					markerStyle = stAccent
-				}
-				rows = append(rows, overlayRow{
-					runs: []overlayRun{
-						run(marker, markerStyle),
-						run("\u2022 "+tab.title, stOverlay),
-					},
-					selectable: true,
-					node:       "tree:" + strconv.Itoa(selectable),
-				})
-				selectable++
-			}
+		flat := m.treeRows()
+		if len(flat) == 0 {
+			return []overlayRow{textRow("no matching items", stMuted)}
 		}
-		if len(rows) == 0 {
-			return []overlayRow{textRow("no workspaces", stMuted)}
+		sel := clampInt(m.treeSel, 0, len(flat)-1)
+		lastSpace := -1
+		for idx, item := range flat {
+			if item.space != lastSpace && item.space >= 0 && item.space < len(m.spaces) {
+				lastSpace = item.space
+				ws := m.spaces[item.space]
+				wsStyle := stMuted
+				if item.space == m.space {
+					wsStyle = stAccent
+				}
+				rows = append(rows, overlayRow{runs: []overlayRun{
+					run(" "+wsIcon+" "+ws.name, wsStyle),
+				}})
+			}
+			marker := "    "
+			markerStyle := stMuted
+			if idx == sel {
+				marker = "  \u25b8 "
+				markerStyle = stAccent
+			}
+			ws := m.spaces[item.space]
+			var label string
+			if item.floatID != "" {
+				label = "    " + glyphFloat + " " + item.floatID
+				if f := m.floatingByID(item.floatID); f != nil {
+					label = "    " + glyphFloat + " " + m.paneTitle(f.pane)
+				}
+			} else if item.paneID != "" {
+				label = "    \u2514 " + item.paneID
+				if p := m.paneByID(item.paneID); p != nil {
+					label = "    \u2514 " + m.paneTitle(p)
+				}
+			} else if item.tab >= 0 && item.tab < len(ws.tabs) {
+				fold := "\u25b8 "
+				if m.treeExpanded != nil && m.treeExpanded[m.treeTabKey(item.space, item.tab)] {
+					fold = "\u25be "
+				}
+				label = fold + ws.tabs[item.tab].title
+			}
+			rows = append(rows, overlayRow{
+				runs: []overlayRun{
+					run(marker, markerStyle),
+					run(label, stOverlay),
+				},
+				selectable: true,
+				selected:   idx == sel,
+				node:       "tree:" + strconv.Itoa(idx),
+			})
 		}
 		return rows
 	case overlayLog:
@@ -488,6 +527,13 @@ func (m *model) promptSuggestionNodes(out *[]*sdk.Builder, sl SolvedLayout) {
 func (m *model) overlayScrollBadge() string {
 	switch m.overlay {
 	case overlayPicker:
+		if m.pickerEndpointsOpen {
+			n := len(m.filteredPickerEndpoints())
+			if n > 0 {
+				return fmt.Sprintf(" %d/%d ", clampInt(m.pickerEndpointSel, 0, n-1)+1, n)
+			}
+			return ""
+		}
 		if m.pickerTagsOpen {
 			n := len(m.pickerTagOptions())
 			if n > 0 {
@@ -499,6 +545,14 @@ func (m *model) overlayScrollBadge() string {
 		if n > 0 {
 			return fmt.Sprintf(" %d/%d ", clampInt(m.picker, 0, n-1)+1, n)
 		}
+	case overlayTerminalPool:
+		if n := len(m.poolTerminals()); n > 0 {
+			return fmt.Sprintf(" %d/%d ", clampInt(m.poolSel, 0, n-1)+1, n)
+		}
+	case overlayHelp:
+		if n := len(helpLines); n > 0 {
+			return fmt.Sprintf(" shortcuts %d/%d ", clampInt(m.helpScroll, 0, n-1)+1, n)
+		}
 	case overlayLog:
 		if n := len(m.logLines); n > 0 {
 			return fmt.Sprintf(" %d/%d ", clampInt(m.logSel, 0, n-1)+1, n)
@@ -508,8 +562,12 @@ func (m *model) overlayScrollBadge() string {
 			return fmt.Sprintf(" %d/%d ", clampInt(m.connSel, 0, n-1)+1, n)
 		}
 	case overlayClipboard:
-		if n := len(m.clipboard); n > 0 {
+		if n := len(m.clipboardFilteredIndices()); n > 0 {
 			return fmt.Sprintf(" %d/%d ", clampInt(m.clipSel, 0, n-1)+1, n)
+		}
+	case overlayWorkbenchTree:
+		if n := len(m.treeRows()); n > 0 {
+			return fmt.Sprintf(" %d/%d ", clampInt(m.treeSel, 0, n-1)+1, n)
 		}
 	case overlayFloatOverview:
 		if n := len(m.tabFloatings()); n > 0 {
@@ -583,9 +641,44 @@ func (m *model) overlayNodes(out *[]*sdk.Builder, sl SolvedLayout) {
 		}
 	}
 	addSurfaceRun(out, x, y+height-1, bottom, frame, "", false, 0)
+	listW := innerW
+	splitPane := m.isSplitPaneOverlay() && innerW >= 48
+	if splitPane {
+		listW = m.overlaySplitLeftWidth(innerW)
+		divX := x + 1 + listW
+		divNode := ""
+		if m.overlay == overlayClipboard {
+			divNode = "clip:divider"
+		}
+		addSurfaceRun(out, divX, y, "\u252c", frame, "", false, 1)
+		for row := 1; row < height-1; row++ {
+			addSurfaceRun(out, divX, y+row, "\u2502", frame, divNode, divNode != "", 1)
+		}
+		addSurfaceRun(out, divX, y+height-1, "\u2534", frame, "", false, 1)
+		detailX := divX + 2
+		detailW := maxInt(1, (x+width-1)-detailX)
+		detailLines := m.overlayDetailLines(detailW)
+		for i, dl := range detailLines {
+			if i >= height-2 {
+				break
+			}
+			addSurfaceRun(out, detailX, y+1+i, sdk.Truncate(dl.text, detailW), dl.style, "", false, detailW)
+		}
+	}
+	listTopOffset := 0
+	if (m.overlay == overlayClipboard || m.overlay == overlayWorkbenchTree) && height > 4 {
+		q := m.clipQuery
+		if m.overlay == overlayWorkbenchTree {
+			q = m.treeQuery
+		}
+		if q != "" || m.overlay == overlayClipboard {
+			addSurfaceRun(out, x+1, y+1, sdk.Truncate("\u2315 /"+q, listW), stAccent, "", false, listW)
+			listTopOffset = 1
+		}
+	}
 	selectable := 0
 	for index, row := range rows {
-		if index >= height-2 {
+		if index+listTopOffset >= height-2 {
 			break
 		}
 		selected := row.selected
@@ -623,12 +716,12 @@ func (m *model) overlayNodes(out *[]*sdk.Builder, sl SolvedLayout) {
 		runStart := 0
 		for _, run := range runs {
 			width := sdk.DisplayWidth(run.text)
-			if width <= 0 || rx >= x+1+innerW {
+			if width <= 0 || rx >= x+1+listW {
 				continue
 			}
 			text := run.text
-			if rx+width > x+1+innerW {
-				text = sdk.Truncate(text, x+1+innerW-rx)
+			if rx+width > x+1+listW {
+				text = sdk.Truncate(text, x+1+listW-rx)
 				width = sdk.DisplayWidth(text)
 			}
 			boxWidth := width
@@ -650,12 +743,12 @@ func (m *model) overlayNodes(out *[]*sdk.Builder, sl SolvedLayout) {
 				// The kernel clips a cursor at the last cell of its box. Keep one
 				// trailing cell available so an end-of-input caret sits after the
 				// final rune instead of on top of it.
-				if cursorLocal == width && rx+boxWidth < x+1+innerW {
+				if cursorLocal == width && rx+boxWidth < x+1+listW {
 					boxWidth++
 				}
-				m.cursor = &cursorPos{x: rx + cursorLocal, y: y + 1 + index}
+				m.cursor = &cursorPos{x: rx + cursorLocal, y: y + 1 + listTopOffset + index}
 			}
-			box := sdk.Text(text).Pos(rx, y+1+index).Width(boxWidth).Height(1).Style(surfaceTint(run.style))
+			box := sdk.Text(text).Pos(rx, y+1+listTopOffset+index).Width(boxWidth).Height(1).Style(surfaceTint(run.style))
 			if cursorInRun {
 				box.Cursor(0, cursorLocal, "bar")
 			}

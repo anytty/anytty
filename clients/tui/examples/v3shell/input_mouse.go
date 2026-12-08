@@ -26,6 +26,19 @@ func (m *model) onMouse(ev *pb.MouseEvent) app.Cmd {
 		}
 		return nil
 	case "drag":
+		if m.dragging == "clip:divider" && m.overlay == overlayClipboard {
+			if ov := Solve(m).Overlay; ov != nil && ov.InnerW > 0 {
+				rel := float64((x-1)-(ov.FrameRect.x+1)) / float64(ov.InnerW)
+				if rel < 0.22 {
+					rel = 0.22
+				}
+				if rel > 0.78 {
+					rel = 0.78
+				}
+				m.clipSplitRatio = rel
+			}
+			return nil
+		}
 		if m.overlay != "" {
 			// A modal owns the pointer: drop any drag that started before it
 			// opened instead of letting it reach the pane/divider below.
@@ -126,6 +139,35 @@ func (m *model) handlePress(node string, x, y int) app.Cmd {
 		}
 		return nil
 	}
+	if strings.HasPrefix(node, "picker-ep:") && m.overlay == overlayPicker {
+		index := atoiNode(node, "picker-ep:")
+		items := m.filteredPickerEndpoints()
+		if index >= 0 && index < len(items) {
+			m.pickerTab = items[index].tabIndex
+			m.picker = 0
+			m.pickerEndpointsOpen = false
+		}
+		return nil
+	}
+	if strings.HasPrefix(node, "pool:") && m.overlay == overlayTerminalPool {
+		if node == "pool:new" {
+			return m.attach(-1, false)
+		}
+		index := atoiNode(node, "pool:")
+		items := m.poolTerminals()
+		if index < 0 || index >= len(items) {
+			return nil
+		}
+		if m.poolSel != index {
+			m.poolSel = index
+			return nil
+		}
+		return m.poolAttachSource(items[index])
+	}
+	if node == "clip:divider" && m.overlay == overlayClipboard {
+		m.dragging = "clip:divider"
+		return nil
+	}
 	if strings.HasPrefix(node, "picker-tag:") {
 		index := atoiNode(node, "picker-tag:")
 		m.pickerTagSel = index
@@ -138,9 +180,11 @@ func (m *model) handlePress(node string, x, y int) app.Cmd {
 		return nil
 	}
 	if strings.HasPrefix(node, "connection:") && m.overlay == overlayConnections {
-		// Click selects the row; Enter/t/r act on it (mirrors picker rows).
 		index := atoiNode(node, "connection:")
 		if index >= 0 && index < len(m.connections) {
+			if m.connSel == index {
+				return m.connPairOrTest()
+			}
 			m.connSel = index
 		}
 		return nil
@@ -215,15 +259,16 @@ func (m *model) handlePress(node string, x, y int) app.Cmd {
 		return nil
 	}
 	if strings.HasPrefix(node, "clip:") && m.overlay == overlayClipboard {
-		index := atoiNode(node, "clip:")
-		if index < 0 || index >= len(m.clipboard) {
+		pos := atoiNode(node, "clip:")
+		indices := m.clipboardFilteredIndices()
+		if pos < 0 || pos >= len(indices) {
 			return nil
 		}
-		if m.clipSel != index {
-			m.clipSel = index
+		if m.clipSel != pos {
+			m.clipSel = pos
 			return nil
 		}
-		return m.pasteClipboardSelection()
+		return m.pasteClipboardIndex(indices[pos])
 	}
 	if strings.HasPrefix(node, "float-ov:") && m.overlay == overlayFloatOverview {
 		index := atoiNode(node, "float-ov:")
@@ -318,13 +363,25 @@ func (m *model) handlePress(node string, x, y int) app.Cmd {
 //
 // help and clipboard expose no hit nodes, so nothing is accepted there.
 func (m *model) dismissOverlay() app.Cmd {
+	if m.overlay == overlayPicker && m.pickerEndpointsOpen {
+		m.pickerEndpointsOpen = false
+		return nil
+	}
 	if m.overlay == overlayPicker && m.pickerTagsOpen {
 		m.pickerTagsOpen = false
+		return nil
+	}
+	if m.overlay == overlayPrompt && (m.promptKind == "clipboard.new" || m.promptKind == "clipboard.edit") {
+		m.overlay = overlayClipboard
+		m.prompt = ""
+		m.promptCursor = 0
+		m.promptKind = "command"
 		return nil
 	}
 	m.overlay = ""
 	m.mode = modeLive
 	m.promptTargetKind = ""
+	m.helpScroll = 0
 	return nil
 }
 
@@ -371,6 +428,8 @@ func (m *model) overlayOwnsNode(node string) bool {
 		return strings.HasPrefix(node, "help:")
 	case overlayFloatOverview:
 		return strings.HasPrefix(node, "float-ov:")
+	case overlayTerminalPool:
+		return strings.HasPrefix(node, "pool:")
 	}
 	return false
 }
@@ -473,7 +532,7 @@ func (m *model) handleFooterNode(node string) app.Cmd {
 	// system scene.
 	case "fs:sys:terminals":
 		m.mode = modeLive
-		m.openPicker()
+		m.openTerminalPool()
 	case "fs:sys:connections":
 		m.mode = modeLive
 		return m.openConnections()
@@ -660,15 +719,26 @@ func (m *model) onWheel(ev *pb.WheelEvent) app.Cmd {
 		}
 		switch m.overlay {
 		case overlayPicker:
-			if m.pickerTagsOpen {
+			if m.pickerEndpointsOpen {
+				items := m.filteredPickerEndpoints()
+				m.pickerEndpointSel = clampInt(m.pickerEndpointSel+step, 0, maxInt(0, len(items)-1))
+			} else if m.pickerTagsOpen {
 				opts := m.pickerTagOptions()
 				m.pickerTagSel = clampInt(m.pickerTagSel+step, 0, maxInt(0, len(opts)-1))
 			} else {
 				rows := m.pickerRows()
 				m.picker = clampInt(m.picker+step, 0, maxInt(0, len(rows)-1))
 			}
+		case overlayTerminalPool:
+			items := m.poolTerminals()
+			m.poolSel = clampInt(m.poolSel+step, 0, maxInt(0, len(items)-1))
+		case overlayHelp:
+			maxVis := maxInt(1, m.bodyRect().h-4)
+			maxScroll := maxInt(0, len(helpLines)-maxVis)
+			m.helpScroll = clampInt(m.helpScroll+step, 0, maxScroll)
 		case overlayClipboard:
-			m.clipSel = clampInt(m.clipSel+step, 0, maxInt(0, len(m.clipboard)-1))
+			indices := m.clipboardFilteredIndices()
+			m.clipSel = clampInt(m.clipSel+step, 0, maxInt(0, len(indices)-1))
 		case overlayConnections:
 			m.connSel = clampInt(m.connSel+step, 0, maxInt(0, len(m.connections)-1))
 		case overlayWorkbenchTree:

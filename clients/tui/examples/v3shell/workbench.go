@@ -22,21 +22,24 @@ func (m *model) openConnections() app.Cmd {
 	return m.emit("endpoint.list", nil, opMsg{op: "connections.list"})
 }
 
-// treeRow is one selectable workbench-tree entry: one tab of one workspace.
+// treeRow is one selectable workbench-tree entry: a tab, or an expanded pane/float.
 type treeRow struct {
-	space int
-	tab   int
+	space   int
+	tab     int
+	paneID  string
+	floatID string
 }
 
-// openWorkbenchTree opens the read-only workbench navigator (legacy
-// system.open_workbench_tree): every workspace with its tabs, Enter jumps to
-// the selected workspace+tab. The selection starts on the active tab.
+// openWorkbenchTree opens the workbench navigator (legacy
+// system.open_workbench_tree): every workspace with its tabs (and expandable
+// panes/floats), Enter jumps to the selected workspace+tab/pane.
 func (m *model) openWorkbenchTree() {
 	m.overlay = overlayWorkbenchTree
+	m.treeQuery = ""
 	m.treeSel = 0
 	rows := m.treeRows()
 	for i, row := range rows {
-		if row.space == m.space && row.tab == m.ws().active {
+		if row.space == m.space && row.tab == m.ws().active && row.paneID == "" && row.floatID == "" {
 			m.treeSel = i
 			break
 		}
@@ -64,20 +67,39 @@ func (m *model) logWindow(visible int) (int, int) {
 	return start, start + visible
 }
 
-// treeRows flattens the selectable tree rows (one per tab). The workspace
-// headers are rendered separately and are not part of the selection.
+// treeRows flattens the selectable tree rows (tabs, plus expanded panes/floats).
 func (m *model) treeRows() []treeRow {
+	q := strings.ToLower(strings.TrimSpace(m.treeQuery))
 	var rows []treeRow
 	for si, ws := range m.spaces {
-		for ti := range ws.tabs {
-			rows = append(rows, treeRow{space: si, tab: ti})
+		for ti, t := range ws.tabs {
+			tabMatch := q == "" || strings.Contains(strings.ToLower(ws.name+" "+t.title+" "+t.id), q)
+			if tabMatch {
+				rows = append(rows, treeRow{space: si, tab: ti})
+			}
+			expanded := m.treeExpanded != nil && m.treeExpanded[m.treeTabKey(si, ti)]
+			if expanded || q != "" {
+				for _, p := range t.panes {
+					if q == "" || strings.Contains(strings.ToLower(m.paneTitle(p)+" "+p.id), q) {
+						rows = append(rows, treeRow{space: si, tab: ti, paneID: p.id})
+					}
+				}
+				for _, f := range m.floatings {
+					if f.tabID != t.id {
+						continue
+					}
+					if q == "" || strings.Contains(strings.ToLower(m.paneTitle(f.pane)+" "+f.title+" "+f.id), q) {
+						rows = append(rows, treeRow{space: si, tab: ti, floatID: f.id})
+					}
+				}
+			}
 		}
 	}
 	return rows
 }
 
-// selectTreeRow jumps to the workspace+tab the tree row points at. Workspace
-// header rows only switch workspace, mirroring the legacy navigator.
+// selectTreeRow jumps to the workspace+tab (and optional pane/float) the tree
+// row points at, syncing active floats cleanly.
 func (m *model) selectTreeRow(row treeRow) {
 	if row.space < 0 || row.space >= len(m.spaces) {
 		return
@@ -85,6 +107,17 @@ func (m *model) selectTreeRow(row treeRow) {
 	m.space = row.space
 	if row.tab >= 0 && row.tab < len(m.ws().tabs) {
 		m.ws().active = row.tab
+	}
+	m.syncActiveFloat()
+	if row.floatID != "" {
+		if f := m.floatingByID(row.floatID); f != nil {
+			f.collapsed = false
+			m.raiseFloating(f)
+		}
+	} else if row.paneID != "" {
+		if p := m.paneByID(row.paneID); p != nil {
+			m.focusPaneObject(p)
+		}
 	}
 	m.overlay = ""
 	m.mode = modeLive
@@ -118,6 +151,7 @@ func (m *model) storeConnections(rows []string) {
 			})
 		}
 	}
+	m.mergeCloudDevicesIntoConnections()
 	m.connSel = clampInt(m.connSel, 0, maxInt(0, len(m.connections)-1))
 }
 

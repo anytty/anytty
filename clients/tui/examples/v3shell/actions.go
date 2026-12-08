@@ -613,7 +613,11 @@ func (m *model) terminalParamsForSource(sourceID string) *pb.MethodParams {
 func (m *model) openClipboardHistory() app.Cmd {
 	m.overlay = overlayClipboard
 	m.clipSel = 0
+	m.clipQuery = ""
 	m.clipboard = nil
 	m.clipboardIDs = nil
-	return m.emit("clipboard.history.list", nil, opMsg{op: "clipboard.list"})
+	return chain(
+		m.emit("clipboard.history.list", nil, opMsg{op: "clipboard.list"}),
+		m.loadCustomClipboardCmd(),
+	)
 }

@@ -330,6 +330,15 @@ func (m *model) onOp(v opMsg) app.Cmd {
 				m.clipboard = append(m.clipboard, entry.Text)
 			}
 		}
+		m.mergeCustomClipboard()
+	case "clipboard.load":
+		m.onCustomClipboardLoad(v)
+	case "clipboard.delete":
+		if !v.ok {
+			m.notice("clipboard delete: " + v.err)
+		} else {
+			m.notice("deleted clipboard entry")
+		}
 	case "clipboard.latest":
 		// Legacy copy-scene p: paste the newest history entry, if any.
 		if !v.ok {
@@ -401,6 +410,20 @@ func (m *model) onOp(v opMsg) app.Cmd {
 			m.notice("reconnect " + v.endpoint + ": ok")
 		}
 		// Re-list so the health column reflects the fresh dial.
+		return m.emit("endpoint.list", nil, opMsg{op: "connections.list"})
+	case "connections.pair":
+		if !v.ok {
+			m.notice("pair " + v.endpoint + ": " + v.err)
+		} else {
+			m.notice("pair " + v.endpoint + ": ok")
+		}
+		return m.emit("endpoint.list", nil, opMsg{op: "connections.list"})
+	case "connections.sync":
+		if !v.ok {
+			m.notice("endpoint sync: " + v.err)
+		} else {
+			m.notice("endpoints synced")
+		}
 		return m.emit("endpoint.list", nil, opMsg{op: "connections.list"})
 	case "workbench.get":
 		return m.onWorkbenchGet(v)

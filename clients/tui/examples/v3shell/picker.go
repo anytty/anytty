@@ -67,8 +67,7 @@ func (m *model) activateEmptyPaneAction(p *pane, action string) app.Cmd {
 		m.openPickerForCreate()
 	case "empty-manager":
 		m.focusPaneObject(p)
-		m.openPicker()
-		m.notice("terminal manager: choose a terminal")
+		m.openTerminalPool()
 	case "close":
 		_, t := m.tabOfPane(p)
 		m.closePane(t, p)
@@ -210,9 +209,13 @@ func (m *model) openPicker() {
 	// main defaults the picker to Running terminals; Exited/All need an
 	// explicit Shift+Left/Right.
 	m.pickerFilter = pickerFilterRunning
+	m.pickerTags = nil
 	m.pickerTagsOpen = false
 	m.pickerTagSel = 0
 	m.pickerTagQuery = ""
+	m.pickerEndpointsOpen = false
+	m.pickerEndpointSel = 0
+	m.pickerEndpointQuery = ""
 	if target := m.attachTarget(); target != nil {
 		if src := m.paneSource(target); src != nil {
 			for i, tab := range m.pickerTabs() {

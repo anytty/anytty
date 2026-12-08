@@ -625,7 +625,7 @@ func (m *model) handleSystemKey(key string) app.Cmd {
 		m.openLog()
 	case "p", "m", "t":
 		m.mode = modeLive
-		m.openPicker()
+		m.openTerminalPool()
 	case "w":
 		m.mode = modeLive
 		m.openWorkbenchTree()
@@ -765,6 +765,9 @@ func (m *model) handleFloatingKey(key string) app.Cmd {
 func (m *model) handleOverlayKey(key, char string) app.Cmd {
 	switch m.overlay {
 	case overlayPicker:
+		if m.pickerEndpointsOpen {
+			return m.handlePickerEndpointsKey(key, char)
+		}
 		if m.pickerTagsOpen {
 			return m.handlePickerTagsKey(key, char)
 		}
@@ -786,6 +789,8 @@ func (m *model) handleOverlayKey(key, char string) app.Cmd {
 			m.pickerQuery = ""
 		case "ctrl-t":
 			m.openPickerTags()
+		case "ctrl-o":
+			m.openPickerEndpoints()
 		case "up":
 			m.picker = clampInt(m.picker-1, 0, maxInt(0, len(rows)-1))
 		case "down":
@@ -835,21 +840,22 @@ func (m *model) handleOverlayKey(key, char string) app.Cmd {
 				m.picker = 0
 			}
 		}
+	case overlayTerminalPool:
+		return m.handleTerminalPoolKey(key, char)
 	case overlayPrompt:
 		if m.promptKind == "terminal.create" {
 			return m.handleCreatePromptKey(key, char)
 		}
 		matches := m.promptMatches()
 		switch key {
-		case "ctrl-f":
-			m.overlay = ""
-			m.mode = modeLive
-			if m.passthroughWindow > 0 && m.lastPrefixKey == "ctrl-f" && !m.lastPrefixAt.IsZero() && time.Since(m.lastPrefixAt) <= m.passthroughWindow {
-				m.lastPrefixKey = ""
-				return m.forwardPrefixKey("ctrl-f")
-			}
-			m.lastPrefixKey = ""
 		case "esc":
+			if m.promptKind == "clipboard.new" || m.promptKind == "clipboard.edit" {
+				m.overlay = overlayClipboard
+				m.prompt = ""
+				m.promptCursor = 0
+				m.promptKind = "command"
+				return nil
+			}
 			m.overlay = ""
 			m.mode = modeLive
 			m.promptTargetKind = ""
@@ -883,6 +889,9 @@ func (m *model) handleOverlayKey(key, char string) app.Cmd {
 		case "end":
 			m.promptCursor = len([]rune(m.prompt))
 		case "enter":
+			if m.promptKind == "clipboard.new" || m.promptKind == "clipboard.edit" {
+				return m.applyClipboardPrompt()
+			}
 			if m.promptKind == "rename" || m.promptKind == "terminal.rename" {
 				return m.applyRename()
 			} else if m.promptSel >= 0 && m.promptSel < len(matches) {
@@ -898,53 +907,29 @@ func (m *model) handleOverlayKey(key, char string) app.Cmd {
 			}
 		}
 	case overlayHelp:
+		maxVis := maxInt(1, m.bodyRect().h-4)
+		maxScroll := maxInt(0, len(helpLines)-maxVis)
 		switch key {
 		case "esc", "?", "enter", "q":
 			m.overlay = ""
+			m.helpScroll = 0
+		case "up", "k":
+			m.helpScroll = clampInt(m.helpScroll-1, 0, maxScroll)
+		case "down", "j":
+			m.helpScroll = clampInt(m.helpScroll+1, 0, maxScroll)
+		case "page-up", "u":
+			m.helpScroll = clampInt(m.helpScroll-maxInt(1, maxVis/2), 0, maxScroll)
+		case "page-down", "d":
+			m.helpScroll = clampInt(m.helpScroll+maxInt(1, maxVis/2), 0, maxScroll)
+		case "home", "g":
+			m.helpScroll = 0
+		case "end", "G":
+			m.helpScroll = maxScroll
 		}
 	case overlayClipboard:
-		switch key {
-		case "ctrl-f":
-			m.overlay = ""
-			m.mode = modeLive
-			if m.passthroughWindow > 0 && m.lastPrefixKey == "ctrl-f" && !m.lastPrefixAt.IsZero() && time.Since(m.lastPrefixAt) <= m.passthroughWindow {
-				m.lastPrefixKey = ""
-				return m.forwardPrefixKey("ctrl-f")
-			}
-			m.lastPrefixKey = ""
-		case "esc":
-			m.overlay = ""
-			m.mode = modeLive
-			m.promptTargetKind = ""
-		case "up":
-			m.clipSel = clampInt(m.clipSel-1, 0, maxInt(0, len(m.clipboard)-1))
-		case "down":
-			m.clipSel = clampInt(m.clipSel+1, 0, maxInt(0, len(m.clipboard)-1))
-		case "enter":
-			if len(m.clipboard) > 0 {
-				m.overlay = ""
-				p := m.focusContentPane()
-				if p == nil || p.sourceID == "" {
-					m.notice("clipboard: no focused terminal")
-					return nil
-				}
-				params := m.clipboardPasteParams(p)
-				if len(m.clipboardIDs) > m.clipSel {
-					params.ClipboardId = m.clipboardIDs[m.clipSel]
-				}
-				return m.emit("clipboard.paste", params, opMsg{op: "paste"})
-			}
-		}
+		return m.handleClipboardKey(key, char)
 	case overlayConnections:
 		switch key {
-		case "ctrl-f":
-			m.overlay = ""
-			m.mode = modeLive
-			if m.passthroughWindow > 0 && m.lastPrefixKey == "ctrl-f" && !m.lastPrefixAt.IsZero() && time.Since(m.lastPrefixAt) <= m.passthroughWindow {
-				m.lastPrefixKey = ""
-				return m.forwardPrefixKey("ctrl-f")
-			}
-			m.lastPrefixKey = ""
 		case "esc":
 			m.overlay = ""
 			m.mode = modeLive
@@ -954,12 +939,11 @@ func (m *model) handleOverlayKey(key, char string) app.Cmd {
 		case "down":
 			m.connSel = clampInt(m.connSel+1, 0, maxInt(0, len(m.connections)-1))
 		case "enter", "t":
-			// Legacy system.open_connections test action: endpoint.test only
-			// succeeds for a registered endpoint (health != unknown).
-			return m.connTest()
+			return m.connPairOrTest()
 		case "r":
-			// Legacy reconnect action.
 			return m.connReconnect()
+		case "space":
+			return m.connSync()
 		}
 	case overlayFloatOverview:
 		items := m.tabFloatings()
@@ -1004,29 +988,7 @@ func (m *model) handleOverlayKey(key, char string) app.Cmd {
 			}
 		}
 	case overlayWorkbenchTree:
-		rows := m.treeRows()
-		switch key {
-		case "ctrl-f":
-			m.overlay = ""
-			m.mode = modeLive
-			if m.passthroughWindow > 0 && m.lastPrefixKey == "ctrl-f" && !m.lastPrefixAt.IsZero() && time.Since(m.lastPrefixAt) <= m.passthroughWindow {
-				m.lastPrefixKey = ""
-				return m.forwardPrefixKey("ctrl-f")
-			}
-			m.lastPrefixKey = ""
-		case "esc":
-			m.overlay = ""
-			m.mode = modeLive
-			m.promptTargetKind = ""
-		case "up":
-			m.treeSel = clampInt(m.treeSel-1, 0, maxInt(0, len(rows)-1))
-		case "down":
-			m.treeSel = clampInt(m.treeSel+1, 0, maxInt(0, len(rows)-1))
-		case "enter", "t":
-			if m.treeSel >= 0 && m.treeSel < len(rows) {
-				m.selectTreeRow(rows[m.treeSel])
-			}
-		}
+		return m.handleWorkbenchTreeKey(key, char)
 	case overlayLog:
 		switch key {
 		case "esc", "q":

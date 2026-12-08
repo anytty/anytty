@@ -92,7 +92,7 @@ func (m *model) footerShown() bool {
 
 func (m *model) overlayHidesShellBackground() bool {
 	switch m.overlay {
-	case overlayWorkbenchTree, overlayConnections:
+	case overlayWorkbenchTree, overlayConnections, overlayTerminalPool:
 		return true
 	}
 	return false
@@ -316,6 +316,10 @@ func (m *model) overlayFrameSpec() (string, int, int) {
 			return "Create Terminal", 64, 10
 		case "terminal.rename":
 			return "Rename Terminal", 56, 5
+		case "clipboard.new":
+			return "New Clipboard Entry", 64, 5
+		case "clipboard.edit":
+			return "Edit Clipboard Entry", 64, 5
 		case "rename":
 			switch m.promptTargetKind {
 			case "workspace":
@@ -330,13 +334,15 @@ func (m *model) overlayFrameSpec() (string, int, int) {
 		}
 		return "Command", 56, 6
 	case overlayHelp:
-		return "Help", 68, 8
+		return "Help", 66, 12
 	case overlayClipboard:
-		return "Clipboard", 60, 8
+		return "Clipboard History", 96, 14
 	case overlayConnections:
-		return "Connections", 64, 8
+		return "Connections", 104, 14
 	case overlayWorkbenchTree:
-		return "Workbench", 56, 6
+		return "Workbench", 104, 14
+	case overlayTerminalPool:
+		return "Terminal Pool", 108, 16
 	case overlayLog:
 		return "Messages", 64, 6
 	case overlayFloatOverview:
@@ -357,9 +363,27 @@ func (m *model) solveOverlay() *SolvedOverlay {
 	innerW := maxInt(0, frameW-2)
 	rows := m.overlayRowsWithInnerW(innerW)
 	height := minInt(maxH, maxInt(minHeight, len(rows)+4))
+	if m.overlayHidesShellBackground() && body.w >= 40 && body.h >= 10 {
+		// Fullscreen split-pane routes fill the shell body cleanly.
+		width = body.w
+		height = body.h
+		innerW = maxInt(0, width-2)
+		rows = m.overlayRowsWithInnerW(innerW)
+		frame := body
+		return &SolvedOverlay{
+			Kind:        m.overlay,
+			FrameRect:   frame,
+			ContentRect: contentRect(frame),
+			InnerW:      innerW,
+			Rows:        rows,
+		}
+	}
 	if m.overlay == overlayPicker {
 		// main caps the terminal picker overlay at 24 rows (inside body).
 		height = minInt(height, minInt(24, maxH))
+	}
+	if m.overlay == overlayClipboard || m.overlay == overlayHelp {
+		height = minInt(maxH, maxInt(minHeight, minInt(24, maxH-2)))
 	}
 	width, height, x, y := m.centerRect(width, height)
 	frame := rect{x, y, width, height}
