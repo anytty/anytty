@@ -468,9 +468,35 @@ func (m *model) handleFooterNode(node string) app.Cmd {
 
 	// pane scene.
 	case "fs:pane:close":
+		m.mode = modeLive
+		if af := m.activeFloating(); af != nil {
+			return m.closeFloating(af)
+		}
 		p := m.focusPane()
 		_, t := m.tabOfPane(p)
 		m.closePane(t, p)
+	case "fs:pane:detach":
+		if p := m.focusContentPane(); p != nil && p.sourceID != "" {
+			return m.emit("terminal.detach", m.clipboardPasteParams(p), opMsg{op: "detach", ref: p.id})
+		}
+		m.notice("detach: no terminal")
+	case "fs:pane:reconnect":
+		if p := m.focusContentPane(); p != nil {
+			sourceID := p.sourceID
+			if sourceID == "" {
+				sourceID = p.detachedSourceID
+			}
+			if sourceID != "" {
+				return m.emit("terminal.reconnect", m.terminalParamsForSource(sourceID), opMsg{op: "reconnect", ref: p.id, source: sourceID})
+			}
+		}
+		m.notice("reconnect: no terminal")
+	case "fs:pane:zoom":
+		if af := m.activeFloating(); af != nil {
+			m.maximizeFloating(af)
+		} else {
+			m.toggleZoom(m.focusPane())
+		}
 		m.mode = modeLive
 	case "fs:pane:split-h":
 		return m.splitPane("row")
@@ -479,11 +505,13 @@ func (m *model) handleFooterNode(node string) app.Cmd {
 	case "fs:pane:focus":
 		m.focusPaneDelta(1)
 	case "fs:pane:kill-close":
+		m.mode = modeLive
+		if af := m.activeFloating(); af != nil {
+			return chain(m.killPane(af.pane), m.closeFloating(af))
+		}
 		p := m.focusPane()
 		_, t := m.tabOfPane(p)
-		cmd := m.killClosePane(t, p)
-		m.mode = modeLive
-		return cmd
+		return m.killClosePane(t, p)
 
 	// resize scene.
 	case "fs:resize:left":
@@ -515,16 +543,34 @@ func (m *model) handleFooterNode(node string) app.Cmd {
 		m.applyContentLayoutAction("pan-left")
 
 	// tab scene.
+	case "fs:tab:new":
+		m.newTab()
+		m.mode = modeLive
 	case "fs:tab:next":
 		m.tabStep(1)
 	case "fs:tab:prev":
 		m.tabStep(-1)
+	case "fs:tab:rename":
+		if t := m.activeTab(); t != nil {
+			m.openRename("tab", t.id, t.title)
+		}
+	case "fs:tab:close":
+		m.mode = modeLive
+		return m.closeTab(m.ws().active)
 
 	// workspace scene.
+	case "fs:ws:new":
+		m.createWorkspace()
+		m.mode = modeLive
 	case "fs:ws:next":
 		m.spaceStep(1)
 	case "fs:ws:prev":
 		m.spaceStep(-1)
+	case "fs:ws:rename":
+		m.openRename("workspace", m.ws().name, m.ws().name)
+	case "fs:ws:delete":
+		m.mode = modeLive
+		return m.deleteWorkspace(m.space)
 	case "fs:ws:tree":
 		m.mode = modeLive
 		m.openWorkbenchTree()
@@ -542,6 +588,20 @@ func (m *model) handleFooterNode(node string) app.Cmd {
 	case "fs:sys:prompt":
 		m.mode = modeLive
 		m.openPrompt()
+	case "fs:sys:header":
+		m.headerVisible = !m.headerVisible
+		m.markWorkbenchDirty()
+	case "fs:sys:footer":
+		m.footerVisible = !m.footerVisible
+		m.markWorkbenchDirty()
+	case "fs:sys:logs":
+		m.mode = modeLive
+		m.openLog()
+	case "fs:sys:help":
+		m.mode = modeLive
+		m.overlay = overlayHelp
+	case "fs:sys:quit":
+		return m.quitCmd()
 
 	// floating scene.
 	case "fs:float:new":
@@ -574,6 +634,18 @@ func (m *model) handleFooterNode(node string) app.Cmd {
 				return m.moveCopyCursorRows(p, st, m.copyPage(st))
 			}
 		}
+	case "fs:copy:mark":
+		if p := m.focusContentPane(); p != nil {
+			if st := m.copyFor(p); st != nil {
+				if st.marked {
+					st.marked = false
+					m.clearCopyDragScroll()
+				} else {
+					st.marked = true
+					st.markRow, st.markCol = st.cursorRow, st.cursorCol
+				}
+			}
+		}
 	case "fs:copy:copy":
 		if p := m.focusContentPane(); p != nil {
 			if st := m.copyFor(p); st != nil && st.marked {
@@ -581,11 +653,23 @@ func (m *model) handleFooterNode(node string) app.Cmd {
 			}
 			m.notice("nothing to copy: select text before copying")
 		}
+	case "fs:copy:search":
+		if p := m.focusContentPane(); p != nil {
+			if st := m.copyFor(p); st != nil {
+				st.searchCol = len([]rune(st.query))
+				st.searching = true
+				st.searchDirty = false
+			}
+		}
 	case "fs:copy:oldest":
 		if p := m.focusContentPane(); p != nil {
 			if st := m.copyFor(p); st != nil {
 				return m.moveCopyCursorRows(p, st, -1<<20)
 			}
+		}
+	case "fs:copy:exit":
+		if p := m.focusContentPane(); p != nil {
+			return m.endCopy(p)
 		}
 	}
 	return nil

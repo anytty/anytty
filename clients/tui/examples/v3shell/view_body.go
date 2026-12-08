@@ -601,15 +601,79 @@ func selectActions(actions []footerAction, limit int) []footerAction {
 	return selected
 }
 
+// filterFooterActions mirrors legacy tuiv3 contextual footer visibility: hide
+// unavailable actions (e.g. tab.next/prev/jump/close on a single tab,
+// workspace.next/prev/delete on a single workspace, detach/kill on empty panes,
+// float close/hide when no floats exist) so useful actions like R RENAME stay
+// prominent.
+func (m *model) filterFooterActions(scene string, actions []footerAction) []footerAction {
+	out := make([]footerAction, 0, len(actions))
+	switch scene {
+	case "tab":
+		multi := len(m.ws().tabs) > 1
+		for _, a := range actions {
+			if !multi && (a.id == "tab.next" || a.id == "tab.previous" || a.id == "tab.jump.1" || a.id == "tab.close") {
+				continue
+			}
+			out = append(out, a)
+		}
+		return out
+	case "workspace":
+		multi := len(m.spaces) > 1
+		for _, a := range actions {
+			if !multi && (a.id == "workspace.next" || a.id == "workspace.previous" || a.id == "workspace.delete") {
+				continue
+			}
+			out = append(out, a)
+		}
+		return out
+	case "pane":
+		p := m.focusContentPane()
+		src := m.paneSource(p)
+		hasSource := p != nil && p.sourceID != ""
+		needsReconnect := p != nil && (p.offline || p.detachedSourceID != "" || (src != nil && src.GetExited()))
+		multiPane := m.activeTab() != nil && len(m.activeTab().panes) > 1
+		for _, a := range actions {
+			if !hasSource && (a.id == "panel.detach" || a.id == "panel.kill_and_close") {
+				continue
+			}
+			if !needsReconnect && a.id == "panel.reconnect" {
+				continue
+			}
+			if !multiPane && a.id == "panel.focus_prev" {
+				continue
+			}
+			out = append(out, a)
+		}
+		return out
+	case "floating":
+		floats := m.tabFloatings()
+		hasFloats := len(floats) > 0
+		hasActive := m.activeFloating() != nil
+		for _, a := range actions {
+			if !hasFloats && (a.id == "floating.overview" || a.id == "floating.summon.1" || a.id == "floating.close" || a.id == "floating.collapse") {
+				continue
+			}
+			if hasFloats && !hasActive && (a.id == "floating.close" || a.id == "floating.collapse") {
+				continue
+			}
+			out = append(out, a)
+		}
+		return out
+	}
+	return actions
+}
+
 func (m *model) footerRuns() ([]footerRun, []footerRun) {
-	spec := scenes[m.scene()]
+	scene := m.scene()
+	spec := scenes[scene]
 	var runs []footerRun
 	if spec.icon != "" || spec.label != "" {
 		badge := " " + spec.icon + " "
 		if spec.label != "" {
 			badge = " " + spec.icon + " " + spec.label + " "
 		}
-		token := modeStyles[m.scene()]
+		token := modeStyles[scene]
 		if token == "" {
 			token = "footer-accent"
 		}
@@ -623,14 +687,23 @@ func (m *model) footerRuns() ([]footerRun, []footerRun) {
 		}
 		reserve += sdk.DisplayWidth(run.text)
 	}
+	badgeW := runsWidth(runs)
 	limit := m.cols
-	if m.cols >= 120 && m.scene() == "live" {
+	if m.cols >= 120 && scene == "live" {
 		limit = maxInt(0, m.cols-reserve)
+	} else if scene != "live" {
+		// Secondary shortcut modes and overlays prioritize showing the full
+		// command palette over passive right-side metadata; right indicators
+		// still render automatically in whatever trailing space remains.
+		sepW := 0
+		if badgeW > 0 {
+			sepW = 3
+		}
+		limit = maxInt(0, m.cols-badgeW-sepW)
 	} else if m.cols < 100 {
 		// Responsive narrow-width budget: leave space for the mode badge and
 		// high-priority right indicators (keylock/float badge) instead of letting
 		// action tokens crowd them out.
-		badgeW := runsWidth(runs)
 		rightMin := minInt(reserve, maxInt(8, m.cols/3))
 		limit = maxInt(0, m.cols-badgeW-rightMin)
 		if m.cols < 56 {
@@ -639,7 +712,8 @@ func (m *model) footerRuns() ([]footerRun, []footerRun) {
 			limit = minInt(limit, 32)
 		}
 	}
-	selected := selectActions(spec.actions, limit)
+	actions := m.filterFooterActions(scene, spec.actions)
+	selected := selectActions(actions, limit)
 	for _, action := range selected {
 		if len(runs) > 0 {
 			runs = append(runs, footerRun{" \u00b7 ", stFooter, "", 1})

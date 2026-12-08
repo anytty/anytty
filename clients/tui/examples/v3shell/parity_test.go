@@ -302,3 +302,37 @@ func TestConfigThemeAndASCIIFallback(t *testing.T) {
 		t.Fatalf("custom shortcut ctrl-k -> ctrl-f did not open picker, overlay=%q", m.overlay)
 	}
 }
+
+func TestContextualSecondaryFootersAndClicks(t *testing.T) {
+	// Single tab: TAB footer hides NEXT/PREV/JUMP/CLOSE and shows NEW + RENAME.
+	m := newModel(nil, false)
+	m.cols, m.rows = 120, 32
+	m.mode = modeTab
+	line := m.footerLine()
+	if !strings.Contains(line, "NEW") || !strings.Contains(line, "RENAME") {
+		t.Fatalf("single-tab footer must show NEW and RENAME: %q", line)
+	}
+	if strings.Contains(line, "NEXT") || strings.Contains(line, "CLOSE") {
+		t.Fatalf("single-tab footer must hide NEXT/CLOSE: %q", line)
+	}
+	// Clicking fs:tab:rename opens the tab rename prompt.
+	runCmd(t, m, press(m, "fs:tab:rename"))
+	if m.overlay != overlayPrompt || m.promptKind != "rename" || m.promptTargetKind != "tab" {
+		t.Fatalf("fs:tab:rename did not open tab rename prompt: overlay=%q kind=%q target=%q", m.overlay, m.promptKind, m.promptTargetKind)
+	}
+	m.overlay = ""
+
+	// Single workspace: WORKSPACE footer shows NEW + RENAME + TREE and hides DELETE.
+	m.mode = modeWorkspace
+	wsLine := m.footerLine()
+	if !strings.Contains(wsLine, "NEW") || !strings.Contains(wsLine, "RENAME") || !strings.Contains(wsLine, "TREE") {
+		t.Fatalf("single-ws footer must show NEW/RENAME/TREE: %q", wsLine)
+	}
+	if strings.Contains(wsLine, "DELETE") {
+		t.Fatalf("single-ws footer must hide DELETE: %q", wsLine)
+	}
+	runCmd(t, m, press(m, "fs:ws:rename"))
+	if m.overlay != overlayPrompt || m.promptTargetKind != "workspace" {
+		t.Fatalf("fs:ws:rename did not open workspace rename prompt")
+	}
+}

@@ -560,7 +560,9 @@ func (m *model) handleTabKey(key string) app.Cmd {
 	case "k":
 		return m.killTab(ws.active)
 	case "r":
-		m.openRename("tab", m.activeTab().id, m.activeTab().title)
+		if t := m.activeTab(); t != nil {
+			m.openRename("tab", t.id, t.title)
+		}
 	default:
 		if n, err := strconv.Atoi(key); err == nil && n >= 1 && n <= 9 {
 			index := n - 1

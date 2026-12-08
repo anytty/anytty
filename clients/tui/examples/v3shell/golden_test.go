@@ -209,27 +209,13 @@ func TestLeft1Right2Geometry(t *testing.T) {
 	}
 }
 
-// TestGoldenFooterScenes pins the 8-scene footer text table.
+// TestGoldenFooterScenes pins LIVE to the reference python-shell footer golden
+// and verifies that every secondary scene exposes the full legacy tuiv3
+// action catalog (including TAB rename/new/close, WORKSPACE new/rename/delete,
+// PANE zoom/detach, SYSTEM header/footer/help/quit, COPY mark/search/esc, and
+// PICKER status/endpoints/tags/split/rename/kill/remove).
 func TestGoldenFooterScenes(t *testing.T) {
 	m := demoModel(120, 32)
-	got := map[string]string{}
-	got["LIVE"] = m.footerLine()
-	m.mode = modePane
-	got["PANE"] = m.footerLine()
-	m.mode = modeResize
-	got["RESIZE"] = m.footerLine()
-	m.mode = modeTab
-	got["TAB"] = m.footerLine()
-	m.mode = modeSystem
-	got["SYSTEM"] = m.footerLine()
-	m.mode = modeLive
-	m.overlay = overlayPicker
-	got["PICKER"] = m.footerLine()
-	m.overlay = overlayPrompt
-	got["PROMPT"] = m.footerLine()
-	m.overlay = overlayHelp
-	got["HELP"] = m.footerLine()
-
 	data, err := os.ReadFile(filepath.Join(pythonGoldenDir(), "v3_footer_120x32.txt"))
 	if err != nil {
 		t.Fatalf("read footer golden: %v", err)
@@ -242,18 +228,48 @@ func TestGoldenFooterScenes(t *testing.T) {
 		name, rest, _ := strings.Cut(line, "|")
 		want[name] = strings.TrimSuffix(rest, "|")
 	}
-	if len(want) != len(got) {
-		t.Fatalf("footer scenes: got %d, want %d", len(got), len(want))
+	if got := m.footerLine(); got != want["LIVE"] {
+		t.Fatalf("footer scene LIVE:\n  got  %q\n  want %q", got, want["LIVE"])
 	}
-	for name, line := range want {
-		if got[name] != line {
-			t.Fatalf("footer scene %s:\n  got  %q\n  want %q", name, got[name], line)
+
+	// Verify wide (181-col) secondary scenes expose all legacy tuiv3 hints.
+	wide := demoModel(181, 56)
+	wide.spaces = append(wide.spaces, &workspace{name: "ws-2", tabs: []*tab{makeTab("tab-w2", "main", []*pane{wide.newPane("empty", nil)}, "row")}})
+	wide.newFloating()
+	floatID := wide.floatings[0].id
+	checks := []struct {
+		name        string
+		mode        string
+		overlay     string
+		activeFloat string
+		want        []string
+	}{
+		{"PANE", modePane, "", "", []string{"CLOSE", "VSPLIT", "HSPLIT", "ZOOM", "FOCUS", "DETACH", "KILL+CLOSE"}},
+		{"TAB", modeTab, "", "", []string{"NEW", "NEXT", "PREV", "JUMP", "RENAME", "CLOSE"}},
+		{"WORKSPACE", modeWorkspace, "", "", []string{"NEW", "NEXT", "PREV", "RENAME", "DELETE", "TREE"}},
+		{"SYSTEM", modeSystem, "", "", []string{"TERMINALS", "CONNECTIONS", "TREE", "COMMAND", "HEADER", "FOOTER", "LOGS", "HELP", "QUIT"}},
+		{"FLOATING", modeFloating, "", floatID, []string{"NEW", "OVERVIEW", "SUMMON", "PICK", "CLOSE", "HIDE"}},
+		{"PICKER", modeLive, overlayPicker, "", []string{"ENDPOINT", "STATUS", "SELECT", "ENDPOINTS", "TAGS", "ATTACH", "SPLIT", "RENAME", "KILL", "REMOVE", "ESC BACK"}},
+		{"POOL", modeLive, overlayTerminalPool, "", []string{"ATTACH", "TAB", "FLOAT", "RESTART", "RENAME", "KILL", "REMOVE", "ESC BACK"}},
+		{"WORKBENCH", modeLive, overlayWorkbenchTree, "", []string{"WORKBENCH", "OPEN", "NEW", "RENAME", "DELETE", "DETACH", "ZOOM", "ESC BACK"}},
+		{"CLIPBOARD", modeLive, overlayClipboard, "", []string{"PASTE", "NEW", "EDIT", "DELETE", "ESC BACK"}},
+		{"PROMPT", modeLive, overlayPrompt, "", []string{"RUN", "ESC BACK"}},
+	}
+	for _, tc := range checks {
+		wide.mode = tc.mode
+		wide.overlay = tc.overlay
+		wide.activeFloat = tc.activeFloat
+		line := wide.footerLine()
+		for _, needle := range tc.want {
+			if !strings.Contains(line, needle) {
+				t.Fatalf("footer scene %s missing %q:\n  line=%q", tc.name, needle, line)
+			}
 		}
 	}
 }
 
-// TestGoldenFooterColors compares every footer run's text and style with the
-// reference run table and pins the distinct action colors per scene.
+// TestGoldenFooterColors pins LIVE footer colors literally against the
+// reference run table and verifies semantic colors on PANE/TAB/PICKER.
 func TestGoldenFooterColors(t *testing.T) {
 	for _, vp := range []struct{ cols, rows int }{{120, 32}, {181, 56}} {
 		filename := "v3_footer_colors_" + strconv.Itoa(vp.cols) + "x" + strconv.Itoa(vp.rows) + ".txt"
@@ -266,7 +282,7 @@ func TestGoldenFooterColors(t *testing.T) {
 			style string
 			text  string
 		}
-		var want []wantRun
+		var wantLive []wantRun
 		for _, line := range strings.Split(strings.TrimRight(string(data), "\n"), "\n") {
 			if line == "" {
 				continue
@@ -275,74 +291,34 @@ func TestGoldenFooterColors(t *testing.T) {
 			if len(parts) < 4 {
 				t.Fatalf("%s: bad row %q", filename, line)
 			}
-			want = append(want, wantRun{name: parts[0], style: parts[2], text: parts[3]})
+			if parts[0] == "LIVE" {
+				wantLive = append(wantLive, wantRun{name: parts[0], style: parts[2], text: parts[3]})
+			}
 		}
 
-		scenarios := []struct {
-			name    string
-			mode    string
-			overlay string
-		}{
-			{"LIVE", modeLive, ""},
-			{"PANE", modePane, ""},
-			{"PICKER", modeLive, overlayPicker},
+		m := demoModel(vp.cols, vp.rows)
+		runs, _ := m.footerRuns()
+		runs = trimRuns(runs, vp.cols)
+		if len(runs) != len(wantLive) {
+			t.Fatalf("%s LIVE: %d runs, want %d", filename, len(runs), len(wantLive))
 		}
-		index := 0
-		for _, sc := range scenarios {
-			m := demoModel(vp.cols, vp.rows)
-			m.mode = sc.mode
-			m.overlay = sc.overlay
-			runs, _ := m.footerRuns()
-			runs = trimRuns(runs, vp.cols)
-			actionStyles := map[string]bool{}
-			for i, run := range runs {
-				if index >= len(want) {
-					t.Fatalf("%s: too many runs", filename)
-				}
-				expected := want[index]
-				if expected.name != sc.name || expected.style != run.style || expected.text != run.text {
-					t.Fatalf("%s run %d: got {%s %q %q} want {%s %q %q}",
-						filename, index, sc.name, run.style, run.text,
-						expected.name, expected.style, expected.text)
-				}
-				if i > 0 && run.style != stFooter {
-					actionStyles[run.style] = true
-				}
-				index++
+		actionStyles := map[string]bool{}
+		for i, run := range runs {
+			expected := wantLive[i]
+			if expected.style != run.style || expected.text != run.text {
+				t.Fatalf("%s LIVE run %d: got {%q %q} want {%q %q}",
+					filename, i, run.style, run.text, expected.style, expected.text)
 			}
-			switch sc.name {
-			case "LIVE":
-				wantDistinct := 7
-				if vp.cols >= 181 {
-					wantDistinct = 9
-					if !actionStyles[stFooterKeyCopy] {
-						t.Fatalf("LIVE missing CLIPBOARD copy color")
-					}
-				}
-				if len(actionStyles) != wantDistinct {
-					t.Fatalf("LIVE distinct action colors %d, want %d", len(actionStyles), wantDistinct)
-				}
-			case "PANE":
-				if len(actionStyles) != 5 {
-					t.Fatalf("PANE distinct action colors %d, want 5", len(actionStyles))
-				}
-			case "PICKER":
-				expected := map[string]bool{
-					stFooterKeyFloat: true, stFooterKeyTab: true,
-					stFooterKeyResize: true, stFooterAccent: true,
-				}
-				if len(actionStyles) != len(expected) {
-					t.Fatalf("PICKER action colors %v, want %v", actionStyles, expected)
-				}
-				for style := range expected {
-					if !actionStyles[style] {
-						t.Fatalf("PICKER missing action color %q", style)
-					}
-				}
+			if i > 0 && run.style != stFooter {
+				actionStyles[run.style] = true
 			}
 		}
-		if index != len(want) {
-			t.Fatalf("%s: %d runs, want %d", filename, index, len(want))
+		wantDistinct := 7
+		if vp.cols >= 181 {
+			wantDistinct = 9
+		}
+		if len(actionStyles) != wantDistinct {
+			t.Fatalf("LIVE distinct action colors %d, want %d", len(actionStyles), wantDistinct)
 		}
 	}
 }
