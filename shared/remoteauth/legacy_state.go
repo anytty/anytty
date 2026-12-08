@@ -89,7 +89,25 @@ func loadLegacyStoredAccessState(payload []byte, identity Identity) (storedAcces
 		Grants:                   make(map[string]storedAccessGrant, len(state.Grants)),
 		AccessProjectionRevision: state.AccessProjectionRevision,
 	}
+	for id, grant := range state.Grants {
+		converted.Grants[id] = storedAccessGrant{
+			Claims: legacyClaimsToClaims(grant.Claims), ClientLabel: grant.ClientLabel, RevokedAt: grant.RevokedAt,
+			CloudRouteGrant: append([]byte(nil), grant.CloudRouteGrant...), CloudEdgeLocator: append([]byte(nil), grant.CloudEdgeLocator...), AccessLabel: grant.AccessLabel,
+		}
+	}
 	for id, ticket := range state.Tickets {
+		resultGrantDigest := ticket.ResultGrantDigest
+		if ticket.GrantID != "" && validPayloadDigest(resultGrantDigest) {
+			// Legacy v4 tickets stored the SHA-256 of the v2 grant envelope.
+			// Migrating the grant to v3 changes its signed bytes, so recompute
+			// the digest for the migrated grant after the v4 state signature
+			// has already been verified above.
+			if grant, ok := converted.Grants[ticket.GrantID]; ok {
+				if migratedGrant, err := Issue(identity.PrivateKey, grant.Claims); err == nil {
+					resultGrantDigest = payloadDigest([]byte(migratedGrant))
+				}
+			}
+		}
 		converted.Tickets[id] = storedPairingTicket{
 			Claims: PairingTicketClaims{
 				Version: ticket.Claims.Version, TicketID: ticket.Claims.TicketID,
@@ -99,15 +117,9 @@ func loadLegacyStoredAccessState(payload []byte, identity Identity) (storedAcces
 				GrantLifetimeSeconds: ticket.Claims.GrantLifetimeSeconds, Nonce: ticket.Claims.Nonce, MaxRedemptions: ticket.Claims.MaxRedemptions,
 			},
 			TicketDigest: ticket.TicketDigest, SubjectKeyFingerprint: ticket.SubjectKeyFingerprint, ClientLabel: ticket.ClientLabel,
-			GrantID: ticket.GrantID, ResultGrantDigest: ticket.ResultGrantDigest, DeliveryReceiptDigest: ticket.DeliveryReceiptDigest,
+			GrantID: ticket.GrantID, ResultGrantDigest: resultGrantDigest, DeliveryReceiptDigest: ticket.DeliveryReceiptDigest,
 			RedeemedAt: ticket.RedeemedAt, DeliveryGraceUntil: ticket.DeliveryGraceUntil,
 			CloudRouteGrantDigest: ticket.CloudRouteGrantDigest, CloudEdgeLocatorDigest: ticket.CloudEdgeLocatorDigest, AccessLabel: ticket.AccessLabel,
-		}
-	}
-	for id, grant := range state.Grants {
-		converted.Grants[id] = storedAccessGrant{
-			Claims: legacyClaimsToClaims(grant.Claims), ClientLabel: grant.ClientLabel, RevokedAt: grant.RevokedAt,
-			CloudRouteGrant: append([]byte(nil), grant.CloudRouteGrant...), CloudEdgeLocator: append([]byte(nil), grant.CloudEdgeLocator...), AccessLabel: grant.AccessLabel,
 		}
 	}
 	return converted, true, nil
