@@ -28,7 +28,6 @@ type Client struct {
 	eventMu          sync.Mutex
 	nextEventSub     uint64
 	eventSubscribers map[uint64]chan *providerv1.TerminalEvent
-	closed           bool
 	doneErr          error
 	done             chan struct{}
 	hello            chan struct{}

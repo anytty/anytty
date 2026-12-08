@@ -44,7 +44,6 @@ type fakeDaemon struct {
 	mu       sync.Mutex
 	terms    map[string]*fakeTerminal
 	sessions map[*fakeSession]struct{}
-	nextID   int
 	closed   bool
 }
 

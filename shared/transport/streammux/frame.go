@@ -94,10 +94,6 @@ func encodeDataFrame(streamID uint32, payload []byte) []byte {
 	return encodeFrame(frameKindData, streamID, payload)
 }
 
-func encodeCloseWriteFrame(streamID uint32) []byte {
-	return encodeFrame(frameKindCloseWrite, streamID, nil)
-}
-
 func encodeResetFrame(streamID uint32, code resetCode) []byte {
 	return encodeFrame(frameKindReset, streamID, []byte{byte(code)})
 }

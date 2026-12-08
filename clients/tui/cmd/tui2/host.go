@@ -388,7 +388,6 @@ type Host struct {
 	// coalesces into one wake; urgentWake is reserved for interactive commits.
 	wake       chan struct{}
 	urgentWake chan struct{}
-	wakeOnce   sync.Once
 	// lastInteraction is read by PTY output callbacks, which run outside the
 	// frame loop. UnixNano keeps the callback lock-free and bounded.
 	lastInteraction atomic.Int64
@@ -1396,29 +1395,6 @@ func (h *Host) terminalPointerPosition(session *runtime.Session, frame kernel.Fr
 	return sx + 1, sy + 1, true
 }
 
-func focusedBoxID(session *runtime.Session, hit string) string {
-	view := session.View()
-	if view == nil {
-		return ""
-	}
-	var found string
-	var walk func(*pb.Box)
-	walk = func(b *pb.Box) {
-		if b == nil || found != "" {
-			return
-		}
-		if b.GetFocused() && b.GetContent().GetSelf() != "" {
-			found = b.GetId()
-			return
-		}
-		for _, child := range b.GetChildren() {
-			walk(child)
-		}
-	}
-	walk(view.GetRoot())
-	return found
-}
-
 func isCaptureBox(session *runtime.Session, id string) bool {
 	view := session.View()
 	if view == nil {
@@ -2125,10 +2101,6 @@ func attachedSourceTitle(sourceID string, daemonTitles, previousTitles map[strin
 		return title
 	}
 	return fallback
-}
-
-func (h *Host) trackSource(sourceID string, term *runtime.Terminal) {
-	h.trackSourceWithOptions(sourceID, term, false, "")
 }
 
 func (h *Host) trackSourceWithOptions(sourceID string, term *runtime.Terminal, ephemeral bool, title string) {

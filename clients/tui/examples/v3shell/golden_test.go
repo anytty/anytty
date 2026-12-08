@@ -23,9 +23,9 @@ var update = flag.Bool("update", false, "rewrite testdata/golden screens")
 // pinned by the formula tests below and the 1.txt oracle.
 func goldenDir() string { return filepath.Join("testdata", "golden") }
 
-// pythonGoldenDir is the shared reference golden directory (footer text and
+// pythonGoldenDir is the migrated reference golden directory (footer text and
 // colors, the 1.txt capture).
-func pythonGoldenDir() string { return filepath.Join("..", "python-shell", "golden") }
+func pythonGoldenDir() string { return filepath.Join("testdata", "reference") }
 
 func demoModel(cols, rows int) *model {
 	m := newModel(nil, true)
@@ -333,7 +333,7 @@ func TestGoldenCapture1Txt(t *testing.T) {
 	m.ws().tabs = append(m.ws().tabs, makeTab("tab-3", "tab 3", []*pane{m.newPane("empty", nil)}, "row"))
 	m.ws().active = 0
 
-	data, err := os.ReadFile(filepath.Join("..", "python-shell", "1.txt"))
+	data, err := os.ReadFile(filepath.Join(pythonGoldenDir(), "1.txt"))
 	if err != nil {
 		t.Fatalf("read 1.txt: %v", err)
 	}

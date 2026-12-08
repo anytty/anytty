@@ -55,7 +55,6 @@ type RemotePTY struct {
 	att      *attachment
 	cols     int
 	rows     int
-	closing  bool
 	notify   chan struct{}
 	closeCh  chan struct{}
 	doneCh   chan struct{}
@@ -756,17 +755,6 @@ func (p *RemotePTY) setPending(att *attachment) {
 	case p.notify <- struct{}{}:
 	default:
 	}
-}
-
-func (p *RemotePTY) takePending() *attachment {
-	p.mu.Lock()
-	defer p.mu.Unlock()
-	att := p.pending
-	p.pending = nil
-	if att != nil {
-		p.att = att
-	}
-	return att
 }
 
 // run pumps attachments until the terminal exits or the local view closes.

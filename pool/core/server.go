@@ -124,7 +124,6 @@ type Server struct {
 	shutdownOnce           sync.Once
 	shutdownDone           chan struct{}
 	shutdownErr            error
-	liveBaselineBytes      atomic.Int64
 	lifecycleMu            sync.Mutex
 	historyFallbackDirMu   sync.Mutex
 	historyFallbackDir     string

@@ -317,10 +317,6 @@ func TestLayoutCachedIndexSharedOnReuse(t *testing.T) {
 	assertFrameEqual(t, second, want)
 }
 
-func cloneFrameForTest(f Frame) Frame {
-	return flattenFrame(f)
-}
-
 func assertFrameEqual(t *testing.T, got, want Frame) {
 	t.Helper()
 	// Compare flattened copies so index sharing (refs vs own entries) does not

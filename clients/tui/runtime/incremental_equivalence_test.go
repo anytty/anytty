@@ -436,24 +436,6 @@ func randomText(rng *rand.Rand) string {
 	return out
 }
 
-// pathTo returns the index path to the node with the given id.
-func pathTo(root *pb.Box, id string) ([]uint32, bool) {
-	var walk func(n *pb.Box, path []uint32) ([]uint32, bool)
-	walk = func(n *pb.Box, path []uint32) ([]uint32, bool) {
-		if n.Id == id {
-			return path, true
-		}
-		for i, c := range n.Children {
-			p := append(append([]uint32(nil), path...), uint32(i))
-			if got, ok := walk(c, p); ok {
-				return got, true
-			}
-		}
-		return nil, false
-	}
-	return walk(root, nil)
-}
-
 func collectPaths(root *pb.Box) (all [][]uint32, containers [][]uint32, nonRoot [][]uint32) {
 	var walk func(n *pb.Box, path []uint32, root bool)
 	walk = func(n *pb.Box, path []uint32, isRoot bool) {

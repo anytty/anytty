@@ -65,12 +65,12 @@ func TestSDKIsFrameworkFree(t *testing.T) {
 	}
 }
 
-// TestGoShellIsFrameworkFree pins the same contract for the reference Go
-// layout program: cmd/tui2-shell speaks the protocol through sdk/config only
-// and never imports host internals (no kernel types, no render palette, no
+// TestGoShellIsFrameworkFree pins the same contract for the shipped Go
+// layout program: examples/v3shell speaks the protocol through sdk only and
+// never imports host internals (no kernel types, no render palette, no
 // component packages).
 func TestGoShellIsFrameworkFree(t *testing.T) {
-	shell := "github.com/anytty/anytty/clients/tui/cmd/tui2-shell"
+	shell := "github.com/anytty/anytty/clients/tui/examples/v3shell"
 	deps := listDeps(t, shell)
 	found := false
 	for _, dep := range deps {

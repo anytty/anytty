@@ -31,14 +31,6 @@ func directListenerSeeds(signalingAddress, iceAddress string) ([]string, []strin
 	return direct.ListenerSeeds(signalingAddress, iceAddress)
 }
 
-func normalizeDirectPairingAddresses(values []string) ([]string, error) {
-	return direct.NormalizeAddresses(values)
-}
-
-func isWildcardHost(host string) bool {
-	return direct.IsWildcardHost(host)
-}
-
 func v3DirectAddresses() (string, string) {
 	return direct.ConfiguredAddresses()
 }

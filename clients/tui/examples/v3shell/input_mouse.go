@@ -385,25 +385,6 @@ func (m *model) dismissOverlay() app.Cmd {
 	return nil
 }
 
-func (m *model) pasteClipboardSelection() app.Cmd {
-	if len(m.clipboard) == 0 {
-		return nil
-	}
-	idx := clampInt(m.clipSel, 0, len(m.clipboard)-1)
-	m.overlay = ""
-	m.mode = modeLive
-	p := m.focusContentPane()
-	if p == nil || p.sourceID == "" {
-		m.notice("clipboard: no focused terminal")
-		return nil
-	}
-	params := m.clipboardPasteParams(p)
-	if len(m.clipboardIDs) > idx && m.clipboardIDs[idx] != "" {
-		params.ClipboardId = m.clipboardIDs[idx]
-	}
-	return m.emit("clipboard.paste", params, opMsg{op: "paste"})
-}
-
 func (m *model) overlayOwnsNode(node string) bool {
 	if node == "" {
 		return false

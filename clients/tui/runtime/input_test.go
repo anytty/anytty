@@ -54,10 +54,6 @@ func (r *eventRecorder) wheelCount() int {
 	return r.count(func(ev *pb.Event) bool { return ev.GetWheel() != nil })
 }
 
-func (r *eventRecorder) mouseCount() int {
-	return r.count(func(ev *pb.Event) bool { return ev.GetMouse() != nil })
-}
-
 func (r *eventRecorder) pasteCount() int {
 	return r.count(func(ev *pb.Event) bool { return ev.GetPaste() != nil })
 }

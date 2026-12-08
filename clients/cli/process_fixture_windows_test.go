@@ -16,7 +16,3 @@ func testAutomationCommand() []string {
 func testExitCommand() []string {
 	return []string{"cmd.exe", "/d", "/q", "/c", "exit 0"}
 }
-
-func testInitialOutputCommand() []string {
-	return []string{"powershell.exe", "-NoLogo", "-NoProfile", "-NonInteractive", "-Command", "Write-Output 'anytty-initial-output'; Start-Sleep -Seconds 5"}
-}

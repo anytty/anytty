@@ -258,10 +258,6 @@ func cellAtColumn(cells []Cell, target int) (Cell, bool) {
 	return Cell{}, false
 }
 
-// placeholderGlyph fills content cells outside the terminal extent footprint
-// (the legacy render.ExtentPlaceholder glyph).
-const placeholderGlyph = "·"
-
 // contentFraming is the resolved content.offset/content.size for one render: the
 // extent origin relative to the content area and its footprint size. cols/rows
 // < 0 means "cover the content area" (the props were absent), which keeps the
@@ -309,27 +305,6 @@ func contentRowLines(screen Screen, contentRow, x, y, maxWidth, contentH int, f 
 	}
 	cells := windowCells(screen.Line(contentRow-e.Y), screenStart, end-start)
 	return paintRow(cells, x+start, y, end-start, fill)
-}
-
-// placeholderLines is one full content row of placeholder glyphs.
-func placeholderLines(x, y, width int, style render.Token) []render.Line {
-	if width <= 0 {
-		return nil
-	}
-	return []render.Line{{X: x, Y: y, Text: strings.Repeat(placeholderGlyph, width), Style: style}}
-}
-
-// placeholderCells is width placeholder cells (one glyph each, so paintRow
-// merges them into a single run like the legacy outside-extent fill).
-func placeholderCells(width int, style render.Token) []Cell {
-	if width <= 0 {
-		return nil
-	}
-	cells := make([]Cell, width)
-	for i := range cells {
-		cells[i] = Cell{Text: placeholderGlyph, Width: 1, Style: style}
-	}
-	return cells
 }
 
 // windowCells extracts exactly width cells for screen columns [start, start+width)
@@ -381,15 +356,6 @@ func windowCells(line []Cell, start, width int) []Cell {
 		out = append(out, Cell{Text: " ", Width: 1})
 	}
 	return out
-}
-
-// fillToken returns the screen's background style, falling back to the
-// renderer default when the snapshot carries no pen style.
-func fillToken(fill render.Token) render.Token {
-	if fill == "" {
-		return render.TokenDefault
-	}
-	return fill
 }
 
 // borderToken follows the v1 precedence (exited wins over focused, focused
@@ -536,26 +502,6 @@ func mergeTitleRuns(runs []titleRun) []titleRun {
 		out = append(out, run)
 	}
 	return out
-}
-
-// styleFillsBackground reports whether a style token carries a background.
-func styleFillsBackground(style render.Token) bool {
-	s := string(style)
-	return strings.Contains(s, "48;") || strings.Contains(s, "bg:")
-}
-
-// styleHasAttribute reports background-independent emphasis (bold and friends)
-// that means the cell is painted content rather than blank.
-func styleHasAttribute(style render.Token) bool {
-	s := string(style)
-	for _, attr := range []string{"1", "3", "4", "7", "9"} {
-		for _, part := range strings.Split(strings.TrimPrefix(s, "ansi:"), ";") {
-			if part == attr {
-				return true
-			}
-		}
-	}
-	return false
 }
 
 // rowFill picks the background a row's unstyled cells inherit. The screen's

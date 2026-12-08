@@ -492,27 +492,6 @@ func (m *model) scrollCopyView(p *pane, st *copyState, delta int) app.Cmd {
 	}, opMsg{op: "scroll", ref: p.id, delta: delta, seq: st.scrollSeq})
 }
 
-// copyScroll moves the session view by delta rows (positive = older) and
-// closes it when the bottom is reached going newer (old AtFrozenBottom).
-func (m *model) copyScroll(p *pane, st *copyState, delta int) app.Cmd {
-	if st == nil || delta == 0 {
-		return nil
-	}
-	src := m.paneSource(p)
-	if src == nil || src.GetTerminalId() == "" {
-		delete(m.copyPanes, p.id)
-		return nil
-	}
-	if delta < 0 && st.offset+delta <= 0 {
-		return m.endCopy(p)
-	}
-	st.scrollSeq++
-	return m.emit("terminal.scroll", &pb.MethodParams{
-		Endpoint: endpointOf(src), Id: src.GetTerminalId(), Delta: int32(delta),
-		Rows: int32(m.copyWindowRows(st)), View: p.id,
-	}, opMsg{op: "scroll", ref: p.id, delta: delta, seq: st.scrollSeq})
-}
-
 // copyDragEdgeDirection ports updateHistoryMouseScrollEdge: the edge band is
 // the first and last content row inside the pane's content rect columns. The
 // pointer only auto-scrolls while it is held in that band; leaving it (or the

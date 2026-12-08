@@ -745,13 +745,6 @@ func fileTransferToken(channel uint16, transferID string) []byte {
 	return token
 }
 
-func fileTransferIDFromResourceToken(token []byte) (string, bool) {
-	if len(token) != 36 || binary.BigEndian.Uint16(token[:2]) == 0 || string(token[2:4]) != "ft" {
-		return "", false
-	}
-	return validFileTransferID(string(token[4:]))
-}
-
 func fileUploadResumeToken(transferID string) []byte {
 	return append([]byte("fr"), transferID...)
 }

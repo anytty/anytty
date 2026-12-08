@@ -7,13 +7,11 @@ import (
 	"io"
 	"log/slog"
 	"os"
-	"strings"
 	"sync"
 	"time"
 
 	cloud "github.com/anytty/anytty/access/cloud"
 	accesscontract "github.com/anytty/anytty/access/contract"
-	"github.com/anytty/anytty/access/localweb"
 	remote "github.com/anytty/anytty/access/remote"
 	cloudv1 "github.com/anytty/anytty/proto/cloud/v1"
 	"github.com/anytty/anytty/shared/remoteauth"
@@ -33,9 +31,6 @@ type CloudControl struct {
 	disabledPath      string
 	lastRuntimeError  string
 	updatedAt         time.Time
-	localWebCore      localweb.Core
-	localWeb          *localweb.Server
-	localWebUpdated   time.Time
 	assist            remoteauth.AssistAuthorizer
 	account           remoteauth.AccountAttestationVerifier
 	grantRevoker      func([]string)
@@ -90,13 +85,6 @@ func (control *CloudControl) grantRevokerCallback() func([]string) {
 	control.mu.RLock()
 	defer control.mu.RUnlock()
 	return control.grantRevoker
-}
-
-// ConfigureLocalWeb 注入 local web 的 core 边界。
-func (control *CloudControl) ConfigureLocalWeb(core localweb.Core) {
-	control.mu.Lock()
-	control.localWebCore = core
-	control.mu.Unlock()
 }
 
 func (control *CloudControl) setRuntime(runtime *cloud.Runtime, cancel context.CancelFunc, record cloud.EnrollmentRecord) {
@@ -299,72 +287,17 @@ func (*CloudControl) Status(context.Context) (accesscontract.RemoteStatus, error
 	return accesscontract.RemoteStatus{}, accesscontract.ErrRemoteServiceUnavailable
 }
 
-func (control *CloudControl) LocalEnable(_ context.Context, request accesscontract.RemoteLocalEnableRequest) (accesscontract.RemoteLocalStatus, error) {
-	defer clear(request.LocalWebPassword)
-	control.mu.Lock()
-	defer control.mu.Unlock()
-	if control.localWebCore == nil {
-		return accesscontract.RemoteLocalStatus{}, accesscontract.ErrRemoteServiceUnavailable
-	}
-	address := strings.TrimSpace(request.LocalWebAddress)
-	if address == "" {
-		address = localweb.DefaultAddress
-	}
-	if control.localWeb != nil {
-		if address == localweb.DefaultAddress || address == control.localWeb.Address() {
-			if len(request.LocalWebPassword) > 0 {
-				return accesscontract.RemoteLocalStatus{}, fmt.Errorf("local web is already running; stop it before changing password protection")
-			}
-			return localWebStatus(control.localWeb, control.localWebUpdated), nil
-		}
-		return accesscontract.RemoteLocalStatus{}, fmt.Errorf("local web is already running at %s", control.localWeb.Address())
-	}
-	server, err := localweb.Start(localweb.Options{Core: control.localWebCore, Address: address, Password: request.LocalWebPassword})
-	if err != nil {
-		return accesscontract.RemoteLocalStatus{}, err
-	}
-	control.localWeb = server
-	control.localWebUpdated = time.Now().UTC()
-	return localWebStatus(server, control.localWebUpdated), nil
+func (*CloudControl) LocalEnable(_ context.Context, request accesscontract.RemoteLocalEnableRequest) (accesscontract.RemoteLocalStatus, error) {
+	clear(request.LocalWebPassword)
+	return accesscontract.RemoteLocalStatus{}, accesscontract.ErrRemoteServiceUnavailable
 }
 
-func (control *CloudControl) LocalStatus(context.Context) (accesscontract.RemoteLocalStatus, error) {
-	control.mu.RLock()
-	defer control.mu.RUnlock()
-	return localWebStatus(control.localWeb, control.localWebUpdated), nil
+func (*CloudControl) LocalStatus(context.Context) (accesscontract.RemoteLocalStatus, error) {
+	return accesscontract.RemoteLocalStatus{}, nil
 }
 
-func (control *CloudControl) LocalDisable(ctx context.Context) (accesscontract.RemoteLocalStatus, error) {
-	control.mu.Lock()
-	server := control.localWeb
-	control.localWeb = nil
-	control.localWebUpdated = time.Now().UTC()
-	updated := control.localWebUpdated
-	control.mu.Unlock()
-	if server != nil {
-		if err := server.Stop(ctx); err != nil {
-			return accesscontract.RemoteLocalStatus{}, err
-		}
-	}
-	return localWebStatus(nil, updated), nil
-}
-
-// CloseLocalWeb 关闭本进程内 local web。
-func (control *CloudControl) CloseLocalWeb() {
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-	defer cancel()
-	_, _ = control.LocalDisable(ctx)
-}
-
-func localWebStatus(server *localweb.Server, updated time.Time) accesscontract.RemoteLocalStatus {
-	status := accesscontract.RemoteLocalStatus{UpdatedAt: updated}
-	if server != nil {
-		status.Enabled = true
-		status.HTTPURL = server.URL()
-		status.LocalWebAddress = server.Address()
-		status.PasswordProtected = server.PasswordProtected()
-	}
-	return status
+func (*CloudControl) LocalDisable(context.Context) (accesscontract.RemoteLocalStatus, error) {
+	return accesscontract.RemoteLocalStatus{}, accesscontract.ErrRemoteServiceUnavailable
 }
 
 // CloudStatus 实现 core.RemoteService。

@@ -365,47 +365,6 @@ func (m *model) ancestorSplit(t *tab, target *leaf, orient string) (treeNode, bo
 	return best, inA
 }
 
-// centerFocused evens the focused split axis (legacy resize.center for tiled
-// panes without a content letterbox): clear the additive bias so the default
-// half is authoritative. It is retained for the replica's split-balance path;
-// the legacy content `center` (Ctrl-R m) is applyContentLayoutAction("center").
-func (m *model) centerFocused() {
-	t := m.activeTab()
-	p := m.focusPane()
-	if t == nil || p == nil {
-		return
-	}
-	lf := t.leafOf(p)
-	if lf == nil {
-		return
-	}
-	var best *split
-	var walk func(node treeNode)
-	walk = func(node treeNode) {
-		sp, ok := node.(*split)
-		if !ok {
-			return
-		}
-		if m.subtreeHasLeaf(sp.a, lf) || m.subtreeHasLeaf(sp.b, lf) {
-			best = sp
-		}
-		if m.subtreeHasLeaf(sp.a, lf) {
-			walk(sp.a)
-		} else {
-			walk(sp.b)
-		}
-	}
-	if t.root != nil {
-		walk(t.root)
-	}
-	if best == nil || m.subtreeLocked(best) {
-		return
-	}
-	best.ratio = 0.5
-	best.bias = 0
-	m.markWorkbenchDirty()
-}
-
 func (m *model) resetTabSplits(t *tab) {
 	if t == nil {
 		return

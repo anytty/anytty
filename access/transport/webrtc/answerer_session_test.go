@@ -41,13 +41,6 @@ func (handler *answererSessionHandler) ServeSession(ctx context.Context, session
 	return nil
 }
 
-func (handler *answererSessionHandler) fail(err error) {
-	select {
-	case handler.failures <- err:
-	default:
-	}
-}
-
 func TestAnswererSessionHandlerWaitsForMediaAndUsesDTLSBinding(t *testing.T) {
 	handler := newAnswererSessionHandler(false, true)
 	answerer := Answerer{

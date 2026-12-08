@@ -88,7 +88,6 @@ type Scroll struct {
 // styles are explicit and need no palette.
 type Compositor struct {
 	cols, rows       int
-	scratch          []*render.Frame
 	nextScratchIndex int
 }
 

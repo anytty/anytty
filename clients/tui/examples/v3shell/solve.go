@@ -429,12 +429,6 @@ func (m *model) solveOverlay() *SolvedOverlay {
 	}
 }
 
-// pickerRowInnerW is the picker's row-layout width: the capped frame's content
-// width, the same value Solve records as SolvedOverlay.InnerW.
-func (m *model) pickerRowInnerW() int {
-	return maxInt(0, minInt(80, m.cols)-2)
-}
-
 // promptSuggestionPopup solves the create-form completion popup geometry from
 // the same overlay frame; promptSuggestionNodes paints inside the rect.
 func (m *model) promptSuggestionPopup(overlay *SolvedOverlay) (rect, bool) {

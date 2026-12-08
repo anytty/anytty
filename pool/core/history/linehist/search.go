@@ -272,10 +272,6 @@ func (store *Store) searchLineRange(ctx context.Context, view liveView, pattern 
 	return result, found, nil
 }
 
-func findHistoryLineMatch(cells []history.Cell, query string, reverse bool, minCol int, maxCol int) (int, int, bool) {
-	return findHistoryTextMatch(historySearchText(cells), query, reverse, minCol, maxCol)
-}
-
 func findHistoryTextMatch(text string, query string, reverse bool, minCol int, maxCol int) (int, int, bool) {
 	pattern, err := history.CompileHistorySearchPattern(history.HistorySearchModeText, query)
 	if err != nil {

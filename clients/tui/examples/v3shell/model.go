@@ -243,9 +243,7 @@ type model struct {
 	dragStartW int
 	dragStartH int
 	dragLastY  int
-	requestID  uint64
 	cursor     *cursorPos
-	keys       sdk.Keys
 	sentKeys   sdk.Keys
 
 	// copyDrag* is the active copy-drag edge auto-scroll state (legacy

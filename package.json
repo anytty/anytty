@@ -3,8 +3,7 @@
   "version": "0.0.1-beta.14",
   "private": true,
   "workspaces": [
-    "clients/ui",
-    "clients/web"
+    "clients/ui"
   ],
   "devDependencies": {
     "@eslint/js": "10.0.1",
@@ -35,10 +34,10 @@
     "icons": "node scripts/generate-app-icons.mjs",
     "icons:check": "node scripts/generate-app-icons.mjs --check && node scripts/check-app-icons.mjs",
     "proto": "npm run proto --workspace @anytty/ui",
-    "lint": "npm run lint --workspace @anytty/ui && npm run lint --workspace @anytty/web",
-    "test": "npm test --workspace @anytty/ui && npm test --workspace @anytty/web",
-    "typecheck": "npm run typecheck --workspace @anytty/ui && npm run typecheck --workspace @anytty/web",
-    "build": "npm run build --workspace @anytty/ui && npm run build --workspace @anytty/web",
+    "lint": "npm run lint --workspace @anytty/ui",
+    "test": "npm test --workspace @anytty/ui",
+    "typecheck": "npm run typecheck --workspace @anytty/ui",
+    "build": "npm run build --workspace @anytty/ui",
     "public:check": "node scripts/check-public-repository.mjs"
   }
 }

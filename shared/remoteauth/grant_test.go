@@ -108,12 +108,6 @@ func managePolicy() AccessPolicy {
 	return policy
 }
 
-func viewOnlyManagePolicy() AccessPolicy {
-	policy := DefaultViewOnlyPolicy()
-	policy.ManageAccess = true
-	return policy
-}
-
 type revocationCheckerFunc func(string) bool
 
 func (check revocationCheckerFunc) Revoked(revocationID string) bool { return check(revocationID) }

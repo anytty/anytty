@@ -33,17 +33,6 @@ func seedScreen(rows ...string) *apipb.NativeScreenResult {
 	}
 }
 
-func deltaScreen(revision uint64, base uint64, rows []*apipb.ScreenRowReplace, copies []*apipb.ScreenRowCopy) *apipb.NativeScreenResult {
-	return &apipb.NativeScreenResult{
-		Size:            &apipb.TerminalSize{Cols: 10, Rows: 3},
-		LiveRevision:    revision,
-		BaseRevision:    base,
-		RowReplacements: rows,
-		RowCopies:       copies,
-		Cursor:          &apipb.TerminalCursor{Row: 1, Col: int32(revision % 5), Visible: true, Shape: apipb.CursorShape_CURSOR_SHAPE_BLOCK},
-	}
-}
-
 // TestRemotePTYForwardsPushedScreenFramesToModel 覆盖推流落地：TypeScreen 帧
 // 解码后交给 runtime 安装的共享 screenmodel sink。
 func TestRemotePTYForwardsPushedScreenFramesToModel(t *testing.T) {

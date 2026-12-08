@@ -5,7 +5,6 @@ import (
 	"context"
 	"crypto/ed25519"
 	"errors"
-	"fmt"
 	"io"
 	"log/slog"
 	"os"
@@ -1039,7 +1038,7 @@ func buildAnyTTYBinaryForTest(t *testing.T) string {
 		shellPath += ".exe"
 	}
 	build(tui2Path, "./clients/tui/cmd/tui2")
-	build(shellPath, "./clients/tui/cmd/tui2-shell")
+	build(shellPath, "./clients/tui/examples/v3shell")
 	// CLI 默认入口查找同目录的 tui2/tui2-shell；测试显式指定，避免依赖构建目录布局。
 	t.Setenv("TUI2_BIN", tui2Path)
 	t.Setenv("TUI2_SHELL", shellPath)
@@ -1060,59 +1059,6 @@ func (s *fakeCoreV2Server) Start(context.Context) error {
 func (s *fakeCoreV2Server) Shutdown(context.Context) error {
 	s.shutdownCalls++
 	return nil
-}
-
-func newCoreV2ProtocolClientForCLITest(t *testing.T) (*corev2.Server, *protocol.Client, func()) {
-	return newCoreV2ProtocolClientForCLITestWithOptions(t)
-}
-
-func installV3LocalApplicationTestClient(t *testing.T, socketPath string, client *protocol.Client) {
-	t.Helper()
-	connectV3EndpointApplication = func(_ context.Context, owner *clientruntime.SessionOwner, target endpointdomain.Endpoint, requested endpointdomain.RouteID, intent clientruntime.ConnectIntent, options localadapter.Options, _ *slog.Logger) (*clientprotocol.ApplicationClient, endpointdomain.AccessRoute, error) {
-		if options.SocketOverride != socketPath {
-			return nil, endpointdomain.AccessRoute{}, fmt.Errorf("test local socket = %q, want %q", options.SocketOverride, socketPath)
-		}
-		if requested == "" {
-			requested = endpointdomain.DefaultLocalRouteID
-		}
-		route, ok := target.Route(requested)
-		if !ok {
-			return nil, endpointdomain.AccessRoute{}, fmt.Errorf("test route %q is unavailable", requested)
-		}
-		attempt, err := owner.BeginRouteAttempt(target, route.ID, intent)
-		if err != nil {
-			return nil, endpointdomain.AccessRoute{}, err
-		}
-		ready, err := clientprotocol.NewApplicationClient(client, attempt.Stamp())
-		if err != nil {
-			return nil, endpointdomain.AccessRoute{}, err
-		}
-		if err := ready.MarkReady(clientruntime.ReadyPeerSessionEvidence{Identity: endpointdomain.DaemonIdentity{DeviceID: "device-cli-fixture", DeviceFingerprint: "SHA256:device-cli-fixture"}, IdentityVerified: true, AuthorizationVerified: true, ProtocolVersion: wire.Version}); err != nil {
-			return nil, endpointdomain.AccessRoute{}, err
-		}
-		lease, err := owner.AdoptReadyPeerSession(attempt, ready)
-		if err != nil {
-			return nil, endpointdomain.AccessRoute{}, err
-		}
-		owned, err := owner.ApplicationSession(lease)
-		if err != nil {
-			return nil, endpointdomain.AccessRoute{}, err
-		}
-		application, err := clientprotocol.NewReadyApplicationClient(owned)
-		if err != nil {
-			return nil, endpointdomain.AccessRoute{}, err
-		}
-		return application, route, nil
-	}
-}
-
-func wrapCLIProtocolClientForTest(t *testing.T, client *protocol.Client) *clientprotocol.ApplicationClient {
-	t.Helper()
-	application, err := wrapCLIProtocolClientForTestContext(context.Background(), client)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return application
 }
 
 func wrapCLIProtocolClientForTestContext(ctx context.Context, client *protocol.Client) (*clientprotocol.ApplicationClient, error) {
@@ -1194,27 +1140,6 @@ func testCoreV2Identity() remoteauth.Identity {
 	return identity
 }
 
-func newCoreV2ProtocolClientForCLITestWithOptions(t *testing.T, opts ...corev2.ServerOption) (*corev2.Server, *protocol.Client, func()) {
-	t.Helper()
-	socketPath := filepath.Join(t.TempDir(), "anytty-v2.sock")
-	serverOpts := append([]corev2.ServerOption{corev2.WithSocketPath(socketPath + ".provider")}, opts...)
-	server := newCoreV2TestServer(serverOpts...)
-	stopProvider := startCoreV2ProviderServer(t, server, socketPath+".provider")
-	startCLIAccessServer(t, socketPath)
-	client, err := dialV3Client(socketPath)
-	if err != nil {
-		stopProvider()
-		_ = server.Shutdown(context.Background())
-		t.Fatalf("dial core-v2 pool: %v", err)
-	}
-	closeFn := func() {
-		_ = client.Close()
-		stopProvider()
-		_ = server.Shutdown(context.Background())
-	}
-	return server, client, closeFn
-}
-
 // startCoreV2ProviderServer 在 providerSocket 上启动 provider 协议 listener，
 // 返回停止函数；pool provider 就绪后才能启动 access。
 func startCoreV2ProviderServer(t *testing.T, server *corev2.Server, providerSocket string) func() {
@@ -1265,12 +1190,6 @@ func (factory *coreV2ResizeRecordingProcessFactory) Spawn(_ context.Context, spe
 	factory.processes[spec.TerminalID] = process
 	factory.mu.Unlock()
 	return process, nil
-}
-
-func (factory *coreV2ResizeRecordingProcessFactory) process(id string) *coreV2ResizeRecordingProcess {
-	factory.mu.Lock()
-	defer factory.mu.Unlock()
-	return factory.processes[id]
 }
 
 type coreV2ResizeRecordingProcess struct {
@@ -1353,43 +1272,6 @@ func (process *coreV2ResizeRecordingProcess) closeOutput() {
 	})
 }
 
-func (process *coreV2ResizeRecordingProcess) setResizeErr(err error) {
-	process.mu.Lock()
-	defer process.mu.Unlock()
-	process.resizeErr = err
-}
-
-func (process *coreV2ResizeRecordingProcess) resizeCount() int {
-	process.mu.Lock()
-	defer process.mu.Unlock()
-	return len(process.resizes)
-}
-
-func (process *coreV2ResizeRecordingProcess) snapshot() ([][]byte, []corev2.Size) {
-	process.mu.Lock()
-	defer process.mu.Unlock()
-	inputs := make([][]byte, len(process.inputs))
-	for i, input := range process.inputs {
-		inputs[i] = append([]byte(nil), input...)
-	}
-	resizes := append([]corev2.Size(nil), process.resizes...)
-	return inputs, resizes
-}
-
-func waitForCoreV2ResizeRecordingProcess(t *testing.T, factory *coreV2ResizeRecordingProcessFactory, terminalID string) *coreV2ResizeRecordingProcess {
-	t.Helper()
-	deadline := time.Now().Add(2 * time.Second)
-	for {
-		if process := factory.process(terminalID); process != nil {
-			return process
-		}
-		if time.Now().After(deadline) {
-			t.Fatalf("timed out waiting for core-v2 recording process %s", terminalID)
-		}
-		time.Sleep(10 * time.Millisecond)
-	}
-}
-
 func waitForCLITerminalState(t *testing.T, server *corev2.Server, terminalID string, want corev2.TerminalState) corev2.TerminalInfo {
 	t.Helper()
 	deadline := time.Now().Add(5 * time.Second)
@@ -1406,42 +1288,4 @@ func waitForCLITerminalState(t *testing.T, server *corev2.Server, terminalID str
 		}
 		time.Sleep(10 * time.Millisecond)
 	}
-}
-
-func waitForCoreV2ProcessResize(t *testing.T, process *coreV2ResizeRecordingProcess, want corev2.Size) int {
-	t.Helper()
-	return waitForCoreV2ProcessResizeAfter(t, process, want, 0)
-}
-
-func waitForCoreV2ProcessResizeAfter(t *testing.T, process *coreV2ResizeRecordingProcess, want corev2.Size, after int) int {
-	t.Helper()
-	deadline := time.Now().Add(2 * time.Second)
-	for {
-		_, resizes := process.snapshot()
-		if after < 0 {
-			after = 0
-		}
-		for index := after; index < len(resizes); index++ {
-			if resizes[index] == want {
-				return index + 1
-			}
-		}
-		if time.Now().After(deadline) {
-			t.Fatalf("timed out waiting for process resize %#v after %d, got %#v", want, after, resizes)
-		}
-		time.Sleep(10 * time.Millisecond)
-	}
-}
-
-func parseV3TmuxSize(value string) (int, int, bool) {
-	cols, rows, ok := strings.Cut(value, "x")
-	if !ok {
-		return 0, 0, false
-	}
-	parsedCols, errCols := strconv.Atoi(cols)
-	parsedRows, errRows := strconv.Atoi(rows)
-	if errCols != nil || errRows != nil {
-		return 0, 0, false
-	}
-	return parsedCols, parsedRows, true
 }

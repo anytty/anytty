@@ -40,23 +40,8 @@ type sharedClient struct {
 	wg      sync.WaitGroup
 }
 
-// dialSharedSession builds the shared endpoint runtime for cfg and acquires
-// one ready session against the resolved registry read list
-// (TUI2_ENDPOINTS + client/endpoint.DefaultPath).
-func dialSharedSession(ctx context.Context, cfg Config) (sessionConn, error) {
-	return dialSharedSessionWithRegistry(ctx, cfg, nil)
-}
-
-// dialSharedSessionWithRegistry is dialSharedSession with an explicit ordered
-// registry path list (empty = TUI2_ENDPOINTS + client/endpoint.DefaultPath).
-// Explicit files win by name. tcp keeps its compatibility meaning: relay to a
-// local unix socket, then dial it with the shared local-unix route.
-func dialSharedSessionWithRegistry(ctx context.Context, cfg Config, registryPaths []string) (sessionConn, error) {
-	return dialSharedSessionWithRoutes(ctx, cfg, registryPaths, nil)
-}
-
-// dialSharedSessionWithRoutes is dialSharedSessionWithRegistry with the
-// effective route policy (nil = DefaultRouteKinds). Only enabled kinds enter
+// dialSharedSessionWithRoutes builds the shared endpoint runtime for cfg with
+// the effective route policy (nil = DefaultRouteKinds). Only enabled kinds enter
 // the planner environment, so an old registry with direct/cloud routes cannot
 // trigger a 4s WebRTC dial unless the operator opted in (TUI2_ROUTES/-routes).
 func dialSharedSessionWithRoutes(ctx context.Context, cfg Config, registryPaths []string, routes []clientendpoint.RouteKind) (sessionConn, error) {

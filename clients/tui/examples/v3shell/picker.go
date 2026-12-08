@@ -729,15 +729,6 @@ func (m *model) pickerToolbarRuns(innerW int) []overlayRun {
 	return append(append(append([]overlayRun{}, search...), overlayRun{text: strings.Repeat(" ", gap), style: stMuted}), right...)
 }
 
-func (m *model) pickerEndpointLabel(endpoint string) string {
-	for _, tab := range m.pickerTabs() {
-		if tab.name == endpoint {
-			return tab.label
-		}
-	}
-	return endpoint
-}
-
 // pickerTagRows is the Ctrl-T tag checkbox sub-view (main
 // terminal_picker_tags): marker + ✓/○ + label + count, with its own search.
 func (m *model) pickerTagRows(innerW int) []overlayRow {

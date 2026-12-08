@@ -113,27 +113,26 @@ func TestAccessDoesNotImportTheTUIFrontend(t *testing.T) {
 }
 
 // TestLayoutProgramOnlyDependsOnTheUISDK pins the layout-program contract:
-// the host binary is built from the SDK, the layout config and the UI wire
-// packages only.
+// the shipped layout program (v3shell) never imports host internals, pool, or
+// access runtime packages — only the UI SDK, layout config, and wire protos.
 func TestLayoutProgramOnlyDependsOnTheUISDK(t *testing.T) {
-	allowed := []string{
+	allowedInternal := []string{
 		"github.com/anytty/anytty/clients/tui/sdk",
 		"github.com/anytty/anytty/clients/tui/config",
-		"github.com/anytty/anytty/proto/ui",
-		"google.golang.org/protobuf",
+		"github.com/anytty/anytty/proto",
 	}
-	command := exec.Command("go", "list", "-deps", "./clients/tui/cmd/tui2-shell")
+	command := exec.Command("go", "list", "-deps", "./clients/tui/examples/v3shell")
 	command.Dir = repoRoot(t)
 	output, err := command.Output()
 	if err != nil {
 		t.Fatalf("go list -deps layout program: %v", err)
 	}
 	for _, dep := range strings.Fields(string(output)) {
-		if !strings.Contains(dep, ".") || dep == "github.com/anytty/anytty/clients/tui/cmd/tui2-shell" {
+		if !strings.HasPrefix(dep, "github.com/anytty/anytty/") || dep == "github.com/anytty/anytty/clients/tui/examples/v3shell" {
 			continue
 		}
-		if !hasPrefix(dep, allowed...) {
-			t.Errorf("layout program depends on %s; only the UI SDK, layout config and UI wire are allowed", dep)
+		if !hasPrefix(dep, allowedInternal...) {
+			t.Errorf("layout program depends on %s; only the UI SDK, layout config and wire protos are allowed", dep)
 		}
 	}
 }

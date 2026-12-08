@@ -342,13 +342,6 @@ func (t *Terminal) detachHistoryViewportLocked(view string) {
 	}()
 }
 
-func (t *Terminal) publishHistory(view string, page []*apipb.HistoryRow, offset int) {
-	t.mu.Lock()
-	v := t.viewLocked(view)
-	v.historyActive, v.historyRows, v.historyOffset = true, page, offset
-	t.mu.Unlock()
-}
-
 func (t *Terminal) publishHistoryIfEpoch(epoch uint64, view string, page []*apipb.HistoryRow, offset int) bool {
 	t.mu.Lock()
 	defer t.mu.Unlock()

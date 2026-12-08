@@ -15,7 +15,6 @@ import (
 	"time"
 
 	"github.com/anytty/anytty/pool/core/history"
-	"github.com/anytty/anytty/shared/transport"
 )
 
 func TestServerOptions(t *testing.T) {
@@ -406,97 +405,4 @@ type resourceProcess struct {
 
 func (process *resourceProcess) ResourceUsage() (TerminalResourceUsage, bool) {
 	return process.usage, true
-}
-
-type fakeListener struct {
-	addr     string
-	acceptCh chan transport.Transport
-	accepted chan struct{}
-	done     chan struct{}
-}
-
-func newFakeListener(addr string) *fakeListener {
-	return &fakeListener{
-		addr:     addr,
-		acceptCh: make(chan transport.Transport, 8),
-		accepted: make(chan struct{}, 8),
-		done:     make(chan struct{}),
-	}
-}
-
-func (listener *fakeListener) Accept(ctx context.Context) (transport.Transport, error) {
-	select {
-	case conn := <-listener.acceptCh:
-		listener.accepted <- struct{}{}
-		return conn, nil
-	case <-listener.done:
-		return nil, transport.ErrListenerClosed
-	case <-ctx.Done():
-		return nil, ctx.Err()
-	}
-}
-
-func (listener *fakeListener) Close() error {
-	select {
-	case <-listener.done:
-	default:
-		close(listener.done)
-	}
-	return nil
-}
-
-func (listener *fakeListener) Addr() string {
-	return listener.addr
-}
-
-func (listener *fakeListener) accept(conn transport.Transport) {
-	listener.acceptCh <- conn
-}
-
-func (listener *fakeListener) waitAccepted(t *testing.T) {
-	t.Helper()
-	select {
-	case <-listener.accepted:
-	case <-time.After(time.Second):
-		t.Fatal("listener did not accept transport")
-	}
-}
-
-func (listener *fakeListener) closed() bool {
-	select {
-	case <-listener.done:
-		return true
-	default:
-		return false
-	}
-}
-
-type fakeTransport struct {
-	done chan struct{}
-}
-
-func newFakeTransport() *fakeTransport {
-	return &fakeTransport{done: make(chan struct{})}
-}
-
-func (transport *fakeTransport) Send([]byte) error {
-	return nil
-}
-
-func (transport *fakeTransport) Recv() ([]byte, error) {
-	<-transport.done
-	return nil, io.EOF
-}
-
-func (transport *fakeTransport) Close() error {
-	select {
-	case <-transport.done:
-	default:
-		close(transport.done)
-	}
-	return nil
-}
-
-func (transport *fakeTransport) Done() <-chan struct{} {
-	return transport.done
 }

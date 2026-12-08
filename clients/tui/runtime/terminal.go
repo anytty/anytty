@@ -1161,15 +1161,6 @@ func (t *Terminal) Scroll(view string, delta, rows int) ([]string, int) {
 	return t.windowEndingLocked(t.windowEndLocked(view), rows), t.offsetLocked(view)
 }
 
-// maxOffsetLocked is the largest offset the history can show.
-func (t *Terminal) maxOffsetLocked() int {
-	history := len(t.parser.Scrollback())
-	if history < 0 {
-		return 0
-	}
-	return history
-}
-
 // windowRowsLocked resolves the requested row count: a non-positive value
 // means "one visible screen".
 func (t *Terminal) windowRowsLocked(rows int) int {

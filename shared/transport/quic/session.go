@@ -657,13 +657,6 @@ func leafCertSHA256(state tls.ConnectionState) ([32]byte, bool) {
 	return sha256Sum(state.PeerCertificates[0].Raw), true
 }
 
-func writeUint32(w io.Writer, value uint32) error {
-	var buf [4]byte
-	binary.BigEndian.PutUint32(buf[:], value)
-	_, err := w.Write(buf[:])
-	return err
-}
-
 func readUint32(r io.Reader) (uint32, error) {
 	var buf [4]byte
 	if _, err := io.ReadFull(r, buf[:]); err != nil {

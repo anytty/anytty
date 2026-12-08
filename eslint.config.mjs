@@ -14,8 +14,6 @@ export default defineConfig([
     '**/generated/**',
     '**/test-results/**',
     '.artifacts/**',
-    'cloud/controller/apihttp/web/**',
-    'clients/web/public/third-party/**',
     'clients/ui/public/*-wasm/**',
   ]),
   {

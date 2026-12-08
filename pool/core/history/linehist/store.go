@@ -688,16 +688,6 @@ func validateCopyRange(selection history.HistoryCopyRange) error {
 	return nil
 }
 
-func historyRowDisplayWidth(row history.HistoryRow) int {
-	width := 0
-	for _, cell := range row.Cells {
-		if cell.Width > 0 {
-			width += cell.Width
-		}
-	}
-	return width
-}
-
 // rowTextRangeBounded computes a single logical-line fragment without ever
 // growing the result past maxBytes. The caller only appends a complete
 // fragment, so copy overflow cannot expose partial text.
@@ -955,31 +945,6 @@ func validateGapRange(view liveView, start int, end int) error {
 
 func viewLogicalTotal(view liveView) int {
 	return view.coldCount + len(view.hot)
-}
-
-// logicalRowsForLineRange 按 logical-line 坐标返回窗口 source rows。
-// 中文说明：copy/history 的权威分页坐标是 logical line，不是当前 cols 下的
-// 全局 visual row；这里最多读取请求命中的 cold line 区间，不能为了 latest
-// 或 older 构建全量 projection prefix。
-func (store *Store) logicalRowsForLineRange(view liveView, start int, end int) ([]history.HistoryRow, error) {
-	total := viewLogicalTotal(view)
-	start = clampInt(start, 0, total)
-	end = clampInt(end, start, total)
-	var rows []history.HistoryRow
-	if start < view.coldCount {
-		coldEnd := minInt(end, view.coldCount)
-		coldPage, err := store.coldLogicalRowsForLineRange(view.coldBase, view.coldCount, view.retention, start, coldEnd)
-		if err != nil {
-			return nil, err
-		}
-		rows = append(rows, coldPage...)
-	}
-	if end > view.coldCount {
-		hotStart := maxInt(0, start-view.coldCount)
-		hotEnd := minInt(len(view.hot), end-view.coldCount)
-		rows = append(rows, cloneRows(view.hot[hotStart:hotEnd])...)
-	}
-	return rows, nil
 }
 
 // windowRowsBackward reads nearest-to-cursor lines first, then restores

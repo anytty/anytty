@@ -522,10 +522,6 @@ func (store *CredentialStore) acquireRefLockLocked(ctx context.Context, ref stri
 	return lock, nil
 }
 
-func policyContains(current AccessPolicy, candidate AccessPolicy) bool {
-	return current.Contains(candidate)
-}
-
 func validateGrantRef(ref string) error {
 	ref = strings.TrimSpace(ref)
 	if !grantRefPattern.MatchString(ref) {

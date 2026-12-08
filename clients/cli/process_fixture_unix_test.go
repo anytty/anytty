@@ -13,7 +13,3 @@ func testAutomationCommand() []string {
 func testExitCommand() []string {
 	return []string{"/bin/sh", "-c", "exit 0"}
 }
-
-func testInitialOutputCommand() []string {
-	return []string{"/bin/sh", "-c", "printf 'anytty-initial-output\\n'; sleep 5"}
-}

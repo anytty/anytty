@@ -73,7 +73,6 @@ type simPacket struct {
 type receiverSim struct {
 	receiver    *videoReceiver
 	now         time.Time
-	frames      []syntheticFrame
 	loss        map[uint16]bool
 	delay       map[uint16]time.Duration
 	duplicate   map[uint16]int

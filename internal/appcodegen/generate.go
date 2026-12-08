@@ -106,10 +106,7 @@ func readCSV(path string) ([]commandSpec, error) {
 func (spec commandSpec) commandType() string  { return pascal(spec.CommandOneof) + "Command" }
 func (spec commandSpec) wrapperType() string  { return "CommandEnvelope_" + pascal(spec.CommandOneof) }
 func (spec commandSpec) wrapperField() string { return pascal(spec.CommandOneof) }
-func (spec commandSpec) resultWrapper() string {
-	return "ResultEnvelope_" + pascal(spec.ResultOneof)
-}
-func (spec commandSpec) resultField() string { return pascal(spec.ResultOneof) }
+func (spec commandSpec) resultField() string  { return pascal(spec.ResultOneof) }
 func (spec commandSpec) resultType() string {
 	if spec.ResultOneof == "live_screen" {
 		return "NativeScreenResult"

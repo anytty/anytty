@@ -1282,33 +1282,6 @@ func (terminal *Terminal) applyLiveOutput(output string) (LiveRevision, bool, er
 	return terminal.liveRevision, synchronized, nil
 }
 
-func (terminal *Terminal) ingestHistorySemanticOutput(output string) error {
-	if !terminal.historyEnabled {
-		return nil
-	}
-	terminal.tapOpMu.Lock()
-	if terminal.tap == nil {
-		terminal.tapOpMu.Unlock()
-		return nil
-	}
-	finishHistoryWrite := perftrace.Measure("core.history.semantic_write")
-	result, err := terminal.tap.ApplyPTYWrite([]byte(output))
-	finishHistoryWrite(len(output))
-	if err == nil && terminal.lineHistory != nil {
-		// 中文说明：EvictedRows 必须在同一 tapOpMu 临界区内落盘——查询用同一把
-		// gate 采集冷段计数与当前屏，任一滚出行要么已在文件、要么还在屏上，
-		// 不存在两边都看不到的窗口。
-		err = terminal.lineHistory.ApplyTransaction(result.tx)
-	}
-	terminal.tapOpMu.Unlock()
-	if err != nil {
-		return err
-	}
-	// 中文说明：linehist 是 R436 后唯一 history 真值路径；落盘已在上面的
-	// tapOpMu 临界区内完成，没有 journal/classifier fanout。
-	return nil
-}
-
 func (terminal *Terminal) markExited(process TerminalProcess, exit ProcessExit) {
 	terminal.historyMu.Lock()
 	terminal.mu.Lock()

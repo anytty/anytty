@@ -73,7 +73,7 @@ case "${1:-help}" in
     cd "$ROOT_DIR"
     go build -tags anytty_dev_commands -o "$DEV_ROOT/bin/anytty-dev" ./cmd/anytty
     go build -o "$DEV_ROOT/bin/tui2" ./clients/tui/cmd/tui2
-    go build -o "$DEV_ROOT/bin/tui2-shell" ./clients/tui/cmd/tui2-shell
+    go build -o "$DEV_ROOT/bin/tui2-shell" ./clients/tui/examples/v3shell
     printf 'built into %s/bin\n' "$DEV_ROOT"
     ;;
   test)

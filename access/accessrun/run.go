@@ -283,7 +283,6 @@ func Run(ctx context.Context, opts Options) error {
 			logger.Error("access protocol server stopped", "error", serveErr)
 		}
 	}()
-	cloudControl.ConfigureLocalWeb(accessServer)
 
 	closePairing, err := accessRuntime.StartPairingListener(ctx, logger)
 	if err != nil {
