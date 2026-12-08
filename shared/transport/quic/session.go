@@ -4,9 +4,10 @@
 //
 // Reliable control/terminal/file/input streams map 1:1 to native bidirectional
 // QUIC streams with independent flow control and RFC 9218 stream priority.
-// Desktop video/audio media uses independent per-frame unidirectional QUIC
-// streams (and QUIC datagrams for small frames) with bounded in-flight
-// fast-forward budgets so video bursts never head-of-line block control or input.
+// Desktop video uses one ordered unidirectional QUIC stream per GOP (keyframe +
+// dependent P-frames) with fast-forward cancellation on congestion, while small
+// audio/cursor frames use QUIC datagrams so video bursts never head-of-line
+// block control or input.
 package quic
 
 import (
@@ -517,16 +518,40 @@ func (s *Session) acceptUniLoop() {
 }
 
 func (s *Session) handleMediaUniStream(rs *quicgo.ReceiveStream) {
-	frame, err := readMediaFrame(rs, s.maxMedia)
-	if err != nil {
-		rs.CancelRead(streamErrMediaExpired)
-		if media := s.activeMedia(); media != nil {
-			media.recordDrop(err)
+	for {
+		length, err := readUint32(rs)
+		if err != nil {
+			if !errors.Is(err, io.EOF) {
+				rs.CancelRead(streamErrMediaExpired)
+			}
+			return
 		}
-		return
-	}
-	if media := s.activeMedia(); media != nil {
-		media.deliverFrame(frame)
+		if int(length) > s.maxMedia+mediaFrameHeaderFixed+256 {
+			rs.CancelRead(streamErrMediaExpired)
+			if media := s.activeMedia(); media != nil {
+				media.recordDrop(transport.ErrFrameTooLarge)
+			}
+			return
+		}
+		raw := make([]byte, length)
+		if _, err := io.ReadFull(rs, raw); err != nil {
+			rs.CancelRead(streamErrMediaExpired)
+			if media := s.activeMedia(); media != nil {
+				media.recordDrop(err)
+			}
+			return
+		}
+		frame, err := decodeMediaFrameBytes(raw, s.maxMedia)
+		if err != nil {
+			rs.CancelRead(streamErrMediaExpired)
+			if media := s.activeMedia(); media != nil {
+				media.recordDrop(err)
+			}
+			return
+		}
+		if media := s.activeMedia(); media != nil {
+			media.deliverFrame(frame)
+		}
 	}
 }
 

@@ -27,21 +27,27 @@ const (
 	// over QUIC DATAGRAM when enabled for zero stream-open overhead.
 	mediaMaxDatagramFrameBytes = 1050
 
-	// Per-frame write deadlines keep QUIC media strictly low-latency: if a video
-	// frame cannot finish transmitting inside its budget, CancelWrite abandons it
-	// immediately so newer frames and control streams never experience lag.
-	mediaPFrameWriteDeadline   = 350 * time.Millisecond
-	mediaKeyframeWriteDeadline = 1200 * time.Millisecond
-	mediaAudioWriteDeadline    = 100 * time.Millisecond
+	// Per-frame write deadlines act as a stall safety net for QUIC media: if a
+	// video frame cannot finish transmitting inside its budget, CancelWrite
+	// abandons the stalled GOP immediately so newer keyframes and control
+	// streams never experience multi-second head-of-line lag.
+	mediaPFrameWriteDeadline   = 1000 * time.Millisecond
+	mediaKeyframeWriteDeadline = 1500 * time.Millisecond
+	mediaAudioWriteDeadline    = 150 * time.Millisecond
 	mediaInFlightTTL           = 2 * time.Second
 
 	// Bounded non-blocking send queue keeps SendFrame decoupled from QUIC I/O
 	// so the host screen-capture stdout pipe can never back up and inflate
-	// VideoToolbox/QSV encode latency.
-	mediaSendQueueCapacity = 4
+	// VideoToolbox/QSV encode latency. Sized for ~250ms at 60fps so brief
+	// Wi-Fi jitter never drops a lone mid-GOP P-frame before desktop.go's
+	// byte-budgeted GOP-clean backpressure kicks in.
+	mediaSendQueueCapacity = 16
 	// Bounded receive queue drops stale frames on consumer lag instead of
 	// accumulating multi-second latency.
 	mediaRecvQueueCapacity = 12
+	// Cancel the previous GOP stream on a new keyframe when more than this many
+	// bytes remain unacked in flight; otherwise finish closing it cleanly.
+	mediaKeyframeCancelThreshold = 128 * 1024
 )
 
 type outboundMediaItem struct {
@@ -56,17 +62,19 @@ type inFlightFrame struct {
 
 // MediaSession implements transport.MediaSession over QUIC.
 //
-// Each video frame uses an independent QUIC unidirectional stream with RFC 9218
-// priority (keyframes higher than P-frames) and tight write deadlines, while
-// small audio/cursor frames can use QUIC datagrams. Control messages (keyframe
-// requests and target bitrate updates) travel on a dedicated high-priority
-// bidirectional QUIC control stream.
+// Video frames travel on one ordered QUIC unidirectional stream per GOP
+// (keyframe + dependent P-frames), eliminating intra-GOP reordering while
+// cancelling congested stale GOPs on every fresh keyframe or write timeout for
+// instant fast-forward. Small non-video frames (e.g. Opus audio) use QUIC
+// datagrams. Control messages (keyframe requests, target bitrate updates, and
+// frame ACKs) travel on a dedicated bidirectional QUIC control stream.
 type MediaSession struct {
 	session *Session
 	ctrl    *quicgo.Stream
 	spec    transport.MediaSpec
 
 	ctrlWriteMu sync.Mutex
+	deliverMu   sync.Mutex
 
 	mu                sync.Mutex
 	closed            bool
@@ -75,17 +83,20 @@ type MediaSession struct {
 	onBackpressure    func(bool)
 	onKeyframeRequest func()
 
-	keyframeRequests atomic.Uint64
-	inFlightMu       sync.Mutex
-	inFlight         map[uint64]inFlightFrame
-	inFlightBytes    int64
-	pendingSendBytes atomic.Int64
-	recvQueuedBytes  atomic.Int64
+	keyframeRequests      atomic.Uint64
+	latestKeyframeFrameID atomic.Uint64
+	inFlightMu            sync.Mutex
+	inFlight              map[uint64]inFlightFrame
+	inFlightBytes         int64
+	pendingSendBytes      atomic.Int64
+	recvQueuedBytes       atomic.Int64
 
-	sendCh chan outboundMediaItem
-	recvCh chan transport.MediaFrame
-	done   chan struct{}
-	once   sync.Once
+	videoStream            *quicgo.SendStream
+	dropVideoUntilKeyframe bool
+	sendCh                 chan outboundMediaItem
+	recvCh                 chan transport.MediaFrame
+	done                   chan struct{}
+	once                   sync.Once
 }
 
 var _ transport.MediaSession = (*MediaSession)(nil)
@@ -118,6 +129,10 @@ func (m *MediaSession) SendFrame(ctx context.Context, frame transport.MediaFrame
 	}
 	if m.isClosed() {
 		return transport.ErrStreamClosed
+	}
+	if m.session.closed.Load() || m.session.conn.Context().Err() != nil {
+		_ = m.Close()
+		return transport.ErrSessionClosed
 	}
 	if len(frame.Data) > m.session.maxMedia {
 		return fmt.Errorf("%w: media frame %d > %d", transport.ErrFrameTooLarge, len(frame.Data), m.session.maxMedia)
@@ -181,13 +196,19 @@ func (m *MediaSession) SendFrame(ctx context.Context, frame transport.MediaFrame
 }
 
 func (m *MediaSession) sendLoop() {
+	defer func() {
+		if m.videoStream != nil {
+			m.videoStream.CancelWrite(streamErrMediaExpired)
+			m.videoStream = nil
+		}
+	}()
 	for {
 		select {
 		case <-m.done:
 			return
 		case item := <-m.sendCh:
 			m.pendingSendBytes.Add(-int64(len(item.encoded)))
-			if err := m.writeFrameUniStream(item.frame, item.encoded); errors.Is(err, transport.ErrSessionClosed) {
+			if err := m.writeOutboundItem(item.frame, item.encoded); errors.Is(err, transport.ErrSessionClosed) {
 				_ = m.Close()
 				return
 			}
@@ -195,60 +216,118 @@ func (m *MediaSession) sendLoop() {
 	}
 }
 
-func (m *MediaSession) writeFrameUniStream(frame transport.MediaFrame, encoded []byte) error {
+// writeOutboundItem sends video frames on one ordered QUIC uni-stream per GOP
+// (cancelling the previous GOP stream on every new keyframe or write timeout
+// for instant fast-forward with zero intra-GOP reordering). Non-video frames
+// that did not fit in a QUIC datagram use a single-frame uni-stream.
+func (m *MediaSession) writeOutboundItem(frame transport.MediaFrame, encoded []byte) error {
 	if m.isClosed() {
 		return transport.ErrStreamClosed
 	}
-	deadline := mediaPFrameWriteDeadline
+	if m.session.closed.Load() || m.session.conn.Context().Err() != nil {
+		_ = m.Close()
+		return transport.ErrSessionClosed
+	}
+
+	framed := make([]byte, 4+len(encoded))
+	binary.BigEndian.PutUint32(framed[:4], uint32(len(encoded)))
+	copy(framed[4:], encoded)
+
 	if frame.Track != transport.MediaTrackVideo {
-		deadline = mediaAudioWriteDeadline
-	} else if frame.IsKeyframe {
+		openCtx, cancel := context.WithTimeout(m.session.conn.Context(), mediaAudioWriteDeadline)
+		us, err := m.session.conn.OpenUniStreamSync(openCtx)
+		cancel()
+		if err != nil {
+			m.recordDrop(err)
+			return m.session.mapConnError(err)
+		}
+		us.SetPriority(1, false)
+		_ = us.SetWriteDeadline(time.Now().Add(mediaAudioWriteDeadline))
+		if _, err := us.Write(framed); err != nil {
+			us.CancelWrite(streamErrMediaExpired)
+			m.recordDrop(err)
+			return m.session.mapConnError(err)
+		}
+		if err := us.Close(); err != nil {
+			m.recordDrop(err)
+			return m.session.mapConnError(err)
+		}
+		m.recordSent(frame)
+		return nil
+	}
+
+	// If the previous GOP was broken by a write timeout/reset, drop orphaned
+	// P-frames until a fresh keyframe starts a clean GOP (never open a new
+	// stream for an undecodable P-frame).
+	if !frame.IsKeyframe && m.dropVideoUntilKeyframe {
+		m.recordDrop(nil)
+		return nil
+	}
+	if frame.IsKeyframe {
+		m.dropVideoUntilKeyframe = false
+	}
+
+	// Start a fresh ordered QUIC uni-stream for each video GOP (keyframe).
+	// If the previous GOP still has unacked frames in flight, CancelWrite
+	// abandons it immediately so the fresh IDR fast-forwards with zero stall.
+	if frame.IsKeyframe && m.videoStream != nil {
+		if m.currentInFlightBytes() > mediaKeyframeCancelThreshold {
+			m.videoStream.CancelWrite(streamErrMediaExpired)
+			m.clearInFlight()
+		} else {
+			_ = m.videoStream.Close()
+		}
+		m.videoStream = nil
+	}
+
+	deadline := mediaPFrameWriteDeadline
+	if frame.IsKeyframe {
 		deadline = mediaKeyframeWriteDeadline
 	}
-	openCtx, cancel := context.WithTimeout(m.session.conn.Context(), deadline)
-	us, err := m.session.conn.OpenUniStreamSync(openCtx)
-	cancel()
-	if err != nil {
-		m.recordDrop(err)
-		return m.session.mapConnError(err)
+
+	if m.videoStream == nil {
+		openCtx, cancel := context.WithTimeout(m.session.conn.Context(), deadline)
+		us, err := m.session.conn.OpenUniStreamSync(openCtx)
+		cancel()
+		if err != nil {
+			m.dropVideoUntilKeyframe = true
+			m.notifyLocalKeyframeRequest()
+			m.recordDrop(err)
+			return m.session.mapConnError(err)
+		}
+		us.SetPriority(2, false)
+		m.videoStream = us
 	}
 
-	// RFC 9218 stream priority: audio/cursor=1, video IDR=1, video P-frame=4.
-	switch {
-	case frame.Track != transport.MediaTrackVideo:
-		us.SetPriority(1, false)
-	case frame.IsKeyframe:
-		us.SetPriority(1, false)
-	default:
-		us.SetPriority(4, false)
-	}
-
-	_ = us.SetWriteDeadline(time.Now().Add(deadline))
+	_ = m.videoStream.SetWriteDeadline(time.Now().Add(deadline))
 
 	size := int64(len(encoded))
-	tracked := frame.Track == transport.MediaTrackVideo && frame.FrameID > 0
+	tracked := frame.FrameID > 0
 	if tracked {
 		m.trackInFlight(frame.FrameID, size)
 	}
-	_, writeErr := us.Write(encoded)
-	if writeErr != nil {
-		us.CancelWrite(streamErrMediaExpired)
+	if _, err := m.videoStream.Write(framed); err != nil {
+		m.videoStream.CancelWrite(streamErrMediaExpired)
+		m.videoStream = nil
+		m.dropVideoUntilKeyframe = true
 		if tracked {
-			m.ackInFlight(frame.FrameID)
+			m.clearInFlight()
 		}
-		m.recordDrop(writeErr)
-		return m.session.mapConnError(writeErr)
-	}
-	closeErr := us.Close()
-	if closeErr != nil {
-		if tracked {
-			m.ackInFlight(frame.FrameID)
-		}
-		m.recordDrop(closeErr)
-		return m.session.mapConnError(closeErr)
+		m.notifyLocalKeyframeRequest()
+		m.recordDrop(err)
+		return m.session.mapConnError(err)
 	}
 	m.recordSent(frame)
 	return nil
+}
+
+func (m *MediaSession) notifyLocalKeyframeRequest() {
+	m.mu.Lock()
+	cb := m.onKeyframeRequest
+	m.mu.Unlock()
+	if cb != nil {
+		cb()
+	}
 }
 
 func (m *MediaSession) RecvFrame(ctx context.Context) (transport.MediaFrame, error) {
@@ -412,6 +491,13 @@ func (m *MediaSession) ackInFlight(frameID uint64) {
 	m.inFlightMu.Unlock()
 }
 
+func (m *MediaSession) clearInFlight() {
+	m.inFlightMu.Lock()
+	clear(m.inFlight)
+	m.inFlightBytes = 0
+	m.inFlightMu.Unlock()
+}
+
 func (m *MediaSession) currentInFlightBytes() int64 {
 	now := time.Now()
 	m.inFlightMu.Lock()
@@ -475,6 +561,50 @@ func (m *MediaSession) deliverFrame(frame transport.MediaFrame) {
 	if m.isClosed() {
 		return
 	}
+	// Serialize the latestKeyframeFrameID check with the non-blocking recvCh
+	// enqueue so a stale P-frame from an older GOP stream can never slip into
+	// recvCh after a newer keyframe has already been enqueued.
+	m.deliverMu.Lock()
+	if frame.Track == transport.MediaTrackVideo && frame.FrameID > 0 {
+		if frame.IsKeyframe {
+			if frame.FrameID > m.latestKeyframeFrameID.Load() {
+				m.latestKeyframeFrameID.Store(frame.FrameID)
+			}
+		} else if frame.FrameID < m.latestKeyframeFrameID.Load() {
+			m.deliverMu.Unlock()
+			// Stale P-frame from a previous GOP arriving after a newer IDR;
+			// drop silently so the decoder stays locked on the newer GOP.
+			m.recordDrop(nil)
+			return
+		}
+	}
+
+	dataSize := int64(len(frame.Data))
+	enqueued := false
+	select {
+	case m.recvCh <- frame:
+		m.recvQueuedBytes.Add(dataSize)
+		enqueued = true
+	default:
+	}
+	if !enqueued {
+		// Queue full: evict oldest frame so the decoder always fast-forwards to
+		// the freshest media instead of lagging behind.
+		select {
+		case dropped := <-m.recvCh:
+			m.recvQueuedBytes.Add(-int64(len(dropped.Data)))
+			m.recordDrop(nil)
+		default:
+		}
+		select {
+		case m.recvCh <- frame:
+			m.recvQueuedBytes.Add(dataSize)
+		default:
+			m.recordDrop(nil)
+		}
+	}
+	m.deliverMu.Unlock()
+
 	m.mu.Lock()
 	if frame.IsKeyframe {
 		m.stats.KeyframesRecv++
@@ -488,29 +618,6 @@ func (m *MediaSession) deliverFrame(frame transport.MediaFrame) {
 		var ack [8]byte
 		binary.BigEndian.PutUint64(ack[:], frame.FrameID)
 		_ = m.writeControl(mediaCtrlAck, ack[:])
-	}
-
-	dataSize := int64(len(frame.Data))
-	select {
-	case m.recvCh <- frame:
-		m.recvQueuedBytes.Add(dataSize)
-		return
-	default:
-	}
-
-	// Queue full: evict oldest frame so the decoder always fast-forwards to the
-	// freshest media instead of lagging behind.
-	select {
-	case dropped := <-m.recvCh:
-		m.recvQueuedBytes.Add(-int64(len(dropped.Data)))
-		m.recordDrop(nil)
-	default:
-	}
-	select {
-	case m.recvCh <- frame:
-		m.recvQueuedBytes.Add(dataSize)
-	default:
-		m.recordDrop(nil)
 	}
 }
 

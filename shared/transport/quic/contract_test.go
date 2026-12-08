@@ -205,3 +205,117 @@ func TestQUICPinnedDialAndControlIsolationUnderMediaBurst(t *testing.T) {
 		t.Fatalf("mediaServer QueueBytes after ack = %d, want 0", q)
 	}
 }
+
+func TestQUICVideoIntraGOPOrderingAndStaleGOPDrop(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+
+	listener, err := ListenEphemeral("127.0.0.1:0", nil)
+	if err != nil {
+		t.Fatalf("ListenEphemeral: %v", err)
+	}
+	defer func() { _ = listener.Close() }()
+
+	acceptCh := make(chan transport.Session, 1)
+	go func() {
+		if s, err := listener.AcceptSession(ctx); err == nil {
+			acceptCh <- s
+		}
+	}()
+
+	client, err := DialPinnedContext(ctx, listener.Addr(), listener.CertFingerprintHex(), nil)
+	if err != nil {
+		t.Fatalf("DialPinnedContext: %v", err)
+	}
+	defer func() { _ = client.Close() }()
+	server := <-acceptCh
+	defer func() { _ = server.Close() }()
+
+	mediaClient, err := client.OpenMedia(ctx, transport.MediaSpec{Track: transport.MediaTrackVideo, Codec: "h265"})
+	if err != nil {
+		t.Fatalf("OpenMedia: %v", err)
+	}
+	mediaServer, err := server.AcceptMedia(ctx)
+	if err != nil {
+		t.Fatalf("AcceptMedia: %v", err)
+	}
+
+	// Send an IDR followed by alternating large (128 KiB) and tiny (512 B)
+	// P-frames within the same GOP. With one ordered uni-stream per GOP,
+	// FrameIDs MUST arrive in exact strictly-increasing order (no tiny P-frame
+	// overtaking a preceding large P-frame).
+	sizes := []int{96 * 1024, 128 * 1024, 512, 128 * 1024, 512, 64 * 1024, 256, 32 * 1024}
+	for i, sz := range sizes {
+		id := uint64(i + 1)
+		if err := mediaServer.SendFrame(ctx, transport.MediaFrame{
+			Track:      transport.MediaTrackVideo,
+			FrameID:    id,
+			Codec:      "h265",
+			IsKeyframe: i == 0,
+			Timestamp:  time.Now(),
+			Data:       bytes.Repeat([]byte{byte(id)}, sz),
+		}); err != nil {
+			t.Fatalf("SendFrame(%d): %v", id, err)
+		}
+	}
+
+	for i, sz := range sizes {
+		wantID := uint64(i + 1)
+		got, err := mediaClient.RecvFrame(ctx)
+		if err != nil {
+			t.Fatalf("RecvFrame(%d): %v", wantID, err)
+		}
+		if got.FrameID != wantID {
+			t.Fatalf("intra-GOP order violation: got FrameID=%d, want %d", got.FrameID, wantID)
+		}
+		if len(got.Data) != sz {
+			t.Fatalf("frame %d size = %d, want %d", wantID, len(got.Data), sz)
+		}
+	}
+
+	// Start a second GOP with keyframe FrameID=100; verify receiver delivers it
+	// cleanly and drops any synthetic stale P-frame with FrameID < 100.
+	if err := mediaServer.SendFrame(ctx, transport.MediaFrame{
+		Track:      transport.MediaTrackVideo,
+		FrameID:    100,
+		Codec:      "h265",
+		IsKeyframe: true,
+		Timestamp:  time.Now(),
+		Data:       bytes.Repeat([]byte{0xee}, 4096),
+	}); err != nil {
+		t.Fatalf("SendFrame(100): %v", err)
+	}
+	gotIDR, err := mediaClient.RecvFrame(ctx)
+	if err != nil {
+		t.Fatalf("RecvFrame(100): %v", err)
+	}
+	if gotIDR.FrameID != 100 || !gotIDR.IsKeyframe {
+		t.Fatalf("got frame id=%d keyframe=%v, want id=100 keyframe=true", gotIDR.FrameID, gotIDR.IsKeyframe)
+	}
+	if qm, ok := mediaClient.(*MediaSession); ok {
+		qm.deliverFrame(transport.MediaFrame{
+			Track:      transport.MediaTrackVideo,
+			FrameID:    99,
+			Codec:      "h265",
+			IsKeyframe: false,
+			Data:       []byte{0x01, 0x02},
+		})
+		if err := mediaServer.SendFrame(ctx, transport.MediaFrame{
+			Track:      transport.MediaTrackVideo,
+			FrameID:    101,
+			Codec:      "h265",
+			IsKeyframe: false,
+			Timestamp:  time.Now(),
+			Data:       []byte{0xaa, 0xbb},
+		}); err != nil {
+			t.Fatalf("SendFrame(101): %v", err)
+		}
+		next, err := mediaClient.RecvFrame(ctx)
+		if err != nil {
+			t.Fatalf("RecvFrame(101): %v", err)
+		}
+		if next.FrameID != 101 {
+			t.Fatalf("stale P-frame leaked through: got FrameID=%d, want 101", next.FrameID)
+		}
+	}
+}

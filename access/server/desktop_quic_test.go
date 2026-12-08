@@ -148,28 +148,24 @@ func TestDesktopQUICHubUpgradeReplayRejectionAndFallback(t *testing.T) {
 
 	// 5. Closing QUIC triggers automatic fallback to fallbackMedia on next SendFrame.
 	_ = clientSess.Close()
-	time.Sleep(50 * time.Millisecond)
 	fallbackPayload := []byte{0x00, 0x00, 0x00, 0x01, 0x40, 0x01, 0xcc, 0xdd}
-	if err := resource.SendFrame(ctx, sharedtransport.MediaFrame{
-		Track:      sharedtransport.MediaTrackVideo,
-		FrameID:    2,
-		Codec:      "h265",
-		IsKeyframe: true,
-		Timestamp:  time.Now(),
-		Data:       fallbackPayload,
-	}); err != nil && !errors.Is(err, sharedtransport.ErrSessionClosed) {
-		t.Fatalf("SendFrame fallback error: %v", err)
-	}
-	if resource.mediaSession() != fallback {
-		// Retry one more frame if QUIC close hadn't propagated on the first send.
-		_ = resource.SendFrame(ctx, sharedtransport.MediaFrame{
+	fallbackDeadline := time.Now().Add(2 * time.Second)
+	for frameID := uint64(2); time.Now().Before(fallbackDeadline); frameID++ {
+		err := resource.SendFrame(ctx, sharedtransport.MediaFrame{
 			Track:      sharedtransport.MediaTrackVideo,
-			FrameID:    3,
+			FrameID:    frameID,
 			Codec:      "h265",
 			IsKeyframe: true,
 			Timestamp:  time.Now(),
 			Data:       fallbackPayload,
 		})
+		if err != nil && !errors.Is(err, sharedtransport.ErrSessionClosed) && !errors.Is(err, sharedtransport.ErrStreamClosed) {
+			t.Fatalf("SendFrame fallback error: %v", err)
+		}
+		if resource.mediaSession() == fallback {
+			break
+		}
+		time.Sleep(25 * time.Millisecond)
 	}
 	if resource.mediaSession() != fallback {
 		t.Fatal("resource.media did not fall back after QUIC close")
