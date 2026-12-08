@@ -12,9 +12,24 @@ import (
 	"testing"
 	"time"
 
+	"github.com/anytty/anytty/access/desktop"
 	sharedtransport "github.com/anytty/anytty/shared/transport"
 	quictransport "github.com/anytty/anytty/shared/transport/quic"
 )
+
+type quicTestInputSession struct {
+	inputs chan []byte
+	done   chan struct{}
+}
+
+func (*quicTestInputSession) Start(context.Context) error  { return nil }
+func (*quicTestInputSession) RequestKeyframe()             {}
+func (*quicTestInputSession) SetViewOnly(bool) error       { return nil }
+func (s *quicTestInputSession) Done() <-chan struct{}      { return s.done }
+func (*quicTestInputSession) Close() error                 { return nil }
+func (s *quicTestInputSession) HandleInput(payload []byte) { s.inputs <- append([]byte(nil), payload...) }
+
+var _ desktop.EndpointInput = (*quicTestInputSession)(nil)
 
 type quicTestFallbackMedia struct {
 	sent int
@@ -45,7 +60,8 @@ func TestDesktopQUICHubUpgradeReplayRejectionAndFallback(t *testing.T) {
 	defer func() { _ = hub.Close() }()
 
 	fallback := &quicTestFallbackMedia{}
-	resource := &desktopResource{}
+	inputSess := &quicTestInputSession{inputs: make(chan []byte, 4), done: make(chan struct{})}
+	resource := &desktopResource{session: inputSess}
 	resource.attachMedia(fallback)
 	defer func() { _ = resource.Close() }()
 
@@ -152,6 +168,20 @@ func TestDesktopQUICHubUpgradeReplayRejectionAndFallback(t *testing.T) {
 	}
 	if !bytes.Equal(got.Data, wantPayload) || got.FrameID != 1 {
 		t.Fatalf("QUIC frame mismatch: id=%d data=%x", got.FrameID, got.Data)
+	}
+
+	// 4b. Send desktop input over QUIC control stream -> reaches resource.session.HandleInput directly.
+	wantInput := []byte(`{"type":"text","text":"你好QUIC"}`)
+	if err := clientMedia.(*quictransport.MediaSession).SendInput(wantInput); err != nil {
+		t.Fatalf("SendInput over QUIC: %v", err)
+	}
+	select {
+	case gotInput := <-inputSess.inputs:
+		if !bytes.Equal(gotInput, wantInput) {
+			t.Fatalf("QUIC input mismatch: got=%q want=%q", gotInput, wantInput)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("timed out waiting for desktop input over QUIC")
 	}
 
 	// 5. Closing QUIC triggers automatic fallback to fallbackMedia on next SendFrame.

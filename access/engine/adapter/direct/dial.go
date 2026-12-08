@@ -72,6 +72,10 @@ type Dialer struct {
 	Now             func() time.Time
 	ClientName      string
 	Phase           func(clientruntime.EndpointPhase)
+	// DisableQUIC forces Direct WebRTC-TCP even when a QUIC listener is reachable.
+	DisableQUIC bool
+	// QUICDialTimeout bounds the initial QUIC dial before automatic fallback to WebRTC-TCP.
+	QUICDialTimeout time.Duration
 }
 
 // Connect 只尝试 request 指定的 Direct Route；任何失败都会关闭 peer、DataChannel 和 protocol client。
@@ -113,6 +117,11 @@ func (dialer *Dialer) Connect(ctx context.Context, request clientruntime.Attempt
 		return nil, fmt.Errorf("direct endpoint authorizer returned no transaction")
 	}
 	stage("authorization_prepared")
+	// Direct QUIC is the default first transport; if the host has no QUIC
+	// listener or UDP is blocked, transparently fall back to Direct WebRTC-TCP.
+	if quicSession, quicErr, handled := dialer.tryConnectDirectQUIC(ctx, request, prepared, stage); handled {
+		return quicSession, quicErr
+	}
 	clientruntime.ReportEndpointProgress(ctx, clientruntime.EndpointPhaseConnecting, clientruntime.EndpointStagePeerOpening)
 	opened, err := openDirectPeer(ctx, request, directPeerOptions{
 		Peers: dialer.Peers, Signaling: dialer.Signaling, Locators: dialer.Locators, TransformAnswer: dialer.TransformAnswer,
@@ -864,35 +873,39 @@ func (session *Session) ConnectionSnapshot(at time.Time) (clientruntime.Connecti
 		RouteID: session.Stamp().RouteID, RouteKind: endpoint.RouteDirectWebRTCTCP,
 		ObservedPath: session.ObservedPath(), SampledAt: at.UTC(), Connected: true,
 	}
-	if snapshot, ok := session.peer.Snapshot(at); ok {
-		result.ObservedPath = string(snapshot.Path)
-		result.PairID = snapshot.PairID
-		result.SampledAt = snapshot.At
-		result.RoundTrip = snapshot.RoundTrip
-		result.LocalCandidateType = snapshot.LocalCandidateType
-		result.RemoteCandidateType = snapshot.RemoteCandidateType
-		result.LocalAddress = snapshot.LocalAddress
-		result.RemoteAddress = snapshot.RemoteAddress
-		result.LocalPort = snapshot.LocalPort
-		result.RemotePort = snapshot.RemotePort
-		result.LocalRelatedAddress = snapshot.LocalRelatedAddress
-		result.RemoteRelatedAddress = snapshot.RemoteRelatedAddress
-		result.LocalRelatedPort = snapshot.LocalRelatedPort
-		result.RemoteRelatedPort = snapshot.RemoteRelatedPort
-		result.LocalProtocol = snapshot.LocalProtocol
-		result.RemoteProtocol = snapshot.RemoteProtocol
-		result.RelayTransport = snapshot.RelayProtocol
-		result.NetworkClass = snapshot.NetworkClass
-		result.BytesSent = snapshot.BytesSent
-		result.BytesReceived = snapshot.BytesRecv
-		result.PacketsSent = snapshot.PacketsSent
-		result.LossEvents = snapshot.LossEvents
-		result.Connected = snapshot.Connected
+	if session.peer != nil {
+		if snapshot, ok := session.peer.Snapshot(at); ok {
+			result.ObservedPath = string(snapshot.Path)
+			result.PairID = snapshot.PairID
+			result.SampledAt = snapshot.At
+			result.RoundTrip = snapshot.RoundTrip
+			result.LocalCandidateType = snapshot.LocalCandidateType
+			result.RemoteCandidateType = snapshot.RemoteCandidateType
+			result.LocalAddress = snapshot.LocalAddress
+			result.RemoteAddress = snapshot.RemoteAddress
+			result.LocalPort = snapshot.LocalPort
+			result.RemotePort = snapshot.RemotePort
+			result.LocalRelatedAddress = snapshot.LocalRelatedAddress
+			result.RemoteRelatedAddress = snapshot.RemoteRelatedAddress
+			result.LocalRelatedPort = snapshot.LocalRelatedPort
+			result.RemoteRelatedPort = snapshot.RemoteRelatedPort
+			result.LocalProtocol = snapshot.LocalProtocol
+			result.RemoteProtocol = snapshot.RemoteProtocol
+			result.RelayTransport = snapshot.RelayProtocol
+			result.NetworkClass = snapshot.NetworkClass
+			result.BytesSent = snapshot.BytesSent
+			result.BytesReceived = snapshot.BytesRecv
+			result.PacketsSent = snapshot.PacketsSent
+			result.LossEvents = snapshot.LossEvents
+			result.Connected = snapshot.Connected
+		}
+	} else {
+		fillQUICConnectionSnapshot(&result, session.transport)
 	}
 	return result, true
 }
 
-// Close 幂等关闭 protocol/DataChannel 与 Pion peer，并等待两侧资源释放请求完成。
+// Close 幂等关闭 protocol/DataChannel、QUIC session 与 Pion peer，并等待两侧资源释放请求完成。
 func (session *Session) Close() error {
 	if session == nil {
 		return nil
@@ -900,6 +913,16 @@ func (session *Session) Close() error {
 	session.closeOnce.Do(func() {
 		if session.ApplicationClient != nil {
 			session.closeErr = session.ApplicationClient.Close()
+		}
+		if session.media != nil {
+			if err := session.media.Close(); session.closeErr == nil {
+				session.closeErr = err
+			}
+		}
+		if session.transport != nil {
+			if err := session.transport.Close(); session.closeErr == nil {
+				session.closeErr = err
+			}
 		}
 		if session.peer != nil {
 			if err := session.peer.Close(); session.closeErr == nil {

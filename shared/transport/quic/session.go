@@ -17,6 +17,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -184,6 +185,31 @@ func (s *Session) Capabilities() transport.Capabilities {
 		MaxBitrateBPS:      500_000_000,
 		TransportKind:      transportKind,
 	}
+}
+
+// ConnectionStats exposes live QUIC path RTT, CWND, and packet/byte counters
+// for diagnostics and ConnectionSnapshot projection.
+func (s *Session) ConnectionStats() quicgo.ConnectionStats {
+	if s == nil || s.conn == nil {
+		return quicgo.ConnectionStats{}
+	}
+	return s.conn.ConnectionStats()
+}
+
+// LocalAddr returns the local UDP address of the QUIC connection.
+func (s *Session) LocalAddr() net.Addr {
+	if s == nil || s.conn == nil {
+		return nil
+	}
+	return s.conn.LocalAddr()
+}
+
+// RemoteAddr returns the remote UDP address of the QUIC connection.
+func (s *Session) RemoteAddr() net.Addr {
+	if s == nil || s.conn == nil {
+		return nil
+	}
+	return s.conn.RemoteAddr()
 }
 
 func (s *Session) OpenStream(ctx context.Context, spec transport.StreamSpec) (transport.MessageStream, error) {

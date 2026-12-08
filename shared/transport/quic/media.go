@@ -21,6 +21,7 @@ const (
 	mediaCtrlAck           byte = 0x03
 	mediaCtrlClockSyncReq  byte = 0x04
 	mediaCtrlClockSyncResp byte = 0x05
+	mediaCtrlDesktopInput  byte = 0x06
 
 	mediaFrameHeaderFixed = 1 + 1 + 2 + 8 + 4 + 8 + 4 // track + flags + codecLen + frameID + frameFlags + tsNano + dataLen
 	mediaFlagKeyframe     = 0x01
@@ -85,6 +86,7 @@ type MediaSession struct {
 	onBackpressure    func(bool)
 	onKeyframeRequest func()
 	onClockSync       func(t0, t1, t2 int64)
+	onInput           func([]byte)
 
 	keyframeRequests      atomic.Uint64
 	latestKeyframeFrameID atomic.Uint64
@@ -434,6 +436,34 @@ func (m *MediaSession) SendClockSync(t0 int64) error {
 	return m.writeControl(mediaCtrlClockSyncReq, payload[:])
 }
 
+// OnInput registers a callback invoked when low-latency desktop input payloads
+// (pointer, trackpad, wheel, keyboard, IME text) arrive on the high-priority
+// QUIC media control stream.
+func (m *MediaSession) OnInput(callback func([]byte)) {
+	if m == nil {
+		return
+	}
+	m.mu.Lock()
+	m.onInput = callback
+	m.mu.Unlock()
+}
+
+// SendInput sends one desktop input payload directly over the high-priority
+// QUIC media control stream so interactive mouse/keyboard/IME input never
+// traverses fallback WebRTC/TURN while QUIC is active.
+func (m *MediaSession) SendInput(payload []byte) error {
+	if m == nil || m.isClosed() {
+		return transport.ErrStreamClosed
+	}
+	if len(payload) == 0 {
+		return nil
+	}
+	if len(payload) > 0xffff {
+		return fmt.Errorf("%w: media control input %d > 65535", transport.ErrFrameTooLarge, len(payload))
+	}
+	return m.writeControl(mediaCtrlDesktopInput, payload)
+}
+
 // EmitBackpressure satisfies contracttest.MediaFeedbackProbe.
 func (m *MediaSession) EmitBackpressure(congested bool) {
 	if m == nil {
@@ -714,6 +744,15 @@ func (m *MediaSession) controlReadLoop() {
 				m.mu.Unlock()
 				if cb != nil {
 					cb(t0, t1, t2)
+				}
+			}
+		case mediaCtrlDesktopInput:
+			if len(payload) > 0 {
+				m.mu.Lock()
+				cb := m.onInput
+				m.mu.Unlock()
+				if cb != nil {
+					cb(payload)
 				}
 			}
 		}

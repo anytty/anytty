@@ -286,6 +286,44 @@ func DialPinnedContext(ctx context.Context, address string, expectedCertHex stri
 	return sess, nil
 }
 
+// DialEphemeralContext connects over 4-tuple connected UDP to a QUIC listener
+// presenting an ephemeral self-signed TLS 1.3 certificate and returns a
+// transport.Session bound to the TLS 1.3 exporter channel binding.
+//
+// SECURITY: Callers MUST immediately authenticate the peer's pinned Ed25519
+// DeviceIdentity over Session.PeerBinding() (e.g. remoteauth ClientHandshake
+// with ChannelBindingTLSExporter) before transmitting any application data.
+func DialEphemeralContext(ctx context.Context, address string, quicConf *quicgo.Config) (*Session, error) {
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	tlsConf := &tls.Config{
+		InsecureSkipVerify: true, // Peer identity is verified via remoteauth over TLSExporterBinding.
+		NextProtos:         []string{ALPN},
+		MinVersion:         tls.VersionTLS13,
+	}
+	if quicConf == nil {
+		quicConf = DefaultQUICConfig()
+	}
+	conn, onClose, err := dialUDPConn(ctx, address, tlsConf, quicConf)
+	if err != nil {
+		return nil, err
+	}
+	binding, err := transport.TLSExporterBinding(conn.ConnectionState().TLS)
+	if err != nil {
+		_ = conn.CloseWithError(appCloseCodeBase+quicgo.ApplicationErrorCode(transport.CloseReasonNormal), "binding error")
+		onClose()
+		return nil, fmt.Errorf("transport/quic: derive TLS exporter binding: %w", err)
+	}
+	sess, err := NewSessionWithBinding(conn, binding)
+	if err != nil {
+		onClose()
+		return nil, err
+	}
+	sess.setOnClose(onClose)
+	return sess, nil
+}
+
 func dialUDPConn(ctx context.Context, address string, tlsConf *tls.Config, quicConf *quicgo.Config) (*quicgo.Conn, func(), error) {
 	remoteAddr, err := net.ResolveUDPAddr("udp", address)
 	if err != nil {

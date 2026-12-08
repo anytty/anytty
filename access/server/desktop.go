@@ -111,7 +111,7 @@ func (resource *desktopResource) HandleFrame(ctx context.Context, typ uint8, pay
 		resource.offerQUICUpgrade()
 		return false, nil
 	case wire.TypeDesktopInput:
-		if resource.owner.isViewOnly() {
+		if resource.owner != nil && resource.owner.isViewOnly() {
 			return false, resource.owner.requireFullAccess()
 		}
 		input, ok := resource.session.(desktop.EndpointInput)
@@ -311,6 +311,11 @@ func (resource *desktopResource) attachMedia(media sharedtransport.MediaSession)
 	if probe, ok := media.(interface{ OnKeyframeRequest(func()) }); ok {
 		probe.OnKeyframeRequest(resource.RequestKeyframe)
 	}
+	if inputSink, ok := media.(interface{ OnInput(func([]byte)) }); ok {
+		inputSink.OnInput(func(payload []byte) {
+			_, _ = resource.HandleFrame(context.Background(), wire.TypeDesktopInput, payload)
+		})
+	}
 	resource.signalMediaReady(nil)
 }
 
@@ -374,6 +379,11 @@ func (resource *desktopResource) upgradeMedia(quicSess sharedtransport.Session, 
 	quicMedia.OnBackpressure(resource.handleBackpressure)
 	if probe, ok := quicMedia.(interface{ OnKeyframeRequest(func()) }); ok {
 		probe.OnKeyframeRequest(resource.RequestKeyframe)
+	}
+	if inputSink, ok := quicMedia.(interface{ OnInput(func([]byte)) }); ok {
+		inputSink.OnInput(func(payload []byte) {
+			_, _ = resource.HandleFrame(context.Background(), wire.TypeDesktopInput, payload)
+		})
 	}
 	resource.signalMediaReady(nil)
 	// Start the QUIC video stream on a clean IDR immediately.

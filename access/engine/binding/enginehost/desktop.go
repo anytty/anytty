@@ -257,6 +257,12 @@ func (host *Host) StartDesktopMediaSession(ctx context.Context, mediaSession sha
 		_ = previousClient.Close()
 	}
 
+	if syncer, ok := mediaSession.(interface{ OnClockSync(func(t0, t1, t2 int64)) }); ok {
+		syncer.OnClockSync(func(t0, t1, t2 int64) {
+			host.applyDesktopClockSyncSample(t0, t1, t2)
+		})
+	}
+
 	host.startDesktopClockSync(streamCtx)
 	go host.readDesktopMediaFrames(streamCtx, done, mediaSession, frames, audio, true)
 	go func() {
@@ -449,10 +455,18 @@ func (host *Host) sendDesktopClockSyncProbe() {
 	host.desktop.mu.Lock()
 	qm := host.desktop.quicMedia
 	quicActive := host.desktop.quicActive.Load()
+	primaryMedia := host.desktop.mediaSession
 	host.desktop.mu.Unlock()
 
 	if quicActive && qm != nil {
 		if prober, ok := qm.(interface{ SendClockSync(int64) error }); ok {
+			if err := prober.SendClockSync(t0); err == nil {
+				return
+			}
+		}
+	}
+	if primaryMedia != nil {
+		if prober, ok := primaryMedia.(interface{ SendClockSync(int64) error }); ok {
 			if err := prober.SendClockSync(t0); err == nil {
 				return
 			}
@@ -582,13 +596,24 @@ func (host *Host) noteDesktopFrameDrop(done chan struct{}) bool {
 	return true
 }
 
-// SendDesktopInput forwards one input event to the endpoint over the input
-// data channel.
+// SendDesktopInput forwards one input event to the endpoint. When a direct
+// QUIC desktop session is active, interactive input travels over the
+// high-priority QUIC control stream for lowest latency and automatically falls
+// back to the primary session stream if QUIC is unavailable.
 func (host *Host) SendDesktopInput(message []byte) error {
 	host.desktop.mu.Lock()
 	client := host.desktop.client
 	stream := host.desktop.stream
+	quicMedia := host.desktop.quicMedia
+	quicActive := host.desktop.quicActive.Load()
 	host.desktop.mu.Unlock()
+	if quicActive && quicMedia != nil {
+		if sender, ok := quicMedia.(interface{ SendInput([]byte) error }); ok {
+			if err := sender.SendInput(message); err == nil {
+				return nil
+			}
+		}
+	}
 	if client != nil {
 		return client.SendInput(message)
 	}
