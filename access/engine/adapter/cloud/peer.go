@@ -46,19 +46,34 @@ const (
 	defaultRelayHedgePostAnswerWait = 600 * time.Millisecond
 	defaultRelayHedgeMaxDelay       = 1200 * time.Millisecond
 	defaultRelayHedgePostICEWait    = 1500 * time.Millisecond
+	predYesRelayHedgePostAnswerWait = 900 * time.Millisecond
+	predYesRelayHedgeMaxDelay       = 1500 * time.Millisecond
+)
+
+type natPredictionHint string
+
+const (
+	natPredictionNone  natPredictionHint = ""
+	natPredictionYes   natPredictionHint = "yes"
+	natPredictionMaybe natPredictionHint = "maybe"
+	natPredictionNo    natPredictionHint = "no"
 )
 
 type relayHedgeConfig struct {
-	postAnswerWait time.Duration
-	maxDelay       time.Duration
-	postICEWait    time.Duration
+	postAnswerWait        time.Duration
+	maxDelay              time.Duration
+	postICEWait           time.Duration
+	predYesPostAnswerWait time.Duration
+	predYesMaxDelay       time.Duration
 }
 
 func defaultRelayHedgeConfig() relayHedgeConfig {
 	return relayHedgeConfig{
-		postAnswerWait: defaultRelayHedgePostAnswerWait,
-		maxDelay:       defaultRelayHedgeMaxDelay,
-		postICEWait:    defaultRelayHedgePostICEWait,
+		postAnswerWait:        defaultRelayHedgePostAnswerWait,
+		maxDelay:              defaultRelayHedgeMaxDelay,
+		postICEWait:           defaultRelayHedgePostICEWait,
+		predYesPostAnswerWait: predYesRelayHedgePostAnswerWait,
+		predYesMaxDelay:       predYesRelayHedgeMaxDelay,
 	}
 }
 
@@ -69,9 +84,11 @@ type directAttemptEvents struct {
 	noSrflx       chan struct{}
 	answerApplied chan struct{}
 	iceConnected  chan struct{}
+	natPrediction chan natPredictionHint
 	noSrflxOnce   sync.Once
 	answerOnce    sync.Once
 	iceConnOnce   sync.Once
+	natPredOnce   sync.Once
 }
 
 func newDirectAttemptEvents() *directAttemptEvents {
@@ -79,6 +96,7 @@ func newDirectAttemptEvents() *directAttemptEvents {
 		noSrflx:       make(chan struct{}),
 		answerApplied: make(chan struct{}),
 		iceConnected:  make(chan struct{}),
+		natPrediction: make(chan natPredictionHint, 1),
 	}
 }
 
@@ -101,6 +119,18 @@ func (events *directAttemptEvents) ReportICEConnected() {
 		return
 	}
 	events.iceConnOnce.Do(func() { close(events.iceConnected) })
+}
+
+func (events *directAttemptEvents) ReportNATPrediction(pred natPredictionHint) {
+	if events == nil || pred == natPredictionNone {
+		return
+	}
+	events.natPredOnce.Do(func() {
+		select {
+		case events.natPrediction <- pred:
+		default:
+		}
+	})
 }
 
 func sdpHasSrflxCandidate(sdp string) bool {
@@ -132,8 +162,10 @@ type openedCloudPeer struct {
 	session        transport.Session
 	control        transport.MessageStream
 	mediaSession   transport.MediaSession
-	handshake      *remoteauth.MessageStreamTransport
-	fingerprint    string
+	handshake          *remoteauth.MessageStreamTransport
+	fingerprint        string
+	peerBinding        transport.ChannelBinding
+	transportMode      string
 	protocolClient     *internalprotocol.Client
 	path               endpoint.Path
 	selectedLocalType  string
@@ -287,6 +319,12 @@ func hedgeCloudPeerAttempts(
 	if cfg.postICEWait <= 0 {
 		cfg.postICEWait = defaultRelayHedgePostICEWait
 	}
+	if cfg.predYesPostAnswerWait <= 0 {
+		cfg.predYesPostAnswerWait = predYesRelayHedgePostAnswerWait
+	}
+	if cfg.predYesMaxDelay <= 0 {
+		cfg.predYesMaxDelay = predYesRelayHedgeMaxDelay
+	}
 	raceCtx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	results := make(chan cloudPeerAttemptResult, len(attempts))
@@ -313,9 +351,11 @@ func hedgeCloudPeerAttempts(
 		maxDelayC       <-chan time.Time
 		postAnswerTimer *time.Timer
 		postAnswerC     <-chan time.Time
+		answerAppliedAt time.Time
 		noSrflxC        <-chan struct{}
 		answerAppliedC  <-chan struct{}
 		iceConnectedC   <-chan struct{}
+		natPredictionC  <-chan natPredictionHint
 		iceConnected    bool
 	)
 
@@ -323,6 +363,7 @@ func hedgeCloudPeerAttempts(
 		noSrflxC = nil
 		answerAppliedC = nil
 		iceConnectedC = nil
+		natPredictionC = nil
 		maxDelayC = nil
 		postAnswerC = nil
 		if maxTimer != nil {
@@ -360,12 +401,49 @@ func hedgeCloudPeerAttempts(
 		}
 	}
 
+	applyNATPrediction := func(pred natPredictionHint) {
+		natPredictionC = nil
+		if relaysStarted || iceConnected {
+			return
+		}
+		switch pred {
+		case natPredictionNo:
+			startRelays("nat_pred_no")
+		case natPredictionYes:
+			cfg.postAnswerWait = cfg.predYesPostAnswerWait
+			cfg.maxDelay = cfg.predYesMaxDelay
+			if maxTimer != nil {
+				maxTimer.Stop()
+				remaining := time.Until(startedAt.Add(cfg.maxDelay))
+				if remaining <= 0 {
+					startRelays("max_delay")
+					return
+				}
+				maxTimer = time.NewTimer(remaining)
+				maxDelayC = maxTimer.C
+			}
+			if postAnswerTimer != nil && !answerAppliedAt.IsZero() {
+				postAnswerTimer.Stop()
+				remaining := time.Until(answerAppliedAt.Add(cfg.postAnswerWait))
+				if remaining <= 0 {
+					startRelays("post_answer_timeout")
+					return
+				}
+				postAnswerTimer = time.NewTimer(remaining)
+				postAnswerC = postAnswerTimer.C
+			}
+		case natPredictionMaybe:
+			// Standard 600ms post-answer / 1200ms ceiling already active.
+		}
+	}
+
 	if useEventHedge {
 		directLaunched = true
 		events = newDirectAttemptEvents()
 		noSrflxC = events.noSrflx
 		answerAppliedC = events.answerApplied
 		iceConnectedC = events.iceConnected
+		natPredictionC = events.natPrediction
 		maxTimer = time.NewTimer(cfg.maxDelay)
 		maxDelayC = maxTimer.C
 		launch(0, events)
@@ -418,8 +496,19 @@ func hedgeCloudPeerAttempts(
 		case <-noSrflxC:
 			startRelays("no_srflx")
 
+		case pred := <-natPredictionC:
+			applyNATPrediction(pred)
+
 		case <-answerAppliedC:
 			answerAppliedC = nil
+			answerAppliedAt = time.Now()
+			if natPredictionC != nil {
+				select {
+				case pred := <-natPredictionC:
+					applyNATPrediction(pred)
+				default:
+				}
+			}
 			if !iceConnected && !relaysStarted {
 				postAnswerTimer = time.NewTimer(cfg.postAnswerWait)
 				postAnswerC = postAnswerTimer.C
@@ -475,43 +564,61 @@ func openResolvedCloudPeerAttempt(
 		log.Printf("anytty cloud connect generation=%d stage=%s stage_ms=%d total_ms=%d", request.Stamp().Generation, stage, now.Sub(lastAt).Milliseconds(), now.Sub(startedAt).Milliseconds())
 		lastAt = now
 	}
-	var peer port.WebRTCPeer
+	var (
+		peer       port.WebRTCPeer
+		punchState *clientPunchOfferState
+	)
 	closePeer := func() {
 		if peer != nil {
 			_ = peer.Close()
+		}
+		if punchState != nil {
+			punchState.closeAll()
 		}
 	}
 	if report != nil {
 		report(clientruntime.EndpointPhaseConnecting)
 	}
 	clientruntime.ReportEndpointProgress(ctx, clientruntime.EndpointPhaseSignaling, clientruntime.EndpointStageSignaling)
-	signalSession, err := cloud.Exchange(ctx, resolved, identity, signer, product, uint64(request.Stamp().Generation), attempt.preference, relayTransportProto(attempt.relayTransport), func(ctx context.Context, ready *cloudv1.ClientReady) (string, error) {
+	signalSession, err := cloud.ExchangeOffer(ctx, resolved, identity, signer, product, uint64(request.Stamp().Generation), attempt.preference, relayTransportProto(attempt.relayTransport), func(ctx context.Context, ready *cloudv1.ClientReady) (cloudclient.ExchangeOfferPayload, error) {
+		if shouldUseCloudQUICPunch(ready, attempt.preference) {
+			clientruntime.ReportEndpointProgress(ctx, clientruntime.EndpointPhaseConnecting, clientruntime.EndpointStageICEGathering)
+			gatherStartedAt := time.Now()
+			state, punchOffer, punchErr := prepareClientPunchOffer(ctx, resolved, ready)
+			if punchErr != nil {
+				return cloudclient.ExchangeOfferPayload{}, punchErr
+			}
+			punchState = state
+			emitDirectOfferReady(ctx, state.hasSrflx, time.Since(gatherStartedAt))
+			events.ReportOfferGathered(state.hasSrflx || state.allowLoopback)
+			return cloudclient.ExchangeOfferPayload{PunchOffer: punchOffer}, nil
+		}
 		peerConfig := port.WebRTCConfig{Policy: attempt.icePolicy}
-		if url := cloudprotocol.EdgeSTUNURL(resolved.Locator().GetPublicEndpoint()); url != "" && attempt.icePolicy == port.ICETransportAll {
+		if url := cloudprotocol.EdgeSTUNURL(resolved.EdgeEndpoint()); url != "" && attempt.icePolicy == port.ICETransportAll {
 			peerConfig.Servers = append(peerConfig.Servers, port.ICEServer{URLs: []string{url}})
 		}
 		if relay := ready.GetRelay(); relay != nil && attempt.preference != cloudv1.RelayPreference_RELAY_PREFERENCE_DIRECT_ONLY {
 			urls, filterErr := filterManagedICEURLs(relay.GetUrls(), attempt.relayTransport)
 			if filterErr != nil {
-				return "", filterErr
+				return cloudclient.ExchangeOfferPayload{}, filterErr
 			}
 			if len(urls) > 0 {
 				peerConfig.Servers = append(peerConfig.Servers, port.ICEServer{URLs: urls, Username: relay.GetUsername(), Credential: relay.GetCredential()})
 			}
 		}
 		if attempt.icePolicy == port.ICETransportRelayOnly && !hasManagedTURNServer(peerConfig.Servers) {
-			return "", errors.New("Cloud Relay-only attempt did not receive TURN material")
+			return cloudclient.ExchangeOfferPayload{}, errors.New("Cloud Relay-only attempt did not receive TURN material")
 		}
 		clientruntime.ReportEndpointProgress(ctx, clientruntime.EndpointPhaseConnecting, clientruntime.EndpointStagePeerOpening)
 		openedPeer, openErr := peers.OpenCloudPeer(ctx, peerConfig)
 		if openErr != nil {
-			return "", fmt.Errorf("create Cloud WebRTC peer: %w", openErr)
+			return cloudclient.ExchangeOfferPayload{}, fmt.Errorf("create Cloud WebRTC peer: %w", openErr)
 		}
 		peer = openedPeer
 		reportTiming("webrtc_peer_open")
 		if peer.Channel() == nil {
 			closePeer()
-			return "", errors.New("Cloud WebRTC peer has no protocol DataChannel")
+			return cloudclient.ExchangeOfferPayload{}, errors.New("Cloud WebRTC peer has no protocol DataChannel")
 		}
 		clientruntime.ReportEndpointProgress(ctx, clientruntime.EndpointPhaseConnecting, clientruntime.EndpointStageICEGathering)
 		gatherStartedAt := time.Now()
@@ -523,20 +630,29 @@ func openResolvedCloudPeerAttempt(
 			}
 			events.ReportOfferGathered(hasSrflx)
 		}
-		return offer, offerErr
+		return cloudclient.ExchangeOfferPayload{OfferSDP: offer}, offerErr
 	})
 	if err != nil {
 		closePeer()
 		return nil, err
 	}
 	reportTiming("signaling_answer_ready")
-	opened := &openedCloudPeer{peer: peer, signaling: signalSession}
 	peerContext, stopPeerContext := cloudPeerSetupContext(ctx, signalSession)
 	defer stopPeerContext()
 	if signalErr, ended := cloudSignalTerminalError(signalSession); ended {
-		_ = opened.Close()
+		closePeer()
+		_ = signalSession.Close()
 		return nil, signalErr
 	}
+	if punchState != nil {
+		opened, punchErr := completeClientPunchSession(peerContext, punchState, signalSession, events)
+		if punchErr != nil {
+			return nil, punchErr
+		}
+		reportTiming("quic_punch_ready")
+		return opened, nil
+	}
+	opened := &openedCloudPeer{peer: peer, signaling: signalSession, transportMode: cloudprotocol.CloudTransportWebRTCV1}
 	answer := signalSession.Answer()
 	candidates := make([]port.ICECandidate, 0, len(answer.GetCandidates()))
 	for _, candidate := range answer.GetCandidates() {
@@ -771,6 +887,54 @@ func (opened *openedCloudPeer) RemoteCertificateFingerprint() (string, error) {
 	return fingerprint, nil
 }
 
+// PeerBinding implements clientruntime.PairingPeerBinding so PairingService.Redeem
+// binds QUIC sessions via ChannelBindingFromTransport and WebRTC sessions via
+// DTLSChannelBinding without burning single-use claims on losing race arms.
+func (opened *openedCloudPeer) PeerBinding() (remoteauth.ChannelBinding, error) {
+	if opened == nil {
+		return remoteauth.ChannelBinding{}, errors.New("Cloud peer is unavailable")
+	}
+	if opened.peerBinding.Kind != "" {
+		return remoteauth.ChannelBindingFromTransport(opened.peerBinding)
+	}
+	fingerprint, err := opened.RemoteCertificateFingerprint()
+	if err != nil {
+		return remoteauth.ChannelBinding{}, err
+	}
+	return remoteauth.DTLSChannelBinding(strings.TrimSpace(fingerprint))
+}
+
+func (opened *openedCloudPeer) TransportBinding() transport.ChannelBinding {
+	if opened == nil {
+		return transport.ChannelBinding{}
+	}
+	return opened.peerBinding
+}
+
+func shouldUseCloudQUICPunch(ready *cloudv1.ClientReady, preference cloudv1.RelayPreference) bool {
+	if !supportsQUICPunch() || ready == nil || preference == cloudv1.RelayPreference_RELAY_PREFERENCE_RELAY_ONLY {
+		return false
+	}
+	return containsCapability(ready.GetEdgeCapabilities(), cloudprotocol.CloudTransportQUICPunchV1) &&
+		containsCapability(ready.GetDaemonCapabilities(), cloudprotocol.CloudTransportQUICPunchV1)
+}
+
+func containsCapability(caps []string, target string) bool {
+	for _, c := range caps {
+		if strings.EqualFold(strings.TrimSpace(c), target) {
+			return true
+		}
+	}
+	return false
+}
+
+func cloudTransportMode(opened *openedCloudPeer) string {
+	if opened != nil && strings.TrimSpace(opened.transportMode) != "" {
+		return strings.TrimSpace(opened.transportMode)
+	}
+	return cloudprotocol.CloudTransportWebRTCV1
+}
+
 func (opened *openedCloudPeer) ObservedPath() endpoint.Path {
 	if opened == nil {
 		return ""
@@ -867,6 +1031,7 @@ func emitCloudPathSelected(
 	}
 	connecttrace.Event(ctx, "cloud_peer", "cloud_path_selected",
 		"route_kind", routeKind,
+		"transport_mode", cloudTransportMode(opened),
 		"selected_local_type", localType,
 		"selected_remote_type", remoteType,
 		"setup_ms", setupMs,
@@ -917,3 +1082,4 @@ func (opened *openedCloudPeer) Close() error {
 }
 
 var _ clientruntime.PairingPeerSession = (*openedCloudPeer)(nil)
+var _ clientruntime.PairingPeerBinding = (*openedCloudPeer)(nil)

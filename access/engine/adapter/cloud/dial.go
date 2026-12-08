@@ -91,18 +91,32 @@ func (dialer *Dialer) Connect(ctx context.Context, request clientruntime.Attempt
 		clientName = defaultClientName
 	}
 	verify := func(attemptCtx context.Context, opened *openedCloudPeer) error {
-		fingerprint, err := opened.RemoteCertificateFingerprint()
-		if err != nil {
-			return reportCloudFailure(request.Stamp().Generation, cloudFailurePeerFingerprint, err)
-		}
 		handshakeTransport, err := opened.handshakeTransport()
 		if err != nil {
 			return reportCloudFailure(request.Stamp().Generation, cloudFailurePeerFingerprint, err)
 		}
 		dialer.report(clientruntime.EndpointPhaseAuthorizing)
 		clientruntime.ReportEndpointProgress(attemptCtx, clientruntime.EndpointPhaseAuthorizing, clientruntime.EndpointStageTransportAuthorizing)
-		if _, err := prepared.Authenticate(attemptCtx, handshakeTransport, fingerprint); err != nil {
-			return reportCloudFailure(request.Stamp().Generation, cloudFailureDataChannelAuth, fmt.Errorf("authenticate Cloud DataChannel: %w", err))
+		if peerBinding := opened.TransportBinding(); peerBinding.Kind != "" {
+			cbAuth, ok := prepared.(peeradapter.PreparedChannelBindingAuthorization)
+			if !ok {
+				return reportCloudFailure(request.Stamp().Generation, cloudFailureDataChannelAuth, errors.New("Cloud authorizer does not support channel-binding authentication"))
+			}
+			binding, err := remoteauth.ChannelBindingFromTransport(peerBinding)
+			if err != nil {
+				return reportCloudFailure(request.Stamp().Generation, cloudFailurePeerFingerprint, err)
+			}
+			if _, err := cbAuth.AuthenticateWithBinding(attemptCtx, handshakeTransport, binding); err != nil {
+				return reportCloudFailure(request.Stamp().Generation, cloudFailureDataChannelAuth, fmt.Errorf("authenticate Cloud QUIC session: %w", err))
+			}
+		} else {
+			fingerprint, err := opened.RemoteCertificateFingerprint()
+			if err != nil {
+				return reportCloudFailure(request.Stamp().Generation, cloudFailurePeerFingerprint, err)
+			}
+			if _, err := prepared.Authenticate(attemptCtx, handshakeTransport, fingerprint); err != nil {
+				return reportCloudFailure(request.Stamp().Generation, cloudFailureDataChannelAuth, fmt.Errorf("authenticate Cloud DataChannel: %w", err))
+			}
 		}
 		if opened.raw != nil {
 			opened.raw.EnableReceiveBackpressure()
@@ -518,6 +532,9 @@ func (session *Session) finish(cause error) {
 		if session.ApplicationClient != nil {
 			session.closeErr = errors.Join(session.closeErr, session.ApplicationClient.Close())
 		}
+		if session.transport != nil {
+			session.closeErr = errors.Join(session.closeErr, session.transport.Close())
+		}
 		if session.peer != nil {
 			session.closeErr = errors.Join(session.closeErr, session.peer.Close())
 		}
@@ -544,17 +561,21 @@ func (session *Session) ConnectionSnapshot(at time.Time) (clientruntime.Connecti
 		return clientruntime.ConnectionSnapshot{}, false
 	}
 	result := clientruntime.ConnectionSnapshot{RouteID: session.Stamp().RouteID, RouteKind: endpoint.RouteManagedWebRTC, ObservedPath: session.ObservedPath(), SampledAt: at.UTC(), Connected: true}
-	if snapshot, ok := session.peer.Snapshot(at); ok {
-		result.ObservedPath, result.PairID = string(snapshot.Path), snapshot.PairID
-		result.SampledAt, result.RoundTrip = snapshot.At, snapshot.RoundTrip
-		result.LocalCandidateType, result.RemoteCandidateType = snapshot.LocalCandidateType, snapshot.RemoteCandidateType
-		result.LocalAddress, result.RemoteAddress = snapshot.LocalAddress, snapshot.RemoteAddress
-		result.LocalPort, result.RemotePort = snapshot.LocalPort, snapshot.RemotePort
-		result.LocalRelatedAddress, result.RemoteRelatedAddress = snapshot.LocalRelatedAddress, snapshot.RemoteRelatedAddress
-		result.LocalRelatedPort, result.RemoteRelatedPort = snapshot.LocalRelatedPort, snapshot.RemoteRelatedPort
-		result.LocalProtocol, result.RemoteProtocol, result.RelayTransport = snapshot.LocalProtocol, snapshot.RemoteProtocol, snapshot.RelayProtocol
-		result.NetworkClass, result.BytesSent, result.BytesReceived = snapshot.NetworkClass, snapshot.BytesSent, snapshot.BytesRecv
-		result.PacketsSent, result.LossEvents, result.Connected = snapshot.PacketsSent, snapshot.LossEvents, snapshot.Connected
+	if session.peer != nil {
+		if snapshot, ok := session.peer.Snapshot(at); ok {
+			result.ObservedPath, result.PairID = string(snapshot.Path), snapshot.PairID
+			result.SampledAt, result.RoundTrip = snapshot.At, snapshot.RoundTrip
+			result.LocalCandidateType, result.RemoteCandidateType = snapshot.LocalCandidateType, snapshot.RemoteCandidateType
+			result.LocalAddress, result.RemoteAddress = snapshot.LocalAddress, snapshot.RemoteAddress
+			result.LocalPort, result.RemotePort = snapshot.LocalPort, snapshot.RemotePort
+			result.LocalRelatedAddress, result.RemoteRelatedAddress = snapshot.LocalRelatedAddress, snapshot.RemoteRelatedAddress
+			result.LocalRelatedPort, result.RemoteRelatedPort = snapshot.LocalRelatedPort, snapshot.RemoteRelatedPort
+			result.LocalProtocol, result.RemoteProtocol, result.RelayTransport = snapshot.LocalProtocol, snapshot.RemoteProtocol, snapshot.RelayProtocol
+			result.NetworkClass, result.BytesSent, result.BytesReceived = snapshot.NetworkClass, snapshot.BytesSent, snapshot.BytesRecv
+			result.PacketsSent, result.LossEvents, result.Connected = snapshot.PacketsSent, snapshot.LossEvents, snapshot.Connected
+		}
+	} else {
+		fillCloudQUICConnectionSnapshot(&result, session.transport)
 	}
 	return result, true
 }

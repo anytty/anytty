@@ -458,6 +458,15 @@ func TestCloudPunchSignalingContracts(t *testing.T) {
 	if field := (&AgentAnswer{}).ProtoReflect().Descriptor().Fields().ByName("punch_answer"); field == nil || field.Number() != 5 || field.Message() != punchAnswer {
 		t.Fatalf("AgentAnswer.punch_answer = %v", field)
 	}
+	agentReady := (&AgentReady{}).ProtoReflect().Descriptor()
+	for name, number := range map[protoreflect.Name]protoreflect.FieldNumber{
+		"edge_public_ips": 4, "nat_probe_endpoints": 5,
+	} {
+		field := agentReady.Fields().ByName(name)
+		if field == nil || field.Number() != number || !field.IsList() {
+			t.Fatalf("AgentReady.%s = %v, want repeated field %d", name, field, number)
+		}
+	}
 }
 
 func assertEnvelopeFields(t *testing.T, descriptor protoreflect.MessageDescriptor, wantPayload map[protoreflect.Name]protoreflect.FieldNumber) {

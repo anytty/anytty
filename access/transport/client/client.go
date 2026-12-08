@@ -209,6 +209,21 @@ func (resolution *RouteResolution) Locator() *cloudv1.EdgeLocator {
 	return proto.Clone(resolution.locator).(*cloudv1.EdgeLocator)
 }
 
+// EdgeEndpoint returns the target Edge public endpoint for capability, account,
+// and pairing routes alike.
+func (resolution *RouteResolution) EdgeEndpoint() string {
+	if resolution == nil {
+		return ""
+	}
+	if resolution.locator != nil {
+		return strings.TrimSpace(resolution.locator.GetPublicEndpoint())
+	}
+	if resolution.pairingBootstrap != nil {
+		return strings.TrimSpace(resolution.pairingBootstrap.GetPublicEndpoint())
+	}
+	return ""
+}
+
 // AccountAttestation returns the short-lived Controller attestation for a
 // same-account first connection. It is nil for capability and pairing routes.
 func (resolution *RouteResolution) AccountAttestation() *cloudv1.AccountDeviceAttestation {
@@ -221,6 +236,7 @@ func (resolution *RouteResolution) AccountAttestation() *cloudv1.AccountDeviceAt
 // SignalSession 持有一个已经完成 offer/answer 的 ClientGateway 流。
 // 该流跟随 ReadyPeerSession 存活，使 Edge 的纯内存客户端投影与真实 P2P 生命周期一致；terminal 数据仍只走 DataChannel。
 type SignalSession struct {
+	ready            *cloudv1.ClientReady
 	answer           *cloudv1.EdgeAnswer
 	connection       *grpc.ClientConn
 	releaseTransport func()
@@ -412,7 +428,15 @@ func signalStreamErrorText(err error) string {
 	return err.Error()
 }
 
-// Answer 返回 pool 生成的不可变 SDP answer 投影。
+// Ready 返回 Edge 下发的不可变 ClientReady 投影（包含能力位与探测端点）。
+func (session *SignalSession) Ready() *cloudv1.ClientReady {
+	if session == nil || session.ready == nil {
+		return nil
+	}
+	return proto.Clone(session.ready).(*cloudv1.ClientReady)
+}
+
+// Answer 返回 pool 生成的不可变 SDP/Punch answer 投影。
 func (session *SignalSession) Answer() *cloudv1.EdgeAnswer {
 	if session == nil || session.answer == nil {
 		return nil
@@ -975,9 +999,32 @@ func (client *Client) ProbePresence(ctx context.Context, resolution *RouteResolu
 	return response.GetPresence().GetOnline(), nil
 }
 
+// ExchangeOfferPayload carries either a legacy WebRTC SDP offer or a direct
+// CloudPunchOffer (mutually exclusive).
+type ExchangeOfferPayload struct {
+	OfferSDP   string
+	PunchOffer *cloudv1.CloudPunchOffer
+}
+
 // Exchange 连接目标 Edge，并用长期 RouteGrant 或一次性 pairing admission 与本次 client proof 完成 offer/answer。
 // relayTransport 绑定本次 Relay attempt；Edge 必须把它透传给 pool。
-func (client *Client) Exchange(ctx context.Context, resolution *RouteResolution, identity remoteauth.ClientAccessIdentity, signer Signer, product cloudv1.ClientProduct, attemptGeneration uint64, relayPreference cloudv1.RelayPreference, relayTransport cloudv1.RelayTransport, createOffer func(context.Context, *cloudv1.ClientReady) (string, error)) (result *SignalSession, err error) {
+func (client *Client) Exchange(ctx context.Context, resolution *RouteResolution, identity remoteauth.ClientAccessIdentity, signer Signer, product cloudv1.ClientProduct, attemptGeneration uint64, relayPreference cloudv1.RelayPreference, relayTransport cloudv1.RelayTransport, createOffer func(context.Context, *cloudv1.ClientReady) (string, error)) (*SignalSession, error) {
+	if createOffer == nil {
+		return nil, errors.New("Cloud signaling input is incomplete")
+	}
+	return client.exchange(ctx, resolution, identity, signer, product, attemptGeneration, relayPreference, relayTransport, true, func(offerCtx context.Context, ready *cloudv1.ClientReady) (ExchangeOfferPayload, error) {
+		sdp, err := createOffer(offerCtx, ready)
+		return ExchangeOfferPayload{OfferSDP: sdp}, err
+	})
+}
+
+// ExchangeOffer 连接目标 Edge，等待真实 ClientReady（包含能力位与探测端点）后，由调用方决定发送
+// WebRTC OfferSDP 或 CloudPunchOffer，并返回匹配的 EdgeAnswer。
+func (client *Client) ExchangeOffer(ctx context.Context, resolution *RouteResolution, identity remoteauth.ClientAccessIdentity, signer Signer, product cloudv1.ClientProduct, attemptGeneration uint64, relayPreference cloudv1.RelayPreference, relayTransport cloudv1.RelayTransport, createOffer func(context.Context, *cloudv1.ClientReady) (ExchangeOfferPayload, error)) (*SignalSession, error) {
+	return client.exchange(ctx, resolution, identity, signer, product, attemptGeneration, relayPreference, relayTransport, false, createOffer)
+}
+
+func (client *Client) exchange(ctx context.Context, resolution *RouteResolution, identity remoteauth.ClientAccessIdentity, signer Signer, product cloudv1.ClientProduct, attemptGeneration uint64, relayPreference cloudv1.RelayPreference, relayTransport cloudv1.RelayTransport, allowPrefetch bool, createOffer func(context.Context, *cloudv1.ClientReady) (ExchangeOfferPayload, error)) (result *SignalSession, err error) {
 	capabilityRoute := resolution != nil && resolution.locator != nil && resolution.routeGrant != nil && resolution.pairingBootstrap == nil && resolution.pairingAdmission == nil && resolution.accountAttestation == nil
 	accountRoute := resolution != nil && resolution.locator != nil && resolution.routeGrant == nil && resolution.pairingBootstrap == nil && resolution.pairingAdmission == nil && resolution.accountAttestation != nil
 	pairingRoute := resolution != nil && resolution.locator == nil && resolution.routeGrant == nil && resolution.pairingBootstrap != nil && resolution.pairingAdmission != nil && resolution.accountAttestation == nil
@@ -1007,10 +1054,13 @@ func (client *Client) Exchange(ctx context.Context, resolution *RouteResolution,
 	sessionID := uuid.NewString()
 	log.Printf("anytty connect trace_id=%s component=edge_session session_id=%s", connecttrace.ID(ctx), sessionID)
 	var prefetchedOffer *offerFuture
-	if relayPreference == cloudv1.RelayPreference_RELAY_PREFERENCE_DIRECT_ONLY {
+	if allowPrefetch && relayPreference == cloudv1.RelayPreference_RELAY_PREFERENCE_DIRECT_ONLY {
 		// Direct offer gathering does not depend on Edge or Relay material. Run it beside
 		// TCP/TLS/challenge setup so local interface enumeration is not a serial cold stage.
-		prefetchedOffer = newOfferFuture(exchangeContext, createOffer, &cloudv1.ClientReady{SessionId: sessionID, Generation: attemptGeneration})
+		prefetchedOffer = newOfferFuture(exchangeContext, func(offerCtx context.Context, ready *cloudv1.ClientReady) (string, error) {
+			payload, offerErr := createOffer(offerCtx, ready)
+			return payload.OfferSDP, offerErr
+		}, &cloudv1.ClientReady{SessionId: sessionID, Generation: attemptGeneration})
 		defer prefetchedOffer.Close()
 		reportTiming("client_offer_started")
 	}
@@ -1113,18 +1163,23 @@ func (client *Client) Exchange(ctx context.Context, resolution *RouteResolution,
 		response, receiveErr := stream.Recv()
 		responseResult <- edgeSignalReceiveResult{signal: response, err: receiveErr}
 	}()
-	var offerSDP string
+	var offerPayload ExchangeOfferPayload
 	if prefetchedOffer != nil {
-		offerSDP, err = prefetchedOffer.Await()
+		offerPayload.OfferSDP, err = prefetchedOffer.Await()
 	} else {
-		offerSDP, err = createOffer(exchangeContext, ready.GetReady())
+		offerPayload, err = createOffer(exchangeContext, ready.GetReady())
 	}
 	if err != nil {
 		return nil, fmt.Errorf("create Cloud P2P offer: %w", err)
 	}
 	reportTiming("client_offer_gathered")
-	if strings.TrimSpace(offerSDP) == "" {
-		return nil, errors.New("create Cloud P2P offer returned an empty SDP")
+	hasSDP := strings.TrimSpace(offerPayload.OfferSDP) != ""
+	hasPunch := offerPayload.PunchOffer != nil
+	if hasSDP == hasPunch {
+		if !hasSDP {
+			return nil, errors.New("create Cloud P2P offer returned an empty offer")
+		}
+		return nil, errors.New("create Cloud P2P offer returned both SDP and punch offer")
 	}
 	select {
 	case result := <-responseResult:
@@ -1137,7 +1192,13 @@ func (client *Client) Exchange(ctx context.Context, resolution *RouteResolution,
 		return nil, errors.New("Edge signaling response arrived before ClientOffer")
 	default:
 	}
-	offer := &cloudv1.ClientSignal{ProtocolVersion: cloudprotocol.ClientGatewayVersion, MessageId: uuid.NewString(), SenderId: identity.Fingerprint, BootId: client.bootID, ConnectionId: sessionID, StreamSeq: 2, SentAt: timestamppb.New(client.config.Now().UTC()), Payload: &cloudv1.ClientSignal_Offer{Offer: &cloudv1.ClientOffer{SessionId: sessionID, OfferSdp: offerSDP}}}
+	clientOffer := &cloudv1.ClientOffer{SessionId: sessionID}
+	if hasPunch {
+		clientOffer.PunchOffer = proto.Clone(offerPayload.PunchOffer).(*cloudv1.CloudPunchOffer)
+	} else {
+		clientOffer.OfferSdp = offerPayload.OfferSDP
+	}
+	offer := &cloudv1.ClientSignal{ProtocolVersion: cloudprotocol.ClientGatewayVersion, MessageId: uuid.NewString(), SenderId: identity.Fingerprint, BootId: client.bootID, ConnectionId: sessionID, StreamSeq: 2, SentAt: timestamppb.New(client.config.Now().UTC()), Payload: &cloudv1.ClientSignal_Offer{Offer: clientOffer}}
 	if err := stream.Send(offer); err != nil {
 		select {
 		case result := <-responseResult:
@@ -1167,8 +1228,18 @@ func (client *Client) Exchange(ctx context.Context, resolution *RouteResolution,
 		}
 		return nil, &SignalRejectedError{Code: rejected.GetCode(), Message: rejected.GetMessage()}
 	}
-	if response.GetAnswer() == nil || response.GetAnswer().GetSessionId() != sessionID || strings.TrimSpace(response.GetAnswer().GetAnswerSdp()) == "" {
+	answer := response.GetAnswer()
+	if answer == nil || answer.GetSessionId() != sessionID {
 		return nil, errors.New("Edge signaling answer is invalid")
+	}
+	if hasPunch {
+		if answer.GetPunchAnswer() == nil || strings.TrimSpace(answer.GetAnswerSdp()) != "" {
+			return nil, errors.New("Edge signaling punch answer is invalid")
+		}
+	} else {
+		if strings.TrimSpace(answer.GetAnswerSdp()) == "" || answer.GetPunchAnswer() != nil {
+			return nil, errors.New("Edge signaling answer is invalid")
+		}
 	}
 	reportTiming("edge_answer")
 	if !stopHandshakeTimeout() {
@@ -1181,7 +1252,8 @@ func (client *Client) Exchange(ctx context.Context, resolution *RouteResolution,
 	keepStream = true
 	session := &SignalSession{
 		releaseTransport: release,
-		answer:           proto.Clone(response.GetAnswer()).(*cloudv1.EdgeAnswer), connection: connection, stream: stream, cancel: streamOwner.cancel,
+		ready:            proto.Clone(ready.GetReady()).(*cloudv1.ClientReady),
+		answer:           proto.Clone(answer).(*cloudv1.EdgeAnswer), connection: connection, stream: stream, cancel: streamOwner.cancel,
 		senderID: identity.Fingerprint, bootID: client.bootID, edgeID: challenge.GetEdgeId(), edgeBootID: challenge.GetEdgeBootId(), sessionID: sessionID, done: make(chan struct{}),
 	}
 	go session.watch()

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"sync"
 
 	"github.com/anytty/anytty/access/engine/endpoint"
 	clientruntime "github.com/anytty/anytty/access/engine/runtime"
@@ -68,15 +69,27 @@ func BootstrapAccountPeer(ctx context.Context, peers PeerFactory, cloud *cloudcl
 	if err != nil {
 		return remoteauth.ClientAccountResult{}, err
 	}
-	var accountResult remoteauth.ClientAccountResult
+	var (
+		accountResultMu sync.Mutex
+		accountResult   remoteauth.ClientAccountResult
+	)
 	verify := func(ctx context.Context, opened *openedCloudPeer) error {
-		fingerprint, err := opened.RemoteCertificateFingerprint()
-		if err != nil {
-			return fmt.Errorf("read account bootstrap DTLS fingerprint: %w", err)
-		}
-		binding, err := remoteauth.DTLSChannelBinding(fingerprint)
-		if err != nil {
-			return fmt.Errorf("bind account bootstrap DTLS channel: %w", err)
+		var binding remoteauth.ChannelBinding
+		if peerBinding := opened.TransportBinding(); peerBinding.Kind != "" {
+			var bindErr error
+			binding, bindErr = remoteauth.ChannelBindingFromTransport(peerBinding)
+			if bindErr != nil {
+				return fmt.Errorf("bind account bootstrap transport channel: %w", bindErr)
+			}
+		} else {
+			fingerprint, err := opened.RemoteCertificateFingerprint()
+			if err != nil {
+				return fmt.Errorf("read account bootstrap DTLS fingerprint: %w", err)
+			}
+			binding, err = remoteauth.DTLSChannelBinding(fingerprint)
+			if err != nil {
+				return fmt.Errorf("bind account bootstrap DTLS channel: %w", err)
+			}
 		}
 		handshakeTransport, err := opened.handshakeTransport()
 		if err != nil {
@@ -90,21 +103,26 @@ func BootstrapAccountPeer(ctx context.Context, peers PeerFactory, cloud *cloudcl
 		if err != nil {
 			return fmt.Errorf("account bootstrap AccountOpen: %w", err)
 		}
+		accountResultMu.Lock()
 		accountResult = result
+		accountResultMu.Unlock()
 		return nil
 	}
 	opened, err := openAccountCloudPeer(ctx, attempt, peers, cloud, resolved, request.Identity, request.Signer, request.AttestationProduct, nil, verify)
+	accountResultMu.Lock()
+	finalResult := accountResult
+	accountResultMu.Unlock()
 	if opened != nil {
 		closeErr := opened.Close()
 		if err != nil {
-			return accountResult, err
+			return finalResult, err
 		}
 		if closeErr != nil {
-			return accountResult, fmt.Errorf("close account bootstrap peer: %w", closeErr)
+			return finalResult, fmt.Errorf("close account bootstrap peer: %w", closeErr)
 		}
 	}
 	if err != nil {
-		return accountResult, err
+		return finalResult, err
 	}
-	return accountResult, nil
+	return finalResult, nil
 }

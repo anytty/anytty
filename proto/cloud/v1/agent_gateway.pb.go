@@ -593,12 +593,14 @@ func (x *AgentSignalRejected) GetMessage() string {
 }
 
 type AgentReady struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Generation    uint64                 `protobuf:"varint,1,opt,name=generation,proto3" json:"generation,omitempty"`
-	Heartbeat     *HeartbeatPolicy       `protobuf:"bytes,2,opt,name=heartbeat,proto3" json:"heartbeat,omitempty"`
-	DaemonState   *DaemonStateRecord     `protobuf:"bytes,3,opt,name=daemon_state,json=daemonState,proto3" json:"daemon_state,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state             protoimpl.MessageState   `protogen:"open.v1"`
+	Generation        uint64                   `protobuf:"varint,1,opt,name=generation,proto3" json:"generation,omitempty"`
+	Heartbeat         *HeartbeatPolicy         `protobuf:"bytes,2,opt,name=heartbeat,proto3" json:"heartbeat,omitempty"`
+	DaemonState       *DaemonStateRecord       `protobuf:"bytes,3,opt,name=daemon_state,json=daemonState,proto3" json:"daemon_state,omitempty"`
+	EdgePublicIps     []string                 `protobuf:"bytes,4,rep,name=edge_public_ips,json=edgePublicIps,proto3" json:"edge_public_ips,omitempty"`
+	NatProbeEndpoints []*CloudNATProbeEndpoint `protobuf:"bytes,5,rep,name=nat_probe_endpoints,json=natProbeEndpoints,proto3" json:"nat_probe_endpoints,omitempty"`
+	unknownFields     protoimpl.UnknownFields
+	sizeCache         protoimpl.SizeCache
 }
 
 func (x *AgentReady) Reset() {
@@ -648,6 +650,20 @@ func (x *AgentReady) GetHeartbeat() *HeartbeatPolicy {
 func (x *AgentReady) GetDaemonState() *DaemonStateRecord {
 	if x != nil {
 		return x.DaemonState
+	}
+	return nil
+}
+
+func (x *AgentReady) GetEdgePublicIps() []string {
+	if x != nil {
+		return x.EdgePublicIps
+	}
+	return nil
+}
+
+func (x *AgentReady) GetNatProbeEndpoints() []*CloudNATProbeEndpoint {
+	if x != nil {
+		return x.NatProbeEndpoints
 	}
 	return nil
 }
@@ -1699,14 +1715,16 @@ const file_cloud_v1_agent_gateway_proto_rawDesc = "" +
 	"\n" +
 	"session_id\x18\x02 \x01(\tR\tsessionId\x12\x12\n" +
 	"\x04code\x18\x03 \x01(\tR\x04code\x12\x18\n" +
-	"\amessage\x18\x04 \x01(\tR\amessage\"\xb3\x01\n" +
+	"\amessage\x18\x04 \x01(\tR\amessage\"\xb3\x02\n" +
 	"\n" +
 	"AgentReady\x12\x1e\n" +
 	"\n" +
 	"generation\x18\x01 \x01(\x04R\n" +
 	"generation\x12>\n" +
 	"\theartbeat\x18\x02 \x01(\v2 .anytty.cloud.v1.HeartbeatPolicyR\theartbeat\x12E\n" +
-	"\fdaemon_state\x18\x03 \x01(\v2\".anytty.cloud.v1.DaemonStateRecordR\vdaemonState\"\x9c\x01\n" +
+	"\fdaemon_state\x18\x03 \x01(\v2\".anytty.cloud.v1.DaemonStateRecordR\vdaemonState\x12&\n" +
+	"\x0fedge_public_ips\x18\x04 \x03(\tR\redgePublicIps\x12V\n" +
+	"\x13nat_probe_endpoints\x18\x05 \x03(\v2&.anytty.cloud.v1.CloudNATProbeEndpointR\x11natProbeEndpoints\"\x9c\x01\n" +
 	"\x17AgentAssistCodeRegister\x12%\n" +
 	"\x0ecorrelation_id\x18\x01 \x01(\tR\rcorrelationId\x12\x1f\n" +
 	"\vassist_code\x18\x02 \x01(\tR\n" +
@@ -1828,10 +1846,11 @@ var file_cloud_v1_agent_gateway_proto_goTypes = []any{
 	(*CloudPunchAnswer)(nil),               // 25: anytty.cloud.v1.CloudPunchAnswer
 	(*HeartbeatPolicy)(nil),                // 26: anytty.cloud.v1.HeartbeatPolicy
 	(*DaemonStateRecord)(nil),              // 27: anytty.cloud.v1.DaemonStateRecord
-	(*timestamppb.Timestamp)(nil),          // 28: google.protobuf.Timestamp
-	(*EdgeLocator)(nil),                    // 29: anytty.cloud.v1.EdgeLocator
-	(*AccountSubjectRevocation)(nil),       // 30: anytty.cloud.v1.AccountSubjectRevocation
-	(*EdgeChallenge)(nil),                  // 31: anytty.cloud.v1.EdgeChallenge
+	(*CloudNATProbeEndpoint)(nil),          // 28: anytty.cloud.v1.CloudNATProbeEndpoint
+	(*timestamppb.Timestamp)(nil),          // 29: google.protobuf.Timestamp
+	(*EdgeLocator)(nil),                    // 30: anytty.cloud.v1.EdgeLocator
+	(*AccountSubjectRevocation)(nil),       // 31: anytty.cloud.v1.AccountSubjectRevocation
+	(*EdgeChallenge)(nil),                  // 32: anytty.cloud.v1.EdgeChallenge
 }
 var file_cloud_v1_agent_gateway_proto_depIdxs = []int32{
 	18, // 0: anytty.cloud.v1.AgentHello.daemon_binding:type_name -> anytty.cloud.v1.SignedEnvelope
@@ -1846,37 +1865,38 @@ var file_cloud_v1_agent_gateway_proto_depIdxs = []int32{
 	25, // 9: anytty.cloud.v1.AgentAnswer.punch_answer:type_name -> anytty.cloud.v1.CloudPunchAnswer
 	26, // 10: anytty.cloud.v1.AgentReady.heartbeat:type_name -> anytty.cloud.v1.HeartbeatPolicy
 	27, // 11: anytty.cloud.v1.AgentReady.daemon_state:type_name -> anytty.cloud.v1.DaemonStateRecord
-	28, // 12: anytty.cloud.v1.AgentAssistCodeRegister.expires_at:type_name -> google.protobuf.Timestamp
-	29, // 13: anytty.cloud.v1.EdgeAssistCodeResult.edge_locator:type_name -> anytty.cloud.v1.EdgeLocator
-	27, // 14: anytty.cloud.v1.DaemonLifecycleCommand.daemon_state:type_name -> anytty.cloud.v1.DaemonStateRecord
-	27, // 15: anytty.cloud.v1.DaemonLifecycleResult.daemon_state:type_name -> anytty.cloud.v1.DaemonStateRecord
-	30, // 16: anytty.cloud.v1.DaemonSubjectRevocationCommand.revocations:type_name -> anytty.cloud.v1.AccountSubjectRevocation
-	28, // 17: anytty.cloud.v1.AgentEvent.sent_at:type_name -> google.protobuf.Timestamp
-	0,  // 18: anytty.cloud.v1.AgentEvent.hello:type_name -> anytty.cloud.v1.AgentHello
-	1,  // 19: anytty.cloud.v1.AgentEvent.heartbeat:type_name -> anytty.cloud.v1.AgentHeartbeat
-	5,  // 20: anytty.cloud.v1.AgentEvent.answer:type_name -> anytty.cloud.v1.AgentAnswer
-	6,  // 21: anytty.cloud.v1.AgentEvent.rejected:type_name -> anytty.cloud.v1.AgentSignalRejected
-	4,  // 22: anytty.cloud.v1.AgentEvent.authorization:type_name -> anytty.cloud.v1.AgentAuthorizationResult
-	12, // 23: anytty.cloud.v1.AgentEvent.lifecycle_result:type_name -> anytty.cloud.v1.DaemonLifecycleResult
-	8,  // 24: anytty.cloud.v1.AgentEvent.assist_code_register:type_name -> anytty.cloud.v1.AgentAssistCodeRegister
-	9,  // 25: anytty.cloud.v1.AgentEvent.assist_code_cancel:type_name -> anytty.cloud.v1.AgentAssistCodeCancel
-	15, // 26: anytty.cloud.v1.AgentEvent.daemon_subject_revocation_result:type_name -> anytty.cloud.v1.DaemonSubjectRevocationResult
-	28, // 27: anytty.cloud.v1.EdgeCommand.sent_at:type_name -> google.protobuf.Timestamp
-	7,  // 28: anytty.cloud.v1.EdgeCommand.ready:type_name -> anytty.cloud.v1.AgentReady
-	2,  // 29: anytty.cloud.v1.EdgeCommand.offer:type_name -> anytty.cloud.v1.AgentOffer
-	3,  // 30: anytty.cloud.v1.EdgeCommand.authorize:type_name -> anytty.cloud.v1.AgentAuthorize
-	31, // 31: anytty.cloud.v1.EdgeCommand.challenge:type_name -> anytty.cloud.v1.EdgeChallenge
-	11, // 32: anytty.cloud.v1.EdgeCommand.lifecycle:type_name -> anytty.cloud.v1.DaemonLifecycleCommand
-	13, // 33: anytty.cloud.v1.EdgeCommand.edge_reselect:type_name -> anytty.cloud.v1.DaemonEdgeReselectCommand
-	10, // 34: anytty.cloud.v1.EdgeCommand.assist_code_result:type_name -> anytty.cloud.v1.EdgeAssistCodeResult
-	14, // 35: anytty.cloud.v1.EdgeCommand.daemon_subject_revocation:type_name -> anytty.cloud.v1.DaemonSubjectRevocationCommand
-	16, // 36: anytty.cloud.v1.AgentGateway.Connect:input_type -> anytty.cloud.v1.AgentEvent
-	17, // 37: anytty.cloud.v1.AgentGateway.Connect:output_type -> anytty.cloud.v1.EdgeCommand
-	37, // [37:38] is the sub-list for method output_type
-	36, // [36:37] is the sub-list for method input_type
-	36, // [36:36] is the sub-list for extension type_name
-	36, // [36:36] is the sub-list for extension extendee
-	0,  // [0:36] is the sub-list for field type_name
+	28, // 12: anytty.cloud.v1.AgentReady.nat_probe_endpoints:type_name -> anytty.cloud.v1.CloudNATProbeEndpoint
+	29, // 13: anytty.cloud.v1.AgentAssistCodeRegister.expires_at:type_name -> google.protobuf.Timestamp
+	30, // 14: anytty.cloud.v1.EdgeAssistCodeResult.edge_locator:type_name -> anytty.cloud.v1.EdgeLocator
+	27, // 15: anytty.cloud.v1.DaemonLifecycleCommand.daemon_state:type_name -> anytty.cloud.v1.DaemonStateRecord
+	27, // 16: anytty.cloud.v1.DaemonLifecycleResult.daemon_state:type_name -> anytty.cloud.v1.DaemonStateRecord
+	31, // 17: anytty.cloud.v1.DaemonSubjectRevocationCommand.revocations:type_name -> anytty.cloud.v1.AccountSubjectRevocation
+	29, // 18: anytty.cloud.v1.AgentEvent.sent_at:type_name -> google.protobuf.Timestamp
+	0,  // 19: anytty.cloud.v1.AgentEvent.hello:type_name -> anytty.cloud.v1.AgentHello
+	1,  // 20: anytty.cloud.v1.AgentEvent.heartbeat:type_name -> anytty.cloud.v1.AgentHeartbeat
+	5,  // 21: anytty.cloud.v1.AgentEvent.answer:type_name -> anytty.cloud.v1.AgentAnswer
+	6,  // 22: anytty.cloud.v1.AgentEvent.rejected:type_name -> anytty.cloud.v1.AgentSignalRejected
+	4,  // 23: anytty.cloud.v1.AgentEvent.authorization:type_name -> anytty.cloud.v1.AgentAuthorizationResult
+	12, // 24: anytty.cloud.v1.AgentEvent.lifecycle_result:type_name -> anytty.cloud.v1.DaemonLifecycleResult
+	8,  // 25: anytty.cloud.v1.AgentEvent.assist_code_register:type_name -> anytty.cloud.v1.AgentAssistCodeRegister
+	9,  // 26: anytty.cloud.v1.AgentEvent.assist_code_cancel:type_name -> anytty.cloud.v1.AgentAssistCodeCancel
+	15, // 27: anytty.cloud.v1.AgentEvent.daemon_subject_revocation_result:type_name -> anytty.cloud.v1.DaemonSubjectRevocationResult
+	29, // 28: anytty.cloud.v1.EdgeCommand.sent_at:type_name -> google.protobuf.Timestamp
+	7,  // 29: anytty.cloud.v1.EdgeCommand.ready:type_name -> anytty.cloud.v1.AgentReady
+	2,  // 30: anytty.cloud.v1.EdgeCommand.offer:type_name -> anytty.cloud.v1.AgentOffer
+	3,  // 31: anytty.cloud.v1.EdgeCommand.authorize:type_name -> anytty.cloud.v1.AgentAuthorize
+	32, // 32: anytty.cloud.v1.EdgeCommand.challenge:type_name -> anytty.cloud.v1.EdgeChallenge
+	11, // 33: anytty.cloud.v1.EdgeCommand.lifecycle:type_name -> anytty.cloud.v1.DaemonLifecycleCommand
+	13, // 34: anytty.cloud.v1.EdgeCommand.edge_reselect:type_name -> anytty.cloud.v1.DaemonEdgeReselectCommand
+	10, // 35: anytty.cloud.v1.EdgeCommand.assist_code_result:type_name -> anytty.cloud.v1.EdgeAssistCodeResult
+	14, // 36: anytty.cloud.v1.EdgeCommand.daemon_subject_revocation:type_name -> anytty.cloud.v1.DaemonSubjectRevocationCommand
+	16, // 37: anytty.cloud.v1.AgentGateway.Connect:input_type -> anytty.cloud.v1.AgentEvent
+	17, // 38: anytty.cloud.v1.AgentGateway.Connect:output_type -> anytty.cloud.v1.EdgeCommand
+	38, // [38:39] is the sub-list for method output_type
+	37, // [37:38] is the sub-list for method input_type
+	37, // [37:37] is the sub-list for extension type_name
+	37, // [37:37] is the sub-list for extension extendee
+	0,  // [0:37] is the sub-list for field type_name
 }
 
 func init() { file_cloud_v1_agent_gateway_proto_init() }

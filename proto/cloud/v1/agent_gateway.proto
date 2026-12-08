@@ -80,6 +80,8 @@ message AgentReady {
   uint64 generation = 1;
   HeartbeatPolicy heartbeat = 2;
   DaemonStateRecord daemon_state = 3;
+  repeated string edge_public_ips = 4;
+  repeated CloudNATProbeEndpoint nat_probe_endpoints = 5;
 }
 
 // AgentAssistCodeRegister publishes one short-lived host assistance code on the

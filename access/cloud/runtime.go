@@ -10,7 +10,9 @@ import (
 	"log/slog"
 	"math"
 	mathrand "math/rand/v2"
+	"net/netip"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -27,8 +29,10 @@ import (
 	"github.com/anytty/anytty/shared/remoteauth"
 	"github.com/google/uuid"
 	"google.golang.org/grpc"
+	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/credentials"
 	grpc_health_v1 "google.golang.org/grpc/health/grpc_health_v1"
+	"google.golang.org/grpc/peer"
 	"google.golang.org/grpc/status"
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/timestamppb"
@@ -64,6 +68,9 @@ type Config struct {
 	GrantRevoker func([]string)
 	// MaxCloudSessions includes active and closing peers; nonpositive uses 256.
 	MaxCloudSessions int
+	// DisableQUICPunch omits quic-punch-v1 from AgentHello supported_transports
+	// and rejects punch offers (used for legacy/compatibility testing).
+	DisableQUICPunch bool
 	Now              func() time.Time
 }
 
@@ -93,6 +100,19 @@ type Runtime struct {
 	connectionFailureMu  sync.RWMutex
 	connectionFailure    *cloudv1.CloudEntitlementFailure
 	assist               assistBridge
+	legacyEdgeMu         sync.Mutex
+	legacyEdgeKey        string
+	edgeNetMu            sync.RWMutex
+	edgeNet              activeEdgeNetwork
+	punchCertMu          sync.Mutex
+	punchCert            tls.Certificate
+	punchCertExpiresAt   time.Time
+}
+
+type activeEdgeNetwork struct {
+	edgePublicIPs     []string
+	natProbeEndpoints []*cloudv1.CloudNATProbeEndpoint
+	peerSTUNAddr      netip.AddrPort
 }
 
 var errEdgeReselected = errors.New("pool Edge reselection requested")
@@ -415,11 +435,145 @@ func (runtime *Runtime) connectOnce(ctx context.Context) error {
 }
 
 func (runtime *Runtime) newAgentHello(binding *cloudv1.SignedEnvelope, attemptGeneration uint64) *cloudv1.AgentHello {
+	return runtime.newAgentHelloWithCapabilities(binding, attemptGeneration, !runtime.config.DisableQUICPunch)
+}
+
+func (runtime *Runtime) newAgentHelloWithCapabilities(binding *cloudv1.SignedEnvelope, attemptGeneration uint64, includeSupportedTransports bool) *cloudv1.AgentHello {
 	record := runtime.currentRecord()
-	return &cloudv1.AgentHello{
+	hello := &cloudv1.AgentHello{
 		DaemonBinding: binding, SoftwareVersion: runtime.config.SoftwareVersion, AttemptGeneration: attemptGeneration,
 		AppliedAccountRevocationSeq: record.AccountRevocationSeq,
 	}
+	if includeSupportedTransports {
+		hello.SupportedTransports = []string{
+			cloudprotocol.CloudTransportQUICPunchV1,
+			cloudprotocol.CloudTransportWebRTCV1,
+		}
+	}
+	return hello
+}
+
+func edgeLocatorKey(locator *cloudv1.EdgeLocator) string {
+	if locator == nil {
+		return ""
+	}
+	return strings.TrimSpace(locator.GetEdgeId()) + "|" + strings.TrimSpace(locator.GetPublicEndpoint())
+}
+
+func (runtime *Runtime) isLegacyEdge(locator *cloudv1.EdgeLocator) bool {
+	key := edgeLocatorKey(locator)
+	if key == "" {
+		return false
+	}
+	runtime.legacyEdgeMu.Lock()
+	defer runtime.legacyEdgeMu.Unlock()
+	return runtime.legacyEdgeKey == key
+}
+
+func (runtime *Runtime) markLegacyEdge(locator *cloudv1.EdgeLocator) {
+	key := edgeLocatorKey(locator)
+	if key == "" {
+		return
+	}
+	runtime.legacyEdgeMu.Lock()
+	runtime.legacyEdgeKey = key
+	runtime.legacyEdgeMu.Unlock()
+}
+
+func (runtime *Runtime) clearLegacyEdge() {
+	runtime.legacyEdgeMu.Lock()
+	runtime.legacyEdgeKey = ""
+	runtime.legacyEdgeMu.Unlock()
+}
+
+func (runtime *Runtime) setActiveEdgeNetwork(ready *cloudv1.AgentReady, edgePeer *peer.Peer, locator *cloudv1.EdgeLocator) {
+	var netInfo activeEdgeNetwork
+	if ready != nil {
+		netInfo.edgePublicIPs = append([]string(nil), ready.GetEdgePublicIps()...)
+		for _, ep := range ready.GetNatProbeEndpoints() {
+			if ep != nil {
+				netInfo.natProbeEndpoints = append(netInfo.natProbeEndpoints, proto.Clone(ep).(*cloudv1.CloudNATProbeEndpoint))
+			}
+		}
+	}
+	netInfo.peerSTUNAddr = extractEdgePeerSTUNAddr(edgePeer, locator)
+	runtime.edgeNetMu.Lock()
+	runtime.edgeNet = netInfo
+	runtime.edgeNetMu.Unlock()
+}
+
+func (runtime *Runtime) clearActiveEdgeNetwork() {
+	runtime.edgeNetMu.Lock()
+	runtime.edgeNet = activeEdgeNetwork{}
+	runtime.edgeNetMu.Unlock()
+}
+
+func (runtime *Runtime) currentEdgeNetwork() activeEdgeNetwork {
+	runtime.edgeNetMu.RLock()
+	defer runtime.edgeNetMu.RUnlock()
+	out := activeEdgeNetwork{
+		edgePublicIPs: append([]string(nil), runtime.edgeNet.edgePublicIPs...),
+		peerSTUNAddr:  runtime.edgeNet.peerSTUNAddr,
+	}
+	for _, ep := range runtime.edgeNet.natProbeEndpoints {
+		if ep != nil {
+			out.natProbeEndpoints = append(out.natProbeEndpoints, proto.Clone(ep).(*cloudv1.CloudNATProbeEndpoint))
+		}
+	}
+	return out
+}
+
+func extractEdgePeerSTUNAddr(edgePeer *peer.Peer, locator *cloudv1.EdgeLocator) netip.AddrPort {
+	if edgePeer == nil || edgePeer.Addr == nil {
+		return netip.AddrPort{}
+	}
+	ap, err := netip.ParseAddrPort(strings.TrimSpace(edgePeer.Addr.String()))
+	if err != nil || !ap.IsValid() {
+		return netip.AddrPort{}
+	}
+	ip := ap.Addr().Unmap()
+	if !ip.IsValid() || ip.IsUnspecified() || ip.IsMulticast() || ip.Zone() != "" || netpath.IsFakeIP(ip) {
+		return netip.AddrPort{}
+	}
+	if ip.IsLoopback() && !edgeLocatorIsLoopback(locator) {
+		return netip.AddrPort{}
+	}
+	port := ap.Port()
+	if locator != nil {
+		if _, portStr, splitErr := splitHostPortSafe(locator.GetPublicEndpoint()); splitErr == nil {
+			if parsedPort, pErr := strconv.Atoi(strings.TrimSpace(portStr)); pErr == nil && parsedPort > 0 && parsedPort <= 65535 {
+				port = uint16(parsedPort)
+			}
+		}
+	}
+	if port == 0 {
+		return netip.AddrPort{}
+	}
+	return netip.AddrPortFrom(ip, port)
+}
+
+func splitHostPortSafe(endpoint string) (string, string, error) {
+	endpoint = strings.TrimSpace(endpoint)
+	if endpoint == "" {
+		return "", "", errors.New("empty endpoint")
+	}
+	idx := strings.LastIndexByte(endpoint, ':')
+	if idx <= 0 || idx == len(endpoint)-1 {
+		return "", "", errors.New("missing port")
+	}
+	host := strings.TrimPrefix(strings.TrimSuffix(endpoint[:idx], "]"), "[")
+	return host, endpoint[idx+1:], nil
+}
+
+func isLegacyAgentHelloRejection(err error) bool {
+	if err == nil {
+		return false
+	}
+	if status.Code(err) == codes.Unauthenticated {
+		return true
+	}
+	lower := strings.ToLower(err.Error())
+	return strings.Contains(lower, "agenthello proof") || strings.Contains(lower, "proof input is incomplete")
 }
 
 func (runtime *Runtime) connectEdge(ctx context.Context, daemonID string, binding *cloudv1.SignedEnvelope, locator *cloudv1.EdgeLocator, connectAttemptTimeout time.Duration) (err error) {
@@ -448,6 +602,8 @@ func (runtime *Runtime) connectEdge(ctx context.Context, daemonID string, bindin
 	workerDone := make(chan struct{}, 2)
 	startedWorkers := 0
 	defer func() {
+		runtime.clearLegacyEdge()
+		runtime.clearActiveEdgeNetwork()
 		stopAttemptTimeout()
 		runtime.clearActiveAttempt(attemptID)
 		cancelAttempt()
@@ -467,33 +623,77 @@ func (runtime *Runtime) connectEdge(ctx context.Context, daemonID string, bindin
 			err = ctx.Err()
 		}
 	}()
-	stream, err := cloudv1.NewAgentGatewayClient(connection).Connect(attemptCtx)
-	if err != nil {
-		return err
-	}
-	challengeCommand, err := stream.Recv()
-	if err != nil {
-		return err
-	}
-	challenge, err := validateAgentGatewayChallenge(challengeCommand, locator.GetEdgeId(), time.Now().UTC())
-	if err != nil {
-		return err
-	}
-	connectionID := uuid.NewString()
-	attemptGeneration := runtime.attemptGeneration.Add(1)
-	runtime.reportAgentDiagnostic(agentDiagnosticEdgeChallenge, attemptGeneration, nil)
-	hello := &cloudv1.AgentEvent{ProtocolVersion: cloudprotocol.AgentGatewayVersion, MessageId: uuid.NewString(), SenderId: daemonID, BootId: runtime.bootID, ConnectionId: connectionID, StreamSeq: 1, SentAt: timestamppb.Now(), Payload: &cloudv1.AgentEvent_Hello{Hello: runtime.newAgentHello(binding, attemptGeneration)}}
-	proof, err := ticket.SignAgentHelloProof(runtime.config.Identity, challenge, hello, time.Now().UTC())
-	if err != nil {
-		return err
-	}
-	hello.GetHello().DeviceProof = proof
-	if err := stream.Send(hello); err != nil {
-		return err
-	}
-	command, err := stream.Recv()
-	if err != nil {
-		return err
+	var (
+		stream       cloudv1.AgentGateway_ConnectClient
+		challenge    *cloudv1.EdgeChallenge
+		connectionID string
+		command      *cloudv1.EdgeCommand
+		edgePeer     peer.Peer
+	)
+	includeSupportedTransports := !runtime.config.DisableQUICPunch && !runtime.isLegacyEdge(locator)
+	for helloAttempt := 0; helloAttempt < 2; helloAttempt++ {
+		edgePeer = peer.Peer{}
+		stream, err = cloudv1.NewAgentGatewayClient(connection).Connect(attemptCtx, grpc.Peer(&edgePeer))
+		if err != nil {
+			return err
+		}
+		challengeCommand, recvErr := stream.Recv()
+		if recvErr != nil {
+			return recvErr
+		}
+		challenge, err = validateAgentGatewayChallenge(challengeCommand, locator.GetEdgeId(), time.Now().UTC())
+		if err != nil {
+			return err
+		}
+		connectionID = uuid.NewString()
+		attemptGeneration := runtime.attemptGeneration.Add(1)
+		runtime.reportAgentDiagnostic(agentDiagnosticEdgeChallenge, attemptGeneration, nil)
+		hello := &cloudv1.AgentEvent{
+			ProtocolVersion: cloudprotocol.AgentGatewayVersion,
+			MessageId:       uuid.NewString(),
+			SenderId:        daemonID,
+			BootId:          runtime.bootID,
+			ConnectionId:    connectionID,
+			StreamSeq:       1,
+			SentAt:          timestamppb.Now(),
+			Payload:         &cloudv1.AgentEvent_Hello{Hello: runtime.newAgentHelloWithCapabilities(binding, attemptGeneration, includeSupportedTransports)},
+		}
+		proof, signErr := ticket.SignAgentHelloProof(runtime.config.Identity, challenge, hello, time.Now().UTC())
+		if signErr != nil {
+			return signErr
+		}
+		hello.GetHello().DeviceProof = proof
+		if sendErr := stream.Send(hello); sendErr != nil {
+			if errors.Is(sendErr, io.EOF) {
+				if _, trailerErr := stream.Recv(); trailerErr != nil {
+					sendErr = trailerErr
+				}
+			}
+			if includeSupportedTransports && isLegacyAgentHelloRejection(sendErr) {
+				runtime.markLegacyEdge(locator)
+				includeSupportedTransports = false
+				_ = stream.CloseSend()
+				if runtime.config.Logger != nil {
+					runtime.config.Logger.Info("anytty cloud pool retrying AgentHello without supported_transports for legacy Edge", "edge_id", locator.GetEdgeId())
+				}
+				continue
+			}
+			return sendErr
+		}
+		command, err = stream.Recv()
+		if err != nil {
+			if includeSupportedTransports && isLegacyAgentHelloRejection(err) {
+				runtime.markLegacyEdge(locator)
+				includeSupportedTransports = false
+				_ = stream.CloseSend()
+				if runtime.config.Logger != nil {
+					runtime.config.Logger.Info("anytty cloud pool retrying AgentHello without supported_transports for legacy Edge", "edge_id", locator.GetEdgeId())
+				}
+				continue
+			}
+			return err
+		}
+		break
 	}
 	if command.GetReady() == nil || command.GetProtocolVersion() != cloudprotocol.AgentGatewayVersion || command.GetSenderId() != challenge.GetEdgeId() || command.GetBootId() != challenge.GetEdgeBootId() || command.GetConnectionId() != connectionID || command.GetStreamSeq() != 2 {
 		return errors.New("AgentReady is invalid")
@@ -506,6 +706,7 @@ func (runtime *Runtime) connectEdge(ctx context.Context, daemonID string, bindin
 	if err := runtime.applyDaemonState(attemptCtx, daemonState); err != nil {
 		return err
 	}
+	runtime.setActiveEdgeNetwork(command.GetReady(), &edgePeer, locator)
 	stopAttemptTimeout()
 	runtime.markAgentReady(connectionID)
 	runtime.reportAgentDiagnostic(agentDiagnosticAgentReady, command.GetReady().GetGeneration(), nil)
@@ -726,6 +927,9 @@ func (runtime *Runtime) answerOffer(ctx context.Context, offer *cloudv1.AgentOff
 	if !runtime.allowsCloudAccess(offer.GetClientPublicKey(), offer.GetAccessMode(), offer.GetPairingClaimSha256(), time.Now().UTC()) {
 		code, message := cloudAccessRejection(offer.GetAccessMode())
 		return reject(code, message)
+	}
+	if offer.GetPunchOffer() != nil {
+		return runtime.answerPunchOffer(ctx, offer, peers, reject)
 	}
 	candidates := make([]webrtc.ICECandidate, 0, len(offer.GetCandidates()))
 	for _, candidate := range offer.GetCandidates() {
@@ -1172,6 +1376,7 @@ func (runtime *Runtime) replaceRecord(record EnrollmentRecord) {
 	runtime.recordMu.Lock()
 	runtime.record = cloneEnrollmentRecord(record)
 	runtime.recordMu.Unlock()
+	runtime.clearLegacyEdge()
 	select {
 	case runtime.recordChanges <- struct{}{}:
 	default:
