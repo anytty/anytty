@@ -190,9 +190,22 @@ func (m *model) endCopy(p *pane) app.Cmd {
 	}, opMsg{op: "scrollEnd"})
 }
 
-// handleCopyKey is the copy scene input (the old copy shortcut scene). Note
-// there is no esc binding here: the legacy copy scene exits with G (newest) or
-// by pressing the copy entry chord again, never esc.
+func clearCopySearch(st *copyState) {
+	st.searching = false
+	st.query = ""
+	st.searchCol = 0
+	st.searchErr = ""
+	st.matches = nil
+	st.currentMatch = nil
+	st.searchTotal = 0
+	st.searchCurrent = 0
+	st.searchPending = false
+	st.searchWrapped = false
+	st.searchDirty = false
+}
+
+// handleCopyKey is the copy scene input (the old copy shortcut scene plus
+// global back-navigation Esc from legacy back_navigation.go).
 func (m *model) handleCopyKey(key, char string) app.Cmd {
 	p := m.focusContentPane()
 	st := m.copyFor(p)
@@ -204,21 +217,14 @@ func (m *model) handleCopyKey(key, char string) app.Cmd {
 	}
 	switch key {
 	case "esc":
-		// When a non-empty search query/error persists in the bar, Esc clears
-		// and hides the search bar; when no search bar is visible, Esc stays in
-		// copy mode (legacy copy scene exits on G / ctrl-p / ctrl-shift-c).
+		// Legacy NewBackNavigationReducer(BackNavigationCopy):
+		//   1. If the search bar is visible (query/error), close & clear it.
+		//   2. Otherwise exit copy mode and release the frozen scrollback.
 		if strings.TrimSpace(st.query) != "" || st.searchErr != "" {
-			st.query = ""
-			st.searchCol = 0
-			st.searchErr = ""
-			st.matches = nil
-			st.currentMatch = nil
-			st.searchTotal = 0
-			st.searchCurrent = 0
-			st.searchPending = false
-			st.searchDirty = false
+			clearCopySearch(st)
+			return nil
 		}
-		return nil
+		return m.endCopy(p)
 	case "ctrl-p":
 		return m.endCopy(p)
 	case "ctrl-shift-c":
@@ -1201,7 +1207,7 @@ func (m *model) handleCopySearchKey(p *pane, st *copyState, key, char string) ap
 	}
 	switch key {
 	case "esc":
-		st.searching = false
+		clearCopySearch(st)
 	case "enter":
 		// The old copy.accept stops editing and runs the search from the current
 		// match (or the cursor when there is none) when a query is present.

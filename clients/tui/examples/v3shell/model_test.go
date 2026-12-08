@@ -1543,9 +1543,9 @@ func TestCopySearchInputEditing(t *testing.T) {
 }
 
 // TestCopySearchInteractionMatchesLegacy pins the copy-search flow the legacy
-// copymode used: esc does not exit the copy scene, the search bar persists
-// after Enter, tab only cycles the mode while the bar is visible, and n/p
-// advance past the current match.
+// copymode + back_navigation used: tab only cycles the mode while the bar is
+// visible, the search bar persists after Enter, first esc closes/clears the
+// search bar, and esc with no search bar exits copy mode.
 func TestCopySearchInteractionMatchesLegacy(t *testing.T) {
 	m, fake := boundModel(t)
 	fake.answer = func(method string, params *pb.MethodParams) *pb.Response {
@@ -1563,14 +1563,8 @@ func TestCopySearchInteractionMatchesLegacy(t *testing.T) {
 	runCmd(t, m, key(m, "ctrl-shift-c"))
 	st := m.copyFor(m.focusPane())
 	st.cols = 80
-
-	// esc must stay in the copy scene (the legacy scene has no esc binding).
 	p := m.focusPane()
 	m.mode = modeLive
-	runCmd(t, m, key(m, "esc"))
-	if m.copyFor(p) == nil {
-		t.Fatal("esc must not exit the copy scene")
-	}
 
 	// tab while the search bar is hidden must not cycle the mode.
 	mode := st.searchMode
@@ -1601,6 +1595,31 @@ func TestCopySearchInteractionMatchesLegacy(t *testing.T) {
 	if st.searchMode == mode {
 		t.Fatal("tab with a visible search bar must cycle the mode")
 	}
+
+	// First esc clears the visible search bar while staying in copy mode.
+	runCmd(t, m, key(m, "esc"))
+	if m.copyFor(p) == nil {
+		t.Fatal("first esc with visible search bar must clear search, not exit copy")
+	}
+	if st.query != "" || st.searching {
+		t.Fatalf("first esc must clear search bar: query=%q searching=%v", st.query, st.searching)
+	}
+
+	// Second esc (search bar now hidden) exits copy mode (legacy back_navigation).
+	runCmd(t, m, key(m, "esc"))
+	if m.copyFor(p) != nil {
+		t.Fatal("esc with hidden search bar must exit copy mode")
+	}
+
+	// Re-enter copy and search again to verify n advances past the current match.
+	runCmd(t, m, key(m, "ctrl-shift-c"))
+	st = m.copyFor(p)
+	st.cols = 80
+	runCmd(t, m, key(m, "/"))
+	for _, r := range "two" {
+		runCmd(t, m, m.onKey(string(r), string(r)))
+	}
+	runCmd(t, m, m.onKey("enter", ""))
 
 	// n advances past the current match instead of restarting at the cursor.
 	fake.calls = nil
