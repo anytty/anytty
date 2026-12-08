@@ -13,9 +13,9 @@ const (
 	rateControlModerateDelay  = 25 * time.Millisecond
 	rateControlSevereDelay    = 55 * time.Millisecond
 	rateControlCleanDelay     = 12 * time.Millisecond
-	rateControlModerateLoss   = 0.02
-	rateControlSevereLoss     = 0.05
-	rateControlMinLossPackets = 20
+	rateControlModerateLoss   = 0.03
+	rateControlSevereLoss     = 0.06
+	rateControlMinLossPackets = 50
 
 	rateControlCongestionHold = 5 * time.Second
 	rateControlProbeInterval  = 1600 * time.Millisecond
@@ -50,6 +50,7 @@ type quicRateController struct {
 
 	targetBPS          int64
 	softCapBPS         int64
+	ewmaAckedBPS       int64
 	congestedTicks     int
 	congestedHoldUntil time.Time
 	lastAdjustAt       time.Time
@@ -124,6 +125,13 @@ func (c *quicRateController) Step(sample quicRateSample) (int64, bool) {
 	dtSec := dt.Seconds()
 	sentBPS := int64(float64(sample.SentVideoBytes*8) / dtSec)
 	ackedBPS := int64(float64(sample.AckedBytes*8) / dtSec)
+	if ackedBPS >= rateControlMinBPS {
+		if c.ewmaAckedBPS == 0 {
+			c.ewmaAckedBPS = ackedBPS
+		} else {
+			c.ewmaAckedBPS = (c.ewmaAckedBPS*3 + ackedBPS) / 4
+		}
+	}
 
 	// Idle/static desktop guard: never inflate or disturb target bitrate when
 	// the encoder is only emitting low-rate heartbeat frames.
@@ -166,13 +174,18 @@ func (c *quicRateController) Step(sample quicRateSample) (int64, bool) {
 	// on an idle desktop from falsely crushing encoder bitrate).
 	delayWithQueue := queueDelay >= rateControlModerateDelay && sample.InFlightBytes >= 64<<10
 	severeDelayWithQueue := queueDelay >= rateControlSevereDelay && sample.InFlightBytes >= 192<<10
+	// Random single-packet Wi-Fi loss (including unreliable 96 kbps audio
+	// datagrams) on a low-delay link is not congestion; require either queue
+	// delay alongside moderate loss or sustained high loss over >=50 packets.
+	congestedLoss := lossRate >= rateControlModerateLoss && queueDelay >= 15*time.Millisecond
+	severeLoss := lossRate >= rateControlSevereLoss && (queueDelay >= 15*time.Millisecond || deltaSent >= 80)
 
 	severe := severeDelayWithQueue ||
-		lossRate >= rateControlSevereLoss ||
+		severeLoss ||
 		sample.InFlightBytes >= congestedInFlight*2
 	moderate := severe ||
 		delayWithQueue ||
-		lossRate >= rateControlModerateLoss ||
+		congestedLoss ||
 		sample.InFlightBytes >= congestedInFlight
 
 	if moderate {
@@ -185,13 +198,24 @@ func (c *quicRateController) Step(sample quicRateSample) (int64, bool) {
 		}
 		c.congestedHoldUntil = now.Add(rateControlCongestionHold)
 
-		// Anchor backoff to actual delivery rate only when the sender is truly
-		// queue-limited (sending >=50% of target or holding a large queue), so
-		// a single startup IDR never anchors bitrate down to an idle average.
+		// Anchor backoff to smoothed delivery rate when queue-limited, but
+		// floor the anchor so a single GOP-cancel tick with cleared in-flight
+		// ACKs can never collapse bitrate straight down to 2 Mbps.
 		anchor := c.targetBPS
+		deliveryBPS := ackedBPS
+		if c.ewmaAckedBPS > deliveryBPS {
+			deliveryBPS = c.ewmaAckedBPS
+		}
 		queueLimited := sentBPS >= c.targetBPS/2 || sample.InFlightBytes >= congestedInFlight
-		if queueLimited && ackedBPS >= rateControlMinBPS && ackedBPS < anchor {
-			anchor = ackedBPS
+		if queueLimited && deliveryBPS >= rateControlMinBPS && deliveryBPS < anchor {
+			anchor = deliveryBPS
+		}
+		minAnchor := c.targetBPS * 70 / 100
+		if severe {
+			minAnchor = c.targetBPS * 55 / 100
+		}
+		if anchor < minAnchor {
+			anchor = minAnchor
 		}
 
 		// Remember the learned link soft-cap to prevent sawtooth probing back

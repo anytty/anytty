@@ -281,12 +281,14 @@ func (resource *desktopResource) SendFrame(ctx context.Context, frame sharedtran
 			return nil
 		}
 		_, autoRate := media.(interface{ HasAutoBitrateControl() bool })
-		if buffered > desktopMediaWarnBuffered {
-			// Early bitrate adaptation before hard fast-forward drop; do not
-			// request an extra IDR while frames are still intact.
-			resource.notifyCongestion(true, false)
-		} else if !autoRate && buffered <= desktopMediaCleanBuffered {
-			resource.notifyCongestion(false, false)
+		if !autoRate {
+			if buffered > desktopMediaWarnBuffered {
+				// Early bitrate adaptation before hard fast-forward drop; do not
+				// request an extra IDR while frames are still intact.
+				resource.notifyCongestion(true, false)
+			} else if buffered <= desktopMediaCleanBuffered {
+				resource.notifyCongestion(false, false)
+			}
 		}
 	}
 	err := media.SendFrame(ctx, frame)
