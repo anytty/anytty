@@ -494,6 +494,8 @@ func (m *model) scene() string {
 		return "workbench-tree"
 	case overlayLog:
 		return "log"
+	case overlayFloatOverview:
+		return "float-overview"
 	}
 	switch m.mode {
 	case modePane, modeResize, modeTab, modeWorkspace, modeSystem, modeFloating:
@@ -1054,7 +1056,11 @@ func (m *model) subPaneNodes(out *[]*sdk.Builder, p *pane, r rect, active, dimme
 			props[terminalPropContentSize] = m.contentSizeProp(p, r)
 			props[terminalPropPlaceholder] = stExtentPlaceholder
 		}
-		term := sdk.Terminal(p.sourceID).ID(p.id).Pos(r.x, r.y).Width(r.w).Height(r.h).
+		termH := r.h
+		if src.GetExited() && st == nil && r.h >= 4 {
+			termH = r.h - 2
+		}
+		term := sdk.Terminal(p.sourceID).ID(p.id).Pos(r.x, r.y).Width(r.w).Height(termH).
 			Props(props).
 			Input("key", "paste", "wheel").
 			Focused(active)
@@ -1065,6 +1071,9 @@ func (m *model) subPaneNodes(out *[]*sdk.Builder, p *pane, r rect, active, dimme
 			term.Cursor(st.cursorRow, st.cursorCol, "block")
 		}
 		*out = append(*out, term)
+		if src.GetExited() && st == nil && r.h >= 4 {
+			m.exitedBannerNodes(out, p, rect{r.x, r.y + termH, r.w, 2}, dimmed, false, "")
+		}
 		return
 	}
 	if src == nil {
@@ -1074,6 +1083,14 @@ func (m *model) subPaneNodes(out *[]*sdk.Builder, p *pane, r rect, active, dimme
 		// the offline rasterizer and tests.)
 		if st := m.copyFor(p); st != nil {
 			m.copyWindowNodes(out, p, r, st, dimmed)
+			return
+		}
+		if !m.demo && (p.pending == "bind" || p.pending == "restart") {
+			m.connectingPaneNodes(out, p, r, dimmed)
+			return
+		}
+		if !m.demo && ((p.sourceID != "" && p.offline) || (p.sourceID == "" && p.detachedSourceID != "")) {
+			m.offlinePaneNodes(out, p, r, dimmed, false, "")
 			return
 		}
 		if p.sourceID == "" {
@@ -1200,6 +1217,113 @@ func (m *model) emptyPaneNodes(out *[]*sdk.Builder, p *pane, r rect, active, dim
 		}
 		addRun(out, x, r.y+start+i, line.text, style, "pane:"+p.id+":"+line.action, line.action != "", width)
 	}
+}
+
+func (m *model) exitedBannerNodes(out *[]*sdk.Builder, p *pane, r rect, dimmed, isFloat bool, floatID string) {
+	if r.w <= 0 || r.h <= 0 {
+		return
+	}
+	prefix := "pane:" + p.id + ":"
+	if isFloat && floatID != "" {
+		prefix = "float:" + floatID + ":"
+	}
+	hdr := "\u00d7 Terminal exited \u00b7 " + sdk.Truncate(m.paneTitle(p), maxInt(1, r.w-22))
+	hdrStyle := stWarning
+	if dimmed {
+		hdrStyle = dimStyle(hdrStyle)
+	}
+	addRun(out, r.x, r.y, sdk.Truncate(hdr, r.w), hdrStyle, "", false, r.w)
+	if r.h < 2 {
+		return
+	}
+	buttons := []struct{ label, style, action string }{
+		{"[ Restart ]", stSuccess, "restart"},
+		{"[ Reconnect ]", stFooterInfo, "reconnect"},
+		{"[ Close ]", stDangerStrong, "close"},
+	}
+	x := r.x + 1
+	for i, btn := range buttons {
+		if i > 0 {
+			x += 2
+		}
+		w := sdk.DisplayWidth(btn.label)
+		if x+w > r.x+r.w {
+			break
+		}
+		st := btn.style
+		if dimmed {
+			st = dimStyle(st)
+		}
+		addRun(out, x, r.y+1, btn.label, st, prefix+btn.action, true, w)
+		x += w
+	}
+}
+
+func (m *model) offlinePaneNodes(out *[]*sdk.Builder, p *pane, r rect, dimmed, isFloat bool, floatID string) {
+	if r.w <= 0 || r.h <= 0 {
+		return
+	}
+	prefix := "pane:" + p.id + ":"
+	if isFloat && floatID != "" {
+		prefix = "float:" + floatID + ":"
+	}
+	*out = append(*out, sdk.Box().ID(prefix+"focus").Pos(r.x, r.y).Width(r.w).Height(r.h).Input("mouse"))
+	sourceRef := p.sourceID
+	header := "\u25cc Terminal offline"
+	hint := "Endpoint disconnected or unavailable."
+	if sourceRef == "" && p.detachedSourceID != "" {
+		sourceRef = p.detachedSourceID
+		header = "\u25cc Terminal detached"
+		hint = "Session kept alive on daemon."
+	}
+	lines := []struct{ text, style, action string }{
+		{header, stWarning, ""},
+		{shortSourceID(sourceRef), stMuted, ""},
+		{hint, stMuted, ""},
+		{"", stMuted, ""},
+		{"[ Reconnect ]", stSuccess, "reconnect"},
+		{"[ Attach another terminal ]", stAccent, "empty-attach"},
+		{"[ Close pane ]", stDangerStrong, "close"},
+	}
+	start := maxInt(0, (r.h-len(lines))/2)
+	for i, line := range lines {
+		if start+i >= r.h {
+			break
+		}
+		w := sdk.DisplayWidth(line.text)
+		if w == 0 {
+			continue
+		}
+		x := r.x + maxInt(0, (r.w-w)/2)
+		st := line.style
+		if dimmed {
+			st = dimStyle(st)
+		}
+		node := ""
+		if line.action != "" {
+			node = prefix + line.action
+		}
+		addRun(out, x, r.y+start+i, sdk.Truncate(line.text, r.w), st, node, node != "", minInt(w, r.w))
+	}
+}
+
+func (m *model) connectingPaneNodes(out *[]*sdk.Builder, p *pane, r rect, dimmed bool) {
+	if r.w <= 0 || r.h <= 0 {
+		return
+	}
+	*out = append(*out, sdk.Box().ID("pane:"+p.id+":focus").Pos(r.x, r.y).Width(r.w).Height(r.h).Input("mouse"))
+	msg := "\u25cc Connecting terminal..."
+	if p.pending == "restart" {
+		msg = "\u25cc Restarting terminal..."
+	}
+	st := stWarning
+	if dimmed {
+		st = dimStyle(st)
+	}
+	w := minInt(sdk.DisplayWidth(msg), r.w)
+	x := r.x + maxInt(0, (r.w-w)/2)
+	y := r.y + r.h/2
+	addRun(out, x, y, sdk.Truncate(msg, r.w), st, "pane:"+p.id+":focus", true, w)
 }
 
 // footerHintOnly reports whether a footer node is a merged group token whose

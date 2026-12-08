@@ -51,6 +51,7 @@ const (
 	overlayConnections   = "connections"
 	overlayWorkbenchTree = "workbench-tree"
 	overlayLog           = "log"
+	overlayFloatOverview = "float-overview"
 )
 
 // logMaxLines bounds the message log; the oldest lines are dropped once it is
@@ -187,6 +188,7 @@ type model struct {
 
 	floatings   []*floating
 	activeFloat string
+	floatSel    int
 
 	// logLines is the bounded message log (newest last, cap logMaxLines). The
 	// legacy v3 TUI suppressed the top-right toast card, so user-facing

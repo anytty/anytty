@@ -335,6 +335,14 @@ var scenes = map[string]sceneSpec{
 		{"\u2191/\u2193 SCROLL", "", "log.select_previous", "\u2191"},
 		{"ESC BACK", "", "shortcut.exit", "Esc"},
 	}},
+	"float-overview": {glyphFloat, "FLOATS", []footerAction{
+		{"\u2191/\u2193 SELECT", "", "floating.select_previous", "\u2191"},
+		{"ENTER SUMMON", "", "floating.summon", "enter"},
+		{"S SHOW ALL", "", "floating.show_all", "s"},
+		{"C HIDE ALL", "", "floating.hide_all", "c"},
+		{"X CLOSE", "", "floating.close", "x"},
+		{"ESC BACK", "", "shortcut.exit", "Esc"},
+	}},
 }
 
 const (
@@ -405,6 +413,7 @@ var modeStyles = map[string]string{
 	"terminal-picker-endpoints": "footer-key-picker",
 	"terminal-picker-tags":      "footer-key-picker",
 	"workbench-tree":            "footer-key-workspace",
+	"float-overview":            "footer-key-float",
 }
 
 // footerFallbackStyle is the old footerActionKeyStyle() heuristic on the raw

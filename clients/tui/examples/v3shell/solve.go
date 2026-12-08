@@ -339,6 +339,8 @@ func (m *model) overlayFrameSpec() (string, int, int) {
 		return "Workbench", 56, 6
 	case overlayLog:
 		return "Messages", 64, 6
+	case overlayFloatOverview:
+		return "Floating Windows", 64, 8
 	}
 	return "", 0, 0
 }

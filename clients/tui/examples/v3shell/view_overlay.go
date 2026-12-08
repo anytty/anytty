@@ -281,7 +281,53 @@ func (m *model) overlayRowsWithInnerW(innerW int) []overlayRow {
 					run(sdk.Truncate(m.logLines[index], maxInt(1, innerW-2)), stOverlay),
 				},
 				selectable: true,
+				selected:   index == m.logSel,
 				node:       "log:" + strconv.Itoa(index),
+			})
+		}
+		return rows
+	case overlayFloatOverview:
+		items := m.tabFloatings()
+		if len(items) == 0 {
+			return []overlayRow{
+				textRow("No floating windows in this tab", stMuted),
+				textRow("Press n to create a floating window", stMuted),
+			}
+		}
+		sel := clampInt(m.floatSel, 0, len(items)-1)
+		var rows []overlayRow
+		for i, f := range items {
+			selected := i == sel
+			marker := "  "
+			markerStyle := stMuted
+			titleStyle := stOverlay
+			if selected {
+				marker = "\u25b8 "
+				markerStyle = stAccent
+				titleStyle = stAccent
+			}
+			stateText := "visible"
+			stateStyle := stSuccess
+			if f.collapsed {
+				stateText = "hidden"
+				stateStyle = stWarning
+			}
+			sizeText := strconv.Itoa(f.w) + "x" + strconv.Itoa(f.h)
+			title := m.paneTitle(f.pane)
+			if title == "" {
+				title = f.title
+			}
+			label := fmt.Sprintf("[%d] %s", i+1, sdk.Truncate(title, maxInt(1, innerW-24)))
+			rows = append(rows, overlayRow{
+				runs: []overlayRun{
+					run(marker, markerStyle),
+					run(padRightStr(label, maxInt(1, innerW-18)), titleStyle),
+					run(" "+padRightStr(stateText, 8), stateStyle),
+					run(" "+sizeText, stMuted),
+				},
+				selectable: true,
+				selected:   selected,
+				node:       "float-ov:" + strconv.Itoa(i),
 			})
 		}
 		return rows
@@ -464,6 +510,10 @@ func (m *model) overlayScrollBadge() string {
 	case overlayClipboard:
 		if n := len(m.clipboard); n > 0 {
 			return fmt.Sprintf(" %d/%d ", clampInt(m.clipSel, 0, n-1)+1, n)
+		}
+	case overlayFloatOverview:
+		if n := len(m.tabFloatings()); n > 0 {
+			return fmt.Sprintf(" %d/%d ", clampInt(m.floatSel, 0, n-1)+1, n)
 		}
 	}
 	return ""

@@ -225,6 +225,19 @@ func (m *model) handlePress(node string, x, y int) app.Cmd {
 		}
 		return m.pasteClipboardSelection()
 	}
+	if strings.HasPrefix(node, "float-ov:") && m.overlay == overlayFloatOverview {
+		index := atoiNode(node, "float-ov:")
+		items := m.tabFloatings()
+		if index < 0 || index >= len(items) {
+			return nil
+		}
+		if m.floatSel != index {
+			m.floatSel = index
+			return nil
+		}
+		m.summonFloating(items[index])
+		return nil
+	}
 	if strings.HasPrefix(node, "log:") && m.overlay == overlayLog {
 		// Clicking a log row selects it; clicking elsewhere in the overlay does
 		// not dismiss it.
@@ -356,6 +369,8 @@ func (m *model) overlayOwnsNode(node string) bool {
 		return strings.HasPrefix(node, "clip:")
 	case overlayHelp:
 		return strings.HasPrefix(node, "help:")
+	case overlayFloatOverview:
+		return strings.HasPrefix(node, "float-ov:")
 	}
 	return false
 }
@@ -475,7 +490,7 @@ func (m *model) handleFooterNode(node string) app.Cmd {
 	case "fs:float:show":
 		return m.showHiddenFloats()
 	case "fs:float:overview":
-		return m.showHiddenFloats()
+		m.openFloatOverview()
 	case "fs:float:pick":
 		m.openPicker()
 	case "fs:float:close":
@@ -580,6 +595,17 @@ func (m *model) handleChromeClick(node string) app.Cmd {
 			return nil
 		case "take-owner":
 			return m.takeOwner(p)
+		case "restart":
+			return m.restartPane(p)
+		case "reconnect":
+			sourceID := p.sourceID
+			if sourceID == "" {
+				sourceID = p.detachedSourceID
+			}
+			if sourceID != "" {
+				return m.emit("terminal.reconnect", m.terminalParamsForSource(sourceID), opMsg{op: "reconnect", ref: p.id, source: sourceID})
+			}
+			m.notice("reconnect: no terminal")
 		}
 	case "float":
 		f := m.floatingByID(parts[1])
@@ -601,6 +627,20 @@ func (m *model) handleChromeClick(node string) app.Cmd {
 			m.maximizeFloating(f)
 		case "take-owner":
 			return m.takeOwner(f.pane)
+		case "restart":
+			return m.restartPane(f.pane)
+		case "reconnect":
+			sourceID := f.pane.sourceID
+			if sourceID == "" {
+				sourceID = f.pane.detachedSourceID
+			}
+			if sourceID != "" {
+				return m.emit("terminal.reconnect", m.terminalParamsForSource(sourceID), opMsg{op: "reconnect", ref: f.pane.id, source: sourceID})
+			}
+			m.notice("reconnect: no terminal")
+		case "empty-attach":
+			m.activeFloat = f.id
+			m.openPicker()
 		}
 	}
 	return nil
@@ -636,6 +676,9 @@ func (m *model) onWheel(ev *pb.WheelEvent) app.Cmd {
 			m.treeSel = clampInt(m.treeSel+step, 0, maxInt(0, len(rows)-1))
 		case overlayLog:
 			m.logSel = clampInt(m.logSel+step, 0, maxInt(0, len(m.logLines)-1))
+		case overlayFloatOverview:
+			items := m.tabFloatings()
+			m.floatSel = clampInt(m.floatSel+step, 0, maxInt(0, len(items)-1))
 		case overlayPrompt:
 			if m.promptKind == "command" || m.promptKind == "" {
 				matches := m.promptMatches()

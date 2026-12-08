@@ -211,60 +211,71 @@ func (m *model) handlePaneKey(key string) app.Cmd {
 		return cmd
 	}
 	t := m.activeTab()
+	af := m.activeFloating()
 	p := m.focusPane()
+	target := m.focusContentPane()
 	m.touchStickyMode()
 	switch key {
 	case "esc":
 		m.mode = modeLive
 	case "x", "w":
-		// Legacy panel.close binds both x and w.
-		m.closePane(t, p)
+		// Legacy panel.close binds both x and w (also closes active float).
 		m.mode = modeLive
+		if af != nil {
+			return m.closeFloating(af)
+		}
+		m.closePane(t, p)
 	case "%", "ctrl-d":
 		return m.splitPane("row")
 	case "\"", "ctrl-e":
 		return m.splitPane("col")
 	case "q":
-		cmd := m.killClosePane(t, p)
 		m.mode = modeLive
-		return cmd
+		if af != nil {
+			return chain(m.killPane(af.pane), m.closeFloating(af))
+		}
+		return m.killClosePane(t, p)
 	case "k":
-		return m.killPane(p)
+		return m.killPane(target)
 	case "X":
 		// Legacy panel.kill.
 		m.mode = modeLive
-		return m.killPane(p)
+		return m.killPane(target)
 	case "R":
 		// Legacy panel.restart.
-		return m.restartPane(p)
+		return m.restartPane(target)
 	case "t":
-		return m.restartPane(p)
+		return m.restartPane(target)
 	case "a":
-		return m.takeOwner(p)
+		return m.takeOwner(target)
 	case "s":
-		if p != nil {
-			p.locked = !p.locked
+		if target != nil {
+			target.locked = !target.locked
 			m.markWorkbenchDirty()
 		}
 	case "z":
-		m.toggleZoom(p)
+		if af != nil {
+			m.maximizeFloating(af)
+		} else {
+			m.toggleZoom(p)
+		}
 	case "b":
 		m.resetTabSplits(t)
 	case "c", "p":
 		m.notice("presentation: card (default)")
 	case "d":
-		if p != nil && p.sourceID != "" {
-			return m.emit("terminal.detach", m.clipboardPasteParams(p), opMsg{op: "detach", ref: p.id})
+		if target != nil && target.sourceID != "" {
+			return m.emit("terminal.detach", m.clipboardPasteParams(target), opMsg{op: "detach", ref: target.id})
 		}
 		m.notice("detach: no terminal")
 	case "r":
-		if p != nil {
-			sourceID := p.sourceID
+		if target != nil {
+			sourceID := target.sourceID
 			if sourceID == "" {
-				sourceID = p.detachedSourceID
+				sourceID = target.detachedSourceID
 			}
 			if sourceID != "" {
-				return m.emit("terminal.reconnect", m.terminalParamsForSource(sourceID), opMsg{op: "reconnect", ref: p.id, source: sourceID})
+				return m.emit("terminal.reconnect", m.terminalParamsForSource(sourceID), opMsg{op: "reconnect", ref: target.id, source: sourceID})
 			}
 		}
 		m.notice("reconnect: no terminal")
@@ -297,7 +308,8 @@ func (m *model) handleResizeKey(key string) app.Cmd {
 		return cmd
 	}
 	t := m.activeTab()
-	p := m.focusPane()
+	af := m.activeFloating()
+	p := m.focusContentPane()
 	m.touchStickyMode()
 	switch key {
 	case "esc":
@@ -314,26 +326,51 @@ func (m *model) handleResizeKey(key string) app.Cmd {
 		m.mode = modeLive
 		m.openPrompt()
 	case "h", "left":
-		m.resizeFocused(-2, false)
+		if af != nil {
+			m.resizeFloating(af, -2, 0)
+		} else {
+			m.resizeFocused(-2, false)
+		}
 	case "l", "right":
-		m.resizeFocused(2, false)
+		if af != nil {
+			m.resizeFloating(af, 2, 0)
+		} else {
+			m.resizeFocused(2, false)
+		}
 	case "k", "up":
-		m.resizeFocused(-2, true)
+		if af != nil {
+			m.resizeFloating(af, 0, -2)
+		} else {
+			m.resizeFocused(-2, true)
+		}
 	case "j", "down":
-		m.resizeFocused(2, true)
+		if af != nil {
+			m.resizeFloating(af, 0, 2)
+		} else {
+			m.resizeFocused(2, true)
+		}
 	case "r":
 		// Legacy resize.layout_reset resets the view-local CONTENT layout. The
 		// replica also keeps its split-balance on `r` (pinned by the existing
 		// resize test), so `r` resets both: the content framing and the split
 		// hints. `=`/`b` remain the pure split balance (panel.balance).
 		m.resetFocusedContentLayout()
-		m.resetTabSplits(t)
+		if af != nil {
+			m.fitFloating(af)
+		} else {
+			m.resetTabSplits(t)
+		}
 	case "s":
 		if p != nil {
 			p.locked = !p.locked
+			m.markWorkbenchDirty()
 		}
 	case "=", "b":
-		m.resetTabSplits(t)
+		if af != nil {
+			m.fitFloating(af)
+		} else {
+			m.resetTabSplits(t)
+		}
 	case "a":
 		// Legacy panel.take_owner (resize scene also binds `a`).
 		return m.takeOwner(p)
@@ -352,13 +389,29 @@ func (m *model) handleResizeKey(key string) app.Cmd {
 		m.contentLayoutToggleFocused()
 	case "H":
 		// Legacy resize.left_large (bias delta 6).
-		m.resizeFocused(-6, false)
+		if af != nil {
+			m.resizeFloating(af, -6, 0)
+		} else {
+			m.resizeFocused(-6, false)
+		}
 	case "L":
-		m.resizeFocused(6, false)
+		if af != nil {
+			m.resizeFloating(af, 6, 0)
+		} else {
+			m.resizeFocused(6, false)
+		}
 	case "K":
-		m.resizeFocused(-6, true)
+		if af != nil {
+			m.resizeFloating(af, 0, -6)
+		} else {
+			m.resizeFocused(-6, true)
+		}
 	case "J":
-		m.resizeFocused(6, true)
+		if af != nil {
+			m.resizeFloating(af, 0, 6)
+		} else {
+			m.resizeFocused(6, true)
+		}
 	case "m":
 		// Legacy resize.center: content center on BOTH axes. It must NOT move
 		// the split ratio (TestResizeCenterAndLarge keeps ratio 0.5); the legacy
@@ -410,7 +463,7 @@ func (m *model) handleResizeKey(key string) app.Cmd {
 // state.TerminalViewLayout.Apply: align forces mode=auto, center sets
 // mode=center and zeroes the pan, and pan accumulates the exact legacy deltas.
 func (m *model) applyContentLayoutAction(action string) {
-	p := m.focusPane()
+	p := m.focusContentPane()
 	if p == nil {
 		m.notice("terminal.layout: no active view")
 		return
@@ -609,7 +662,8 @@ func (m *model) handleFloatingKey(key string) app.Cmd {
 	case "n":
 		return m.newFloating()
 	case "o":
-		return m.showHiddenFloats()
+		m.openFloatOverview()
+		return nil
 	case "x":
 		if f != nil {
 			return m.closeFloating(f)
@@ -906,6 +960,48 @@ func (m *model) handleOverlayKey(key, char string) app.Cmd {
 		case "r":
 			// Legacy reconnect action.
 			return m.connReconnect()
+		}
+	case overlayFloatOverview:
+		items := m.tabFloatings()
+		switch key {
+		case "esc":
+			m.overlay = ""
+			m.mode = modeLive
+		case "up", "k":
+			m.floatSel = clampInt(m.floatSel-1, 0, maxInt(0, len(items)-1))
+		case "down", "j":
+			m.floatSel = clampInt(m.floatSel+1, 0, maxInt(0, len(items)-1))
+		case "enter":
+			if len(items) > 0 {
+				idx := clampInt(m.floatSel, 0, len(items)-1)
+				m.summonFloating(items[idx])
+			}
+		case "n":
+			m.overlay = ""
+			m.mode = modeLive
+			return m.newFloating()
+		case "s":
+			m.overlay = ""
+			return m.showHiddenFloats()
+		case "c":
+			for _, item := range items {
+				item.collapsed = true
+			}
+			m.activeFloat = ""
+			m.overlay = ""
+			m.mode = modeLive
+			m.markWorkbenchDirty()
+		case "x":
+			if len(items) > 0 {
+				idx := clampInt(m.floatSel, 0, len(items)-1)
+				cmd := m.closeFloating(items[idx])
+				m.floatSel = clampInt(m.floatSel, 0, maxInt(0, len(m.tabFloatings())-1))
+				return cmd
+			}
+		default:
+			if n, err := strconv.Atoi(key); err == nil && n >= 1 && n <= len(items) {
+				m.summonFloating(items[n-1])
+			}
 		}
 	case overlayWorkbenchTree:
 		rows := m.treeRows()

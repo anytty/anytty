@@ -166,6 +166,30 @@ func (m *model) toggleFloatingCollapse(f *floating) {
 	m.markWorkbenchDirty()
 }
 
+func (m *model) openFloatOverview() {
+	m.overlay = overlayFloatOverview
+	m.mode = modeLive
+	items := m.tabFloatings()
+	m.floatSel = 0
+	for i, f := range items {
+		if f.id == m.activeFloat {
+			m.floatSel = i
+			break
+		}
+	}
+}
+
+func (m *model) summonFloating(f *floating) {
+	if f == nil {
+		return
+	}
+	f.collapsed = false
+	m.raiseFloating(f)
+	m.overlay = ""
+	m.mode = modeLive
+	m.markWorkbenchDirty()
+}
+
 // showHiddenFloats restores every hidden window in the active tab and focuses
 // the topmost one. With nothing hidden it opens the floating menu instead.
 func (m *model) showHiddenFloats() app.Cmd {
