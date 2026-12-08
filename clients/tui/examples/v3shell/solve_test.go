@@ -134,9 +134,13 @@ func assertSolvedMatchesReference(t *testing.T, m *model) {
 	}
 	for i, want := range refLeaves {
 		got := sl.Leaves[i]
-		if got.Pane != want.pane || got.CardRect != want.card || got.ContentRect != contentRect(want.card) {
+		wantContent := contentRect(want.card)
+		if m.zoomPane != "" && want.pane != nil && m.zoomPane == want.pane.id {
+			wantContent = want.card
+		}
+		if got.Pane != want.pane || got.CardRect != want.card || got.ContentRect != wantContent {
 			t.Fatalf("leaf[%d]=%+v, want pane=%s card=%+v content=%+v",
-				i, got, want.pane.id, want.card, contentRect(want.card))
+				i, got, want.pane.id, want.card, wantContent)
 		}
 	}
 	if len(sl.Dividers) != len(refDividers) {

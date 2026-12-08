@@ -9,7 +9,7 @@ import (
 	pb "github.com/anytty/anytty/proto/ui/protobuf"
 )
 
-func TestZoomHidesHeaderFooterAndReducesActions(t *testing.T) {
+func TestZoomHidesHeaderFooterAndIsBorderlessFullscreen(t *testing.T) {
 	m := demoModel(120, 32)
 	p := m.focusPane()
 	m.zoomPane = p.id
@@ -17,32 +17,22 @@ func TestZoomHidesHeaderFooterAndReducesActions(t *testing.T) {
 	if sl.HeaderRow != -1 || sl.FooterRow != -1 {
 		t.Fatalf("zoom must hide header/footer, got header=%d footer=%d", sl.HeaderRow, sl.FooterRow)
 	}
-	if sl.Body != (rect{0, 0, 120, 32}) {
-		t.Fatalf("zoom body=%+v, want full 120x32", sl.Body)
+	wantFull := rect{0, 0, 120, 32}
+	if sl.Body != wantFull || len(sl.Leaves) != 1 || sl.Leaves[0].ContentRect != wantFull {
+		t.Fatalf("zoom must be borderless full-screen 120x32, got body=%+v leaves=%+v", sl.Body, sl.Leaves)
 	}
-	runs := m.paneRuns(p, true, 120)
-	hasSplit := false
-	hasZoom := false
-	hasClose := false
-	for _, r := range runs {
-		if strings.HasSuffix(r.node, ":split-v") || strings.HasSuffix(r.node, ":split-h") {
-			hasSplit = true
-		}
-		if strings.HasSuffix(r.node, ":zoom") {
-			hasZoom = true
-		}
-		if strings.HasSuffix(r.node, ":close") {
-			hasClose = true
-		}
-	}
-	if hasSplit || !hasZoom || !hasClose {
-		t.Fatalf("zoom actions want only zoom+close, got split=%v zoom=%v close=%v", hasSplit, hasZoom, hasClose)
+	lines := screenLines(m)
+	if strings.ContainsAny(lines[0], "┌┐└┘│─") || strings.ContainsAny(lines[31], "┌┐└┘│─") {
+		t.Fatalf("zoom must not draw border chrome:\n  row0=%q\n  row31=%q", lines[0], lines[31])
 	}
 	// Copy search bar forces footer visible even while zoomed.
 	m.copyPanes[p.id] = &copyState{searching: true, query: "abc", searchCol: 1}
 	sl2 := Solve(m)
 	if sl2.FooterRow != 31 {
 		t.Fatalf("copy search while zoomed must show footer row 31, got %d", sl2.FooterRow)
+	}
+	if sl2.Leaves[0].ContentRect != (rect{0, 0, 120, 31}) {
+		t.Fatalf("zoomed content with search bar=%+v, want 120x31", sl2.Leaves[0].ContentRect)
 	}
 }
 

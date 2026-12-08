@@ -169,7 +169,7 @@ func (m *model) solveTab(t *tab) solvedTab {
 		for _, p := range t.panes {
 			if p.id == m.zoomPane {
 				st.leaves = append(st.leaves, SolvedLeaf{
-					Pane: p, CardRect: st.body, ContentRect: contentRect(st.body),
+					Pane: p, CardRect: st.body, ContentRect: st.body,
 				})
 				st.order = append(st.order, solvedEntry{index: 0})
 				st.finish(t)

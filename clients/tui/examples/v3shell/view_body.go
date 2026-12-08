@@ -370,6 +370,9 @@ func (m *model) paneSizeMismatch(p *pane, width, height int) bool {
 	if !m.paneOwnsSource(p) {
 		return false
 	}
+	if m.zoomPane == p.id {
+		return int(src.GetCols()) != maxInt(1, width) || int(src.GetRows()) != maxInt(1, height)
+	}
 	// card content is inset by one cell on each side/top/bottom.
 	return int(src.GetCols()) != maxInt(1, width-2) || int(src.GetRows()) != maxInt(1, height-2)
 }
@@ -734,7 +737,9 @@ func (m *model) bodyNodes(out *[]*sdk.Builder, sl SolvedLayout) {
 			chromeDimmed = true
 		}
 		contentDimmed := m.dimInactivePanels && m.overlay == "" && focused != nil && p != focused
-		if m.isSplitLine() {
+		if m.zoomPane == p.id {
+			m.zoomPaneNodes(out, leaf, paneFocus && leaf.Focused, contentDimmed)
+		} else if m.isSplitLine() {
 			m.splitLineCardNodes(out, leaf, active, paneFocus && leaf.Focused, chromeDimmed, contentDimmed)
 		} else {
 			m.cardNodes(out, leaf, active, paneFocus && leaf.Focused, chromeDimmed, contentDimmed)
@@ -884,6 +889,16 @@ func (m *model) cardNodes(out *[]*sdk.Builder, leaf SolvedLeaf, active, contentF
 	// can switch back from a floating window. The terminal box itself only
 	// declares key/paste/wheel input; without this hit the click has no node
 	// and the float keeps focus.
+	*out = append(*out, sdk.Box().ID("pane:"+p.id+":focus").Pos(r.x, r.y).Width(r.w).Height(r.h).Input("mouse"))
+}
+
+// zoomPaneNodes renders a zoomed pane completely borderless, filling the full
+// viewport like a native terminal (no card border, no title chrome).
+func (m *model) zoomPaneNodes(out *[]*sdk.Builder, leaf SolvedLeaf, contentFocus, contentDimmed bool) {
+	p := leaf.Pane
+	r := leaf.ContentRect
+	addFillBox(out, r, "bg:"+colorBG)
+	m.subPaneNodes(out, p, r, contentFocus, contentDimmed)
 	*out = append(*out, sdk.Box().ID("pane:"+p.id+":focus").Pos(r.x, r.y).Width(r.w).Height(r.h).Input("mouse"))
 }
 
