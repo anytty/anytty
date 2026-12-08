@@ -580,17 +580,76 @@ func parseSGRColor(parts []string, start int) (string, int, bool) {
 	return "", start, false
 }
 
+// parseANSIBackground walks semicolon-separated SGR parameters (without the
+// "ansi:" prefix) and returns the final explicit background SGR parameter
+// sequence (16-color 40..47/100..107, 256-color 48;5;N, or truecolor
+// 48;2;r;g;b). Extended foreground parameters (38;5;N, 38;2;r;g;b) are
+// skipped properly so an index value of 48 never false-positives as a
+// background code.
+func parseANSIBackground(raw string) (string, bool) {
+	raw = strings.TrimPrefix(raw, "ansi:")
+	if raw == "" {
+		return "", false
+	}
+	parts := strings.Split(raw, ";")
+	var bg string
+	hasBG := false
+	for i := 0; i < len(parts); i++ {
+		code, err := strconv.Atoi(parts[i])
+		if err != nil {
+			continue
+		}
+		switch {
+		case code == 0 || code == 49:
+			bg = ""
+			hasBG = false
+		case (code >= 40 && code <= 47) || (code >= 100 && code <= 107):
+			bg = parts[i]
+			hasBG = true
+		case code == 38 || code == 58:
+			// Extended foreground or underline color: skip sub-arguments.
+			if i+1 < len(parts) {
+				switch parts[i+1] {
+				case "5":
+					i += 2
+				case "2":
+					i += 4
+				}
+			}
+		case code == 48:
+			if i+1 < len(parts) {
+				switch parts[i+1] {
+				case "5":
+					if i+2 < len(parts) {
+						bg = "48;5;" + parts[i+2]
+						hasBG = true
+					}
+					i += 2
+				case "2":
+					if i+4 < len(parts) {
+						bg = "48;2;" + parts[i+2] + ";" + parts[i+3] + ";" + parts[i+4]
+						hasBG = true
+					}
+					i += 4
+				}
+			}
+		}
+	}
+	return bg, hasBG
+}
+
 // backgroundToken returns the destination's background as a token attribute
-// ("bg:#rrggbb"), accepting both token backgrounds and a raw ansi background.
+// ("bg:#rrggbb", "bg:idx:N", or "bg:ansi:N"), accepting both token backgrounds
+// and raw ansi SGR backgrounds.
 func backgroundToken(style string) string {
 	for _, part := range strings.Split(style, ";") {
-		if strings.HasPrefix(part, "bg:#") && len(part) == 10 {
+		if strings.HasPrefix(part, "bg:") && len(part) > 3 {
 			return part
 		}
 	}
-	if i := strings.Index(style, "48;2;"); i >= 0 {
-		parts := strings.Split(style[i:], ";")
-		if len(parts) >= 5 {
+	if bg, ok := parseANSIBackground(style); ok {
+		parts := strings.Split(bg, ";")
+		if len(parts) == 5 && parts[0] == "48" && parts[1] == "2" {
 			r, err1 := strconv.Atoi(parts[2])
 			g, err2 := strconv.Atoi(parts[3])
 			b, err3 := strconv.Atoi(parts[4])
@@ -598,13 +657,26 @@ func backgroundToken(style string) string {
 				return fmt.Sprintf("bg:#%02x%02x%02x", r, g, b)
 			}
 		}
+		if len(parts) == 3 && parts[0] == "48" && parts[1] == "5" {
+			return "bg:idx:" + parts[2]
+		}
+		if len(parts) == 1 {
+			if code, err := strconv.Atoi(parts[0]); err == nil {
+				switch {
+				case code >= 40 && code <= 47:
+					return "bg:ansi:" + strconv.Itoa(code-40)
+				case code >= 100 && code <= 107:
+					return "bg:ansi:" + strconv.Itoa(code-100+8)
+				}
+			}
+		}
 	}
 	return ""
 }
 
 // backgroundRGB turns a cell style's background into raw SGR parameters
-// ("48;2;r;g;b"). It understands both token backgrounds ("bg:#rrggbb") and a
-// raw ansi token that already carries an RGB background.
+// ("48;2;r;g;b", "48;5;N", or 16-color "40".."107"). It understands both token
+// backgrounds and raw ansi tokens.
 func backgroundRGB(style string) string {
 	for _, part := range strings.Split(style, ";") {
 		if strings.HasPrefix(part, "bg:#") && len(part) == 10 {
@@ -615,12 +687,24 @@ func backgroundRGB(style string) string {
 				return "48;2;" + strconv.Itoa(int(r)) + ";" + strconv.Itoa(int(g)) + ";" + strconv.Itoa(int(b))
 			}
 		}
-	}
-	if i := strings.Index(style, "48;2;"); i >= 0 {
-		parts := strings.Split(style[i:], ";")
-		if len(parts) >= 5 {
-			return "48;2;" + parts[2] + ";" + parts[3] + ";" + parts[4]
+		if strings.HasPrefix(part, "bg:idx:") {
+			if n, err := strconv.Atoi(strings.TrimPrefix(part, "bg:idx:")); err == nil && n >= 0 && n <= 255 {
+				return "48;5;" + strconv.Itoa(n)
+			}
 		}
+		if strings.HasPrefix(part, "bg:ansi:") {
+			if n, err := strconv.Atoi(strings.TrimPrefix(part, "bg:ansi:")); err == nil {
+				if n >= 0 && n <= 7 {
+					return strconv.Itoa(40 + n)
+				}
+				if n >= 8 && n <= 15 {
+					return strconv.Itoa(100 + n - 8)
+				}
+			}
+		}
+	}
+	if bg, ok := parseANSIBackground(style); ok {
+		return bg
 	}
 	return ""
 }
@@ -637,10 +721,11 @@ func inheritBackground(style Token, dest Cell) Token {
 	// A terminal app's cell carries a raw SGR token ("ansi:..."), background
 	// included. Appending a token attribute after it would make the raw
 	// sequence invalid and the cell would lose its background (the black
-	// blocks at the panel edge). If it already sets a background, keep it;
-	// otherwise append the destination background as raw SGR parameters.
+	// blocks at the panel edge). If it already sets any explicit background
+	// (16-color, 256-color, or truecolor), keep it intact; otherwise append
+	// the destination background as raw SGR parameters.
 	if strings.HasPrefix(string(style), "ansi:") {
-		if strings.Contains(string(style), "48;") {
+		if _, hasBG := parseANSIBackground(string(style)); hasBG {
 			return style
 		}
 		if rgb := backgroundRGB(string(dest.Style)); rgb != "" {
@@ -1425,6 +1510,10 @@ func glyphMayDrift(cell Cell) bool {
 		case r >= 0xE000 && r <= 0xF8FF:
 			return true
 		case r >= 0x1100 && r <= 0x11FF:
+			return true
+		case r >= 0x2000 && r <= 0x24FF:
+			return true
+		case r >= 0x2580 && r <= 0x27FF:
 			return true
 		case r >= 0x2E80 && r <= 0xA4CF:
 			return true

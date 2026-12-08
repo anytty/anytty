@@ -723,3 +723,26 @@ func TestRowBytesReanchorsAfterPUAWithoutStyleChange(t *testing.T) {
 		t.Fatalf("row bytes do not re-anchor after the PUA glyph: %q", got)
 	}
 }
+
+func TestInheritBackgroundPreserves16ColorAndIgnores38Index48(t *testing.T) {
+	dest := Cell{Text: " ", Width: 1, Style: "bg:#070611"}
+
+	// Standard 16-color ANSI background (40..47, 100..107) must NOT be clobbered.
+	if got := inheritBackground("ansi:30;43", dest); got != "ansi:30;43" {
+		t.Fatalf("16-color bg clobbered: got %q, want ansi:30;43", got)
+	}
+	if got := inheritBackground("ansi:97;104", dest); got != "ansi:97;104" {
+		t.Fatalf("bright 16-color bg clobbered: got %q, want ansi:97;104", got)
+	}
+
+	// 256-color foreground index 48 ("38;5;48;1") has NO background and MUST
+	// inherit the destination surface background instead of false-matching "48;".
+	if got := inheritBackground("ansi:38;5;48;1", dest); got != "ansi:38;5;48;1;48;2;7;6;17" {
+		t.Fatalf("38;5;48 fg false-matched bg: got %q", got)
+	}
+
+	// Explicit 256-color background ("48;5;236") must stay intact.
+	if got := inheritBackground("ansi:38;5;255;48;5;236", dest); got != "ansi:38;5;255;48;5;236" {
+		t.Fatalf("256-color bg clobbered: got %q", got)
+	}
+}

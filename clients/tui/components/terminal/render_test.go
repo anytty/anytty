@@ -693,3 +693,21 @@ func TestPaintRowInheritsRowBackgroundForUnstyledBlanks(t *testing.T) {
 		t.Fatalf("covered %d columns, want 5", got)
 	}
 }
+
+func TestPaintRowInheritsANSIRowBackground(t *testing.T) {
+	cells := []Cell{
+		{Text: "x", Width: 1, Style: "ansi:37;44;1"},
+		{Text: " ", Width: 1},
+		{Text: " ", Width: 1},
+	}
+	lines := paintRow(cells, 0, 0, 5, render.TokenDefault)
+	if len(lines) < 2 {
+		t.Fatalf("lines = %+v, want text run + background fill run", lines)
+	}
+	// Trailing blanks must inherit ONLY the ANSI background ("ansi:44"), never
+	// leaking bold/foreground attributes from the text cell.
+	tail := lines[len(lines)-1]
+	if tail.Style != "ansi:44" {
+		t.Fatalf("tail fill style = %q, want ansi:44", tail.Style)
+	}
+}

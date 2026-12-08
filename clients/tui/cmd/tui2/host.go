@@ -2261,13 +2261,8 @@ func confirmFrame(cols, rows int, message string) kernel.Frame {
 			ID:    "core.confirm",
 			Pos:   &kernel.Pos{X: x, Y: y},
 			Size:  kernel.Size{Width: width, Height: height},
-			Style: "warning",
+			Style: "fg:#fde68a;bg:#000000",
 			Content: &kernel.Content{
-				// The core confirm is a window, not transparent text: without an
-				// opaque fill the row spaces inherit the app's cell backgrounds
-				// and the dialog looks like a patchwork of the code blocks
-				// underneath. Use the same terminal-native black as the v3shell
-				// windows; the warning foreground stays on the border/title.
 				Props: map[string]string{
 					"chrome.fill":       "bg:#000000",
 					"chrome.fill.glyph": "space",
@@ -2287,8 +2282,8 @@ func confirmLines(width int, message string) []string {
 		body := render.Truncate(text, inner)
 		return "│" + body + strings.Repeat(" ", inner-kernel.DisplayWidth(body)) + "│"
 	}
-	title := render.Truncate(" confirm ", inner)
-	top := "┌" + title + strings.Repeat("─", maxInt(0, inner-kernel.DisplayWidth(title))) + "┐"
+	title := render.Truncate(" confirm ", maxInt(0, inner-1))
+	top := "┌─" + title + strings.Repeat("─", maxInt(0, inner-1-kernel.DisplayWidth(title))) + "┐"
 	bottom := "└" + strings.Repeat("─", inner) + "┘"
 	return []string{
 		top,
@@ -2553,10 +2548,18 @@ func (g *gateHandler) Handle(req runtime.Request) (runtime.Outcome, bool) {
 	case "endpoint.list":
 		return g.listEndpoints()
 	case "endpoint.test":
-		if g.host.endpoints.Health(req.Params.GetEndpoint()) == endpoint.HealthUnknown {
+		ep := req.Params.GetEndpoint()
+		if g.host.endpoints.Health(ep) == endpoint.HealthUnknown {
 			return runtime.Outcome{Error: "endpoint not registered"}, false
 		}
-		return runtime.Outcome{OK: true}, false
+		return g.asyncDaemon(req, func(req runtime.Request) (runtime.Outcome, bool) {
+			if g.host.endpoints.Health(ep) != endpoint.HealthOK {
+				if err := g.host.endpoints.Reconnect(ep); err != nil {
+					return runtime.Outcome{Error: err.Error()}, false
+				}
+			}
+			return runtime.Outcome{OK: true}, false
+		})
 	case "endpoint.reconnect":
 		return g.asyncDaemon(req, func(req runtime.Request) (runtime.Outcome, bool) {
 			if err := g.host.endpoints.Reconnect(req.Params.GetEndpoint()); err != nil {

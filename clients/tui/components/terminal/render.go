@@ -566,11 +566,65 @@ func styleHasAttribute(style render.Token) bool {
 // black patches at panel edges until the app happened to repaint them. Use the
 // last explicit background seen on the row instead, falling back to the
 // snapshot pen.
+func extractRowBackground(style render.Token) render.Token {
+	if style == "" {
+		return ""
+	}
+	raw := string(style)
+	if strings.HasPrefix(raw, "ansi:") {
+		parts := strings.Split(strings.TrimPrefix(raw, "ansi:"), ";")
+		var bg string
+		for i := 0; i < len(parts); i++ {
+			code, err := strconv.Atoi(parts[i])
+			if err != nil {
+				continue
+			}
+			switch {
+			case code == 0 || code == 49:
+				bg = ""
+			case (code >= 40 && code <= 47) || (code >= 100 && code <= 107):
+				bg = parts[i]
+			case code == 38 || code == 58:
+				if i+1 < len(parts) {
+					switch parts[i+1] {
+					case "5":
+						i += 2
+					case "2":
+						i += 4
+					}
+				}
+			case code == 48:
+				if i+1 < len(parts) {
+					switch parts[i+1] {
+					case "5":
+						if i+2 < len(parts) {
+							bg = "48;5;" + parts[i+2]
+						}
+						i += 2
+					case "2":
+						if i+4 < len(parts) {
+							bg = "48;2;" + parts[i+2] + ";" + parts[i+3] + ";" + parts[i+4]
+						}
+						i += 4
+					}
+				}
+			}
+		}
+		if bg != "" {
+			return render.Token("ansi:" + bg)
+		}
+		return ""
+	}
+	if strings.Contains(raw, "bg:") {
+		return style
+	}
+	return ""
+}
+
 func rowFill(cells []Cell, fallback render.Token) render.Token {
 	for i := len(cells) - 1; i >= 0; i-- {
-		style := cells[i].Style
-		if style != "" && strings.Contains(string(style), "bg:") {
-			return style
+		if bg := extractRowBackground(cells[i].Style); bg != "" {
+			return bg
 		}
 	}
 	return fallback
