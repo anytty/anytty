@@ -17,6 +17,7 @@ import (
 	clientwebrtc "github.com/anytty/anytty/access/transport/webrtc"
 	internalprotocol "github.com/anytty/anytty/internal/protocol"
 	cloudv1 "github.com/anytty/anytty/proto/cloud/v1"
+	"github.com/anytty/anytty/shared/connecttrace"
 	"github.com/anytty/anytty/shared/remoteauth"
 	"github.com/anytty/anytty/shared/transport"
 	"github.com/anytty/anytty/shared/transport/datachannel"
@@ -133,10 +134,12 @@ type openedCloudPeer struct {
 	mediaSession   transport.MediaSession
 	handshake      *remoteauth.MessageStreamTransport
 	fingerprint    string
-	protocolClient *internalprotocol.Client
-	path           endpoint.Path
-	closeOnce      sync.Once
-	closeErr       error
+	protocolClient     *internalprotocol.Client
+	path               endpoint.Path
+	selectedLocalType  string
+	selectedRemoteType string
+	closeOnce          sync.Once
+	closeErr           error
 }
 
 func openResolvedCloudPeer(
@@ -172,7 +175,19 @@ func openResolvedCloudPeer(
 		return opened, nil
 	}
 	if len(attempts) == 1 {
-		return open(ctx, attempts[0], nil)
+		startedAt := time.Now()
+		opened, openErr := open(ctx, attempts[0], nil)
+		if openErr != nil {
+			return nil, openErr
+		}
+		relayLaunched := attempts[0].preference == cloudv1.RelayPreference_RELAY_PREFERENCE_RELAY_ONLY
+		directLaunched := attempts[0].preference == cloudv1.RelayPreference_RELAY_PREFERENCE_DIRECT_ONLY
+		var relayLaunchedAt time.Time
+		if relayLaunched {
+			relayLaunchedAt = startedAt
+		}
+		emitCloudPathSelected(ctx, opened, attempts[0], startedAt, relayLaunched, relayLaunchedAt, directLaunched)
+		return opened, nil
 	}
 	return hedgeCloudPeerAttempts(ctx, attempts, defaultRelayHedgeConfig(), open)
 }
@@ -288,9 +303,12 @@ func hedgeCloudPeerAttempts(
 	}
 
 	useEventHedge := len(attempts) > 1 && attempts[0].preference == cloudv1.RelayPreference_RELAY_PREFERENCE_DIRECT_ONLY
+	startedAt := time.Now()
 	var (
 		events          *directAttemptEvents
 		relaysStarted   bool
+		relayLaunchedAt time.Time
+		directLaunched  bool
 		maxTimer        *time.Timer
 		maxDelayC       <-chan time.Time
 		postAnswerTimer *time.Timer
@@ -327,6 +345,15 @@ func hedgeCloudPeerAttempts(
 		if ctx.Err() != nil {
 			return
 		}
+		relayLaunchedAt = time.Now()
+		elapsedMs := relayLaunchedAt.Sub(startedAt).Milliseconds()
+		if elapsedMs < 0 {
+			elapsedMs = 0
+		}
+		connecttrace.Event(ctx, "cloud_peer", "relay_hedge_triggered",
+			"reason", reason,
+			"elapsed_ms", elapsedMs,
+		)
 		log.Printf("anytty cloud relay_hedge trigger=%s", reason)
 		for index := 1; index < len(attempts); index++ {
 			launch(index, nil)
@@ -334,6 +361,7 @@ func hedgeCloudPeerAttempts(
 	}
 
 	if useEventHedge {
+		directLaunched = true
 		events = newDirectAttemptEvents()
 		noSrflxC = events.noSrflx
 		answerAppliedC = events.answerApplied
@@ -343,7 +371,11 @@ func hedgeCloudPeerAttempts(
 		launch(0, events)
 	} else {
 		relaysStarted = true
+		relayLaunchedAt = startedAt
 		for index := range attempts {
+			if attempts[index].preference == cloudv1.RelayPreference_RELAY_PREFERENCE_DIRECT_ONLY {
+				directLaunched = true
+			}
 			launch(index, nil)
 		}
 	}
@@ -369,6 +401,7 @@ func hedgeCloudPeerAttempts(
 					_ = result.opened.Close()
 					return nil, ctx.Err()
 				}
+				emitCloudPathSelected(ctx, result.opened, attempts[result.index], startedAt, relaysStarted, relayLaunchedAt, directLaunched)
 				return result.opened, nil
 			}
 			if result.opened != nil {
@@ -481,9 +514,14 @@ func openResolvedCloudPeerAttempt(
 			return "", errors.New("Cloud WebRTC peer has no protocol DataChannel")
 		}
 		clientruntime.ReportEndpointProgress(ctx, clientruntime.EndpointPhaseConnecting, clientruntime.EndpointStageICEGathering)
+		gatherStartedAt := time.Now()
 		offer, offerErr := peer.CreateOffer(ctx)
 		if offerErr == nil {
-			events.ReportOfferGathered(sdpHasSrflxCandidate(offer))
+			hasSrflx := sdpHasSrflxCandidate(offer)
+			if attempt.preference == cloudv1.RelayPreference_RELAY_PREFERENCE_DIRECT_ONLY {
+				emitDirectOfferReady(ctx, hasSrflx, time.Since(gatherStartedAt))
+			}
+			events.ReportOfferGathered(hasSrflx)
 		}
 		return offer, offerErr
 	})
@@ -542,6 +580,10 @@ func openResolvedCloudPeerAttempt(
 	events.ReportICEConnected()
 	reportTiming("datachannel_ready")
 	opened.path = peer.ObservedPath()
+	if snapshot, ok := peer.Snapshot(time.Now()); ok {
+		opened.selectedLocalType = strings.ToLower(strings.TrimSpace(snapshot.LocalCandidateType))
+		opened.selectedRemoteType = strings.ToLower(strings.TrimSpace(snapshot.RemoteCandidateType))
+	}
 	if opened.path != endpoint.PathDirect && opened.path != endpoint.PathSingleRelay || attempt.icePolicy == port.ICETransportRelayOnly && opened.path != endpoint.PathSingleRelay {
 		_ = opened.Close()
 		return nil, fmt.Errorf("Cloud connector established a path that violates Relay policy: %q", opened.path)
@@ -734,6 +776,103 @@ func (opened *openedCloudPeer) ObservedPath() endpoint.Path {
 		return ""
 	}
 	return opened.path
+}
+
+func (opened *openedCloudPeer) selectedCandidateTypes() (string, string) {
+	if opened == nil {
+		return "unknown", "unknown"
+	}
+	localType, remoteType := opened.selectedLocalType, opened.selectedRemoteType
+	missingLocal := localType == "" || localType == "unknown"
+	missingRemote := remoteType == "" || remoteType == "unknown"
+	if (missingLocal || missingRemote) && opened.peer != nil {
+		if snapshot, ok := opened.peer.Snapshot(time.Now()); ok {
+			if missingLocal {
+				localType = snapshot.LocalCandidateType
+			}
+			if missingRemote {
+				remoteType = snapshot.RemoteCandidateType
+			}
+		}
+	}
+	return normalizeCandidateType(localType), normalizeCandidateType(remoteType)
+}
+
+func normalizeCandidateType(value string) string {
+	trimmed := strings.ToLower(strings.TrimSpace(value))
+	if trimmed == "" {
+		return "unknown"
+	}
+	return trimmed
+}
+
+func cloudRouteKind(opened *openedCloudPeer, attempt cloudPeerAttempt) string {
+	if opened != nil {
+		switch opened.ObservedPath() {
+		case endpoint.PathDirect:
+			return "direct"
+		case endpoint.PathSingleRelay:
+			return "relay"
+		}
+	}
+	if attempt.preference == cloudv1.RelayPreference_RELAY_PREFERENCE_RELAY_ONLY {
+		return "relay"
+	}
+	return "direct"
+}
+
+func emitDirectOfferReady(ctx context.Context, hasSrflx bool, gatherDuration time.Duration) {
+	gatherMs := gatherDuration.Milliseconds()
+	if gatherMs < 0 {
+		gatherMs = 0
+	}
+	connecttrace.Event(ctx, "cloud_peer", "direct_offer_ready",
+		"has_srflx", hasSrflx,
+		"gather_ms", gatherMs,
+	)
+}
+
+// emitCloudPathSelected emits a non-PII connecttrace summary for the winning
+// Cloud peer. direct_vs_relay_delta_ms is 0 when only one path ran; when both
+// Direct and a Relay hedge ran concurrently, its magnitude is elapsed ms from
+// relayLaunchedAt to winner readiness, signed negative when Direct beat Relay
+// and positive when Relay won.
+func emitCloudPathSelected(
+	ctx context.Context,
+	opened *openedCloudPeer,
+	attempt cloudPeerAttempt,
+	startedAt time.Time,
+	relayLaunched bool,
+	relayLaunchedAt time.Time,
+	directLaunched bool,
+) {
+	routeKind := cloudRouteKind(opened, attempt)
+	localType, remoteType := opened.selectedCandidateTypes()
+	now := time.Now()
+	setupMs := now.Sub(startedAt).Milliseconds()
+	if setupMs < 0 {
+		setupMs = 0
+	}
+	var deltaMs int64
+	if directLaunched && relayLaunched && !relayLaunchedAt.IsZero() {
+		raceDelta := now.Sub(relayLaunchedAt).Milliseconds()
+		if raceDelta < 0 {
+			raceDelta = 0
+		}
+		if routeKind == "direct" {
+			deltaMs = -raceDelta
+		} else {
+			deltaMs = raceDelta
+		}
+	}
+	connecttrace.Event(ctx, "cloud_peer", "cloud_path_selected",
+		"route_kind", routeKind,
+		"selected_local_type", localType,
+		"selected_remote_type", remoteType,
+		"setup_ms", setupMs,
+		"relay_launched", relayLaunched,
+		"direct_vs_relay_delta_ms", deltaMs,
+	)
 }
 
 func (opened *openedCloudPeer) Release() (port.WebRTCPeer, *cloudclient.SignalSession, transport.Session, transport.MediaSession) {

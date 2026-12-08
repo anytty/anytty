@@ -1,8 +1,11 @@
 package cloud
 
 import (
+	"bytes"
 	"context"
 	"errors"
+	"log"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -10,6 +13,7 @@ import (
 	"github.com/anytty/anytty/access/engine/endpoint"
 	"github.com/anytty/anytty/access/engine/port"
 	cloudv1 "github.com/anytty/anytty/proto/cloud/v1"
+	"github.com/anytty/anytty/shared/connecttrace"
 	"github.com/anytty/anytty/shared/transport/memory"
 )
 
@@ -472,4 +476,141 @@ func (signaling *closeTrackingCloudSignaling) PathConfirmed() bool { return sign
 func (signaling *closeTrackingCloudSignaling) ReleaseAndWait(context.Context) error {
 	*signaling.order = append(*signaling.order, "release")
 	return nil
+}
+
+type telemetrySnapshotPeer struct {
+	port.WebRTCPeer
+	snapshot port.WebRTCPeerSnapshot
+}
+
+func (p *telemetrySnapshotPeer) Snapshot(time.Time) (port.WebRTCPeerSnapshot, bool) {
+	return p.snapshot, true
+}
+
+func (p *telemetrySnapshotPeer) Close() error { return nil }
+
+func TestCloudPeerConnectTraceEventsDirectAndRelayHedge(t *testing.T) {
+	var buf bytes.Buffer
+	prev := log.Writer()
+	log.SetOutput(&buf)
+	t.Cleanup(func() { log.SetOutput(prev) })
+
+	attempts, err := planCloudPeerAttempts(endpoint.RelayAuto, endpoint.RelayTransportTCP)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// Case 1: Fast direct win emits direct_offer_ready + cloud_path_selected (direct, relay_launched=false, no PII).
+	ctxDirect, _ := connecttrace.Start(context.Background(), "cloud_route")
+	buf.Reset()
+	directPeer := &openedCloudPeer{
+		path: endpoint.PathDirect,
+		peer: &telemetrySnapshotPeer{
+			snapshot: port.WebRTCPeerSnapshot{
+				Path:                endpoint.PathDirect,
+				LocalCandidateType:  "srflx",
+				RemoteCandidateType: "host",
+				LocalAddress:        "203.0.113.44",
+				RemoteAddress:       "192.168.1.99",
+			},
+		},
+	}
+	got, err := hedgeCloudPeerAttempts(
+		ctxDirect,
+		attempts,
+		relayHedgeConfig{postAnswerWait: 100 * time.Millisecond, maxDelay: 500 * time.Millisecond},
+		func(callCtx context.Context, attempt cloudPeerAttempt, events *directAttemptEvents) (*openedCloudPeer, error) {
+			if attempt.preference == cloudv1.RelayPreference_RELAY_PREFERENCE_DIRECT_ONLY {
+				emitDirectOfferReady(callCtx, true, 35*time.Millisecond)
+				events.ReportOfferGathered(true)
+				events.ReportAnswerApplied()
+				events.ReportICEConnected()
+				return directPeer, nil
+			}
+			t.Error("relay attempt should not launch on fast direct win")
+			return nil, errors.New("unexpected relay")
+		},
+	)
+	if err != nil || got != directPeer {
+		t.Fatalf("direct win got=%p err=%v", got, err)
+	}
+	directLogs := buf.String()
+	for _, want := range []string{
+		"trace_id=" + connecttrace.ID(ctxDirect),
+		"event=direct_offer_ready",
+		"has_srflx=true",
+		"gather_ms=35",
+		"event=cloud_path_selected",
+		"route_kind=direct",
+		"selected_local_type=srflx",
+		"selected_remote_type=host",
+		"relay_launched=false",
+		"direct_vs_relay_delta_ms=0",
+	} {
+		if !strings.Contains(directLogs, want) {
+			t.Fatalf("direct connecttrace log missing %q:\n%s", want, directLogs)
+		}
+	}
+	for _, forbidden := range []string{"203.0.113.44", "192.168.1.99"} {
+		if strings.Contains(directLogs, forbidden) {
+			t.Fatalf("connecttrace log leaked IP %q:\n%s", forbidden, directLogs)
+		}
+	}
+
+	// Case 2: 0-srflx offer triggers relay_hedge_triggered and Relay wins with cloud_path_selected.
+	ctxRelay, _ := connecttrace.Start(context.Background(), "cloud_route")
+	buf.Reset()
+	relayPeer := &openedCloudPeer{
+		path: endpoint.PathSingleRelay,
+		peer: &telemetrySnapshotPeer{
+			snapshot: port.WebRTCPeerSnapshot{
+				Path:                endpoint.PathSingleRelay,
+				LocalCandidateType:  "relay",
+				RemoteCandidateType: "srflx",
+				LocalAddress:        "198.51.100.77",
+			},
+		},
+	}
+	got, err = hedgeCloudPeerAttempts(
+		ctxRelay,
+		attempts,
+		relayHedgeConfig{postAnswerWait: time.Second, maxDelay: 2 * time.Second},
+		func(callCtx context.Context, attempt cloudPeerAttempt, events *directAttemptEvents) (*openedCloudPeer, error) {
+			if attempt.preference == cloudv1.RelayPreference_RELAY_PREFERENCE_DIRECT_ONLY {
+				emitDirectOfferReady(callCtx, false, 12*time.Millisecond)
+				events.ReportOfferGathered(false)
+				<-callCtx.Done()
+				return nil, callCtx.Err()
+			}
+			time.Sleep(15 * time.Millisecond)
+			return relayPeer, nil
+		},
+	)
+	if err != nil || got != relayPeer {
+		t.Fatalf("relay win got=%p err=%v", got, err)
+	}
+	relayLogs := buf.String()
+	for _, want := range []string{
+		"trace_id=" + connecttrace.ID(ctxRelay),
+		"event=direct_offer_ready",
+		"has_srflx=false",
+		"gather_ms=12",
+		"event=relay_hedge_triggered",
+		"reason=no_srflx",
+		"elapsed_ms=",
+		"event=cloud_path_selected",
+		"route_kind=relay",
+		"selected_local_type=relay",
+		"selected_remote_type=srflx",
+		"setup_ms=",
+		"relay_launched=true",
+		"direct_vs_relay_delta_ms=",
+	} {
+		if !strings.Contains(relayLogs, want) {
+			t.Fatalf("relay connecttrace log missing %q:\n%s", want, relayLogs)
+		}
+	}
+	if strings.Contains(relayLogs, "198.51.100.77") {
+		t.Fatalf("connecttrace log leaked relay IP:\n%s", relayLogs)
+	}
 }

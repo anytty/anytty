@@ -1,7 +1,10 @@
 package connecttrace
 
 import (
+	"bytes"
 	"context"
+	"log"
+	"strings"
 	"testing"
 
 	"github.com/google/uuid"
@@ -42,5 +45,27 @@ func TestConcurrentComponentsHaveDistinctSpansWithinOneTrace(t *testing.T) {
 			t.Fatal("attempt span is invalid or reused")
 		}
 		seen[trace.spanID] = true
+	}
+}
+
+func TestEventLogsCorrelatedTraceIDAndSanitizesValues(t *testing.T) {
+	var buf bytes.Buffer
+	prev := log.Writer()
+	log.SetOutput(&buf)
+	t.Cleanup(func() { log.SetOutput(prev) })
+
+	ctx, _ := Start(context.Background(), "cloud_route")
+	buf.Reset()
+	Event(ctx, "cloud_peer", "relay_hedge_triggered", "reason", "no srflx\ninjected", "elapsed_ms", int64(42))
+
+	got := buf.String()
+	wantTrace := "trace_id=" + ID(ctx)
+	for _, token := range []string{wantTrace, "component=cloud_peer", "event=relay_hedge_triggered", "reason=no_srflx_injected", "elapsed_ms=42"} {
+		if !strings.Contains(got, token) {
+			t.Fatalf("event log missing %q: %s", token, got)
+		}
+	}
+	if strings.Count(strings.TrimSpace(got), "\n") != 0 {
+		t.Fatalf("event log allowed newline injection: %q", got)
 	}
 }

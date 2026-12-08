@@ -5,6 +5,7 @@ import (
 	"context"
 	"fmt"
 	"log"
+	"strings"
 	"sync"
 	"time"
 
@@ -91,4 +92,47 @@ func (trace *Trace) End(err error) {
 		stage = fmt.Sprintf("failed error_type=%T", err)
 	}
 	trace.Mark(stage)
+}
+
+// Event logs a structured, non-PII diagnostic event correlated with the active
+// trace ID in ctx. Callers pass alternating string keys and scalar values
+// containing only coarse metadata (candidate types, durations, error classes)
+// — never raw IPs, SDP, tokens, or credentials.
+func Event(ctx context.Context, component, event string, kv ...any) {
+	traceID := ID(ctx)
+	if traceID == "" {
+		traceID = "none"
+	}
+	var b strings.Builder
+	b.Grow(128)
+	b.WriteString("anytty connect trace_id=")
+	b.WriteString(traceID)
+	b.WriteString(" component=")
+	b.WriteString(sanitizeToken(component))
+	b.WriteString(" event=")
+	b.WriteString(sanitizeToken(event))
+	for i := 0; i+1 < len(kv); i += 2 {
+		key, ok := kv[i].(string)
+		if !ok || strings.TrimSpace(key) == "" {
+			continue
+		}
+		b.WriteByte(' ')
+		b.WriteString(sanitizeToken(key))
+		b.WriteByte('=')
+		b.WriteString(sanitizeToken(fmt.Sprint(kv[i+1])))
+	}
+	log.Print(b.String())
+}
+
+func sanitizeToken(raw string) string {
+	trimmed := strings.TrimSpace(raw)
+	if trimmed == "" {
+		return "unknown"
+	}
+	return strings.Map(func(r rune) rune {
+		if r <= 0x20 || r == 0x7f {
+			return '_'
+		}
+		return r
+	}, trimmed)
 }
