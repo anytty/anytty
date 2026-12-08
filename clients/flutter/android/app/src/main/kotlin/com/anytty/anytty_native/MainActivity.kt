@@ -79,6 +79,7 @@ class MainActivity : FlutterActivity() {
         }
         AnyttyBackgroundBridge.attachActivity(this)
         AnyttyBackgroundBridge.deliverRoute(intent.getStringExtra(AnyttyBackgroundBridge.EXTRA_ROUTE))
+        volumeControlStream = android.media.AudioManager.STREAM_MUSIC
     }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
@@ -168,6 +169,12 @@ class MainActivity : FlutterActivity() {
     }
 
     override fun dispatchKeyEvent(event: android.view.KeyEvent): Boolean {
+        if (event.keyCode == android.view.KeyEvent.KEYCODE_VOLUME_UP ||
+            event.keyCode == android.view.KeyEvent.KEYCODE_VOLUME_DOWN ||
+            event.keyCode == android.view.KeyEvent.KEYCODE_VOLUME_MUTE
+        ) {
+            return event.dispatch(this, window.decorView.keyDispatcherState, this)
+        }
         if (event.keyCode == android.view.KeyEvent.KEYCODE_BACK &&
             desktopHudBridge?.hasActiveModal() == true
         ) {

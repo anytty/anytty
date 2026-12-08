@@ -88,6 +88,15 @@ void main() {
     expect(events, hasLength(2));
     expect(events.first.button, DesktopPointerButton.left);
     expect(events.first.down, isTrue);
+
+    // Hardware volume keys must pass through to the OS volume controller and
+    // never be forwarded as remote desktop keys.
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.audioVolumeUp);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.audioVolumeUp);
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.audioVolumeDown);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.audioVolumeDown);
+    await tester.pump();
+    expect(fake.inputs.whereType<DesktopKeyEvent>(), isEmpty);
     expect(events.last.down, isFalse);
 
     await tester.pumpWidget(const SizedBox());

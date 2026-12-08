@@ -1049,8 +1049,24 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
     );
   }
 
+  static bool _isSystemHardwareKey(KeyEvent event) {
+    final physical = event.physicalKey;
+    final logical = event.logicalKey;
+    return physical == PhysicalKeyboardKey.audioVolumeUp ||
+        physical == PhysicalKeyboardKey.audioVolumeDown ||
+        physical == PhysicalKeyboardKey.audioVolumeMute ||
+        physical == PhysicalKeyboardKey.power ||
+        logical == LogicalKeyboardKey.audioVolumeUp ||
+        logical == LogicalKeyboardKey.audioVolumeDown ||
+        logical == LogicalKeyboardKey.audioVolumeMute ||
+        logical == LogicalKeyboardKey.goBack ||
+        logical == LogicalKeyboardKey.goHome ||
+        logical == LogicalKeyboardKey.appSwitch;
+  }
+
   KeyEventResult _handleKeyEvent(FocusNode node, KeyEvent event) {
     if (!_state.canControl) return KeyEventResult.ignored;
+    if (_isSystemHardwareKey(event)) return KeyEventResult.ignored;
     final usage = event.physicalKey.usbHidUsage;
     if (usage == 0) return KeyEventResult.ignored;
     final down = event is KeyDownEvent || event is KeyRepeatEvent;
