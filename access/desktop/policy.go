@@ -23,6 +23,7 @@ type DecoderCapability struct {
 func OrderClientCodecs(capabilities []DecoderCapability) []string {
 	hasH264 := false
 	hasH265 := false
+	hasPyroWave := false
 	for _, capability := range capabilities {
 		codec := NormalizeVideoCodec(capability.Codec)
 		switch codec {
@@ -32,9 +33,16 @@ func OrderClientCodecs(capabilities []DecoderCapability) []string {
 			if capability.Hardware && !capability.Blacklisted {
 				hasH265 = true
 			}
+		case VideoCodecPyroWave:
+			if !capability.Blacklisted {
+				hasPyroWave = true
+			}
 		}
 	}
-	ordered := make([]string, 0, 2)
+	ordered := make([]string, 0, 3)
+	if hasPyroWave {
+		ordered = append(ordered, VideoCodecPyroWave)
+	}
 	if hasH265 {
 		ordered = append(ordered, VideoCodecH265)
 	}

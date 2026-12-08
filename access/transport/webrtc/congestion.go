@@ -18,7 +18,7 @@ import (
 const (
 	defaultSenderBitrateBPS = 8_000_000
 	defaultSenderMinBPS     = 2_000_000
-	defaultSenderMaxBPS     = 30_000_000
+	defaultSenderMaxBPS     = 100_000_000
 
 	// Keep the pacer backlog bounded to roughly two to three 30 fps frames at
 	// the current target. The pacer itself still smooths bursts at a 2 ms

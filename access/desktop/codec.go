@@ -9,6 +9,9 @@ const (
 	// VideoCodecH265 is the preferred codec when both the endpoint encoder and
 	// the client decoder expose hardware support.
 	VideoCodecH265 = "h265"
+	// VideoCodecPyroWave is the experimental intra-only LAN codec. It is not a
+	// standard RTP codec; the access media session carries its complete frames.
+	VideoCodecPyroWave = "pyrowave"
 )
 
 // NormalizeVideoCodec maps the spellings used by flags, SDP and client
@@ -21,6 +24,8 @@ func NormalizeVideoCodec(value string) string {
 		return VideoCodecH264
 	case "h265", "h.265", "hevc", "hvc1", "hev1", "video/h265", "video/hevc":
 		return VideoCodecH265
+	case "pyrowave", "pyro", "video/pyrowave":
+		return VideoCodecPyroWave
 	default:
 		return ""
 	}

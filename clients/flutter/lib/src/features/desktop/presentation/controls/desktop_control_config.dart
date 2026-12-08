@@ -486,6 +486,8 @@ final class DesktopControlConfig {
     this.rightMouseHeight = 0.10,
     this.leftMouseShape = DesktopControlShape.circle,
     this.rightMouseShape = DesktopControlShape.circle,
+    this.controlOpacity = 1.0,
+    this.showControlBorders = true,
   });
 
   final Offset anchor;
@@ -501,6 +503,8 @@ final class DesktopControlConfig {
   final double rightMouseHeight;
   final DesktopControlShape leftMouseShape;
   final DesktopControlShape rightMouseShape;
+  final double controlOpacity;
+  final bool showControlBorders;
 
   static const defaults = DesktopControlConfig(
     anchor: Offset(0.07, 0.55),
@@ -556,6 +560,8 @@ final class DesktopControlConfig {
     double? rightMouseHeight,
     DesktopControlShape? leftMouseShape,
     DesktopControlShape? rightMouseShape,
+    double? controlOpacity,
+    bool? showControlBorders,
   }) => DesktopControlConfig(
     anchor: anchor ?? this.anchor,
     buttons: buttons ?? this.buttons,
@@ -570,6 +576,15 @@ final class DesktopControlConfig {
     rightMouseHeight: rightMouseHeight ?? this.rightMouseHeight,
     leftMouseShape: leftMouseShape ?? this.leftMouseShape,
     rightMouseShape: rightMouseShape ?? this.rightMouseShape,
+    controlOpacity: (controlOpacity ?? this.controlOpacity).clamp(0.2, 1.0),
+    showControlBorders: showControlBorders ?? this.showControlBorders,
+  );
+
+  /// Resets control layout, mouse rails, opacity and borders back to defaults
+  /// while preserving current visibility toggles.
+  DesktopControlConfig resetLayoutPreservingVisibility() => defaults.copyWith(
+    showGamepad: showGamepad,
+    showMouseButtons: showMouseButtons,
   );
 
   DesktopControlConfig withButton(DesktopControlButton button) => copyWith(
@@ -613,6 +628,8 @@ final class DesktopControlConfig {
     'rightMouseHeight': rightMouseHeight,
     'leftMouseShape': leftMouseShape.name,
     'rightMouseShape': rightMouseShape.name,
+    'controlOpacity': controlOpacity,
+    'showControlBorders': showControlBorders,
     'sticks': [for (final stick in sticks) stick.toJson()],
     'buttons': [for (final button in buttons) button.toJson()],
   };
@@ -672,6 +689,10 @@ final class DesktopControlConfig {
           : 0.10,
       leftMouseShape: _shapeFromName(value['leftMouseShape']),
       rightMouseShape: _shapeFromName(value['rightMouseShape']),
+      controlOpacity: value['controlOpacity'] is num
+          ? (value['controlOpacity'] as num).toDouble().clamp(0.2, 1.0)
+          : 1.0,
+      showControlBorders: value['showControlBorders'] != false,
     );
   }
 

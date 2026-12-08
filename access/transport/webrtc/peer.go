@@ -137,14 +137,16 @@ func sharedICETCPMux(port int) (ice.TCPMux, error) {
 func newPeerConnectionAPI(settingEngine pion.SettingEngine) *pion.API {
 	EnsureLoggerFactory(&settingEngine, nil)
 	settingEngine.SetSCTPMaxMessageSize(wire.MaxEncodedFrameSize)
-	// SCTP 默认 cwnd 从 0 起步、RTO 退避到 60s：丢包后恢复要按 RTT 翻倍很多轮。
-	// 交互式终端更需要「尽快恢复」而不是「最大化吞吐」，这里收窄两个窗口。
-	settingEngine.SetSCTPMinCwnd(19200)
+	// High-bitrate / high-latency desktop streams need an 8 MiB receive window
+	// (a_rwnd) so BDP = 100 Mbps * 100-300 ms does not starve throughput, and
+	// a 64 KiB MinCwnd so a single lost packet on a 200 ms link does not
+	// collapse throughput below 1 Mbps.
+	settingEngine.SetSCTPMaxReceiveBufferSize(8 << 20)
+	settingEngine.SetSCTPMinCwnd(65536)
 	settingEngine.SetSCTPRTOMax(2 * time.Second)
-	// Detect a vanished desktop peer quickly. The default 5s/25s ICE timers
-	// leave a frozen texture on screen for far longer than the 5s automatic
-	// reconnect budget; consent checks still tolerate brief Wi-Fi jitter.
-	settingEngine.SetICETimeouts(2*time.Second, 5*time.Second, 500*time.Millisecond)
+	// Keep ICE timeouts resilient to high-latency / mobile links while still
+	// detecting vanished peers well inside reconnect budgets.
+	settingEngine.SetICETimeouts(4*time.Second, 8*time.Second, time.Second)
 	// A NACKed keyframe fragment can arrive hundreds of RTP packets behind the
 	// current sequence number when the receiver is draining a large IDR. Keep
 	// a generous replay window so a late repair is not discarded as a replay.
@@ -205,9 +207,10 @@ func newDesktopPeerConnectionAPI(settingEngine pion.SettingEngine, sender *sende
 	}
 	EnsureLoggerFactory(&settingEngine, nil)
 	settingEngine.SetSCTPMaxMessageSize(wire.MaxEncodedFrameSize)
-	settingEngine.SetSCTPMinCwnd(19200)
+	settingEngine.SetSCTPMaxReceiveBufferSize(8 << 20)
+	settingEngine.SetSCTPMinCwnd(65536)
 	settingEngine.SetSCTPRTOMax(2 * time.Second)
-	settingEngine.SetICETimeouts(2*time.Second, 5*time.Second, 500*time.Millisecond)
+	settingEngine.SetICETimeouts(4*time.Second, 8*time.Second, time.Second)
 	settingEngine.SetSRTPReplayProtectionWindow(32768)
 
 	mediaEngine := &pion.MediaEngine{}
@@ -265,7 +268,7 @@ func NewAnswererPeerConnection(configuration pion.Configuration, logger *slog.Lo
 	} else if network, err := netpath.NewICENetwork(); err == nil {
 		settingEngine.SetNet(network)
 	}
-	settingEngine.SetSCTPMaxReceiveBufferSize(3 << 20)
+	settingEngine.SetSCTPMaxReceiveBufferSize(8 << 20)
 	settingEngine.SetICETimeouts(4*time.Second, 8*time.Second, time.Second)
 	return newPeerConnectionAPI(settingEngine).NewPeerConnection(configuration)
 }

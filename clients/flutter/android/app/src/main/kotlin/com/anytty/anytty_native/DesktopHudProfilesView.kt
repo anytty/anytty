@@ -2,39 +2,193 @@ package com.anytty.app
 
 import android.content.Context
 import android.graphics.Color
-import android.graphics.drawable.GradientDrawable
 import android.text.InputFilter
 import android.view.Gravity
-import android.view.KeyEvent
-import android.view.MotionEvent
+import android.view.HapticFeedbackConstants
 import android.view.View
-import android.widget.Button
+import android.view.ViewGroup
+import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.InputMethodManager
 import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
+import org.json.JSONArray
 import org.json.JSONObject
+import kotlin.math.max
 import kotlin.math.min
 
-/** Native control-profile picker. */
+/**
+ * Native control-profile manager supporting switch, save-as, update-current,
+ * inline rename, and delete. Mounted inside the in-Activity modal host.
+ */
 internal class DesktopHudProfilesView(
     context: Context,
     private val onSwitch: (String) -> Unit,
     private val onSave: (String) -> Unit,
     private val onUpdate: () -> Unit,
+    private val onRename: (id: String, name: String) -> Unit,
+    private val onDelete: (id: String) -> Unit,
     private val onClosed: () -> Unit,
 ) : FrameLayout(context) {
-    private val density = resources.displayMetrics.density
     private var state = JSONObject()
-    private var touchGuard = false
+    private var closed = false
+    private var renamingId: String? = null
+    private var imeBottom = 0
+
+    private val panel: LinearLayout
+    private val listHost: LinearLayout
+    private val newNameInput: EditText
+    private val updateCurrentButton: TextView
 
     init {
-        setBackgroundColor(Color.argb(120, 0, 0, 0))
+        setBackgroundColor(HudTokens.SCRIM)
         isClickable = true
-        isFocusable = true
-        isFocusableInTouchMode = true
-        setOnClickListener { closeWithGuard() }
+        setOnClickListener { close() }
+
+        panel = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            background = HudTokens.rounded(
+                context,
+                HudTokens.PANEL_BG,
+                20f,
+                HudTokens.BORDER,
+                1f,
+            )
+            elevation = HudTokens.dpf(context, 20f)
+            setPadding(
+                HudTokens.dp(context, 18f),
+                HudTokens.dp(context, 14f),
+                HudTokens.dp(context, 18f),
+                HudTokens.dp(context, 16f),
+            )
+            isClickable = true
+        }
+
+        // Header
+        val header = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            val col = LinearLayout(context).apply {
+                orientation = LinearLayout.VERTICAL
+                addView(TextView(context).apply {
+                    text = "控制配方"
+                    setTextColor(HudTokens.TEXT_PRIMARY)
+                    textSize = 19f
+                    typeface = HudTokens.SANS_BOLD
+                })
+                addView(TextView(context).apply {
+                    text = "切换、重命名或保存当前虚拟按键布局"
+                    setTextColor(HudTokens.TEXT_MUTED)
+                    textSize = 11.5f
+                    typeface = HudTokens.SANS_REGULAR
+                })
+            }
+            addView(col, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+            addView(
+                HudIconButton(context, "close", sizeDp = 34f) { close() },
+            )
+        }
+        panel.addView(header)
+
+        // Profile list
+        listHost = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(0, HudTokens.dp(context, 10f), 0, HudTokens.dp(context, 8f))
+        }
+        val scroll = ScrollView(context).apply {
+            isVerticalScrollBarEnabled = false
+            overScrollMode = OVER_SCROLL_NEVER
+            addView(
+                listHost,
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+            )
+        }
+        panel.addView(scroll, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
+
+        // Bottom save / update section
+        val footerCard = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            background = HudTokens.rounded(context, HudTokens.CARD_BG, 14f, HudTokens.BORDER_SUBTLE, 1f)
+            setPadding(
+                HudTokens.dp(context, 12f),
+                HudTokens.dp(context, 10f),
+                HudTokens.dp(context, 12f),
+                HudTokens.dp(context, 10f),
+            )
+        }
+
+        newNameInput = HudComponents.editText(context, "输入新配方名称…").apply {
+            filters = arrayOf<InputFilter>(InputFilter.LengthFilter(32))
+            imeOptions = EditorInfo.IME_ACTION_DONE or
+                EditorInfo.IME_FLAG_NO_EXTRACT_UI or
+                EditorInfo.IME_FLAG_NO_FULLSCREEN
+            setOnEditorActionListener { _, actionId, _ ->
+                if (actionId == EditorInfo.IME_ACTION_DONE) {
+                    submitNewProfile()
+                    true
+                } else {
+                    false
+                }
+            }
+        }
+
+        val saveBtn = HudComponents.button(
+            context = context,
+            label = "另存为",
+            variant = HudComponents.ButtonVariant.PRIMARY,
+            heightDp = 42f,
+        ) { submitNewProfile() }
+
+        val inputRow = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            addView(
+                newNameInput,
+                LinearLayout.LayoutParams(0, HudTokens.dp(context, 42f), 1f).apply {
+                    rightMargin = HudTokens.dp(context, 8f)
+                },
+            )
+            addView(
+                saveBtn,
+                LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, HudTokens.dp(context, 42f)),
+            )
+        }
+        footerCard.addView(inputRow)
+
+        updateCurrentButton = HudComponents.button(
+            context = context,
+            label = "将当前布局覆盖保存到当前配方",
+            variant = HudComponents.ButtonVariant.SECONDARY,
+            heightDp = 40f,
+        ) {
+            if (closed) return@button
+            hideIme()
+            closed = true
+            onUpdate()
+            onClosed()
+        }
+        footerCard.addView(
+            updateCurrentButton,
+            LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, HudTokens.dp(context, 40f)).apply {
+                topMargin = HudTokens.dp(context, 8f)
+            },
+        )
+        panel.addView(
+            footerCard,
+            LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+                topMargin = HudTokens.dp(context, 6f)
+            },
+        )
+
+        addView(panel, panelLayoutParams())
+
+        HudTokens.bindImeBottom(this) { nextIme ->
+            imeBottom = nextIme
+            updatePanelGeometry()
+        }
     }
 
     fun update(json: String) {
@@ -43,172 +197,246 @@ internal class DesktopHudProfilesView(
         } catch (_: Throwable) {
             JSONObject()
         }
-        rebuild()
+        rebuildList()
+    }
+
+    fun animateIn() {
+        HudTokens.animatePanelEnter(panel)
+    }
+
+    fun close() {
+        if (closed) return
+        closed = true
+        hideIme()
+        onClosed()
     }
 
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
         super.onSizeChanged(w, h, oldw, oldh)
-        rebuild()
+        post { updatePanelGeometry() }
     }
 
-    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
-        if (touchGuard) return true
-        if (event.keyCode == KeyEvent.KEYCODE_BACK && event.action == KeyEvent.ACTION_UP) {
-            closeWithGuard()
-            return true
+    private fun panelLayoutParams(): LayoutParams {
+        val m = HudTokens.dp(context, 14f)
+        val availW = if (width > 0) width - m * 2 else HudTokens.dp(context, 480f)
+        val availH = if (height > 0) max(HudTokens.dp(context, 240f), height - imeBottom - m * 2) else HudTokens.dp(context, 440f)
+        val w = min(availW, HudTokens.dp(context, 520f)).coerceAtLeast(HudTokens.dp(context, 300f))
+        val h = min(availH, HudTokens.dp(context, 500f))
+        return LayoutParams(w, h, Gravity.CENTER).apply {
+            bottomMargin = imeBottom
         }
-        return super.dispatchKeyEvent(event)
     }
 
-    override fun onTouchEvent(event: MotionEvent): Boolean {
-        if (touchGuard) return true
-        return super.onTouchEvent(event)
+    private fun updatePanelGeometry() {
+        if (width <= 0 || height <= 0) return
+        panel.layoutParams = panelLayoutParams()
     }
 
-    private fun rebuild() {
-        if (width == 0 || height == 0) return
-        removeAllViews()
-        val panel = LinearLayout(context).apply {
-            orientation = LinearLayout.VERTICAL
-            background = GradientDrawable().apply {
-                setColor(Color.rgb(21, 27, 34))
-                setStroke(dp(1), Color.rgb(57, 68, 81))
-                cornerRadius = dp(20).toFloat()
+    private fun submitNewProfile() {
+        if (closed) return
+        val name = newNameInput.text?.toString()?.trim().orEmpty()
+        if (name.isEmpty()) {
+            newNameInput.hint = "请输入配方名称"
+            newNameInput.requestFocus()
+            return
+        }
+        hideIme()
+        newNameInput.setText("")
+        onSave(name)
+    }
+
+    private fun hideIme() {
+        val imm = context.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
+        imm.hideSoftInputFromWindow(windowToken, 0)
+    }
+
+    private fun rebuildList() {
+        listHost.removeAllViews()
+        val profiles = state.optJSONArray("profiles") ?: JSONArray()
+        val canDelete = profiles.length() > 1
+        var activeName = "当前配方"
+
+        for (index in 0 until profiles.length()) {
+            val profile = profiles.optJSONObject(index) ?: continue
+            val id = profile.optString("id")
+            val name = profile.optString("name", "配方")
+            val active = profile.optBoolean("active", false)
+            val buttonCount = profile.optInt("buttons", -1)
+            val stickCount = profile.optInt("sticks", -1)
+            if (active) activeName = name
+
+            val isRenaming = renamingId == id
+            val card = LinearLayout(context).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(
+                    HudTokens.dp(context, 12f),
+                    HudTokens.dp(context, 10f),
+                    HudTokens.dp(context, 10f),
+                    HudTokens.dp(context, 10f),
+                )
+                background = HudTokens.rounded(
+                    context,
+                    if (active) HudTokens.ACCENT_SUBTLE else HudTokens.CARD_BG,
+                    13f,
+                    if (active) HudTokens.BORDER_ACCENT else HudTokens.BORDER_SUBTLE,
+                    1f,
+                )
             }
-            setPadding(dp(20), dp(12), dp(20), dp(16))
-            isClickable = true
-        }
-        addView(
-            panel,
-            LayoutParams(min(width - dp(24), dp(520)), min(height - dp(24), dp(560)), Gravity.CENTER).apply {
-                topMargin = dp(12)
-                bottomMargin = dp(12)
-            },
-        )
-        val header = LinearLayout(context).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-        }
-        header.addView(TextView(context).apply {
-            text = "配方"
-            setTextColor(textColor())
-            textSize = 20f
-            setTypeface(typeface, android.graphics.Typeface.BOLD)
-        }, LinearLayout.LayoutParams(0, dp(48), 1f))
-        header.addView(TextView(context).apply {
-            text = "×"
-            setTextColor(mutedColor())
-            textSize = 30f
-            gravity = Gravity.CENTER
-            isClickable = true
-            setOnClickListener { closeWithGuard() }
-        }, LinearLayout.LayoutParams(dp(48), dp(48)))
-        panel.addView(header)
 
-        val scroll = ScrollView(context)
-        val list = LinearLayout(context).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(0, dp(4), 0, dp(6))
-        }
-        val profiles = state.optJSONArray("profiles")
-        if (profiles != null) {
-            for (index in 0 until profiles.length()) {
-                val profile = profiles.optJSONObject(index) ?: continue
-                val id = profile.optString("id")
-                val name = profile.optString("name", "配方")
-                val active = profile.optBoolean("active", false)
-                val row = LinearLayout(context).apply {
-                    orientation = LinearLayout.HORIZONTAL
-                    gravity = Gravity.CENTER_VERTICAL
-                    setPadding(dp(14), dp(10), dp(14), dp(10))
-                    background = GradientDrawable().apply {
-                        setColor(if (active) Color.rgb(34, 48, 56) else Color.rgb(30, 38, 47))
-                        setStroke(dp(1), if (active) accentColor() else Color.rgb(48, 59, 71))
-                        cornerRadius = dp(12).toFloat()
-                    }
-                    isClickable = true
-                    setOnClickListener {
-                        if (touchGuard) return@setOnClickListener
-                        onSwitch(id)
-                        closeWithGuard()
+            if (isRenaming) {
+                val renameField = HudComponents.editText(context, "配方名称", initial = name).apply {
+                    filters = arrayOf<InputFilter>(InputFilter.LengthFilter(32))
+                    imeOptions = EditorInfo.IME_ACTION_DONE or
+                        EditorInfo.IME_FLAG_NO_EXTRACT_UI or
+                        EditorInfo.IME_FLAG_NO_FULLSCREEN
+                    setSelection(text.length)
+                }
+                fun commitRename() {
+                    val trimmed = renameField.text?.toString()?.trim().orEmpty()
+                    renamingId = null
+                    hideIme()
+                    if (trimmed.isNotEmpty() && trimmed != name) {
+                        onRename(id, trimmed)
+                    } else {
+                        rebuildList()
                     }
                 }
-                row.addView(TextView(context).apply {
-                    text = name
-                    setTextColor(textColor())
-                    textSize = 15f
-                    setTypeface(typeface, if (active) android.graphics.Typeface.BOLD else android.graphics.Typeface.NORMAL)
-                }, LinearLayout.LayoutParams(0, dp(44), 1f))
-                row.addView(TextView(context).apply {
-                    text = if (active) "使用中" else "应用"
-                    setTextColor(if (active) accentColor() else mutedColor())
-                    textSize = 12f
-                })
-                list.addView(row, LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
-            }
-        }
-        scroll.addView(list)
-        panel.addView(scroll, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
-
-        val name = EditText(context).apply {
-            hint = "新配方名称"
-            setHintTextColor(mutedColor())
-            setTextColor(textColor())
-            textSize = 15f
-            filters = arrayOf<InputFilter>(InputFilter.LengthFilter(32))
-            setPadding(dp(12), dp(10), dp(12), dp(10))
-            background = GradientDrawable().apply {
-                setColor(Color.rgb(30, 38, 47))
-                setStroke(dp(1), Color.rgb(57, 68, 81))
-                cornerRadius = dp(10).toFloat()
-            }
-        }
-        panel.addView(name, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(52)).apply {
-            topMargin = dp(8)
-        })
-        val actions = LinearLayout(context).apply {
-            orientation = LinearLayout.HORIZONTAL
-            setPadding(0, dp(8), 0, 0)
-        }
-        actions.addView(Button(context).apply {
-            text = "保存为配方"
-            setTextColor(Color.BLACK)
-            backgroundTintList = android.content.res.ColorStateList.valueOf(accentColor())
-            setOnClickListener {
-                if (touchGuard) return@setOnClickListener
-                val value = name.text?.toString()?.trim().orEmpty()
-                if (value.isEmpty()) {
-                    name.error = "请输入名称"
-                    return@setOnClickListener
+                renameField.setOnEditorActionListener { _, actionId, _ ->
+                    if (actionId == EditorInfo.IME_ACTION_DONE) {
+                        commitRename()
+                        true
+                    } else {
+                        false
+                    }
                 }
-                onSave(value)
-                closeWithGuard()
+                card.addView(
+                    renameField,
+                    LinearLayout.LayoutParams(0, HudTokens.dp(context, 38f), 1f).apply {
+                        rightMargin = HudTokens.dp(context, 6f)
+                    },
+                )
+                card.addView(
+                    HudIconButton(
+                        context = context,
+                        icon = "check",
+                        tint = HudTokens.ACCENT_ON,
+                        bgColor = HudTokens.ACCENT,
+                        borderColor = HudTokens.ACCENT_BRIGHT,
+                        sizeDp = 34f,
+                    ) { commitRename() },
+                    LinearLayout.LayoutParams(HudTokens.dp(context, 34f), HudTokens.dp(context, 34f)).apply {
+                        rightMargin = HudTokens.dp(context, 6f)
+                    },
+                )
+                card.addView(
+                    HudIconButton(context, "close", sizeDp = 34f) {
+                        renamingId = null
+                        hideIme()
+                        rebuildList()
+                    },
+                )
+                renameField.post {
+                    renameField.requestFocus()
+                    val imm = context.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
+                    imm.restartInput(renameField)
+                    imm.showSoftInput(renameField, InputMethodManager.SHOW_IMPLICIT)
+                }
+            } else {
+                card.isClickable = true
+                card.setOnClickListener {
+                    if (closed) return@setOnClickListener
+                    performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                    hideIme()
+                    closed = true
+                    onSwitch(id)
+                    onClosed()
+                }
+                // Status indicator dot
+                card.addView(
+                    View(context).apply {
+                        background = HudTokens.pill(
+                            context,
+                            if (active) HudTokens.ACCENT else HudTokens.TEXT_MUTED,
+                        )
+                    },
+                    LinearLayout.LayoutParams(HudTokens.dp(context, 8f), HudTokens.dp(context, 8f)).apply {
+                        rightMargin = HudTokens.dp(context, 10f)
+                    },
+                )
+                // Title + metadata
+                val textCol = LinearLayout(context).apply {
+                    orientation = LinearLayout.VERTICAL
+                    addView(TextView(context).apply {
+                        text = name
+                        setTextColor(HudTokens.TEXT_PRIMARY)
+                        textSize = 14.5f
+                        typeface = if (active) HudTokens.SANS_BOLD else HudTokens.SANS_MEDIUM
+                    })
+                    if (buttonCount >= 0 && stickCount >= 0) {
+                        addView(TextView(context).apply {
+                            text = "$buttonCount 个按键 · $stickCount 个摇杆"
+                            setTextColor(HudTokens.TEXT_MUTED)
+                            textSize = 11f
+                            typeface = HudTokens.SANS_REGULAR
+                        })
+                    }
+                }
+                card.addView(textCol, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+                if (active) {
+                    card.addView(
+                        HudComponents.badge(context, "使用中", accent = true),
+                        LinearLayout.LayoutParams(
+                            LinearLayout.LayoutParams.WRAP_CONTENT,
+                            LinearLayout.LayoutParams.WRAP_CONTENT,
+                        ).apply {
+                            rightMargin = HudTokens.dp(context, 8f)
+                        },
+                    )
+                }
+                card.addView(
+                    HudIconButton(
+                        context = context,
+                        icon = "edit",
+                        tint = HudTokens.TEXT_SECONDARY,
+                        bgColor = HudTokens.CONTROL_BG,
+                        borderColor = HudTokens.BORDER_SUBTLE,
+                        sizeDp = 32f,
+                    ) {
+                        renamingId = id
+                        rebuildList()
+                    },
+                    LinearLayout.LayoutParams(HudTokens.dp(context, 32f), HudTokens.dp(context, 32f)).apply {
+                        rightMargin = if (canDelete) HudTokens.dp(context, 6f) else 0
+                    },
+                )
+                if (canDelete) {
+                    card.addView(
+                        HudIconButton(
+                            context = context,
+                            icon = "trash",
+                            tint = HudTokens.DANGER,
+                            bgColor = HudTokens.DANGER_SUBTLE,
+                            borderColor = HudTokens.DANGER_BORDER,
+                            sizeDp = 32f,
+                        ) {
+                            onDelete(id)
+                        },
+                    )
+                }
             }
-        }, LinearLayout.LayoutParams(0, dp(48), 1f))
-        actions.addView(Button(context).apply {
-            text = "更新当前"
-            setTextColor(textColor())
-            backgroundTintList = android.content.res.ColorStateList.valueOf(Color.rgb(40, 51, 62))
-            setOnClickListener {
-                if (touchGuard) return@setOnClickListener
-                onUpdate()
-                closeWithGuard()
-            }
-        }, LinearLayout.LayoutParams(0, dp(48), 1f).apply {
-            leftMargin = dp(8)
-        })
-        panel.addView(actions)
-    }
 
-    private fun closeWithGuard() {
-        if (touchGuard) return
-        touchGuard = true
-        alpha = 0f
-        post { onClosed() }
-    }
+            listHost.addView(
+                card,
+                LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                ).apply {
+                    bottomMargin = HudTokens.dp(context, 8f)
+                },
+            )
+        }
 
-    private fun textColor() = Color.rgb(230, 237, 243)
-    private fun mutedColor() = Color.rgb(139, 152, 165)
-    private fun accentColor() = Color.rgb(50, 213, 208)
-    private fun dp(value: Int): Int = (value * density).toInt()
+        updateCurrentButton.text = "覆盖更新「$activeName」"
+    }
 }

@@ -73,6 +73,7 @@ class DesktopTextureBridge(
     private var lastRecoveryAtMs = 0L
     private var watchdogStarted = false
     private var decoder: H264SurfaceDecoder? = null
+    private var pyroDecoder: PyroWaveDecoder? = null
     private var audioPlayer: DesktopAudioPlayer? = null
     private var decoderRequested = false
     private var decoderCodec = "h264"
@@ -114,6 +115,7 @@ class DesktopTextureBridge(
     private val keyframeRequestLock = Any()
     @Volatile
     private var jitterTargetFrames = JITTER_TARGET_FRAMES
+    private var pyroFallbackNotified = false
     private var nativeReader: Thread? = null
     private var nativeFeeder: Thread? = null
     private var nativeJitterQueue: LinkedBlockingQueue<ByteArray>? = null
@@ -254,13 +256,19 @@ class DesktopTextureBridge(
             val now = android.os.SystemClock.elapsedRealtime()
             val lastFrame = lastFrameAtMs
             val age = if (lastFrame > 0) now - lastFrame else now - decoderRequestedAtMs
-            val stalled = decoder == null || age > 3000
-            if (!stalled) return
+            val needsRebuild = (decoder == null && pyroDecoder == null) || age > 8000
+            val needsKeyframe = !needsRebuild && age > 3000 && pyroDecoder == null
+            if (!needsRebuild && !needsKeyframe) return
             if (now - lastRecoveryAtMs < 3000) return
             synchronized(lock) {
                 if (released || !decoderRequested) return
                 lastRecoveryAtMs = now
-                Log.w(TAG, "decoder watchdog restarting video pipeline")
+                if (needsKeyframe) {
+                    Log.w(TAG, "video stream quiet for ${age}ms; requesting keyframe")
+                    requestKeyframe("decoder watchdog")
+                    return
+                }
+                Log.w(TAG, "decoder watchdog restarting video pipeline (age=${age}ms)")
                 releaseDecoderLocked()
                 lastFrameAtMs = 0
                 decoderRequestedAtMs = now
@@ -285,7 +293,7 @@ class DesktopTextureBridge(
             if (!decoderRequested) return
             val surface = directSurface
             if (surface == null || !surface.isValid) return
-            if (decoder == null) {
+            if (decoder == null && pyroDecoder == null) {
                 Log.i(TAG, "restarting decoder on activity resume")
                 decoderRequestedAtMs = android.os.SystemClock.elapsedRealtime()
                 startDecoderInternal(surfaceOverride = surface)
@@ -298,9 +306,74 @@ class DesktopTextureBridge(
         appResumed = false
     }
 
+    private fun notifyPyroWaveFailure() {
+        if (pyroFallbackNotified) return
+        pyroFallbackNotified = true
+        Log.w(TAG, "PyroWave frame stream rejected; requesting H.26x reconnect")
+        // Decoder callbacks run on the feeder thread; Flutter MethodChannel is
+        // @UiThread and throws if invoked off the main looper.
+        mainHandler.post {
+            channel.invokeMethod(
+                "nativeEvent",
+                mapOf(
+                    "reason" to "failed",
+                    "message" to "PyroWave frame stream rejected; retrying H.265/H.264",
+                ),
+            )
+        }
+    }
+
     private fun startDecoderInternal(surfaceOverride: Surface? = null) {
         val surface = surfaceOverride ?: directSurface ?: run {
             Log.w(TAG, "startDecoderInternal: no surface")
+            return
+        }
+        if (decoderCodec == "pyrowave") {
+            decoder?.stop()
+            decoder = null
+            pyroDecoder?.stop()
+            pyroDecoder = null
+            decoderRequestedAtMs = android.os.SystemClock.elapsedRealtime()
+            lastFrameAtMs = 0
+            val current = try {
+                PyroWaveDecoder.create(
+                    width = frameWidth,
+                    height = frameHeight,
+                    surface = surface,
+                    onFrame = { decodeMs ->
+                        lastFrameAtMs = android.os.SystemClock.elapsedRealtime()
+                        lastDecodeMs = maxOf(0L, decodeMs)
+                        decodedFrames.incrementAndGet()
+                    },
+                    onFailure = { notifyPyroWaveFailure() },
+                )
+            } catch (error: Throwable) {
+                Log.e(TAG, "PyroWave decoder start failed", error)
+                null
+            }
+            if (current != null) {
+                pyroDecoder = current
+                pyroFallbackNotified = false
+                startNativeReader()
+                startCursorStylePoller()
+                startDecoderWatchdog()
+                return
+            }
+            // Do not feed PyroWave frames into a MediaCodec H.264/H.265
+            // decoder: that produces a permanently black session. Tell
+            // Flutter to reconnect without PyroWave instead; the transport
+            // will negotiate H.265 and retain H.264 as its fallback.
+            if (!pyroFallbackNotified) {
+                pyroFallbackNotified = true
+                Log.w(TAG, "PyroWave decoder unavailable; requesting H.26x reconnect")
+                channel.invokeMethod(
+                    "nativeEvent",
+                    mapOf(
+                        "reason" to "failed",
+                        "message" to "PyroWave decoder unavailable; retrying H.265/H.264",
+                    ),
+                )
+            }
             return
         }
         val currentDecoder = H264SurfaceDecoder(
@@ -452,7 +525,7 @@ class DesktopTextureBridge(
                 }
                 lastFedAt = fedAt
                 decodeStartedAtMs = android.os.SystemClock.elapsedRealtime()
-                decoder?.offer(frame)
+                decoder?.offer(frame) ?: pyroDecoder?.offer(frame)
                 // Feed on arrival instead of pacing to the negotiated frame
                 // rate. Pacing held every frame until the next 33 ms slot even
                 // when the encoded frame was already in hand, adding up to a
@@ -498,6 +571,7 @@ class DesktopTextureBridge(
                             )
                         }
                         decoder?.markDamaged("engine queue drop")
+                        pyroDecoder?.let { pyroDecoder = null; it.stop() }
                         requestKeyframe("engine queue drop")
                         continue
                     }
@@ -681,6 +755,12 @@ class DesktopTextureBridge(
         }
     }
 
+    private fun decodeCodecMs(): Long =
+        decoder?.lastCodecDecodeMs ?: pyroDecoder?.lastDecodeMs ?: -1L
+
+    private fun decodeCodecName(): String =
+        decoder?.codecName ?: pyroDecoder?.let { "PyroWave ${it.backendLabel}" } ?: ""
+
     private fun buildStats(): Map<String, Any> = synchronized(frameIntervals) {
         val intervals = LongArray(frameIntervalCount)
         for (index in 0 until frameIntervalCount) {
@@ -744,7 +824,7 @@ class DesktopTextureBridge(
             "maxFrameIntervalMs" to (intervals.lastOrNull() ?: 0L),
             "jankFrames" to intervals.count { it > JANK_INTERVAL_MS },
             "decodeMs" to lastDecodeMs,
-            "codecDecodeMs" to (decoder?.lastCodecDecodeMs ?: -1L),
+            "codecDecodeMs" to (decodeCodecMs()),
             "releaseMs" to (decoder?.lastReleaseMs ?: -1L),
             "presentMs" to lastPresentMs,
             "hostEncodeMs" to lastHostEncodeMs,
@@ -753,7 +833,7 @@ class DesktopTextureBridge(
             "fusedKeyframes" to (decoder?.fusedKeyframes ?: 0L),
             "lateDrops" to (decoder?.lateDrops ?: 0L),
             "decoderFrames" to (decoder?.decoderFrames ?: 0L),
-            "codecName" to (decoder?.codecName ?: ""),
+            "codecName" to decodeCodecName(),
             "sourceFrames" to nativeSourceFrames.get(),
             "sourceBytes" to nativeSourceBytes.get(),
             "jitterDepth" to (nativeJitterQueue?.size ?: 0),
@@ -1108,8 +1188,10 @@ class DesktopTextureBridge(
             releaseDecoderLocked()
             decoderCodec = when (codec.lowercase()) {
                 "h265", "hevc" -> "h265"
+                "pyrowave", "pyro" -> "pyrowave"
                 else -> "h264"
             }
+            pyroFallbackNotified = false
             frameWidth = width.coerceAtLeast(1)
             frameHeight = height.coerceAtLeast(1)
             decoderRequested = true
@@ -1143,7 +1225,7 @@ class DesktopTextureBridge(
 
     private fun releaseSession() {
         synchronized(lock) {
-            val hadSession = decoder != null
+            val hadSession = decoder != null || pyroDecoder != null
             directViewId = -1
             decoderRequested = false
             lastTransportMs = -1L
@@ -1197,11 +1279,14 @@ class DesktopTextureBridge(
         stopNativeReader()
         decoder?.stop()
         decoder = null
+        pyroDecoder?.stop()
+        pyroDecoder = null
     }
 
     private fun supportedCodecs(engineHandle: Long): List<String> {
         val hevc = hasVideoDecoder(MediaFormat.MIMETYPE_VIDEO_HEVC)
         val capabilities = buildString {
+            if (PyroWaveDecoder.isAvailable()) append("pyrowave:1:0:0,")
             append("h265:")
             append(if (hevc) "1" else "0")
             append(":0:0,h264:1:0:0")
@@ -1211,7 +1296,7 @@ class DesktopTextureBridge(
                 val ordered = nativeCodecPreferences(engineHandle, capabilities)
                     .split(",")
                     .map { it.trim() }
-                    .filter { it == "h265" || it == "h264" }
+                    .filter { it == "pyrowave" || it == "h265" || it == "h264" }
                 if (ordered.isNotEmpty()) return ordered
             } catch (error: Throwable) {
                 Log.w(TAG, "codec policy failed, using local defaults: ${error.message}")
@@ -1220,7 +1305,13 @@ class DesktopTextureBridge(
         // H.264 is the baseline fallback; keep it even if the codec list is
         // incomplete on a vendor device. The decoder start will surface a
         // real failure instead of hiding it behind capability probing.
-        return if (hevc) listOf("h265", "h264") else listOf("h264")
+        val pyrowave = PyroWaveDecoder.isAvailable()
+        return when {
+            pyrowave && hevc -> listOf("pyrowave", "h265", "h264")
+            pyrowave -> listOf("pyrowave", "h264")
+            hevc -> listOf("h265", "h264")
+            else -> listOf("h264")
+        }
     }
 
     private fun hasVideoDecoder(mimeType: String): Boolean {

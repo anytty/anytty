@@ -254,10 +254,11 @@ internal class H264SurfaceDecoder(
                                 "sinceOutput=${now - lastOutputAt}ms",
                         )
                     }
-                    if (now - lastOutputAt > OUTPUT_STALL_MILLIS &&
+                    if (inputTimes.isNotEmpty() &&
+                        now - lastOutputAt > OUTPUT_STALL_MILLIS &&
                         now - codecStartedAt > OUTPUT_STALL_GRACE_MILLIS
                     ) {
-                        Log.w(TAG, "decoder produced no frames; waiting for next IDR")
+                        Log.w(TAG, "decoder produced no frames with ${inputTimes.size} pending inputs; waiting for next IDR")
                         lowLatencyConfigsEnabled = false
                         codec = release(current)
                         waitingForKeyframe = true
@@ -340,6 +341,20 @@ internal class H264SurfaceDecoder(
                     withCachedParameterSets(accessUnit)
                 } else {
                     accessUnit
+                }
+                if (input.size > buffer.remaining()) {
+                    Log.w(
+                        TAG,
+                        "MediaCodec input buffer too small: frame=${input.size} cap=${buffer.remaining()}",
+                    )
+                    try {
+                        active.queueInputBuffer(index, 0, 0, 0, 0)
+                    } catch (_: Throwable) {
+                    }
+                    dropInputFrame("frame exceeds decoder input buffer")
+                    pending = null
+                    waitingForKeyframe = true
+                    continue
                 }
                 try {
                     val inputAt = SystemClock.elapsedRealtime()

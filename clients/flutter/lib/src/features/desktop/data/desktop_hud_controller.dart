@@ -3,51 +3,72 @@ import 'dart:io' show Platform;
 
 import 'package:flutter/services.dart';
 
+import '../domain/desktop_session.dart';
 import '../presentation/controls/desktop_control_config.dart';
 import 'desktop_texture_platform.dart';
 
-/// Sends the control/anchor/cursor state to the native Android HUD.
+/// Bridge between Flutter's headless desktop session state and the native
+/// Android streaming surfaces (HUD, session menu, settings drawer, live
+/// keyboard dock, profile manager, layout editor/inspector, and status view).
 ///
-/// The video HUD is a transparent, non-touchable window above Flutter. It draws
-/// the latency-sensitive controls while Flutter remains the touch and binding
-/// owner. The session menu is a separate touchable native window; it reports
-/// actions back through this controller. Non-Android targets keep the Flutter
-/// menu fallback until their native control layer lands.
+/// Non-Android platforms keep the Flutter fallback UI when [isSupported] is
+/// false.
 final class DesktopHudController {
-  DesktopHudController() : _channel = const MethodChannel(_channelName) {
+  DesktopHudController({bool? isSupported})
+    : isSupported = isSupported ?? Platform.isAndroid,
+      _channel = const MethodChannel(_channelName) {
     _channel.setMethodCallHandler(_handleNativeCall);
   }
 
   static const _channelName = 'com.anytty.app/desktop-hud';
 
+  final bool isSupported;
   final MethodChannel _channel;
   Map<String, Object?> _display = const <String, Object?>{};
+  Map<String, Object?> _telemetry = const <String, Object?>{};
   Map<String, Object?>? _cursor;
   final Set<String> _pressedButtons = <String>{};
   final Map<String, List<double>> _sticks = <String, List<double>>{};
   bool _leftMouseDown = false;
   bool _rightMouseDown = false;
   String? _lastSent;
+
   void Function(String action)? _onMenuAction;
   void Function()? _onMenuDismissed;
   void Function(Map<String, Object?> values)? _onSettingsChanged;
   void Function()? _onSettingsClosed;
   void Function(int removed, String inserted)? _onKeyboardDelta;
   void Function()? _onKeyboardEnter;
+  void Function(int hid, List<int> modifiers)? _onKeyboardKeyTap;
   void Function()? _onKeyboardClosed;
   void Function(String id)? _onProfileSwitch;
   void Function(String name)? _onProfileSave;
   void Function()? _onProfileUpdate;
+  void Function(String id, String name)? _onProfileRename;
+  void Function(String id)? _onProfileDelete;
   void Function()? _onProfilesClosed;
   void Function(String id, double x, double y, double width, double height)?
   _onEditGeometry;
+  void Function(String side, double x, double y)? _onEditMouseRail;
   void Function(String kind)? _onEditAdd;
   void Function(String id)? _onEditDelete;
-  void Function(String id, int keyCode)? _onEditBind;
+  void Function(String id, String label, Map<String, Object?> action)?
+  _onEditUpdateButton;
+  void Function(
+    String id,
+    String label,
+    Map<String, Object?> bindings,
+    double deadZone,
+    double hysteresis,
+    double sensitivity,
+    bool invertX,
+    bool invertY,
+  )?
+  _onEditUpdateStick;
+  void Function()? _onEditReset;
   void Function()? _onEditDone;
   void Function()? _onRetry;
-
-  bool get isSupported => Platform.isAndroid;
+  void Function()? _onExitSession;
 
   Future<Object?> _handleNativeCall(MethodCall call) async {
     switch (call.method) {
@@ -59,9 +80,7 @@ final class DesktopHudController {
       case 'settingsChanged':
         final values = call.arguments;
         if (values is Map) {
-          _onSettingsChanged?.call(
-            values.map((key, value) => MapEntry('$key', value)),
-          );
+          _onSettingsChanged?.call(_stringKeyMap(values));
         }
       case 'settingsClosed':
         _onSettingsClosed?.call();
@@ -75,6 +94,16 @@ final class DesktopHudController {
         }
       case 'keyboardEnter':
         _onKeyboardEnter?.call();
+      case 'keyboardKeyTap':
+        final args = call.arguments;
+        if (args is Map) {
+          final hid = (args['hid'] as num?)?.toInt() ?? 0;
+          final rawMods = args['modifiers'];
+          final mods = rawMods is List
+              ? rawMods.whereType<num>().map((v) => v.toInt()).toList()
+              : const <int>[];
+          if (hid > 0) _onKeyboardKeyTap?.call(hid, mods);
+        }
       case 'keyboardClosed':
         _onKeyboardClosed?.call();
       case 'profileSwitch':
@@ -85,6 +114,18 @@ final class DesktopHudController {
         if (name is String) _onProfileSave?.call(name);
       case 'profileUpdate':
         _onProfileUpdate?.call();
+      case 'profileRename':
+        final args = call.arguments;
+        if (args is Map) {
+          final id = args['id'];
+          final name = args['name'];
+          if (id is String && name is String) {
+            _onProfileRename?.call(id, name);
+          }
+        }
+      case 'profileDelete':
+        final id = call.arguments;
+        if (id is String) _onProfileDelete?.call(id);
       case 'profilesClosed':
         _onProfilesClosed?.call();
       case 'editGeometry':
@@ -98,6 +139,18 @@ final class DesktopHudController {
             (args['height'] as num?)?.toDouble() ?? 0,
           );
         }
+      case 'editMouseRail':
+        final args = call.arguments;
+        if (args is Map) {
+          final side = args['side'];
+          if (side is String) {
+            _onEditMouseRail?.call(
+              side,
+              (args['x'] as num?)?.toDouble() ?? 0.5,
+              (args['y'] as num?)?.toDouble() ?? 0.5,
+            );
+          }
+        }
       case 'editAdd':
         if (call.arguments is String) {
           _onEditAdd?.call(call.arguments as String);
@@ -106,20 +159,52 @@ final class DesktopHudController {
         if (call.arguments is String) {
           _onEditDelete?.call(call.arguments as String);
         }
-      case 'editBind':
+      case 'editUpdateButton':
         final args = call.arguments;
         if (args is Map) {
-          _onEditBind?.call(
-            args['id'] is String ? args['id'] as String : '',
-            (args['keyCode'] as num?)?.toInt() ?? 0,
-          );
+          final id = args['id'];
+          final label = args['label'];
+          final action = args['action'];
+          if (id is String && label is String && action is Map) {
+            _onEditUpdateButton?.call(id, label, _stringKeyMap(action));
+          }
         }
+      case 'editUpdateStick':
+        final args = call.arguments;
+        if (args is Map) {
+          final id = args['id'];
+          final label = args['label'];
+          final bindings = args['bindings'];
+          if (id is String && label is String && bindings is Map) {
+            _onEditUpdateStick?.call(
+              id,
+              label,
+              _stringKeyMap(bindings),
+              (args['deadZone'] as num?)?.toDouble() ?? 0.28,
+              (args['hysteresis'] as num?)?.toDouble() ?? 0.08,
+              (args['sensitivity'] as num?)?.toDouble() ?? 1.0,
+              args['invertX'] == true,
+              args['invertY'] == true,
+            );
+          }
+        }
+      case 'editReset':
+        _onEditReset?.call();
       case 'editDone':
         _onEditDone?.call();
       case 'retry':
         _onRetry?.call();
+      case 'exitSession':
+        _onExitSession?.call();
     }
     return null;
+  }
+
+  static Map<String, Object?> _stringKeyMap(Map<Object?, Object?> raw) {
+    return raw.map((key, value) {
+      if (value is Map) return MapEntry('$key', _stringKeyMap(value));
+      return MapEntry('$key', value);
+    });
   }
 
   void setMenuCallbacks({
@@ -183,10 +268,12 @@ final class DesktopHudController {
   void setKeyboardCallbacks({
     void Function(int removed, String inserted)? onDelta,
     void Function()? onEnter,
+    void Function(int hid, List<int> modifiers)? onKeyTap,
     void Function()? onClosed,
   }) {
     _onKeyboardDelta = onDelta;
     _onKeyboardEnter = onEnter;
+    _onKeyboardKeyTap = onKeyTap;
     _onKeyboardClosed = onClosed;
   }
 
@@ -206,11 +293,15 @@ final class DesktopHudController {
     void Function(String id)? onSwitch,
     void Function(String name)? onSave,
     void Function()? onUpdate,
+    void Function(String id, String name)? onRename,
+    void Function(String id)? onDelete,
     void Function()? onClosed,
   }) {
     _onProfileSwitch = onSwitch;
     _onProfileSave = onSave;
     _onProfileUpdate = onUpdate;
+    _onProfileRename = onRename;
+    _onProfileDelete = onDelete;
     _onProfilesClosed = onClosed;
   }
 
@@ -223,6 +314,15 @@ final class DesktopHudController {
         .catchError((Object _) => _onProfilesClosed?.call());
   }
 
+  void updateProfiles({required Map<String, Object?> state}) {
+    if (!isSupported) return;
+    _channel
+        .invokeMethod<void>('updateProfiles', <String, Object?>{
+          'state': jsonEncode(state),
+        })
+        .catchError((Object _) {});
+  }
+
   void hideProfiles() {
     if (!isSupported) return;
     _channel.invokeMethod<void>('hideProfiles').catchError((Object _) {});
@@ -231,15 +331,32 @@ final class DesktopHudController {
   void setEditorCallbacks({
     void Function(String id, double x, double y, double width, double height)?
     onGeometry,
+    void Function(String side, double x, double y)? onMouseRail,
     void Function(String kind)? onAdd,
     void Function(String id)? onDelete,
-    void Function(String id, int keyCode)? onBind,
+    void Function(String id, String label, Map<String, Object?> action)?
+    onUpdateButton,
+    void Function(
+      String id,
+      String label,
+      Map<String, Object?> bindings,
+      double deadZone,
+      double hysteresis,
+      double sensitivity,
+      bool invertX,
+      bool invertY,
+    )?
+    onUpdateStick,
+    void Function()? onReset,
     void Function()? onDone,
   }) {
     _onEditGeometry = onGeometry;
+    _onEditMouseRail = onMouseRail;
     _onEditAdd = onAdd;
     _onEditDelete = onDelete;
-    _onEditBind = onBind;
+    _onEditUpdateButton = onUpdateButton;
+    _onEditUpdateStick = onUpdateStick;
+    _onEditReset = onReset;
     _onEditDone = onDone;
   }
 
@@ -254,9 +371,11 @@ final class DesktopHudController {
 
   void updateEditor({required Map<String, Object?> state}) {
     if (!isSupported) return;
-    _channel.invokeMethod<void>('updateEditor', <String, Object?>{
-      'state': jsonEncode(state),
-    });
+    _channel
+        .invokeMethod<void>('updateEditor', <String, Object?>{
+          'state': jsonEncode(state),
+        })
+        .catchError((Object _) {});
   }
 
   void hideEditor() {
@@ -264,8 +383,9 @@ final class DesktopHudController {
     _channel.invokeMethod<void>('hideEditor').catchError((Object _) {});
   }
 
-  void setStatusCallback(void Function()? onRetry) {
+  void setStatusCallbacks({void Function()? onRetry, void Function()? onExit}) {
     _onRetry = onRetry;
+    _onExitSession = onExit;
   }
 
   void showToast(String message) {
@@ -312,7 +432,38 @@ final class DesktopHudController {
       'sticks': _sticks,
       'mouseLeft': _leftMouseDown,
       'mouseRight': _rightMouseDown,
+      'telemetry': _telemetry,
     };
+    _send();
+  }
+
+  /// Pushes the lightweight live telemetry HUD independently from control
+  /// geometry. Stats change every second and must not rebuild the Flutter
+  /// video tree.
+  void updateTelemetry({
+    required String? codec,
+    required DesktopSessionStats stats,
+    required bool visible,
+  }) {
+    if (!isSupported) return;
+    final next = <String, Object?>{
+      'visible': visible,
+      'codec': codec ?? '',
+      'backend': stats.codecName ?? '',
+      'fps': stats.fps,
+      'sourceFps': stats.sourceFps,
+      'rttMs': stats.netRttMs ?? stats.latencyMs,
+      'encodeMs': stats.hostEncodeMs,
+      'decodeMs': stats.codecDecodeMs ?? stats.decodeMs,
+      'presentMs': stats.presentMs,
+      'bitrateMbps': stats.bitrateMbps,
+      'width': stats.width,
+      'height': stats.height,
+      'idle': stats.isIdleResidual,
+    };
+    if (jsonEncode(next) == jsonEncode(_telemetry)) return;
+    _telemetry = next;
+    _display = <String, Object?>{..._display, 'telemetry': next};
     _send();
   }
 
@@ -366,6 +517,28 @@ final class DesktopHudController {
     _send();
   }
 
+  void clearTransientState() {
+    if (_pressedButtons.isEmpty &&
+        _sticks.isEmpty &&
+        !_leftMouseDown &&
+        !_rightMouseDown) {
+      return;
+    }
+    _pressedButtons.clear();
+    _sticks.clear();
+    _leftMouseDown = false;
+    _rightMouseDown = false;
+    if (_display.isEmpty) return;
+    _display = <String, Object?>{
+      ..._display,
+      'pressedButtons': const <String>[],
+      'sticks': const <String, List<double>>{},
+      'mouseLeft': false,
+      'mouseRight': false,
+    };
+    _send();
+  }
+
   void hide() {
     if (_display.isEmpty) {
       _display = <String, Object?>{'visible': false};
@@ -408,6 +581,7 @@ final class DesktopHudController {
     updateStatus(const <String, Object?>{'kind': 'hidden'});
     hide();
     _display = const <String, Object?>{};
+    _telemetry = const <String, Object?>{};
     _cursor = null;
     _pressedButtons.clear();
     _sticks.clear();
@@ -420,16 +594,23 @@ final class DesktopHudController {
     _onSettingsClosed = null;
     _onKeyboardDelta = null;
     _onKeyboardEnter = null;
+    _onKeyboardKeyTap = null;
     _onKeyboardClosed = null;
     _onProfileSwitch = null;
     _onProfileSave = null;
     _onProfileUpdate = null;
+    _onProfileRename = null;
+    _onProfileDelete = null;
     _onProfilesClosed = null;
     _onEditGeometry = null;
+    _onEditMouseRail = null;
     _onEditAdd = null;
     _onEditDelete = null;
-    _onEditBind = null;
+    _onEditUpdateButton = null;
+    _onEditUpdateStick = null;
+    _onEditReset = null;
     _onEditDone = null;
     _onRetry = null;
+    _onExitSession = null;
   }
 }

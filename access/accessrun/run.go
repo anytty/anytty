@@ -90,8 +90,10 @@ func DesktopCodecs(value string) ([]string, error) {
 		return []string{"h264"}, nil
 	case "h265", "hevc":
 		return []string{"h265", "h264"}, nil
+	case "pyrowave", "pyro":
+		return []string{"pyrowave"}, nil
 	default:
-		return nil, fmt.Errorf("unknown desktop codec %q (want auto, h264 or h265)", value)
+		return nil, fmt.Errorf("unknown desktop codec %q (want auto, h264, h265 or pyrowave)", value)
 	}
 }
 
@@ -196,6 +198,18 @@ func Run(ctx context.Context, opts Options) error {
 		codecs, codecErr := DesktopCodecs(opts.Desktop.Codec)
 		if codecErr != nil {
 			return fmt.Errorf("access desktop endpoint: %w", codecErr)
+		}
+		// The native Mac/Windows screen helpers implement PyroWave. Keep it
+		// at the front of Auto so a client that advertises PyroWave gets it by
+		// default; clients can explicitly request H.26x to opt out. ffmpeg and
+		// test-pattern sources do not implement PyroWave and must not advertise
+		// it.
+		if (strings.TrimSpace(opts.Desktop.Codec) == "" ||
+			strings.EqualFold(strings.TrimSpace(opts.Desktop.Codec), "auto")) &&
+			opts.Desktop.Source == "screen" &&
+			strings.TrimSpace(opts.Desktop.ScreenHelper) != "" &&
+			!strings.EqualFold(codecs[0], desktop.VideoCodecPyroWave) {
+			codecs = append([]string{desktop.VideoCodecPyroWave}, codecs...)
 		}
 		desktopHost, err = endpointhost.New(endpointhost.Config{
 			Source:       opts.Desktop.Source,

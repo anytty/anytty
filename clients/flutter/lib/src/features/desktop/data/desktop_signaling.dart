@@ -2,10 +2,11 @@ import '../domain/desktop_display.dart';
 
 /// Preferred codec for a new desktop session.
 ///
-/// [auto] advertises the platform's hardware codecs in preference order
-/// (H.265 first when supported) and lets the endpoint fall back to H.264.
+/// [auto] advertises every platform codec, including PyroWave when available,
+/// and lets the endpoint fall back through the normal order.
+/// [h265] disables PyroWave and asks for H.265 with an H.264 fallback.
 /// [h264] is the diagnostic/fallback override.
-enum DesktopVideoCodecPreference { auto, h264 }
+enum DesktopVideoCodecPreference { auto, h265, h264 }
 
 // Desktop latency profile. The host is change-driven, so a static desktop
 // falls back to the 1 fps heartbeat; 30 fps remains the default because 60 fps

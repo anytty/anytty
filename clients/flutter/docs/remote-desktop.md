@@ -552,6 +552,12 @@ for playback verification.
 - **Why is pan not moving at 1×?** The fitted video has no overflow at 1×, so
   there is nothing to pan. Zoom in first; the pan is clamped to the scaled
   content bounds.
+- **Why do I see two cursors on Windows?** The Windows host captures the real
+  cursor in the video. The client-side **Local cursor** overlay is only needed
+  when the host hides its captured cursor, and it can drift from the Windows
+  pointer. Selecting **Windows** as the remote OS turns the local overlay off
+  by default; use the desktop-settings switch only if the host does not
+  capture its cursor.
 
 For throughput/latency benchmarks the initial offer can be changed at build
 time without changing the production default:

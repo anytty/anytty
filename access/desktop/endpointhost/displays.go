@@ -6,6 +6,10 @@ import (
 	"encoding/json"
 	"fmt"
 	"os/exec"
+	"regexp"
+	"runtime"
+	"strconv"
+	"strings"
 	"time"
 
 	"github.com/anytty/anytty/access/desktop"
@@ -135,7 +139,57 @@ func displayInputBounds(display desktop.DisplayInfo) DisplayBounds {
 	}
 }
 
+var xrandrOutputPattern = regexp.MustCompile(`^(\S+)\s+connected\s+(primary\s+)?(\d+)x(\d+)\+(-?\d+)\+(-?\d+)`)
+
+// ListLinuxDisplays queries xrandr for active X11 outputs so Linux multi-monitor
+// hosts expose the same display selector catalog as macOS and Windows.
+func ListLinuxDisplays() ([]desktop.DisplayInfo, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), displayListTimeout)
+	defer cancel()
+	out, err := exec.CommandContext(ctx, "xrandr", "--query").Output()
+	if err != nil {
+		return nil, fmt.Errorf("desktop: xrandr display probe failed: %w", err)
+	}
+	return parseXrandrDisplays(string(out)), nil
+}
+
+func parseXrandrDisplays(output string) []desktop.DisplayInfo {
+	var displays []desktop.DisplayInfo
+	var nextID uint32 = 1
+	for _, rawLine := range strings.Split(output, "\n") {
+		line := strings.TrimSpace(rawLine)
+		matches := xrandrOutputPattern.FindStringSubmatch(line)
+		if len(matches) != 7 {
+			continue
+		}
+		w, errW := strconv.Atoi(matches[3])
+		h, errH := strconv.Atoi(matches[4])
+		x, errX := strconv.Atoi(matches[5])
+		y, errY := strconv.Atoi(matches[6])
+		if errW != nil || errH != nil || errX != nil || errY != nil || w <= 0 || h <= 0 {
+			continue
+		}
+		displays = append(displays, desktop.DisplayInfo{
+			ID:          nextID,
+			Name:        matches[1],
+			X:           x,
+			Y:           y,
+			Width:       w,
+			Height:      h,
+			PixelWidth:  w,
+			PixelHeight: h,
+			Primary:     strings.TrimSpace(matches[2]) == "primary",
+			Scale:       1,
+		})
+		nextID++
+	}
+	return displays
+}
+
 func defaultDisplayLister(source, helper string) func() ([]desktop.DisplayInfo, error) {
+	if source == "ffmpeg-screen" && runtime.GOOS == "linux" {
+		return ListLinuxDisplays
+	}
 	if source != "screen" {
 		return nil
 	}

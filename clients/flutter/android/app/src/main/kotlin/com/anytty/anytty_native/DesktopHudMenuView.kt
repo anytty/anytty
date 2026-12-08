@@ -3,23 +3,26 @@ package com.anytty.app
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RectF
-import android.view.KeyEvent
+import android.graphics.Shader
+import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
 import android.view.View
+import androidx.core.view.ViewCompat
 import org.json.JSONObject
+import kotlin.math.cos
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.sin
 
 /**
- * Native session menu. It lives in a touchable PopupWindow above the video and
- * the native HUD, so Flutter no longer needs to paint the menu on Android.
+ * Refined native session menu drawn directly on Canvas inside [HudModalDialog].
  *
- * The menu is intentionally a modal surface: while it is open the underlying
- * Flutter touch layer is not interactive. Closing or selecting a row dismisses
- * the popup and reports the result through the bridge.
+ * Crisp vector icons, pill status badges, obsidian-glass elevation, and smooth
+ * slide-in entrance without any stock Android widgets.
  */
 internal class DesktopHudMenuView(
     context: Context,
@@ -35,60 +38,79 @@ internal class DesktopHudMenuView(
         val dividerBefore: Boolean,
     )
 
-    private var title = ""
-    private var logicalWidth = 0f
-    private var logicalHeight = 0f
+    private val density = resources.displayMetrics.density
+    private var title = "会话"
     private val items = mutableListOf<Item>()
     private val rowRects = mutableListOf<RectF>()
     private val panelRect = RectF()
     private val closeRect = RectF()
-    private var unit = 1f
-    private var rowHeight = 0f
     private var headerHeight = 0f
+    private var rowHeight = 0f
     private var pressedIndex = -1
     private var closePressed = false
-    private var touchGuard = false
+    private var rightCutout = 0f
+    private var topCutout = 0f
+    private var bottomCutout = 0f
+    private var closed = false
 
-    private val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        style = Paint.Style.FILL
-        color = Color.argb(250, 21, 27, 34)
-    }
-    private val border = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+    private val panelFill = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
+    private val panelBorder = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
-        color = Color.argb(255, 57, 68, 81)
+        color = HudTokens.BORDER
+        strokeWidth = 1f * density
     }
-    private val shadow = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+    private val shadowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.FILL
-        color = Color.argb(100, 0, 0, 0)
+        color = Color.argb(96, 0, 0, 0)
     }
-    private val divider = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+    private val dividerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
-        color = Color.argb(55, 255, 255, 255)
+        color = HudTokens.BORDER_SUBTLE
+        strokeWidth = max(1f, density)
+    }
+    private val highlightPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.FILL
+        color = Color.argb(34, 255, 255, 255)
+    }
+    private val pillFill = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
+    private val pillStroke = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeWidth = max(1f, 0.9f * density)
     }
     private val iconPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
         strokeCap = Paint.Cap.ROUND
         strokeJoin = Paint.Join.ROUND
-        color = Color.rgb(230, 237, 243)
+        strokeWidth = 1.65f * density
+    }
+    private val titlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = HudTokens.TEXT_MUTED
+        typeface = HudTokens.SANS_BOLD
+        textSize = 11.5f * density
+        letterSpacing = 0.08f
     }
     private val labelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.rgb(230, 237, 243)
+        color = HudTokens.TEXT_PRIMARY
+        typeface = HudTokens.SANS_MEDIUM
+        textSize = 13.5f * density
     }
-    private val mutedPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.rgb(139, 152, 165)
-    }
-    private val trailingPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        textAlign = Paint.Align.RIGHT
-        color = Color.rgb(116, 128, 140)
-    }
-    private val dangerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.rgb(255, 138, 128)
+    private val badgePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        textAlign = Paint.Align.CENTER
+        typeface = HudTokens.SANS_BOLD
+        textSize = 10.5f * density
     }
 
     init {
         isClickable = true
-        isFocusable = false
-        isFocusableInTouchMode = false
+        ViewCompat.setOnApplyWindowInsetsListener(this) { _, insets ->
+            val cutout = insets.displayCutout
+            rightCutout = (cutout?.safeInsetRight ?: 0).toFloat()
+            topCutout = (cutout?.safeInsetTop ?: 0).toFloat()
+            bottomCutout = (cutout?.safeInsetBottom ?: 0).toFloat()
+            layoutMenu()
+            invalidate()
+            insets
+        }
     }
 
     fun update(json: String) {
@@ -97,9 +119,7 @@ internal class DesktopHudMenuView(
         } catch (_: Throwable) {
             JSONObject()
         }
-        title = state.optString("title", "")
-        logicalWidth = state.optDouble("width", 0.0).toFloat()
-        logicalHeight = state.optDouble("height", 0.0).toFloat()
+        title = state.optString("title", "会话").ifEmpty { "会话" }
         items.clear()
         val array = state.optJSONArray("items")
         if (array != null) {
@@ -119,143 +139,166 @@ internal class DesktopHudMenuView(
         invalidate()
     }
 
+    fun animateIn() {
+        alpha = 0f
+        translationX = 18f * density
+        animate()
+            .alpha(1f)
+            .translationX(0f)
+            .setDuration(150)
+            .setInterpolator(android.view.animation.DecelerateInterpolator(2f))
+            .start()
+    }
+
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
         super.onSizeChanged(w, h, oldw, oldh)
         layoutMenu()
     }
 
-    fun acquireTouchGuard() {
-        touchGuard = true
-        alpha = 0f
-        invalidate()
-    }
-
     private fun layoutMenu() {
-        if (width <= 0 || height <= 0) return
-        val sx = if (logicalWidth > 0f) width / logicalWidth else 1f
-        val sy = if (logicalHeight > 0f) height / logicalHeight else 1f
-        unit = max(0.8f, min(sx, sy))
-        headerHeight = 34f * unit
-        val top = 10f * unit
-        val bottomMargin = 10f * unit
-        val widthUnits = 236f * unit
-        val panelLeft = max(8f * unit, width - widthUnits - 12f * unit)
-        val panelRight = width - 12f * unit
-        val availableRows = max(1, items.size)
-        val availableHeight = height - top - bottomMargin - headerHeight - 8f * unit
-        rowHeight = min(42f * unit, availableHeight / availableRows).coerceAtLeast(28f * unit)
-        val panelBottom = top + headerHeight + rowHeight * items.size + 8f * unit
-        panelRect.set(panelLeft, top, panelRight, min(height - bottomMargin, panelBottom))
-        rowRects.clear()
-        var rowTop = top + headerHeight
-        for (index in items.indices) {
-            val rowBottom = rowTop + rowHeight
-            rowRects += RectF(panelRect.left, rowTop, panelRect.right, rowBottom)
-            rowTop = rowBottom
-        }
+        if (width <= 0 || height <= 0 || items.isEmpty()) return
+        val margin = 12f * density
+        val rightEdge = width - max(margin, rightCutout + 8f * density)
+        val panelWidth = min(258f * density, rightEdge - margin)
+        val topMargin = max(margin, topCutout + 8f * density)
+        val bottomMargin = max(margin, bottomCutout + 8f * density)
+
+        headerHeight = 42f * density
+        val verticalPad = 8f * density
+        val dividerAllowance = items.count { it.dividerBefore } * (10f * density)
+        val availRowsHeight = height - topMargin - bottomMargin - headerHeight - verticalPad * 2f - dividerAllowance
+        rowHeight = min(44f * density, availRowsHeight / max(1, items.size)).coerceAtLeast(30f * density)
+        val contentHeight = headerHeight + rowHeight * items.size + dividerAllowance + verticalPad
+        val panelTop = max(topMargin, (height - contentHeight) / 2f)
+        val panelBottom = min(height - bottomMargin, panelTop + contentHeight)
+        panelRect.set(rightEdge - panelWidth, panelTop, rightEdge, panelBottom)
+
         closeRect.set(
-            panelRect.right - 38f * unit,
-            panelRect.top + 2f * unit,
-            panelRect.right - 4f * unit,
-            panelRect.top + headerHeight,
+            panelRect.right - 38f * density,
+            panelRect.top + 6f * density,
+            panelRect.right - 8f * density,
+            panelRect.top + headerHeight - 6f * density,
         )
-        border.strokeWidth = max(1f, unit)
-        shadow.color = Color.argb(100, 0, 0, 0)
-        iconPaint.strokeWidth = max(1.2f, 1.5f * unit)
-        divider.strokeWidth = max(1f, unit)
-        labelPaint.textSize = 13f * unit
-        mutedPaint.textSize = 11f * unit
-        trailingPaint.textSize = 10f * unit
+
+        rowRects.clear()
+        var y = panelRect.top + headerHeight
+        for (item in items) {
+            if (item.dividerBefore) y += 10f * density
+            rowRects += RectF(panelRect.left, y, panelRect.right, y + rowHeight)
+            y += rowHeight
+        }
     }
 
-    private fun textBaseline(paint: Paint, centerY: Float): Float {
-        val metrics = paint.fontMetrics
-        return centerY - (metrics.ascent + metrics.descent) / 2f
+    private fun baseline(paint: Paint, centerY: Float): Float {
+        val m = paint.fontMetrics
+        return centerY - (m.ascent + m.descent) / 2f
     }
 
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
         if (items.isEmpty() || panelRect.isEmpty) return
-        layoutMenu()
-        canvas.drawColor(Color.argb(88, 0, 0, 0))
-        val radius = 14f * unit
-        val shadowRect = RectF(panelRect)
-        shadowRect.offset(0f, 7f * unit)
-        canvas.drawRoundRect(shadowRect, radius, radius, shadow)
-        canvas.drawRoundRect(panelRect, radius, radius, fill)
-        canvas.drawRoundRect(panelRect, radius, radius, border)
 
-        val headerCenter = panelRect.top + headerHeight / 2f
-        mutedPaint.color = Color.rgb(139, 152, 165)
-        canvas.drawText(title, panelRect.left + 14f * unit, textBaseline(mutedPaint, headerCenter), mutedPaint)
-        iconPaint.color = Color.rgb(139, 152, 165)
-        drawClose(canvas, closeRect.centerX(), closeRect.centerY(), 8f * unit)
-        if (closePressed) {
-            canvas.drawCircle(
-                closeRect.centerX(),
-                closeRect.centerY(),
-                15f * unit,
-                Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(30, 255, 255, 255) },
-            )
-        }
+        // Soft scrim
+        canvas.drawColor(HudTokens.SCRIM_LIGHT)
 
+        // Elevated shadow + obsidian gradient card
+        val radius = 18f * density
+        val shadow = RectF(panelRect).apply { offset(0f, 8f * density) }
+        canvas.drawRoundRect(shadow, radius, radius, shadowPaint)
+        panelFill.shader = LinearGradient(
+            panelRect.left, panelRect.top, panelRect.left, panelRect.bottom,
+            Color.argb(248, 20, 27, 36),
+            Color.argb(248, 12, 17, 24),
+            Shader.TileMode.CLAMP,
+        )
+        canvas.drawRoundRect(panelRect, radius, radius, panelFill)
+        panelFill.shader = null
+        canvas.drawRoundRect(panelRect, radius, radius, panelBorder)
+
+        // Header
+        val headerCy = panelRect.top + headerHeight / 2f
+        canvas.drawText(title, panelRect.left + 16f * density, baseline(titlePaint, headerCy), titlePaint)
+        val closeBg = RectF(closeRect)
+        pillFill.color = if (closePressed) HudTokens.CONTROL_PRESSED else HudTokens.CONTROL_BG
+        canvas.drawRoundRect(closeBg, 8f * density, 8f * density, pillFill)
+        iconPaint.color = HudTokens.TEXT_SECONDARY
+        val cs = 5.2f * density
+        canvas.drawLine(closeBg.centerX() - cs, closeBg.centerY() - cs, closeBg.centerX() + cs, closeBg.centerY() + cs, iconPaint)
+        canvas.drawLine(closeBg.centerX() + cs, closeBg.centerY() - cs, closeBg.centerX() - cs, closeBg.centerY() + cs, iconPaint)
+
+        // Subtle header divider
+        canvas.drawLine(
+            panelRect.left + 12f * density,
+            panelRect.top + headerHeight,
+            panelRect.right - 12f * density,
+            panelRect.top + headerHeight,
+            dividerPaint,
+        )
+
+        // Menu items
         for (index in items.indices) {
             val item = items[index]
             val rect = rowRects[index]
             if (item.dividerBefore) {
+                val dy = rect.top - 5f * density
                 canvas.drawLine(
-                    rect.left + 12f * unit,
-                    rect.top,
-                    rect.right - 12f * unit,
-                    rect.top,
-                    divider,
+                    rect.left + 14f * density,
+                    dy,
+                    rect.right - 14f * density,
+                    dy,
+                    dividerPaint,
                 )
             }
             if (index == pressedIndex) {
-                val pressed = RectF(rect)
-                pressed.inset(5f * unit, 2f * unit)
-                canvas.drawRoundRect(
-                    pressed,
-                    8f * unit,
-                    8f * unit,
-                    Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(32, 255, 255, 255) },
-                )
+                val pressed = RectF(rect).apply { inset(6f * density, 2f * density) }
+                highlightPaint.color = if (item.danger) HudTokens.DANGER_SUBTLE else Color.argb(28, 255, 255, 255)
+                canvas.drawRoundRect(pressed, 10f * density, 10f * density, highlightPaint)
             }
-            val rowColor = if (item.danger) dangerPaint.color else labelPaint.color
-            iconPaint.color = rowColor
-            drawIcon(
-                canvas,
-                item.icon,
-                rect.left + 24f * unit,
-                rect.centerY(),
-                18f * unit,
-            )
-            labelPaint.color = rowColor
+
+            val isOn = item.trailing == "ON"
+            val iconColor = when {
+                item.danger -> HudTokens.DANGER
+                isOn -> HudTokens.ACCENT_BRIGHT
+                else -> HudTokens.TEXT_SECONDARY
+            }
+            val textColor = if (item.danger) HudTokens.DANGER else HudTokens.TEXT_PRIMARY
+
+            iconPaint.color = iconColor
+            drawIcon(canvas, item.icon, rect.left + 25f * density, rect.centerY(), 17f * density)
+
+            labelPaint.color = textColor
             canvas.drawText(
                 item.label,
-                rect.left + 43f * unit,
-                textBaseline(labelPaint, rect.centerY()),
+                rect.left + 44f * density,
+                baseline(labelPaint, rect.centerY()),
                 labelPaint,
             )
+
             item.trailing?.let { trailing ->
-                trailingPaint.color = if (trailing == "ON") {
-                    Color.rgb(94, 234, 212)
-                } else {
-                    Color.rgb(116, 128, 140)
-                }
-                canvas.drawText(
-                    trailing,
-                    rect.right - 14f * unit,
-                    textBaseline(trailingPaint, rect.centerY()),
-                    trailingPaint,
+                val textW = badgePaint.measureText(trailing)
+                val pillW = max(36f * density, textW + 14f * density)
+                val pillH = 20f * density
+                val pill = RectF(
+                    rect.right - 14f * density - pillW,
+                    rect.centerY() - pillH / 2f,
+                    rect.right - 14f * density,
+                    rect.centerY() + pillH / 2f,
                 )
+                pillFill.color = when {
+                    trailing == "ON" -> HudTokens.ACCENT_SUBTLE
+                    trailing == "OFF" -> HudTokens.CONTROL_BG
+                    else -> HudTokens.CONTROL_BG
+                }
+                pillStroke.color = when {
+                    trailing == "ON" -> HudTokens.BORDER_ACCENT
+                    else -> HudTokens.BORDER_SUBTLE
+                }
+                canvas.drawRoundRect(pill, pillH / 2f, pillH / 2f, pillFill)
+                canvas.drawRoundRect(pill, pillH / 2f, pillH / 2f, pillStroke)
+                badgePaint.color = if (trailing == "ON") HudTokens.ACCENT_BRIGHT else HudTokens.TEXT_SECONDARY
+                canvas.drawText(trailing, pill.centerX(), baseline(badgePaint, pill.centerY()), badgePaint)
             }
         }
-    }
-
-    private fun drawClose(canvas: Canvas, cx: Float, cy: Float, radius: Float) {
-        canvas.drawLine(cx - radius, cy - radius, cx + radius, cy + radius, iconPaint)
-        canvas.drawLine(cx + radius, cy - radius, cx - radius, cy + radius, iconPaint)
     }
 
     private fun drawIcon(canvas: Canvas, icon: String, cx: Float, cy: Float, size: Float) {
@@ -266,97 +309,78 @@ internal class DesktopHudMenuView(
         val bottom = cy + half
         when (icon) {
             "gamepad" -> {
-                val body = RectF(left, top + size * 0.18f, right, bottom - size * 0.12f)
-                canvas.drawRoundRect(body, size * 0.32f, size * 0.32f, iconPaint)
-                canvas.drawCircle(left + size * 0.34f, cy, size * 0.055f, iconPaint)
-                canvas.drawCircle(right - size * 0.28f, cy - size * 0.1f, size * 0.055f, iconPaint)
-                canvas.drawCircle(right - size * 0.28f, cy + size * 0.1f, size * 0.055f, iconPaint)
+                val body = RectF(left, top + size * 0.16f, right, bottom - size * 0.12f)
+                canvas.drawRoundRect(body, size * 0.34f, size * 0.34f, iconPaint)
+                canvas.drawLine(left + size * 0.25f, cy, left + size * 0.43f, cy, iconPaint)
+                canvas.drawLine(left + size * 0.34f, cy - size * 0.09f, left + size * 0.34f, cy + size * 0.09f, iconPaint)
+                canvas.drawPoint(right - size * 0.26f, cy - size * 0.09f, iconPaint)
+                canvas.drawPoint(right - size * 0.26f, cy + size * 0.09f, iconPaint)
             }
             "mouse" -> {
-                val body = RectF(cx - size * 0.27f, top, cx + size * 0.27f, bottom)
-                canvas.drawOval(body, iconPaint)
-                canvas.drawLine(cx, top, cx, cy - size * 0.08f, iconPaint)
+                val body = RectF(cx - size * 0.28f, top, cx + size * 0.28f, bottom)
+                canvas.drawRoundRect(body, size * 0.28f, size * 0.28f, iconPaint)
+                canvas.drawLine(cx, top + size * 0.12f, cx, cy - size * 0.06f, iconPaint)
             }
             "keyboard" -> {
-                val body = RectF(left, top + size * 0.2f, right, bottom - size * 0.2f)
-                canvas.drawRoundRect(body, size * 0.14f, size * 0.14f, iconPaint)
-                for (index in 0..2) {
-                    canvas.drawPoint(left + size * (0.28f + index * 0.22f), cy, iconPaint)
+                val body = RectF(left, top + size * 0.18f, right, bottom - size * 0.18f)
+                canvas.drawRoundRect(body, size * 0.16f, size * 0.16f, iconPaint)
+                canvas.drawLine(left + size * 0.28f, bottom - size * 0.34f, right - size * 0.28f, bottom - size * 0.34f, iconPaint)
+                for (i in 0..2) {
+                    canvas.drawPoint(left + size * (0.28f + i * 0.22f), top + size * 0.42f, iconPaint)
                 }
             }
             "settings" -> {
-                canvas.drawCircle(cx, cy, size * 0.25f, iconPaint)
-                for (index in 0 until 6) {
-                    val angle = Math.PI * index / 3.0
-                    val start = size * 0.34f
-                    val end = size * 0.47f
+                canvas.drawCircle(cx, cy, size * 0.22f, iconPaint)
+                for (i in 0 until 6) {
+                    val a = Math.PI * i / 3.0
+                    val s = size * 0.33f
+                    val e = size * 0.46f
                     canvas.drawLine(
-                        (cx + Math.cos(angle) * start).toFloat(),
-                        (cy + Math.sin(angle) * start).toFloat(),
-                        (cx + Math.cos(angle) * end).toFloat(),
-                        (cy + Math.sin(angle) * end).toFloat(),
+                        (cx + cos(a) * s).toFloat(),
+                        (cy + sin(a) * s).toFloat(),
+                        (cx + cos(a) * e).toFloat(),
+                        (cy + sin(a) * e).toFloat(),
                         iconPaint,
                     )
                 }
             }
             "display" -> {
                 val body = RectF(left, top + size * 0.08f, right, bottom - size * 0.28f)
-                canvas.drawRoundRect(body, size * 0.08f, size * 0.08f, iconPaint)
-                canvas.drawLine(cx, bottom - size * 0.28f, cx, bottom - size * 0.12f, iconPaint)
-                canvas.drawLine(cx - size * 0.24f, bottom - size * 0.12f, cx + size * 0.24f, bottom - size * 0.12f, iconPaint)
+                canvas.drawRoundRect(body, size * 0.12f, size * 0.12f, iconPaint)
+                canvas.drawLine(cx, bottom - size * 0.28f, cx, bottom - size * 0.10f, iconPaint)
+                canvas.drawLine(cx - size * 0.24f, bottom - size * 0.10f, cx + size * 0.24f, bottom - size * 0.10f, iconPaint)
             }
             "profiles" -> {
                 val path = Path().apply {
-                    moveTo(left + size * 0.25f, top)
-                    lineTo(right - size * 0.15f, top)
-                    lineTo(right - size * 0.15f, bottom)
-                    lineTo(cx, bottom - size * 0.24f)
-                    lineTo(left + size * 0.25f, bottom)
+                    moveTo(left + size * 0.22f, top + size * 0.04f)
+                    lineTo(right - size * 0.22f, top + size * 0.04f)
+                    lineTo(right - size * 0.22f, bottom - size * 0.04f)
+                    lineTo(cx, bottom - size * 0.28f)
+                    lineTo(left + size * 0.22f, bottom - size * 0.04f)
                     close()
                 }
                 canvas.drawPath(path, iconPaint)
             }
             "edit" -> {
-                canvas.drawCircle(cx, cy, size * 0.12f, iconPaint)
                 canvas.drawLine(cx, top, cx, bottom, iconPaint)
                 canvas.drawLine(left, cy, right, cy, iconPaint)
-                canvas.drawLine(left + size * 0.18f, cy - size * 0.12f, left, cy, iconPaint)
-                canvas.drawLine(left + size * 0.18f, cy + size * 0.12f, left, cy, iconPaint)
-                canvas.drawLine(right - size * 0.18f, cy - size * 0.12f, right, cy, iconPaint)
-                canvas.drawLine(right - size * 0.18f, cy + size * 0.12f, right, cy, iconPaint)
+                canvas.drawCircle(cx, cy, size * 0.14f, iconPaint)
             }
             "power" -> {
-                canvas.drawArc(
-                    RectF(left, top, right, bottom),
-                    300f,
-                    300f,
-                    false,
-                    iconPaint,
-                )
-                canvas.drawLine(cx, top - size * 0.04f, cx, cy - size * 0.02f, iconPaint)
+                canvas.drawArc(RectF(left + size * 0.06f, top + size * 0.06f, right - size * 0.06f, bottom - size * 0.06f), 305f, 290f, false, iconPaint)
+                canvas.drawLine(cx, top, cx, cy, iconPaint)
             }
             "add" -> {
-                canvas.drawCircle(cx, cy, size * 0.42f, iconPaint)
-                canvas.drawLine(cx - size * 0.2f, cy, cx + size * 0.2f, cy, iconPaint)
-                canvas.drawLine(cx, cy - size * 0.2f, cx, cy + size * 0.2f, iconPaint)
+                canvas.drawCircle(cx, cy, size * 0.44f, iconPaint)
+                canvas.drawLine(cx - size * 0.20f, cy, cx + size * 0.20f, cy, iconPaint)
+                canvas.drawLine(cx, cy - size * 0.20f, cx, cy + size * 0.20f, iconPaint)
             }
-            else -> canvas.drawCircle(cx, cy, size * 0.3f, iconPaint)
+            else -> canvas.drawCircle(cx, cy, size * 0.28f, iconPaint)
         }
-    }
-
-    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
-        if (touchGuard) return true
-        if (event.keyCode == KeyEvent.KEYCODE_BACK && event.action == KeyEvent.ACTION_UP) {
-            acquireTouchGuard()
-            onDismissed()
-            return true
-        }
-        return super.dispatchKeyEvent(event)
     }
 
     override fun onTouchEvent(event: MotionEvent): Boolean {
-        if (touchGuard) return true
-        if (items.isEmpty() || rowRects.isEmpty()) return false
+        if (closed) return true
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 closePressed = closeRect.contains(event.x, event.y)
@@ -375,21 +399,20 @@ internal class DesktopHudMenuView(
                 return true
             }
             MotionEvent.ACTION_UP -> {
-                val actionIndex = pressedIndex
+                val actionIdx = pressedIndex
                 val wasClose = closePressed
+                val outside = !panelRect.contains(event.x, event.y)
                 pressedIndex = -1
                 closePressed = false
                 invalidate()
-                // Keep the popup for this event dispatch. Dismissing it inside
-                // ACTION_UP can let the same gesture fall through to Flutter
-                // and reach the remote desktop as a click.
-                performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK)
-                post {
-                    acquireTouchGuard()
-                    when {
-                        wasClose -> onDismissed()
-                        actionIndex in items.indices -> onAction(items[actionIndex].id)
-                        else -> onDismissed()
+                if (wasClose || outside || actionIdx in items.indices) {
+                    performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                    closed = true
+                    post {
+                        when {
+                            actionIdx in items.indices -> onAction(items[actionIdx].id)
+                            else -> onDismissed()
+                        }
                     }
                 }
                 return true
@@ -401,6 +424,6 @@ internal class DesktopHudMenuView(
                 return true
             }
         }
-        return false
+        return true
     }
 }

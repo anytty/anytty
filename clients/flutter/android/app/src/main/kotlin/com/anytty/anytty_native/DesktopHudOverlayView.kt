@@ -10,28 +10,39 @@ import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RectF
 import android.graphics.drawable.ColorDrawable
-import android.transition.Fade
 import android.util.Base64
 import android.util.Log
 import android.view.Gravity
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
+import android.widget.FrameLayout
 import android.widget.PopupWindow
 import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
 import org.json.JSONArray
 import org.json.JSONObject
+import java.util.Locale
+import kotlin.math.abs
+import kotlin.math.hypot
+import kotlin.math.min
+import kotlin.math.roundToInt
 
 /**
- * A transparent native HUD drawn above the Flutter window and the video
- * SurfaceView. It is deliberately non-touchable: Flutter keeps the single
- * hit-test owner for touchpad and control gestures, while the HUD paints the
- * latency-sensitive visuals that must not be composited by Flutter.
+ * Bridge between Flutter's headless desktop session logic and all native
+ * Android streaming surfaces.
  *
- * The HUD is non-touchable. The session menu is a separate touchable native
- * PopupWindow so it can own its hit testing while it is open; Flutter remains
- * the input owner for the gamepad, mouse rails and touchpad.
+ * - The zero-latency HUD (gamepad controls, mouse rails, cursor, right menu
+ *   button, native toast) renders in a non-touchable transparent [PopupWindow].
+ * - All modal interactive surfaces (session menu, settings drawer, live
+ *   keyboard dock, profile manager, layout editor, control inspector, session
+ *   status) are hosted inside a single in-Activity [FrameLayout] attached to
+ *   `android.R.id.content`. This avoids creating secondary `Dialog` windows
+ *   (which can disrupt Hybrid Composition `SurfaceView` and Activity focus on
+ *   OEM ROMs), guarantees airtight touch isolation, natively participates in
+ *   `MainActivity` Back handling, and binds the system IME directly to the
+ *   Activity window just like [AndroidTerminalInputBridge].
  */
 class DesktopHudOverlayBridge(
     private val activity: Activity,
@@ -42,20 +53,22 @@ class DesktopHudOverlayBridge(
     }
 
     private val channel = MethodChannel(messenger, "com.anytty.app/desktop-hud")
-    private var view: DesktopHudOverlayView? = null
-    private var popup: PopupWindow? = null
-    private var menuPopup: PopupWindow? = null
-    private var settingsPopup: PopupWindow? = null
+    private var hudView: DesktopHudOverlayView? = null
+    private var hudPopup: PopupWindow? = null
+
+    private var modalHost: ModalHostLayout? = null
+    private var menuView: DesktopHudMenuView? = null
     private var settingsView: DesktopHudSettingsView? = null
-    private var keyboardPopup: PopupWindow? = null
-    private var profilesPopup: PopupWindow? = null
-    private var editorPopup: PopupWindow? = null
+    private var keyboardView: DesktopHudKeyboardView? = null
+    private var profilesView: DesktopHudProfilesView? = null
     private var editorView: DesktopHudEditorView? = null
-    private var statusPopup: PopupWindow? = null
+    private var inspectorView: DesktopHudInspectorView? = null
     private var statusView: DesktopHudStatusView? = null
+
     private var attached = false
     private var pendingState = "{}"
     private var pendingCursorStyle: Map<*, *>? = null
+    private var lastStatusKind = "hidden"
 
     init {
         channel.setMethodCallHandler { call: MethodCall, result: MethodChannel.Result ->
@@ -63,13 +76,13 @@ class DesktopHudOverlayBridge(
                 "update" -> {
                     val state = call.arguments as? Map<*, *>
                     pendingState = state?.get("state") as? String ?: "{}"
-                    view?.update(pendingState)
+                    hudView?.update(pendingState)
                     result.success(null)
                 }
                 "cursorStyle" -> {
                     val args = call.arguments as? Map<*, *>
                     pendingCursorStyle = args
-                    view?.updateCursorStyle(args)
+                    hudView?.updateCursorStyle(args)
                     result.success(null)
                 }
                 "showMenu" -> {
@@ -78,7 +91,7 @@ class DesktopHudOverlayBridge(
                     result.success(null)
                 }
                 "hideMenu" -> {
-                    hideMenu()
+                    hideMenu(notify = false)
                     result.success(null)
                 }
                 "showSettings" -> {
@@ -106,6 +119,11 @@ class DesktopHudOverlayBridge(
                     showProfiles(args?.get("state") as? String ?: "{}")
                     result.success(null)
                 }
+                "updateProfiles" -> {
+                    val args = call.arguments as? Map<*, *>
+                    profilesView?.update(args?.get("state") as? String ?: "{}")
+                    result.success(null)
+                }
                 "hideProfiles" -> {
                     hideProfiles(notify = false)
                     result.success(null)
@@ -127,7 +145,8 @@ class DesktopHudOverlayBridge(
                 "toast" -> {
                     val message = call.arguments as? String
                     if (!message.isNullOrBlank()) {
-                        android.widget.Toast.makeText(activity, message, android.widget.Toast.LENGTH_SHORT).show()
+                        ensureAttached()
+                        hudView?.showToast(message)
                     }
                     result.success(null)
                 }
@@ -144,20 +163,23 @@ class DesktopHudOverlayBridge(
 
     /** Called from onPostResume; FlutterActivity may replace/clear its content. */
     fun ensureAttached() {
-        if (attached && popup?.isShowing == true && view?.isAttachedToWindow == true) {
+        ensureModalHost()
+        if (attached && hudPopup?.isShowing == true && hudView?.isAttachedToWindow == true) {
             return
         }
+        if (activity.isFinishing || activity.isDestroyed) return
         val decor = activity.window?.decorView ?: run {
             Log.w(TAG, "decorView unavailable")
             return
         }
-        val hud = view ?: DesktopHudOverlayView(activity).also { view = it }
+        if (decor.windowToken == null) {
+            decor.postDelayed({ ensureAttached() }, 150)
+            return
+        }
+        val hud = hudView ?: DesktopHudOverlayView(activity).also { hudView = it }
         hud.update(pendingState)
         pendingCursorStyle?.let { hud.updateCursorStyle(it) }
-        popup?.dismiss()
-        // A PopupWindow with FLAG_NOT_TOUCHABLE is a separate window above the
-        // Flutter window. A full-screen child View in the activity decor would
-        // still take part in touch dispatch and can swallow Flutter gestures.
+        hudPopup?.dismiss()
         val window = PopupWindow(
             hud,
             ViewGroup.LayoutParams.MATCH_PARENT,
@@ -170,7 +192,7 @@ class DesktopHudOverlayBridge(
             isClippingEnabled = false
             setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
         }
-        popup = window
+        hudPopup = window
         try {
             window.showAtLocation(decor, Gravity.TOP or Gravity.START, 0, 0)
         } catch (error: Throwable) {
@@ -182,135 +204,117 @@ class DesktopHudOverlayBridge(
             return
         }
         attached = true
+        syncHudModalSuppression()
         Log.i(TAG, "native HUD popup attached size=${decor.width}x${decor.height}")
     }
 
-    private fun stylePopup(window: PopupWindow) {
-        window.elevation = 18f * activity.resources.displayMetrics.density
-        window.enterTransition = Fade().setDuration(140)
-        window.exitTransition = Fade().setDuration(100)
+    private fun ensureModalHost(): ModalHostLayout? {
+        if (activity.isFinishing || activity.isDestroyed) return null
+        val content = activity.findViewById<ViewGroup>(android.R.id.content) ?: return null
+        val existing = modalHost
+        if (existing != null && existing.parent === content) {
+            return existing
+        }
+        (existing?.parent as? ViewGroup)?.removeView(existing)
+        val host = existing ?: ModalHostLayout(activity)
+        content.addView(
+            host,
+            FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT,
+            ),
+        )
+        modalHost = host
+        return host
+    }
+
+    private fun mountModal(view: View) {
+        val host = ensureModalHost() ?: return
+        (view.parent as? ViewGroup)?.removeView(view)
+        host.addView(
+            view,
+            FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT,
+            ),
+        )
+        host.visibility = View.VISIBLE
+        host.bringToFront()
+        syncHudModalSuppression()
+    }
+
+    private fun unmountModal(view: View?) {
+        if (view == null) return
+        val host = modalHost
+        host?.removeView(view)
+        if (host != null && host.childCount == 0) {
+            host.visibility = View.GONE
+        }
+        syncHudModalSuppression()
+    }
+
+    private fun syncHudModalSuppression() {
+        val suppress = menuView != null ||
+            settingsView != null ||
+            keyboardView != null ||
+            profilesView != null ||
+            editorView != null ||
+            inspectorView != null ||
+            statusView != null
+        hudView?.setSuppressedByModal(suppress)
     }
 
     private fun showMenu(state: String) {
-        hideMenu()
-        val decor = activity.window?.decorView ?: run {
-            channel.invokeMethod("menuDismissed", null)
-            return
-        }
+        Log.i(TAG, "showMenu")
+        hideMenu(notify = false)
         val menu = DesktopHudMenuView(
             activity,
             onAction = { action ->
-                // The menu view has already turned itself into an invisible
-                // touch guard. Keep the popup for one more input sequence so
-                // the ACTION_UP cannot fall through to Flutter, then dismiss
-                // and let Flutter open the requested surface.
-                decor.postDelayed({
-                    dismissMenu()
-                    channel.invokeMethod("menuAction", action)
-                }, 180)
+                Log.i(TAG, "menuAction=$action")
+                hideMenu(notify = false)
+                channel.invokeMethod("menuAction", action)
             },
             onDismissed = {
-                decor.postDelayed({
-                    dismissMenu()
-                    channel.invokeMethod("menuDismissed", null)
-                }, 120)
+                hideMenu(notify = true)
             },
         )
         menu.update(state)
-        val window = PopupWindow(
-            menu,
-            ViewGroup.LayoutParams.MATCH_PARENT,
-            ViewGroup.LayoutParams.MATCH_PARENT,
-            true,
-        )
-        window.isTouchable = true
-        window.isFocusable = false
-        window.isOutsideTouchable = true
-        window.isClippingEnabled = false
-        window.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
-        window.setOnDismissListener {
-            if (menuPopup === window) {
-                menuPopup = null
-                channel.invokeMethod("menuDismissed", null)
-            }
-        }
-        stylePopup(window)
-        menuPopup = window
-        try {
-            window.showAtLocation(decor, Gravity.TOP or Gravity.START, 0, 0)
-        } catch (error: Throwable) {
-            Log.e(TAG, "unable to show native session menu", error)
-            menuPopup = null
-            channel.invokeMethod("menuDismissed", null)
-        }
+        menuView = menu
+        mountModal(menu)
+        menu.animateIn()
     }
 
-    private fun dismissMenu() {
-        val popup = menuPopup
-        menuPopup = null
-        popup?.setOnDismissListener(null)
-        popup?.dismiss()
+    private fun hideMenu(notify: Boolean) {
+        val view = menuView
+        menuView = null
+        unmountModal(view)
+        if (notify) channel.invokeMethod("menuDismissed", null)
     }
 
     private fun showSettings(state: String, tab: String) {
+        Log.i(TAG, "showSettings tab=$tab")
         hideSettings(notify = false)
-        val decor = activity.window?.decorView ?: run {
-            channel.invokeMethod("settingsClosed", null)
-            return
-        }
         val settings = DesktopHudSettingsView(
             activity,
             onChanged = { values -> channel.invokeMethod("settingsChanged", values) },
-            onClosed = {
-                hideSettings(notify = false)
-                channel.invokeMethod("settingsClosed", null)
-            },
+            onClosed = { hideSettings(notify = true) },
         )
         settings.update(state, tab)
-        val window = PopupWindow(
-            settings,
-            ViewGroup.LayoutParams.MATCH_PARENT,
-            ViewGroup.LayoutParams.MATCH_PARENT,
-            true,
-        )
-        window.isTouchable = true
-        window.isFocusable = true
-        window.isOutsideTouchable = false
-        window.isClippingEnabled = false
-        window.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
-        window.setOnDismissListener {
-            if (settingsPopup === window) {
-                settingsPopup = null
-                settingsView = null
-                channel.invokeMethod("settingsClosed", null)
-            }
-        }
-        stylePopup(window)
-        settingsPopup = window
         settingsView = settings
-        try {
-            window.showAtLocation(decor, Gravity.TOP or Gravity.START, 0, 0)
-            settings.requestFocus()
-        } catch (error: Throwable) {
-            Log.e(TAG, "unable to show native settings", error)
-            settingsPopup = null
-            settingsView = null
-            channel.invokeMethod("settingsClosed", null)
-        }
+        mountModal(settings)
+        settings.animateIn()
     }
 
     private fun hideSettings(notify: Boolean) {
-        val popup = settingsPopup
-        settingsPopup = null
+        val view = settingsView
         settingsView = null
-        popup?.setOnDismissListener(null)
-        popup?.dismiss()
+        unmountModal(view)
         if (notify) channel.invokeMethod("settingsClosed", null)
     }
 
     private fun showKeyboard() {
+        Log.i(TAG, "showKeyboard")
         hideKeyboard(notify = false)
-        val decor = activity.window?.decorView ?: return
         val keyboard = DesktopHudKeyboardView(
             activity,
             onDelta = { removed, inserted ->
@@ -320,122 +324,62 @@ class DesktopHudOverlayBridge(
                 )
             },
             onEnter = { channel.invokeMethod("keyboardEnter", null) },
-            onClosed = {
-                hideKeyboard(notify = false)
-                channel.invokeMethod("keyboardClosed", null)
+            onKeyTap = { hid, modifiers ->
+                channel.invokeMethod(
+                    "keyboardKeyTap",
+                    mapOf("hid" to hid, "modifiers" to modifiers),
+                )
             },
+            onClosed = { hideKeyboard(notify = true) },
         )
-        val window = PopupWindow(
-            keyboard,
-            ViewGroup.LayoutParams.MATCH_PARENT,
-            ViewGroup.LayoutParams.MATCH_PARENT,
-            true,
-        )
-        window.isTouchable = true
-        window.isFocusable = true
-        window.isOutsideTouchable = false
-        window.isClippingEnabled = false
-        window.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
-        window.softInputMode = android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE or
-            android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE
-        window.inputMethodMode = PopupWindow.INPUT_METHOD_NEEDED
-        window.setOnDismissListener {
-            if (keyboardPopup === window) {
-                keyboardPopup = null
-                channel.invokeMethod("keyboardClosed", null)
-            }
-        }
-        stylePopup(window)
-        keyboardPopup = window
-        try {
-            window.showAtLocation(decor, Gravity.TOP or Gravity.START, 0, 0)
-            keyboard.requestFocus()
-            keyboard.open()
-        } catch (error: Throwable) {
-            Log.e(TAG, "unable to show native keyboard", error)
-            keyboardPopup = null
-            channel.invokeMethod("keyboardClosed", null)
-        }
+        keyboard.attachWindow(activity.window)
+        keyboardView = keyboard
+        mountModal(keyboard)
+        keyboard.open()
     }
 
     private fun hideKeyboard(notify: Boolean) {
-        val popup = keyboardPopup
-        keyboardPopup = null
-        popup?.setOnDismissListener(null)
-        popup?.dismiss()
+        val view = keyboardView
+        keyboardView = null
+        view?.hideIme()
+        unmountModal(view)
         if (notify) channel.invokeMethod("keyboardClosed", null)
     }
 
     private fun showProfiles(state: String) {
+        Log.i(TAG, "showProfiles")
         hideProfiles(notify = false)
-        val decor = activity.window?.decorView ?: return
         val profiles = DesktopHudProfilesView(
             activity,
-            onSwitch = { id ->
-                hideProfiles(notify = false)
-                channel.invokeMethod("profileSwitch", id)
-                channel.invokeMethod("profilesClosed", null)
+            onSwitch = { id -> channel.invokeMethod("profileSwitch", id) },
+            onSave = { name -> channel.invokeMethod("profileSave", name) },
+            onUpdate = { channel.invokeMethod("profileUpdate", null) },
+            onRename = { id, name ->
+                channel.invokeMethod("profileRename", mapOf("id" to id, "name" to name))
             },
-            onSave = { name ->
-                hideProfiles(notify = false)
-                channel.invokeMethod("profileSave", name)
-                channel.invokeMethod("profilesClosed", null)
-            },
-            onUpdate = {
-                hideProfiles(notify = false)
-                channel.invokeMethod("profileUpdate", null)
-                channel.invokeMethod("profilesClosed", null)
-            },
-            onClosed = {
-                hideProfiles(notify = false)
-                channel.invokeMethod("profilesClosed", null)
-            },
+            onDelete = { id -> channel.invokeMethod("profileDelete", id) },
+            onClosed = { hideProfiles(notify = true) },
         )
         profiles.update(state)
-        val window = PopupWindow(
-            profiles,
-            ViewGroup.LayoutParams.MATCH_PARENT,
-            ViewGroup.LayoutParams.MATCH_PARENT,
-            true,
-        )
-        window.isTouchable = true
-        window.isFocusable = true
-        window.isOutsideTouchable = false
-        window.isClippingEnabled = false
-        window.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
-        window.setOnDismissListener {
-            if (profilesPopup === window) {
-                profilesPopup = null
-                channel.invokeMethod("profilesClosed", null)
-            }
-        }
-        stylePopup(window)
-        profilesPopup = window
-        try {
-            window.showAtLocation(decor, Gravity.TOP or Gravity.START, 0, 0)
-            profiles.requestFocus()
-        } catch (error: Throwable) {
-            Log.e(TAG, "unable to show native profiles", error)
-            profilesPopup = null
-            channel.invokeMethod("profilesClosed", null)
-        }
+        profilesView = profiles
+        mountModal(profiles)
+        profiles.animateIn()
     }
 
     private fun hideProfiles(notify: Boolean) {
-        val popup = profilesPopup
-        profilesPopup = null
-        popup?.setOnDismissListener(null)
-        popup?.dismiss()
+        val view = profilesView
+        profilesView = null
+        unmountModal(view)
         if (notify) channel.invokeMethod("profilesClosed", null)
     }
 
     private fun showEditor(state: String) {
-        if (editorPopup?.isShowing == true) {
+        Log.i(TAG, "showEditor")
+        if (editorView != null) {
             editorView?.update(state)
             return
         }
         hideEditor(notify = false)
-        val decor = activity.window?.decorView ?: return
         val editor = DesktopHudEditorView(
             activity,
             onGeometry = { id, x, y, width, height ->
@@ -444,138 +388,202 @@ class DesktopHudOverlayBridge(
                     mapOf("id" to id, "x" to x, "y" to y, "width" to width, "height" to height),
                 )
             },
+            onMouseRail = { side, x, y ->
+                channel.invokeMethod(
+                    "editMouseRail",
+                    mapOf("side" to side, "x" to x, "y" to y),
+                )
+            },
             onAdd = { kind -> channel.invokeMethod("editAdd", kind) },
             onDelete = { id -> channel.invokeMethod("editDelete", id) },
-            onBind = { id, keyCode ->
-                channel.invokeMethod("editBind", mapOf("id" to id, "keyCode" to keyCode))
-            },
-            onDone = {
-                hideEditor(notify = false)
-                channel.invokeMethod("editDone", null)
-            },
+            onInspect = { controlJson, isStick -> showInspector(controlJson, isStick) },
+            onReset = { channel.invokeMethod("editReset", null) },
+            onDone = { hideEditor(notify = true) },
         )
         editor.update(state)
-        val window = PopupWindow(
-            editor,
-            ViewGroup.LayoutParams.MATCH_PARENT,
-            ViewGroup.LayoutParams.MATCH_PARENT,
-            true,
-        )
-        window.isTouchable = true
-        window.isFocusable = true
-        window.isOutsideTouchable = false
-        window.isClippingEnabled = false
-        window.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
-        window.setOnDismissListener {
-            if (editorPopup === window) {
-                editorPopup = null
-                editorView = null
-                channel.invokeMethod("editDone", null)
-            }
-        }
-        stylePopup(window)
-        editorPopup = window
         editorView = editor
-        try {
-            window.showAtLocation(decor, Gravity.TOP or Gravity.START, 0, 0)
-            editor.requestFocus()
-        } catch (error: Throwable) {
-            Log.e(TAG, "unable to show native editor", error)
-            editorPopup = null
-            editorView = null
-            channel.invokeMethod("editDone", null)
-        }
+        mountModal(editor)
+    }
+
+    private fun showInspector(controlJson: JSONObject, isStick: Boolean) {
+        hideInspector()
+        val inspector = DesktopHudInspectorView(
+            context = activity,
+            controlJson = controlJson,
+            isStick = isStick,
+            onSaveButton = { id, label, action ->
+                channel.invokeMethod(
+                    "editUpdateButton",
+                    mapOf("id" to id, "label" to label, "action" to action),
+                )
+            },
+            onSaveStick = { id, label, bindings, deadZone, hysteresis, sensitivity, invertX, invertY ->
+                channel.invokeMethod(
+                    "editUpdateStick",
+                    mapOf(
+                        "id" to id,
+                        "label" to label,
+                        "bindings" to bindings,
+                        "deadZone" to deadZone,
+                        "hysteresis" to hysteresis,
+                        "sensitivity" to sensitivity,
+                        "invertX" to invertX,
+                        "invertY" to invertY,
+                    ),
+                )
+            },
+            onDelete = { id -> channel.invokeMethod("editDelete", id) },
+            onClosed = { hideInspector() },
+        )
+        inspectorView = inspector
+        mountModal(inspector)
+        inspector.animateIn()
+    }
+
+    private fun hideInspector() {
+        val view = inspectorView
+        inspectorView = null
+        unmountModal(view)
     }
 
     private fun hideEditor(notify: Boolean) {
-        val popup = editorPopup
-        editorPopup = null
+        hideInspector()
+        val view = editorView
         editorView = null
-        popup?.setOnDismissListener(null)
-        popup?.dismiss()
+        unmountModal(view)
         if (notify) channel.invokeMethod("editDone", null)
     }
 
     private fun updateStatus(state: String) {
-        val parsed = try { org.json.JSONObject(state) } catch (_: Throwable) { org.json.JSONObject() }
-        if (parsed.optString("kind", "hidden") == "hidden") {
-            statusPopup?.dismiss()
-            statusPopup = null
+        val parsed = try {
+            JSONObject(state)
+        } catch (_: Throwable) {
+            JSONObject()
+        }
+        val kind = parsed.optString("kind", "hidden")
+        if (kind != lastStatusKind) {
+            lastStatusKind = kind
+            Log.i(TAG, "updateStatus kind=$kind msg=${parsed.optString("message", "")}")
+        }
+        if (kind == "hidden") {
+            val view = statusView
             statusView = null
+            unmountModal(view)
             return
         }
-        if (statusPopup?.isShowing == true) {
-            statusView?.update(state)
+        val existing = statusView
+        if (existing != null) {
+            existing.update(state)
             return
         }
-        val decor = activity.window?.decorView ?: return
-        val view = DesktopHudStatusView(activity) {
-            channel.invokeMethod("retry", null)
-        }
-        view.update(state)
-        val window = PopupWindow(
-            view,
-            ViewGroup.LayoutParams.MATCH_PARENT,
-            ViewGroup.LayoutParams.MATCH_PARENT,
-            true,
+        val view = DesktopHudStatusView(
+            context = activity,
+            onRetry = { channel.invokeMethod("retry", null) },
+            onExit = { channel.invokeMethod("exitSession", null) },
         )
-        window.isTouchable = true
-        window.isFocusable = false
-        window.isOutsideTouchable = false
-        window.isClippingEnabled = false
-        window.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
-        stylePopup(window)
-        statusPopup = window
+        view.update(state)
         statusView = view
-        try {
-            window.showAtLocation(decor, Gravity.TOP or Gravity.START, 0, 0)
-        } catch (error: Throwable) {
-            Log.e(TAG, "unable to show native status", error)
-            statusPopup = null
-            statusView = null
-        }
+        mountModal(view)
     }
+
+    fun hasActiveModal(): Boolean =
+        inspectorView != null ||
+            menuView != null ||
+            settingsView != null ||
+            keyboardView != null ||
+            profilesView != null ||
+            editorView != null
 
     fun dismissMenuFromSystem(): Boolean {
-        if (menuPopup == null) return false
-        dismissMenu()
-        channel.invokeMethod("menuDismissed", null)
-        return true
-    }
-
-    fun hideMenu() {
-        dismissMenu()
+        return when {
+            inspectorView != null -> {
+                if (inspectorView?.cancelCaptureIfActive() == true) {
+                    true
+                } else {
+                    inspectorView?.dismissFromSystem() ?: hideInspector()
+                    true
+                }
+            }
+            menuView != null -> {
+                hideMenu(notify = true)
+                true
+            }
+            settingsView != null -> {
+                settingsView?.close() ?: hideSettings(notify = true)
+                true
+            }
+            keyboardView != null -> {
+                keyboardView?.close() ?: hideKeyboard(notify = true)
+                true
+            }
+            profilesView != null -> {
+                profilesView?.close() ?: hideProfiles(notify = true)
+                true
+            }
+            editorView != null -> {
+                editorView?.handleBack() ?: hideEditor(notify = true)
+                true
+            }
+            else -> false
+        }
     }
 
     fun close() {
-        val hadMenu = menuPopup != null
-        val hadSettings = settingsPopup != null
-        val hadKeyboard = keyboardPopup != null
-        val hadProfiles = profilesPopup != null
-        val hadEditor = editorPopup != null
-        statusPopup?.dismiss()
-        statusPopup = null
+        val hadMenu = menuView != null
+        val hadSettings = settingsView != null
+        val hadKeyboard = keyboardView != null
+        val hadProfiles = profilesView != null
+        val hadEditor = editorView != null
+
+        unmountModal(statusView)
         statusView = null
-        dismissMenu()
+        hideMenu(notify = false)
         hideSettings(notify = false)
         hideKeyboard(notify = false)
         hideProfiles(notify = false)
         hideEditor(notify = false)
+
         if (hadMenu) channel.invokeMethod("menuDismissed", null)
         if (hadSettings) channel.invokeMethod("settingsClosed", null)
         if (hadKeyboard) channel.invokeMethod("keyboardClosed", null)
         if (hadProfiles) channel.invokeMethod("profilesClosed", null)
         if (hadEditor) channel.invokeMethod("editDone", null)
+
         channel.setMethodCallHandler(null)
-        popup?.dismiss()
-        popup = null
+        hudPopup?.dismiss()
+        hudPopup = null
         attached = false
-        view = null
+        hudView = null
+        (modalHost?.parent as? ViewGroup)?.removeView(modalHost)
+        modalHost = null
+    }
+
+    /**
+     * Full-screen overlay host added inside `android.R.id.content`.
+     * Absorbs all touch events while visible so zero touches ever reach
+     * Flutter or the remote desktop underneath.
+     */
+    private class ModalHostLayout(context: Context) : FrameLayout(context) {
+        init {
+            visibility = GONE
+            isClickable = true
+            isFocusable = false
+            setBackgroundColor(Color.TRANSPARENT)
+        }
+
+        override fun onTouchEvent(event: MotionEvent): Boolean = childCount > 0
     }
 }
 
+/**
+ * Non-touchable transparent HUD surface painted directly on Canvas at zero
+ * latency: gamepad controls, mouse rails, right-edge session menu pill,
+ * local cursor, and floating native toast.
+ */
 private class DesktopHudOverlayView(context: Context) : View(context) {
+    private val density = resources.displayMetrics.density
     private var state = JSONObject()
+    private var suppressedByModal = false
     private var cursorBitmap: Bitmap? = null
     private var cursorWidth = 0f
     private var cursorHeight = 0f
@@ -583,47 +591,70 @@ private class DesktopHudOverlayView(context: Context) : View(context) {
     private var cursorHotspotY = 0f
     private var cursorDesktopWidth = 0f
     private var cursorDesktopHeight = 0f
+    private var toastText: String? = null
+    private val clearToastRunnable = Runnable {
+        toastText = null
+        invalidate()
+    }
 
-    private val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        style = Paint.Style.FILL
-        color = Color.argb(150, 8, 14, 18)
-    }
-    private val border = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        style = Paint.Style.STROKE
-        color = Color.argb(110, 255, 255, 255)
-        strokeWidth = 1.2f
-    }
-    private val accent = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        style = Paint.Style.STROKE
-        color = Color.argb(220, 110, 231, 219)
-        strokeWidth = 2f
-    }
-    private val accentFill = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        style = Paint.Style.FILL
-        color = Color.argb(90, 34, 211, 197)
-    }
+    private val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
+    private val border = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
+    private val accent = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
+    private val accentFill = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
     private val text = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.WHITE
+        color = HudTokens.TEXT_PRIMARY
         textAlign = Paint.Align.CENTER
+        typeface = HudTokens.SANS_BOLD
     }
     private val muted = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.argb(110, 255, 255, 255)
-        strokeWidth = 1.5f
         style = Paint.Style.STROKE
+        strokeCap = Paint.Cap.ROUND
+        strokeJoin = Paint.Join.ROUND
     }
-    private val toolbarText = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.argb(230, 255, 255, 255)
+    private val toastPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = HudTokens.TEXT_PRIMARY
+        textAlign = Paint.Align.CENTER
+        typeface = HudTokens.SANS_MEDIUM
+        textSize = 13f * density
+    }
+    private val telemetryLabel = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = HudTokens.ACCENT_BRIGHT
         textAlign = Paint.Align.LEFT
+        typeface = HudTokens.SANS_BOLD
+        textSize = 10f * density
+    }
+    private val telemetryValue = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = HudTokens.TEXT_PRIMARY
+        textAlign = Paint.Align.LEFT
+        typeface = HudTokens.MONO_MEDIUM
+        textSize = 10f * density
+    }
+    private val telemetryMuted = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = HudTokens.TEXT_SECONDARY
+        textAlign = Paint.Align.LEFT
+        typeface = HudTokens.MONO_MEDIUM
+        textSize = 9f * density
     }
 
     init {
-        // Input is owned by Flutter. A false onTouchEvent lets the dispatcher
-        // continue to the FlutterView below.
         isClickable = false
         isFocusable = false
         isFocusableInTouchMode = false
         importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
         setBackgroundColor(Color.TRANSPARENT)
+    }
+
+    fun setSuppressedByModal(suppressed: Boolean) {
+        if (suppressedByModal == suppressed) return
+        suppressedByModal = suppressed
+        invalidate()
+    }
+
+    fun showToast(message: String) {
+        removeCallbacks(clearToastRunnable)
+        toastText = message
+        invalidate()
+        postDelayed(clearToastRunnable, 2200)
     }
 
     fun update(json: String) {
@@ -634,7 +665,6 @@ private class DesktopHudOverlayView(context: Context) : View(context) {
         }
         invalidate()
     }
-
 
     fun updateCursorStyle(args: Map<*, *>?) {
         if (args == null) {
@@ -664,42 +694,167 @@ private class DesktopHudOverlayView(context: Context) : View(context) {
         invalidate()
     }
 
-    override fun onTouchEvent(event: android.view.MotionEvent): Boolean = false
+    override fun onTouchEvent(event: MotionEvent): Boolean = false
 
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
-        if (state.length() == 0) return
-        if (!state.optBoolean("visible", false)) return
         if (width <= 0 || height <= 0) return
-        val logicalWidth = state.optDouble("width", width.toDouble()).toFloat()
-        val logicalHeight = state.optDouble("height", height.toDouble()).toFloat()
-        if (logicalWidth <= 0f || logicalHeight <= 0f) return
-        val sx = width / logicalWidth
-        val sy = height / logicalHeight
-        val config = state.optJSONObject("config") ?: return
-        val editing = state.optBoolean("editing", false)
-        val selected = state.optString("selected", "")
-        val topInset = if (editing) state.optDouble("topInset", 0.0).toFloat() else 0f
 
-        if (config.optBoolean("showMouseButtons", true)) {
-            drawMouseRail(canvas, config, left = true, sx, sy, editing, selected)
-            drawMouseRail(canvas, config, left = false, sx, sy, editing, selected)
-        }
-        if (config.optBoolean("showGamepad", false)) {
-            for (id in stringList(state.optJSONArray("order"))) {
-                val button = findById(config.optJSONArray("buttons"), id)
-                if (button != null) {
-                    drawButton(canvas, button, sx, sy, topInset, editing, selected)
-                    continue
+        val hasVisibleState = !suppressedByModal &&
+            state.length() > 0 &&
+            state.optBoolean("visible", false)
+        if (hasVisibleState) {
+            val logicalWidth = state.optDouble("width", width.toDouble()).toFloat()
+            val logicalHeight = state.optDouble("height", height.toDouble()).toFloat()
+            if (logicalWidth > 0f && logicalHeight > 0f) {
+                val sx = width / logicalWidth
+                val sy = height / logicalHeight
+                val config = state.optJSONObject("config")
+                if (config != null) {
+                    val pressed = pressedButtons()
+                    val opacity = config.optDouble("controlOpacity", 1.0).toFloat().coerceIn(0.2f, 1.0f)
+                    val showBorders = config.optBoolean("showControlBorders", true)
+                    if (config.optBoolean("showMouseButtons", true)) {
+                        DesktopControlCanvas.drawMouseRail(
+                            canvas, config, width.toFloat(), height.toFloat(),
+                            left = true, sx = sx,
+                            down = state.optBoolean("mouseLeft", false),
+                            opacity = opacity, showBorders = showBorders,
+                            fill = fill, border = border, icon = muted,
+                        )
+                        DesktopControlCanvas.drawMouseRail(
+                            canvas, config, width.toFloat(), height.toFloat(),
+                            left = false, sx = sx,
+                            down = state.optBoolean("mouseRight", false),
+                            opacity = opacity, showBorders = showBorders,
+                            fill = fill, border = border, icon = muted,
+                        )
+                    }
+                    if (config.optBoolean("showGamepad", false)) {
+                        for (id in stringList(state.optJSONArray("order"))) {
+                            val button = findById(config.optJSONArray("buttons"), id)
+                            if (button != null) {
+                                DesktopControlCanvas.drawButton(
+                                    canvas, button, width.toFloat(), height.toFloat(),
+                                    sx = sx, sy = sy, pressed = id in pressed,
+                                    opacity = opacity, showBorders = showBorders,
+                                    fill = fill, border = border, text = text,
+                                )
+                                continue
+                            }
+                            val stick = findById(config.optJSONArray("sticks"), id)
+                            if (stick != null) {
+                                val vec = state.optJSONObject("sticks")?.optJSONArray(id)
+                                val dx = vec?.optDouble(0, 0.0)?.toFloat() ?: 0f
+                                val dy = vec?.optDouble(1, 0.0)?.toFloat() ?: 0f
+                                DesktopControlCanvas.drawStick(
+                                    canvas, stick, width.toFloat(), height.toFloat(),
+                                    sx = sx, sy = sy, dx = dx, dy = dy,
+                                    opacity = opacity, showBorders = showBorders,
+                                    fill = fill, border = border, icon = muted,
+                                    knobFill = accentFill, knobStroke = accent,
+                                )
+                            }
+                        }
+                    }
+                    if (!state.optBoolean("editing", false)) {
+                        drawMenuButton(canvas, sx)
+                    }
                 }
-                val stick = findById(config.optJSONArray("sticks"), id)
-                if (stick != null) drawStick(canvas, stick, sx, sy, topInset, editing, selected)
+                if (!state.optBoolean("editing", false)) {
+                    drawCursor(canvas)
+                    drawTelemetry(canvas, sx)
+                }
             }
         }
 
-        drawMenuButton(canvas, sx, sy)
-        if (editing) drawToolbar(canvas, sx, sy, logicalWidth)
-        drawCursor(canvas)
+        drawToast(canvas)
+    }
+
+    private fun drawTelemetry(canvas: Canvas, sx: Float) {
+        val telemetry = state.optJSONObject("telemetry") ?: return
+        if (!telemetry.optBoolean("visible", true)) return
+
+        val margin = 8f * sx
+        val barH = 34f * sx
+        val left = margin
+        val right = width - margin
+        val top = margin
+        val rect = RectF(left, top, right, top + barH)
+
+        // A single wide, quiet strip. No boxed border: the translucent fill
+        // and one hairline of accent are enough to read it over any desktop.
+        fill.color = Color.argb(188, 8, 14, 20)
+        canvas.drawRoundRect(rect, 7f * sx, 7f * sx, fill)
+        accentFill.color = Color.argb(185, 94, 234, 212)
+        canvas.drawRoundRect(
+            RectF(left + 10f * sx, top + barH - 1.5f * sx, right - 10f * sx, top + barH),
+            0.75f * sx,
+            0.75f * sx,
+            accentFill,
+        )
+
+        val centerY = top + barH / 2f
+        val dotX = left + 17f * sx
+        canvas.drawCircle(dotX, centerY, 3.3f * sx, accentFill)
+
+        telemetryLabel.textSize = 9.3f * sx
+        telemetryLabel.color = HudTokens.ACCENT_BRIGHT
+        telemetryLabel.textAlign = Paint.Align.LEFT
+        val liveX = dotX + 9f * sx
+        canvas.drawText("LIVE", liveX, centerY + 3.2f * sx, telemetryLabel)
+
+        val rawCodec = telemetry.optString("codec", "")
+        val codec = when (rawCodec.lowercase(Locale.US)) {
+            "pyrowave", "pyro" -> "PYROWAVE"
+            "h265", "hevc" -> "H.265"
+            "h264", "avc" -> "H.264"
+            else -> rawCodec.ifEmpty { "CODEC —" }.uppercase(Locale.US)
+        }
+        telemetryValue.textSize = 11.5f * sx
+        telemetryValue.color = HudTokens.TEXT_PRIMARY
+        telemetryValue.textAlign = Paint.Align.LEFT
+        val codecX = liveX + telemetryLabel.measureText("LIVE") + 14f * sx
+        canvas.drawText(codec, codecX, centerY + 4f * sx, telemetryValue)
+
+        val backend = telemetry.optString("backend", "")
+        var metricsX = codecX + telemetryValue.measureText(codec) + 12f * sx
+        if (backend.isNotEmpty()) {
+            telemetryMuted.textSize = 8.5f * sx
+            telemetryMuted.color = HudTokens.TEXT_SECONDARY
+            telemetryMuted.textAlign = Paint.Align.LEFT
+            canvas.drawText("· $backend", metricsX, centerY + 3.2f * sx, telemetryMuted)
+            metricsX += telemetryMuted.measureText("· $backend") + 18f * sx
+        }
+
+        val fps = telemetry.optInt("fps", -1)
+        val fpsText = if (fps >= 0) "$fps FPS" else "FPS —"
+        telemetryValue.textSize = 11.5f * sx
+        telemetryValue.color = HudTokens.ACCENT_BRIGHT
+        telemetryValue.textAlign = Paint.Align.LEFT
+        canvas.drawText(fpsText, metricsX, centerY + 4f * sx, telemetryValue)
+        metricsX += telemetryValue.measureText(fpsText) + 20f * sx
+
+        val rtt = telemetry.optInt("rttMs", -1)
+        val decode = telemetry.optInt("decodeMs", -1)
+        val encode = telemetry.optInt("encodeMs", -1)
+        fun ms(value: Int): String = if (value >= 0) "${value}ms" else "—"
+        telemetryMuted.textSize = 9.3f * sx
+        telemetryMuted.color = HudTokens.TEXT_SECONDARY
+        telemetryMuted.textAlign = Paint.Align.LEFT
+        val details = "RTT ${ms(rtt)}   DEC ${ms(decode)}   ENC ${ms(encode)}"
+        canvas.drawText(details, metricsX, centerY + 3.4f * sx, telemetryMuted)
+
+        val bitrate = telemetry.optDouble("bitrateMbps", -1.0)
+        val bitrateText = when {
+            bitrate < 0.0 -> "—"
+            bitrate < 1.0 -> "${(bitrate * 1000.0).roundToInt()} Kbps"
+            else -> String.format(Locale.US, "%.1f Mbps", bitrate)
+        }
+        telemetryValue.textSize = 10.5f * sx
+        telemetryValue.color = HudTokens.TEXT_PRIMARY
+        telemetryValue.textAlign = Paint.Align.RIGHT
+        canvas.drawText(bitrateText, right - 14f * sx, centerY + 3.6f * sx, telemetryValue)
     }
 
     private fun findById(array: JSONArray?, id: String): JSONObject? {
@@ -718,188 +873,23 @@ private class DesktopHudOverlayView(context: Context) : View(context) {
         return result
     }
 
-    private fun center(
-        item: JSONObject,
-        sx: Float,
-        sy: Float,
-        topInset: Float,
-    ): Pair<Float, Float> {
-        val x = item.optDouble("x", 0.5).toFloat() * width
-        var y = item.optDouble("y", 0.5).toFloat() * height
-        val logicalHeight = item.optDouble("height", item.optDouble("size", 54.0)).toFloat()
-        if (topInset > 0f) {
-            y = maxOf(y, (topInset + logicalHeight / 2f) * sy)
-        }
-        return x to y
-    }
-
-    private fun drawButton(
-        canvas: Canvas,
-        button: JSONObject,
-        sx: Float,
-        sy: Float,
-        topInset: Float,
-        editing: Boolean,
-        selected: String,
-    ) {
-        val id = button.optString("id")
-        val (x, y) = center(button, sx, sy, topInset)
-        val w = button.optDouble("width", 54.0).toFloat() * sx
-        val h = button.optDouble("height", 54.0).toFloat() * sy
-        val rect = RectF(x - w / 2, y - h / 2, x + w / 2, y + h / 2)
-        val circle = button.optString("kind") == "circleButton"
-        val pressed = id in pressedButtons()
-        fill.color = if (pressed) Color.argb(165, 34, 211, 197) else Color.argb(120, 8, 14, 18)
-        if (circle) canvas.drawOval(rect, fill) else canvas.drawRoundRect(rect, 14f * sx, 14f * sx, fill)
-        border.color = if (id == selected && editing) Color.argb(230, 154, 247, 237) else Color.argb(100, 255, 255, 255)
-        if (circle) canvas.drawOval(rect, border) else canvas.drawRoundRect(rect, 14f * sx, 14f * sx, border)
-        if (editing) drawSelection(canvas, id, rect, selected)
-        val label = button.optString("label", "")
-        text.textSize = minOf(w, h) * (if (label.length > 2) 0.22f else 0.34f)
-        val baseline = y - (text.descent() + text.ascent()) / 2f
-        canvas.drawText(label, x, baseline, text)
-    }
-
-    private fun drawStick(
-        canvas: Canvas,
-        stick: JSONObject,
-        sx: Float,
-        sy: Float,
-        topInset: Float,
-        editing: Boolean,
-        selected: String,
-    ) {
-        val id = stick.optString("id")
-        val (x, y) = center(stick, sx, sy, topInset)
-        val w = stick.optDouble("width", 132.0).toFloat() * sx
-        val h = stick.optDouble("height", 132.0).toFloat() * sy
-        val rect = RectF(x - w / 2, y - h / 2, x + w / 2, y + h / 2)
-        fill.color = if (editing) Color.argb(125, 8, 14, 18) else Color.argb(60, 0, 0, 0)
-        canvas.drawOval(rect, fill)
-        border.color = if (id == selected && editing) Color.argb(230, 154, 247, 237) else Color.argb(100, 255, 255, 255)
-        canvas.drawOval(rect, border)
-        val vector = state.optJSONObject("sticks")?.optJSONArray(id)
-        val dx = vector?.optDouble(0, 0.0)?.toFloat() ?: 0f
-        val dy = vector?.optDouble(1, 0.0)?.toFloat() ?: 0f
-        val short = minOf(w, h)
-        val knob = short * 0.38f
-        val travel = short * 0.31f
-        val kind = stick.optString("kind")
-        when (kind) {
-            "lookStick" -> {
-                muted.color = Color.argb(90, 255, 255, 255)
-                canvas.drawCircle(x, y, short * 0.17f, muted)
-            }
-            "dpad" -> drawArrows(canvas, x, y, short)
-            else -> {
-                muted.color = Color.argb(70, 255, 255, 255)
-                canvas.drawLine(x - short * 0.13f, y, x + short * 0.13f, y, muted)
-                canvas.drawLine(x, y - short * 0.13f, x, y + short * 0.13f, muted)
-            }
-        }
-        accentFill.color = if (dx == 0f && dy == 0f) Color.argb(95, 8, 14, 18) else Color.argb(100, 34, 211, 197)
-        canvas.drawCircle(x + dx * travel, y + dy * travel, knob / 2, accentFill)
-        accent.strokeWidth = 1.7f * sx
-        canvas.drawCircle(x + dx * travel, y + dy * travel, knob / 2, accent)
-        if (editing) drawSelection(canvas, id, rect, selected)
-    }
-
-    private fun drawArrows(canvas: Canvas, x: Float, y: Float, size: Float) {
-        muted.color = Color.argb(100, 255, 255, 255)
-        muted.strokeWidth = 2f * resources.displayMetrics.density
-        val r = size * 0.34f
-        fun triangle(ax: Float, ay: Float, bx: Float, by: Float, cx: Float, cy: Float) {
-            val p = Path()
-            p.moveTo(ax, ay); p.lineTo(bx, by); p.lineTo(cx, cy); p.close()
-            canvas.drawPath(p, muted)
-        }
-        triangle(x, y - r, x - r * 0.45f, y - r * 0.55f, x + r * 0.45f, y - r * 0.55f)
-        triangle(x, y + r, x - r * 0.45f, y + r * 0.55f, x + r * 0.45f, y + r * 0.55f)
-        triangle(x - r, y, x - r * 0.55f, y - r * 0.45f, x - r * 0.55f, y + r * 0.45f)
-        triangle(x + r, y, x + r * 0.55f, y - r * 0.45f, x + r * 0.55f, y + r * 0.45f)
-    }
-
-    private fun drawMouseRail(
-        canvas: Canvas,
-        config: JSONObject,
-        left: Boolean,
-        sx: Float,
-        sy: Float,
-        editing: Boolean,
-        selected: String,
-    ) {
-        val key = if (left) "leftMouse" else "rightMouse"
-        val cx = config.optDouble("${key}X", if (left) 0.055 else 0.945).toFloat() * width
-        val cy = config.optDouble("${key}Y", 0.78).toFloat() * height
-        val w = config.optDouble("${key}Width", 0.06).toFloat() * width
-        val h = config.optDouble("${key}Height", 0.10).toFloat() * height
-        val rect = RectF(cx - w / 2, cy - h / 2, cx + w / 2, cy + h / 2)
-        val down = state.optBoolean(if (left) "mouseLeft" else "mouseRight", false)
-        fill.color = if (down) Color.argb(165, 34, 211, 197) else Color.argb(100, 8, 14, 18)
-        canvas.drawOval(rect, fill)
-        border.color = if (editing) Color.argb(180, 154, 247, 237) else Color.argb(100, 255, 255, 255)
-        canvas.drawOval(rect, border)
-        val body = RectF(cx - w * 0.18f, cy - h * 0.26f, cx + w * 0.18f, cy + h * 0.26f)
-        muted.color = Color.argb(180, 255, 255, 255)
-        muted.strokeWidth = 1.5f * sx
-        canvas.drawRoundRect(body, w * 0.09f, w * 0.09f, muted)
-        fill.color = Color.argb(220, 110, 231, 219)
-        val half = RectF(
-            if (left) body.left else body.centerX(),
-            body.top,
-            if (left) body.centerX() else body.right,
-            body.top + body.height() * 0.34f,
-        )
-        canvas.drawRect(half, fill)
-        if (editing) drawSelection(canvas, if (left) "leftMouse" else "rightMouse", rect, selected)
-    }
-
-    private fun drawMenuButton(canvas: Canvas, sx: Float, sy: Float) {
-        val radius = 24f * sx
-        val x = width - 28f * sx
-        val y = height / 2f
-        fill.color = Color.argb(190, 8, 14, 18)
-        canvas.drawCircle(x, y, radius, fill)
-        accent.color = Color.argb(210, 110, 231, 219)
-        accent.strokeWidth = 1.4f * sx
-        canvas.drawCircle(x, y, radius, accent)
-        muted.color = Color.argb(230, 154, 247, 237)
+    private fun drawMenuButton(canvas: Canvas, sx: Float) {
+        val radius = 22f * sx
+        val cx = width - 26f * sx
+        val cy = height / 2f
+        fill.color = Color.argb(95, 0, 0, 0)
+        canvas.drawCircle(cx, cy + 2f * sx, radius, fill)
+        fill.color = Color.argb(210, 15, 21, 29)
+        canvas.drawCircle(cx, cy, radius, fill)
+        accent.color = Color.argb(185, 45, 212, 191)
+        accent.strokeWidth = 1.35f * sx
+        canvas.drawCircle(cx, cy, radius, accent)
+        muted.color = HudTokens.ACCENT_BRIGHT
         muted.strokeWidth = 2f * sx
-        val line = radius * 0.45f
-        for (offset in listOf(-line * 0.55f, 0f, line * 0.55f)) {
-            canvas.drawLine(x - line, y + offset, x + line, y + offset, muted)
-        }
-    }
-
-    private fun drawToolbar(canvas: Canvas, sx: Float, sy: Float, logicalWidth: Float) {
-        val left = 16f * sx
-        val top = 16f * sy
-        val height = 52f * sy
-        val width = minOf(500f * sx, width - 32f * sx)
-        val rect = RectF(left, top, left + width, top + height)
-        fill.color = Color.argb(205, 7, 12, 17)
-        canvas.drawRoundRect(rect, 10f * sx, 10f * sx, fill)
-        border.color = Color.argb(50, 255, 255, 255)
-        canvas.drawRoundRect(rect, 10f * sx, 10f * sx, border)
-        muted.color = Color.argb(200, 255, 255, 255)
-        muted.strokeWidth = 2f * sx
-        val iconX = left + 22f * sx
-        val iconY = top + height / 2
-        canvas.drawCircle(iconX, iconY, 7f * sx, muted)
-        canvas.drawLine(iconX - 10f * sx, iconY, iconX + 10f * sx, iconY, muted)
-        canvas.drawLine(iconX, iconY - 10f * sx, iconX, iconY + 10f * sx, muted)
-        toolbarText.color = Color.argb(220, 255, 255, 255)
-        toolbarText.textSize = 12f * sy
-        canvas.drawText("拖动、缩放，点击编辑", left + 44f * sx, iconY - (toolbarText.ascent() + toolbarText.descent()) / 2, toolbarText)
-        val addX = left + width - 92f * sx
-        accent.strokeWidth = 2f * sx
-        accent.color = Color.argb(230, 154, 247, 237)
-        canvas.drawCircle(addX, iconY, 15f * sx, accent)
-        canvas.drawLine(addX - 6f * sx, iconY, addX + 6f * sx, iconY, accent)
-        canvas.drawLine(addX, iconY - 6f * sx, addX, iconY + 6f * sx, accent)
-        toolbarText.color = Color.argb(230, 154, 247, 237)
-        toolbarText.textSize = 12f * sy
-        canvas.drawText("完成", left + width - 48f * sx, iconY - (toolbarText.ascent() + toolbarText.descent()) / 2, toolbarText)
+        val lineW = radius * 0.44f
+        canvas.drawLine(cx - lineW, cy - lineW * 0.56f, cx + lineW, cy - lineW * 0.56f, muted)
+        canvas.drawLine(cx - lineW * 0.72f, cy, cx + lineW, cy, muted)
+        canvas.drawLine(cx - lineW, cy + lineW * 0.56f, cx + lineW, cy + lineW * 0.56f, muted)
     }
 
     private fun drawCursor(canvas: Canvas) {
@@ -909,16 +899,20 @@ private class DesktopHudOverlayView(context: Context) : View(context) {
         val y = cursor.optDouble("y", 0.5).toFloat() * height
         val bitmap = cursorBitmap
         if (bitmap == null || cursorWidth <= 0 || cursorHeight <= 0) {
-            // Fallback arrow.
-            val p = Path()
-            p.moveTo(x, y)
-            p.lineTo(x, y + 20f)
-            p.lineTo(x + 6f, y + 14f)
-            p.lineTo(x + 12f, y + 22f)
-            p.lineTo(x + 16f, y + 19f)
-            p.lineTo(x + 10f, y + 11f)
-            p.lineTo(x + 18f, y + 10f)
-            p.close()
+            val s = density
+            val p = Path().apply {
+                moveTo(x, y)
+                lineTo(x, y + 15f * s)
+                lineTo(x + 4.2f * s, y + 11f * s)
+                lineTo(x + 8.5f * s, y + 17.5f * s)
+                lineTo(x + 11f * s, y + 16f * s)
+                lineTo(x + 7f * s, y + 9.5f * s)
+                lineTo(x + 12.5f * s, y + 9f * s)
+                close()
+            }
+            border.color = Color.argb(200, 0, 0, 0)
+            border.strokeWidth = 2.4f * s
+            canvas.drawPath(p, border)
             fill.color = Color.WHITE
             canvas.drawPath(p, fill)
             return
@@ -933,22 +927,23 @@ private class DesktopHudOverlayView(context: Context) : View(context) {
         canvas.drawBitmap(bitmap, null, dst, null)
     }
 
-    private fun drawSelection(canvas: Canvas, id: String, rect: RectF, selected: String) {
-        if (id != selected) return
-        accent.color = Color.argb(230, 154, 247, 237)
-        accent.strokeWidth = 2f * resources.displayMetrics.density
-        canvas.drawRoundRect(rect, 8f, 8f, accent)
-        val r = 7f * resources.displayMetrics.density
-        val points = arrayOf(
-            floatArrayOf(rect.left, rect.top),
-            floatArrayOf(rect.right, rect.top),
-            floatArrayOf(rect.left, rect.bottom),
-            floatArrayOf(rect.right, rect.bottom),
-        )
-        for (point in points) {
-            canvas.drawCircle(point[0], point[1], r, accentFill)
-            canvas.drawCircle(point[0], point[1], r, accent)
-        }
+    private fun drawToast(canvas: Canvas) {
+        val msg = toastText ?: return
+        val maxTextW = width - 80f * density
+        val textW = min(maxTextW, toastPaint.measureText(msg))
+        val pillW = textW + 32f * density
+        val pillH = 38f * density
+        val cx = width / 2f
+        val bottom = height - 28f * density
+        val rect = RectF(cx - pillW / 2f, bottom - pillH, cx + pillW / 2f, bottom)
+
+        fill.color = Color.argb(242, 16, 22, 30)
+        canvas.drawRoundRect(rect, pillH / 2f, pillH / 2f, fill)
+        border.color = HudTokens.BORDER_ACCENT
+        border.strokeWidth = 1f * density
+        canvas.drawRoundRect(rect, pillH / 2f, pillH / 2f, border)
+        val m = toastPaint.fontMetrics
+        canvas.drawText(msg, cx, rect.centerY() - (m.ascent + m.descent) / 2f, toastPaint)
     }
 
     private fun pressedButtons(): Set<String> {
@@ -956,5 +951,209 @@ private class DesktopHudOverlayView(context: Context) : View(context) {
         val result = HashSet<String>(array.length())
         for (index in 0 until array.length()) result.add(array.optString(index))
         return result
+    }
+}
+
+/** Shared zero-allocation Canvas renderer for virtual controls (used by both HUD and Editor). */
+internal object DesktopControlCanvas {
+    private fun scaleAlpha(color: Int, opacity: Float): Int {
+        val a = (Color.alpha(color) * opacity).roundToInt().coerceIn(0, 255)
+        return Color.argb(a, Color.red(color), Color.green(color), Color.blue(color))
+    }
+
+    fun drawButton(
+        canvas: Canvas,
+        button: JSONObject,
+        viewW: Float,
+        viewH: Float,
+        sx: Float,
+        sy: Float,
+        pressed: Boolean,
+        opacity: Float,
+        showBorders: Boolean,
+        fill: Paint,
+        border: Paint,
+        text: Paint,
+    ) {
+        val x = button.optDouble("x", 0.5).toFloat() * viewW
+        val y = button.optDouble("y", 0.5).toFloat() * viewH
+        val w = button.optDouble("width", 54.0).toFloat() * sx
+        val h = button.optDouble("height", 54.0).toFloat() * sy
+        val rect = RectF(x - w / 2f, y - h / 2f, x + w / 2f, y + h / 2f)
+        val circle = button.optString("kind") == "circleButton"
+        val r = 14f * sx
+
+        if (pressed) {
+            fill.color = scaleAlpha(Color.argb(155, 45, 212, 191), opacity)
+            border.color = scaleAlpha(HudTokens.ACCENT_BRIGHT, opacity)
+            border.strokeWidth = 2f * sx
+        } else {
+            fill.color = scaleAlpha(Color.argb(138, 12, 18, 25), opacity)
+            border.color = scaleAlpha(Color.argb(86, 255, 255, 255), opacity)
+            border.strokeWidth = 1.25f * sx
+        }
+        val drawBorder = pressed || showBorders
+        if (circle) {
+            canvas.drawOval(rect, fill)
+            if (drawBorder) canvas.drawOval(rect, border)
+        } else {
+            canvas.drawRoundRect(rect, r, r, fill)
+            if (drawBorder) canvas.drawRoundRect(rect, r, r, border)
+        }
+
+        val label = button.optString("label", "")
+        text.textAlign = Paint.Align.CENTER
+        text.typeface = HudTokens.SANS_BOLD
+        text.color = scaleAlpha(if (pressed) HudTokens.ACCENT_ON else HudTokens.TEXT_PRIMARY, opacity)
+        text.textSize = min(w, h) * (if (label.length > 2) 0.24f else 0.34f)
+        val baseline = y - (text.descent() + text.ascent()) / 2f
+        canvas.drawText(label, x, baseline, text)
+    }
+
+    fun drawStick(
+        canvas: Canvas,
+        stick: JSONObject,
+        viewW: Float,
+        viewH: Float,
+        sx: Float,
+        sy: Float,
+        dx: Float,
+        dy: Float,
+        opacity: Float,
+        showBorders: Boolean,
+        fill: Paint,
+        border: Paint,
+        icon: Paint,
+        knobFill: Paint,
+        knobStroke: Paint,
+    ) {
+        val x = stick.optDouble("x", 0.5).toFloat() * viewW
+        val y = stick.optDouble("y", 0.5).toFloat() * viewH
+        val w = stick.optDouble("width", 132.0).toFloat() * sx
+        val h = stick.optDouble("height", 132.0).toFloat() * sy
+        val rect = RectF(x - w / 2f, y - h / 2f, x + w / 2f, y + h / 2f)
+        val kind = stick.optString("kind")
+        val isLook = kind == "lookStick"
+
+        fill.color = scaleAlpha(Color.argb(88, 10, 15, 22), opacity)
+        canvas.drawOval(rect, fill)
+        if (showBorders) {
+            border.color = scaleAlpha(
+                if (isLook) Color.argb(150, 167, 139, 250) else Color.argb(85, 255, 255, 255),
+                opacity,
+            )
+            border.strokeWidth = 1.3f * sx
+            canvas.drawOval(rect, border)
+        }
+
+        val active = dx != 0f || dy != 0f
+        val deadZone = stick.optDouble("deadZone", 0.28).toFloat().coerceAtLeast(0.18f)
+        val short = min(w, h)
+        val knob = short * 0.38f
+        val travel = short * 0.31f
+
+        when (kind) {
+            "lookStick" -> {
+                icon.color = scaleAlpha(Color.argb(95, 196, 181, 253), opacity)
+                icon.strokeWidth = 1.4f * sx
+                canvas.drawCircle(x, y, short * 0.17f, icon)
+                canvas.drawLine(x - short * 0.24f, y, x - short * 0.11f, y, icon)
+                canvas.drawLine(x + short * 0.11f, y, x + short * 0.24f, y, icon)
+                canvas.drawLine(x, y - short * 0.24f, x, y - short * 0.11f, icon)
+                canvas.drawLine(x, y + short * 0.11f, x, y + short * 0.24f, icon)
+            }
+            "dpad" -> {
+                val r = short * 0.34f
+                val mag = hypot(dx, dy)
+                val horiz = mag >= deadZone && abs(dx) >= abs(dy)
+                val vert = mag >= deadZone && abs(dy) > abs(dx)
+                fun arrow(ax: Float, ay: Float, bx: Float, by: Float, cx: Float, cy: Float, lit: Boolean) {
+                    val p = Path().apply {
+                        moveTo(ax, ay)
+                        lineTo(bx, by)
+                        lineTo(cx, cy)
+                        close()
+                    }
+                    fill.color = scaleAlpha(if (lit) HudTokens.ACCENT_BRIGHT else Color.argb(85, 255, 255, 255), opacity)
+                    canvas.drawPath(p, fill)
+                }
+                arrow(x, y - r, x - r * 0.24f, y - r * 0.66f, x + r * 0.24f, y - r * 0.66f, vert && dy < 0f)
+                arrow(x, y + r, x - r * 0.24f, y + r * 0.66f, x + r * 0.24f, y + r * 0.66f, vert && dy > 0f)
+                arrow(x - r, y, x - r * 0.66f, y - r * 0.24f, x - r * 0.66f, y + r * 0.24f, horiz && dx < 0f)
+                arrow(x + r, y, x + r * 0.66f, y - r * 0.24f, x + r * 0.66f, y + r * 0.24f, horiz && dx > 0f)
+            }
+            else -> {
+                icon.color = scaleAlpha(Color.argb(65, 255, 255, 255), opacity)
+                icon.strokeWidth = 1.5f * sx
+                canvas.drawLine(x - short * 0.14f, y, x + short * 0.14f, y, icon)
+                canvas.drawLine(x, y - short * 0.14f, x, y + short * 0.14f, icon)
+            }
+        }
+
+        val kx = x + dx * travel
+        val ky = y + dy * travel
+        knobFill.color = scaleAlpha(
+            when {
+                isLook && active -> Color.argb(125, 167, 139, 250)
+                isLook -> Color.argb(95, 28, 22, 46)
+                active -> Color.argb(125, 45, 212, 191)
+                else -> Color.argb(115, 15, 22, 30)
+            },
+            opacity,
+        )
+        knobStroke.color = scaleAlpha(
+            when {
+                isLook -> HudTokens.PURPLE
+                active -> HudTokens.ACCENT_BRIGHT
+                else -> Color.argb(165, 94, 234, 212)
+            },
+            opacity,
+        )
+        knobStroke.strokeWidth = 1.75f * sx
+        canvas.drawCircle(kx, ky, knob / 2f, knobFill)
+        if (showBorders || active) canvas.drawCircle(kx, ky, knob / 2f, knobStroke)
+    }
+
+    fun drawMouseRail(
+        canvas: Canvas,
+        config: JSONObject,
+        viewW: Float,
+        viewH: Float,
+        left: Boolean,
+        sx: Float,
+        down: Boolean,
+        opacity: Float,
+        showBorders: Boolean,
+        fill: Paint,
+        border: Paint,
+        icon: Paint,
+    ) {
+        val key = if (left) "leftMouse" else "rightMouse"
+        val cx = config.optDouble("${key}X", if (left) 0.055 else 0.945).toFloat() * viewW
+        val cy = config.optDouble("${key}Y", 0.78).toFloat() * viewH
+        val w = config.optDouble("${key}Width", 0.06).toFloat() * viewW
+        val h = config.optDouble("${key}Height", 0.10).toFloat() * viewH
+        val rect = RectF(cx - w / 2f, cy - h / 2f, cx + w / 2f, cy + h / 2f)
+
+        fill.color = scaleAlpha(if (down) Color.argb(150, 45, 212, 191) else Color.argb(122, 12, 18, 25), opacity)
+        canvas.drawOval(rect, fill)
+        if (down || showBorders) {
+            border.color = scaleAlpha(if (down) HudTokens.ACCENT_BRIGHT else Color.argb(92, 255, 255, 255), opacity)
+            border.strokeWidth = (if (down) 2f else 1.25f) * sx
+            canvas.drawOval(rect, border)
+        }
+
+        val body = RectF(cx - w * 0.18f, cy - h * 0.25f, cx + w * 0.18f, cy + h * 0.25f)
+        icon.color = scaleAlpha(if (down) HudTokens.ACCENT_ON else Color.argb(190, 255, 255, 255), opacity)
+        icon.strokeWidth = 1.5f * sx
+        canvas.drawRoundRect(body, w * 0.11f, w * 0.11f, icon)
+        fill.color = scaleAlpha(if (down) HudTokens.ACCENT_ON else HudTokens.ACCENT_BRIGHT, opacity)
+        val half = RectF(
+            if (left) body.left + 1.5f else body.centerX(),
+            body.top + 1.5f,
+            if (left) body.centerX() else body.right - 1.5f,
+            body.top + body.height() * 0.36f,
+        )
+        canvas.drawRoundRect(half, w * 0.06f, w * 0.06f, fill)
     }
 }

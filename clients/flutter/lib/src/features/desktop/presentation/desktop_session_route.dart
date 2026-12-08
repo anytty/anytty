@@ -102,6 +102,7 @@ final class DesktopEndpointSessionRoute extends ConsumerWidget {
       data: (value) => DesktopSessionScreen(
         key: ValueKey(value),
         transport: value,
+        endpointId: endpointId,
         title: label?.trim().isNotEmpty == true ? label : endpointId,
       ),
       loading: () =>

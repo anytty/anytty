@@ -8,8 +8,10 @@ import (
 // desktopVideoCodecMime maps the neutral desktop codec metadata to the Pion
 // MIME type. This is the only place that knows the WebRTC codec spelling.
 func desktopVideoCodecMime(codec string) string {
-	if desktop.NormalizeVideoCodec(codec) == desktop.VideoCodecH265 {
+	switch desktop.NormalizeVideoCodec(codec) {
+	case desktop.VideoCodecH265, desktop.VideoCodecPyroWave:
 		return pion.MimeTypeH265
+	default:
+		return pion.MimeTypeH264
 	}
-	return pion.MimeTypeH264
 }

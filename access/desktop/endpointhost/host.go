@@ -27,7 +27,7 @@ const (
 	defaultScreenHelper = ".artifacts/anytty-screen-capture"
 
 	minAdaptiveEncoderKbps  = 2000
-	maxAdaptiveEncoderKbps  = 30000
+	maxAdaptiveEncoderKbps  = 100000
 	adaptiveBitrateInterval = 2 * time.Second
 	adaptiveBitratePercent  = 15
 )
@@ -238,16 +238,13 @@ func New(cfg Config) (*Host, error) {
 			if runtime.GOOS == "linux" {
 				filtered := make([]string, 0, len(cfg.Codecs))
 				for _, codec := range cfg.Codecs {
-					encoder := "libx264"
-					if codec == desktop.VideoCodecH265 {
-						encoder = "libx265"
-					}
-					if ffmpegHasEncoder("ffmpeg", encoder) {
+					binary := desktopFFmpegBinary(codec)
+					if linuxHasUsableEncoder(binary, codec) {
 						filtered = append(filtered, codec)
 					}
 				}
 				if len(filtered) == 0 {
-					return nil, fmt.Errorf("desktop ffmpeg-screen source has no usable software encoder")
+					return nil, fmt.Errorf("desktop ffmpeg-screen source has no usable encoder (nvenc/vaapi/qsv/software)")
 				}
 				cfg.Codecs = filtered
 			}
@@ -401,7 +398,7 @@ func (host *Host) newSession(request desktop.OpenRequest, sink desktop.MediaSink
 	}
 	bitrateKbps := host.cfg.BitrateKbps
 	if request.BitrateKbps > 0 {
-		bitrateKbps = clamp(request.BitrateKbps, 500, 30000)
+		bitrateKbps = clamp(request.BitrateKbps, 500, 100000)
 	}
 	codec := desktop.SelectVideoCodec(host.cfg.Codecs, request.Codecs)
 	if codec == "" {
@@ -475,6 +472,10 @@ type Session struct {
 	bitrateMu              sync.Mutex
 	lastEncoderBitrateKbps int
 	lastBitrateChangeAt    time.Time
+	lastBackpressureAt     time.Time
+
+	inputMu          sync.Mutex
+	inputStaleFilter inputStalenessFilter
 
 	captureOnce     sync.Once
 	captureMu       sync.Mutex
@@ -619,6 +620,7 @@ func (session *Session) runCapture() {
 				session.host.cfg.Source,
 				session.host.cfg.ScreenHelper,
 				session.audioEnabled,
+				session.displays,
 			)
 		}
 	}
@@ -723,6 +725,12 @@ func (session *Session) runCapture() {
 	}
 
 	streamErr := desktop.StreamVideo(session.ctx, stdout, session.media, session.fps, session.codec)
+	if streamErr != nil && session.ctx.Err() == nil {
+		session.logger.Warn("desktop endpoint capture stream stopped", "error", streamErr)
+		if cmd.Process != nil {
+			_ = cmd.Process.Kill()
+		}
+	}
 	_ = cmd.Wait()
 	session.captureMu.Lock()
 	if session.captureCmd == cmd {
@@ -730,9 +738,6 @@ func (session *Session) runCapture() {
 		session.captureIn = nil
 	}
 	session.captureMu.Unlock()
-	if streamErr != nil && session.ctx.Err() == nil {
-		session.logger.Warn("desktop endpoint capture stopped", "error", streamErr)
-	}
 }
 
 // requestKeyframe asks the capture helper to emit an IDR on its next frame.
@@ -910,7 +915,7 @@ func (session *Session) handleInput(message []byte) {
 		session.requestKeyframe()
 		return
 	}
-	if inputIsStale(message, time.Now()) {
+	if session.isInputStale(message, time.Now()) {
 		// Ordered SCTP input can arrive as a burst after a Wi-Fi stall. Replaying
 		// it would create visible cursor lag and possibly leave a button held,
 		// so expire it and clear any synthetic state still down on the host.
@@ -942,13 +947,91 @@ func (session *Session) handleInput(message []byte) {
 	}
 }
 
-// handleBackpressure asks the capture helper for a recovery IDR when the
-// transport queue is congested. The helper owns the actual encoder rate.
-func (session *Session) handleBackpressure(congested bool) {
-	if !congested {
+func (session *Session) isInputStale(message []byte, now time.Time) bool {
+	session.inputMu.Lock()
+	defer session.inputMu.Unlock()
+	return session.inputStaleFilter.isStale(message, now)
+}
+
+// RequestKeyframe asks the capture helper to emit an IDR on its next frame.
+func (session *Session) RequestKeyframe() {
+	if session == nil {
 		return
 	}
 	session.requestKeyframe()
+}
+
+// ReportTransportBackpressure adapts encoder bitrate on the MediaSession
+// stream where Pion's RTP GCC interceptor is not in the path.
+func (session *Session) ReportTransportBackpressure(congested bool) {
+	if session == nil || !session.adaptiveBitrate {
+		return
+	}
+	now := time.Now()
+	session.bitrateMu.Lock()
+	defer session.bitrateMu.Unlock()
+
+	current := session.lastEncoderBitrateKbps
+	if current <= 0 {
+		current = session.bitrateKbps
+	}
+	ceiling := session.bitrateKbps
+	if ceiling <= 0 || ceiling > maxAdaptiveEncoderKbps {
+		ceiling = maxAdaptiveEncoderKbps
+	}
+
+	var next int
+	if congested {
+		session.lastBackpressureAt = now
+		if !session.lastBitrateChangeAt.IsZero() && now.Sub(session.lastBitrateChangeAt) < 1500*time.Millisecond {
+			return
+		}
+		next = current * 3 / 4
+		if next < minAdaptiveEncoderKbps {
+			next = minAdaptiveEncoderKbps
+		}
+		if next >= current {
+			return
+		}
+	} else {
+		if current >= ceiling {
+			return
+		}
+		if !session.lastBackpressureAt.IsZero() && now.Sub(session.lastBackpressureAt) < 4*time.Second {
+			return
+		}
+		if !session.lastBitrateChangeAt.IsZero() && now.Sub(session.lastBitrateChangeAt) < 4*time.Second {
+			return
+		}
+		next = current * 115 / 100
+		if next <= current {
+			next = current + 500
+		}
+		if next > ceiling {
+			next = ceiling
+		}
+	}
+
+	if err := session.writeCaptureCommand(fmt.Sprintf("bitrate %d\n", next)); err != nil {
+		session.logger.Debug("desktop endpoint transport bitrate update failed", "error", err)
+		return
+	}
+	session.lastEncoderBitrateKbps = next
+	session.lastBitrateChangeAt = now
+	session.logger.Info(
+		"desktop endpoint encoder bitrate adapted via transport backpressure",
+		"congested", congested,
+		"bitrate_kbps", next,
+		"ceiling_kbps", ceiling,
+	)
+}
+
+// handleBackpressure adapts encoder bitrate and requests a recovery IDR on congestion.
+func (session *Session) handleBackpressure(congested bool) {
+	session.ReportTransportBackpressure(congested)
+	if congested {
+		session.requestKeyframe()
+	}
 }
 
 func evenAtLeastTwo(value int) int {

@@ -229,8 +229,11 @@ func (factory Factory) network() (transport.Net, error) {
 func newPeerConnectionAPI(settings pionwebrtc.SettingEngine) *pionwebrtc.API {
 	remotewebrtc.EnsureLoggerFactory(&settings, nil)
 	settings.SetSCTPMaxMessageSize(wire.MaxEncodedFrameSize)
-	// 交互式终端要的是丢包后的恢复速度：最小 cwnd 兜底、RTO 上限收窄。
-	settings.SetSCTPMinCwnd(19200)
+	// Match the server's 8 MiB receive window and 64 KiB MinCwnd so high
+	// bitrate + high RTT desktop streams are not capped by Pion's 1 MiB
+	// default a_rwnd.
+	settings.SetSCTPMaxReceiveBufferSize(8 << 20)
+	settings.SetSCTPMinCwnd(65536)
 	settings.SetSCTPRTOMax(2 * time.Second)
 	return pionwebrtc.NewAPI(pionwebrtc.WithSettingEngine(settings))
 }

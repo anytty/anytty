@@ -21,8 +21,12 @@ zig c++ \
   -O2 \
   -std=c++17 \
   -I"$repo_root/cmd/anytty-screen-capture-windows/third_party/onevpl" \
+  -I"$repo_root/cmd/anytty-screen-capture-windows/third_party/pyrowave" \
   "$repo_root/cmd/anytty-screen-capture-windows/main.cpp" \
+  -L"$repo_root/cmd/anytty-screen-capture-windows/third_party/pyrowave/lib" \
+  -lpyrowave-shared \
   -o "$out" \
   -ld3d11 -ldxgi -lole32 -luuid -lkernel32
+cp "$repo_root/cmd/anytty-screen-capture-windows/third_party/pyrowave/bin/libpyrowave-shared-1.dll" "$(dirname "$out")/"
 
 echo "built $out"

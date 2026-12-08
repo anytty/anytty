@@ -1,25 +1,16 @@
 package com.anytty.app
 
 import android.content.Context
-import android.content.res.ColorStateList
 import android.graphics.Color
-import android.graphics.drawable.GradientDrawable
 import android.view.Gravity
-import android.view.KeyEvent
+import android.view.HapticFeedbackConstants
 import android.view.View
 import android.view.ViewGroup
-import android.widget.AdapterView
-import android.widget.ArrayAdapter
-import android.widget.Button
 import android.widget.FrameLayout
 import android.widget.LinearLayout
-import android.widget.RadioButton
-import android.widget.RadioGroup
 import android.widget.ScrollView
-import android.widget.SeekBar
-import android.widget.Spinner
-import android.widget.Switch
 import android.widget.TextView
+import androidx.core.view.ViewCompat
 import org.json.JSONArray
 import org.json.JSONObject
 import kotlin.math.max
@@ -27,9 +18,8 @@ import kotlin.math.min
 import kotlin.math.roundToInt
 
 /**
- * Native session settings surface. Android no longer opens the Flutter
- * DesktopSettingsSheet; this view reports only the resulting values back to
- * Flutter for the transport/session layer.
+ * Compact, categorized native right-side settings drawer for Android desktop sessions.
+ * Uses [HudTokens] and [HudComponents] — zero stock Android switches/radios/spinners.
  */
 internal class DesktopHudSettingsView(
     context: Context,
@@ -37,25 +27,114 @@ internal class DesktopHudSettingsView(
     private val onClosed: () -> Unit,
 ) : FrameLayout(context) {
     private var state = JSONObject()
-    private var tab = "stream"
-    private var panelWidth = 0
     private var streamState = JSONObject()
-    private var touchGuard = false
-    private val density = resources.displayMetrics.density
+    private var tab = "stream"
+    private var closed = false
+    private var displayPickerExpanded = false
+    private var rightCutout = 0
+    private var topCutout = 0
+    private var bottomCutout = 0
 
-    private val panelColor = Color.rgb(21, 27, 34)
-    private val surfaceColor = Color.rgb(30, 38, 47)
-    private val borderColor = Color.rgb(57, 68, 81)
-    private val textColor = Color.rgb(230, 237, 243)
-    private val mutedColor = Color.rgb(139, 152, 165)
-    private val accentColor = Color.rgb(50, 213, 208)
+    private val panel: LinearLayout
+    private val tabHost: FrameLayout
+    private val contentHost: LinearLayout
+    private val footerHost: FrameLayout
 
     init {
-        setBackgroundColor(Color.argb(118, 0, 0, 0))
+        setBackgroundColor(HudTokens.SCRIM)
         isClickable = true
-        isFocusable = true
-        isFocusableInTouchMode = true
-        setOnClickListener { closeWithGuard() }
+        setOnClickListener { close() }
+
+        panel = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            background = HudTokens.rounded(
+                context,
+                HudTokens.PANEL_BG,
+                16f,
+                HudTokens.BORDER,
+                1f,
+            )
+            elevation = HudTokens.dpf(context, 18f)
+            isClickable = true
+        }
+
+        // Compact header
+        val header = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(
+                HudTokens.dp(context, 13f),
+                HudTokens.dp(context, 9f),
+                HudTokens.dp(context, 10f),
+                HudTokens.dp(context, 6f),
+            )
+            addView(
+                TextView(context).apply {
+                    text = "桌面设置"
+                    setTextColor(HudTokens.TEXT_PRIMARY)
+                    textSize = 15.5f
+                    typeface = HudTokens.SANS_BOLD
+                },
+                LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f),
+            )
+            addView(
+                HudIconButton(
+                    context = context,
+                    icon = "close",
+                    tint = HudTokens.TEXT_SECONDARY,
+                    sizeDp = 28f,
+                ) { close() },
+            )
+        }
+        panel.addView(header)
+
+        // Compact tab bar
+        tabHost = FrameLayout(context).apply {
+            setPadding(
+                HudTokens.dp(context, 11f),
+                0,
+                HudTokens.dp(context, 11f),
+                HudTokens.dp(context, 6f),
+            )
+        }
+        panel.addView(tabHost)
+
+        // Compact scrollable body
+        contentHost = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(
+                HudTokens.dp(context, 11f),
+                HudTokens.dp(context, 2f),
+                HudTokens.dp(context, 11f),
+                HudTokens.dp(context, 10f),
+            )
+        }
+        val scroll = ScrollView(context).apply {
+            isFillViewport = true
+            isVerticalScrollBarEnabled = false
+            overScrollMode = OVER_SCROLL_NEVER
+            addView(
+                contentHost,
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+            )
+        }
+        panel.addView(scroll, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
+
+        // Compact footer (Apply & Reconnect on stream tab)
+        footerHost = FrameLayout(context)
+        panel.addView(footerHost)
+
+        addView(panel, panelLayoutParams())
+
+        ViewCompat.setOnApplyWindowInsetsListener(this) { _, insets ->
+            val cutout = insets.displayCutout
+            rightCutout = cutout?.safeInsetRight ?: 0
+            topCutout = cutout?.safeInsetTop ?: 0
+            bottomCutout = cutout?.safeInsetBottom ?: 0
+            updatePanelGeometry()
+            insets
+        }
     }
 
     fun update(json: String, initialTab: String) {
@@ -64,464 +143,651 @@ internal class DesktopHudSettingsView(
         } catch (_: Throwable) {
             JSONObject()
         }
+        streamState = JSONObject(state.optJSONObject("stream")?.toString() ?: "{}")
         tab = initialTab
-        if (width == 0 || height == 0) {
-            post { rebuild() }
-        } else {
-            rebuild()
-        }
+        displayPickerExpanded = false
+        rebuildTabs()
+        rebuildBody()
     }
 
-    override fun onAttachedToWindow() {
-        super.onAttachedToWindow()
-        post { rebuild() }
+    fun animateIn() {
+        HudTokens.animatePanelEnter(panel, fromRight = true)
     }
 
-    private fun dp(value: Int): Int = (value * density).roundToInt()
+    fun close() {
+        if (closed) return
+        closed = true
+        onClosed()
+    }
 
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
         super.onSizeChanged(w, h, oldw, oldh)
-        panelWidth = min((w * 0.62f).toInt(), dp(760)).coerceAtLeast(dp(340))
-        rebuild()
+        post { updatePanelGeometry() }
     }
 
-    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
-        if (touchGuard) return true
-        if (event.keyCode == KeyEvent.KEYCODE_BACK && event.action == KeyEvent.ACTION_UP) {
-            closeWithGuard()
-            return true
-        }
-        return super.dispatchKeyEvent(event)
-    }
-
-    override fun onTouchEvent(event: android.view.MotionEvent): Boolean {
-        if (touchGuard) return true
-        return super.onTouchEvent(event)
-    }
-
-    private fun closeWithGuard() {
-        if (touchGuard) return
-        touchGuard = true
-        alpha = 0f
-        post { onClosed() }
-    }
-
-    private fun rebuild() {
-        if (width == 0 || height == 0) return
-        removeAllViews()
-        panelWidth = min((width * 0.62f).toInt(), dp(760)).coerceAtLeast(dp(340))
-        val panel = LinearLayout(context).apply {
-            orientation = LinearLayout.VERTICAL
-            background = GradientDrawable().apply {
-                setColor(panelColor)
-                setStroke(dp(1), borderColor)
-                cornerRadius = dp(18).toFloat()
+    private fun panelLayoutParams(): LayoutParams {
+        val m = HudTokens.dp(context, 8f)
+        val w = if (width > 0) {
+            val landscape = width > height
+            if (landscape) {
+                min((width * 0.43f).roundToInt(), HudTokens.dp(context, 410f))
+                    .coerceAtLeast(HudTokens.dp(context, 290f))
+            } else {
+                min(width - m * 2, HudTokens.dp(context, 380f))
             }
-            isClickable = true
-            elevation = dp(18).toFloat()
+        } else {
+            HudTokens.dp(context, 360f)
         }
-        addView(
-            panel,
-            LayoutParams(panelWidth, LayoutParams.MATCH_PARENT, Gravity.END).apply {
-                topMargin = dp(8)
-                bottomMargin = dp(8)
-                rightMargin = dp(8)
+        return LayoutParams(w, LayoutParams.MATCH_PARENT, Gravity.END).apply {
+            topMargin = max(m, topCutout + HudTokens.dp(context, 4f))
+            bottomMargin = max(m, bottomCutout + HudTokens.dp(context, 4f))
+            rightMargin = max(m, rightCutout + HudTokens.dp(context, 4f))
+            leftMargin = m
+        }
+    }
+
+    private fun updatePanelGeometry() {
+        if (width <= 0 || height <= 0) return
+        panel.layoutParams = panelLayoutParams()
+    }
+
+    private fun rebuildTabs() {
+        tabHost.removeAllViews()
+        tabHost.addView(
+            HudComponents.segmentedBar(
+                context = context,
+                options = listOf(
+                    "stream" to "串流",
+                    "input" to "输入",
+                    "display" to "显示与控件",
+                ),
+                selectedValue = tab,
+                accentActive = true,
+                heightDp = 30f,
+            ) { next ->
+                if (closed || next == tab) return@segmentedBar
+                tab = next
+                rebuildBody()
             },
         )
-        panel.addView(header())
-        panel.addView(tabs())
-        panel.addView(ScrollView(context).apply {
-            isFillViewport = true
-            addView(content(), ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-        }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
-        if (tab == "stream") panel.addView(applyBar())
     }
 
-    private fun header(): View = LinearLayout(context).apply {
+    private fun rebuildBody() {
+        contentHost.removeAllViews()
+        footerHost.removeAllViews()
+        when (tab) {
+            "stream" -> {
+                buildStream(contentHost)
+                buildApplyFooter()
+            }
+            "input" -> buildInput(contentHost)
+            "display" -> buildDisplay(contentHost)
+        }
+    }
+
+    private fun cardMargin() = LinearLayout.LayoutParams(
+        LinearLayout.LayoutParams.MATCH_PARENT,
+        LinearLayout.LayoutParams.WRAP_CONTENT,
+    ).apply {
+        bottomMargin = HudTokens.dp(context, 7f)
+    }
+
+    private fun subLabel(title: String, badge: TextView? = null): LinearLayout = LinearLayout(context).apply {
         orientation = LinearLayout.HORIZONTAL
         gravity = Gravity.CENTER_VERTICAL
-        setPadding(dp(20), dp(10), dp(10), dp(8))
-        addView(TextView(context).apply {
-            text = "桌面设置"
-            setTextColor(textColor)
-            textSize = 22f
-            setTypeface(typeface, android.graphics.Typeface.BOLD)
-        }, LinearLayout.LayoutParams(0, dp(54), 1f))
-        addView(TextView(context).apply {
-            text = "×"
-            setTextColor(mutedColor)
-            textSize = 30f
-            gravity = Gravity.CENTER
-            isClickable = true
-            setOnClickListener { closeWithGuard() }
-        }, LinearLayout.LayoutParams(dp(52), dp(52)))
-    }
-
-    private fun tabs(): View = LinearLayout(context).apply {
-        orientation = LinearLayout.HORIZONTAL
-        setPadding(dp(14), 0, dp(14), dp(10))
-        for ((id, label) in listOf("stream" to "串流", "input" to "输入", "display" to "显示")) {
-            addView(TextView(context).apply {
-                text = label
-                gravity = Gravity.CENTER
-                textSize = 14f
-                setTextColor(if (tab == id) Color.BLACK else textColor)
-                background = GradientDrawable().apply {
-                    setColor(if (tab == id) accentColor else surfaceColor)
-                    cornerRadius = dp(9).toFloat()
-                }
-                isClickable = true
-                setOnClickListener {
-                    if (touchGuard) return@setOnClickListener
-                    performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK)
-                    tab = id
-                    rebuild()
-                }
-            }, LinearLayout.LayoutParams(0, dp(46), 1f).apply {
-                leftMargin = dp(3)
-                rightMargin = dp(3)
-            })
-        }
-    }
-
-    private fun content(): View {
-        val root = LinearLayout(context).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(20), dp(12), dp(20), dp(24))
-        }
-        when (tab) {
-            "stream" -> buildStream(root)
-            "input" -> buildInput(root)
-            "display" -> buildDisplay(root)
-        }
-        return root
+        setPadding(0, HudTokens.dp(context, 2f), 0, HudTokens.dp(context, 4f))
+        addView(
+            TextView(context).apply {
+                text = title
+                setTextColor(HudTokens.TEXT_SECONDARY)
+                textSize = 11.5f
+                typeface = HudTokens.SANS_MEDIUM
+            },
+            LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f),
+        )
+        if (badge != null) addView(badge)
     }
 
     private fun buildStream(root: LinearLayout) {
-        val stream = JSONObject(state.optJSONObject("stream")?.toString() ?: "{}")
-        streamState = stream
+        // 1. Display selector (only when displays available)
         val displays = state.optJSONArray("displays") ?: JSONArray()
         if (displays.length() > 0) {
-            val labels = ArrayList<String>()
-            val ids = ArrayList<Int>()
-            labels += "自动（主显示器）"
-            ids += 0
+            val entries = ArrayList<Pair<Int, String>>()
+            entries += 0 to "自动（主显示器）"
             for (i in 0 until displays.length()) {
                 val d = displays.optJSONObject(i) ?: continue
-                labels += d.optString("name", "显示器 ${d.optInt("id")}")
-                ids += d.optInt("id")
+                entries += d.optInt("id") to d.optString("name", "显示器 ${d.optInt("id")}")
             }
-            val selected = ids.indexOf(stream.optInt("displayId", 0)).coerceAtLeast(0)
-            section(root, "显示器", "应用后重连") {
-                val spinner = Spinner(context, Spinner.MODE_DIALOG)
-                spinner.adapter = DarkSpinnerAdapter(labels)
-                spinner.background = GradientDrawable().apply {
-                    setColor(surfaceColor)
-                    setStroke(dp(1), borderColor)
-                    cornerRadius = dp(12).toFloat()
+            val currentId = streamState.optInt("displayId", 0)
+            val currentLabel = entries.firstOrNull { it.first == currentId }?.second ?: entries.first().second
+            root.addView(
+                HudComponents.sectionCard(context, "采集显示器") {
+                    val selector = LinearLayout(context).apply {
+                        orientation = LinearLayout.HORIZONTAL
+                        gravity = Gravity.CENTER_VERTICAL
+                        setPadding(
+                            HudTokens.dp(context, 10f),
+                            HudTokens.dp(context, 6.5f),
+                            HudTokens.dp(context, 8f),
+                            HudTokens.dp(context, 6.5f),
+                        )
+                        background = HudTokens.rounded(
+                            context,
+                            HudTokens.CONTROL_BG,
+                            9f,
+                            if (displayPickerExpanded) HudTokens.BORDER_ACCENT else HudTokens.BORDER,
+                            1f,
+                        )
+                        isClickable = true
+                        setOnClickListener {
+                            performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                            displayPickerExpanded = !displayPickerExpanded
+                            rebuildBody()
+                        }
+                        addView(
+                            TextView(context).apply {
+                                text = currentLabel
+                                setTextColor(HudTokens.TEXT_PRIMARY)
+                                textSize = 12.5f
+                                typeface = HudTokens.SANS_MEDIUM
+                            },
+                            LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f),
+                        )
+                        addView(
+                            HudIconButton(
+                                context = context,
+                                icon = "chevronDown",
+                                tint = HudTokens.TEXT_SECONDARY,
+                                bgColor = Color.TRANSPARENT,
+                                borderColor = Color.TRANSPARENT,
+                                sizeDp = 20f,
+                            ) {
+                                displayPickerExpanded = !displayPickerExpanded
+                                rebuildBody()
+                            },
+                        )
+                    }
+                    addView(selector)
+                    if (displayPickerExpanded) {
+                        val list = LinearLayout(context).apply {
+                            orientation = LinearLayout.VERTICAL
+                            setPadding(0, HudTokens.dp(context, 4f), 0, 0)
+                        }
+                        for ((id, label) in entries) {
+                            val selected = id == currentId
+                            val row = LinearLayout(context).apply {
+                                orientation = LinearLayout.HORIZONTAL
+                                gravity = Gravity.CENTER_VERTICAL
+                                setPadding(
+                                    HudTokens.dp(context, 10f),
+                                    HudTokens.dp(context, 7f),
+                                    HudTokens.dp(context, 10f),
+                                    HudTokens.dp(context, 7f),
+                                )
+                                background = HudTokens.rounded(
+                                    context,
+                                    if (selected) HudTokens.ACCENT_SUBTLE else HudTokens.PANEL_BG_ELEVATED,
+                                    8f,
+                                    if (selected) HudTokens.BORDER_ACCENT else HudTokens.BORDER_SUBTLE,
+                                    1f,
+                                )
+                                isClickable = true
+                                setOnClickListener {
+                                    performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                                    streamState.put("displayId", id)
+                                    displayPickerExpanded = false
+                                    rebuildBody()
+                                }
+                                addView(
+                                    TextView(context).apply {
+                                        text = label
+                                        setTextColor(if (selected) HudTokens.ACCENT_BRIGHT else HudTokens.TEXT_PRIMARY)
+                                        textSize = 12f
+                                        typeface = if (selected) HudTokens.SANS_BOLD else HudTokens.SANS_REGULAR
+                                    },
+                                    LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f),
+                                )
+                                if (selected) {
+                                    addView(HudComponents.badge(context, "已选", accent = true))
+                                }
+                            }
+                            list.addView(
+                                row,
+                                LinearLayout.LayoutParams(
+                                    LinearLayout.LayoutParams.MATCH_PARENT,
+                                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                                ).apply {
+                                    topMargin = HudTokens.dp(context, 3f)
+                                },
+                            )
+                        }
+                        addView(list)
+                    }
+                },
+                cardMargin(),
+            )
+        }
+
+        // 2. Grouped Video Quality & Encoding card (Bitrate 2–100 Mbps, Codec, Resolution, FPS)
+        val initialMbps = (streamState.optInt("bitrateKbps", 8000) / 1000).coerceIn(2, 100)
+        val bitrateBadge = HudComponents.badge(context, "$initialMbps Mbps", accent = true)
+        root.addView(
+            HudComponents.sectionCard(context, "画质与编码", "修改后点击底部应用并重连", bitrateBadge) {
+                addView(subLabel("码率上限（2–100 Mbps · GCC 自适应）"))
+                addView(
+                    HudSlider(
+                        context = context,
+                        minValue = 2f,
+                        maxValue = 100f,
+                        initialValue = initialMbps.toFloat(),
+                        step = 1f,
+                        onChanging = { v -> bitrateBadge.text = "${v.roundToInt()} Mbps" },
+                        onCommitted = { v -> streamState.put("bitrateKbps", v.roundToInt() * 1000) },
+                    ),
+                )
+                // Quick bitrate presets for fast jumping across the 2–100 Mbps range
+                addView(
+                    HudComponents.chipWrap(
+                        context,
+                        listOf(8, 20, 40, 60, 100).map { preset ->
+                            HudComponents.chip(context, "${preset}M", selected = initialMbps == preset, mono = true) {
+                                streamState.put("bitrateKbps", preset * 1000)
+                                rebuildBody()
+                            }
+                        },
+                        spacingDp = 5f,
+                    ),
+                )
+
+                addView(HudComponents.divider(context))
+                addView(subLabel("编码器"))
+                addView(
+                    HudComponents.segmentedBar(
+                        context = context,
+                        options = listOf(
+                            "auto" to "自动",
+                            "h265" to "H.26x",
+                            "h264" to "仅 H.264",
+                        ),
+                        selectedValue = streamState.optString("codecPreference", "auto"),
+                    ) { value -> streamState.put("codecPreference", value) },
+                )
+                addView(subLabel("自动包含 PyroWave；H.26x 关闭 PyroWave，优先 H.265/H.264"))
+                addView(
+                    HudComponents.toggleRow(
+                        context = context,
+                        title = "显示实时性能 HUD",
+                        checked = streamState.optBoolean("performanceHud", true),
+                    ) { visible ->
+                        streamState.put("performanceHud", visible)
+                    },
+                )
+
+                addView(HudComponents.divider(context))
+                val resOptions = listOf(
+                    "1280x832" to "1280×832",
+                    "1920x1200" to "1920×1200",
+                    "2560x1600" to "2560×1600",
+                )
+                val curRes = "${streamState.optInt("width", 1280)}x${streamState.optInt("height", 832)}"
+                addView(subLabel("分辨率"))
+                addView(
+                    HudComponents.chipWrap(
+                        context,
+                        resOptions.map { (value, label) ->
+                            HudComponents.chip(context, label, selected = curRes == value, mono = true) {
+                                val parts = value.split("x")
+                                streamState.put("width", parts[0].toIntOrNull() ?: 1280)
+                                streamState.put("height", parts[1].toIntOrNull() ?: 832)
+                                rebuildBody()
+                            }
+                        },
+                        spacingDp = 5f,
+                    ),
+                )
+
+                addView(HudComponents.divider(context))
+                val rates = ArrayList<Int>()
+                val array = state.optJSONArray("supportedFps")
+                if (array != null) {
+                    for (i in 0 until array.length()) rates += array.optInt(i)
                 }
-                spinner.setPopupBackgroundDrawable(GradientDrawable().apply {
-                    setColor(panelColor)
-                    setStroke(dp(1), borderColor)
-                    cornerRadius = dp(12).toFloat()
-                })
-                spinner.setSelection(selected)
-                spinner.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
-                    override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
-                        stream.put("displayId", ids[position])
-                    }
+                if (rates.isEmpty()) rates += listOf(30, 60)
+                val curFps = streamState.optInt("fps", 30)
+                addView(subLabel("帧率"))
+                addView(
+                    HudComponents.chipWrap(
+                        context,
+                        rates.map { fps ->
+                            HudComponents.chip(context, "$fps fps", selected = curFps == fps, mono = true) {
+                                streamState.put("fps", fps)
+                                rebuildBody()
+                            }
+                        },
+                        spacingDp = 5f,
+                    ),
+                )
+            },
+            cardMargin(),
+        )
 
-                    override fun onNothingSelected(parent: AdapterView<*>?) = Unit
-                }
-                addView(spinner)
-            }
-        }
-
-        section(root, "码率", "默认 8 Mbps · GCC 动态调整") {
-            val label = TextView(context).apply {
-                text = "${stream.optInt("bitrateKbps", 8000) / 1000} Mbps"
-                setTextColor(accentColor)
-                textSize = 14f
-                gravity = Gravity.END
-            }
-            val bar = SeekBar(context).apply {
-                max = 28
-                progress = (stream.optInt("bitrateKbps", 8000) / 1000 - 2).coerceIn(0, 28)
-                styleSeekBar(this)
-                setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-                    override fun onProgressChanged(seek: SeekBar, progress: Int, fromUser: Boolean) {
-                        label.text = "${progress + 2} Mbps"
-                    }
-
-                    override fun onStartTrackingTouch(seek: SeekBar) = Unit
-                    override fun onStopTrackingTouch(seek: SeekBar) {
-                        stream.put("bitrateKbps", (seek.progress + 2) * 1000)
-                    }
-                })
-            }
-            addView(bar)
-            addView(label)
-        }
-
-        section(root, "编码格式", "H.265 优先，H.264 回退") {
-            addView(radioRow(
-                listOf("auto" to "Auto", "h264" to "H.264"),
-                stream.optString("codecPreference", "auto"),
-            ) { value -> stream.put("codecPreference", value) })
-        }
-
-        section(root, "分辨率", "应用后重连") {
-            addView(radioRow(
-                listOf("1280x832" to "1280×832", "1920x1200" to "1920×1200", "2560x1600" to "2560×1600"),
-                "${stream.optInt("width", 1280)}x${stream.optInt("height", 832)}",
-            ) { value ->
-                val parts = value.split("x")
-                stream.put("width", parts[0].toIntOrNull() ?: 1280)
-                stream.put("height", parts[1].toIntOrNull() ?: 832)
-            })
-        }
-
-        section(root, "帧率", "默认 30 fps") {
-            val rates = ArrayList<Int>()
-            val array = state.optJSONArray("supportedFps")
-            if (array != null) {
-                for (i in 0 until array.length()) rates += array.optInt(i)
-            }
-            if (rates.isEmpty()) rates += listOf(30, 60)
-            addView(radioRow(
-                rates.map { it.toString() to "$it fps" },
-                stream.optInt("fps", 30).toString(),
-            ) { value -> stream.put("fps", value.toIntOrNull() ?: 30) })
-        }
-
+        // 3. Audio controls
         val audio = state.optJSONObject("audio")
-        if (audio != null && audio.optBoolean("supported", false)) {
-            section(root, "声音", if (audio.optBoolean("playing", false)) "播放中" else "等待主机音频") {
-                switchRowInline(this, "静音", audio.optBoolean("muted", false)) {
-                    audio.put("muted", it)
-                    emitInput("audioMuted", it)
-                }
-                val volumeLabel = label("${(audio.optDouble("volume", 1.0) * 100).roundToInt()}%", accentColor, 13f)
-                val bar = SeekBar(context).apply {
-                    max = 100
-                    progress = (audio.optDouble("volume", 1.0) * 100).roundToInt().coerceIn(0, 100)
-                    styleSeekBar(this)
-                    setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-                        override fun onProgressChanged(seek: SeekBar, progress: Int, fromUser: Boolean) {
-                            volumeLabel.text = "$progress%"
+        if (audio != null) {
+            val supported = audio.optBoolean("supported", false)
+            val playing = audio.optBoolean("playing", false)
+            val err = audio.optString("error", "")
+            val statusBadge = HudComponents.badge(
+                context,
+                when {
+                    !supported -> "不可用"
+                    err.isNotEmpty() -> "异常"
+                    playing -> "播放中"
+                    else -> "等待音频"
+                },
+                accent = supported && playing && err.isEmpty(),
+            )
+            root.addView(
+                HudComponents.sectionCard(
+                    context,
+                    "系统声音",
+                    err.ifEmpty { if (supported) null else "当前会话未协商音频轨道" },
+                    statusBadge,
+                ) {
+                    if (supported) {
+                        addView(
+                            HudComponents.toggleRow(
+                                context = context,
+                                title = "静音",
+                                checked = audio.optBoolean("muted", false),
+                            ) { muted ->
+                                audio.put("muted", muted)
+                                emitInput("audioMuted", muted)
+                            },
+                        )
+                        val volPct = (audio.optDouble("volume", 1.0) * 100).roundToInt().coerceIn(0, 100)
+                        val volRow = LinearLayout(context).apply {
+                            orientation = LinearLayout.HORIZONTAL
+                            gravity = Gravity.CENTER_VERTICAL
                         }
-
-                        override fun onStartTrackingTouch(seek: SeekBar) = Unit
-                        override fun onStopTrackingTouch(seek: SeekBar) {
-                            val value = seek.progress / 100.0
-                            audio.put("volume", value)
-                            emitInput("audioVolume", value)
+                        val volText = TextView(context).apply {
+                            text = "$volPct%"
+                            setTextColor(HudTokens.ACCENT_BRIGHT)
+                            textSize = 11.5f
+                            typeface = HudTokens.MONO_MEDIUM
+                            gravity = Gravity.END
+                            minWidth = HudTokens.dp(context, 38f)
                         }
-                    })
-                }
-                addView(bar)
-                addView(volumeLabel)
-            }
+                        val slider = HudSlider(
+                            context = context,
+                            minValue = 0f,
+                            maxValue = 100f,
+                            initialValue = volPct.toFloat(),
+                            step = 1f,
+                            onChanging = { v -> volText.text = "${v.roundToInt()}%" },
+                            onCommitted = { v ->
+                                val normalized = (v / 100.0).coerceIn(0.0, 1.0)
+                                audio.put("volume", normalized)
+                                emitInput("audioVolume", normalized)
+                            },
+                        )
+                        volRow.addView(slider, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+                        volRow.addView(volText)
+                        addView(volRow)
+                    }
+                },
+                cardMargin(),
+            )
         }
 
+        // 4. Compact stream telemetry
         val current = state.optString("streamStats", "")
         if (current.isNotEmpty()) {
-            section(root, "当前串流", null) {
-                addView(label(current, mutedColor, 12f))
-            }
+            root.addView(
+                LinearLayout(context).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER_VERTICAL
+                    background = HudTokens.rounded(context, HudTokens.CARD_BG, 10f, HudTokens.BORDER_SUBTLE, 1f)
+                    setPadding(
+                        HudTokens.dp(context, 10f),
+                        HudTokens.dp(context, 6.5f),
+                        HudTokens.dp(context, 10f),
+                        HudTokens.dp(context, 6.5f),
+                    )
+                    addView(TextView(context).apply {
+                        text = current
+                        setTextColor(HudTokens.TEXT_SECONDARY)
+                        textSize = 11f
+                        typeface = HudTokens.MONO_MEDIUM
+                    })
+                },
+                cardMargin(),
+            )
         }
     }
 
     private fun buildInput(root: LinearLayout) {
         val input = state.optJSONObject("input") ?: JSONObject()
-        section(root, "鼠标模式", "默认触摸板") {
-            addView(radioRow(
-                listOf("trackpad" to "触摸板", "direct" to "直接点击"),
-                input.optString("touchMode", "trackpad"),
-            ) { value -> emitInput("touchMode", value) })
-        }
-        section(root, "远端系统", null) {
-            addView(radioRow(
-                listOf("macOS" to "macOS", "windows" to "Windows", "custom" to "自定义"),
-                input.optString("remoteOs", "macOS"),
-            ) { value -> emitInput("remoteOs", value) })
-        }
-        switchRow(root, "自然滚动", input.optBoolean("naturalScroll", true)) {
-            emitInput("naturalScroll", it)
-        }
-        switchRow(root, "三指拖拽", input.optBoolean("threeFingerDrag", false)) {
-            emitInput("threeFingerDrag", it)
-        }
-        switchRow(root, "远程控制", input.optBoolean("controlMode", true)) {
-            emitInput("controlMode", it)
-        }
-        section(root, "本地缩放", "${input.optDouble("zoom", 1.0)}×") {
-            addView(Button(context).apply {
-                text = "重置缩放"
-                setTextColor(textColor)
-                background = GradientDrawable().apply {
-                    setColor(surfaceColor)
-                    setStroke(dp(1), borderColor)
-                    cornerRadius = dp(10).toFloat()
-                }
-                setOnClickListener { emitInput("resetZoom", true) }
-            })
-        }
+
+        root.addView(
+            HudComponents.sectionCard(context, "触控与系统") {
+                addView(subLabel("触控模式"))
+                addView(
+                    HudComponents.segmentedBar(
+                        context = context,
+                        options = listOf("trackpad" to "触摸板", "direct" to "直接点击"),
+                        selectedValue = input.optString("touchMode", "trackpad"),
+                    ) { value -> emitInput("touchMode", value) },
+                )
+                addView(HudComponents.divider(context))
+                addView(subLabel("远端系统手势"))
+                addView(
+                    HudComponents.segmentedBar(
+                        context = context,
+                        options = listOf("macOS" to "macOS", "windows" to "Windows", "custom" to "自定义"),
+                        selectedValue = input.optString("remoteOs", "macOS"),
+                    ) { value -> emitInput("remoteOs", value) },
+                )
+            },
+            cardMargin(),
+        )
+
+        root.addView(
+            HudComponents.sectionCard(context, "手势与控制") {
+                addView(
+                    HudComponents.toggleRow(
+                        context,
+                        title = "自然滚动",
+                        subtitle = "双指方向与内容一致",
+                        checked = input.optBoolean("naturalScroll", true),
+                    ) { emitInput("naturalScroll", it) },
+                )
+                addView(HudComponents.divider(context))
+                addView(
+                    HudComponents.toggleRow(
+                        context,
+                        title = "三指拖拽",
+                        subtitle = "三指拖曳窗口或选区",
+                        checked = input.optBoolean("threeFingerDrag", false),
+                    ) { emitInput("threeFingerDrag", it) },
+                )
+                addView(HudComponents.divider(context))
+                addView(
+                    HudComponents.toggleRow(
+                        context,
+                        title = "远程控制",
+                        subtitle = "关闭后为仅查看模式",
+                        checked = input.optBoolean("controlMode", true),
+                    ) { emitInput("controlMode", it) },
+                )
+            },
+            cardMargin(),
+        )
+
+        val zoom = input.optDouble("zoom", 1.0)
+        val zoomBadge = HudComponents.badge(context, String.format("%.1f×", zoom), accent = zoom > 1.01)
+        root.addView(
+            HudComponents.sectionCard(context, "本地画面缩放", null, zoomBadge) {
+                addView(
+                    HudComponents.button(
+                        context = context,
+                        label = "重置缩放为 1.0×",
+                        variant = HudComponents.ButtonVariant.SECONDARY,
+                        heightDp = 34f,
+                    ) {
+                        zoomBadge.text = "1.0×"
+                        emitInput("resetZoom", true)
+                    },
+                )
+            },
+            cardMargin(),
+        )
     }
 
     private fun buildDisplay(root: LinearLayout) {
         val display = state.optJSONObject("display") ?: JSONObject()
-        section(root, "屏幕方向", null) {
-            addView(radioRow(
-                listOf("true" to "横屏", "false" to "竖屏"),
-                display.optBoolean("landscape", true).toString(),
-            ) { value -> emitDisplay("landscape", value.toBoolean()) })
-        }
-        section(root, "画面适配", null) {
-            addView(radioRow(
-                listOf("contain" to "适应", "cover" to "裁切"),
-                display.optString("fit", "contain"),
-            ) { value -> emitDisplay("fit", value) })
-        }
-        switchRow(root, "本地光标", display.optBoolean("localCursor", true)) {
-            emitDisplay("localCursor", it)
-        }
+
+        root.addView(
+            HudComponents.sectionCard(context, "画面与指针") {
+                addView(subLabel("屏幕方向"))
+                addView(
+                    HudComponents.segmentedBar(
+                        context = context,
+                        options = listOf("true" to "横屏", "false" to "竖屏"),
+                        selectedValue = display.optBoolean("landscape", true).toString(),
+                    ) { value -> emitDisplay("landscape", value.toBoolean()) },
+                )
+                addView(HudComponents.divider(context))
+                addView(subLabel("画面适配"))
+                addView(
+                    HudComponents.segmentedBar(
+                        context = context,
+                        options = listOf("contain" to "适应", "cover" to "裁切"),
+                        selectedValue = display.optString("fit", "contain"),
+                    ) { value -> emitDisplay("fit", value) },
+                )
+                addView(HudComponents.divider(context))
+                addView(
+                    HudComponents.toggleRow(
+                        context,
+                        title = "本地光标",
+                        subtitle = "原生零延迟绘制指针",
+                        checked = display.optBoolean("localCursor", true),
+                    ) { emitDisplay("localCursor", it) },
+                )
+            },
+            cardMargin(),
+        )
+
+        val opacityPct = (display.optDouble("controlOpacity", 1.0) * 100.0).roundToInt().coerceIn(20, 100)
+        val opacityBadge = HudComponents.badge(context, "$opacityPct%", accent = true)
+        root.addView(
+            HudComponents.sectionCard(context, "虚拟控件外观", "按键、摇杆与鼠标侧键样式", opacityBadge) {
+                addView(subLabel("控件透明度"))
+                addView(
+                    HudSlider(
+                        context = context,
+                        minValue = 20f,
+                        maxValue = 100f,
+                        initialValue = opacityPct.toFloat(),
+                        step = 5f,
+                        onChanging = { v ->
+                            opacityBadge.text = "${v.roundToInt()}%"
+                            val normalized = (v / 100.0).coerceIn(0.2, 1.0)
+                            display.put("controlOpacity", normalized)
+                            emitDisplay("controlOpacity", normalized)
+                        },
+                        onCommitted = { v ->
+                            val normalized = (v / 100.0).coerceIn(0.2, 1.0)
+                            display.put("controlOpacity", normalized)
+                            emitDisplay("controlOpacity", normalized)
+                        },
+                    ),
+                )
+                addView(HudComponents.divider(context))
+                addView(
+                    HudComponents.toggleRow(
+                        context,
+                        title = "显示控件外圈",
+                        subtitle = "为按钮、摇杆与侧键绘制边框轮廓",
+                        checked = display.optBoolean("showControlBorders", true),
+                    ) { show ->
+                        display.put("showControlBorders", show)
+                        emitDisplay("showControlBorders", show)
+                    },
+                )
+                addView(HudComponents.divider(context))
+                addView(
+                    HudComponents.button(
+                        context = context,
+                        label = "重置虚拟控件默认布局与外观",
+                        variant = HudComponents.ButtonVariant.DANGER,
+                        heightDp = 34f,
+                    ) {
+                        display.put("controlOpacity", 1.0)
+                        display.put("showControlBorders", true)
+                        emitDisplay("resetControls", true)
+                        rebuildBody()
+                    },
+                )
+            },
+            cardMargin(),
+        )
     }
 
-    private fun applyBar(): View = LinearLayout(context).apply {
-        setPadding(dp(20), dp(10), dp(20), dp(18))
-        addView(Button(context).apply {
-            text = "应用并重连"
-            setTextColor(Color.BLACK)
-            textSize = 15f
-            background = GradientDrawable().apply {
-                setColor(accentColor)
-                cornerRadius = dp(12).toFloat()
-            }
-            setOnClickListener {
-                if (touchGuard) return@setOnClickListener
-                performHapticFeedback(android.view.HapticFeedbackConstants.CONFIRM)
-                touchGuard = true
-                alpha = 0f
-                val values = mapOf(
-                    "type" to "stream",
-                    "width" to streamState.optInt("width", 1280),
-                    "height" to streamState.optInt("height", 832),
-                    "fps" to streamState.optInt("fps", 30),
-                    "bitrateKbps" to streamState.optInt("bitrateKbps", 8000),
-                    "codecPreference" to streamState.optString("codecPreference", "auto"),
-                    "displayId" to streamState.optInt("displayId", 0),
-                )
-                post {
+    private fun buildApplyFooter() {
+        val bar = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(
+                HudTokens.dp(context, 11f),
+                HudTokens.dp(context, 6f),
+                HudTokens.dp(context, 11f),
+                HudTokens.dp(context, 9f),
+            )
+            addView(
+                View(context).apply { setBackgroundColor(HudTokens.BORDER_SUBTLE) },
+                LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, max(1, HudTokens.dp(context, 1f))).apply {
+                    bottomMargin = HudTokens.dp(context, 7f)
+                },
+            )
+            addView(
+                HudComponents.button(
+                    context = context,
+                    label = "应用串流设置并重连",
+                    variant = HudComponents.ButtonVariant.PRIMARY,
+                    heightDp = 38f,
+                ) {
+                    if (closed) return@button
+                    val values = mapOf(
+                        "type" to "stream",
+                        "width" to streamState.optInt("width", 1280),
+                        "height" to streamState.optInt("height", 832),
+                        "fps" to streamState.optInt("fps", 30),
+                        "bitrateKbps" to streamState.optInt("bitrateKbps", 8000),
+                        "codecPreference" to streamState.optString("codecPreference", "auto"),
+                        "displayId" to streamState.optInt("displayId", 0),
+                        "performanceHud" to streamState.optBoolean("performanceHud", true),
+                    )
+                    closed = true
                     onChanged(values)
                     onClosed()
-                }
-            }
-        }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(48)))
-    }
-
-    private fun section(
-        root: LinearLayout,
-        title: String,
-        subtitle: String?,
-        content: LinearLayout.() -> Unit,
-    ) {
-        val box = LinearLayout(context).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(0, dp(9), 0, dp(9))
-            addView(label(title, textColor, 17f))
-            if (subtitle != null) addView(label(subtitle, mutedColor, 12f).apply {
-                setPadding(0, dp(2), 0, dp(4))
-            })
-            content()
+                },
+                LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, HudTokens.dp(context, 38f)),
+            )
         }
-        root.addView(box, LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
-    }
-
-    private fun label(value: String, color: Int, size: Float): TextView = TextView(context).apply {
-        text = value
-        setTextColor(color)
-        textSize = size
-    }
-
-    private fun radioRow(
-        options: List<Pair<String, String>>,
-        selected: String,
-        onSelected: (String) -> Unit,
-    ): RadioGroup {
-        val group = RadioGroup(context).apply {
-            orientation = RadioGroup.HORIZONTAL
-        }
-        for ((value, label) in options) {
-            group.addView(RadioButton(context).apply {
-                id = View.generateViewId()
-                text = label
-                setTextColor(textColor)
-                textSize = 13f
-                buttonTintList = ColorStateList.valueOf(accentColor)
-                setPadding(dp(2), 0, dp(12), 0)
-                tag = value
-                isChecked = value == selected
-                setOnClickListener { onSelected(value) }
-            })
-        }
-        return group
-    }
-
-    private fun switchRow(root: LinearLayout, title: String, checked: Boolean, onChanged: (Boolean) -> Unit) {
-        val row = LinearLayout(context).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(0, dp(5), 0, dp(5))
-            addView(label(title, textColor, 14f), LinearLayout.LayoutParams(0, dp(46), 1f))
-            addView(Switch(context).apply {
-                isChecked = checked
-                thumbTintList = ColorStateList.valueOf(accentColor)
-                trackTintList = ColorStateList.valueOf(Color.rgb(48, 59, 71))
-                setOnCheckedChangeListener { _, value -> onChanged(value) }
-            })
-        }
-        root.addView(row)
-    }
-
-    private fun switchRowInline(root: LinearLayout, title: String, checked: Boolean, onChanged: (Boolean) -> Unit) {
-        switchRow(root, title, checked, onChanged)
+        footerHost.addView(bar)
     }
 
     private fun emitInput(key: String, value: Any) {
-        val input = state.optJSONObject("input") ?: JSONObject()
+        val input = state.optJSONObject("input") ?: JSONObject().also { state.put("input", it) }
         input.put(key, value)
         if (key == "resetZoom") input.put("zoom", 1.0)
         onChanged(mapOf("type" to "input", "key" to key, "value" to value))
     }
 
     private fun emitDisplay(key: String, value: Any) {
-        state.optJSONObject("display")?.put(key, value)
+        val display = state.optJSONObject("display") ?: JSONObject().also { state.put("display", it) }
+        display.put(key, value)
         onChanged(mapOf("type" to "display", "key" to key, "value" to value))
-    }
-
-    private fun styleSeekBar(bar: SeekBar) {
-        bar.progressTintList = ColorStateList.valueOf(accentColor)
-        bar.progressBackgroundTintList = ColorStateList.valueOf(Color.rgb(48, 59, 71))
-        bar.thumbTintList = ColorStateList.valueOf(accentColor)
-    }
-
-    private inner class DarkSpinnerAdapter(labels: List<String>) :
-        ArrayAdapter<String>(context, android.R.layout.simple_spinner_item, labels) {
-        override fun getView(position: Int, convertView: View?, parent: ViewGroup): View {
-            return (super.getView(position, convertView, parent) as TextView).apply {
-                setTextColor(textColor)
-                textSize = 14f
-                setPadding(dp(14), 0, dp(8), 0)
-            }
-        }
-
-        override fun getDropDownView(position: Int, convertView: View?, parent: ViewGroup): View {
-            return (super.getDropDownView(position, convertView, parent) as TextView).apply {
-                setTextColor(textColor)
-                textSize = 14f
-                setPadding(dp(14), dp(10), dp(14), dp(10))
-            }
-        }
     }
 }

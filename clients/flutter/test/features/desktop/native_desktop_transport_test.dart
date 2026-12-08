@@ -249,6 +249,36 @@ void main() {
     },
   );
 
+  test('H.265-only preference disables PyroWave', () async {
+    final requests = <http.Request>[];
+    final platform = _FakeDesktopTexturePlatform()
+      ..supportedCodecs = const <String>['pyrowave', 'h265', 'h264'];
+    final transport = NativeDesktopTransport(
+      engineHandle: 6,
+      signaling: DevHttpDesktopSignaling(
+        host: Uri.parse('http://127.0.0.1:8787'),
+        httpClient: _signalingClient(requests),
+      ),
+      platform: platform,
+      statsPollInterval: Duration.zero,
+    );
+    transport.setStreamSettings(
+      const DesktopStreamSettings(
+        codecPreference: DesktopVideoCodecPreference.h265,
+      ),
+    );
+
+    await transport.connect();
+    final offer = requests.firstWhere(
+      (request) => request.url.path == '/v1/desktop/offer',
+    );
+    expect((jsonDecode(offer.body) as Map<String, Object?>)['codecs'], <String>[
+      'h265',
+      'h264',
+    ]);
+    await transport.dispose();
+  });
+
   test('H.264 preference forces the compatibility path', () async {
     final requests = <http.Request>[];
     final platform = _FakeDesktopTexturePlatform()

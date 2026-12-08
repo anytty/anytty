@@ -27,15 +27,15 @@ func ValidateDesktopCommand(command *apipb.CommandEnvelope) error {
 		if open.GetFps() > 120 {
 			return validation("desktop_session_open.fps", "must not exceed 120")
 		}
-		if open.GetBitrateKbps() > 30000 {
-			return validation("desktop_session_open.bitrate_kbps", "must not exceed 30000")
+		if open.GetBitrateKbps() > 100000 {
+			return validation("desktop_session_open.bitrate_kbps", "must not exceed 100000")
 		}
 		if len(open.GetCodecs()) > 8 {
 			return validation("desktop_session_open.codecs", "must not exceed 8 entries")
 		}
 		for _, codec := range open.GetCodecs() {
 			switch strings.ToLower(strings.TrimSpace(codec)) {
-			case "h264", "avc", "avc1", "h265", "hevc", "hvc1", "hev1":
+			case "h264", "avc", "avc1", "h265", "hevc", "hvc1", "hev1", "pyrowave", "pyro":
 			default:
 				return validation("desktop_session_open.codecs", "contains an unsupported codec")
 			}

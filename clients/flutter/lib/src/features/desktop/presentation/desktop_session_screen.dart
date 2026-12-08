@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../../app/anytty_localizations.dart';
 import '../../../app/anytty_theme.dart';
@@ -33,11 +34,13 @@ final class DesktopSessionScreen extends StatefulWidget {
   const DesktopSessionScreen({
     super.key,
     required this.transport,
+    this.endpointId,
     this.title,
     this.autoConnect = true,
   });
 
   final DesktopTransport transport;
+  final String? endpointId;
   final String? title;
   final bool autoConnect;
 
@@ -62,6 +65,7 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
   Size _videoViewport = Size.zero;
   bool _immersive = true;
   bool _debugOverlay = false;
+  bool _performanceHud = true;
   DesktopControlConfig _controlConfig = DesktopControlConfig.defaults;
   final DesktopControlProfileStore _controlProfileStore =
       DesktopControlProfileStore();
@@ -107,7 +111,6 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
   final bool _dragLock = false;
   DesktopSettingsTab? _contextTab;
   int _hudModalDepth = 0;
-  bool _nativeSettingsOpen = false;
   bool _nativeEditorOpen = false;
   Timer? _toastTimer;
   String? _toast;
@@ -419,6 +422,13 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
     if (!mounted) return;
     final state = _controller.state;
     _syncNativeStatus();
+    if (state.isConnected) {
+      _controlHud.updateTelemetry(
+        codec: state.codec,
+        stats: state.stats,
+        visible: _performanceHud,
+      );
+    }
     final previous = _lastNotifiedState;
     _lastNotifiedState = state;
     if (state.isConnected) {
@@ -522,13 +532,13 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
     _controller.removeListener(_onState);
     _localCursor.removeListener(_syncNativeCursor);
     _cursorStyleSource?.removeListener(_syncNativeCursorStyle);
-    _controlHud.updateStatus(const <String, Object?>{'kind': 'hidden'});
-    _controlHud.hide();
     _controlHud.hideSettings();
     _controlHud.hideKeyboard();
     _controlHud.hideProfiles();
     _controlHud.hideEditor();
     _controlHud.hideMenu();
+    _controlHud.updateStatus(const <String, Object?>{'kind': 'hidden'});
+    _controlHud.hide();
     _controlHud.dispose();
     _controller.dispose();
     _localCursor.dispose();
@@ -950,6 +960,12 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
   void _setRemoteOsProfile(DesktopRemoteOsProfile profile) {
     if (_remoteOsProfile == profile) return;
     setState(() => _remoteOsProfile = profile);
+    // Windows hosts capture the real pointer in the video. A second local
+    // pointer overlay drifts from the host cursor and makes clicks look wrong,
+    // so default to the native captured cursor when the user selects Windows.
+    if (profile == DesktopRemoteOsProfile.windows && _localCursorEnabled) {
+      _setLocalCursor(false);
+    }
     unawaited(HapticFeedback.selectionClick());
   }
 
@@ -1182,6 +1198,7 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
       );
     }
     _releaseOverlayMouseButtons();
+    _controlHud.clearTransientState();
   }
 
   void _handleControlMenu(DesktopControlMenuAction action) {
@@ -1227,24 +1244,37 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
     _controlHud.setKeyboardCallbacks(
       onDelta: _onNativeKeyboardDelta,
       onEnter: _onNativeKeyboardEnter,
+      onKeyTap: _onNativeKeyboardKeyTap,
       onClosed: _onNativeKeyboardClosed,
     );
     _controlHud.setProfileCallbacks(
       onSwitch: _onNativeProfileSwitch,
       onSave: _onNativeProfileSave,
       onUpdate: _onNativeProfileUpdate,
+      onRename: _onNativeProfileRename,
+      onDelete: _onNativeProfileDelete,
       onClosed: _endHudModal,
     );
     _controlHud.setEditorCallbacks(
       onGeometry: _onNativeEditGeometry,
+      onMouseRail: _onNativeEditMouseRail,
       onAdd: _onNativeEditAdd,
       onDelete: _onNativeEditDelete,
-      onBind: _onNativeEditBind,
+      onUpdateButton: _onNativeEditUpdateButton,
+      onUpdateStick: _onNativeEditUpdateStick,
+      onReset: _resetControlLayout,
       onDone: _onNativeEditDone,
     );
-    _controlHud.setStatusCallback(() {
-      unawaited(_controller.connect());
-    });
+    _controlHud.setStatusCallbacks(
+      onRetry: () {
+        unawaited(
+          _controller.disconnect().then((_) {
+            if (mounted) unawaited(_controller.connect());
+          }),
+        );
+      },
+      onExit: _disconnect,
+    );
   }
 
   Map<String, Object?> _nativeEditorState() {
@@ -1252,7 +1282,7 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
     return <String, Object?>{
       'width': size.width,
       'height': size.height,
-      'topInset': 72.0,
+      'topInset': 0.0,
       'visible': true,
       'config': _controlConfig.toJson(),
     };
@@ -1314,6 +1344,15 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
         ),
       );
     }
+  }
+
+  void _onNativeEditMouseRail(String side, double x, double y) {
+    final next = Offset(x.clamp(0.03, 0.97), y.clamp(0.05, 0.96));
+    _saveControlConfig(
+      side == 'left'
+          ? _controlConfig.copyWith(leftMouse: next)
+          : _controlConfig.copyWith(rightMouse: next),
+    );
   }
 
   void _onNativeEditDelete(String id) {
@@ -1379,61 +1418,65 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
     );
   }
 
-  void _onNativeEditBind(String id, int keyCode) {
-    final hid = _androidKeyToHid(keyCode);
-    if (hid == 0) return;
+  void _onNativeEditUpdateButton(
+    String id,
+    String label,
+    Map<String, Object?> actionJson,
+  ) {
     final button = _controlConfig.buttons.where((item) => item.id == id);
-    if (button.isNotEmpty) {
-      _saveControlConfig(
-        _controlConfig.withButton(
-          button.first.copyWith(action: DesktopControlAction.key(hid)),
+    if (button.isEmpty) return;
+    final action = DesktopControlAction.fromJson(actionJson);
+    final trimmed = label.trim();
+    _saveControlConfig(
+      _controlConfig.withButton(
+        button.first.copyWith(
+          label: trimmed.isEmpty ? button.first.label : trimmed,
+          action: action ?? button.first.action,
         ),
-      );
-    }
+      ),
+    );
   }
 
-  int _androidKeyToHid(int keyCode) {
-    return switch (keyCode) {
-      29 => 0x04, // A
-      30 => 0x05, // B
-      31 => 0x06, // C
-      32 => 0x07, // D
-      33 => 0x08, // E
-      34 => 0x09, // F
-      35 => 0x0a, // G
-      36 => 0x0b, // H
-      37 => 0x0c, // I
-      38 => 0x0d, // J
-      39 => 0x0e, // K
-      40 => 0x0f, // L
-      41 => 0x10, // M
-      42 => 0x11, // N
-      43 => 0x12, // O
-      44 => 0x13, // P
-      45 => 0x14, // Q
-      46 => 0x15, // R
-      47 => 0x16, // S
-      48 => 0x17, // T
-      49 => 0x18, // U
-      50 => 0x19, // V
-      51 => 0x1a, // W
-      52 => 0x1b, // X
-      53 => 0x1c, // Y
-      54 => 0x1d, // Z
-      19 => 0x52, // up
-      20 => 0x51, // down
-      21 => 0x50, // left
-      22 => 0x4f, // right
-      62 => 0x2c, // space
-      66 => 0x28, // enter
-      67 => 0x2a, // backspace
-      59 => 0xe1, // shift
-      60 => 0xe5, // right shift
-      57 => 0xe0, // alt
-      58 => 0xe4, // right alt
-      113 => 0xe3, // ctrl
-      114 => 0xe7, // right ctrl
-      _ => 0,
+  void _onNativeEditUpdateStick(
+    String id,
+    String label,
+    Map<String, Object?> bindingsJson,
+    double deadZone,
+    double hysteresis,
+    double sensitivity,
+    bool invertX,
+    bool invertY,
+  ) {
+    final stick = _controlConfig.sticks.where((item) => item.id == id);
+    if (stick.isEmpty) return;
+    final trimmed = label.trim();
+    _saveControlConfig(
+      _controlConfig.withStick(
+        stick.first.copyWith(
+          label: trimmed.isEmpty ? stick.first.label : trimmed,
+          bindings: DesktopJoystickBindings.fromJson(bindingsJson),
+          deadZone: deadZone.clamp(0.05, 0.55),
+          hysteresis: hysteresis.clamp(0.0, 0.30),
+          sensitivity: sensitivity.clamp(0.15, 4.0),
+          invertX: invertX,
+          invertY: invertY,
+        ),
+      ),
+    );
+  }
+
+  Map<String, Object?> _nativeProfilesState(DesktopControlProfileSet set) {
+    return <String, Object?>{
+      'profiles': <Map<String, Object?>>[
+        for (final profile in set.profiles)
+          <String, Object?>{
+            'id': profile.id,
+            'name': profile.name,
+            'active': profile.id == set.active.id,
+            'buttons': profile.config.buttons.length,
+            'sticks': profile.config.sticks.length,
+          },
+      ],
     };
   }
 
@@ -1447,6 +1490,7 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
       _controlsEditing = false;
     });
     unawaited(_controlProfileStore.save(next));
+    _showToast('已切换配方：${next.active.name}');
   }
 
   void _onNativeProfileSave(String name) {
@@ -1463,6 +1507,8 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
       _controlConfig = next.active.config;
     });
     unawaited(_controlProfileStore.save(next));
+    _controlHud.updateProfiles(state: _nativeProfilesState(next));
+    _showToast('配方已保存：$name');
   }
 
   void _onNativeProfileUpdate() {
@@ -1473,6 +1519,32 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
     );
     setState(() => _controlProfiles = next);
     unawaited(_controlProfileStore.save(next));
+    _showToast('配方已更新');
+  }
+
+  void _onNativeProfileRename(String id, String name) {
+    final current = _controlProfiles;
+    if (current == null) return;
+    final trimmed = name.trim();
+    if (trimmed.isEmpty) return;
+    final next = current.rename(id, trimmed);
+    setState(() => _controlProfiles = next);
+    unawaited(_controlProfileStore.save(next));
+    _controlHud.updateProfiles(state: _nativeProfilesState(next));
+    _showToast('已重命名为：$trimmed');
+  }
+
+  void _onNativeProfileDelete(String id) {
+    final current = _controlProfiles;
+    if (current == null || current.profiles.length <= 1) return;
+    final next = current.remove(id);
+    setState(() {
+      _controlProfiles = next;
+      _controlConfig = next.active.config;
+    });
+    unawaited(_controlProfileStore.save(next));
+    _controlHud.updateProfiles(state: _nativeProfilesState(next));
+    _showToast('配方已删除');
   }
 
   void _onNativeKeyboardClosed() {
@@ -1503,15 +1575,25 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
     unawaited(_sendNativeKeyTap(0x28));
   }
 
+  void _onNativeKeyboardKeyTap(int hid, List<int> modifiers) {
+    if (!_state.canControl) return;
+    if (modifiers.isEmpty) {
+      unawaited(_sendNativeKeyTap(hid));
+      return;
+    }
+    unawaited(
+      _sendRemoteShortcut(
+        DesktopRemoteShortcut(modifiers: modifiers, keyCode: hid),
+      ),
+    );
+  }
+
   Future<void> _sendNativeKeyTap(int keyCode) async {
     await _controller.sendInput(DesktopKeyEvent(keyCode: keyCode, down: true));
     await _controller.sendInput(DesktopKeyEvent(keyCode: keyCode, down: false));
   }
 
   void _onNativeSettingsClosed() {
-    if (_nativeSettingsOpen && mounted) {
-      setState(() => _nativeSettingsOpen = false);
-    }
     _endHudModal();
   }
 
@@ -1524,11 +1606,21 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
             height: (values['height'] as num?)?.toInt(),
             fps: (values['fps'] as num?)?.toInt(),
             bitrateKbps: (values['bitrateKbps'] as num?)?.toInt(),
-            codecPreference: values['codecPreference'] == 'h264'
-                ? DesktopVideoCodecPreference.h264
-                : DesktopVideoCodecPreference.auto,
+            codecPreference: switch (values['codecPreference']) {
+              'h264' => DesktopVideoCodecPreference.h264,
+              'h265' => DesktopVideoCodecPreference.h265,
+              _ => DesktopVideoCodecPreference.auto,
+            },
             displayId: (values['displayId'] as num?)?.toInt(),
           );
+          if (values['performanceHud'] is bool) {
+            _performanceHud = values['performanceHud'] as bool;
+            _controlHud.updateTelemetry(
+              codec: _state.codec,
+              stats: _state.stats,
+              visible: _performanceHud,
+            );
+          }
         });
         _applyStreamSettingsAndReconnect();
       case 'input':
@@ -1576,18 +1668,37 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
             if (value is String) {
               _setFit(value == 'cover' ? BoxFit.cover : BoxFit.contain);
             }
-          case 'fullscreen':
-            if (value is bool) _setFullscreen(value);
-          case 'debugOverlay':
-            if (value is bool) setState(() => _debugOverlay = value);
           case 'localCursor':
             if (value is bool) _setLocalCursor(value);
+          case 'controlOpacity':
+            if (value is num) {
+              _saveControlConfig(
+                _controlConfig.copyWith(controlOpacity: value.toDouble()),
+              );
+            }
+          case 'showControlBorders':
+            if (value is bool) {
+              _saveControlConfig(
+                _controlConfig.copyWith(showControlBorders: value),
+              );
+            }
+          case 'resetControls':
+            _resetControlLayout();
         }
     }
   }
 
+  void _resetControlLayout() {
+    _releaseAllControls();
+    _saveControlConfig(_controlConfig.resetLayoutPreservingVisibility());
+    _showToast(
+      anyttyText(context, en: 'Controls reset to defaults', zh: '已重置默认控件布局与外观'),
+    );
+  }
+
   Map<String, Object?> _nativeSettingsState() {
     final state = _state;
+    final audio = _controller.audio?.audioState.value;
     return <String, Object?>{
       'stream': <String, Object?>{
         'width': _streamSettings.width,
@@ -1596,12 +1707,21 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
         'bitrateKbps': _streamSettings.bitrateKbps,
         'codecPreference': _streamSettings.codecPreference.name,
         'displayId': _streamSettings.displayId,
+        'performanceHud': _performanceHud,
       },
       'displays': [
         for (final display in state.displays)
           <String, Object?>{'id': display.id, 'name': display.label},
       ],
       'supportedFps': _supportedFrameRates,
+      if (audio != null)
+        'audio': <String, Object?>{
+          'supported': audio.supported,
+          'playing': audio.playing,
+          'muted': audio.muted,
+          'volume': audio.volume,
+          'error': audio.error,
+        },
       'streamStats':
           '${state.codec?.toUpperCase() ?? 'AUTO'} · ${state.stats.resolutionLabel} · '
           '${state.stats.fpsLabel} · ${state.stats.bitrateLabel}',
@@ -1616,9 +1736,9 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
       'display': <String, Object?>{
         'landscape': _landscape,
         'fit': _fit == BoxFit.cover ? 'cover' : 'contain',
-        'fullscreen': _immersive,
-        'debugOverlay': _debugOverlay,
         'localCursor': _localCursorEnabled,
+        'controlOpacity': _controlConfig.controlOpacity,
+        'showControlBorders': _controlConfig.showControlBorders,
       },
     };
   }
@@ -1626,7 +1746,6 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
   void _openNativeSettings(DesktopSettingsTab tab) {
     _releaseAllControls();
     _beginHudModal();
-    setState(() => _nativeSettingsOpen = true);
     _controlHud.showSettings(tab: tab.name, state: _nativeSettingsState());
   }
 
@@ -1675,14 +1794,51 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
   void _disconnect() {
     _releaseAllControls();
     _releasePointers();
+    if (_controlHud.isSupported) {
+      _controlHud.updateStatus(const <String, Object?>{'kind': 'hidden'});
+      _controlHud.hide();
+    }
     setState(() {
       _contextTab = null;
+      _controlsEditing = false;
     });
     if (_immersive) {
       setState(() => _immersive = false);
       unawaited(SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge));
     }
+    unawaited(
+      SystemChrome.setPreferredOrientations(const <DeviceOrientation>[]),
+    );
     unawaited(_controller.disconnect());
+    if (!mounted) return;
+    final router = GoRouter.maybeOf(context);
+    if (router != null) {
+      final matches = router.routerDelegate.currentConfiguration.matches;
+      final previousIsTerminal =
+          matches.length >= 2 &&
+          matches[matches.length - 2].matchedLocation.startsWith('/terminal/');
+      if (previousIsTerminal && router.canPop()) {
+        router.pop();
+        return;
+      }
+      final endpointId = widget.endpointId;
+      if (endpointId != null && endpointId.isNotEmpty) {
+        final label = widget.title;
+        final labelQuery = (label != null && label.isNotEmpty)
+            ? '?label=${Uri.encodeQueryComponent(label)}'
+            : '';
+        router.go('/terminal/${Uri.encodeComponent(endpointId)}$labelQuery');
+        return;
+      }
+      if (router.canPop()) {
+        router.pop();
+        return;
+      }
+    }
+    final navigator = Navigator.of(context);
+    if (navigator.canPop()) {
+      navigator.pop();
+    }
   }
 
   @override
@@ -1698,18 +1854,14 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
     return PopScope(
       canPop: true,
       child: Scaffold(
+        resizeToAvoidBottomInset: false,
         backgroundColor: _immersive ? Colors.black : palette.background,
         body: Stack(
           fit: StackFit.expand,
           children: [
             content,
-            if (_contextTab case final tab?) _buildSettingsSheet(tab, state),
-            if (_nativeSettingsOpen)
-              const Positioned.fill(
-                child: AbsorbPointer(
-                  child: ColoredBox(color: Color(0x00000000)),
-                ),
-              ),
+            if (!_controlHud.isSupported)
+              if (_contextTab case final tab?) _buildSettingsSheet(tab, state),
           ],
         ),
       ),
@@ -1722,18 +1874,7 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
     _releaseAllControls();
     if (_controlHud.isSupported) {
       _beginHudModal();
-      _controlHud.showProfiles(
-        state: <String, Object?>{
-          'profiles': <Map<String, Object?>>[
-            for (final profile in set.profiles)
-              <String, Object?>{
-                'id': profile.id,
-                'name': profile.name,
-                'active': profile.id == set.active.id,
-              },
-          ],
-        },
-      );
+      _controlHud.showProfiles(state: _nativeProfilesState(set));
       return;
     }
     _beginHudModal();
@@ -1839,6 +1980,7 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
       displays: state.displays,
       selectedDisplayId: _streamSettings.displayId,
       supportedFrameRates: _supportedFrameRates,
+      showPerformanceHud: _performanceHud,
       touchMode: _touchMode,
       remoteOsProfile: _remoteOsProfile,
       naturalScroll: _naturalScroll,
@@ -1856,6 +1998,14 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
           setState(() => _streamSettings = value),
       onDisplaySelected: (displayId) => setState(() {
         _streamSettings = _streamSettings.copyWith(displayId: displayId);
+      }),
+      onShowPerformanceHudChanged: (value) => setState(() {
+        _performanceHud = value;
+        _controlHud.updateTelemetry(
+          codec: _state.codec,
+          stats: _state.stats,
+          visible: value,
+        );
       }),
       onTouchModeChanged: _setTouchMode,
       onRemoteOsProfileChanged: _setRemoteOsProfile,
@@ -2149,52 +2299,53 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
                   hud: _controlHud,
                 ),
               ),
-            if (_toast case final message?)
-              Positioned(
-                left: layout.safeRect.left + 16,
-                right: layout.viewport.width - layout.safeRect.right + 16,
-                bottom: layout.viewport.height - layout.safeRect.bottom + 14,
-                child: Theme(
-                  data: DesktopInteractionTheme.of(context),
-                  child: Builder(
-                    builder: (context) {
-                      final colors = DesktopInteractionColors.of(context);
-                      return IgnorePointer(
-                        child: Center(
-                          child: Container(
-                            key: const ValueKey('desktop-toast'),
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 14,
-                              vertical: 9,
-                            ),
-                            decoration: BoxDecoration(
-                              color: colors.panel,
-                              borderRadius: BorderRadius.circular(8),
-                              border: Border.all(color: colors.line),
-                              boxShadow: [
-                                BoxShadow(
-                                  color: Colors.black.withValues(alpha: 0.3),
-                                  blurRadius: 12,
-                                  offset: const Offset(0, 4),
+            if (!_controlHud.isSupported)
+              if (_toast case final message?)
+                Positioned(
+                  left: layout.safeRect.left + 16,
+                  right: layout.viewport.width - layout.safeRect.right + 16,
+                  bottom: layout.viewport.height - layout.safeRect.bottom + 14,
+                  child: Theme(
+                    data: DesktopInteractionTheme.of(context),
+                    child: Builder(
+                      builder: (context) {
+                        final colors = DesktopInteractionColors.of(context);
+                        return IgnorePointer(
+                          child: Center(
+                            child: Container(
+                              key: const ValueKey('desktop-toast'),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 14,
+                                vertical: 9,
+                              ),
+                              decoration: BoxDecoration(
+                                color: colors.panel,
+                                borderRadius: BorderRadius.circular(8),
+                                border: Border.all(color: colors.line),
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: Colors.black.withValues(alpha: 0.3),
+                                    blurRadius: 12,
+                                    offset: const Offset(0, 4),
+                                  ),
+                                ],
+                              ),
+                              child: Text(
+                                message,
+                                textAlign: TextAlign.center,
+                                style: TextStyle(
+                                  color: colors.text,
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w500,
                                 ),
-                              ],
-                            ),
-                            child: Text(
-                              message,
-                              textAlign: TextAlign.center,
-                              style: TextStyle(
-                                color: colors.text,
-                                fontSize: 12,
-                                fontWeight: FontWeight.w500,
                               ),
                             ),
                           ),
-                        ),
-                      );
-                    },
+                        );
+                      },
+                    ),
                   ),
                 ),
-              ),
           ],
         );
       },

@@ -102,6 +102,9 @@ final class NativeDesktopTransport
   Timer? _reconnectTimer;
   int _reconnectAttempts = 0;
   bool _forceH264 = false;
+  bool _disablePyroWave = false;
+  bool _fallbackFpsApplied = false;
+  bool _fallbackResolutionApplied = false;
   DesktopTextureStats? _lastPlatformStats;
   DateTime? _lastStatsAt;
   DateTime? _lastKeyframeRequestAt;
@@ -362,8 +365,11 @@ final class NativeDesktopTransport
   void setStreamSettings(DesktopStreamSettings settings) {
     _streamSettings = settings;
     // An explicit settings change is a fresh codec choice. Allow Auto to try
-    // H.265 again after an automatic fallback.
+    // PyroWave/H.265 again after an automatic fallback.
     _forceH264 = false;
+    _disablePyroWave = false;
+    _fallbackFpsApplied = false;
+    _fallbackResolutionApplied = false;
   }
 
   Future<List<String>> _supportedCodecs() async {
@@ -384,10 +390,17 @@ final class NativeDesktopTransport
         _streamSettings.codecPreference == DesktopVideoCodecPreference.h264) {
       return const <String>['h264'];
     }
+    final allowPyroWave =
+        _streamSettings.codecPreference == DesktopVideoCodecPreference.auto &&
+        !_disablePyroWave;
     final ordered = <String>[];
     for (final codec in supported) {
       final normalized = codec.toLowerCase();
-      if ((normalized == 'h265' || normalized == 'hevc') &&
+      if ((normalized == 'pyrowave' || normalized == 'pyro') &&
+          allowPyroWave &&
+          !ordered.contains('pyrowave')) {
+        ordered.add('pyrowave');
+      } else if ((normalized == 'h265' || normalized == 'hevc') &&
           !ordered.contains('h265')) {
         ordered.add('h265');
       } else if ((normalized == 'h264' || normalized == 'avc') &&
@@ -395,8 +408,8 @@ final class NativeDesktopTransport
         ordered.add('h264');
       }
     }
-    // Auto must retain H.264 as the last-resort fallback even if a vendor
-    // capability probe omitted it.
+    // Auto and H.265-only must retain H.264 as the last-resort fallback even
+    // if a vendor capability probe omitted it.
     if (!ordered.contains('h264')) ordered.add('h264');
     return ordered;
   }
@@ -650,6 +663,7 @@ final class NativeDesktopTransport
       unawaited(
         _fail(
           event.message ?? 'The native desktop decoder stopped unexpectedly.',
+          switchCodec: true,
         ),
       );
       return;
@@ -666,6 +680,26 @@ final class NativeDesktopTransport
     return cleanup.whenComplete(() {
       if (identical(_cleanup, cleanup)) _cleanup = null;
     });
+  }
+
+  /// Lower the next request when a decoder/transport failure is not caused
+  /// by the codec alone. The order is FPS, then capture resolution, so a
+  /// 4K/90 request degrades to a known-good 720p/30 path instead of looping.
+  void _lowerMediaFallback() {
+    if (!_fallbackFpsApplied && _streamSettings.fps > 30) {
+      _fallbackFpsApplied = true;
+      _streamSettings = _streamSettings.copyWith(
+        fps: _streamSettings.fps > 60 ? 60 : 30,
+      );
+      debugPrint('desktop fallback: lowering fps to ${_streamSettings.fps}');
+      return;
+    }
+    if (!_fallbackResolutionApplied &&
+        (_streamSettings.width > 1280 || _streamSettings.height > 832)) {
+      _fallbackResolutionApplied = true;
+      _streamSettings = _streamSettings.copyWith(width: 1280, height: 832);
+      debugPrint('desktop fallback: lowering resolution to 1280x832');
+    }
   }
 
   Future<void> _finishFailure(
@@ -687,12 +721,21 @@ final class NativeDesktopTransport
     _resetAudioState();
     final offer = _offer;
     _offer = null;
-    if (switchCodec &&
-        (offer?.codec == 'h265' || _state.value.codec == 'h265')) {
-      // Do not keep retrying a codec/decoder combination that just failed.
-      // A peer close or transport disconnect is not a decoder failure and
-      // should reconnect with H.265 when the host still offers it.
-      _forceH264 = true;
+    if (switchCodec) {
+      final failedCodec = offer?.codec ?? _state.value.codec;
+      if (failedCodec == 'pyrowave' || failedCodec == 'pyro') {
+        // A black PyroWave decoder must not keep receiving intra frames.
+        // Reconnect through the H.265/H.264 path and remember the choice for
+        // this session so an immediate retry cannot loop back to PyroWave.
+        _disablePyroWave = true;
+      } else if (failedCodec == 'h265') {
+        // Do not keep retrying a codec/decoder combination that just failed.
+        // A peer close or transport disconnect is not a decoder failure and
+        // should reconnect with H.265 when the host still offers it.
+        _forceH264 = true;
+      } else {
+        _lowerMediaFallback();
+      }
     }
     if (!_disposed) {
       _state.value = _state.value.copyWith(

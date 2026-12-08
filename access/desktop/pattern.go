@@ -198,6 +198,13 @@ func StreamVideo(ctx context.Context, input io.Reader, session VideoWriter, fps 
 	if n == len(framedStreamMagic) && string(prefix) == framedStreamMagic {
 		return readFramedAccessUnits(ctx, reader, write)
 	}
+	if NormalizeVideoCodec(codec) == VideoCodecPyroWave {
+		// PyroWave is not an Annex-B codec. Falling back to the H.264/H.265
+		// parser turns PYW1 bytes into bogus frames that the Android decoder
+		// rejects. A missing ATF1 marker is a capture-helper protocol error;
+		// fail explicitly instead of silently producing a black stream.
+		return fmt.Errorf("desktop: PyroWave helper stream is missing %q framing", framedStreamMagic)
+	}
 	// The capture helper can emit the original Annex-B stream (or a caller may
 	// use ffmpeg/test patterns). Feed the prefix back into the legacy parser.
 	input = io.MultiReader(bytes.NewReader(prefix[:n]), reader)
@@ -335,6 +342,10 @@ func ContainsKeyframe(codec string, unit []byte) bool {
 }
 
 func annexBContainsKeyframe(codec string, unit []byte) bool {
+	if NormalizeVideoCodec(codec) == VideoCodecPyroWave {
+		// Every PyroWave frame is independently decodable (intra-only).
+		return len(unit) > 0
+	}
 	for offset := 0; offset+4 < len(unit); {
 		index := bytes.Index(unit[offset:], []byte{0, 0, 1})
 		if index < 0 {

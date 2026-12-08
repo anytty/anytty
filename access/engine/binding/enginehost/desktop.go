@@ -19,7 +19,10 @@ import (
 )
 
 const (
-	desktopVideoQueueDepth = 2
+	// Absorb short SCTP reassembly bursts on high-latency links without
+	// immediately overflowing the channel and forcing a MediaCodec teardown
+	// + IDR storm. At 60 fps 8 frames is ~133 ms worst-case burst cushion.
+	desktopVideoQueueDepth = 8
 	// Keep the native audio queue to ~100 ms. Audio that cannot be delivered
 	// in real time must be dropped, not accumulated behind a paused AudioTrack.
 	desktopAudioQueueDepth = 5

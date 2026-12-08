@@ -64,6 +64,41 @@ func inputIsStale(message []byte, now time.Time) bool {
 	return now.Sub(sentAt) > inputMaxAge
 }
 
+// inputStalenessFilter tracks the minimum observed (hostNow - clientSentAt)
+// baseline for a session so wall-clock skew (for example a Windows host whose
+// clock is 3-30 seconds ahead of an Android client) or steady high RTT never
+// drops live input, while a genuine network stall burst (> inputMaxAge above
+// baseline) is still discarded.
+type inputStalenessFilter struct {
+	initialized bool
+	minDelta    time.Duration
+}
+
+func (filter *inputStalenessFilter) isStale(message []byte, now time.Time) bool {
+	var event desktopInputEvent
+	if json.Unmarshal(message, &event) != nil || event.SentAt <= 0 {
+		return false
+	}
+	delta := now.Sub(time.UnixMilli(event.SentAt))
+	if !filter.initialized {
+		filter.initialized = true
+		filter.minDelta = delta
+		return false
+	}
+	if delta < filter.minDelta {
+		// Faster delivery (or NTP adjustment) lowers the true baseline skew+RTT.
+		filter.minDelta = delta
+		return false
+	}
+	// If the baseline shifted massively (e.g. host clock jumped), recalibrate
+	// instead of locking out input for the rest of the session.
+	if delta-filter.minDelta > 10*time.Minute {
+		filter.minDelta = delta
+		return false
+	}
+	return delta-filter.minDelta > inputMaxAge
+}
+
 // DisplayBounds is one display's point rectangle in CoreGraphics global
 // coordinates. The origin can be negative or non-zero; normalizing against the
 // main display (0,0,W,H) is only correct when the captured display is primary.

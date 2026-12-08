@@ -5,108 +5,204 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.RectF
-import android.view.KeyEvent
+import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
 import android.view.View
-import org.json.JSONArray
+import androidx.core.view.ViewCompat
 import org.json.JSONObject
-import kotlin.math.abs
+import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.roundToInt
 
 /**
- * Native layout editor. The gamepad visuals stay in the HUD; this transparent
- * surface owns selection, drag/resize gestures, the native toolbar and binder.
+ * Native layout editor surface.
+ *
+ * Renders the gamepad controls and mouse rails directly on its own Canvas at
+ * 120fps (with local optimistic geometry updates during drag/resize) and owns
+ * selection, drag/4-corner resize, mouse-rail positioning, add-control sheet,
+ * and launching the full [DesktopHudInspectorView] binder.
  */
 internal class DesktopHudEditorView(
     context: Context,
     private val onGeometry: (id: String, x: Float, y: Float, width: Float, height: Float) -> Unit,
+    private val onMouseRail: (side: String, x: Float, y: Float) -> Unit,
     private val onAdd: (kind: String) -> Unit,
     private val onDelete: (id: String) -> Unit,
-    private val onBind: (id: String, keyCode: Int) -> Unit,
+    private val onInspect: (controlJson: JSONObject, isStick: Boolean) -> Unit,
+    private val onReset: () -> Unit,
     private val onDone: () -> Unit,
 ) : View(context) {
-    private val unit = resources.displayMetrics.density
+    private val density = resources.displayMetrics.density
+    private val touchSlop = 6f * density
     private var state = JSONObject()
     private var selected = ""
-    private var dragMode = 0 // 0 none, 1 move, 2 resize
+    private var dragMode = 0 // 0 none, 1 move control, 2 resize control, 3 move mouse rail
     private var dragCorner = ""
     private var dragStartX = 0f
     private var dragStartY = 0f
+    private var dragMoved = false
     private var startX = 0f
     private var startY = 0f
     private var startW = 0f
     private var startH = 0f
-    private var captureBind = false
+    private var liveDimLabel = ""
     private var addOpen = false
-    private var toolbarDone = RectF()
-    private var toolbarAdd = RectF()
-    private var binderBind = RectF()
-    private var binderDelete = RectF()
-    private var binderClose = RectF()
-    private var addRects = mutableListOf<Pair<String, RectF>>()
+    private var openedAddOnDown = false
+    private var pressedAddIndex = -1
+    private var topCutout = 0f
+    private var bottomCutout = 0f
+    private var closed = false
+
+    private val toolbarRect = RectF()
+    private val toolbarReset = RectF()
+    private val toolbarAdd = RectF()
+    private val toolbarDone = RectF()
+    private val quickBarRect = RectF()
+    private val quickInspect = RectF()
+    private val quickDelete = RectF()
+    private val quickClose = RectF()
+    private val addPanelRect = RectF()
+    private val addRects = mutableListOf<Pair<String, RectF>>()
     private val handles = mutableListOf<Pair<String, RectF>>()
-    private val panel = RectF()
+
     private val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
     private val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
-    private val text = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.WHITE
-        textAlign = Paint.Align.LEFT
+    private val iconPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeCap = Paint.Cap.ROUND
+        strokeJoin = Paint.Join.ROUND
+        strokeWidth = 1.7f * density
     }
-    private val accent = Color.rgb(50, 213, 208)
-    private val dark = Color.rgb(21, 27, 34)
-    private val line = Color.rgb(57, 68, 81)
+    private val text = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = HudTokens.TEXT_PRIMARY
+        typeface = HudTokens.SANS_MEDIUM
+    }
+    private val mono = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = HudTokens.ACCENT_BRIGHT
+        typeface = HudTokens.MONO_MEDIUM
+    }
+
+    private val addOptions = listOf(
+        Triple("circleButton", "圆形按键", "常用动作与技能快捷键"),
+        Triple("rectButton", "矩形按键", "宽按钮或组合快捷键"),
+        Triple("joystick", "键盘摇杆", "四向 WASD / 方向键移动"),
+        Triple("dpad", "十字方向键", "四向精准离散触发"),
+        Triple("lookStick", "视角摇杆", "模拟鼠标持续平移视角"),
+    )
 
     init {
-        isFocusable = true
-        isFocusableInTouchMode = true
+        isClickable = true
         setBackgroundColor(Color.TRANSPARENT)
+        ViewCompat.setOnApplyWindowInsetsListener(this) { _, insets ->
+            val cutout = insets.displayCutout
+            topCutout = (cutout?.safeInsetTop ?: 0).toFloat()
+            bottomCutout = (cutout?.safeInsetBottom ?: 0).toFloat()
+            invalidate()
+            insets
+        }
     }
 
     fun update(json: String) {
-        state = try { JSONObject(json) } catch (_: Throwable) { JSONObject() }
-        if (latestConfig()?.let { findById(it, selected) } == null) selected = ""
+        if (dragMode != 0) return
+        val next = try {
+            JSONObject(json)
+        } catch (_: Throwable) {
+            JSONObject()
+        }
+        val prevIds = controlIdSet(state.optJSONObject("config"))
+        state = next
+        val nextConfig = latestConfig()
+        val nextIds = controlIdSet(nextConfig)
+        // Auto-select newly added control
+        val added = nextIds.firstOrNull { it !in prevIds }
+        if (added != null) {
+            selected = added
+        } else if (selected.isNotEmpty() && selected != "leftMouse" && selected != "rightMouse" &&
+            findControl(nextConfig, selected) == null
+        ) {
+            selected = ""
+        }
         invalidate()
     }
 
-    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
-        super.onSizeChanged(w, h, oldw, oldh)
-        invalidate()
+    fun handleBack(): Boolean {
+        if (addOpen) {
+            addOpen = false
+            invalidate()
+            return true
+        }
+        finish()
+        return true
+    }
+
+    fun finish() {
+        if (closed) return
+        closed = true
+        onDone()
+    }
+
+    private fun controlIdSet(config: JSONObject?): Set<String> {
+        if (config == null) return emptySet()
+        val out = LinkedHashSet<String>()
+        for (key in listOf("buttons", "sticks")) {
+            val arr = config.optJSONArray(key) ?: continue
+            for (i in 0 until arr.length()) {
+                arr.optJSONObject(i)?.optString("id")?.takeIf { it.isNotEmpty() }?.let { out += it }
+            }
+        }
+        return out
     }
 
     private fun latestConfig(): JSONObject? = state.optJSONObject("config")
 
-    private fun findById(config: JSONObject?, id: String): JSONObject? {
+    /** Returns (itemJson, isStick). */
+    private fun findControl(config: JSONObject?, id: String): Pair<JSONObject, Boolean>? {
         if (config == null || id.isEmpty()) return null
-        for (key in listOf("buttons", "sticks")) {
-            val array = config.optJSONArray(key) ?: continue
-            for (i in 0 until array.length()) {
-                val item = array.optJSONObject(i) ?: continue
-                if (item.optString("id") == id) return item
+        val buttons = config.optJSONArray("buttons")
+        if (buttons != null) {
+            for (i in 0 until buttons.length()) {
+                val item = buttons.optJSONObject(i) ?: continue
+                if (item.optString("id") == id) return item to false
+            }
+        }
+        val sticks = config.optJSONArray("sticks")
+        if (sticks != null) {
+            for (i in 0 until sticks.length()) {
+                val item = sticks.optJSONObject(i) ?: continue
+                if (item.optString("id") == id) return item to true
             }
         }
         return null
     }
 
-    private fun logical(width: Boolean): Float {
-        val value = state.optDouble(if (width) "width" else "height", 0.0).toFloat()
-        return if (value > 0f) value else if (width) getWidth().toFloat() else getHeight().toFloat()
+    private fun logical(isWidth: Boolean): Float {
+        val value = state.optDouble(if (isWidth) "width" else "height", 0.0).toFloat()
+        return if (value > 0f) value else if (isWidth) width.toFloat() else height.toFloat()
     }
 
     private fun controlRect(item: JSONObject): RectF {
-        val sx = getWidth() / logical(true)
-        val sy = getHeight() / logical(false)
+        val sx = width / logical(true)
+        val sy = height / logical(false)
         val cw = item.optDouble("width", 54.0).toFloat() * sx
         val ch = item.optDouble("height", 54.0).toFloat() * sy
-        var x = item.optDouble("x", 0.5).toFloat() * getWidth()
-        var y = item.optDouble("y", 0.5).toFloat() * getHeight()
+        val x = item.optDouble("x", 0.5).toFloat() * width
+        var y = item.optDouble("y", 0.5).toFloat() * height
         val topInset = state.optDouble("topInset", 0.0).toFloat() * sy
         if (topInset > 0f) y = max(y, topInset + ch / 2f)
         return RectF(x - cw / 2f, y - ch / 2f, x + cw / 2f, y + ch / 2f)
     }
 
-    private fun allControls(): List<Pair<String, RectF>> {
-        val config = latestConfig() ?: return emptyList()
+    private fun mouseRailRect(config: JSONObject, left: Boolean): RectF {
+        val key = if (left) "leftMouse" else "rightMouse"
+        val cx = config.optDouble("${key}X", if (left) 0.055 else 0.945).toFloat() * width
+        val cy = config.optDouble("${key}Y", 0.78).toFloat() * height
+        val w = config.optDouble("${key}Width", 0.06).toFloat() * width
+        val h = config.optDouble("${key}Height", 0.10).toFloat() * height
+        return RectF(cx - w / 2f, cy - h / 2f, cx + w / 2f, cy + h / 2f)
+    }
+
+    private fun allControlRects(config: JSONObject): List<Pair<String, RectF>> {
         val result = mutableListOf<Pair<String, RectF>>()
         for (key in listOf("buttons", "sticks")) {
             val array = config.optJSONArray(key) ?: continue
@@ -115,259 +211,563 @@ internal class DesktopHudEditorView(
                 result += item.optString("id") to controlRect(item)
             }
         }
+        if (config.optBoolean("showMouseButtons", true)) {
+            result += "leftMouse" to mouseRailRect(config, left = true)
+            result += "rightMouse" to mouseRailRect(config, left = false)
+        }
         return result
+    }
+
+    private fun baseline(paint: Paint, cy: Float): Float {
+        val m = paint.fontMetrics
+        return cy - (m.ascent + m.descent) / 2f
     }
 
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
         val config = latestConfig() ?: return
-        if (state.optBoolean("visible", true).not()) return
-        drawToolbar(canvas)
-        val selectedRect = selected.takeIf { it.isNotEmpty() }?.let { findById(config, it) }?.let { controlRect(it) }
-        if (selectedRect != null) {
-            stroke.color = accent
-            stroke.strokeWidth = 2f * unit
-            canvas.drawRoundRect(selectedRect, 9f * unit, 9f * unit, stroke)
-            handles.clear()
-            for ((name, x, y) in listOf(
-                Triple("tl", selectedRect.left, selectedRect.top),
-                Triple("tr", selectedRect.right, selectedRect.top),
-                Triple("bl", selectedRect.left, selectedRect.bottom),
-                Triple("br", selectedRect.right, selectedRect.bottom),
-            )) {
-                val r = RectF(x - 10f * unit, y - 10f * unit, x + 10f * unit, y + 10f * unit)
-                handles += name to r
-                fill.color = accent
-                canvas.drawCircle(x, y, 6f * unit, fill)
+        if (!state.optBoolean("visible", true)) return
+
+        // Very light edit-mode backdrop tint so controls stand out
+        canvas.drawColor(Color.argb(56, 0, 8, 12))
+
+        // Render the actual controls underneath selection frames & handles
+        drawControls(canvas, config)
+
+        // Subtle guides on all editable controls
+        val all = allControlRects(config)
+        stroke.color = Color.argb(72, 255, 255, 255)
+        stroke.strokeWidth = 1f * density
+        for ((id, rect) in all) {
+            if (id == selected) continue
+            canvas.drawRoundRect(rect, 10f * density, 10f * density, stroke)
+        }
+
+        // Selected control outline & 4 corner resize handles
+        handles.clear()
+        if (selected.isNotEmpty()) {
+            val isMouseRail = selected == "leftMouse" || selected == "rightMouse"
+            val selRect = if (isMouseRail) {
+                mouseRailRect(config, left = selected == "leftMouse")
+            } else {
+                findControl(config, selected)?.first?.let { controlRect(it) }
+            }
+            if (selRect != null) {
+                fill.color = Color.argb(34, 45, 212, 191)
+                canvas.drawRoundRect(selRect, 11f * density, 11f * density, fill)
+                stroke.color = HudTokens.ACCENT_BRIGHT
+                stroke.strokeWidth = 2f * density
+                canvas.drawRoundRect(selRect, 11f * density, 11f * density, stroke)
+
+                if (!isMouseRail) {
+                    val corners = listOf(
+                        Triple("tl", selRect.left, selRect.top),
+                        Triple("tr", selRect.right, selRect.top),
+                        Triple("bl", selRect.left, selRect.bottom),
+                        Triple("br", selRect.right, selRect.bottom),
+                    )
+                    for ((name, hx, hy) in corners) {
+                        val hitR = 20f * density
+                        handles += name to RectF(hx - hitR, hy - hitR, hx + hitR, hy + hitR)
+                        fill.color = HudTokens.TEXT_PRIMARY
+                        canvas.drawCircle(hx, hy, 6.5f * density, fill)
+                        stroke.color = HudTokens.ACCENT
+                        stroke.strokeWidth = 2f * density
+                        canvas.drawCircle(hx, hy, 6.5f * density, stroke)
+                    }
+                }
+
+                if (dragMode != 0 && liveDimLabel.isNotEmpty()) {
+                    mono.textSize = 11f * density
+                    mono.textAlign = Paint.Align.CENTER
+                    val tw = mono.measureText(liveDimLabel) + 16f * density
+                    val pillH = 22f * density
+                    val py = max(toolbarRect.bottom + 8f * density, selRect.top - pillH - 10f * density)
+                    val px = selRect.centerX().coerceIn(tw / 2f + 8f * density, width - tw / 2f - 8f * density)
+                    val badgeRect = RectF(px - tw / 2f, py, px + tw / 2f, py + pillH)
+                    fill.color = HudTokens.PANEL_BG
+                    canvas.drawRoundRect(badgeRect, pillH / 2f, pillH / 2f, fill)
+                    stroke.color = HudTokens.BORDER_ACCENT
+                    stroke.strokeWidth = 1f * density
+                    canvas.drawRoundRect(badgeRect, pillH / 2f, pillH / 2f, stroke)
+                    canvas.drawText(liveDimLabel, badgeRect.centerX(), baseline(mono, badgeRect.centerY()), mono)
+                }
             }
         }
-        if (addOpen) drawAddMenu(canvas)
-        if (selected.isNotEmpty() && !addOpen) drawBinder(canvas)
-        if (captureBind) {
-            fill.color = Color.argb(210, 7, 12, 17)
-            val r = RectF(getWidth() / 2f - 160f * unit, getHeight() / 2f - 34f * unit, getWidth() / 2f + 160f * unit, getHeight() / 2f + 34f * unit)
-            canvas.drawRoundRect(r, 14f * unit, 14f * unit, fill)
-            text.color = Color.WHITE
-            text.textSize = 15f * unit
-            canvas.drawText("请按下一个键…", r.left + 22f * unit, r.centerY() - (text.ascent() + text.descent()) / 2f, text)
+
+        drawToolbar(canvas)
+        if (selected.isNotEmpty() && !addOpen) drawQuickBar(canvas, config)
+        if (addOpen) drawAddSheet(canvas)
+    }
+
+    private fun drawControls(canvas: Canvas, config: JSONObject) {
+        val sx = width / logical(true)
+        val sy = height / logical(false)
+        val opacity = config.optDouble("controlOpacity", 1.0).toFloat().coerceIn(0.2f, 1.0f)
+        val showBorders = config.optBoolean("showControlBorders", true)
+        if (config.optBoolean("showMouseButtons", true)) {
+            DesktopControlCanvas.drawMouseRail(
+                canvas, config, width.toFloat(), height.toFloat(),
+                left = true, sx = sx, down = false,
+                opacity = opacity, showBorders = showBorders,
+                fill = fill, border = stroke, icon = iconPaint,
+            )
+            DesktopControlCanvas.drawMouseRail(
+                canvas, config, width.toFloat(), height.toFloat(),
+                left = false, sx = sx, down = false,
+                opacity = opacity, showBorders = showBorders,
+                fill = fill, border = stroke, icon = iconPaint,
+            )
         }
+        val buttons = config.optJSONArray("buttons")
+        if (buttons != null) {
+            for (i in 0 until buttons.length()) {
+                val item = buttons.optJSONObject(i) ?: continue
+                DesktopControlCanvas.drawButton(
+                    canvas, item, width.toFloat(), height.toFloat(),
+                    sx = sx, sy = sy, pressed = false,
+                    opacity = opacity, showBorders = showBorders,
+                    fill = fill, border = stroke, text = text,
+                )
+            }
+        }
+        val sticks = config.optJSONArray("sticks")
+        if (sticks != null) {
+            for (i in 0 until sticks.length()) {
+                val item = sticks.optJSONObject(i) ?: continue
+                DesktopControlCanvas.drawStick(
+                    canvas, item, width.toFloat(), height.toFloat(),
+                    sx = sx, sy = sy, dx = 0f, dy = 0f,
+                    opacity = opacity, showBorders = showBorders,
+                    fill = fill, border = stroke, icon = iconPaint,
+                    knobFill = fill, knobStroke = stroke,
+                )
+            }
+        }
+        text.textAlign = Paint.Align.LEFT
+        iconPaint.strokeWidth = 1.7f * density
     }
 
     private fun drawToolbar(canvas: Canvas) {
-        val left = 16f * unit
-        val top = 16f * unit
-        val h = 52f * unit
-        val w = minOf(430f * unit, getWidth() - 32f * unit)
-        val r = RectF(left, top, left + w, top + h)
-        fill.color = Color.argb(225, 7, 12, 17)
-        canvas.drawRoundRect(r, 14f * unit, 14f * unit, fill)
-        stroke.color = Color.argb(55, 255, 255, 255)
-        stroke.strokeWidth = unit
-        canvas.drawRoundRect(r, 14f * unit, 14f * unit, stroke)
-        text.color = Color.argb(220, 255, 255, 255)
-        text.textSize = 12f * unit
-        canvas.drawText("编辑布局", left + 18f * unit, r.centerY() - (text.ascent() + text.descent()) / 2f, text)
-        toolbarAdd.set(r.right - 116f * unit, r.top + 8f * unit, r.right - 58f * unit, r.bottom - 8f * unit)
-        stroke.color = accent
-        stroke.strokeWidth = 1.5f * unit
-        canvas.drawRoundRect(toolbarAdd, 9f * unit, 9f * unit, stroke)
-        text.color = accent
-        text.textSize = 18f * unit
+        val top = max(10f * density, topCutout + 6f * density)
+        val h = 44f * density
+        val maxW = min(520f * density, width - 20f * density)
+        val left = (width - maxW) / 2f
+        toolbarRect.set(left, top, left + maxW, top + h)
+
+        fill.color = HudTokens.PANEL_BG
+        canvas.drawRoundRect(toolbarRect, 14f * density, 14f * density, fill)
+        stroke.color = HudTokens.BORDER
+        stroke.strokeWidth = 1f * density
+        canvas.drawRoundRect(toolbarRect, 14f * density, 14f * density, stroke)
+
+        // Left title + hint
+        text.textAlign = Paint.Align.LEFT
+        text.typeface = HudTokens.SANS_BOLD
+        text.color = HudTokens.TEXT_PRIMARY
+        text.textSize = 13f * density
+        canvas.drawText("编辑布局", toolbarRect.left + 14f * density, baseline(text, toolbarRect.centerY() - 5.5f * density), text)
+        text.typeface = HudTokens.SANS_REGULAR
+        text.color = HudTokens.TEXT_MUTED
+        text.textSize = 10f * density
+        canvas.drawText("拖动 · 四角缩放 · 点击配置", toolbarRect.left + 14f * density, baseline(text, toolbarRect.centerY() + 7.5f * density), text)
+
+        // Done pill button
+        val doneW = 60f * density
+        val btnInset = 6f * density
+        toolbarDone.set(toolbarRect.right - doneW - btnInset, toolbarRect.top + btnInset, toolbarRect.right - btnInset, toolbarRect.bottom - btnInset)
+        fill.color = HudTokens.ACCENT
+        canvas.drawRoundRect(toolbarDone, 9f * density, 9f * density, fill)
+        text.typeface = HudTokens.SANS_BOLD
+        text.color = HudTokens.ACCENT_ON
+        text.textSize = 12f * density
         text.textAlign = Paint.Align.CENTER
-        canvas.drawText("+", toolbarAdd.centerX(), toolbarAdd.centerY() - (text.ascent() + text.descent()) / 2f, text)
-        toolbarDone.set(r.right - 54f * unit, r.top + 8f * unit, r.right - 8f * unit, r.bottom - 8f * unit)
-        text.color = Color.BLACK
-        text.textSize = 12f * unit
-        fill.color = accent
-        canvas.drawRoundRect(toolbarDone, 9f * unit, 9f * unit, fill)
-        canvas.drawText("完成", toolbarDone.centerX(), toolbarDone.centerY() - (text.ascent() + text.descent()) / 2f, text)
+        canvas.drawText("完成", toolbarDone.centerX(), baseline(text, toolbarDone.centerY()), text)
+
+        // Add pill button
+        val addW = 72f * density
+        toolbarAdd.set(toolbarDone.left - addW - 6f * density, toolbarRect.top + btnInset, toolbarDone.left - 6f * density, toolbarRect.bottom - btnInset)
+        fill.color = if (addOpen) HudTokens.ACCENT_SUBTLE else HudTokens.CONTROL_BG
+        canvas.drawRoundRect(toolbarAdd, 9f * density, 9f * density, fill)
+        stroke.color = if (addOpen) HudTokens.BORDER_ACCENT else HudTokens.BORDER
+        stroke.strokeWidth = 1f * density
+        canvas.drawRoundRect(toolbarAdd, 9f * density, 9f * density, stroke)
+        text.color = if (addOpen) HudTokens.ACCENT_BRIGHT else HudTokens.TEXT_PRIMARY
+        text.textSize = 12f * density
+        canvas.drawText("+ 添加", toolbarAdd.centerX(), baseline(text, toolbarAdd.centerY()), text)
+
+        // Reset pill button
+        val resetW = 58f * density
+        toolbarReset.set(toolbarAdd.left - resetW - 6f * density, toolbarRect.top + btnInset, toolbarAdd.left - 6f * density, toolbarRect.bottom - btnInset)
+        fill.color = HudTokens.DANGER_SUBTLE
+        canvas.drawRoundRect(toolbarReset, 9f * density, 9f * density, fill)
+        stroke.color = HudTokens.DANGER_BORDER
+        stroke.strokeWidth = 1f * density
+        canvas.drawRoundRect(toolbarReset, 9f * density, 9f * density, stroke)
+        text.color = HudTokens.DANGER
+        text.textSize = 12f * density
+        canvas.drawText("重置", toolbarReset.centerX(), baseline(text, toolbarReset.centerY()), text)
         text.textAlign = Paint.Align.LEFT
     }
 
-    private fun drawBinder(canvas: Canvas) {
-        val r = RectF(18f * unit, getHeight() - 92f * unit, min(getWidth() - 18f * unit, 430f * unit), getHeight() - 18f * unit)
-        fill.color = Color.argb(235, 7, 12, 17)
-        canvas.drawRoundRect(r, 16f * unit, 16f * unit, fill)
-        stroke.color = line
-        stroke.strokeWidth = unit
-        canvas.drawRoundRect(r, 16f * unit, 16f * unit, stroke)
-        panel.set(r)
-        binderBind.set(r.left + 14f * unit, r.top + 12f * unit, r.left + 128f * unit, r.bottom - 12f * unit)
-        binderDelete.set(r.left + 140f * unit, r.top + 12f * unit, r.left + 236f * unit, r.bottom - 12f * unit)
-        binderClose.set(r.right - 62f * unit, r.top + 12f * unit, r.right - 12f * unit, r.bottom - 12f * unit)
-        button(canvas, binderBind, "绑定按键", false)
-        button(canvas, binderDelete, "删除", true)
-        text.color = Color.rgb(139, 152, 165)
-        text.textSize = 12f * unit
-        canvas.drawText("关闭", binderClose.centerX(), binderClose.centerY() - (text.ascent() + text.descent()) / 2f, text)
-    }
+    private fun drawQuickBar(canvas: Canvas, config: JSONObject) {
+        val isMouseRail = selected == "leftMouse" || selected == "rightMouse"
+        val control = if (isMouseRail) null else findControl(config, selected)
+        if (!isMouseRail && control == null) return
 
-    private fun button(canvas: Canvas, r: RectF, label: String, danger: Boolean) {
-        fill.color = if (danger) Color.rgb(65, 37, 43) else Color.rgb(30, 38, 47)
-        canvas.drawRoundRect(r, 10f * unit, 10f * unit, fill)
-        text.color = if (danger) Color.rgb(255, 138, 128) else Color.WHITE
-        text.textSize = 13f * unit
-        text.textAlign = Paint.Align.CENTER
-        canvas.drawText(label, r.centerX(), r.centerY() - (text.ascent() + text.descent()) / 2f, text)
+        val barH = 56f * density
+        val maxW = min(460f * density, width - 24f * density)
+        val left = (width - maxW) / 2f
+        val bottom = height - max(14f * density, bottomCutout + 10f * density)
+        quickBarRect.set(left, bottom - barH, left + maxW, bottom)
+
+        fill.color = HudTokens.PANEL_BG
+        canvas.drawRoundRect(quickBarRect, 16f * density, 16f * density, fill)
+        stroke.color = HudTokens.BORDER
+        stroke.strokeWidth = 1f * density
+        canvas.drawRoundRect(quickBarRect, 16f * density, 16f * density, stroke)
+
+        val titleLabel: String
+        val summaryLabel: String
+        if (isMouseRail) {
+            titleLabel = if (selected == "leftMouse") "左侧鼠标按键" else "右侧鼠标按键"
+            summaryLabel = "拖动调整位置"
+        } else {
+            val (item, isStick) = control!!
+            titleLabel = item.optString("label", "控件")
+            summaryLabel = if (!isStick) {
+                DesktopHidKeys.actionSummary(item.optJSONObject("action"))
+            } else if (item.optString("kind") == "lookStick") {
+                String.format("灵敏度 %.1f×", item.optDouble("sensitivity", 1.0))
+            } else {
+                val b = item.optJSONObject("bindings")
+                listOf("up", "left", "down", "right")
+                    .map { DesktopHidKeys.actionSummary(b?.optJSONObject(it)) }
+                    .joinToString("/")
+            }
+        }
+
+        // Control label + summary on the left
         text.textAlign = Paint.Align.LEFT
+        text.typeface = HudTokens.SANS_BOLD
+        text.color = HudTokens.TEXT_PRIMARY
+        text.textSize = 13.5f * density
+        canvas.drawText(titleLabel, quickBarRect.left + 16f * density, baseline(text, quickBarRect.centerY() - 7f * density), text)
+        mono.textAlign = Paint.Align.LEFT
+        mono.textSize = 11f * density
+        mono.color = HudTokens.ACCENT_BRIGHT
+        canvas.drawText(summaryLabel, quickBarRect.left + 16f * density, baseline(mono, quickBarRect.centerY() + 9f * density), mono)
+
+        val pad = 9f * density
+        // Close button
+        val closeSize = 36f * density
+        quickClose.set(quickBarRect.right - closeSize - pad, quickBarRect.centerY() - closeSize / 2f, quickBarRect.right - pad, quickBarRect.centerY() + closeSize / 2f)
+        fill.color = HudTokens.CONTROL_BG
+        canvas.drawRoundRect(quickClose, 10f * density, 10f * density, fill)
+        iconPaint.color = HudTokens.TEXT_SECONDARY
+        val cs = 5.2f * density
+        canvas.drawLine(quickClose.centerX() - cs, quickClose.centerY() - cs, quickClose.centerX() + cs, quickClose.centerY() + cs, iconPaint)
+        canvas.drawLine(quickClose.centerX() + cs, quickClose.centerY() - cs, quickClose.centerX() - cs, quickClose.centerY() + cs, iconPaint)
+
+        if (!isMouseRail) {
+            // Delete button
+            val delW = 62f * density
+            quickDelete.set(quickClose.left - delW - 8f * density, quickBarRect.top + pad, quickClose.left - 8f * density, quickBarRect.bottom - pad)
+            fill.color = HudTokens.DANGER_SUBTLE
+            canvas.drawRoundRect(quickDelete, 10f * density, 10f * density, fill)
+            stroke.color = HudTokens.DANGER_BORDER
+            stroke.strokeWidth = 1f * density
+            canvas.drawRoundRect(quickDelete, 10f * density, 10f * density, stroke)
+            text.typeface = HudTokens.SANS_BOLD
+            text.color = HudTokens.DANGER
+            text.textSize = 12.5f * density
+            text.textAlign = Paint.Align.CENTER
+            canvas.drawText("删除", quickDelete.centerX(), baseline(text, quickDelete.centerY()), text)
+
+            // Inspect / Bind button
+            val inspectW = 90f * density
+            quickInspect.set(quickDelete.left - inspectW - 8f * density, quickBarRect.top + pad, quickDelete.left - 8f * density, quickBarRect.bottom - pad)
+            fill.color = HudTokens.ACCENT
+            canvas.drawRoundRect(quickInspect, 10f * density, 10f * density, fill)
+            text.color = HudTokens.ACCENT_ON
+            canvas.drawText("配置按键", quickInspect.centerX(), baseline(text, quickInspect.centerY()), text)
+            text.textAlign = Paint.Align.LEFT
+        } else {
+            quickDelete.setEmpty()
+            quickInspect.setEmpty()
+        }
     }
 
-    private fun drawAddMenu(canvas: Canvas) {
-        val r = RectF(getWidth() / 2f - 190f * unit, getHeight() / 2f - 180f * unit, getWidth() / 2f + 190f * unit, getHeight() / 2f + 180f * unit)
-        fill.color = Color.argb(245, 21, 27, 34)
-        canvas.drawRoundRect(r, 18f * unit, 18f * unit, fill)
-        stroke.color = line
-        canvas.drawRoundRect(r, 18f * unit, 18f * unit, stroke)
-        text.color = Color.WHITE
-        text.textSize = 16f * unit
-        canvas.drawText("添加控件", r.left + 20f * unit, r.top + 32f * unit, text)
+    private fun drawAddSheet(canvas: Canvas) {
+        canvas.drawColor(HudTokens.SCRIM_LIGHT)
+        val w = min(370f * density, width - 32f * density)
+        val headerH = 44f * density
+        val rowGap = 6f * density
+        val topMin = toolbarRect.bottom + 8f * density
+        val availH = max(210f * density, height - topMin - 16f * density)
+        val rowH = min(50f * density, (availH - headerH - 14f * density) / addOptions.size - rowGap)
+            .coerceAtLeast(38f * density)
+        val h = headerH + addOptions.size * (rowH + rowGap) + 12f * density
+        val left = (width - w) / 2f
+        val top = max(topMin, (height - h) / 2f)
+        addPanelRect.set(left, top, left + w, min(height - 12f * density, top + h))
+
+        fill.color = HudTokens.PANEL_BG
+        canvas.drawRoundRect(addPanelRect, 20f * density, 20f * density, fill)
+        stroke.color = HudTokens.BORDER
+        stroke.strokeWidth = 1f * density
+        canvas.drawRoundRect(addPanelRect, 20f * density, 20f * density, stroke)
+
+        text.textAlign = Paint.Align.LEFT
+        text.typeface = HudTokens.SANS_BOLD
+        text.color = HudTokens.TEXT_PRIMARY
+        text.textSize = 16.5f * density
+        canvas.drawText("添加虚拟控件", addPanelRect.left + 18f * density, baseline(text, addPanelRect.top + headerH / 2f), text)
+
         addRects.clear()
-        val options = listOf(
-            "circleButton" to "圆形按钮",
-            "rectButton" to "矩形按钮",
-            "dpad" to "D-pad",
-            "stick" to "摇杆",
-            "lookStick" to "视角摇杆",
-        )
-        var y = r.top + 66f * unit
-        for ((kind, label) in options) {
-            val row = RectF(r.left + 14f * unit, y, r.right - 14f * unit, y + 42f * unit)
+        var y = addPanelRect.top + headerH
+        for ((idx, entry) in addOptions.withIndex()) {
+            val (kind, title, desc) = entry
+            val row = RectF(addPanelRect.left + 14f * density, y, addPanelRect.right - 14f * density, y + rowH)
             addRects += kind to row
-            fill.color = Color.rgb(30, 38, 47)
-            canvas.drawRoundRect(row, 10f * unit, 10f * unit, fill)
-            text.color = Color.WHITE
-            text.textSize = 13f * unit
-            canvas.drawText(label, row.left + 14f * unit, row.centerY() - (text.ascent() + text.descent()) / 2f, text)
-            y += 48f * unit
+            fill.color = if (idx == pressedAddIndex) HudTokens.CONTROL_PRESSED else HudTokens.CARD_BG
+            canvas.drawRoundRect(row, 13f * density, 13f * density, fill)
+            stroke.color = if (idx == pressedAddIndex) HudTokens.BORDER_ACCENT else HudTokens.BORDER_SUBTLE
+            stroke.strokeWidth = 1f * density
+            canvas.drawRoundRect(row, 13f * density, 13f * density, stroke)
+
+            // Left icon badge
+            val iconBox = RectF(row.left + 10f * density, row.centerY() - 16f * density, row.left + 42f * density, row.centerY() + 16f * density)
+            fill.color = if (kind == "lookStick") HudTokens.PURPLE_SUBTLE else HudTokens.ACCENT_SUBTLE
+            canvas.drawRoundRect(iconBox, 9f * density, 9f * density, fill)
+            iconPaint.color = if (kind == "lookStick") HudTokens.PURPLE else HudTokens.ACCENT_BRIGHT
+            drawAddKindGlyph(canvas, kind, iconBox.centerX(), iconBox.centerY(), 11f * density)
+
+            text.typeface = HudTokens.SANS_BOLD
+            text.color = HudTokens.TEXT_PRIMARY
+            text.textSize = 13.5f * density
+            canvas.drawText(title, iconBox.right + 12f * density, baseline(text, row.centerY() - 7f * density), text)
+            text.typeface = HudTokens.SANS_REGULAR
+            text.color = HudTokens.TEXT_MUTED
+            text.textSize = 11f * density
+            canvas.drawText(desc, iconBox.right + 12f * density, baseline(text, row.centerY() + 9f * density), text)
+
+            y += rowH + 6f * density
+        }
+    }
+
+    private fun drawAddKindGlyph(canvas: Canvas, kind: String, cx: Float, cy: Float, r: Float) {
+        when (kind) {
+            "circleButton" -> canvas.drawCircle(cx, cy, r * 0.72f, iconPaint)
+            "rectButton" -> canvas.drawRoundRect(RectF(cx - r * 0.85f, cy - r * 0.55f, cx + r * 0.85f, cy + r * 0.55f), 3f * density, 3f * density, iconPaint)
+            "dpad" -> {
+                canvas.drawLine(cx - r * 0.75f, cy, cx + r * 0.75f, cy, iconPaint)
+                canvas.drawLine(cx, cy - r * 0.75f, cx, cy + r * 0.75f, iconPaint)
+            }
+            "lookStick" -> {
+                canvas.drawCircle(cx, cy, r * 0.75f, iconPaint)
+                canvas.drawCircle(cx, cy, r * 0.25f, iconPaint)
+            }
+            else -> {
+                canvas.drawCircle(cx, cy, r * 0.8f, iconPaint)
+                canvas.drawCircle(cx + r * 0.18f, cy - r * 0.18f, r * 0.28f, iconPaint)
+            }
         }
     }
 
     override fun onTouchEvent(event: MotionEvent): Boolean {
-        if (event.actionMasked == MotionEvent.ACTION_DOWN) {
-            if (captureBind) return true
-            if (toolbarDone.contains(event.x, event.y)) {
-                performHapticFeedback(android.view.HapticFeedbackConstants.CONFIRM)
-                onDone()
-                return true
-            }
-            if (toolbarAdd.contains(event.x, event.y)) {
-                performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK)
-                addOpen = !addOpen
-                selected = ""
-                invalidate()
-                return true
-            }
-            if (addOpen) {
-                for ((kind, rect) in addRects) {
+        if (closed) return true
+        val config = latestConfig() ?: return true
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                dragMoved = false
+                if (addOpen) {
+                    pressedAddIndex = addRects.indexOfFirst { it.second.contains(event.x, event.y) }
+                    invalidate()
+                    return true
+                }
+                if (toolbarDone.contains(event.x, event.y)) {
+                    performHapticFeedback(HapticFeedbackConstants.CONFIRM)
+                    finish()
+                    return true
+                }
+                if (toolbarReset.contains(event.x, event.y)) {
+                    performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                    selected = ""
+                    addOpen = false
+                    onReset()
+                    invalidate()
+                    return true
+                }
+                if (toolbarAdd.contains(event.x, event.y)) {
+                    performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                    addOpen = !addOpen
+                    openedAddOnDown = addOpen
+                    invalidate()
+                    return true
+                }
+                if (selected.isNotEmpty() && quickBarRect.contains(event.x, event.y)) {
+                    when {
+                        quickInspect.contains(event.x, event.y) -> {
+                            performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                            findControl(config, selected)?.let { (item, isStick) ->
+                                onInspect(JSONObject(item.toString()), isStick)
+                            }
+                        }
+                        quickDelete.contains(event.x, event.y) -> {
+                            performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                            val target = selected
+                            selected = ""
+                            onDelete(target)
+                            invalidate()
+                        }
+                        quickClose.contains(event.x, event.y) -> {
+                            performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                            selected = ""
+                            invalidate()
+                        }
+                    }
+                    return true
+                }
+                // Check 4 corner resize handles first
+                for ((corner, rect) in handles) {
                     if (rect.contains(event.x, event.y)) {
-                        addOpen = false
-                        onAdd(kind)
+                        val item = findControl(config, selected)?.first ?: return true
+                        dragMode = 2
+                        dragCorner = corner
+                        startX = item.optDouble("x", 0.5).toFloat()
+                        startY = item.optDouble("y", 0.5).toFloat()
+                        startW = item.optDouble("width", 54.0).toFloat()
+                        startH = item.optDouble("height", 54.0).toFloat()
+                        dragStartX = event.x
+                        dragStartY = event.y
+                        liveDimLabel = "${startW.roundToInt()}×${startH.roundToInt()}"
+                        performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
                         invalidate()
                         return true
                     }
                 }
-                addOpen = false
-                invalidate()
-                return true
-            }
-            if (binderBind.contains(event.x, event.y)) {
-                captureBind = true
-                requestFocus()
-                invalidate()
-                return true
-            }
-            if (binderDelete.contains(event.x, event.y)) {
-                if (selected.isNotEmpty()) onDelete(selected)
+                // Hit-test controls (reverse order so top-most wins)
+                for ((id, rect) in allControlRects(config).asReversed()) {
+                    if (rect.contains(event.x, event.y)) {
+                        val wasAlreadySelected = (selected == id)
+                        selected = id
+                        dragStartX = event.x
+                        dragStartY = event.y
+                        if (id == "leftMouse" || id == "rightMouse") {
+                            dragMode = 3
+                            startX = config.optDouble("${id}X", if (id == "leftMouse") 0.055 else 0.945).toFloat()
+                            startY = config.optDouble("${id}Y", 0.78).toFloat()
+                            liveDimLabel = "${(startX * 100).roundToInt()}%, ${(startY * 100).roundToInt()}%"
+                        } else {
+                            val item = findControl(config, id)?.first ?: return true
+                            dragMode = 1
+                            startX = item.optDouble("x", 0.5).toFloat()
+                            startY = item.optDouble("y", 0.5).toFloat()
+                            startW = item.optDouble("width", 54.0).toFloat()
+                            startH = item.optDouble("height", 54.0).toFloat()
+                            liveDimLabel = "${(startX * 100).roundToInt()}%, ${(startY * 100).roundToInt()}%"
+                        }
+                        if (!wasAlreadySelected) {
+                            performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                        }
+                        invalidate()
+                        return true
+                    }
+                }
+                // Tap on empty canvas deselects
                 selected = ""
                 invalidate()
                 return true
             }
-            if (binderClose.contains(event.x, event.y)) {
-                selected = ""
-                invalidate()
-                return true
-            }
-            for ((name, rect) in handles) {
-                if (rect.contains(event.x, event.y)) {
-                    val item = findById(latestConfig(), selected) ?: return true
-                    dragMode = 2
-                    dragCorner = name
-                    startX = item.optDouble("x", 0.5).toFloat()
-                    startY = item.optDouble("y", 0.5).toFloat()
-                    startW = item.optDouble("width", 54.0).toFloat()
-                    startH = item.optDouble("height", 54.0).toFloat()
-                    dragStartX = event.x
-                    dragStartY = event.y
+
+            MotionEvent.ACTION_MOVE -> {
+                if (addOpen) {
+                    val nextIdx = addRects.indexOfFirst { it.second.contains(event.x, event.y) }
+                    if (nextIdx != pressedAddIndex) {
+                        pressedAddIndex = nextIdx
+                        invalidate()
+                    }
                     return true
                 }
+                if (dragMode == 0) return true
+                val dx = event.x - dragStartX
+                val dy = event.y - dragStartY
+                if (!dragMoved && hypot(dx, dy) < touchSlop) return true
+                dragMoved = true
+
+                val logicalW = logical(true)
+                val logicalH = logical(false)
+                when (dragMode) {
+                    1 -> {
+                        val x = (startX + dx / width).coerceIn(0.03f, 0.97f)
+                        val y = (startY + dy / height).coerceIn(0.05f, 0.96f)
+                        findControl(config, selected)?.first?.apply {
+                            put("x", x.toDouble())
+                            put("y", y.toDouble())
+                        }
+                        liveDimLabel = "${(x * 100).roundToInt()}%, ${(y * 100).roundToInt()}%"
+                        onGeometry(selected, x, y, startW, startH)
+                    }
+                    2 -> {
+                        val sx = if (dragCorner.contains("l")) -1f else 1f
+                        val sy = if (dragCorner.contains("t")) -1f else 1f
+                        val found = findControl(config, selected)
+                        val isStick = found?.second == true
+                        val minSize = if (isStick) 64f else 34f
+                        val w = (startW + sx * dx / width * logicalW).coerceIn(minSize, 420f)
+                        val h = (startH + sy * dy / height * logicalH).coerceIn(minSize, 420f)
+                        val x = (startX + (sx * (w - startW)) / 2f / logicalW).coerceIn(0.03f, 0.97f)
+                        val y = (startY + (sy * (h - startH)) / 2f / logicalH).coerceIn(0.05f, 0.96f)
+                        found?.first?.apply {
+                            put("x", x.toDouble())
+                            put("y", y.toDouble())
+                            put("width", w.toDouble())
+                            put("height", h.toDouble())
+                        }
+                        liveDimLabel = "${w.roundToInt()}×${h.roundToInt()}"
+                        onGeometry(selected, x, y, w, h)
+                    }
+                    3 -> {
+                        val x = (startX + dx / width).coerceIn(0.03f, 0.97f)
+                        val y = (startY + dy / height).coerceIn(0.05f, 0.96f)
+                        config.put("${selected}X", x.toDouble())
+                        config.put("${selected}Y", y.toDouble())
+                        liveDimLabel = "${(x * 100).roundToInt()}%, ${(y * 100).roundToInt()}%"
+                        val side = if (selected == "leftMouse") "left" else "right"
+                        onMouseRail(side, x, y)
+                    }
+                }
+                invalidate()
+                return true
             }
-            for ((id, rect) in allControls()) {
-                if (rect.contains(event.x, event.y)) {
-                    selected = id
-                    val item = findById(latestConfig(), id) ?: return true
-                    dragMode = 1
-                    startX = item.optDouble("x", 0.5).toFloat()
-                    startY = item.optDouble("y", 0.5).toFloat()
-                    startW = item.optDouble("width", 54.0).toFloat()
-                    startH = item.optDouble("height", 54.0).toFloat()
-                    dragStartX = event.x
-                    dragStartY = event.y
+
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                if (openedAddOnDown) {
+                    openedAddOnDown = false
+                    return true
+                }
+                if (addOpen) {
+                    val chosen = pressedAddIndex
+                    pressedAddIndex = -1
+                    if (event.actionMasked == MotionEvent.ACTION_UP && chosen in addRects.indices) {
+                        performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                        val kind = addRects[chosen].first
+                        addOpen = false
+                        onAdd(kind)
+                    } else if (event.actionMasked == MotionEvent.ACTION_UP && !addPanelRect.contains(event.x, event.y)) {
+                        addOpen = false
+                    }
                     invalidate()
                     return true
                 }
-            }
-            selected = ""
-            invalidate()
-            return true
-        }
-        if (event.actionMasked == MotionEvent.ACTION_MOVE && dragMode != 0) {
-            val dx = event.x - dragStartX
-            val dy = event.y - dragStartY
-            val logicalW = logical(true)
-            val logicalH = logical(false)
-            if (dragMode == 1) {
-                val x = (startX + dx / getWidth()).coerceIn(0.02f, 0.98f)
-                val y = (startY + dy / getHeight()).coerceIn(0.02f, 0.98f)
-                onGeometry(selected, x, y, startW, startH)
-            } else {
-                val sx = if (dragCorner.contains("l")) -1f else 1f
-                val sy = if (dragCorner.contains("t")) -1f else 1f
-                val w = (startW + sx * dx / getWidth() * logicalW).coerceIn(34f, 420f)
-                val h = (startH + sy * dy / getHeight() * logicalH).coerceIn(34f, 420f)
-                val x = (startX + (sx * (w - startW)) / 2f / logicalW).coerceIn(0.02f, 0.98f)
-                val y = (startY + (sy * (h - startH)) / 2f / logicalH).coerceIn(0.02f, 0.98f)
-                onGeometry(selected, x, y, w, h)
-            }
-            return true
-        }
-        if (event.actionMasked == MotionEvent.ACTION_UP || event.actionMasked == MotionEvent.ACTION_CANCEL) {
-            dragMode = 0
-            dragCorner = ""
-            return true
-        }
-        return true
-    }
-
-    override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
-        if (captureBind) {
-            if (keyCode == KeyEvent.KEYCODE_BACK) {
-                captureBind = false
+                dragMode = 0
+                dragCorner = ""
+                liveDimLabel = ""
                 invalidate()
                 return true
             }
-            if (event.isCtrlPressed || event.isAltPressed || event.isShiftPressed) {
-                // Modifier-only presses are ignored; a real key follows.
-                return true
-            }
-            captureBind = false
-            onBind(selected, keyCode)
-            invalidate()
-            return true
         }
-        if (keyCode == KeyEvent.KEYCODE_BACK) {
-            onDone()
-            return true
-        }
-        return super.onKeyDown(keyCode, event)
+        return true
     }
 }

@@ -168,12 +168,15 @@ class MainActivity : FlutterActivity() {
     }
 
     override fun dispatchKeyEvent(event: android.view.KeyEvent): Boolean {
-        if (
-            event.keyCode == android.view.KeyEvent.KEYCODE_BACK &&
-            event.action == android.view.KeyEvent.ACTION_UP &&
-            desktopHudBridge?.dismissMenuFromSystem() == true
+        if (event.keyCode == android.view.KeyEvent.KEYCODE_BACK &&
+            desktopHudBridge?.hasActiveModal() == true
         ) {
-            return true
+            if (event.action == android.view.KeyEvent.ACTION_DOWN) {
+                return true
+            }
+            if (event.action == android.view.KeyEvent.ACTION_UP) {
+                return desktopHudBridge?.dismissMenuFromSystem() == true
+            }
         }
         return super.dispatchKeyEvent(event)
     }

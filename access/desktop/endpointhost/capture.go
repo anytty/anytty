@@ -63,8 +63,11 @@ func NativeScreenCaptureCommandForDisplayWithAudio(
 	audio bool,
 ) *exec.Cmd {
 	helperCodec := "h264"
-	if desktop.NormalizeVideoCodec(codec) == desktop.VideoCodecH265 {
+	switch desktop.NormalizeVideoCodec(codec) {
+	case desktop.VideoCodecH265:
 		helperCodec = "hevc"
+	case desktop.VideoCodecPyroWave:
+		helperCodec = "pyrowave"
 	}
 	args := []string{
 		"-width", strconv.Itoa(width),
@@ -158,50 +161,239 @@ func desktopFFmpegBinary(codec string) string {
 	return "ffmpeg"
 }
 
-// ffmpegLinuxScreenCaptureCommand uses ffmpeg's x11grab input. The Linux
-// bring-up path is intentionally software-encoded H.264/H.265: it works on
-// both X11 desktops and lightweight VMs without assuming a particular VA-API
-// or NVENC device. Hardware probing can choose a vendor encoder later.
+// linuxHardwareEncoder selects the fastest available low-latency encoder on
+// Linux, preferring GPU hardware acceleration (NVENC -> VA-API -> QSV) and
+// falling back to low-latency software encoding (libx264/libx265) when no GPU
+// encoder is present. Override via ANYTTY_DESKTOP_LINUX_ENCODER=nvenc|vaapi|qsv|software.
+type linuxEncoderBackend string
+
+const (
+	linuxEncoderAuto     linuxEncoderBackend = "auto"
+	linuxEncoderNVENC    linuxEncoderBackend = "nvenc"
+	linuxEncoderVAAPI    linuxEncoderBackend = "vaapi"
+	linuxEncoderQSV      linuxEncoderBackend = "qsv"
+	linuxEncoderSoftware linuxEncoderBackend = "software"
+)
+
+func linuxVAAPIDevice() string {
+	if dev := strings.TrimSpace(os.Getenv("ANYTTY_DESKTOP_VAAPI_DEVICE")); dev != "" {
+		return dev
+	}
+	return "/dev/dri/renderD128"
+}
+
+func linuxDeviceExists(path string) bool {
+	if path == "" {
+		return false
+	}
+	info, err := os.Stat(path)
+	return err == nil && !info.IsDir()
+}
+
+func probeLinuxEncoderBackend(
+	binary string,
+	codec string,
+	hasEncoder func(binary, encoder string) bool,
+	deviceExists func(path string) bool,
+) linuxEncoderBackend {
+	normalized := normalizedCodecForPlatform(codec)
+	isHEVC := normalized == desktop.VideoCodecH265
+	override := linuxEncoderBackend(strings.ToLower(strings.TrimSpace(os.Getenv("ANYTTY_DESKTOP_LINUX_ENCODER"))))
+	switch override {
+	case linuxEncoderNVENC, linuxEncoderVAAPI, linuxEncoderQSV, linuxEncoderSoftware:
+		return override
+	}
+	nvenc := "h264_nvenc"
+	vaapi := "h264_vaapi"
+	qsv := "h264_qsv"
+	if isHEVC {
+		nvenc = "hevc_nvenc"
+		vaapi = "hevc_vaapi"
+		qsv = "hevc_qsv"
+	}
+	if deviceExists("/dev/nvidia0") && hasEncoder(binary, nvenc) {
+		return linuxEncoderNVENC
+	}
+	if deviceExists(linuxVAAPIDevice()) {
+		if hasEncoder(binary, vaapi) {
+			return linuxEncoderVAAPI
+		}
+		if hasEncoder(binary, qsv) {
+			return linuxEncoderQSV
+		}
+	}
+	return linuxEncoderSoftware
+}
+
+func linuxEncoderNameForBackend(backend linuxEncoderBackend, codec string) string {
+	isHEVC := normalizedCodecForPlatform(codec) == desktop.VideoCodecH265
+	switch backend {
+	case linuxEncoderNVENC:
+		if isHEVC {
+			return "hevc_nvenc"
+		}
+		return "h264_nvenc"
+	case linuxEncoderVAAPI:
+		if isHEVC {
+			return "hevc_vaapi"
+		}
+		return "h264_vaapi"
+	case linuxEncoderQSV:
+		if isHEVC {
+			return "hevc_qsv"
+		}
+		return "h264_qsv"
+	default:
+		if isHEVC {
+			return "libx265"
+		}
+		return "libx264"
+	}
+}
+
+func linuxHasUsableEncoder(binary, codec string) bool {
+	backend := probeLinuxEncoderBackend(binary, codec, ffmpegHasEncoder, linuxDeviceExists)
+	if backend != linuxEncoderSoftware {
+		return true
+	}
+	return ffmpegHasEncoder(binary, linuxEncoderNameForBackend(linuxEncoderSoftware, codec))
+}
+
+// ffmpegLinuxScreenCaptureCommand uses ffmpeg's x11grab input (MIT-SHM) paired
+// with GPU hardware encoding (NVENC / VA-API / QSV) when available, or a tuned
+// zero-latency software encoder fallback.
 func ffmpegLinuxScreenCaptureCommand(width, height, fps, bitrateKbps int, codec string) *exec.Cmd {
+	return ffmpegLinuxScreenCaptureCommandForDisplay(width, height, fps, bitrateKbps, codec, nil)
+}
+
+func ffmpegLinuxScreenCaptureCommandForDisplay(
+	width, height, fps, bitrateKbps int,
+	codec string,
+	displayInfo *desktop.DisplayInfo,
+) *exec.Cmd {
+	binary := desktopFFmpegBinary(normalizedCodecForPlatform(codec))
+	backend := probeLinuxEncoderBackend(binary, codec, ffmpegHasEncoder, linuxDeviceExists)
+	return buildLinuxScreenCaptureCommand(binary, backend, width, height, fps, bitrateKbps, codec, displayInfo)
+}
+
+func buildLinuxScreenCaptureCommand(
+	binary string,
+	backend linuxEncoderBackend,
+	width, height, fps, bitrateKbps int,
+	codec string,
+	displayInfo *desktop.DisplayInfo,
+) *exec.Cmd {
 	display := strings.TrimSpace(os.Getenv("DISPLAY"))
 	if display == "" {
 		display = ":0.0"
 	}
-	pixFmt := "yuv420p"
-	encoder := "libx264"
+	inputSpec := display
+	if displayInfo != nil && displayInfo.Width > 0 && displayInfo.Height > 0 {
+		inputSpec = fmt.Sprintf("%s+%d,%d", display, displayInfo.X, displayInfo.Y)
+	}
+	normalized := normalizedCodecForPlatform(codec)
+	isHEVC := normalized == desktop.VideoCodecH265
 	format := "h264"
-	if desktop.NormalizeVideoCodec(codec) == desktop.VideoCodecH265 {
-		encoder = "libx265"
+	if isHEVC {
 		format = "hevc"
 	}
-	scale := fmt.Sprintf(
-		"scale=%d:%d:force_original_aspect_ratio=decrease,pad=%d:%d:(ow-iw)/2:(oh-ih)/2",
-		width, height, width, height,
-	)
+	encoder := linuxEncoderNameForBackend(backend, normalized)
+
 	args := []string{
 		"-hide_banner",
 		"-loglevel", "error",
 		"-fflags", "nobuffer",
 		"-flags", "low_delay",
+		"-probesize", "32",
+		"-analyzeduration", "0",
+	}
+	if backend == linuxEncoderVAAPI {
+		args = append(args, "-vaapi_device", linuxVAAPIDevice())
+	} else if backend == linuxEncoderQSV {
+		args = append(args, "-init_hw_device", "qsv=qs", "-filter_hw_device", "qs")
+	}
+	args = append(args,
 		"-f", "x11grab",
 		"-framerate", strconv.Itoa(fps),
 		"-draw_mouse", "1",
-		"-i", display,
+	)
+	if displayInfo != nil && displayInfo.Width > 0 && displayInfo.Height > 0 {
+		args = append(args, "-video_size", fmt.Sprintf("%dx%d", displayInfo.Width, displayInfo.Height))
+	}
+	args = append(args,
+		"-i", inputSpec,
 		"-an",
-		"-vf", scale,
-		"-c:v", encoder,
-		"-preset", "ultrafast",
-		"-tune", "zerolatency",
-		"-bf", "0",
-		"-g", strconv.Itoa(fps * 5),
+		"-fps_mode", "passthrough",
+	)
+
+	switch backend {
+	case linuxEncoderNVENC:
+		scale := fmt.Sprintf(
+			"scale=%d:%d:flags=fast_bilinear:force_original_aspect_ratio=decrease,pad=%d:%d:(ow-iw)/2:(oh-ih)/2,format=nv12",
+			width, height, width, height,
+		)
+		args = append(args,
+			"-vf", scale,
+			"-c:v", encoder,
+			"-preset", "p1",
+			"-tune", "ull",
+			"-rc", "cbr",
+			"-zerolatency", "1",
+			"-no-scenecut", "1",
+			"-bf", "0",
+		)
+	case linuxEncoderVAAPI:
+		filter := fmt.Sprintf(
+			"format=nv12,hwupload,scale_vaapi=w=%d:h=%d:format=nv12",
+			width, height,
+		)
+		args = append(args,
+			"-vf", filter,
+			"-c:v", encoder,
+			"-rc_mode", "CBR",
+			"-bf", "0",
+		)
+	case linuxEncoderQSV:
+		filter := fmt.Sprintf(
+			"format=nv12,hwupload=extra_hw_frames=16,vpp_qsv=w=%d:h=%d",
+			width, height,
+		)
+		args = append(args,
+			"-vf", filter,
+			"-c:v", encoder,
+			"-preset", "veryfast",
+			"-async_depth", "1",
+			"-bf", "0",
+		)
+	default:
+		scale := fmt.Sprintf(
+			"scale=%d:%d:flags=fast_bilinear:force_original_aspect_ratio=decrease,pad=%d:%d:(ow-iw)/2:(oh-ih)/2",
+			width, height, width, height,
+		)
+		args = append(args,
+			"-vf", scale,
+			"-c:v", encoder,
+			"-preset", "ultrafast",
+			"-tune", "zerolatency",
+			"-bf", "0",
+			"-pix_fmt", "yuv420p",
+		)
+		if isHEVC {
+			args = append(args, "-x265-params", "log-level=error:rc-lookahead=0:bframes=0")
+		} else {
+			args = append(args, "-x264-params", "sliced-threads=1:rc-lookahead=0:sync-lookahead=0")
+		}
+	}
+
+	args = append(args,
+		"-g", strconv.Itoa(fps*5),
 		"-b:v", fmt.Sprintf("%dk", bitrateKbps),
 		"-maxrate", fmt.Sprintf("%dk", bitrateKbps),
 		"-bufsize", fmt.Sprintf("%dk", bitrateKbps*2),
-		"-pix_fmt", pixFmt,
 		"-f", format,
 		"-",
-	}
-	return exec.Command(desktopFFmpegBinary(normalizedCodecForPlatform(codec)), args...)
+	)
+	return exec.Command(binary, args...)
 }
 
 func normalizedCodecForPlatform(codec string) string {
@@ -288,19 +480,33 @@ func fitVideoSize(requestedWidth, displayWidth, displayHeight int) (int, int) {
 	if requestedWidth <= 0 || displayWidth <= 0 || displayHeight <= 0 {
 		return requestedWidth, 0
 	}
-	height := int(math.Round(float64(requestedWidth) * float64(displayHeight) / float64(displayWidth)))
+	// Never upscale past the display's native pixel width: upscaling wastes
+	// GPU/encoder budget and can push older hardware encoders past level limits
+	// with zero visual benefit.
+	if requestedWidth > displayWidth {
+		requestedWidth = displayWidth
+	}
+	width := evenAtLeastTwo(requestedWidth)
+	if width > displayWidth && displayWidth >= 2 {
+		width = displayWidth &^ 1
+	}
+	height := int(math.Round(float64(width) * float64(displayHeight) / float64(displayWidth)))
 	if height < 2 {
 		height = 2
 	}
 	if height%2 != 0 {
 		height++
 	}
-	return requestedWidth, height
+	return width, height
 }
 
 type captureCommandForCodec func(width, height, fps, bitrateKbps int, codec string, displayID uint32) *exec.Cmd
 
-func defaultCaptureCommand(source, helper string, audio bool) captureCommandForCodec {
+func defaultCaptureCommand(
+	source, helper string,
+	audio bool,
+	displays []desktop.DisplayInfo,
+) captureCommandForCodec {
 	switch source {
 	case "test":
 		return func(width, height, fps, bitrateKbps int, codec string, _ uint32) *exec.Cmd {
@@ -313,9 +519,14 @@ func defaultCaptureCommand(source, helper string, audio bool) captureCommandForC
 			)
 		}
 	case "ffmpeg-screen":
-		// avfoundation has no display-id selector; it remains the single-display
-		// bring-up fallback.
-		return func(width, height, fps, bitrateKbps int, codec string, _ uint32) *exec.Cmd {
+		return func(width, height, fps, bitrateKbps int, codec string, displayID uint32) *exec.Cmd {
+			if runtime.GOOS == "linux" {
+				var selected *desktop.DisplayInfo
+				if disp, ok := selectDisplay(displays, displayID); ok {
+					selected = &disp
+				}
+				return ffmpegLinuxScreenCaptureCommandForDisplay(width, height, fps, bitrateKbps, codec, selected)
+			}
 			return FFmpegScreenCaptureCommand(width, height, fps, bitrateKbps, codec)
 		}
 	default:

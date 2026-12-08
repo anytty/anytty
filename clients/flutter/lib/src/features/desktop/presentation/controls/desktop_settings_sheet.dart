@@ -28,6 +28,7 @@ final class DesktopSettingsSheet extends StatelessWidget {
     required this.displays,
     required this.selectedDisplayId,
     required this.supportedFrameRates,
+    required this.showPerformanceHud,
     required this.touchMode,
     required this.remoteOsProfile,
     required this.naturalScroll,
@@ -43,6 +44,7 @@ final class DesktopSettingsSheet extends StatelessWidget {
     required this.onClose,
     required this.onStreamSettingsChanged,
     required this.onDisplaySelected,
+    required this.onShowPerformanceHudChanged,
     required this.onTouchModeChanged,
     required this.onRemoteOsProfileChanged,
     required this.onNaturalScrollChanged,
@@ -65,6 +67,7 @@ final class DesktopSettingsSheet extends StatelessWidget {
   final List<DesktopDisplay> displays;
   final int selectedDisplayId;
   final List<int> supportedFrameRates;
+  final bool showPerformanceHud;
   final DesktopTouchMode touchMode;
   final DesktopRemoteOsProfile remoteOsProfile;
   final bool naturalScroll;
@@ -80,6 +83,7 @@ final class DesktopSettingsSheet extends StatelessWidget {
   final VoidCallback onClose;
   final ValueChanged<DesktopStreamSettings> onStreamSettingsChanged;
   final ValueChanged<int> onDisplaySelected;
+  final ValueChanged<bool> onShowPerformanceHudChanged;
   final ValueChanged<DesktopTouchMode> onTouchModeChanged;
   final ValueChanged<DesktopRemoteOsProfile> onRemoteOsProfileChanged;
   final ValueChanged<bool> onNaturalScrollChanged;
@@ -144,8 +148,11 @@ final class DesktopSettingsSheet extends StatelessWidget {
                           displays: displays,
                           selectedDisplayId: selectedDisplayId,
                           supportedFrameRates: supportedFrameRates,
+                          showPerformanceHud: showPerformanceHud,
                           onChanged: onStreamSettingsChanged,
                           onDisplaySelected: onDisplaySelected,
+                          onShowPerformanceHudChanged:
+                              onShowPerformanceHudChanged,
                         ),
                         DesktopSettingsTab.input => _InputSettings(
                           touchMode: touchMode,
@@ -323,8 +330,10 @@ final class _StreamSettings extends StatelessWidget {
     required this.displays,
     required this.selectedDisplayId,
     required this.supportedFrameRates,
+    required this.showPerformanceHud,
     required this.onChanged,
     required this.onDisplaySelected,
+    required this.onShowPerformanceHudChanged,
   });
 
   final DesktopStreamSettings settings;
@@ -334,13 +343,15 @@ final class _StreamSettings extends StatelessWidget {
   final List<DesktopDisplay> displays;
   final int selectedDisplayId;
   final List<int> supportedFrameRates;
+  final bool showPerformanceHud;
   final ValueChanged<DesktopStreamSettings> onChanged;
   final ValueChanged<int> onDisplaySelected;
+  final ValueChanged<bool> onShowPerformanceHudChanged;
 
   @override
   Widget build(BuildContext context) {
     final palette = AnyttyPalette.of(context);
-    final mbps = (settings.bitrateKbps / 1000).clamp(2.0, 30.0);
+    final mbps = (settings.bitrateKbps / 1000).clamp(2.0, 100.0);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -356,8 +367,8 @@ final class _StreamSettings extends StatelessWidget {
           title: anyttyText(context, en: 'Bitrate', zh: '码率'),
           subtitle: anyttyText(
             context,
-            en: 'Default 8 Mbps · GCC adapts',
-            zh: '默认 8 Mbps · GCC 动态调整',
+            en: 'Default 8 Mbps · up to 100 Mbps · GCC adapts',
+            zh: '默认 8 Mbps · 最高 100 Mbps · GCC 动态调整',
           ),
           child: Row(
             children: [
@@ -365,8 +376,8 @@ final class _StreamSettings extends StatelessWidget {
                 child: Slider(
                   key: const ValueKey('desktop-settings-bitrate'),
                   min: 2,
-                  max: 30,
-                  divisions: 28,
+                  max: 100,
+                  divisions: 98,
                   value: mbps,
                   onChanged: (value) => onChanged(
                     settings.copyWith(bitrateKbps: (value * 1000).round()),
@@ -392,14 +403,18 @@ final class _StreamSettings extends StatelessWidget {
           title: anyttyText(context, en: 'Codec', zh: '编码格式'),
           subtitle: anyttyText(
             context,
-            en: 'H.265 preferred, H.264 fallback',
-            zh: 'H.265 优先，H.264 回退',
+            en: 'Auto includes PyroWave; H.26x disables it',
+            zh: '自动包含 PyroWave；H.26x 关闭 PyroWave',
           ),
           child: SegmentedButton<DesktopVideoCodecPreference>(
             segments: const [
               ButtonSegment(
                 value: DesktopVideoCodecPreference.auto,
                 label: Text('Auto'),
+              ),
+              ButtonSegment(
+                value: DesktopVideoCodecPreference.h265,
+                label: Text('H.26x'),
               ),
               ButtonSegment(
                 value: DesktopVideoCodecPreference.h264,
@@ -461,6 +476,11 @@ final class _StreamSettings extends StatelessWidget {
           ),
         ),
         if (audio != null) _AudioSettings(audio: audio!),
+        _Switch(
+          title: anyttyText(context, en: 'Performance HUD', zh: '实时性能 HUD'),
+          value: showPerformanceHud,
+          onChanged: onShowPerformanceHudChanged,
+        ),
         _Section(
           title: anyttyText(context, en: 'Current stream', zh: '当前串流'),
           child: Text(
@@ -772,11 +792,7 @@ final class _Section extends StatelessWidget {
 }
 
 final class _Switch extends StatelessWidget {
-  const _Switch({
-    required this.title,
-    required this.value,
-    this.onChanged,
-  });
+  const _Switch({required this.title, required this.value, this.onChanged});
 
   final String title;
   final bool value;

@@ -29,6 +29,25 @@ func TestInputIsStale(t *testing.T) {
 	}
 }
 
+func TestInputStalenessFilterHandlesClockSkewAndHighRTT(t *testing.T) {
+	var filter inputStalenessFilter
+	baseHost := time.UnixMilli(1_700_000_000_000)
+	// Host clock is 5s ahead of client clock and link has 300ms steady latency.
+	clientAt := func(offset time.Duration) []byte {
+		return []byte(fmt.Sprintf(`{"type":"pointer","sentAt":%d}`, baseHost.Add(-5*time.Second+offset).UnixMilli()))
+	}
+	if filter.isStale(clientAt(0), baseHost.Add(300*time.Millisecond)) {
+		t.Fatal("first packet with 5s clock skew was dropped")
+	}
+	if filter.isStale(clientAt(200*time.Millisecond), baseHost.Add(600*time.Millisecond)) {
+		t.Fatal("normal high-RTT packet was dropped")
+	}
+	// A 3.5s stall burst above baseline must still be dropped as stale.
+	if !filter.isStale(clientAt(500*time.Millisecond), baseHost.Add(4300*time.Millisecond)) {
+		t.Fatal("stalled input burst was not dropped")
+	}
+}
+
 func TestPointerTransitionReleasesHeldButton(t *testing.T) {
 	rightDown := desktopInputEvent{Type: "pointer", X: 0.5, Y: 0.5, Button: "right", Down: true}
 	action, button := pointerTransition(rightDown, pointerState{})

@@ -76,8 +76,8 @@ func (entry *hostSession) applyTargetBitrate(bitrateBPS int) {
 	if kbps < 2000 {
 		kbps = 2000
 	}
-	if kbps > 30000 {
-		kbps = 30000
+	if kbps > 100000 {
+		kbps = 100000
 	}
 	if entry.bitrate > 0 && kbps > entry.bitrate {
 		kbps = entry.bitrate
@@ -689,7 +689,7 @@ func (s *hostServer) sessionVideoSettings(request offerRequest, selected desktop
 	}
 	bitrate := s.bitrate
 	if request.BitrateKbps > 0 {
-		bitrate = clampInt(request.BitrateKbps, 500, 30000)
+		bitrate = clampInt(request.BitrateKbps, 500, 100000)
 	}
 	return clampInt(width, 320, 3840), clampInt(height, 180, 2160), fps, bitrate
 }

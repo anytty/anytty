@@ -330,9 +330,12 @@ final class DesktopSessionStats {
 
   String get latencyLabel => latencyMs == null ? 'latency —' : '$latencyMs ms';
 
-  String get bitrateLabel => bitrateMbps == null
-      ? 'bitrate —'
-      : '${bitrateMbps!.toStringAsFixed(1)} Mbps';
+  String get bitrateLabel {
+    final value = bitrateMbps;
+    if (value == null) return 'bitrate —';
+    if (value < 1) return '${(value * 1000).round()} Kbps';
+    return '${value.toStringAsFixed(1)} Mbps';
+  }
 
   /// The host deliberately drops to a low residual cadence when the desktop
   /// is unchanged. Those frames are real, but their 50–120 ms spacing is not

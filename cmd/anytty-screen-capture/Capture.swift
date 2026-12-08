@@ -6,6 +6,7 @@ import CoreVideo
 import Darwin
 import Foundation
 import IOKit.pwr_mgt
+import Metal
 import ScreenCaptureKit
 import VideoToolbox
 
@@ -13,7 +14,18 @@ import VideoToolbox
 // and GATE (a guard that protects recovery or latency). Each tag records the
 // failure or measurement that established it; re-run the matching scenario in
 // clients/flutter/docs/remote-desktop.md before changing one.
-private var activeEncoder: VideoEncoder?
+private protocol DesktopVideoEncoder: AnyObject {
+  func requestKeyframe()
+  func setBitrate(_ kbps: Int32)
+  func sendCursorStyleIfChanged()
+  func encode(
+    _ pixelBuffer: CVPixelBuffer,
+    presentationTimeStamp: CMTime,
+    captureWall: TimeInterval
+  )
+}
+
+private var activeEncoder: DesktopVideoEncoder?
 private var activeOutput: ScreenOutput?
 private var activeStream: SCStream?
 private var activeAudioOutput: AudioCaptureOutput?
@@ -38,7 +50,8 @@ private let captureScreenshotFallbackEnabled =
 private let captureWatchdogEnabled =
   ProcessInfo.processInfo.environment["ANYTTY_CAPTURE_WATCHDOG"] != "0"
 private let activeSampleQueue = DispatchQueue(
-  label: "com.anytty.screen.capture"
+  label: "com.anytty.screen.capture",
+  qos: .userInteractive
 )
 // System audio is written to child fd 3, never to the video stdout stream.
 // The pipe protocol is [uint32 BE length]["ATAU"][uint32 BE frames][PCM].
@@ -193,11 +206,12 @@ private func activeCaptureDisplayID() -> CGDirectDisplayID {
 enum VideoCodec: String {
   case h264
   case hevc
+  case pyrowave
 
   var codecType: CMVideoCodecType {
     switch self {
     case .h264: return kCMVideoCodecType_H264
-    case .hevc: return kCMVideoCodecType_HEVC
+    case .hevc, .pyrowave: return kCMVideoCodecType_HEVC
     }
   }
 
@@ -206,7 +220,7 @@ enum VideoCodec: String {
   var profileLevel: CFString {
     switch self {
     case .h264: return kVTProfileLevel_H264_High_AutoLevel
-    case .hevc: return kVTProfileLevel_HEVC_Main_AutoLevel
+    case .hevc, .pyrowave: return kVTProfileLevel_HEVC_Main_AutoLevel
     }
   }
 }
@@ -220,6 +234,9 @@ struct CaptureOptions {
   let framed: Bool
   let displayID: UInt32
   let audio: Bool
+  // 0 runs until the host closes the pipe. A positive value is a self-terminating
+  // benchmark/smoke-test mode, used to exercise the encoder without a host.
+  let duration: TimeInterval
 
   static func parse() -> CaptureOptions? {
     var width: Int32 = 1280
@@ -230,6 +247,7 @@ struct CaptureOptions {
     var framed = false
     var displayID: UInt32 = 0
     var audio = false
+    var duration: TimeInterval = 0
     var arguments = Array(CommandLine.arguments.dropFirst())
     while !arguments.isEmpty {
       let key = arguments.removeFirst()
@@ -259,12 +277,17 @@ struct CaptureOptions {
       case "-display-id":
         guard let parsed = UInt32(value), parsed > 0 else { return nil }
         displayID = parsed
+      case "-duration":
+        guard let parsed = TimeInterval(value), parsed > 0 else { return nil }
+        duration = parsed
       case "-codec":
         switch value.lowercased() {
         case "h264", "avc":
           codec = .h264
         case "h265", "hevc":
           codec = .hevc
+        case "pyrowave", "pyro":
+          codec = .pyrowave
         default:
           return nil
         }
@@ -280,7 +303,8 @@ struct CaptureOptions {
       codec: codec,
       framed: framed,
       displayID: displayID,
-      audio: audio
+      audio: audio,
+      duration: duration
     )
   }
 }
@@ -297,7 +321,7 @@ struct AnyTTYScreenCapture {
       exit(1)
     }
     guard let options = CaptureOptions.parse() else {
-      fail("usage: anytty-screen-capture -width W -height H -fps F -bitrate KBPS [-codec h264|hevc] [-framed] [-display-id ID] [-audio] | -list-displays")
+      fail("usage: anytty-screen-capture -width W -height H -fps F -bitrate KBPS [-codec h264|hevc|pyrowave] [-framed] [-display-id ID] [-audio] [-duration SECONDS] | -list-displays")
       return
     }
     requestedCaptureDisplayID = CGDirectDisplayID(options.displayID)
@@ -353,6 +377,13 @@ struct AnyTTYScreenCapture {
       )
       configuration.pixelFormat = kCVPixelFormatType_420YpCbCr8BiPlanarFullRange
       configuration.showsCursor = cursorVisible
+      configuration.scalesToFit = true
+      if #available(macOS 14.0, *) {
+        // Avoid unnecessary 2x Retina supersampling + downscale inside replayd
+        // when the requested output fits within the display's logical points.
+        let logicalWidth = Int(display.width)
+        configuration.captureResolution = Int(options.width) > logicalWidth ? .best : .nominal
+      }
       // INVARIANT: keep free-buffer headroom. Do not lower this back to 2 to
       // "save latency": VideoToolbox retains captured buffers asynchronously,
       // and a two-buffer pool made ScreenCaptureKit stop delivering complete
@@ -391,14 +422,25 @@ struct AnyTTYScreenCapture {
         configuration.capturesAudio = false
       }
 
-      let encoder = try VideoEncoder(
-        width: options.width,
-        height: options.height,
-        fps: options.fps,
-        bitrateKbps: options.bitrateKbps,
-        codec: options.codec,
-        framed: options.framed
-      )
+      let encoder: DesktopVideoEncoder
+      if options.codec == .pyrowave {
+        encoder = try PyroWaveEncoder(
+          width: options.width,
+          height: options.height,
+          fps: options.fps,
+          bitrateKbps: options.bitrateKbps,
+          framed: options.framed
+        )
+      } else {
+        encoder = try VideoEncoder(
+          width: options.width,
+          height: options.height,
+          fps: options.fps,
+          bitrateKbps: options.bitrateKbps,
+          codec: options.codec,
+          framed: options.framed
+        )
+      }
       startKeyframeReader(encoder)
       let output = ScreenOutput(encoder: encoder, fps: options.fps)
       if captureScreenshotFallbackEnabled {
@@ -449,6 +491,16 @@ struct AnyTTYScreenCapture {
       startCaptureWatchdog()
       let application = NSApplication.shared
       application.setActivationPolicy(.accessory)
+      if options.duration > 0 {
+        log("capture duration=\(options.duration)s")
+        // AppKit's run loop does not reliably drain the main dispatch queue in
+        // this process, so use a run-loop timer for the benchmark deadline.
+        let timer = Timer(timeInterval: options.duration, repeats: false) { _ in
+          log("capture duration reached; exiting")
+          exit(0)
+        }
+        RunLoop.main.add(timer, forMode: .common)
+      }
       application.run()
     } catch {
       fail("capture failed: \(error)")
@@ -857,12 +909,13 @@ private func restartCapture(_ reason: String) async {
 // parameter sets; the stream has no periodic GOP and this IDR is created on demand.
 // "bitrate <kbps>\n" is the bounded sender-congestion-control control path; it
 // only changes the VideoToolbox average bitrate and never touches capture.
-private func startKeyframeReader(_ encoder: VideoEncoder) {
+private func startKeyframeReader(_ encoder: DesktopVideoEncoder) {
   Thread.detachNewThread {
     while let line = readLine(strippingNewline: true) {
       let trimmed = line.trimmingCharacters(in: .whitespacesAndNewlines)
       if trimmed == "keyframe" {
         encoder.requestKeyframe()
+        activeOutput?.triggerImmediateEncode()
         continue
       }
       if trimmed == "cursor off" || trimmed == "cursor on" {
@@ -878,13 +931,19 @@ private func startKeyframeReader(_ encoder: VideoEncoder) {
 }
 
 private final class ScreenOutput: NSObject, SCStreamOutput {
-  private let encoder: VideoEncoder
+  private let encoder: DesktopVideoEncoder
   private let fps: Int32
   private let stateLock = NSLock()
   private let encodeQueue = DispatchQueue(
-    label: "com.anytty.screen.encode"
+    label: "com.anytty.screen.encode",
+    qos: .userInteractive
+  )
+  private let cursorQueue = DispatchQueue(
+    label: "com.anytty.screen.cursor",
+    qos: .utility
   )
   private var timer: DispatchSourceTimer?
+  private var cursorTimer: DispatchSourceTimer?
   private var currentStream: SCStream?
   // latestPixelBuffer / hasNewFrame / capture timing are shared between the
   // ScreenCaptureKit callback queue and the independent encoder cadence queue.
@@ -893,46 +952,69 @@ private final class ScreenOutput: NSObject, SCStreamOutput {
   private var lastStreamCallbackWall: TimeInterval = 0
   private var latestCursorPoint: CGPoint?
   private var hasNewFrame = false
-  private var lastFrameSignature: UInt64 = 0
+  private var forceEncodePending = false
+  private var delayedEncodeScheduled = false
   private var frameIndex: Int64 = 0
-  private var cursorPollTicks: Int64 = 0
   private var lastLiveFrameWall: TimeInterval = 0
   private var captureAgeSamples: [Double] = []
   private var lastCaptureAgeLogWall: TimeInterval = 0
   private var lastEncodedWall: TimeInterval = 0
+  private var nextEncodeWall: TimeInterval = 0
   private var streamStartWall: TimeInterval = 0
   private var loggedLiveFormat = false
   private var streamCallbackCount: Int64 = 0
   private var ignoredStreamCallbackCount: Int64 = 0
   private var streamCompleteCount: Int64 = 0
-  private var streamSignatureDropCount: Int64 = 0
   private var streamStatusCounts: [Int: Int] = [:]
   private var lastStreamStatusLogWall: TimeInterval = 0
 
-  init(encoder: VideoEncoder, fps: Int32) {
+  init(encoder: DesktopVideoEncoder, fps: Int32) {
     self.encoder = encoder
     self.fps = max(fps, 1)
     super.init()
-    let intervalNanos = max(1_000_000, Int(1_000_000_000 / Double(self.fps)))
-    // Keep the encoder cadence off the ScreenCaptureKit callback queue. A
-    // blocking VideoToolbox call must never starve capture delivery; otherwise
-    // the stream can go silent after the first frame while the idle heartbeat
-    // keeps repeating that first image.
+    // Event-driven capture mirrors Windows DXGI: live .complete callbacks drive
+    // encoding directly via encodeQueue. This calm 100 ms timer only emits a
+    // low-overhead idle keepalive (2 fps) when the desktop is static so we
+    // don't waste GPU/CPU or wake the encoder 60 times/sec on an idle screen.
     let timer = DispatchSource.makeTimerSource(queue: encodeQueue)
     timer.schedule(
-      deadline: .now(),
-      repeating: .nanoseconds(intervalNanos),
-      leeway: .milliseconds(1)
+      deadline: .now() + .milliseconds(100),
+      repeating: .milliseconds(100),
+      leeway: .milliseconds(10)
     )
     timer.setEventHandler { [weak self] in
       self?.encodeLatestFrame()
     }
     self.timer = timer
     timer.resume()
+
+    // Poll cursor artwork on a separate utility queue so AppKit/PNG conversion
+    // never stalls video frame submission on encodeQueue.
+    let cTimer = DispatchSource.makeTimerSource(queue: cursorQueue)
+    cTimer.schedule(
+      deadline: .now() + .milliseconds(250),
+      repeating: .milliseconds(500),
+      leeway: .milliseconds(50)
+    )
+    cTimer.setEventHandler { [weak self] in
+      self?.encoder.sendCursorStyleIfChanged()
+    }
+    self.cursorTimer = cTimer
+    cTimer.resume()
   }
 
   deinit {
     timer?.cancel()
+    cursorTimer?.cancel()
+  }
+
+  func triggerImmediateEncode() {
+    stateLock.lock()
+    forceEncodePending = true
+    stateLock.unlock()
+    encodeQueue.async { [weak self] in
+      self?.encodeLatestFrame()
+    }
   }
 
   // Stream identity and diagnostics are confined to activeSampleQueue.
@@ -942,7 +1024,6 @@ private final class ScreenOutput: NSObject, SCStreamOutput {
     streamCallbackCount = 0
     ignoredStreamCallbackCount = 0
     streamCompleteCount = 0
-    streamSignatureDropCount = 0
     streamStatusCounts = [:]
     lastStreamStatusLogWall = 0
     stateLock.lock()
@@ -955,14 +1036,12 @@ private final class ScreenOutput: NSObject, SCStreamOutput {
       return
     }
     let now = Date().timeIntervalSince1970
-    let signature = pixelSignature(pixelBuffer)
     let cursor = captureCursorPoint(for: pixelBuffer)
     helperLog("seed pixel format=\(CVPixelBufferGetPixelFormatType(pixelBuffer))")
     stateLock.lock()
     latestPixelBuffer = pixelBuffer
     latestCaptureWall = now
     latestCursorPoint = cursor
-    lastFrameSignature = signature
     lastLiveFrameWall = now
     hasNewFrame = true
     stateLock.unlock()
@@ -1025,7 +1104,6 @@ private final class ScreenOutput: NSObject, SCStreamOutput {
     } ?? 1.0
     guard difference >= 0.0005 else { return false }
     helperLog("capture watchdog content difference=\(String(format: "%.4f", difference))")
-    let signature = pixelSignature(pixelBuffer)
 
     stateLock.lock()
     defer { stateLock.unlock() }
@@ -1040,7 +1118,6 @@ private final class ScreenOutput: NSObject, SCStreamOutput {
     latestPixelBuffer = pixelBuffer
     latestCaptureWall = now
     latestCursorPoint = currentCursor
-    lastFrameSignature = signature
     lastLiveFrameWall = now
     hasNewFrame = true
     return true
@@ -1093,11 +1170,11 @@ private final class ScreenOutput: NSObject, SCStreamOutput {
     // desktop while the hash grid stays identical, which leaves the encoder
     // repeating an old frame forever. Static mode is driven by the absence of
     // complete samples, not by a synthetic fingerprint.
-    let cursor = captureCursorPoint(for: pixelBuffer)
+    // Avoid per-frame CGEvent IPC calls on the hot ScreenCaptureKit callback;
+    // the watchdog computes cursor exclusions on demand only when stale.
     stateLock.lock()
     latestPixelBuffer = pixelBuffer
     latestCaptureWall = statusNow
-    latestCursorPoint = cursor
     lastLiveFrameWall = statusNow
     hasNewFrame = true
     stateLock.unlock()
@@ -1117,52 +1194,8 @@ private final class ScreenOutput: NSObject, SCStreamOutput {
     lastStreamStatusLogWall = now
     helperLog(
       "capture stream callbacks=\(streamCallbackCount) ignored=\(ignoredStreamCallbackCount) " +
-        "complete=\(streamCompleteCount) same=\(streamSignatureDropCount) " +
-        "statuses=\(streamStatusCounts)"
+        "complete=\(streamCompleteCount) statuses=\(streamStatusCounts)"
     )
-  }
-
-  /// A cheap content-change fingerprint over a fixed sample grid. The encoder
-  /// still sees full-resolution frames; this only decides whether a frame is
-  /// new enough to leave the static heartbeat.
-  private func pixelSignature(_ pixelBuffer: CVPixelBuffer) -> UInt64 {
-    guard CVPixelBufferLockBaseAddress(pixelBuffer, .readOnly) == kCVReturnSuccess else {
-      return 0
-    }
-    defer { CVPixelBufferUnlockBaseAddress(pixelBuffer, .readOnly) }
-    var hash: UInt64 = 14_695_981_039_346_656_037
-    if CVPixelBufferGetPlaneCount(pixelBuffer) > 0 {
-      guard let base = CVPixelBufferGetBaseAddressOfPlane(pixelBuffer, 0) else {
-        return 0
-      }
-      let width = CVPixelBufferGetWidthOfPlane(pixelBuffer, 0)
-      let height = CVPixelBufferGetHeightOfPlane(pixelBuffer, 0)
-      let rowStride = CVPixelBufferGetBytesPerRowOfPlane(pixelBuffer, 0)
-      let stepX = max(1, width / 160)
-      let stepY = max(1, height / 120)
-      let bytes = base.assumingMemoryBound(to: UInt8.self)
-      for y in stride(from: 0, to: height, by: stepY) {
-        let row = bytes.advanced(by: y * rowStride)
-        for x in stride(from: 0, to: width, by: stepX) {
-          hash = (hash ^ UInt64(row[x])) &* 1_099_511_628_211
-        }
-      }
-      return hash
-    }
-    guard let base = CVPixelBufferGetBaseAddress(pixelBuffer) else { return 0 }
-    let width = CVPixelBufferGetWidth(pixelBuffer)
-    let height = CVPixelBufferGetHeight(pixelBuffer)
-    let rowStride = CVPixelBufferGetBytesPerRow(pixelBuffer)
-    let stepX = max(1, width / 160)
-    let stepY = max(1, height / 120)
-    let bytes = base.assumingMemoryBound(to: UInt8.self)
-    for y in stride(from: 0, to: height, by: stepY) {
-      let row = bytes.advanced(by: y * rowStride)
-      for x in stride(from: 0, to: width, by: stepX) {
-        hash = (hash ^ UInt64(row[x * 4])) &* 1_099_511_628_211
-      }
-    }
-    return hash
   }
 
   /// Ratio of sampled pixels that changed materially between two frames.
@@ -1291,14 +1324,6 @@ private final class ScreenOutput: NSObject, SCStreamOutput {
   }
 
   private func encodeLatestFrame() {
-    // Cursor shape changes at human speed. Poll independently of output
-    // cadence: during a static desktop the video timer intentionally drops to
-    // a heartbeat, but the pointer artwork should still follow the host.
-    cursorPollTicks += 1
-    if cursorPollTicks % Int64(max(fps / 2, 1)) == 0 {
-      encoder.sendCursorStyleIfChanged()
-    }
-
     let now = Date().timeIntervalSince1970
     stateLock.lock()
     guard let pixelBuffer = latestPixelBuffer else {
@@ -1306,33 +1331,41 @@ private final class ScreenOutput: NSObject, SCStreamOutput {
       return
     }
     let isNewFrame = hasNewFrame
+    let isForced = forceEncodePending
     let frameInterval = 1.0 / Double(max(fps, 1))
-    if isNewFrame {
+    if isForced {
+      forceEncodePending = false
+    } else if isNewFrame {
       lastLiveFrameWall = now
-      // GATE: cap live encodes at 0.75 * frameInterval. Capture can run faster
-      // than the session (60 fps display, 30 fps session). The suppressed frame
-      // is replaced by the newest one and the next callback encodes it, so this
-      // caps the rate without queueing; do not turn it into a FIFO backlog.
-      if lastEncodedWall > 0, now - lastEncodedWall < frameInterval * 0.75 {
+      // Windows-parity deadline pacing: if ScreenCaptureKit delivered slightly
+      // early, schedule one coalesced encode right at nextEncodeWall instead
+      // of dropping the frame until a coarse timer tick.
+      if nextEncodeWall > now {
+        let delay = nextEncodeWall - now
+        if !delayedEncodeScheduled {
+          delayedEncodeScheduled = true
+          stateLock.unlock()
+          encodeQueue.asyncAfter(deadline: .now() + delay) { [weak self] in
+            guard let self else { return }
+            self.stateLock.lock()
+            self.delayedEncodeScheduled = false
+            self.stateLock.unlock()
+            self.encodeLatestFrame()
+          }
+          return
+        }
         stateLock.unlock()
         return
       }
-    } else if now - lastLiveFrameWall > 0.2 {
-      // GATE: never drop the idle heartbeat below 20 fps. A 1 fps heartbeat
-      // looks attractive for bandwidth, but it exceeds the client's 200 ms
-      // sample-builder stall threshold: the receiver flushes fragments and
-      // starts requesting recovery IDRs, which looks like a multi-second
-      // freeze followed by one-frame-at-a-time video. Twenty frames per second
-      // leaves headroom for Wi-Fi jitter, still cuts encode work by 3x on a
-      // 60 fps session, and sends only tiny P frames.
-      let interval = 0.05
-      if now - lastEncodedWall < interval {
+    } else if now - lastLiveFrameWall >= 0.5 {
+      // Static desktop keepalive (2 fps, matching Windows's low-overhead idle
+      // heartbeat) keeps decoders alive without wasting 20 fps of GPU/CPU work.
+      if now - lastEncodedWall < 0.5 {
         stateLock.unlock()
         return
       }
     } else {
       // No new frame and not idle yet: the capture callback owns encoding.
-      // Re-encoding here would only duplicate the previous frame.
       stateLock.unlock()
       return
     }
@@ -1341,26 +1374,18 @@ private final class ScreenOutput: NSObject, SCStreamOutput {
     if isNewFrame {
       captureWall = latestCaptureWall
       hasNewFrame = false
-      // Age from the ScreenCaptureKit callback to the encoder tick. This is
-      // the number that matters for playout latency; queueDepth is only the
-      // buffer-pool capacity, not a fixed seven-frame delay.
       captureAgeSamples.append(max(0, (now - captureWall) * 1000))
       if captureAgeSamples.count > 300 {
         captureAgeSamples.removeFirst(captureAgeSamples.count - 300)
       }
     } else {
-      // A repeated frame is captured now even though its pixels are unchanged.
-      // Reporting the repeat time keeps the latency SEI meaningful instead of
-      // accumulating the age of the last real screen update.
       captureWall = now
     }
     if streamStartWall == 0 {
       streamStartWall = captureWall
     }
     lastEncodedWall = now
-    // Use the capture clock for encoder presentation time. The fixed-index PTS
-    // claimed 30/60 fps even while the static heartbeat was slower; this keeps
-    // encoder cadence honest and leaves room for variable-rate capture later.
+    nextEncodeWall = now + frameInterval * 0.85
     let presentationTime = CMTime(
       seconds: max(0, captureWall - streamStartWall),
       preferredTimescale: 90_000
@@ -1369,8 +1394,6 @@ private final class ScreenOutput: NSObject, SCStreamOutput {
     stateLock.unlock()
     logCaptureAgeIfDue(now: now)
     // VideoToolbox runs outside the state lock and outside the capture queue.
-    // A slow encode can drop/lag frames, but it can no longer silence the
-    // ScreenCaptureKit stream.
     encoder.encode(
       pixelBuffer,
       presentationTimeStamp: presentationTime,
@@ -1755,7 +1778,535 @@ private final class AudioCaptureOutput: NSObject, SCStreamOutput {
   }
 }
 
-private final class VideoEncoder {
+private final class PyroWaveEncoder: DesktopVideoEncoder {
+  private enum EncodePath: String {
+    case gpu
+    case cpu
+  }
+
+  private enum GPUEncodeOutcome {
+    case success(submitMs: Double, waitMs: Double, packetCount: Int)
+    case unavailable(String)
+    case failure(String)
+  }
+
+  private var device: pyrowave_device?
+  private var encoder: pyrowave_encoder?
+  private let framed: Bool
+  private let fps: Int32
+  private let width: Int32
+  private let height: Int32
+  private let forceCPU: Bool
+  private let outputLock = NSLock()
+  private let stateLock = NSLock()
+  private var bitrateKbps: Int32
+  private var framedHeaderWritten = false
+  private var frameCount: Int64 = 0
+  private var statsFrames: Int64 = 0
+  private var statsBytes: Int64 = 0
+  private var statsMaxFrame = 0
+  private var statsGPU = 0
+  private var statsCPU = 0
+  private var statsGPUSubmitMs = 0.0
+  private var statsGPUWaitMs = 0.0
+  private var statsPacketizeMs = 0.0
+  private var statsStartedWall = Date().timeIntervalSince1970
+  private var statsLastWall = Date().timeIntervalSince1970
+  private var encodeAgeSamples: [Double] = []
+  private var lastEncodeAgeLogWall: TimeInterval = 0
+  private let packetBoundary = 4 << 20
+  private let outputMagic = Data("PYW1".utf8)
+  private var gpuDisabledReason: String?
+  private var loggedInputFormat = false
+  private var loggedCPUFallback = false
+  private var loggedFirstFrames = 0
+
+  init(width: Int32, height: Int32, fps: Int32, bitrateKbps: Int32, framed: Bool) throws {
+    self.width = width
+    self.height = height
+    self.fps = max(fps, 1)
+    self.bitrateKbps = max(bitrateKbps, 1)
+    self.framed = framed
+    // Escape hatch for A/B measurements. The default is the zero-copy path:
+    // ScreenCaptureKit's NV12 IOSurface is imported as Metal textures and read
+    // directly by the encoder, with no CPU readback or upload.
+    self.forceCPU = ProcessInfo.processInfo.environment["ANYTTY_PYROWAVE_CPU"] == "1"
+
+    let mtl = MTLCreateSystemDefaultDevice()
+    guard let mtl, pyrowave_device_is_supported(Unmanaged.passUnretained(mtl).toOpaque()) else {
+      throw NSError(
+        domain: "AnyTTYCapture",
+        code: -1,
+        userInfo: [NSLocalizedDescriptionKey: "PyroWave Metal device is unavailable"]
+      )
+    }
+    var create = pyrowave_device_create_info()
+    create.mtl_device = Unmanaged.passUnretained(mtl).toOpaque()
+    var createdDevice: pyrowave_device?
+    let deviceStatus = pyrowave_device_create(&create, &createdDevice)
+    guard deviceStatus == PYROWAVE_SUCCESS, let createdDevice else {
+      throw NSError(
+        domain: "AnyTTYCapture",
+        code: Int(deviceStatus.rawValue),
+        userInfo: [NSLocalizedDescriptionKey: "PyroWave device create failed \(deviceStatus.rawValue)"]
+      )
+    }
+    device = createdDevice
+
+    var info = pyrowave_encoder_create_info()
+    info.device = createdDevice
+    info.width = width
+    info.height = height
+    info.chroma = PYROWAVE_CHROMA_SUBSAMPLING_420
+    var createdEncoder: pyrowave_encoder?
+    let encoderStatus = pyrowave_encoder_create(&info, &createdEncoder)
+    guard encoderStatus == PYROWAVE_SUCCESS, let createdEncoder else {
+      pyrowave_device_destroy(createdDevice)
+      device = nil
+      throw NSError(
+        domain: "AnyTTYCapture",
+        code: Int(encoderStatus.rawValue),
+        userInfo: [NSLocalizedDescriptionKey: "PyroWave encoder create failed \(encoderStatus.rawValue)"]
+      )
+    }
+    encoder = createdEncoder
+    helperLog(
+      "PyroWave encoder ready width=\(width) height=\(height) fps=\(fps) " +
+        "path=\(forceCPU ? "cpu-forced" : "gpu-zero-copy")"
+    )
+  }
+
+  deinit {
+    if let encoder {
+      pyrowave_encoder_destroy(encoder)
+    }
+    if let device {
+      pyrowave_device_destroy(device)
+    }
+  }
+
+  func requestKeyframe() {
+    // Every PyroWave frame is intra-coded, so recovery is automatic.
+  }
+
+  func sendCursorStyleIfChanged() {
+    // PyroWave carries video only; the Android client draws its own pointer.
+  }
+
+  func setBitrate(_ kbps: Int32) {
+    stateLock.lock()
+    bitrateKbps = max(1, min(kbps, 100_000))
+    stateLock.unlock()
+    helperLog("PyroWave bitrate -> \(max(1, min(kbps, 100_000))) kbps")
+  }
+
+  private func maximumBitstreamSize() -> Int {
+    stateLock.lock()
+    let kbps = bitrateKbps
+    stateLock.unlock()
+    let fps = max(Int(self.fps), 1)
+    let bytesPerFrame = (Int(kbps) * 1000 / 8) / fps
+    return max(64 << 10, min(4 << 20, bytesPerFrame * 2))
+  }
+
+  private func pixelFormatName(_ format: OSType) -> String {
+    let bytes = [
+      UInt8((format >> 24) & 0xff),
+      UInt8((format >> 16) & 0xff),
+      UInt8((format >> 8) & 0xff),
+      UInt8(format & 0xff),
+    ]
+    return String(bytes: bytes, encoding: .ascii) ?? "0x\(String(format: "%08x", format))"
+  }
+
+  private func logInputFormat(_ pixelBuffer: CVPixelBuffer) {
+    guard !loggedInputFormat else { return }
+    loggedInputFormat = true
+    let format = CVPixelBufferGetPixelFormatType(pixelBuffer)
+    let fullRange = format == kCVPixelFormatType_420YpCbCr8BiPlanarFullRange
+    var detail = "PyroWave input pixel_format=\(pixelFormatName(format)) (\(format)) " +
+      "full_range=\(fullRange) planes=\(CVPixelBufferGetPlaneCount(pixelBuffer)) " +
+      "\(CVPixelBufferGetWidth(pixelBuffer))x\(CVPixelBufferGetHeight(pixelBuffer))"
+    if let surfaceRef = CVPixelBufferGetIOSurface(pixelBuffer) {
+      let surface = surfaceRef.takeUnretainedValue()
+      let planes = IOSurfaceGetPlaneCount(surface)
+      detail += " surface_planes=\(planes)"
+      for plane in 0..<planes {
+        detail += " plane\(plane)=\(IOSurfaceGetWidthOfPlane(surface, plane))x" +
+          "\(IOSurfaceGetHeightOfPlane(surface, plane))@" +
+          "\(IOSurfaceGetBytesPerRowOfPlane(surface, plane))" +
+          "/bpe\(IOSurfaceGetBytesPerElementOfPlane(surface, plane))"
+      }
+    } else {
+      detail += " surface=missing"
+    }
+    if let matrix = CVBufferCopyAttachment(pixelBuffer, kCVImageBufferYCbCrMatrixKey, nil) {
+      detail += " ycbcr_matrix=\(matrix)"
+    }
+    helperLog(detail)
+    if !fullRange {
+      helperLog(
+        "PyroWave warning: capture surface is not full-range 420f; " +
+          "the Android decoder assumes full-range BT.601"
+      )
+    }
+  }
+
+  /// Submits one frame from ScreenCaptureKit's NV12 IOSurface. The pixel buffer
+  /// and its IOSurface are kept alive across submission and the packet query;
+  /// an earlier version passed an unretained/incorrect pointer here and crashed
+  /// in IOSurfaceGetPlaneCount on the first live frame.
+  private func encodeGPUFrame(
+    _ encoder: pyrowave_encoder,
+    _ pixelBuffer: CVPixelBuffer
+  ) -> GPUEncodeOutcome {
+    guard let surfaceRef = CVPixelBufferGetIOSurface(pixelBuffer) else {
+      return .unavailable("screen capture buffer has no IOSurface")
+    }
+    let surface = surfaceRef.takeUnretainedValue()
+
+    // Validate the biplanar layout the Metal wrapper is about to assume. A
+    // mismatch here used to be discovered inside PyroWave with an invalid
+    // pointer, so keep these checks explicit and fail over to CPU.
+    let planeCount = IOSurfaceGetPlaneCount(surface)
+    guard planeCount == 2 else {
+      return .failure("expected biplanar NV12 surface, got \(planeCount) planes")
+    }
+    let lumaWidth = IOSurfaceGetWidthOfPlane(surface, 0)
+    let lumaHeight = IOSurfaceGetHeightOfPlane(surface, 0)
+    let chromaWidth = IOSurfaceGetWidthOfPlane(surface, 1)
+    let chromaHeight = IOSurfaceGetHeightOfPlane(surface, 1)
+    guard lumaWidth == Int(width), lumaHeight == Int(height),
+          chromaWidth == Int(width) / 2, chromaHeight == Int(height) / 2
+    else {
+      return .failure(
+        "surface planes are \(lumaWidth)x\(lumaHeight)/\(chromaWidth)x\(chromaHeight), " +
+          "encoder expects \(width)x\(height)/\(width / 2)x\(height / 2)"
+      )
+    }
+    let lumaStride = IOSurfaceGetBytesPerRowOfPlane(surface, 0)
+    let chromaStride = IOSurfaceGetBytesPerRowOfPlane(surface, 1)
+    guard IOSurfaceGetBytesPerElementOfPlane(surface, 0) == 1,
+          IOSurfaceGetBytesPerElementOfPlane(surface, 1) == 2,
+          lumaStride >= Int(width),
+          chromaStride >= chromaWidth * 2
+    else {
+      return .failure(
+        "surface is not 8-bit NV12 (luma bpe=\(IOSurfaceGetBytesPerElementOfPlane(surface, 0)) " +
+          "stride=\(lumaStride), chroma bpe=\(IOSurfaceGetBytesPerElementOfPlane(surface, 1)) " +
+          "stride=\(chromaStride))"
+      )
+    }
+
+    var input = pyrowave_gpu_input()
+    input.planes.0 = Unmanaged.passUnretained(surface).toOpaque()
+    input.planes.1 = nil
+    input.planes.2 = nil
+    var rate = pyrowave_rate_control()
+    rate.maximum_bitstream_size = maximumBitstreamSize()
+
+    // `surface` is only read to form the pointer above, so explicitly extend
+    // both its lifetime and the pixel buffer's through the blocking packet
+    // query. Metal retains the wrapping textures, and the pixel buffer retains
+    // the IOSurface, but making that contract explicit prevents ARC from
+    // releasing the last reference before the GPU has consumed it.
+    return withExtendedLifetime((pixelBuffer, surface)) {
+      let submitStart = Date().timeIntervalSince1970
+      let encodeStatus = pyrowave_encoder_encode_gpu(encoder, &input, &rate)
+      let submitMs = (Date().timeIntervalSince1970 - submitStart) * 1000
+      guard encodeStatus == PYROWAVE_SUCCESS else {
+        return .failure("encode_gpu status=\(encodeStatus.rawValue)")
+      }
+
+      var packetCount = 0
+      let waitStart = Date().timeIntervalSince1970
+      let countStatus = pyrowave_encoder_compute_num_packets(
+        encoder,
+        packetBoundary,
+        &packetCount
+      )
+      let waitMs = (Date().timeIntervalSince1970 - waitStart) * 1000
+      guard countStatus == PYROWAVE_SUCCESS, packetCount > 0 else {
+        return .failure(
+          "packet count status=\(countStatus.rawValue) count=\(packetCount)"
+        )
+      }
+      return .success(submitMs: submitMs, waitMs: waitMs, packetCount: packetCount)
+    }
+  }
+
+  private func encodeCPUFrame(
+    _ encoder: pyrowave_encoder,
+    _ pixelBuffer: CVPixelBuffer
+  ) -> Int? {
+    guard CVPixelBufferLockBaseAddress(pixelBuffer, .readOnly) == kCVReturnSuccess else {
+      helperLog("PyroWave CPU fallback: CVPixelBufferLockBaseAddress failed")
+      return nil
+    }
+    defer { CVPixelBufferUnlockBaseAddress(pixelBuffer, .readOnly) }
+    guard
+      let luma = CVPixelBufferGetBaseAddressOfPlane(pixelBuffer, 0),
+      let chroma = CVPixelBufferGetBaseAddressOfPlane(pixelBuffer, 1)
+    else {
+      helperLog("PyroWave CPU fallback: missing plane base address")
+      return nil
+    }
+    let lumaStride = CVPixelBufferGetBytesPerRowOfPlane(pixelBuffer, 0)
+    let chromaStride = CVPixelBufferGetBytesPerRowOfPlane(pixelBuffer, 1)
+    var cpu = pyrowave_cpu_buffer()
+    cpu.format = PYROWAVE_CPU_BUFFER_FORMAT_NV12
+    cpu.width = width
+    cpu.height = height
+    cpu.data.0 = luma
+    cpu.data.1 = chroma
+    cpu.data.2 = nil
+    cpu.row_stride_in_bytes.0 = lumaStride
+    cpu.row_stride_in_bytes.1 = chromaStride
+    cpu.row_stride_in_bytes.2 = 0
+    cpu.plane_size_in_bytes.0 = lumaStride * Int(height)
+    cpu.plane_size_in_bytes.1 = chromaStride * Int(height / 2)
+    cpu.plane_size_in_bytes.2 = 0
+
+    var rate = pyrowave_rate_control()
+    rate.maximum_bitstream_size = maximumBitstreamSize()
+    let encodeStatus = pyrowave_encoder_encode_cpu(encoder, &cpu, &rate)
+    guard encodeStatus == PYROWAVE_SUCCESS else {
+      helperLog("PyroWave CPU encode failed status=\(encodeStatus.rawValue)")
+      return nil
+    }
+    var packetCount = 0
+    let countStatus = pyrowave_encoder_compute_num_packets(
+      encoder,
+      packetBoundary,
+      &packetCount
+    )
+    guard countStatus == PYROWAVE_SUCCESS, packetCount > 0 else {
+      helperLog(
+        "PyroWave CPU packet count failed status=\(countStatus.rawValue) " +
+          "count=\(packetCount)"
+      )
+      return nil
+    }
+    return packetCount
+  }
+
+  func encode(
+    _ pixelBuffer: CVPixelBuffer,
+    presentationTimeStamp: CMTime,
+    captureWall: TimeInterval
+  ) {
+    guard let encoder else { return }
+    guard CVPixelBufferIsPlanar(pixelBuffer), CVPixelBufferGetPlaneCount(pixelBuffer) >= 2 else {
+      helperLog("PyroWave frame is not biplanar NV12; skipping")
+      return
+    }
+    guard CVPixelBufferGetWidth(pixelBuffer) == Int(width),
+          CVPixelBufferGetHeight(pixelBuffer) == Int(height)
+    else {
+      helperLog(
+        "PyroWave frame is \(CVPixelBufferGetWidth(pixelBuffer))x" +
+          "\(CVPixelBufferGetHeight(pixelBuffer)), encoder expects \(width)x\(height); skipping"
+      )
+      return
+    }
+    logInputFormat(pixelBuffer)
+
+    let started = Date().timeIntervalSince1970
+    var path: EncodePath = .cpu
+    var packetCount = 0
+    var gpuSubmitMs = 0.0
+    var gpuWaitMs = 0.0
+
+    let gpuBlocked = forceCPU || gpuDisabledReason != nil
+    if !gpuBlocked {
+      switch encodeGPUFrame(encoder, pixelBuffer) {
+      case .success(let submitMs, let waitMs, let count):
+        path = .gpu
+        gpuSubmitMs = submitMs
+        gpuWaitMs = waitMs
+        packetCount = count
+      case .unavailable(let reason):
+        if !loggedCPUFallback {
+          loggedCPUFallback = true
+          helperLog("PyroWave GPU path unavailable (\(reason)); using CPU upload")
+        }
+      case .failure(let reason):
+        gpuDisabledReason = reason
+        helperLog("PyroWave GPU path disabled: \(reason); using CPU upload")
+      }
+    }
+
+    if path == .cpu {
+      guard let count = encodeCPUFrame(encoder, pixelBuffer) else { return }
+      packetCount = count
+    }
+
+    // The packed payload is bounded by the rate-control target plus the
+    // sequence header. The previous `packetCount * packetBoundary` allocation
+    // reserved 4 MiB per frame at the common single-packet setting.
+    let target = maximumBitstreamSize()
+    var bitstream = [UInt8](repeating: 0, count: min(16 << 20, max(128 << 10, target * 2 + 4096)))
+    let packets = UnsafeMutablePointer<pyrowave_packet>.allocate(capacity: packetCount)
+    defer { packets.deallocate() }
+    var outPackets = 0
+    var packetStatus = PYROWAVE_ERROR_GENERIC
+    let packetizeStart = Date().timeIntervalSince1970
+    for _ in 0..<2 {
+      outPackets = packetCount
+      packetStatus = bitstream.withUnsafeMutableBytes { raw in
+        pyrowave_encoder_packetize(
+          encoder,
+          packets,
+          packetBoundary,
+          &outPackets,
+          raw.baseAddress,
+          raw.count
+        )
+      }
+      if packetStatus == PYROWAVE_SUCCESS, outPackets == packetCount {
+        break
+      }
+      // A partial result means the destination was too small; retry once with
+      // twice the room. The envelope and packet boundaries are unchanged.
+      if bitstream.count >= 16 << 20 {
+        break
+      }
+      bitstream = [UInt8](repeating: 0, count: min(16 << 20, bitstream.count * 2))
+    }
+    let packetizeMs = (Date().timeIntervalSince1970 - packetizeStart) * 1000
+    guard packetStatus == PYROWAVE_SUCCESS, outPackets == packetCount else {
+      helperLog(
+        "PyroWave packetize incomplete status=\(packetStatus.rawValue) " +
+          "packets=\(outPackets)/\(packetCount)"
+      )
+      return
+    }
+
+    var packetBytes = 0
+    for index in 0..<outPackets {
+      let packet = packets[index]
+      let offset = Int(packet.offset)
+      let size = Int(packet.size)
+      guard offset >= 0, size > 0, offset + size <= bitstream.count else {
+        helperLog(
+          "PyroWave packet \(index) is out of range offset=\(offset) " +
+            "size=\(size) buffer=\(bitstream.count)"
+        )
+        return
+      }
+      packetBytes += size
+    }
+
+    var payload = Data()
+    payload.reserveCapacity(8 + outPackets * 4 + packetBytes)
+    payload.append(outputMagic)
+    appendBigEndian(UInt32(outPackets), to: &payload)
+    for index in 0..<outPackets {
+      let packet = packets[index]
+      appendBigEndian(UInt32(packet.size), to: &payload)
+      let offset = Int(packet.offset)
+      let size = Int(packet.size)
+      bitstream.withUnsafeBytes { raw in
+        payload.append(
+          raw.baseAddress!.assumingMemoryBound(to: UInt8.self).advanced(by: offset),
+          count: size
+        )
+      }
+    }
+
+    let frameCount = self.frameCount
+    self.frameCount += 1
+    let encodeWall = Date().timeIntervalSince1970
+    let totalMs = (encodeWall - started) * 1000
+    if loggedFirstFrames < 3 {
+      loggedFirstFrames += 1
+      helperLog(
+        "PyroWave frame \(frameCount) path=\(path.rawValue) " +
+          "packets=\(outPackets) bytes=\(payload.count) " +
+          "gpu_submit_ms=\(String(format: "%.2f", gpuSubmitMs)) " +
+          "gpu_wait_ms=\(String(format: "%.2f", gpuWaitMs)) " +
+          "packetize_ms=\(String(format: "%.2f", packetizeMs)) " +
+          "total_ms=\(String(format: "%.2f", totalMs))"
+      )
+    }
+    let age = max(0, (encodeWall - captureWall) * 1000)
+    encodeAgeSamples.append(age)
+    if encodeAgeSamples.count > 300 {
+      encodeAgeSamples.removeFirst(encodeAgeSamples.count - 300)
+    }
+    if encodeWall - lastEncodeAgeLogWall >= 5, encodeAgeSamples.count >= 10 {
+      lastEncodeAgeLogWall = encodeWall
+      let sorted = encodeAgeSamples.sorted()
+      helperLog(
+        "PyroWave encode age ms p50=\(String(format: "%.1f", sorted[sorted.count / 2])) " +
+          "p95=\(String(format: "%.1f", sorted[min(sorted.count - 1, Int(Double(sorted.count) * 0.95))])) " +
+          "max=\(String(format: "%.1f", sorted.last ?? 0)) n=\(sorted.count)"
+      )
+      encodeAgeSamples.removeAll(keepingCapacity: true)
+    }
+
+    var frame = Data()
+    frame.reserveCapacity(payload.count + 4)
+    if framed {
+      appendBigEndian(UInt32(payload.count), to: &frame)
+    }
+    frame.append(payload)
+    outputLock.lock()
+    // H.264/H.265 already emit the ATF1 stream marker before their first
+    // access unit. PyroWave uses the same framed protocol; without this marker
+    // StreamVideo falls back to the Annex-B parser and shreds PYW1 at arbitrary
+    // start-code-like bytes, producing the Android status=-3 black screen.
+    if framed && !framedHeaderWritten {
+      FileHandle.standardOutput.write(Data("ATF1".utf8))
+      framedHeaderWritten = true
+    }
+    FileHandle.standardOutput.write(frame)
+    outputLock.unlock()
+
+    statsFrames += 1
+    statsBytes += Int64(payload.count)
+    statsMaxFrame = max(statsMaxFrame, payload.count)
+    if path == .gpu {
+      statsGPU += 1
+      statsGPUSubmitMs += gpuSubmitMs
+      statsGPUWaitMs += gpuWaitMs
+    } else {
+      statsCPU += 1
+    }
+    statsPacketizeMs += packetizeMs
+    let now = Date().timeIntervalSince1970
+    if now - statsLastWall >= 5 {
+      let elapsed = max(0.001, now - statsStartedWall)
+      let frames = max(statsFrames, 1)
+      helperLog(
+        "PyroWave frames=\(statsFrames) gpu=\(statsGPU) cpu=\(statsCPU) " +
+          "avg_fps=\(String(format: "%.1f", Double(statsFrames) / elapsed)) " +
+          "avg_bytes=\(statsBytes / frames) max_frame=\(statsMaxFrame) " +
+          "gpu_submit_ms=\(String(format: "%.2f", statsGPUSubmitMs / Double(max(statsGPU, 1)))) " +
+          "gpu_wait_ms=\(String(format: "%.2f", statsGPUWaitMs / Double(max(statsGPU, 1)))) " +
+          "packetize_ms=\(String(format: "%.2f", statsPacketizeMs / Double(frames))) " +
+          "encode_ms=\(String(format: "%.2f", totalMs)) frame_index=\(frameCount)"
+      )
+      statsStartedWall = now
+      statsLastWall = now
+      statsFrames = 0
+      statsBytes = 0
+      statsMaxFrame = 0
+      statsGPU = 0
+      statsCPU = 0
+      statsGPUSubmitMs = 0
+      statsGPUWaitMs = 0
+      statsPacketizeMs = 0
+    }
+  }
+
+  private func appendBigEndian(_ value: UInt32, to data: inout Data) {
+    var big = value.bigEndian
+    withUnsafeBytes(of: &big) { data.append(contentsOf: $0) }
+  }
+}
+
+private final class VideoEncoder: DesktopVideoEncoder {
   private var session: VTCompressionSession?
   private var vps: Data?
   private var sps: Data?
@@ -1777,8 +2328,6 @@ private final class VideoEncoder {
   private var statsKeyMaxBytes: Int = 0
   private var bitrateKbps: Int32
   private let bitrateLock = NSLock()
-  private let timingLock = NSLock()
-  private var lastCaptureWall: TimeInterval?
   private let keyframeLock = NSLock()
   private var keyframeRequested = false
   private var lastCursorSignature = 0
@@ -1807,6 +2356,12 @@ private final class VideoEncoder {
     // when the sender pacer has adapted to a static desktop.
     let callback: VTCompressionOutputCallback = {
       refcon, sourceFrameRefCon, status, infoFlags, sampleBuffer in
+      var frameCaptureWall: TimeInterval?
+      if let sourceFrameRefCon {
+        let ptr = sourceFrameRefCon.assumingMemoryBound(to: Double.self)
+        frameCaptureWall = ptr.pointee
+        ptr.deallocate()
+      }
       guard
         status == noErr,
         let refcon,
@@ -1817,7 +2372,7 @@ private final class VideoEncoder {
       Unmanaged<VideoEncoder>
         .fromOpaque(refcon)
         .takeUnretainedValue()
-        .handle(sampleBuffer)
+        .handle(sampleBuffer, frameCaptureWall: frameCaptureWall)
     }
     let specification: [CFString: Any] = [
       kVTVideoEncoderSpecification_EnableHardwareAcceleratedVideoEncoder: true,
@@ -1926,7 +2481,7 @@ private final class VideoEncoder {
   }
 
   func setBitrate(_ kbps: Int32) {
-    let clamped = max(1, min(kbps, 30_000))
+    let clamped = max(1, min(kbps, 100_000))
     bitrateLock.lock()
     bitrateKbps = clamped
     bitrateLock.unlock()
@@ -1939,10 +2494,9 @@ private final class VideoEncoder {
     }
   }
 
-  // AverageBitRate alone is a soft long-term target; VideoToolbox can emit a
-  // 100-200 KB IDR in one burst. DataRateLimits is a best-effort secondary
-  // bound: some hardware encoders ignore it for this profile. Keyframe
-  // frequency is controlled by the on-demand GOP above, not by this property.
+  // AverageBitRate sets the sustained target; DataRateLimits allows 1.25x
+  // short-window burst headroom so high-motion / high-bitrate frames stay sharp
+  // without starving VideoToolbox rate control.
   private func applyRateProperties(
     _ session: VTCompressionSession,
     bitrateKbps: Int32
@@ -1953,7 +2507,7 @@ private final class VideoEncoder {
       value: NSNumber(value: Int(bitrateKbps) * 1000)
     )
     let windowSeconds = 1.0
-    let windowBytes = Double(bitrateKbps) * 1000.0 / 8.0 * windowSeconds
+    let windowBytes = Double(bitrateKbps) * 1000.0 / 8.0 * 1.25 * windowSeconds
     return VTSessionSetProperty(
       session,
       key: kVTCompressionPropertyKey_DataRateLimits,
@@ -1967,9 +2521,6 @@ private final class VideoEncoder {
     captureWall: TimeInterval
   ) {
     guard let session else { return }
-    timingLock.lock()
-    lastCaptureWall = captureWall
-    timingLock.unlock()
     // Intra refresh is not reliable on every VideoToolbox path. A
     // client-reported decoder drop forces the next frame immediately; the
     // normal GOP is otherwise infinite so a healthy desktop does not pay a
@@ -1993,16 +2544,19 @@ private final class VideoEncoder {
       ] as CFDictionary
     }
     frameCount += 1
+    let captureWallPtr = UnsafeMutablePointer<Double>.allocate(capacity: 1)
+    captureWallPtr.initialize(to: captureWall)
     let encodeStatus = VTCompressionSessionEncodeFrame(
       session,
       imageBuffer: pixelBuffer,
       presentationTimeStamp: presentationTimeStamp,
       duration: .invalid,
       frameProperties: frameProperties,
-      sourceFrameRefcon: nil,
+      sourceFrameRefcon: UnsafeMutableRawPointer(captureWallPtr),
       infoFlagsOut: nil
     )
     if encodeStatus != noErr {
+      captureWallPtr.deallocate()
       let now = Date().timeIntervalSince1970
       if now - lastEncodeErrorLogWall >= 2 {
         lastEncodeErrorLogWall = now
@@ -2036,7 +2590,7 @@ private final class VideoEncoder {
     encodeAgeSamples.removeAll(keepingCapacity: true)
   }
 
-  private func handle(_ sampleBuffer: CMSampleBuffer) {
+  private func handle(_ sampleBuffer: CMSampleBuffer, frameCaptureWall: TimeInterval?) {
     guard let format = CMSampleBufferGetFormatDescription(sampleBuffer) else {
       return
     }
@@ -2044,127 +2598,136 @@ private final class VideoEncoder {
     guard let dataBuffer = CMSampleBufferGetDataBuffer(sampleBuffer) else {
       return
     }
+    var lengthAtOffset = 0
     var totalLength = 0
+    var rawPointer: UnsafeMutablePointer<Int8>?
     guard
       CMBlockBufferGetDataPointer(
         dataBuffer,
         atOffset: 0,
-        lengthAtOffsetOut: nil,
+        lengthAtOffsetOut: &lengthAtOffset,
         totalLengthOut: &totalLength,
-        dataPointerOut: nil
+        dataPointerOut: &rawPointer
       ) == noErr,
       totalLength > 0
     else {
       return
     }
-    var bytes = [UInt8](repeating: 0, count: totalLength)
-    let copyStatus = bytes.withUnsafeMutableBytes { raw -> OSStatus in
-      guard let base = raw.baseAddress else { return -1 }
-      return CMBlockBufferCopyDataBytes(
-        dataBuffer,
-        atOffset: 0,
-        dataLength: totalLength,
-        destination: base
-      )
-    }
-    guard copyStatus == noErr else { return }
 
-    // Repeat parameter sets on keyframes, not on every P frame. Emitting
-    // identical parameter sets before P frames makes some Android MediaCodec
-    // implementations reinitialize the sequence and corrupt high-motion
-    // frames. Keyframe repetition lets a decoder recover when the first IDR
-    // was lost, and is required for an on-demand keyframe to be self-contained.
-    let keyframe = containsKeyframe(bytes)
-    timingLock.lock()
-    let captureWall = lastCaptureWall
-    timingLock.unlock()
+    var copiedStorage: [UInt8]?
+    let basePtr: UnsafePointer<UInt8>
+    if lengthAtOffset == totalLength, let rawPointer {
+      // Zero-copy fast path when CMBlockBuffer is contiguous.
+      basePtr = UnsafeRawPointer(rawPointer).assumingMemoryBound(to: UInt8.self)
+    } else {
+      var bytes = [UInt8](repeating: 0, count: totalLength)
+      let copyStatus = bytes.withUnsafeMutableBytes { raw -> OSStatus in
+        guard let base = raw.baseAddress else { return -1 }
+        return CMBlockBufferCopyDataBytes(
+          dataBuffer,
+          atOffset: 0,
+          dataLength: totalLength,
+          destination: base
+        )
+      }
+      guard copyStatus == noErr else { return }
+      copiedStorage = bytes
+      basePtr = copiedStorage!.withUnsafeBufferPointer { $0.baseAddress! }
+    }
+    let slice = UnsafeBufferPointer(start: basePtr, count: totalLength)
+
+    let keyframe = containsKeyframe(slice)
+    let captureWall = frameCaptureWall
     let encodeWall = Date().timeIntervalSince1970
     if let captureWall {
-      // Capture callback -> compressed sample available. This includes the
-      // ScreenCaptureKit buffer pool and VideoToolbox, so it is the honest
-      // answer to "does queueDepth add frames of latency?".
       encodeAgeSamples.append(max(0, (encodeWall - captureWall) * 1000))
       if encodeAgeSamples.count > 300 {
         encodeAgeSamples.removeFirst(encodeAgeSamples.count - 300)
       }
       logEncodeAgeIfDue(now: encodeWall)
     }
-    var output = Data()
+
+    // Build the entire access unit (plus optional ATF1 length prefix) in one
+    // pre-sized buffer so stdout takes a single write() syscall per frame.
+    let prefixSize = framed ? 4 : 0
+    var packet = Data()
+    packet.reserveCapacity(prefixSize + totalLength + 160)
+    if framed {
+      packet.append(contentsOf: [0, 0, 0, 0])
+    }
     if keyframe {
       if codec.isHEVC, let vps, let sps, let pps {
-        output.append(startCode)
-        output.append(vps)
-        output.append(startCode)
-        output.append(sps)
-        output.append(startCode)
-        output.append(pps)
+        packet.append(startCode)
+        packet.append(vps)
+        packet.append(startCode)
+        packet.append(sps)
+        packet.append(startCode)
+        packet.append(pps)
       } else if let sps, let pps {
-        output.append(startCode)
-        output.append(sps)
-        output.append(startCode)
-        output.append(pps)
+        packet.append(startCode)
+        packet.append(sps)
+        packet.append(startCode)
+        packet.append(pps)
       }
     }
     if let captureWall {
-      // Unregistered SEI user data lets the mobile client report capture and
-      // encode duration without a second signaling channel. Format:
-      // 16-byte UUID + big-endian uint64 captureUs + uint64 encodeUs.
-      var payload = Data(timingUUID)
+      var payload = Data(capacity: 32)
+      payload.append(timingUUID)
       var captureUs = UInt64(max(0, captureWall * 1_000_000)).bigEndian
       var encodeUs = UInt64(max(0, encodeWall * 1_000_000)).bigEndian
       withUnsafeBytes(of: &captureUs) { payload.append(contentsOf: $0) }
       withUnsafeBytes(of: &encodeUs) { payload.append(contentsOf: $0) }
-      output.append(startCode)
+      packet.append(startCode)
       if codec.isHEVC {
-        // Prefix SEI NAL: forbidden_zero_bit=0, nal_unit_type=39, layer=0,
-        // temporal_id_plus1=1.
-        output.append(UInt8(0x4E))
-        output.append(UInt8(0x01))
+        packet.append(UInt8(0x4E))
+        packet.append(UInt8(0x01))
       } else {
-        output.append(UInt8(0x06))
+        packet.append(UInt8(0x06))
       }
-      output.append(UInt8(0x05))
-      output.append(UInt8(payload.count))
-      output.append(payload)
-      output.append(UInt8(0x80))
+      packet.append(UInt8(0x05))
+      packet.append(UInt8(payload.count))
+      packet.append(payload)
+      packet.append(UInt8(0x80))
     }
     var offset = 0
-    while offset + 4 <= bytes.count {
+    while offset + 4 <= totalLength {
       let length =
-        (UInt32(bytes[offset]) << 24)
-        | (UInt32(bytes[offset + 1]) << 16)
-        | (UInt32(bytes[offset + 2]) << 8)
-        | UInt32(bytes[offset + 3])
+        (UInt32(slice[offset]) << 24)
+        | (UInt32(slice[offset + 1]) << 16)
+        | (UInt32(slice[offset + 2]) << 8)
+        | UInt32(slice[offset + 3])
       offset += 4
-      guard length > 0, Int(length) <= bytes.count - offset else { break }
-      output.append(startCode)
-      output.append(contentsOf: bytes[offset ..< offset + Int(length)])
+      guard length > 0, Int(length) <= totalLength - offset else { break }
+      packet.append(startCode)
+      packet.append(basePtr.advanced(by: offset), count: Int(length))
       offset += Int(length)
     }
-    guard !output.isEmpty else { return }
-    outputLock.lock()
+    let payloadCount = packet.count - prefixSize
+    guard payloadCount > 0 else { return }
     if framed {
-      if !framedHeaderWritten {
-        FileHandle.standardOutput.write(Data("ATF1".utf8))
-        framedHeaderWritten = true
-      }
-      var length = UInt32(output.count).bigEndian
-      withUnsafeBytes(of: &length) { bytes in
-        FileHandle.standardOutput.write(Data(bytes))
-      }
+      let len = UInt32(payloadCount)
+      packet[0] = UInt8((len >> 24) & 0xFF)
+      packet[1] = UInt8((len >> 16) & 0xFF)
+      packet[2] = UInt8((len >> 8) & 0xFF)
+      packet[3] = UInt8(len & 0xFF)
     }
-    FileHandle.standardOutput.write(output)
+    outputLock.lock()
+    if framed && !framedHeaderWritten {
+      FileHandle.standardOutput.write(Data("ATF1".utf8))
+      framedHeaderWritten = true
+    }
+    FileHandle.standardOutput.write(packet)
     outputLock.unlock()
 
     outputFrames += 1
     statsFrames += 1
-    statsBytes += Int64(output.count)
-    statsMaxBytes = max(statsMaxBytes, output.count)
+    statsBytes += Int64(payloadCount)
+    statsMaxBytes = max(statsMaxBytes, payloadCount)
     if keyframe {
       statsKeyframes += 1
-      statsKeyBytes += Int64(output.count)
-      statsKeyMaxBytes = max(statsKeyMaxBytes, output.count)
-      helperLog("keyframe output at frame \(frameCount) bytes=\(output.count)")
+      statsKeyBytes += Int64(payloadCount)
+      statsKeyMaxBytes = max(statsKeyMaxBytes, payloadCount)
+      helperLog("keyframe output at frame \(frameCount) bytes=\(payloadCount)")
     }
     let reportEvery = max(fps * 2, 1)
     if outputFrames % reportEvery == 0 {
@@ -2272,7 +2835,7 @@ private final class VideoEncoder {
     FileHandle.standardOutput.write(json)
   }
 
-  private func containsKeyframe(_ bytes: [UInt8]) -> Bool {
+  private func containsKeyframe(_ bytes: UnsafeBufferPointer<UInt8>) -> Bool {
     var offset = 0
     while offset + 5 <= bytes.count {
       let length =
