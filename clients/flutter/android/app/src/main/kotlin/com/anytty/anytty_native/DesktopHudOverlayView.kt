@@ -57,6 +57,7 @@ class DesktopHudOverlayBridge(
     private var hudPopup: PopupWindow? = null
 
     private var modalHost: ModalHostLayout? = null
+    private var directImeView: DesktopDirectImeView? = null
     private var menuView: DesktopHudMenuView? = null
     private var settingsView: DesktopHudSettingsView? = null
     private var keyboardView: DesktopHudKeyboardView? = null
@@ -317,10 +318,16 @@ class DesktopHudOverlayBridge(
 
     private fun showKeyboard(mode: String, remoteOs: String) {
         Log.i(TAG, "showKeyboard mode=$mode remoteOs=$remoteOs")
-        hideKeyboard(notify = false)
+        if (mode == DesktopHudKeyboardView.MODE_SYSTEM) {
+            hideShortcutKeyboard(notify = false)
+            showDirectIme()
+            return
+        }
+        hideDirectIme(notify = false)
+        hideShortcutKeyboard(notify = false)
         val keyboard = DesktopHudKeyboardView(
             activity,
-            initialMode = mode,
+            initialMode = DesktopHudKeyboardView.MODE_SHORTCUT,
             remoteOs = remoteOs,
             onSendText = { text, sendEnter ->
                 channel.invokeMethod(
@@ -335,7 +342,11 @@ class DesktopHudOverlayBridge(
                     mapOf("hid" to hid, "modifiers" to modifiers),
                 )
             },
-            onClosed = { hideKeyboard(notify = true) },
+            onSwitchToSystemIme = {
+                hideShortcutKeyboard(notify = true)
+                channel.invokeMethod("menuAction", "keyboard")
+            },
+            onClosed = { hideShortcutKeyboard(notify = true) },
         )
         keyboard.attachWindow(activity.window)
         keyboardView = keyboard
@@ -343,12 +354,63 @@ class DesktopHudOverlayBridge(
         keyboard.open()
     }
 
-    private fun hideKeyboard(notify: Boolean) {
+    private fun showDirectIme() {
+        hideDirectIme(notify = false)
+        if (activity.isFinishing || activity.isDestroyed) return
+        val content = activity.findViewById<ViewGroup>(android.R.id.content) ?: return
+        val ime = DesktopDirectImeView(
+            context = activity,
+            onDelta = { removed, inserted ->
+                channel.invokeMethod(
+                    "keyboardDelta",
+                    mapOf("removed" to removed, "inserted" to inserted),
+                )
+            },
+            onEnter = { channel.invokeMethod("keyboardEnter", null) },
+            onKeyTap = { hid, modifiers ->
+                channel.invokeMethod(
+                    "keyboardKeyTap",
+                    mapOf("hid" to hid, "modifiers" to modifiers),
+                )
+            },
+            onClosed = { hideDirectIme(notify = true) },
+        )
+        ime.attachWindow(activity.window)
+        directImeView = ime
+        // Mount as a 1x1 non-touchable view directly on android.R.id.content so
+        // there is NO visible input box, NO modal scrim, and NO touch blocking
+        // over the remote desktop.
+        content.addView(
+            ime,
+            FrameLayout.LayoutParams(1, 1, Gravity.START or Gravity.BOTTOM),
+        )
+        ime.open()
+    }
+
+    private fun hideDirectIme(notify: Boolean) {
+        val view = directImeView
+        directImeView = null
+        view?.hideIme()
+        (view?.parent as? ViewGroup)?.removeView(view)
+        if (notify) channel.invokeMethod("keyboardClosed", null)
+    }
+
+    private fun hideShortcutKeyboard(notify: Boolean) {
         val view = keyboardView
         keyboardView = null
         view?.hideIme()
         unmountModal(view)
         if (notify) channel.invokeMethod("keyboardClosed", null)
+    }
+
+    private fun hideKeyboard(notify: Boolean) {
+        val hadDirect = directImeView != null
+        val hadShortcut = keyboardView != null
+        hideDirectIme(notify = false)
+        hideShortcutKeyboard(notify = false)
+        if (notify && (hadDirect || hadShortcut)) {
+            channel.invokeMethod("keyboardClosed", null)
+        }
     }
 
     private fun showProfiles(state: String) {
@@ -496,6 +558,7 @@ class DesktopHudOverlayBridge(
             menuView != null ||
             settingsView != null ||
             keyboardView != null ||
+            directImeView != null ||
             profilesView != null ||
             editorView != null
 
@@ -518,7 +581,11 @@ class DesktopHudOverlayBridge(
                 true
             }
             keyboardView != null -> {
-                keyboardView?.close() ?: hideKeyboard(notify = true)
+                keyboardView?.close() ?: hideShortcutKeyboard(notify = true)
+                true
+            }
+            directImeView != null -> {
+                directImeView?.close() ?: hideDirectIme(notify = true)
                 true
             }
             profilesView != null -> {
@@ -536,7 +603,7 @@ class DesktopHudOverlayBridge(
     fun close() {
         val hadMenu = menuView != null
         val hadSettings = settingsView != null
-        val hadKeyboard = keyboardView != null
+        val hadKeyboard = keyboardView != null || directImeView != null
         val hadProfiles = profilesView != null
         val hadEditor = editorView != null
 

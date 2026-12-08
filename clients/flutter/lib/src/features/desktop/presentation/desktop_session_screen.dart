@@ -73,6 +73,9 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
   Timer? _controlConfigSaveTimer;
   bool _controlsEditing = false;
   bool _controlConfigLoaded = false;
+  bool _systemKeyboardOpen = false;
+  bool _shortcutKeyboardOpen = false;
+  Future<void> _keyboardSendChain = Future<void>.value();
   final Map<int, int> _keyRefCounts = <int, int>{};
   final Map<String, Map<String, DesktopControlAction>> _stickActionsDown =
       <String, Map<String, DesktopControlAction>>{};
@@ -858,7 +861,9 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
       _resetZoomHoldBaseline();
       return;
     }
-    _videoFocus.requestFocus();
+    if (!_systemKeyboardOpen) {
+      _videoFocus.requestFocus();
+    }
     if (!_state.canControl) return;
     if (_isMouseLike(event)) {
       if (_nativePointerCapture) return;
@@ -1015,10 +1020,31 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
   Future<void> _openKeyboard({String mode = 'system'}) async {
     if (!_state.canControl) return;
     if (_controlHud.isSupported) {
-      // Release Flutter's video focus node before attaching the native EditText
-      // so Android's InputMethodManager routes IME focus directly to it.
+      if (mode == 'system') {
+        if (_systemKeyboardOpen) {
+          _systemKeyboardOpen = false;
+          _controlHud.hideKeyboard();
+          if (mounted) _videoFocus.requestFocus();
+          return;
+        }
+        if (_shortcutKeyboardOpen) {
+          _shortcutKeyboardOpen = false;
+          _endHudModal();
+        }
+        // Release Flutter's video focus node before activating Android's
+        // invisible direct IME passthrough view, and do NOT open a modal scrim
+        // so the remote desktop remains fully visible and interactive.
+        _videoFocus.unfocus();
+        _systemKeyboardOpen = true;
+        _controlHud.showKeyboard(mode: mode, remoteOs: _remoteOsProfile.name);
+        return;
+      }
       _videoFocus.unfocus();
-      _beginHudModal();
+      _systemKeyboardOpen = false;
+      if (!_shortcutKeyboardOpen) {
+        _shortcutKeyboardOpen = true;
+        _beginHudModal();
+      }
       _controlHud.showKeyboard(mode: mode, remoteOs: _remoteOsProfile.name);
       return;
     }
@@ -1123,7 +1149,9 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
     setState(() => _touchMode = mode);
     _pointerEngine.setConfig(_engineConfig);
     _syncNativePointerCapture();
-    _videoFocus.requestFocus();
+    if (!_systemKeyboardOpen) {
+      _videoFocus.requestFocus();
+    }
   }
 
   void _setRemoteOsProfile(DesktopRemoteOsProfile profile) {
@@ -1732,13 +1760,25 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
   }
 
   void _onNativeKeyboardClosed() {
-    _endHudModal();
+    final wasShortcut = _shortcutKeyboardOpen;
+    _systemKeyboardOpen = false;
+    _shortcutKeyboardOpen = false;
+    if (wasShortcut) {
+      _endHudModal();
+    }
     if (mounted) _videoFocus.requestFocus();
+  }
+
+  void _enqueueKeyboardAction(Future<void> Function() action) {
+    _keyboardSendChain = _keyboardSendChain.then((_) async {
+      if (!mounted || !_state.canControl) return;
+      await action();
+    }).catchError((Object _) {});
   }
 
   void _onNativeKeyboardSendText(String text, bool sendEnter) {
     if (!_state.canControl) return;
-    unawaited(_sendNativeKeyboardMessage(text, sendEnter));
+    _enqueueKeyboardAction(() => _sendNativeKeyboardMessage(text, sendEnter));
   }
 
   Future<void> _sendNativeKeyboardMessage(String text, bool sendEnter) async {
@@ -1751,12 +1791,15 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
   }
 
   void _onNativeKeyboardDelta(int removed, String inserted) {
-    if (removed > 0) {
-      unawaited(_sendNativeBackspaces(removed));
-    }
-    if (inserted.isNotEmpty) {
-      unawaited(_controller.sendText(inserted));
-    }
+    if (!_state.canControl) return;
+    _enqueueKeyboardAction(() async {
+      if (removed > 0) {
+        await _sendNativeBackspaces(removed);
+      }
+      if (inserted.isNotEmpty) {
+        await _controller.sendText(inserted);
+      }
+    });
   }
 
   Future<void> _sendNativeBackspaces(int count) async {
@@ -1771,17 +1814,18 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
   }
 
   void _onNativeKeyboardEnter() {
-    unawaited(_sendNativeKeyTap(0x28));
+    if (!_state.canControl) return;
+    _enqueueKeyboardAction(() => _sendNativeKeyTap(0x28));
   }
 
   void _onNativeKeyboardKeyTap(int hid, List<int> modifiers) {
     if (!_state.canControl) return;
     if (modifiers.isEmpty) {
-      unawaited(_sendNativeKeyTap(hid));
+      _enqueueKeyboardAction(() => _sendNativeKeyTap(hid));
       return;
     }
-    unawaited(
-      _sendRemoteShortcut(
+    _enqueueKeyboardAction(
+      () => _sendRemoteShortcut(
         DesktopRemoteShortcut(modifiers: modifiers, keyCode: hid),
       ),
     );
@@ -1960,7 +2004,9 @@ final class _DesktopSessionScreenState extends State<DesktopSessionScreen>
   void _closeContextPanel() {
     if (_contextTab == null) return;
     setState(() => _contextTab = null);
-    _videoFocus.requestFocus();
+    if (!_systemKeyboardOpen) {
+      _videoFocus.requestFocus();
+    }
   }
 
   void _showToast(String message) {

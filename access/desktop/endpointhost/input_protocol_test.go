@@ -301,3 +301,23 @@ func TestClickStateDefaultsToOne(t *testing.T) {
 		t.Fatalf("clickState(3) = %d, want 3", got)
 	}
 }
+
+func TestSplitTextForInjectionHandlesVoiceNewlinesAndTabs(t *testing.T) {
+	got := splitTextForInjection("你好，世界\r\n第二行\t测试😀\n")
+	want := []textInjectionSegment{
+		{text: "你好，世界"},
+		{macKeyCode: 0x24},
+		{text: "第二行"},
+		{macKeyCode: 0x30},
+		{text: "测试😀"},
+		{macKeyCode: 0x24},
+	}
+	if len(got) != len(want) {
+		t.Fatalf("len = %d, want %d: %+v", len(got), len(want), got)
+	}
+	for i := range want {
+		if got[i] != want[i] {
+			t.Fatalf("seg[%d] = %+v, want %+v", i, got[i], want[i])
+		}
+	}
+}

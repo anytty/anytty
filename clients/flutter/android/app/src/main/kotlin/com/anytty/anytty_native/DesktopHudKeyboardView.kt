@@ -40,6 +40,7 @@ internal class DesktopHudKeyboardView(
     private val onSendText: (text: String, sendEnter: Boolean) -> Unit,
     private val onEnter: () -> Unit,
     private val onKeyTap: (hid: Int, modifiers: List<Int>) -> Unit,
+    private val onSwitchToSystemIme: (() -> Unit)? = null,
     private val onClosed: () -> Unit,
 ) : FrameLayout(context) {
     private var mode: String = if (initialMode == MODE_SHORTCUT) MODE_SHORTCUT else MODE_SYSTEM
@@ -420,7 +421,12 @@ internal class DesktopHudKeyboardView(
         )
         header.addView(
             buildModeSwitchPill("系统键盘") {
-                switchMode(MODE_SYSTEM)
+                val switcher = onSwitchToSystemIme
+                if (switcher != null) {
+                    switcher()
+                } else {
+                    switchMode(MODE_SYSTEM)
+                }
             },
             LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.WRAP_CONTENT,

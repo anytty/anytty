@@ -624,3 +624,46 @@ func (k *keyInjector) plan(event desktopInputEvent) keyPlan {
 	delete(k.typedText, usage)
 	return keyPlan{}
 }
+
+type textInjectionSegment struct {
+	text       string
+	macKeyCode uint16 // non-zero for real control keys (Return=0x24, Tab=0x30)
+}
+
+// splitTextForInjection splits arbitrary IME / voice-dictation text into
+// printable Unicode runs separated by real Return (\r\n, \n, \r) and Tab (\t)
+// virtual key presses so terminals, editors, and chat apps handle newlines and
+// tabs reliably alongside CJK/emoji text.
+func splitTextForInjection(text string) []textInjectionSegment {
+	if text == "" {
+		return nil
+	}
+	var out []textInjectionSegment
+	start := 0
+	flush := func(end int) {
+		if end > start {
+			out = append(out, textInjectionSegment{text: text[start:end]})
+		}
+	}
+	for i := 0; i < len(text); i++ {
+		switch text[i] {
+		case '\r':
+			flush(i)
+			if i+1 < len(text) && text[i+1] == '\n' {
+				i++
+			}
+			out = append(out, textInjectionSegment{macKeyCode: 0x24}) // kVK_Return
+			start = i + 1
+		case '\n':
+			flush(i)
+			out = append(out, textInjectionSegment{macKeyCode: 0x24}) // kVK_Return
+			start = i + 1
+		case '\t':
+			flush(i)
+			out = append(out, textInjectionSegment{macKeyCode: 0x30}) // kVK_Tab
+			start = i + 1
+		}
+	}
+	flush(len(text))
+	return out
+}

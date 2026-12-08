@@ -642,13 +642,20 @@ func boolInt(value bool) int {
 }
 
 func postUnicodeText(text string) {
-	for _, chunk := range utf16Chunks(text, 20) {
-		if len(chunk) == 0 {
+	for _, seg := range splitTextForInjection(text) {
+		if seg.macKeyCode != 0 {
+			C.anytty_key(C.uint16_t(seg.macKeyCode), 1, 0)
+			C.anytty_key(C.uint16_t(seg.macKeyCode), 0, 0)
 			continue
 		}
-		C.anytty_text(
-			(*C.uint16_t)(unsafe.Pointer(&chunk[0])),
-			C.size_t(len(chunk)),
-		)
+		for _, chunk := range utf16Chunks(seg.text, 20) {
+			if len(chunk) == 0 {
+				continue
+			}
+			C.anytty_text(
+				(*C.uint16_t)(unsafe.Pointer(&chunk[0])),
+				C.size_t(len(chunk)),
+			)
+		}
 	}
 }
