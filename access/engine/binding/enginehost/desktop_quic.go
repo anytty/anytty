@@ -90,6 +90,12 @@ func (host *Host) upgradeDesktopToQUIC(done chan struct{}, addrs []string, certS
 		return
 	}
 
+	if syncer, ok := quicMedia.(interface{ OnClockSync(func(t0, t1, t2 int64)) }); ok {
+		syncer.OnClockSync(func(t0, t1, t2 int64) {
+			host.applyDesktopClockSyncSample(t0, t1, t2)
+		})
+	}
+
 	host.desktop.mu.Lock()
 	if host.desktop.done != done || host.desktop.quicSession != nil {
 		host.desktop.mu.Unlock()
@@ -103,6 +109,9 @@ func (host *Host) upgradeDesktopToQUIC(done chan struct{}, addrs []string, certS
 	host.desktop.mu.Unlock()
 
 	log.Printf("anytty desktop media upgraded to QUIC addr=%s", winnerAddr)
+	// Trigger an immediate QUIC clockSync probe so HUD RTT and transport offset
+	// switch to the connected-UDP QUIC path right away.
+	go host.sendDesktopClockSyncProbe()
 	go host.readDesktopMediaFrames(parentCtx, done, quicMedia, frames, audio, false)
 }
 

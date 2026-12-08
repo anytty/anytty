@@ -19,6 +19,8 @@ const (
 	mediaCtrlKeyframe      byte = 0x01
 	mediaCtrlTargetBitrate byte = 0x02
 	mediaCtrlAck           byte = 0x03
+	mediaCtrlClockSyncReq  byte = 0x04
+	mediaCtrlClockSyncResp byte = 0x05
 
 	mediaFrameHeaderFixed = 1 + 1 + 2 + 8 + 4 + 8 + 4 // track + flags + codecLen + frameID + frameFlags + tsNano + dataLen
 	mediaFlagKeyframe     = 0x01
@@ -82,6 +84,7 @@ type MediaSession struct {
 	onTargetBitrate   func(int64)
 	onBackpressure    func(bool)
 	onKeyframeRequest func()
+	onClockSync       func(t0, t1, t2 int64)
 
 	keyframeRequests      atomic.Uint64
 	latestKeyframeFrameID atomic.Uint64
@@ -408,6 +411,29 @@ func (m *MediaSession) OnKeyframeRequest(callback func()) {
 	m.mu.Unlock()
 }
 
+// OnClockSync registers a callback invoked when a QUIC media clockSync reply
+// arrives from the peer with host timestamps (t0, t1, t2 in microseconds).
+func (m *MediaSession) OnClockSync(callback func(t0, t1, t2 int64)) {
+	if m == nil {
+		return
+	}
+	m.mu.Lock()
+	m.onClockSync = callback
+	m.mu.Unlock()
+}
+
+// SendClockSync sends a lightweight 8-byte NTP-style clock probe directly over
+// the high-priority QUIC media control stream so HUD RTT and capture-to-local
+// clock offset measure the actual QUIC transport path.
+func (m *MediaSession) SendClockSync(t0 int64) error {
+	if m == nil || m.isClosed() {
+		return transport.ErrStreamClosed
+	}
+	var payload [8]byte
+	binary.BigEndian.PutUint64(payload[:], uint64(t0))
+	return m.writeControl(mediaCtrlClockSyncReq, payload[:])
+}
+
 // EmitBackpressure satisfies contracttest.MediaFeedbackProbe.
 func (m *MediaSession) EmitBackpressure(congested bool) {
 	if m == nil {
@@ -668,6 +694,27 @@ func (m *MediaSession) controlReadLoop() {
 		case mediaCtrlAck:
 			if len(payload) == 8 {
 				m.ackInFlight(binary.BigEndian.Uint64(payload))
+			}
+		case mediaCtrlClockSyncReq:
+			if len(payload) == 8 {
+				t1 := time.Now().UnixMicro()
+				var resp [24]byte
+				copy(resp[0:8], payload[0:8])
+				binary.BigEndian.PutUint64(resp[8:16], uint64(t1))
+				binary.BigEndian.PutUint64(resp[16:24], uint64(time.Now().UnixMicro()))
+				_ = m.writeControl(mediaCtrlClockSyncResp, resp[:])
+			}
+		case mediaCtrlClockSyncResp:
+			if len(payload) == 24 {
+				t0 := int64(binary.BigEndian.Uint64(payload[0:8]))
+				t1 := int64(binary.BigEndian.Uint64(payload[8:16]))
+				t2 := int64(binary.BigEndian.Uint64(payload[16:24]))
+				m.mu.Lock()
+				cb := m.onClockSync
+				m.mu.Unlock()
+				if cb != nil {
+					cb(t0, t1, t2)
+				}
 			}
 		}
 	}

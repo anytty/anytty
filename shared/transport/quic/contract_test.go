@@ -5,6 +5,8 @@ import (
 	"context"
 	"crypto/tls"
 	"crypto/x509"
+	"fmt"
+	"sync"
 	"testing"
 	"time"
 
@@ -317,5 +319,163 @@ func TestQUICVideoIntraGOPOrderingAndStaleGOPDrop(t *testing.T) {
 		if next.FrameID != 101 {
 			t.Fatalf("stale P-frame leaked through: got FrameID=%d, want 101", next.FrameID)
 		}
+	}
+}
+
+func TestQUICConnectedUDP2K60FPSHighThroughputAndLowClockSyncRTT(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+
+	listener, err := ListenSingleConnectedEphemeral("0.0.0.0:0", nil)
+	if err != nil {
+		t.Fatalf("ListenSingleConnectedEphemeral: %v", err)
+	}
+	defer func() { _ = listener.Close() }()
+
+	acceptCh := make(chan transport.Session, 1)
+	go func() {
+		if s, err := listener.AcceptSession(ctx); err == nil {
+			acceptCh <- s
+		}
+	}()
+
+	dialAddr := fmt.Sprintf("127.0.0.1:%d", listener.UDPPort())
+	client, err := DialPinnedContext(ctx, dialAddr, listener.CertFingerprintHex(), nil)
+	if err != nil {
+		t.Fatalf("DialPinnedContext: %v", err)
+	}
+	defer func() { _ = client.Close() }()
+	server := <-acceptCh
+	defer func() { _ = server.Close() }()
+
+	if !listener.IsConnectedUDP() {
+		t.Fatal("expected single-peer QUIC listener to promote to connected 4-tuple UDP")
+	}
+
+	mediaClient, err := client.OpenMedia(ctx, transport.MediaSpec{Track: transport.MediaTrackVideo, Codec: "h265"})
+	if err != nil {
+		t.Fatalf("OpenMedia: %v", err)
+	}
+	mediaServer, err := server.AcceptMedia(ctx)
+	if err != nil {
+		t.Fatalf("AcceptMedia: %v", err)
+	}
+
+	// Probe clockSync over QUIC media control stream while streaming 100 Mbps @ 60fps.
+	var (
+		rttMu  sync.Mutex
+		maxRTT time.Duration
+		rtts   int
+	)
+	qmClient := mediaClient.(*MediaSession)
+	qmClient.OnClockSync(func(t0, t1, t2 int64) {
+		t3 := time.Now().UnixMicro()
+		rtt := time.Duration((t3-t0)-(t2-t1)) * time.Microsecond
+		if rtt < 0 {
+			rtt = 0
+		}
+		rttMu.Lock()
+		rtts++
+		if rtt > maxRTT {
+			maxRTT = rtt
+		}
+		rttMu.Unlock()
+	})
+
+	var (
+		recvMu          sync.Mutex
+		recvFrames      int
+		recvBytes       int64
+		maxTransportLat time.Duration
+		discontinuities int
+	)
+	recvDone := make(chan struct{})
+	go func() {
+		defer close(recvDone)
+		var lastID uint64
+		for {
+			f, err := mediaClient.RecvFrame(ctx)
+			if err != nil {
+				return
+			}
+			lat := time.Since(f.Timestamp)
+			recvMu.Lock()
+			recvFrames++
+			recvBytes += int64(len(f.Data))
+			if lat > maxTransportLat {
+				maxTransportLat = lat
+			}
+			if f.IsKeyframe {
+				lastID = f.FrameID
+			} else {
+				if lastID > 0 && f.FrameID != lastID+1 {
+					discontinuities++
+				}
+				lastID = f.FrameID
+			}
+			recvMu.Unlock()
+			if recvFrames >= 60 {
+				return
+			}
+		}
+	}()
+
+	// Stream 60 frames (~1 second) at 100 Mbps (208 KiB P-frames, 400 KiB IDR)
+	// while firing 10Hz QUIC clockSync probes.
+	idrPayload := bytes.Repeat([]byte{0x40}, 400*1024)
+	pPayload := bytes.Repeat([]byte{0x02}, 208*1024)
+	ticker := time.NewTicker(time.Second / 60)
+	defer ticker.Stop()
+	start := time.Now()
+	for i := uint64(1); i <= 60; i++ {
+		<-ticker.C
+		data := pPayload
+		if i == 1 {
+			data = idrPayload
+		}
+		if err := mediaServer.SendFrame(ctx, transport.MediaFrame{
+			Track:      transport.MediaTrackVideo,
+			FrameID:    i,
+			Codec:      "h265",
+			IsKeyframe: i == 1,
+			Timestamp:  time.Now(),
+			Data:       data,
+		}); err != nil {
+			t.Fatalf("SendFrame(%d): %v", i, err)
+		}
+		if i%6 == 0 {
+			_ = qmClient.SendClockSync(time.Now().UnixMicro())
+		}
+	}
+
+	select {
+	case <-recvDone:
+	case <-time.After(3 * time.Second):
+		t.Fatal("timed out waiting for 60 frames at 100 Mbps")
+	}
+	elapsed := time.Since(start)
+
+	rttMu.Lock()
+	gotRTTs, gotMaxRTT := rtts, maxRTT
+	rttMu.Unlock()
+	recvMu.Lock()
+	gotFrames, gotBytes, gotMaxLat, gotDisc := recvFrames, recvBytes, maxTransportLat, discontinuities
+	recvMu.Unlock()
+
+	actualMbps := float64(gotBytes) * 8.0 / elapsed.Seconds() / 1_000_000.0
+	t.Logf("2K 60fps 100Mbps connected-UDP QUIC: frames=%d/60 actual=%.1fMbps maxTransport=%v disc=%d clockSyncRTTs=%d maxClockSyncRTT=%v",
+		gotFrames, actualMbps, gotMaxLat.Round(time.Millisecond), gotDisc, gotRTTs, gotMaxRTT.Round(time.Microsecond))
+
+	if gotDisc != 0 {
+		t.Fatalf("discontinuities = %d, want 0", gotDisc)
+	}
+	if gotRTTs == 0 {
+		t.Fatal("expected at least one QUIC clockSync reply")
+	}
+	if gotMaxRTT > 300*time.Millisecond {
+		t.Fatalf("max QUIC clockSync RTT under 100Mbps burst = %v, want <= 300ms", gotMaxRTT)
+	}
+	if gotMaxLat > 500*time.Millisecond {
+		t.Fatalf("max transport latency under 100Mbps burst = %v, want <= 500ms", gotMaxLat)
 	}
 }

@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"net"
 	"testing"
 	"time"
 
@@ -64,7 +65,14 @@ func TestDesktopQUICHubUpgradeReplayRejectionAndFallback(t *testing.T) {
 		t.Fatalf("decoded token mismatch: err=%v", err)
 	}
 
-	dialAddr := fmt.Sprintf("127.0.0.1:%d", hub.listener.UDPPort())
+	if len(offer.Addrs) == 0 {
+		t.Fatal("offer.Addrs is empty")
+	}
+	_, portStr, err := net.SplitHostPort(offer.Addrs[0])
+	if err != nil {
+		t.Fatalf("SplitHostPort(%q): %v", offer.Addrs[0], err)
+	}
+	dialAddr := fmt.Sprintf("127.0.0.1:%s", portStr)
 
 	// 1. Dial with wrong token must be rejected.
 	badSess, err := quictransport.DialPinnedContext(ctx, dialAddr, offer.CertSHA256, nil)

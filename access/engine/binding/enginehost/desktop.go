@@ -421,24 +421,14 @@ func (host *Host) resetDesktopClock() {
 	host.desktop.clockSynced.Store(false)
 }
 
-// startDesktopClockSync probes host wall time over the reliable desktop input
-// stream. The access resource forwards the request to the endpoint, which
-// replies through the host-control stream; DesktopMetrics then reports the
-// offset/RTT alongside the normal receiver stats.
+// startDesktopClockSync probes host wall time. When direct QUIC media is
+// active, probes travel directly over the high-priority QUIC control stream so
+// HUD RTT and capture-to-local offset measure the real QUIC video path rather
+// than fallback WebRTC/TURN. Otherwise probes travel over the reliable desktop
+// input stream.
 func (host *Host) startDesktopClockSync(ctx context.Context) {
 	go func() {
-		send := func() {
-			t0 := time.Now().UnixMicro()
-			host.desktop.clockPendingT0.Store(t0)
-			payload, err := json.Marshal(map[string]any{
-				"type": "clockSync",
-				"t0":   t0,
-			})
-			if err == nil {
-				_ = host.SendDesktopInput(payload)
-			}
-		}
-		send()
+		host.sendDesktopClockSyncProbe()
 		ticker := time.NewTicker(2 * time.Second)
 		defer ticker.Stop()
 		for {
@@ -446,10 +436,53 @@ func (host *Host) startDesktopClockSync(ctx context.Context) {
 			case <-ctx.Done():
 				return
 			case <-ticker.C:
-				send()
+				host.sendDesktopClockSyncProbe()
 			}
 		}
 	}()
+}
+
+func (host *Host) sendDesktopClockSyncProbe() {
+	t0 := time.Now().UnixMicro()
+	host.desktop.clockPendingT0.Store(t0)
+
+	host.desktop.mu.Lock()
+	qm := host.desktop.quicMedia
+	quicActive := host.desktop.quicActive.Load()
+	host.desktop.mu.Unlock()
+
+	if quicActive && qm != nil {
+		if prober, ok := qm.(interface{ SendClockSync(int64) error }); ok {
+			if err := prober.SendClockSync(t0); err == nil {
+				return
+			}
+		}
+	}
+
+	payload, err := json.Marshal(map[string]any{
+		"type": "clockSync",
+		"t0":   t0,
+	})
+	if err == nil {
+		_ = host.SendDesktopInput(payload)
+	}
+}
+
+func (host *Host) applyDesktopClockSyncSample(t0, t1, t2 int64) {
+	pending := host.desktop.clockPendingT0.Load()
+	if pending == 0 || t0 != pending || t1 == 0 || t2 == 0 {
+		return
+	}
+	t3 := time.Now().UnixMicro()
+	rtt := (t3 - t0) - (t2 - t1)
+	offset := ((t1 - t0) + (t2 - t3)) / 2
+	if rtt < 0 {
+		rtt = 0
+	}
+	host.desktop.clockRttUs.Store(rtt)
+	host.desktop.clockOffsetUs.Store(offset)
+	host.desktop.clockSynced.Store(true)
+	host.desktop.clockPendingT0.Store(0)
 }
 
 // DesktopMetrics returns the latest Go/Pion receiver metrics for the active
@@ -496,20 +529,7 @@ func (host *Host) noteDesktopHostMessage(done chan struct{}, message []byte) {
 		return
 	}
 	if control.Type == "clockSync" {
-		pending := host.desktop.clockPendingT0.Load()
-		if pending == 0 || control.T0 != pending || control.T1 == 0 || control.T2 == 0 {
-			return
-		}
-		t3 := time.Now().UnixMicro()
-		rtt := (t3 - control.T0) - (control.T2 - control.T1)
-		offset := ((control.T1 - control.T0) + (control.T2 - t3)) / 2
-		if rtt < 0 {
-			rtt = 0
-		}
-		host.desktop.clockRttUs.Store(rtt)
-		host.desktop.clockOffsetUs.Store(offset)
-		host.desktop.clockSynced.Store(true)
-		host.desktop.clockPendingT0.Store(0)
+		host.applyDesktopClockSyncSample(control.T0, control.T1, control.T2)
 		return
 	}
 	if control.Type == "quicMediaOffer" {
@@ -547,6 +567,12 @@ func (host *Host) noteDesktopFrameDrop(done chan struct{}) bool {
 	host.desktop.mu.Unlock()
 	if !request || (client == nil && stream == nil && mediaSession == nil) {
 		return false
+	}
+	// When QUIC media is active, the caller immediately invokes
+	// media.RequestKeyframe() over the QUIC control stream; skip sending a
+	// duplicate JSON keyframe request over WebRTC.
+	if host.desktop.quicActive.Load() {
+		return true
 	}
 	go func() {
 		if err := host.SendDesktopInput([]byte(`{"type":"keyframe"}`)); err != nil {
