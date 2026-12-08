@@ -261,18 +261,17 @@ func openPeer(
 		}
 		return nil, err
 	}
-	// Use ordered timed PR-SCTP (150 ms) on the media DataChannel:
-	//  - Ordered delivery prevents a smaller newer P-frame from overtaking an
-	//    older multi-fragment P-frame and breaking H.264/H.265 reference chains.
-	//  - Short timed retransmission recovers transient single-packet Wi-Fi loss
-	//    in 1 RTT instead of dropping whole H.265 IDRs/P-frames, while still
-	//    bounding latency under sustained outages (PR-SCTP abandons chunks older
-	//    than 150 ms instead of building multi-second TCP head-of-line lag).
-	ordered := true
-	maxPacketLifeTime := uint16(150)
+	// Use unreliable unordered delivery (MaxRetransmits: 0) on the media
+	// DataChannel so Wi-Fi loss never stalls SCTP or piles up multi-second
+	// retransmissions behind the shared congestion window. Inter-frame codecs
+	// (H.264/H.265) rely on receiver-side FrameID discontinuity guards + ATDR
+	// damage markers + fast 250 ms IDR recovery to fast-forward cleanly without
+	// corruption, while LAN peers automatically upgrade desktop media to QUIC.
+	ordered := false
+	maxRetransmits := uint16(0)
 	media, err := peer.CreateDataChannel(mediaChannelLabel, &pionwebrtc.DataChannelInit{
-		Ordered:           &ordered,
-		MaxPacketLifeTime: &maxPacketLifeTime,
+		Ordered:        &ordered,
+		MaxRetransmits: &maxRetransmits,
 	})
 	if err != nil {
 		_ = peer.Close()

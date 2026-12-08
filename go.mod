@@ -62,6 +62,7 @@ require (
 	github.com/pion/sdp/v3 v3.0.18 // indirect
 	github.com/pion/srtp/v3 v3.0.10 // indirect
 	github.com/pion/turn/v4 v4.1.4 // indirect
+	github.com/quic-go/quic-go v0.66.0 // indirect
 	github.com/rogpeppe/go-internal v1.15.0 // indirect
 	github.com/spf13/pflag v1.0.9 // indirect
 	github.com/tphakala/simd v1.8.0 // indirect

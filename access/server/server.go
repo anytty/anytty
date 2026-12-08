@@ -60,10 +60,11 @@ type SessionTracker interface {
 // Server 监听客户端连接并为每条连接运行一个 access session。
 // storage 是 server 级 access-local 真值，跨 session 共享。
 type Server struct {
-	cfg     Config
-	storage *storage.Store
-	files   *files.Service
-	proxy   *proxy.Service
+	cfg         Config
+	storage     *storage.Store
+	files       *files.Service
+	proxy       *proxy.Service
+	desktopQUIC *desktopQUICHub
 
 	listenerMu sync.Mutex
 	listener   transport.SessionListener
@@ -86,7 +87,21 @@ func New(cfg Config) (*Server, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &Server{cfg: cfg, storage: storage.New(), files: filesService, proxy: proxy.New(cfg.Logger)}, nil
+	var quicHub *desktopQUICHub
+	if cfg.Desktop != nil {
+		if hub, hubErr := startDesktopQUICHub(cfg.Logger); hubErr != nil {
+			cfg.Logger.Warn("desktop QUIC media hub unavailable; falling back to session media", "error", hubErr)
+		} else {
+			quicHub = hub
+		}
+	}
+	return &Server{
+		cfg:         cfg,
+		storage:     storage.New(),
+		files:       filesService,
+		proxy:       proxy.New(cfg.Logger),
+		desktopQUIC: quicHub,
+	}, nil
 }
 
 // Socket 返回配置的客户端监听路径。
@@ -172,6 +187,9 @@ func (server *Server) Close() error {
 	server.listenerMu.Unlock()
 	if server.files != nil {
 		_ = server.files.Close()
+	}
+	if server.desktopQUIC != nil {
+		_ = server.desktopQUIC.Close()
 	}
 	if listener == nil {
 		return nil

@@ -42,6 +42,10 @@ type desktopState struct {
 	client       *transportwebrtc.DesktopClient
 	stream       clientruntime.ResourceStream
 	mediaSession sharedtransport.MediaSession
+	quicSession  sharedtransport.Session
+	quicMedia    sharedtransport.MediaSession
+	quicActive   atomic.Bool
+	streamCtx    context.Context
 	streamCancel context.CancelFunc
 	frames       chan []byte
 	audio        chan []byte
@@ -80,6 +84,8 @@ func (host *Host) StartDesktop(ctx context.Context, offer string) (string, error
 	previousClient := host.desktop.client
 	previousStream := host.desktop.stream
 	previousMediaSession := host.desktop.mediaSession
+	previousQUICMedia := host.desktop.quicMedia
+	previousQUICSession := host.desktop.quicSession
 	previousCancel := host.desktop.streamCancel
 	signalDesktopDoneLocked(host.desktop.done)
 	frames := make(chan []byte, desktopVideoQueueDepth)
@@ -91,6 +97,10 @@ func (host *Host) StartDesktop(ctx context.Context, offer string) (string, error
 	host.desktop.client = nil
 	host.desktop.stream = nil
 	host.desktop.mediaSession = nil
+	host.desktop.quicMedia = nil
+	host.desktop.quicSession = nil
+	host.desktop.quicActive.Store(false)
+	host.desktop.streamCtx = nil
 	host.desktop.streamCancel = nil
 	host.desktop.engineDrops.Store(0)
 	host.desktop.engineAudioDrops.Store(0)
@@ -106,6 +116,12 @@ func (host *Host) StartDesktop(ctx context.Context, offer string) (string, error
 	}
 	if previousStream != nil {
 		_ = previousStream.Close()
+	}
+	if previousQUICMedia != nil {
+		_ = previousQUICMedia.Close()
+	}
+	if previousQUICSession != nil {
+		_ = previousQUICSession.Close()
 	}
 	if previousMediaSession != nil {
 		_ = previousMediaSession.Close()
@@ -189,6 +205,8 @@ func (host *Host) StartDesktopMediaSession(ctx context.Context, mediaSession sha
 	previousClient := host.desktop.client
 	previousStream := host.desktop.stream
 	previousMediaSession := host.desktop.mediaSession
+	previousQUICMedia := host.desktop.quicMedia
+	previousQUICSession := host.desktop.quicSession
 	previousCancel := host.desktop.streamCancel
 	signalDesktopDoneLocked(host.desktop.done)
 	frames := make(chan []byte, desktopVideoQueueDepth)
@@ -201,6 +219,10 @@ func (host *Host) StartDesktopMediaSession(ctx context.Context, mediaSession sha
 	host.desktop.client = nil
 	host.desktop.stream = control
 	host.desktop.mediaSession = mediaSession
+	host.desktop.quicMedia = nil
+	host.desktop.quicSession = nil
+	host.desktop.quicActive.Store(false)
+	host.desktop.streamCtx = streamCtx
 	host.desktop.streamCancel = cancel
 	host.desktop.engineDrops.Store(0)
 	host.desktop.engineAudioDrops.Store(0)
@@ -222,6 +244,12 @@ func (host *Host) StartDesktopMediaSession(ctx context.Context, mediaSession sha
 	if previousStream != nil {
 		_ = previousStream.Close()
 	}
+	if previousQUICMedia != nil {
+		_ = previousQUICMedia.Close()
+	}
+	if previousQUICSession != nil {
+		_ = previousQUICSession.Close()
+	}
 	if previousMediaSession != nil && previousMediaSession != mediaSession {
 		_ = previousMediaSession.Close()
 	}
@@ -230,12 +258,31 @@ func (host *Host) StartDesktopMediaSession(ctx context.Context, mediaSession sha
 	}
 
 	host.startDesktopClockSync(streamCtx)
-	go host.readDesktopMediaFrames(streamCtx, done, mediaSession, frames, audio)
+	go host.readDesktopMediaFrames(streamCtx, done, mediaSession, frames, audio, true)
 	go func() {
 		// The control stream is the desktop resource lifecycle. When it ends,
-		// close the media endpoint so the frame reader cannot linger.
-		defer mediaSession.Close()
-		defer signalDesktopDoneLocked(done)
+		// close both session media and any upgraded QUIC media session.
+		defer func() {
+			host.desktop.mu.Lock()
+			var qm sharedtransport.MediaSession
+			var qs sharedtransport.Session
+			if host.desktop.done == done {
+				qm = host.desktop.quicMedia
+				qs = host.desktop.quicSession
+				host.desktop.quicMedia = nil
+				host.desktop.quicSession = nil
+				host.desktop.quicActive.Store(false)
+			}
+			host.desktop.mu.Unlock()
+			if qm != nil {
+				_ = qm.Close()
+			}
+			if qs != nil {
+				_ = qs.Close()
+			}
+			_ = mediaSession.Close()
+			signalDesktopDoneLocked(done)
+		}()
 		for {
 			typ, payload, err := control.Receive(streamCtx)
 			if err != nil {
@@ -252,8 +299,12 @@ func (host *Host) StartDesktopMediaSession(ctx context.Context, mediaSession sha
 	return nil
 }
 
-func (host *Host) readDesktopMediaFrames(ctx context.Context, done chan struct{}, media sharedtransport.MediaSession, frames, audio chan []byte) {
-	defer signalDesktopDoneLocked(done)
+func (host *Host) readDesktopMediaFrames(ctx context.Context, done chan struct{}, media sharedtransport.MediaSession, frames, audio chan []byte, primary bool) {
+	defer func() {
+		if primary && !host.desktop.quicActive.Load() {
+			signalDesktopDoneLocked(done)
+		}
+	}()
 	var (
 		haveVideoFrame     bool
 		lastVideoFrameID   uint64
@@ -461,6 +512,10 @@ func (host *Host) noteDesktopHostMessage(done chan struct{}, message []byte) {
 		host.desktop.clockPendingT0.Store(0)
 		return
 	}
+	if control.Type == "quicMediaOffer" {
+		host.maybeStartDesktopQUICUpgrade(done, message)
+		return
+	}
 	if control.Type != "cursorStyle" {
 		return
 	}
@@ -523,11 +578,17 @@ func (host *Host) CloseDesktop() error {
 	client := host.desktop.client
 	stream := host.desktop.stream
 	mediaSession := host.desktop.mediaSession
+	quicMedia := host.desktop.quicMedia
+	quicSession := host.desktop.quicSession
 	cancel := host.desktop.streamCancel
 	signalDesktopDoneLocked(host.desktop.done)
 	host.desktop.client = nil
 	host.desktop.stream = nil
 	host.desktop.mediaSession = nil
+	host.desktop.quicMedia = nil
+	host.desktop.quicSession = nil
+	host.desktop.quicActive.Store(false)
+	host.desktop.streamCtx = nil
 	host.desktop.streamCancel = nil
 	host.desktop.frames = nil
 	host.desktop.audio = nil
@@ -538,6 +599,12 @@ func (host *Host) CloseDesktop() error {
 	}
 	if stream != nil {
 		_ = stream.Close()
+	}
+	if quicMedia != nil {
+		_ = quicMedia.Close()
+	}
+	if quicSession != nil {
+		_ = quicSession.Close()
 	}
 	if mediaSession != nil {
 		_ = mediaSession.Close()

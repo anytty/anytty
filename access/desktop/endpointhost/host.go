@@ -1026,12 +1026,11 @@ func (session *Session) ReportTransportBackpressure(congested bool) {
 	)
 }
 
-// handleBackpressure adapts encoder bitrate and requests a recovery IDR on congestion.
+// handleBackpressure adapts encoder bitrate on transport queue pressure.
+// Recovery IDRs are requested explicitly only when a P-frame is actually
+// dropped and breaks the GOP reference chain, avoiding IDR storms under load.
 func (session *Session) handleBackpressure(congested bool) {
 	session.ReportTransportBackpressure(congested)
-	if congested {
-		session.requestKeyframe()
-	}
 }
 
 func evenAtLeastTwo(value int) int {

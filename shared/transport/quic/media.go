@@ -1,0 +1,631 @@
+package quic
+
+import (
+	"bytes"
+	"context"
+	"encoding/binary"
+	"errors"
+	"fmt"
+	"io"
+	"sync"
+	"sync/atomic"
+	"time"
+
+	"github.com/anytty/anytty/shared/transport"
+	quicgo "github.com/quic-go/quic-go"
+)
+
+const (
+	mediaCtrlKeyframe      byte = 0x01
+	mediaCtrlTargetBitrate byte = 0x02
+	mediaCtrlAck           byte = 0x03
+
+	mediaFrameHeaderFixed = 1 + 1 + 2 + 8 + 4 + 8 + 4 // track + flags + codecLen + frameID + frameFlags + tsNano + dataLen
+	mediaFlagKeyframe     = 0x01
+
+	// Small single-packet frames (e.g. Opus 20 ms audio frames ~80-300 B) travel
+	// over QUIC DATAGRAM when enabled for zero stream-open overhead.
+	mediaMaxDatagramFrameBytes = 1050
+
+	// Per-frame write deadlines keep QUIC media strictly low-latency: if a video
+	// frame cannot finish transmitting inside its budget, CancelWrite abandons it
+	// immediately so newer frames and control streams never experience lag.
+	mediaPFrameWriteDeadline   = 250 * time.Millisecond
+	mediaKeyframeWriteDeadline = 1500 * time.Millisecond
+	mediaAudioWriteDeadline    = 100 * time.Millisecond
+	mediaInFlightTTL           = 2 * time.Second
+
+	// Bounded receive queue drops stale frames on consumer lag instead of
+	// accumulating multi-second latency.
+	mediaRecvQueueCapacity = 12
+)
+
+type inFlightFrame struct {
+	bytes  int64
+	sentAt time.Time
+}
+
+// MediaSession implements transport.MediaSession over QUIC.
+//
+// Each video frame uses an independent QUIC unidirectional stream with RFC 9218
+// priority (keyframes higher than P-frames) and tight write deadlines, while
+// small audio/cursor frames can use QUIC datagrams. Control messages (keyframe
+// requests and target bitrate updates) travel on a dedicated high-priority
+// bidirectional QUIC control stream.
+type MediaSession struct {
+	session *Session
+	ctrl    *quicgo.Stream
+	spec    transport.MediaSpec
+
+	ctrlWriteMu sync.Mutex
+
+	mu                sync.Mutex
+	closed            bool
+	stats             transport.MediaStats
+	onTargetBitrate   func(int64)
+	onBackpressure    func(bool)
+	onKeyframeRequest func()
+
+	keyframeRequests atomic.Uint64
+	inFlightMu       sync.Mutex
+	inFlight         map[uint64]inFlightFrame
+	inFlightBytes    int64
+	recvQueuedBytes  atomic.Int64
+
+	recvCh chan transport.MediaFrame
+	done   chan struct{}
+	once   sync.Once
+}
+
+var _ transport.MediaSession = (*MediaSession)(nil)
+
+func newMediaSession(session *Session, ctrl *quicgo.Stream, spec transport.MediaSpec) *MediaSession {
+	m := &MediaSession{
+		session:  session,
+		ctrl:     ctrl,
+		spec:     spec,
+		inFlight: make(map[uint64]inFlightFrame, 32),
+		recvCh:   make(chan transport.MediaFrame, mediaRecvQueueCapacity),
+		done:     make(chan struct{}),
+	}
+	m.stats.TargetBitrateBPS = spec.BitrateBPS
+	go m.controlReadLoop()
+	return m
+}
+
+func (m *MediaSession) SendFrame(ctx context.Context, frame transport.MediaFrame) error {
+	if m == nil {
+		return transport.ErrStreamClosed
+	}
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	if m.isClosed() {
+		return transport.ErrStreamClosed
+	}
+	if len(frame.Data) > m.session.maxMedia {
+		return fmt.Errorf("%w: media frame %d > %d", transport.ErrFrameTooLarge, len(frame.Data), m.session.maxMedia)
+	}
+
+	encoded, err := encodeMediaFrameBytes(frame)
+	if err != nil {
+		return err
+	}
+
+	// Fast path: small non-keyframe packets (e.g. Opus audio) over QUIC DATAGRAM
+	// when datagrams are negotiated.
+	if m.session.datagrams && !frame.IsKeyframe && frame.Track != transport.MediaTrackVideo && len(encoded) <= mediaMaxDatagramFrameBytes {
+		if err := m.session.conn.SendDatagram(encoded); err == nil {
+			m.recordSent(frame)
+			return nil
+		}
+		// Fall through to uni-stream if datagram size exceeded current PMTU.
+	}
+
+	us, err := m.session.conn.OpenUniStreamSync(ctx)
+	if err != nil {
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
+		return m.session.mapConnError(err)
+	}
+
+	// RFC 9218 stream priority: audio/cursor=1, video IDR=1, video P-frame=4.
+	switch {
+	case frame.Track != transport.MediaTrackVideo:
+		us.SetPriority(1, false)
+	case frame.IsKeyframe:
+		us.SetPriority(1, false)
+	default:
+		us.SetPriority(4, false)
+	}
+
+	deadline := mediaPFrameWriteDeadline
+	if frame.Track != transport.MediaTrackVideo {
+		deadline = mediaAudioWriteDeadline
+	} else if frame.IsKeyframe {
+		deadline = mediaKeyframeWriteDeadline
+	}
+	if d, ok := ctx.Deadline(); ok && time.Until(d) < deadline {
+		_ = us.SetWriteDeadline(d)
+	} else {
+		_ = us.SetWriteDeadline(time.Now().Add(deadline))
+	}
+
+	size := int64(len(encoded))
+	tracked := frame.Track == transport.MediaTrackVideo && frame.FrameID > 0
+	if tracked {
+		m.trackInFlight(frame.FrameID, size)
+	}
+	_, writeErr := us.Write(encoded)
+	if writeErr != nil {
+		us.CancelWrite(streamErrMediaExpired)
+		if tracked {
+			m.ackInFlight(frame.FrameID)
+		}
+		m.recordDrop(writeErr)
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
+		return m.session.mapConnError(writeErr)
+	}
+	closeErr := us.Close()
+	if closeErr != nil {
+		if tracked {
+			m.ackInFlight(frame.FrameID)
+		}
+		m.recordDrop(closeErr)
+		return m.session.mapConnError(closeErr)
+	}
+	m.recordSent(frame)
+	return nil
+}
+
+func (m *MediaSession) RecvFrame(ctx context.Context) (transport.MediaFrame, error) {
+	if m == nil {
+		return transport.MediaFrame{}, transport.ErrStreamClosed
+	}
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	if err := ctx.Err(); err != nil {
+		return transport.MediaFrame{}, err
+	}
+	select {
+	case <-ctx.Done():
+		return transport.MediaFrame{}, ctx.Err()
+	case frame := <-m.recvCh:
+		m.recvQueuedBytes.Add(-int64(len(frame.Data)))
+		return frame, nil
+	case <-m.done:
+		select {
+		case frame := <-m.recvCh:
+			m.recvQueuedBytes.Add(-int64(len(frame.Data)))
+			return frame, nil
+		default:
+			return transport.MediaFrame{}, transport.ErrStreamClosed
+		}
+	}
+}
+
+func (m *MediaSession) RequestKeyframe() {
+	if m == nil || m.isClosed() {
+		return
+	}
+	_ = m.writeControl(mediaCtrlKeyframe, nil)
+}
+
+func (m *MediaSession) SetBitrate(bps int64) {
+	if m == nil || bps < 0 {
+		return
+	}
+	m.mu.Lock()
+	m.stats.TargetBitrateBPS = bps
+	m.mu.Unlock()
+	if m.isClosed() {
+		return
+	}
+	var payload [8]byte
+	binary.BigEndian.PutUint64(payload[:], uint64(bps))
+	_ = m.writeControl(mediaCtrlTargetBitrate, payload[:])
+}
+
+func (m *MediaSession) OnTargetBitrate(callback func(bps int64)) {
+	if m == nil {
+		return
+	}
+	m.mu.Lock()
+	m.onTargetBitrate = callback
+	m.mu.Unlock()
+}
+
+func (m *MediaSession) OnBackpressure(callback func(congested bool)) {
+	if m == nil {
+		return
+	}
+	m.mu.Lock()
+	m.onBackpressure = callback
+	m.mu.Unlock()
+}
+
+// OnKeyframeRequest registers a callback invoked when the peer requests a
+// keyframe over the media control stream.
+func (m *MediaSession) OnKeyframeRequest(callback func()) {
+	if m == nil {
+		return
+	}
+	m.mu.Lock()
+	m.onKeyframeRequest = callback
+	m.mu.Unlock()
+}
+
+// EmitBackpressure satisfies contracttest.MediaFeedbackProbe.
+func (m *MediaSession) EmitBackpressure(congested bool) {
+	if m == nil {
+		return
+	}
+	m.mu.Lock()
+	cb := m.onBackpressure
+	m.mu.Unlock()
+	if cb != nil {
+		cb(congested)
+	}
+}
+
+// EmitTargetBitrate satisfies contracttest.MediaFeedbackProbe.
+func (m *MediaSession) EmitTargetBitrate(bps int64) {
+	if m == nil {
+		return
+	}
+	m.mu.Lock()
+	m.stats.TargetBitrateBPS = bps
+	cb := m.onTargetBitrate
+	m.mu.Unlock()
+	if cb != nil {
+		cb(bps)
+	}
+}
+
+// KeyframeRequestCount satisfies contracttest.MediaFeedbackProbe.
+func (m *MediaSession) KeyframeRequestCount() uint64 {
+	if m == nil {
+		return 0
+	}
+	return m.keyframeRequests.Load()
+}
+
+func (m *MediaSession) Stats() transport.MediaStats {
+	if m == nil {
+		return transport.MediaStats{}
+	}
+	m.mu.Lock()
+	stats := m.stats
+	m.mu.Unlock()
+	inFlight := m.currentInFlightBytes()
+	queued := inFlight + m.recvQueuedBytes.Load()
+	if queued < 0 {
+		queued = 0
+	}
+	stats.QueueBytes = uint64(queued)
+	return stats
+}
+
+func (m *MediaSession) trackInFlight(frameID uint64, size int64) {
+	now := time.Now()
+	m.inFlightMu.Lock()
+	for id, entry := range m.inFlight {
+		if now.Sub(entry.sentAt) > mediaInFlightTTL {
+			m.inFlightBytes -= entry.bytes
+			delete(m.inFlight, id)
+		}
+	}
+	if prev, exists := m.inFlight[frameID]; exists {
+		m.inFlightBytes -= prev.bytes
+	}
+	m.inFlight[frameID] = inFlightFrame{bytes: size, sentAt: now}
+	m.inFlightBytes += size
+	if m.inFlightBytes < 0 {
+		m.inFlightBytes = 0
+	}
+	m.inFlightMu.Unlock()
+}
+
+func (m *MediaSession) ackInFlight(frameID uint64) {
+	m.inFlightMu.Lock()
+	if entry, exists := m.inFlight[frameID]; exists {
+		m.inFlightBytes -= entry.bytes
+		delete(m.inFlight, frameID)
+		if m.inFlightBytes < 0 {
+			m.inFlightBytes = 0
+		}
+	}
+	m.inFlightMu.Unlock()
+}
+
+func (m *MediaSession) currentInFlightBytes() int64 {
+	now := time.Now()
+	m.inFlightMu.Lock()
+	for id, entry := range m.inFlight {
+		if now.Sub(entry.sentAt) > mediaInFlightTTL {
+			m.inFlightBytes -= entry.bytes
+			delete(m.inFlight, id)
+		}
+	}
+	if m.inFlightBytes < 0 {
+		m.inFlightBytes = 0
+	}
+	total := m.inFlightBytes
+	m.inFlightMu.Unlock()
+	return total
+}
+
+func (m *MediaSession) Close() error {
+	if m == nil {
+		return nil
+	}
+	m.once.Do(func() {
+		m.mu.Lock()
+		m.closed = true
+		m.mu.Unlock()
+		if m.ctrl != nil {
+			_ = m.ctrl.Close()
+			m.ctrl.CancelRead(0)
+		}
+		m.session.clearActiveMedia(m)
+		close(m.done)
+	})
+	return nil
+}
+
+func (m *MediaSession) isClosed() bool {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.closed
+}
+
+func (m *MediaSession) recordSent(frame transport.MediaFrame) {
+	m.mu.Lock()
+	m.stats.FramesSent++
+	if frame.IsKeyframe {
+		m.stats.KeyframesSent++
+	}
+	if frame.FrameID > m.stats.LastFrameID {
+		m.stats.LastFrameID = frame.FrameID
+	}
+	m.mu.Unlock()
+}
+
+func (m *MediaSession) recordDrop(_ error) {
+	m.mu.Lock()
+	m.stats.FramesDropped++
+	m.mu.Unlock()
+}
+
+func (m *MediaSession) deliverFrame(frame transport.MediaFrame) {
+	if m.isClosed() {
+		return
+	}
+	m.mu.Lock()
+	if frame.IsKeyframe {
+		m.stats.KeyframesRecv++
+	}
+	if frame.FrameID > m.stats.LastFrameID {
+		m.stats.LastFrameID = frame.FrameID
+	}
+	m.mu.Unlock()
+
+	if frame.Track == transport.MediaTrackVideo && frame.FrameID > 0 {
+		var ack [8]byte
+		binary.BigEndian.PutUint64(ack[:], frame.FrameID)
+		_ = m.writeControl(mediaCtrlAck, ack[:])
+	}
+
+	dataSize := int64(len(frame.Data))
+	select {
+	case m.recvCh <- frame:
+		m.recvQueuedBytes.Add(dataSize)
+		return
+	default:
+	}
+
+	// Queue full: evict oldest frame so the decoder always fast-forwards to the
+	// freshest media instead of lagging behind.
+	select {
+	case dropped := <-m.recvCh:
+		m.recvQueuedBytes.Add(-int64(len(dropped.Data)))
+		m.recordDrop(nil)
+	default:
+	}
+	select {
+	case m.recvCh <- frame:
+		m.recvQueuedBytes.Add(dataSize)
+	default:
+		m.recordDrop(nil)
+	}
+}
+
+func (m *MediaSession) writeControl(kind byte, payload []byte) error {
+	m.ctrlWriteMu.Lock()
+	defer m.ctrlWriteMu.Unlock()
+	if m.isClosed() || m.ctrl == nil {
+		return transport.ErrStreamClosed
+	}
+	pkt := make([]byte, 3+len(payload))
+	pkt[0] = kind
+	binary.BigEndian.PutUint16(pkt[1:3], uint16(len(payload)))
+	copy(pkt[3:], payload)
+	_, err := m.ctrl.Write(pkt)
+	return err
+}
+
+func (m *MediaSession) controlReadLoop() {
+	defer func() { _ = m.Close() }()
+	var hdr [3]byte
+	for {
+		if _, err := io.ReadFull(m.ctrl, hdr[:]); err != nil {
+			return
+		}
+		kind := hdr[0]
+		length := int(binary.BigEndian.Uint16(hdr[1:3]))
+		var payload []byte
+		if length > 0 {
+			payload = make([]byte, length)
+			if _, err := io.ReadFull(m.ctrl, payload); err != nil {
+				return
+			}
+		}
+		switch kind {
+		case mediaCtrlKeyframe:
+			m.keyframeRequests.Add(1)
+			m.mu.Lock()
+			cb := m.onKeyframeRequest
+			m.mu.Unlock()
+			if cb != nil {
+				cb()
+			}
+		case mediaCtrlTargetBitrate:
+			if len(payload) == 8 {
+				bps := int64(binary.BigEndian.Uint64(payload))
+				m.EmitTargetBitrate(bps)
+			}
+		case mediaCtrlAck:
+			if len(payload) == 8 {
+				m.ackInFlight(binary.BigEndian.Uint64(payload))
+			}
+		}
+	}
+}
+
+func writeMediaOpenHeader(w io.Writer, spec transport.MediaSpec) error {
+	var body bytes.Buffer
+	body.WriteByte(byte(spec.Track))
+	writeLenString(&body, spec.Codec)
+	var nums [12]byte
+	binary.BigEndian.PutUint32(nums[0:4], uint32(spec.MaxFrameBytes))
+	binary.BigEndian.PutUint64(nums[4:12], uint64(spec.BitrateBPS))
+	body.Write(nums[:])
+	pkt := make([]byte, 1+4+body.Len())
+	pkt[0] = streamKindMedia
+	binary.BigEndian.PutUint32(pkt[1:5], uint32(body.Len()))
+	copy(pkt[5:], body.Bytes())
+	_, err := w.Write(pkt)
+	return err
+}
+
+func readMediaOpenHeader(r io.Reader) (transport.MediaSpec, error) {
+	length, err := readUint32(r)
+	if err != nil {
+		return transport.MediaSpec{}, err
+	}
+	if length > maxSpecBytes {
+		return transport.MediaSpec{}, fmt.Errorf("%w: media spec %d > %d", transport.ErrFrameTooLarge, length, maxSpecBytes)
+	}
+	raw := make([]byte, length)
+	if _, err := io.ReadFull(r, raw); err != nil {
+		return transport.MediaSpec{}, err
+	}
+	rd := bytes.NewReader(raw)
+	trackByte, err := rd.ReadByte()
+	if err != nil {
+		return transport.MediaSpec{}, err
+	}
+	codec, err := readLenString(rd)
+	if err != nil {
+		return transport.MediaSpec{}, err
+	}
+	var nums [12]byte
+	if _, err := io.ReadFull(rd, nums[:]); err != nil {
+		return transport.MediaSpec{}, err
+	}
+	return transport.MediaSpec{
+		Track:         transport.MediaTrack(trackByte),
+		Codec:         codec,
+		MaxFrameBytes: int(binary.BigEndian.Uint32(nums[0:4])),
+		BitrateBPS:    int64(binary.BigEndian.Uint64(nums[4:12])),
+	}, nil
+}
+
+func encodeMediaFrameBytes(frame transport.MediaFrame) ([]byte, error) {
+	if len(frame.Codec) > 0xffff {
+		return nil, errors.New("transport/quic: codec name too long")
+	}
+	total := mediaFrameHeaderFixed + len(frame.Codec) + len(frame.Data)
+	out := make([]byte, total)
+	out[0] = byte(frame.Track)
+	if frame.IsKeyframe {
+		out[1] = mediaFlagKeyframe
+	}
+	binary.BigEndian.PutUint16(out[2:4], uint16(len(frame.Codec)))
+	pos := 4
+	copy(out[pos:pos+len(frame.Codec)], frame.Codec)
+	pos += len(frame.Codec)
+	binary.BigEndian.PutUint64(out[pos:pos+8], frame.FrameID)
+	pos += 8
+	binary.BigEndian.PutUint32(out[pos:pos+4], frame.Flags)
+	pos += 4
+	var tsNano int64
+	if !frame.Timestamp.IsZero() {
+		tsNano = frame.Timestamp.UnixNano()
+	}
+	binary.BigEndian.PutUint64(out[pos:pos+8], uint64(tsNano))
+	pos += 8
+	binary.BigEndian.PutUint32(out[pos:pos+4], uint32(len(frame.Data)))
+	pos += 4
+	copy(out[pos:], frame.Data)
+	return out, nil
+}
+
+func readMediaFrame(r io.Reader, maxBytes int) (transport.MediaFrame, error) {
+	var prefix [4]byte
+	if _, err := io.ReadFull(r, prefix[:]); err != nil {
+		return transport.MediaFrame{}, err
+	}
+	track := transport.MediaTrack(prefix[0])
+	isKeyframe := (prefix[1] & mediaFlagKeyframe) != 0
+	codecLen := int(binary.BigEndian.Uint16(prefix[2:4]))
+	var codec string
+	if codecLen > 0 {
+		codecBuf := make([]byte, codecLen)
+		if _, err := io.ReadFull(r, codecBuf); err != nil {
+			return transport.MediaFrame{}, err
+		}
+		codec = string(codecBuf)
+	}
+	var tail [24]byte
+	if _, err := io.ReadFull(r, tail[:]); err != nil {
+		return transport.MediaFrame{}, err
+	}
+	frameID := binary.BigEndian.Uint64(tail[0:8])
+	flags := binary.BigEndian.Uint32(tail[8:12])
+	tsNano := int64(binary.BigEndian.Uint64(tail[12:20]))
+	dataLen := int(binary.BigEndian.Uint32(tail[20:24]))
+	if dataLen < 0 || dataLen > maxBytes {
+		return transport.MediaFrame{}, fmt.Errorf("%w: media frame %d > %d", transport.ErrFrameTooLarge, dataLen, maxBytes)
+	}
+	data := make([]byte, dataLen)
+	if dataLen > 0 {
+		if _, err := io.ReadFull(r, data); err != nil {
+			return transport.MediaFrame{}, err
+		}
+	}
+	var ts time.Time
+	if tsNano != 0 {
+		ts = time.Unix(0, tsNano).UTC()
+	}
+	return transport.MediaFrame{
+		Track:      track,
+		FrameID:    frameID,
+		Codec:      codec,
+		IsKeyframe: isKeyframe,
+		Flags:      flags,
+		Timestamp:  ts,
+		Data:       data,
+	}, nil
+}
+
+func decodeMediaFrameBytes(raw []byte, maxBytes int) (transport.MediaFrame, error) {
+	return readMediaFrame(bytes.NewReader(raw), maxBytes)
+}

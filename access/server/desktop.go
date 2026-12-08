@@ -26,14 +26,19 @@ const (
 	// from a broken adapter that never attaches.
 	desktopMediaAttachTimeout = 15 * time.Second
 
-	// Bound sender SCTP backlog above a single high-bitrate IDR (~500-700 KiB)
-	// while preventing multi-second bufferbloat. When a P-frame is dropped on
-	// congestion, the remaining inter-frame GOP is skipped until the next IDR.
-	desktopMediaPFrameMaxBuffered   uint64 = 2 << 20
-	desktopMediaKeyframeMaxBuffered uint64 = 4 << 20
-	desktopMediaCleanBuffered       uint64 = 512 << 10
+	// Two-tier low-latency backpressure for desktop media (applies to both
+	// QUIC and WebRTC MediaSessions):
+	//  - Soft warning (256 KiB): gently reduce encoder bitrate early without
+	//    dropping frames or forcing a large IDR.
+	//  - Hard fast-forward cap (512 KiB P-frame / 1.5 MiB IDR): immediately
+	//    skip stale P-frames and recover at the next clean IDR instead of
+	//    building 1000+ ms bufferbloat.
+	desktopMediaWarnBuffered        uint64 = 256 << 10
+	desktopMediaPFrameMaxBuffered   uint64 = 512 << 10
+	desktopMediaKeyframeMaxBuffered uint64 = 1536 << 10
+	desktopMediaCleanBuffered       uint64 = 128 << 10
 	desktopKeyframeReqCooldown             = 500 * time.Millisecond
-	desktopCongestCooldown                 = 1500 * time.Millisecond
+	desktopCongestCooldown                 = 1200 * time.Millisecond
 	desktopCleanSignalInterval             = 2 * time.Second
 )
 
@@ -55,8 +60,14 @@ type desktopResource struct {
 
 	// The resource owns one transport.MediaSession. mediaReady is closed
 	// exactly once after AcceptMedia succeeds or fails so capture's WaitReady
-	// can never block forever.
+	// can never block forever. When a LAN peer upgrades desktop media to QUIC,
+	// media swaps atomically to quicMedia while fallbackMedia stays tracked for
+	// deterministic cleanup on Close.
 	media            sharedtransport.MediaSession
+	fallbackMedia    sharedtransport.MediaSession
+	quicSession      sharedtransport.Session
+	quicToken        [32]byte
+	quicTokenActive  bool
 	mediaReady       chan struct{}
 	mediaReadyClosed bool
 	mediaErr         error
@@ -97,6 +108,7 @@ func (resource *desktopResource) HandleFrame(ctx context.Context, typ uint8, pay
 		if err := resource.session.Start(ctx); err != nil {
 			return true, err
 		}
+		resource.offerQUICUpgrade()
 		return false, nil
 	case wire.TypeDesktopInput:
 		if resource.owner.isViewOnly() {
@@ -164,11 +176,30 @@ func (resource *desktopResource) SendFrame(ctx context.Context, frame sharedtran
 			}
 			return nil
 		}
-		if buffered <= desktopMediaCleanBuffered {
+		if buffered > desktopMediaWarnBuffered {
+			// Early bitrate adaptation before hard fast-forward drop; do not
+			// request an extra IDR while frames are still intact.
+			resource.notifyCongestion(true, false)
+		} else if buffered <= desktopMediaCleanBuffered {
 			resource.notifyCongestion(false, false)
 		}
 	}
-	return media.SendFrame(ctx, frame)
+	err := media.SendFrame(ctx, frame)
+	if err != nil {
+		if fallback := resource.fallbackFromQUIC(media); fallback != nil {
+			resource.mu.Lock()
+			if frame.Track == sharedtransport.MediaTrackVideo && desktop.NormalizeVideoCodec(frame.Codec) != desktop.VideoCodecPyroWave {
+				resource.droppingUntilKeyframe = true
+			}
+			resource.mu.Unlock()
+			resource.RequestKeyframe()
+			if frame.IsKeyframe || frame.Track != sharedtransport.MediaTrackVideo {
+				return fallback.SendFrame(ctx, frame)
+			}
+			return nil
+		}
+	}
+	return err
 }
 
 // SendControl delivers reliable desktop control messages (clockSync replies,
@@ -281,6 +312,97 @@ func (resource *desktopResource) attachMedia(media sharedtransport.MediaSession)
 		probe.OnKeyframeRequest(resource.RequestKeyframe)
 	}
 	resource.signalMediaReady(nil)
+}
+
+// offerQUICUpgrade registers a single-use QUIC token on the server's ephemeral
+// UDP QUIC hub and sends the pinned offer over the authenticated desktop
+// control stream. Off-LAN clients ignore or time out the dial and keep using
+// the existing session MediaSession seamlessly.
+func (resource *desktopResource) offerQUICUpgrade() {
+	if resource == nil || resource.owner == nil || resource.owner.server == nil {
+		return
+	}
+	hub := resource.owner.server.desktopQUIC
+	if hub == nil {
+		return
+	}
+	offerJSON, token, ok := hub.Register(resource)
+	if !ok {
+		return
+	}
+	resource.mu.Lock()
+	if resource.mediaClosed {
+		resource.mu.Unlock()
+		hub.Unregister(token)
+		return
+	}
+	resource.quicToken = token
+	resource.quicTokenActive = true
+	resource.mu.Unlock()
+	_ = resource.SendControl(offerJSON)
+}
+
+// upgradeMedia atomically switches desktop video/audio delivery from the
+// session's initial MediaSession (WebRTC) onto a newly authenticated direct
+// QUIC MediaSession, then requests a clean recovery IDR.
+func (resource *desktopResource) upgradeMedia(quicSess sharedtransport.Session, quicMedia sharedtransport.MediaSession) bool {
+	if resource == nil || quicSess == nil || quicMedia == nil {
+		return false
+	}
+	resource.mu.Lock()
+	if resource.mediaClosed {
+		resource.mu.Unlock()
+		return false
+	}
+	prev := resource.media
+	prevQUICSess := resource.quicSession
+	if prev != nil && resource.fallbackMedia == nil {
+		resource.fallbackMedia = prev
+	}
+	resource.media = quicMedia
+	resource.quicSession = quicSess
+	resource.quicTokenActive = false
+	resource.droppingUntilKeyframe = false
+	resource.congested = false
+	resource.mu.Unlock()
+
+	if prevQUICSess != nil && prevQUICSess != quicSess {
+		_ = prevQUICSess.Close()
+	}
+
+	quicMedia.OnTargetBitrate(resource.handleTargetBitrate)
+	quicMedia.OnBackpressure(resource.handleBackpressure)
+	if probe, ok := quicMedia.(interface{ OnKeyframeRequest(func()) }); ok {
+		probe.OnKeyframeRequest(resource.RequestKeyframe)
+	}
+	resource.signalMediaReady(nil)
+	// Start the QUIC video stream on a clean IDR immediately.
+	resource.RequestKeyframe()
+	return true
+}
+
+// fallbackFromQUIC reverts resource.media back to fallbackMedia when an
+// upgraded QUIC media session fails (for example, roaming off LAN), keeping
+// the desktop session alive seamlessly over the primary transport.
+func (resource *desktopResource) fallbackFromQUIC(failed sharedtransport.MediaSession) sharedtransport.MediaSession {
+	if resource == nil || failed == nil {
+		return nil
+	}
+	resource.mu.Lock()
+	if resource.mediaClosed || resource.media != failed || resource.quicSession == nil || resource.fallbackMedia == nil {
+		resource.mu.Unlock()
+		return nil
+	}
+	fallback := resource.fallbackMedia
+	oldQUICSess := resource.quicSession
+	resource.media = fallback
+	resource.fallbackMedia = nil
+	resource.quicSession = nil
+	resource.mu.Unlock()
+
+	_ = failed.Close()
+	_ = oldQUICSess.Close()
+	return fallback
 }
 
 // failMedia publishes an AcceptMedia failure to capture's WaitReady without
@@ -423,15 +545,31 @@ func (resource *desktopResource) Close() error {
 		resource.mu.Lock()
 		resource.mediaClosed = true
 		media := resource.media
+		fallbackMedia := resource.fallbackMedia
+		quicSess := resource.quicSession
+		token := resource.quicToken
+		tokenActive := resource.quicTokenActive
 		resource.media = nil
+		resource.fallbackMedia = nil
+		resource.quicSession = nil
+		resource.quicTokenActive = false
 		capture := resource.session
 		resource.mu.Unlock()
 
+		if tokenActive && resource.owner != nil && resource.owner.server != nil && resource.owner.server.desktopQUIC != nil {
+			resource.owner.server.desktopQUIC.Unregister(token)
+		}
 		if capture != nil {
 			errs = append(errs, capture.Close())
 		}
 		if media != nil {
 			errs = append(errs, media.Close())
+		}
+		if fallbackMedia != nil && fallbackMedia != media {
+			errs = append(errs, fallbackMedia.Close())
+		}
+		if quicSess != nil {
+			errs = append(errs, quicSess.Close())
 		}
 	})
 	return errors.Join(errs...)
