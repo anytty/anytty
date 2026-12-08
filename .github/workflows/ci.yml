@@ -22,6 +22,8 @@ jobs:
         run: go build ./cmd/anytty-desktop-host
       - name: Test Windows desktop host packages
         run: go test ./access/desktop/endpointhost -count=1
+      - name: Test Windows netpath and WebRTC transport packages
+        run: go test -count=1 ./shared/netpath/... ./access/transport/webrtc/...
       - name: Test PowerShell installer
         shell: powershell
         run: powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/test-install.ps1
@@ -40,6 +42,8 @@ jobs:
           cache: npm
       - run: npm ci
       - run: make test
+      - name: Verify WASM-safe packages compile
+        run: GOOS=js GOARCH=wasm go build ./shared/netpath/... ./shared/connecttrace/... ./access/engine/runtime/... ./access/engine/endpoint/... ./access/engine/port/...
       - run: make test-clients
       - run: make test-release
       - run: npm run public:check
