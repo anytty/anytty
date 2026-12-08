@@ -273,7 +273,10 @@ func AgentHelloProofBytes(challenge *cloudv1.EdgeChallenge, event *cloudv1.Agent
 	if err := ValidateEdgeChallenge(challenge, cloudv1.EdgeChallengeTarget_EDGE_CHALLENGE_TARGET_AGENT_GATEWAY, now); err != nil {
 		return nil, err
 	}
-	if event == nil || event.GetHello() == nil || len(event.ProtoReflect().GetUnknown()) != 0 || len(event.GetHello().ProtoReflect().GetUnknown()) != 0 || event.GetProtocolVersion() == 0 || strings.TrimSpace(event.GetMessageId()) == "" ||
+	// Intentionally allow additive unknown fields on AgentHello (such as
+	// forward-compatible capability advertisements like supported_transports)
+	// while still projecting all signed v1 identity/challenge/binding fields.
+	if event == nil || event.GetHello() == nil || len(event.ProtoReflect().GetUnknown()) != 0 || event.GetProtocolVersion() == 0 || strings.TrimSpace(event.GetMessageId()) == "" ||
 		strings.TrimSpace(event.GetSenderId()) == "" || strings.TrimSpace(event.GetBootId()) == "" || strings.TrimSpace(event.GetConnectionId()) == "" || event.GetStreamSeq() == 0 ||
 		event.GetSentAt() == nil || event.GetSentAt().CheckValid() != nil || event.GetHello().GetDaemonBinding() == nil ||
 		strings.TrimSpace(event.GetHello().GetSoftwareVersion()) == "" || event.GetHello().GetAttemptGeneration() == 0 {

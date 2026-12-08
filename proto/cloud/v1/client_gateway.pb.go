@@ -487,20 +487,364 @@ func (*ClientHello_PairingAdmission) isClientHello_Authorization() {}
 
 func (*ClientHello_AccountAdmission) isClientHello_Authorization() {}
 
+// CloudNATProbeEndpoint describes a literal-IP Edge UDP endpoint for NAT
+// mapping and filtering preflight probes.
+type CloudNATProbeEndpoint struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Ip            string                 `protobuf:"bytes,1,opt,name=ip,proto3" json:"ip,omitempty"`
+	PrimaryPort   uint32                 `protobuf:"varint,2,opt,name=primary_port,json=primaryPort,proto3" json:"primary_port,omitempty"`
+	AltPort       uint32                 `protobuf:"varint,3,opt,name=alt_port,json=altPort,proto3" json:"alt_port,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CloudNATProbeEndpoint) Reset() {
+	*x = CloudNATProbeEndpoint{}
+	mi := &file_cloud_v1_client_gateway_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CloudNATProbeEndpoint) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CloudNATProbeEndpoint) ProtoMessage() {}
+
+func (x *CloudNATProbeEndpoint) ProtoReflect() protoreflect.Message {
+	mi := &file_cloud_v1_client_gateway_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CloudNATProbeEndpoint.ProtoReflect.Descriptor instead.
+func (*CloudNATProbeEndpoint) Descriptor() ([]byte, []int) {
+	return file_cloud_v1_client_gateway_proto_rawDescGZIP(), []int{3}
+}
+
+func (x *CloudNATProbeEndpoint) GetIp() string {
+	if x != nil {
+		return x.Ip
+	}
+	return ""
+}
+
+func (x *CloudNATProbeEndpoint) GetPrimaryPort() uint32 {
+	if x != nil {
+		return x.PrimaryPort
+	}
+	return 0
+}
+
+func (x *CloudNATProbeEndpoint) GetAltPort() uint32 {
+	if x != nil {
+		return x.AltPort
+	}
+	return 0
+}
+
+// CloudPunchCandidate describes one UDP hole-punching address candidate.
+type CloudPunchCandidate struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Ip            string                 `protobuf:"bytes,1,opt,name=ip,proto3" json:"ip,omitempty"`
+	Port          uint32                 `protobuf:"varint,2,opt,name=port,proto3" json:"port,omitempty"`
+	IsLan         bool                   `protobuf:"varint,3,opt,name=is_lan,json=isLan,proto3" json:"is_lan,omitempty"`
+	IsIpv6        bool                   `protobuf:"varint,4,opt,name=is_ipv6,json=isIpv6,proto3" json:"is_ipv6,omitempty"`
+	Kind          string                 `protobuf:"bytes,5,opt,name=kind,proto3" json:"kind,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CloudPunchCandidate) Reset() {
+	*x = CloudPunchCandidate{}
+	mi := &file_cloud_v1_client_gateway_proto_msgTypes[4]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CloudPunchCandidate) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CloudPunchCandidate) ProtoMessage() {}
+
+func (x *CloudPunchCandidate) ProtoReflect() protoreflect.Message {
+	mi := &file_cloud_v1_client_gateway_proto_msgTypes[4]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CloudPunchCandidate.ProtoReflect.Descriptor instead.
+func (*CloudPunchCandidate) Descriptor() ([]byte, []int) {
+	return file_cloud_v1_client_gateway_proto_rawDescGZIP(), []int{4}
+}
+
+func (x *CloudPunchCandidate) GetIp() string {
+	if x != nil {
+		return x.Ip
+	}
+	return ""
+}
+
+func (x *CloudPunchCandidate) GetPort() uint32 {
+	if x != nil {
+		return x.Port
+	}
+	return 0
+}
+
+func (x *CloudPunchCandidate) GetIsLan() bool {
+	if x != nil {
+		return x.IsLan
+	}
+	return false
+}
+
+func (x *CloudPunchCandidate) GetIsIpv6() bool {
+	if x != nil {
+		return x.IsIpv6
+	}
+	return false
+}
+
+func (x *CloudPunchCandidate) GetKind() string {
+	if x != nil {
+		return x.Kind
+	}
+	return ""
+}
+
+// CloudNATProfileHint summarizes a peer's cached NAT preflight classification.
+type CloudNATProfileHint struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	NatClass      string                 `protobuf:"bytes,1,opt,name=nat_class,json=natClass,proto3" json:"nat_class,omitempty"`
+	HasGlobalIpv6 bool                   `protobuf:"varint,2,opt,name=has_global_ipv6,json=hasGlobalIpv6,proto3" json:"has_global_ipv6,omitempty"`
+	Ipv6Verified  bool                   `protobuf:"varint,3,opt,name=ipv6_verified,json=ipv6Verified,proto3" json:"ipv6_verified,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CloudNATProfileHint) Reset() {
+	*x = CloudNATProfileHint{}
+	mi := &file_cloud_v1_client_gateway_proto_msgTypes[5]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CloudNATProfileHint) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CloudNATProfileHint) ProtoMessage() {}
+
+func (x *CloudNATProfileHint) ProtoReflect() protoreflect.Message {
+	mi := &file_cloud_v1_client_gateway_proto_msgTypes[5]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CloudNATProfileHint.ProtoReflect.Descriptor instead.
+func (*CloudNATProfileHint) Descriptor() ([]byte, []int) {
+	return file_cloud_v1_client_gateway_proto_rawDescGZIP(), []int{5}
+}
+
+func (x *CloudNATProfileHint) GetNatClass() string {
+	if x != nil {
+		return x.NatClass
+	}
+	return ""
+}
+
+func (x *CloudNATProfileHint) GetHasGlobalIpv6() bool {
+	if x != nil {
+		return x.HasGlobalIpv6
+	}
+	return false
+}
+
+func (x *CloudNATProfileHint) GetIpv6Verified() bool {
+	if x != nil {
+		return x.Ipv6Verified
+	}
+	return false
+}
+
+// CloudPunchOffer carries directional 128-bit tokens and UDP candidates for
+// direct QUIC-over-punched-UDP establishment.
+type CloudPunchOffer struct {
+	state               protoimpl.MessageState `protogen:"open.v1"`
+	Transport           string                 `protobuf:"bytes,1,opt,name=transport,proto3" json:"transport,omitempty"`
+	ClientToDaemonToken []byte                 `protobuf:"bytes,2,opt,name=client_to_daemon_token,json=clientToDaemonToken,proto3" json:"client_to_daemon_token,omitempty"`
+	DaemonToClientToken []byte                 `protobuf:"bytes,3,opt,name=daemon_to_client_token,json=daemonToClientToken,proto3" json:"daemon_to_client_token,omitempty"`
+	Candidates          []*CloudPunchCandidate `protobuf:"bytes,4,rep,name=candidates,proto3" json:"candidates,omitempty"`
+	NatProfile          *CloudNATProfileHint   `protobuf:"bytes,5,opt,name=nat_profile,json=natProfile,proto3" json:"nat_profile,omitempty"`
+	unknownFields       protoimpl.UnknownFields
+	sizeCache           protoimpl.SizeCache
+}
+
+func (x *CloudPunchOffer) Reset() {
+	*x = CloudPunchOffer{}
+	mi := &file_cloud_v1_client_gateway_proto_msgTypes[6]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CloudPunchOffer) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CloudPunchOffer) ProtoMessage() {}
+
+func (x *CloudPunchOffer) ProtoReflect() protoreflect.Message {
+	mi := &file_cloud_v1_client_gateway_proto_msgTypes[6]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CloudPunchOffer.ProtoReflect.Descriptor instead.
+func (*CloudPunchOffer) Descriptor() ([]byte, []int) {
+	return file_cloud_v1_client_gateway_proto_rawDescGZIP(), []int{6}
+}
+
+func (x *CloudPunchOffer) GetTransport() string {
+	if x != nil {
+		return x.Transport
+	}
+	return ""
+}
+
+func (x *CloudPunchOffer) GetClientToDaemonToken() []byte {
+	if x != nil {
+		return x.ClientToDaemonToken
+	}
+	return nil
+}
+
+func (x *CloudPunchOffer) GetDaemonToClientToken() []byte {
+	if x != nil {
+		return x.DaemonToClientToken
+	}
+	return nil
+}
+
+func (x *CloudPunchOffer) GetCandidates() []*CloudPunchCandidate {
+	if x != nil {
+		return x.Candidates
+	}
+	return nil
+}
+
+func (x *CloudPunchOffer) GetNatProfile() *CloudNATProfileHint {
+	if x != nil {
+		return x.NatProfile
+	}
+	return nil
+}
+
+// CloudPunchAnswer carries the daemon's selected punch transport, UDP
+// candidates, and NAT profile hint.
+type CloudPunchAnswer struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Transport     string                 `protobuf:"bytes,1,opt,name=transport,proto3" json:"transport,omitempty"`
+	Candidates    []*CloudPunchCandidate `protobuf:"bytes,2,rep,name=candidates,proto3" json:"candidates,omitempty"`
+	NatProfile    *CloudNATProfileHint   `protobuf:"bytes,3,opt,name=nat_profile,json=natProfile,proto3" json:"nat_profile,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CloudPunchAnswer) Reset() {
+	*x = CloudPunchAnswer{}
+	mi := &file_cloud_v1_client_gateway_proto_msgTypes[7]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CloudPunchAnswer) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CloudPunchAnswer) ProtoMessage() {}
+
+func (x *CloudPunchAnswer) ProtoReflect() protoreflect.Message {
+	mi := &file_cloud_v1_client_gateway_proto_msgTypes[7]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CloudPunchAnswer.ProtoReflect.Descriptor instead.
+func (*CloudPunchAnswer) Descriptor() ([]byte, []int) {
+	return file_cloud_v1_client_gateway_proto_rawDescGZIP(), []int{7}
+}
+
+func (x *CloudPunchAnswer) GetTransport() string {
+	if x != nil {
+		return x.Transport
+	}
+	return ""
+}
+
+func (x *CloudPunchAnswer) GetCandidates() []*CloudPunchCandidate {
+	if x != nil {
+		return x.Candidates
+	}
+	return nil
+}
+
+func (x *CloudPunchAnswer) GetNatProfile() *CloudNATProfileHint {
+	if x != nil {
+		return x.NatProfile
+	}
+	return nil
+}
+
 type ClientReady struct {
 	state      protoimpl.MessageState `protogen:"open.v1"`
 	SessionId  string                 `protobuf:"bytes,1,opt,name=session_id,json=sessionId,proto3" json:"session_id,omitempty"`
 	Generation uint64                 `protobuf:"varint,2,opt,name=generation,proto3" json:"generation,omitempty"`
 	Relay      *RelayICEConfig        `protobuf:"bytes,3,opt,name=relay,proto3" json:"relay,omitempty"`
 	// AUTO 可以继续纯 P2P；只有 P2P 最终也失败时客户端才展示该原因。
-	RelayFailure  *CloudEntitlementFailure `protobuf:"bytes,4,opt,name=relay_failure,json=relayFailure,proto3" json:"relay_failure,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	RelayFailure       *CloudEntitlementFailure `protobuf:"bytes,4,opt,name=relay_failure,json=relayFailure,proto3" json:"relay_failure,omitempty"`
+	EdgeCapabilities   []string                 `protobuf:"bytes,5,rep,name=edge_capabilities,json=edgeCapabilities,proto3" json:"edge_capabilities,omitempty"`
+	DaemonCapabilities []string                 `protobuf:"bytes,6,rep,name=daemon_capabilities,json=daemonCapabilities,proto3" json:"daemon_capabilities,omitempty"`
+	EdgePublicIps      []string                 `protobuf:"bytes,7,rep,name=edge_public_ips,json=edgePublicIps,proto3" json:"edge_public_ips,omitempty"`
+	NatProbeEndpoints  []*CloudNATProbeEndpoint `protobuf:"bytes,8,rep,name=nat_probe_endpoints,json=natProbeEndpoints,proto3" json:"nat_probe_endpoints,omitempty"`
+	unknownFields      protoimpl.UnknownFields
+	sizeCache          protoimpl.SizeCache
 }
 
 func (x *ClientReady) Reset() {
 	*x = ClientReady{}
-	mi := &file_cloud_v1_client_gateway_proto_msgTypes[3]
+	mi := &file_cloud_v1_client_gateway_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -512,7 +856,7 @@ func (x *ClientReady) String() string {
 func (*ClientReady) ProtoMessage() {}
 
 func (x *ClientReady) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_client_gateway_proto_msgTypes[3]
+	mi := &file_cloud_v1_client_gateway_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -525,7 +869,7 @@ func (x *ClientReady) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ClientReady.ProtoReflect.Descriptor instead.
 func (*ClientReady) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_client_gateway_proto_rawDescGZIP(), []int{3}
+	return file_cloud_v1_client_gateway_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *ClientReady) GetSessionId() string {
@@ -556,6 +900,34 @@ func (x *ClientReady) GetRelayFailure() *CloudEntitlementFailure {
 	return nil
 }
 
+func (x *ClientReady) GetEdgeCapabilities() []string {
+	if x != nil {
+		return x.EdgeCapabilities
+	}
+	return nil
+}
+
+func (x *ClientReady) GetDaemonCapabilities() []string {
+	if x != nil {
+		return x.DaemonCapabilities
+	}
+	return nil
+}
+
+func (x *ClientReady) GetEdgePublicIps() []string {
+	if x != nil {
+		return x.EdgePublicIps
+	}
+	return nil
+}
+
+func (x *ClientReady) GetNatProbeEndpoints() []*CloudNATProbeEndpoint {
+	if x != nil {
+		return x.NatProbeEndpoints
+	}
+	return nil
+}
+
 // ClientPathDecision commits or abandons one authenticated candidate. The
 // decision_id is stable across same-stream retries and cannot be reused for a
 // different decision.
@@ -570,7 +942,7 @@ type ClientPathDecision struct {
 
 func (x *ClientPathDecision) Reset() {
 	*x = ClientPathDecision{}
-	mi := &file_cloud_v1_client_gateway_proto_msgTypes[4]
+	mi := &file_cloud_v1_client_gateway_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -582,7 +954,7 @@ func (x *ClientPathDecision) String() string {
 func (*ClientPathDecision) ProtoMessage() {}
 
 func (x *ClientPathDecision) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_client_gateway_proto_msgTypes[4]
+	mi := &file_cloud_v1_client_gateway_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -595,7 +967,7 @@ func (x *ClientPathDecision) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ClientPathDecision.ProtoReflect.Descriptor instead.
 func (*ClientPathDecision) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_client_gateway_proto_rawDescGZIP(), []int{4}
+	return file_cloud_v1_client_gateway_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *ClientPathDecision) GetSessionId() string {
@@ -634,7 +1006,7 @@ type EdgePathDecisionAck struct {
 
 func (x *EdgePathDecisionAck) Reset() {
 	*x = EdgePathDecisionAck{}
-	mi := &file_cloud_v1_client_gateway_proto_msgTypes[5]
+	mi := &file_cloud_v1_client_gateway_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -646,7 +1018,7 @@ func (x *EdgePathDecisionAck) String() string {
 func (*EdgePathDecisionAck) ProtoMessage() {}
 
 func (x *EdgePathDecisionAck) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_client_gateway_proto_msgTypes[5]
+	mi := &file_cloud_v1_client_gateway_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -659,7 +1031,7 @@ func (x *EdgePathDecisionAck) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EdgePathDecisionAck.ProtoReflect.Descriptor instead.
 func (*EdgePathDecisionAck) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_client_gateway_proto_rawDescGZIP(), []int{5}
+	return file_cloud_v1_client_gateway_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *EdgePathDecisionAck) GetSessionId() string {
@@ -695,7 +1067,7 @@ type ClientSessionRelease struct {
 
 func (x *ClientSessionRelease) Reset() {
 	*x = ClientSessionRelease{}
-	mi := &file_cloud_v1_client_gateway_proto_msgTypes[6]
+	mi := &file_cloud_v1_client_gateway_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -707,7 +1079,7 @@ func (x *ClientSessionRelease) String() string {
 func (*ClientSessionRelease) ProtoMessage() {}
 
 func (x *ClientSessionRelease) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_client_gateway_proto_msgTypes[6]
+	mi := &file_cloud_v1_client_gateway_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -720,7 +1092,7 @@ func (x *ClientSessionRelease) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ClientSessionRelease.ProtoReflect.Descriptor instead.
 func (*ClientSessionRelease) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_client_gateway_proto_rawDescGZIP(), []int{6}
+	return file_cloud_v1_client_gateway_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *ClientSessionRelease) GetSessionId() string {
@@ -749,7 +1121,7 @@ type EdgeSessionReleaseAck struct {
 
 func (x *EdgeSessionReleaseAck) Reset() {
 	*x = EdgeSessionReleaseAck{}
-	mi := &file_cloud_v1_client_gateway_proto_msgTypes[7]
+	mi := &file_cloud_v1_client_gateway_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -761,7 +1133,7 @@ func (x *EdgeSessionReleaseAck) String() string {
 func (*EdgeSessionReleaseAck) ProtoMessage() {}
 
 func (x *EdgeSessionReleaseAck) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_client_gateway_proto_msgTypes[7]
+	mi := &file_cloud_v1_client_gateway_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -774,7 +1146,7 @@ func (x *EdgeSessionReleaseAck) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EdgeSessionReleaseAck.ProtoReflect.Descriptor instead.
 func (*EdgeSessionReleaseAck) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_client_gateway_proto_rawDescGZIP(), []int{7}
+	return file_cloud_v1_client_gateway_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *EdgeSessionReleaseAck) GetSessionId() string {
@@ -796,13 +1168,14 @@ type ClientOffer struct {
 	SessionId     string                 `protobuf:"bytes,1,opt,name=session_id,json=sessionId,proto3" json:"session_id,omitempty"`
 	OfferSdp      string                 `protobuf:"bytes,2,opt,name=offer_sdp,json=offerSdp,proto3" json:"offer_sdp,omitempty"`
 	Candidates    []*CloudICECandidate   `protobuf:"bytes,3,rep,name=candidates,proto3" json:"candidates,omitempty"`
+	PunchOffer    *CloudPunchOffer       `protobuf:"bytes,4,opt,name=punch_offer,json=punchOffer,proto3" json:"punch_offer,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *ClientOffer) Reset() {
 	*x = ClientOffer{}
-	mi := &file_cloud_v1_client_gateway_proto_msgTypes[8]
+	mi := &file_cloud_v1_client_gateway_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -814,7 +1187,7 @@ func (x *ClientOffer) String() string {
 func (*ClientOffer) ProtoMessage() {}
 
 func (x *ClientOffer) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_client_gateway_proto_msgTypes[8]
+	mi := &file_cloud_v1_client_gateway_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -827,7 +1200,7 @@ func (x *ClientOffer) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ClientOffer.ProtoReflect.Descriptor instead.
 func (*ClientOffer) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_client_gateway_proto_rawDescGZIP(), []int{8}
+	return file_cloud_v1_client_gateway_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *ClientOffer) GetSessionId() string {
@@ -851,18 +1224,26 @@ func (x *ClientOffer) GetCandidates() []*CloudICECandidate {
 	return nil
 }
 
+func (x *ClientOffer) GetPunchOffer() *CloudPunchOffer {
+	if x != nil {
+		return x.PunchOffer
+	}
+	return nil
+}
+
 type EdgeAnswer struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	SessionId     string                 `protobuf:"bytes,1,opt,name=session_id,json=sessionId,proto3" json:"session_id,omitempty"`
 	AnswerSdp     string                 `protobuf:"bytes,2,opt,name=answer_sdp,json=answerSdp,proto3" json:"answer_sdp,omitempty"`
 	Candidates    []*CloudICECandidate   `protobuf:"bytes,3,rep,name=candidates,proto3" json:"candidates,omitempty"`
+	PunchAnswer   *CloudPunchAnswer      `protobuf:"bytes,4,opt,name=punch_answer,json=punchAnswer,proto3" json:"punch_answer,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *EdgeAnswer) Reset() {
 	*x = EdgeAnswer{}
-	mi := &file_cloud_v1_client_gateway_proto_msgTypes[9]
+	mi := &file_cloud_v1_client_gateway_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -874,7 +1255,7 @@ func (x *EdgeAnswer) String() string {
 func (*EdgeAnswer) ProtoMessage() {}
 
 func (x *EdgeAnswer) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_client_gateway_proto_msgTypes[9]
+	mi := &file_cloud_v1_client_gateway_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -887,7 +1268,7 @@ func (x *EdgeAnswer) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EdgeAnswer.ProtoReflect.Descriptor instead.
 func (*EdgeAnswer) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_client_gateway_proto_rawDescGZIP(), []int{9}
+	return file_cloud_v1_client_gateway_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *EdgeAnswer) GetSessionId() string {
@@ -911,6 +1292,13 @@ func (x *EdgeAnswer) GetCandidates() []*CloudICECandidate {
 	return nil
 }
 
+func (x *EdgeAnswer) GetPunchAnswer() *CloudPunchAnswer {
+	if x != nil {
+		return x.PunchAnswer
+	}
+	return nil
+}
+
 type SignalRejected struct {
 	state              protoimpl.MessageState   `protogen:"open.v1"`
 	SessionId          string                   `protobuf:"bytes,1,opt,name=session_id,json=sessionId,proto3" json:"session_id,omitempty"`
@@ -923,7 +1311,7 @@ type SignalRejected struct {
 
 func (x *SignalRejected) Reset() {
 	*x = SignalRejected{}
-	mi := &file_cloud_v1_client_gateway_proto_msgTypes[10]
+	mi := &file_cloud_v1_client_gateway_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -935,7 +1323,7 @@ func (x *SignalRejected) String() string {
 func (*SignalRejected) ProtoMessage() {}
 
 func (x *SignalRejected) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_client_gateway_proto_msgTypes[10]
+	mi := &file_cloud_v1_client_gateway_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -948,7 +1336,7 @@ func (x *SignalRejected) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SignalRejected.ProtoReflect.Descriptor instead.
 func (*SignalRejected) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_client_gateway_proto_rawDescGZIP(), []int{10}
+	return file_cloud_v1_client_gateway_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *SignalRejected) GetSessionId() string {
@@ -990,7 +1378,7 @@ type SignalSessionClosed struct {
 
 func (x *SignalSessionClosed) Reset() {
 	*x = SignalSessionClosed{}
-	mi := &file_cloud_v1_client_gateway_proto_msgTypes[11]
+	mi := &file_cloud_v1_client_gateway_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1002,7 +1390,7 @@ func (x *SignalSessionClosed) String() string {
 func (*SignalSessionClosed) ProtoMessage() {}
 
 func (x *SignalSessionClosed) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_client_gateway_proto_msgTypes[11]
+	mi := &file_cloud_v1_client_gateway_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1015,7 +1403,7 @@ func (x *SignalSessionClosed) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SignalSessionClosed.ProtoReflect.Descriptor instead.
 func (*SignalSessionClosed) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_client_gateway_proto_rawDescGZIP(), []int{11}
+	return file_cloud_v1_client_gateway_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *SignalSessionClosed) GetSessionId() string {
@@ -1051,7 +1439,7 @@ type DaemonPresence struct {
 
 func (x *DaemonPresence) Reset() {
 	*x = DaemonPresence{}
-	mi := &file_cloud_v1_client_gateway_proto_msgTypes[12]
+	mi := &file_cloud_v1_client_gateway_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1063,7 +1451,7 @@ func (x *DaemonPresence) String() string {
 func (*DaemonPresence) ProtoMessage() {}
 
 func (x *DaemonPresence) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_client_gateway_proto_msgTypes[12]
+	mi := &file_cloud_v1_client_gateway_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1076,7 +1464,7 @@ func (x *DaemonPresence) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DaemonPresence.ProtoReflect.Descriptor instead.
 func (*DaemonPresence) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_client_gateway_proto_rawDescGZIP(), []int{12}
+	return file_cloud_v1_client_gateway_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *DaemonPresence) GetOnline() bool {
@@ -1108,7 +1496,7 @@ type ClientSignal struct {
 
 func (x *ClientSignal) Reset() {
 	*x = ClientSignal{}
-	mi := &file_cloud_v1_client_gateway_proto_msgTypes[13]
+	mi := &file_cloud_v1_client_gateway_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1120,7 +1508,7 @@ func (x *ClientSignal) String() string {
 func (*ClientSignal) ProtoMessage() {}
 
 func (x *ClientSignal) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_client_gateway_proto_msgTypes[13]
+	mi := &file_cloud_v1_client_gateway_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1133,7 +1521,7 @@ func (x *ClientSignal) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ClientSignal.ProtoReflect.Descriptor instead.
 func (*ClientSignal) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_client_gateway_proto_rawDescGZIP(), []int{13}
+	return file_cloud_v1_client_gateway_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *ClientSignal) GetProtocolVersion() uint32 {
@@ -1282,7 +1670,7 @@ type EdgeSignal struct {
 
 func (x *EdgeSignal) Reset() {
 	*x = EdgeSignal{}
-	mi := &file_cloud_v1_client_gateway_proto_msgTypes[14]
+	mi := &file_cloud_v1_client_gateway_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1294,7 +1682,7 @@ func (x *EdgeSignal) String() string {
 func (*EdgeSignal) ProtoMessage() {}
 
 func (x *EdgeSignal) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_client_gateway_proto_msgTypes[14]
+	mi := &file_cloud_v1_client_gateway_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1307,7 +1695,7 @@ func (x *EdgeSignal) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EdgeSignal.ProtoReflect.Descriptor instead.
 func (*EdgeSignal) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_client_gateway_proto_rawDescGZIP(), []int{14}
+	return file_cloud_v1_client_gateway_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *EdgeSignal) GetProtocolVersion() uint32 {
@@ -1519,7 +1907,37 @@ const file_cloud_v1_client_gateway_proto_rawDesc = "" +
 	" \x01(\v2\x1f.anytty.cloud.v1.SignedEnvelopeH\x00R\x0fcloudRouteGrant\x12P\n" +
 	"\x11pairing_admission\x18\v \x01(\v2!.anytty.cloud.v1.PairingAdmissionH\x00R\x10pairingAdmission\x12X\n" +
 	"\x11account_admission\x18\f \x01(\v2).anytty.cloud.v1.AccountDeviceAttestationH\x00R\x10accountAdmissionB\x0f\n" +
-	"\rauthorization\"\xd2\x01\n" +
+	"\rauthorization\"e\n" +
+	"\x15CloudNATProbeEndpoint\x12\x0e\n" +
+	"\x02ip\x18\x01 \x01(\tR\x02ip\x12!\n" +
+	"\fprimary_port\x18\x02 \x01(\rR\vprimaryPort\x12\x19\n" +
+	"\balt_port\x18\x03 \x01(\rR\aaltPort\"}\n" +
+	"\x13CloudPunchCandidate\x12\x0e\n" +
+	"\x02ip\x18\x01 \x01(\tR\x02ip\x12\x12\n" +
+	"\x04port\x18\x02 \x01(\rR\x04port\x12\x15\n" +
+	"\x06is_lan\x18\x03 \x01(\bR\x05isLan\x12\x17\n" +
+	"\ais_ipv6\x18\x04 \x01(\bR\x06isIpv6\x12\x12\n" +
+	"\x04kind\x18\x05 \x01(\tR\x04kind\"\x7f\n" +
+	"\x13CloudNATProfileHint\x12\x1b\n" +
+	"\tnat_class\x18\x01 \x01(\tR\bnatClass\x12&\n" +
+	"\x0fhas_global_ipv6\x18\x02 \x01(\bR\rhasGlobalIpv6\x12#\n" +
+	"\ripv6_verified\x18\x03 \x01(\bR\fipv6Verified\"\xa6\x02\n" +
+	"\x0fCloudPunchOffer\x12\x1c\n" +
+	"\ttransport\x18\x01 \x01(\tR\ttransport\x123\n" +
+	"\x16client_to_daemon_token\x18\x02 \x01(\fR\x13clientToDaemonToken\x123\n" +
+	"\x16daemon_to_client_token\x18\x03 \x01(\fR\x13daemonToClientToken\x12D\n" +
+	"\n" +
+	"candidates\x18\x04 \x03(\v2$.anytty.cloud.v1.CloudPunchCandidateR\n" +
+	"candidates\x12E\n" +
+	"\vnat_profile\x18\x05 \x01(\v2$.anytty.cloud.v1.CloudNATProfileHintR\n" +
+	"natProfile\"\xbd\x01\n" +
+	"\x10CloudPunchAnswer\x12\x1c\n" +
+	"\ttransport\x18\x01 \x01(\tR\ttransport\x12D\n" +
+	"\n" +
+	"candidates\x18\x02 \x03(\v2$.anytty.cloud.v1.CloudPunchCandidateR\n" +
+	"candidates\x12E\n" +
+	"\vnat_profile\x18\x03 \x01(\v2$.anytty.cloud.v1.CloudNATProfileHintR\n" +
+	"natProfile\"\xb0\x03\n" +
 	"\vClientReady\x12\x1d\n" +
 	"\n" +
 	"session_id\x18\x01 \x01(\tR\tsessionId\x12\x1e\n" +
@@ -1527,7 +1945,11 @@ const file_cloud_v1_client_gateway_proto_rawDesc = "" +
 	"generation\x18\x02 \x01(\x04R\n" +
 	"generation\x125\n" +
 	"\x05relay\x18\x03 \x01(\v2\x1f.anytty.cloud.v1.RelayICEConfigR\x05relay\x12M\n" +
-	"\rrelay_failure\x18\x04 \x01(\v2(.anytty.cloud.v1.CloudEntitlementFailureR\frelayFailure\"\x94\x01\n" +
+	"\rrelay_failure\x18\x04 \x01(\v2(.anytty.cloud.v1.CloudEntitlementFailureR\frelayFailure\x12+\n" +
+	"\x11edge_capabilities\x18\x05 \x03(\tR\x10edgeCapabilities\x12/\n" +
+	"\x13daemon_capabilities\x18\x06 \x03(\tR\x12daemonCapabilities\x12&\n" +
+	"\x0fedge_public_ips\x18\a \x03(\tR\redgePublicIps\x12V\n" +
+	"\x13nat_probe_endpoints\x18\b \x03(\v2&.anytty.cloud.v1.CloudNATProbeEndpointR\x11natProbeEndpoints\"\x94\x01\n" +
 	"\x12ClientPathDecision\x12\x1d\n" +
 	"\n" +
 	"session_id\x18\x01 \x01(\tR\tsessionId\x12\x1f\n" +
@@ -1549,14 +1971,16 @@ const file_cloud_v1_client_gateway_proto_rawDesc = "" +
 	"\n" +
 	"session_id\x18\x01 \x01(\tR\tsessionId\x12\x1d\n" +
 	"\n" +
-	"release_id\x18\x02 \x01(\tR\treleaseId\"\x8d\x01\n" +
+	"release_id\x18\x02 \x01(\tR\treleaseId\"\xd0\x01\n" +
 	"\vClientOffer\x12\x1d\n" +
 	"\n" +
 	"session_id\x18\x01 \x01(\tR\tsessionId\x12\x1b\n" +
 	"\toffer_sdp\x18\x02 \x01(\tR\bofferSdp\x12B\n" +
 	"\n" +
 	"candidates\x18\x03 \x03(\v2\".anytty.cloud.v1.CloudICECandidateR\n" +
-	"candidates\"\x8e\x01\n" +
+	"candidates\x12A\n" +
+	"\vpunch_offer\x18\x04 \x01(\v2 .anytty.cloud.v1.CloudPunchOfferR\n" +
+	"punchOffer\"\xd4\x01\n" +
 	"\n" +
 	"EdgeAnswer\x12\x1d\n" +
 	"\n" +
@@ -1565,7 +1989,8 @@ const file_cloud_v1_client_gateway_proto_rawDesc = "" +
 	"answer_sdp\x18\x02 \x01(\tR\tanswerSdp\x12B\n" +
 	"\n" +
 	"candidates\x18\x03 \x03(\v2\".anytty.cloud.v1.CloudICECandidateR\n" +
-	"candidates\"\xb8\x01\n" +
+	"candidates\x12D\n" +
+	"\fpunch_answer\x18\x04 \x01(\v2!.anytty.cloud.v1.CloudPunchAnswerR\vpunchAnswer\"\xb8\x01\n" +
 	"\x0eSignalRejected\x12\x1d\n" +
 	"\n" +
 	"session_id\x18\x01 \x01(\tR\tsessionId\x12\x12\n" +
@@ -1642,7 +2067,7 @@ func file_cloud_v1_client_gateway_proto_rawDescGZIP() []byte {
 }
 
 var file_cloud_v1_client_gateway_proto_enumTypes = make([]protoimpl.EnumInfo, 3)
-var file_cloud_v1_client_gateway_proto_msgTypes = make([]protoimpl.MessageInfo, 15)
+var file_cloud_v1_client_gateway_proto_msgTypes = make([]protoimpl.MessageInfo, 20)
 var file_cloud_v1_client_gateway_proto_goTypes = []any{
 	(SelectedCloudPath)(0),           // 0: anytty.cloud.v1.SelectedCloudPath
 	(CloudPathDecision)(0),           // 1: anytty.cloud.v1.CloudPathDecision
@@ -1650,64 +2075,76 @@ var file_cloud_v1_client_gateway_proto_goTypes = []any{
 	(*CloudICECandidate)(nil),        // 3: anytty.cloud.v1.CloudICECandidate
 	(*PairingAdmission)(nil),         // 4: anytty.cloud.v1.PairingAdmission
 	(*ClientHello)(nil),              // 5: anytty.cloud.v1.ClientHello
-	(*ClientReady)(nil),              // 6: anytty.cloud.v1.ClientReady
-	(*ClientPathDecision)(nil),       // 7: anytty.cloud.v1.ClientPathDecision
-	(*EdgePathDecisionAck)(nil),      // 8: anytty.cloud.v1.EdgePathDecisionAck
-	(*ClientSessionRelease)(nil),     // 9: anytty.cloud.v1.ClientSessionRelease
-	(*EdgeSessionReleaseAck)(nil),    // 10: anytty.cloud.v1.EdgeSessionReleaseAck
-	(*ClientOffer)(nil),              // 11: anytty.cloud.v1.ClientOffer
-	(*EdgeAnswer)(nil),               // 12: anytty.cloud.v1.EdgeAnswer
-	(*SignalRejected)(nil),           // 13: anytty.cloud.v1.SignalRejected
-	(*SignalSessionClosed)(nil),      // 14: anytty.cloud.v1.SignalSessionClosed
-	(*DaemonPresence)(nil),           // 15: anytty.cloud.v1.DaemonPresence
-	(*ClientSignal)(nil),             // 16: anytty.cloud.v1.ClientSignal
-	(*EdgeSignal)(nil),               // 17: anytty.cloud.v1.EdgeSignal
-	(ClientProduct)(0),               // 18: anytty.cloud.v1.ClientProduct
-	(RelayPreference)(0),             // 19: anytty.cloud.v1.RelayPreference
-	(RelayTransport)(0),              // 20: anytty.cloud.v1.RelayTransport
-	(*SignedEnvelope)(nil),           // 21: anytty.cloud.v1.SignedEnvelope
-	(*AccountDeviceAttestation)(nil), // 22: anytty.cloud.v1.AccountDeviceAttestation
-	(*RelayICEConfig)(nil),           // 23: anytty.cloud.v1.RelayICEConfig
-	(*CloudEntitlementFailure)(nil),  // 24: anytty.cloud.v1.CloudEntitlementFailure
-	(*timestamppb.Timestamp)(nil),    // 25: google.protobuf.Timestamp
-	(*EdgeChallenge)(nil),            // 26: anytty.cloud.v1.EdgeChallenge
+	(*CloudNATProbeEndpoint)(nil),    // 6: anytty.cloud.v1.CloudNATProbeEndpoint
+	(*CloudPunchCandidate)(nil),      // 7: anytty.cloud.v1.CloudPunchCandidate
+	(*CloudNATProfileHint)(nil),      // 8: anytty.cloud.v1.CloudNATProfileHint
+	(*CloudPunchOffer)(nil),          // 9: anytty.cloud.v1.CloudPunchOffer
+	(*CloudPunchAnswer)(nil),         // 10: anytty.cloud.v1.CloudPunchAnswer
+	(*ClientReady)(nil),              // 11: anytty.cloud.v1.ClientReady
+	(*ClientPathDecision)(nil),       // 12: anytty.cloud.v1.ClientPathDecision
+	(*EdgePathDecisionAck)(nil),      // 13: anytty.cloud.v1.EdgePathDecisionAck
+	(*ClientSessionRelease)(nil),     // 14: anytty.cloud.v1.ClientSessionRelease
+	(*EdgeSessionReleaseAck)(nil),    // 15: anytty.cloud.v1.EdgeSessionReleaseAck
+	(*ClientOffer)(nil),              // 16: anytty.cloud.v1.ClientOffer
+	(*EdgeAnswer)(nil),               // 17: anytty.cloud.v1.EdgeAnswer
+	(*SignalRejected)(nil),           // 18: anytty.cloud.v1.SignalRejected
+	(*SignalSessionClosed)(nil),      // 19: anytty.cloud.v1.SignalSessionClosed
+	(*DaemonPresence)(nil),           // 20: anytty.cloud.v1.DaemonPresence
+	(*ClientSignal)(nil),             // 21: anytty.cloud.v1.ClientSignal
+	(*EdgeSignal)(nil),               // 22: anytty.cloud.v1.EdgeSignal
+	(ClientProduct)(0),               // 23: anytty.cloud.v1.ClientProduct
+	(RelayPreference)(0),             // 24: anytty.cloud.v1.RelayPreference
+	(RelayTransport)(0),              // 25: anytty.cloud.v1.RelayTransport
+	(*SignedEnvelope)(nil),           // 26: anytty.cloud.v1.SignedEnvelope
+	(*AccountDeviceAttestation)(nil), // 27: anytty.cloud.v1.AccountDeviceAttestation
+	(*RelayICEConfig)(nil),           // 28: anytty.cloud.v1.RelayICEConfig
+	(*CloudEntitlementFailure)(nil),  // 29: anytty.cloud.v1.CloudEntitlementFailure
+	(*timestamppb.Timestamp)(nil),    // 30: google.protobuf.Timestamp
+	(*EdgeChallenge)(nil),            // 31: anytty.cloud.v1.EdgeChallenge
 }
 var file_cloud_v1_client_gateway_proto_depIdxs = []int32{
-	18, // 0: anytty.cloud.v1.ClientHello.product:type_name -> anytty.cloud.v1.ClientProduct
-	19, // 1: anytty.cloud.v1.ClientHello.relay_preference:type_name -> anytty.cloud.v1.RelayPreference
-	20, // 2: anytty.cloud.v1.ClientHello.relay_transport:type_name -> anytty.cloud.v1.RelayTransport
-	21, // 3: anytty.cloud.v1.ClientHello.cloud_route_grant:type_name -> anytty.cloud.v1.SignedEnvelope
+	23, // 0: anytty.cloud.v1.ClientHello.product:type_name -> anytty.cloud.v1.ClientProduct
+	24, // 1: anytty.cloud.v1.ClientHello.relay_preference:type_name -> anytty.cloud.v1.RelayPreference
+	25, // 2: anytty.cloud.v1.ClientHello.relay_transport:type_name -> anytty.cloud.v1.RelayTransport
+	26, // 3: anytty.cloud.v1.ClientHello.cloud_route_grant:type_name -> anytty.cloud.v1.SignedEnvelope
 	4,  // 4: anytty.cloud.v1.ClientHello.pairing_admission:type_name -> anytty.cloud.v1.PairingAdmission
-	22, // 5: anytty.cloud.v1.ClientHello.account_admission:type_name -> anytty.cloud.v1.AccountDeviceAttestation
-	23, // 6: anytty.cloud.v1.ClientReady.relay:type_name -> anytty.cloud.v1.RelayICEConfig
-	24, // 7: anytty.cloud.v1.ClientReady.relay_failure:type_name -> anytty.cloud.v1.CloudEntitlementFailure
-	1,  // 8: anytty.cloud.v1.ClientPathDecision.decision:type_name -> anytty.cloud.v1.CloudPathDecision
-	1,  // 9: anytty.cloud.v1.EdgePathDecisionAck.decision:type_name -> anytty.cloud.v1.CloudPathDecision
-	3,  // 10: anytty.cloud.v1.ClientOffer.candidates:type_name -> anytty.cloud.v1.CloudICECandidate
-	3,  // 11: anytty.cloud.v1.EdgeAnswer.candidates:type_name -> anytty.cloud.v1.CloudICECandidate
-	24, // 12: anytty.cloud.v1.SignalRejected.entitlement_failure:type_name -> anytty.cloud.v1.CloudEntitlementFailure
-	2,  // 13: anytty.cloud.v1.SignalSessionClosed.code:type_name -> anytty.cloud.v1.SignalSessionCloseCode
-	25, // 14: anytty.cloud.v1.ClientSignal.sent_at:type_name -> google.protobuf.Timestamp
-	5,  // 15: anytty.cloud.v1.ClientSignal.hello:type_name -> anytty.cloud.v1.ClientHello
-	11, // 16: anytty.cloud.v1.ClientSignal.offer:type_name -> anytty.cloud.v1.ClientOffer
-	7,  // 17: anytty.cloud.v1.ClientSignal.path_decision:type_name -> anytty.cloud.v1.ClientPathDecision
-	9,  // 18: anytty.cloud.v1.ClientSignal.session_release:type_name -> anytty.cloud.v1.ClientSessionRelease
-	25, // 19: anytty.cloud.v1.EdgeSignal.sent_at:type_name -> google.protobuf.Timestamp
-	6,  // 20: anytty.cloud.v1.EdgeSignal.ready:type_name -> anytty.cloud.v1.ClientReady
-	12, // 21: anytty.cloud.v1.EdgeSignal.answer:type_name -> anytty.cloud.v1.EdgeAnswer
-	13, // 22: anytty.cloud.v1.EdgeSignal.rejected:type_name -> anytty.cloud.v1.SignalRejected
-	26, // 23: anytty.cloud.v1.EdgeSignal.challenge:type_name -> anytty.cloud.v1.EdgeChallenge
-	14, // 24: anytty.cloud.v1.EdgeSignal.closed:type_name -> anytty.cloud.v1.SignalSessionClosed
-	15, // 25: anytty.cloud.v1.EdgeSignal.presence:type_name -> anytty.cloud.v1.DaemonPresence
-	8,  // 26: anytty.cloud.v1.EdgeSignal.path_decision_ack:type_name -> anytty.cloud.v1.EdgePathDecisionAck
-	10, // 27: anytty.cloud.v1.EdgeSignal.session_release_ack:type_name -> anytty.cloud.v1.EdgeSessionReleaseAck
-	16, // 28: anytty.cloud.v1.ClientGateway.Connect:input_type -> anytty.cloud.v1.ClientSignal
-	17, // 29: anytty.cloud.v1.ClientGateway.Connect:output_type -> anytty.cloud.v1.EdgeSignal
-	29, // [29:30] is the sub-list for method output_type
-	28, // [28:29] is the sub-list for method input_type
-	28, // [28:28] is the sub-list for extension type_name
-	28, // [28:28] is the sub-list for extension extendee
-	0,  // [0:28] is the sub-list for field type_name
+	27, // 5: anytty.cloud.v1.ClientHello.account_admission:type_name -> anytty.cloud.v1.AccountDeviceAttestation
+	7,  // 6: anytty.cloud.v1.CloudPunchOffer.candidates:type_name -> anytty.cloud.v1.CloudPunchCandidate
+	8,  // 7: anytty.cloud.v1.CloudPunchOffer.nat_profile:type_name -> anytty.cloud.v1.CloudNATProfileHint
+	7,  // 8: anytty.cloud.v1.CloudPunchAnswer.candidates:type_name -> anytty.cloud.v1.CloudPunchCandidate
+	8,  // 9: anytty.cloud.v1.CloudPunchAnswer.nat_profile:type_name -> anytty.cloud.v1.CloudNATProfileHint
+	28, // 10: anytty.cloud.v1.ClientReady.relay:type_name -> anytty.cloud.v1.RelayICEConfig
+	29, // 11: anytty.cloud.v1.ClientReady.relay_failure:type_name -> anytty.cloud.v1.CloudEntitlementFailure
+	6,  // 12: anytty.cloud.v1.ClientReady.nat_probe_endpoints:type_name -> anytty.cloud.v1.CloudNATProbeEndpoint
+	1,  // 13: anytty.cloud.v1.ClientPathDecision.decision:type_name -> anytty.cloud.v1.CloudPathDecision
+	1,  // 14: anytty.cloud.v1.EdgePathDecisionAck.decision:type_name -> anytty.cloud.v1.CloudPathDecision
+	3,  // 15: anytty.cloud.v1.ClientOffer.candidates:type_name -> anytty.cloud.v1.CloudICECandidate
+	9,  // 16: anytty.cloud.v1.ClientOffer.punch_offer:type_name -> anytty.cloud.v1.CloudPunchOffer
+	3,  // 17: anytty.cloud.v1.EdgeAnswer.candidates:type_name -> anytty.cloud.v1.CloudICECandidate
+	10, // 18: anytty.cloud.v1.EdgeAnswer.punch_answer:type_name -> anytty.cloud.v1.CloudPunchAnswer
+	29, // 19: anytty.cloud.v1.SignalRejected.entitlement_failure:type_name -> anytty.cloud.v1.CloudEntitlementFailure
+	2,  // 20: anytty.cloud.v1.SignalSessionClosed.code:type_name -> anytty.cloud.v1.SignalSessionCloseCode
+	30, // 21: anytty.cloud.v1.ClientSignal.sent_at:type_name -> google.protobuf.Timestamp
+	5,  // 22: anytty.cloud.v1.ClientSignal.hello:type_name -> anytty.cloud.v1.ClientHello
+	16, // 23: anytty.cloud.v1.ClientSignal.offer:type_name -> anytty.cloud.v1.ClientOffer
+	12, // 24: anytty.cloud.v1.ClientSignal.path_decision:type_name -> anytty.cloud.v1.ClientPathDecision
+	14, // 25: anytty.cloud.v1.ClientSignal.session_release:type_name -> anytty.cloud.v1.ClientSessionRelease
+	30, // 26: anytty.cloud.v1.EdgeSignal.sent_at:type_name -> google.protobuf.Timestamp
+	11, // 27: anytty.cloud.v1.EdgeSignal.ready:type_name -> anytty.cloud.v1.ClientReady
+	17, // 28: anytty.cloud.v1.EdgeSignal.answer:type_name -> anytty.cloud.v1.EdgeAnswer
+	18, // 29: anytty.cloud.v1.EdgeSignal.rejected:type_name -> anytty.cloud.v1.SignalRejected
+	31, // 30: anytty.cloud.v1.EdgeSignal.challenge:type_name -> anytty.cloud.v1.EdgeChallenge
+	19, // 31: anytty.cloud.v1.EdgeSignal.closed:type_name -> anytty.cloud.v1.SignalSessionClosed
+	20, // 32: anytty.cloud.v1.EdgeSignal.presence:type_name -> anytty.cloud.v1.DaemonPresence
+	13, // 33: anytty.cloud.v1.EdgeSignal.path_decision_ack:type_name -> anytty.cloud.v1.EdgePathDecisionAck
+	15, // 34: anytty.cloud.v1.EdgeSignal.session_release_ack:type_name -> anytty.cloud.v1.EdgeSessionReleaseAck
+	21, // 35: anytty.cloud.v1.ClientGateway.Connect:input_type -> anytty.cloud.v1.ClientSignal
+	22, // 36: anytty.cloud.v1.ClientGateway.Connect:output_type -> anytty.cloud.v1.EdgeSignal
+	36, // [36:37] is the sub-list for method output_type
+	35, // [35:36] is the sub-list for method input_type
+	35, // [35:35] is the sub-list for extension type_name
+	35, // [35:35] is the sub-list for extension extendee
+	0,  // [0:35] is the sub-list for field type_name
 }
 
 func init() { file_cloud_v1_client_gateway_proto_init() }
@@ -1724,13 +2161,13 @@ func file_cloud_v1_client_gateway_proto_init() {
 		(*ClientHello_PairingAdmission)(nil),
 		(*ClientHello_AccountAdmission)(nil),
 	}
-	file_cloud_v1_client_gateway_proto_msgTypes[13].OneofWrappers = []any{
+	file_cloud_v1_client_gateway_proto_msgTypes[18].OneofWrappers = []any{
 		(*ClientSignal_Hello)(nil),
 		(*ClientSignal_Offer)(nil),
 		(*ClientSignal_PathDecision)(nil),
 		(*ClientSignal_SessionRelease)(nil),
 	}
-	file_cloud_v1_client_gateway_proto_msgTypes[14].OneofWrappers = []any{
+	file_cloud_v1_client_gateway_proto_msgTypes[19].OneofWrappers = []any{
 		(*EdgeSignal_Ready)(nil),
 		(*EdgeSignal_Answer)(nil),
 		(*EdgeSignal_Rejected)(nil),
@@ -1746,7 +2183,7 @@ func file_cloud_v1_client_gateway_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_cloud_v1_client_gateway_proto_rawDesc), len(file_cloud_v1_client_gateway_proto_rawDesc)),
 			NumEnums:      3,
-			NumMessages:   15,
+			NumMessages:   20,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

@@ -14,4 +14,9 @@ const (
 
 	DaemonBlockedCode = "DAEMON_BLOCKED"
 	DaemonDeletedCode = "DAEMON_DELETED"
+
+	// CloudTransportQUICPunchV1 identifies direct QUIC over punched UDP.
+	CloudTransportQUICPunchV1 = "quic-punch-v1"
+	// CloudTransportWebRTCV1 identifies the legacy WebRTC ICE / DataChannel transport.
+	CloudTransportWebRTCV1 = "webrtc-v1"
 )

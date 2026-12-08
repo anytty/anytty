@@ -53,12 +53,58 @@ message ClientHello {
   }
 }
 
+// CloudNATProbeEndpoint describes a literal-IP Edge UDP endpoint for NAT
+// mapping and filtering preflight probes.
+message CloudNATProbeEndpoint {
+  string ip = 1;
+  uint32 primary_port = 2;
+  uint32 alt_port = 3;
+}
+
+// CloudPunchCandidate describes one UDP hole-punching address candidate.
+message CloudPunchCandidate {
+  string ip = 1;
+  uint32 port = 2;
+  bool is_lan = 3;
+  bool is_ipv6 = 4;
+  string kind = 5;
+}
+
+// CloudNATProfileHint summarizes a peer's cached NAT preflight classification.
+message CloudNATProfileHint {
+  string nat_class = 1;
+  bool has_global_ipv6 = 2;
+  bool ipv6_verified = 3;
+}
+
+// CloudPunchOffer carries directional 128-bit tokens and UDP candidates for
+// direct QUIC-over-punched-UDP establishment.
+message CloudPunchOffer {
+  string transport = 1;
+  bytes client_to_daemon_token = 2;
+  bytes daemon_to_client_token = 3;
+  repeated CloudPunchCandidate candidates = 4;
+  CloudNATProfileHint nat_profile = 5;
+}
+
+// CloudPunchAnswer carries the daemon's selected punch transport, UDP
+// candidates, and NAT profile hint.
+message CloudPunchAnswer {
+  string transport = 1;
+  repeated CloudPunchCandidate candidates = 2;
+  CloudNATProfileHint nat_profile = 3;
+}
+
 message ClientReady {
   string session_id = 1;
   uint64 generation = 2;
   RelayICEConfig relay = 3;
   // AUTO 可以继续纯 P2P；只有 P2P 最终也失败时客户端才展示该原因。
   CloudEntitlementFailure relay_failure = 4;
+  repeated string edge_capabilities = 5;
+  repeated string daemon_capabilities = 6;
+  repeated string edge_public_ips = 7;
+  repeated CloudNATProbeEndpoint nat_probe_endpoints = 8;
 }
 
 enum SelectedCloudPath {
@@ -111,12 +157,14 @@ message ClientOffer {
   string session_id = 1;
   string offer_sdp = 2;
   repeated CloudICECandidate candidates = 3;
+  CloudPunchOffer punch_offer = 4;
 }
 
 message EdgeAnswer {
   string session_id = 1;
   string answer_sdp = 2;
   repeated CloudICECandidate candidates = 3;
+  CloudPunchAnswer punch_answer = 4;
 }
 
 message SignalRejected {

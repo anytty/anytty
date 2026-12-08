@@ -11,6 +11,7 @@ import (
 	"github.com/anytty/anytty/access/transport/ticket"
 	cloudv1 "github.com/anytty/anytty/proto/cloud/v1"
 	"github.com/anytty/anytty/shared/remoteauth"
+	"google.golang.org/protobuf/encoding/protowire"
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/timestamppb"
 )
@@ -400,6 +401,73 @@ func TestGatewayHelloProofRejectsCrossGatewayChallengeAndDomain(t *testing.T) {
 	changed.StreamId = "another-gateway-stream"
 	if err := ticket.VerifyClientHelloProof(publicKey, proof, changed, clientEvent, now); err == nil {
 		t.Fatal("ClientHello proof crossed Gateway stream identity")
+	}
+}
+
+func TestAgentHelloProofBytesStableWithSupportedTransports(t *testing.T) {
+	now := time.Date(2026, 7, 30, 12, 0, 0, 0, time.UTC)
+	_, daemonPrivateKey, err := ed25519.GenerateKey(rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	daemonIdentity, err := remoteauth.NewIdentity("device-caps", daemonPrivateKey)
+	if err != nil {
+		t.Fatal(err)
+	}
+	challenge := testEdgeChallenge(cloudv1.EdgeChallengeTarget_EDGE_CHALLENGE_TARGET_AGENT_GATEWAY, now)
+	base := &cloudv1.AgentEvent{
+		ProtocolVersion: 4,
+		MessageId:       "msg-agent-caps",
+		SenderId:        "daemon-caps",
+		BootId:          "boot-caps",
+		ConnectionId:    "conn-caps",
+		StreamSeq:       1,
+		SentAt:          timestamppb.New(now),
+		Payload: &cloudv1.AgentEvent_Hello{Hello: &cloudv1.AgentHello{
+			DaemonBinding:     &cloudv1.SignedEnvelope{KeyId: "k1", Payload: []byte("binding"), Signature: bytes.Repeat([]byte{1}, ed25519.SignatureSize)},
+			SoftwareVersion:   "daemon-v1",
+			AttemptGeneration: 1,
+		}},
+	}
+	withCaps := proto.Clone(base).(*cloudv1.AgentEvent)
+	withCaps.GetHello().SupportedTransports = []string{"quic-punch-v1", "webrtc-v1"}
+
+	baseBytes, err := ticket.AgentHelloProofBytes(challenge, base, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	capsBytes, err := ticket.AgentHelloProofBytes(challenge, withCaps, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(baseBytes, capsBytes) {
+		t.Fatal("AgentHelloProofBytes changed when SupportedTransports was set")
+	}
+	proof, err := ticket.SignAgentHelloProof(daemonIdentity, challenge, withCaps, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := ticket.VerifyAgentHelloProof(daemonIdentity.PublicKey, proof, challenge, base, now); err != nil {
+		t.Fatalf("proof signed with SupportedTransports failed against legacy AgentHello: %v", err)
+	}
+
+	// Simulate an upgraded Daemon sending an unknown forward-compatible field
+	// (e.g. field 99 = "future-transport") on AgentHello to an Edge running
+	// this verifier: AgentHelloProofBytes must accept it and match baseBytes.
+	withUnknown := proto.Clone(base).(*cloudv1.AgentEvent)
+	unknownField := protowire.AppendTag(nil, 99, protowire.BytesType)
+	unknownField = protowire.AppendString(unknownField, "future-transport-v2")
+	withUnknown.GetHello().ProtoReflect().SetUnknown(unknownField)
+
+	unknownBytes, err := ticket.AgentHelloProofBytes(challenge, withUnknown, now)
+	if err != nil {
+		t.Fatalf("AgentHelloProofBytes rejected unknown additive field on AgentHello: %v", err)
+	}
+	if !bytes.Equal(baseBytes, unknownBytes) {
+		t.Fatal("AgentHelloProofBytes changed when AgentHello carried unknown additive fields")
+	}
+	if err := ticket.VerifyAgentHelloProof(daemonIdentity.PublicKey, proof, challenge, withUnknown, now); err != nil {
+		t.Fatalf("VerifyAgentHelloProof rejected AgentHello with unknown additive fields: %v", err)
 	}
 }
 

@@ -383,6 +383,83 @@ func TestAccountClientSubjectAPIAndRevocationContracts(t *testing.T) {
 	}
 }
 
+func TestCloudPunchSignalingContracts(t *testing.T) {
+	// ClientHello must remain strictly unchanged so Ed25519 v1 proof bytes
+	// stay compatible across mixed Client/Edge versions.
+	clientHello := (&ClientHello{}).ProtoReflect().Descriptor()
+	if clientHello.Fields().Len() != 11 {
+		t.Fatalf("ClientHello field count = %d, want 11 (must not add fields to ClientHello)", clientHello.Fields().Len())
+	}
+
+	probe := (&CloudNATProbeEndpoint{}).ProtoReflect().Descriptor()
+	for name, number := range map[protoreflect.Name]protoreflect.FieldNumber{"ip": 1, "primary_port": 2, "alt_port": 3} {
+		field := probe.Fields().ByName(name)
+		if field == nil || field.Number() != number {
+			t.Fatalf("CloudNATProbeEndpoint.%s = %v, want %d", name, field, number)
+		}
+	}
+
+	candidate := (&CloudPunchCandidate{}).ProtoReflect().Descriptor()
+	for name, number := range map[protoreflect.Name]protoreflect.FieldNumber{"ip": 1, "port": 2, "is_lan": 3, "is_ipv6": 4, "kind": 5} {
+		field := candidate.Fields().ByName(name)
+		if field == nil || field.Number() != number {
+			t.Fatalf("CloudPunchCandidate.%s = %v, want %d", name, field, number)
+		}
+	}
+
+	natProfile := (&CloudNATProfileHint{}).ProtoReflect().Descriptor()
+	for name, number := range map[protoreflect.Name]protoreflect.FieldNumber{"nat_class": 1, "has_global_ipv6": 2, "ipv6_verified": 3} {
+		field := natProfile.Fields().ByName(name)
+		if field == nil || field.Number() != number {
+			t.Fatalf("CloudNATProfileHint.%s = %v, want %d", name, field, number)
+		}
+	}
+
+	punchOffer := (&CloudPunchOffer{}).ProtoReflect().Descriptor()
+	for name, number := range map[protoreflect.Name]protoreflect.FieldNumber{
+		"transport": 1, "client_to_daemon_token": 2, "daemon_to_client_token": 3, "candidates": 4, "nat_profile": 5,
+	} {
+		field := punchOffer.Fields().ByName(name)
+		if field == nil || field.Number() != number {
+			t.Fatalf("CloudPunchOffer.%s = %v, want %d", name, field, number)
+		}
+	}
+
+	punchAnswer := (&CloudPunchAnswer{}).ProtoReflect().Descriptor()
+	for name, number := range map[protoreflect.Name]protoreflect.FieldNumber{"transport": 1, "candidates": 2, "nat_profile": 3} {
+		field := punchAnswer.Fields().ByName(name)
+		if field == nil || field.Number() != number {
+			t.Fatalf("CloudPunchAnswer.%s = %v, want %d", name, field, number)
+		}
+	}
+
+	clientReady := (&ClientReady{}).ProtoReflect().Descriptor()
+	for name, number := range map[protoreflect.Name]protoreflect.FieldNumber{
+		"edge_capabilities": 5, "daemon_capabilities": 6, "edge_public_ips": 7, "nat_probe_endpoints": 8,
+	} {
+		field := clientReady.Fields().ByName(name)
+		if field == nil || field.Number() != number || !field.IsList() {
+			t.Fatalf("ClientReady.%s = %v, want repeated field %d", name, field, number)
+		}
+	}
+
+	if field := (&ClientOffer{}).ProtoReflect().Descriptor().Fields().ByName("punch_offer"); field == nil || field.Number() != 4 || field.Message() != punchOffer {
+		t.Fatalf("ClientOffer.punch_offer = %v", field)
+	}
+	if field := (&EdgeAnswer{}).ProtoReflect().Descriptor().Fields().ByName("punch_answer"); field == nil || field.Number() != 4 || field.Message() != punchAnswer {
+		t.Fatalf("EdgeAnswer.punch_answer = %v", field)
+	}
+	if field := (&AgentHello{}).ProtoReflect().Descriptor().Fields().ByName("supported_transports"); field == nil || field.Number() != 6 || !field.IsList() {
+		t.Fatalf("AgentHello.supported_transports = %v", field)
+	}
+	if field := (&AgentOffer{}).ProtoReflect().Descriptor().Fields().ByName("punch_offer"); field == nil || field.Number() != 11 || field.Message() != punchOffer {
+		t.Fatalf("AgentOffer.punch_offer = %v", field)
+	}
+	if field := (&AgentAnswer{}).ProtoReflect().Descriptor().Fields().ByName("punch_answer"); field == nil || field.Number() != 5 || field.Message() != punchAnswer {
+		t.Fatalf("AgentAnswer.punch_answer = %v", field)
+	}
+}
+
 func assertEnvelopeFields(t *testing.T, descriptor protoreflect.MessageDescriptor, wantPayload map[protoreflect.Name]protoreflect.FieldNumber) {
 	t.Helper()
 	want := map[protoreflect.Name]protoreflect.FieldNumber{
