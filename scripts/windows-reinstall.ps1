@@ -266,9 +266,9 @@ if ($LASTEXITCODE -ne 0) {
     return
 }
 
-& $AnyttyBin cloud enable
+& $AnyttyBin cloud enroll
 if ($LASTEXITCODE -ne 0) {
-    Write-Warning "anytty cloud enable exited with code $LASTEXITCODE. Retry later: anytty cloud enable"
+    Write-Warning "anytty cloud enroll exited with code $LASTEXITCODE. Retry later: anytty cloud enroll"
     return
 }
 
