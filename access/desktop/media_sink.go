@@ -36,6 +36,13 @@ type OpenRequest struct {
 	Height      int
 	FPS         int
 	BitrateKbps int
+	// InitialBitrateKbps optionally caps the starting capture bitrate while
+	// preserving BitrateKbps as the adaptive ceiling (e.g. starting at 5000 kbps
+	// on a policed Relay link). Zero uses the endpoint's default startup cap.
+	InitialBitrateKbps int
+	// MaxBitrateKbps optionally enforces a transport-imposed ceiling cap in
+	// kbps (e.g. 20000 kbps on a policed Relay link). Zero means no extra cap.
+	MaxBitrateKbps int
 	// Codecs is the client's ordered capability list (for example
 	// ["h265", "h264"]). Empty is the legacy H.264-only request.
 	Codecs []string

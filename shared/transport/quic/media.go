@@ -111,17 +111,30 @@ type MediaSession struct {
 var _ transport.MediaSession = (*MediaSession)(nil)
 
 func newMediaSession(session *Session, ctrl *quicgo.Stream, spec transport.MediaSpec) *MediaSession {
+	initialBPS := spec.BitrateBPS
+	if session != nil {
+		if session.initialBitrateCapBPS > 0 && (initialBPS <= 0 || initialBPS > session.initialBitrateCapBPS) {
+			initialBPS = session.initialBitrateCapBPS
+		}
+		if session.maxBitrateCapBPS > 0 && initialBPS > session.maxBitrateCapBPS {
+			initialBPS = session.maxBitrateCapBPS
+		}
+	}
+	rateCtrl := newQUICRateController(initialBPS)
+	if session != nil && session.maxBitrateCapBPS > 0 {
+		rateCtrl.SetMaxBitrate(session.maxBitrateCapBPS)
+	}
 	m := &MediaSession{
 		session:  session,
 		ctrl:     ctrl,
 		spec:     spec,
 		inFlight: make(map[uint64]inFlightFrame, 32),
-		rateCtrl: newQUICRateController(spec.BitrateBPS),
+		rateCtrl: rateCtrl,
 		sendCh:   make(chan outboundMediaItem, mediaSendQueueCapacity),
 		recvCh:   make(chan transport.MediaFrame, mediaRecvQueueCapacity),
 		done:     make(chan struct{}),
 	}
-	m.stats.TargetBitrateBPS = spec.BitrateBPS
+	m.stats.TargetBitrateBPS = initialBPS
 	go m.sendLoop()
 	go m.controlReadLoop()
 	go m.rateControlLoop()
@@ -554,13 +567,15 @@ func (m *MediaSession) SeedTargetBitrate(bps int64) {
 	if m == nil || bps <= 0 {
 		return
 	}
+	effective := bps
 	m.rateCtrlMu.Lock()
 	if m.rateCtrl != nil {
 		m.rateCtrl.SetInitialTarget(bps)
+		effective = m.rateCtrl.targetBPS
 	}
 	m.rateCtrlMu.Unlock()
 	m.mu.Lock()
-	m.stats.TargetBitrateBPS = bps
+	m.stats.TargetBitrateBPS = effective
 	m.mu.Unlock()
 }
 

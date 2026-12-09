@@ -95,6 +95,18 @@ message CloudPunchAnswer {
   CloudNATProfileHint nat_profile = 3;
 }
 
+// CloudQUICRelayConfig describes a token-authenticated UDP relay endpoint for
+// carrying end-to-end encrypted QUIC sessions without TURN/ICE framing.
+message CloudQUICRelayConfig {
+  string endpoint = 1;           // literal IP:port (Fake-IP immune!), e.g., "47.108.66.192:41102"
+  bytes client_token = 2;        // 16-byte client->relay token
+  bytes daemon_token = 3;        // 16-byte daemon->relay token
+  int64 expires_at_unix_nano = 4;
+  uint64 max_rate_bps = 5;       // e.g., 20_000_000 (20 Mbps), 0 = unlimited
+  bool allow_desktop = 6;        // false for free official relay, true for pro/self-hosted
+  bool allow_file_transfer = 7;  // false for free official relay (list-only), true for pro/self-hosted
+}
+
 message ClientReady {
   string session_id = 1;
   uint64 generation = 2;
@@ -105,6 +117,7 @@ message ClientReady {
   repeated string daemon_capabilities = 6;
   repeated string edge_public_ips = 7;
   repeated CloudNATProbeEndpoint nat_probe_endpoints = 8;
+  CloudQUICRelayConfig quic_relay = 9;
 }
 
 enum SelectedCloudPath {

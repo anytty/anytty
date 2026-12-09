@@ -30,6 +30,7 @@ const (
 	maxAdaptiveEncoderKbps  = 100000
 	adaptiveBitrateInterval = 2 * time.Second
 	adaptiveBitratePercent  = 15
+	minKeyframeInterval     = 1000 * time.Millisecond
 )
 
 var errCaptureControlNotReady = errors.New("desktop: capture control is not ready")
@@ -412,6 +413,12 @@ func (host *Host) newSession(request desktop.OpenRequest, sink desktop.MediaSink
 	if request.BitrateKbps > 0 {
 		bitrateKbps = clamp(request.BitrateKbps, 500, 100000)
 	}
+	if request.MaxBitrateKbps > 0 {
+		maxCapKbps := clamp(request.MaxBitrateKbps, 500, 100000)
+		if bitrateKbps > maxCapKbps {
+			bitrateKbps = maxCapKbps
+		}
+	}
 	codec := desktop.SelectVideoCodec(host.cfg.Codecs, request.Codecs)
 	if codec == "" {
 		return nil, desktop.ErrEndpointUnavailable
@@ -432,6 +439,12 @@ func (host *Host) newSession(request desktop.OpenRequest, sink desktop.MediaSink
 	initialBitrateKbps := bitrateKbps
 	if adaptiveBitrate {
 		initialBitrateKbps = initialAdaptiveBitrateKbps(width, height, fps, bitrateKbps)
+	}
+	if request.InitialBitrateKbps > 0 {
+		initCapKbps := clamp(request.InitialBitrateKbps, 500, bitrateKbps)
+		if initialBitrateKbps > initCapKbps {
+			initialBitrateKbps = initCapKbps
+		}
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	session := &Session{
@@ -501,6 +514,11 @@ type Session struct {
 	lastEncoderBitrateKbps int
 	lastBitrateChangeAt    time.Time
 	lastBackpressureAt     time.Time
+
+	keyframeMu          sync.Mutex
+	lastKeyframeReqAt   time.Time
+	minKeyframeInterval time.Duration
+	nowFn               func() time.Time
 
 	inputMu          sync.Mutex
 	inputStaleFilter inputStalenessFilter
@@ -725,6 +743,10 @@ func (session *Session) runCapture() {
 	if session.pendingKeyframe.Swap(false) {
 		if err := session.writeCaptureCommand("keyframe\n"); err != nil {
 			session.logger.Debug("desktop endpoint pending keyframe request failed", "error", err)
+		} else {
+			session.keyframeMu.Lock()
+			session.lastKeyframeReqAt = session.now()
+			session.keyframeMu.Unlock()
 		}
 	}
 	session.logger.Info(
@@ -785,21 +807,60 @@ func (session *Session) runCapture() {
 	session.captureMu.Unlock()
 }
 
+func (session *Session) now() time.Time {
+	if session != nil && session.nowFn != nil {
+		return session.nowFn()
+	}
+	return time.Now()
+}
+
 // requestKeyframe asks the capture helper to emit an IDR on its next frame.
 // It is deliberately independent of view-only mode: decoder recovery is not
 // user input and must work while a session is view-only.
+//
+// All IDR entry points (congestion recovery, transport OnKeyframeRequest, and
+// client JSON input {"type":"keyframe"}) funnel through here and are debounced
+// by minKeyframeInterval (default 1s) so concurrent triggers cannot cause
+// keyframe storms.
 func (session *Session) requestKeyframe() {
+	if session == nil {
+		return
+	}
+	interval := session.minKeyframeInterval
+	if interval <= 0 {
+		interval = minKeyframeInterval
+	}
+	now := session.now()
+
+	session.keyframeMu.Lock()
+	if !session.lastKeyframeReqAt.IsZero() && now.Sub(session.lastKeyframeReqAt) < interval {
+		session.keyframeMu.Unlock()
+		return
+	}
+	prevAt := session.lastKeyframeReqAt
+	session.lastKeyframeReqAt = now
+	session.keyframeMu.Unlock()
+
 	if err := session.writeCaptureCommand("keyframe\n"); err != nil {
+		session.keyframeMu.Lock()
+		if session.lastKeyframeReqAt.Equal(now) {
+			session.lastKeyframeReqAt = prevAt
+		}
+		session.keyframeMu.Unlock()
 		if errors.Is(err, errCaptureControlNotReady) {
 			// The data channel can open before the capture helper has started.
 			// Keep the request for runCapture instead of silently dropping it.
 			session.pendingKeyframe.Store(true)
 			return
 		}
-		session.logger.Debug("desktop endpoint keyframe request failed", "error", err)
+		if session.logger != nil {
+			session.logger.Debug("desktop endpoint keyframe request failed", "error", err)
+		}
 		return
 	}
-	session.logger.Info("desktop endpoint keyframe requested")
+	if session.logger != nil {
+		session.logger.Info("desktop endpoint keyframe requested")
+	}
 }
 
 // handleTargetBitrate applies a bounded, rate-limited encoder policy. Only the

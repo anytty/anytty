@@ -20,6 +20,14 @@ type OutboundBufferReporter interface {
 	OutboundBufferedAmount() uint64
 }
 
+// BitrateCapHint is an optional capability implemented by transport sessions
+// that traverse a rate-limited path (such as a policed Cloud UDP relay).
+// Returning 0 for either method means no transport-imposed cap (LAN/P2P).
+type BitrateCapHint interface {
+	InitialBitrateCapBPS() int64
+	MaxBitrateCapBPS() int64
+}
+
 // MediaChannel is an optional, lossy/unordered message channel attached to the
 // same authenticated peer as the reliable protocol transport. It is used for
 // real-time video where retransmission and head-of-line ordering would add

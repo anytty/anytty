@@ -47,6 +47,14 @@ type PacketConnDialConfig struct {
 	// CloseConnOnClose closes pc when the returned Session closes (or if
 	// DialPacketConn fails after validating inputs).
 	CloseConnOnClose bool
+
+	// InitialBitrateCapBPS optionally caps initial desktop capture bitrate
+	// (e.g. 5_000_000 for Relay sessions; 0 = unlimited for LAN/P2P).
+	InitialBitrateCapBPS int64
+
+	// MaxBitrateCapBPS optionally caps maximum desktop bitrate (e.g.
+	// 20_000_000 for Relay sessions; 0 = unlimited for LAN/P2P).
+	MaxBitrateCapBPS int64
 }
 
 // PacketConnListenConfig configures ListenSinglePacketConn over a pre-opened
@@ -73,6 +81,14 @@ type PacketConnListenConfig struct {
 	// CloseConnOnClose closes pc when the returned Session closes (or if
 	// ListenSinglePacketConn fails after validating inputs).
 	CloseConnOnClose bool
+
+	// InitialBitrateCapBPS optionally caps initial desktop capture bitrate
+	// (e.g. 5_000_000 for Relay sessions; 0 = unlimited for LAN/P2P).
+	InitialBitrateCapBPS int64
+
+	// MaxBitrateCapBPS optionally caps maximum desktop bitrate (e.g.
+	// 20_000_000 for Relay sessions; 0 = unlimited for LAN/P2P).
+	MaxBitrateCapBPS int64
 }
 
 // DialPacketConn dials a QUIC session over an existing net.PacketConn (for
@@ -135,7 +151,7 @@ func DialPacketConn(
 		return nil, err
 	}
 
-	sess, err := newPacketConnSession(conn)
+	sess, err := newPacketConnSession(conn, cfg.InitialBitrateCapBPS, cfg.MaxBitrateCapBPS)
 	if err != nil {
 		cleanup()
 		return nil, err
@@ -213,7 +229,7 @@ func ListenSinglePacketConn(
 		return nil, err
 	}
 
-	sess, err := newPacketConnSession(conn)
+	sess, err := newPacketConnSession(conn, cfg.InitialBitrateCapBPS, cfg.MaxBitrateCapBPS)
 	if err != nil {
 		cleanup()
 		return nil, err
@@ -222,13 +238,13 @@ func ListenSinglePacketConn(
 	return sess, nil
 }
 
-func newPacketConnSession(conn *quicgo.Conn) (*Session, error) {
+func newPacketConnSession(conn *quicgo.Conn, initialBitrateCapBPS, maxBitrateCapBPS int64) (*Session, error) {
 	binding, err := transport.TLSExporterBinding(conn.ConnectionState().TLS)
 	if err != nil {
 		_ = conn.CloseWithError(appCloseCodeBase+quicgo.ApplicationErrorCode(transport.CloseReasonNormal), "binding error")
 		return nil, fmt.Errorf("transport/quic: derive TLS exporter binding: %w", err)
 	}
-	return NewSessionWithBinding(conn, binding)
+	return newSessionWithBindingAndCaps(conn, binding, initialBitrateCapBPS, maxBitrateCapBPS)
 }
 
 func buildPacketConnClientTLS(override *tls.Config) *tls.Config {

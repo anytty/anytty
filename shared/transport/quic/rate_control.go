@@ -10,12 +10,14 @@ const (
 	rateControlMinInFlight     = int64(384 << 10)
 	rateControlCleanInFlight   = int64(192 << 10)
 
-	rateControlModerateDelay  = 25 * time.Millisecond
-	rateControlSevereDelay    = 55 * time.Millisecond
-	rateControlCleanDelay     = 12 * time.Millisecond
-	rateControlModerateLoss   = 0.03
-	rateControlSevereLoss     = 0.06
-	rateControlMinLossPackets = 50
+	rateControlModerateDelay      = 25 * time.Millisecond
+	rateControlSevereDelay        = 55 * time.Millisecond
+	rateControlCleanDelay         = 12 * time.Millisecond
+	rateControlModerateLoss       = 0.03
+	rateControlSevereLoss         = 0.06
+	rateControlPolicingLoss       = 0.025
+	rateControlMinLossPackets     = 50
+	rateControlPolicingMinPackets = 80
 
 	rateControlCongestionHold = 5 * time.Second
 	rateControlProbeInterval  = 1600 * time.Millisecond
@@ -49,31 +51,61 @@ type quicRateController struct {
 	baseRTTSetAt time.Time
 
 	targetBPS          int64
+	maxBPS             int64
 	softCapBPS         int64
 	ewmaAckedBPS       int64
 	congestedTicks     int
+	policingLossStreak int
 	congestedHoldUntil time.Time
 	lastAdjustAt       time.Time
 	cleanSince         time.Time
 }
 
 func newQUICRateController(initialBPS int64) *quicRateController {
-	return &quicRateController{
-		targetBPS: clampRateBPS(initialBPS),
+	c := &quicRateController{
+		maxBPS: rateControlMaxBPS,
 	}
+	c.targetBPS = c.clamp(initialBPS)
+	return c
 }
 
-func clampRateBPS(bps int64) int64 {
+func (c *quicRateController) clamp(bps int64) int64 {
 	if bps <= 0 {
 		return 0
+	}
+	maxBPS := rateControlMaxBPS
+	if c != nil && c.maxBPS > 0 && c.maxBPS < maxBPS {
+		maxBPS = c.maxBPS
 	}
 	if bps < rateControlMinBPS {
 		return rateControlMinBPS
 	}
-	if bps > rateControlMaxBPS {
-		return rateControlMaxBPS
+	if bps > maxBPS {
+		return maxBPS
 	}
 	return bps
+}
+
+// SetMaxBitrate configures an optional upper bound (e.g. 20 Mbps for a policed
+// Cloud Relay path). Values <= 0 restore the default maximum.
+func (c *quicRateController) SetMaxBitrate(bps int64) {
+	if c == nil {
+		return
+	}
+	if bps <= 0 || bps > rateControlMaxBPS {
+		c.maxBPS = rateControlMaxBPS
+		return
+	}
+	if bps < rateControlMinBPS {
+		bps = rateControlMinBPS
+	}
+	c.maxBPS = bps
+	if c.targetBPS > c.maxBPS {
+		c.targetBPS = c.maxBPS
+	}
+	if c.softCapBPS > c.maxBPS {
+		c.softCapBPS = c.maxBPS
+	}
 }
 
 // SetInitialTarget seeds the controller's starting target bitrate if not yet
@@ -82,7 +114,7 @@ func (c *quicRateController) SetInitialTarget(bps int64) {
 	if c == nil || bps <= 0 {
 		return
 	}
-	c.targetBPS = clampRateBPS(bps)
+	c.targetBPS = c.clamp(bps)
 }
 
 // Step processes one measurement interval and returns (newTargetBPS, true) when
@@ -137,6 +169,7 @@ func (c *quicRateController) Step(sample quicRateSample) (int64, bool) {
 	// the encoder is only emitting low-rate heartbeat frames.
 	if sentBPS < rateControlIdleBPS && sample.InFlightBytes < rateControlCleanInFlight {
 		c.congestedTicks = 0
+		c.policingLossStreak = 0
 		c.cleanSince = time.Time{}
 		return 0, false
 	}
@@ -146,7 +179,7 @@ func (c *quicRateController) Step(sample quicRateSample) (int64, bool) {
 		if ackedBPS > seed {
 			seed = ackedBPS
 		}
-		c.targetBPS = clampRateBPS(seed)
+		c.targetBPS = c.clamp(seed)
 	}
 
 	observedRTT := sample.SmoothedRTT
@@ -176,9 +209,17 @@ func (c *quicRateController) Step(sample quicRateSample) (int64, bool) {
 	severeDelayWithQueue := queueDelay >= rateControlSevereDelay && sample.InFlightBytes >= 192<<10
 	// Random single-packet Wi-Fi loss (including unreliable 96 kbps audio
 	// datagrams) on a low-delay link is not congestion; require either queue
-	// delay alongside moderate loss or sustained high loss over >=50 packets.
+	// delay alongside moderate loss, sustained zero-queue token-bucket
+	// policing loss (>=2.5% over >=80 packets for 2 consecutive ticks), or
+	// severe loss.
 	congestedLoss := lossRate >= rateControlModerateLoss && queueDelay >= 15*time.Millisecond
 	severeLoss := lossRate >= rateControlSevereLoss && (queueDelay >= 15*time.Millisecond || deltaSent >= 80)
+	if deltaSent >= rateControlPolicingMinPackets && lossRate >= rateControlPolicingLoss {
+		c.policingLossStreak++
+	} else {
+		c.policingLossStreak = 0
+	}
+	policingLoss := c.policingLossStreak >= 2
 
 	severe := severeDelayWithQueue ||
 		severeLoss ||
@@ -186,14 +227,16 @@ func (c *quicRateController) Step(sample quicRateSample) (int64, bool) {
 	moderate := severe ||
 		delayWithQueue ||
 		congestedLoss ||
+		policingLoss ||
 		sample.InFlightBytes >= congestedInFlight
 
 	if moderate {
 		c.cleanSince = time.Time{}
 		c.congestedTicks++
 		// Moderate delay requires 2 consecutive ticks (~800ms) to filter out
-		// transient single-packet Wi-Fi jitter; severe congestion acts on tick 1.
-		if !severe && c.congestedTicks < 2 {
+		// transient single-packet Wi-Fi jitter; severe congestion and
+		// already-confirmed 2-tick policing loss act immediately.
+		if !severe && !policingLoss && c.congestedTicks < 2 {
 			return 0, false
 		}
 		c.congestedHoldUntil = now.Add(rateControlCongestionHold)
@@ -218,20 +261,48 @@ func (c *quicRateController) Step(sample quicRateSample) (int64, bool) {
 			anchor = minAnchor
 		}
 
-		// Remember the learned link soft-cap to prevent sawtooth probing back
-		// into the exact same wall every few seconds.
-		learnedCap := clampRateBPS(anchor * 92 / 100)
-		if c.softCapBPS == 0 || learnedCap < c.softCapBPS {
-			c.softCapBPS = learnedCap
-		} else {
-			c.softCapBPS = clampRateBPS((c.softCapBPS*3 + learnedCap) / 4)
-		}
-
 		var next int64
-		if severe {
-			next = clampRateBPS(anchor * 70 / 100)
+		if policingLoss && !severe && !delayWithQueue && !congestedLoss {
+			// Zero-queue token-bucket policer drops excess packets without
+			// inflating RTT. Anchor softCapBPS smoothly to 90% of delivered
+			// throughput (ewmaAckedBPS) so encoder bitrate settles stably just
+			// below the policed ceiling without sawtooth oscillation.
+			policedDelivery := c.ewmaAckedBPS
+			if policedDelivery < rateControlMinBPS {
+				policedDelivery = ackedBPS
+			}
+			if policedDelivery < rateControlMinBPS {
+				policedDelivery = anchor
+			}
+			learnedCap := c.clamp(policedDelivery * 90 / 100)
+			if c.softCapBPS == 0 || learnedCap < c.softCapBPS {
+				c.softCapBPS = learnedCap
+			} else {
+				c.softCapBPS = c.clamp((c.softCapBPS*3 + learnedCap) / 4)
+			}
+			next = c.clamp(policedDelivery * 88 / 100)
+			if next > c.softCapBPS {
+				next = c.softCapBPS
+			}
+			minPolicedNext := c.clamp(c.targetBPS * 55 / 100)
+			if next < minPolicedNext {
+				next = minPolicedNext
+			}
 		} else {
-			next = clampRateBPS(anchor * 85 / 100)
+			// Remember the learned link soft-cap to prevent sawtooth probing
+			// back into the exact same wall every few seconds.
+			learnedCap := c.clamp(anchor * 92 / 100)
+			if c.softCapBPS == 0 || learnedCap < c.softCapBPS {
+				c.softCapBPS = learnedCap
+			} else {
+				c.softCapBPS = c.clamp((c.softCapBPS*3 + learnedCap) / 4)
+			}
+
+			if severe {
+				next = c.clamp(anchor * 70 / 100)
+			} else {
+				next = c.clamp(anchor * 85 / 100)
+			}
 		}
 		if next < c.targetBPS && (c.lastAdjustAt.IsZero() || now.Sub(c.lastAdjustAt) >= 800*time.Millisecond) {
 			c.targetBPS = next
@@ -264,7 +335,11 @@ func (c *quicRateController) Step(sample quicRateSample) (int64, bool) {
 	if sentBPS < c.targetBPS*70/100 {
 		return 0, false
 	}
-	if c.targetBPS >= rateControlMaxBPS {
+	maxBPS := c.maxBPS
+	if maxBPS <= 0 {
+		maxBPS = rateControlMaxBPS
+	}
+	if c.targetBPS >= maxBPS {
 		return 0, false
 	}
 
@@ -282,14 +357,15 @@ func (c *quicRateController) Step(sample quicRateSample) (int64, bool) {
 		// Hover gently near the learned link capacity; only expand the soft
 		// cap after sustained clean delivery.
 		if now.Sub(c.cleanSince) >= 12*time.Second {
-			c.softCapBPS = clampRateBPS(c.softCapBPS * 108 / 100)
+			c.softCapBPS = c.clamp(c.softCapBPS * 105 / 100)
+			c.cleanSince = now
 		}
-		next = clampRateBPS(c.targetBPS * 105 / 100)
+		next = c.clamp(c.targetBPS * 105 / 100)
 		if c.softCapBPS > 0 && next > c.softCapBPS {
 			next = c.softCapBPS
 		}
 	} else {
-		next = clampRateBPS(c.targetBPS * 115 / 100)
+		next = c.clamp(c.targetBPS * 115 / 100)
 		if c.softCapBPS > 0 && next > c.softCapBPS {
 			next = c.softCapBPS
 		}

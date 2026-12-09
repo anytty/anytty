@@ -106,6 +106,85 @@ func TestAdaptiveBitrateWritesOnlyForNativeScreenSource(t *testing.T) {
 	}
 }
 
+func TestRequestKeyframeDebouncesRapidStorms(t *testing.T) {
+	var output bytes.Buffer
+	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
+	now := time.Date(2026, 12, 9, 10, 0, 0, 0, time.UTC)
+	session := &Session{
+		captureIn:           testBufferWriteCloser{&output},
+		logger:              logger,
+		minKeyframeInterval: 1000 * time.Millisecond,
+		nowFn:               func() time.Time { return now },
+	}
+
+	// Simulate all 3 IDR entry points firing within 4ms (congestion recovery,
+	// transport OnKeyframeRequest, and JSON input {"type":"keyframe"}).
+	session.RequestKeyframe()
+	now = now.Add(2 * time.Millisecond)
+	session.HandleInput([]byte(`{"type":"keyframe"}`))
+	now = now.Add(2 * time.Millisecond)
+	session.RequestKeyframe()
+
+	if got := output.String(); got != "keyframe\n" {
+		t.Fatalf("rapid keyframe storm wrote %q, want single coalesced \"keyframe\\n\"", got)
+	}
+
+	// Still within 1000ms window -> throttled.
+	now = now.Add(990 * time.Millisecond)
+	session.RequestKeyframe()
+	if got := output.String(); got != "keyframe\n" {
+		t.Fatalf("keyframe before 1s interval wrote %q, want still single", got)
+	}
+
+	// Once >= 1000ms has elapsed since first IDR -> next request succeeds.
+	now = now.Add(10 * time.Millisecond)
+	session.HandleInput([]byte(`{"type":"keyframe"}`))
+	if got := output.String(); got != "keyframe\nkeyframe\n" {
+		t.Fatalf("keyframe after 1s interval wrote %q, want two keyframes", got)
+	}
+}
+
+func TestOpenRequestBitrateCapsInitialAndCeiling(t *testing.T) {
+	host, err := New(Config{
+		Source:      "screen",
+		Width:       2560,
+		Height:      1600,
+		FPS:         60,
+		BitrateKbps: 50000,
+		CaptureCommand: func(int, int, int, int) *exec.Cmd {
+			return exec.Command("true")
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = host.Close() }()
+
+	sink := newFakeMediaSink()
+	sess, err := host.newSession(desktop.OpenRequest{
+		Width:              2560,
+		Height:             1600,
+		FPS:                60,
+		BitrateKbps:        50000,
+		InitialBitrateKbps: 5000,
+		MaxBitrateKbps:     20000,
+	}, sink)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = sess.Close() }()
+
+	if sess.bitrateKbps != 20000 {
+		t.Fatalf("ceiling bitrateKbps = %d, want 20000", sess.bitrateKbps)
+	}
+	if sess.initialBitrateKbps != 5000 {
+		t.Fatalf("initialBitrateKbps = %d, want 5000", sess.initialBitrateKbps)
+	}
+	if got := sess.InitialBitrateBPS(); got != 5_000_000 {
+		t.Fatalf("InitialBitrateBPS() = %d, want 5_000_000", got)
+	}
+}
+
 func newInputTestHost(t *testing.T, viewOnly bool, inject func([]byte)) *Host {
 	t.Helper()
 	host, err := New(Config{

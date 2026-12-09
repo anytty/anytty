@@ -71,11 +71,13 @@ func DefaultQUICConfig() *quicgo.Config {
 
 // Session adapts one established QUIC connection to transport.Session.
 type Session struct {
-	conn      *quicgo.Conn
-	binding   transport.ChannelBinding
-	maxFrame  atomic.Int64
-	maxMedia  int
-	datagrams bool
+	conn                 *quicgo.Conn
+	binding              transport.ChannelBinding
+	maxFrame             atomic.Int64
+	maxMedia             int
+	datagrams            bool
+	initialBitrateCapBPS int64
+	maxBitrateCapBPS     int64
 
 	incomingStreams chan *Stream
 	incomingMedia   chan *MediaSession
@@ -92,7 +94,10 @@ type Session struct {
 	doneOnce     sync.Once
 }
 
-var _ transport.Session = (*Session)(nil)
+var (
+	_ transport.Session        = (*Session)(nil)
+	_ transport.BitrateCapHint = (*Session)(nil)
+)
 
 // NewClientSession wraps an established client QUIC connection and derives a
 // verified TLS 1.3 exporter channel binding.
@@ -105,7 +110,7 @@ func NewClientSession(conn *quicgo.Conn) (*Session, error) {
 		_ = conn.CloseWithError(appCloseCodeBase+quicgo.ApplicationErrorCode(transport.CloseReasonNormal), "invalid binding")
 		return nil, fmt.Errorf("transport/quic: derive verified TLS exporter binding: %w", err)
 	}
-	return newSession(conn, binding), nil
+	return newSession(conn, binding, 0, 0), nil
 }
 
 // NewServerSession wraps an accepted server QUIC connection and derives a TLS
@@ -119,13 +124,17 @@ func NewServerSession(conn *quicgo.Conn) (*Session, error) {
 		_ = conn.CloseWithError(appCloseCodeBase+quicgo.ApplicationErrorCode(transport.CloseReasonNormal), "invalid binding")
 		return nil, fmt.Errorf("transport/quic: derive TLS exporter binding: %w", err)
 	}
-	return newSession(conn, binding), nil
+	return newSession(conn, binding, 0, 0), nil
 }
 
 // NewSessionWithBinding wraps an established QUIC connection using an explicit
 // validated ChannelBinding (for pinned self-signed cert setups where the caller
 // already verified the peer certificate SHA-256).
 func NewSessionWithBinding(conn *quicgo.Conn, binding transport.ChannelBinding) (*Session, error) {
+	return newSessionWithBindingAndCaps(conn, binding, 0, 0)
+}
+
+func newSessionWithBindingAndCaps(conn *quicgo.Conn, binding transport.ChannelBinding, initialBitrateCapBPS, maxBitrateCapBPS int64) (*Session, error) {
 	if conn == nil {
 		return nil, errors.New("transport/quic: nil connection")
 	}
@@ -133,19 +142,30 @@ func NewSessionWithBinding(conn *quicgo.Conn, binding transport.ChannelBinding) 
 		_ = conn.CloseWithError(appCloseCodeBase+quicgo.ApplicationErrorCode(transport.CloseReasonNormal), "invalid binding")
 		return nil, fmt.Errorf("transport/quic: invalid peer binding: %w", err)
 	}
-	return newSession(conn, binding), nil
+	return newSession(conn, binding, initialBitrateCapBPS, maxBitrateCapBPS), nil
 }
 
-func newSession(conn *quicgo.Conn, binding transport.ChannelBinding) *Session {
+func newSession(conn *quicgo.Conn, binding transport.ChannelBinding, initialBitrateCapBPS, maxBitrateCapBPS int64) *Session {
+	if initialBitrateCapBPS < 0 {
+		initialBitrateCapBPS = 0
+	}
+	if maxBitrateCapBPS < 0 {
+		maxBitrateCapBPS = 0
+	}
+	if maxBitrateCapBPS > 0 && initialBitrateCapBPS > maxBitrateCapBPS {
+		initialBitrateCapBPS = maxBitrateCapBPS
+	}
 	state := conn.ConnectionState()
 	s := &Session{
-		conn:            conn,
-		binding:         binding,
-		maxMedia:        maxMediaFrameBytes,
-		datagrams:       state.SupportsDatagrams.Local && state.SupportsDatagrams.Remote,
-		incomingStreams: make(chan *Stream, 64),
-		incomingMedia:   make(chan *MediaSession, 4),
-		done:            make(chan struct{}),
+		conn:                 conn,
+		binding:              binding,
+		maxMedia:             maxMediaFrameBytes,
+		datagrams:            state.SupportsDatagrams.Local && state.SupportsDatagrams.Remote,
+		initialBitrateCapBPS: initialBitrateCapBPS,
+		maxBitrateCapBPS:     maxBitrateCapBPS,
+		incomingStreams:      make(chan *Stream, 64),
+		incomingMedia:        make(chan *MediaSession, 4),
+		done:                 make(chan struct{}),
 	}
 	s.maxFrame.Store(maxStreamFrameBytes)
 	go s.watchConn()
@@ -171,7 +191,29 @@ func (s *Session) maxFrameBytes() int {
 	return int(s.maxFrame.Load())
 }
 
+// InitialBitrateCapBPS returns the transport-suggested initial bitrate cap in
+// bits per second (0 means no cap).
+func (s *Session) InitialBitrateCapBPS() int64 {
+	if s == nil {
+		return 0
+	}
+	return s.initialBitrateCapBPS
+}
+
+// MaxBitrateCapBPS returns the transport-suggested maximum bitrate cap in bits
+// per second (0 means no cap).
+func (s *Session) MaxBitrateCapBPS() int64 {
+	if s == nil {
+		return 0
+	}
+	return s.maxBitrateCapBPS
+}
+
 func (s *Session) Capabilities() transport.Capabilities {
+	maxBitrate := int64(500_000_000)
+	if s.maxBitrateCapBPS > 0 && s.maxBitrateCapBPS < maxBitrate {
+		maxBitrate = s.maxBitrateCapBPS
+	}
 	return transport.Capabilities{
 		ProtocolVersion:    sessionProtocol,
 		ReliableStreams:    true,
@@ -182,7 +224,7 @@ func (s *Session) Capabilities() transport.Capabilities {
 		WebTransport:       false,
 		MaxFrameBytes:      s.maxFrameBytes(),
 		MaxMediaFrameBytes: s.maxMedia,
-		MaxBitrateBPS:      500_000_000,
+		MaxBitrateBPS:      maxBitrate,
 		TransportKind:      transportKind,
 	}
 }

@@ -609,11 +609,21 @@ func (resource *desktopResource) seedMediaBitrate(media sharedtransport.MediaSes
 	if !ok {
 		return
 	}
-	provider, ok := resource.session.(interface{ InitialBitrateBPS() int64 })
-	if !ok {
-		return
+	var bps int64
+	if provider, ok := resource.session.(interface{ InitialBitrateBPS() int64 }); ok {
+		bps = provider.InitialBitrateBPS()
 	}
-	if bps := provider.InitialBitrateBPS(); bps > 0 {
+	if resource.owner != nil {
+		if hint, ok := resource.owner.transportSession.(sharedtransport.BitrateCapHint); ok && hint != nil {
+			if initCap := hint.InitialBitrateCapBPS(); initCap > 0 && (bps <= 0 || bps > initCap) {
+				bps = initCap
+			}
+			if maxCap := hint.MaxBitrateCapBPS(); maxCap > 0 && bps > maxCap {
+				bps = maxCap
+			}
+		}
+	}
+	if bps > 0 {
 		seeder.SeedTargetBitrate(bps)
 	}
 }
@@ -783,14 +793,32 @@ func (session *session) openDesktop(
 
 	resource := &desktopResource{owner: session}
 	viewOnly := open.GetViewOnly() || session.isViewOnly()
+	bitrateKbps := int(open.GetBitrateKbps())
+	var initialBitrateKbps, maxBitrateKbps int
+	if hint, ok := session.transportSession.(sharedtransport.BitrateCapHint); ok && hint != nil {
+		if initCapBPS := hint.InitialBitrateCapBPS(); initCapBPS > 0 {
+			initialBitrateKbps = int(initCapBPS / 1000)
+		}
+		if maxCapBPS := hint.MaxBitrateCapBPS(); maxCapBPS > 0 {
+			maxBitrateKbps = int(maxCapBPS / 1000)
+			if bitrateKbps > maxBitrateKbps {
+				bitrateKbps = maxBitrateKbps
+			}
+			if initialBitrateKbps > maxBitrateKbps {
+				initialBitrateKbps = maxBitrateKbps
+			}
+		}
+	}
 	capture, result, err := service.Open(ctx, desktop.OpenRequest{
-		ViewOnly:    viewOnly,
-		Width:       int(open.GetWidth()),
-		Height:      int(open.GetHeight()),
-		FPS:         int(open.GetFps()),
-		BitrateKbps: int(open.GetBitrateKbps()),
-		Codecs:      append([]string(nil), open.GetCodecs()...),
-		DisplayID:   open.GetDisplayId(),
+		ViewOnly:           viewOnly,
+		Width:              int(open.GetWidth()),
+		Height:             int(open.GetHeight()),
+		FPS:                int(open.GetFps()),
+		BitrateKbps:        bitrateKbps,
+		InitialBitrateKbps: initialBitrateKbps,
+		MaxBitrateKbps:     maxBitrateKbps,
+		Codecs:             append([]string(nil), open.GetCodecs()...),
+		DisplayID:          open.GetDisplayId(),
 	}, resource)
 	if err != nil {
 		return nil, desktopRouteError(err)

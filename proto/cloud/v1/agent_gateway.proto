@@ -40,6 +40,7 @@ message AgentOffer {
   // Edge copies the client's requested TURN transport to the daemon.
   RelayTransport relay_transport = 10;
   CloudPunchOffer punch_offer = 11;
+  CloudQUICRelayConfig quic_relay = 12;
 }
 
 // AgentAuthorize 要求 owning daemon 在产生 TURN credential 前按本地 AccessStore 预检客户端。

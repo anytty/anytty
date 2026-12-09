@@ -184,3 +184,143 @@ func TestQUICRateControllerIgnoresRandomAudioDatagramLossAndAvoidsCollapse(t *te
 		t.Fatalf("severe backoff collapsed to %d bps, want smooth step-down >= 7 Mbps", next)
 	}
 }
+
+func TestQUICRateControllerConvergesUnderZeroQueuePolicer(t *testing.T) {
+	t.Parallel()
+	ctrl := newQUICRateController(24_000_000)
+	now := time.Unix(4000, 0)
+
+	// Initialize baseline RTT (10ms).
+	ctrl.Step(quicRateSample{
+		Now:         now,
+		MinRTT:      10 * time.Millisecond,
+		SmoothedRTT: 10 * time.Millisecond,
+		LatestRTT:   10 * time.Millisecond,
+		PacketsSent: 100,
+	})
+
+	// Simulate a 20 Mbps zero-queue token-bucket policer:
+	// queueDelay stays tiny (2ms < 15ms), ackedBPS is 19.5 Mbps, and excess
+	// packets suffer 3.5% loss (7 lost / 200 sent per 400ms tick).
+	// Tick 1 must NOT react prematurely (filters single-tick glitch).
+	pktSent := uint64(100)
+	pktLost := uint64(0)
+	now = now.Add(400 * time.Millisecond)
+	pktSent += 200
+	pktLost += 7
+	if bps, changed := ctrl.Step(quicRateSample{
+		Now:            now,
+		SentVideoBytes: 1_200_000, // 24 Mbps sent over 400ms
+		AckedBytes:     975_000,   // 19.5 Mbps delivered over 400ms
+		InFlightBytes:  80_000,    // zero-queue policer keeps in-flight low
+		MinRTT:         10 * time.Millisecond,
+		SmoothedRTT:    12 * time.Millisecond,
+		LatestRTT:      12 * time.Millisecond, // queueDelay = 2ms
+		PacketsSent:    pktSent,
+		PacketsLost:    pktLost,
+	}); changed {
+		t.Fatalf("single tick of policing loss unexpectedly adjusted bitrate to %d", bps)
+	}
+
+	// Tick 2 (consecutive policing loss) triggers moderate backoff, anchors
+	// softCapBPS to ~90% of ewmaAckedBPS (19.5 Mbps * 0.90 = 17.55 Mbps),
+	// and drops target smoothly into ~17-18.5 Mbps.
+	now = now.Add(400 * time.Millisecond)
+	pktSent += 200
+	pktLost += 7
+	backedOff, changed := ctrl.Step(quicRateSample{
+		Now:            now,
+		SentVideoBytes: 1_200_000,
+		AckedBytes:     975_000,
+		InFlightBytes:  80_000,
+		MinRTT:         10 * time.Millisecond,
+		SmoothedRTT:    12 * time.Millisecond,
+		LatestRTT:      12 * time.Millisecond,
+		PacketsSent:    pktSent,
+		PacketsLost:    pktLost,
+	})
+	if !changed {
+		t.Fatal("expected moderate backoff on 2 consecutive ticks of 3.5% policing loss")
+	}
+	if backedOff < 17_000_000 || backedOff > 18_500_000 {
+		t.Fatalf("policing backoff target = %d bps, want [17_000_000, 18_500_000]", backedOff)
+	}
+	if ctrl.softCapBPS < 17_000_000 || ctrl.softCapBPS > 18_000_000 {
+		t.Fatalf("policing softCapBPS = %d bps, want ~17.55 Mbps", ctrl.softCapBPS)
+	}
+
+	// Simulate 20s of steady-state operation where encoder follows targetBPS
+	// under the 20 Mbps policed ceiling: verify smooth convergence in
+	// ~17-18.5 Mbps with zero sawtooth collapse.
+	target := backedOff
+	for i := 0; i < 50; i++ {
+		now = now.Add(400 * time.Millisecond)
+		sentBytes := target * 400 / 1000 / 8
+		ackedBytes := sentBytes
+		pktSent += 180
+		var lostDelta uint64
+		if target > 20_000_000 {
+			ackedBytes = 975_000
+			lostDelta = 7 // 3.8% policing drop above 20 Mbps
+		}
+		pktLost += lostDelta
+		if next, upd := ctrl.Step(quicRateSample{
+			Now:            now,
+			SentVideoBytes: sentBytes,
+			AckedBytes:     ackedBytes,
+			InFlightBytes:  60_000,
+			MinRTT:         10 * time.Millisecond,
+			SmoothedRTT:    12 * time.Millisecond,
+			LatestRTT:      12 * time.Millisecond,
+			PacketsSent:    pktSent,
+			PacketsLost:    pktLost,
+		}); upd {
+			target = next
+		}
+		if target < 16_500_000 || target > 19_000_000 {
+			t.Fatalf("step %d: target = %d bps oscillated outside smooth policed band [16.5M, 19.0M]", i, target)
+		}
+	}
+	if target < 17_000_000 || target > 18_500_000 {
+		t.Fatalf("converged target = %d bps, want [17_000_000, 18_500_000]", target)
+	}
+}
+
+func TestQUICRateControllerRespectsMaxBitrateCap(t *testing.T) {
+	t.Parallel()
+	ctrl := newQUICRateController(5_000_000)
+	ctrl.SetMaxBitrate(20_000_000)
+	now := time.Unix(5000, 0)
+
+	ctrl.Step(quicRateSample{
+		Now:         now,
+		MinRTT:      10 * time.Millisecond,
+		SmoothedRTT: 10 * time.Millisecond,
+		LatestRTT:   10 * time.Millisecond,
+		PacketsSent: 10,
+	})
+
+	target := int64(5_000_000)
+	for i := 1; i <= 40; i++ {
+		now = now.Add(2 * time.Second)
+		bytes := target * 2 / 8
+		if next, changed := ctrl.Step(quicRateSample{
+			Now:            now,
+			SentVideoBytes: bytes,
+			AckedBytes:     bytes,
+			InFlightBytes:  40_000,
+			MinRTT:         10 * time.Millisecond,
+			SmoothedRTT:    11 * time.Millisecond,
+			LatestRTT:      11 * time.Millisecond,
+			PacketsSent:    uint64(10 + i*200),
+		}); changed {
+			target = next
+		}
+		if target > 20_000_000 {
+			t.Fatalf("step %d: target %d exceeded MaxBitrate cap 20_000_000", i, target)
+		}
+	}
+	if target != 20_000_000 {
+		t.Fatalf("expected clean ramp to converge at MaxBitrate 20_000_000, got %d", target)
+	}
+}

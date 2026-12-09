@@ -469,6 +469,38 @@ func TestCloudPunchSignalingContracts(t *testing.T) {
 	}
 }
 
+func TestCloudQUICRelaySignalingContracts(t *testing.T) {
+	relayCfg := (&CloudQUICRelayConfig{}).ProtoReflect().Descriptor()
+	wantFields := map[protoreflect.Name]struct {
+		number protoreflect.FieldNumber
+		kind   protoreflect.Kind
+	}{
+		"endpoint":             {1, protoreflect.StringKind},
+		"client_token":         {2, protoreflect.BytesKind},
+		"daemon_token":         {3, protoreflect.BytesKind},
+		"expires_at_unix_nano": {4, protoreflect.Int64Kind},
+		"max_rate_bps":         {5, protoreflect.Uint64Kind},
+		"allow_desktop":        {6, protoreflect.BoolKind},
+		"allow_file_transfer":  {7, protoreflect.BoolKind},
+	}
+	if relayCfg.Fields().Len() != len(wantFields) {
+		t.Fatalf("CloudQUICRelayConfig field count = %d, want %d", relayCfg.Fields().Len(), len(wantFields))
+	}
+	for name, want := range wantFields {
+		field := relayCfg.Fields().ByName(name)
+		if field == nil || field.Number() != want.number || field.Kind() != want.kind {
+			t.Fatalf("CloudQUICRelayConfig.%s = %v, want number=%d kind=%v", name, field, want.number, want.kind)
+		}
+	}
+
+	if field := (&ClientReady{}).ProtoReflect().Descriptor().Fields().ByName("quic_relay"); field == nil || field.Number() != 9 || field.Message() != relayCfg {
+		t.Fatalf("ClientReady.quic_relay = %v, want field 9 of CloudQUICRelayConfig", field)
+	}
+	if field := (&AgentOffer{}).ProtoReflect().Descriptor().Fields().ByName("quic_relay"); field == nil || field.Number() != 12 || field.Message() != relayCfg {
+		t.Fatalf("AgentOffer.quic_relay = %v, want field 12 of CloudQUICRelayConfig", field)
+	}
+}
+
 func assertEnvelopeFields(t *testing.T, descriptor protoreflect.MessageDescriptor, wantPayload map[protoreflect.Name]protoreflect.FieldNumber) {
 	t.Helper()
 	want := map[protoreflect.Name]protoreflect.FieldNumber{
