@@ -16,6 +16,8 @@ final class _PairingSheetState extends ConsumerState<_PairingSheet> {
   bool _scanAccepted = false;
   bool _pasteOpen = false;
   String? _error;
+  String? _lastDismissedQrValue;
+  DateTime? _lastDismissedQrUntil;
 
   @override
   void dispose() {
@@ -227,9 +229,15 @@ final class _PairingSheetState extends ConsumerState<_PairingSheet> {
 
   void _handleBarcode(BarcodeCapture capture) {
     if (_scanAccepted || _submitting) return;
+    final now = DateTime.now();
     for (final barcode in capture.barcodes) {
       final value = barcode.rawValue?.trim();
       if (value == null || value.isEmpty) continue;
+      if (_lastDismissedQrValue == value &&
+          _lastDismissedQrUntil != null &&
+          now.isBefore(_lastDismissedQrUntil!)) {
+        continue;
+      }
       _scanAccepted = true;
       _controller.text = value;
       setState(() => _error = null);
@@ -240,6 +248,66 @@ final class _PairingSheetState extends ConsumerState<_PairingSheet> {
 
   Future<void> _submit() async {
     FocusManager.instance.primaryFocus?.unfocus();
+    final container = ProviderScope.containerOf(context, listen: false);
+    final input = _controller.text.trim();
+    var accountStatus = container.read(cloudAccountStatusProvider).valueOrNull;
+    if (accountStatus == null) {
+      try {
+        accountStatus = await container.read(cloudAccountStatusProvider.future);
+      } catch (_) {
+        accountStatus = null;
+      }
+    }
+    if (!mounted) return;
+    final activeOrigin = resolveActiveCloudOrigin(accountStatus);
+    final deviceLoginCode = parseCloudDeviceLoginCode(
+      input,
+      expectedOrigin: activeOrigin,
+    );
+    if (deviceLoginCode != null) {
+      setState(() {
+        _submitting = true;
+        _error = null;
+      });
+      try {
+        await _scanner.stop();
+      } catch (_) {}
+      if (!mounted) return;
+      try {
+        final handled = await handleCloudDeviceLoginQr(
+          context,
+          container,
+          deviceLoginCode,
+        );
+        if (!mounted) return;
+        if (handled) {
+          Navigator.pop(context);
+          return;
+        }
+        _lastDismissedQrValue = input;
+        _lastDismissedQrUntil = DateTime.now().add(const Duration(seconds: 2));
+        setState(() {
+          _submitting = false;
+          _scanAccepted = false;
+        });
+        unawaited(_scanner.start().catchError((_) {}));
+      } catch (error) {
+        if (!mounted) return;
+        _lastDismissedQrValue = input;
+        _lastDismissedQrUntil = DateTime.now().add(const Duration(seconds: 2));
+        setState(() {
+          _submitting = false;
+          _scanAccepted = false;
+          _error = error is AnyttyOperationException
+              ? error.message
+              : error.toString();
+          _pasteOpen = true;
+        });
+        unawaited(_scanner.start().catchError((_) {}));
+      }
+      return;
+    }
+
     setState(() {
       _submitting = true;
       _error = null;
@@ -247,7 +315,6 @@ final class _PairingSheetState extends ConsumerState<_PairingSheet> {
     try {
       final runtime = await ref.read(anyttyRuntimeProvider.future);
       final repository = EndpointRepository(runtime);
-      final input = _controller.text.trim();
       final result = await repository.importPairing(
         input,
         expectedEndpointId: widget.reauthorizeEndpoint?.endpointId,

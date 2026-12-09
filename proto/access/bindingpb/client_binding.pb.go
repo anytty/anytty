@@ -3691,6 +3691,270 @@ func (x *CloudAccountDevicesSyncResult) GetError() *apipb.ApiError {
 	return nil
 }
 
+type CloudAccountPasswordLoginRequest struct {
+	state            protoimpl.MessageState `protogen:"open.v1"`
+	RequestId        string                 `protobuf:"bytes,1,opt,name=request_id,json=requestId,proto3" json:"request_id,omitempty"`
+	Login            string                 `protobuf:"bytes,2,opt,name=login,proto3" json:"login,omitempty"`
+	Password         string                 `protobuf:"bytes,3,opt,name=password,proto3" json:"password,omitempty"`
+	ControllerOrigin string                 `protobuf:"bytes,4,opt,name=controller_origin,json=controllerOrigin,proto3" json:"controller_origin,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
+}
+
+func (x *CloudAccountPasswordLoginRequest) Reset() {
+	*x = CloudAccountPasswordLoginRequest{}
+	mi := &file_bindingpb_client_binding_proto_msgTypes[42]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CloudAccountPasswordLoginRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CloudAccountPasswordLoginRequest) ProtoMessage() {}
+
+func (x *CloudAccountPasswordLoginRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_bindingpb_client_binding_proto_msgTypes[42]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CloudAccountPasswordLoginRequest.ProtoReflect.Descriptor instead.
+func (*CloudAccountPasswordLoginRequest) Descriptor() ([]byte, []int) {
+	return file_bindingpb_client_binding_proto_rawDescGZIP(), []int{42}
+}
+
+func (x *CloudAccountPasswordLoginRequest) GetRequestId() string {
+	if x != nil {
+		return x.RequestId
+	}
+	return ""
+}
+
+func (x *CloudAccountPasswordLoginRequest) GetLogin() string {
+	if x != nil {
+		return x.Login
+	}
+	return ""
+}
+
+func (x *CloudAccountPasswordLoginRequest) GetPassword() string {
+	if x != nil {
+		return x.Password
+	}
+	return ""
+}
+
+func (x *CloudAccountPasswordLoginRequest) GetControllerOrigin() string {
+	if x != nil {
+		return x.ControllerOrigin
+	}
+	return ""
+}
+
+type CloudAccountPasswordLoginResult struct {
+	state           protoimpl.MessageState    `protogen:"open.v1"`
+	RequestId       string                    `protobuf:"bytes,1,opt,name=request_id,json=requestId,proto3" json:"request_id,omitempty"`
+	OperationHandle uint64                    `protobuf:"varint,2,opt,name=operation_handle,json=operationHandle,proto3" json:"operation_handle,omitempty"`
+	Account         *CloudAccountStatusResult `protobuf:"bytes,3,opt,name=account,proto3" json:"account,omitempty"`
+	Error           *apipb.ApiError           `protobuf:"bytes,4,opt,name=error,proto3" json:"error,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
+}
+
+func (x *CloudAccountPasswordLoginResult) Reset() {
+	*x = CloudAccountPasswordLoginResult{}
+	mi := &file_bindingpb_client_binding_proto_msgTypes[43]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CloudAccountPasswordLoginResult) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CloudAccountPasswordLoginResult) ProtoMessage() {}
+
+func (x *CloudAccountPasswordLoginResult) ProtoReflect() protoreflect.Message {
+	mi := &file_bindingpb_client_binding_proto_msgTypes[43]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CloudAccountPasswordLoginResult.ProtoReflect.Descriptor instead.
+func (*CloudAccountPasswordLoginResult) Descriptor() ([]byte, []int) {
+	return file_bindingpb_client_binding_proto_rawDescGZIP(), []int{43}
+}
+
+func (x *CloudAccountPasswordLoginResult) GetRequestId() string {
+	if x != nil {
+		return x.RequestId
+	}
+	return ""
+}
+
+func (x *CloudAccountPasswordLoginResult) GetOperationHandle() uint64 {
+	if x != nil {
+		return x.OperationHandle
+	}
+	return 0
+}
+
+func (x *CloudAccountPasswordLoginResult) GetAccount() *CloudAccountStatusResult {
+	if x != nil {
+		return x.Account
+	}
+	return nil
+}
+
+func (x *CloudAccountPasswordLoginResult) GetError() *apipb.ApiError {
+	if x != nil {
+		return x.Error
+	}
+	return nil
+}
+
+type CloudAccountDeviceApproveRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	RequestId     string                 `protobuf:"bytes,1,opt,name=request_id,json=requestId,proto3" json:"request_id,omitempty"`
+	UserCode      string                 `protobuf:"bytes,2,opt,name=user_code,json=userCode,proto3" json:"user_code,omitempty"`
+	Allow         bool                   `protobuf:"varint,3,opt,name=allow,proto3" json:"allow,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CloudAccountDeviceApproveRequest) Reset() {
+	*x = CloudAccountDeviceApproveRequest{}
+	mi := &file_bindingpb_client_binding_proto_msgTypes[44]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CloudAccountDeviceApproveRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CloudAccountDeviceApproveRequest) ProtoMessage() {}
+
+func (x *CloudAccountDeviceApproveRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_bindingpb_client_binding_proto_msgTypes[44]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CloudAccountDeviceApproveRequest.ProtoReflect.Descriptor instead.
+func (*CloudAccountDeviceApproveRequest) Descriptor() ([]byte, []int) {
+	return file_bindingpb_client_binding_proto_rawDescGZIP(), []int{44}
+}
+
+func (x *CloudAccountDeviceApproveRequest) GetRequestId() string {
+	if x != nil {
+		return x.RequestId
+	}
+	return ""
+}
+
+func (x *CloudAccountDeviceApproveRequest) GetUserCode() string {
+	if x != nil {
+		return x.UserCode
+	}
+	return ""
+}
+
+func (x *CloudAccountDeviceApproveRequest) GetAllow() bool {
+	if x != nil {
+		return x.Allow
+	}
+	return false
+}
+
+type CloudAccountDeviceApproveResult struct {
+	state           protoimpl.MessageState `protogen:"open.v1"`
+	RequestId       string                 `protobuf:"bytes,1,opt,name=request_id,json=requestId,proto3" json:"request_id,omitempty"`
+	OperationHandle uint64                 `protobuf:"varint,2,opt,name=operation_handle,json=operationHandle,proto3" json:"operation_handle,omitempty"`
+	Approved        bool                   `protobuf:"varint,3,opt,name=approved,proto3" json:"approved,omitempty"`
+	Error           *apipb.ApiError        `protobuf:"bytes,4,opt,name=error,proto3" json:"error,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
+}
+
+func (x *CloudAccountDeviceApproveResult) Reset() {
+	*x = CloudAccountDeviceApproveResult{}
+	mi := &file_bindingpb_client_binding_proto_msgTypes[45]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CloudAccountDeviceApproveResult) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CloudAccountDeviceApproveResult) ProtoMessage() {}
+
+func (x *CloudAccountDeviceApproveResult) ProtoReflect() protoreflect.Message {
+	mi := &file_bindingpb_client_binding_proto_msgTypes[45]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CloudAccountDeviceApproveResult.ProtoReflect.Descriptor instead.
+func (*CloudAccountDeviceApproveResult) Descriptor() ([]byte, []int) {
+	return file_bindingpb_client_binding_proto_rawDescGZIP(), []int{45}
+}
+
+func (x *CloudAccountDeviceApproveResult) GetRequestId() string {
+	if x != nil {
+		return x.RequestId
+	}
+	return ""
+}
+
+func (x *CloudAccountDeviceApproveResult) GetOperationHandle() uint64 {
+	if x != nil {
+		return x.OperationHandle
+	}
+	return 0
+}
+
+func (x *CloudAccountDeviceApproveResult) GetApproved() bool {
+	if x != nil {
+		return x.Approved
+	}
+	return false
+}
+
+func (x *CloudAccountDeviceApproveResult) GetError() *apipb.ApiError {
+	if x != nil {
+		return x.Error
+	}
+	return nil
+}
+
 // SelfRelayConfig configures a single optional self-hosted relay endpoint.
 type SelfRelayConfig struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
@@ -3703,7 +3967,7 @@ type SelfRelayConfig struct {
 
 func (x *SelfRelayConfig) Reset() {
 	*x = SelfRelayConfig{}
-	mi := &file_bindingpb_client_binding_proto_msgTypes[42]
+	mi := &file_bindingpb_client_binding_proto_msgTypes[46]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3715,7 +3979,7 @@ func (x *SelfRelayConfig) String() string {
 func (*SelfRelayConfig) ProtoMessage() {}
 
 func (x *SelfRelayConfig) ProtoReflect() protoreflect.Message {
-	mi := &file_bindingpb_client_binding_proto_msgTypes[42]
+	mi := &file_bindingpb_client_binding_proto_msgTypes[46]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3728,7 +3992,7 @@ func (x *SelfRelayConfig) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SelfRelayConfig.ProtoReflect.Descriptor instead.
 func (*SelfRelayConfig) Descriptor() ([]byte, []int) {
-	return file_bindingpb_client_binding_proto_rawDescGZIP(), []int{42}
+	return file_bindingpb_client_binding_proto_rawDescGZIP(), []int{46}
 }
 
 func (x *SelfRelayConfig) GetEnabled() bool {
@@ -3761,7 +4025,7 @@ type SelfRelayConfigGetRequest struct {
 
 func (x *SelfRelayConfigGetRequest) Reset() {
 	*x = SelfRelayConfigGetRequest{}
-	mi := &file_bindingpb_client_binding_proto_msgTypes[43]
+	mi := &file_bindingpb_client_binding_proto_msgTypes[47]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3773,7 +4037,7 @@ func (x *SelfRelayConfigGetRequest) String() string {
 func (*SelfRelayConfigGetRequest) ProtoMessage() {}
 
 func (x *SelfRelayConfigGetRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_bindingpb_client_binding_proto_msgTypes[43]
+	mi := &file_bindingpb_client_binding_proto_msgTypes[47]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3786,7 +4050,7 @@ func (x *SelfRelayConfigGetRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SelfRelayConfigGetRequest.ProtoReflect.Descriptor instead.
 func (*SelfRelayConfigGetRequest) Descriptor() ([]byte, []int) {
-	return file_bindingpb_client_binding_proto_rawDescGZIP(), []int{43}
+	return file_bindingpb_client_binding_proto_rawDescGZIP(), []int{47}
 }
 
 func (x *SelfRelayConfigGetRequest) GetRequestId() string {
@@ -3806,7 +4070,7 @@ type SelfRelayConfigSetRequest struct {
 
 func (x *SelfRelayConfigSetRequest) Reset() {
 	*x = SelfRelayConfigSetRequest{}
-	mi := &file_bindingpb_client_binding_proto_msgTypes[44]
+	mi := &file_bindingpb_client_binding_proto_msgTypes[48]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3818,7 +4082,7 @@ func (x *SelfRelayConfigSetRequest) String() string {
 func (*SelfRelayConfigSetRequest) ProtoMessage() {}
 
 func (x *SelfRelayConfigSetRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_bindingpb_client_binding_proto_msgTypes[44]
+	mi := &file_bindingpb_client_binding_proto_msgTypes[48]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3831,7 +4095,7 @@ func (x *SelfRelayConfigSetRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SelfRelayConfigSetRequest.ProtoReflect.Descriptor instead.
 func (*SelfRelayConfigSetRequest) Descriptor() ([]byte, []int) {
-	return file_bindingpb_client_binding_proto_rawDescGZIP(), []int{44}
+	return file_bindingpb_client_binding_proto_rawDescGZIP(), []int{48}
 }
 
 func (x *SelfRelayConfigSetRequest) GetRequestId() string {
@@ -3860,7 +4124,7 @@ type SelfRelayConfigResult struct {
 
 func (x *SelfRelayConfigResult) Reset() {
 	*x = SelfRelayConfigResult{}
-	mi := &file_bindingpb_client_binding_proto_msgTypes[45]
+	mi := &file_bindingpb_client_binding_proto_msgTypes[49]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3872,7 +4136,7 @@ func (x *SelfRelayConfigResult) String() string {
 func (*SelfRelayConfigResult) ProtoMessage() {}
 
 func (x *SelfRelayConfigResult) ProtoReflect() protoreflect.Message {
-	mi := &file_bindingpb_client_binding_proto_msgTypes[45]
+	mi := &file_bindingpb_client_binding_proto_msgTypes[49]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3885,7 +4149,7 @@ func (x *SelfRelayConfigResult) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SelfRelayConfigResult.ProtoReflect.Descriptor instead.
 func (*SelfRelayConfigResult) Descriptor() ([]byte, []int) {
-	return file_bindingpb_client_binding_proto_rawDescGZIP(), []int{45}
+	return file_bindingpb_client_binding_proto_rawDescGZIP(), []int{49}
 }
 
 func (x *SelfRelayConfigResult) GetRequestId() string {
@@ -3940,6 +4204,8 @@ type EngineCommand struct {
 	//	*EngineCommand_CloudAccountDevicesSync
 	//	*EngineCommand_SelfRelayConfigGet
 	//	*EngineCommand_SelfRelayConfigSet
+	//	*EngineCommand_CloudAccountPasswordLogin
+	//	*EngineCommand_CloudAccountDeviceApprove
 	Command       isEngineCommand_Command `protobuf_oneof:"command"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -3947,7 +4213,7 @@ type EngineCommand struct {
 
 func (x *EngineCommand) Reset() {
 	*x = EngineCommand{}
-	mi := &file_bindingpb_client_binding_proto_msgTypes[46]
+	mi := &file_bindingpb_client_binding_proto_msgTypes[50]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3959,7 +4225,7 @@ func (x *EngineCommand) String() string {
 func (*EngineCommand) ProtoMessage() {}
 
 func (x *EngineCommand) ProtoReflect() protoreflect.Message {
-	mi := &file_bindingpb_client_binding_proto_msgTypes[46]
+	mi := &file_bindingpb_client_binding_proto_msgTypes[50]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3972,7 +4238,7 @@ func (x *EngineCommand) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EngineCommand.ProtoReflect.Descriptor instead.
 func (*EngineCommand) Descriptor() ([]byte, []int) {
-	return file_bindingpb_client_binding_proto_rawDescGZIP(), []int{46}
+	return file_bindingpb_client_binding_proto_rawDescGZIP(), []int{50}
 }
 
 func (x *EngineCommand) GetCommand() isEngineCommand_Command {
@@ -4162,6 +4428,24 @@ func (x *EngineCommand) GetSelfRelayConfigSet() *SelfRelayConfigSetRequest {
 	return nil
 }
 
+func (x *EngineCommand) GetCloudAccountPasswordLogin() *CloudAccountPasswordLoginRequest {
+	if x != nil {
+		if x, ok := x.Command.(*EngineCommand_CloudAccountPasswordLogin); ok {
+			return x.CloudAccountPasswordLogin
+		}
+	}
+	return nil
+}
+
+func (x *EngineCommand) GetCloudAccountDeviceApprove() *CloudAccountDeviceApproveRequest {
+	if x != nil {
+		if x, ok := x.Command.(*EngineCommand_CloudAccountDeviceApprove); ok {
+			return x.CloudAccountDeviceApprove
+		}
+	}
+	return nil
+}
+
 type isEngineCommand_Command interface {
 	isEngineCommand_Command()
 }
@@ -4246,6 +4530,14 @@ type EngineCommand_SelfRelayConfigSet struct {
 	SelfRelayConfigSet *SelfRelayConfigSetRequest `protobuf:"bytes,22,opt,name=self_relay_config_set,json=selfRelayConfigSet,proto3,oneof"`
 }
 
+type EngineCommand_CloudAccountPasswordLogin struct {
+	CloudAccountPasswordLogin *CloudAccountPasswordLoginRequest `protobuf:"bytes,23,opt,name=cloud_account_password_login,json=cloudAccountPasswordLogin,proto3,oneof"`
+}
+
+type EngineCommand_CloudAccountDeviceApprove struct {
+	CloudAccountDeviceApprove *CloudAccountDeviceApproveRequest `protobuf:"bytes,24,opt,name=cloud_account_device_approve,json=cloudAccountDeviceApprove,proto3,oneof"`
+}
+
 func (*EngineCommand_ImportPairing) isEngineCommand_Command() {}
 
 func (*EngineCommand_DeleteCredential) isEngineCommand_Command() {}
@@ -4286,6 +4578,10 @@ func (*EngineCommand_SelfRelayConfigGet) isEngineCommand_Command() {}
 
 func (*EngineCommand_SelfRelayConfigSet) isEngineCommand_Command() {}
 
+func (*EngineCommand_CloudAccountPasswordLogin) isEngineCommand_Command() {}
+
+func (*EngineCommand_CloudAccountDeviceApprove) isEngineCommand_Command() {}
+
 type OpenSessionResult struct {
 	state           protoimpl.MessageState      `protogen:"open.v1"`
 	RequestId       string                      `protobuf:"bytes,1,opt,name=request_id,json=requestId,proto3" json:"request_id,omitempty"`
@@ -4300,7 +4596,7 @@ type OpenSessionResult struct {
 
 func (x *OpenSessionResult) Reset() {
 	*x = OpenSessionResult{}
-	mi := &file_bindingpb_client_binding_proto_msgTypes[47]
+	mi := &file_bindingpb_client_binding_proto_msgTypes[51]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4312,7 +4608,7 @@ func (x *OpenSessionResult) String() string {
 func (*OpenSessionResult) ProtoMessage() {}
 
 func (x *OpenSessionResult) ProtoReflect() protoreflect.Message {
-	mi := &file_bindingpb_client_binding_proto_msgTypes[47]
+	mi := &file_bindingpb_client_binding_proto_msgTypes[51]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4325,7 +4621,7 @@ func (x *OpenSessionResult) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OpenSessionResult.ProtoReflect.Descriptor instead.
 func (*OpenSessionResult) Descriptor() ([]byte, []int) {
-	return file_bindingpb_client_binding_proto_rawDescGZIP(), []int{47}
+	return file_bindingpb_client_binding_proto_rawDescGZIP(), []int{51}
 }
 
 func (x *OpenSessionResult) GetRequestId() string {
@@ -4382,7 +4678,7 @@ type ExecuteResult struct {
 
 func (x *ExecuteResult) Reset() {
 	*x = ExecuteResult{}
-	mi := &file_bindingpb_client_binding_proto_msgTypes[48]
+	mi := &file_bindingpb_client_binding_proto_msgTypes[52]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4394,7 +4690,7 @@ func (x *ExecuteResult) String() string {
 func (*ExecuteResult) ProtoMessage() {}
 
 func (x *ExecuteResult) ProtoReflect() protoreflect.Message {
-	mi := &file_bindingpb_client_binding_proto_msgTypes[48]
+	mi := &file_bindingpb_client_binding_proto_msgTypes[52]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4407,7 +4703,7 @@ func (x *ExecuteResult) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ExecuteResult.ProtoReflect.Descriptor instead.
 func (*ExecuteResult) Descriptor() ([]byte, []int) {
-	return file_bindingpb_client_binding_proto_rawDescGZIP(), []int{48}
+	return file_bindingpb_client_binding_proto_rawDescGZIP(), []int{52}
 }
 
 func (x *ExecuteResult) GetOperationHandle() uint64 {
@@ -4448,7 +4744,7 @@ type ApplicationEvent struct {
 
 func (x *ApplicationEvent) Reset() {
 	*x = ApplicationEvent{}
-	mi := &file_bindingpb_client_binding_proto_msgTypes[49]
+	mi := &file_bindingpb_client_binding_proto_msgTypes[53]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4460,7 +4756,7 @@ func (x *ApplicationEvent) String() string {
 func (*ApplicationEvent) ProtoMessage() {}
 
 func (x *ApplicationEvent) ProtoReflect() protoreflect.Message {
-	mi := &file_bindingpb_client_binding_proto_msgTypes[49]
+	mi := &file_bindingpb_client_binding_proto_msgTypes[53]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4473,7 +4769,7 @@ func (x *ApplicationEvent) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ApplicationEvent.ProtoReflect.Descriptor instead.
 func (*ApplicationEvent) Descriptor() ([]byte, []int) {
-	return file_bindingpb_client_binding_proto_rawDescGZIP(), []int{49}
+	return file_bindingpb_client_binding_proto_rawDescGZIP(), []int{53}
 }
 
 func (x *ApplicationEvent) GetSessionHandle() uint64 {
@@ -4500,7 +4796,7 @@ type OpenResourceStreamRequest struct {
 
 func (x *OpenResourceStreamRequest) Reset() {
 	*x = OpenResourceStreamRequest{}
-	mi := &file_bindingpb_client_binding_proto_msgTypes[50]
+	mi := &file_bindingpb_client_binding_proto_msgTypes[54]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4512,7 +4808,7 @@ func (x *OpenResourceStreamRequest) String() string {
 func (*OpenResourceStreamRequest) ProtoMessage() {}
 
 func (x *OpenResourceStreamRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_bindingpb_client_binding_proto_msgTypes[50]
+	mi := &file_bindingpb_client_binding_proto_msgTypes[54]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4525,7 +4821,7 @@ func (x *OpenResourceStreamRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OpenResourceStreamRequest.ProtoReflect.Descriptor instead.
 func (*OpenResourceStreamRequest) Descriptor() ([]byte, []int) {
-	return file_bindingpb_client_binding_proto_rawDescGZIP(), []int{50}
+	return file_bindingpb_client_binding_proto_rawDescGZIP(), []int{54}
 }
 
 func (x *OpenResourceStreamRequest) GetResource() *apipb.ResourceHandle {
@@ -4553,7 +4849,7 @@ type ResourceStreamFrame struct {
 
 func (x *ResourceStreamFrame) Reset() {
 	*x = ResourceStreamFrame{}
-	mi := &file_bindingpb_client_binding_proto_msgTypes[51]
+	mi := &file_bindingpb_client_binding_proto_msgTypes[55]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4565,7 +4861,7 @@ func (x *ResourceStreamFrame) String() string {
 func (*ResourceStreamFrame) ProtoMessage() {}
 
 func (x *ResourceStreamFrame) ProtoReflect() protoreflect.Message {
-	mi := &file_bindingpb_client_binding_proto_msgTypes[51]
+	mi := &file_bindingpb_client_binding_proto_msgTypes[55]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4578,7 +4874,7 @@ func (x *ResourceStreamFrame) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ResourceStreamFrame.ProtoReflect.Descriptor instead.
 func (*ResourceStreamFrame) Descriptor() ([]byte, []int) {
-	return file_bindingpb_client_binding_proto_rawDescGZIP(), []int{51}
+	return file_bindingpb_client_binding_proto_rawDescGZIP(), []int{55}
 }
 
 func (x *ResourceStreamFrame) GetStreamHandle() uint64 {
@@ -4612,7 +4908,7 @@ type ResourceStreamClosedEvent struct {
 
 func (x *ResourceStreamClosedEvent) Reset() {
 	*x = ResourceStreamClosedEvent{}
-	mi := &file_bindingpb_client_binding_proto_msgTypes[52]
+	mi := &file_bindingpb_client_binding_proto_msgTypes[56]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4624,7 +4920,7 @@ func (x *ResourceStreamClosedEvent) String() string {
 func (*ResourceStreamClosedEvent) ProtoMessage() {}
 
 func (x *ResourceStreamClosedEvent) ProtoReflect() protoreflect.Message {
-	mi := &file_bindingpb_client_binding_proto_msgTypes[52]
+	mi := &file_bindingpb_client_binding_proto_msgTypes[56]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4637,7 +4933,7 @@ func (x *ResourceStreamClosedEvent) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ResourceStreamClosedEvent.ProtoReflect.Descriptor instead.
 func (*ResourceStreamClosedEvent) Descriptor() ([]byte, []int) {
-	return file_bindingpb_client_binding_proto_rawDescGZIP(), []int{52}
+	return file_bindingpb_client_binding_proto_rawDescGZIP(), []int{56}
 }
 
 func (x *ResourceStreamClosedEvent) GetStreamHandle() uint64 {
@@ -4665,7 +4961,7 @@ type SessionClosedEvent struct {
 
 func (x *SessionClosedEvent) Reset() {
 	*x = SessionClosedEvent{}
-	mi := &file_bindingpb_client_binding_proto_msgTypes[53]
+	mi := &file_bindingpb_client_binding_proto_msgTypes[57]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4677,7 +4973,7 @@ func (x *SessionClosedEvent) String() string {
 func (*SessionClosedEvent) ProtoMessage() {}
 
 func (x *SessionClosedEvent) ProtoReflect() protoreflect.Message {
-	mi := &file_bindingpb_client_binding_proto_msgTypes[53]
+	mi := &file_bindingpb_client_binding_proto_msgTypes[57]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4690,7 +4986,7 @@ func (x *SessionClosedEvent) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SessionClosedEvent.ProtoReflect.Descriptor instead.
 func (*SessionClosedEvent) Descriptor() ([]byte, []int) {
-	return file_bindingpb_client_binding_proto_rawDescGZIP(), []int{53}
+	return file_bindingpb_client_binding_proto_rawDescGZIP(), []int{57}
 }
 
 func (x *SessionClosedEvent) GetSessionHandle() uint64 {
@@ -4739,7 +5035,7 @@ type EndpointConnectionEvent struct {
 
 func (x *EndpointConnectionEvent) Reset() {
 	*x = EndpointConnectionEvent{}
-	mi := &file_bindingpb_client_binding_proto_msgTypes[54]
+	mi := &file_bindingpb_client_binding_proto_msgTypes[58]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4751,7 +5047,7 @@ func (x *EndpointConnectionEvent) String() string {
 func (*EndpointConnectionEvent) ProtoMessage() {}
 
 func (x *EndpointConnectionEvent) ProtoReflect() protoreflect.Message {
-	mi := &file_bindingpb_client_binding_proto_msgTypes[54]
+	mi := &file_bindingpb_client_binding_proto_msgTypes[58]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4764,7 +5060,7 @@ func (x *EndpointConnectionEvent) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EndpointConnectionEvent.ProtoReflect.Descriptor instead.
 func (*EndpointConnectionEvent) Descriptor() ([]byte, []int) {
-	return file_bindingpb_client_binding_proto_rawDescGZIP(), []int{54}
+	return file_bindingpb_client_binding_proto_rawDescGZIP(), []int{58}
 }
 
 func (x *EndpointConnectionEvent) GetRequestId() string {
@@ -4870,6 +5166,8 @@ type EventEnvelope struct {
 	//	*EventEnvelope_CloudAccountDevicesSync
 	//	*EventEnvelope_SelfRelayConfigGet
 	//	*EventEnvelope_SelfRelayConfigSet
+	//	*EventEnvelope_CloudAccountPasswordLogin
+	//	*EventEnvelope_CloudAccountDeviceApprove
 	Event         isEventEnvelope_Event `protobuf_oneof:"event"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -4877,7 +5175,7 @@ type EventEnvelope struct {
 
 func (x *EventEnvelope) Reset() {
 	*x = EventEnvelope{}
-	mi := &file_bindingpb_client_binding_proto_msgTypes[55]
+	mi := &file_bindingpb_client_binding_proto_msgTypes[59]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4889,7 +5187,7 @@ func (x *EventEnvelope) String() string {
 func (*EventEnvelope) ProtoMessage() {}
 
 func (x *EventEnvelope) ProtoReflect() protoreflect.Message {
-	mi := &file_bindingpb_client_binding_proto_msgTypes[55]
+	mi := &file_bindingpb_client_binding_proto_msgTypes[59]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4902,7 +5200,7 @@ func (x *EventEnvelope) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EventEnvelope.ProtoReflect.Descriptor instead.
 func (*EventEnvelope) Descriptor() ([]byte, []int) {
-	return file_bindingpb_client_binding_proto_rawDescGZIP(), []int{55}
+	return file_bindingpb_client_binding_proto_rawDescGZIP(), []int{59}
 }
 
 func (x *EventEnvelope) GetAbiVersion() uint32 {
@@ -5169,6 +5467,24 @@ func (x *EventEnvelope) GetSelfRelayConfigSet() *SelfRelayConfigResult {
 	return nil
 }
 
+func (x *EventEnvelope) GetCloudAccountPasswordLogin() *CloudAccountPasswordLoginResult {
+	if x != nil {
+		if x, ok := x.Event.(*EventEnvelope_CloudAccountPasswordLogin); ok {
+			return x.CloudAccountPasswordLogin
+		}
+	}
+	return nil
+}
+
+func (x *EventEnvelope) GetCloudAccountDeviceApprove() *CloudAccountDeviceApproveResult {
+	if x != nil {
+		if x, ok := x.Event.(*EventEnvelope_CloudAccountDeviceApprove); ok {
+			return x.CloudAccountDeviceApprove
+		}
+	}
+	return nil
+}
+
 type isEventEnvelope_Event interface {
 	isEventEnvelope_Event()
 }
@@ -5281,6 +5597,14 @@ type EventEnvelope_SelfRelayConfigSet struct {
 	SelfRelayConfigSet *SelfRelayConfigResult `protobuf:"bytes,38,opt,name=self_relay_config_set,json=selfRelayConfigSet,proto3,oneof"`
 }
 
+type EventEnvelope_CloudAccountPasswordLogin struct {
+	CloudAccountPasswordLogin *CloudAccountPasswordLoginResult `protobuf:"bytes,39,opt,name=cloud_account_password_login,json=cloudAccountPasswordLogin,proto3,oneof"`
+}
+
+type EventEnvelope_CloudAccountDeviceApprove struct {
+	CloudAccountDeviceApprove *CloudAccountDeviceApproveResult `protobuf:"bytes,40,opt,name=cloud_account_device_approve,json=cloudAccountDeviceApprove,proto3,oneof"`
+}
+
 func (*EventEnvelope_OpenSession) isEventEnvelope_Event() {}
 
 func (*EventEnvelope_Execute) isEventEnvelope_Event() {}
@@ -5335,6 +5659,10 @@ func (*EventEnvelope_SelfRelayConfigGet) isEventEnvelope_Event() {}
 
 func (*EventEnvelope_SelfRelayConfigSet) isEventEnvelope_Event() {}
 
+func (*EventEnvelope_CloudAccountPasswordLogin) isEventEnvelope_Event() {}
+
+func (*EventEnvelope_CloudAccountDeviceApprove) isEventEnvelope_Event() {}
+
 type CredentialResolveRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	EndpointId    string                 `protobuf:"bytes,1,opt,name=endpoint_id,json=endpointId,proto3" json:"endpoint_id,omitempty"`
@@ -5345,7 +5673,7 @@ type CredentialResolveRequest struct {
 
 func (x *CredentialResolveRequest) Reset() {
 	*x = CredentialResolveRequest{}
-	mi := &file_bindingpb_client_binding_proto_msgTypes[56]
+	mi := &file_bindingpb_client_binding_proto_msgTypes[60]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5357,7 +5685,7 @@ func (x *CredentialResolveRequest) String() string {
 func (*CredentialResolveRequest) ProtoMessage() {}
 
 func (x *CredentialResolveRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_bindingpb_client_binding_proto_msgTypes[56]
+	mi := &file_bindingpb_client_binding_proto_msgTypes[60]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5370,7 +5698,7 @@ func (x *CredentialResolveRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CredentialResolveRequest.ProtoReflect.Descriptor instead.
 func (*CredentialResolveRequest) Descriptor() ([]byte, []int) {
-	return file_bindingpb_client_binding_proto_rawDescGZIP(), []int{56}
+	return file_bindingpb_client_binding_proto_rawDescGZIP(), []int{60}
 }
 
 func (x *CredentialResolveRequest) GetEndpointId() string {
@@ -5397,7 +5725,7 @@ type CredentialPrepareRequest struct {
 
 func (x *CredentialPrepareRequest) Reset() {
 	*x = CredentialPrepareRequest{}
-	mi := &file_bindingpb_client_binding_proto_msgTypes[57]
+	mi := &file_bindingpb_client_binding_proto_msgTypes[61]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5409,7 +5737,7 @@ func (x *CredentialPrepareRequest) String() string {
 func (*CredentialPrepareRequest) ProtoMessage() {}
 
 func (x *CredentialPrepareRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_bindingpb_client_binding_proto_msgTypes[57]
+	mi := &file_bindingpb_client_binding_proto_msgTypes[61]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5422,7 +5750,7 @@ func (x *CredentialPrepareRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CredentialPrepareRequest.ProtoReflect.Descriptor instead.
 func (*CredentialPrepareRequest) Descriptor() ([]byte, []int) {
-	return file_bindingpb_client_binding_proto_rawDescGZIP(), []int{57}
+	return file_bindingpb_client_binding_proto_rawDescGZIP(), []int{61}
 }
 
 func (x *CredentialPrepareRequest) GetEndpointId() string {
@@ -5448,7 +5776,7 @@ type CredentialDeleteRequest struct {
 
 func (x *CredentialDeleteRequest) Reset() {
 	*x = CredentialDeleteRequest{}
-	mi := &file_bindingpb_client_binding_proto_msgTypes[58]
+	mi := &file_bindingpb_client_binding_proto_msgTypes[62]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5460,7 +5788,7 @@ func (x *CredentialDeleteRequest) String() string {
 func (*CredentialDeleteRequest) ProtoMessage() {}
 
 func (x *CredentialDeleteRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_bindingpb_client_binding_proto_msgTypes[58]
+	mi := &file_bindingpb_client_binding_proto_msgTypes[62]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5473,7 +5801,7 @@ func (x *CredentialDeleteRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CredentialDeleteRequest.ProtoReflect.Descriptor instead.
 func (*CredentialDeleteRequest) Descriptor() ([]byte, []int) {
-	return file_bindingpb_client_binding_proto_rawDescGZIP(), []int{58}
+	return file_bindingpb_client_binding_proto_rawDescGZIP(), []int{62}
 }
 
 func (x *CredentialDeleteRequest) GetCredentialRef() string {
@@ -5499,7 +5827,7 @@ type CredentialBindRequest struct {
 
 func (x *CredentialBindRequest) Reset() {
 	*x = CredentialBindRequest{}
-	mi := &file_bindingpb_client_binding_proto_msgTypes[59]
+	mi := &file_bindingpb_client_binding_proto_msgTypes[63]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5511,7 +5839,7 @@ func (x *CredentialBindRequest) String() string {
 func (*CredentialBindRequest) ProtoMessage() {}
 
 func (x *CredentialBindRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_bindingpb_client_binding_proto_msgTypes[59]
+	mi := &file_bindingpb_client_binding_proto_msgTypes[63]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5524,7 +5852,7 @@ func (x *CredentialBindRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CredentialBindRequest.ProtoReflect.Descriptor instead.
 func (*CredentialBindRequest) Descriptor() ([]byte, []int) {
-	return file_bindingpb_client_binding_proto_rawDescGZIP(), []int{59}
+	return file_bindingpb_client_binding_proto_rawDescGZIP(), []int{63}
 }
 
 func (x *CredentialBindRequest) GetEndpointId() string {
@@ -5594,7 +5922,7 @@ type CredentialRecord struct {
 
 func (x *CredentialRecord) Reset() {
 	*x = CredentialRecord{}
-	mi := &file_bindingpb_client_binding_proto_msgTypes[60]
+	mi := &file_bindingpb_client_binding_proto_msgTypes[64]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5606,7 +5934,7 @@ func (x *CredentialRecord) String() string {
 func (*CredentialRecord) ProtoMessage() {}
 
 func (x *CredentialRecord) ProtoReflect() protoreflect.Message {
-	mi := &file_bindingpb_client_binding_proto_msgTypes[60]
+	mi := &file_bindingpb_client_binding_proto_msgTypes[64]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5619,7 +5947,7 @@ func (x *CredentialRecord) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CredentialRecord.ProtoReflect.Descriptor instead.
 func (*CredentialRecord) Descriptor() ([]byte, []int) {
-	return file_bindingpb_client_binding_proto_rawDescGZIP(), []int{60}
+	return file_bindingpb_client_binding_proto_rawDescGZIP(), []int{64}
 }
 
 func (x *CredentialRecord) GetEndpointId() string {
@@ -5702,7 +6030,7 @@ type CredentialSignRequest struct {
 
 func (x *CredentialSignRequest) Reset() {
 	*x = CredentialSignRequest{}
-	mi := &file_bindingpb_client_binding_proto_msgTypes[61]
+	mi := &file_bindingpb_client_binding_proto_msgTypes[65]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5714,7 +6042,7 @@ func (x *CredentialSignRequest) String() string {
 func (*CredentialSignRequest) ProtoMessage() {}
 
 func (x *CredentialSignRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_bindingpb_client_binding_proto_msgTypes[61]
+	mi := &file_bindingpb_client_binding_proto_msgTypes[65]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5727,7 +6055,7 @@ func (x *CredentialSignRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CredentialSignRequest.ProtoReflect.Descriptor instead.
 func (*CredentialSignRequest) Descriptor() ([]byte, []int) {
-	return file_bindingpb_client_binding_proto_rawDescGZIP(), []int{61}
+	return file_bindingpb_client_binding_proto_rawDescGZIP(), []int{65}
 }
 
 func (x *CredentialSignRequest) GetCredentialRef() string {
@@ -5753,7 +6081,7 @@ type CredentialSignResponse struct {
 
 func (x *CredentialSignResponse) Reset() {
 	*x = CredentialSignResponse{}
-	mi := &file_bindingpb_client_binding_proto_msgTypes[62]
+	mi := &file_bindingpb_client_binding_proto_msgTypes[66]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5765,7 +6093,7 @@ func (x *CredentialSignResponse) String() string {
 func (*CredentialSignResponse) ProtoMessage() {}
 
 func (x *CredentialSignResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_bindingpb_client_binding_proto_msgTypes[62]
+	mi := &file_bindingpb_client_binding_proto_msgTypes[66]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5778,7 +6106,7 @@ func (x *CredentialSignResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CredentialSignResponse.ProtoReflect.Descriptor instead.
 func (*CredentialSignResponse) Descriptor() ([]byte, []int) {
-	return file_bindingpb_client_binding_proto_rawDescGZIP(), []int{62}
+	return file_bindingpb_client_binding_proto_rawDescGZIP(), []int{66}
 }
 
 func (x *CredentialSignResponse) GetSignature() []byte {
@@ -5799,7 +6127,7 @@ type CloudProfileResolveRequest struct {
 
 func (x *CloudProfileResolveRequest) Reset() {
 	*x = CloudProfileResolveRequest{}
-	mi := &file_bindingpb_client_binding_proto_msgTypes[63]
+	mi := &file_bindingpb_client_binding_proto_msgTypes[67]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5811,7 +6139,7 @@ func (x *CloudProfileResolveRequest) String() string {
 func (*CloudProfileResolveRequest) ProtoMessage() {}
 
 func (x *CloudProfileResolveRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_bindingpb_client_binding_proto_msgTypes[63]
+	mi := &file_bindingpb_client_binding_proto_msgTypes[67]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5824,7 +6152,7 @@ func (x *CloudProfileResolveRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CloudProfileResolveRequest.ProtoReflect.Descriptor instead.
 func (*CloudProfileResolveRequest) Descriptor() ([]byte, []int) {
-	return file_bindingpb_client_binding_proto_rawDescGZIP(), []int{63}
+	return file_bindingpb_client_binding_proto_rawDescGZIP(), []int{67}
 }
 
 func (x *CloudProfileResolveRequest) GetAccountProfileRef() string {
@@ -5846,7 +6174,7 @@ type CloudProfileRecord struct {
 
 func (x *CloudProfileRecord) Reset() {
 	*x = CloudProfileRecord{}
-	mi := &file_bindingpb_client_binding_proto_msgTypes[64]
+	mi := &file_bindingpb_client_binding_proto_msgTypes[68]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5858,7 +6186,7 @@ func (x *CloudProfileRecord) String() string {
 func (*CloudProfileRecord) ProtoMessage() {}
 
 func (x *CloudProfileRecord) ProtoReflect() protoreflect.Message {
-	mi := &file_bindingpb_client_binding_proto_msgTypes[64]
+	mi := &file_bindingpb_client_binding_proto_msgTypes[68]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5871,7 +6199,7 @@ func (x *CloudProfileRecord) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CloudProfileRecord.ProtoReflect.Descriptor instead.
 func (*CloudProfileRecord) Descriptor() ([]byte, []int) {
-	return file_bindingpb_client_binding_proto_rawDescGZIP(), []int{64}
+	return file_bindingpb_client_binding_proto_rawDescGZIP(), []int{68}
 }
 
 func (x *CloudProfileRecord) GetAccountProfileRef() string {
@@ -5914,7 +6242,7 @@ type SSHCredentialLookupRequest struct {
 
 func (x *SSHCredentialLookupRequest) Reset() {
 	*x = SSHCredentialLookupRequest{}
-	mi := &file_bindingpb_client_binding_proto_msgTypes[65]
+	mi := &file_bindingpb_client_binding_proto_msgTypes[69]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5926,7 +6254,7 @@ func (x *SSHCredentialLookupRequest) String() string {
 func (*SSHCredentialLookupRequest) ProtoMessage() {}
 
 func (x *SSHCredentialLookupRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_bindingpb_client_binding_proto_msgTypes[65]
+	mi := &file_bindingpb_client_binding_proto_msgTypes[69]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5939,7 +6267,7 @@ func (x *SSHCredentialLookupRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SSHCredentialLookupRequest.ProtoReflect.Descriptor instead.
 func (*SSHCredentialLookupRequest) Descriptor() ([]byte, []int) {
-	return file_bindingpb_client_binding_proto_rawDescGZIP(), []int{65}
+	return file_bindingpb_client_binding_proto_rawDescGZIP(), []int{69}
 }
 
 func (x *SSHCredentialLookupRequest) GetCredentialRef() string {
@@ -5965,7 +6293,7 @@ type SSHCredentialDeleteRequest struct {
 
 func (x *SSHCredentialDeleteRequest) Reset() {
 	*x = SSHCredentialDeleteRequest{}
-	mi := &file_bindingpb_client_binding_proto_msgTypes[66]
+	mi := &file_bindingpb_client_binding_proto_msgTypes[70]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5977,7 +6305,7 @@ func (x *SSHCredentialDeleteRequest) String() string {
 func (*SSHCredentialDeleteRequest) ProtoMessage() {}
 
 func (x *SSHCredentialDeleteRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_bindingpb_client_binding_proto_msgTypes[66]
+	mi := &file_bindingpb_client_binding_proto_msgTypes[70]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5990,7 +6318,7 @@ func (x *SSHCredentialDeleteRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SSHCredentialDeleteRequest.ProtoReflect.Descriptor instead.
 func (*SSHCredentialDeleteRequest) Descriptor() ([]byte, []int) {
-	return file_bindingpb_client_binding_proto_rawDescGZIP(), []int{66}
+	return file_bindingpb_client_binding_proto_rawDescGZIP(), []int{70}
 }
 
 func (x *SSHCredentialDeleteRequest) GetCredentialRef() string {
@@ -6012,7 +6340,7 @@ type SSHCredentialRecord struct {
 
 func (x *SSHCredentialRecord) Reset() {
 	*x = SSHCredentialRecord{}
-	mi := &file_bindingpb_client_binding_proto_msgTypes[67]
+	mi := &file_bindingpb_client_binding_proto_msgTypes[71]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6024,7 +6352,7 @@ func (x *SSHCredentialRecord) String() string {
 func (*SSHCredentialRecord) ProtoMessage() {}
 
 func (x *SSHCredentialRecord) ProtoReflect() protoreflect.Message {
-	mi := &file_bindingpb_client_binding_proto_msgTypes[67]
+	mi := &file_bindingpb_client_binding_proto_msgTypes[71]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6037,7 +6365,7 @@ func (x *SSHCredentialRecord) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SSHCredentialRecord.ProtoReflect.Descriptor instead.
 func (*SSHCredentialRecord) Descriptor() ([]byte, []int) {
-	return file_bindingpb_client_binding_proto_rawDescGZIP(), []int{67}
+	return file_bindingpb_client_binding_proto_rawDescGZIP(), []int{71}
 }
 
 func (x *SSHCredentialRecord) GetCredentialRef() string {
@@ -6074,7 +6402,7 @@ type SSHCredentialSignRequest struct {
 
 func (x *SSHCredentialSignRequest) Reset() {
 	*x = SSHCredentialSignRequest{}
-	mi := &file_bindingpb_client_binding_proto_msgTypes[68]
+	mi := &file_bindingpb_client_binding_proto_msgTypes[72]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6086,7 +6414,7 @@ func (x *SSHCredentialSignRequest) String() string {
 func (*SSHCredentialSignRequest) ProtoMessage() {}
 
 func (x *SSHCredentialSignRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_bindingpb_client_binding_proto_msgTypes[68]
+	mi := &file_bindingpb_client_binding_proto_msgTypes[72]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6099,7 +6427,7 @@ func (x *SSHCredentialSignRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SSHCredentialSignRequest.ProtoReflect.Descriptor instead.
 func (*SSHCredentialSignRequest) Descriptor() ([]byte, []int) {
-	return file_bindingpb_client_binding_proto_rawDescGZIP(), []int{68}
+	return file_bindingpb_client_binding_proto_rawDescGZIP(), []int{72}
 }
 
 func (x *SSHCredentialSignRequest) GetCredentialRef() string {
@@ -6132,7 +6460,7 @@ type SSHCredentialSignResponse struct {
 
 func (x *SSHCredentialSignResponse) Reset() {
 	*x = SSHCredentialSignResponse{}
-	mi := &file_bindingpb_client_binding_proto_msgTypes[69]
+	mi := &file_bindingpb_client_binding_proto_msgTypes[73]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6144,7 +6472,7 @@ func (x *SSHCredentialSignResponse) String() string {
 func (*SSHCredentialSignResponse) ProtoMessage() {}
 
 func (x *SSHCredentialSignResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_bindingpb_client_binding_proto_msgTypes[69]
+	mi := &file_bindingpb_client_binding_proto_msgTypes[73]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6157,7 +6485,7 @@ func (x *SSHCredentialSignResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SSHCredentialSignResponse.ProtoReflect.Descriptor instead.
 func (*SSHCredentialSignResponse) Descriptor() ([]byte, []int) {
-	return file_bindingpb_client_binding_proto_rawDescGZIP(), []int{69}
+	return file_bindingpb_client_binding_proto_rawDescGZIP(), []int{73}
 }
 
 func (x *SSHCredentialSignResponse) GetSignature() []byte {
@@ -6176,7 +6504,7 @@ type EndpointRegistryLoadRequest struct {
 
 func (x *EndpointRegistryLoadRequest) Reset() {
 	*x = EndpointRegistryLoadRequest{}
-	mi := &file_bindingpb_client_binding_proto_msgTypes[70]
+	mi := &file_bindingpb_client_binding_proto_msgTypes[74]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6188,7 +6516,7 @@ func (x *EndpointRegistryLoadRequest) String() string {
 func (*EndpointRegistryLoadRequest) ProtoMessage() {}
 
 func (x *EndpointRegistryLoadRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_bindingpb_client_binding_proto_msgTypes[70]
+	mi := &file_bindingpb_client_binding_proto_msgTypes[74]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6201,7 +6529,7 @@ func (x *EndpointRegistryLoadRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EndpointRegistryLoadRequest.ProtoReflect.Descriptor instead.
 func (*EndpointRegistryLoadRequest) Descriptor() ([]byte, []int) {
-	return file_bindingpb_client_binding_proto_rawDescGZIP(), []int{70}
+	return file_bindingpb_client_binding_proto_rawDescGZIP(), []int{74}
 }
 
 type EndpointRegistryStoreRequest struct {
@@ -6214,7 +6542,7 @@ type EndpointRegistryStoreRequest struct {
 
 func (x *EndpointRegistryStoreRequest) Reset() {
 	*x = EndpointRegistryStoreRequest{}
-	mi := &file_bindingpb_client_binding_proto_msgTypes[71]
+	mi := &file_bindingpb_client_binding_proto_msgTypes[75]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6226,7 +6554,7 @@ func (x *EndpointRegistryStoreRequest) String() string {
 func (*EndpointRegistryStoreRequest) ProtoMessage() {}
 
 func (x *EndpointRegistryStoreRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_bindingpb_client_binding_proto_msgTypes[71]
+	mi := &file_bindingpb_client_binding_proto_msgTypes[75]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6239,7 +6567,7 @@ func (x *EndpointRegistryStoreRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EndpointRegistryStoreRequest.ProtoReflect.Descriptor instead.
 func (*EndpointRegistryStoreRequest) Descriptor() ([]byte, []int) {
-	return file_bindingpb_client_binding_proto_rawDescGZIP(), []int{71}
+	return file_bindingpb_client_binding_proto_rawDescGZIP(), []int{75}
 }
 
 func (x *EndpointRegistryStoreRequest) GetRegistryProto() []byte {
@@ -6265,7 +6593,7 @@ type EndpointRegistryLoaded struct {
 
 func (x *EndpointRegistryLoaded) Reset() {
 	*x = EndpointRegistryLoaded{}
-	mi := &file_bindingpb_client_binding_proto_msgTypes[72]
+	mi := &file_bindingpb_client_binding_proto_msgTypes[76]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6277,7 +6605,7 @@ func (x *EndpointRegistryLoaded) String() string {
 func (*EndpointRegistryLoaded) ProtoMessage() {}
 
 func (x *EndpointRegistryLoaded) ProtoReflect() protoreflect.Message {
-	mi := &file_bindingpb_client_binding_proto_msgTypes[72]
+	mi := &file_bindingpb_client_binding_proto_msgTypes[76]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6290,7 +6618,7 @@ func (x *EndpointRegistryLoaded) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EndpointRegistryLoaded.ProtoReflect.Descriptor instead.
 func (*EndpointRegistryLoaded) Descriptor() ([]byte, []int) {
-	return file_bindingpb_client_binding_proto_rawDescGZIP(), []int{72}
+	return file_bindingpb_client_binding_proto_rawDescGZIP(), []int{76}
 }
 
 func (x *EndpointRegistryLoaded) GetRegistryProto() []byte {
@@ -6312,7 +6640,7 @@ type LocalDiscoveryLookupRequest struct {
 
 func (x *LocalDiscoveryLookupRequest) Reset() {
 	*x = LocalDiscoveryLookupRequest{}
-	mi := &file_bindingpb_client_binding_proto_msgTypes[73]
+	mi := &file_bindingpb_client_binding_proto_msgTypes[77]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6324,7 +6652,7 @@ func (x *LocalDiscoveryLookupRequest) String() string {
 func (*LocalDiscoveryLookupRequest) ProtoMessage() {}
 
 func (x *LocalDiscoveryLookupRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_bindingpb_client_binding_proto_msgTypes[73]
+	mi := &file_bindingpb_client_binding_proto_msgTypes[77]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6337,7 +6665,7 @@ func (x *LocalDiscoveryLookupRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LocalDiscoveryLookupRequest.ProtoReflect.Descriptor instead.
 func (*LocalDiscoveryLookupRequest) Descriptor() ([]byte, []int) {
-	return file_bindingpb_client_binding_proto_rawDescGZIP(), []int{73}
+	return file_bindingpb_client_binding_proto_rawDescGZIP(), []int{77}
 }
 
 func (x *LocalDiscoveryLookupRequest) GetDeviceId() string {
@@ -6369,7 +6697,7 @@ type LocalDiscoveryCandidate struct {
 
 func (x *LocalDiscoveryCandidate) Reset() {
 	*x = LocalDiscoveryCandidate{}
-	mi := &file_bindingpb_client_binding_proto_msgTypes[74]
+	mi := &file_bindingpb_client_binding_proto_msgTypes[78]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6381,7 +6709,7 @@ func (x *LocalDiscoveryCandidate) String() string {
 func (*LocalDiscoveryCandidate) ProtoMessage() {}
 
 func (x *LocalDiscoveryCandidate) ProtoReflect() protoreflect.Message {
-	mi := &file_bindingpb_client_binding_proto_msgTypes[74]
+	mi := &file_bindingpb_client_binding_proto_msgTypes[78]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6394,7 +6722,7 @@ func (x *LocalDiscoveryCandidate) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LocalDiscoveryCandidate.ProtoReflect.Descriptor instead.
 func (*LocalDiscoveryCandidate) Descriptor() ([]byte, []int) {
-	return file_bindingpb_client_binding_proto_rawDescGZIP(), []int{74}
+	return file_bindingpb_client_binding_proto_rawDescGZIP(), []int{78}
 }
 
 func (x *LocalDiscoveryCandidate) GetAddress() string {
@@ -6441,7 +6769,7 @@ type LocalDiscoveryLookupResult struct {
 
 func (x *LocalDiscoveryLookupResult) Reset() {
 	*x = LocalDiscoveryLookupResult{}
-	mi := &file_bindingpb_client_binding_proto_msgTypes[75]
+	mi := &file_bindingpb_client_binding_proto_msgTypes[79]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6453,7 +6781,7 @@ func (x *LocalDiscoveryLookupResult) String() string {
 func (*LocalDiscoveryLookupResult) ProtoMessage() {}
 
 func (x *LocalDiscoveryLookupResult) ProtoReflect() protoreflect.Message {
-	mi := &file_bindingpb_client_binding_proto_msgTypes[75]
+	mi := &file_bindingpb_client_binding_proto_msgTypes[79]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6466,7 +6794,7 @@ func (x *LocalDiscoveryLookupResult) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LocalDiscoveryLookupResult.ProtoReflect.Descriptor instead.
 func (*LocalDiscoveryLookupResult) Descriptor() ([]byte, []int) {
-	return file_bindingpb_client_binding_proto_rawDescGZIP(), []int{75}
+	return file_bindingpb_client_binding_proto_rawDescGZIP(), []int{79}
 }
 
 func (x *LocalDiscoveryLookupResult) GetCandidates() []*LocalDiscoveryCandidate {
@@ -6487,7 +6815,7 @@ type AppStateLoadRequest struct {
 
 func (x *AppStateLoadRequest) Reset() {
 	*x = AppStateLoadRequest{}
-	mi := &file_bindingpb_client_binding_proto_msgTypes[76]
+	mi := &file_bindingpb_client_binding_proto_msgTypes[80]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6499,7 +6827,7 @@ func (x *AppStateLoadRequest) String() string {
 func (*AppStateLoadRequest) ProtoMessage() {}
 
 func (x *AppStateLoadRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_bindingpb_client_binding_proto_msgTypes[76]
+	mi := &file_bindingpb_client_binding_proto_msgTypes[80]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6512,7 +6840,7 @@ func (x *AppStateLoadRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AppStateLoadRequest.ProtoReflect.Descriptor instead.
 func (*AppStateLoadRequest) Descriptor() ([]byte, []int) {
-	return file_bindingpb_client_binding_proto_rawDescGZIP(), []int{76}
+	return file_bindingpb_client_binding_proto_rawDescGZIP(), []int{80}
 }
 
 func (x *AppStateLoadRequest) GetKey() string {
@@ -6532,7 +6860,7 @@ type AppStateLoaded struct {
 
 func (x *AppStateLoaded) Reset() {
 	*x = AppStateLoaded{}
-	mi := &file_bindingpb_client_binding_proto_msgTypes[77]
+	mi := &file_bindingpb_client_binding_proto_msgTypes[81]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6544,7 +6872,7 @@ func (x *AppStateLoaded) String() string {
 func (*AppStateLoaded) ProtoMessage() {}
 
 func (x *AppStateLoaded) ProtoReflect() protoreflect.Message {
-	mi := &file_bindingpb_client_binding_proto_msgTypes[77]
+	mi := &file_bindingpb_client_binding_proto_msgTypes[81]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6557,7 +6885,7 @@ func (x *AppStateLoaded) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AppStateLoaded.ProtoReflect.Descriptor instead.
 func (*AppStateLoaded) Descriptor() ([]byte, []int) {
-	return file_bindingpb_client_binding_proto_rawDescGZIP(), []int{77}
+	return file_bindingpb_client_binding_proto_rawDescGZIP(), []int{81}
 }
 
 func (x *AppStateLoaded) GetPayload() []byte {
@@ -6585,7 +6913,7 @@ type AppStateStoreRequest struct {
 
 func (x *AppStateStoreRequest) Reset() {
 	*x = AppStateStoreRequest{}
-	mi := &file_bindingpb_client_binding_proto_msgTypes[78]
+	mi := &file_bindingpb_client_binding_proto_msgTypes[82]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6597,7 +6925,7 @@ func (x *AppStateStoreRequest) String() string {
 func (*AppStateStoreRequest) ProtoMessage() {}
 
 func (x *AppStateStoreRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_bindingpb_client_binding_proto_msgTypes[78]
+	mi := &file_bindingpb_client_binding_proto_msgTypes[82]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6610,7 +6938,7 @@ func (x *AppStateStoreRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AppStateStoreRequest.ProtoReflect.Descriptor instead.
 func (*AppStateStoreRequest) Descriptor() ([]byte, []int) {
-	return file_bindingpb_client_binding_proto_rawDescGZIP(), []int{78}
+	return file_bindingpb_client_binding_proto_rawDescGZIP(), []int{82}
 }
 
 func (x *AppStateStoreRequest) GetKey() string {
@@ -6644,7 +6972,7 @@ type PlatformEvent struct {
 
 func (x *PlatformEvent) Reset() {
 	*x = PlatformEvent{}
-	mi := &file_bindingpb_client_binding_proto_msgTypes[79]
+	mi := &file_bindingpb_client_binding_proto_msgTypes[83]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6656,7 +6984,7 @@ func (x *PlatformEvent) String() string {
 func (*PlatformEvent) ProtoMessage() {}
 
 func (x *PlatformEvent) ProtoReflect() protoreflect.Message {
-	mi := &file_bindingpb_client_binding_proto_msgTypes[79]
+	mi := &file_bindingpb_client_binding_proto_msgTypes[83]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6669,7 +6997,7 @@ func (x *PlatformEvent) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PlatformEvent.ProtoReflect.Descriptor instead.
 func (*PlatformEvent) Descriptor() ([]byte, []int) {
-	return file_bindingpb_client_binding_proto_rawDescGZIP(), []int{79}
+	return file_bindingpb_client_binding_proto_rawDescGZIP(), []int{83}
 }
 
 type PlatformRequest struct {
@@ -6698,7 +7026,7 @@ type PlatformRequest struct {
 
 func (x *PlatformRequest) Reset() {
 	*x = PlatformRequest{}
-	mi := &file_bindingpb_client_binding_proto_msgTypes[80]
+	mi := &file_bindingpb_client_binding_proto_msgTypes[84]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6710,7 +7038,7 @@ func (x *PlatformRequest) String() string {
 func (*PlatformRequest) ProtoMessage() {}
 
 func (x *PlatformRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_bindingpb_client_binding_proto_msgTypes[80]
+	mi := &file_bindingpb_client_binding_proto_msgTypes[84]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6723,7 +7051,7 @@ func (x *PlatformRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PlatformRequest.ProtoReflect.Descriptor instead.
 func (*PlatformRequest) Descriptor() ([]byte, []int) {
-	return file_bindingpb_client_binding_proto_rawDescGZIP(), []int{80}
+	return file_bindingpb_client_binding_proto_rawDescGZIP(), []int{84}
 }
 
 func (x *PlatformRequest) GetRequestId() uint64 {
@@ -6975,7 +7303,7 @@ type PlatformResponse struct {
 
 func (x *PlatformResponse) Reset() {
 	*x = PlatformResponse{}
-	mi := &file_bindingpb_client_binding_proto_msgTypes[81]
+	mi := &file_bindingpb_client_binding_proto_msgTypes[85]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6987,7 +7315,7 @@ func (x *PlatformResponse) String() string {
 func (*PlatformResponse) ProtoMessage() {}
 
 func (x *PlatformResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_bindingpb_client_binding_proto_msgTypes[81]
+	mi := &file_bindingpb_client_binding_proto_msgTypes[85]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7000,7 +7328,7 @@ func (x *PlatformResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PlatformResponse.ProtoReflect.Descriptor instead.
 func (*PlatformResponse) Descriptor() ([]byte, []int) {
-	return file_bindingpb_client_binding_proto_rawDescGZIP(), []int{81}
+	return file_bindingpb_client_binding_proto_rawDescGZIP(), []int{85}
 }
 
 func (x *PlatformResponse) GetRequestId() uint64 {
@@ -7157,7 +7485,7 @@ type PTYStreamSyncLost struct {
 
 func (x *PTYStreamSyncLost) Reset() {
 	*x = PTYStreamSyncLost{}
-	mi := &file_bindingpb_client_binding_proto_msgTypes[82]
+	mi := &file_bindingpb_client_binding_proto_msgTypes[86]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7169,7 +7497,7 @@ func (x *PTYStreamSyncLost) String() string {
 func (*PTYStreamSyncLost) ProtoMessage() {}
 
 func (x *PTYStreamSyncLost) ProtoReflect() protoreflect.Message {
-	mi := &file_bindingpb_client_binding_proto_msgTypes[82]
+	mi := &file_bindingpb_client_binding_proto_msgTypes[86]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7182,7 +7510,7 @@ func (x *PTYStreamSyncLost) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PTYStreamSyncLost.ProtoReflect.Descriptor instead.
 func (*PTYStreamSyncLost) Descriptor() ([]byte, []int) {
-	return file_bindingpb_client_binding_proto_rawDescGZIP(), []int{82}
+	return file_bindingpb_client_binding_proto_rawDescGZIP(), []int{86}
 }
 
 func (x *PTYStreamSyncLost) GetDroppedBytes() uint64 {
@@ -7201,7 +7529,7 @@ type PTYStreamClosed struct {
 
 func (x *PTYStreamClosed) Reset() {
 	*x = PTYStreamClosed{}
-	mi := &file_bindingpb_client_binding_proto_msgTypes[83]
+	mi := &file_bindingpb_client_binding_proto_msgTypes[87]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7213,7 +7541,7 @@ func (x *PTYStreamClosed) String() string {
 func (*PTYStreamClosed) ProtoMessage() {}
 
 func (x *PTYStreamClosed) ProtoReflect() protoreflect.Message {
-	mi := &file_bindingpb_client_binding_proto_msgTypes[83]
+	mi := &file_bindingpb_client_binding_proto_msgTypes[87]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7226,7 +7554,7 @@ func (x *PTYStreamClosed) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PTYStreamClosed.ProtoReflect.Descriptor instead.
 func (*PTYStreamClosed) Descriptor() ([]byte, []int) {
-	return file_bindingpb_client_binding_proto_rawDescGZIP(), []int{83}
+	return file_bindingpb_client_binding_proto_rawDescGZIP(), []int{87}
 }
 
 func (x *PTYStreamClosed) GetExitCode() int32 {
@@ -7246,7 +7574,7 @@ type EndpointSupervisorDemand struct {
 
 func (x *EndpointSupervisorDemand) Reset() {
 	*x = EndpointSupervisorDemand{}
-	mi := &file_bindingpb_client_binding_proto_msgTypes[84]
+	mi := &file_bindingpb_client_binding_proto_msgTypes[88]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7258,7 +7586,7 @@ func (x *EndpointSupervisorDemand) String() string {
 func (*EndpointSupervisorDemand) ProtoMessage() {}
 
 func (x *EndpointSupervisorDemand) ProtoReflect() protoreflect.Message {
-	mi := &file_bindingpb_client_binding_proto_msgTypes[84]
+	mi := &file_bindingpb_client_binding_proto_msgTypes[88]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7271,7 +7599,7 @@ func (x *EndpointSupervisorDemand) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EndpointSupervisorDemand.ProtoReflect.Descriptor instead.
 func (*EndpointSupervisorDemand) Descriptor() ([]byte, []int) {
-	return file_bindingpb_client_binding_proto_rawDescGZIP(), []int{84}
+	return file_bindingpb_client_binding_proto_rawDescGZIP(), []int{88}
 }
 
 func (x *EndpointSupervisorDemand) GetEndpointId() string {
@@ -7299,7 +7627,7 @@ type EndpointSupervisorDemandSnapshot struct {
 
 func (x *EndpointSupervisorDemandSnapshot) Reset() {
 	*x = EndpointSupervisorDemandSnapshot{}
-	mi := &file_bindingpb_client_binding_proto_msgTypes[85]
+	mi := &file_bindingpb_client_binding_proto_msgTypes[89]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7311,7 +7639,7 @@ func (x *EndpointSupervisorDemandSnapshot) String() string {
 func (*EndpointSupervisorDemandSnapshot) ProtoMessage() {}
 
 func (x *EndpointSupervisorDemandSnapshot) ProtoReflect() protoreflect.Message {
-	mi := &file_bindingpb_client_binding_proto_msgTypes[85]
+	mi := &file_bindingpb_client_binding_proto_msgTypes[89]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7324,7 +7652,7 @@ func (x *EndpointSupervisorDemandSnapshot) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EndpointSupervisorDemandSnapshot.ProtoReflect.Descriptor instead.
 func (*EndpointSupervisorDemandSnapshot) Descriptor() ([]byte, []int) {
-	return file_bindingpb_client_binding_proto_rawDescGZIP(), []int{85}
+	return file_bindingpb_client_binding_proto_rawDescGZIP(), []int{89}
 }
 
 func (x *EndpointSupervisorDemandSnapshot) GetAttachmentId() string {
@@ -7362,7 +7690,7 @@ type EndpointSupervisorHostSignal struct {
 
 func (x *EndpointSupervisorHostSignal) Reset() {
 	*x = EndpointSupervisorHostSignal{}
-	mi := &file_bindingpb_client_binding_proto_msgTypes[86]
+	mi := &file_bindingpb_client_binding_proto_msgTypes[90]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7374,7 +7702,7 @@ func (x *EndpointSupervisorHostSignal) String() string {
 func (*EndpointSupervisorHostSignal) ProtoMessage() {}
 
 func (x *EndpointSupervisorHostSignal) ProtoReflect() protoreflect.Message {
-	mi := &file_bindingpb_client_binding_proto_msgTypes[86]
+	mi := &file_bindingpb_client_binding_proto_msgTypes[90]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7387,7 +7715,7 @@ func (x *EndpointSupervisorHostSignal) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EndpointSupervisorHostSignal.ProtoReflect.Descriptor instead.
 func (*EndpointSupervisorHostSignal) Descriptor() ([]byte, []int) {
-	return file_bindingpb_client_binding_proto_rawDescGZIP(), []int{86}
+	return file_bindingpb_client_binding_proto_rawDescGZIP(), []int{90}
 }
 
 func (x *EndpointSupervisorHostSignal) GetRevision() uint64 {
@@ -7437,7 +7765,7 @@ type EndpointSupervisorProjection struct {
 
 func (x *EndpointSupervisorProjection) Reset() {
 	*x = EndpointSupervisorProjection{}
-	mi := &file_bindingpb_client_binding_proto_msgTypes[87]
+	mi := &file_bindingpb_client_binding_proto_msgTypes[91]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7449,7 +7777,7 @@ func (x *EndpointSupervisorProjection) String() string {
 func (*EndpointSupervisorProjection) ProtoMessage() {}
 
 func (x *EndpointSupervisorProjection) ProtoReflect() protoreflect.Message {
-	mi := &file_bindingpb_client_binding_proto_msgTypes[87]
+	mi := &file_bindingpb_client_binding_proto_msgTypes[91]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7462,7 +7790,7 @@ func (x *EndpointSupervisorProjection) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EndpointSupervisorProjection.ProtoReflect.Descriptor instead.
 func (*EndpointSupervisorProjection) Descriptor() ([]byte, []int) {
-	return file_bindingpb_client_binding_proto_rawDescGZIP(), []int{87}
+	return file_bindingpb_client_binding_proto_rawDescGZIP(), []int{91}
 }
 
 func (x *EndpointSupervisorProjection) GetEndpointId() string {
@@ -7551,7 +7879,7 @@ type EndpointSupervisorSnapshot struct {
 
 func (x *EndpointSupervisorSnapshot) Reset() {
 	*x = EndpointSupervisorSnapshot{}
-	mi := &file_bindingpb_client_binding_proto_msgTypes[88]
+	mi := &file_bindingpb_client_binding_proto_msgTypes[92]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7563,7 +7891,7 @@ func (x *EndpointSupervisorSnapshot) String() string {
 func (*EndpointSupervisorSnapshot) ProtoMessage() {}
 
 func (x *EndpointSupervisorSnapshot) ProtoReflect() protoreflect.Message {
-	mi := &file_bindingpb_client_binding_proto_msgTypes[88]
+	mi := &file_bindingpb_client_binding_proto_msgTypes[92]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7576,7 +7904,7 @@ func (x *EndpointSupervisorSnapshot) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EndpointSupervisorSnapshot.ProtoReflect.Descriptor instead.
 func (*EndpointSupervisorSnapshot) Descriptor() ([]byte, []int) {
-	return file_bindingpb_client_binding_proto_rawDescGZIP(), []int{88}
+	return file_bindingpb_client_binding_proto_rawDescGZIP(), []int{92}
 }
 
 func (x *EndpointSupervisorSnapshot) GetEndpoints() []*EndpointSupervisorProjection {
@@ -7895,7 +8223,30 @@ const file_bindingpb_client_binding_proto_rawDesc = "" +
 	"\roffline_count\x18\x05 \x01(\rR\fofflineCount\x12!\n" +
 	"\ffailed_count\x18\x06 \x01(\rR\vfailedCount\x12L\n" +
 	"\adevices\x18\a \x03(\v22.anytty.client.binding.v1.CloudAccountSyncedDeviceR\adevices\x12-\n" +
-	"\x05error\x18\b \x01(\v2\x17.anytty.api.v1.ApiErrorR\x05error\"]\n" +
+	"\x05error\x18\b \x01(\v2\x17.anytty.api.v1.ApiErrorR\x05error\"\xa0\x01\n" +
+	" CloudAccountPasswordLoginRequest\x12\x1d\n" +
+	"\n" +
+	"request_id\x18\x01 \x01(\tR\trequestId\x12\x14\n" +
+	"\x05login\x18\x02 \x01(\tR\x05login\x12\x1a\n" +
+	"\bpassword\x18\x03 \x01(\tR\bpassword\x12+\n" +
+	"\x11controller_origin\x18\x04 \x01(\tR\x10controllerOrigin\"\xe8\x01\n" +
+	"\x1fCloudAccountPasswordLoginResult\x12\x1d\n" +
+	"\n" +
+	"request_id\x18\x01 \x01(\tR\trequestId\x12)\n" +
+	"\x10operation_handle\x18\x02 \x01(\x04R\x0foperationHandle\x12L\n" +
+	"\aaccount\x18\x03 \x01(\v22.anytty.client.binding.v1.CloudAccountStatusResultR\aaccount\x12-\n" +
+	"\x05error\x18\x04 \x01(\v2\x17.anytty.api.v1.ApiErrorR\x05error\"t\n" +
+	" CloudAccountDeviceApproveRequest\x12\x1d\n" +
+	"\n" +
+	"request_id\x18\x01 \x01(\tR\trequestId\x12\x1b\n" +
+	"\tuser_code\x18\x02 \x01(\tR\buserCode\x12\x14\n" +
+	"\x05allow\x18\x03 \x01(\bR\x05allow\"\xb6\x01\n" +
+	"\x1fCloudAccountDeviceApproveResult\x12\x1d\n" +
+	"\n" +
+	"request_id\x18\x01 \x01(\tR\trequestId\x12)\n" +
+	"\x10operation_handle\x18\x02 \x01(\x04R\x0foperationHandle\x12\x1a\n" +
+	"\bapproved\x18\x03 \x01(\bR\bapproved\x12-\n" +
+	"\x05error\x18\x04 \x01(\v2\x17.anytty.api.v1.ApiErrorR\x05error\"]\n" +
 	"\x0fSelfRelayConfig\x12\x18\n" +
 	"\aenabled\x18\x01 \x01(\bR\aenabled\x12\x1a\n" +
 	"\bendpoint\x18\x02 \x01(\tR\bendpoint\x12\x14\n" +
@@ -7912,7 +8263,7 @@ const file_bindingpb_client_binding_proto_rawDesc = "" +
 	"request_id\x18\x01 \x01(\tR\trequestId\x12)\n" +
 	"\x10operation_handle\x18\x02 \x01(\x04R\x0foperationHandle\x12A\n" +
 	"\x06config\x18\x03 \x01(\v2).anytty.client.binding.v1.SelfRelayConfigR\x06config\x12-\n" +
-	"\x05error\x18\x04 \x01(\v2\x17.anytty.api.v1.ApiErrorR\x05error\"\x82\x11\n" +
+	"\x05error\x18\x04 \x01(\v2\x17.anytty.api.v1.ApiErrorR\x05error\"\x80\x13\n" +
 	"\rEngineCommand\x12W\n" +
 	"\x0eimport_pairing\x18\x01 \x01(\v2..anytty.client.binding.v1.ImportPairingRequestH\x00R\rimportPairing\x12`\n" +
 	"\x11delete_credential\x18\x02 \x01(\v21.anytty.client.binding.v1.DeleteCredentialRequestH\x00R\x10deleteCredential\x12j\n" +
@@ -7934,7 +8285,9 @@ const file_bindingpb_client_binding_proto_rawDesc = "" +
 	"\x14cloud_account_logout\x18\x13 \x01(\v23.anytty.client.binding.v1.CloudAccountLogoutRequestH\x00R\x12cloudAccountLogout\x12w\n" +
 	"\x1acloud_account_devices_sync\x18\x14 \x01(\v28.anytty.client.binding.v1.CloudAccountDevicesSyncRequestH\x00R\x17cloudAccountDevicesSync\x12h\n" +
 	"\x15self_relay_config_get\x18\x15 \x01(\v23.anytty.client.binding.v1.SelfRelayConfigGetRequestH\x00R\x12selfRelayConfigGet\x12h\n" +
-	"\x15self_relay_config_set\x18\x16 \x01(\v23.anytty.client.binding.v1.SelfRelayConfigSetRequestH\x00R\x12selfRelayConfigSetB\t\n" +
+	"\x15self_relay_config_set\x18\x16 \x01(\v23.anytty.client.binding.v1.SelfRelayConfigSetRequestH\x00R\x12selfRelayConfigSet\x12}\n" +
+	"\x1ccloud_account_password_login\x18\x17 \x01(\v2:.anytty.client.binding.v1.CloudAccountPasswordLoginRequestH\x00R\x19cloudAccountPasswordLogin\x12}\n" +
+	"\x1ccloud_account_device_approve\x18\x18 \x01(\v2:.anytty.client.binding.v1.CloudAccountDeviceApproveRequestH\x00R\x19cloudAccountDeviceApproveB\t\n" +
 	"\acommand\"\xc0\x02\n" +
 	"\x11OpenSessionResult\x12\x1d\n" +
 	"\n" +
@@ -7981,7 +8334,7 @@ const file_bindingpb_client_binding_proto_rawDesc = "" +
 	"\x05error\x18\b \x01(\v2\x17.anytty.api.v1.ApiErrorR\x05error\x12_\n" +
 	"\x14attempted_route_kind\x18\t \x01(\x0e2-.anytty.client.binding.v1.ConnectionRouteKindR\x12attemptedRouteKind\x12)\n" +
 	"\x10connection_stage\x18\n" +
-	" \x01(\tR\x0fconnectionStage\"\x96\x16\n" +
+	" \x01(\tR\x0fconnectionStage\"\x92\x18\n" +
 	"\rEventEnvelope\x12\x1f\n" +
 	"\vabi_version\x18\x01 \x01(\rR\n" +
 	"abiVersion\x12\x1a\n" +
@@ -8013,7 +8366,9 @@ const file_bindingpb_client_binding_proto_rawDesc = "" +
 	"\x14cloud_account_logout\x18# \x01(\v22.anytty.client.binding.v1.CloudAccountLogoutResultH\x00R\x12cloudAccountLogout\x12v\n" +
 	"\x1acloud_account_devices_sync\x18$ \x01(\v27.anytty.client.binding.v1.CloudAccountDevicesSyncResultH\x00R\x17cloudAccountDevicesSync\x12d\n" +
 	"\x15self_relay_config_get\x18% \x01(\v2/.anytty.client.binding.v1.SelfRelayConfigResultH\x00R\x12selfRelayConfigGet\x12d\n" +
-	"\x15self_relay_config_set\x18& \x01(\v2/.anytty.client.binding.v1.SelfRelayConfigResultH\x00R\x12selfRelayConfigSetB\a\n" +
+	"\x15self_relay_config_set\x18& \x01(\v2/.anytty.client.binding.v1.SelfRelayConfigResultH\x00R\x12selfRelayConfigSet\x12|\n" +
+	"\x1ccloud_account_password_login\x18' \x01(\v29.anytty.client.binding.v1.CloudAccountPasswordLoginResultH\x00R\x19cloudAccountPasswordLogin\x12|\n" +
+	"\x1ccloud_account_device_approve\x18( \x01(\v29.anytty.client.binding.v1.CloudAccountDeviceApproveResultH\x00R\x19cloudAccountDeviceApproveB\a\n" +
 	"\x05event\"b\n" +
 	"\x18CredentialResolveRequest\x12\x1f\n" +
 	"\vendpoint_id\x18\x01 \x01(\tR\n" +
@@ -8260,7 +8615,7 @@ func file_bindingpb_client_binding_proto_rawDescGZIP() []byte {
 }
 
 var file_bindingpb_client_binding_proto_enumTypes = make([]protoimpl.EnumInfo, 9)
-var file_bindingpb_client_binding_proto_msgTypes = make([]protoimpl.MessageInfo, 89)
+var file_bindingpb_client_binding_proto_msgTypes = make([]protoimpl.MessageInfo, 93)
 var file_bindingpb_client_binding_proto_goTypes = []any{
 	(ConnectIntent)(0),                        // 0: anytty.client.binding.v1.ConnectIntent
 	(ResourceStreamFrameType)(0),              // 1: anytty.client.binding.v1.ResourceStreamFrameType
@@ -8313,63 +8668,67 @@ var file_bindingpb_client_binding_proto_goTypes = []any{
 	(*CloudAccountSyncedDevice)(nil),          // 48: anytty.client.binding.v1.CloudAccountSyncedDevice
 	(*CloudAccountDevicesSyncRequest)(nil),    // 49: anytty.client.binding.v1.CloudAccountDevicesSyncRequest
 	(*CloudAccountDevicesSyncResult)(nil),     // 50: anytty.client.binding.v1.CloudAccountDevicesSyncResult
-	(*SelfRelayConfig)(nil),                   // 51: anytty.client.binding.v1.SelfRelayConfig
-	(*SelfRelayConfigGetRequest)(nil),         // 52: anytty.client.binding.v1.SelfRelayConfigGetRequest
-	(*SelfRelayConfigSetRequest)(nil),         // 53: anytty.client.binding.v1.SelfRelayConfigSetRequest
-	(*SelfRelayConfigResult)(nil),             // 54: anytty.client.binding.v1.SelfRelayConfigResult
-	(*EngineCommand)(nil),                     // 55: anytty.client.binding.v1.EngineCommand
-	(*OpenSessionResult)(nil),                 // 56: anytty.client.binding.v1.OpenSessionResult
-	(*ExecuteResult)(nil),                     // 57: anytty.client.binding.v1.ExecuteResult
-	(*ApplicationEvent)(nil),                  // 58: anytty.client.binding.v1.ApplicationEvent
-	(*OpenResourceStreamRequest)(nil),         // 59: anytty.client.binding.v1.OpenResourceStreamRequest
-	(*ResourceStreamFrame)(nil),               // 60: anytty.client.binding.v1.ResourceStreamFrame
-	(*ResourceStreamClosedEvent)(nil),         // 61: anytty.client.binding.v1.ResourceStreamClosedEvent
-	(*SessionClosedEvent)(nil),                // 62: anytty.client.binding.v1.SessionClosedEvent
-	(*EndpointConnectionEvent)(nil),           // 63: anytty.client.binding.v1.EndpointConnectionEvent
-	(*EventEnvelope)(nil),                     // 64: anytty.client.binding.v1.EventEnvelope
-	(*CredentialResolveRequest)(nil),          // 65: anytty.client.binding.v1.CredentialResolveRequest
-	(*CredentialPrepareRequest)(nil),          // 66: anytty.client.binding.v1.CredentialPrepareRequest
-	(*CredentialDeleteRequest)(nil),           // 67: anytty.client.binding.v1.CredentialDeleteRequest
-	(*CredentialBindRequest)(nil),             // 68: anytty.client.binding.v1.CredentialBindRequest
-	(*CredentialRecord)(nil),                  // 69: anytty.client.binding.v1.CredentialRecord
-	(*CredentialSignRequest)(nil),             // 70: anytty.client.binding.v1.CredentialSignRequest
-	(*CredentialSignResponse)(nil),            // 71: anytty.client.binding.v1.CredentialSignResponse
-	(*CloudProfileResolveRequest)(nil),        // 72: anytty.client.binding.v1.CloudProfileResolveRequest
-	(*CloudProfileRecord)(nil),                // 73: anytty.client.binding.v1.CloudProfileRecord
-	(*SSHCredentialLookupRequest)(nil),        // 74: anytty.client.binding.v1.SSHCredentialLookupRequest
-	(*SSHCredentialDeleteRequest)(nil),        // 75: anytty.client.binding.v1.SSHCredentialDeleteRequest
-	(*SSHCredentialRecord)(nil),               // 76: anytty.client.binding.v1.SSHCredentialRecord
-	(*SSHCredentialSignRequest)(nil),          // 77: anytty.client.binding.v1.SSHCredentialSignRequest
-	(*SSHCredentialSignResponse)(nil),         // 78: anytty.client.binding.v1.SSHCredentialSignResponse
-	(*EndpointRegistryLoadRequest)(nil),       // 79: anytty.client.binding.v1.EndpointRegistryLoadRequest
-	(*EndpointRegistryStoreRequest)(nil),      // 80: anytty.client.binding.v1.EndpointRegistryStoreRequest
-	(*EndpointRegistryLoaded)(nil),            // 81: anytty.client.binding.v1.EndpointRegistryLoaded
-	(*LocalDiscoveryLookupRequest)(nil),       // 82: anytty.client.binding.v1.LocalDiscoveryLookupRequest
-	(*LocalDiscoveryCandidate)(nil),           // 83: anytty.client.binding.v1.LocalDiscoveryCandidate
-	(*LocalDiscoveryLookupResult)(nil),        // 84: anytty.client.binding.v1.LocalDiscoveryLookupResult
-	(*AppStateLoadRequest)(nil),               // 85: anytty.client.binding.v1.AppStateLoadRequest
-	(*AppStateLoaded)(nil),                    // 86: anytty.client.binding.v1.AppStateLoaded
-	(*AppStateStoreRequest)(nil),              // 87: anytty.client.binding.v1.AppStateStoreRequest
-	(*PlatformEvent)(nil),                     // 88: anytty.client.binding.v1.PlatformEvent
-	(*PlatformRequest)(nil),                   // 89: anytty.client.binding.v1.PlatformRequest
-	(*PlatformResponse)(nil),                  // 90: anytty.client.binding.v1.PlatformResponse
-	(*PTYStreamSyncLost)(nil),                 // 91: anytty.client.binding.v1.PTYStreamSyncLost
-	(*PTYStreamClosed)(nil),                   // 92: anytty.client.binding.v1.PTYStreamClosed
-	(*EndpointSupervisorDemand)(nil),          // 93: anytty.client.binding.v1.EndpointSupervisorDemand
-	(*EndpointSupervisorDemandSnapshot)(nil),  // 94: anytty.client.binding.v1.EndpointSupervisorDemandSnapshot
-	(*EndpointSupervisorHostSignal)(nil),      // 95: anytty.client.binding.v1.EndpointSupervisorHostSignal
-	(*EndpointSupervisorProjection)(nil),      // 96: anytty.client.binding.v1.EndpointSupervisorProjection
-	(*EndpointSupervisorSnapshot)(nil),        // 97: anytty.client.binding.v1.EndpointSupervisorSnapshot
-	(remoteauthpb.EndpointRoutePreference)(0), // 98: anytty.remote.auth.v1.EndpointRoutePreference
-	(remoteauthpb.CloudRelayMode)(0),          // 99: anytty.remote.auth.v1.CloudRelayMode
-	(remoteauthpb.CloudRelayTransport)(0),     // 100: anytty.remote.auth.v1.CloudRelayTransport
-	(*apipb.ApiError)(nil),                    // 101: anytty.api.v1.ApiError
-	(*remoteauthpb.EndpointConfigV1)(nil),     // 102: anytty.remote.auth.v1.EndpointConfigV1
-	(*remoteauthpb.EndpointRegistryV1)(nil),   // 103: anytty.remote.auth.v1.EndpointRegistryV1
-	(*apipb.EndpointSessionStamp)(nil),        // 104: anytty.api.v1.EndpointSessionStamp
-	(*apipb.ResultEnvelope)(nil),              // 105: anytty.api.v1.ResultEnvelope
-	(*apipb.EventEnvelope)(nil),               // 106: anytty.api.v1.EventEnvelope
-	(*apipb.ResourceHandle)(nil),              // 107: anytty.api.v1.ResourceHandle
+	(*CloudAccountPasswordLoginRequest)(nil),  // 51: anytty.client.binding.v1.CloudAccountPasswordLoginRequest
+	(*CloudAccountPasswordLoginResult)(nil),   // 52: anytty.client.binding.v1.CloudAccountPasswordLoginResult
+	(*CloudAccountDeviceApproveRequest)(nil),  // 53: anytty.client.binding.v1.CloudAccountDeviceApproveRequest
+	(*CloudAccountDeviceApproveResult)(nil),   // 54: anytty.client.binding.v1.CloudAccountDeviceApproveResult
+	(*SelfRelayConfig)(nil),                   // 55: anytty.client.binding.v1.SelfRelayConfig
+	(*SelfRelayConfigGetRequest)(nil),         // 56: anytty.client.binding.v1.SelfRelayConfigGetRequest
+	(*SelfRelayConfigSetRequest)(nil),         // 57: anytty.client.binding.v1.SelfRelayConfigSetRequest
+	(*SelfRelayConfigResult)(nil),             // 58: anytty.client.binding.v1.SelfRelayConfigResult
+	(*EngineCommand)(nil),                     // 59: anytty.client.binding.v1.EngineCommand
+	(*OpenSessionResult)(nil),                 // 60: anytty.client.binding.v1.OpenSessionResult
+	(*ExecuteResult)(nil),                     // 61: anytty.client.binding.v1.ExecuteResult
+	(*ApplicationEvent)(nil),                  // 62: anytty.client.binding.v1.ApplicationEvent
+	(*OpenResourceStreamRequest)(nil),         // 63: anytty.client.binding.v1.OpenResourceStreamRequest
+	(*ResourceStreamFrame)(nil),               // 64: anytty.client.binding.v1.ResourceStreamFrame
+	(*ResourceStreamClosedEvent)(nil),         // 65: anytty.client.binding.v1.ResourceStreamClosedEvent
+	(*SessionClosedEvent)(nil),                // 66: anytty.client.binding.v1.SessionClosedEvent
+	(*EndpointConnectionEvent)(nil),           // 67: anytty.client.binding.v1.EndpointConnectionEvent
+	(*EventEnvelope)(nil),                     // 68: anytty.client.binding.v1.EventEnvelope
+	(*CredentialResolveRequest)(nil),          // 69: anytty.client.binding.v1.CredentialResolveRequest
+	(*CredentialPrepareRequest)(nil),          // 70: anytty.client.binding.v1.CredentialPrepareRequest
+	(*CredentialDeleteRequest)(nil),           // 71: anytty.client.binding.v1.CredentialDeleteRequest
+	(*CredentialBindRequest)(nil),             // 72: anytty.client.binding.v1.CredentialBindRequest
+	(*CredentialRecord)(nil),                  // 73: anytty.client.binding.v1.CredentialRecord
+	(*CredentialSignRequest)(nil),             // 74: anytty.client.binding.v1.CredentialSignRequest
+	(*CredentialSignResponse)(nil),            // 75: anytty.client.binding.v1.CredentialSignResponse
+	(*CloudProfileResolveRequest)(nil),        // 76: anytty.client.binding.v1.CloudProfileResolveRequest
+	(*CloudProfileRecord)(nil),                // 77: anytty.client.binding.v1.CloudProfileRecord
+	(*SSHCredentialLookupRequest)(nil),        // 78: anytty.client.binding.v1.SSHCredentialLookupRequest
+	(*SSHCredentialDeleteRequest)(nil),        // 79: anytty.client.binding.v1.SSHCredentialDeleteRequest
+	(*SSHCredentialRecord)(nil),               // 80: anytty.client.binding.v1.SSHCredentialRecord
+	(*SSHCredentialSignRequest)(nil),          // 81: anytty.client.binding.v1.SSHCredentialSignRequest
+	(*SSHCredentialSignResponse)(nil),         // 82: anytty.client.binding.v1.SSHCredentialSignResponse
+	(*EndpointRegistryLoadRequest)(nil),       // 83: anytty.client.binding.v1.EndpointRegistryLoadRequest
+	(*EndpointRegistryStoreRequest)(nil),      // 84: anytty.client.binding.v1.EndpointRegistryStoreRequest
+	(*EndpointRegistryLoaded)(nil),            // 85: anytty.client.binding.v1.EndpointRegistryLoaded
+	(*LocalDiscoveryLookupRequest)(nil),       // 86: anytty.client.binding.v1.LocalDiscoveryLookupRequest
+	(*LocalDiscoveryCandidate)(nil),           // 87: anytty.client.binding.v1.LocalDiscoveryCandidate
+	(*LocalDiscoveryLookupResult)(nil),        // 88: anytty.client.binding.v1.LocalDiscoveryLookupResult
+	(*AppStateLoadRequest)(nil),               // 89: anytty.client.binding.v1.AppStateLoadRequest
+	(*AppStateLoaded)(nil),                    // 90: anytty.client.binding.v1.AppStateLoaded
+	(*AppStateStoreRequest)(nil),              // 91: anytty.client.binding.v1.AppStateStoreRequest
+	(*PlatformEvent)(nil),                     // 92: anytty.client.binding.v1.PlatformEvent
+	(*PlatformRequest)(nil),                   // 93: anytty.client.binding.v1.PlatformRequest
+	(*PlatformResponse)(nil),                  // 94: anytty.client.binding.v1.PlatformResponse
+	(*PTYStreamSyncLost)(nil),                 // 95: anytty.client.binding.v1.PTYStreamSyncLost
+	(*PTYStreamClosed)(nil),                   // 96: anytty.client.binding.v1.PTYStreamClosed
+	(*EndpointSupervisorDemand)(nil),          // 97: anytty.client.binding.v1.EndpointSupervisorDemand
+	(*EndpointSupervisorDemandSnapshot)(nil),  // 98: anytty.client.binding.v1.EndpointSupervisorDemandSnapshot
+	(*EndpointSupervisorHostSignal)(nil),      // 99: anytty.client.binding.v1.EndpointSupervisorHostSignal
+	(*EndpointSupervisorProjection)(nil),      // 100: anytty.client.binding.v1.EndpointSupervisorProjection
+	(*EndpointSupervisorSnapshot)(nil),        // 101: anytty.client.binding.v1.EndpointSupervisorSnapshot
+	(remoteauthpb.EndpointRoutePreference)(0), // 102: anytty.remote.auth.v1.EndpointRoutePreference
+	(remoteauthpb.CloudRelayMode)(0),          // 103: anytty.remote.auth.v1.CloudRelayMode
+	(remoteauthpb.CloudRelayTransport)(0),     // 104: anytty.remote.auth.v1.CloudRelayTransport
+	(*apipb.ApiError)(nil),                    // 105: anytty.api.v1.ApiError
+	(*remoteauthpb.EndpointConfigV1)(nil),     // 106: anytty.remote.auth.v1.EndpointConfigV1
+	(*remoteauthpb.EndpointRegistryV1)(nil),   // 107: anytty.remote.auth.v1.EndpointRegistryV1
+	(*apipb.EndpointSessionStamp)(nil),        // 108: anytty.api.v1.EndpointSessionStamp
+	(*apipb.ResultEnvelope)(nil),              // 109: anytty.api.v1.ResultEnvelope
+	(*apipb.EventEnvelope)(nil),               // 110: anytty.api.v1.EventEnvelope
+	(*apipb.ResourceHandle)(nil),              // 111: anytty.api.v1.ResourceHandle
 }
 var file_bindingpb_client_binding_proto_depIdxs = []int32{
 	2,   // 0: anytty.client.binding.v1.ConnectionSnapshot.route_kind:type_name -> anytty.client.binding.v1.ConnectionRouteKind
@@ -8379,147 +8738,154 @@ var file_bindingpb_client_binding_proto_depIdxs = []int32{
 	5,   // 4: anytty.client.binding.v1.ConnectionSnapshot.local_protocol:type_name -> anytty.client.binding.v1.ConnectionTransport
 	5,   // 5: anytty.client.binding.v1.ConnectionSnapshot.remote_protocol:type_name -> anytty.client.binding.v1.ConnectionTransport
 	5,   // 6: anytty.client.binding.v1.ConnectionSnapshot.relay_transport:type_name -> anytty.client.binding.v1.ConnectionTransport
-	98,  // 7: anytty.client.binding.v1.ConnectionPolicy.route_preference:type_name -> anytty.remote.auth.v1.EndpointRoutePreference
-	99,  // 8: anytty.client.binding.v1.ConnectionPolicy.cloud_relay_mode:type_name -> anytty.remote.auth.v1.CloudRelayMode
-	100, // 9: anytty.client.binding.v1.ConnectionPolicy.relay_transport:type_name -> anytty.remote.auth.v1.CloudRelayTransport
+	102, // 7: anytty.client.binding.v1.ConnectionPolicy.route_preference:type_name -> anytty.remote.auth.v1.EndpointRoutePreference
+	103, // 8: anytty.client.binding.v1.ConnectionPolicy.cloud_relay_mode:type_name -> anytty.remote.auth.v1.CloudRelayMode
+	104, // 9: anytty.client.binding.v1.ConnectionPolicy.relay_transport:type_name -> anytty.remote.auth.v1.CloudRelayTransport
 	2,   // 10: anytty.client.binding.v1.ConnectionPolicyRouteAvailability.route_kind:type_name -> anytty.client.binding.v1.ConnectionRouteKind
 	6,   // 11: anytty.client.binding.v1.ConnectionPolicyRouteAvailability.reason:type_name -> anytty.client.binding.v1.ConnectionPolicyAvailabilityReason
 	10,  // 12: anytty.client.binding.v1.ConnectionPolicyState.policy:type_name -> anytty.client.binding.v1.ConnectionPolicy
 	11,  // 13: anytty.client.binding.v1.ConnectionPolicyState.routes:type_name -> anytty.client.binding.v1.ConnectionPolicyRouteAvailability
 	12,  // 14: anytty.client.binding.v1.ConnectionPolicyGetResult.state:type_name -> anytty.client.binding.v1.ConnectionPolicyState
-	101, // 15: anytty.client.binding.v1.ConnectionPolicyGetResult.error:type_name -> anytty.api.v1.ApiError
+	105, // 15: anytty.client.binding.v1.ConnectionPolicyGetResult.error:type_name -> anytty.api.v1.ApiError
 	10,  // 16: anytty.client.binding.v1.ConnectionPolicyApplyRequest.policy:type_name -> anytty.client.binding.v1.ConnectionPolicy
 	12,  // 17: anytty.client.binding.v1.ConnectionPolicyApplyResult.state:type_name -> anytty.client.binding.v1.ConnectionPolicyState
-	101, // 18: anytty.client.binding.v1.ConnectionPolicyApplyResult.error:type_name -> anytty.api.v1.ApiError
+	105, // 18: anytty.client.binding.v1.ConnectionPolicyApplyResult.error:type_name -> anytty.api.v1.ApiError
 	9,   // 19: anytty.client.binding.v1.ConnectionSnapshotGetResult.connection:type_name -> anytty.client.binding.v1.ConnectionSnapshot
-	101, // 20: anytty.client.binding.v1.ConnectionSnapshotGetResult.error:type_name -> anytty.api.v1.ApiError
-	101, // 21: anytty.client.binding.v1.SessionInvalidateResult.error:type_name -> anytty.api.v1.ApiError
-	101, // 22: anytty.client.binding.v1.EndpointDisconnectResult.error:type_name -> anytty.api.v1.ApiError
-	101, // 23: anytty.client.binding.v1.EndpointCloudPresenceGetResult.error:type_name -> anytty.api.v1.ApiError
+	105, // 20: anytty.client.binding.v1.ConnectionSnapshotGetResult.error:type_name -> anytty.api.v1.ApiError
+	105, // 21: anytty.client.binding.v1.SessionInvalidateResult.error:type_name -> anytty.api.v1.ApiError
+	105, // 22: anytty.client.binding.v1.EndpointDisconnectResult.error:type_name -> anytty.api.v1.ApiError
+	105, // 23: anytty.client.binding.v1.EndpointCloudPresenceGetResult.error:type_name -> anytty.api.v1.ApiError
 	0,   // 24: anytty.client.binding.v1.OpenSessionRequest.intent:type_name -> anytty.client.binding.v1.ConnectIntent
-	102, // 25: anytty.client.binding.v1.ImportPairingResult.endpoint:type_name -> anytty.remote.auth.v1.EndpointConfigV1
-	101, // 26: anytty.client.binding.v1.ImportPairingResult.error:type_name -> anytty.api.v1.ApiError
-	103, // 27: anytty.client.binding.v1.ImportPairingResult.registry:type_name -> anytty.remote.auth.v1.EndpointRegistryV1
-	101, // 28: anytty.client.binding.v1.DeleteCredentialResult.error:type_name -> anytty.api.v1.ApiError
-	103, // 29: anytty.client.binding.v1.EndpointRegistryGetResult.registry:type_name -> anytty.remote.auth.v1.EndpointRegistryV1
-	101, // 30: anytty.client.binding.v1.EndpointRegistryGetResult.error:type_name -> anytty.api.v1.ApiError
-	102, // 31: anytty.client.binding.v1.EndpointUpsertRequest.endpoint:type_name -> anytty.remote.auth.v1.EndpointConfigV1
-	102, // 32: anytty.client.binding.v1.EndpointUpsertResult.endpoint:type_name -> anytty.remote.auth.v1.EndpointConfigV1
-	103, // 33: anytty.client.binding.v1.EndpointUpsertResult.registry:type_name -> anytty.remote.auth.v1.EndpointRegistryV1
-	101, // 34: anytty.client.binding.v1.EndpointUpsertResult.error:type_name -> anytty.api.v1.ApiError
-	103, // 35: anytty.client.binding.v1.EndpointDeleteResult.registry:type_name -> anytty.remote.auth.v1.EndpointRegistryV1
-	101, // 36: anytty.client.binding.v1.EndpointDeleteResult.error:type_name -> anytty.api.v1.ApiError
-	102, // 37: anytty.client.binding.v1.SSHCredentialProvisionResult.endpoint:type_name -> anytty.remote.auth.v1.EndpointConfigV1
-	103, // 38: anytty.client.binding.v1.SSHCredentialProvisionResult.registry:type_name -> anytty.remote.auth.v1.EndpointRegistryV1
-	101, // 39: anytty.client.binding.v1.SSHCredentialProvisionResult.error:type_name -> anytty.api.v1.ApiError
-	101, // 40: anytty.client.binding.v1.BrowserProxyListenResult.error:type_name -> anytty.api.v1.ApiError
-	101, // 41: anytty.client.binding.v1.CloudAccountStatusResult.error:type_name -> anytty.api.v1.ApiError
-	101, // 42: anytty.client.binding.v1.CloudAccountLoginStartResult.error:type_name -> anytty.api.v1.ApiError
+	106, // 25: anytty.client.binding.v1.ImportPairingResult.endpoint:type_name -> anytty.remote.auth.v1.EndpointConfigV1
+	105, // 26: anytty.client.binding.v1.ImportPairingResult.error:type_name -> anytty.api.v1.ApiError
+	107, // 27: anytty.client.binding.v1.ImportPairingResult.registry:type_name -> anytty.remote.auth.v1.EndpointRegistryV1
+	105, // 28: anytty.client.binding.v1.DeleteCredentialResult.error:type_name -> anytty.api.v1.ApiError
+	107, // 29: anytty.client.binding.v1.EndpointRegistryGetResult.registry:type_name -> anytty.remote.auth.v1.EndpointRegistryV1
+	105, // 30: anytty.client.binding.v1.EndpointRegistryGetResult.error:type_name -> anytty.api.v1.ApiError
+	106, // 31: anytty.client.binding.v1.EndpointUpsertRequest.endpoint:type_name -> anytty.remote.auth.v1.EndpointConfigV1
+	106, // 32: anytty.client.binding.v1.EndpointUpsertResult.endpoint:type_name -> anytty.remote.auth.v1.EndpointConfigV1
+	107, // 33: anytty.client.binding.v1.EndpointUpsertResult.registry:type_name -> anytty.remote.auth.v1.EndpointRegistryV1
+	105, // 34: anytty.client.binding.v1.EndpointUpsertResult.error:type_name -> anytty.api.v1.ApiError
+	107, // 35: anytty.client.binding.v1.EndpointDeleteResult.registry:type_name -> anytty.remote.auth.v1.EndpointRegistryV1
+	105, // 36: anytty.client.binding.v1.EndpointDeleteResult.error:type_name -> anytty.api.v1.ApiError
+	106, // 37: anytty.client.binding.v1.SSHCredentialProvisionResult.endpoint:type_name -> anytty.remote.auth.v1.EndpointConfigV1
+	107, // 38: anytty.client.binding.v1.SSHCredentialProvisionResult.registry:type_name -> anytty.remote.auth.v1.EndpointRegistryV1
+	105, // 39: anytty.client.binding.v1.SSHCredentialProvisionResult.error:type_name -> anytty.api.v1.ApiError
+	105, // 40: anytty.client.binding.v1.BrowserProxyListenResult.error:type_name -> anytty.api.v1.ApiError
+	105, // 41: anytty.client.binding.v1.CloudAccountStatusResult.error:type_name -> anytty.api.v1.ApiError
+	105, // 42: anytty.client.binding.v1.CloudAccountLoginStartResult.error:type_name -> anytty.api.v1.ApiError
 	41,  // 43: anytty.client.binding.v1.CloudAccountLoginPollResult.account:type_name -> anytty.client.binding.v1.CloudAccountStatusResult
-	101, // 44: anytty.client.binding.v1.CloudAccountLoginPollResult.error:type_name -> anytty.api.v1.ApiError
-	101, // 45: anytty.client.binding.v1.CloudAccountLogoutResult.error:type_name -> anytty.api.v1.ApiError
+	105, // 44: anytty.client.binding.v1.CloudAccountLoginPollResult.error:type_name -> anytty.api.v1.ApiError
+	105, // 45: anytty.client.binding.v1.CloudAccountLogoutResult.error:type_name -> anytty.api.v1.ApiError
 	48,  // 46: anytty.client.binding.v1.CloudAccountDevicesSyncResult.devices:type_name -> anytty.client.binding.v1.CloudAccountSyncedDevice
-	101, // 47: anytty.client.binding.v1.CloudAccountDevicesSyncResult.error:type_name -> anytty.api.v1.ApiError
-	51,  // 48: anytty.client.binding.v1.SelfRelayConfigSetRequest.config:type_name -> anytty.client.binding.v1.SelfRelayConfig
-	51,  // 49: anytty.client.binding.v1.SelfRelayConfigResult.config:type_name -> anytty.client.binding.v1.SelfRelayConfig
-	101, // 50: anytty.client.binding.v1.SelfRelayConfigResult.error:type_name -> anytty.api.v1.ApiError
-	26,  // 51: anytty.client.binding.v1.EngineCommand.import_pairing:type_name -> anytty.client.binding.v1.ImportPairingRequest
-	28,  // 52: anytty.client.binding.v1.EngineCommand.delete_credential:type_name -> anytty.client.binding.v1.DeleteCredentialRequest
-	30,  // 53: anytty.client.binding.v1.EngineCommand.endpoint_registry_get:type_name -> anytty.client.binding.v1.EndpointRegistryGetRequest
-	32,  // 54: anytty.client.binding.v1.EngineCommand.endpoint_upsert:type_name -> anytty.client.binding.v1.EndpointUpsertRequest
-	34,  // 55: anytty.client.binding.v1.EngineCommand.endpoint_delete:type_name -> anytty.client.binding.v1.EndpointDeleteRequest
-	36,  // 56: anytty.client.binding.v1.EngineCommand.ssh_credential_provision:type_name -> anytty.client.binding.v1.SSHCredentialProvisionRequest
-	13,  // 57: anytty.client.binding.v1.EngineCommand.connection_policy_get:type_name -> anytty.client.binding.v1.ConnectionPolicyGetRequest
-	15,  // 58: anytty.client.binding.v1.EngineCommand.connection_policy_apply:type_name -> anytty.client.binding.v1.ConnectionPolicyApplyRequest
-	17,  // 59: anytty.client.binding.v1.EngineCommand.connection_snapshot_get:type_name -> anytty.client.binding.v1.ConnectionSnapshotGetRequest
-	19,  // 60: anytty.client.binding.v1.EngineCommand.session_invalidate:type_name -> anytty.client.binding.v1.SessionInvalidateRequest
-	21,  // 61: anytty.client.binding.v1.EngineCommand.endpoint_disconnect:type_name -> anytty.client.binding.v1.EndpointDisconnectRequest
-	23,  // 62: anytty.client.binding.v1.EngineCommand.endpoint_cloud_presence_get:type_name -> anytty.client.binding.v1.EndpointCloudPresenceGetRequest
-	38,  // 63: anytty.client.binding.v1.EngineCommand.browser_proxy_listen:type_name -> anytty.client.binding.v1.BrowserProxyListenRequest
-	40,  // 64: anytty.client.binding.v1.EngineCommand.cloud_account_status_get:type_name -> anytty.client.binding.v1.CloudAccountStatusGetRequest
-	42,  // 65: anytty.client.binding.v1.EngineCommand.cloud_account_login_start:type_name -> anytty.client.binding.v1.CloudAccountLoginStartRequest
-	44,  // 66: anytty.client.binding.v1.EngineCommand.cloud_account_login_poll:type_name -> anytty.client.binding.v1.CloudAccountLoginPollRequest
-	46,  // 67: anytty.client.binding.v1.EngineCommand.cloud_account_logout:type_name -> anytty.client.binding.v1.CloudAccountLogoutRequest
-	49,  // 68: anytty.client.binding.v1.EngineCommand.cloud_account_devices_sync:type_name -> anytty.client.binding.v1.CloudAccountDevicesSyncRequest
-	52,  // 69: anytty.client.binding.v1.EngineCommand.self_relay_config_get:type_name -> anytty.client.binding.v1.SelfRelayConfigGetRequest
-	53,  // 70: anytty.client.binding.v1.EngineCommand.self_relay_config_set:type_name -> anytty.client.binding.v1.SelfRelayConfigSetRequest
-	104, // 71: anytty.client.binding.v1.OpenSessionResult.session:type_name -> anytty.api.v1.EndpointSessionStamp
-	101, // 72: anytty.client.binding.v1.OpenSessionResult.error:type_name -> anytty.api.v1.ApiError
-	9,   // 73: anytty.client.binding.v1.OpenSessionResult.connection:type_name -> anytty.client.binding.v1.ConnectionSnapshot
-	105, // 74: anytty.client.binding.v1.ExecuteResult.result:type_name -> anytty.api.v1.ResultEnvelope
-	101, // 75: anytty.client.binding.v1.ExecuteResult.error:type_name -> anytty.api.v1.ApiError
-	106, // 76: anytty.client.binding.v1.ApplicationEvent.event:type_name -> anytty.api.v1.EventEnvelope
-	107, // 77: anytty.client.binding.v1.OpenResourceStreamRequest.resource:type_name -> anytty.api.v1.ResourceHandle
-	1,   // 78: anytty.client.binding.v1.ResourceStreamFrame.type:type_name -> anytty.client.binding.v1.ResourceStreamFrameType
-	101, // 79: anytty.client.binding.v1.ResourceStreamClosedEvent.error:type_name -> anytty.api.v1.ApiError
-	104, // 80: anytty.client.binding.v1.SessionClosedEvent.session:type_name -> anytty.api.v1.EndpointSessionStamp
-	101, // 81: anytty.client.binding.v1.SessionClosedEvent.error:type_name -> anytty.api.v1.ApiError
-	104, // 82: anytty.client.binding.v1.EndpointConnectionEvent.session:type_name -> anytty.api.v1.EndpointSessionStamp
-	7,   // 83: anytty.client.binding.v1.EndpointConnectionEvent.phase:type_name -> anytty.client.binding.v1.EndpointConnectionPhase
-	3,   // 84: anytty.client.binding.v1.EndpointConnectionEvent.observed_path:type_name -> anytty.client.binding.v1.ConnectionObservedPath
-	101, // 85: anytty.client.binding.v1.EndpointConnectionEvent.error:type_name -> anytty.api.v1.ApiError
-	2,   // 86: anytty.client.binding.v1.EndpointConnectionEvent.attempted_route_kind:type_name -> anytty.client.binding.v1.ConnectionRouteKind
-	56,  // 87: anytty.client.binding.v1.EventEnvelope.open_session:type_name -> anytty.client.binding.v1.OpenSessionResult
-	57,  // 88: anytty.client.binding.v1.EventEnvelope.execute:type_name -> anytty.client.binding.v1.ExecuteResult
-	58,  // 89: anytty.client.binding.v1.EventEnvelope.application:type_name -> anytty.client.binding.v1.ApplicationEvent
-	62,  // 90: anytty.client.binding.v1.EventEnvelope.session_closed:type_name -> anytty.client.binding.v1.SessionClosedEvent
-	27,  // 91: anytty.client.binding.v1.EventEnvelope.import_pairing:type_name -> anytty.client.binding.v1.ImportPairingResult
-	29,  // 92: anytty.client.binding.v1.EventEnvelope.delete_credential:type_name -> anytty.client.binding.v1.DeleteCredentialResult
-	60,  // 93: anytty.client.binding.v1.EventEnvelope.resource_stream_frame:type_name -> anytty.client.binding.v1.ResourceStreamFrame
-	61,  // 94: anytty.client.binding.v1.EventEnvelope.resource_stream_closed:type_name -> anytty.client.binding.v1.ResourceStreamClosedEvent
-	31,  // 95: anytty.client.binding.v1.EventEnvelope.endpoint_registry_get:type_name -> anytty.client.binding.v1.EndpointRegistryGetResult
-	33,  // 96: anytty.client.binding.v1.EventEnvelope.endpoint_upsert:type_name -> anytty.client.binding.v1.EndpointUpsertResult
-	35,  // 97: anytty.client.binding.v1.EventEnvelope.endpoint_delete:type_name -> anytty.client.binding.v1.EndpointDeleteResult
-	37,  // 98: anytty.client.binding.v1.EventEnvelope.ssh_credential_provision:type_name -> anytty.client.binding.v1.SSHCredentialProvisionResult
-	14,  // 99: anytty.client.binding.v1.EventEnvelope.connection_policy_get:type_name -> anytty.client.binding.v1.ConnectionPolicyGetResult
-	16,  // 100: anytty.client.binding.v1.EventEnvelope.connection_policy_apply:type_name -> anytty.client.binding.v1.ConnectionPolicyApplyResult
-	18,  // 101: anytty.client.binding.v1.EventEnvelope.connection_snapshot_get:type_name -> anytty.client.binding.v1.ConnectionSnapshotGetResult
-	20,  // 102: anytty.client.binding.v1.EventEnvelope.session_invalidate:type_name -> anytty.client.binding.v1.SessionInvalidateResult
-	63,  // 103: anytty.client.binding.v1.EventEnvelope.endpoint_connection:type_name -> anytty.client.binding.v1.EndpointConnectionEvent
-	22,  // 104: anytty.client.binding.v1.EventEnvelope.endpoint_disconnect:type_name -> anytty.client.binding.v1.EndpointDisconnectResult
-	24,  // 105: anytty.client.binding.v1.EventEnvelope.endpoint_cloud_presence_get:type_name -> anytty.client.binding.v1.EndpointCloudPresenceGetResult
-	39,  // 106: anytty.client.binding.v1.EventEnvelope.browser_proxy_listen:type_name -> anytty.client.binding.v1.BrowserProxyListenResult
-	41,  // 107: anytty.client.binding.v1.EventEnvelope.cloud_account_status_get:type_name -> anytty.client.binding.v1.CloudAccountStatusResult
-	43,  // 108: anytty.client.binding.v1.EventEnvelope.cloud_account_login_start:type_name -> anytty.client.binding.v1.CloudAccountLoginStartResult
-	45,  // 109: anytty.client.binding.v1.EventEnvelope.cloud_account_login_poll:type_name -> anytty.client.binding.v1.CloudAccountLoginPollResult
-	47,  // 110: anytty.client.binding.v1.EventEnvelope.cloud_account_logout:type_name -> anytty.client.binding.v1.CloudAccountLogoutResult
-	50,  // 111: anytty.client.binding.v1.EventEnvelope.cloud_account_devices_sync:type_name -> anytty.client.binding.v1.CloudAccountDevicesSyncResult
-	54,  // 112: anytty.client.binding.v1.EventEnvelope.self_relay_config_get:type_name -> anytty.client.binding.v1.SelfRelayConfigResult
-	54,  // 113: anytty.client.binding.v1.EventEnvelope.self_relay_config_set:type_name -> anytty.client.binding.v1.SelfRelayConfigResult
-	83,  // 114: anytty.client.binding.v1.LocalDiscoveryLookupResult.candidates:type_name -> anytty.client.binding.v1.LocalDiscoveryCandidate
-	65,  // 115: anytty.client.binding.v1.PlatformRequest.credential_resolve:type_name -> anytty.client.binding.v1.CredentialResolveRequest
-	66,  // 116: anytty.client.binding.v1.PlatformRequest.credential_prepare:type_name -> anytty.client.binding.v1.CredentialPrepareRequest
-	67,  // 117: anytty.client.binding.v1.PlatformRequest.credential_delete:type_name -> anytty.client.binding.v1.CredentialDeleteRequest
-	70,  // 118: anytty.client.binding.v1.PlatformRequest.credential_sign:type_name -> anytty.client.binding.v1.CredentialSignRequest
-	68,  // 119: anytty.client.binding.v1.PlatformRequest.credential_bind:type_name -> anytty.client.binding.v1.CredentialBindRequest
-	79,  // 120: anytty.client.binding.v1.PlatformRequest.endpoint_registry_load:type_name -> anytty.client.binding.v1.EndpointRegistryLoadRequest
-	80,  // 121: anytty.client.binding.v1.PlatformRequest.endpoint_registry_store:type_name -> anytty.client.binding.v1.EndpointRegistryStoreRequest
-	74,  // 122: anytty.client.binding.v1.PlatformRequest.ssh_credential_lookup:type_name -> anytty.client.binding.v1.SSHCredentialLookupRequest
-	77,  // 123: anytty.client.binding.v1.PlatformRequest.ssh_credential_sign:type_name -> anytty.client.binding.v1.SSHCredentialSignRequest
-	75,  // 124: anytty.client.binding.v1.PlatformRequest.ssh_credential_delete:type_name -> anytty.client.binding.v1.SSHCredentialDeleteRequest
-	72,  // 125: anytty.client.binding.v1.PlatformRequest.cloud_profile_resolve:type_name -> anytty.client.binding.v1.CloudProfileResolveRequest
-	82,  // 126: anytty.client.binding.v1.PlatformRequest.local_discovery_lookup:type_name -> anytty.client.binding.v1.LocalDiscoveryLookupRequest
-	85,  // 127: anytty.client.binding.v1.PlatformRequest.app_state_load:type_name -> anytty.client.binding.v1.AppStateLoadRequest
-	87,  // 128: anytty.client.binding.v1.PlatformRequest.app_state_store:type_name -> anytty.client.binding.v1.AppStateStoreRequest
-	101, // 129: anytty.client.binding.v1.PlatformResponse.error:type_name -> anytty.api.v1.ApiError
-	69,  // 130: anytty.client.binding.v1.PlatformResponse.credential:type_name -> anytty.client.binding.v1.CredentialRecord
-	71,  // 131: anytty.client.binding.v1.PlatformResponse.credential_sign:type_name -> anytty.client.binding.v1.CredentialSignResponse
-	81,  // 132: anytty.client.binding.v1.PlatformResponse.endpoint_registry:type_name -> anytty.client.binding.v1.EndpointRegistryLoaded
-	76,  // 133: anytty.client.binding.v1.PlatformResponse.ssh_credential:type_name -> anytty.client.binding.v1.SSHCredentialRecord
-	78,  // 134: anytty.client.binding.v1.PlatformResponse.ssh_credential_sign:type_name -> anytty.client.binding.v1.SSHCredentialSignResponse
-	73,  // 135: anytty.client.binding.v1.PlatformResponse.cloud_profile:type_name -> anytty.client.binding.v1.CloudProfileRecord
-	84,  // 136: anytty.client.binding.v1.PlatformResponse.local_discovery:type_name -> anytty.client.binding.v1.LocalDiscoveryLookupResult
-	86,  // 137: anytty.client.binding.v1.PlatformResponse.app_state:type_name -> anytty.client.binding.v1.AppStateLoaded
-	8,   // 138: anytty.client.binding.v1.EndpointSupervisorDemand.mode:type_name -> anytty.client.binding.v1.EndpointSupervisorMode
-	93,  // 139: anytty.client.binding.v1.EndpointSupervisorDemandSnapshot.endpoints:type_name -> anytty.client.binding.v1.EndpointSupervisorDemand
-	8,   // 140: anytty.client.binding.v1.EndpointSupervisorProjection.mode:type_name -> anytty.client.binding.v1.EndpointSupervisorMode
-	104, // 141: anytty.client.binding.v1.EndpointSupervisorProjection.session:type_name -> anytty.api.v1.EndpointSessionStamp
-	96,  // 142: anytty.client.binding.v1.EndpointSupervisorSnapshot.endpoints:type_name -> anytty.client.binding.v1.EndpointSupervisorProjection
-	143, // [143:143] is the sub-list for method output_type
-	143, // [143:143] is the sub-list for method input_type
-	143, // [143:143] is the sub-list for extension type_name
-	143, // [143:143] is the sub-list for extension extendee
-	0,   // [0:143] is the sub-list for field type_name
+	105, // 47: anytty.client.binding.v1.CloudAccountDevicesSyncResult.error:type_name -> anytty.api.v1.ApiError
+	41,  // 48: anytty.client.binding.v1.CloudAccountPasswordLoginResult.account:type_name -> anytty.client.binding.v1.CloudAccountStatusResult
+	105, // 49: anytty.client.binding.v1.CloudAccountPasswordLoginResult.error:type_name -> anytty.api.v1.ApiError
+	105, // 50: anytty.client.binding.v1.CloudAccountDeviceApproveResult.error:type_name -> anytty.api.v1.ApiError
+	55,  // 51: anytty.client.binding.v1.SelfRelayConfigSetRequest.config:type_name -> anytty.client.binding.v1.SelfRelayConfig
+	55,  // 52: anytty.client.binding.v1.SelfRelayConfigResult.config:type_name -> anytty.client.binding.v1.SelfRelayConfig
+	105, // 53: anytty.client.binding.v1.SelfRelayConfigResult.error:type_name -> anytty.api.v1.ApiError
+	26,  // 54: anytty.client.binding.v1.EngineCommand.import_pairing:type_name -> anytty.client.binding.v1.ImportPairingRequest
+	28,  // 55: anytty.client.binding.v1.EngineCommand.delete_credential:type_name -> anytty.client.binding.v1.DeleteCredentialRequest
+	30,  // 56: anytty.client.binding.v1.EngineCommand.endpoint_registry_get:type_name -> anytty.client.binding.v1.EndpointRegistryGetRequest
+	32,  // 57: anytty.client.binding.v1.EngineCommand.endpoint_upsert:type_name -> anytty.client.binding.v1.EndpointUpsertRequest
+	34,  // 58: anytty.client.binding.v1.EngineCommand.endpoint_delete:type_name -> anytty.client.binding.v1.EndpointDeleteRequest
+	36,  // 59: anytty.client.binding.v1.EngineCommand.ssh_credential_provision:type_name -> anytty.client.binding.v1.SSHCredentialProvisionRequest
+	13,  // 60: anytty.client.binding.v1.EngineCommand.connection_policy_get:type_name -> anytty.client.binding.v1.ConnectionPolicyGetRequest
+	15,  // 61: anytty.client.binding.v1.EngineCommand.connection_policy_apply:type_name -> anytty.client.binding.v1.ConnectionPolicyApplyRequest
+	17,  // 62: anytty.client.binding.v1.EngineCommand.connection_snapshot_get:type_name -> anytty.client.binding.v1.ConnectionSnapshotGetRequest
+	19,  // 63: anytty.client.binding.v1.EngineCommand.session_invalidate:type_name -> anytty.client.binding.v1.SessionInvalidateRequest
+	21,  // 64: anytty.client.binding.v1.EngineCommand.endpoint_disconnect:type_name -> anytty.client.binding.v1.EndpointDisconnectRequest
+	23,  // 65: anytty.client.binding.v1.EngineCommand.endpoint_cloud_presence_get:type_name -> anytty.client.binding.v1.EndpointCloudPresenceGetRequest
+	38,  // 66: anytty.client.binding.v1.EngineCommand.browser_proxy_listen:type_name -> anytty.client.binding.v1.BrowserProxyListenRequest
+	40,  // 67: anytty.client.binding.v1.EngineCommand.cloud_account_status_get:type_name -> anytty.client.binding.v1.CloudAccountStatusGetRequest
+	42,  // 68: anytty.client.binding.v1.EngineCommand.cloud_account_login_start:type_name -> anytty.client.binding.v1.CloudAccountLoginStartRequest
+	44,  // 69: anytty.client.binding.v1.EngineCommand.cloud_account_login_poll:type_name -> anytty.client.binding.v1.CloudAccountLoginPollRequest
+	46,  // 70: anytty.client.binding.v1.EngineCommand.cloud_account_logout:type_name -> anytty.client.binding.v1.CloudAccountLogoutRequest
+	49,  // 71: anytty.client.binding.v1.EngineCommand.cloud_account_devices_sync:type_name -> anytty.client.binding.v1.CloudAccountDevicesSyncRequest
+	56,  // 72: anytty.client.binding.v1.EngineCommand.self_relay_config_get:type_name -> anytty.client.binding.v1.SelfRelayConfigGetRequest
+	57,  // 73: anytty.client.binding.v1.EngineCommand.self_relay_config_set:type_name -> anytty.client.binding.v1.SelfRelayConfigSetRequest
+	51,  // 74: anytty.client.binding.v1.EngineCommand.cloud_account_password_login:type_name -> anytty.client.binding.v1.CloudAccountPasswordLoginRequest
+	53,  // 75: anytty.client.binding.v1.EngineCommand.cloud_account_device_approve:type_name -> anytty.client.binding.v1.CloudAccountDeviceApproveRequest
+	108, // 76: anytty.client.binding.v1.OpenSessionResult.session:type_name -> anytty.api.v1.EndpointSessionStamp
+	105, // 77: anytty.client.binding.v1.OpenSessionResult.error:type_name -> anytty.api.v1.ApiError
+	9,   // 78: anytty.client.binding.v1.OpenSessionResult.connection:type_name -> anytty.client.binding.v1.ConnectionSnapshot
+	109, // 79: anytty.client.binding.v1.ExecuteResult.result:type_name -> anytty.api.v1.ResultEnvelope
+	105, // 80: anytty.client.binding.v1.ExecuteResult.error:type_name -> anytty.api.v1.ApiError
+	110, // 81: anytty.client.binding.v1.ApplicationEvent.event:type_name -> anytty.api.v1.EventEnvelope
+	111, // 82: anytty.client.binding.v1.OpenResourceStreamRequest.resource:type_name -> anytty.api.v1.ResourceHandle
+	1,   // 83: anytty.client.binding.v1.ResourceStreamFrame.type:type_name -> anytty.client.binding.v1.ResourceStreamFrameType
+	105, // 84: anytty.client.binding.v1.ResourceStreamClosedEvent.error:type_name -> anytty.api.v1.ApiError
+	108, // 85: anytty.client.binding.v1.SessionClosedEvent.session:type_name -> anytty.api.v1.EndpointSessionStamp
+	105, // 86: anytty.client.binding.v1.SessionClosedEvent.error:type_name -> anytty.api.v1.ApiError
+	108, // 87: anytty.client.binding.v1.EndpointConnectionEvent.session:type_name -> anytty.api.v1.EndpointSessionStamp
+	7,   // 88: anytty.client.binding.v1.EndpointConnectionEvent.phase:type_name -> anytty.client.binding.v1.EndpointConnectionPhase
+	3,   // 89: anytty.client.binding.v1.EndpointConnectionEvent.observed_path:type_name -> anytty.client.binding.v1.ConnectionObservedPath
+	105, // 90: anytty.client.binding.v1.EndpointConnectionEvent.error:type_name -> anytty.api.v1.ApiError
+	2,   // 91: anytty.client.binding.v1.EndpointConnectionEvent.attempted_route_kind:type_name -> anytty.client.binding.v1.ConnectionRouteKind
+	60,  // 92: anytty.client.binding.v1.EventEnvelope.open_session:type_name -> anytty.client.binding.v1.OpenSessionResult
+	61,  // 93: anytty.client.binding.v1.EventEnvelope.execute:type_name -> anytty.client.binding.v1.ExecuteResult
+	62,  // 94: anytty.client.binding.v1.EventEnvelope.application:type_name -> anytty.client.binding.v1.ApplicationEvent
+	66,  // 95: anytty.client.binding.v1.EventEnvelope.session_closed:type_name -> anytty.client.binding.v1.SessionClosedEvent
+	27,  // 96: anytty.client.binding.v1.EventEnvelope.import_pairing:type_name -> anytty.client.binding.v1.ImportPairingResult
+	29,  // 97: anytty.client.binding.v1.EventEnvelope.delete_credential:type_name -> anytty.client.binding.v1.DeleteCredentialResult
+	64,  // 98: anytty.client.binding.v1.EventEnvelope.resource_stream_frame:type_name -> anytty.client.binding.v1.ResourceStreamFrame
+	65,  // 99: anytty.client.binding.v1.EventEnvelope.resource_stream_closed:type_name -> anytty.client.binding.v1.ResourceStreamClosedEvent
+	31,  // 100: anytty.client.binding.v1.EventEnvelope.endpoint_registry_get:type_name -> anytty.client.binding.v1.EndpointRegistryGetResult
+	33,  // 101: anytty.client.binding.v1.EventEnvelope.endpoint_upsert:type_name -> anytty.client.binding.v1.EndpointUpsertResult
+	35,  // 102: anytty.client.binding.v1.EventEnvelope.endpoint_delete:type_name -> anytty.client.binding.v1.EndpointDeleteResult
+	37,  // 103: anytty.client.binding.v1.EventEnvelope.ssh_credential_provision:type_name -> anytty.client.binding.v1.SSHCredentialProvisionResult
+	14,  // 104: anytty.client.binding.v1.EventEnvelope.connection_policy_get:type_name -> anytty.client.binding.v1.ConnectionPolicyGetResult
+	16,  // 105: anytty.client.binding.v1.EventEnvelope.connection_policy_apply:type_name -> anytty.client.binding.v1.ConnectionPolicyApplyResult
+	18,  // 106: anytty.client.binding.v1.EventEnvelope.connection_snapshot_get:type_name -> anytty.client.binding.v1.ConnectionSnapshotGetResult
+	20,  // 107: anytty.client.binding.v1.EventEnvelope.session_invalidate:type_name -> anytty.client.binding.v1.SessionInvalidateResult
+	67,  // 108: anytty.client.binding.v1.EventEnvelope.endpoint_connection:type_name -> anytty.client.binding.v1.EndpointConnectionEvent
+	22,  // 109: anytty.client.binding.v1.EventEnvelope.endpoint_disconnect:type_name -> anytty.client.binding.v1.EndpointDisconnectResult
+	24,  // 110: anytty.client.binding.v1.EventEnvelope.endpoint_cloud_presence_get:type_name -> anytty.client.binding.v1.EndpointCloudPresenceGetResult
+	39,  // 111: anytty.client.binding.v1.EventEnvelope.browser_proxy_listen:type_name -> anytty.client.binding.v1.BrowserProxyListenResult
+	41,  // 112: anytty.client.binding.v1.EventEnvelope.cloud_account_status_get:type_name -> anytty.client.binding.v1.CloudAccountStatusResult
+	43,  // 113: anytty.client.binding.v1.EventEnvelope.cloud_account_login_start:type_name -> anytty.client.binding.v1.CloudAccountLoginStartResult
+	45,  // 114: anytty.client.binding.v1.EventEnvelope.cloud_account_login_poll:type_name -> anytty.client.binding.v1.CloudAccountLoginPollResult
+	47,  // 115: anytty.client.binding.v1.EventEnvelope.cloud_account_logout:type_name -> anytty.client.binding.v1.CloudAccountLogoutResult
+	50,  // 116: anytty.client.binding.v1.EventEnvelope.cloud_account_devices_sync:type_name -> anytty.client.binding.v1.CloudAccountDevicesSyncResult
+	58,  // 117: anytty.client.binding.v1.EventEnvelope.self_relay_config_get:type_name -> anytty.client.binding.v1.SelfRelayConfigResult
+	58,  // 118: anytty.client.binding.v1.EventEnvelope.self_relay_config_set:type_name -> anytty.client.binding.v1.SelfRelayConfigResult
+	52,  // 119: anytty.client.binding.v1.EventEnvelope.cloud_account_password_login:type_name -> anytty.client.binding.v1.CloudAccountPasswordLoginResult
+	54,  // 120: anytty.client.binding.v1.EventEnvelope.cloud_account_device_approve:type_name -> anytty.client.binding.v1.CloudAccountDeviceApproveResult
+	87,  // 121: anytty.client.binding.v1.LocalDiscoveryLookupResult.candidates:type_name -> anytty.client.binding.v1.LocalDiscoveryCandidate
+	69,  // 122: anytty.client.binding.v1.PlatformRequest.credential_resolve:type_name -> anytty.client.binding.v1.CredentialResolveRequest
+	70,  // 123: anytty.client.binding.v1.PlatformRequest.credential_prepare:type_name -> anytty.client.binding.v1.CredentialPrepareRequest
+	71,  // 124: anytty.client.binding.v1.PlatformRequest.credential_delete:type_name -> anytty.client.binding.v1.CredentialDeleteRequest
+	74,  // 125: anytty.client.binding.v1.PlatformRequest.credential_sign:type_name -> anytty.client.binding.v1.CredentialSignRequest
+	72,  // 126: anytty.client.binding.v1.PlatformRequest.credential_bind:type_name -> anytty.client.binding.v1.CredentialBindRequest
+	83,  // 127: anytty.client.binding.v1.PlatformRequest.endpoint_registry_load:type_name -> anytty.client.binding.v1.EndpointRegistryLoadRequest
+	84,  // 128: anytty.client.binding.v1.PlatformRequest.endpoint_registry_store:type_name -> anytty.client.binding.v1.EndpointRegistryStoreRequest
+	78,  // 129: anytty.client.binding.v1.PlatformRequest.ssh_credential_lookup:type_name -> anytty.client.binding.v1.SSHCredentialLookupRequest
+	81,  // 130: anytty.client.binding.v1.PlatformRequest.ssh_credential_sign:type_name -> anytty.client.binding.v1.SSHCredentialSignRequest
+	79,  // 131: anytty.client.binding.v1.PlatformRequest.ssh_credential_delete:type_name -> anytty.client.binding.v1.SSHCredentialDeleteRequest
+	76,  // 132: anytty.client.binding.v1.PlatformRequest.cloud_profile_resolve:type_name -> anytty.client.binding.v1.CloudProfileResolveRequest
+	86,  // 133: anytty.client.binding.v1.PlatformRequest.local_discovery_lookup:type_name -> anytty.client.binding.v1.LocalDiscoveryLookupRequest
+	89,  // 134: anytty.client.binding.v1.PlatformRequest.app_state_load:type_name -> anytty.client.binding.v1.AppStateLoadRequest
+	91,  // 135: anytty.client.binding.v1.PlatformRequest.app_state_store:type_name -> anytty.client.binding.v1.AppStateStoreRequest
+	105, // 136: anytty.client.binding.v1.PlatformResponse.error:type_name -> anytty.api.v1.ApiError
+	73,  // 137: anytty.client.binding.v1.PlatformResponse.credential:type_name -> anytty.client.binding.v1.CredentialRecord
+	75,  // 138: anytty.client.binding.v1.PlatformResponse.credential_sign:type_name -> anytty.client.binding.v1.CredentialSignResponse
+	85,  // 139: anytty.client.binding.v1.PlatformResponse.endpoint_registry:type_name -> anytty.client.binding.v1.EndpointRegistryLoaded
+	80,  // 140: anytty.client.binding.v1.PlatformResponse.ssh_credential:type_name -> anytty.client.binding.v1.SSHCredentialRecord
+	82,  // 141: anytty.client.binding.v1.PlatformResponse.ssh_credential_sign:type_name -> anytty.client.binding.v1.SSHCredentialSignResponse
+	77,  // 142: anytty.client.binding.v1.PlatformResponse.cloud_profile:type_name -> anytty.client.binding.v1.CloudProfileRecord
+	88,  // 143: anytty.client.binding.v1.PlatformResponse.local_discovery:type_name -> anytty.client.binding.v1.LocalDiscoveryLookupResult
+	90,  // 144: anytty.client.binding.v1.PlatformResponse.app_state:type_name -> anytty.client.binding.v1.AppStateLoaded
+	8,   // 145: anytty.client.binding.v1.EndpointSupervisorDemand.mode:type_name -> anytty.client.binding.v1.EndpointSupervisorMode
+	97,  // 146: anytty.client.binding.v1.EndpointSupervisorDemandSnapshot.endpoints:type_name -> anytty.client.binding.v1.EndpointSupervisorDemand
+	8,   // 147: anytty.client.binding.v1.EndpointSupervisorProjection.mode:type_name -> anytty.client.binding.v1.EndpointSupervisorMode
+	108, // 148: anytty.client.binding.v1.EndpointSupervisorProjection.session:type_name -> anytty.api.v1.EndpointSessionStamp
+	100, // 149: anytty.client.binding.v1.EndpointSupervisorSnapshot.endpoints:type_name -> anytty.client.binding.v1.EndpointSupervisorProjection
+	150, // [150:150] is the sub-list for method output_type
+	150, // [150:150] is the sub-list for method input_type
+	150, // [150:150] is the sub-list for extension type_name
+	150, // [150:150] is the sub-list for extension extendee
+	0,   // [0:150] is the sub-list for field type_name
 }
 
 func init() { file_bindingpb_client_binding_proto_init() }
@@ -8527,7 +8893,7 @@ func file_bindingpb_client_binding_proto_init() {
 	if File_bindingpb_client_binding_proto != nil {
 		return
 	}
-	file_bindingpb_client_binding_proto_msgTypes[46].OneofWrappers = []any{
+	file_bindingpb_client_binding_proto_msgTypes[50].OneofWrappers = []any{
 		(*EngineCommand_ImportPairing)(nil),
 		(*EngineCommand_DeleteCredential)(nil),
 		(*EngineCommand_EndpointRegistryGet)(nil),
@@ -8548,8 +8914,10 @@ func file_bindingpb_client_binding_proto_init() {
 		(*EngineCommand_CloudAccountDevicesSync)(nil),
 		(*EngineCommand_SelfRelayConfigGet)(nil),
 		(*EngineCommand_SelfRelayConfigSet)(nil),
+		(*EngineCommand_CloudAccountPasswordLogin)(nil),
+		(*EngineCommand_CloudAccountDeviceApprove)(nil),
 	}
-	file_bindingpb_client_binding_proto_msgTypes[55].OneofWrappers = []any{
+	file_bindingpb_client_binding_proto_msgTypes[59].OneofWrappers = []any{
 		(*EventEnvelope_OpenSession)(nil),
 		(*EventEnvelope_Execute)(nil),
 		(*EventEnvelope_Application)(nil),
@@ -8577,8 +8945,10 @@ func file_bindingpb_client_binding_proto_init() {
 		(*EventEnvelope_CloudAccountDevicesSync)(nil),
 		(*EventEnvelope_SelfRelayConfigGet)(nil),
 		(*EventEnvelope_SelfRelayConfigSet)(nil),
+		(*EventEnvelope_CloudAccountPasswordLogin)(nil),
+		(*EventEnvelope_CloudAccountDeviceApprove)(nil),
 	}
-	file_bindingpb_client_binding_proto_msgTypes[80].OneofWrappers = []any{
+	file_bindingpb_client_binding_proto_msgTypes[84].OneofWrappers = []any{
 		(*PlatformRequest_CredentialResolve)(nil),
 		(*PlatformRequest_CredentialPrepare)(nil),
 		(*PlatformRequest_CredentialDelete)(nil),
@@ -8594,7 +8964,7 @@ func file_bindingpb_client_binding_proto_init() {
 		(*PlatformRequest_AppStateLoad)(nil),
 		(*PlatformRequest_AppStateStore)(nil),
 	}
-	file_bindingpb_client_binding_proto_msgTypes[81].OneofWrappers = []any{
+	file_bindingpb_client_binding_proto_msgTypes[85].OneofWrappers = []any{
 		(*PlatformResponse_Credential)(nil),
 		(*PlatformResponse_CredentialSign)(nil),
 		(*PlatformResponse_EndpointRegistry)(nil),
@@ -8610,7 +8980,7 @@ func file_bindingpb_client_binding_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_bindingpb_client_binding_proto_rawDesc), len(file_bindingpb_client_binding_proto_rawDesc)),
 			NumEnums:      9,
-			NumMessages:   89,
+			NumMessages:   93,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

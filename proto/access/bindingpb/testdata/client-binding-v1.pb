@@ -1,5 +1,5 @@
 
-‡Î
+¾×
 bindingpb/client_binding.protoanytty.client.binding.v1apipb/application.protoapipb/common.protoremoteauthpb/remote_auth.proto"Ñ
 
 ConnectionSnapshot
@@ -305,7 +305,30 @@ request_id (	R	requestId)
 offline_count (RofflineCount!
 failed_count (RfailedCountL
 devices (22.anytty.client.binding.v1.CloudAccountSyncedDeviceRdevices-
-error (2.anytty.api.v1.ApiErrorRerror"]
+error (2.anytty.api.v1.ApiErrorRerror" 
+ CloudAccountPasswordLoginRequest
+
+request_id (	R	requestId
+login (	Rlogin
+password (	Rpassword+
+controller_origin (	RcontrollerOrigin"è
+CloudAccountPasswordLoginResult
+
+request_id (	R	requestId)
+operation_handle (RoperationHandleL
+account (22.anytty.client.binding.v1.CloudAccountStatusResultRaccount-
+error (2.anytty.api.v1.ApiErrorRerror"t
+ CloudAccountDeviceApproveRequest
+
+request_id (	R	requestId
+	user_code (	RuserCode
+allow (Rallow"¶
+CloudAccountDeviceApproveResult
+
+request_id (	R	requestId)
+operation_handle (RoperationHandle
+approved (Rapproved-
+error (2.anytty.api.v1.ApiErrorRerror"]
 SelfRelayConfig
 enabled (Renabled
 endpoint (	Rendpoint
@@ -322,7 +345,7 @@ request_id (	R	requestIdA
 request_id (	R	requestId)
 operation_handle (RoperationHandleA
 config (2).anytty.client.binding.v1.SelfRelayConfigRconfig-
-error (2.anytty.api.v1.ApiErrorRerror"‚
+error (2.anytty.api.v1.ApiErrorRerror"€
 EngineCommandW
 import_pairing (2..anytty.client.binding.v1.ImportPairingRequestH RimportPairing`
 delete_credential (21.anytty.client.binding.v1.DeleteCredentialRequestH RdeleteCredentialj
@@ -344,7 +367,9 @@ request_id (	R	requestId)
 cloud_account_logout (23.anytty.client.binding.v1.CloudAccountLogoutRequestH RcloudAccountLogoutw
 cloud_account_devices_sync (28.anytty.client.binding.v1.CloudAccountDevicesSyncRequestH RcloudAccountDevicesSynch
 self_relay_config_get (23.anytty.client.binding.v1.SelfRelayConfigGetRequestH RselfRelayConfigGeth
-self_relay_config_set (23.anytty.client.binding.v1.SelfRelayConfigSetRequestH RselfRelayConfigSetB	
+self_relay_config_set (23.anytty.client.binding.v1.SelfRelayConfigSetRequestH RselfRelayConfigSet}
+cloud_account_password_login (2:.anytty.client.binding.v1.CloudAccountPasswordLoginRequestH RcloudAccountPasswordLogin}
+cloud_account_device_approve (2:.anytty.client.binding.v1.CloudAccountDeviceApproveRequestH RcloudAccountDeviceApproveB	
 command"À
 OpenSessionResult
 
@@ -391,7 +416,7 @@ endpointId=
 error (2.anytty.api.v1.ApiErrorRerror_
 attempted_route_kind	 (2-.anytty.client.binding.v1.ConnectionRouteKindRattemptedRouteKind)
 connection_stage
- (	RconnectionStage"–
+ (	RconnectionStage"’
 EventEnvelope
 abi_version (R
 abiVersion
@@ -423,7 +448,9 @@ abiVersion
 cloud_account_logout# (22.anytty.client.binding.v1.CloudAccountLogoutResultH RcloudAccountLogoutv
 cloud_account_devices_sync$ (27.anytty.client.binding.v1.CloudAccountDevicesSyncResultH RcloudAccountDevicesSyncd
 self_relay_config_get% (2/.anytty.client.binding.v1.SelfRelayConfigResultH RselfRelayConfigGetd
-self_relay_config_set& (2/.anytty.client.binding.v1.SelfRelayConfigResultH RselfRelayConfigSetB
+self_relay_config_set& (2/.anytty.client.binding.v1.SelfRelayConfigResultH RselfRelayConfigSet|
+cloud_account_password_login' (29.anytty.client.binding.v1.CloudAccountPasswordLoginResultH RcloudAccountPasswordLogin|
+cloud_account_device_approve( (29.anytty.client.binding.v1.CloudAccountDeviceApproveResultH RcloudAccountDeviceApproveB
 event"b
 CredentialResolveRequest
 endpoint_id (	R

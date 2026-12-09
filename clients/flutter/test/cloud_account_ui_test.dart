@@ -4,6 +4,7 @@ import 'package:anytty_native/src/app/anytty_localizations.dart';
 import 'package:anytty_native/src/app/anytty_theme.dart';
 import 'package:anytty_native/src/app/providers.dart';
 import 'package:anytty_native/src/features/endpoints/data/cloud_account_repository.dart';
+import 'package:anytty_native/src/features/endpoints/data/endpoint_repository.dart';
 import 'package:anytty_native/src/features/endpoints/presentation/cloud_account_sheet.dart';
 import 'package:anytty_native/src/features/settings/presentation/settings_screen.dart';
 import 'package:anytty_native/src/generated/proto/bindingpb/client_binding.pb.dart';
@@ -47,8 +48,94 @@ void main() {
     );
   }
 
+  group('parseCloudDeviceLoginCode', () {
+    test('accepts valid Cloud activate URIs matching expectedOrigin and anytty:// URIs', () {
+      expect(
+        parseCloudDeviceLoginCode(
+          'https://cloud.anytty.com/app/activate?code=ABCD-EFGH',
+        ),
+        'ABCD-EFGH',
+      );
+      expect(
+        parseCloudDeviceLoginCode(
+          'https://cloud.anytty.com/app/activate?code=abcd-efgh',
+        ),
+        'ABCD-EFGH',
+      );
+      expect(
+        parseCloudDeviceLoginCode(
+          'https://staging.anytty.example/app/activate/?code=1234-5678',
+          expectedOrigin: 'https://staging.anytty.example',
+        ),
+        '1234-5678',
+      );
+      expect(
+        parseCloudDeviceLoginCode(
+          'http://localhost:8080/app/activate?code=1234-5678',
+          expectedOrigin: 'http://localhost:8080',
+        ),
+        '1234-5678',
+      );
+      expect(
+        parseCloudDeviceLoginCode('anytty://activate?code=wxyz-9012'),
+        'WXYZ-9012',
+      );
+      expect(
+        parseCloudDeviceLoginCode(
+          'https://cloud.anytty.com/app/activate?code=AB12-CD34-EF56',
+        ),
+        'AB12-CD34-EF56',
+      );
+    });
+
+    test('rejects third-party origins, invalid, insecure, non-activate, and malicious payloads', () {
+      for (final raw in <String>[
+        '',
+        '   ',
+        'ABCD-EFGH',
+        'anytty-pair:v1:abc123',
+        'https://evil.com/app/activate?code=ABCD-EFGH',
+        'https://cloud.anytty.com.evil.com/app/activate?code=ABCD-EFGH',
+        'https://staging.anytty.example/app/activate?code=ABCD-EFGH',
+        'http://localhost:8080/app/activate?code=ABCD-EFGH',
+        'http://cloud.anytty.com/app/activate?code=ABCD-EFGH',
+        'javascript:alert(1)//app/activate?code=ABCD-EFGH',
+        'https://user:pass@cloud.anytty.com/app/activate?code=ABCD-EFGH',
+        'https://cloud.anytty.com/other?code=ABCD-EFGH',
+        'https://cloud.anytty.com/app/activate',
+        'https://cloud.anytty.com/app/activate?code=',
+        'https://cloud.anytty.com/app/activate?code=AB',
+        'https://cloud.anytty.com/app/activate?code=A123456789012345678901',
+        'https://cloud.anytty.com/app/activate?code=ABCD--EFGH',
+        'https://cloud.anytty.com/app/activate?code=-ABCD-EFGH',
+        'https://cloud.anytty.com/app/activate?code=ABCD-EFGH-',
+        'https://cloud.anytty.com/app/activate?code=ABCD%20EFGH',
+        'https://cloud.anytty.com/app/activate?code=ABCD-EFGH%0Aevil',
+        'https://cloud.anytty.com/app/activate?code=../../etc/passwd',
+        'https://cloud.anytty.com/app/activate?code=ABCD-EFGH&code=WXYZ-1234',
+        'anytty://other?code=ABCD-EFGH',
+        'anytty://activate/extra?code=ABCD-EFGH',
+        'https://cloud.anytty.com/app/activate?code=ABCD-EFGH\n',
+      ]) {
+        expect(
+          parseCloudDeviceLoginCode(raw),
+          isNull,
+          reason: 'Expected null for: $raw',
+        );
+      }
+      // Mismatched loopback port must also be rejected.
+      expect(
+        parseCloudDeviceLoginCode(
+          'http://localhost:9090/app/activate?code=ABCD-EFGH',
+          expectedOrigin: 'http://localhost:8080',
+        ),
+        isNull,
+      );
+    });
+  });
+
   testWidgets(
-    'CloudAccountLoginSheet displays confirmation code, opens browser, polls until approved, and syncs devices',
+    'CloudAccountLoginSheet signs in with email+password, opens register/forgot links, and syncs devices',
     (tester) async {
       final repo = _FakeCloudAccountRepository();
       final launcher = _RecordingUriLauncher();
@@ -59,10 +146,7 @@ void main() {
           Builder(
             builder: (context) => ElevatedButton(
               onPressed: () async {
-                poppedResult = await showCloudAccountLoginSheet(
-                  context,
-                  pollIntervalOverride: const Duration(milliseconds: 400),
-                );
+                poppedResult = await showCloudAccountLoginSheet(context);
               },
               child: const Text('Open Login'),
             ),
@@ -73,33 +157,85 @@ void main() {
       );
 
       await tester.tap(find.text('Open Login'));
+      await tester.pumpAndSettle();
+
+      // Secondary links open the expected external URLs.
+      await tester.tap(find.byKey(const ValueKey('cloud-login-register-link')));
       await tester.pump();
-      // Let the bottom sheet slide-in animation finish while first poll waits.
-      await tester.pump(const Duration(milliseconds: 350));
-
-      expect(find.byKey(const ValueKey('cloud-login-user-code')), findsOneWidget);
-      expect(find.text('ABCD-1234'), findsOneWidget);
-
-      await tester.tap(find.byKey(const ValueKey('cloud-login-open-browser')));
+      await tester.tap(
+        find.byKey(const ValueKey('cloud-login-forgot-password-link')),
+      );
       await tester.pump();
       expect(
-        launcher.openedUris.single.toString(),
-        'https://cloud.anytty.com/device',
+        launcher.openedUris.map((u) => u.toString()).toList(),
+        [
+          'https://cloud.anytty.com/login?mode=register',
+          'https://cloud.anytty.com/forgot-password',
+        ],
       );
 
-      // Advance timers so poll transitions pending -> approved.
-      await tester.pump(const Duration(milliseconds: 450));
-      await tester.pump(const Duration(milliseconds: 450));
+      // Enter email & password and submit.
+      await tester.enterText(
+        find.byKey(const ValueKey('cloud-login-email-field')),
+        'alice@example.com',
+      );
+      await tester.enterText(
+        find.byKey(const ValueKey('cloud-login-password-field')),
+        'secret-pass-1',
+      );
+      await tester.tap(find.byKey(const ValueKey('cloud-login-submit')));
       await tester.pumpAndSettle();
 
       expect(poppedResult, isTrue);
+      expect(repo.lastLogin, 'alice@example.com');
+      expect(repo.lastPassword, 'secret-pass-1');
       expect(repo.syncCalls, 1);
     },
   );
 
   testWidgets(
-    'CloudAccountPanelSheet shows account summary, syncs on tap, and signs out',
+    'CloudAccountLoginSheet displays error message on failed sign-in without popping',
     (tester) async {
+      final repo = _FakeCloudAccountRepository()
+        ..passwordLoginError = 'Invalid email or password';
+
+      await tester.pumpWidget(
+        wrapApp(
+          Builder(
+            builder: (context) => ElevatedButton(
+              onPressed: () => showCloudAccountLoginSheet(context),
+              child: const Text('Open Login'),
+            ),
+          ),
+          repo: repo,
+        ),
+      );
+
+      await tester.tap(find.text('Open Login'));
+      await tester.pumpAndSettle();
+
+      await tester.enterText(
+        find.byKey(const ValueKey('cloud-login-email-field')),
+        'alice@example.com',
+      );
+      await tester.enterText(
+        find.byKey(const ValueKey('cloud-login-password-field')),
+        'wrong-pass',
+      );
+      await tester.tap(find.byKey(const ValueKey('cloud-login-submit')));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(CloudAccountLoginSheet), findsOneWidget);
+      expect(find.byKey(const ValueKey('cloud-login-error')), findsOneWidget);
+      expect(find.text('Invalid email or password'), findsOneWidget);
+      expect(repo.syncCalls, 0);
+    },
+  );
+
+  testWidgets(
+    'CloudAccountPanelSheet shows account summary, opens subscription link, syncs on tap, and signs out',
+    (tester) async {
+      final launcher = _RecordingUriLauncher();
       final repo = _FakeCloudAccountRepository()
         ..status = CloudAccountStatusResult(
           signedIn: true,
@@ -119,6 +255,7 @@ void main() {
             ),
           ),
           repo: repo,
+          launcher: launcher,
         ),
       );
 
@@ -129,6 +266,15 @@ void main() {
       expect(find.text('alice@example.com'), findsOneWidget);
       expect(find.textContaining('已同步：2 台'), findsOneWidget);
       expect(find.textContaining('离线：1 台'), findsOneWidget);
+
+      await tester.tap(
+        find.byKey(const ValueKey('cloud-account-manage-subscription')),
+      );
+      await tester.pump();
+      expect(
+        launcher.openedUris.single.toString(),
+        'https://cloud.anytty.com/app/subscription',
+      );
 
       await tester.tap(find.byKey(const ValueKey('cloud-account-sync-now')));
       await tester.pumpAndSettle();
@@ -145,12 +291,19 @@ void main() {
   );
 
   testWidgets(
-    'SettingsScreen renders AnyTTY Cloud Account and single Self-Hosted Relay config sections',
+    'SettingsScreen renders AnyTTY Cloud Account, subscription link when signed in, and single Self-Hosted Relay config',
     (tester) async {
-      final repo = _FakeCloudAccountRepository();
+      final launcher = _RecordingUriLauncher();
+      final repo = _FakeCloudAccountRepository()
+        ..status = CloudAccountStatusResult(
+          signedIn: true,
+          accountId: 'acct-42',
+          email: 'alice@example.com',
+          displayName: 'Alice',
+        );
 
       await tester.pumpWidget(
-        wrapApp(const SettingsScreen(), repo: repo),
+        wrapApp(const SettingsScreen(), repo: repo, launcher: launcher),
       );
       await tester.pumpAndSettle();
 
@@ -158,6 +311,15 @@ void main() {
         find.byKey(const ValueKey('settings-cloud-account-card')),
         findsOneWidget,
       );
+      await tester.tap(
+        find.byKey(const ValueKey('settings-cloud-manage-subscription-button')),
+      );
+      await tester.pump();
+      expect(
+        launcher.openedUris.single.toString(),
+        'https://cloud.anytty.com/app/subscription',
+      );
+
       expect(
         find.byKey(const ValueKey('settings-self-relay-card')),
         findsOneWidget,
@@ -250,10 +412,7 @@ void main() {
                   ref.watch(endpointRegistryProvider);
                   ref.watch(cloudAccountStatusProvider);
                   return ElevatedButton(
-                    onPressed: () => showCloudAccountLoginSheet(
-                      context,
-                      pollIntervalOverride: const Duration(milliseconds: 20),
-                    ),
+                    onPressed: () => showCloudAccountLoginSheet(context),
                     child: const Text('Open Login'),
                   );
                 },
@@ -267,10 +426,17 @@ void main() {
       final initialStatusReads = statusReads;
 
       await tester.tap(find.text('Open Login'));
-      await tester.pump();
-      // Pending poll -> approved poll -> sheet pops while syncGate is still pending.
-      await tester.pump(const Duration(milliseconds: 30));
-      await tester.pump(const Duration(milliseconds: 30));
+      await tester.pumpAndSettle();
+
+      await tester.enterText(
+        find.byKey(const ValueKey('cloud-login-email-field')),
+        'alice@example.com',
+      );
+      await tester.enterText(
+        find.byKey(const ValueKey('cloud-login-password-field')),
+        'secret-pass-1',
+      );
+      await tester.tap(find.byKey(const ValueKey('cloud-login-submit')));
       await tester.pumpAndSettle();
 
       // Sheet widget must already be completely disposed before sync finishes.
@@ -289,40 +455,141 @@ void main() {
   );
 
   testWidgets(
-    'CloudAccountLoginSheet rejects non-https verification_uri outside loopback and cancels timers on cancel',
+    'handleCloudDeviceLoginQr confirms approve and deny when signed in',
     (tester) async {
       final repo = _FakeCloudAccountRepository()
-        ..verificationUriOverride = 'http://evil.example/device';
-      final launcher = _RecordingUriLauncher();
+        ..status = CloudAccountStatusResult(
+          signedIn: true,
+          accountId: 'acct-42',
+          email: 'alice@example.com',
+          displayName: 'Alice',
+          controllerOrigin: 'https://cloud.anytty.com',
+        );
+      bool? lastHandled;
 
       await tester.pumpWidget(
         wrapApp(
           Builder(
             builder: (context) => ElevatedButton(
-              onPressed: () => showCloudAccountLoginSheet(
-                context,
-                pollIntervalOverride: const Duration(seconds: 30),
-              ),
-              child: const Text('Open Login'),
+              onPressed: () async {
+                final container = ProviderScope.containerOf(
+                  context,
+                  listen: false,
+                );
+                lastHandled = await handleCloudDeviceLoginQr(
+                  context,
+                  container,
+                  'ABCD-EFGH',
+                );
+              },
+              child: const Text('Scan Device QR'),
             ),
           ),
           repo: repo,
-          launcher: launcher,
         ),
       );
 
-      await tester.tap(find.text('Open Login'));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 350));
-
-      await tester.tap(find.byKey(const ValueKey('cloud-login-open-browser')));
-      await tester.pump();
-      expect(launcher.openedUris, isEmpty);
-
-      // Cancel must cancel the 30s poll timer cleanly so no pending timer remains.
-      await tester.tap(find.byKey(const ValueKey('cloud-login-cancel')));
+      // 1. Approve flow.
+      await tester.tap(find.text('Scan Device QR'));
       await tester.pumpAndSettle();
-      expect(find.byType(CloudAccountLoginSheet), findsNothing);
+      expect(
+        find.byKey(const ValueKey('cloud-device-approve-dialog')),
+        findsOneWidget,
+      );
+      expect(find.text('ABCD-EFGH'), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('cloud-device-approve-account')),
+        findsOneWidget,
+      );
+      expect(find.textContaining('alice@example.com'), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('cloud-device-approve-origin')),
+        findsOneWidget,
+      );
+      expect(find.textContaining('https://cloud.anytty.com'), findsOneWidget);
+
+      await tester.tap(
+        find.byKey(const ValueKey('cloud-device-approve-button')),
+      );
+      await tester.pumpAndSettle();
+      expect(lastHandled, isTrue);
+      expect(repo.approveCalls, [('ABCD-EFGH', true)]);
+      expect(find.text('已授权该设备登录'), findsOneWidget);
+
+      // 2. Deny flow.
+      await tester.tap(find.text('Scan Device QR'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('cloud-device-deny-button')));
+      await tester.pumpAndSettle();
+      expect(lastHandled, isTrue);
+      expect(repo.approveCalls.last, ('ABCD-EFGH', false));
+      expect(find.text('已拒绝该登录请求'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'handleCloudDeviceLoginQr prompts sign-in first when signed out and then approves',
+    (tester) async {
+      final repo = _FakeCloudAccountRepository();
+      bool? handled;
+
+      await tester.pumpWidget(
+        wrapApp(
+          Builder(
+            builder: (context) => ElevatedButton(
+              onPressed: () async {
+                final container = ProviderScope.containerOf(
+                  context,
+                  listen: false,
+                );
+                handled = await handleCloudDeviceLoginQr(
+                  context,
+                  container,
+                  'WXYZ-1234',
+                );
+              },
+              child: const Text('Scan Device QR'),
+            ),
+          ),
+          repo: repo,
+        ),
+      );
+
+      await tester.tap(find.text('Scan Device QR'));
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const ValueKey('cloud-device-sign-in-required-dialog')),
+        findsOneWidget,
+      );
+
+      await tester.tap(find.byKey(const ValueKey('cloud-device-open-login')));
+      await tester.pumpAndSettle();
+      expect(find.byType(CloudAccountLoginSheet), findsOneWidget);
+
+      await tester.enterText(
+        find.byKey(const ValueKey('cloud-login-email-field')),
+        'alice@example.com',
+      );
+      await tester.enterText(
+        find.byKey(const ValueKey('cloud-login-password-field')),
+        'secret-pass-1',
+      );
+      await tester.tap(find.byKey(const ValueKey('cloud-login-submit')));
+      await tester.pumpAndSettle();
+
+      // Approval confirmation dialog immediately appears after sign-in.
+      expect(
+        find.byKey(const ValueKey('cloud-device-approve-dialog')),
+        findsOneWidget,
+      );
+      expect(find.text('WXYZ-1234'), findsOneWidget);
+      await tester.tap(
+        find.byKey(const ValueKey('cloud-device-approve-button')),
+      );
+      await tester.pumpAndSettle();
+
+      expect(handled, isTrue);
+      expect(repo.approveCalls, [('WXYZ-1234', true)]);
     },
   );
 }
@@ -343,7 +610,10 @@ final class _FakeCloudAccountRepository implements CloudAccountRepositoryApi {
   int syncCalls = 0;
   int logoutCalls = 0;
   Completer<void>? syncCompleter;
-  String? verificationUriOverride;
+  String? passwordLoginError;
+  String? lastLogin;
+  String? lastPassword;
+  final List<(String, bool)> approveCalls = [];
 
   @override
   Future<CloudAccountStatusResult> getStatus() async => status.deepCopy();
@@ -356,8 +626,7 @@ final class _FakeCloudAccountRepository implements CloudAccountRepositoryApi {
     return CloudAccountLoginStartResult(
       deviceCode: 'device-code-1',
       userCode: 'ABCD-1234',
-      verificationUri:
-          verificationUriOverride ?? 'https://cloud.anytty.com/device',
+      verificationUri: 'https://cloud.anytty.com/device',
       intervalSeconds: 1,
       controllerOrigin: 'https://cloud.anytty.com',
     );
@@ -383,6 +652,36 @@ final class _FakeCloudAccountRepository implements CloudAccountRepositoryApi {
       status: 'approved',
       account: status.deepCopy(),
     );
+  }
+
+  @override
+  Future<CloudAccountStatusResult> loginWithPassword({
+    required String login,
+    required String password,
+    String controllerOrigin = '',
+  }) async {
+    lastLogin = login;
+    lastPassword = password;
+    if (passwordLoginError != null) {
+      throw AnyttyOperationException(passwordLoginError!);
+    }
+    status = CloudAccountStatusResult(
+      signedIn: true,
+      accountId: 'acct-42',
+      email: login,
+      displayName: 'Alice',
+      controllerOrigin: 'https://cloud.anytty.com',
+    );
+    return status.deepCopy();
+  }
+
+  @override
+  Future<bool> approveDeviceLogin({
+    required String userCode,
+    bool allow = true,
+  }) async {
+    approveCalls.add((userCode, allow));
+    return allow;
   }
 
   @override

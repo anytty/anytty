@@ -76,6 +76,7 @@ type Host struct {
 	registry           endpoint.Registry
 	registryLoaded     bool
 	accountMu            sync.Mutex
+	syncMu               sync.Mutex
 	refsMu               sync.Mutex
 	lastOfflineDevices   atomic.Uint32
 	disconnectEndpointFn func(context.Context, endpoint.EndpointID) error

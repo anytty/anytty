@@ -139,29 +139,7 @@ func (host *Host) PollCloudAccountLogin(ctx context.Context, request *bindingpb.
 		if err != nil {
 			return nil, err
 		}
-		host.accountMu.Lock()
-		existing, hasExisting, malformed, loadErr := host.loadCloudSession(ctx)
-		if loadErr != nil {
-			host.accountMu.Unlock()
-			return nil, fmt.Errorf("load existing cloud account session: %w", loadErr)
-		}
-		if hasExisting && (malformed || existing.Profile.AccountID != session.Profile.AccountID || existing.ControllerOrigin != session.ControllerOrigin) {
-			report, cleanupErr := host.cleanupAccountStateLocked(ctx)
-			if cleanupErr != nil {
-				host.accountMu.Unlock()
-				return nil, fmt.Errorf("clean up previous account before switching: %w", cleanupErr)
-			}
-			host.disconnectAffectedEndpoints(ctx, report)
-			_ = host.deleteAppState(ctx, appStateKeyAccountRefs)
-		}
-		if err := host.saveCloudSession(ctx, session); err != nil {
-			host.accountMu.Unlock()
-			return nil, err
-		}
-		host.lastOfflineDevices.Store(0)
-		host.accountMu.Unlock()
-
-		status, err := host.buildCloudAccountStatus(ctx, session)
+		status, err := host.commitCloudSession(ctx, session)
 		if err != nil {
 			return nil, err
 		}
@@ -172,6 +150,118 @@ func (host *Host) PollCloudAccountLogin(ctx context.Context, request *bindingpb.
 	default:
 		return nil, fmt.Errorf("cloud Controller returned an unknown Device Code status %q", response.GetStatus().String())
 	}
+}
+
+// LoginCloudAccountWithPassword performs native Email + Password login,
+// isolating any prior different or malformed account before persisting the
+// new session. Passwords are never logged or persisted.
+func (host *Host) LoginCloudAccountWithPassword(ctx context.Context, request *bindingpb.CloudAccountPasswordLoginRequest) (*bindingpb.CloudAccountPasswordLoginResult, error) {
+	login := strings.TrimSpace(request.GetLogin())
+	password := request.GetPassword()
+	if login == "" || password == "" {
+		return nil, fmt.Errorf("email and password are required")
+	}
+	origin := host.resolveCloudOrigin(request.GetControllerOrigin())
+	client, err := account.NewClientWithHTTP(origin, host.options.AccountHTTPClient)
+	if err != nil {
+		return nil, err
+	}
+	response, err := client.LoginWithPassword(ctx, login, password)
+	if err != nil {
+		return nil, err
+	}
+	session, err := account.SessionFromLogin(origin, response, host.options.Now().UTC())
+	if err != nil {
+		return nil, err
+	}
+	status, err := host.commitCloudSession(ctx, session)
+	if err != nil {
+		return nil, err
+	}
+	return &bindingpb.CloudAccountPasswordLoginResult{Account: status}, nil
+}
+
+// ApproveCloudDeviceLogin approves or denies a pending CLI/desktop Device Code
+// login using the currently signed-in account session (refreshing the access
+// token first when expired). accountMu is never held across the approve RPC.
+func (host *Host) ApproveCloudDeviceLogin(ctx context.Context, request *bindingpb.CloudAccountDeviceApproveRequest) (*bindingpb.CloudAccountDeviceApproveResult, error) {
+	userCode := strings.ToUpper(strings.TrimSpace(request.GetUserCode()))
+	if userCode == "" {
+		return nil, fmt.Errorf("user_code is required")
+	}
+
+	session, acctClient, err := host.activeCloudSession(ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	if err := acctClient.ApproveDeviceLogin(ctx, session.AccessToken, userCode, request.GetAllow()); err != nil {
+		return nil, err
+	}
+	return &bindingpb.CloudAccountDeviceApproveResult{Approved: request.GetAllow()}, nil
+}
+
+func (host *Host) activeCloudSession(ctx context.Context) (account.Session, *account.Client, error) {
+	host.accountMu.Lock()
+	defer host.accountMu.Unlock()
+
+	session, found, malformed, err := host.loadCloudSession(ctx)
+	if err != nil {
+		return account.Session{}, nil, err
+	}
+	now := host.options.Now().UTC()
+	if !found || malformed || session.Expired(now) {
+		return account.Session{}, nil, fmt.Errorf("not signed in to AnyTTY Cloud")
+	}
+	acctClient, err := account.NewClientWithHTTP(session.ControllerOrigin, host.options.AccountHTTPClient)
+	if err != nil {
+		return account.Session{}, nil, err
+	}
+	if session.AccessExpired(now) {
+		refreshed, refreshErr := account.RefreshSession(ctx, acctClient, session, now)
+		if refreshErr != nil {
+			return account.Session{}, nil, fmt.Errorf("refresh Cloud account session: %w", refreshErr)
+		}
+		if saveErr := host.saveCloudSession(ctx, refreshed); saveErr != nil {
+			return account.Session{}, nil, saveErr
+		}
+		session = refreshed
+	}
+	return session, acctClient, nil
+}
+
+func (host *Host) sessionMatchesLocked(ctx context.Context, accountID, controllerOrigin string) bool {
+	session, found, malformed, err := host.loadCloudSession(ctx)
+	if err != nil || !found || malformed || session.Expired(host.options.Now().UTC()) {
+		return false
+	}
+	return session.Profile.AccountID == accountID && session.ControllerOrigin == controllerOrigin
+}
+
+func (host *Host) commitCloudSession(ctx context.Context, session account.Session) (*bindingpb.CloudAccountStatusResult, error) {
+	host.accountMu.Lock()
+	existing, hasExisting, malformed, loadErr := host.loadCloudSession(ctx)
+	if loadErr != nil {
+		host.accountMu.Unlock()
+		return nil, fmt.Errorf("load existing cloud account session: %w", loadErr)
+	}
+	if hasExisting && (malformed || existing.Profile.AccountID != session.Profile.AccountID || existing.ControllerOrigin != session.ControllerOrigin) {
+		report, cleanupErr := host.cleanupAccountStateLocked(ctx)
+		if cleanupErr != nil {
+			host.accountMu.Unlock()
+			return nil, fmt.Errorf("clean up previous account before switching: %w", cleanupErr)
+		}
+		host.disconnectAffectedEndpoints(ctx, report)
+		_ = host.deleteAppState(ctx, appStateKeyAccountRefs)
+	}
+	if err := host.saveCloudSession(ctx, session); err != nil {
+		host.accountMu.Unlock()
+		return nil, err
+	}
+	host.lastOfflineDevices.Store(0)
+	host.accountMu.Unlock()
+
+	return host.buildCloudAccountStatus(ctx, session)
 }
 
 // LogoutCloudAccount revokes the remote session (best-effort), cleans up all
@@ -212,32 +302,20 @@ func (host *Host) LogoutCloudAccount(ctx context.Context, request *bindingpb.Clo
 // SyncCloudAccountDevices performs idempotent pre-sync of all online devices
 // in the signed-in Cloud account, storing permanent offline credentials and
 // backup Edge locators in the platform secure store and endpoint registry.
+//
+// syncMu serializes overlapping sync operations without holding accountMu
+// across network I/O, so short account operations (such as ApproveCloudDeviceLogin)
+// are never blocked by slow device syncs.
 func (host *Host) SyncCloudAccountDevices(ctx context.Context, _ *bindingpb.CloudAccountDevicesSyncRequest) (*bindingpb.CloudAccountDevicesSyncResult, error) {
-	host.accountMu.Lock()
-	defer host.accountMu.Unlock()
+	host.syncMu.Lock()
+	defer host.syncMu.Unlock()
 
-	session, found, malformed, err := host.loadCloudSession(ctx)
+	session, acctClient, err := host.activeCloudSession(ctx)
 	if err != nil {
 		return nil, err
 	}
-	now := host.options.Now().UTC()
-	if !found || malformed || session.Expired(now) {
-		return nil, fmt.Errorf("not signed in to AnyTTY Cloud")
-	}
-	acctClient, err := account.NewClientWithHTTP(session.ControllerOrigin, host.options.AccountHTTPClient)
-	if err != nil {
-		return nil, err
-	}
-	if session.AccessExpired(now) {
-		refreshed, refreshErr := account.RefreshSession(ctx, acctClient, session, now)
-		if refreshErr != nil {
-			return nil, fmt.Errorf("refresh Cloud account session: %w", refreshErr)
-		}
-		if saveErr := host.saveCloudSession(ctx, refreshed); saveErr != nil {
-			return nil, saveErr
-		}
-		session = refreshed
-	}
+	expectedAccountID := session.Profile.AccountID
+	expectedOrigin := session.ControllerOrigin
 
 	edgeClient := host.options.AccountSyncCloud
 	if edgeClient == nil {
@@ -274,7 +352,11 @@ func (host *Host) SyncCloudAccountDevices(ctx context.Context, _ *bindingpb.Clou
 		return resp, nil
 	}
 
-	backend := &platformAccountCredentialBackend{host: host}
+	backend := &platformAccountCredentialBackend{
+		host:              host,
+		expectedAccountID: expectedAccountID,
+		expectedOrigin:    expectedOrigin,
+	}
 	report, err := accountpairing.SyncAccountDevices(ctx, accountpairing.SyncOptions{
 		Account:           acctClient,
 		AccessToken:       session.AccessToken,
@@ -285,13 +367,21 @@ func (host *Host) SyncCloudAccountDevices(ctx context.Context, _ *bindingpb.Clou
 		ListDaemons:       listDaemons,
 		Bootstrap:         host.options.AccountSyncBootstrap,
 		LoadRegistry:      host.accountLoadRegistry(ctx),
-		UpdateRegistry:    host.accountUpdateRegistry(),
+		UpdateRegistry:    host.accountUpdateRegistryForAccount(expectedAccountID, expectedOrigin),
 	})
 	if err != nil {
 		return nil, err
 	}
 
-	host.lastOfflineDevices.Store(uint32(len(report.OfflineDaemonIDs)))
+	host.accountMu.Lock()
+	stillSameAccount := host.sessionMatchesLocked(ctx, expectedAccountID, expectedOrigin)
+	if stillSameAccount {
+		host.lastOfflineDevices.Store(uint32(len(report.OfflineDaemonIDs)))
+	}
+	host.accountMu.Unlock()
+	if !stillSameAccount {
+		return nil, fmt.Errorf("cloud account session changed during device sync")
+	}
 
 	alreadySynced := make(map[string]struct{}, len(report.AlreadySyncedDaemonIDs))
 	for _, id := range report.AlreadySyncedDaemonIDs {
@@ -591,6 +681,18 @@ func (host *Host) accountUpdateRegistry() accountpairing.UpdateRegistryFunc {
 	}
 }
 
+func (host *Host) accountUpdateRegistryForAccount(expectedAccountID, expectedOrigin string) accountpairing.UpdateRegistryFunc {
+	base := host.accountUpdateRegistry()
+	return func(ctx context.Context, path string, create bool, mutate func(endpoint.Registry) (endpoint.Registry, error)) (endpoint.Registry, error) {
+		host.accountMu.Lock()
+		defer host.accountMu.Unlock()
+		if !host.sessionMatchesLocked(ctx, expectedAccountID, expectedOrigin) {
+			return endpoint.Registry{}, fmt.Errorf("cloud account session changed during device sync")
+		}
+		return base(ctx, path, create, mutate)
+	}
+}
+
 func (host *Host) loadCloudSession(ctx context.Context) (account.Session, bool, bool, error) {
 	payload, found, err := host.loadAppState(ctx, appStateKeyCloudAccount)
 	if err != nil {
@@ -737,10 +839,19 @@ func (host *Host) untrackAccountCredentialRef(ctx context.Context, ref string) {
 // credential store to accountpairing.CredentialBackend without ever exporting
 // private keys across the platform boundary.
 type platformAccountCredentialBackend struct {
-	host *Host
+	host              *Host
+	expectedAccountID string
+	expectedOrigin    string
 }
 
 func (backend *platformAccountCredentialBackend) LoadOrCreateIdentity(ctx context.Context, ref, endpointID string) (remoteauth.ClientAccessCredential, error) {
+	if backend.expectedAccountID != "" {
+		backend.host.accountMu.Lock()
+		defer backend.host.accountMu.Unlock()
+		if !backend.host.sessionMatchesLocked(ctx, backend.expectedAccountID, backend.expectedOrigin) {
+			return remoteauth.ClientAccessCredential{}, fmt.Errorf("cloud account session changed during device sync")
+		}
+	}
 	backend.host.trackAccountCredentialRef(ctx, ref)
 	response, err := backend.host.options.Broker.Exchange(ctx, &bindingpb.PlatformRequest{
 		Request: &bindingpb.PlatformRequest_CredentialPrepare{
@@ -794,6 +905,13 @@ func (backend *platformAccountCredentialBackend) Resolve(ctx context.Context, re
 }
 
 func (backend *platformAccountCredentialBackend) BindAccountGrant(ctx context.Context, ref, endpointID, grant, deviceFingerprint string, cloudRouteGrant, cloudEdgeLocator, accountRoute []byte, now time.Time) (remoteauth.ClientAccessCredential, error) {
+	if backend.expectedAccountID != "" {
+		backend.host.accountMu.Lock()
+		defer backend.host.accountMu.Unlock()
+		if !backend.host.sessionMatchesLocked(ctx, backend.expectedAccountID, backend.expectedOrigin) {
+			return remoteauth.ClientAccessCredential{}, fmt.Errorf("cloud account session changed during device sync")
+		}
+	}
 	if _, err := remoteauth.Verify(grant, deviceFingerprint, now, nil); err != nil {
 		return remoteauth.ClientAccessCredential{}, err
 	}

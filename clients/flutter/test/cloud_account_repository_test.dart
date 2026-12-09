@@ -29,6 +29,31 @@ void main() {
     expect(poll.status, 'approved');
     expect(poll.account.accountId, 'acct-1');
 
+    final pwAccount = await repo.loginWithPassword(
+      login: ' alice@example.com ',
+      password: 'secret-password',
+    );
+    expect(pwAccount.signedIn, isTrue);
+    expect(pwAccount.accountId, 'acct-pw');
+    expect(runtime.lastPasswordLogin, 'alice@example.com');
+    expect(runtime.lastPasswordSecret, 'secret-password');
+
+    final approved = await repo.approveDeviceLogin(
+      userCode: ' abcd-efgh ',
+      allow: true,
+    );
+    expect(approved, isTrue);
+    expect(runtime.lastApproveCode, 'ABCD-EFGH');
+    expect(runtime.lastApproveAllow, isTrue);
+
+    final denied = await repo.approveDeviceLogin(
+      userCode: 'WXYZ-9999',
+      allow: false,
+    );
+    expect(denied, isFalse);
+    expect(runtime.lastApproveCode, 'WXYZ-9999');
+    expect(runtime.lastApproveAllow, isFalse);
+
     final sync = await repo.syncDevices();
     expect(sync.pairedCount, 2);
     expect(sync.alreadySyncedCount, 1);
@@ -52,7 +77,35 @@ void main() {
     expect(savedRelay.endpoint, 'relay.example.com:41102');
     expect(savedRelay.token, 'tok-1');
 
-    expect(runtime.released, hasLength(7));
+    expect(runtime.released, hasLength(10));
+  });
+
+  test('CloudAccountRepository validates loginWithPassword and approveDeviceLogin errors', () async {
+    final runtime = _FakeCloudRuntime()..failPasswordLogin = true;
+    final repo = CloudAccountRepository(runtime);
+
+    await expectLater(
+      repo.loginWithPassword(login: '   ', password: 'pw'),
+      throwsA(isA<AnyttyOperationException>()),
+    );
+    await expectLater(
+      repo.loginWithPassword(login: 'alice@example.com', password: ''),
+      throwsA(isA<AnyttyOperationException>()),
+    );
+    await expectLater(
+      repo.loginWithPassword(login: 'alice@example.com', password: 'wrong'),
+      throwsA(
+        isA<AnyttyOperationException>().having(
+          (e) => e.message,
+          'message',
+          contains('invalid email or password'),
+        ),
+      ),
+    );
+    await expectLater(
+      repo.approveDeviceLogin(userCode: '   '),
+      throwsA(isA<AnyttyOperationException>()),
+    );
   });
 
   test('CloudAccountRepository surfaces Go ApiError as AnyttyOperationException', () async {
@@ -192,8 +245,13 @@ final class _FakeCloudRuntime implements AnyttyEngineRuntime {
   final List<int> released = [];
   int _nextHandle = 100;
   bool failSetRelay = false;
+  bool failPasswordLogin = false;
   Completer<void>? holdSyncCompleter;
   int syncCommandCount = 0;
+  String? lastPasswordLogin;
+  String? lastPasswordSecret;
+  String? lastApproveCode;
+  bool? lastApproveAllow;
 
   @override
   Stream<EventEnvelope> get events => _events.stream;
@@ -245,6 +303,52 @@ final class _FakeCloudRuntime implements AnyttyEngineRuntime {
                   accountId: 'acct-1',
                   email: 'user@example.com',
                 ),
+              ),
+            ),
+          );
+        case EngineCommand_Command.cloudAccountPasswordLogin:
+          final req = command.cloudAccountPasswordLogin;
+          lastPasswordLogin = req.login;
+          lastPasswordSecret = req.password;
+          if (failPasswordLogin) {
+            _events.add(
+              EventEnvelope(
+                cloudAccountPasswordLogin: CloudAccountPasswordLoginResult(
+                  requestId: req.requestId,
+                  operationHandle: Int64(handle),
+                  error: ApiError(
+                    code: ApiErrorCode.API_ERROR_CODE_UNAUTHORIZED,
+                    message: 'invalid email or password',
+                  ),
+                ),
+              ),
+            );
+          } else {
+            _events.add(
+              EventEnvelope(
+                cloudAccountPasswordLogin: CloudAccountPasswordLoginResult(
+                  requestId: req.requestId,
+                  operationHandle: Int64(handle),
+                  account: CloudAccountStatusResult(
+                    signedIn: true,
+                    accountId: 'acct-pw',
+                    email: req.login,
+                    displayName: 'Alice',
+                  ),
+                ),
+              ),
+            );
+          }
+        case EngineCommand_Command.cloudAccountDeviceApprove:
+          final req = command.cloudAccountDeviceApprove;
+          lastApproveCode = req.userCode;
+          lastApproveAllow = req.allow;
+          _events.add(
+            EventEnvelope(
+              cloudAccountDeviceApprove: CloudAccountDeviceApproveResult(
+                requestId: req.requestId,
+                operationHandle: Int64(handle),
+                approved: req.allow,
               ),
             ),
           );

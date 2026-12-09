@@ -66,6 +66,24 @@ final class _CloudAccountSettingsSectionState
     }
   }
 
+  Future<void> _manageSubscription() async {
+    final container = ProviderScope.containerOf(context, listen: false);
+    try {
+      await container
+          .read(externalUriLauncherProvider)
+          .open(cloudSubscriptionUri);
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            '${anyttyText(context, en: 'Could not open browser', zh: '无法打开浏览器')}: $error',
+          ),
+        ),
+      );
+    }
+  }
+
   Future<void> _signOut() async {
     if (_signingOut || _syncing) return;
     final container = ProviderScope.containerOf(context, listen: false);
@@ -245,7 +263,36 @@ final class _CloudAccountSettingsSectionState
                     ),
                   ],
                 ),
-                const SizedBox(height: 8),
+                const SizedBox(height: 6),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: TextButton.icon(
+                    key: const ValueKey(
+                      'settings-cloud-manage-subscription-button',
+                    ),
+                    onPressed: _syncing || _signingOut
+                        ? null
+                        : _manageSubscription,
+                    style: TextButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 4,
+                        vertical: 4,
+                      ),
+                      minimumSize: Size.zero,
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    ),
+                    icon: const Icon(Icons.open_in_new_rounded, size: 15),
+                    label: Text(
+                      anyttyText(
+                        context,
+                        en: 'Manage subscription',
+                        zh: '管理订阅',
+                      ),
+                      style: const TextStyle(fontSize: 12),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 6),
                 Text(
                   anyttyText(
                     context,

@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -217,5 +218,179 @@ func TestCreateMyDaemonEnrollment(t *testing.T) {
 	}
 	if res.GetEnrollmentCode() != "enroll-code-xyz" {
 		t.Fatalf("code = %q", res.GetEnrollmentCode())
+	}
+}
+
+func TestLoginWithPassword(t *testing.T) {
+	now := time.Now().UTC()
+	const secretPassword = "super-secret-password-99"
+	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+		if request.URL.Path != "/api/account/native-login" || request.Method != http.MethodPost {
+			http.NotFound(writer, request)
+			return
+		}
+		input := &cloudv1.LoginAccountRequest{}
+		if err := protojson.Unmarshal(readAll(t, request), input); err != nil {
+			t.Fatal(err)
+		}
+		if input.GetLogin() != "alice@example.com" {
+			t.Fatalf("login = %q, want alice@example.com", input.GetLogin())
+		}
+		if input.GetPassword() != secretPassword {
+			writer.Header().Set("Content-Type", "application/json")
+			writer.WriteHeader(http.StatusUnauthorized)
+			_, _ = writer.Write([]byte(`{"code":"unauthenticated","message":"invalid email or password"}`))
+			return
+		}
+		writeProtoJSON(t, writer, &cloudv1.LoginAccountResponse{
+			Account: &cloudv1.AccountProfile{
+				AccountId:   "acct-alice",
+				Email:       "alice@example.com",
+				DisplayName: "Alice",
+			},
+			Roles: []cloudv1.AccountRole{cloudv1.AccountRole_ACCOUNT_ROLE_USER},
+			Credential: &cloudv1.AccountTokenCredential{
+				RefreshId:        "ref-1",
+				AccessToken:      "access-alice",
+				RefreshToken:     []byte("refresh-alice"),
+				AccessExpiresAt:  timestamppb.New(now.Add(time.Hour)),
+				RefreshExpiresAt: timestamppb.New(now.Add(24 * time.Hour)),
+			},
+		})
+	}))
+	defer server.Close()
+
+	client, err := NewClient(server.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := client.LoginWithPassword(context.Background(), "  ", secretPassword); err == nil {
+		t.Fatal("expected error for empty login")
+	}
+	if _, err := client.LoginWithPassword(context.Background(), "alice@example.com", ""); err == nil {
+		t.Fatal("expected error for empty password")
+	}
+
+	if _, err := client.LoginWithPassword(context.Background(), "alice@example.com", "wrong-pass"); err == nil {
+		t.Fatal("expected error for wrong password")
+	} else if strings.Contains(err.Error(), "wrong-pass") {
+		t.Fatalf("error message leaked password: %v", err)
+	}
+
+	resp, err := client.LoginWithPassword(context.Background(), " alice@example.com ", secretPassword)
+	if err != nil {
+		t.Fatalf("LoginWithPassword failed: %v", err)
+	}
+	if resp.GetAccount().GetAccountId() != "acct-alice" || resp.GetCredential().GetAccessToken() != "access-alice" || string(resp.GetCredential().GetRefreshToken()) != "refresh-alice" {
+		t.Fatalf("unexpected response: %+v", resp)
+	}
+}
+
+func TestDecodeResponseErrorDoesNotEchoRawPayload(t *testing.T) {
+	const leakedSecret = "eyJhbGciOiJFZERTQSJ9.super-secret-jwt-payload"
+	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+		writer.Header().Set("Content-Type", "application/json")
+		_, _ = writer.Write([]byte(`{"access_token":"` + leakedSecret + `", invalid-json`))
+	}))
+	defer server.Close()
+
+	client, err := NewClient(server.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = client.LoginWithPassword(context.Background(), "alice@example.com", "pw")
+	if err == nil {
+		t.Fatal("expected decode error for malformed JSON")
+	}
+	if strings.Contains(err.Error(), leakedSecret) {
+		t.Fatalf("decode error echoed raw payload: %v", err)
+	}
+}
+
+func TestRefreshUsesNativeRefreshEndpoint(t *testing.T) {
+	now := time.Now().UTC()
+	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+		if request.URL.Path != "/api/account/native-refresh" || request.Method != http.MethodPost {
+			http.NotFound(writer, request)
+			return
+		}
+		if cookie := request.Header.Get("Cookie"); cookie != "" {
+			t.Fatalf("unexpected Cookie header on native-refresh: %q", cookie)
+		}
+		input := &cloudv1.RefreshAccountTokenRequest{}
+		if err := protojson.Unmarshal(readAll(t, request), input); err != nil {
+			t.Fatal(err)
+		}
+		if string(input.GetRefreshToken()) != "old-refresh-token" {
+			t.Fatalf("refresh_token = %q, want old-refresh-token", string(input.GetRefreshToken()))
+		}
+		writeProtoJSON(t, writer, &cloudv1.RefreshAccountTokenResponse{
+			Account: &cloudv1.AccountProfile{AccountId: "acct-1", Email: "user@example.com"},
+			Credential: &cloudv1.AccountTokenCredential{
+				RefreshId:        "ref-2",
+				AccessToken:      "access-2",
+				RefreshToken:     []byte("new-refresh-token"),
+				AccessExpiresAt:  timestamppb.New(now.Add(time.Hour)),
+				RefreshExpiresAt: timestamppb.New(now.Add(24 * time.Hour)),
+			},
+		})
+	}))
+	defer server.Close()
+
+	client, err := NewClient(server.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp, err := client.Refresh(context.Background(), []byte("old-refresh-token"))
+	if err != nil {
+		t.Fatalf("Refresh failed: %v", err)
+	}
+	if resp.GetCredential().GetAccessToken() != "access-2" || string(resp.GetCredential().GetRefreshToken()) != "new-refresh-token" {
+		t.Fatalf("unexpected refresh response: %+v", resp)
+	}
+}
+
+func TestApproveDeviceLogin(t *testing.T) {
+	var gotAllow bool
+	var gotCode string
+	var gotAuth string
+	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+		if request.URL.Path != "/api/device/approve" || request.Method != http.MethodPost {
+			http.NotFound(writer, request)
+			return
+		}
+		gotAuth = request.Header.Get("Authorization")
+		input := &cloudv1.ApproveDeviceLoginRequest{}
+		if err := protojson.Unmarshal(readAll(t, request), input); err != nil {
+			t.Fatal(err)
+		}
+		gotCode = input.GetUserCode()
+		gotAllow = input.GetAllow()
+		writeProtoJSON(t, writer, &cloudv1.ApproveDeviceLoginResponse{})
+	}))
+	defer server.Close()
+
+	client, err := NewClient(server.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := client.ApproveDeviceLogin(context.Background(), "", "ABCD-EFGH", true); err == nil {
+		t.Fatal("expected error for empty accessToken")
+	}
+	if err := client.ApproveDeviceLogin(context.Background(), "tok-1", "   ", true); err == nil {
+		t.Fatal("expected error for empty userCode")
+	}
+	if err := client.ApproveDeviceLogin(context.Background(), " tok-1 ", " ABCD-EFGH ", true); err != nil {
+		t.Fatalf("ApproveDeviceLogin allow failed: %v", err)
+	}
+	if gotAuth != "Bearer tok-1" || gotCode != "ABCD-EFGH" || !gotAllow {
+		t.Fatalf("approve allow got auth=%q code=%q allow=%v", gotAuth, gotCode, gotAllow)
+	}
+	if err := client.ApproveDeviceLogin(context.Background(), "tok-2", "WXYZ-1234", false); err != nil {
+		t.Fatalf("ApproveDeviceLogin deny failed: %v", err)
+	}
+	if gotAuth != "Bearer tok-2" || gotCode != "WXYZ-1234" || gotAllow {
+		t.Fatalf("approve deny got auth=%q code=%q allow=%v", gotAuth, gotCode, gotAllow)
 	}
 }

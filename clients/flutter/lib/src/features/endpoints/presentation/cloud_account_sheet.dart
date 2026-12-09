@@ -1,29 +1,130 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../app/anytty_localizations.dart';
 import '../../../app/anytty_theme.dart';
 import '../../../app/providers.dart';
 import '../../../generated/proto/bindingpb/client_binding.pb.dart';
-import '../../../native/binding_operation.dart';
 import '../data/cloud_account_repository.dart';
+import '../data/endpoint_repository.dart' show AnyttyOperationException;
 
-/// Opens the Device Code login bottom sheet for optional AnyTTY Cloud sign-in.
-/// Returns true if sign-in succeeded.
-Future<bool> showCloudAccountLoginSheet(
-  BuildContext context, {
-  Duration? pollIntervalOverride,
-}) async {
+const String defaultCloudControllerOrigin = 'https://cloud.anytty.com';
+
+final Uri cloudRegisterUri = Uri.parse(
+  'https://cloud.anytty.com/login?mode=register',
+);
+final Uri cloudForgotPasswordUri = Uri.parse(
+  'https://cloud.anytty.com/forgot-password',
+);
+final Uri cloudSubscriptionUri = Uri.parse(
+  'https://cloud.anytty.com/app/subscription',
+);
+
+final RegExp _controlCharsPattern = RegExp(r'[\x00-\x1f\x7f]');
+final RegExp _strictHyphenCodePattern = RegExp(r'^[A-Z0-9]{4}-[A-Z0-9]{4}$');
+final RegExp _generalDeviceCodePattern = RegExp(
+  r'^[A-Z0-9][A-Z0-9-]{4,18}[A-Z0-9]$',
+);
+
+bool _isLoopbackHost(String host) {
+  final normalized = host.trim().toLowerCase();
+  return normalized == 'localhost' ||
+      normalized == '127.0.0.1' ||
+      normalized == '::1';
+}
+
+/// Returns the active Cloud Controller origin for the signed-in account, or
+/// [defaultCloudControllerOrigin] when signed out or unset.
+String resolveActiveCloudOrigin(CloudAccountStatusResult? status) {
+  final origin = status?.signedIn == true
+      ? status!.controllerOrigin.trim()
+      : '';
+  return origin.isNotEmpty ? origin : defaultCloudControllerOrigin;
+}
+
+Uri? _parseAllowedOrigin(String rawOrigin) {
+  final trimmed = rawOrigin.trim();
+  if (trimmed.isEmpty) return null;
+  final uri = Uri.tryParse(trimmed);
+  if (uri == null || uri.userInfo.isNotEmpty || uri.host.trim().isEmpty) {
+    return null;
+  }
+  final scheme = uri.scheme.toLowerCase();
+  if (scheme == 'https') return uri;
+  if (scheme == 'http' && _isLoopbackHost(uri.host)) return uri;
+  return null;
+}
+
+/// Parses a Cloud Device Code login QR payload such as
+/// `https://cloud.anytty.com/app/activate?code=ABCD-EFGH` or
+/// `anytty://activate?code=ABCD-EFGH`.
+///
+/// For `https://` (or loopback `http://`) URIs, `uri.origin` MUST exactly match
+/// [expectedOrigin] (defaulting to `https://cloud.anytty.com`); arbitrary
+/// third-party hosts are rejected.
+///
+/// Returns the normalized uppercase confirmation code, or `null` if [raw] is
+/// not a valid Cloud device-login QR URI for [expectedOrigin].
+String? parseCloudDeviceLoginCode(
+  String raw, {
+  String expectedOrigin = defaultCloudControllerOrigin,
+}) {
+  if (raw.isEmpty || _controlCharsPattern.hasMatch(raw)) {
+    return null;
+  }
+  final trimmed = raw.trim();
+  if (trimmed.isEmpty) return null;
+
+  final expectedUri = _parseAllowedOrigin(expectedOrigin);
+  if (expectedUri == null) return null;
+
+  final uri = Uri.tryParse(trimmed);
+  if (uri == null || uri.userInfo.isNotEmpty) return null;
+
+  final scheme = uri.scheme.toLowerCase();
+  if (scheme == 'https' || (scheme == 'http' && _isLoopbackHost(uri.host))) {
+    if (uri.host.trim().isEmpty) return null;
+    if (uri.origin != expectedUri.origin) return null;
+    final path = uri.path.endsWith('/') && uri.path.length > 1
+        ? uri.path.substring(0, uri.path.length - 1)
+        : uri.path;
+    if (path != '/app/activate') return null;
+  } else if (scheme == 'anytty') {
+    if (uri.host.toLowerCase() != 'activate') return null;
+    if (uri.path.isNotEmpty && uri.path != '/') return null;
+  } else {
+    return null;
+  }
+
+  final codes = uri.queryParametersAll['code'];
+  if (codes == null || codes.length != 1) return null;
+  final candidate = codes.single;
+  if (candidate.isEmpty ||
+      _controlCharsPattern.hasMatch(candidate) ||
+      candidate != candidate.trim() ||
+      RegExp(r'\s').hasMatch(candidate)) {
+    return null;
+  }
+  final normalized = candidate.toUpperCase();
+  if (normalized.contains('--')) return null;
+  if (!_strictHyphenCodePattern.hasMatch(normalized) &&
+      !_generalDeviceCodePattern.hasMatch(normalized)) {
+    return null;
+  }
+  return normalized;
+}
+
+/// Opens the native Email + Password login bottom sheet for optional AnyTTY
+/// Cloud sign-in. Returns true if sign-in succeeded.
+Future<bool> showCloudAccountLoginSheet(BuildContext context) async {
   final result = await showModalBottomSheet<bool>(
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
     showDragHandle: true,
-    builder: (context) =>
-        CloudAccountLoginSheet(pollIntervalOverride: pollIntervalOverride),
+    builder: (context) => const CloudAccountLoginSheet(),
   );
   return result == true;
 }
@@ -39,10 +140,198 @@ Future<void> showCloudAccountPanelSheet(BuildContext context) {
   );
 }
 
-final class CloudAccountLoginSheet extends ConsumerStatefulWidget {
-  const CloudAccountLoginSheet({super.key, this.pollIntervalOverride});
+/// Handles a scanned Cloud device-login confirmation code.
+///
+/// Returns `true` when the user completed an approve or deny action, or `false`
+/// if the flow was cancelled or dismissed without taking action.
+Future<bool> handleCloudDeviceLoginQr(
+  BuildContext context,
+  ProviderContainer container,
+  String userCode,
+) async {
+  final messenger = ScaffoldMessenger.maybeOf(context);
+  var status = container.read(cloudAccountStatusProvider).valueOrNull;
+  if (status == null || !status.signedIn) {
+    try {
+      status = await container.read(cloudAccountStatusProvider.future);
+    } catch (_) {
+      status = null;
+    }
+  }
+  if (!context.mounted) return false;
 
-  final Duration? pollIntervalOverride;
+  if (status == null || !status.signedIn) {
+    final shouldSignIn = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        key: const ValueKey('cloud-device-sign-in-required-dialog'),
+        title: Text(
+          anyttyText(
+            dialogContext,
+            en: 'Sign in required',
+            zh: '请先登录 AnyTTY Cloud',
+          ),
+        ),
+        content: Text(
+          anyttyText(
+            dialogContext,
+            en: 'Sign in to AnyTTY Cloud on this phone first to authorize device sign-in ($userCode).',
+            zh: '请先在此手机上登录 AnyTTY Cloud 账号，再授权设备登录（确认码：$userCode）。',
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: Text(anyttyText(dialogContext, en: 'Cancel', zh: '取消')),
+          ),
+          FilledButton(
+            key: const ValueKey('cloud-device-open-login'),
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: Text(anyttyText(dialogContext, en: 'Sign in', zh: '去登录')),
+          ),
+        ],
+      ),
+    );
+    if (shouldSignIn != true || !context.mounted) return false;
+    final loggedIn = await showCloudAccountLoginSheet(context);
+    if (!loggedIn || !context.mounted) return false;
+    try {
+      status = await container.read(cloudAccountStatusProvider.future);
+    } catch (_) {
+      status = container.read(cloudAccountStatusProvider).valueOrNull;
+    }
+    if (!context.mounted) return false;
+  }
+
+  final accountDisplay = _formatCloudAccountSummary(status);
+  final targetOrigin = resolveActiveCloudOrigin(status);
+
+  final decision = await showDialog<bool>(
+    context: context,
+    builder: (dialogContext) {
+      final palette = AnyttyPalette.of(dialogContext);
+      return AlertDialog(
+        key: const ValueKey('cloud-device-approve-dialog'),
+        title: Text(
+          anyttyText(
+            dialogContext,
+            en: 'Authorize device sign-in?',
+            zh: '确认授权设备登录？',
+          ),
+        ),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+              decoration: BoxDecoration(
+                color: palette.surface,
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: palette.border),
+              ),
+              child: Text(
+                userCode,
+                key: const ValueKey('cloud-device-approve-code'),
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  fontFamily: 'JetBrainsMonoNerd',
+                  fontSize: 22,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: 2,
+                ),
+              ),
+            ),
+            const SizedBox(height: 12),
+            if (accountDisplay.isNotEmpty) ...[
+              Text(
+                anyttyText(
+                  dialogContext,
+                  en: 'Account: $accountDisplay',
+                  zh: '登录账号：$accountDisplay',
+                ),
+                key: const ValueKey('cloud-device-approve-account'),
+                style: const TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              const SizedBox(height: 4),
+            ],
+            Text(
+              anyttyText(
+                dialogContext,
+                en: 'Cloud service: $targetOrigin',
+                zh: '目标服务：$targetOrigin',
+              ),
+              key: const ValueKey('cloud-device-approve-origin'),
+              style: TextStyle(color: palette.muted, fontSize: 12),
+            ),
+            const SizedBox(height: 10),
+            Text(
+              anyttyText(
+                dialogContext,
+                en: 'Only approve if you just ran `anytty cloud login` on your computer.',
+                zh: '仅当您刚刚在电脑上发起登录时点击确认。',
+              ),
+              style: TextStyle(color: palette.muted, fontSize: 13, height: 1.4),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            key: const ValueKey('cloud-device-deny-button'),
+            style: TextButton.styleFrom(foregroundColor: palette.danger),
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: Text(anyttyText(dialogContext, en: 'Deny', zh: '拒绝')),
+          ),
+          FilledButton(
+            key: const ValueKey('cloud-device-approve-button'),
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: Text(anyttyText(dialogContext, en: 'Approve', zh: '确认登录')),
+          ),
+        ],
+      );
+    },
+  );
+  if (decision == null || !context.mounted) return false;
+
+  final approveMessage = anyttyText(
+    context,
+    en: 'Device sign-in approved',
+    zh: '已授权该设备登录',
+  );
+  final denyMessage = anyttyText(
+    context,
+    en: 'Device sign-in denied',
+    zh: '已拒绝该登录请求',
+  );
+  final repo = await container.read(cloudAccountRepositoryProvider.future);
+  await repo.approveDeviceLogin(userCode: userCode, allow: decision);
+  if (messenger != null && messenger.mounted) {
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(content: Text(decision ? approveMessage : denyMessage)),
+      );
+  }
+  return true;
+}
+
+String _formatCloudAccountSummary(CloudAccountStatusResult? status) {
+  if (status == null) return '';
+  final displayName = status.displayName.trim();
+  final email = status.email.trim();
+  if (displayName.isNotEmpty && email.isNotEmpty && displayName != email) {
+    return '$displayName ($email)';
+  }
+  if (email.isNotEmpty) return email;
+  if (displayName.isNotEmpty) return displayName;
+  return status.accountId.trim();
+}
+
+final class CloudAccountLoginSheet extends ConsumerStatefulWidget {
+  const CloudAccountLoginSheet({super.key});
 
   @override
   ConsumerState<CloudAccountLoginSheet> createState() =>
@@ -51,166 +340,61 @@ final class CloudAccountLoginSheet extends ConsumerStatefulWidget {
 
 final class _CloudAccountLoginSheetState
     extends ConsumerState<CloudAccountLoginSheet> {
-  CloudAccountLoginStartResult? _start;
+  final _emailController = TextEditingController();
+  final _passwordController = TextEditingController();
+  final _passwordFocusNode = FocusNode(debugLabel: 'cloud-login-password');
+  bool _obscurePassword = true;
+  bool _submitting = false;
   String? _error;
-  String _pollState = 'starting';
-  bool _busy = true;
-  Completer<void>? _cancelPoll;
-  Timer? _pollTimer;
-  Completer<void>? _pollWait;
-  bool _disposed = false;
-
-  @override
-  void initState() {
-    super.initState();
-    unawaited(_beginLogin());
-  }
 
   @override
   void dispose() {
-    _disposed = true;
-    _cancelActivePoll();
+    _emailController.dispose();
+    _passwordController.dispose();
+    _passwordFocusNode.dispose();
     super.dispose();
   }
 
-  void _cancelActivePoll() {
-    _pollTimer?.cancel();
-    _pollTimer = null;
-    final wait = _pollWait;
-    if (wait != null && !wait.isCompleted) {
-      wait.complete();
+  Future<void> _submit() async {
+    if (_submitting) return;
+    final login = _emailController.text.trim();
+    final password = _passwordController.text;
+    if (login.isEmpty || password.isEmpty) {
+      setState(() {
+        _error = anyttyText(
+          context,
+          en: 'Please enter both email and password.',
+          zh: '请输入邮箱和密码。',
+        );
+      });
+      return;
     }
-    _pollWait = null;
-    final cancel = _cancelPoll;
-    if (cancel != null && !cancel.isCompleted) {
-      cancel.complete();
-    }
-    _cancelPoll = null;
-  }
 
-  Future<void> _waitPollInterval(Duration interval, Completer<void> cancel) {
-    if (_disposed || cancel.isCompleted) return Future<void>.value();
-    final wait = Completer<void>();
-    _pollWait = wait;
-    _pollTimer?.cancel();
-    _pollTimer = Timer(interval, () {
-      _pollTimer = null;
-      if (identical(_pollWait, wait)) _pollWait = null;
-      if (!wait.isCompleted) wait.complete();
-    });
-    return wait.future;
-  }
-
-  Future<void> _beginLogin() async {
-    _cancelActivePoll();
-    if (!mounted) return;
+    FocusManager.instance.primaryFocus?.unfocus();
     final container = ProviderScope.containerOf(context, listen: false);
     setState(() {
-      _busy = true;
+      _submitting = true;
       _error = null;
-      _start = null;
-      _pollState = 'starting';
     });
     try {
       final repo = await container.read(cloudAccountRepositoryProvider.future);
-      final started = await repo.startLogin();
-      if (!mounted || _disposed) return;
-      setState(() {
-        _start = started;
-        _busy = false;
-        _pollState = 'pending';
-      });
-      unawaited(_pollLoop(container, repo, started));
-    } catch (error) {
-      if (!mounted || _disposed) return;
-      setState(() {
-        _busy = false;
-        _error = error.toString();
-        _pollState = 'error';
-      });
-    }
-  }
-
-  Future<void> _pollLoop(
-    ProviderContainer container,
-    CloudAccountRepositoryApi repo,
-    CloudAccountLoginStartResult started,
-  ) async {
-    final cancel = Completer<void>();
-    _cancelPoll = cancel;
-    var interval =
-        widget.pollIntervalOverride ??
-        Duration(
-          seconds: started.intervalSeconds > 0 ? started.intervalSeconds : 5,
-        );
-
-    while (!_disposed && mounted && !cancel.isCompleted) {
-      await _waitPollInterval(interval, cancel);
-      if (_disposed || !mounted || cancel.isCompleted) return;
-      try {
-        final poll = await repo.pollLogin(
-          deviceCode: started.deviceCode,
-          controllerOrigin: started.controllerOrigin,
-          cancelWhen: cancel.future,
-        );
-        if (_disposed || !mounted || cancel.isCompleted) return;
-        switch (poll.status) {
-          case 'pending':
-            if (widget.pollIntervalOverride == null &&
-                poll.intervalSeconds > 0) {
-              interval = Duration(seconds: poll.intervalSeconds);
-            }
-          case 'slow_down':
-            if (widget.pollIntervalOverride == null) {
-              final nextSeconds = poll.intervalSeconds > 0
-                  ? poll.intervalSeconds
-                  : (interval.inSeconds + 5);
-              interval = Duration(seconds: nextSeconds);
-            }
-          case 'approved':
-            setState(() => _pollState = 'approved');
-            container.invalidate(cloudAccountStatusProvider);
-            // Trigger non-blocking background pre-sync of same-account devices
-            // using the captured ProviderContainer so disposal of this sheet
-            // never triggers a WidgetRef-after-dispose error.
-            unawaited(_backgroundSyncAfterLogin(container, repo));
-            if (mounted) {
-              Navigator.of(context).pop(true);
-            }
-            return;
-          case 'denied':
-            setState(() {
-              _pollState = 'denied';
-              _error = anyttyText(
-                context,
-                en: 'Login request was denied in the browser.',
-                zh: '浏览器中已拒绝此次登录授权。',
-              );
-            });
-            return;
-          case 'expired':
-            setState(() {
-              _pollState = 'expired';
-              _error = anyttyText(
-                context,
-                en: 'Authorization code expired. Please try again.',
-                zh: '授权码已过期，请重试。',
-              );
-            });
-            return;
-          default:
-            break;
-        }
-      } on BindingOperationCancelledException {
-        return;
-      } catch (error) {
-        if (_disposed || !mounted || cancel.isCompleted) return;
-        setState(() {
-          _pollState = 'error';
-          _error = error.toString();
-        });
-        return;
+      await repo.loginWithPassword(login: login, password: password);
+      container.invalidate(cloudAccountStatusProvider);
+      // Trigger non-blocking background pre-sync of same-account devices using
+      // the captured ProviderContainer so disposal of this sheet never triggers
+      // a WidgetRef-after-dispose error.
+      unawaited(_backgroundSyncAfterLogin(container, repo));
+      if (mounted) {
+        Navigator.of(context).pop(true);
       }
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _submitting = false;
+        _error = error is AnyttyOperationException
+            ? error.message
+            : error.toString();
+      });
     }
   }
 
@@ -228,42 +412,9 @@ final class _CloudAccountLoginSheetState
     }
   }
 
-  Future<void> _copyCode(String code) async {
-    await Clipboard.setData(ClipboardData(text: code));
-    if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          anyttyText(
-            context,
-            en: 'Confirmation code copied',
-            zh: '已复制确认码',
-          ),
-        ),
-      ),
-    );
-  }
-
-  static bool isAllowedVerificationUri(Uri uri) {
-    final scheme = uri.scheme.toLowerCase();
-    final host = uri.host.trim().toLowerCase();
-    if (host.isEmpty || uri.userInfo.isNotEmpty) return false;
-    if (scheme == 'https') return true;
-    if (scheme == 'http') {
-      return host == 'localhost' || host == '127.0.0.1' || host == '::1';
-    }
-    return false;
-  }
-
-  Future<void> _openBrowser(String rawUri) async {
+  Future<void> _openExternal(Uri uri) async {
     final container = ProviderScope.containerOf(context, listen: false);
     try {
-      final uri = Uri.parse(rawUri.trim());
-      if (!isAllowedVerificationUri(uri)) {
-        throw const FormatException(
-          'Verification URI must use https (or http on loopback only)',
-        );
-      }
       await container.read(externalUriLauncherProvider).open(uri);
     } catch (error) {
       if (!mounted) return;
@@ -280,7 +431,6 @@ final class _CloudAccountLoginSheetState
   @override
   Widget build(BuildContext context) {
     final palette = AnyttyPalette.of(context);
-    final started = _start;
     return SingleChildScrollView(
       padding: EdgeInsets.fromLTRB(
         20,
@@ -288,181 +438,158 @@ final class _CloudAccountLoginSheetState
         20,
         24 + MediaQuery.viewInsetsOf(context).bottom,
       ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              Icon(Icons.cloud_outlined, color: palette.accent, size: 22),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Text(
-                  anyttyText(
-                    context,
-                    en: 'Sign in to AnyTTY Cloud',
-                    zh: '登录 AnyTTY Cloud',
-                  ),
-                  style: const TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 6),
-          Text(
-            anyttyText(
-              context,
-              en: 'Optional. Automatically sync devices under your account while keeping offline LAN and QR pairings.',
-              zh: '可选登录。自动同步同账号在线设备并预缓存离线凭据，不影响局域网和扫码配对。',
-            ),
-            style: TextStyle(color: palette.muted, fontSize: 13, height: 1.35),
-          ),
-          const SizedBox(height: 18),
-          if (_busy) ...[
-            const Padding(
-              padding: EdgeInsets.symmetric(vertical: 28),
-              child: Center(child: CircularProgressIndicator()),
-            ),
-          ] else if (started != null && _error == null) ...[
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
-              decoration: BoxDecoration(
-                color: palette.surface,
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: palette.border),
-              ),
-              child: Column(
-                children: [
-                  Text(
+      child: AutofillGroup(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Icon(Icons.cloud_outlined, color: palette.accent, size: 22),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
                     anyttyText(
                       context,
-                      en: 'Confirmation code',
-                      zh: '确认码',
+                      en: 'Sign in to AnyTTY Cloud',
+                      zh: '登录 AnyTTY Cloud',
                     ),
-                    style: TextStyle(
-                      color: palette.muted,
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      SelectableText(
-                        started.userCode,
-                        key: const ValueKey('cloud-login-user-code'),
-                        style: const TextStyle(
-                          fontFamily: 'JetBrainsMonoNerd',
-                          fontSize: 24,
-                          fontWeight: FontWeight.w700,
-                          letterSpacing: 2,
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      IconButton(
-                        key: const ValueKey('cloud-login-copy-code'),
-                        tooltip: anyttyText(
-                          context,
-                          en: 'Copy code',
-                          zh: '复制确认码',
-                        ),
-                        onPressed: () => _copyCode(started.userCode),
-                        icon: const Icon(Icons.copy_rounded, size: 19),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    started.verificationUri,
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      color: palette.muted,
-                      fontSize: 12,
+                    style: const TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.w700,
                     ),
                   ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 14),
-            FilledButton.icon(
-              key: const ValueKey('cloud-login-open-browser'),
-              onPressed: () => _openBrowser(started.verificationUri),
-              icon: const Icon(Icons.open_in_browser_rounded, size: 19),
-              label: Text(
-                anyttyText(
-                  context,
-                  en: 'Open browser to authorize',
-                  zh: '在浏览器中打开授权',
-                ),
-              ),
-            ),
-            const SizedBox(height: 14),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                SizedBox.square(
-                  dimension: 15,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2,
-                    color: palette.accent,
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Text(
-                  _pollState == 'approved'
-                      ? anyttyText(
-                          context,
-                          en: 'Approved! Syncing devices…',
-                          zh: '授权成功，正在同步设备…',
-                        )
-                      : anyttyText(
-                          context,
-                          en: 'Waiting for browser authorization…',
-                          zh: '等待浏览器完成授权…',
-                        ),
-                  style: TextStyle(color: palette.muted, fontSize: 12),
                 ),
               ],
             ),
-          ] else ...[
-            Container(
-              padding: const EdgeInsets.all(14),
-              decoration: BoxDecoration(
-                color: palette.surface,
-                borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: palette.danger.withValues(alpha: 0.5)),
+            const SizedBox(height: 6),
+            Text(
+              anyttyText(
+                context,
+                en: 'Optional. Automatically sync devices under your account while keeping offline LAN and QR pairings.',
+                zh: '可选登录。自动同步同账号在线设备并预缓存离线凭据，不影响局域网和扫码配对。',
               ),
-              child: Text(
-                _error ??
-                    anyttyText(
-                      context,
-                      en: 'Could not start Cloud login.',
-                      zh: '无法发起 Cloud 登录。',
-                    ),
-                style: TextStyle(color: palette.danger, fontSize: 13),
+              style: TextStyle(color: palette.muted, fontSize: 13, height: 1.35),
+            ),
+            const SizedBox(height: 18),
+            TextField(
+              key: const ValueKey('cloud-login-email-field'),
+              controller: _emailController,
+              enabled: !_submitting,
+              keyboardType: TextInputType.emailAddress,
+              textInputAction: TextInputAction.next,
+              autofillHints: const [AutofillHints.email],
+              autocorrect: false,
+              enableSuggestions: false,
+              onChanged: (_) {
+                if (_error != null) setState(() => _error = null);
+              },
+              onSubmitted: (_) => _passwordFocusNode.requestFocus(),
+              decoration: InputDecoration(
+                labelText: anyttyText(context, en: 'Email', zh: '邮箱'),
+                hintText: 'you@example.com',
+                border: const OutlineInputBorder(),
               ),
             ),
             const SizedBox(height: 12),
+            TextField(
+              key: const ValueKey('cloud-login-password-field'),
+              controller: _passwordController,
+              focusNode: _passwordFocusNode,
+              enabled: !_submitting,
+              obscureText: _obscurePassword,
+              textInputAction: TextInputAction.done,
+              autofillHints: const [AutofillHints.password],
+              autocorrect: false,
+              enableSuggestions: false,
+              onChanged: (_) {
+                if (_error != null) setState(() => _error = null);
+              },
+              onSubmitted: (_) => _submit(),
+              decoration: InputDecoration(
+                labelText: anyttyText(context, en: 'Password', zh: '密码'),
+                border: const OutlineInputBorder(),
+                suffixIcon: IconButton(
+                  key: const ValueKey('cloud-login-password-toggle'),
+                  tooltip: _obscurePassword
+                      ? anyttyText(context, en: 'Show password', zh: '显示密码')
+                      : anyttyText(context, en: 'Hide password', zh: '隐藏密码'),
+                  onPressed: _submitting
+                      ? null
+                      : () =>
+                            setState(() => _obscurePassword = !_obscurePassword),
+                  icon: Icon(
+                    _obscurePassword
+                        ? Icons.visibility_outlined
+                        : Icons.visibility_off_outlined,
+                    size: 19,
+                  ),
+                ),
+              ),
+            ),
+            if (_error != null) ...[
+              const SizedBox(height: 12),
+              Container(
+                key: const ValueKey('cloud-login-error'),
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: palette.surface,
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(
+                    color: palette.danger.withValues(alpha: 0.5),
+                  ),
+                ),
+                child: Text(
+                  _error!,
+                  style: TextStyle(color: palette.danger, fontSize: 13),
+                ),
+              ),
+            ],
+            const SizedBox(height: 16),
             FilledButton(
-              key: const ValueKey('cloud-login-retry'),
-              onPressed: _beginLogin,
-              child: Text(anyttyText(context, en: 'Try again', zh: '重试')),
+              key: const ValueKey('cloud-login-submit'),
+              onPressed: _submitting ? null : _submit,
+              child: _submitting
+                  ? const SizedBox.square(
+                      dimension: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : Text(anyttyText(context, en: 'Sign in', zh: '登录')),
+            ),
+            const SizedBox(height: 8),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                TextButton(
+                  key: const ValueKey('cloud-login-register-link'),
+                  onPressed: _submitting
+                      ? null
+                      : () => _openExternal(cloudRegisterUri),
+                  child: Text(
+                    anyttyText(context, en: 'Create account', zh: '注册账号'),
+                  ),
+                ),
+                TextButton(
+                  key: const ValueKey('cloud-login-forgot-password-link'),
+                  onPressed: _submitting
+                      ? null
+                      : () => _openExternal(cloudForgotPasswordUri),
+                  child: Text(
+                    anyttyText(context, en: 'Forgot password?', zh: '忘记密码'),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 4),
+            TextButton(
+              key: const ValueKey('cloud-login-cancel'),
+              onPressed: _submitting
+                  ? null
+                  : () => Navigator.of(context).pop(false),
+              child: Text(anyttyText(context, en: 'Cancel', zh: '取消')),
             ),
           ],
-          const SizedBox(height: 10),
-          TextButton(
-            key: const ValueKey('cloud-login-cancel'),
-            onPressed: () {
-              _cancelActivePoll();
-              Navigator.of(context).pop(false);
-            },
-            child: Text(anyttyText(context, en: 'Cancel', zh: '取消')),
-          ),
-        ],
+        ),
       ),
     );
   }
@@ -511,6 +638,24 @@ final class _CloudAccountPanelSheetState
       });
     } finally {
       if (mounted) setState(() => _syncing = false);
+    }
+  }
+
+  Future<void> _manageSubscription() async {
+    final container = ProviderScope.containerOf(context, listen: false);
+    try {
+      await container
+          .read(externalUriLauncherProvider)
+          .open(cloudSubscriptionUri);
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            '${anyttyText(context, en: 'Could not open browser', zh: '无法打开浏览器')}: $error',
+          ),
+        ),
+      );
     }
   }
 
@@ -663,7 +808,16 @@ final class _CloudAccountPanelSheetState
                   : anyttyText(context, en: 'Sync devices now', zh: '立即同步设备'),
             ),
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 8),
+          TextButton.icon(
+            key: const ValueKey('cloud-account-manage-subscription'),
+            onPressed: _syncing || _signingOut ? null : _manageSubscription,
+            icon: const Icon(Icons.open_in_new_rounded, size: 16),
+            label: Text(
+              anyttyText(context, en: 'Manage subscription', zh: '管理订阅'),
+            ),
+          ),
+          const SizedBox(height: 6),
           OutlinedButton.icon(
             key: const ValueKey('cloud-account-sign-out'),
             onPressed: _syncing || _signingOut ? null : _signOut,

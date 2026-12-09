@@ -21,6 +21,17 @@ abstract interface class CloudAccountRepositoryApi {
     Future<void>? cancelWhen,
   });
 
+  Future<CloudAccountStatusResult> loginWithPassword({
+    required String login,
+    required String password,
+    String controllerOrigin = '',
+  });
+
+  Future<bool> approveDeviceLogin({
+    required String userCode,
+    bool allow = true,
+  });
+
   Future<CloudAccountLogoutResult> logout({bool allSessions = false});
 
   Future<CloudAccountDevicesSyncResult> syncDevices({Future<void>? cancelWhen});
@@ -138,6 +149,87 @@ final class CloudAccountRepository implements CloudAccountRepositoryApi {
       'Could not check Cloud login status',
     );
     return result;
+  }
+
+  @override
+  Future<CloudAccountStatusResult> loginWithPassword({
+    required String login,
+    required String password,
+    String controllerOrigin = '',
+  }) async {
+    final trimmedLogin = login.trim();
+    if (trimmedLogin.isEmpty || password.isEmpty) {
+      throw const AnyttyOperationException(
+        'Email and password are required',
+      );
+    }
+    final result = await runBindingOperation<CloudAccountPasswordLoginResult>(
+      runtime: _runtime,
+      begin: () => _runtime.command(
+        EngineCommand(
+          cloudAccountPasswordLogin: CloudAccountPasswordLoginRequest(
+            requestId: newRequestId(),
+            login: trimmedLogin,
+            password: password,
+            controllerOrigin: controllerOrigin.trim(),
+          ),
+        ),
+      ),
+      select: (event) =>
+          event.whichEvent() == EventEnvelope_Event.cloudAccountPasswordLogin
+          ? event.cloudAccountPasswordLogin.deepCopy()
+          : null,
+      operationHandle: (value) => value.operationHandle.toInt(),
+      timeoutMessage: 'Cloud sign-in timed out',
+      timeout: const Duration(seconds: 30),
+    );
+    _throwResultError(
+      result.hasError(),
+      result.error,
+      'Cloud sign-in failed',
+    );
+    if (!result.hasAccount() || !result.account.signedIn) {
+      throw const AnyttyOperationException(
+        'Cloud sign-in response was incomplete',
+      );
+    }
+    return result.account.deepCopy();
+  }
+
+  @override
+  Future<bool> approveDeviceLogin({
+    required String userCode,
+    bool allow = true,
+  }) async {
+    final normalizedCode = userCode.trim().toUpperCase();
+    if (normalizedCode.isEmpty) {
+      throw const AnyttyOperationException('Confirmation code is required');
+    }
+    final result = await runBindingOperation<CloudAccountDeviceApproveResult>(
+      runtime: _runtime,
+      begin: () => _runtime.command(
+        EngineCommand(
+          cloudAccountDeviceApprove: CloudAccountDeviceApproveRequest(
+            requestId: newRequestId(),
+            userCode: normalizedCode,
+            allow: allow,
+          ),
+        ),
+      ),
+      select: (event) =>
+          event.whichEvent() == EventEnvelope_Event.cloudAccountDeviceApprove
+          ? event.cloudAccountDeviceApprove.deepCopy()
+          : null,
+      operationHandle: (value) => value.operationHandle.toInt(),
+      timeoutMessage: 'Device login approval timed out',
+      timeout: const Duration(seconds: 20),
+    );
+    _throwResultError(
+      result.hasError(),
+      result.error,
+      'Device login approval failed',
+    );
+    return result.approved;
   }
 
   @override

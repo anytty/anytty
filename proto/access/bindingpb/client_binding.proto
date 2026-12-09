@@ -439,6 +439,33 @@ message CloudAccountDevicesSyncResult {
   anytty.api.v1.ApiError error = 8;
 }
 
+message CloudAccountPasswordLoginRequest {
+  string request_id = 1;
+  string login = 2;
+  string password = 3;
+  string controller_origin = 4;
+}
+
+message CloudAccountPasswordLoginResult {
+  string request_id = 1;
+  uint64 operation_handle = 2;
+  CloudAccountStatusResult account = 3;
+  anytty.api.v1.ApiError error = 4;
+}
+
+message CloudAccountDeviceApproveRequest {
+  string request_id = 1;
+  string user_code = 2;
+  bool allow = 3;
+}
+
+message CloudAccountDeviceApproveResult {
+  string request_id = 1;
+  uint64 operation_handle = 2;
+  bool approved = 3;
+  anytty.api.v1.ApiError error = 4;
+}
+
 // SelfRelayConfig configures a single optional self-hosted relay endpoint.
 message SelfRelayConfig {
   bool enabled = 1;
@@ -484,6 +511,8 @@ message EngineCommand {
     CloudAccountDevicesSyncRequest cloud_account_devices_sync = 20;
     SelfRelayConfigGetRequest self_relay_config_get = 21;
     SelfRelayConfigSetRequest self_relay_config_set = 22;
+    CloudAccountPasswordLoginRequest cloud_account_password_login = 23;
+    CloudAccountDeviceApproveRequest cloud_account_device_approve = 24;
   }
 }
 
@@ -593,6 +622,8 @@ message EventEnvelope {
     CloudAccountDevicesSyncResult cloud_account_devices_sync = 36;
     SelfRelayConfigResult self_relay_config_get = 37;
     SelfRelayConfigResult self_relay_config_set = 38;
+    CloudAccountPasswordLoginResult cloud_account_password_login = 39;
+    CloudAccountDeviceApproveResult cloud_account_device_approve = 40;
   }
 }
 

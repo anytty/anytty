@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"os/exec"
 	"runtime"
@@ -21,6 +22,7 @@ import (
 	"github.com/anytty/anytty/proto/access/apipb"
 	"github.com/anytty/anytty/proto/access/remoteauthpb"
 	cloudv1 "github.com/anytty/anytty/proto/cloud/v1"
+	qrcode "github.com/skip2/go-qrcode"
 	"github.com/spf13/cobra"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
@@ -46,14 +48,15 @@ func cloudLoginCommand() *cobra.Command {
 
 func cloudLoginCommandWithRuntime(socket, logFile, configPath *string) *cobra.Command {
 	var noBrowser bool
+	var noQR bool
 	var clientOnly bool
 	var deviceName string
 	command := &cobra.Command{
 		Use:   "login",
-		Short: "Optionally sign in to AnyTTY Cloud from this CLI/TUI via browser Device Code",
+		Short: "Optionally sign in to AnyTTY Cloud from this CLI/TUI via Device Code",
 		Long: "Sign-in is completely optional (Local-First; no startup login gate). Local, SSH, Direct, QR/MXP2 pairing, and assist codes all work without an account, and the mobile app does not require login.\n\n" +
 			"By default, `anytty cloud login` signs in, automatically enrolls this machine if not yet enrolled, and pre-syncs offline credentials for other online devices in your account. Pass `--client-only` (or set ANYTTY_CLOUD_CLIENT_ONLY=1) to sign in as a controller/client only without enrolling this machine as a remotely accessible host. On headless servers without a browser session, use `anytty cloud enroll <CODE>`.\n\n" +
-			"This command prints a short confirmation code and a browser URL. Approve it in any signed-in browser; the terminal never asks for or stores your account password.\n\n" +
+			"This command prints a short confirmation code, a verification URL, and (in interactive terminals) a scannable QR code. Approve it by scanning with the signed-in AnyTTY mobile app or opening the URL in any signed-in browser; the terminal never asks for or stores your account password.\n\n" +
 			"Set ANYTTY_CLOUD_ORIGIN to use a non-production Controller web origin.",
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
@@ -77,7 +80,11 @@ func cloudLoginCommandWithRuntime(socket, logFile, configPath *string) *cobra.Co
 				DeviceName:       deviceName,
 				ClientVersion:    "anytty-cli",
 				OnPrompt: func(prompt account.DeviceLoginPrompt) error {
-					fmt.Fprintf(cmd.OutOrStdout(), "Open this URL in a signed-in browser to approve this CLI/TUI session:\n  %s\n\n", prompt.VerificationURI)
+					if !noQR && writeCloudLoginQRIfFits(cmd.OutOrStdout(), prompt.VerificationURI) {
+						fmt.Fprintf(cmd.OutOrStdout(), "Or open this URL in a signed-in browser:\n  %s\n\n", prompt.VerificationURI)
+					} else {
+						fmt.Fprintf(cmd.OutOrStdout(), "Scan with the signed-in AnyTTY mobile app or open this URL in a signed-in browser:\n  %s\n\n", prompt.VerificationURI)
+					}
 					fmt.Fprintf(cmd.OutOrStdout(), "Confirmation code: %s\n", prompt.UserCode)
 					fmt.Fprintf(cmd.OutOrStdout(), "Expires at: %s\n", prompt.ExpiresAt.Local().Format(time.RFC3339))
 					if !noBrowser {
@@ -87,7 +94,7 @@ func cloudLoginCommandWithRuntime(socket, logFile, configPath *string) *cobra.Co
 							opened = true
 						}
 					}
-					fmt.Fprintln(cmd.OutOrStdout(), "Waiting for browser approval...")
+					fmt.Fprintln(cmd.OutOrStdout(), "Waiting for approval from the AnyTTY mobile app or browser...")
 					return nil
 				},
 			})
@@ -141,9 +148,91 @@ func cloudLoginCommandWithRuntime(socket, logFile, configPath *string) *cobra.Co
 		},
 	}
 	command.Flags().BoolVar(&noBrowser, "no-browser", false, "print the approval URL without opening a browser")
+	command.Flags().BoolVar(&noQR, "no-qr", false, "print the approval URL and code without rendering a terminal QR code")
 	command.Flags().BoolVar(&clientOnly, "client-only", false, "sign in as a controller/client only without enrolling this machine as a remotely accessible host")
-	command.Flags().StringVar(&deviceName, "device-name", "", "label shown on the browser approval page (defaults to the local hostname)")
+	command.Flags().StringVar(&deviceName, "device-name", "", "label shown on the approval page (defaults to the local hostname)")
 	return command
+}
+
+// renderCloudLoginQR encodes a Device Code verification URI into a compact
+// ANSI half-block square QR code with a crisp 1-module quiet zone so standard
+// 80x24 terminals can display it without wrapping.
+func renderCloudLoginQR(uri string) (rendered string, modules int, terminalRows int, err error) {
+	uri = strings.TrimSpace(uri)
+	if uri == "" {
+		return "", 0, 0, errors.New("verification URI is empty")
+	}
+	code, err := qrcode.New(uri, qrcode.Low)
+	if err != nil {
+		return "", 0, 0, fmt.Errorf("encode cloud login QR: %w", err)
+	}
+	code.DisableBorder = true
+	rawBitmap := code.Bitmap()
+	if len(rawBitmap) == 0 {
+		return "", 0, 0, errors.New("encode cloud login QR: empty bitmap")
+	}
+	rawSize := len(rawBitmap)
+	for _, row := range rawBitmap {
+		if len(row) != rawSize {
+			return "", 0, 0, errors.New("encode cloud login QR: non-square bitmap")
+		}
+	}
+	// Pad with a 1-module white quiet zone around all four edges.
+	const quietZone = 1
+	modules = rawSize + 2*quietZone
+	moduleAt := func(row, col int) bool {
+		if row < quietZone || col < quietZone || row >= rawSize+quietZone || col >= rawSize+quietZone {
+			return false
+		}
+		return rawBitmap[row-quietZone][col-quietZone]
+	}
+	var out strings.Builder
+	for row := 0; row < modules; row += 2 {
+		for column := 0; column < modules; column++ {
+			top := moduleAt(row, column)
+			bottom := false
+			if row+1 < modules {
+				bottom = moduleAt(row+1, column)
+			}
+			switch {
+			case top && bottom:
+				out.WriteString("\x1b[40m ")
+			case !top && !bottom:
+				out.WriteString("\x1b[47m ")
+			case top:
+				out.WriteString("\x1b[30;47m▀")
+			default:
+				out.WriteString("\x1b[30;47m▄")
+			}
+		}
+		out.WriteString("\x1b[0m\n")
+	}
+	return out.String(), modules, (modules + 1) / 2, nil
+}
+
+// writeCloudLoginQRIfFits renders the Device Code verification QR to interactive
+// terminals with enough columns/rows, falling back gracefully to text-only on
+// non-TTY outputs or small terminals.
+func writeCloudLoginQRIfFits(output io.Writer, uri string) bool {
+	if !v3PairOutputIsTerminal(output) {
+		return false
+	}
+	rendered, width, rows, err := renderCloudLoginQR(uri)
+	if err != nil {
+		return false
+	}
+	const promptOverheadRows = 6
+	if columns, termRows, ok := v3PairTerminalSize(output); ok && (columns < width || termRows < rows+promptOverheadRows) {
+		return false
+	}
+	if _, err := io.WriteString(output, "Scan this QR code with the signed-in AnyTTY mobile app:\n"); err != nil {
+		return false
+	}
+	if _, err := io.WriteString(output, rendered); err != nil {
+		return false
+	}
+	_, err = io.WriteString(output, "\n")
+	return err == nil
 }
 
 func cloudAccountCommand() *cobra.Command {

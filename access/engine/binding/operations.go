@@ -65,6 +65,10 @@ func (engine *Engine) EngineCommand(payload []byte) (uint64, error) {
 		return engine.startCloudAccountLoginStart(value.CloudAccountLoginStart)
 	case *bindingpb.EngineCommand_CloudAccountLoginPoll:
 		return engine.startCloudAccountLoginPoll(value.CloudAccountLoginPoll)
+	case *bindingpb.EngineCommand_CloudAccountPasswordLogin:
+		return engine.startCloudAccountPasswordLogin(value.CloudAccountPasswordLogin)
+	case *bindingpb.EngineCommand_CloudAccountDeviceApprove:
+		return engine.startCloudAccountDeviceApprove(value.CloudAccountDeviceApprove)
 	case *bindingpb.EngineCommand_CloudAccountLogout:
 		return engine.startCloudAccountLogout(value.CloudAccountLogout)
 	case *bindingpb.EngineCommand_CloudAccountDevicesSync:
@@ -610,6 +614,38 @@ func (engine *Engine) startCloudAccountLoginPoll(request *bindingpb.CloudAccount
 	return handle, nil
 }
 
+func (engine *Engine) startCloudAccountPasswordLogin(request *bindingpb.CloudAccountPasswordLoginRequest) (uint64, error) {
+	if request == nil || request.GetRequestId() == "" || strings.TrimSpace(request.GetLogin()) == "" || request.GetPassword() == "" {
+		return 0, fmt.Errorf("cloud account password login request is incomplete")
+	}
+	host, err := engine.cloudAccountHost()
+	if err != nil {
+		return 0, err
+	}
+	handle, operationContext, err := engine.startOperation()
+	if err != nil {
+		return 0, err
+	}
+	go engine.runCloudAccountPasswordLogin(handle, operationContext, host, proto.Clone(request).(*bindingpb.CloudAccountPasswordLoginRequest))
+	return handle, nil
+}
+
+func (engine *Engine) startCloudAccountDeviceApprove(request *bindingpb.CloudAccountDeviceApproveRequest) (uint64, error) {
+	if request == nil || request.GetRequestId() == "" || strings.TrimSpace(request.GetUserCode()) == "" {
+		return 0, fmt.Errorf("cloud account device approve request is incomplete")
+	}
+	host, err := engine.cloudAccountHost()
+	if err != nil {
+		return 0, err
+	}
+	handle, operationContext, err := engine.startOperation()
+	if err != nil {
+		return 0, err
+	}
+	go engine.runCloudAccountDeviceApprove(handle, operationContext, host, proto.Clone(request).(*bindingpb.CloudAccountDeviceApproveRequest))
+	return handle, nil
+}
+
 func (engine *Engine) startCloudAccountLogout(request *bindingpb.CloudAccountLogoutRequest) (uint64, error) {
 	if request == nil || request.GetRequestId() == "" {
 		return 0, fmt.Errorf("cloud account logout request is incomplete")
@@ -752,6 +788,42 @@ func (engine *Engine) runCloudAccountLoginPoll(handle uint64, ctx context.Contex
 		result.Error = cloudAccountAPIError("cloud_account_login_poll", err)
 	}
 	engine.emitForHandle(handle, &bindingpb.EventEnvelope{Event: &bindingpb.EventEnvelope_CloudAccountLoginPoll{CloudAccountLoginPoll: result}})
+}
+
+func (engine *Engine) runCloudAccountPasswordLogin(handle uint64, ctx context.Context, host CloudAccountHost, request *bindingpb.CloudAccountPasswordLoginRequest) {
+	result, err := host.LoginCloudAccountWithPassword(ctx, request)
+	if ctx.Err() != nil {
+		result, err = nil, ctx.Err()
+	}
+	engine.markOperationDone(handle)
+	if result == nil {
+		result = &bindingpb.CloudAccountPasswordLoginResult{}
+	} else {
+		result = proto.Clone(result).(*bindingpb.CloudAccountPasswordLoginResult)
+	}
+	result.RequestId, result.OperationHandle = request.GetRequestId(), handle
+	if err != nil {
+		result.Error = cloudAccountAPIError("cloud_account_password_login", err)
+	}
+	engine.emitForHandle(handle, &bindingpb.EventEnvelope{Event: &bindingpb.EventEnvelope_CloudAccountPasswordLogin{CloudAccountPasswordLogin: result}})
+}
+
+func (engine *Engine) runCloudAccountDeviceApprove(handle uint64, ctx context.Context, host CloudAccountHost, request *bindingpb.CloudAccountDeviceApproveRequest) {
+	result, err := host.ApproveCloudDeviceLogin(ctx, request)
+	if ctx.Err() != nil {
+		result, err = nil, ctx.Err()
+	}
+	engine.markOperationDone(handle)
+	if result == nil {
+		result = &bindingpb.CloudAccountDeviceApproveResult{}
+	} else {
+		result = proto.Clone(result).(*bindingpb.CloudAccountDeviceApproveResult)
+	}
+	result.RequestId, result.OperationHandle = request.GetRequestId(), handle
+	if err != nil {
+		result.Error = cloudAccountAPIError("cloud_account_device_approve", err)
+	}
+	engine.emitForHandle(handle, &bindingpb.EventEnvelope{Event: &bindingpb.EventEnvelope_CloudAccountDeviceApprove{CloudAccountDeviceApprove: result}})
 }
 
 func (engine *Engine) runCloudAccountLogout(handle uint64, ctx context.Context, host CloudAccountHost, request *bindingpb.CloudAccountLogoutRequest) {

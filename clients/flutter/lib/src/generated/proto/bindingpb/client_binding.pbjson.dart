@@ -1519,6 +1519,106 @@ final $typed_data.Uint8List cloudAccountDevicesSyncResultDescriptor = $convert.b
     'gLMjIuYW55dHR5LmNsaWVudC5iaW5kaW5nLnYxLkNsb3VkQWNjb3VudFN5bmNlZERldmljZVIH'
     'ZGV2aWNlcxItCgVlcnJvchgIIAEoCzIXLmFueXR0eS5hcGkudjEuQXBpRXJyb3JSBWVycm9y');
 
+@$core.Deprecated('Use cloudAccountPasswordLoginRequestDescriptor instead')
+const CloudAccountPasswordLoginRequest$json = {
+  '1': 'CloudAccountPasswordLoginRequest',
+  '2': [
+    {'1': 'request_id', '3': 1, '4': 1, '5': 9, '10': 'requestId'},
+    {'1': 'login', '3': 2, '4': 1, '5': 9, '10': 'login'},
+    {'1': 'password', '3': 3, '4': 1, '5': 9, '10': 'password'},
+    {
+      '1': 'controller_origin',
+      '3': 4,
+      '4': 1,
+      '5': 9,
+      '10': 'controllerOrigin'
+    },
+  ],
+};
+
+/// Descriptor for `CloudAccountPasswordLoginRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List cloudAccountPasswordLoginRequestDescriptor =
+    $convert.base64Decode(
+        'CiBDbG91ZEFjY291bnRQYXNzd29yZExvZ2luUmVxdWVzdBIdCgpyZXF1ZXN0X2lkGAEgASgJUg'
+        'lyZXF1ZXN0SWQSFAoFbG9naW4YAiABKAlSBWxvZ2luEhoKCHBhc3N3b3JkGAMgASgJUghwYXNz'
+        'd29yZBIrChFjb250cm9sbGVyX29yaWdpbhgEIAEoCVIQY29udHJvbGxlck9yaWdpbg==');
+
+@$core.Deprecated('Use cloudAccountPasswordLoginResultDescriptor instead')
+const CloudAccountPasswordLoginResult$json = {
+  '1': 'CloudAccountPasswordLoginResult',
+  '2': [
+    {'1': 'request_id', '3': 1, '4': 1, '5': 9, '10': 'requestId'},
+    {'1': 'operation_handle', '3': 2, '4': 1, '5': 4, '10': 'operationHandle'},
+    {
+      '1': 'account',
+      '3': 3,
+      '4': 1,
+      '5': 11,
+      '6': '.anytty.client.binding.v1.CloudAccountStatusResult',
+      '10': 'account'
+    },
+    {
+      '1': 'error',
+      '3': 4,
+      '4': 1,
+      '5': 11,
+      '6': '.anytty.api.v1.ApiError',
+      '10': 'error'
+    },
+  ],
+};
+
+/// Descriptor for `CloudAccountPasswordLoginResult`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List cloudAccountPasswordLoginResultDescriptor = $convert.base64Decode(
+    'Ch9DbG91ZEFjY291bnRQYXNzd29yZExvZ2luUmVzdWx0Eh0KCnJlcXVlc3RfaWQYASABKAlSCX'
+    'JlcXVlc3RJZBIpChBvcGVyYXRpb25faGFuZGxlGAIgASgEUg9vcGVyYXRpb25IYW5kbGUSTAoH'
+    'YWNjb3VudBgDIAEoCzIyLmFueXR0eS5jbGllbnQuYmluZGluZy52MS5DbG91ZEFjY291bnRTdG'
+    'F0dXNSZXN1bHRSB2FjY291bnQSLQoFZXJyb3IYBCABKAsyFy5hbnl0dHkuYXBpLnYxLkFwaUVy'
+    'cm9yUgVlcnJvcg==');
+
+@$core.Deprecated('Use cloudAccountDeviceApproveRequestDescriptor instead')
+const CloudAccountDeviceApproveRequest$json = {
+  '1': 'CloudAccountDeviceApproveRequest',
+  '2': [
+    {'1': 'request_id', '3': 1, '4': 1, '5': 9, '10': 'requestId'},
+    {'1': 'user_code', '3': 2, '4': 1, '5': 9, '10': 'userCode'},
+    {'1': 'allow', '3': 3, '4': 1, '5': 8, '10': 'allow'},
+  ],
+};
+
+/// Descriptor for `CloudAccountDeviceApproveRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List cloudAccountDeviceApproveRequestDescriptor =
+    $convert.base64Decode(
+        'CiBDbG91ZEFjY291bnREZXZpY2VBcHByb3ZlUmVxdWVzdBIdCgpyZXF1ZXN0X2lkGAEgASgJUg'
+        'lyZXF1ZXN0SWQSGwoJdXNlcl9jb2RlGAIgASgJUgh1c2VyQ29kZRIUCgVhbGxvdxgDIAEoCFIF'
+        'YWxsb3c=');
+
+@$core.Deprecated('Use cloudAccountDeviceApproveResultDescriptor instead')
+const CloudAccountDeviceApproveResult$json = {
+  '1': 'CloudAccountDeviceApproveResult',
+  '2': [
+    {'1': 'request_id', '3': 1, '4': 1, '5': 9, '10': 'requestId'},
+    {'1': 'operation_handle', '3': 2, '4': 1, '5': 4, '10': 'operationHandle'},
+    {'1': 'approved', '3': 3, '4': 1, '5': 8, '10': 'approved'},
+    {
+      '1': 'error',
+      '3': 4,
+      '4': 1,
+      '5': 11,
+      '6': '.anytty.api.v1.ApiError',
+      '10': 'error'
+    },
+  ],
+};
+
+/// Descriptor for `CloudAccountDeviceApproveResult`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List cloudAccountDeviceApproveResultDescriptor =
+    $convert.base64Decode(
+        'Ch9DbG91ZEFjY291bnREZXZpY2VBcHByb3ZlUmVzdWx0Eh0KCnJlcXVlc3RfaWQYASABKAlSCX'
+        'JlcXVlc3RJZBIpChBvcGVyYXRpb25faGFuZGxlGAIgASgEUg9vcGVyYXRpb25IYW5kbGUSGgoI'
+        'YXBwcm92ZWQYAyABKAhSCGFwcHJvdmVkEi0KBWVycm9yGAQgASgLMhcuYW55dHR5LmFwaS52MS'
+        '5BcGlFcnJvclIFZXJyb3I=');
+
 @$core.Deprecated('Use selfRelayConfigDescriptor instead')
 const SelfRelayConfig$json = {
   '1': 'SelfRelayConfig',
@@ -1786,6 +1886,24 @@ const EngineCommand$json = {
       '9': 0,
       '10': 'selfRelayConfigSet'
     },
+    {
+      '1': 'cloud_account_password_login',
+      '3': 23,
+      '4': 1,
+      '5': 11,
+      '6': '.anytty.client.binding.v1.CloudAccountPasswordLoginRequest',
+      '9': 0,
+      '10': 'cloudAccountPasswordLogin'
+    },
+    {
+      '1': 'cloud_account_device_approve',
+      '3': 24,
+      '4': 1,
+      '5': 11,
+      '6': '.anytty.client.binding.v1.CloudAccountDeviceApproveRequest',
+      '9': 0,
+      '10': 'cloudAccountDeviceApprove'
+    },
   ],
   '8': [
     {'1': 'command'},
@@ -1833,7 +1951,11 @@ final $typed_data.Uint8List engineCommandDescriptor = $convert.base64Decode(
     'aWVudC5iaW5kaW5nLnYxLlNlbGZSZWxheUNvbmZpZ0dldFJlcXVlc3RIAFISc2VsZlJlbGF5Q2'
     '9uZmlnR2V0EmgKFXNlbGZfcmVsYXlfY29uZmlnX3NldBgWIAEoCzIzLmFueXR0eS5jbGllbnQu'
     'YmluZGluZy52MS5TZWxmUmVsYXlDb25maWdTZXRSZXF1ZXN0SABSEnNlbGZSZWxheUNvbmZpZ1'
-    'NldEIJCgdjb21tYW5k');
+    'NldBJ9ChxjbG91ZF9hY2NvdW50X3Bhc3N3b3JkX2xvZ2luGBcgASgLMjouYW55dHR5LmNsaWVu'
+    'dC5iaW5kaW5nLnYxLkNsb3VkQWNjb3VudFBhc3N3b3JkTG9naW5SZXF1ZXN0SABSGWNsb3VkQW'
+    'Njb3VudFBhc3N3b3JkTG9naW4SfQocY2xvdWRfYWNjb3VudF9kZXZpY2VfYXBwcm92ZRgYIAEo'
+    'CzI6LmFueXR0eS5jbGllbnQuYmluZGluZy52MS5DbG91ZEFjY291bnREZXZpY2VBcHByb3ZlUm'
+    'VxdWVzdEgAUhljbG91ZEFjY291bnREZXZpY2VBcHByb3ZlQgkKB2NvbW1hbmQ=');
 
 @$core.Deprecated('Use openSessionResultDescriptor instead')
 const OpenSessionResult$json = {
@@ -2355,6 +2477,24 @@ const EventEnvelope$json = {
       '9': 0,
       '10': 'selfRelayConfigSet'
     },
+    {
+      '1': 'cloud_account_password_login',
+      '3': 39,
+      '4': 1,
+      '5': 11,
+      '6': '.anytty.client.binding.v1.CloudAccountPasswordLoginResult',
+      '9': 0,
+      '10': 'cloudAccountPasswordLogin'
+    },
+    {
+      '1': 'cloud_account_device_approve',
+      '3': 40,
+      '4': 1,
+      '5': 11,
+      '6': '.anytty.client.binding.v1.CloudAccountDeviceApproveResult',
+      '9': 0,
+      '10': 'cloudAccountDeviceApprove'
+    },
   ],
   '8': [
     {'1': 'event'},
@@ -2413,8 +2553,12 @@ final $typed_data.Uint8List eventEnvelopeDescriptor = $convert.base64Decode(
     'Njb3VudERldmljZXNTeW5jEmQKFXNlbGZfcmVsYXlfY29uZmlnX2dldBglIAEoCzIvLmFueXR0'
     'eS5jbGllbnQuYmluZGluZy52MS5TZWxmUmVsYXlDb25maWdSZXN1bHRIAFISc2VsZlJlbGF5Q2'
     '9uZmlnR2V0EmQKFXNlbGZfcmVsYXlfY29uZmlnX3NldBgmIAEoCzIvLmFueXR0eS5jbGllbnQu'
-    'YmluZGluZy52MS5TZWxmUmVsYXlDb25maWdSZXN1bHRIAFISc2VsZlJlbGF5Q29uZmlnU2V0Qg'
-    'cKBWV2ZW50');
+    'YmluZGluZy52MS5TZWxmUmVsYXlDb25maWdSZXN1bHRIAFISc2VsZlJlbGF5Q29uZmlnU2V0En'
+    'wKHGNsb3VkX2FjY291bnRfcGFzc3dvcmRfbG9naW4YJyABKAsyOS5hbnl0dHkuY2xpZW50LmJp'
+    'bmRpbmcudjEuQ2xvdWRBY2NvdW50UGFzc3dvcmRMb2dpblJlc3VsdEgAUhljbG91ZEFjY291bn'
+    'RQYXNzd29yZExvZ2luEnwKHGNsb3VkX2FjY291bnRfZGV2aWNlX2FwcHJvdmUYKCABKAsyOS5h'
+    'bnl0dHkuY2xpZW50LmJpbmRpbmcudjEuQ2xvdWRBY2NvdW50RGV2aWNlQXBwcm92ZVJlc3VsdE'
+    'gAUhljbG91ZEFjY291bnREZXZpY2VBcHByb3ZlQgcKBWV2ZW50');
 
 @$core.Deprecated('Use credentialResolveRequestDescriptor instead')
 const CredentialResolveRequest$json = {

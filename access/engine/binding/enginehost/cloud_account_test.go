@@ -5,8 +5,10 @@ import (
 	"crypto/ed25519"
 	"crypto/rand"
 	"encoding/json"
+	"io"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -826,5 +828,486 @@ func TestBindingEngineDispatchesCloudAccountAndSelfRelayCommands(t *testing.T) {
 	})
 	if relayEv.GetSelfRelayConfigSet() == nil || relayEv.GetSelfRelayConfigSet().GetError() != nil || relayEv.GetSelfRelayConfigSet().GetConfig().GetEndpoint() != "198.51.100.10:41102" {
 		t.Fatalf("unexpected relay set event: %+v", relayEv)
+	}
+}
+
+func TestCloudAccountPasswordLoginAndDeviceApprove(t *testing.T) {
+	var currentNowMu sync.Mutex
+	currentNow := time.Date(2026, 12, 9, 12, 0, 0, 0, time.UTC)
+	getNow := func() time.Time {
+		currentNowMu.Lock()
+		defer currentNowMu.Unlock()
+		return currentNow
+	}
+	setNow := func(next time.Time) {
+		currentNowMu.Lock()
+		currentNow = next
+		currentNowMu.Unlock()
+	}
+
+	var refreshCalls atomic.Int32
+	var approveCalls atomic.Int32
+	var lastApproveMu sync.Mutex
+	var lastApproveAuth string
+	var lastApproveCode string
+	var lastApproveAllow bool
+
+	writeProtoJSON := func(w http.ResponseWriter, msg proto.Message) {
+		payload, err := (protojson.MarshalOptions{UseProtoNames: true}).Marshal(msg)
+		if err != nil {
+			t.Fatalf("marshal protojson: %v", err)
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write(payload)
+	}
+
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		body, _ := io.ReadAll(r.Body)
+		now := getNow()
+		switch r.URL.Path {
+		case "/api/account/native-login":
+			req := &cloudv1.LoginAccountRequest{}
+			if err := (protojson.UnmarshalOptions{DiscardUnknown: true}).Unmarshal(body, req); err != nil {
+				http.Error(w, "bad json", http.StatusBadRequest)
+				return
+			}
+			switch {
+			case req.GetLogin() == "alice@example.com" && req.GetPassword() == "alice-pass-1":
+				writeProtoJSON(w, &cloudv1.LoginAccountResponse{
+					Account: &cloudv1.AccountProfile{
+						AccountId:   "acct-alice",
+						Email:       "alice@example.com",
+						DisplayName: "Alice",
+					},
+					Credential: &cloudv1.AccountTokenCredential{
+						RefreshId:        "ref-alice-1",
+						AccessToken:      "access-alice-1",
+						RefreshToken:     []byte("refresh-alice-1"),
+						AccessExpiresAt:  timestamppb.New(now.Add(15 * time.Minute)),
+						RefreshExpiresAt: timestamppb.New(now.Add(24 * time.Hour)),
+					},
+				})
+			case req.GetLogin() == "bob@example.com" && req.GetPassword() == "bob-pass-1":
+				writeProtoJSON(w, &cloudv1.LoginAccountResponse{
+					Account: &cloudv1.AccountProfile{
+						AccountId:   "acct-bob",
+						Email:       "bob@example.com",
+						DisplayName: "Bob",
+					},
+					Credential: &cloudv1.AccountTokenCredential{
+						RefreshId:        "ref-bob-1",
+						AccessToken:      "access-bob-1",
+						RefreshToken:     []byte("refresh-bob-1"),
+						AccessExpiresAt:  timestamppb.New(now.Add(15 * time.Minute)),
+						RefreshExpiresAt: timestamppb.New(now.Add(24 * time.Hour)),
+					},
+				})
+			default:
+				w.Header().Set("Content-Type", "application/json")
+				w.WriteHeader(http.StatusUnauthorized)
+				_, _ = w.Write([]byte(`{"code":"unauthenticated","message":"invalid email or password"}`))
+			}
+		case "/api/account/native-refresh":
+			refreshCalls.Add(1)
+			req := &cloudv1.RefreshAccountTokenRequest{}
+			if err := (protojson.UnmarshalOptions{DiscardUnknown: true}).Unmarshal(body, req); err != nil {
+				http.Error(w, "bad json", http.StatusBadRequest)
+				return
+			}
+			if string(req.GetRefreshToken()) != "refresh-alice-1" {
+				w.WriteHeader(http.StatusUnauthorized)
+				return
+			}
+			writeProtoJSON(w, &cloudv1.RefreshAccountTokenResponse{
+				Account: &cloudv1.AccountProfile{
+					AccountId:   "acct-alice",
+					Email:       "alice@example.com",
+					DisplayName: "Alice",
+				},
+				Credential: &cloudv1.AccountTokenCredential{
+					RefreshId:        "ref-alice-2",
+					AccessToken:      "access-alice-2",
+					RefreshToken:     []byte("refresh-alice-2"),
+					AccessExpiresAt:  timestamppb.New(now.Add(1 * time.Hour)),
+					RefreshExpiresAt: timestamppb.New(now.Add(48 * time.Hour)),
+				},
+			})
+		case "/api/device/approve":
+			approveCalls.Add(1)
+			req := &cloudv1.ApproveDeviceLoginRequest{}
+			if err := (protojson.UnmarshalOptions{DiscardUnknown: true}).Unmarshal(body, req); err != nil {
+				http.Error(w, "bad json", http.StatusBadRequest)
+				return
+			}
+			lastApproveMu.Lock()
+			lastApproveAuth = r.Header.Get("Authorization")
+			lastApproveCode = req.GetUserCode()
+			lastApproveAllow = req.GetAllow()
+			lastApproveMu.Unlock()
+			writeProtoJSON(w, &cloudv1.ApproveDeviceLoginResponse{})
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer srv.Close()
+
+	platform := newMemoryMobilePlatform()
+	broker := binding.NewPlatformBroker()
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	go platform.serve(ctx, broker)
+
+	host, err := New(Options{
+		Broker:             broker,
+		ClientName:         "anytty-android",
+		CredentialPrefix:   "android-access-",
+		CloudProduct:       cloudv1.ClientProduct_CLIENT_PRODUCT_ANDROID,
+		DefaultCloudOrigin: srv.URL,
+		AccountHTTPClient:  srv.Client(),
+		Now:                getNow,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = host.Close() }()
+
+	var disconnectedMu sync.Mutex
+	var disconnectedEndpoints []endpoint.EndpointID
+	host.disconnectEndpointFn = func(_ context.Context, epID endpoint.EndpointID) error {
+		disconnectedMu.Lock()
+		disconnectedEndpoints = append(disconnectedEndpoints, epID)
+		disconnectedMu.Unlock()
+		return nil
+	}
+
+	engine, err := binding.NewEngine(host)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = engine.Close() }()
+
+	sendCommand := func(cmd *bindingpb.EngineCommand) *bindingpb.EventEnvelope {
+		raw, err := proto.Marshal(cmd)
+		if err != nil {
+			t.Fatal(err)
+		}
+		opHandle, err := engine.EngineCommand(raw)
+		if err != nil {
+			t.Fatalf("EngineCommand: %v", err)
+		}
+		evRaw, err := engine.NextEvent(ctx)
+		if err != nil {
+			t.Fatalf("NextEvent: %v", err)
+		}
+		ev := &bindingpb.EventEnvelope{}
+		if err := proto.Unmarshal(evRaw, ev); err != nil {
+			t.Fatal(err)
+		}
+		_ = engine.Release(opHandle)
+		return ev
+	}
+
+	// 1. Not-signed-in rejection on device approve.
+	notSignedInEv := sendCommand(&bindingpb.EngineCommand{
+		Command: &bindingpb.EngineCommand_CloudAccountDeviceApprove{
+			CloudAccountDeviceApprove: &bindingpb.CloudAccountDeviceApproveRequest{
+				RequestId: "app-0",
+				UserCode:  "ABCD-EFGH",
+				Allow:     true,
+			},
+		},
+	})
+	if notSignedInEv.GetCloudAccountDeviceApprove().GetError() == nil {
+		t.Fatal("expected ApproveCloudDeviceLogin to fail when not signed in")
+	}
+
+	// 2. Wrong password returns error and NEVER leaks password.
+	wrongPassEv := sendCommand(&bindingpb.EngineCommand{
+		Command: &bindingpb.EngineCommand_CloudAccountPasswordLogin{
+			CloudAccountPasswordLogin: &bindingpb.CloudAccountPasswordLoginRequest{
+				RequestId: "pw-bad",
+				Login:     "alice@example.com",
+				Password:  "secret-wrong-pw-999",
+			},
+		},
+	})
+	if wrongErr := wrongPassEv.GetCloudAccountPasswordLogin().GetError(); wrongErr == nil {
+		t.Fatal("expected wrong password login to fail")
+	} else if strings.Contains(wrongErr.GetMessage(), "secret-wrong-pw-999") {
+		t.Fatalf("password leaked in error message: %q", wrongErr.GetMessage())
+	}
+
+	// 3. Password login success (via EngineCommand dispatch).
+	loginEv := sendCommand(&bindingpb.EngineCommand{
+		Command: &bindingpb.EngineCommand_CloudAccountPasswordLogin{
+			CloudAccountPasswordLogin: &bindingpb.CloudAccountPasswordLoginRequest{
+				RequestId: "pw-alice",
+				Login:     " alice@example.com ",
+				Password:  "alice-pass-1",
+			},
+		},
+	})
+	loginRes := loginEv.GetCloudAccountPasswordLogin()
+	if loginRes == nil || loginRes.GetError() != nil || !loginRes.GetAccount().GetSignedIn() || loginRes.GetAccount().GetAccountId() != "acct-alice" {
+		t.Fatalf("unexpected password login result: %+v", loginRes)
+	}
+
+	// 4. Device approve (allow=true) normalizes lowercase code & trims whitespace.
+	allowEv := sendCommand(&bindingpb.EngineCommand{
+		Command: &bindingpb.EngineCommand_CloudAccountDeviceApprove{
+			CloudAccountDeviceApprove: &bindingpb.CloudAccountDeviceApproveRequest{
+				RequestId: "app-allow",
+				UserCode:  " abcd-efgh ",
+				Allow:     true,
+			},
+		},
+	})
+	allowRes := allowEv.GetCloudAccountDeviceApprove()
+	if allowRes == nil || allowRes.GetError() != nil || !allowRes.GetApproved() {
+		t.Fatalf("unexpected device approve allow result: %+v", allowRes)
+	}
+	lastApproveMu.Lock()
+	if lastApproveAuth != "Bearer access-alice-1" || lastApproveCode != "ABCD-EFGH" || !lastApproveAllow {
+		t.Fatalf("unexpected approve call: auth=%q code=%q allow=%v", lastApproveAuth, lastApproveCode, lastApproveAllow)
+	}
+	lastApproveMu.Unlock()
+
+	// 5. Device deny (allow=false) after access token expires -> auto-refreshes and saves rotated session.
+	setNow(getNow().Add(20 * time.Minute))
+	denyRes, err := host.ApproveCloudDeviceLogin(ctx, &bindingpb.CloudAccountDeviceApproveRequest{
+		RequestId: "app-deny",
+		UserCode:  "wxyz-5678",
+		Allow:     false,
+	})
+	if err != nil || denyRes.GetApproved() {
+		t.Fatalf("unexpected device deny result: %+v, err=%v", denyRes, err)
+	}
+	if refreshCalls.Load() != 1 {
+		t.Fatalf("expected 1 auto-refresh call, got %d", refreshCalls.Load())
+	}
+	lastApproveMu.Lock()
+	if lastApproveAuth != "Bearer access-alice-2" || lastApproveCode != "WXYZ-5678" || lastApproveAllow {
+		t.Fatalf("unexpected deny call after refresh: auth=%q code=%q allow=%v", lastApproveAuth, lastApproveCode, lastApproveAllow)
+	}
+	lastApproveMu.Unlock()
+	reloadedSession, found, malformed, err := host.loadCloudSession(ctx)
+	if err != nil || !found || malformed || reloadedSession.AccessToken != "access-alice-2" || string(reloadedSession.RefreshToken) != "refresh-alice-2" {
+		t.Fatalf("rotated session was not persisted: %+v found=%v malformed=%v err=%v", reloadedSession, found, malformed, err)
+	}
+
+	// 6. Seed an Account Alice Cloud endpoint + an offline LAN endpoint, then switch to Bob via password login.
+	lanPub, _, _ := ed25519.GenerateKey(rand.Reader)
+	cloudPub, _, _ := ed25519.GenerateKey(rand.Reader)
+	_, err = host.UpsertEndpoint(ctx, &bindingpb.EndpointUpsertRequest{
+		RequestId: "seed-lan-pw",
+		Endpoint: &remoteauthpb.EndpointConfigV1{
+			SchemaVersion: 1,
+			EndpointId:    "lan-keep",
+			Label:         "LAN Keep",
+			ConnectMode:   remoteauthpb.EndpointConnectMode_ENDPOINT_CONNECT_MODE_ON_DEMAND,
+			Enabled:       true,
+			Identity: &remoteauthpb.EndpointDaemonIdentity{
+				DeviceId:          "device-lan-keep",
+				DeviceFingerprint: remoteauth.Fingerprint(lanPub),
+			},
+			Routes: []*remoteauthpb.EndpointRouteConfigV1{
+				{
+					SchemaVersion: 1,
+					RouteId:       "direct",
+					Enabled:       true,
+					Source:        remoteauthpb.EndpointSource_ENDPOINT_SOURCE_BOOTSTRAP,
+					CredentialRef: "android-access-lan-keep",
+					Route: &remoteauthpb.EndpointRouteConfigV1_DirectQuic{
+						DirectQuic: &remoteauthpb.DirectQUICRouteConfig{
+							SignalingAddresses: []string{"192.168.1.99:41120"},
+							IceTcpAddresses:    []string{"192.168.1.99:41121"},
+						},
+					},
+				},
+			},
+		},
+	})
+	if err != nil {
+		t.Fatalf("seed LAN endpoint: %v", err)
+	}
+	_, err = host.UpsertEndpoint(ctx, &bindingpb.EndpointUpsertRequest{
+		RequestId: "seed-cloud-alice",
+		Endpoint: &remoteauthpb.EndpointConfigV1{
+			SchemaVersion: 1,
+			EndpointId:    "alice-cloud-box",
+			Label:         "Alice Cloud Box",
+			ConnectMode:   remoteauthpb.EndpointConnectMode_ENDPOINT_CONNECT_MODE_ON_DEMAND,
+			Enabled:       true,
+			Identity: &remoteauthpb.EndpointDaemonIdentity{
+				DeviceId:          "device-alice-cloud",
+				DeviceFingerprint: remoteauth.Fingerprint(cloudPub),
+			},
+			Routes: []*remoteauthpb.EndpointRouteConfigV1{
+				{
+					SchemaVersion: 1,
+					RouteId:       "cloud",
+					Enabled:       true,
+					Source:        remoteauthpb.EndpointSource_ENDPOINT_SOURCE_CLOUD,
+					CredentialRef: "account-alice-cred",
+					Route: &remoteauthpb.EndpointRouteConfigV1_CloudQuic{
+						CloudQuic: &remoteauthpb.CloudQUICRouteConfig{
+							TargetDeviceId: "device-alice-cloud",
+							RelayMode:      remoteauthpb.CloudRelayMode_CLOUD_RELAY_MODE_AUTO,
+						},
+					},
+				},
+			},
+		},
+	})
+	if err != nil {
+		t.Fatalf("seed Alice cloud endpoint: %v", err)
+	}
+	platform.mu.Lock()
+	platform.credentials["account-alice-cred"] = &memoryPlatformCred{endpointID: "alice-cloud-box"}
+	platform.mu.Unlock()
+
+	bobRes, err := host.LoginCloudAccountWithPassword(ctx, &bindingpb.CloudAccountPasswordLoginRequest{
+		RequestId: "pw-bob",
+		Login:     "bob@example.com",
+		Password:  "bob-pass-1",
+	})
+	if err != nil || !bobRes.GetAccount().GetSignedIn() || bobRes.GetAccount().GetAccountId() != "acct-bob" {
+		t.Fatalf("Bob password login failed: %+v, err=%v", bobRes, err)
+	}
+	if bobRes.GetAccount().GetSyncedDeviceCount() != 0 {
+		t.Fatalf("expected 0 synced devices after account switch, got %d", bobRes.GetAccount().GetSyncedDeviceCount())
+	}
+	platform.mu.Lock()
+	_, aliceCredExists := platform.credentials["account-alice-cred"]
+	platform.mu.Unlock()
+	if aliceCredExists {
+		t.Fatal("Alice credential leaked into Bob account on password login switch")
+	}
+	regAfter, err := host.GetEndpointRegistry(ctx, &bindingpb.EndpointRegistryGetRequest{RequestId: "reg-bob"})
+	if err != nil {
+		t.Fatalf("GetEndpointRegistry: %v", err)
+	}
+	if len(regAfter.GetRegistry().GetEndpoints()) != 1 || regAfter.GetRegistry().GetEndpoints()[0].GetEndpointId() != "lan-keep" {
+		t.Fatalf("expected only lan-keep after switch, got %+v", regAfter.GetRegistry().GetEndpoints())
+	}
+	disconnectedMu.Lock()
+	gotDisconnected := append([]endpoint.EndpointID(nil), disconnectedEndpoints...)
+	disconnectedMu.Unlock()
+	if len(gotDisconnected) != 1 || gotDisconnected[0] != "alice-cloud-box" {
+		t.Fatalf("expected alice-cloud-box to be disconnected on password account switch, got %v", gotDisconnected)
+	}
+	if approveCalls.Load() != 2 {
+		t.Fatalf("expected 2 approve calls, got %d", approveCalls.Load())
+	}
+}
+
+func TestApproveCloudDeviceLoginDoesNotBlockBehindSlowDeviceSync(t *testing.T) {
+	now := time.Date(2026, 12, 9, 13, 0, 0, 0, time.UTC)
+	syncStarted := make(chan struct{})
+	releaseSync := make(chan struct{})
+
+	writeProtoJSON := func(w http.ResponseWriter, msg proto.Message) {
+		payload, err := (protojson.MarshalOptions{UseProtoNames: true}).Marshal(msg)
+		if err != nil {
+			t.Fatalf("marshal protojson: %v", err)
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write(payload)
+	}
+
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/api/account/native-login":
+			writeProtoJSON(w, &cloudv1.LoginAccountResponse{
+				Account: &cloudv1.AccountProfile{AccountId: "acct-1", Email: "alice@example.com"},
+				Credential: &cloudv1.AccountTokenCredential{
+					RefreshId:        "ref-1",
+					AccessToken:      "access-1",
+					RefreshToken:     []byte("refresh-1"),
+					AccessExpiresAt:  timestamppb.New(now.Add(time.Hour)),
+					RefreshExpiresAt: timestamppb.New(now.Add(24 * time.Hour)),
+				},
+			})
+		case "/api/daemons":
+			close(syncStarted)
+			<-releaseSync
+			writeProtoJSON(w, &cloudv1.ListMyDaemonsResponse{})
+		case "/api/device/approve":
+			writeProtoJSON(w, &cloudv1.ApproveDeviceLoginResponse{})
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer srv.Close()
+
+	platform := newMemoryMobilePlatform()
+	broker := binding.NewPlatformBroker()
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	go platform.serve(ctx, broker)
+
+	host, err := New(Options{
+		Broker:             broker,
+		ClientName:         "anytty-android",
+		CredentialPrefix:   "android-access-",
+		CloudProduct:       cloudv1.ClientProduct_CLIENT_PRODUCT_ANDROID,
+		DefaultCloudOrigin: srv.URL,
+		AccountHTTPClient:  srv.Client(),
+		AccountSyncCloud:   &cloudclient.Client{},
+		Now:                func() time.Time { return now },
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = host.Close() }()
+
+	if _, err := host.LoginCloudAccountWithPassword(ctx, &bindingpb.CloudAccountPasswordLoginRequest{
+		RequestId: "login-1",
+		Login:     "alice@example.com",
+		Password:  "pw-1",
+	}); err != nil {
+		t.Fatalf("LoginCloudAccountWithPassword: %v", err)
+	}
+
+	syncDone := make(chan error, 1)
+	go func() {
+		_, syncErr := host.SyncCloudAccountDevices(ctx, &bindingpb.CloudAccountDevicesSyncRequest{RequestId: "sync-slow"})
+		syncDone <- syncErr
+	}()
+
+	// Wait until SyncCloudAccountDevices is blocked in network I/O.
+	select {
+	case <-syncStarted:
+	case <-time.After(3 * time.Second):
+		t.Fatal("timed out waiting for slow sync to start")
+	}
+
+	// ApproveCloudDeviceLogin must succeed immediately without waiting for sync!
+	approveDone := make(chan error, 1)
+	go func() {
+		res, appErr := host.ApproveCloudDeviceLogin(ctx, &bindingpb.CloudAccountDeviceApproveRequest{
+			RequestId: "approve-fast",
+			UserCode:  "ABCD-EFGH",
+			Allow:     true,
+		})
+		if appErr == nil && !res.GetApproved() {
+			appErr = context.Canceled
+		}
+		approveDone <- appErr
+	}()
+
+	select {
+	case appErr := <-approveDone:
+		if appErr != nil {
+			t.Fatalf("ApproveCloudDeviceLogin while sync in-flight failed: %v", appErr)
+		}
+	case <-time.After(2 * time.Second):
+		close(releaseSync)
+		t.Fatal("ApproveCloudDeviceLogin blocked behind slow SyncCloudAccountDevices")
+	}
+
+	close(releaseSync)
+	if syncErr := <-syncDone; syncErr != nil {
+		t.Fatalf("SyncCloudAccountDevices: %v", syncErr)
 	}
 }

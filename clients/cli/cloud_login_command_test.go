@@ -6,6 +6,7 @@ import (
 	"crypto/ed25519"
 	"crypto/rand"
 	"crypto/sha256"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -808,5 +809,66 @@ func TestCloudLoginAccountSwitchStopsLivePoolAndKeepsDisabledIfNewEnrollFails(t 
 	}
 	if fakePool.enables.Load() != 0 {
 		t.Fatalf("RemoteCloudEnable calls = %d, want 0 after failed Account B enroll", fakePool.enables.Load())
+	}
+}
+
+func TestRenderCloudLoginQRProducesSquareQRAndRespectsTerminalBounds(t *testing.T) {
+	const activateURI = "https://cloud.anytty.com/app/activate?code=ABCD-EFGH"
+
+	rendered, modules, rows, err := renderCloudLoginQR(activateURI)
+	if err != nil {
+		t.Fatalf("renderCloudLoginQR: %v", err)
+	}
+	if modules < 23 || rows != (modules+1)/2 {
+		t.Fatalf("unexpected QR geometry: modules=%d rows=%d", modules, rows)
+	}
+	if rows+6 > 24 {
+		t.Fatalf("QR with prompt overhead (%d rows) must fit on a standard 80x24 terminal", rows+6)
+	}
+	lines := strings.Split(strings.TrimSuffix(rendered, "\n"), "\n")
+	if len(lines) != rows {
+		t.Fatalf("rendered line count = %d, want %d", len(lines), rows)
+	}
+	// First column of every row must start with a white quiet-zone cell (top & bottom light -> "\x1b[47m ").
+	for i, line := range lines {
+		if !strings.HasPrefix(line, "\x1b[47m ") {
+			t.Fatalf("line %d missing 1-module white quiet zone on left edge: %q", i, line)
+		}
+		if !strings.HasSuffix(line, "\x1b[0m") {
+			t.Fatalf("line %d missing ANSI reset: %q", i, line)
+		}
+	}
+
+	// Non-TTY buffer falls back to text-only without error.
+	var nonTTY bytes.Buffer
+	if writeCloudLoginQRIfFits(&nonTTY, activateURI) {
+		t.Fatal("writeCloudLoginQRIfFits should return false for non-TTY buffer")
+	}
+	if nonTTY.Len() != 0 {
+		t.Fatalf("expected empty non-TTY buffer, got %q", nonTTY.String())
+	}
+
+	// Interactive terminal: too small -> returns false; standard 80x24 -> writes QR.
+	prevIsTerm := v3PairOutputIsTerminal
+	prevSize := v3PairTerminalSize
+	t.Cleanup(func() {
+		v3PairOutputIsTerminal = prevIsTerm
+		v3PairTerminalSize = prevSize
+	})
+	v3PairOutputIsTerminal = func(io.Writer) bool { return true }
+
+	v3PairTerminalSize = func(io.Writer) (int, int, bool) { return 20, 10, true }
+	var smallTerm bytes.Buffer
+	if writeCloudLoginQRIfFits(&smallTerm, activateURI) {
+		t.Fatal("writeCloudLoginQRIfFits should fall back on small terminal")
+	}
+
+	v3PairTerminalSize = func(io.Writer) (int, int, bool) { return 80, 24, true }
+	var standardTerm bytes.Buffer
+	if !writeCloudLoginQRIfFits(&standardTerm, activateURI) {
+		t.Fatal("writeCloudLoginQRIfFits should render QR on standard 80x24 terminal")
+	}
+	if !strings.Contains(standardTerm.String(), "AnyTTY mobile app") || !strings.Contains(standardTerm.String(), "\x1b[40m") {
+		t.Fatalf("unexpected terminal QR output: %q", standardTerm.String())
 	}
 }

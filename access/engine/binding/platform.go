@@ -80,6 +80,8 @@ type CloudAccountHost interface {
 	GetCloudAccountStatus(context.Context, *bindingpb.CloudAccountStatusGetRequest) (*bindingpb.CloudAccountStatusResult, error)
 	StartCloudAccountLogin(context.Context, *bindingpb.CloudAccountLoginStartRequest) (*bindingpb.CloudAccountLoginStartResult, error)
 	PollCloudAccountLogin(context.Context, *bindingpb.CloudAccountLoginPollRequest) (*bindingpb.CloudAccountLoginPollResult, error)
+	LoginCloudAccountWithPassword(context.Context, *bindingpb.CloudAccountPasswordLoginRequest) (*bindingpb.CloudAccountPasswordLoginResult, error)
+	ApproveCloudDeviceLogin(context.Context, *bindingpb.CloudAccountDeviceApproveRequest) (*bindingpb.CloudAccountDeviceApproveResult, error)
 	LogoutCloudAccount(context.Context, *bindingpb.CloudAccountLogoutRequest) (*bindingpb.CloudAccountLogoutResult, error)
 	SyncCloudAccountDevices(context.Context, *bindingpb.CloudAccountDevicesSyncRequest) (*bindingpb.CloudAccountDevicesSyncResult, error)
 }

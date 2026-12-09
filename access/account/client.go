@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"context"
 	"crypto/ed25519"
-	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -138,16 +137,52 @@ func (client *Client) PollDeviceLogin(ctx context.Context, deviceCode string) (*
 	return response, nil
 }
 
+// LoginWithPassword signs in with email/login and password via the native
+// JSON endpoint that returns durable refresh credentials in the response body.
+func (client *Client) LoginWithPassword(ctx context.Context, login, password string) (*cloudv1.LoginAccountResponse, error) {
+	trimmedLogin := strings.TrimSpace(login)
+	if trimmedLogin == "" || password == "" {
+		return nil, fmt.Errorf("cloud account login and password are required")
+	}
+	response := &cloudv1.LoginAccountResponse{}
+	if err := client.postProto(ctx, "/api/account/native-login", &cloudv1.LoginAccountRequest{
+		Login:    trimmedLogin,
+		Password: password,
+	}, response); err != nil {
+		return nil, err
+	}
+	if response.GetAccount() == nil || response.GetCredential() == nil || response.GetCredential().GetAccessToken() == "" || len(response.GetCredential().GetRefreshToken()) == 0 {
+		return nil, fmt.Errorf("cloud Controller returned an incomplete login response")
+	}
+	return response, nil
+}
+
+// ApproveDeviceLogin approves or denies a pending CLI/desktop Device Code
+// login on behalf of the currently authenticated account.
+func (client *Client) ApproveDeviceLogin(ctx context.Context, accessToken, userCode string, allow bool) error {
+	trimmedToken := strings.TrimSpace(accessToken)
+	trimmedCode := strings.TrimSpace(userCode)
+	if trimmedToken == "" || trimmedCode == "" {
+		return fmt.Errorf("cloud account access token and user code are required")
+	}
+	header := http.Header{}
+	header.Set("Authorization", "Bearer "+trimmedToken)
+	response := &cloudv1.ApproveDeviceLoginResponse{}
+	return client.doProto(ctx, http.MethodPost, "/api/device/approve", header, &cloudv1.ApproveDeviceLoginRequest{
+		UserCode: trimmedCode,
+		Allow:    allow,
+	}, response)
+}
+
 // Refresh rotates the durable refresh token and returns the new credential.
 func (client *Client) Refresh(ctx context.Context, refreshToken []byte) (*cloudv1.RefreshAccountTokenResponse, error) {
 	if len(refreshToken) == 0 {
 		return nil, ErrSessionMalformed
 	}
-	encoded := base64.RawURLEncoding.EncodeToString(refreshToken)
-	header := http.Header{}
-	header.Set("Cookie", "anytty_cloud_refresh="+encoded)
 	response := &cloudv1.RefreshAccountTokenResponse{}
-	if err := client.doProto(ctx, http.MethodPost, "/api/account/refresh", header, &cloudv1.RefreshAccountTokenRequest{}, response); err != nil {
+	if err := client.postProto(ctx, "/api/account/native-refresh", &cloudv1.RefreshAccountTokenRequest{
+		RefreshToken: append([]byte(nil), refreshToken...),
+	}, response); err != nil {
 		return nil, err
 	}
 	if response.GetCredential() == nil || response.GetCredential().GetAccessToken() == "" || len(response.GetCredential().GetRefreshToken()) == 0 {
@@ -286,7 +321,7 @@ func (client *Client) doProto(ctx context.Context, method, path string, header h
 		return nil
 	}
 	if err := (protojson.UnmarshalOptions{DiscardUnknown: true}).Unmarshal(payload, response); err != nil {
-		return fmt.Errorf("decode cloud account response: %w", err)
+		return fmt.Errorf("decode cloud account response: invalid JSON payload")
 	}
 	return nil
 }
