@@ -52,7 +52,7 @@ func TestConnectionPolicyUsesGoRegistryTransactionAndAvailability(t *testing.T) 
 		t.Fatalf("initial policy = %#v", initial.GetState())
 	}
 	availability := initial.GetState().GetRoutes()
-	if len(availability) != 3 || availability[0].GetRouteKind() != bindingpb.ConnectionRouteKind_CONNECTION_ROUTE_KIND_DIRECT || availability[0].GetReason() != bindingpb.ConnectionPolicyAvailabilityReason_CONNECTION_POLICY_AVAILABILITY_REASON_PLATFORM_UNSUPPORTED ||
+	if len(availability) != 3 || availability[0].GetRouteKind() != bindingpb.ConnectionRouteKind_CONNECTION_ROUTE_KIND_DIRECT || availability[0].GetReason() != bindingpb.ConnectionPolicyAvailabilityReason_CONNECTION_POLICY_AVAILABILITY_REASON_CREDENTIAL_UNAVAILABLE ||
 		availability[2].GetRouteKind() != bindingpb.ConnectionRouteKind_CONNECTION_ROUTE_KIND_CLOUD || availability[2].GetReason() != bindingpb.ConnectionPolicyAvailabilityReason_CONNECTION_POLICY_AVAILABILITY_REASON_ROUTE_NOT_CONFIGURED {
 		t.Fatalf("route availability = %#v", availability)
 	}

@@ -18,7 +18,7 @@ import (
 	"github.com/anytty/anytty/proto/access/remoteauthpb"
 	"github.com/anytty/anytty/proto/access/wire"
 	"github.com/anytty/anytty/shared/remoteauth"
-	"github.com/anytty/anytty/shared/transport/datachannel"
+	"github.com/anytty/anytty/shared/transport"
 	"google.golang.org/protobuf/proto"
 )
 
@@ -427,7 +427,7 @@ func classifyTransportTerminalError(err error) error {
 		return &clientruntime.Error{Code: code, Message: closedErr.Error(), Cause: err, Attempted: true}
 	}
 	if errors.As(err, &runtimeErr) || errors.As(err, &peerErr) || errors.As(err, &requestErr) ||
-		errors.Is(err, datachannel.ErrReceiveQueueExhausted) || errors.Is(err, wire.ErrFrameTooLarge) {
+		errors.Is(err, transport.ErrReceiveQueueExhausted) || errors.Is(err, wire.ErrFrameTooLarge) {
 		return err
 	}
 	return &clientruntime.Error{

@@ -228,28 +228,6 @@ final class AnyttyClientEngine {
     }
   }
 
-  /// Answers an endpoint desktop SDP offer and returns the answer SDP.
-  Uint8List startDesktop(String offer) {
-    _ensureOpen();
-    final offerBytes = Uint8List.fromList(utf8.encode(offer));
-    if (offerBytes.isEmpty) {
-      throw ArgumentError.value(offer, 'offer', 'must not be empty');
-    }
-    final out = calloc<anytty_buffer_v1>();
-    final data = calloc<Uint8>(offerBytes.length);
-    try {
-      data.asTypedList(offerBytes.length).setAll(0, offerBytes);
-      _check(
-        'desktop_start',
-        _native.anytty_desktop_start(_handle, data, offerBytes.length, out),
-      );
-      return _copyAndRelease(out.ref);
-    } finally {
-      calloc.free(out);
-      calloc.free(data);
-    }
-  }
-
   void sendDesktopInput(Uint8List input) {
     _payload('desktop_send_input', input, (data, length) {
       return _native.anytty_desktop_send_input(_handle, data, length);

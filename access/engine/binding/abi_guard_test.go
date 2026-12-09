@@ -19,7 +19,7 @@ var expectedCSymbols = []string{
 	"anytty_engine_open_resource_stream", "anytty_engine_send_resource_stream_frame", "anytty_engine_close_resource_stream",
 	"anytty_engine_command", "anytty_engine_next_event",
 	"anytty_platform_next_request", "anytty_platform_complete",
-	"anytty_desktop_start", "anytty_engine_start_desktop_stream", "anytty_desktop_next_video", "anytty_desktop_send_input", "anytty_desktop_close",
+	"anytty_engine_start_desktop_stream", "anytty_desktop_next_video", "anytty_desktop_send_input", "anytty_desktop_close",
 	"anytty_engine_cancel", "anytty_engine_close_session", "anytty_engine_release",
 	"anytty_engine_close", "anytty_buffer_free",
 }

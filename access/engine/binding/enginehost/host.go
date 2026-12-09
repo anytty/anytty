@@ -13,6 +13,7 @@ import (
 	"log"
 	"strings"
 	"sync"
+	"syscall"
 	"time"
 
 	cloudadapter "github.com/anytty/anytty/access/engine/adapter/cloud"
@@ -43,10 +44,10 @@ const (
 )
 
 // Options 定义单个平台 generation 的 primitive 依赖。
-// Broker 与 peer factory 必须只属于当前 engine；关闭后不得复用到下一代。
+// Broker 必须只属于当前 engine；关闭后不得复用到下一代。
 type Options struct {
 	Broker               *binding.PlatformBroker
-	DirectPeers          direct.PeerFactory
+	RouteControl         func(networkHandle uint64) func(network, address string, raw syscall.RawConn) error
 	SSHCredentials       port.SSHCredentialSource
 	ClientName           string
 	CredentialPrefix     string
@@ -73,8 +74,8 @@ type Host struct {
 
 // New 校验平台依赖并创建共享 managed host。
 func New(options Options) (*Host, error) {
-	if options.Broker == nil || options.DirectPeers == nil {
-		return nil, fmt.Errorf("binding engine host requires broker and Direct peer factory")
+	if options.Broker == nil {
+		return nil, fmt.Errorf("binding engine host requires broker")
 	}
 	options.ClientName = strings.TrimSpace(options.ClientName)
 	if options.ClientName == "" {
@@ -90,8 +91,8 @@ func New(options Options) (*Host, error) {
 	if options.CloudProduct != cloudv1.ClientProduct_CLIENT_PRODUCT_UNSPECIFIED && !validCloudProduct(options.CloudProduct) {
 		return nil, fmt.Errorf("binding Cloud client product is invalid")
 	}
-	if options.SSHCredentials == nil && options.DirectPeers != nil {
-		// Android/native binding 默认复用同一 platform broker 的不可导出 SSH signer；浏览器没有 Direct primitive，不会启用该 Route。
+	if options.SSHCredentials == nil {
+		// Android/iOS native binding 默认复用同一 platform broker 的不可导出 SSH signer。
 		options.SSHCredentials = platformSSHCredential{broker: options.Broker}
 	}
 	host := &Host{options: options, owner: clientruntime.NewSessionOwnerWithAuthority(options.SessionAuthority), cloudBootID: uuid.NewString()}
@@ -386,21 +387,18 @@ func (host *Host) routeConnectors(authorizer peeradapter.CapabilityAuthorizer) m
 
 func (host *Host) routeConnectorsWithProfiles(authorizer peeradapter.CapabilityAuthorizer, profiles platformCloudProfiles) map[endpoint.RouteKind]clientruntime.PeerConnector {
 	connectors := make(map[endpoint.RouteKind]clientruntime.PeerConnector, 3)
-	if host.options.DirectPeers != nil {
-		connectors[endpoint.RouteDirectWebRTCTCP] = &direct.Dialer{
-			Peers: host.options.DirectPeers, Authorization: authorizer, ClientName: host.options.ClientName, Now: host.options.Now,
-		}
-		if host.options.SSHCredentials != nil {
-			connectors[endpoint.RouteSSHWebRTCTCP] = sshadapter.NewDialer(sshadapter.Options{
-				Peers: host.options.DirectPeers, Authorization: authorizer, Credentials: host.options.SSHCredentials,
-				ClientName: host.options.ClientName,
-			})
-		}
+	connectors[endpoint.RouteDirectWebRTCTCP] = &direct.Dialer{
+		Authorization: authorizer, RouteControl: host.options.RouteControl, ClientName: host.options.ClientName, Now: host.options.Now,
 	}
-	cloudPeers, cloudSupported := host.options.DirectPeers.(cloudadapter.PeerFactory)
-	if validCloudProduct(host.options.CloudProduct) && cloudSupported {
+	if host.options.SSHCredentials != nil {
+		connectors[endpoint.RouteSSHWebRTCTCP] = sshadapter.NewDialer(sshadapter.Options{
+			Authorization: authorizer, Credentials: host.options.SSHCredentials,
+			ClientName: host.options.ClientName,
+		})
+	}
+	if validCloudProduct(host.options.CloudProduct) {
 		connectors[endpoint.RouteManagedWebRTC] = &platformCloudConnector{
-			profiles: profiles, peers: cloudPeers,
+			profiles:      profiles,
 			authorization: authorizer, product: host.options.CloudProduct, clientName: host.options.ClientName,
 		}
 	}
@@ -533,16 +531,13 @@ func pairingClaimRoutes(candidate endpoint.EndpointCandidate, options Options) (
 		}
 		switch route.Kind {
 		case endpoint.RouteDirectWebRTCTCP:
-			if options.DirectPeers != nil {
-				routes = append(routes, route)
-			}
+			routes = append(routes, route)
 		case endpoint.RouteSSHWebRTCTCP:
-			if options.DirectPeers != nil && options.SSHCredentials != nil {
+			if options.SSHCredentials != nil {
 				routes = append(routes, route)
 			}
 		case endpoint.RouteManagedWebRTC:
-			_, cloudPeers := options.DirectPeers.(cloudadapter.PeerFactory)
-			if cloudPeers && options.Broker != nil && validCloudProduct(options.CloudProduct) {
+			if options.Broker != nil && validCloudProduct(options.CloudProduct) {
 				routes = append(routes, route)
 			}
 		}
@@ -572,21 +567,16 @@ func (host *Host) redeemPairingRace(ctx context.Context, attempts []clientruntim
 			var err error
 			switch attempt.Route().Kind {
 			case endpoint.RouteDirectWebRTCTCP:
-				paired, err = (&direct.PairingConnector{Peers: host.options.DirectPeers, Now: host.options.Now}).Redeem(raceContext, attempt, request)
+				paired, err = (&direct.PairingConnector{RouteControl: host.options.RouteControl, Now: host.options.Now}).Redeem(raceContext, attempt, request)
 			case endpoint.RouteSSHWebRTCTCP:
-				paired, err = (&sshadapter.PairingConnector{Peers: host.options.DirectPeers, Credentials: host.options.SSHCredentials, Now: host.options.Now}).Redeem(raceContext, attempt, request)
+				paired, err = (&sshadapter.PairingConnector{Credentials: host.options.SSHCredentials, Now: host.options.Now}).Redeem(raceContext, attempt, request)
 			case endpoint.RouteManagedWebRTC:
-				cloudPeers, ok := host.options.DirectPeers.(cloudadapter.PeerFactory)
-				if !ok {
-					err = fmt.Errorf("Cloud pairing peer factory is unavailable")
-					break
-				}
 				protocolClient, resolveErr := host.cloudProfiles().Resolve(raceContext, attempt.Route().AccountProfileRef)
 				if resolveErr != nil {
 					err = resolveErr
 					break
 				}
-				paired, err = (&cloudadapter.PairingConnector{Peers: cloudPeers, Cloud: protocolClient, Product: host.options.CloudProduct, Now: host.options.Now}).Redeem(raceContext, attempt, request)
+				paired, err = (&cloudadapter.PairingConnector{Cloud: protocolClient, Product: host.options.CloudProduct, Now: host.options.Now}).Redeem(raceContext, attempt, request)
 			default:
 				err = fmt.Errorf("pairing Route %q is unsupported", attempt.Route().Kind)
 			}
@@ -633,9 +623,6 @@ func (host *Host) Close() error {
 		_ = host.supervisor.Close()
 		_ = host.owner.Close()
 		_ = host.cloudTransports.Close()
-		if closer, ok := host.options.DirectPeers.(interface{ Close() error }); ok {
-			_ = closer.Close()
-		}
 		_ = host.options.Broker.Close()
 	})
 	return nil
@@ -687,18 +674,16 @@ func routePlanEnvironment(ctx context.Context, target endpoint.Endpoint, options
 		}
 		go func() { results <- applyPlatformLocalDiscovery(ctx, original, options) }()
 	}
-	environment := clientruntime.RoutePlanEnvironment{}
-	if options.DirectPeers != nil {
-		environment.SupportedRouteKinds = append(environment.SupportedRouteKinds, endpoint.RouteDirectWebRTCTCP)
+	environment := clientruntime.RoutePlanEnvironment{
+		SupportedRouteKinds: []endpoint.RouteKind{endpoint.RouteDirectWebRTCTCP},
 	}
 	_, sshContextSupported := options.SSHCredentials.(contextSSHCredentialAvailability)
 	_, sshLegacySupported := options.SSHCredentials.(sshCredentialAvailability)
-	sshSupported := options.DirectPeers != nil && options.SSHCredentials != nil && (sshContextSupported || sshLegacySupported)
+	sshSupported := options.SSHCredentials != nil && (sshContextSupported || sshLegacySupported)
 	if sshSupported {
 		environment.SupportedRouteKinds = append(environment.SupportedRouteKinds, endpoint.RouteSSHWebRTCTCP)
 	}
-	_, cloudPeerSupported := options.DirectPeers.(cloudadapter.PeerFactory)
-	cloudSupported := cloudPeerSupported && validCloudProduct(options.CloudProduct)
+	cloudSupported := validCloudProduct(options.CloudProduct)
 	if cloudSupported {
 		environment.SupportedRouteKinds = append(environment.SupportedRouteKinds, endpoint.RouteManagedWebRTC)
 	}
@@ -864,7 +849,6 @@ func (source platformCloudProfiles) Available(ctx context.Context, reference str
 // platformCloudConnector 延迟解析当前本地 profile，然后把整个 Cloud attempt 交回 Go adapter。
 type platformCloudConnector struct {
 	profiles      platformCloudProfiles
-	peers         cloudadapter.PeerFactory
 	authorization peeradapter.Authorizer
 	product       cloudv1.ClientProduct
 	clientName    string
@@ -881,7 +865,7 @@ func (connector *platformCloudConnector) Connect(ctx context.Context, request cl
 	}
 	log.Printf("anytty cloud connect generation=%d stage=cloud_profile_resolve stage_ms=%d total_ms=%d", request.Stamp().Generation, time.Since(startedAt).Milliseconds(), time.Since(startedAt).Milliseconds())
 	return (&cloudadapter.Dialer{
-		Peers: connector.peers, Cloud: protocolClient, Authorization: connector.authorization,
+		Cloud: protocolClient, Authorization: connector.authorization,
 		Product: connector.product, ClientName: connector.clientName,
 	}).Connect(ctx, request)
 }

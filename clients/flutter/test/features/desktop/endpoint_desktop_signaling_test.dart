@@ -1,13 +1,9 @@
-import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:fixnum/fixnum.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:http/http.dart' as http;
-import 'package:http/testing.dart';
 
 import 'package:anytty_native/src/features/desktop/data/desktop_signaling.dart';
-import 'package:anytty_native/src/features/desktop/data/dev_http_desktop_signaling.dart';
 import 'package:anytty_native/src/features/desktop/data/endpoint_desktop_signaling.dart';
 import 'package:anytty_native/src/generated/proto/apipb/application.pb.dart';
 import 'package:anytty_native/src/generated/proto/apipb/common.pb.dart';
@@ -104,48 +100,5 @@ void main() {
     expect(executor.commands.single.desktopSessionOpen.displayId, 0);
     expect(offer.displays, isEmpty);
     expect(offer.selectedDisplayId, 0);
-  });
-
-  test('dev HTTP signaling parses the display payload', () async {
-    final client = MockClient((request) async {
-      return http.Response(
-        jsonEncode({
-          'sessionId': 'session-1',
-          'offer': 'v=0\r\noffer',
-          'width': 1280,
-          'height': 720,
-          'codec': 'h264',
-          'displays': [
-            {
-              'id': 2,
-              'name': 'Side display',
-              'x': -1280,
-              'y': 0,
-              'width': 1280,
-              'height': 720,
-              'pixelWidth': 2560,
-              'pixelHeight': 1440,
-              'primary': false,
-              'scale': 2,
-            },
-          ],
-          'selectedDisplayId': 2,
-        }),
-        200,
-      );
-    });
-    final signaling = DevHttpDesktopSignaling(
-      host: Uri.parse('http://127.0.0.1:8787'),
-      httpClient: client,
-    );
-
-    final offer = await signaling.open(
-      settings: const DesktopStreamSettings(displayId: 2),
-    );
-
-    expect(offer.displays.single.id, 2);
-    expect(offer.displays.single.x, -1280);
-    expect(offer.displays.single.resolutionLabel, '2560×1440');
-    expect(offer.selectedDisplayId, 2);
   });
 }

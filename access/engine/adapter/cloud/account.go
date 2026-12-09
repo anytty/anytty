@@ -20,7 +20,7 @@ import (
 type AccountBootstrapRequest struct {
 	EndpointID         endpoint.EndpointID
 	DaemonIdentity     endpoint.DaemonIdentity
-	Route              endpoint.AccessRoute // managed WebRTC route
+	Route              endpoint.AccessRoute
 	Locator            *cloudv1.EdgeLocator
 	Attestation        *cloudv1.AccountDeviceAttestation
 	AttestationProduct cloudv1.ClientProduct
@@ -29,16 +29,16 @@ type AccountBootstrapRequest struct {
 	ClientLabel        string
 }
 
-// openAccountCloudPeer is a test seam for the full signaling/WebRTC bootstrap.
+// openAccountCloudPeer is a test seam for the full signaling/QUIC bootstrap.
 // Production always uses the normal Cloud peer exchange path.
 var openAccountCloudPeer = openResolvedCloudPeer
 
-// BootstrapAccountPeer opens one Edge signaling/WebRTC attempt and runs
-// AccountOpen over the resulting DataChannel. It reuses the normal Cloud peer
+// BootstrapAccountPeer opens one Edge signaling/QUIC attempt and runs
+// AccountOpen over the resulting session. It reuses the normal Cloud peer
 // and exchange path; it never downgrades to CapabilityOpen or bearer access.
 // The bootstrap peer is always released before returning.
-func BootstrapAccountPeer(ctx context.Context, peers PeerFactory, cloud *cloudclient.Client, request AccountBootstrapRequest) (remoteauth.ClientAccountResult, error) {
-	if ctx == nil || peers == nil || cloud == nil || request.Signer == nil {
+func BootstrapAccountPeer(ctx context.Context, cloud *cloudclient.Client, request AccountBootstrapRequest) (remoteauth.ClientAccountResult, error) {
+	if ctx == nil || cloud == nil || request.Signer == nil {
 		return remoteauth.ClientAccountResult{}, errors.New("account bootstrap dependencies are incomplete")
 	}
 	if strings.TrimSpace(string(request.EndpointID)) == "" || request.DaemonIdentity.Validate(true) != nil ||
@@ -48,7 +48,7 @@ func BootstrapAccountPeer(ctx context.Context, peers PeerFactory, cloud *cloudcl
 	}
 	route := request.Route
 	if route.Kind != endpoint.RouteManagedWebRTC {
-		return remoteauth.ClientAccountResult{}, errors.New("account bootstrap requires a managed WebRTC route")
+		return remoteauth.ClientAccountResult{}, errors.New("account bootstrap requires a managed Cloud route")
 	}
 	if route.ID == "" {
 		route.ID = endpoint.RouteID("cloud")
@@ -74,22 +74,9 @@ func BootstrapAccountPeer(ctx context.Context, peers PeerFactory, cloud *cloudcl
 		accountResult   remoteauth.ClientAccountResult
 	)
 	verify := func(ctx context.Context, opened *openedCloudPeer) error {
-		var binding remoteauth.ChannelBinding
-		if peerBinding := opened.TransportBinding(); peerBinding.Kind != "" {
-			var bindErr error
-			binding, bindErr = remoteauth.ChannelBindingFromTransport(peerBinding)
-			if bindErr != nil {
-				return fmt.Errorf("bind account bootstrap transport channel: %w", bindErr)
-			}
-		} else {
-			fingerprint, err := opened.RemoteCertificateFingerprint()
-			if err != nil {
-				return fmt.Errorf("read account bootstrap DTLS fingerprint: %w", err)
-			}
-			binding, err = remoteauth.DTLSChannelBinding(fingerprint)
-			if err != nil {
-				return fmt.Errorf("bind account bootstrap DTLS channel: %w", err)
-			}
+		binding, err := remoteauth.ChannelBindingFromTransport(opened.TransportBinding())
+		if err != nil {
+			return fmt.Errorf("bind account bootstrap transport channel: %w", err)
 		}
 		handshakeTransport, err := opened.handshakeTransport()
 		if err != nil {
@@ -108,7 +95,7 @@ func BootstrapAccountPeer(ctx context.Context, peers PeerFactory, cloud *cloudcl
 		accountResultMu.Unlock()
 		return nil
 	}
-	opened, err := openAccountCloudPeer(ctx, attempt, peers, cloud, resolved, request.Identity, request.Signer, request.AttestationProduct, nil, verify)
+	opened, err := openAccountCloudPeer(ctx, attempt, cloud, resolved, request.Identity, request.Signer, request.AttestationProduct, nil, verify)
 	accountResultMu.Lock()
 	finalResult := accountResult
 	accountResultMu.Unlock()

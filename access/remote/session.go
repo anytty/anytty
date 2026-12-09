@@ -29,16 +29,30 @@ type outboundDrainer interface {
 }
 
 // drainSessionResponse flushes the final pairing/account frame before the
-// Session is closed. The Session owns no raw Transport; adapters that can flush
-// implement Drain (the WebRTC Session delegates to its reliable DataChannel).
-func drainSessionResponse(ctx context.Context, session transport.Session) error {
-	drainer, ok := session.(outboundDrainer)
-	if !ok {
+// Session is closed. On QUIC/TCP sessions without a custom Drain hook, closing
+// write on the control stream and waiting briefly for the peer to finish
+// reading avoids racing CONNECTION_CLOSE against the final PairingAccepted
+// stream frame.
+func drainSessionResponse(ctx context.Context, session transport.Session, control transport.MessageStream) error {
+	if control != nil {
+		_ = control.CloseWrite()
+	}
+	if drainer, ok := session.(outboundDrainer); ok {
+		drainCtx, cancel := context.WithTimeout(ctx, time.Second)
+		defer cancel()
+		return drainer.Drain(drainCtx)
+	}
+	if session == nil {
 		return nil
 	}
-	drainCtx, cancel := context.WithTimeout(ctx, time.Second)
-	defer cancel()
-	return drainer.Drain(drainCtx)
+	timer := time.NewTimer(time.Second)
+	defer timer.Stop()
+	select {
+	case <-session.Done():
+	case <-ctx.Done():
+	case <-timer.C:
+	}
+	return nil
 }
 
 // SessionAcceptor 是远程 Session 进入 core-v2 的唯一授权入口。
@@ -52,17 +66,6 @@ type SessionAcceptor struct {
 	Account     remoteauth.AccountAttestationVerifier
 	Random      io.Reader
 	Now         func() time.Time
-	// RequireMedia makes the WebRTC Answerer wait for the unordered media
-	// DataChannel before constructing the Session. It is set by WebRTC
-	// ingress that can serve desktop; non-WebRTC ingress ignores it.
-	RequireMedia bool
-}
-
-// SessionRequiresMedia implements webrtc.MediaRequiredHandler without
-// coupling access/remote to the WebRTC adapter. The Answerer only waits when
-// this ingress can actually carry a desktop MediaSession.
-func (acceptor SessionAcceptor) SessionRequiresMedia() bool {
-	return acceptor.RequireMedia
 }
 
 // ServeSession 在一条 transport.Session 上完成 remoteauth，并把同一个 Session
@@ -137,7 +140,7 @@ func (acceptor SessionAcceptor) ServeSession(ctx context.Context, session transp
 		// PairingAccepted is the final frame on this Session; it must never be
 		// reused as a business session. Flush the reliable DataChannel before
 		// the deferred close terminates the control stream and the Session.
-		if err := drainSessionResponse(ctx, session); err != nil {
+		if err := drainSessionResponse(ctx, session, control); err != nil {
 			return fmt.Errorf("drain PairingExchange response: %w", err)
 		}
 		return nil
@@ -233,7 +236,7 @@ func (acceptor PairingAcceptor) ServeSession(ctx context.Context, session transp
 	if result.Mode != remoteauth.ServerHandshakeModePairing {
 		return fmt.Errorf("pairing transport rejected non-pairing auth mode %d", result.Mode)
 	}
-	if err := drainSessionResponse(ctx, session); err != nil {
+	if err := drainSessionResponse(ctx, session, control); err != nil {
 		return fmt.Errorf("drain PairingAccepted response: %w", err)
 	}
 	return nil

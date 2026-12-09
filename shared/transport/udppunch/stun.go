@@ -9,7 +9,7 @@ import (
 	"os"
 	"time"
 
-	"github.com/pion/stun/v3"
+	"github.com/anytty/anytty/shared/netpath"
 )
 
 const (
@@ -93,7 +93,7 @@ func GatherSTUNSocket(
 }
 
 func querySTUNOnce(ctx context.Context, pc net.PacketConn, stunAddrs []*net.UDPAddr) (netip.AddrPort, time.Duration, error) {
-	req, err := stun.Build(stun.TransactionID, stun.BindingRequest)
+	reqRaw, reqTxID, err := netpath.BuildSTUNBindingRequest()
 	if err != nil {
 		return netip.AddrPort{}, 0, fmt.Errorf("udppunch: build STUN request: %w", err)
 	}
@@ -124,7 +124,7 @@ func querySTUNOnce(ctx context.Context, pc net.PacketConn, stunAddrs []*net.UDPA
 			if addr == nil {
 				continue
 			}
-			if _, werr := pc.WriteTo(req.Raw, addr); werr != nil {
+			if _, werr := pc.WriteTo(reqRaw, addr); werr != nil {
 				lastErr = werr
 				continue
 			}
@@ -186,7 +186,7 @@ func querySTUNOnce(ctx context.Context, pc net.PacketConn, stunAddrs []*net.UDPA
 			return netip.AddrPort{}, 0, fmt.Errorf("udppunch: read STUN response: %w", err)
 		}
 
-		mapped, ok := parseSTUNBindingSuccess(buf[:n], req.TransactionID)
+		mapped, ok := parseSTUNBindingSuccess(buf[:n], reqTxID)
 		if !ok {
 			continue
 		}
@@ -198,28 +198,10 @@ func querySTUNOnce(ctx context.Context, pc net.PacketConn, stunAddrs []*net.UDPA
 	}
 }
 
-func parseSTUNBindingSuccess(raw []byte, txID [stun.TransactionIDSize]byte) (netip.AddrPort, bool) {
-	if len(raw) < 20 {
+func parseSTUNBindingSuccess(raw []byte, txID [netpath.STUNTransactionIDSize]byte) (netip.AddrPort, bool) {
+	respTxID, mapped, ok := netpath.ParseSTUNBindingSuccess(raw)
+	if !ok || respTxID != txID {
 		return netip.AddrPort{}, false
 	}
-	msg := &stun.Message{Raw: append([]byte(nil), raw...)}
-	if err := msg.Decode(); err != nil {
-		return netip.AddrPort{}, false
-	}
-	if msg.Type != stun.BindingSuccess || msg.TransactionID != txID {
-		return netip.AddrPort{}, false
-	}
-	var xorAddr stun.XORMappedAddress
-	if err := xorAddr.GetFrom(msg); err == nil {
-		if ip, ok := netip.AddrFromSlice(xorAddr.IP); ok && xorAddr.Port > 0 && xorAddr.Port <= 65535 {
-			return netip.AddrPortFrom(ip.Unmap(), uint16(xorAddr.Port)), true
-		}
-	}
-	var mappedAddr stun.MappedAddress
-	if err := mappedAddr.GetFrom(msg); err == nil {
-		if ip, ok := netip.AddrFromSlice(mappedAddr.IP); ok && mappedAddr.Port > 0 && mappedAddr.Port <= 65535 {
-			return netip.AddrPortFrom(ip.Unmap(), uint16(mappedAddr.Port)), true
-		}
-	}
-	return netip.AddrPort{}, false
+	return mapped, true
 }

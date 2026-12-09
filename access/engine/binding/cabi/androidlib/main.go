@@ -55,7 +55,6 @@ var androidLibrary = struct {
 
 type androidHost interface {
 	binding.Host
-	StartDesktop(context.Context, string) (string, error)
 	NextDesktopVideo(context.Context) ([]byte, error)
 	NextDesktopAudio(context.Context) ([]byte, error)
 	SendDesktopInput([]byte) error
@@ -338,26 +337,13 @@ func anytty_engine_start_desktop_stream(engine C.anytty_handle_t, session C.anyt
 		return C.ANYTTY_STATUS_INVALID_ARGUMENT
 	}
 	payload := C.GoBytes(unsafe.Pointer(resourceData), C.int(resourceLength))
-	return status(androidLibrary.registry.StartDesktopStream(uint64(engine), uint64(session), payload))
-}
-
-//export anytty_desktop_start
-func anytty_desktop_start(engine C.anytty_handle_t, offerData *C.uint8_t, offerLength C.size_t, out *C.anytty_buffer_v1) C.anytty_status_v1 {
-	if offerData == nil || offerLength == 0 || uint64(offerLength) > uint64(binding.MaxPayloadBytes) || out == nil {
-		return C.ANYTTY_STATUS_INVALID_ARGUMENT
-	}
-	host := androidEngineHost(uint64(engine))
-	if host == nil {
-		return C.ANYTTY_STATUS_INVALID_HANDLE
-	}
-	answer, err := host.StartDesktop(context.Background(), string(C.GoBytes(unsafe.Pointer(offerData), C.int(offerLength))))
-	if err != nil {
+	if err := androidLibrary.registry.StartDesktopStream(uint64(engine), uint64(session), payload); err != nil {
 		return status(err)
 	}
 	androidLibrary.Lock()
 	androidLibrary.desktopInput[uint64(engine)] = desktop.NewInputPolicy(desktop.InputRelative, 0.5, 0.5)
 	androidLibrary.Unlock()
-	return allocateBuffer([]byte(answer), out)
+	return C.ANYTTY_STATUS_OK
 }
 
 //export anytty_desktop_next_video

@@ -4,7 +4,7 @@ package main
 
 import (
 	"context"
-	pionadapter "github.com/anytty/anytty/access/engine/adapter/webrtc/pion"
+
 	"github.com/anytty/anytty/access/engine/binding"
 	"github.com/anytty/anytty/access/engine/binding/enginehost"
 	"github.com/anytty/anytty/access/engine/mobileconfig"
@@ -25,7 +25,6 @@ func newIOSProductionHost() (*iosProductionHost, error) {
 	broker := binding.NewPlatformBroker()
 	host, err := enginehost.New(enginehost.Options{
 		Broker:           broker,
-		DirectPeers:      newIOSPeerFactory(),
 		ClientName:       "anytty-ios",
 		CredentialPrefix: "ios-access-",
 		SessionAuthority: iosSessionAuthority,
@@ -40,10 +39,6 @@ func newIOSProductionHost() (*iosProductionHost, error) {
 		return nil, err
 	}
 	return &iosProductionHost{Host: host, broker: broker}, nil
-}
-
-func newIOSPeerFactory() pionadapter.Factory {
-	return pionadapter.Factory{Logger: nil}
 }
 
 func (host *iosProductionHost) close() error { return host.Close() }

@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/pion/stun/v3"
+	"github.com/anytty/anytty/shared/netpath"
 )
 
 func mustReadPacket(t *testing.T, conn *PacketConn, timeout time.Duration) ([]byte, netip.AddrPort) {
@@ -325,11 +325,11 @@ func TestCGNATLowPortInjectAndRecovery(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	stunReq, err := stun.Build(stun.TransactionID, stun.BindingRequest)
+	stunReqRaw, reqTxID, err := netpath.BuildSTUNBindingRequest()
 	if err != nil {
 		t.Fatal(err)
 	}
-	unsolicitedSTUNResp, err := stun.Build(stun.TransactionID, stun.BindingSuccess)
+	unsolicitedSTUNRespRaw, err := netpath.BuildSTUNBindingSuccess(reqTxID, netip.AddrPort{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -368,14 +368,14 @@ func TestCGNATLowPortInjectAndRecovery(t *testing.T) {
 
 		// STUN Binding Request (0x0001, e.g. ICE connectivity check) from
 		// contacted peer to < 1024 port is also dropped.
-		if _, err := peer.WriteTo(stunReq.Raw, udpAddrFromAddrPort(mapped)); err != nil {
+		if _, err := peer.WriteTo(stunReqRaw, udpAddrFromAddrPort(mapped)); err != nil {
 			t.Fatal(err)
 		}
 		assertNoPacket(t, sock, 10*time.Millisecond)
 
 		// Unsolicited STUN Binding Success (0x0101) from a non-contacted peer
 		// is dropped even under FilterEIF.
-		if _, err := uncontactedPeer.WriteTo(unsolicitedSTUNResp.Raw, udpAddrFromAddrPort(mapped)); err != nil {
+		if _, err := uncontactedPeer.WriteTo(unsolicitedSTUNRespRaw, udpAddrFromAddrPort(mapped)); err != nil {
 			t.Fatal(err)
 		}
 		assertNoPacket(t, sock, 10*time.Millisecond)
@@ -414,12 +414,12 @@ func TestCGNATLowPortInjectAndRecovery(t *testing.T) {
 		t.Fatalf("recovered reply = (%q, %s), want (%q, %s)", string(reply), src, "recovered", peer.LocalAddrPort())
 	}
 
-	if _, err := peer.WriteTo(stunReq.Raw, udpAddrFromAddrPort(mapped)); err != nil {
+	if _, err := peer.WriteTo(stunReqRaw, udpAddrFromAddrPort(mapped)); err != nil {
 		t.Fatal(err)
 	}
 	gotSTUN, src := mustReadPacket(t, recoveredSock, time.Second)
-	if !bytes.Equal(gotSTUN, stunReq.Raw) || src != peer.LocalAddrPort() {
-		t.Fatalf("recovered STUN check = (%d bytes, %s), want (%d bytes, %s)", len(gotSTUN), src, len(stunReq.Raw), peer.LocalAddrPort())
+	if !bytes.Equal(gotSTUN, stunReqRaw) || src != peer.LocalAddrPort() {
+		t.Fatalf("recovered STUN check = (%d bytes, %s), want (%d bytes, %s)", len(gotSTUN), src, len(stunReqRaw), peer.LocalAddrPort())
 	}
 }
 

@@ -27,7 +27,6 @@ import (
 	providerv1 "github.com/anytty/anytty/proto/provider/v1"
 	"github.com/anytty/anytty/shared/remoteauth"
 	"github.com/anytty/anytty/shared/transport"
-	"github.com/anytty/anytty/shared/transport/datachannel"
 	"github.com/google/uuid"
 	"google.golang.org/protobuf/proto"
 )
@@ -605,7 +604,7 @@ func (session *session) handleRequest(ctx context.Context, request internalproto
 	if err := session.sendFrame(0, wire.TypeResponse, response); err != nil {
 		// 屏幕帧是可丢的：背压时放弃这一帧，客户端下一次轮询会拿到新的净 delta。
 		// 控制帧/其它响应仍然按失败处理。
-		if errors.Is(err, datachannel.ErrBackpressure) && command.GetLiveScreenNext() != nil {
+		if errors.Is(err, transport.ErrBackpressure) && command.GetLiveScreenNext() != nil {
 			session.logger.Warn("access screen frame dropped on backpressure", "bytes", len(response))
 			return nil
 		}
@@ -958,7 +957,7 @@ func (session *session) startScreenStream(binding *streamBinding) {
 				return
 			}
 			if err := session.sendFrame(binding.clientChannel, wire.TypeScreen, screenmodel.EncodeFrame(payload)); err != nil {
-				if errors.Is(err, datachannel.ErrBackpressure) {
+				if errors.Is(err, transport.ErrBackpressure) {
 					// observed 不推进：下一次 LiveScreen 自然把中间 revision 合并掉。
 					select {
 					case <-time.After(15 * time.Millisecond):
@@ -1532,9 +1531,6 @@ func isManagementCommand(command *apipb.CommandEnvelope) bool {
 		*apipb.CommandEnvelope_AssistConsentList,
 		*apipb.CommandEnvelope_AssistConsentDecide,
 		*apipb.CommandEnvelope_RemoteStatus,
-		*apipb.CommandEnvelope_RemoteLocalStatus,
-		*apipb.CommandEnvelope_RemoteLocalEnable,
-		*apipb.CommandEnvelope_RemoteLocalDisable,
 		*apipb.CommandEnvelope_RemoteCloudStatus,
 		*apipb.CommandEnvelope_RemoteCloudEnable,
 		*apipb.CommandEnvelope_RemoteCloudDisable,
@@ -1597,27 +1593,27 @@ func (session *session) sendFrame(channel uint16, typ uint8, payload []byte) err
 // 这条 DataChannel 是有序单流：控制帧只能排在已入队的数据后面，所以
 // 小应答（输入 ack、错误）必须走 control，文件/browser 走 bulk 更早让路，
 // 屏幕/PTY 维持 normal。这样一次屏幕突发不会把按键回显压到几秒之后。
-func framePriority(typ uint8, payload []byte) datachannel.Priority {
+func framePriority(typ uint8, payload []byte) transport.Priority {
 	switch typ {
 	case wire.TypeFileData, wire.TypeBrowserData, wire.TypeFileAck:
-		return datachannel.PriorityBulk
+		return transport.PriorityBulk
 	case wire.TypePTYOutput, wire.TypeEvent:
-		return datachannel.PriorityNormal
+		return transport.PriorityNormal
 	case wire.TypeDesktopVideo:
-		return datachannel.PriorityMedia
+		return transport.PriorityMedia
 	case wire.TypeResponse:
 		// 输入应答和大多数控制应答都很小；屏幕 delta 通常更大，走 normal。
 		if len(payload) <= 8<<10 {
-			return datachannel.PriorityControl
+			return transport.PriorityControl
 		}
-		return datachannel.PriorityNormal
+		return transport.PriorityNormal
 	default:
 		// ready/closed/sync-lost/error 等流控帧必须尽快送达。
-		return datachannel.PriorityControl
+		return transport.PriorityControl
 	}
 }
 
-func (session *session) sendFrameClass(channel uint16, typ uint8, payload []byte, priority datachannel.Priority) error {
+func (session *session) sendFrameClass(channel uint16, typ uint8, payload []byte, priority transport.Priority) error {
 	if session.carrier == nil {
 		return errors.New("access/server: session has no transport carrier")
 	}

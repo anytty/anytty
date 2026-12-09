@@ -142,14 +142,14 @@ final class AndroidDesktopTexturePlatform
       _surfaceCodec = codec;
       _surfaceFps = fps;
       _surfaceGeneration += 1;
-      // Legacy SDP mode answers the offer and gathers ICE here. The
-      // resource-stream path already attached the unified access stream in Go,
-      // so it only creates the decoder/surface.
-      var answer = '';
+      // The resource-stream path already attached the unified access stream in
+      // Go, so Android only creates the decoder/surface here.
       if (nativePeer) {
-        final handle = engineHandle;
-        answer = await Isolate.run(() => _startDesktopSession(handle, offer));
+        throw UnsupportedError(
+          'Legacy WebRTC SDP desktop signaling has been removed; use the access resource stream.',
+        );
       }
+      const answer = '';
       if (_closed) {
         throw StateError('Android desktop texture platform was closed');
       }
@@ -788,11 +788,6 @@ final class AndroidDesktopTexturePlatform
     await close();
     _cursorStyle.dispose();
   }
-}
-
-String _startDesktopSession(int engineHandle, String offer) {
-  final engine = AnyttyClientEngine.attach(engineHandle);
-  return utf8.decode(engine.startDesktop(offer));
 }
 
 void _closeDesktopSession(int engineHandle) {

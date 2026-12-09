@@ -21,6 +21,10 @@ type clientPunchOfferState struct {
 
 func (state *clientPunchOfferState) closeAll() {}
 
+type clientRelayOfferState struct{}
+
+func (state *clientRelayOfferState) closeAll() {}
+
 func prepareClientPunchOffer(
 	_ context.Context,
 	_ *cloudclient.RouteResolution,
@@ -36,6 +40,22 @@ func completeClientPunchSession(
 	_ *directAttemptEvents,
 ) (*openedCloudPeer, error) {
 	return nil, errors.New("Cloud QUIC punch is not supported on js/wasm")
+}
+
+func prepareClientRelayOffer(
+	_ context.Context,
+	_ *cloudclient.RouteResolution,
+	_ *cloudv1.ClientReady,
+) (*clientRelayOfferState, *cloudv1.CloudPunchOffer, error) {
+	return nil, nil, errors.New("Cloud QUIC relay is not supported on js/wasm")
+}
+
+func completeClientRelaySession(
+	_ context.Context,
+	_ *clientRelayOfferState,
+	_ *cloudclient.SignalSession,
+) (*openedCloudPeer, error) {
+	return nil, errors.New("Cloud QUIC relay is not supported on js/wasm")
 }
 
 func fillCloudQUICConnectionSnapshot(_ *clientruntime.ConnectionSnapshot, _ transport.Session) {}

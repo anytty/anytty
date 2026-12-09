@@ -4,9 +4,10 @@ package main
 
 import "testing"
 
-func TestIOSPeerFactoryUsesNativeInterfaceEnumeration(t *testing.T) {
-	factory := newIOSPeerFactory()
-	if factory.Network != nil || factory.NetworkFactory != nil || factory.RouteNetworkFactory != nil {
-		t.Fatal("iOS peer factory must leave Pion network enumeration enabled")
+func TestIOSProductionHostStartsCleanly(t *testing.T) {
+	host, err := newIOSProductionHost()
+	if err != nil {
+		t.Fatal(err)
 	}
+	defer host.close()
 }

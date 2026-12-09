@@ -4,19 +4,22 @@ package direct
 
 import (
 	"context"
+	"errors"
+	"syscall"
+	"time"
 
-	peeradapter "github.com/anytty/anytty/access/engine/adapter/peer"
 	clientruntime "github.com/anytty/anytty/access/engine/runtime"
 	"github.com/anytty/anytty/shared/transport"
 )
 
-func (dialer *Dialer) tryConnectDirectQUIC(
-	_ context.Context,
-	_ clientruntime.AttemptRequest,
-	_ peeradapter.PreparedAuthorization,
-	_ func(string),
-) (clientruntime.ReadyPeerSession, error, bool) {
-	return nil, nil, false
+const defaultDirectQUICDialTimeout = 750 * time.Millisecond
+
+func supportsDirectQUIC() bool { return false }
+
+func dialFirstDirectQUIC(_ context.Context, _ []string, _ func(string, string, syscall.RawConn) error) (transport.Session, string, error) {
+	return nil, "", errors.New("direct QUIC is unavailable on wasm")
 }
 
-func fillQUICConnectionSnapshot(_ *clientruntime.ConnectionSnapshot, _ transport.Session) {}
+func fillQUICConnectionSnapshot(_ *clientruntime.ConnectionSnapshot, _ transport.Session) bool {
+	return false
+}

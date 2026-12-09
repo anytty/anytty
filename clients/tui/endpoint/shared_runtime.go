@@ -16,7 +16,6 @@ import (
 	peeradapter "github.com/anytty/anytty/access/engine/adapter/peer"
 	sshadapter "github.com/anytty/anytty/access/engine/adapter/ssh"
 	systemadapter "github.com/anytty/anytty/access/engine/adapter/system"
-	pionadapter "github.com/anytty/anytty/access/engine/adapter/webrtc/pion"
 	clientendpoint "github.com/anytty/anytty/access/engine/endpoint"
 	clientruntime "github.com/anytty/anytty/access/engine/runtime"
 	cloudclient "github.com/anytty/anytty/access/transport/client"
@@ -96,21 +95,20 @@ func tuiCredentialDir() string {
 // managed routes stay out of the plan (readable no-route error).
 func newSharedEndpointRuntime(target clientendpoint.Endpoint, environment clientruntime.RoutePlanEnvironment, cloudProtocol *cloudclient.Client) (*clientruntime.SessionOwner, *clientruntime.ClientRuntime, error) {
 	credentials := tuiCredentialSource{store: remoteauth.NewCredentialStore(tuiCredentialDir())}
-	peers := pionadapter.Factory{}
 	connectors := map[clientendpoint.RouteKind]clientruntime.PeerConnector{
 		clientendpoint.RouteLocalUnix: localadapter.NewDialer(localadapter.Options{ClientName: tuiClientName}),
 		clientendpoint.RouteDirectWebRTCTCP: &directadapter.Dialer{
-			Peers: peers, Authorization: peeradapter.CapabilityAuthorizer{Credentials: credentials},
-			ClientName: tuiClientName,
+			Authorization: peeradapter.CapabilityAuthorizer{Credentials: credentials},
+			ClientName:    tuiClientName,
 		},
 		clientendpoint.RouteSSHWebRTCTCP: sshadapter.NewDialer(sshadapter.Options{
-			Peers: peers, Authorization: peeradapter.CapabilityAuthorizer{Credentials: credentials},
-			Credentials: sshadapter.AgentCredentialSource{}, ClientName: tuiClientName,
+			Authorization: peeradapter.CapabilityAuthorizer{Credentials: credentials},
+			Credentials:   sshadapter.AgentCredentialSource{}, ClientName: tuiClientName,
 		}),
 	}
 	if cloudProtocol != nil {
 		connectors[clientendpoint.RouteManagedWebRTC] = &cloudadapter.Dialer{
-			Peers: peers, Cloud: cloudProtocol,
+			Cloud:         cloudProtocol,
 			Authorization: peeradapter.CapabilityAuthorizer{Credentials: credentials},
 			Product:       cloudv1.ClientProduct_CLIENT_PRODUCT_TUI, ClientName: tuiClientName,
 		}

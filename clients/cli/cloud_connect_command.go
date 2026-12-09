@@ -11,7 +11,6 @@ import (
 
 	"github.com/anytty/anytty/access/account"
 	accountpairing "github.com/anytty/anytty/access/account/pairing"
-	"github.com/anytty/anytty/access/engine/adapter/webrtc/pion"
 	"github.com/anytty/anytty/access/engine/endpoint"
 	cloudclient "github.com/anytty/anytty/access/transport/client"
 	cloudv1 "github.com/anytty/anytty/proto/cloud/v1"
@@ -85,7 +84,7 @@ func cloudConnectCommand() *cobra.Command {
 				Account: accountClient, AccessToken: session.AccessToken, DaemonID: daemonID,
 				EndpointID: endpoint.EndpointID(strings.TrimSpace(endpointID)), Label: strings.TrimSpace(label),
 				Product: cloudv1.ClientProduct_CLIENT_PRODUCT_CLI, Credentials: accountpairing.NewCredentialStore(v3RemoteCredentialDir()),
-				Peers: pion.Factory{}, Cloud: edgeClient, Now: time.Now,
+				Cloud: edgeClient, Now: time.Now,
 			})
 			if err != nil {
 				if errors.Is(err, accountpairing.ErrCloudRouteUnavailable) || errors.Is(err, accountpairing.ErrDaemonUnavailable) {

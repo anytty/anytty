@@ -55,11 +55,12 @@ func hasPrefix(importPath string, prefixes ...string) bool {
 // direction of the terminal pool product line: pool/core, access/remote and
 // access/cloud never depend on the access engine/gateway, the clients tree or
 // the old TUI trees. access/transport is a shared wire/transport layer and is
-// deliberately allowed (access/cloud uses the webrtc/cloud transports).
+// deliberately allowed (access/cloud uses the cloud control/signaling transport).
 func TestPoolProductPackagesDoNotImportClientSide(t *testing.T) {
 	forbidden := []string{
 		"github.com/anytty/anytty/access/engine",
 		"github.com/anytty/anytty/access/localweb",
+		"github.com/anytty/anytty/access/transport/webrtc",
 		"github.com/anytty/anytty/access/provider",
 		"github.com/anytty/anytty/access/sdk",
 		"github.com/anytty/anytty/access/cmd",

@@ -13,10 +13,9 @@ import (
 	"github.com/anytty/anytty/shared/remoteauth"
 )
 
-// PairingConnector 通过 Cloud bootstrap ticket 建立 pairing-only DataChannel。
+// PairingConnector 通过 Cloud bootstrap ticket 建立 pairing-only QUIC 会话。
 // claim 的验证和消费仍由公共 PairingService 与 owning pool 完成。
 type PairingConnector struct {
-	Peers   PeerFactory
 	Cloud   *cloudclient.Client
 	Product cloudv1.ClientProduct
 	Now     func() time.Time
@@ -24,14 +23,14 @@ type PairingConnector struct {
 }
 
 func (connector *PairingConnector) Redeem(ctx context.Context, request clientruntime.AttemptRequest, pairing remoteauth.ClientPairingRequest) (remoteauth.PairingExchangeResult, error) {
-	if connector == nil || connector.Peers == nil || connector.Cloud == nil || connector.Product == cloudv1.ClientProduct_CLIENT_PRODUCT_UNSPECIFIED {
+	if connector == nil || connector.Cloud == nil || connector.Product == cloudv1.ClientProduct_CLIENT_PRODUCT_UNSPECIFIED {
 		return remoteauth.PairingExchangeResult{}, errors.New("Cloud pairing connector dependencies are incomplete")
 	}
 	if err := clientruntime.ValidatePairingAttempt(request, pairing); err != nil {
 		return remoteauth.PairingExchangeResult{}, err
 	}
 	if request.Route().Kind != endpoint.RouteManagedWebRTC {
-		return remoteauth.PairingExchangeResult{}, fmt.Errorf("route %q is not managed WebRTC", request.Route().ID)
+		return remoteauth.PairingExchangeResult{}, fmt.Errorf("route %q is not managed Cloud route", request.Route().ID)
 	}
 	if len(pairing.PairingClaimOffer) == 0 {
 		return remoteauth.PairingExchangeResult{}, errors.New("Cloud pairing requires a short-lived claim offer")
@@ -45,7 +44,7 @@ func (connector *PairingConnector) Redeem(ctx context.Context, request clientrun
 	}
 	// A pairing claim is consumed once, after selecting its transport. Capability
 	// connections instead authenticate each candidate before choosing a winner.
-	opened, err := openResolvedCloudPeer(ctx, request, connector.Peers, connector.Cloud, resolved, pairing.Identity, pairing.Signer, connector.Product, connector.Phase, nil)
+	opened, err := openResolvedCloudPeer(ctx, request, connector.Cloud, resolved, pairing.Identity, pairing.Signer, connector.Product, connector.Phase, nil)
 	if err != nil {
 		return remoteauth.PairingExchangeResult{}, reportCloudFailure(request.Stamp().Generation, cloudFailurePairingExchange, cloudConnectionError(err))
 	}

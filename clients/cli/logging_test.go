@@ -13,7 +13,6 @@ import (
 
 	endpointdomain "github.com/anytty/anytty/access/engine/endpoint"
 	"github.com/anytty/anytty/proto/access/wire"
-	pionlogging "github.com/pion/logging"
 	"google.golang.org/grpc/grpclog"
 )
 
@@ -262,7 +261,6 @@ func TestOpenLogFileLoggerRoutesProcessLogAndRestoresOutput(t *testing.T) {
 	log.Print("connection-stage-in-file")
 	grpclog.Error("grpc-connection-error-in-file")
 	fmt.Fprintln(os.Stderr, "direct-stderr-in-file")
-	pionlogging.NewDefaultLoggerFactory().NewLogger("turnc").Error("Fail to refresh permissions: retransmissions failed")
 	if err := closeFn(); err != nil {
 		t.Fatalf("closeFn returned error: %v", err)
 	}
@@ -283,9 +281,6 @@ func TestOpenLogFileLoggerRoutesProcessLogAndRestoresOutput(t *testing.T) {
 	}
 	if !strings.Contains(string(data), "direct-stderr-in-file") {
 		t.Fatalf("direct stderr was not routed to file: %s", data)
-	}
-	if !strings.Contains(string(data), "turnc ERROR:") || !strings.Contains(string(data), "Fail to refresh permissions") {
-		t.Fatalf("Pion default logger was not routed to file: %s", data)
 	}
 	if strings.Contains(originalOutput.String(), "connection-stage-in-file") {
 		t.Fatalf("standard library log leaked to original output: %s", originalOutput.String())

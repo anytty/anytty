@@ -19,7 +19,6 @@ import (
 	"time"
 
 	"github.com/anytty/anytty/shared/netpath"
-	"github.com/pion/stun/v3"
 )
 
 const (
@@ -397,17 +396,17 @@ func queryMultiIPSTUN(
 		raw []byte
 		dst *net.UDPAddr
 	}
-	byTxID := make(map[[stun.TransactionIDSize]byte]netip.Addr, len(endpoints))
+	byTxID := make(map[[netpath.STUNTransactionIDSize]byte]netip.Addr, len(endpoints))
 	reqs := make([]pendingReq, 0, len(endpoints))
 	for _, ep := range endpoints {
-		msg, err := stun.Build(stun.TransactionID, stun.BindingRequest)
+		raw, txID, err := netpath.BuildSTUNBindingRequest()
 		if err != nil {
 			continue
 		}
-		byTxID[msg.TransactionID] = ep.PrimaryIP
+		byTxID[txID] = ep.PrimaryIP
 		reqs = append(reqs, pendingReq{
 			ep:  ep,
-			raw: msg.Raw,
+			raw: raw,
 			dst: net.UDPAddrFromAddrPort(netip.AddrPortFrom(ep.PrimaryIP, ep.PrimaryPort)),
 		})
 	}
@@ -658,35 +657,17 @@ func matchFTReply(pkt []byte, prefix string, nonceHex []byte) bool {
 
 func decodeSTUNBindingResponse(
 	raw []byte,
-	byTxID map[[stun.TransactionIDSize]byte]netip.Addr,
+	byTxID map[[netpath.STUNTransactionIDSize]byte]netip.Addr,
 ) (netip.Addr, netip.AddrPort, bool) {
-	if len(raw) < 20 {
-		return netip.Addr{}, netip.AddrPort{}, false
-	}
-	msg := &stun.Message{Raw: append([]byte(nil), raw...)}
-	if err := msg.Decode(); err != nil {
-		return netip.Addr{}, netip.AddrPort{}, false
-	}
-	if msg.Type != stun.BindingSuccess {
-		return netip.Addr{}, netip.AddrPort{}, false
-	}
-	epIP, ok := byTxID[msg.TransactionID]
+	txID, mapped, ok := netpath.ParseSTUNBindingSuccess(raw)
 	if !ok {
 		return netip.Addr{}, netip.AddrPort{}, false
 	}
-	var xorAddr stun.XORMappedAddress
-	if err := xorAddr.GetFrom(msg); err == nil {
-		if ip, valid := netip.AddrFromSlice(xorAddr.IP); valid && xorAddr.Port > 0 && xorAddr.Port <= 65535 {
-			return epIP, netip.AddrPortFrom(ip.Unmap(), uint16(xorAddr.Port)), true
-		}
+	epIP, ok := byTxID[txID]
+	if !ok {
+		return netip.Addr{}, netip.AddrPort{}, false
 	}
-	var mappedAddr stun.MappedAddress
-	if err := mappedAddr.GetFrom(msg); err == nil {
-		if ip, valid := netip.AddrFromSlice(mappedAddr.IP); valid && mappedAddr.Port > 0 && mappedAddr.Port <= 65535 {
-			return epIP, netip.AddrPortFrom(ip.Unmap(), uint16(mappedAddr.Port)), true
-		}
-	}
-	return netip.Addr{}, netip.AddrPort{}, false
+	return epIP, mapped, true
 }
 
 func selectBindPath(paths []netpath.Path) *netpath.Path {

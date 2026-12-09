@@ -1,5 +1,5 @@
 // Package cloud 把 AnyTTY Cloud 发现/信令组装成与 Direct/SSH 相同的 Go-owned ReadyPeerSession。
-// Endpoint planning 和 generation 属于 client/runtime；Controller/Edge 结果不能替代最终 DataChannel remote auth。
+// Endpoint planning 和 generation 属于 client/runtime；Controller/Edge 结果不能替代最终 QUIC remote auth。
 package cloud
 
 import (
@@ -14,7 +14,6 @@ import (
 	peeradapter "github.com/anytty/anytty/access/engine/adapter/peer"
 	protocoladapter "github.com/anytty/anytty/access/engine/adapter/protocol"
 	"github.com/anytty/anytty/access/engine/endpoint"
-	"github.com/anytty/anytty/access/engine/port"
 	clientruntime "github.com/anytty/anytty/access/engine/runtime"
 	cloudclient "github.com/anytty/anytty/access/transport/client"
 	internalprotocol "github.com/anytty/anytty/internal/protocol"
@@ -35,14 +34,8 @@ const defaultClientName = "anytty-go-cloud"
 const cloudLocatorStoreTimeout = 2 * time.Second
 const cloudSessionReleaseTimeout = 2 * time.Second
 
-// PeerFactory 根据本次 Controller/Edge 决策创建 direct 或 single-Relay WebRTC primitive。
-type PeerFactory interface {
-	OpenCloudPeer(context.Context, port.WebRTCConfig) (port.WebRTCPeer, error)
-}
-
-// Dialer 是 managed-webrtc Route 的 Go-owned connector。
+// Dialer 是 Cloud managed Route 的 Go-owned QUIC connector（quic-punch-v1 + quic-relay-v1）。
 type Dialer struct {
-	Peers         PeerFactory
 	Cloud         *cloudclient.Client
 	Authorization peeradapter.Authorizer
 	Product       cloudv1.ClientProduct
@@ -51,7 +44,7 @@ type Dialer struct {
 }
 
 // Connect gives the cached Edge locator a short head start, then refreshes through Controller
-// concurrently when the cached route is slow or unavailable.
+// when the cached route is unavailable.
 func (dialer *Dialer) Connect(ctx context.Context, request clientruntime.AttemptRequest) (result clientruntime.ReadyPeerSession, resultErr error) {
 	ctx, trace := connecttrace.Start(ctx, "cloud_route")
 	defer func() { trace.End(resultErr) }()
@@ -66,14 +59,14 @@ func (dialer *Dialer) Connect(ctx context.Context, request clientruntime.Attempt
 		trace.Mark(phase)
 		lastAt = now
 	}
-	if dialer == nil || dialer.Peers == nil || dialer.Cloud == nil || dialer.Authorization == nil || dialer.Product == cloudv1.ClientProduct_CLIENT_PRODUCT_UNSPECIFIED {
+	if dialer == nil || dialer.Cloud == nil || dialer.Authorization == nil || dialer.Product == cloudv1.ClientProduct_CLIENT_PRODUCT_UNSPECIFIED {
 		return nil, errors.New("Cloud connector dependencies are incomplete")
 	}
 	if err := request.Validate(); err != nil {
 		return nil, err
 	}
 	if request.Route().Kind != endpoint.RouteManagedWebRTC {
-		return nil, fmt.Errorf("route %q is not managed WebRTC", request.Route().ID)
+		return nil, fmt.Errorf("route %q is not managed Cloud route", request.Route().ID)
 	}
 	clientruntime.ReportEndpointProgress(ctx, clientruntime.EndpointPhaseAuthorizing, clientruntime.EndpointStageAuthorizationPreparing)
 	prepared, err := dialer.Authorization.Prepare(ctx, request)
@@ -84,6 +77,10 @@ func (dialer *Dialer) Connect(ctx context.Context, request clientruntime.Attempt
 	signaling, ok := prepared.(peeradapter.PreparedSignalingAuthorization)
 	if !ok || len(signaling.CloudRouteGrant()) == 0 {
 		return nil, errors.New("Cloud route credential is missing its signed discovery grant")
+	}
+	cbAuth, ok := prepared.(peeradapter.PreparedChannelBindingAuthorization)
+	if !ok {
+		return nil, reportCloudFailure(request.Stamp().Generation, cloudFailureDataChannelAuth, errors.New("Cloud authorizer does not support channel-binding authentication"))
 	}
 	dialer.report(clientruntime.EndpointPhaseSignaling)
 	clientName := strings.TrimSpace(dialer.ClientName)
@@ -97,31 +94,14 @@ func (dialer *Dialer) Connect(ctx context.Context, request clientruntime.Attempt
 		}
 		dialer.report(clientruntime.EndpointPhaseAuthorizing)
 		clientruntime.ReportEndpointProgress(attemptCtx, clientruntime.EndpointPhaseAuthorizing, clientruntime.EndpointStageTransportAuthorizing)
-		if peerBinding := opened.TransportBinding(); peerBinding.Kind != "" {
-			cbAuth, ok := prepared.(peeradapter.PreparedChannelBindingAuthorization)
-			if !ok {
-				return reportCloudFailure(request.Stamp().Generation, cloudFailureDataChannelAuth, errors.New("Cloud authorizer does not support channel-binding authentication"))
-			}
-			binding, err := remoteauth.ChannelBindingFromTransport(peerBinding)
-			if err != nil {
-				return reportCloudFailure(request.Stamp().Generation, cloudFailurePeerFingerprint, err)
-			}
-			if _, err := cbAuth.AuthenticateWithBinding(attemptCtx, handshakeTransport, binding); err != nil {
-				return reportCloudFailure(request.Stamp().Generation, cloudFailureDataChannelAuth, fmt.Errorf("authenticate Cloud QUIC session: %w", err))
-			}
-		} else {
-			fingerprint, err := opened.RemoteCertificateFingerprint()
-			if err != nil {
-				return reportCloudFailure(request.Stamp().Generation, cloudFailurePeerFingerprint, err)
-			}
-			if _, err := prepared.Authenticate(attemptCtx, handshakeTransport, fingerprint); err != nil {
-				return reportCloudFailure(request.Stamp().Generation, cloudFailureDataChannelAuth, fmt.Errorf("authenticate Cloud DataChannel: %w", err))
-			}
+		binding, err := remoteauth.ChannelBindingFromTransport(opened.TransportBinding())
+		if err != nil {
+			return reportCloudFailure(request.Stamp().Generation, cloudFailurePeerFingerprint, err)
 		}
-		if opened.raw != nil {
-			opened.raw.EnableReceiveBackpressure()
+		if _, err := cbAuth.AuthenticateWithBinding(attemptCtx, handshakeTransport, binding); err != nil {
+			return reportCloudFailure(request.Stamp().Generation, cloudFailureDataChannelAuth, fmt.Errorf("authenticate Cloud QUIC session: %w", err))
 		}
-		reportTiming("datachannel_authenticated")
+		reportTiming("quic_authenticated")
 		clientruntime.ReportEndpointProgress(attemptCtx, clientruntime.EndpointPhaseConnecting, clientruntime.EndpointStageProtocolOpening)
 		opened.protocolClient, err = internalprotocol.NewSessionClient(opened.session, opened.control)
 		if err != nil {
@@ -161,7 +141,7 @@ func (dialer *Dialer) Connect(ctx context.Context, request clientruntime.Attempt
 			} else {
 				clientruntime.ReportEndpointProgress(ctx, clientruntime.EndpointPhaseResolving, clientruntime.EndpointStageCloudDiscovering)
 			}
-			return openResolvedCloudPeer(ctx, request, dialer.Peers, dialer.Cloud, route, signaling.ClientIdentity(), signaling, dialer.Product, dialer.report, verify)
+			return openResolvedCloudPeer(ctx, request, dialer.Cloud, route, signaling.ClientIdentity(), signaling, dialer.Product, dialer.report, verify)
 		},
 		func(source cloudRouteSource, route *cloudclient.RouteResolution, routeErr error) {
 			reportTiming(string(source) + "_edge_failed")
@@ -191,8 +171,8 @@ func (dialer *Dialer) Connect(ctx context.Context, request clientruntime.Attempt
 		return nil, err
 	}
 	dialer.report(clientruntime.EndpointPhaseReady)
-	peer, signalSession, transportSession, mediaSession := opened.Release()
-	session := newSession(application, peer, signalSession, transportSession, mediaSession)
+	signalSession, transportSession := opened.Release()
+	session := newSession(application, signalSession, transportSession)
 	return session, nil
 }
 
@@ -309,8 +289,6 @@ func shouldRefreshCloudRoute(err error) bool {
 	if err == nil {
 		return false
 	}
-	// Exchange marks an Edge-local protocol timeout explicitly. It must be
-	// refreshable even though the wrapper still unwraps to DeadlineExceeded.
 	if cloudclient.ShouldRefreshEdgeLocator(err) {
 		return true
 	}
@@ -324,7 +302,6 @@ func shouldRefreshCloudRoute(err error) bool {
 			remoteauthpb.AuthErrorCode_AUTH_ERROR_CODE_PROTOCOL,
 			remoteauthpb.AuthErrorCode_AUTH_ERROR_CODE_INTERNAL:
 		default:
-			// A definitive peer rejection cannot be repaired by rediscovering an Edge.
 			return false
 		}
 	}
@@ -334,8 +311,6 @@ func shouldRefreshCloudRoute(err error) bool {
 	if cloudclient.IsAdminDisconnect(err) || cloudclient.IsDaemonBlocked(err) || cloudclient.IsDaemonDeleted(err) || cloudclient.EntitlementFailure(err) != nil {
 		return false
 	}
-	// Explicit gRPC authentication and permission failures belong to the frozen credential,
-	// not to the cached locator. All other non-context setup failures are bounded route failures.
 	switch status.Code(err) {
 	case codes.Unauthenticated, codes.PermissionDenied:
 		return false
@@ -420,13 +395,11 @@ func cloudEntitlementMessage(failure *cloudv1.CloudEntitlementFailure) string {
 	}
 }
 
-// Session 把 authenticated application client 与获胜的 Cloud P2P peer 绑定到同一 generation。
+// Session 把 authenticated application client 与获胜的 Cloud QUIC session 绑定到同一 generation。
 type Session struct {
 	*protocoladapter.ApplicationClient
-	peer      port.WebRTCPeer
 	signaling *cloudclient.SignalSession
 	transport transport.Session
-	media     transport.MediaSession
 	closeOnce sync.Once
 	closeErr  error
 	done      chan struct{}
@@ -446,8 +419,6 @@ func releaseCloudSession(signaling cloudSessionSignaling) (err error) {
 	}
 	select {
 	case <-signaling.Done():
-		// Edge has already observed the signaling stream end and will run its
-		// deferred session cleanup; there is no stream left to send release on.
 		return nil
 	default:
 	}
@@ -460,8 +431,8 @@ func releaseCloudSession(signaling cloudSessionSignaling) (err error) {
 	return signaling.ReleaseAndWait(ctx)
 }
 
-func newSession(application *protocoladapter.ApplicationClient, peer port.WebRTCPeer, signaling *cloudclient.SignalSession, transportSession transport.Session, mediaSession transport.MediaSession) *Session {
-	session := &Session{ApplicationClient: application, peer: peer, signaling: signaling, transport: transportSession, media: mediaSession, done: make(chan struct{})}
+func newSession(application *protocoladapter.ApplicationClient, signaling *cloudclient.SignalSession, transportSession transport.Session) *Session {
+	session := &Session{ApplicationClient: application, signaling: signaling, transport: transportSession, done: make(chan struct{})}
 	go func() { <-application.Done(); session.finish(application.Err()) }()
 	if signaling != nil {
 		go func() { <-signaling.Done(); session.finish(cloudSignalingTermination(signaling.Err())) }()
@@ -478,12 +449,10 @@ func (session *Session) TransportSession() transport.Session {
 	return session.transport
 }
 
-// MediaSession exposes the Session's optional unordered media endpoint.
+// MediaSession returns nil on Cloud QUIC sessions; desktop media sessions are
+// opened on demand via TransportSession().OpenMedia().
 func (session *Session) MediaSession() transport.MediaSession {
-	if session == nil {
-		return nil
-	}
-	return session.media
+	return nil
 }
 
 func cloudSignalingTermination(err error) error {
@@ -535,9 +504,6 @@ func (session *Session) finish(cause error) {
 		if session.transport != nil {
 			session.closeErr = errors.Join(session.closeErr, session.transport.Close())
 		}
-		if session.peer != nil {
-			session.closeErr = errors.Join(session.closeErr, session.peer.Close())
-		}
 		if session.signaling != nil {
 			session.closeErr = errors.Join(session.closeErr, session.signaling.Close())
 		}
@@ -555,32 +521,17 @@ func (session *Session) ExecuteApplicationTerminal(ctx context.Context, command 
 	return session.ApplicationSession.Forward(ctx, command, true)
 }
 
-// ConnectionSnapshot 返回 P2P selected pair 的地址与网络计数。
+// ConnectionSnapshot 返回 Cloud QUIC 会话的地址与网络计数。
 func (session *Session) ConnectionSnapshot(at time.Time) (clientruntime.ConnectionSnapshot, bool) {
 	if session == nil || session.ApplicationClient == nil {
 		return clientruntime.ConnectionSnapshot{}, false
 	}
 	result := clientruntime.ConnectionSnapshot{RouteID: session.Stamp().RouteID, RouteKind: endpoint.RouteManagedWebRTC, ObservedPath: session.ObservedPath(), SampledAt: at.UTC(), Connected: true}
-	if session.peer != nil {
-		if snapshot, ok := session.peer.Snapshot(at); ok {
-			result.ObservedPath, result.PairID = string(snapshot.Path), snapshot.PairID
-			result.SampledAt, result.RoundTrip = snapshot.At, snapshot.RoundTrip
-			result.LocalCandidateType, result.RemoteCandidateType = snapshot.LocalCandidateType, snapshot.RemoteCandidateType
-			result.LocalAddress, result.RemoteAddress = snapshot.LocalAddress, snapshot.RemoteAddress
-			result.LocalPort, result.RemotePort = snapshot.LocalPort, snapshot.RemotePort
-			result.LocalRelatedAddress, result.RemoteRelatedAddress = snapshot.LocalRelatedAddress, snapshot.RemoteRelatedAddress
-			result.LocalRelatedPort, result.RemoteRelatedPort = snapshot.LocalRelatedPort, snapshot.RemoteRelatedPort
-			result.LocalProtocol, result.RemoteProtocol, result.RelayTransport = snapshot.LocalProtocol, snapshot.RemoteProtocol, snapshot.RelayProtocol
-			result.NetworkClass, result.BytesSent, result.BytesReceived = snapshot.NetworkClass, snapshot.BytesSent, snapshot.BytesRecv
-			result.PacketsSent, result.LossEvents, result.Connected = snapshot.PacketsSent, snapshot.LossEvents, snapshot.Connected
-		}
-	} else {
-		fillCloudQUICConnectionSnapshot(&result, session.transport)
-	}
+	fillCloudQUICConnectionSnapshot(&result, session.transport)
 	return result, true
 }
 
-// Close 幂等释放 protocol、DataChannel、ICE、DTLS 和 Pion peer。
+// Close 幂等释放 protocol、QUIC session 与 signaling。
 func (session *Session) Close() error {
 	if session == nil {
 		return nil

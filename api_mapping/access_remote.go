@@ -31,8 +31,8 @@ func ValidateAccessRemoteCommand(command *apipb.CommandEnvelope) error {
 	case *apipb.CommandEnvelope_ClientAccessList,
 		*apipb.CommandEnvelope_ActiveSessionList,
 		*apipb.CommandEnvelope_AssistConsentList,
-		*apipb.CommandEnvelope_RemoteStatus, *apipb.CommandEnvelope_RemoteLocalStatus,
-		*apipb.CommandEnvelope_RemoteLocalDisable, *apipb.CommandEnvelope_RemoteCloudStatus,
+		*apipb.CommandEnvelope_RemoteStatus,
+		*apipb.CommandEnvelope_RemoteCloudStatus,
 		*apipb.CommandEnvelope_RemoteCloudEnable, *apipb.CommandEnvelope_RemoteCloudDisable,
 		*apipb.CommandEnvelope_RemoteCloudEdges,
 		*apipb.CommandEnvelope_RemoteCloudReselectEdge:
@@ -68,10 +68,6 @@ func ValidateAccessRemoteCommand(command *apipb.CommandEnvelope) error {
 	case *apipb.CommandEnvelope_AssistConsentDecide:
 		if value.AssistConsentDecide.GetRequestId() == "" {
 			return validation("assist_consent_decide.request_id", "consent request id is required")
-		}
-	case *apipb.CommandEnvelope_RemoteLocalEnable:
-		if value.RemoteLocalEnable.GetLocalWebAddress() == "" {
-			return validation("remote_local_enable.local_web_address", "address is required")
 		}
 	case *apipb.CommandEnvelope_RemoteCloudPreferEdge:
 		if value.RemoteCloudPreferEdge.GetExpectedPreferenceRevision() == 0 {
@@ -147,19 +143,9 @@ func ClientAccessRevokeToProto(record accesscontract.ClientAccessRecord) *apipb.
 	return &apipb.ClientAccessRevokeResult{Record: ClientAccessRecordToProto(record)}
 }
 
-// RemoteLocalEnableRequestFromProto 转为 core-native local remote runtime request。
-func RemoteLocalEnableRequestFromProto(command *apipb.RemoteLocalEnableCommand) accesscontract.RemoteLocalEnableRequest {
-	return accesscontract.RemoteLocalEnableRequest{LocalWebAddress: command.GetLocalWebAddress(), ICETCPAddress: command.GetIceTcpAddress(), HubURLs: append([]string(nil), command.GetHubUrls()...), ControlURL: command.GetControlUrl(), AccessToken: command.GetAccessToken(), Region: command.GetRegion(), LocalWebPassword: append([]byte(nil), command.GetLocalWebPassword()...)}
-}
-
 // RemoteStatusToProto 转为公共 remote runtime 状态。
 func RemoteStatusToProto(status accesscontract.RemoteStatus) *apipb.RemoteStatusResult {
 	return &apipb.RemoteStatusResult{State: status.State, Detail: status.Detail, DeviceId: status.DeviceID, DeviceName: status.DeviceName, ControlUrl: status.ControlURL, HubUrl: status.HubURL, HubUrls: append([]string(nil), status.HubURLs...), DataDirectory: status.DataDirectory, Mode: status.Mode, AllowLan: status.AllowLAN, TerminalCount: int32(status.TerminalCount), UpdatedAtUnixNano: unixNanoOrZero(status.UpdatedAt)}
-}
-
-// RemoteLocalStatusToProto 转为公共 local remote runtime 状态。
-func RemoteLocalStatusToProto(status accesscontract.RemoteLocalStatus) *apipb.RemoteLocalStatusResult {
-	return &apipb.RemoteLocalStatusResult{Enabled: status.Enabled, HttpUrl: status.HTTPURL, LocalWebAddress: status.LocalWebAddress, LocalPairUrl: status.LocalPairURL, IceTcpEnabled: status.ICETCPEnabled, IceTcpAddress: status.ICETCPAddress, IceTcpPort: int32(status.ICETCPPort), UpdatedAtUnixNano: unixNanoOrZero(status.UpdatedAt), PasswordProtected: status.PasswordProtected}
 }
 
 // RemoteCloudStatusToProto 转为公共 Cloud runtime 状态。

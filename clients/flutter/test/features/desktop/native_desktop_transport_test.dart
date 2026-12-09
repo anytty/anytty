@@ -9,9 +9,9 @@ import 'package:http/testing.dart';
 
 import 'package:anytty_native/src/features/desktop/data/desktop_signaling.dart';
 import 'package:anytty_native/src/features/desktop/data/desktop_texture_platform.dart';
-import 'package:anytty_native/src/features/desktop/data/dev_http_desktop_signaling.dart';
 import 'package:anytty_native/src/features/desktop/data/endpoint_desktop_signaling.dart';
 import 'package:anytty_native/src/features/desktop/data/native_desktop_transport.dart';
+import 'package:anytty_native/src/features/desktop/domain/desktop_display.dart';
 import 'package:anytty_native/src/features/desktop/domain/desktop_session.dart';
 import 'package:anytty_native/src/generated/proto/apipb/application.pb.dart';
 import 'package:anytty_native/src/generated/proto/apipb/common.pb.dart';
@@ -152,6 +152,105 @@ final class _FakeDesktopTexturePlatform
   }
 }
 
+final class _TestHttpDesktopSignaling implements DesktopSignaling {
+  _TestHttpDesktopSignaling({
+    required this.host,
+    this.token = '',
+    http.Client? httpClient,
+    this.requestTimeout = const Duration(seconds: 20),
+  }) : _http = httpClient ?? http.Client();
+
+  final Uri host;
+  final String token;
+  final Duration requestTimeout;
+  final http.Client _http;
+
+  @override
+  Future<DesktopSignalingOffer> open({
+    bool viewOnly = false,
+    DesktopStreamSettings? settings,
+    List<String> codecs = const <String>[],
+  }) async {
+    final requested = settings ?? const DesktopStreamSettings();
+    final payload = await _postJson('/v1/desktop/offer', {
+      'width': requested.width,
+      'height': requested.height,
+      'fps': requested.fps,
+      'bitrateKbps': requested.bitrateKbps,
+      'viewOnly': viewOnly,
+      'codecs': codecs,
+      'displayId': requested.displayId,
+    });
+    final rawDisplays = payload['displays'];
+    final displays = <DesktopDisplay>[
+      if (rawDisplays is List)
+        for (final entry in rawDisplays)
+          if (entry is Map)
+            DesktopDisplay.fromJson(entry.cast<String, Object?>()),
+    ];
+    final rawSelected = payload['selectedDisplayId'];
+    final rawWidth = payload['width'];
+    final rawHeight = payload['height'];
+    return DesktopSignalingOffer(
+      sessionId: payload['sessionId']! as String,
+      sdp: payload['offer']! as String,
+      width: rawWidth is int && rawWidth > 0 ? rawWidth : 1280,
+      height: rawHeight is int && rawHeight > 0 ? rawHeight : 832,
+      codec: payload['codec'] is String && (payload['codec'] as String).isNotEmpty
+          ? payload['codec']! as String
+          : 'h264',
+      displays: displays,
+      selectedDisplayId: rawSelected is int && rawSelected > 0 ? rawSelected : 0,
+    );
+  }
+
+  @override
+  Future<void> answer(DesktopSignalingOffer offer, String sdp) async {
+    await _postJson('/v1/desktop/answer', {
+      'sessionId': offer.sessionId,
+      'answer': sdp,
+    });
+  }
+
+  @override
+  Future<void> setViewOnly(DesktopSignalingOffer offer, bool viewOnly) async {}
+
+  @override
+  Future<void> close(DesktopSignalingOffer offer) async {
+    if (offer.sessionId.isEmpty) return;
+    try {
+      await _http
+          .delete(
+            host.resolve('/v1/desktop/session/${offer.sessionId}'),
+            headers: {if (token.isNotEmpty) 'Authorization': 'Bearer $token'},
+          )
+          .timeout(requestTimeout);
+    } catch (_) {}
+  }
+
+  Future<Map<String, Object?>> _postJson(
+    String path,
+    Map<String, Object?> body,
+  ) async {
+    final response = await _http
+        .post(
+          host.resolve(path),
+          headers: {
+            'Content-Type': 'application/json',
+            if (token.isNotEmpty) 'Authorization': 'Bearer $token',
+          },
+          body: jsonEncode(body),
+        )
+        .timeout(requestTimeout);
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw StateError(
+        'desktop signaling $path failed: ${response.statusCode} ${response.body}',
+      );
+    }
+    return (jsonDecode(response.body) as Map).cast<String, Object?>();
+  }
+}
+
 http.Client _signalingClient(
   List<http.Request> requests, {
   String codec = 'h264',
@@ -225,7 +324,7 @@ void main() {
         ..supportedCodecs = const <String>['h265', 'h264'];
       final transport = NativeDesktopTransport(
         engineHandle: 6,
-        signaling: DevHttpDesktopSignaling(
+        signaling: _TestHttpDesktopSignaling(
           host: Uri.parse('http://127.0.0.1:8787'),
           httpClient: _signalingClient(requests, codec: 'h265'),
         ),
@@ -255,7 +354,7 @@ void main() {
       ..supportedCodecs = const <String>['h265', 'h264', 'pyrowave'];
     final transport = NativeDesktopTransport(
       engineHandle: 6,
-      signaling: DevHttpDesktopSignaling(
+      signaling: _TestHttpDesktopSignaling(
         host: Uri.parse('http://127.0.0.1:8787'),
         httpClient: _signalingClient(requests),
       ),
@@ -285,7 +384,7 @@ void main() {
       ..supportedCodecs = const <String>['h265', 'h264', 'pyrowave'];
     final transport = NativeDesktopTransport(
       engineHandle: 6,
-      signaling: DevHttpDesktopSignaling(
+      signaling: _TestHttpDesktopSignaling(
         host: Uri.parse('http://127.0.0.1:8787'),
         httpClient: _signalingClient(requests),
       ),
@@ -316,7 +415,7 @@ void main() {
       ..supportedCodecs = const <String>['h265', 'h264'];
     final transport = NativeDesktopTransport(
       engineHandle: 6,
-      signaling: DevHttpDesktopSignaling(
+      signaling: _TestHttpDesktopSignaling(
         host: Uri.parse('http://127.0.0.1:8787'),
         httpClient: _signalingClient(requests),
       ),
@@ -346,7 +445,7 @@ void main() {
       ..supportedCodecs = const <String>['pyrowave', 'h265', 'h264'];
     final transport = NativeDesktopTransport(
       engineHandle: 6,
-      signaling: DevHttpDesktopSignaling(
+      signaling: _TestHttpDesktopSignaling(
         host: Uri.parse('http://127.0.0.1:8787'),
         httpClient: _signalingClient(requests),
       ),
@@ -376,7 +475,7 @@ void main() {
       ..supportedCodecs = const <String>['h265', 'h264'];
     final transport = NativeDesktopTransport(
       engineHandle: 6,
-      signaling: DevHttpDesktopSignaling(
+      signaling: _TestHttpDesktopSignaling(
         host: Uri.parse('http://127.0.0.1:8787'),
         httpClient: _signalingClient(requests),
       ),
@@ -407,7 +506,7 @@ void main() {
       final platform = _FakeDesktopTexturePlatform();
       final transport = NativeDesktopTransport(
         engineHandle: 7,
-        signaling: DevHttpDesktopSignaling(
+        signaling: _TestHttpDesktopSignaling(
           host: Uri.parse('http://127.0.0.1:8787'),
           token: 'secret',
           httpClient: _signalingClient(requests),
@@ -581,7 +680,7 @@ void main() {
       );
     final transport = NativeDesktopTransport(
       engineHandle: 11,
-      signaling: DevHttpDesktopSignaling(
+      signaling: _TestHttpDesktopSignaling(
         host: Uri.parse('http://127.0.0.1:8787'),
         httpClient: _signalingClient(requests),
       ),
@@ -604,7 +703,7 @@ void main() {
       final platform = _FakeDesktopTexturePlatform();
       final transport = NativeDesktopTransport(
         engineHandle: 12,
-        signaling: DevHttpDesktopSignaling(
+        signaling: _TestHttpDesktopSignaling(
           host: Uri.parse('http://127.0.0.1:8787'),
           httpClient: _signalingClient(requests),
         ),
@@ -636,7 +735,7 @@ void main() {
       );
     final transport = NativeDesktopTransport(
       engineHandle: 13,
-      signaling: DevHttpDesktopSignaling(
+      signaling: _TestHttpDesktopSignaling(
         host: Uri.parse('http://127.0.0.1:8787'),
         httpClient: _signalingClient(requests),
       ),
@@ -672,7 +771,7 @@ void main() {
         );
       final transport = NativeDesktopTransport(
         engineHandle: 14,
-        signaling: DevHttpDesktopSignaling(
+        signaling: _TestHttpDesktopSignaling(
           host: Uri.parse('http://127.0.0.1:8787'),
           httpClient: _signalingClient(requests),
         ),
@@ -702,7 +801,7 @@ void main() {
     final withAudio = _FakeDesktopTexturePlatform();
     final audioTransport = NativeDesktopTransport(
       engineHandle: 20,
-      signaling: DevHttpDesktopSignaling(
+      signaling: _TestHttpDesktopSignaling(
         host: Uri.parse('http://127.0.0.1:8787'),
         httpClient: _signalingClient(<http.Request>[]),
       ),
@@ -738,7 +837,7 @@ void main() {
     final videoOnly = _FakeDesktopTexturePlatform();
     final videoTransport = NativeDesktopTransport(
       engineHandle: 21,
-      signaling: DevHttpDesktopSignaling(
+      signaling: _TestHttpDesktopSignaling(
         host: Uri.parse('http://127.0.0.1:8787'),
         httpClient: _signalingClient(
           <http.Request>[],
@@ -781,7 +880,7 @@ void main() {
       );
     final transport = NativeDesktopTransport(
       engineHandle: 22,
-      signaling: DevHttpDesktopSignaling(
+      signaling: _TestHttpDesktopSignaling(
         host: Uri.parse('http://127.0.0.1:8787'),
         httpClient: _signalingClient(<http.Request>[]),
       ),
@@ -815,7 +914,7 @@ void main() {
     final requests = <http.Request>[];
     final transport = NativeDesktopTransport(
       engineHandle: 8,
-      signaling: DevHttpDesktopSignaling(
+      signaling: _TestHttpDesktopSignaling(
         host: Uri.parse('http://127.0.0.1:8787'),
         httpClient: _signalingClient(requests),
       ),

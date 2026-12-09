@@ -27,7 +27,7 @@ func TestApplyPlatformLocalDiscoveryUpdatesOnlyPlanningTarget(t *testing.T) {
 			TargetDeviceID: "device-1", AccountProfileRef: "default", RelayMode: endpoint.RelayAuto,
 		}},
 	}
-	planning := applyPlatformLocalDiscovery(context.Background(), original, Options{Broker: broker, DirectPeers: fakeCloudPairingPeerFactory{}, Now: func() time.Time { return now }, EnableLocalDiscovery: true})
+	planning := applyPlatformLocalDiscovery(context.Background(), original, Options{Broker: broker, Now: func() time.Time { return now }, EnableLocalDiscovery: true})
 	route, ok := planning.Routes[localDiscoveryRouteID]
 	if !ok || route.CredentialRef != "grant:1" || route.NetworkHandle != 42 || len(route.SignalingAddresses) != 1 || route.SignalingAddresses[0] != "192.168.1.8:41120" {
 		t.Fatalf("LAN route = %#v", route)
@@ -52,7 +52,7 @@ func TestApplyPlatformLocalDiscoveryKeepsSourceNetworksSeparate(t *testing.T) {
 			TargetDeviceID: "device-1", AccountProfileRef: "default", RelayMode: endpoint.RelayAuto,
 		}},
 	}
-	planning := applyPlatformLocalDiscovery(context.Background(), target, Options{Broker: broker, DirectPeers: fakeCloudPairingPeerFactory{}, Now: func() time.Time { return now }, EnableLocalDiscovery: true})
+	planning := applyPlatformLocalDiscovery(context.Background(), target, Options{Broker: broker, Now: func() time.Time { return now }, EnableLocalDiscovery: true})
 	first, second := planning.Routes["lan-discovery"], planning.Routes["lan-discovery-2"]
 	if first.NetworkHandle != 42 || second.NetworkHandle != 77 || first.SignalingAddresses[0] != "192.168.1.8:41120" || second.SignalingAddresses[0] != "192.168.50.8:41120" {
 		t.Fatalf("LAN network groups = %#v / %#v", first, second)
@@ -68,7 +68,7 @@ func TestApplyPlatformLocalDiscoveryRejectsExpiredOrWrongProtocol(t *testing.T) 
 		{Address: "192.168.1.10", Port: 41120, ProtocolVersion: uint32(wire.Version), ExpiresAtUnixNano: now.Add(-time.Second).UnixNano()},
 	}})
 	target := endpoint.Endpoint{ID: "studio", DaemonIdentity: endpoint.DaemonIdentity{DeviceID: "device-1", DeviceFingerprint: "ed25519-sha256:test"}, Routes: map[endpoint.RouteID]endpoint.AccessRoute{}}
-	planning := applyPlatformLocalDiscovery(context.Background(), target, Options{Broker: broker, DirectPeers: fakeCloudPairingPeerFactory{}, Now: func() time.Time { return now }, EnableLocalDiscovery: true})
+	planning := applyPlatformLocalDiscovery(context.Background(), target, Options{Broker: broker, Now: func() time.Time { return now }, EnableLocalDiscovery: true})
 	if len(planning.Routes) != 0 {
 		t.Fatalf("invalid discovery routes = %#v", planning.Routes)
 	}
@@ -88,7 +88,7 @@ func TestApplyPlatformLocalDiscoveryPrependsCandidateToPairingDirectRoute(t *tes
 			SignalingAddresses: []string{"192.168.1.8:41120"}, ICETCPAddresses: []string{"192.168.1.8:41120"},
 		}},
 	}
-	planning := applyPlatformLocalDiscovery(context.Background(), target, Options{Broker: broker, DirectPeers: fakeCloudPairingPeerFactory{}, Now: func() time.Time { return now }, EnableLocalDiscovery: true})
+	planning := applyPlatformLocalDiscovery(context.Background(), target, Options{Broker: broker, Now: func() time.Time { return now }, EnableLocalDiscovery: true})
 	route := planning.Routes[localDiscoveryRouteID]
 	if len(route.SignalingAddresses) != 1 || route.SignalingAddresses[0] != "192.168.1.12:41120" {
 		t.Fatalf("pairing LAN route = %#v", route)
@@ -115,7 +115,7 @@ func TestApplyPlatformLocalDiscoveryDoesNotOverwriteAConfiguredRouteID(t *testin
 			localDiscoveryRouteID: {ID: localDiscoveryRouteID, Kind: endpoint.RouteSSHWebRTCTCP, Enabled: true, Source: endpoint.SourceUser, PolicySource: endpoint.SourceUser},
 		},
 	}
-	planning := applyPlatformLocalDiscovery(context.Background(), target, Options{Broker: broker, DirectPeers: fakeCloudPairingPeerFactory{}, Now: func() time.Time { return now }, EnableLocalDiscovery: true})
+	planning := applyPlatformLocalDiscovery(context.Background(), target, Options{Broker: broker, Now: func() time.Time { return now }, EnableLocalDiscovery: true})
 	if planning.Routes[localDiscoveryRouteID].Kind != endpoint.RouteSSHWebRTCTCP {
 		t.Fatal("configured route was overwritten by local discovery")
 	}

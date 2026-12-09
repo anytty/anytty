@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net"
 	"time"
 
 	"github.com/anytty/anytty/access/engine/adapter/direct"
@@ -13,19 +14,18 @@ import (
 	"github.com/anytty/anytty/shared/remoteauth"
 )
 
-// PairingConnector 通过 SSH direct-tcpip 到达 pool 的 loopback signaling/ICE，并复用公共 PairingService。
-// SSH 只负责可达性和 host key pin；DeviceIdentity、claim 与 grant 仍在端到端 DTLS DataChannel 内校验和签发。
+// PairingConnector 通过 SSH direct-tcpip 到达 pool 的 loopback TCP/TLS listener，并复用公共 PairingService。
+// SSH 只负责可达性和 host key pin；DeviceIdentity、claim 与 grant 仍在端到端 TLS exporter 绑定的会话内校验和签发。
 type PairingConnector struct {
-	Peers          direct.PeerFactory
 	Credentials    port.SSHCredentialSource
 	ConnectTimeout time.Duration
 	NetworkDialer  direct.ContextDialer
 	Now            func() time.Time
 }
 
-// Redeem 只处理 request 指定的 SSH Route，完成后无论成功失败都会关闭 SSH client 与 ICE forwarder。
+// Redeem 只处理 request 指定的 SSH Route，完成后无论成功失败都会关闭 SSH client。
 func (connector *PairingConnector) Redeem(ctx context.Context, request clientruntime.AttemptRequest, pairing remoteauth.ClientPairingRequest) (result remoteauth.PairingExchangeResult, err error) {
-	if connector == nil || connector.Peers == nil || connector.Credentials == nil {
+	if connector == nil || connector.Credentials == nil {
 		return result, fmt.Errorf("SSH pairing connector dependencies are incomplete")
 	}
 	if err := clientruntime.ValidatePairingAttempt(request, pairing); err != nil {
@@ -34,6 +34,10 @@ func (connector *PairingConnector) Redeem(ctx context.Context, request clientrun
 	route := request.Route()
 	if route.Kind != endpoint.RouteSSHWebRTCTCP || len(route.HostKeyFingerprints) == 0 {
 		return result, fmt.Errorf("SSH pairing Route requires pinned host keys")
+	}
+	remoteLocators := sshRemoteLocators(route)
+	if len(remoteLocators) == 0 {
+		return result, fmt.Errorf("SSH pairing Route requires a remote pool address")
 	}
 	credential, err := connector.Credentials.ResolveSSHCredential(ctx, route.SSHCredentialRef, route.CredentialDescriptor)
 	if err != nil {
@@ -51,17 +55,16 @@ func (connector *PairingConnector) Redeem(ctx context.Context, request clientrun
 		}
 		return result, errors.Join(dialErr, releaseErr)
 	}
-	forwarder, err := newICEForwarder(sshClient, route.RemoteICETCPAddress)
-	if err != nil {
-		_ = sshClient.Close()
-		return result, err
-	}
 	defer func() {
-		err = errors.Join(err, forwarder.Close(), sshClient.Close())
+		if closeErr := sshClient.Close(); closeErr != nil && !errors.Is(closeErr, net.ErrClosed) {
+			err = errors.Join(err, closeErr)
+		}
 	}()
 	return (&direct.PairingConnector{
-		Peers: connector.Peers, Signaling: direct.TCPSignalingClient{Dialer: sshClientDialer{client: sshClient}},
-		RouteKind: endpoint.RouteSSHWebRTCTCP, Locators: []string{route.RemoteSignalingAddress}, TransformAnswer: forwarder.projectAnswer,
-		Now: connector.Now,
+		RouteKind:     endpoint.RouteSSHWebRTCTCP,
+		Locators:      remoteLocators,
+		NetworkDialer: sshClientDialer{client: sshClient},
+		DisableQUIC:   true,
+		Now:           connector.Now,
 	}).Redeem(ctx, request, pairing)
 }

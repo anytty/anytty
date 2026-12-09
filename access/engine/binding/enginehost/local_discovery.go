@@ -19,7 +19,7 @@ const localDiscoveryRouteID endpoint.RouteID = "lan-discovery"
 // this connection plan. The platform cache is never allowed to mutate the
 // persisted registry or replace the endpoint identity pin.
 func applyPlatformLocalDiscovery(ctx context.Context, target endpoint.Endpoint, options Options) endpoint.Endpoint {
-	if options.Broker == nil || options.DirectPeers == nil || target.DaemonIdentity.Empty() {
+	if options.Broker == nil || target.DaemonIdentity.Empty() {
 		return target
 	}
 	response, err := options.Broker.Exchange(ctx, &bindingpb.PlatformRequest{Request: &bindingpb.PlatformRequest_LocalDiscoveryLookup{

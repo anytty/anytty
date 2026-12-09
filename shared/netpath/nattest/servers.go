@@ -10,7 +10,7 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/pion/stun/v3"
+	"github.com/anytty/anytty/shared/netpath"
 )
 
 // STUNServer is a lightweight in-process RFC 5389 STUN Binding server bound on
@@ -51,11 +51,8 @@ func (s *STUNServer) serve() {
 		if err != nil {
 			return
 		}
-		req := &stun.Message{Raw: append([]byte(nil), buf[:n]...)}
-		if err := req.Decode(); err != nil {
-			continue
-		}
-		if req.Type != stun.BindingRequest {
+		txID, ok := netpath.ParseSTUNBindingRequest(buf[:n])
+		if !ok {
 			continue
 		}
 
@@ -63,20 +60,17 @@ func (s *STUNServer) serve() {
 		if !ok {
 			continue
 		}
-
-		s.requests.Add(1)
-		resp, err := stun.Build(
-			stun.NewTransactionIDSetter(req.TransactionID),
-			stun.BindingSuccess,
-			&stun.XORMappedAddress{
-				IP:   srcUDP.IP,
-				Port: srcUDP.Port,
-			},
-		)
+		mapped, err := addrPortFromNetAddr(srcUDP)
 		if err != nil {
 			continue
 		}
-		_, _ = s.conn.WriteTo(resp.Raw, srcUDP)
+
+		s.requests.Add(1)
+		resp, err := netpath.BuildSTUNBindingSuccess(txID, mapped)
+		if err != nil {
+			continue
+		}
+		_, _ = s.conn.WriteTo(resp, srcUDP)
 	}
 }
 
@@ -107,11 +101,11 @@ func (s *STUNServer) Close() error {
 // QuerySTUN sends a single RFC 5389 STUN Binding Request over conn to
 // serverAddr and returns the server-reported XOR-MAPPED-ADDRESS.
 func QuerySTUN(conn net.PacketConn, serverAddr net.Addr, timeout time.Duration) (netip.AddrPort, error) {
-	req, err := stun.Build(stun.TransactionID, stun.BindingRequest)
+	reqRaw, reqTxID, err := netpath.BuildSTUNBindingRequest()
 	if err != nil {
 		return netip.AddrPort{}, err
 	}
-	if _, err := conn.WriteTo(req.Raw, serverAddr); err != nil {
+	if _, err := conn.WriteTo(reqRaw, serverAddr); err != nil {
 		return netip.AddrPort{}, err
 	}
 
@@ -127,22 +121,11 @@ func QuerySTUN(conn net.PacketConn, serverAddr net.Addr, timeout time.Duration) 
 		if err != nil {
 			return netip.AddrPort{}, err
 		}
-		resp := &stun.Message{Raw: append([]byte(nil), buf[:n]...)}
-		if err := resp.Decode(); err != nil {
+		respTxID, mapped, ok := netpath.ParseSTUNBindingSuccess(buf[:n])
+		if !ok || respTxID != reqTxID {
 			continue
 		}
-		if resp.TransactionID != req.TransactionID || resp.Type != stun.BindingSuccess {
-			continue
-		}
-		var xorAddr stun.XORMappedAddress
-		if err := xorAddr.GetFrom(resp); err != nil {
-			return netip.AddrPort{}, err
-		}
-		ip, ok := netip.AddrFromSlice(xorAddr.IP)
-		if !ok {
-			return netip.AddrPort{}, fmt.Errorf("nattest: invalid STUN mapped IP %v", xorAddr.IP)
-		}
-		return netip.AddrPortFrom(ip.Unmap(), uint16(xorAddr.Port)), nil
+		return mapped, nil
 	}
 }
 

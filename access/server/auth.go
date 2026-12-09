@@ -77,33 +77,6 @@ func (session *session) executeAuth(ctx context.Context, command *apipb.CommandE
 			return nil, authRouteError(err)
 		}
 		envelope.Result = &apipb.ResultEnvelope_RemoteStatus{RemoteStatus: apimapping.RemoteStatusToProto(status)}
-	case *apipb.CommandEnvelope_RemoteLocalEnable:
-		if auth.Remote == nil {
-			return nil, errUnsupportedCommand
-		}
-		result, err := auth.Remote.LocalEnable(ctx, apimapping.RemoteLocalEnableRequestFromProto(value.RemoteLocalEnable))
-		if err != nil {
-			return nil, authRouteError(err)
-		}
-		envelope.Result = &apipb.ResultEnvelope_RemoteLocalStatus{RemoteLocalStatus: apimapping.RemoteLocalStatusToProto(result)}
-	case *apipb.CommandEnvelope_RemoteLocalStatus:
-		if auth.Remote == nil {
-			return nil, errUnsupportedCommand
-		}
-		result, err := auth.Remote.LocalStatus(ctx)
-		if err != nil {
-			return nil, authRouteError(err)
-		}
-		envelope.Result = &apipb.ResultEnvelope_RemoteLocalStatus{RemoteLocalStatus: apimapping.RemoteLocalStatusToProto(result)}
-	case *apipb.CommandEnvelope_RemoteLocalDisable:
-		if auth.Remote == nil {
-			return nil, errUnsupportedCommand
-		}
-		result, err := auth.Remote.LocalDisable(ctx)
-		if err != nil {
-			return nil, authRouteError(err)
-		}
-		envelope.Result = &apipb.ResultEnvelope_RemoteLocalStatus{RemoteLocalStatus: apimapping.RemoteLocalStatusToProto(result)}
 	case *apipb.CommandEnvelope_RemoteCloudStatus:
 		if auth.Remote == nil {
 			return nil, errUnsupportedCommand

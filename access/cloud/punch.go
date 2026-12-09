@@ -18,6 +18,7 @@ import (
 	"github.com/anytty/anytty/shared/netpath"
 	quictransport "github.com/anytty/anytty/shared/transport/quic"
 	"github.com/anytty/anytty/shared/transport/udppunch"
+	"github.com/anytty/anytty/shared/transport/udprelay"
 )
 
 const (
@@ -27,6 +28,7 @@ const (
 	daemonPunchQUICAcceptTimeout   = 10 * time.Second
 	daemonPunchCertLifetime        = 6 * 24 * time.Hour
 	maxDaemonPunchCandidates       = 32
+	defaultRelayInitialBitrateCap  = int64(5_000_000)
 )
 
 func (runtime *Runtime) punchQUICCert() (tls.Certificate, error) {
@@ -75,10 +77,10 @@ func (runtime *Runtime) answerPunchOffer(
 		return reject("DAEMON_UNAVAILABLE", admissionErr.Error())
 	}
 
-	onPeerClosed := runtime.config.Answerer.OnPeerClosed
-	onSessionStart := runtime.config.Answerer.OnSessionStart
-	onSessionError := runtime.config.Answerer.OnSessionError
-	sessionHandler := runtime.config.Answerer.SessionHandler
+	onPeerClosed := runtime.config.OnPeerClosed
+	onSessionStart := runtime.config.OnSessionStart
+	onSessionError := runtime.config.OnSessionError
+	sessionHandler := runtime.config.SessionHandler
 	var peerClosed sync.Once
 	finish := func() {
 		runtime.finishCloudSession(offer.GetSessionId(), session, peers)
@@ -197,6 +199,168 @@ func (runtime *Runtime) answerPunchOffer(
 			},
 		},
 	}
+}
+
+func (runtime *Runtime) answerQUICRelayOffer(
+	ctx context.Context,
+	offer *cloudv1.AgentOffer,
+	peers *sync.WaitGroup,
+	reject func(code, message string) *cloudv1.AgentEvent,
+) *cloudv1.AgentEvent {
+	relayCfg := offer.GetQuicRelay()
+	if relayCfg == nil {
+		return reject("RELAY_INVALID", "Edge supplied empty QUIC relay config")
+	}
+	relayAP, err := parseLiteralRelayEndpoint(relayCfg.GetEndpoint())
+	if err != nil {
+		return reject("RELAY_INVALID", err.Error())
+	}
+	daemonToken, err := parseRelayToken(relayCfg.GetDaemonToken())
+	if err != nil {
+		return reject("RELAY_INVALID", err.Error())
+	}
+	cert, err := runtime.punchQUICCert()
+	if err != nil {
+		return reject("ANSWER_FAILED", "pool could not prepare QUIC certificate")
+	}
+	sessionCtx, session, admissionErr := runtime.beginCloudSession(ctx, offer.GetSessionId(), peers)
+	if admissionErr != nil {
+		return reject("DAEMON_UNAVAILABLE", admissionErr.Error())
+	}
+
+	onPeerClosed := runtime.config.OnPeerClosed
+	onSessionStart := runtime.config.OnSessionStart
+	onSessionError := runtime.config.OnSessionError
+	sessionHandler := runtime.config.SessionHandler
+	var peerClosed sync.Once
+	finish := func() {
+		runtime.finishCloudSession(offer.GetSessionId(), session, peers)
+		if onPeerClosed != nil {
+			onPeerClosed()
+		}
+	}
+
+	network := "udp4"
+	if relayAP.Addr().Is6() {
+		network = "udp6"
+	}
+	allowLoopback := relayAP.Addr().IsLoopback() || edgeLocatorIsLoopback(runtime.currentEdgeLocator())
+	var dialer net.Dialer
+	if !allowLoopback {
+		if boundPath := selectPhysicalBindPath(netpath.Paths()); boundPath != nil && boundPath.Bind != nil {
+			dialer.Control = boundPath.Control
+		}
+	}
+	rawConn, err := dialer.DialContext(sessionCtx, network, relayAP.String())
+	if err != nil && dialer.Control != nil {
+		rawConn, err = (&net.Dialer{}).DialContext(sessionCtx, network, relayAP.String())
+	}
+	if err != nil {
+		peerClosed.Do(finish)
+		return reject("ANSWER_FAILED", "pool could not open UDP socket for QUIC relay")
+	}
+	pc, ok := rawConn.(net.PacketConn)
+	if !ok {
+		_ = rawConn.Close()
+		peerClosed.Do(finish)
+		return reject("ANSWER_FAILED", "pool UDP relay socket is not a PacketConn")
+	}
+	if uc, ok := pc.(*net.UDPConn); ok {
+		netpath.TuneUDPBuffers(uc)
+		netpath.DisableUDPConnReset(uc)
+	}
+
+	relayAddr := net.UDPAddrFromAddrPort(relayAP)
+	// udprelay.NewConn immediately sends 20B registration keepalives so Edge
+	// learns Daemon's NAT address while AgentAnswer is in flight.
+	relayConn := udprelay.NewConn(pc, relayAddr, daemonToken, daemonToken, udprelay.ConnConfig{})
+
+	maxRateBPS := int64(relayCfg.GetMaxRateBps())
+	if maxRateBPS < 0 {
+		maxRateBPS = 0
+	}
+	initialCap := defaultRelayInitialBitrateCap
+	if maxRateBPS > 0 && maxRateBPS < initialCap {
+		initialCap = maxRateBPS
+	}
+
+	go func() {
+		defer peerClosed.Do(finish)
+
+		acceptCtx, cancelAccept := context.WithTimeout(sessionCtx, daemonPunchQUICAcceptTimeout)
+		quicSession, listenErr := quictransport.ListenSinglePacketConn(acceptCtx, relayConn, cert, quictransport.PacketConnListenConfig{
+			CloseConnOnClose:     true,
+			InitialBitrateCapBPS: initialCap,
+			MaxBitrateCapBPS:     maxRateBPS,
+		})
+		cancelAccept()
+		if listenErr != nil {
+			if onSessionError != nil && sessionCtx.Err() == nil {
+				onSessionError(listenErr)
+			}
+			return
+		}
+
+		if onSessionStart != nil {
+			onSessionStart()
+		}
+
+		serveDone := make(chan struct{})
+		watchDone := make(chan struct{})
+		go func() {
+			defer close(watchDone)
+			select {
+			case <-sessionCtx.Done():
+				_ = quicSession.Close()
+			case <-serveDone:
+			}
+		}()
+
+		serveErr := sessionHandler.ServeSession(sessionCtx, quicSession)
+		close(serveDone)
+		_ = quicSession.Close()
+		<-watchDone
+		if serveErr != nil && onSessionError != nil && sessionCtx.Err() == nil {
+			onSessionError(serveErr)
+		}
+	}()
+
+	return &cloudv1.AgentEvent{
+		Payload: &cloudv1.AgentEvent_Answer{
+			Answer: &cloudv1.AgentAnswer{
+				CorrelationId: offer.GetCorrelationId(),
+				SessionId:     offer.GetSessionId(),
+				PunchAnswer: &cloudv1.CloudPunchAnswer{
+					Transport: cloudprotocol.CloudTransportQUICRelayV1,
+				},
+			},
+		},
+	}
+}
+
+func parseLiteralRelayEndpoint(raw string) (netip.AddrPort, error) {
+	ap, err := netip.ParseAddrPort(strings.TrimSpace(raw))
+	if err != nil || !ap.IsValid() || ap.Port() == 0 {
+		return netip.AddrPort{}, errors.New("QUIC relay endpoint must be a literal IP:port")
+	}
+	addr := ap.Addr().Unmap()
+	if !addr.IsValid() || addr.IsUnspecified() || addr.IsMulticast() || addr.Zone() != "" || netpath.IsFakeIP(addr) {
+		return netip.AddrPort{}, errors.New("QUIC relay endpoint IP is invalid")
+	}
+	return netip.AddrPortFrom(addr, ap.Port()), nil
+}
+
+func parseRelayToken(raw []byte) ([udprelay.TokenSize]byte, error) {
+	var tok [udprelay.TokenSize]byte
+	if len(raw) != udprelay.TokenSize {
+		return tok, errors.New("QUIC relay token must be 16 bytes")
+	}
+	copy(tok[:], raw)
+	var zero [udprelay.TokenSize]byte
+	if tok == zero {
+		return tok, errors.New("QUIC relay token must be non-zero")
+	}
+	return tok, nil
 }
 
 func parsePunchTokens(c2dRaw, d2cRaw []byte) (c2d, d2c udppunch.Token, err error) {

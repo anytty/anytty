@@ -37,6 +37,7 @@ type ConnConfig struct {
 // udprelay header while presenting a constant PeerAddr() to quic-go.
 type Conn struct {
 	pc                net.PacketConn
+	connectedUDP      *net.UDPConn
 	relayAddr         *net.UDPAddr
 	relayAddrPort     netip.AddrPort
 	peerAddr          *net.UDPAddr
@@ -60,9 +61,13 @@ func NewConn(
 	sendToken, expectedRecvToken [TokenSize]byte,
 	cfg ConnConfig,
 ) *Conn {
+	var connectedUDP *net.UDPConn
 	if uc, ok := pc.(*net.UDPConn); ok && uc != nil {
 		netpath.TuneUDPBuffers(uc)
 		netpath.DisableUDPConnReset(uc)
+		if uc.RemoteAddr() != nil {
+			connectedUDP = uc
+		}
 	}
 
 	ap, _ := addrPortFromUDPAddr(relayAddr)
@@ -73,6 +78,7 @@ func NewConn(
 
 	c := &Conn{
 		pc:                pc,
+		connectedUDP:      connectedUDP,
 		relayAddr:         clonedRelay,
 		relayAddrPort:     ap,
 		peerAddr:          cloneUDPAddr(clonedRelay),
@@ -115,6 +121,10 @@ func (c *Conn) sendKeepAlive() {
 	}
 	var hdr [HeaderSize]byte
 	EncodeHeader(hdr[:], c.sendToken)
+	if c.connectedUDP != nil {
+		_, _ = c.connectedUDP.Write(hdr[:])
+		return
+	}
 	_, _ = c.pc.WriteTo(hdr[:], c.relayAddr)
 }
 
@@ -165,17 +175,29 @@ func (c *Conn) ReadFrom(p []byte) (int, net.Addr, error) {
 		if c.closed.Load() {
 			return 0, nil, net.ErrClosed
 		}
-		n, from, err := c.pc.ReadFrom(buf)
+		var (
+			n    int
+			from net.Addr
+			err  error
+		)
+		if c.connectedUDP != nil {
+			n, err = c.connectedUDP.Read(buf)
+		} else {
+			n, from, err = c.pc.ReadFrom(buf)
+		}
 		if err != nil {
 			if c.closed.Load() {
 				return 0, nil, net.ErrClosed
+			}
+			if c.connectedUDP != nil && isTransientReadError(err) {
+				continue
 			}
 			return 0, nil, err
 		}
 		if n <= HeaderSize || !IsRelayPacket(buf[:n]) {
 			continue
 		}
-		if c.relayAddrPort.IsValid() {
+		if c.connectedUDP == nil && c.relayAddrPort.IsValid() {
 			fromAP, ok := addrPortFromNetAddr(from)
 			if !ok || fromAP != c.relayAddrPort {
 				continue
@@ -201,7 +223,15 @@ func (c *Conn) WriteTo(p []byte, _ net.Addr) (int, error) {
 	out := (*bp)[:total]
 	EncodeHeader(out, c.sendToken)
 	copy(out[HeaderSize:], p)
-	n, err := c.pc.WriteTo(out, c.relayAddr)
+	var (
+		n   int
+		err error
+	)
+	if c.connectedUDP != nil {
+		n, err = c.connectedUDP.Write(out)
+	} else {
+		n, err = c.pc.WriteTo(out, c.relayAddr)
+	}
 	putPacketBuf(bp)
 	if err != nil {
 		return 0, err

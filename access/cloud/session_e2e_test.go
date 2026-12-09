@@ -15,11 +15,12 @@ import (
 	protocoladapter "github.com/anytty/anytty/access/engine/adapter/protocol"
 	clientendpoint "github.com/anytty/anytty/access/engine/endpoint"
 	clientruntime "github.com/anytty/anytty/access/engine/runtime"
+	"github.com/anytty/anytty/access/files"
 	poolprovider "github.com/anytty/anytty/access/provider/pool"
 	terminalprovider "github.com/anytty/anytty/access/provider/terminal"
 	remote "github.com/anytty/anytty/access/remote"
 	accessserver "github.com/anytty/anytty/access/server"
-	"github.com/anytty/anytty/access/transport/webrtc"
+	cloudprotocol "github.com/anytty/anytty/access/transport/protocol"
 	internalprotocol "github.com/anytty/anytty/internal/protocol"
 	core "github.com/anytty/anytty/pool/core"
 	providercore "github.com/anytty/anytty/pool/provider"
@@ -28,36 +29,29 @@ import (
 	cloudv1 "github.com/anytty/anytty/proto/cloud/v1"
 	"github.com/anytty/anytty/shared/remoteauth"
 	sharedtransport "github.com/anytty/anytty/shared/transport"
-	"github.com/anytty/anytty/shared/transport/datachannel"
-	"github.com/anytty/anytty/shared/transport/streammux"
-	pion "github.com/pion/webrtc/v4"
 )
 
-const cloudE2ETimeout = 10 * time.Second
+const cloudE2ETimeout = 20 * time.Second
 
-// TestCloudManagedSessionTerminalOverRealPionDataChannel 覆盖 Cloud managed
-// WebRTC 的完整真实路径：mock AgentGateway 传递真实 Pion client peer offer，
-// runtime 用 remote.SessionAcceptor + 真实 access server(answerer) 应答，
-// client 侧完成 DTLS binding 的 ClientHandshake、protocol Hello v7、
-// terminal create/list/attach/input/output，以及同一 DataChannel 上的
+// TestCloudManagedSessionTerminalOverQUICRelay 覆盖 Cloud quic-relay-v1
+// 的完整真实路径：mock AgentGateway 传递 QuicRelay offer，runtime 通过
+// udprelay.Server + quic.ListenSinglePacketConn + remote.SessionAcceptor +
+// 真实 access server 应答，client 侧通过 udprelay.NewConn + quic.DialPacketConn
+// 完成 TLS exporter binding 的 ClientHandshake、protocol Hello、
+// terminal create/list/attach/input/output，以及同一 QUIC session 上的
 // file upload/download 往返（窗口/ack 流程与 Direct/SSH 共用 e2etest 驱动）。
-func TestCloudManagedSessionTerminalOverRealPionDataChannel(t *testing.T) {
-	api := daemonLoopbackWebRTCAPI()
-	runtime, _ := daemonRuntimeFixture(t, webrtc.Answerer{PeerConnections: api.NewPeerConnection})
+func TestCloudManagedSessionTerminalOverQUICRelay(t *testing.T) {
+	relayEndpoint, clientTok, daemonTok := startTestUDPRelay(t)
+	runtime, _ := daemonRuntimeFixture(t, nil)
 	store := runtime.config.AccessStore
 	identity := runtime.config.Identity
 	accessCore, stopAccessCore := startCloudAccessCoreForRemoteTest(t, store)
 	t.Cleanup(stopAccessCore)
-	runtime.config.Answerer = webrtc.Answerer{
-		SessionHandler: remote.SessionAcceptor{
-			SessionCore: accessCore, RequireMedia: true,
-			Identity: identity, AccessStore: store,
-		},
-		PeerConnections: api.NewPeerConnection,
+	runtime.config.SessionHandler = remote.SessionAcceptor{
+		SessionCore: accessCore,
+		Identity:    identity, AccessStore: store,
 	}
 
-	// Client identity + capability credential redeemed from the fixture store,
-	// mirroring the pairing-backed public client path.
 	now := time.Now().UTC()
 	client, err := remoteauth.GenerateClientAccessIdentity("cloud-e2e", rand.Reader)
 	if err != nil {
@@ -85,16 +79,8 @@ func TestCloudManagedSessionTerminalOverRealPionDataChannel(t *testing.T) {
 		Version: 3, EndpointID: "cloud-e2e", Identity: client, CapabilityGrant: exchanged.Grant, UpdatedAt: now,
 	}
 
-	clientPeer, channel, mediaChannel := cloudOfferPeerWithDataChannel(t, api)
-	t.Cleanup(func() { _ = clientPeer.Close() })
-	channelOpened := make(chan struct{})
-	channel.OnOpen(func() { close(channelOpened) })
-	mediaOpened := make(chan struct{})
-	mediaChannel.OnOpen(func() { close(mediaOpened) })
-	reliable := datachannel.New(webrtc.NewChannel(channel))
-
 	gateway := &daemonTestAgentGateway{
-		offer:  daemonAgentOffer(t, clientPeer, client.PublicKey),
+		offer:  daemonQUICRelayAgentOffer(relayEndpoint, daemonTok, client.PublicKey),
 		answer: make(chan *cloudv1.AgentAnswer, 1),
 	}
 	locator := startDaemonTestAgentGateway(t, gateway)
@@ -117,37 +103,22 @@ func TestCloudManagedSessionTerminalOverRealPionDataChannel(t *testing.T) {
 		}
 	})
 
-	applyDaemonAnswer(t, clientPeer, waitDaemonAnswer(t, gateway.answer))
-	select {
-	case <-channelOpened:
-	case <-ctx.Done():
-		t.Fatal("Cloud protocol DataChannel did not open")
-	case <-time.After(cloudE2ETimeout):
-		t.Fatal("Cloud protocol DataChannel did not open")
+	answer := waitDaemonAnswer(t, gateway.answer)
+	if answer.GetPunchAnswer().GetTransport() != cloudprotocol.CloudTransportQUICRelayV1 {
+		t.Fatalf("answer transport = %q, want %q", answer.GetPunchAnswer().GetTransport(), cloudprotocol.CloudTransportQUICRelayV1)
 	}
 
-	select {
-	case <-mediaOpened:
-	case <-ctx.Done():
-		t.Fatal("Cloud media DataChannel did not open")
-	case <-time.After(cloudE2ETimeout):
-		t.Fatal("Cloud media DataChannel did not open")
-	}
+	clientSession := dialTestQUICRelayClient(t, relayEndpoint, clientTok)
+	t.Cleanup(func() { _ = clientSession.Close() })
 
-	// The client pins the daemon's actual DTLS certificate, not the SDP.
-	fingerprint, err := webrtc.RemoteCertificateFingerprint(clientPeer)
+	peerBinding, err := clientSession.PeerBinding()
 	if err != nil {
-		t.Fatalf("read Cloud daemon DTLS certificate: %v", err)
+		t.Fatalf("read Cloud QUIC peer binding: %v", err)
 	}
-	binding, err := remoteauth.DTLSChannelBinding(fingerprint)
+	binding, err := remoteauth.ChannelBindingFromTransport(peerBinding)
 	if err != nil {
 		t.Fatal(err)
 	}
-	clientSession, err := webrtc.NewSession(reliable, webrtc.NewChannel(mediaChannel), binding.TransportBinding(), streammux.IDSpaceLow)
-	if err != nil {
-		t.Fatalf("Cloud transport Session: %v", err)
-	}
-	t.Cleanup(func() { _ = clientSession.Close() })
 	control, err := clientSession.OpenStream(ctx, internalprotocol.ControlStreamSpec())
 	if err != nil {
 		t.Fatalf("Cloud control stream: %v", err)
@@ -161,7 +132,7 @@ func TestCloudManagedSessionTerminalOverRealPionDataChannel(t *testing.T) {
 		Credential: credential, Signer: signer, ChannelBinding: binding,
 	})
 	if err != nil {
-		t.Fatalf("Cloud DataChannel capability handshake: %v", err)
+		t.Fatalf("Cloud QUIC capability handshake: %v", err)
 	}
 	if claims.IssuerDeviceID != identity.DeviceID || claims.SubjectKeyFingerprint != client.Fingerprint {
 		t.Fatalf("Cloud claims = %+v", claims)
@@ -190,9 +161,10 @@ func TestCloudManagedSessionTerminalOverRealPionDataChannel(t *testing.T) {
 	if !application.Readiness().SessionCapabilities.UnreliableMedia {
 		t.Fatalf("Cloud Session capabilities = %+v", application.Readiness().SessionCapabilities)
 	}
-	mediaSession, err := clientSession.OpenMedia(ctx, sharedtransport.MediaSpec{})
-	if err != nil || mediaSession == nil {
-		t.Fatalf("Cloud MediaSession = %v, %v", mediaSession, err)
+	if capHint, ok := sharedtransport.Session(clientSession).(sharedtransport.BitrateCapHint); !ok {
+		t.Fatal("QUIC session does not implement BitrateCapHint")
+	} else {
+		_ = capHint
 	}
 
 	created, err := application.TerminalCreate(ctx, &apipb.TerminalCreateCommand{Terminal: &apipb.TerminalCreateSpec{
@@ -241,9 +213,6 @@ func TestCloudManagedSessionTerminalOverRealPionDataChannel(t *testing.T) {
 		t.Fatal("Cloud PTY output did not reach the client")
 	}
 
-	// Same Cloud DataChannel also carries file transfer: upload then download
-	// over the access-local file service. Slightly larger than the 1 MiB window
-	// so the window/ack flow (not just a single chunk) runs over Cloud.
 	content := make([]byte, 1<<20+12345)
 	for index := range content {
 		content[index] = byte(index * 31)
@@ -261,26 +230,6 @@ func TestCloudManagedSessionTerminalOverRealPionDataChannel(t *testing.T) {
 	if err := application.TerminalKill(ctx, &apipb.TerminalKillCommand{Terminal: ref}); err != nil {
 		t.Fatalf("Cloud terminal kill: %v", err)
 	}
-}
-
-func cloudOfferPeerWithDataChannel(t *testing.T, api *pion.API) (*pion.PeerConnection, *pion.DataChannel, *pion.DataChannel) {
-	t.Helper()
-	peer, err := api.NewPeerConnection(pion.Configuration{})
-	if err != nil {
-		t.Fatal(err)
-	}
-	channel, err := peer.CreateDataChannel("protocol", nil)
-	if err != nil {
-		_ = peer.Close()
-		t.Fatal(err)
-	}
-	ordered := false
-	mediaChannel, err := peer.CreateDataChannel("media", &pion.DataChannelInit{Ordered: &ordered})
-	if err != nil {
-		_ = peer.Close()
-		t.Fatal(err)
-	}
-	return peer, channel, mediaChannel
 }
 
 func waitForCloudPTYOutput(t *testing.T, ctx context.Context, stream clientruntime.ResourceStream, needle string) string {
@@ -305,9 +254,6 @@ func waitForCloudPTYOutput(t *testing.T, ctx context.Context, stream clientrunti
 	}
 }
 
-// startCloudAccessCoreForRemoteTest 在测试进程内启动 pool provider（unix）+
-// access server 的 Phase 4 拓扑，作为 Cloud SessionAcceptor.Core。这是 direct
-// 测试同款 helper 的本地最小副本（package cloud 无法导入 direct_test）。
 func startCloudAccessCoreForRemoteTest(t *testing.T, store *remoteauth.AccessStore) (*accessserver.Server, func()) {
 	t.Helper()
 	providerSocket := filepath.Join(t.TempDir(), "core-provider.sock")
@@ -331,6 +277,7 @@ func startCloudAccessCoreForRemoteTest(t *testing.T, store *remoteauth.AccessSto
 	accessCore, err := accessserver.New(accessserver.Config{
 		Socket: filepath.Join(t.TempDir(), "access.sock"),
 		Auth:   &accessserver.AuthServices{Access: cloudCoreAccessService{store: store}},
+		Files:  files.Config{TransferDir: filepath.Join(t.TempDir(), "transfers")},
 		Provider: func(dialCtx context.Context) (terminalprovider.Provider, error) {
 			return poolprovider.DialTerminal(dialCtx, providerSocket)
 		},
@@ -350,8 +297,6 @@ func startCloudAccessCoreForRemoteTest(t *testing.T, store *remoteauth.AccessSto
 	}
 }
 
-// cloudCoreAccessService 是 access server Auth 直答面，仅把 grant 真值委托给
-// fixture store；Cloud session 授权本身由 SessionAcceptor 的 AccessStore 完成。
 type cloudCoreAccessService struct {
 	store *remoteauth.AccessStore
 }
@@ -375,5 +320,3 @@ func (service cloudCoreAccessService) GrantActive(_ context.Context, grantID str
 func (cloudCoreAccessService) Revoke(context.Context, string) (accesscontract.ClientAccessRecord, error) {
 	return accesscontract.ClientAccessRecord{}, errors.New("unused")
 }
-
-var _ accesscontract.ClientAccessService = cloudCoreAccessService{}

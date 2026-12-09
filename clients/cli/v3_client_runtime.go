@@ -18,7 +18,6 @@ import (
 	protocoladapter "github.com/anytty/anytty/access/engine/adapter/protocol"
 	sshadapter "github.com/anytty/anytty/access/engine/adapter/ssh"
 	systemadapter "github.com/anytty/anytty/access/engine/adapter/system"
-	pionadapter "github.com/anytty/anytty/access/engine/adapter/webrtc/pion"
 	clientendpoint "github.com/anytty/anytty/access/engine/endpoint"
 	clientruntime "github.com/anytty/anytty/access/engine/runtime"
 	accessruntime "github.com/anytty/anytty/access/runtime"
@@ -164,16 +163,15 @@ func newCLIEndpointRuntimeWithRegistry(ctx context.Context, owner *clientruntime
 	credentials := cliCredentialSource{store: remoteauth.NewCredentialStore(v3RemoteCredentialDir())}
 	sshCredentials := sshadapter.AgentCredentialSource{}
 	localDialer := localadapter.NewDialer(localOptions)
-	peers := pionadapter.Factory{Logger: logger}
 	connectors := map[clientendpoint.RouteKind]clientruntime.PeerConnector{
 		clientendpoint.RouteLocalUnix: localDialer,
 		clientendpoint.RouteDirectWebRTCTCP: &directadapter.Dialer{
-			Peers: peers, Authorization: peeradapter.CapabilityAuthorizer{Credentials: credentials},
-			ClientName: clientName, Now: time.Now,
+			Authorization: peeradapter.CapabilityAuthorizer{Credentials: credentials},
+			ClientName:    clientName, Now: time.Now,
 		},
 		clientendpoint.RouteSSHWebRTCTCP: sshadapter.NewDialer(sshadapter.Options{
-			Peers: peers, Authorization: peeradapter.CapabilityAuthorizer{Credentials: credentials},
-			Credentials: sshCredentials, ClientName: clientName,
+			Authorization: peeradapter.CapabilityAuthorizer{Credentials: credentials},
+			Credentials:   sshCredentials, ClientName: clientName,
 		}),
 	}
 	cloudProtocol, err := cliCloudClientFromEnvironment(uuid.NewString())
@@ -181,7 +179,7 @@ func newCLIEndpointRuntimeWithRegistry(ctx context.Context, owner *clientruntime
 		return nil, err
 	}
 	if cloudProtocol != nil {
-		connectors[clientendpoint.RouteManagedWebRTC] = &cloudadapter.Dialer{Peers: peers, Cloud: cloudProtocol, Authorization: peeradapter.CapabilityAuthorizer{Credentials: credentials}, Product: cloudProduct, ClientName: clientName}
+		connectors[clientendpoint.RouteManagedWebRTC] = &cloudadapter.Dialer{Cloud: cloudProtocol, Authorization: peeradapter.CapabilityAuthorizer{Credentials: credentials}, Product: cloudProduct, ClientName: clientName}
 	}
 	dialers, err := clientruntime.NewPeerConnectorMap(connectors)
 	if err != nil {
@@ -336,15 +334,15 @@ func redeemV3RemotePairing(ctx context.Context, endpointID clientendpoint.Endpoi
 			var attemptErr error
 			switch attempt.Route().Kind {
 			case clientendpoint.RouteDirectWebRTCTCP:
-				paired, attemptErr = (&directadapter.PairingConnector{Peers: pionadapter.Factory{}, Now: time.Now}).Redeem(raceContext, attempt, request)
+				paired, attemptErr = (&directadapter.PairingConnector{Now: time.Now}).Redeem(raceContext, attempt, request)
 			case clientendpoint.RouteSSHWebRTCTCP:
-				paired, attemptErr = (&sshadapter.PairingConnector{Peers: pionadapter.Factory{}, Credentials: sshCredentials, Now: time.Now}).Redeem(raceContext, attempt, request)
+				paired, attemptErr = (&sshadapter.PairingConnector{Credentials: sshCredentials, Now: time.Now}).Redeem(raceContext, attempt, request)
 			case clientendpoint.RouteManagedWebRTC:
 				if cloudInitErr != nil {
 					attemptErr = cloudInitErr
 					break
 				}
-				paired, attemptErr = (&cloudadapter.PairingConnector{Peers: pionadapter.Factory{}, Cloud: cloudProtocol, Product: cloudv1.ClientProduct_CLIENT_PRODUCT_CLI, Now: time.Now}).Redeem(raceContext, attempt, request)
+				paired, attemptErr = (&cloudadapter.PairingConnector{Cloud: cloudProtocol, Product: cloudv1.ClientProduct_CLIENT_PRODUCT_CLI, Now: time.Now}).Redeem(raceContext, attempt, request)
 			default:
 				attemptErr = fmt.Errorf("pairing Route %q is unsupported", attempt.Route().Kind)
 			}

@@ -502,38 +502,6 @@ class AnyttyClientNative {
   late final _anytty_platform_complete = _anytty_platform_completePtr
       .asFunction<int Function(int, ffi.Pointer<ffi.Uint8>, int)>();
 
-  anytty_status_v1 anytty_desktop_start(
-    Dartanytty_handle_t engine_handle,
-    ffi.Pointer<ffi.Uint8> offer,
-    int offer_length,
-    ffi.Pointer<anytty_buffer_v1> out_answer,
-  ) {
-    return anytty_status_v1.fromValue(
-      _anytty_desktop_start(engine_handle, offer, offer_length, out_answer),
-    );
-  }
-
-  late final _anytty_desktop_startPtr =
-      _lookup<
-        ffi.NativeFunction<
-          ffi.UnsignedInt Function(
-            anytty_handle_t,
-            ffi.Pointer<ffi.Uint8>,
-            ffi.Size,
-            ffi.Pointer<anytty_buffer_v1>,
-          )
-        >
-      >('anytty_desktop_start');
-  late final _anytty_desktop_start = _anytty_desktop_startPtr
-      .asFunction<
-        int Function(
-          int,
-          ffi.Pointer<ffi.Uint8>,
-          int,
-          ffi.Pointer<anytty_buffer_v1>,
-        )
-      >();
-
   anytty_status_v1 anytty_engine_start_desktop_stream(
     Dartanytty_handle_t engine_handle,
     Dartanytty_handle_t session_handle,

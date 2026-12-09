@@ -27,12 +27,13 @@ import (
 
 	cloudprotocol "github.com/anytty/anytty/access/transport/protocol"
 	"github.com/anytty/anytty/access/transport/ticket"
-	"github.com/anytty/anytty/access/transport/webrtc"
 	"github.com/anytty/anytty/proto/access/remoteauthpb"
 	cloudv1 "github.com/anytty/anytty/proto/cloud/v1"
+	"github.com/anytty/anytty/shared/netpath"
 	"github.com/anytty/anytty/shared/remoteauth"
 	"github.com/anytty/anytty/shared/transport"
-	pion "github.com/pion/webrtc/v4"
+	quictransport "github.com/anytty/anytty/shared/transport/quic"
+	"github.com/anytty/anytty/shared/transport/udprelay"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/credentials"
@@ -479,7 +480,7 @@ func TestBindingRefreshRunsBeforeExpiryWithoutWaitingForEdgeFailure(t *testing.T
 }
 
 func TestBindingRefreshDelayAdvancesAcrossYears(t *testing.T) {
-	runtime, _ := daemonRuntimeFixture(t, webrtc.Answerer{SessionHandler: daemonBlockingHandler{}})
+	runtime, _ := daemonRuntimeFixture(t, daemonBlockingHandler{})
 	now := time.Date(2026, 8, 28, 12, 0, 0, 0, time.UTC)
 	record := withBindingValidity(t, runtime.currentRecord(), now, now.Add(365*24*time.Hour))
 	runtime.replaceRecord(record)
@@ -838,7 +839,7 @@ func daemonBindingEnvelopeForService(daemonID, accountID string, identity remote
 }
 
 func TestConnectAttemptTimeoutStopsAfterAgentReady(t *testing.T) {
-	runtime, _ := daemonRuntimeFixture(t, webrtc.Answerer{SessionHandler: daemonBlockingHandler{}})
+	runtime, _ := daemonRuntimeFixture(t, daemonBlockingHandler{})
 	locator := startDaemonTestAgentGateway(t, &daemonTestAgentGateway{})
 
 	ctx, cancel := context.WithCancel(context.Background())
@@ -881,17 +882,13 @@ func TestConnectAttemptTimeoutStopsAfterAgentReady(t *testing.T) {
 }
 
 func TestConnectEdgeJoinsSuccessfulPeerAfterParentCancel(t *testing.T) {
-	api := daemonLoopbackWebRTCAPI()
+	relayEndpoint, _, daemonTok := startTestUDPRelay(t)
 	peerClosed := make(chan struct{})
-	runtime, clientPublicKey := daemonRuntimeFixture(t, webrtc.Answerer{
-		SessionHandler:  daemonBlockingHandler{},
-		PeerConnections: api.NewPeerConnection,
-		OnPeerClosed:    func() { close(peerClosed) },
+	runtime, clientPublicKey := daemonRuntimeFixture(t, daemonBlockingHandler{}, func(cfg *Config) {
+		cfg.OnPeerClosed = func() { close(peerClosed) }
 	})
-	clientPeer := daemonOfferPeer(t, api, "not-protocol")
-	defer clientPeer.Close()
 	gateway := &daemonTestAgentGateway{
-		offer:  daemonAgentOffer(t, clientPeer, clientPublicKey),
+		offer:  daemonQUICRelayAgentOffer(relayEndpoint, daemonTok, clientPublicKey),
 		answer: make(chan *cloudv1.AgentAnswer, 1),
 	}
 	locator := startDaemonTestAgentGateway(t, gateway)
@@ -918,17 +915,12 @@ func TestConnectEdgeJoinsSuccessfulPeerAfterParentCancel(t *testing.T) {
 	}
 }
 
-func TestConnectEdgeWaitsForClaimedDataChannelHandler(t *testing.T) {
-	api := daemonLoopbackWebRTCAPI()
+func TestConnectEdgeWaitsForClaimedSessionHandler(t *testing.T) {
+	relayEndpoint, clientTok, daemonTok := startTestUDPRelay(t)
 	handler := &daemonGatedHandler{started: make(chan struct{}), release: make(chan struct{})}
-	runtime, clientPublicKey := daemonRuntimeFixture(t, webrtc.Answerer{
-		SessionHandler:  handler,
-		PeerConnections: api.NewPeerConnection,
-	})
-	clientPeer := daemonOfferPeer(t, api, "protocol")
-	defer clientPeer.Close()
+	runtime, clientPublicKey := daemonRuntimeFixture(t, handler)
 	gateway := &daemonTestAgentGateway{
-		offer:  daemonAgentOffer(t, clientPeer, clientPublicKey),
+		offer:  daemonQUICRelayAgentOffer(relayEndpoint, daemonTok, clientPublicKey),
 		answer: make(chan *cloudv1.AgentAnswer, 1),
 	}
 	locator := startDaemonTestAgentGateway(t, gateway)
@@ -938,12 +930,13 @@ func TestConnectEdgeWaitsForClaimedDataChannelHandler(t *testing.T) {
 	go func() {
 		done <- runtime.connectEdge(ctx, runtime.currentRecord().DaemonID, &cloudv1.SignedEnvelope{KeyId: "test-binding"}, locator, 0)
 	}()
-	answer := waitDaemonAnswer(t, gateway.answer)
-	applyDaemonAnswer(t, clientPeer, answer)
+	waitDaemonAnswer(t, gateway.answer)
+	clientSess := dialTestQUICRelayClient(t, relayEndpoint, clientTok)
+	defer clientSess.Close()
 	select {
 	case <-handler.started:
 	case <-time.After(10 * time.Second):
-		t.Fatal("protocol DataChannel handler was not claimed")
+		t.Fatal("QUIC session handler was not claimed")
 	}
 	cancel()
 	select {
@@ -963,7 +956,7 @@ func TestConnectEdgeWaitsForClaimedDataChannelHandler(t *testing.T) {
 }
 
 func TestConnectEdgeEarlyCancellationDoesNotWaitForUnstartedWorkers(t *testing.T) {
-	runtime, _ := daemonRuntimeFixture(t, webrtc.Answerer{})
+	runtime, _ := daemonRuntimeFixture(t, noopSessionHandler{})
 	runtime.config.SessionCleanupTimeout = time.Second
 	locator := startDaemonTestAgentGateway(t, &daemonTestAgentGateway{})
 	ctx, cancel := context.WithCancel(context.Background())
@@ -979,17 +972,12 @@ func TestConnectEdgeEarlyCancellationDoesNotWaitForUnstartedWorkers(t *testing.T
 }
 
 func TestConnectEdgeBoundsStalledPeerCleanup(t *testing.T) {
-	api := daemonLoopbackWebRTCAPI()
+	relayEndpoint, clientTok, daemonTok := startTestUDPRelay(t)
 	handler := &daemonGatedHandler{started: make(chan struct{}), release: make(chan struct{})}
-	runtime, clientPublicKey := daemonRuntimeFixture(t, webrtc.Answerer{
-		SessionHandler:  handler,
-		PeerConnections: api.NewPeerConnection,
-	})
+	runtime, clientPublicKey := daemonRuntimeFixture(t, handler)
 	runtime.config.SessionCleanupTimeout = 25 * time.Millisecond
-	clientPeer := daemonOfferPeer(t, api, "protocol")
-	defer clientPeer.Close()
 	gateway := &daemonTestAgentGateway{
-		offer:  daemonAgentOffer(t, clientPeer, clientPublicKey),
+		offer:  daemonQUICRelayAgentOffer(relayEndpoint, daemonTok, clientPublicKey),
 		answer: make(chan *cloudv1.AgentAnswer, 1),
 	}
 	locator := startDaemonTestAgentGateway(t, gateway)
@@ -999,12 +987,13 @@ func TestConnectEdgeBoundsStalledPeerCleanup(t *testing.T) {
 	go func() {
 		done <- runtime.connectEdge(ctx, runtime.currentRecord().DaemonID, &cloudv1.SignedEnvelope{KeyId: "test-binding"}, locator, 0)
 	}()
-	answer := waitDaemonAnswer(t, gateway.answer)
-	applyDaemonAnswer(t, clientPeer, answer)
+	waitDaemonAnswer(t, gateway.answer)
+	clientSess := dialTestQUICRelayClient(t, relayEndpoint, clientTok)
+	defer clientSess.Close()
 	select {
 	case <-handler.started:
 	case <-time.After(10 * time.Second):
-		t.Fatal("protocol DataChannel handler was not claimed")
+		t.Fatal("QUIC session handler was not claimed")
 	}
 	cancel()
 
@@ -1020,10 +1009,8 @@ func TestConnectEdgeBoundsStalledPeerCleanup(t *testing.T) {
 		t.Fatalf("stale Cloud sessions = %d, want 0", got)
 	}
 
-	// Let the deliberately non-cooperative handler finish so the test does not
-	// leave a background lifecycle goroutine behind after the bounded cleanup.
 	close(handler.release)
-	_ = clientPeer.Close()
+	_ = clientSess.Close()
 }
 
 func TestDetachedCloudSessionRejectsReuseUntilPeerCloses(t *testing.T) {
@@ -1144,84 +1131,55 @@ func TestCloudSessionCapacityIsAtomic(t *testing.T) {
 	}
 }
 
-func TestAnswerOfferFailuresDoNotLeakPeerAccounting(t *testing.T) {
-	runtime, clientPublicKey := daemonRuntimeFixture(t, webrtc.Answerer{SessionHandler: daemonBlockingHandler{}})
-	offer := &cloudv1.AgentOffer{
-		CorrelationId: "failure", SessionId: "failure", ClientPublicKey: clientPublicKey,
-		AccessMode: cloudv1.CloudClientAccessMode_CLOUD_CLIENT_ACCESS_MODE_CAPABILITY, OfferSdp: "invalid SDP",
-	}
-	tests := map[string]webrtc.PeerConnectionFactory{
-		"factory": func(pion.Configuration) (*pion.PeerConnection, error) {
-			return nil, errors.New("injected factory failure")
+func TestAnswerOfferRejectsLegacyWebRTCAndInvalidQUICRelay(t *testing.T) {
+	runtime, clientPublicKey := daemonRuntimeFixture(t, daemonBlockingHandler{})
+	tests := []struct {
+		name     string
+		offer    *cloudv1.AgentOffer
+		wantCode string
+	}{
+		{
+			name: "legacy SDP",
+			offer: &cloudv1.AgentOffer{
+				CorrelationId: "legacy", SessionId: "legacy", ClientPublicKey: clientPublicKey,
+				AccessMode: cloudv1.CloudClientAccessMode_CLOUD_CLIENT_ACCESS_MODE_CAPABILITY, OfferSdp: "v=0",
+			},
+			wantCode: "TRANSPORT_UNSUPPORTED",
 		},
-		"invalid SDP": daemonLoopbackWebRTCAPI().NewPeerConnection,
+		{
+			name: "relay fake-ip endpoint",
+			offer: &cloudv1.AgentOffer{
+				CorrelationId: "fakeip", SessionId: "fakeip", ClientPublicKey: clientPublicKey,
+				AccessMode: cloudv1.CloudClientAccessMode_CLOUD_CLIENT_ACCESS_MODE_CAPABILITY,
+				QuicRelay: &cloudv1.CloudQUICRelayConfig{
+					Endpoint:    "198.18.0.5:41102",
+					DaemonToken: bytes.Repeat([]byte{0x11}, udprelay.TokenSize),
+				},
+			},
+			wantCode: "RELAY_INVALID",
+		},
+		{
+			name: "relay short token",
+			offer: &cloudv1.AgentOffer{
+				CorrelationId: "shorttok", SessionId: "shorttok", ClientPublicKey: clientPublicKey,
+				AccessMode: cloudv1.CloudClientAccessMode_CLOUD_CLIENT_ACCESS_MODE_CAPABILITY,
+				QuicRelay: &cloudv1.CloudQUICRelayConfig{
+					Endpoint:    "127.0.0.1:41102",
+					DaemonToken: []byte{1, 2, 3},
+				},
+			},
+			wantCode: "RELAY_INVALID",
+		},
 	}
-	for name, factory := range tests {
-		t.Run(name, func(t *testing.T) {
-			runtime.config.Answerer.PeerConnections = factory
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
 			var peers sync.WaitGroup
-			response := runtime.answerOffer(context.Background(), offer, &peers)
-			if response.GetRejected().GetCode() != "ANSWER_FAILED" {
-				t.Fatalf("response = %#v, want ANSWER_FAILED", response)
+			response := runtime.answerOffer(context.Background(), tc.offer, &peers)
+			if response.GetRejected().GetCode() != tc.wantCode {
+				t.Fatalf("response = %#v, want %s", response, tc.wantCode)
 			}
 			waitDaemonPeers(t, &peers)
 		})
-	}
-}
-
-func TestAnswerOfferPeerAccountingSurvivesOriginalCallbackPanic(t *testing.T) {
-	var callbackCalls atomic.Int32
-	runtime, clientPublicKey := daemonRuntimeFixture(t, webrtc.Answerer{
-		SessionHandler:  daemonBlockingHandler{},
-		PeerConnections: daemonLoopbackWebRTCAPI().NewPeerConnection,
-		OnPeerClosed: func() {
-			callbackCalls.Add(1)
-			panic("injected OnPeerClosed panic")
-		},
-	})
-	var peers sync.WaitGroup
-	response := runtime.answerOffer(context.Background(), &cloudv1.AgentOffer{
-		CorrelationId: "panic", SessionId: "panic", ClientPublicKey: clientPublicKey,
-		AccessMode: cloudv1.CloudClientAccessMode_CLOUD_CLIENT_ACCESS_MODE_CAPABILITY, OfferSdp: "invalid SDP",
-	}, &peers)
-	if response.GetRejected().GetCode() != "ANSWER_FAILED" {
-		t.Fatalf("response = %#v, want ANSWER_FAILED", response)
-	}
-	waitDaemonPeers(t, &peers)
-	if got := callbackCalls.Load(); got != 1 {
-		t.Fatalf("original OnPeerClosed calls = %d, want 1", got)
-	}
-}
-
-func TestAnswerOfferConcurrentFactoryFailuresBalancePeerAccounting(t *testing.T) {
-	const attempts = 32
-	var factoryCalls atomic.Int32
-	runtime, clientPublicKey := daemonRuntimeFixture(t, webrtc.Answerer{
-		SessionHandler: daemonBlockingHandler{},
-		PeerConnections: func(pion.Configuration) (*pion.PeerConnection, error) {
-			factoryCalls.Add(1)
-			return nil, errors.New("injected factory failure")
-		},
-	})
-	var workers sync.WaitGroup
-	var peers sync.WaitGroup
-	workers.Add(attempts)
-	for index := range attempts {
-		go func() {
-			defer workers.Done()
-			response := runtime.answerOffer(context.Background(), &cloudv1.AgentOffer{
-				CorrelationId: fmt.Sprintf("race-%d", index), SessionId: fmt.Sprintf("race-%d", index), ClientPublicKey: clientPublicKey,
-				AccessMode: cloudv1.CloudClientAccessMode_CLOUD_CLIENT_ACCESS_MODE_CAPABILITY, OfferSdp: "offer",
-			}, &peers)
-			if response.GetRejected().GetCode() != "ANSWER_FAILED" {
-				t.Errorf("offer %d response = %#v", index, response)
-			}
-		}()
-	}
-	workers.Wait()
-	waitDaemonPeers(t, &peers)
-	if got := factoryCalls.Load(); got != attempts {
-		t.Fatalf("factory calls = %d, want %d", got, attempts)
 	}
 }
 
@@ -1243,7 +1201,7 @@ func (handler *daemonGatedHandler) ServeSession(context.Context, transport.Sessi
 	return nil
 }
 
-func daemonRuntimeFixture(t *testing.T, answerer webrtc.Answerer) (*Runtime, ed25519.PublicKey) {
+func daemonRuntimeFixture(t *testing.T, handler SessionHandler, opts ...func(*Config)) (*Runtime, ed25519.PublicKey) {
 	t.Helper()
 	identity, err := remoteauth.NewIdentity("daemon-runtime-test", ed25519.NewKeyFromSeed(bytes.Repeat([]byte{0x31}, ed25519.SeedSize)))
 	if err != nil {
@@ -1272,11 +1230,17 @@ func daemonRuntimeFixture(t *testing.T, answerer webrtc.Answerer) (*Runtime, ed2
 	if _, err := store.RedeemPairingBundle(payload, client.PublicKey, "daemon runtime client", now); err != nil {
 		t.Fatal(err)
 	}
+	cfg := Config{
+		Record: EnrollmentRecord{DaemonID: "daemon-runtime-test"}, Identity: identity, SessionHandler: handler,
+		AccessStore: store, SoftwareVersion: "runtime-test",
+	}
+	for _, apply := range opts {
+		if apply != nil {
+			apply(&cfg)
+		}
+	}
 	return &Runtime{
-		config: Config{
-			Record: EnrollmentRecord{DaemonID: "daemon-runtime-test"}, Identity: identity, Answerer: answerer,
-			AccessStore: store, SoftwareVersion: "runtime-test",
-		},
+		config:            cfg,
 		bootID:            "daemon-runtime-boot",
 		record:            EnrollmentRecord{DaemonID: "daemon-runtime-test"},
 		daemonState:       &cloudv1.DaemonStateRecord{DaemonId: "daemon-runtime-test", State: cloudv1.DaemonState_DAEMON_STATE_ACTIVE, StateRevision: 1},
@@ -1286,76 +1250,88 @@ func daemonRuntimeFixture(t *testing.T, answerer webrtc.Answerer) (*Runtime, ed2
 	}, append(ed25519.PublicKey(nil), client.PublicKey...)
 }
 
-func daemonLoopbackWebRTCAPI() *pion.API {
-	settings := pion.SettingEngine{}
-	settings.SetNetworkTypes([]pion.NetworkType{pion.NetworkTypeUDP4})
-	settings.SetIncludeLoopbackCandidate(true)
-	settings.SetIPFilter(func(address net.IP) bool { return address.IsLoopback() })
-	return pion.NewAPI(pion.WithSettingEngine(settings))
-}
-
-func daemonOfferPeer(t *testing.T, api *pion.API, label string) *pion.PeerConnection {
+func startTestUDPRelay(t *testing.T) (string, [udprelay.TokenSize]byte, [udprelay.TokenSize]byte) {
 	t.Helper()
-	peer, err := api.NewPeerConnection(pion.Configuration{})
+	pc, err := net.ListenPacket("udp4", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := peer.CreateDataChannel(label, nil); err != nil {
-		_ = peer.Close()
-		t.Fatal(err)
+	if uc, ok := pc.(*net.UDPConn); ok {
+		netpath.TuneUDPBuffers(uc)
+		netpath.DisableUDPConnReset(uc)
 	}
-	return peer
-}
-
-func daemonAgentOffer(t *testing.T, peer *pion.PeerConnection, clientPublicKey ed25519.PublicKey) *cloudv1.AgentOffer {
-	t.Helper()
-	offer, err := peer.CreateOffer(nil)
+	endpoint := pc.LocalAddr().String()
+	srv := udprelay.NewServer(pc, udprelay.ServerConfig{CloseConnOnClose: true})
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		_ = srv.Serve()
+	}()
+	t.Cleanup(func() {
+		_ = srv.Close()
+		<-done
+	})
+	clientTok, err := udprelay.NewToken()
 	if err != nil {
 		t.Fatal(err)
 	}
-	gatherComplete := pion.GatheringCompletePromise(peer)
-	if err := peer.SetLocalDescription(offer); err != nil {
+	daemonTok, err := udprelay.NewToken()
+	if err != nil {
 		t.Fatal(err)
 	}
-	select {
-	case <-gatherComplete:
-	case <-time.After(5 * time.Second):
-		t.Fatal("client ICE gathering timed out")
+	if err := srv.RegisterSession(udprelay.SessionConfig{
+		SessionID:   "test-relay-session",
+		ClientToken: clientTok,
+		DaemonToken: daemonTok,
+		ExpiresAt:   time.Now().Add(time.Minute),
+	}); err != nil {
+		t.Fatal(err)
 	}
-	description := peer.LocalDescription()
-	if description == nil || description.SDP == "" {
-		t.Fatal("client offer has no local SDP")
-	}
+	return endpoint, clientTok, daemonTok
+}
+
+func daemonQUICRelayAgentOffer(endpoint string, daemonTok [udprelay.TokenSize]byte, clientPublicKey ed25519.PublicKey) *cloudv1.AgentOffer {
 	return &cloudv1.AgentOffer{
 		CorrelationId: "correlation", SessionId: "session", AgentGeneration: 1,
-		ClientPublicKey: append([]byte(nil), clientPublicKey...), OfferSdp: description.SDP,
-		AccessMode: cloudv1.CloudClientAccessMode_CLOUD_CLIENT_ACCESS_MODE_CAPABILITY,
+		ClientPublicKey: append([]byte(nil), clientPublicKey...),
+		AccessMode:      cloudv1.CloudClientAccessMode_CLOUD_CLIENT_ACCESS_MODE_CAPABILITY,
+		PunchOffer:      &cloudv1.CloudPunchOffer{Transport: cloudprotocol.CloudTransportQUICRelayV1},
+		QuicRelay: &cloudv1.CloudQUICRelayConfig{
+			Endpoint:    endpoint,
+			DaemonToken: append([]byte(nil), daemonTok[:]...),
+			MaxRateBps:  20_000_000,
+		},
 	}
 }
 
-func applyDaemonAnswer(t *testing.T, peer *pion.PeerConnection, answer *cloudv1.AgentAnswer) {
+func dialTestQUICRelayClient(t *testing.T, endpoint string, clientTok [udprelay.TokenSize]byte) *quictransport.Session {
 	t.Helper()
-	if err := peer.SetRemoteDescription(pion.SessionDescription{Type: pion.SDPTypeAnswer, SDP: answer.GetAnswerSdp()}); err != nil {
+	relayAddr, err := net.ResolveUDPAddr("udp4", endpoint)
+	if err != nil {
 		t.Fatal(err)
 	}
-	for _, candidate := range answer.GetCandidates() {
-		mid := candidate.GetSdpMid()
-		lineIndex := uint16(candidate.GetSdpMlineIndex())
-		usernameFragment := candidate.GetUsernameFragment()
-		if err := peer.AddICECandidate(pion.ICECandidateInit{
-			Candidate: candidate.GetCandidate(), SDPMid: &mid, SDPMLineIndex: &lineIndex, UsernameFragment: &usernameFragment,
-		}); err != nil {
-			t.Fatal(err)
-		}
+	pc, err := net.DialUDP("udp4", nil, relayAddr)
+	if err != nil {
+		t.Fatal(err)
 	}
+	relayConn := udprelay.NewConn(pc, relayAddr, clientTok, clientTok, udprelay.ConnConfig{})
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	sess, err := quictransport.DialPacketConn(ctx, relayConn, relayConn.PeerAddr(), quictransport.PacketConnDialConfig{
+		CloseConnOnClose: true,
+	})
+	if err != nil {
+		t.Fatalf("DialPacketConn via test UDP relay: %v", err)
+	}
+	return sess
 }
 
 func waitDaemonAnswer(t *testing.T, answers <-chan *cloudv1.AgentAnswer) *cloudv1.AgentAnswer {
 	t.Helper()
 	select {
 	case answer := <-answers:
-		if answer == nil || answer.GetAnswerSdp() == "" {
-			t.Fatalf("AgentGateway response = %#v, want answer", answer)
+		if answer == nil || answer.GetPunchAnswer() == nil {
+			t.Fatalf("AgentGateway response = %#v, want punch/relay answer", answer)
 		}
 		return answer
 	case <-time.After(10 * time.Second):

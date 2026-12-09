@@ -22,11 +22,11 @@ import (
 	cloudprotocol "github.com/anytty/anytty/access/transport/protocol"
 	"github.com/anytty/anytty/access/transport/securetransport"
 	"github.com/anytty/anytty/access/transport/ticket"
-	"github.com/anytty/anytty/access/transport/webrtc"
 	"github.com/anytty/anytty/proto/access/remoteauthpb"
 	cloudv1 "github.com/anytty/anytty/proto/cloud/v1"
 	"github.com/anytty/anytty/shared/netpath"
 	"github.com/anytty/anytty/shared/remoteauth"
+	"github.com/anytty/anytty/shared/transport"
 	"github.com/google/uuid"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
@@ -38,13 +38,22 @@ import (
 	"google.golang.org/protobuf/types/known/timestamppb"
 )
 
-// Config 是 pool Cloud owner 的稳定 identity、发现记录和真实 P2P answerer 装配。
+// SessionHandler handles an incoming Cloud QUIC transport.Session (either
+// quic-punch-v1 or quic-relay-v1).
+type SessionHandler interface {
+	ServeSession(context.Context, transport.Session) error
+}
+
+// Config 是 pool Cloud owner 的稳定 identity、发现记录和真实 QUIC session 装配。
 type Config struct {
-	Record      EnrollmentRecord
-	RecordPath  string
-	Identity    remoteauth.Identity
-	Answerer    webrtc.Answerer
-	AccessStore *remoteauth.AccessStore
+	Record         EnrollmentRecord
+	RecordPath     string
+	Identity       remoteauth.Identity
+	SessionHandler SessionHandler
+	OnSessionStart func()
+	OnSessionError func(error)
+	OnPeerClosed   func()
+	AccessStore    *remoteauth.AccessStore
 	// Account verifies same-account Controller attestations for Cloud relay
 	// admission. It is only a precheck; AccountOpen remains the authority.
 	Account               remoteauth.AccountAttestationVerifier
@@ -159,7 +168,7 @@ type EnrollmentProgress struct {
 type EnrollmentProgressFunc func(EnrollmentProgress)
 
 type authorizedRuntimeOptions struct {
-	pionLogger           *slog.Logger
+	logger               *slog.Logger
 	recordPath           string
 	controllerAddress    string
 	controllerServerName string
@@ -175,13 +184,13 @@ type cloudSession struct {
 	once   sync.Once
 }
 
-// AuthorizedRuntimeOption configures process-owned dependencies for the Cloud WebRTC answerer.
+// AuthorizedRuntimeOption configures process-owned dependencies for the Cloud runtime.
 type AuthorizedRuntimeOption func(*authorizedRuntimeOptions)
 
-// WithPionLogger routes embedded Pion diagnostics through the pool logger.
-func WithPionLogger(logger *slog.Logger) AuthorizedRuntimeOption {
+// WithLogger routes Cloud runtime diagnostics through the pool logger.
+func WithLogger(logger *slog.Logger) AuthorizedRuntimeOption {
 	return func(options *authorizedRuntimeOptions) {
-		options.pionLogger = logger
+		options.logger = logger
 	}
 }
 
@@ -192,14 +201,14 @@ func WithEnrollmentRecordPath(path string) AuthorizedRuntimeOption {
 	}
 }
 
-// WithAssistAuthorizer enables AssistOpen on the Cloud WebRTC answerer.
+// WithAssistAuthorizer enables AssistOpen on the Cloud QUIC session handler.
 func WithAssistAuthorizer(authorizer remoteauth.AssistAuthorizer) AuthorizedRuntimeOption {
 	return func(options *authorizedRuntimeOptions) {
 		options.assist = authorizer
 	}
 }
 
-// WithAccountAttestationVerifier enables AccountOpen on the Cloud WebRTC answerer.
+// WithAccountAttestationVerifier enables AccountOpen on the Cloud QUIC session handler.
 func WithAccountAttestationVerifier(verifier remoteauth.AccountAttestationVerifier) AuthorizedRuntimeOption {
 	return func(options *authorizedRuntimeOptions) {
 		options.account = verifier
@@ -224,9 +233,8 @@ func WithControllerEndpoint(address, serverName string, caPEM []byte) Authorized
 	}
 }
 
-// NewAuthorizedRuntime 把现有 pool Core/DeviceIdentity/AccessStore 接到真实 WebRTC Answerer。
-// cmd composition root 只传 owner 和只读 session 观测回调，不需要依赖 Cloud 内部的 Pion 装配类型；
-// 回调不能修改授权、PeerSession 或 Cloud generation 真值。
+// NewAuthorizedRuntime 把现有 pool Core/DeviceIdentity/AccessStore 接到 Cloud QUIC session handler。
+// cmd composition root 只传 owner 和只读 session 观测回调；回调不能修改授权、PeerSession 或 Cloud generation 真值。
 func NewAuthorizedRuntime(record EnrollmentRecord, identity remoteauth.Identity, accessStore *remoteauth.AccessStore, core remote.SessionCore, softwareVersion string, onSessionStart func(), onSessionError func(error), runtimeOptions ...AuthorizedRuntimeOption) (*Runtime, error) {
 	if accessStore == nil {
 		return nil, errors.New("pool Cloud runtime requires AccessStore")
@@ -243,22 +251,12 @@ func NewAuthorizedRuntime(record EnrollmentRecord, identity remoteauth.Identity,
 	acceptor := remote.SessionAcceptor{
 		SessionCore: core, Identity: identity, AccessStore: accessStore, Assist: options.assist, Account: options.account,
 	}
-	if desktopCapable, ok := core.(interface{ DesktopEnabled() bool }); ok && desktopCapable.DesktopEnabled() {
-		// Only desktop-capable endpoints wait for media. Terminal-only
-		// access servers must not pay the media-ready timeout on every
-		// non-desktop Cloud connection.
-		acceptor.RequireMedia = true
-	}
-	answerer := webrtc.Answerer{
-		SessionHandler: acceptor,
-		PionLogger:     options.pionLogger,
-		OnSessionStart: onSessionStart,
-		OnSessionError: onSessionError,
-	}
 	runtime, err := NewRuntime(Config{
-		Record: record, RecordPath: options.recordPath, Identity: identity, Answerer: answerer, AccessStore: accessStore, Account: options.account, SoftwareVersion: softwareVersion,
+		Record: record, RecordPath: options.recordPath, Identity: identity,
+		SessionHandler: acceptor, OnSessionStart: onSessionStart, OnSessionError: onSessionError,
+		AccessStore: accessStore, Account: options.account, SoftwareVersion: softwareVersion,
 		ControllerAddress: options.controllerAddress, ControllerServerName: options.controllerServerName, ControllerCAPEM: options.controllerCAPEM,
-		Logger: options.pionLogger, GrantRevoker: options.grantRevoker,
+		Logger: options.logger, GrantRevoker: options.grantRevoker,
 	})
 	if err != nil {
 		return nil, err
@@ -284,8 +282,8 @@ func NewRuntime(config Config) (*Runtime, error) {
 		return nil, err
 	}
 	config.SoftwareVersion = strings.TrimSpace(config.SoftwareVersion)
-	if config.SoftwareVersion == "" || config.Answerer.SessionHandler == nil || config.AccessStore == nil {
-		return nil, errors.New("pool Cloud runtime requires version and authorized WebRTC Answerer")
+	if config.SoftwareVersion == "" || config.SessionHandler == nil || config.AccessStore == nil {
+		return nil, errors.New("pool Cloud runtime requires version and authorized session handler")
 	}
 	if config.RetryMinimum <= 0 {
 		config.RetryMinimum = 250 * time.Millisecond
@@ -435,7 +433,7 @@ func (runtime *Runtime) connectOnce(ctx context.Context) error {
 }
 
 func (runtime *Runtime) newAgentHello(binding *cloudv1.SignedEnvelope, attemptGeneration uint64) *cloudv1.AgentHello {
-	return runtime.newAgentHelloWithCapabilities(binding, attemptGeneration, !runtime.config.DisableQUICPunch)
+	return runtime.newAgentHelloWithCapabilities(binding, attemptGeneration, true)
 }
 
 func (runtime *Runtime) newAgentHelloWithCapabilities(binding *cloudv1.SignedEnvelope, attemptGeneration uint64, includeSupportedTransports bool) *cloudv1.AgentHello {
@@ -445,10 +443,12 @@ func (runtime *Runtime) newAgentHelloWithCapabilities(binding *cloudv1.SignedEnv
 		AppliedAccountRevocationSeq: record.AccountRevocationSeq,
 	}
 	if includeSupportedTransports {
-		hello.SupportedTransports = []string{
-			cloudprotocol.CloudTransportQUICPunchV1,
-			cloudprotocol.CloudTransportWebRTCV1,
+		transports := make([]string, 0, 2)
+		if !runtime.config.DisableQUICPunch {
+			transports = append(transports, cloudprotocol.CloudTransportQUICPunchV1)
 		}
+		transports = append(transports, cloudprotocol.CloudTransportQUICRelayV1)
+		hello.SupportedTransports = transports
 	}
 	return hello
 }
@@ -616,7 +616,7 @@ func (runtime *Runtime) connectEdge(ctx context.Context, daemonID string, bindin
 		if !runtime.waitCloudSessions(runtime.config.SessionCleanupTimeout) {
 			stale := runtime.detachCloudSessions()
 			if runtime.config.Logger != nil {
-				runtime.config.Logger.Warn("anytty cloud pool WebRTC sessions detached after cleanup timeout", "sessions", stale, "timeout", runtime.config.SessionCleanupTimeout)
+				runtime.config.Logger.Warn("anytty cloud pool QUIC sessions detached after cleanup timeout", "sessions", stale, "timeout", runtime.config.SessionCleanupTimeout)
 			}
 		}
 		if ctx.Err() != nil {
@@ -630,7 +630,7 @@ func (runtime *Runtime) connectEdge(ctx context.Context, daemonID string, bindin
 		command      *cloudv1.EdgeCommand
 		edgePeer     peer.Peer
 	)
-	includeSupportedTransports := !runtime.config.DisableQUICPunch && !runtime.isLegacyEdge(locator)
+	includeSupportedTransports := !runtime.isLegacyEdge(locator)
 	for helloAttempt := 0; helloAttempt < 2; helloAttempt++ {
 		edgePeer = peer.Peer{}
 		stream, err = cloudv1.NewAgentGatewayClient(connection).Connect(attemptCtx, grpc.Peer(&edgePeer))
@@ -928,59 +928,15 @@ func (runtime *Runtime) answerOffer(ctx context.Context, offer *cloudv1.AgentOff
 		code, message := cloudAccessRejection(offer.GetAccessMode())
 		return reject(code, message)
 	}
+	if offer.GetQuicRelay() != nil &&
+		((offer.GetPunchOffer() != nil && offer.GetPunchOffer().GetTransport() == cloudprotocol.CloudTransportQUICRelayV1) ||
+			strings.TrimSpace(offer.GetOfferSdp()) == "") {
+		return runtime.answerQUICRelayOffer(ctx, offer, peers, reject)
+	}
 	if offer.GetPunchOffer() != nil {
 		return runtime.answerPunchOffer(ctx, offer, peers, reject)
 	}
-	candidates := make([]webrtc.ICECandidate, 0, len(offer.GetCandidates()))
-	for _, candidate := range offer.GetCandidates() {
-		if candidate != nil {
-			candidates = append(candidates, webrtc.ICECandidate{Candidate: candidate.GetCandidate(), SDPMid: candidate.GetSdpMid(), SDPMLineIndex: candidate.GetSdpMlineIndex(), UsernameFragment: candidate.GetUsernameFragment()})
-		}
-	}
-	iceServers := make([]webrtc.ICEServer, 0, 1)
-	if url := cloudprotocol.EdgeSTUNURL(runtime.currentEdgeLocator().GetPublicEndpoint()); url != "" {
-		iceServers = append(iceServers, webrtc.ICEServer{URLs: []string{url}})
-	}
-	if relay := offer.GetRelay(); relay != nil {
-		if len(relay.GetUrls()) == 0 || strings.TrimSpace(relay.GetUsername()) == "" || strings.TrimSpace(relay.GetCredential()) == "" {
-			return reject("RELAY_INVALID", "Edge supplied incomplete Relay ICE material")
-		}
-		urls, filterErr := filterPoolRelayICEURLs(relay.GetUrls(), offer.GetRelayTransport())
-		if filterErr != nil {
-			return reject("RELAY_INVALID", "Edge supplied invalid Relay ICE material")
-		}
-		if !hasPoolTURNICEURL(urls) {
-			return reject("RELAY_UNAVAILABLE", "Edge supplied no Relay ICE server for the requested transport")
-		}
-		iceServers = append(iceServers, webrtc.ICEServer{URLs: urls, Username: relay.GetUsername(), Credential: relay.GetCredential()})
-	}
-	sessionCtx, session, admissionErr := runtime.beginCloudSession(ctx, offer.GetSessionId(), peers)
-	if admissionErr != nil {
-		return reject("DAEMON_UNAVAILABLE", admissionErr.Error())
-	}
-	answerer := runtime.config.Answerer
-	answerer.RequireRelay = answerer.RequireRelay || requiresPoolRelayCandidate(offer)
-	onPeerClosed := answerer.OnPeerClosed
-	var peerClosed sync.Once
-	finish := func() {
-		runtime.finishCloudSession(offer.GetSessionId(), session, peers)
-		if onPeerClosed != nil {
-			onPeerClosed()
-		}
-	}
-	answerer.OnPeerClosed = func() {
-		peerClosed.Do(finish)
-	}
-	answer, err := answerer.Answer(sessionCtx, &webrtc.SignalingOffer{SessionID: offer.GetSessionId(), SDP: offer.GetOfferSdp(), Candidates: candidates}, iceServers)
-	if err != nil {
-		peerClosed.Do(finish)
-		return reject("ANSWER_FAILED", "pool could not establish P2P signaling")
-	}
-	wireCandidates := make([]*cloudv1.CloudICECandidate, 0, len(answer.Candidates))
-	for _, candidate := range answer.Candidates {
-		wireCandidates = append(wireCandidates, &cloudv1.CloudICECandidate{Candidate: candidate.Candidate, SdpMid: candidate.SDPMid, SdpMlineIndex: candidate.SDPMLineIndex, UsernameFragment: candidate.UsernameFragment})
-	}
-	return &cloudv1.AgentEvent{Payload: &cloudv1.AgentEvent_Answer{Answer: &cloudv1.AgentAnswer{CorrelationId: offer.GetCorrelationId(), SessionId: offer.GetSessionId(), AnswerSdp: answer.SDP, Candidates: wireCandidates}}}
+	return reject("TRANSPORT_UNSUPPORTED", "pool supports QUIC Cloud transports only")
 }
 
 func validateDaemonState(state *cloudv1.DaemonStateRecord, daemonID string) error {

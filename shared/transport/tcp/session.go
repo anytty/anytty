@@ -5,10 +5,17 @@ package tcp
 
 import (
 	"context"
+	"crypto/ecdsa"
+	"crypto/elliptic"
+	"crypto/rand"
 	"crypto/tls"
+	"crypto/x509"
+	"crypto/x509/pkix"
 	"errors"
 	"fmt"
+	"math/big"
 	"net"
+	"time"
 
 	"github.com/anytty/anytty/proto/access/wire"
 	"github.com/anytty/anytty/shared/transport"
@@ -32,9 +39,11 @@ const (
 // transport.Session. A connection must be owned by either a raw Transport or a
 // Session, never both.
 type Session struct {
-	mux     *streammux.Mux
-	binding transport.ChannelBinding
-	kind    string
+	mux        *streammux.Mux
+	binding    transport.ChannelBinding
+	kind       string
+	localAddr  net.Addr
+	remoteAddr net.Addr
 }
 
 var _ transport.Session = (*Session)(nil)
@@ -46,6 +55,10 @@ var _ transport.Session = (*Session)(nil)
 // test-only binding); an empty/invalid binding is rejected and conn is closed.
 // Production TLS callers should use NewTLSClientSession/NewTLSServerSession.
 func NewSession(conn net.Conn, binding transport.ChannelBinding, space streammux.IDSpace) (*Session, error) {
+	return newConnSession(conn, binding, transportKind, space)
+}
+
+func newConnSession(conn net.Conn, binding transport.ChannelBinding, kind string, space streammux.IDSpace) (*Session, error) {
 	if conn == nil {
 		return nil, errors.New("transport/tcp: nil connection")
 	}
@@ -53,12 +66,13 @@ func NewSession(conn net.Conn, binding transport.ChannelBinding, space streammux
 		_ = conn.Close()
 		return nil, fmt.Errorf("transport/tcp: invalid peer binding: %w", err)
 	}
+	localAddr, remoteAddr := conn.LocalAddr(), conn.RemoteAddr()
 	raw, err := framed.New(conn, rawMaxFrameBytes)
 	if err != nil {
 		_ = conn.Close()
 		return nil, err
 	}
-	return newSession(raw, binding, transportKind, space)
+	return newSession(raw, binding, kind, localAddr, remoteAddr, space)
 }
 
 // NewTLSClientSession derives a verified TLS exporter binding from conn and
@@ -73,7 +87,24 @@ func NewTLSClientSession(conn *tls.Conn, space streammux.IDSpace) (*Session, err
 		_ = conn.Close()
 		return nil, fmt.Errorf("transport/tcp: derive TLS exporter binding: %w", err)
 	}
-	return NewSession(conn, binding, space)
+	return newConnSession(conn, binding, transportKindTLS, space)
+}
+
+// NewEphemeralTLSClientSession derives a TLS 1.3 exporter binding from a
+// completed TLS handshake against an ephemeral self-signed server certificate.
+//
+// SECURITY: Callers MUST immediately authenticate the peer's pinned Ed25519
+// DeviceIdentity over Session.PeerBinding() before exchanging application data.
+func NewEphemeralTLSClientSession(conn *tls.Conn, space streammux.IDSpace) (*Session, error) {
+	if conn == nil {
+		return nil, errors.New("transport/tcp: nil TLS connection")
+	}
+	binding, err := transport.TLSExporterBinding(conn.ConnectionState())
+	if err != nil {
+		_ = conn.Close()
+		return nil, fmt.Errorf("transport/tcp: derive TLS exporter binding: %w", err)
+	}
+	return newConnSession(conn, binding, transportKindTLS, space)
 }
 
 // NewTLSServerSession derives a TLS exporter binding from an accepted TLS
@@ -88,7 +119,100 @@ func NewTLSServerSession(conn *tls.Conn, space streammux.IDSpace) (*Session, err
 		_ = conn.Close()
 		return nil, fmt.Errorf("transport/tcp: derive TLS exporter binding: %w", err)
 	}
-	return NewSession(conn, binding, space)
+	return newConnSession(conn, binding, transportKindTLS, space)
+}
+
+// AcceptTLSConn runs the TLS server handshake on an already-accepted net.Conn
+// and wraps it in a transport.Session bound to the TLS exporter. On failure,
+// conn is closed.
+func AcceptTLSConn(ctx context.Context, conn net.Conn, config *tls.Config, space streammux.IDSpace) (*Session, error) {
+	if conn == nil {
+		return nil, errors.New("transport/tcp: nil connection")
+	}
+	if config == nil {
+		_ = conn.Close()
+		return nil, errors.New("transport/tcp: TLS config is required")
+	}
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	tlsConn := tls.Server(conn, config)
+	if err := tlsConn.HandshakeContext(ctx); err != nil {
+		_ = tlsConn.Close()
+		return nil, fmt.Errorf("transport/tcp: TLS handshake: %w", err)
+	}
+	return NewTLSServerSession(tlsConn, space)
+}
+
+// DialEphemeralTLSConn runs a TLS 1.3 client handshake over an already-dialed
+// net.Conn (e.g. a direct TCP socket or an SSH direct-tcpip channel) against an
+// ephemeral self-signed server certificate and returns a Session bound to the
+// TLS 1.3 exporter channel binding. On failure, conn is closed.
+//
+// SECURITY: Callers MUST immediately authenticate the peer's pinned Ed25519
+// DeviceIdentity over Session.PeerBinding() before exchanging application data.
+func DialEphemeralTLSConn(ctx context.Context, conn net.Conn, space streammux.IDSpace) (*Session, error) {
+	if conn == nil {
+		return nil, errors.New("transport/tcp: nil connection")
+	}
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	tlsConn := tls.Client(conn, &tls.Config{
+		InsecureSkipVerify: true, // Peer identity is verified via remoteauth over TLSExporterBinding.
+		MinVersion:         tls.VersionTLS13,
+	})
+	if err := tlsConn.HandshakeContext(ctx); err != nil {
+		_ = tlsConn.Close()
+		return nil, fmt.Errorf("transport/tcp: ephemeral TLS handshake: %w", err)
+	}
+	return NewEphemeralTLSClientSession(tlsConn, space)
+}
+
+// DialEphemeralTLSContext dials TCP to address and upgrades it with
+// DialEphemeralTLSConn.
+func DialEphemeralTLSContext(ctx context.Context, network, address string, space streammux.IDSpace) (*Session, error) {
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	conn, err := (&net.Dialer{}).DialContext(ctx, network, address)
+	if err != nil {
+		return nil, err
+	}
+	return DialEphemeralTLSConn(ctx, conn, space)
+}
+
+// GenerateSelfSignedCert creates an ephemeral P-256 TLS certificate suitable
+// for Direct TCP/TLS listeners whose peer identity is verified via remoteauth
+// over TLSExporterBinding.
+func GenerateSelfSignedCert() (tls.Certificate, error) {
+	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	if err != nil {
+		return tls.Certificate{}, fmt.Errorf("transport/tcp: generate key: %w", err)
+	}
+	serial, err := rand.Int(rand.Reader, new(big.Int).Lsh(big.NewInt(1), 128))
+	if err != nil {
+		return tls.Certificate{}, fmt.Errorf("transport/tcp: generate serial: %w", err)
+	}
+	now := time.Now().UTC()
+	tmpl := &x509.Certificate{
+		SerialNumber: serial,
+		Subject:      pkix.Name{CommonName: "anytty-tcp"},
+		NotBefore:    now.Add(-5 * time.Minute),
+		NotAfter:     now.Add(7 * 24 * time.Hour),
+		KeyUsage:     x509.KeyUsageDigitalSignature,
+		ExtKeyUsage:  []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth, x509.ExtKeyUsageClientAuth},
+		DNSNames:     []string{"localhost", "anytty.local"},
+		IPAddresses:  []net.IP{net.ParseIP("127.0.0.1"), net.ParseIP("::1")},
+	}
+	der, err := x509.CreateCertificate(rand.Reader, tmpl, tmpl, &key.PublicKey, key)
+	if err != nil {
+		return tls.Certificate{}, fmt.Errorf("transport/tcp: create certificate: %w", err)
+	}
+	return tls.Certificate{
+		Certificate: [][]byte{der},
+		PrivateKey:  key,
+	}, nil
 }
 
 // DialContext opens a plain TCP connection and wraps it with an explicit
@@ -140,7 +264,7 @@ func NewTransport(conn net.Conn) (transport.Transport, error) {
 	return framed.New(conn, rawMaxFrameBytes)
 }
 
-func newSession(raw *framed.Transport, binding transport.ChannelBinding, kind string, space streammux.IDSpace) (*Session, error) {
+func newSession(raw *framed.Transport, binding transport.ChannelBinding, kind string, localAddr, remoteAddr net.Addr, space streammux.IDSpace) (*Session, error) {
 	mux, err := streammux.New(raw, streammux.Config{
 		MaxFrameBytes: sessionMaxFrameBytes,
 		IDSpace:       space,
@@ -149,10 +273,29 @@ func newSession(raw *framed.Transport, binding transport.ChannelBinding, kind st
 		_ = raw.Close()
 		return nil, err
 	}
-	return &Session{mux: mux, binding: binding, kind: kind}, nil
+	return &Session{mux: mux, binding: binding, kind: kind, localAddr: localAddr, remoteAddr: remoteAddr}, nil
+}
+
+// LocalAddr returns the underlying connection's local address when known.
+func (s *Session) LocalAddr() net.Addr {
+	if s == nil {
+		return nil
+	}
+	return s.localAddr
+}
+
+// RemoteAddr returns the underlying connection's remote address when known.
+func (s *Session) RemoteAddr() net.Addr {
+	if s == nil {
+		return nil
+	}
+	return s.remoteAddr
 }
 
 func (s *Session) Capabilities() transport.Capabilities {
+	if s == nil {
+		return transport.Capabilities{}
+	}
 	return transport.Capabilities{
 		ProtocolVersion:    sessionProtocol,
 		ReliableStreams:    true,

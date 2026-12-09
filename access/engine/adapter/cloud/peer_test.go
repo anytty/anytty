@@ -11,7 +11,7 @@ import (
 	"time"
 
 	"github.com/anytty/anytty/access/engine/endpoint"
-	"github.com/anytty/anytty/access/engine/port"
+	cloudprotocol "github.com/anytty/anytty/access/transport/protocol"
 	cloudv1 "github.com/anytty/anytty/proto/cloud/v1"
 	"github.com/anytty/anytty/shared/connecttrace"
 	"github.com/anytty/anytty/shared/transport/memory"
@@ -36,7 +36,7 @@ func TestCloudPeerRaceWaitsForAuthenticationAndClosesLatePeer(t *testing.T) {
 		attempts,
 		relayHedgeConfig{postAnswerWait: 30 * time.Millisecond, maxDelay: 100 * time.Millisecond},
 		func(ctx context.Context, attempt cloudPeerAttempt, events *directAttemptEvents) (*openedCloudPeer, error) {
-			if attempt.icePolicy == port.ICETransportAll {
+			if attempt.preference == cloudv1.RelayPreference_RELAY_PREFERENCE_DIRECT_ONLY {
 				// This transport connected first, but has not completed authentication.
 				events.ReportOfferGathered(true)
 				events.ReportAnswerApplied()
@@ -65,8 +65,8 @@ func TestCloudPeerRaceWaitsForAuthenticationAndClosesLatePeer(t *testing.T) {
 
 func TestCloudPeerRaceRetainsEveryAuthenticationFailure(t *testing.T) {
 	attempts := []cloudPeerAttempt{
-		{preference: cloudv1.RelayPreference_RELAY_PREFERENCE_DIRECT_ONLY, icePolicy: port.ICETransportAll},
-		{preference: cloudv1.RelayPreference_RELAY_PREFERENCE_RELAY_ONLY, icePolicy: port.ICETransportRelayOnly, relayTransport: endpoint.RelayTransportTCP},
+		{preference: cloudv1.RelayPreference_RELAY_PREFERENCE_DIRECT_ONLY},
+		{preference: cloudv1.RelayPreference_RELAY_PREFERENCE_RELAY_ONLY, relayTransport: endpoint.RelayTransportUDP},
 	}
 	directErr, tcpErr := errors.New("Direct certificate mismatch"), errors.New("TCP capability rejected")
 	opened, err := hedgeCloudPeerAttempts(
@@ -82,27 +82,6 @@ func TestCloudPeerRaceRetainsEveryAuthenticationFailure(t *testing.T) {
 	)
 	if opened != nil || !errors.Is(err, directErr) || !errors.Is(err, tcpErr) {
 		t.Fatalf("authentication failures lost: opened=%v err=%v", opened, err)
-	}
-}
-
-func TestSDPHasSrflxCandidate(t *testing.T) {
-	tests := []struct {
-		name string
-		sdp  string
-		want bool
-	}{
-		{name: "empty", sdp: "", want: false},
-		{name: "host only", sdp: "v=0\r\na=candidate:1 1 udp 2122260223 192.168.1.10 50000 typ host\r\n", want: false},
-		{name: "relay only", sdp: "v=0\na=candidate:2 1 udp 16777215 1.2.3.4 50001 typ relay raddr 0.0.0.0 rport 0\n", want: false},
-		{name: "srflx present", sdp: "v=0\r\na=candidate:1 1 udp 2122260223 192.168.1.10 50000 typ host\r\na=candidate:2 1 udp 1686052607 203.0.113.5 54321 typ srflx raddr 192.168.1.10 rport 50000\r\n", want: true},
-		{name: "srflx at end of line", sdp: "a=candidate:2 1 udp 1686052607 203.0.113.5 54321 typ srflx", want: true},
-	}
-	for _, tc := range tests {
-		t.Run(tc.name, func(t *testing.T) {
-			if got := sdpHasSrflxCandidate(tc.sdp); got != tc.want {
-				t.Fatalf("sdpHasSrflxCandidate() = %t, want %t", got, tc.want)
-			}
-		})
 	}
 }
 
@@ -379,7 +358,7 @@ func TestCloudPeerHedgeTriggerMaxDelayCeiling(t *testing.T) {
 	}
 }
 
-func TestCloudPeerAttemptsDefaultToDirectAndTCPRelay(t *testing.T) {
+func TestCloudPeerAttemptsDefaultToDirectAndUDPRelay(t *testing.T) {
 	for _, mode := range []endpoint.RelayMode{"", endpoint.RelayAuto, endpoint.RelaySmart} {
 		for _, preference := range []endpoint.RelayTransport{"", endpoint.RelayTransportAuto} {
 			attempts, err := planCloudPeerAttempts(mode, preference)
@@ -389,10 +368,10 @@ func TestCloudPeerAttemptsDefaultToDirectAndTCPRelay(t *testing.T) {
 			if len(attempts) != 2 {
 				t.Fatalf("planCloudPeerAttempts(%q) returned %d attempts", mode, len(attempts))
 			}
-			if attempts[0].preference != cloudv1.RelayPreference_RELAY_PREFERENCE_DIRECT_ONLY || attempts[0].icePolicy != port.ICETransportAll {
+			if attempts[0].preference != cloudv1.RelayPreference_RELAY_PREFERENCE_DIRECT_ONLY {
 				t.Fatalf("direct attempt for %q = %#v", mode, attempts[0])
 			}
-			if attempts[1].relayTransport != endpoint.RelayTransportTCP || attempts[1].icePolicy != port.ICETransportRelayOnly {
+			if attempts[1].preference != cloudv1.RelayPreference_RELAY_PREFERENCE_RELAY_ONLY || attempts[1].relayTransport != endpoint.RelayTransportUDP {
 				t.Fatalf("relay attempts for %q = %#v", mode, attempts[1:])
 			}
 		}
@@ -401,16 +380,16 @@ func TestCloudPeerAttemptsDefaultToDirectAndTCPRelay(t *testing.T) {
 
 func TestCloudPeerAttemptsPreserveExplicitPolicies(t *testing.T) {
 	direct, err := planCloudPeerAttempts(endpoint.RelayDirect, endpoint.RelayTransportTCP)
-	if err != nil || len(direct) != 1 || direct[0].preference != cloudv1.RelayPreference_RELAY_PREFERENCE_DIRECT_ONLY || direct[0].icePolicy != port.ICETransportAll {
+	if err != nil || len(direct) != 1 || direct[0].preference != cloudv1.RelayPreference_RELAY_PREFERENCE_DIRECT_ONLY {
 		t.Fatalf("direct attempts=%#v err=%v", direct, err)
 	}
 	relay, err := planCloudPeerAttempts(endpoint.RelayOnly, endpoint.RelayTransportTCP)
-	if err != nil || len(relay) != 1 || relay[0].preference != cloudv1.RelayPreference_RELAY_PREFERENCE_RELAY_ONLY || relay[0].icePolicy != port.ICETransportRelayOnly || relay[0].relayTransport != endpoint.RelayTransportTCP {
+	if err != nil || len(relay) != 1 || relay[0].preference != cloudv1.RelayPreference_RELAY_PREFERENCE_RELAY_ONLY || relay[0].relayTransport != endpoint.RelayTransportTCP {
 		t.Fatalf("relay attempts=%#v err=%v", relay, err)
 	}
 	for _, preference := range []endpoint.RelayTransport{"", endpoint.RelayTransportAuto} {
 		relay, err = planCloudPeerAttempts(endpoint.RelayOnly, preference)
-		if err != nil || len(relay) != 1 || relay[0].relayTransport != endpoint.RelayTransportTCP {
+		if err != nil || len(relay) != 1 || relay[0].relayTransport != endpoint.RelayTransportUDP {
 			t.Fatalf("automatic relay attempts=%#v err=%v", relay, err)
 		}
 	}
@@ -478,24 +457,13 @@ func (signaling *closeTrackingCloudSignaling) ReleaseAndWait(context.Context) er
 	return nil
 }
 
-type telemetrySnapshotPeer struct {
-	port.WebRTCPeer
-	snapshot port.WebRTCPeerSnapshot
-}
-
-func (p *telemetrySnapshotPeer) Snapshot(time.Time) (port.WebRTCPeerSnapshot, bool) {
-	return p.snapshot, true
-}
-
-func (p *telemetrySnapshotPeer) Close() error { return nil }
-
 func TestCloudPeerConnectTraceEventsDirectAndRelayHedge(t *testing.T) {
 	var buf bytes.Buffer
 	prev := log.Writer()
 	log.SetOutput(&buf)
 	t.Cleanup(func() { log.SetOutput(prev) })
 
-	attempts, err := planCloudPeerAttempts(endpoint.RelayAuto, endpoint.RelayTransportTCP)
+	attempts, err := planCloudPeerAttempts(endpoint.RelayAuto, endpoint.RelayTransportUDP)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -504,16 +472,10 @@ func TestCloudPeerConnectTraceEventsDirectAndRelayHedge(t *testing.T) {
 	ctxDirect, _ := connecttrace.Start(context.Background(), "cloud_route")
 	buf.Reset()
 	directPeer := &openedCloudPeer{
-		path: endpoint.PathDirect,
-		peer: &telemetrySnapshotPeer{
-			snapshot: port.WebRTCPeerSnapshot{
-				Path:                endpoint.PathDirect,
-				LocalCandidateType:  "srflx",
-				RemoteCandidateType: "host",
-				LocalAddress:        "203.0.113.44",
-				RemoteAddress:       "192.168.1.99",
-			},
-		},
+		path:               endpoint.PathDirect,
+		transportMode:      cloudprotocol.CloudTransportQUICPunchV1,
+		selectedLocalType:  "srflx",
+		selectedRemoteType: "host",
 	}
 	got, err := hedgeCloudPeerAttempts(
 		ctxDirect,
@@ -561,15 +523,10 @@ func TestCloudPeerConnectTraceEventsDirectAndRelayHedge(t *testing.T) {
 	ctxRelay, _ := connecttrace.Start(context.Background(), "cloud_route")
 	buf.Reset()
 	relayPeer := &openedCloudPeer{
-		path: endpoint.PathSingleRelay,
-		peer: &telemetrySnapshotPeer{
-			snapshot: port.WebRTCPeerSnapshot{
-				Path:                endpoint.PathSingleRelay,
-				LocalCandidateType:  "relay",
-				RemoteCandidateType: "srflx",
-				LocalAddress:        "198.51.100.77",
-			},
-		},
+		path:               endpoint.PathSingleRelay,
+		transportMode:      cloudprotocol.CloudTransportQUICRelayV1,
+		selectedLocalType:  "relay",
+		selectedRemoteType: "srflx",
 	}
 	got, err = hedgeCloudPeerAttempts(
 		ctxRelay,

@@ -4,16 +4,15 @@ package main
 
 import (
 	"context"
-	"fmt"
 	"net"
+	"syscall"
 
 	"github.com/anytty/anytty/access/engine/binding/localprobe"
 	"github.com/anytty/anytty/proto/access/bindingpb"
-	"github.com/pion/transport/v4"
 )
 
-func newAndroidRouteNetwork(uint64) (transport.Net, error) {
-	return nil, fmt.Errorf("Android route networks are unavailable on this platform")
+func androidRouteControl(uint64) func(network, address string, raw syscall.RawConn) error {
+	return nil
 }
 
 func dialLocalDiscoveryCandidate(ctx context.Context, candidate *bindingpb.LocalDiscoveryCandidate, address string) (net.Conn, error) {

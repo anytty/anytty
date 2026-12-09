@@ -19,9 +19,9 @@ import (
 	"time"
 
 	accesscontract "github.com/anytty/anytty/access/contract"
+	accessdirect "github.com/anytty/anytty/access/direct"
 	"github.com/anytty/anytty/access/engine/adapter/e2etest"
 	peeradapter "github.com/anytty/anytty/access/engine/adapter/peer"
-	pionadapter "github.com/anytty/anytty/access/engine/adapter/webrtc/pion"
 	"github.com/anytty/anytty/access/engine/endpoint"
 	"github.com/anytty/anytty/access/engine/port"
 	clientruntime "github.com/anytty/anytty/access/engine/runtime"
@@ -30,33 +30,23 @@ import (
 	terminalprovider "github.com/anytty/anytty/access/provider/terminal"
 	remote "github.com/anytty/anytty/access/remote"
 	accessserver "github.com/anytty/anytty/access/server"
-	remotev2webrtc "github.com/anytty/anytty/access/transport/webrtc"
 	core "github.com/anytty/anytty/pool/core"
 	providercore "github.com/anytty/anytty/pool/provider"
 	"github.com/anytty/anytty/proto/access/apipb"
+	"github.com/anytty/anytty/proto/access/remoteauthpb"
 	"github.com/anytty/anytty/shared/remoteauth"
-	pionwebrtc "github.com/pion/webrtc/v4"
 	golangssh "golang.org/x/crypto/ssh"
 )
 
-func TestSSHDirectTCPIPCompletesWebRTCAuthHelloAndProtoAPI(t *testing.T) {
+func TestSSHDirectTCPIPCompletesTCPTLSAuthHelloAndProtoAPI(t *testing.T) {
 	if testing.Short() {
-		t.Skip("real sshd WebRTC harness is disabled in short mode")
+		t.Skip("real sshd harness is disabled in short mode")
 	}
-	fixture := newSSHWebRTCFixture(t)
+	fixture := newSSHDirectFixture(t)
 	host := startIsolatedSSHD(t)
 	defer host.Close()
 
-	var clientPeer *pionwebrtc.PeerConnection
-	clientAPI := sshClientAPI()
 	dialer := NewDialer(Options{
-		Peers: pionadapter.Factory{PeerConnections: func(configuration pionwebrtc.Configuration) (*pionwebrtc.PeerConnection, error) {
-			peer, err := clientAPI.NewPeerConnection(configuration)
-			if err == nil {
-				clientPeer = peer
-			}
-			return peer, err
-		}},
 		Authorization: peeradapter.CapabilityAuthorizer{
 			Credentials: sshCapabilitySource{credential: fixture.credential},
 			Now:         func() time.Time { return fixture.now },
@@ -75,7 +65,6 @@ func TestSSHDirectTCPIPCompletesWebRTCAuthHelloAndProtoAPI(t *testing.T) {
 	if !ok {
 		t.Fatalf("SSH ready session type = %T", ready)
 	}
-	forwardAddress := session.forwarder.listener.Addr().String()
 	result, err := ready.(clientruntime.ApplicationReadyPeerSession).ExecuteApplication(ctx, &apipb.CommandEnvelope{
 		Command: &apipb.CommandEnvelope_TerminalList{TerminalList: &apipb.TerminalListCommand{}},
 	})
@@ -85,26 +74,15 @@ func TestSSHDirectTCPIPCompletesWebRTCAuthHelloAndProtoAPI(t *testing.T) {
 	if ready.Readiness().Identity.DeviceFingerprint != fixture.identity.Fingerprint || !ready.Readiness().AuthorizationVerified {
 		t.Fatalf("SSH readiness=%+v", ready.Readiness())
 	}
-	if session.TransportSession() == nil || session.MediaSession() == nil {
-		t.Fatalf("SSH Session transport/media session is missing")
+	if session.TransportSession() == nil {
+		t.Fatalf("SSH Session transport session is missing")
 	}
-	if caps := session.TransportSession().Capabilities(); !caps.ReliableStreams || !caps.UnreliableMedia {
+	if caps := session.TransportSession().Capabilities(); !caps.ReliableStreams || caps.TransportKind != "tcp-tls" {
 		t.Fatalf("SSH transport Session capabilities = %+v", caps)
 	}
-	if !ready.Readiness().SessionCapabilities.UnreliableMedia {
-		t.Fatalf("SSH session capability evidence = %+v", ready.Readiness().SessionCapabilities)
+	if snap, ok := session.ConnectionSnapshot(time.Now()); !ok || snap.RouteKind != endpoint.RouteSSHWebRTCTCP {
+		t.Fatalf("SSH ConnectionSnapshot = %+v ok=%v", snap, ok)
 	}
-	pair := selectedSSHTestPair(t, clientPeer)
-	if pair.Local.Protocol != pionwebrtc.ICEProtocolTCP || pair.Remote.Protocol != pionwebrtc.ICEProtocolTCP {
-		t.Fatalf("SSH selected candidate pair is not TCP: %s", pair)
-	}
-	if session.forwarder.accepted.Load() == 0 {
-		t.Fatal("SSH ICE forwarder did not carry the selected TCP pair")
-	}
-	// One file round trip over the same authenticated DataChannel: upload then
-	// download must preserve bytes and complete the transfer ack/window flow.
-	// Larger than the 1 MiB download window so the same window/ack flow runs
-	// over the SSH tunnel.
 	content := append(bytes.Repeat([]byte("ssh-e2e-file-payload-"), 1<<16), []byte("ssh-e2e-tail")...)
 	remotePath := filepath.Join(t.TempDir(), "ssh-e2e.bin")
 	e2etest.UploadFile(t, ctx, session, remotePath, content)
@@ -115,9 +93,45 @@ func TestSSHDirectTCPIPCompletesWebRTCAuthHelloAndProtoAPI(t *testing.T) {
 	if err := ready.Close(); err != nil {
 		t.Fatal(err)
 	}
-	if connection, err := net.DialTimeout("tcp", forwardAddress, 100*time.Millisecond); err == nil {
-		_ = connection.Close()
-		t.Fatalf("SSH ICE forward listener %s remained reachable after session close", forwardAddress)
+}
+
+func TestSSHDirectTCPIPRedeemsPairingClaim(t *testing.T) {
+	if testing.Short() {
+		t.Skip("real sshd harness is disabled in short mode")
+	}
+	fixture := newSSHDirectFixture(t)
+	host := startIsolatedSSHD(t)
+	defer host.Close()
+
+	issued, err := fixture.store.IssuePairingClaim(remoteauth.PairingIssueOptions{
+		Policy: remoteauth.DefaultPersistentPolicy(), TicketTTL: 10 * time.Minute, GrantLifetime: time.Hour, Now: fixture.now,
+		Routes: []*remoteauthpb.EndpointRouteConfigV1{{SchemaVersion: 1, RouteId: "direct", Enabled: true, Route: &remoteauthpb.EndpointRouteConfigV1_DirectWebrtcTcp{DirectWebrtcTcp: &remoteauthpb.DirectWebRTCTCPRouteConfig{SignalingAddresses: []string{fixture.signalingAddress}, IceTcpAddresses: []string{fixture.iceAddress}}}}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	clientIdentity, err := remoteauth.GenerateClientAccessIdentity("ssh-pair", rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	signer, err := remoteauth.NewPrivateClientAccessSigner(clientIdentity)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+	result, err := (&PairingConnector{
+		Credentials: sshCredentialSource{credential: port.SSHCredential{AuthMethods: []golangssh.AuthMethod{golangssh.PublicKeys(host.clientSigner)}}},
+		Now:         func() time.Time { return fixture.now },
+	}).Redeem(ctx, fixture.attempt(t, host), remoteauth.ClientPairingRequest{
+		ExpectedDeviceID: fixture.identity.DeviceID, ExpectedDeviceFingerprint: fixture.identity.Fingerprint,
+		PairingClaimOffer: issued.OfferPayload, Identity: clientIdentity, Signer: signer, ClientLabel: "ssh-pair-e2e",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if result.TicketID != issued.Claims.TicketID || !bytes.Equal(result.Bundle, issued.BundlePayload) {
+		t.Fatalf("SSH pairing result = %#v", result)
 	}
 }
 
@@ -179,19 +193,19 @@ func TestDialSSHClientCancellationClosesBlockedHandshake(t *testing.T) {
 	_ = connection.Close()
 }
 
-type sshWebRTCFixture struct {
+type sshDirectFixture struct {
 	identity         remoteauth.Identity
 	credential       remoteauth.ClientAccessCredential
+	store            *remoteauth.AccessStore
 	now              time.Time
 	signalingAddress string
 	iceAddress       string
-	server           *remotev2webrtc.DirectServer
+	server           *accessdirect.Server
 	cancel           context.CancelFunc
-	done             chan error
 	stopOnce         sync.Once
 }
 
-func newSSHWebRTCFixture(t *testing.T) *sshWebRTCFixture {
+func newSSHDirectFixture(t *testing.T) *sshDirectFixture {
 	t.Helper()
 	_, daemonKey, err := ed25519.GenerateKey(rand.Reader)
 	if err != nil {
@@ -225,39 +239,35 @@ func newSSHWebRTCFixture(t *testing.T) *sshWebRTCFixture {
 	if err != nil {
 		t.Fatal(err)
 	}
-	signaling, err := net.Listen("tcp4", "127.0.0.1:0")
-	if err != nil {
-		t.Fatal(err)
-	}
-	ice, err := net.Listen("tcp4", "127.0.0.1:0")
-	if err != nil {
-		_ = signaling.Close()
-		t.Fatal(err)
-	}
 	accessCore, stopAccessCore := startAccessCoreForRemoteTest(t, sshCoreAccessService{store: store})
 	t.Cleanup(stopAccessCore)
 	acceptor := remote.SessionAcceptor{
-		SessionCore: accessCore, RequireMedia: true,
-		Identity: identity, AccessStore: store, Now: func() time.Time { return now },
-	}
-	server, err := remotev2webrtc.NewDirectServer(
-		identity, acceptor, signaling, ice, func() time.Time { return now },
-	)
-	if err != nil {
-		t.Fatal(err)
+		SessionCore: accessCore,
+		Identity:    identity, AccessStore: store, Now: func() time.Time { return now },
 	}
 	ctx, cancel := context.WithCancel(context.Background())
-	done := make(chan error, 1)
-	go func() { done <- server.Serve(ctx) }()
-	fixture := &sshWebRTCFixture{
+	srv, err := accessdirect.Start(ctx, accessdirect.Options{
+		Identity:        identity,
+		SessionHandler:  acceptor,
+		SignalingListen: "127.0.0.1:0",
+		ICETCPListen:    "127.0.0.1:0",
+		DisableQUIC:     true,
+		Now:             func() time.Time { return now },
+	})
+	if err != nil {
+		cancel()
+		t.Fatal(err)
+	}
+	sigAddr, iceAddr := srv.Addresses()
+	fixture := &sshDirectFixture{
 		identity: identity,
 		credential: remoteauth.ClientAccessCredential{
 			Version: 3, EndpointID: "ssh-e2e", Identity: clientIdentity, CapabilityGrant: exchanged.Grant, UpdatedAt: now,
 		},
-		now: now, signalingAddress: signaling.Addr().String(), iceAddress: ice.Addr().String(),
-		server: server, cancel: cancel, done: done,
+		store: store, now: now, signalingAddress: sigAddr, iceAddress: iceAddr,
+		server: srv, cancel: cancel,
 	}
-	t.Cleanup(func() { fixture.stop(t) })
+	t.Cleanup(func() { fixture.stop() })
 	return fixture
 }
 
@@ -285,7 +295,7 @@ func (sshCoreAccessService) Revoke(context.Context, string) (accesscontract.Clie
 	return accesscontract.ClientAccessRecord{}, errors.New("unused")
 }
 
-func (fixture *sshWebRTCFixture) attempt(t *testing.T, host *isolatedSSHD) clientruntime.AttemptRequest {
+func (fixture *sshDirectFixture) attempt(t *testing.T, host *isolatedSSHD) clientruntime.AttemptRequest {
 	t.Helper()
 	target := endpoint.Endpoint{
 		ID: "ssh-e2e", DaemonIdentity: endpoint.DaemonIdentity{DeviceID: fixture.identity.DeviceID, DeviceFingerprint: fixture.identity.Fingerprint},
@@ -304,19 +314,10 @@ func (fixture *sshWebRTCFixture) attempt(t *testing.T, host *isolatedSSHD) clien
 	return attempt
 }
 
-func (fixture *sshWebRTCFixture) stop(t *testing.T) {
-	t.Helper()
+func (fixture *sshDirectFixture) stop() {
 	fixture.stopOnce.Do(func() {
 		fixture.cancel()
-		_ = fixture.server.Close()
-		select {
-		case err := <-fixture.done:
-			if err != nil && !errors.Is(err, context.Canceled) {
-				t.Errorf("SSH Direct server shutdown: %v", err)
-			}
-		case <-time.After(2 * time.Second):
-			t.Error("SSH Direct server did not stop")
-		}
+		fixture.server.Close()
 	})
 }
 
@@ -473,26 +474,6 @@ func (server *passwordSSHServer) Close() {
 	<-server.done
 }
 
-func sshClientAPI() *pionwebrtc.API {
-	settings := pionwebrtc.SettingEngine{}
-	settings.SetNetworkTypes([]pionwebrtc.NetworkType{pionwebrtc.NetworkTypeTCP4})
-	settings.SetIncludeLoopbackCandidate(true)
-	settings.SetIPFilter(func(address net.IP) bool { return address.IsLoopback() })
-	return pionwebrtc.NewAPI(pionwebrtc.WithSettingEngine(settings))
-}
-
-func selectedSSHTestPair(t *testing.T, peer *pionwebrtc.PeerConnection) *pionwebrtc.ICECandidatePair {
-	t.Helper()
-	if peer == nil || peer.SCTP() == nil || peer.SCTP().Transport() == nil || peer.SCTP().Transport().ICETransport() == nil {
-		t.Fatal("SSH client peer transport is unavailable")
-	}
-	pair, err := peer.SCTP().Transport().ICETransport().GetSelectedCandidatePair()
-	if err != nil || pair == nil || pair.Local == nil || pair.Remote == nil {
-		t.Fatalf("SSH selected pair=%v err=%v", pair, err)
-	}
-	return pair
-}
-
 func freeTCPPort(t *testing.T) int {
 	t.Helper()
 	listener, err := net.Listen("tcp4", "127.0.0.1:0")
@@ -531,9 +512,6 @@ func waitForTCPListener(t *testing.T, command *exec.Cmd, address string, stderr 
 var _ port.SSHCredentialSource = sshCredentialSource{}
 var _ peeradapter.CredentialSource = sshCapabilitySource{}
 
-// startAccessCoreForRemoteTest 启动 Phase 4 拓扑的远端 Core：
-// daemon provider（unix）+ access server（Auth 直答 + 终端路由）。
-// 返回的 access server 可直接作为 SessionAcceptor.Core。
 func startAccessCoreForRemoteTest(t *testing.T, accessService accesscontract.ClientAccessService) (*accessserver.Server, func()) {
 	t.Helper()
 	providerSocket := filepath.Join(t.TempDir(), "core-provider.sock")

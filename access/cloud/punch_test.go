@@ -16,14 +16,13 @@ import (
 	"github.com/anytty/anytty/access/remote"
 	cloudprotocol "github.com/anytty/anytty/access/transport/protocol"
 	"github.com/anytty/anytty/access/transport/ticket"
-	"github.com/anytty/anytty/access/transport/webrtc"
 	internalprotocol "github.com/anytty/anytty/internal/protocol"
 	cloudv1 "github.com/anytty/anytty/proto/cloud/v1"
+	"github.com/anytty/anytty/shared/netpath"
 	"github.com/anytty/anytty/shared/remoteauth"
 	"github.com/anytty/anytty/shared/transport"
 	quictransport "github.com/anytty/anytty/shared/transport/quic"
 	"github.com/anytty/anytty/shared/transport/udppunch"
-	"github.com/pion/stun/v3"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/peer"
 	"google.golang.org/grpc/status"
@@ -122,7 +121,7 @@ func (gateway *legacyRejectingAgentGateway) snapshotSeenTransports() [][]string 
 }
 
 func TestDaemonAgentHelloLegacyEdgeFallback(t *testing.T) {
-	runtime, _ := daemonRuntimeFixture(t, webrtc.Answerer{SessionHandler: noopSessionHandler{}})
+	runtime, _ := daemonRuntimeFixture(t, noopSessionHandler{})
 	gateway := &legacyRejectingAgentGateway{readyReached: make(chan struct{})}
 	locator := startDaemonTestAgentGateway(t, gateway)
 
@@ -145,7 +144,7 @@ func TestDaemonAgentHelloLegacyEdgeFallback(t *testing.T) {
 	if len(seen) != 2 {
 		t.Fatalf("expected 2 AgentHello attempts (with caps, then legacy retry), got %d: %#v", len(seen), seen)
 	}
-	wantCaps := []string{cloudprotocol.CloudTransportQUICPunchV1, cloudprotocol.CloudTransportWebRTCV1}
+	wantCaps := []string{cloudprotocol.CloudTransportQUICPunchV1, cloudprotocol.CloudTransportQUICRelayV1}
 	if !reflect.DeepEqual(seen[0], wantCaps) {
 		t.Fatalf("first AgentHello supported_transports = %v, want %v", seen[0], wantCaps)
 	}
@@ -166,7 +165,7 @@ func TestDaemonAgentHelloLegacyEdgeFallback(t *testing.T) {
 }
 
 func TestDaemonAgentHelloRealUnauthenticatedDoesNotLoop(t *testing.T) {
-	runtime, _ := daemonRuntimeFixture(t, webrtc.Answerer{SessionHandler: noopSessionHandler{}})
+	runtime, _ := daemonRuntimeFixture(t, noopSessionHandler{})
 	gateway := &legacyRejectingAgentGateway{alwaysRejectAuth: true}
 	locator := startDaemonTestAgentGateway(t, gateway)
 
@@ -228,19 +227,17 @@ func TestDaemonAnswerPunchOfferEndToEndQUICAndRemoteAuth(t *testing.T) {
 	core := &punchTestSessionCore{done: make(chan struct{}, 1)}
 	var started, closed atomic.Int32
 
-	runtime, _ := daemonRuntimeFixture(t, webrtc.Answerer{})
+	runtime, _ := daemonRuntimeFixture(t, nil)
 	store := runtime.config.AccessStore
 	identity := runtime.config.Identity
 	runtime.config.MaxCloudSessions = 2
-	runtime.config.Answerer = webrtc.Answerer{
-		SessionHandler: remote.SessionAcceptor{
-			SessionCore: core,
-			Identity:    identity,
-			AccessStore: store,
-		},
-		OnSessionStart: func() { started.Add(1) },
-		OnPeerClosed:   func() { closed.Add(1) },
+	runtime.config.SessionHandler = remote.SessionAcceptor{
+		SessionCore: core,
+		Identity:    identity,
+		AccessStore: store,
 	}
+	runtime.config.OnSessionStart = func() { started.Add(1) }
+	runtime.config.OnPeerClosed = func() { closed.Add(1) }
 
 	now := time.Now().UTC()
 	clientIdentity, err := remoteauth.GenerateClientAccessIdentity("punch-daemon-test", rand.Reader)
@@ -409,7 +406,7 @@ func TestDaemonAnswerPunchOfferEndToEndQUICAndRemoteAuth(t *testing.T) {
 }
 
 func TestDaemonAnswerPunchOfferValidationAndCapacity(t *testing.T) {
-	runtime, clientPub := daemonRuntimeFixture(t, webrtc.Answerer{SessionHandler: noopSessionHandler{}})
+	runtime, clientPub := daemonRuntimeFixture(t, noopSessionHandler{})
 	runtime.daemonState = &cloudv1.DaemonStateRecord{
 		DaemonId: "daemon-runtime-test", State: cloudv1.DaemonState_DAEMON_STATE_ACTIVE, StateRevision: 1,
 	}
@@ -500,18 +497,19 @@ func startLocalTestSTUNServer(t *testing.T, mappedIP net.IP, mappedPort int) *ne
 			if readErr != nil {
 				return
 			}
-			msg := &stun.Message{Raw: append([]byte(nil), buf[:n]...)}
-			if err := msg.Decode(); err != nil || msg.Type != stun.BindingRequest {
+			txID, ok := netpath.ParseSTUNBindingRequest(buf[:n])
+			if !ok {
 				continue
 			}
-			resp, buildErr := stun.Build(msg, stun.BindingSuccess, &stun.XORMappedAddress{
-				IP:   mappedIP,
-				Port: mappedPort,
-			})
+			ip, ok := netip.AddrFromSlice(mappedIP)
+			if !ok {
+				continue
+			}
+			resp, buildErr := netpath.BuildSTUNBindingSuccess(txID, netip.AddrPortFrom(ip.Unmap(), uint16(mappedPort)))
 			if buildErr != nil {
 				continue
 			}
-			_, _ = pc.WriteTo(resp.Raw, from)
+			_, _ = pc.WriteTo(resp, from)
 		}
 	}()
 	return pc.LocalAddr().(*net.UDPAddr)
@@ -531,7 +529,7 @@ func TestDaemonPunchHostnameEdgeGathersSrflxViaLiteralSTUN(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	runtime, clientPub := daemonRuntimeFixture(t, webrtc.Answerer{SessionHandler: noopSessionHandler{}})
+	runtime, clientPub := daemonRuntimeFixture(t, noopSessionHandler{})
 	runtime.record.EdgeLocator = locatorBytes
 	runtime.daemonState = &cloudv1.DaemonStateRecord{
 		DaemonId: "daemon-runtime-test", State: cloudv1.DaemonState_DAEMON_STATE_ACTIVE, StateRevision: 1,

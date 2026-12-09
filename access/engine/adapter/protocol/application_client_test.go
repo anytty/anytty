@@ -14,7 +14,7 @@ import (
 	"github.com/anytty/anytty/proto/access/remoteauthpb"
 	"github.com/anytty/anytty/proto/access/wire"
 	"github.com/anytty/anytty/shared/remoteauth"
-	"github.com/anytty/anytty/shared/transport/datachannel"
+	"github.com/anytty/anytty/shared/transport"
 	"google.golang.org/protobuf/proto"
 )
 
@@ -35,7 +35,7 @@ func TestClassifyTransportTerminalErrorPreservesNonRetryableFailures(t *testing.
 		"runtime":            existing,
 		"peer":               peer,
 		"request":            request,
-		"receive queue":      datachannel.ErrReceiveQueueExhausted,
+		"receive queue":      transport.ErrReceiveQueueExhausted,
 		"frame size":         wire.ErrFrameTooLarge,
 		"local cancellation": context.Canceled,
 		"clean eof":          io.EOF,

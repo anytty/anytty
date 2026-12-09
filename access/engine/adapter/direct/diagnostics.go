@@ -21,29 +21,20 @@ const (
 )
 
 // reportDirectFailure emits only stable classifications. The raw error,
-// locators, SDP, pairing claim, and credentials must never enter this log.
+// locators, pairing claim, and credentials must never enter this log.
 func reportDirectFailure(generation clientruntime.SessionGeneration, stage directFailureStage, err error) error {
 	if err == nil {
 		return nil
 	}
 	log.Printf(
-		"anytty direct failure generation=%d stage=%s code=%s signaling_code=%s auth_code=%s retryable=%t",
+		"anytty direct failure generation=%d stage=%s code=%s auth_code=%s retryable=%t",
 		generation,
 		stage,
 		clientruntime.CodeOf(err),
-		directSignalingCode(err),
 		remoteAuthCode(err),
 		clientruntime.IsRetryable(err),
 	)
 	return err
-}
-
-func directSignalingCode(err error) string {
-	var signalingErr *SignalingError
-	if errors.As(err, &signalingErr) && signalingErr.Code != remoteauthpb.DirectSignalingErrorCode_DIRECT_SIGNALING_ERROR_CODE_UNSPECIFIED {
-		return signalingErr.Code.String()
-	}
-	return "none"
 }
 
 func remoteAuthCode(err error) string {

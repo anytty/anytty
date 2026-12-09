@@ -2,33 +2,36 @@ package direct
 
 import (
 	"context"
-	"crypto/sha256"
+	"errors"
 	"fmt"
-	"io"
 	"log"
+	"net"
+	"sync"
+	"syscall"
 	"time"
 
 	"github.com/anytty/anytty/access/engine/endpoint"
 	clientruntime "github.com/anytty/anytty/access/engine/runtime"
-	"github.com/anytty/anytty/proto/access/remoteauthpb"
+	internalprotocol "github.com/anytty/anytty/internal/protocol"
 	"github.com/anytty/anytty/shared/remoteauth"
+	"github.com/anytty/anytty/shared/transport"
 )
 
-// PairingConnector 通过 pool embedded signaling 与 ICE-TCP 建立一次性 PairingExchange peer。
-// 它不执行 capability auth 或 Hello；PairingService 成功或失败后会精确关闭当前 DataChannel/peer。
+// PairingConnector 通过 Direct QUIC（优先）或 TCP/TLS+streammux（兜底）建立一次性 PairingExchange 会话。
+// 它不执行 capability auth 或 Hello；PairingService 成功或失败后会精确关闭当前 transport Session。
 type PairingConnector struct {
-	Peers           PeerFactory
-	Signaling       SignalingClient
 	RouteKind       endpoint.RouteKind
 	Locators        []string
-	TransformAnswer func(*remoteauthpb.DirectSignalingAnswerV2) (*remoteauthpb.DirectSignalingAnswerV2, error)
-	Random          io.Reader
+	NetworkDialer   ContextDialer
+	RouteControl    func(networkHandle uint64) func(network, address string, raw syscall.RawConn) error
 	Now             func() time.Time
 	Phase           func(clientruntime.EndpointPhase)
+	DisableQUIC     bool
+	QUICDialTimeout time.Duration
+	TCPDialTimeout  time.Duration
 }
 
-// Redeem 使用当前 Direct attempt 的 Endpoint pin 与实际 DTLS certificate 兑换 PairingTicket。
-// embedded signaling 只携带 claim digest、客户端公钥投影和绝对期限；claim body 与 signer 仍只进入 DataChannel pairing 状态机。
+// Redeem 使用当前 Direct attempt 的 Endpoint pin 与 TLS exporter channel binding 兑换 PairingTicket。
 func (connector *PairingConnector) Redeem(ctx context.Context, request clientruntime.AttemptRequest, pairing remoteauth.ClientPairingRequest) (remoteauth.PairingExchangeResult, error) {
 	if err := clientruntime.ValidatePairingAttempt(request, pairing); err != nil {
 		return remoteauth.PairingExchangeResult{}, err
@@ -36,40 +39,71 @@ func (connector *PairingConnector) Redeem(ctx context.Context, request clientrun
 	if connector == nil {
 		return remoteauth.PairingExchangeResult{}, fmt.Errorf("direct pairing connector is required")
 	}
+	route := request.Route()
 	expectedKind := connector.RouteKind
 	if expectedKind == "" {
 		expectedKind = endpoint.RouteDirectWebRTCTCP
 	}
-	if request.Route().Kind != expectedKind {
-		return remoteauth.PairingExchangeResult{}, fmt.Errorf("route %q kind %q does not match pairing connector kind %q", request.Route().ID, request.Route().Kind, expectedKind)
+	if route.Kind != expectedKind {
+		return remoteauth.PairingExchangeResult{}, fmt.Errorf("route %q kind %q does not match pairing connector kind %q", route.ID, route.Kind, expectedKind)
 	}
-	offer, err := remoteauth.ParsePairingClaimOfferForExchange(pairing.PairingClaimOffer)
-	if err != nil {
+	if _, err := remoteauth.ParsePairingClaimOfferForExchange(pairing.PairingClaimOffer); err != nil {
 		return remoteauth.PairingExchangeResult{}, err
 	}
-	digest := sha256.Sum256(offer.GetClaim())
+	addrs := directCandidateAddresses(route, connector.Locators)
+	if len(addrs) == 0 {
+		return remoteauth.PairingExchangeResult{}, reportDirectFailure(request.Stamp().Generation, directFailurePairingSetup, fmt.Errorf("direct pairing route has no reachable addresses"))
+	}
+
 	startedAt := time.Now()
 	lastAt := startedAt
 	reportTiming := func(stage string) {
 		now := time.Now()
-		log.Printf("anytty direct connect generation=%d stage=%s stage_ms=%d total_ms=%d", request.Stamp().Generation, stage, now.Sub(lastAt).Milliseconds(), now.Sub(startedAt).Milliseconds())
+		log.Printf("anytty direct pairing generation=%d stage=%s stage_ms=%d total_ms=%d", request.Stamp().Generation, stage, now.Sub(lastAt).Milliseconds(), now.Sub(startedAt).Milliseconds())
 		lastAt = now
 	}
-	opened, err := openDirectPeer(ctx, request, directPeerOptions{
-		Peers: connector.Peers, Signaling: connector.Signaling, Locators: connector.Locators, TransformAnswer: connector.TransformAnswer,
-		Random: connector.Random, Now: connector.Now, Phase: connector.Phase, Timing: reportTiming,
-		PairingDigest: digest[:], PairingPublicKey: pairing.Identity.PublicKey,
-		PairingExpiresAt: time.Unix(0, offer.GetExpiresAtUnixNano()).UTC(),
-	})
+
+	control := routeControlFunc(connector.RouteControl, route.NetworkHandle)
+
+	if connector.Phase != nil {
+		connector.Phase(clientruntime.EndpointPhaseConnecting)
+	}
+	var transportSess transport.Session
+	if !connector.DisableQUIC && connector.NetworkDialer == nil && route.Kind == endpoint.RouteDirectWebRTCTCP && supportsDirectQUIC() {
+		timeout := connector.QUICDialTimeout
+		if timeout <= 0 {
+			timeout = defaultDirectQUICDialTimeout
+		}
+		dialCtx, cancelDial := context.WithTimeout(ctx, timeout)
+		sess, _, qErr := dialFirstDirectQUIC(dialCtx, addrs, control)
+		cancelDial()
+		if qErr == nil {
+			transportSess = sess
+			reportTiming("quic_connected")
+		} else if ctx.Err() != nil {
+			return remoteauth.PairingExchangeResult{}, reportDirectFailure(request.Stamp().Generation, directFailurePairingSetup, ctx.Err())
+		}
+	}
+	if transportSess == nil {
+		tcpDialer := connector.NetworkDialer
+		if tcpDialer == nil && control != nil {
+			tcpDialer = &net.Dialer{Control: control}
+		}
+		sess, _, err := dialFirstDirectTCP(ctx, addrs, tcpDialer, connector.TCPDialTimeout)
+		if err != nil {
+			return remoteauth.PairingExchangeResult{}, reportDirectFailure(request.Stamp().Generation, directFailurePairingSetup, err)
+		}
+		transportSess = sess
+		reportTiming("tcp_connected")
+	}
+
+	opened, err := newOpenedDirectPairingSession(ctx, transportSess)
 	if err != nil {
+		_ = transportSess.Close()
 		return remoteauth.PairingExchangeResult{}, reportDirectFailure(request.Stamp().Generation, directFailurePairingSetup, err)
 	}
-	// Pairing uses the same Session/control boundary as capability connections.
-	// The production answerer only selects SessionHandler, so a raw DataChannel
-	// reader here would deadlock or split the first stream.
-	if err := opened.prepareSession(ctx, false); err != nil {
-		_ = opened.Close()
-		return remoteauth.PairingExchangeResult{}, reportDirectFailure(request.Stamp().Generation, directFailurePairingSetup, err)
+	if connector.Phase != nil {
+		connector.Phase(clientruntime.EndpointPhaseAuthorizing)
 	}
 	result, err := (clientruntime.PairingService{Now: connector.Now}).Redeem(ctx, request, opened, pairing)
 	if err != nil {
@@ -79,4 +113,68 @@ func (connector *PairingConnector) Redeem(ctx context.Context, request clientrun
 	return result, nil
 }
 
-var _ clientruntime.PairingPeerSession = (*openedDirectPeer)(nil)
+type openedDirectPairingSession struct {
+	session     transport.Session
+	control     transport.MessageStream
+	handshake   *remoteauth.MessageStreamTransport
+	peerBinding transport.ChannelBinding
+	closeOnce   sync.Once
+	closeErr    error
+}
+
+func newOpenedDirectPairingSession(ctx context.Context, session transport.Session) (*openedDirectPairingSession, error) {
+	if session == nil {
+		return nil, errors.New("direct pairing transport session is required")
+	}
+	control, err := session.OpenStream(ctx, internalprotocol.ControlStreamSpec())
+	if err != nil {
+		return nil, fmt.Errorf("open direct pairing control stream: %w", err)
+	}
+	peerBinding, err := session.PeerBinding()
+	if err != nil {
+		return nil, fmt.Errorf("read direct pairing channel binding: %w", err)
+	}
+	carrier, err := remoteauth.NewMessageStreamTransport(control, session.Done())
+	if err != nil {
+		return nil, fmt.Errorf("prepare direct pairing carrier: %w", err)
+	}
+	return &openedDirectPairingSession{
+		session:     session,
+		control:     control,
+		handshake:   carrier,
+		peerBinding: peerBinding,
+	}, nil
+}
+
+func (peer *openedDirectPairingSession) Transport() transport.Transport {
+	if peer == nil {
+		return nil
+	}
+	return peer.handshake
+}
+
+func (peer *openedDirectPairingSession) RemoteCertificateFingerprint() (string, error) {
+	return "", errors.New("direct pairing uses TLS exporter channel binding")
+}
+
+func (peer *openedDirectPairingSession) PeerBinding() (remoteauth.ChannelBinding, error) {
+	if peer == nil {
+		return remoteauth.ChannelBinding{}, errors.New("direct pairing session is unavailable")
+	}
+	return remoteauth.ChannelBindingFromTransport(peer.peerBinding)
+}
+
+func (peer *openedDirectPairingSession) Close() error {
+	if peer == nil {
+		return nil
+	}
+	peer.closeOnce.Do(func() {
+		if peer.session != nil {
+			peer.closeErr = peer.session.Close()
+		}
+	})
+	return peer.closeErr
+}
+
+var _ clientruntime.PairingPeerSession = (*openedDirectPairingSession)(nil)
+var _ clientruntime.PairingPeerBinding = (*openedDirectPairingSession)(nil)

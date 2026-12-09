@@ -27,7 +27,9 @@ import (
 	"github.com/anytty/anytty/shared/remoteauth"
 	"github.com/anytty/anytty/shared/transport"
 	"github.com/anytty/anytty/shared/transport/memory"
+	quictransport "github.com/anytty/anytty/shared/transport/quic"
 	"github.com/anytty/anytty/shared/transport/udppunch"
+	"github.com/anytty/anytty/shared/transport/udprelay"
 	"google.golang.org/protobuf/types/known/timestamppb"
 )
 
@@ -67,7 +69,7 @@ func TestCloudPeerHedgeNATPredictionPredNoTriggersRelayImmediately(t *testing.T)
 	if err != nil {
 		t.Fatal(err)
 	}
-	relayWinner := &openedCloudPeer{transportMode: cloudprotocol.CloudTransportWebRTCV1, path: endpoint.PathSingleRelay}
+	relayWinner := &openedCloudPeer{transportMode: cloudprotocol.CloudTransportQUICRelayV1, path: endpoint.PathSingleRelay}
 	relayStarted := make(chan time.Time, 1)
 
 	startedAt := time.Now()
@@ -236,7 +238,7 @@ func TestOpenedCloudPeerBindingAndBootstrapAccountPeerOverQUICBinding(t *testing
 		now:       now,
 	}
 
-	openAccountCloudPeer = func(ctx context.Context, _ clientruntime.AttemptRequest, _ PeerFactory, _ *cloudclient.Client, _ *cloudclient.RouteResolution, _ remoteauth.ClientAccessIdentity, _ cloudclient.Signer, _ cloudv1.ClientProduct, _ func(clientruntime.EndpointPhase), verify func(context.Context, *openedCloudPeer) error) (*openedCloudPeer, error) {
+	openAccountCloudPeer = func(ctx context.Context, _ clientruntime.AttemptRequest, _ *cloudclient.Client, _ *cloudclient.RouteResolution, _ remoteauth.ClientAccessIdentity, _ cloudclient.Signer, _ cloudv1.ClientProduct, _ func(clientruntime.EndpointPhase), verify func(context.Context, *openedCloudPeer) error) (*openedCloudPeer, error) {
 		clientSession, serverSession, err := memory.NewSessionPair()
 		if err != nil {
 			return nil, err
@@ -296,7 +298,7 @@ func TestOpenedCloudPeerBindingAndBootstrapAccountPeerOverQUICBinding(t *testing
 		Signer:             signer,
 		ClientLabel:        "CLI",
 	}
-	result, err := BootstrapAccountPeer(context.Background(), bootstrapAccountPeerFactory{}, &cloudclient.Client{}, request)
+	result, err := BootstrapAccountPeer(context.Background(), &cloudclient.Client{}, request)
 	if err != nil {
 		t.Fatalf("BootstrapAccountPeer over QUIC binding failed: %v", err)
 	}
@@ -495,4 +497,129 @@ func TestCompleteClientPunchSessionReportsICEConnectedBeforeQUICDial(t *testing.
 		t.Fatalf("unexpected dial error: %v", dialErr)
 	}
 	<-daemonDone
+}
+
+func TestClientQUICRelaySessionOverUDPRelay(t *testing.T) {
+	relayPC, err := net.ListenPacket("udp4", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	relayEndpoint := relayPC.LocalAddr().String()
+	relaySrv := udprelay.NewServer(relayPC, udprelay.ServerConfig{CloseConnOnClose: true})
+	srvDone := make(chan struct{})
+	go func() {
+		defer close(srvDone)
+		_ = relaySrv.Serve()
+	}()
+	t.Cleanup(func() {
+		_ = relaySrv.Close()
+		<-srvDone
+	})
+
+	clientTok, err := udprelay.NewToken()
+	if err != nil {
+		t.Fatal(err)
+	}
+	daemonTok, err := udprelay.NewToken()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := relaySrv.RegisterSession(udprelay.SessionConfig{
+		SessionID:   "client-relay-test",
+		ClientToken: clientTok,
+		DaemonToken: daemonTok,
+		ExpiresAt:   time.Now().Add(time.Minute),
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	// Start daemon-side QUIC listener over udprelay.Conn.
+	cert, err := quictransport.GenerateSelfSignedCert()
+	if err != nil {
+		t.Fatal(err)
+	}
+	relayAddr, err := net.ResolveUDPAddr("udp4", relayEndpoint)
+	if err != nil {
+		t.Fatal(err)
+	}
+	daemonUDP, err := net.DialUDP("udp4", nil, relayAddr)
+	if err != nil {
+		t.Fatal(err)
+	}
+	daemonRelayConn := udprelay.NewConn(daemonUDP, relayAddr, daemonTok, daemonTok, udprelay.ConnConfig{})
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+
+	daemonSessCh := make(chan *quictransport.Session, 1)
+	daemonErrCh := make(chan error, 1)
+	go func() {
+		sess, listenErr := quictransport.ListenSinglePacketConn(ctx, daemonRelayConn, cert, quictransport.PacketConnListenConfig{
+			CloseConnOnClose:     true,
+			InitialBitrateCapBPS: 5_000_000,
+			MaxBitrateCapBPS:     20_000_000,
+		})
+		if listenErr != nil {
+			daemonErrCh <- listenErr
+			return
+		}
+		daemonSessCh <- sess
+	}()
+
+	// Client prepares and completes quic-relay-v1 session.
+	ready := &cloudv1.ClientReady{
+		QuicRelay: &cloudv1.CloudQUICRelayConfig{
+			Endpoint:    relayEndpoint,
+			ClientToken: append([]byte(nil), clientTok[:]...),
+			DaemonToken: append([]byte(nil), daemonTok[:]...),
+			MaxRateBps:  20_000_000,
+		},
+	}
+	state, offer, err := prepareClientRelayOffer(ctx, nil, ready)
+	if err != nil {
+		t.Fatalf("prepareClientRelayOffer: %v", err)
+	}
+	if offer.GetTransport() != cloudprotocol.CloudTransportQUICRelayV1 || !bytes.Equal(offer.GetClientToDaemonToken(), clientTok[:]) {
+		t.Fatalf("unexpected relay offer: %+v", offer)
+	}
+	sig := newFakePunchSignalSession(&cloudv1.EdgeAnswer{
+		SessionId:   "client-relay-test",
+		PunchAnswer: &cloudv1.CloudPunchAnswer{Transport: cloudprotocol.CloudTransportQUICRelayV1},
+	})
+	opened, err := completeClientRelaySessionWithSignaling(ctx, state, sig, nil)
+	if err != nil {
+		t.Fatalf("completeClientRelaySession: %v", err)
+	}
+	defer opened.Close()
+
+	if opened.ObservedPath() != endpoint.PathSingleRelay || opened.transportMode != cloudprotocol.CloudTransportQUICRelayV1 {
+		t.Fatalf("opened path=%q mode=%q", opened.ObservedPath(), opened.transportMode)
+	}
+	capHint, ok := opened.session.(transport.BitrateCapHint)
+	if !ok || capHint.InitialBitrateCapBPS() != 5_000_000 || capHint.MaxBitrateCapBPS() != 20_000_000 {
+		t.Fatalf("BitrateCapHint ok=%v init=%d max=%d", ok, capHint.InitialBitrateCapBPS(), capHint.MaxBitrateCapBPS())
+	}
+
+	select {
+	case daemonSess := <-daemonSessCh:
+		defer daemonSess.Close()
+		clientBind, err := opened.PeerBinding()
+		if err != nil {
+			t.Fatal(err)
+		}
+		daemonTransportBind, err := daemonSess.PeerBinding()
+		if err != nil {
+			t.Fatal(err)
+		}
+		daemonBind, err := remoteauth.ChannelBindingFromTransport(daemonTransportBind)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if clientBind.Kind != daemonBind.Kind || clientBind.Hash != daemonBind.Hash {
+			t.Fatalf("TLS exporter bindings mismatch: client=%+v daemon=%+v", clientBind, daemonBind)
+		}
+	case err := <-daemonErrCh:
+		t.Fatalf("daemon ListenSinglePacketConn: %v", err)
+	case <-ctx.Done():
+		t.Fatal("timed out waiting for daemon QUIC relay session")
+	}
 }

@@ -14,7 +14,10 @@ import (
 	"fmt"
 	"math/big"
 	"net"
+	"net/netip"
+	"strconv"
 	"strings"
+	"syscall"
 	"time"
 
 	"github.com/anytty/anytty/shared/netpath"
@@ -225,7 +228,7 @@ func DialContext(ctx context.Context, address string, tlsConf *tls.Config, quicC
 	if quicConf == nil {
 		quicConf = DefaultQUICConfig()
 	}
-	conn, onClose, err := dialUDPConn(ctx, address, clonedTLS, quicConf)
+	conn, onClose, err := dialUDPConn(ctx, address, clonedTLS, quicConf, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -269,7 +272,7 @@ func DialPinnedContext(ctx context.Context, address string, expectedCertHex stri
 	if quicConf == nil {
 		quicConf = DefaultQUICConfig()
 	}
-	conn, onClose, err := dialUDPConn(ctx, address, tlsConf, quicConf)
+	conn, onClose, err := dialUDPConn(ctx, address, tlsConf, quicConf, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -296,6 +299,18 @@ func DialPinnedContext(ctx context.Context, address string, expectedCertHex stri
 // DeviceIdentity over Session.PeerBinding() (e.g. remoteauth ClientHandshake
 // with ChannelBindingTLSExporter) before transmitting any application data.
 func DialEphemeralContext(ctx context.Context, address string, quicConf *quicgo.Config) (*Session, error) {
+	return DialEphemeralWithControlContext(ctx, address, quicConf, nil)
+}
+
+// DialEphemeralWithControlContext is like DialEphemeralContext, but installs
+// an optional net.Dialer.Control hook on the underlying UDP socket (for example
+// Android android_setsocknetwork multi-network binding).
+func DialEphemeralWithControlContext(
+	ctx context.Context,
+	address string,
+	quicConf *quicgo.Config,
+	control func(network, address string, raw syscall.RawConn) error,
+) (*Session, error) {
 	if ctx == nil {
 		ctx = context.Background()
 	}
@@ -307,7 +322,7 @@ func DialEphemeralContext(ctx context.Context, address string, quicConf *quicgo.
 	if quicConf == nil {
 		quicConf = DefaultQUICConfig()
 	}
-	conn, onClose, err := dialUDPConn(ctx, address, tlsConf, quicConf)
+	conn, onClose, err := dialUDPConn(ctx, address, tlsConf, quicConf, control)
 	if err != nil {
 		return nil, err
 	}
@@ -326,8 +341,44 @@ func DialEphemeralContext(ctx context.Context, address string, quicConf *quicgo.
 	return sess, nil
 }
 
-func dialUDPConn(ctx context.Context, address string, tlsConf *tls.Config, quicConf *quicgo.Config) (*quicgo.Conn, func(), error) {
-	remoteAddr, err := net.ResolveUDPAddr("udp", address)
+func resolveUDPAddrContext(ctx context.Context, address string) (*net.UDPAddr, error) {
+	host, portStr, err := net.SplitHostPort(address)
+	if err != nil {
+		return nil, err
+	}
+	port, err := strconv.Atoi(portStr)
+	if err != nil {
+		port, err = net.DefaultResolver.LookupPort(ctx, "udp", portStr)
+		if err != nil {
+			return nil, err
+		}
+	}
+	if port <= 0 || port > 65535 {
+		return nil, fmt.Errorf("invalid UDP port %d", port)
+	}
+	if ip, parseErr := netip.ParseAddr(host); parseErr == nil {
+		return &net.UDPAddr{IP: ip.AsSlice(), Port: port, Zone: ip.Zone()}, nil
+	}
+	ips, err := net.DefaultResolver.LookupIPAddr(ctx, host)
+	if err != nil {
+		return nil, err
+	}
+	for _, candidate := range ips {
+		if len(candidate.IP) > 0 {
+			return &net.UDPAddr{IP: candidate.IP, Port: port, Zone: candidate.Zone}, nil
+		}
+	}
+	return nil, fmt.Errorf("no IP addresses found for %q", host)
+}
+
+func dialUDPConn(
+	ctx context.Context,
+	address string,
+	tlsConf *tls.Config,
+	quicConf *quicgo.Config,
+	control func(network, address string, raw syscall.RawConn) error,
+) (*quicgo.Conn, func(), error) {
+	remoteAddr, err := resolveUDPAddrContext(ctx, address)
 	if err != nil {
 		return nil, nil, fmt.Errorf("transport/quic: resolve %q: %w", address, err)
 	}
@@ -336,12 +387,20 @@ func dialUDPConn(ctx context.Context, address string, tlsConf *tls.Config, quicC
 		network = "udp6"
 	}
 	// Use a 4-tuple connected UDP socket so macOS XNU and Linux perform O(1)
-	// PCB lookup on every sent/received packet.
-	udpConn, err := net.DialUDP(network, nil, remoteAddr)
+	// PCB lookup on every sent/received packet, honoring optional socket
+	// binding (e.g. Android multinetwork Control).
+	netDialer := net.Dialer{Control: control}
+	rawConn, err := netDialer.DialContext(ctx, network, remoteAddr.String())
 	if err != nil {
 		return nil, nil, fmt.Errorf("transport/quic: dial client udp: %w", err)
 	}
+	udpConn, ok := rawConn.(*net.UDPConn)
+	if !ok {
+		_ = rawConn.Close()
+		return nil, nil, fmt.Errorf("transport/quic: unexpected udp conn type %T", rawConn)
+	}
 	netpath.TuneUDPBuffers(udpConn)
+	netpath.DisableUDPConnReset(udpConn)
 	pc := newConnectedPacketConn(udpConn, remoteAddr)
 	tr := &quicgo.Transport{Conn: pc}
 	conn, err := tr.Dial(ctx, remoteAddr, tlsConf, quicConf)

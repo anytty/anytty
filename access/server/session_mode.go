@@ -13,7 +13,6 @@ import (
 	"github.com/anytty/anytty/proto/access/apipb"
 	"github.com/anytty/anytty/proto/access/wire"
 	"github.com/anytty/anytty/shared/transport"
-	"github.com/anytty/anytty/shared/transport/datachannel"
 )
 
 // resourceKindTerminal etc. are the stable StreamSpec.ResourceKind values a
@@ -89,7 +88,7 @@ func (carrier *muxCarrier) boundStream(channel uint16) transport.MessageStream {
 	return stream
 }
 
-func (carrier *muxCarrier) SendFrameClass(channel uint16, typ uint8, payload []byte, _ datachannel.Priority) error {
+func (carrier *muxCarrier) SendFrameClass(channel uint16, typ uint8, payload []byte, _ transport.Priority) error {
 	if carrier == nil {
 		return errors.New("access/server: mux carrier is nil")
 	}

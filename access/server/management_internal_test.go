@@ -24,21 +24,6 @@ func (fake *managementRemoteFake) Status(context.Context) (accesscontract.Remote
 	return accesscontract.RemoteStatus{State: "idle"}, nil
 }
 
-func (fake *managementRemoteFake) LocalEnable(context.Context, accesscontract.RemoteLocalEnableRequest) (accesscontract.RemoteLocalStatus, error) {
-	fake.called = "local_enable"
-	return accesscontract.RemoteLocalStatus{Enabled: true}, nil
-}
-
-func (fake *managementRemoteFake) LocalStatus(context.Context) (accesscontract.RemoteLocalStatus, error) {
-	fake.called = "local_status"
-	return accesscontract.RemoteLocalStatus{}, nil
-}
-
-func (fake *managementRemoteFake) LocalDisable(context.Context) (accesscontract.RemoteLocalStatus, error) {
-	fake.called = "local_disable"
-	return accesscontract.RemoteLocalStatus{}, nil
-}
-
 func (fake *managementRemoteFake) CloudStatus(context.Context) (accesscontract.RemoteCloudStatus, error) {
 	fake.called = "cloud_status"
 	return accesscontract.RemoteCloudStatus{}, nil
@@ -88,9 +73,6 @@ func managementCommands() []struct {
 		called  string
 	}{
 		{"remote status", &apipb.CommandEnvelope{Command: &apipb.CommandEnvelope_RemoteStatus{RemoteStatus: &apipb.RemoteStatusCommand{}}}, "status"},
-		{"local status", &apipb.CommandEnvelope{Command: &apipb.CommandEnvelope_RemoteLocalStatus{RemoteLocalStatus: &apipb.RemoteLocalStatusCommand{}}}, "local_status"},
-		{"local enable", &apipb.CommandEnvelope{Command: &apipb.CommandEnvelope_RemoteLocalEnable{RemoteLocalEnable: &apipb.RemoteLocalEnableCommand{LocalWebAddress: "127.0.0.1:0"}}}, "local_enable"},
-		{"local disable", &apipb.CommandEnvelope{Command: &apipb.CommandEnvelope_RemoteLocalDisable{RemoteLocalDisable: &apipb.RemoteLocalDisableCommand{}}}, "local_disable"},
 		{"cloud status", &apipb.CommandEnvelope{Command: &apipb.CommandEnvelope_RemoteCloudStatus{RemoteCloudStatus: &apipb.RemoteCloudStatusCommand{}}}, "cloud_status"},
 		{"cloud enable", &apipb.CommandEnvelope{Command: &apipb.CommandEnvelope_RemoteCloudEnable{RemoteCloudEnable: &apipb.RemoteCloudEnableCommand{}}}, "cloud_enable"},
 		{"cloud disable", &apipb.CommandEnvelope{Command: &apipb.CommandEnvelope_RemoteCloudDisable{RemoteCloudDisable: &apipb.RemoteCloudDisableCommand{}}}, "cloud_disable"},
@@ -198,7 +180,7 @@ func TestManagementGateForwardsHostControlWithManageAccess(t *testing.T) {
 
 func TestEphemeralAssistantCannotDisableHostListeners(t *testing.T) {
 	for _, test := range managementCommands() {
-		if test.called != "local_disable" && test.called != "cloud_disable" {
+		if test.called != "cloud_disable" {
 			continue
 		}
 		t.Run(test.name, func(t *testing.T) {

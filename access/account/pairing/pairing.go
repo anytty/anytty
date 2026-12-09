@@ -39,7 +39,7 @@ var (
 // account.Client for Controller HTTP calls and cloudadapter.BootstrapAccountPeer.
 type ListDaemonsFunc func(context.Context, string) (*cloudv1.ListDaemonsResponse, error)
 type RequestAttestationFunc func(context.Context, string, string, ed25519.PublicKey) (*cloudv1.AccountDeviceAttestation, error)
-type BootstrapFunc func(context.Context, cloudadapter.PeerFactory, *cloudclient.Client, cloudadapter.AccountBootstrapRequest) (remoteauth.ClientAccountResult, error)
+type BootstrapFunc func(context.Context, *cloudclient.Client, cloudadapter.AccountBootstrapRequest) (remoteauth.ClientAccountResult, error)
 type UpdateRegistryFunc func(context.Context, string, bool, func(endpoint.Registry) (endpoint.Registry, error)) (endpoint.Registry, error)
 type LoadRegistryFunc func(string) (endpoint.Registry, error)
 
@@ -53,7 +53,6 @@ type Options struct {
 	Product      cloudv1.ClientProduct
 	Credentials  *remoteauth.CredentialStore
 	RegistryPath string
-	Peers        cloudadapter.PeerFactory
 	Cloud        *cloudclient.Client // Edge-only client
 	Now          func() time.Time
 	ListDaemons  ListDaemonsFunc
@@ -363,8 +362,8 @@ func accountOpen(
 	bootstrap BootstrapFunc,
 	now func() time.Time,
 ) (remoteauth.ClientAccessCredential, error) {
-	if options.Peers == nil || options.Cloud == nil {
-		return remoteauth.ClientAccessCredential{}, errors.New("Cloud connect requires an Edge peer factory and Edge-only Cloud client")
+	if options.Cloud == nil {
+		return remoteauth.ClientAccessCredential{}, errors.New("Cloud connect requires an Edge-only Cloud client")
 	}
 	locator := managed.GetEdgeLocator()
 	runtimeProjection := managed.GetRuntime()
@@ -386,7 +385,7 @@ func accountOpen(
 		ID: "cloud", Kind: endpoint.RouteManagedWebRTC, Enabled: true, Source: endpoint.SourceCloud, PolicySource: endpoint.SourceCloud,
 		TargetDeviceID: identity.DeviceID, RelayMode: endpoint.RelayAuto, RelayTransport: endpoint.RelayTransportTCP,
 	}
-	result, err := bootstrap(ctx, options.Peers, options.Cloud, cloudadapter.AccountBootstrapRequest{
+	result, err := bootstrap(ctx, options.Cloud, cloudadapter.AccountBootstrapRequest{
 		EndpointID: actualID, DaemonIdentity: identity, Route: route,
 		Locator: locator, Attestation: attestation, AttestationProduct: options.Product,
 		Identity: credential.Identity, Signer: signer, ClientLabel: accountClientLabel(options),

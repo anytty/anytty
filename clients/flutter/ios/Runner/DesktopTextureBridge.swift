@@ -80,16 +80,19 @@ final class DesktopTextureBridge: NSObject, FlutterTexture {
   private func start(_ call: FlutterMethodCall, result: @escaping FlutterResult) {
     guard
       let arguments = call.arguments as? [String: Any],
-      let handleNumber = arguments["engineHandle"] as? NSNumber,
-      let offer = arguments["offer"] as? String,
-      !offer.isEmpty
+      let handleNumber = arguments["engineHandle"] as? NSNumber
     else {
-      result(flutterError("start requires engineHandle and offer"))
+      result(flutterError("start requires engineHandle"))
       return
     }
     let engine = handleNumber.uint64Value
     guard engine != 0 else {
       result(flutterError("engine handle is invalid"))
+      return
+    }
+    let nativePeer = (arguments["nativePeer"] as? Bool) ?? false
+    if nativePeer {
+      result(flutterError("legacy WebRTC desktop signaling has been removed; use anytty_engine_start_desktop_stream"))
       return
     }
 
@@ -99,33 +102,24 @@ final class DesktopTextureBridge: NSObject, FlutterTexture {
     stateLock.unlock()
     stopActiveSession()
 
-    DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+    DispatchQueue.main.async { [weak self] in
       guard let self else { return }
-      do {
-        let answer = try self.startSession(engine: engine, offer: offer)
-        DispatchQueue.main.async {
-          self.stateLock.lock()
-          let current = self.operationGeneration == generation
-          if current {
-            self.activeEngine = engine
-          }
-          self.stateLock.unlock()
-          guard current else {
-            _ = anytty_desktop_close(engine)
-            result(self.flutterError("desktop start was cancelled"))
-            return
-          }
-          self.startReader(engine: engine, generation: generation)
-          result([
-            "textureId": self.textureId,
-            "answer": answer,
-          ])
-        }
-      } catch {
-        DispatchQueue.main.async {
-          result(self.flutterError("desktop start failed: \(error.localizedDescription)"))
-        }
+      self.stateLock.lock()
+      let current = self.operationGeneration == generation
+      if current {
+        self.activeEngine = engine
       }
+      self.stateLock.unlock()
+      guard current else {
+        _ = anytty_desktop_close(engine)
+        result(self.flutterError("desktop start was cancelled"))
+        return
+      }
+      self.startReader(engine: engine, generation: generation)
+      result([
+        "textureId": self.textureId,
+        "answer": "",
+      ])
     }
   }
 
@@ -197,60 +191,6 @@ final class DesktopTextureBridge: NSObject, FlutterTexture {
       return
     }
     result(nil)
-  }
-
-  private func startSession(engine: UInt64, offer: String) throws -> String {
-    let offerData = Data(offer.utf8)
-    var answerBuffer = anytty_buffer_v1(
-      buffer_handle: 0,
-      data: nil,
-      length: 0
-    )
-    defer {
-      if answerBuffer.buffer_handle != 0 {
-        _ = anytty_buffer_free(answerBuffer.buffer_handle)
-      }
-    }
-    let status = offerData.withUnsafeBytes { raw -> anytty_status_v1 in
-      anytty_desktop_start(
-        engine,
-        raw.bindMemory(to: UInt8.self).baseAddress,
-        offerData.count,
-        &answerBuffer
-      )
-    }
-    guard status.rawValue == 0 else {
-      throw NSError(
-        domain: "AnyTTYDesktop",
-        code: Int(status.rawValue),
-        userInfo: [
-          NSLocalizedDescriptionKey:
-            "desktop_start failed with status \(status.rawValue)"
-        ]
-      )
-    }
-    guard
-      let data = answerBuffer.data,
-      answerBuffer.length > 0
-    else {
-      throw NSError(
-        domain: "AnyTTYDesktop",
-        code: -1,
-        userInfo: [NSLocalizedDescriptionKey: "desktop_start returned no answer"]
-      )
-    }
-    let answer = String(
-      data: Data(bytes: data, count: Int(answerBuffer.length)),
-      encoding: .utf8
-    ) ?? ""
-    guard !answer.isEmpty else {
-      throw NSError(
-        domain: "AnyTTYDesktop",
-        code: -1,
-        userInfo: [NSLocalizedDescriptionKey: "desktop answer is not UTF-8"]
-      )
-    }
-    return answer
   }
 
   private func startReader(engine: UInt64, generation: UInt64) {

@@ -8,10 +8,8 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"github.com/anytty/anytty/access/engine/adapter/direct"
 	"github.com/anytty/anytty/access/engine/binding"
 	"github.com/anytty/anytty/access/engine/endpoint"
-	"github.com/anytty/anytty/access/engine/port"
 	clientruntime "github.com/anytty/anytty/access/engine/runtime"
 	cloudclient "github.com/anytty/anytty/access/transport/client"
 	"github.com/anytty/anytty/proto/access/bindingpb"
@@ -37,7 +35,7 @@ func TestPairingClaimCandidateProducesValidDirectAttempt(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	selected, err := pairingClaimRoutes(candidate, Options{DirectPeers: fakeDirectPeerFactory{}})
+	selected, err := pairingClaimRoutes(candidate, Options{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -79,17 +77,17 @@ func TestPairingClaimRoutesRequireCloudBootstrapDependencies(t *testing.T) {
 	direct := endpoint.AccessRoute{ID: "direct", Kind: endpoint.RouteDirectWebRTCTCP, Enabled: true}
 	cloud := endpoint.AccessRoute{ID: "cloud", Kind: endpoint.RouteManagedWebRTC, Enabled: true}
 	target := endpoint.EndpointCandidate{Routes: []endpoint.AccessRoute{direct, cloud}}
-	routes, err := pairingClaimRoutes(target, Options{DirectPeers: fakeDirectPeerFactory{}})
+	routes, err := pairingClaimRoutes(target, Options{})
 	if err != nil || len(routes) != 1 || routes[0].ID != direct.ID {
 		t.Fatalf("pairing routes = %#v err=%v", routes, err)
 	}
-	if _, err := pairingClaimRoutes(endpoint.EndpointCandidate{Routes: []endpoint.AccessRoute{{ID: direct.ID, Kind: direct.Kind}}}, Options{DirectPeers: fakeDirectPeerFactory{}}); err == nil {
+	if _, err := pairingClaimRoutes(endpoint.EndpointCandidate{Routes: []endpoint.AccessRoute{{ID: direct.ID, Kind: direct.Kind}}}, Options{}); err == nil {
 		t.Fatal("disabled pairing route was accepted")
 	}
 	broker := binding.NewPlatformBroker()
 	defer broker.Close()
 	routes, err = pairingClaimRoutes(endpoint.EndpointCandidate{Routes: []endpoint.AccessRoute{cloud}}, Options{
-		Broker: broker, DirectPeers: fakeCloudPairingPeerFactory{}, CloudProduct: cloudv1.ClientProduct_CLIENT_PRODUCT_ANDROID,
+		Broker: broker, CloudProduct: cloudv1.ClientProduct_CLIENT_PRODUCT_ANDROID,
 	})
 	if err != nil || len(routes) != 1 || routes[0].ID != cloud.ID {
 		t.Fatalf("Cloud bootstrap pairing routes = %#v err=%v", routes, err)
@@ -136,7 +134,7 @@ func TestRoutePlanEnvironmentDisablesCloudWithoutAConnector(t *testing.T) {
 			"cloud":  {ID: "cloud", Kind: endpoint.RouteManagedWebRTC, Enabled: true, Priority: &cloudPriority, CredentialRef: "grant:studio", Source: endpoint.SourceCloud, PolicySource: endpoint.SourceUser, TargetDeviceID: "daemon-1", RelayMode: endpoint.RelayAuto},
 		},
 	}
-	planning, environment, err := routePlanEnvironment(context.Background(), target, Options{DirectPeers: fakeDirectPeerFactory{}}, credentialAvailability{"grant:studio": true}, platformCloudProfiles{})
+	planning, environment, err := routePlanEnvironment(context.Background(), target, Options{}, credentialAvailability{"grant:studio": true}, platformCloudProfiles{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -242,12 +240,4 @@ func pumpPlatformResponses(t *testing.T, broker *binding.PlatformBroker, respons
 			}
 		}
 	}()
-}
-
-type fakeDirectPeerFactory struct{ direct.PeerFactory }
-
-type fakeCloudPairingPeerFactory struct{ fakeDirectPeerFactory }
-
-func (fakeCloudPairingPeerFactory) OpenCloudPeer(context.Context, port.WebRTCConfig) (port.WebRTCPeer, error) {
-	return nil, nil
 }

@@ -10,36 +10,24 @@ import (
 	"time"
 
 	"github.com/anytty/anytty/access/engine/endpoint"
-	"github.com/anytty/anytty/access/engine/port"
 	clientruntime "github.com/anytty/anytty/access/engine/runtime"
 	cloudclient "github.com/anytty/anytty/access/transport/client"
 	cloudprotocol "github.com/anytty/anytty/access/transport/protocol"
-	clientwebrtc "github.com/anytty/anytty/access/transport/webrtc"
 	internalprotocol "github.com/anytty/anytty/internal/protocol"
 	cloudv1 "github.com/anytty/anytty/proto/cloud/v1"
 	"github.com/anytty/anytty/shared/connecttrace"
 	"github.com/anytty/anytty/shared/remoteauth"
 	"github.com/anytty/anytty/shared/transport"
-	"github.com/anytty/anytty/shared/transport/datachannel"
 )
 
 type cloudPeerAttempt struct {
 	preference     cloudv1.RelayPreference
-	icePolicy      port.ICETransportPolicy
 	relayTransport endpoint.RelayTransport
 }
 
 type cloudSignalLifecycle interface {
 	Done() <-chan struct{}
 	Err() error
-}
-
-type cloudPeerReadyWaiter interface {
-	WaitReady(context.Context) error
-}
-
-type iceConnectedWaiter interface {
-	ICEConnected() <-chan struct{}
 }
 
 const (
@@ -133,37 +121,14 @@ func (events *directAttemptEvents) ReportNATPrediction(pred natPredictionHint) {
 	})
 }
 
-func sdpHasSrflxCandidate(sdp string) bool {
-	for _, line := range strings.Split(sdp, "\n") {
-		line = strings.TrimSpace(line)
-		if !strings.HasPrefix(line, "a=candidate:") {
-			continue
-		}
-		fields := strings.Fields(line)
-		for i := 0; i+1 < len(fields); i++ {
-			if strings.EqualFold(fields[i], "typ") && strings.EqualFold(fields[i+1], "srflx") {
-				return true
-			}
-		}
-	}
-	return false
-}
-
 var errCloudSignalingEndedDuringPeerSetup = errors.New("Cloud signaling ended during peer setup")
 
 type openedCloudPeer struct {
-	peer      port.WebRTCPeer
-	signaling *cloudclient.SignalSession
-	// connection is retained only for legacy unit stubs that inject a raw
-	// memory transport. Production prepares a Session immediately and leaves
-	// this nil; no production path reads the raw DataChannel.
-	connection     transport.Transport
-	raw            *datachannel.Transport
-	session        transport.Session
-	control        transport.MessageStream
-	mediaSession   transport.MediaSession
+	signaling          *cloudclient.SignalSession
+	connection         transport.Transport
+	session            transport.Session
+	control            transport.MessageStream
 	handshake          *remoteauth.MessageStreamTransport
-	fingerprint        string
 	peerBinding        transport.ChannelBinding
 	transportMode      string
 	protocolClient     *internalprotocol.Client
@@ -177,7 +142,6 @@ type openedCloudPeer struct {
 func openResolvedCloudPeer(
 	ctx context.Context,
 	request clientruntime.AttemptRequest,
-	peers PeerFactory,
 	cloud *cloudclient.Client,
 	resolved *cloudclient.RouteResolution,
 	identity remoteauth.ClientAccessIdentity,
@@ -194,7 +158,7 @@ func openResolvedCloudPeer(
 		return nil, err
 	}
 	open := func(ctx context.Context, attempt cloudPeerAttempt, events *directAttemptEvents) (*openedCloudPeer, error) {
-		opened, err := openResolvedCloudPeerAttempt(ctx, request, peers, cloud, resolved, identity, signer, product, report, attempt, events)
+		opened, err := openResolvedCloudPeerAttempt(ctx, request, cloud, resolved, identity, signer, product, report, attempt, events)
 		if err != nil {
 			return nil, err
 		}
@@ -227,7 +191,7 @@ func openResolvedCloudPeer(
 func relayTransportOptions(value endpoint.RelayTransport) ([]endpoint.RelayTransport, error) {
 	switch value {
 	case "", endpoint.RelayTransportAuto:
-		return []endpoint.RelayTransport{endpoint.RelayTransportTCP}, nil
+		return []endpoint.RelayTransport{endpoint.RelayTransportUDP}, nil
 	case endpoint.RelayTransportUDP, endpoint.RelayTransportTCP:
 		return []endpoint.RelayTransport{value}, nil
 	default:
@@ -244,12 +208,10 @@ func planCloudPeerAttempts(mode endpoint.RelayMode, relayTransport endpoint.Rela
 	case "", endpoint.RelayAuto, endpoint.RelaySmart:
 		attempts := []cloudPeerAttempt{{
 			preference: cloudv1.RelayPreference_RELAY_PREFERENCE_DIRECT_ONLY,
-			icePolicy:  port.ICETransportAll,
 		}}
 		for _, value := range transportOptions {
 			attempts = append(attempts, cloudPeerAttempt{
 				preference:     cloudv1.RelayPreference_RELAY_PREFERENCE_RELAY_ONLY,
-				icePolicy:      port.ICETransportRelayOnly,
 				relayTransport: value,
 			})
 		}
@@ -257,14 +219,12 @@ func planCloudPeerAttempts(mode endpoint.RelayMode, relayTransport endpoint.Rela
 	case endpoint.RelayDirect:
 		return []cloudPeerAttempt{{
 			preference: cloudv1.RelayPreference_RELAY_PREFERENCE_DIRECT_ONLY,
-			icePolicy:  port.ICETransportAll,
 		}}, nil
 	case endpoint.RelayOnly:
 		attempts := make([]cloudPeerAttempt, 0, len(transportOptions))
 		for _, value := range transportOptions {
 			attempts = append(attempts, cloudPeerAttempt{
 				preference:     cloudv1.RelayPreference_RELAY_PREFERENCE_RELAY_ONLY,
-				icePolicy:      port.ICETransportRelayOnly,
 				relayTransport: value,
 			})
 		}
@@ -289,7 +249,7 @@ func (attempt cloudPeerAttempt) label() string {
 	if attempt.preference == cloudv1.RelayPreference_RELAY_PREFERENCE_DIRECT_ONLY {
 		return "Direct"
 	}
-	return fmt.Sprintf("Relay-%s", strings.ToUpper(string(attempt.relayTransport)))
+	return "Relay-QUIC"
 }
 
 type cloudPeerAttemptResult struct {
@@ -547,7 +507,6 @@ func hedgeCloudPeerAttempts(
 func openResolvedCloudPeerAttempt(
 	ctx context.Context,
 	request clientruntime.AttemptRequest,
-	peers PeerFactory,
 	cloud *cloudclient.Client,
 	resolved *cloudclient.RouteResolution,
 	identity remoteauth.ClientAccessIdentity,
@@ -565,15 +524,15 @@ func openResolvedCloudPeerAttempt(
 		lastAt = now
 	}
 	var (
-		peer       port.WebRTCPeer
 		punchState *clientPunchOfferState
+		relayState *clientRelayOfferState
 	)
-	closePeer := func() {
-		if peer != nil {
-			_ = peer.Close()
-		}
+	closeState := func() {
 		if punchState != nil {
 			punchState.closeAll()
+		}
+		if relayState != nil {
+			relayState.closeAll()
 		}
 	}
 	if report != nil {
@@ -581,68 +540,47 @@ func openResolvedCloudPeerAttempt(
 	}
 	clientruntime.ReportEndpointProgress(ctx, clientruntime.EndpointPhaseSignaling, clientruntime.EndpointStageSignaling)
 	signalSession, err := cloud.ExchangeOffer(ctx, resolved, identity, signer, product, uint64(request.Stamp().Generation), attempt.preference, relayTransportProto(attempt.relayTransport), func(ctx context.Context, ready *cloudv1.ClientReady) (cloudclient.ExchangeOfferPayload, error) {
-		if shouldUseCloudQUICPunch(ready, attempt.preference) {
-			clientruntime.ReportEndpointProgress(ctx, clientruntime.EndpointPhaseConnecting, clientruntime.EndpointStageICEGathering)
-			gatherStartedAt := time.Now()
-			state, punchOffer, punchErr := prepareClientPunchOffer(ctx, resolved, ready)
-			if punchErr != nil {
-				return cloudclient.ExchangeOfferPayload{}, punchErr
+		if attempt.preference == cloudv1.RelayPreference_RELAY_PREFERENCE_RELAY_ONLY {
+			state, relayOffer, relayErr := prepareClientRelayOffer(ctx, resolved, ready)
+			if relayErr != nil {
+				return cloudclient.ExchangeOfferPayload{}, relayErr
 			}
-			punchState = state
-			emitDirectOfferReady(ctx, state.hasSrflx, time.Since(gatherStartedAt))
-			events.ReportOfferGathered(state.hasSrflx || state.allowLoopback)
-			return cloudclient.ExchangeOfferPayload{PunchOffer: punchOffer}, nil
+			relayState = state
+			return cloudclient.ExchangeOfferPayload{PunchOffer: relayOffer}, nil
 		}
-		peerConfig := port.WebRTCConfig{Policy: attempt.icePolicy}
-		if url := cloudprotocol.EdgeSTUNURL(resolved.EdgeEndpoint()); url != "" && attempt.icePolicy == port.ICETransportAll {
-			peerConfig.Servers = append(peerConfig.Servers, port.ICEServer{URLs: []string{url}})
-		}
-		if relay := ready.GetRelay(); relay != nil && attempt.preference != cloudv1.RelayPreference_RELAY_PREFERENCE_DIRECT_ONLY {
-			urls, filterErr := filterManagedICEURLs(relay.GetUrls(), attempt.relayTransport)
-			if filterErr != nil {
-				return cloudclient.ExchangeOfferPayload{}, filterErr
-			}
-			if len(urls) > 0 {
-				peerConfig.Servers = append(peerConfig.Servers, port.ICEServer{URLs: urls, Username: relay.GetUsername(), Credential: relay.GetCredential()})
-			}
-		}
-		if attempt.icePolicy == port.ICETransportRelayOnly && !hasManagedTURNServer(peerConfig.Servers) {
-			return cloudclient.ExchangeOfferPayload{}, errors.New("Cloud Relay-only attempt did not receive TURN material")
-		}
-		clientruntime.ReportEndpointProgress(ctx, clientruntime.EndpointPhaseConnecting, clientruntime.EndpointStagePeerOpening)
-		openedPeer, openErr := peers.OpenCloudPeer(ctx, peerConfig)
-		if openErr != nil {
-			return cloudclient.ExchangeOfferPayload{}, fmt.Errorf("create Cloud WebRTC peer: %w", openErr)
-		}
-		peer = openedPeer
-		reportTiming("webrtc_peer_open")
-		if peer.Channel() == nil {
-			closePeer()
-			return cloudclient.ExchangeOfferPayload{}, errors.New("Cloud WebRTC peer has no protocol DataChannel")
+		if !shouldUseCloudQUICPunch(ready, attempt.preference) {
+			return cloudclient.ExchangeOfferPayload{}, errors.New("Cloud QUIC punch is not supported by Edge or daemon")
 		}
 		clientruntime.ReportEndpointProgress(ctx, clientruntime.EndpointPhaseConnecting, clientruntime.EndpointStageICEGathering)
 		gatherStartedAt := time.Now()
-		offer, offerErr := peer.CreateOffer(ctx)
-		if offerErr == nil {
-			hasSrflx := sdpHasSrflxCandidate(offer)
-			if attempt.preference == cloudv1.RelayPreference_RELAY_PREFERENCE_DIRECT_ONLY {
-				emitDirectOfferReady(ctx, hasSrflx, time.Since(gatherStartedAt))
-			}
-			events.ReportOfferGathered(hasSrflx)
+		state, punchOffer, punchErr := prepareClientPunchOffer(ctx, resolved, ready)
+		if punchErr != nil {
+			return cloudclient.ExchangeOfferPayload{}, punchErr
 		}
-		return cloudclient.ExchangeOfferPayload{OfferSDP: offer}, offerErr
+		punchState = state
+		emitDirectOfferReady(ctx, state.hasSrflx, time.Since(gatherStartedAt))
+		events.ReportOfferGathered(state.hasSrflx || state.allowLoopback)
+		return cloudclient.ExchangeOfferPayload{PunchOffer: punchOffer}, nil
 	})
 	if err != nil {
-		closePeer()
+		closeState()
 		return nil, err
 	}
 	reportTiming("signaling_answer_ready")
 	peerContext, stopPeerContext := cloudPeerSetupContext(ctx, signalSession)
 	defer stopPeerContext()
 	if signalErr, ended := cloudSignalTerminalError(signalSession); ended {
-		closePeer()
+		closeState()
 		_ = signalSession.Close()
 		return nil, signalErr
+	}
+	if relayState != nil {
+		opened, relayErr := completeClientRelaySession(peerContext, relayState, signalSession)
+		if relayErr != nil {
+			return nil, relayErr
+		}
+		reportTiming("quic_relay_ready")
+		return opened, nil
 	}
 	if punchState != nil {
 		opened, punchErr := completeClientPunchSession(peerContext, punchState, signalSession, events)
@@ -652,146 +590,8 @@ func openResolvedCloudPeerAttempt(
 		reportTiming("quic_punch_ready")
 		return opened, nil
 	}
-	opened := &openedCloudPeer{peer: peer, signaling: signalSession, transportMode: cloudprotocol.CloudTransportWebRTCV1}
-	answer := signalSession.Answer()
-	candidates := make([]port.ICECandidate, 0, len(answer.GetCandidates()))
-	for _, candidate := range answer.GetCandidates() {
-		if candidate != nil {
-			candidates = append(candidates, port.ICECandidate{Candidate: candidate.GetCandidate(), SDPMid: candidate.GetSdpMid(), SDPMLineIndex: candidate.GetSdpMlineIndex(), UsernameFragment: candidate.GetUsernameFragment()})
-		}
-	}
-	if attempt.icePolicy == port.ICETransportRelayOnly {
-		clientruntime.ReportEndpointProgress(ctx, clientruntime.EndpointPhaseConnecting, clientruntime.EndpointStageCloudRelayAttempt)
-	} else {
-		clientruntime.ReportEndpointProgress(ctx, clientruntime.EndpointPhaseConnecting, clientruntime.EndpointStageCloudP2PAttempt)
-	}
-	if err := peer.ApplyAnswer(peerContext, answer.GetAnswerSdp(), candidates); err != nil {
-		if signalErr, ended := cloudSignalTerminalError(signalSession); ended {
-			_ = opened.Close()
-			return nil, signalErr
-		}
-		_ = opened.Close()
-		return nil, fmt.Errorf("apply Cloud WebRTC answer: %w", err)
-	}
-	events.ReportAnswerApplied()
-	reportTiming("webrtc_answer_applied")
-	if waiter, ok := peer.(iceConnectedWaiter); ok && events != nil {
-		if iceDone := waiter.ICEConnected(); iceDone != nil {
-			go func() {
-				select {
-				case <-iceDone:
-					events.ReportICEConnected()
-				case <-peerContext.Done():
-				}
-			}()
-		}
-	}
-	if err := waitCloudPeerReady(peerContext, peer, signalSession); err != nil {
-		_ = opened.Close()
-		if cloudclient.IsAdminDisconnect(err) {
-			return nil, err
-		}
-		return nil, fmt.Errorf("wait Cloud WebRTC DataChannel: %w", err)
-	}
-	events.ReportICEConnected()
-	reportTiming("datachannel_ready")
-	opened.path = peer.ObservedPath()
-	if snapshot, ok := peer.Snapshot(time.Now()); ok {
-		opened.selectedLocalType = strings.ToLower(strings.TrimSpace(snapshot.LocalCandidateType))
-		opened.selectedRemoteType = strings.ToLower(strings.TrimSpace(snapshot.RemoteCandidateType))
-	}
-	if opened.path != endpoint.PathDirect && opened.path != endpoint.PathSingleRelay || attempt.icePolicy == port.ICETransportRelayOnly && opened.path != endpoint.PathSingleRelay {
-		_ = opened.Close()
-		return nil, fmt.Errorf("Cloud connector established a path that violates Relay policy: %q", opened.path)
-	}
-	selectedPath := cloudv1.SelectedCloudPath_SELECTED_CLOUD_PATH_DIRECT
-	if opened.path == endpoint.PathSingleRelay {
-		selectedPath = cloudv1.SelectedCloudPath_SELECTED_CLOUD_PATH_RELAY
-		if attempt.icePolicy == port.ICETransportRelayOnly {
-			clientruntime.ReportEndpointProgress(ctx, clientruntime.EndpointPhaseConnecting, clientruntime.EndpointStageCloudRelaySelected)
-		} else {
-			clientruntime.ReportEndpointProgress(ctx, clientruntime.EndpointPhaseConnecting, clientruntime.EndpointStageCloudRelayFallback)
-		}
-	} else {
-		clientruntime.ReportEndpointProgress(ctx, clientruntime.EndpointPhaseConnecting, clientruntime.EndpointStageCloudDirectSelected)
-	}
-	if signalErr, ended := cloudSignalTerminalError(signalSession); ended {
-		_ = opened.Close()
-		return nil, signalErr
-	}
-	if err := signalSession.ConfirmPath(peerContext, selectedPath); err != nil {
-		if signalErr, ended := cloudSignalTerminalError(signalSession); ended {
-			_ = opened.Close()
-			return nil, signalErr
-		}
-		_ = opened.Close()
-		return nil, fmt.Errorf("confirm selected Cloud path: %w", err)
-	}
-	opened.connection = datachannel.New(peer.Channel())
-	if err := opened.prepareSession(ctx, requiresMedia(request.RequiredCapabilities())); err != nil {
-		_ = opened.Close()
-		return nil, err
-	}
-	return opened, nil
-}
-
-// requiresMedia mirrors the direct connector: only an explicit unreliable-media
-// (or media frame size) requirement waits for the media DataChannel.
-func requiresMedia(required endpoint.SessionRequirements) bool {
-	return required.UnreliableMedia || required.MinMediaFrameBytes > 0
-}
-
-func (opened *openedCloudPeer) prepareSession(ctx context.Context, requireMedia bool) error {
-	if opened == nil {
-		return errors.New("Cloud peer is unavailable")
-	}
-	if opened.session != nil {
-		return nil
-	}
-	raw, ok := opened.connection.(*datachannel.Transport)
-	if !ok || raw == nil {
-		return errors.New("Cloud peer has no protocol DataChannel transport")
-	}
-	opened.raw = raw
-	opened.connection = nil
-	fingerprint, err := opened.RemoteCertificateFingerprint()
-	if err != nil {
-		return fmt.Errorf("read Cloud DTLS certificate: %w", err)
-	}
-	binding, err := clientwebrtc.ChannelBindingFromDTLSFingerprint(fingerprint)
-	if err != nil {
-		return fmt.Errorf("bind Cloud DataChannel: %w", err)
-	}
-	media, mediaReady := cloudPeerMediaChannel(opened.peer)
-	session, err := clientwebrtc.NewClientSession(ctx, raw, media, mediaReady, binding, requireMedia)
-	if err != nil {
-		return fmt.Errorf("open Cloud transport session: %w", err)
-	}
-	control, err := session.OpenStream(ctx, internalprotocol.ControlStreamSpec())
-	if err != nil {
-		_ = session.Close()
-		return fmt.Errorf("open Cloud control stream: %w", err)
-	}
-	opened.session = session
-	opened.control = control
-	if media != nil {
-		if mediaSession, mediaErr := session.OpenMedia(ctx, transport.MediaSpec{}); mediaErr == nil {
-			opened.mediaSession = mediaSession
-		}
-	}
-	return nil
-}
-
-func cloudPeerMediaChannel(peer port.WebRTCPeer) (transport.MediaChannel, <-chan struct{}) {
-	mediaPeer, ok := peer.(port.WebRTCMediaPeer)
-	if !ok || mediaPeer == nil {
-		return nil, nil
-	}
-	media := mediaPeer.MediaChannel()
-	if media == nil {
-		return nil, nil
-	}
-	return media, mediaPeer.MediaChannelReady()
+	_ = signalSession.Close()
+	return nil, errors.New("Cloud QUIC session state was not initialized")
 }
 
 func (opened *openedCloudPeer) handshakeTransport() (*remoteauth.MessageStreamTransport, error) {
@@ -828,17 +628,6 @@ func cloudPeerSetupContext(parent context.Context, signaling cloudSignalLifecycl
 	}
 }
 
-func waitCloudPeerReady(ctx context.Context, peer cloudPeerReadyWaiter, signaling cloudSignalLifecycle) error {
-	if signalErr, ended := cloudSignalTerminalError(signaling); ended {
-		return signalErr
-	}
-	err := peer.WaitReady(ctx)
-	if signalErr, ended := cloudSignalTerminalError(signaling); ended {
-		return signalErr
-	}
-	return err
-}
-
 func cloudSignalTerminalError(signaling cloudSignalLifecycle) (error, bool) {
 	if signaling == nil {
 		return nil, false
@@ -854,9 +643,7 @@ func cloudSignalTerminalError(signaling cloudSignalLifecycle) (error, bool) {
 	}
 }
 
-// Transport returns the handshake carrier for pairing/account bootstrap. It is
-// never the raw DataChannel once the Session is prepared, so handshake frames
-// and business frames cannot be consumed by competing readers.
+// Transport returns the handshake carrier for pairing/account bootstrap.
 func (opened *openedCloudPeer) Transport() transport.Transport {
 	if opened == nil {
 		return nil
@@ -873,35 +660,17 @@ func (opened *openedCloudPeer) Transport() transport.Transport {
 }
 
 func (opened *openedCloudPeer) RemoteCertificateFingerprint() (string, error) {
-	if opened == nil || opened.peer == nil {
-		return "", errors.New("Cloud peer is unavailable")
-	}
-	if opened.fingerprint != "" {
-		return opened.fingerprint, nil
-	}
-	fingerprint, err := opened.peer.RemoteCertificateFingerprint()
-	if err != nil {
-		return "", err
-	}
-	opened.fingerprint = fingerprint
-	return fingerprint, nil
+	return "", errors.New("Cloud QUIC uses TLS exporter channel binding")
 }
 
 // PeerBinding implements clientruntime.PairingPeerBinding so PairingService.Redeem
-// binds QUIC sessions via ChannelBindingFromTransport and WebRTC sessions via
-// DTLSChannelBinding without burning single-use claims on losing race arms.
+// binds Cloud QUIC sessions via ChannelBindingFromTransport without burning
+// single-use claims on losing race arms.
 func (opened *openedCloudPeer) PeerBinding() (remoteauth.ChannelBinding, error) {
 	if opened == nil {
 		return remoteauth.ChannelBinding{}, errors.New("Cloud peer is unavailable")
 	}
-	if opened.peerBinding.Kind != "" {
-		return remoteauth.ChannelBindingFromTransport(opened.peerBinding)
-	}
-	fingerprint, err := opened.RemoteCertificateFingerprint()
-	if err != nil {
-		return remoteauth.ChannelBinding{}, err
-	}
-	return remoteauth.DTLSChannelBinding(strings.TrimSpace(fingerprint))
+	return remoteauth.ChannelBindingFromTransport(opened.peerBinding)
 }
 
 func (opened *openedCloudPeer) TransportBinding() transport.ChannelBinding {
@@ -932,7 +701,7 @@ func cloudTransportMode(opened *openedCloudPeer) string {
 	if opened != nil && strings.TrimSpace(opened.transportMode) != "" {
 		return strings.TrimSpace(opened.transportMode)
 	}
-	return cloudprotocol.CloudTransportWebRTCV1
+	return cloudprotocol.CloudTransportQUICPunchV1
 }
 
 func (opened *openedCloudPeer) ObservedPath() endpoint.Path {
@@ -946,20 +715,7 @@ func (opened *openedCloudPeer) selectedCandidateTypes() (string, string) {
 	if opened == nil {
 		return "unknown", "unknown"
 	}
-	localType, remoteType := opened.selectedLocalType, opened.selectedRemoteType
-	missingLocal := localType == "" || localType == "unknown"
-	missingRemote := remoteType == "" || remoteType == "unknown"
-	if (missingLocal || missingRemote) && opened.peer != nil {
-		if snapshot, ok := opened.peer.Snapshot(time.Now()); ok {
-			if missingLocal {
-				localType = snapshot.LocalCandidateType
-			}
-			if missingRemote {
-				remoteType = snapshot.RemoteCandidateType
-			}
-		}
-	}
-	return normalizeCandidateType(localType), normalizeCandidateType(remoteType)
+	return normalizeCandidateType(opened.selectedLocalType), normalizeCandidateType(opened.selectedRemoteType)
 }
 
 func normalizeCandidateType(value string) string {
@@ -1040,18 +796,16 @@ func emitCloudPathSelected(
 	)
 }
 
-func (opened *openedCloudPeer) Release() (port.WebRTCPeer, *cloudclient.SignalSession, transport.Session, transport.MediaSession) {
+func (opened *openedCloudPeer) Release() (*cloudclient.SignalSession, transport.Session) {
 	if opened == nil {
-		return nil, nil, nil, nil
+		return nil, nil
 	}
-	peer, signaling := opened.peer, opened.signaling
-	session, media := opened.session, opened.mediaSession
-	opened.peer, opened.signaling, opened.connection = nil, nil, nil
-	opened.raw = nil
-	opened.session, opened.mediaSession = nil, nil
+	signaling, session := opened.signaling, opened.session
+	opened.signaling, opened.connection = nil, nil
+	opened.session = nil
 	opened.control, opened.handshake = nil, nil
 	opened.protocolClient = nil
-	return peer, signaling, session, media
+	return signaling, session
 }
 
 func (opened *openedCloudPeer) Close() error {
@@ -1065,14 +819,9 @@ func (opened *openedCloudPeer) Close() error {
 		}
 		if opened.session != nil {
 			opened.closeErr = errors.Join(opened.closeErr, opened.session.Close())
-		} else if opened.raw != nil {
-			opened.closeErr = errors.Join(opened.closeErr, opened.raw.Close())
 		}
 		if opened.connection != nil {
 			opened.closeErr = errors.Join(opened.closeErr, opened.connection.Close())
-		}
-		if opened.peer != nil {
-			opened.closeErr = errors.Join(opened.closeErr, opened.peer.Close())
 		}
 		if opened.signaling != nil {
 			opened.closeErr = errors.Join(opened.closeErr, opened.signaling.Close())

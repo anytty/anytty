@@ -283,7 +283,6 @@ func Run(ctx context.Context, opts Options) error {
 			logger.Error("access protocol server stopped", "error", serveErr)
 		}
 	}()
-	cloudControl.ConfigureLocalWeb(accessServer)
 
 	closePairing, err := accessRuntime.StartPairingListener(ctx, logger)
 	if err != nil {
@@ -318,12 +317,10 @@ func Run(ctx context.Context, opts Options) error {
 		acceptor := remote.SessionAcceptor{
 			SessionCore: accessServer,
 			Identity:    accessRuntime.Identity, AccessStore: accessRuntime.Store, Assist: assistBroker, Account: accountPolicy,
-			RequireMedia: desktopEndpoint != nil,
 		}
 		directServer, err = direct.Start(ctx, direct.Options{
 			Identity:        accessRuntime.Identity,
 			SessionHandler:  acceptor,
-			RequireMedia:    desktopEndpoint != nil,
 			SignalingListen: opts.Route,
 			ICETCPListen:    opts.Route,
 			RecordPath:      direct.RecordPath(opts.Socket),

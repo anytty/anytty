@@ -22,10 +22,8 @@ import (
 	"sync"
 	"syscall"
 
-	pionadapter "github.com/anytty/anytty/access/engine/adapter/webrtc/pion"
 	"github.com/anytty/anytty/proto/access/bindingpb"
 	"github.com/anytty/anytty/shared/netpath"
-	"github.com/pion/transport/v4"
 )
 
 var androidPaths = struct {
@@ -80,32 +78,24 @@ func anytty_android_network_snapshot(data *C.char) {
 	androidPaths.Unlock()
 }
 
-func newAndroidRouteNetwork(handle uint64) (transport.Net, error) {
+func androidRouteControl(handle uint64) func(network, address string, raw syscall.RawConn) error {
 	if handle == 0 {
-		return nil, fmt.Errorf("Android route network handle is required")
-	}
-	return pionadapter.NewBoundRouteNet(func(fd uintptr) error {
-		if errno := int(C.anytty_bind_socket_network(C.uint64_t(handle), C.int(fd))); errno != 0 {
-			return syscall.Errno(errno)
-		}
 		return nil
-	})
+	}
+	return func(_, _ string, raw syscall.RawConn) error {
+		var bindErr error
+		if err := raw.Control(func(fd uintptr) {
+			if errno := int(C.anytty_bind_socket_network(C.uint64_t(handle), C.int(fd))); errno != 0 {
+				bindErr = syscall.Errno(errno)
+			}
+		}); err != nil {
+			return err
+		}
+		return bindErr
+	}
 }
 
 func dialLocalDiscoveryCandidate(ctx context.Context, candidate *bindingpb.LocalDiscoveryCandidate, address string) (net.Conn, error) {
-	dialer := &net.Dialer{}
-	if handle := candidate.GetNetworkHandle(); handle != 0 {
-		dialer.Control = func(_, _ string, raw syscall.RawConn) error {
-			var bindErr error
-			if err := raw.Control(func(fd uintptr) {
-				if errno := int(C.anytty_bind_socket_network(C.uint64_t(handle), C.int(fd))); errno != 0 {
-					bindErr = syscall.Errno(errno)
-				}
-			}); err != nil {
-				return err
-			}
-			return bindErr
-		}
-	}
+	dialer := &net.Dialer{Control: androidRouteControl(candidate.GetNetworkHandle())}
 	return dialer.DialContext(ctx, "tcp", address)
 }

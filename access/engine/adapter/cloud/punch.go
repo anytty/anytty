@@ -23,15 +23,18 @@ import (
 	"github.com/anytty/anytty/shared/transport"
 	quictransport "github.com/anytty/anytty/shared/transport/quic"
 	"github.com/anytty/anytty/shared/transport/udppunch"
+	"github.com/anytty/anytty/shared/transport/udprelay"
 )
 
 const (
-	clientPunchPreflightBudget     = 250 * time.Millisecond
-	clientPunchSTUNTimeout         = 900 * time.Millisecond
-	clientPunchLoopbackSTUNTimeout = 250 * time.Millisecond
-	clientPunchTimeout             = 12 * time.Second
-	clientPunchQUICDialTimeout     = 10 * time.Second
-	maxClientPunchCandidates       = 32
+	clientPunchPreflightBudget          = 250 * time.Millisecond
+	clientPunchSTUNTimeout              = 900 * time.Millisecond
+	clientPunchLoopbackSTUNTimeout      = 250 * time.Millisecond
+	clientPunchTimeout                  = 12 * time.Second
+	clientPunchQUICDialTimeout          = 10 * time.Second
+	clientRelayQUICDialTimeout          = 10 * time.Second
+	defaultClientRelayInitialBitrateCap = int64(5_000_000)
+	maxClientPunchCandidates            = 32
 )
 
 var defaultNATProfileCache = natprofile.NewCache()
@@ -460,6 +463,14 @@ func fillCloudQUICConnectionSnapshot(dst *clientruntime.ConnectionSnapshot, ts t
 	stats := qs.ConnectionStats()
 	dst.LocalProtocol = "quic"
 	dst.RemoteProtocol = "quic"
+	if dst.ObservedPath == string(endpoint.PathSingleRelay) {
+		dst.LocalCandidateType = "relay"
+		dst.RemoteCandidateType = "relay"
+		dst.RelayTransport = "udp"
+	} else {
+		dst.LocalCandidateType = "srflx"
+		dst.RemoteCandidateType = "srflx"
+	}
 	dst.RoundTrip = stats.SmoothedRTT
 	dst.BytesSent = stats.BytesSent
 	dst.BytesReceived = stats.BytesReceived
@@ -473,6 +484,211 @@ func fillCloudQUICConnectionSnapshot(dst *clientruntime.ConnectionSnapshot, ts t
 		dst.RemoteAddress = ra.IP.String()
 		dst.RemotePort = uint16(ra.Port)
 	}
+}
+
+type clientRelayOfferState struct {
+	relayConn    *udprelay.Conn
+	maxRateBPS   int64
+	initialCapBP int64
+}
+
+func (state *clientRelayOfferState) closeAll() {
+	if state == nil {
+		return
+	}
+	if state.relayConn != nil {
+		_ = state.relayConn.Close()
+		state.relayConn = nil
+	}
+}
+
+func prepareClientRelayOffer(
+	ctx context.Context,
+	resolved *cloudclient.RouteResolution,
+	ready *cloudv1.ClientReady,
+) (*clientRelayOfferState, *cloudv1.CloudPunchOffer, error) {
+	relayCfg := ready.GetQuicRelay()
+	if relayCfg == nil {
+		return nil, nil, errors.New("Cloud QUIC relay attempt did not receive QuicRelay config")
+	}
+	relayAP, err := parseClientLiteralRelayEndpoint(relayCfg.GetEndpoint())
+	if err != nil {
+		return nil, nil, err
+	}
+	clientToken, err := parseClientRelayToken(relayCfg.GetClientToken())
+	if err != nil {
+		return nil, nil, err
+	}
+
+	network := "udp4"
+	if relayAP.Addr().Is6() {
+		network = "udp6"
+	}
+	edgeEndpoint := ""
+	if resolved != nil {
+		edgeEndpoint = resolved.EdgeEndpoint()
+	}
+	allowLoopback := relayAP.Addr().IsLoopback() || endpointIsLoopback(edgeEndpoint)
+	var dialer net.Dialer
+	if !allowLoopback {
+		if boundPath := selectClientBindPath(netpath.Paths()); boundPath != nil && boundPath.Bind != nil {
+			dialer.Control = boundPath.Control
+		}
+	}
+	rawConn, err := dialer.DialContext(ctx, network, relayAP.String())
+	if err != nil && dialer.Control != nil {
+		rawConn, err = (&net.Dialer{}).DialContext(ctx, network, relayAP.String())
+	}
+	if err != nil {
+		return nil, nil, fmt.Errorf("open UDP socket for Cloud QUIC relay: %w", err)
+	}
+	pc, ok := rawConn.(net.PacketConn)
+	if !ok {
+		_ = rawConn.Close()
+		return nil, nil, errors.New("Cloud QUIC relay UDP socket is not a PacketConn")
+	}
+	if uc, ok := pc.(*net.UDPConn); ok {
+		netpath.TuneUDPBuffers(uc)
+		netpath.DisableUDPConnReset(uc)
+	}
+
+	relayAddr := net.UDPAddrFromAddrPort(relayAP)
+	relayConn := udprelay.NewConn(pc, relayAddr, clientToken, clientToken, udprelay.ConnConfig{})
+
+	maxRateBPS := int64(relayCfg.GetMaxRateBps())
+	if maxRateBPS < 0 {
+		maxRateBPS = 0
+	}
+	initialCap := defaultClientRelayInitialBitrateCap
+	if maxRateBPS > 0 && maxRateBPS < initialCap {
+		initialCap = maxRateBPS
+	}
+
+	offer := &cloudv1.CloudPunchOffer{
+		Transport:           cloudprotocol.CloudTransportQUICRelayV1,
+		ClientToDaemonToken: append([]byte(nil), clientToken[:]...),
+		DaemonToClientToken: append([]byte(nil), relayCfg.GetDaemonToken()...),
+	}
+	return &clientRelayOfferState{
+		relayConn:    relayConn,
+		maxRateBPS:   maxRateBPS,
+		initialCapBP: initialCap,
+	}, offer, nil
+}
+
+func completeClientRelaySession(
+	ctx context.Context,
+	state *clientRelayOfferState,
+	signalSession *cloudclient.SignalSession,
+) (*openedCloudPeer, error) {
+	return completeClientRelaySessionWithSignaling(ctx, state, signalSession, signalSession)
+}
+
+func completeClientRelaySessionWithSignaling(
+	ctx context.Context,
+	state *clientRelayOfferState,
+	signalSession punchSignalSession,
+	rawSignaling *cloudclient.SignalSession,
+) (*openedCloudPeer, error) {
+	if state == nil || state.relayConn == nil || signalSession == nil {
+		return nil, errors.New("Cloud QUIC relay session state is incomplete")
+	}
+	answer := signalSession.Answer()
+	punchAnswer := answer.GetPunchAnswer()
+	if punchAnswer == nil || punchAnswer.GetTransport() != cloudprotocol.CloudTransportQUICRelayV1 {
+		state.closeAll()
+		_ = signalSession.Close()
+		return nil, errors.New("Cloud QUIC relay answer is missing or unsupported")
+	}
+
+	clientruntime.ReportEndpointProgress(ctx, clientruntime.EndpointPhaseConnecting, clientruntime.EndpointStageCloudRelayAttempt)
+
+	relayConn := state.relayConn
+	state.relayConn = nil
+
+	dialCtx, cancelDial := context.WithTimeout(ctx, clientRelayQUICDialTimeout)
+	quicSess, dialErr := quictransport.DialPacketConn(dialCtx, relayConn, relayConn.PeerAddr(), quictransport.PacketConnDialConfig{
+		CloseConnOnClose:     true,
+		InitialBitrateCapBPS: state.initialCapBP,
+		MaxBitrateCapBPS:     state.maxRateBPS,
+	})
+	cancelDial()
+	if dialErr != nil {
+		signalErr, ended := cloudSignalTerminalError(signalSession)
+		_ = signalSession.Close()
+		if ended {
+			return nil, signalErr
+		}
+		return nil, fmt.Errorf("dial Cloud QUIC over UDP relay: %w", dialErr)
+	}
+
+	clientruntime.ReportEndpointProgress(ctx, clientruntime.EndpointPhaseConnecting, clientruntime.EndpointStageCloudRelaySelected)
+
+	if signalErr, ended := cloudSignalTerminalError(signalSession); ended {
+		_ = quicSess.Close()
+		_ = signalSession.Close()
+		return nil, signalErr
+	}
+	if err := signalSession.ConfirmPath(ctx, cloudv1.SelectedCloudPath_SELECTED_CLOUD_PATH_RELAY); err != nil {
+		signalErr, ended := cloudSignalTerminalError(signalSession)
+		_ = quicSess.Close()
+		_ = signalSession.Close()
+		if ended {
+			return nil, signalErr
+		}
+		return nil, fmt.Errorf("confirm selected Cloud QUIC relay path: %w", err)
+	}
+
+	control, err := quicSess.OpenStream(ctx, internalprotocol.ControlStreamSpec())
+	if err != nil {
+		_ = quicSess.Close()
+		_ = releaseCloudSession(signalSession)
+		_ = signalSession.Close()
+		return nil, fmt.Errorf("open Cloud QUIC relay control stream: %w", err)
+	}
+	peerBinding, err := quicSess.PeerBinding()
+	if err != nil {
+		_ = quicSess.Close()
+		_ = releaseCloudSession(signalSession)
+		_ = signalSession.Close()
+		return nil, fmt.Errorf("read Cloud QUIC relay channel binding: %w", err)
+	}
+
+	return &openedCloudPeer{
+		signaling:          rawSignaling,
+		session:            quicSess,
+		control:            control,
+		peerBinding:        peerBinding,
+		transportMode:      cloudprotocol.CloudTransportQUICRelayV1,
+		path:               endpoint.PathSingleRelay,
+		selectedLocalType:  "relay",
+		selectedRemoteType: "relay",
+	}, nil
+}
+
+func parseClientLiteralRelayEndpoint(raw string) (netip.AddrPort, error) {
+	ap, err := netip.ParseAddrPort(strings.TrimSpace(raw))
+	if err != nil || !ap.IsValid() || ap.Port() == 0 {
+		return netip.AddrPort{}, errors.New("Cloud QUIC relay endpoint must be a literal IP:port")
+	}
+	addr := ap.Addr().Unmap()
+	if !addr.IsValid() || addr.IsUnspecified() || addr.IsMulticast() || addr.Zone() != "" || netpath.IsFakeIP(addr) {
+		return netip.AddrPort{}, errors.New("Cloud QUIC relay endpoint IP is invalid")
+	}
+	return netip.AddrPortFrom(addr, ap.Port()), nil
+}
+
+func parseClientRelayToken(raw []byte) ([udprelay.TokenSize]byte, error) {
+	var tok [udprelay.TokenSize]byte
+	if len(raw) != udprelay.TokenSize {
+		return tok, errors.New("Cloud QUIC relay client token must be 16 bytes")
+	}
+	copy(tok[:], raw)
+	var zero [udprelay.TokenSize]byte
+	if tok == zero {
+		return tok, errors.New("Cloud QUIC relay client token must be non-zero")
+	}
+	return tok, nil
 }
 
 func runBoundedNATPreflight(

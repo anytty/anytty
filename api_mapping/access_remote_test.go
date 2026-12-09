@@ -50,26 +50,6 @@ func TestValidateClientAccessTicketAllowsDaemonDefaultLabel(t *testing.T) {
 	}
 }
 
-func TestRemoteLocalPasswordStateRoundTripsThroughAPIMapping(t *testing.T) {
-	password := []byte("correct horse battery staple")
-	request := RemoteLocalEnableRequestFromProto(&apipb.RemoteLocalEnableCommand{
-		LocalWebAddress:  "127.0.0.1:0",
-		LocalWebPassword: password,
-	})
-	if string(request.LocalWebPassword) != string(password) {
-		t.Fatalf("local Web password = %q", request.LocalWebPassword)
-	}
-	request.LocalWebPassword[0] = 'X'
-	if password[0] == 'X' {
-		t.Fatal("API mapping retained the protobuf password buffer")
-	}
-
-	status := RemoteLocalStatusToProto(accesscontract.RemoteLocalStatus{Enabled: true, PasswordProtected: true})
-	if !status.GetPasswordProtected() {
-		t.Fatal("password-protected status was not projected")
-	}
-}
-
 func TestValidateReadOnlyManagementCommands(t *testing.T) {
 	for name, command := range map[string]*apipb.CommandEnvelope{
 		"active session list": {Context: terminalRequestContext("active-list"), Command: &apipb.CommandEnvelope_ActiveSessionList{ActiveSessionList: &apipb.ActiveSessionListCommand{}}},

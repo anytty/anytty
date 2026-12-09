@@ -49,14 +49,11 @@ anytty_status_v1 anytty_engine_next_event(anytty_handle_t engine_handle, uint32_
 anytty_status_v1 anytty_platform_next_request(anytty_handle_t engine_handle, uint32_t timeout_millis, anytty_buffer_v1 *out_request_proto);
 anytty_status_v1 anytty_platform_complete(anytty_handle_t engine_handle, const uint8_t *response_proto, size_t response_length);
 
-/* Remote desktop transport. The engine answers an endpoint SDP offer and
- * returns the answer; the caller moves it through the access signaling layer.
- * Video frames are raw Annex-B H.264 access units for the platform decoder.
+/* Remote desktop transport. Attach an existing access-session desktop resource
+ * to the native decoder; the resource bytes are a serialized apipb.ResourceHandle.
+ * Video frames are raw Annex-B H.264/H.265 access units for the platform decoder.
  * anytty_desktop_next_video returns OK with an empty buffer on a poll timeout.
  * Buffers must be released with anytty_buffer_free. */
-anytty_status_v1 anytty_desktop_start(anytty_handle_t engine_handle, const uint8_t *offer, size_t offer_length, anytty_buffer_v1 *out_answer);
-/* Attach an existing access-session desktop resource to the native decoder.
- * The resource bytes are a serialized apipb.ResourceHandle. */
 anytty_status_v1 anytty_engine_start_desktop_stream(anytty_handle_t engine_handle, anytty_handle_t session_handle, const uint8_t *resource, size_t resource_length);
 anytty_status_v1 anytty_desktop_next_video(anytty_handle_t engine_handle, uint32_t timeout_millis, anytty_buffer_v1 *out_frame);
 anytty_status_v1 anytty_desktop_send_input(anytty_handle_t engine_handle, const uint8_t *input, size_t input_length);

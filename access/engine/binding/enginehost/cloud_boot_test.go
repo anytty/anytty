@@ -12,7 +12,6 @@ import (
 	"crypto/x509/pkix"
 	"encoding/base64"
 	"encoding/pem"
-	"errors"
 	"fmt"
 	"math/big"
 	"net"
@@ -26,7 +25,6 @@ import (
 	peeradapter "github.com/anytty/anytty/access/engine/adapter/peer"
 	"github.com/anytty/anytty/access/engine/binding"
 	"github.com/anytty/anytty/access/engine/endpoint"
-	"github.com/anytty/anytty/access/engine/port"
 	clientruntime "github.com/anytty/anytty/access/engine/runtime"
 	cloudclient "github.com/anytty/anytty/access/transport/client"
 	cloudprotocol "github.com/anytty/anytty/access/transport/protocol"
@@ -41,8 +39,6 @@ import (
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/timestamppb"
 )
-
-var errCloudBootSignalingComplete = errors.New("stop after Cloud signaling")
 
 func TestHostCloudBootIdentitySpansReconnectAttempts(t *testing.T) {
 	gateway, address, serverName, caPEM := startCloudBootGateway(t)
@@ -305,8 +301,8 @@ func assertCloudBootGenerations(t *testing.T, captures []cloudBootCapture, bootI
 				t.Fatal("direct attempt unexpectedly constrained the relay transport")
 			}
 		case cloudv1.RelayPreference_RELAY_PREFERENCE_RELAY_ONLY:
-			if hello.GetRelayTransport() != cloudv1.RelayTransport_RELAY_TRANSPORT_TCP {
-				t.Fatalf("default relay transport=%v, want TCP", hello.GetRelayTransport())
+			if hello.GetRelayTransport() != cloudv1.RelayTransport_RELAY_TRANSPORT_UDP {
+				t.Fatalf("default relay transport=%v, want UDP", hello.GetRelayTransport())
 			}
 		default:
 			t.Fatalf("unexpected default attempt preference=%v", hello.GetRelayPreference())
@@ -391,7 +387,7 @@ func newCloudEntryFixture(t *testing.T, edgeID, address, serverName string, caPE
 		DaemonIdentity: endpoint.DaemonIdentity{DeviceID: daemonIdentity.DeviceID, DeviceFingerprint: daemonIdentity.Fingerprint},
 		Routes: map[endpoint.RouteID]endpoint.AccessRoute{"cloud": {
 			ID: "cloud", Kind: endpoint.RouteManagedWebRTC, Enabled: true, CredentialRef: "credential:engine", Source: endpoint.SourceCloud,
-			PolicySource: endpoint.SourceUser, TargetDeviceID: daemonIdentity.DeviceID, AccountProfileRef: "account:test", RelayMode: endpoint.RelayAuto,
+			PolicySource: endpoint.SourceUser, TargetDeviceID: daemonIdentity.DeviceID, AccountProfileRef: "account:test", RelayMode: endpoint.RelayAuto, RelayTransport: endpoint.RelayTransportUDP,
 		}},
 	}
 	return &cloudEntryPlatform{
@@ -405,7 +401,7 @@ func newPublicCloudBootHost(t *testing.T, platform *cloudEntryPlatform, target e
 	broker := binding.NewPlatformBroker()
 	go platform.pump(broker)
 	host, err := New(Options{
-		Broker: broker, DirectPeers: signalingOnlyCloudPeerFactory{}, ClientName: "enginehost-public-test", CredentialPrefix: "enginehost:test:",
+		Broker: broker, ClientName: "enginehost-public-test", CredentialPrefix: "enginehost:test:",
 		CloudProduct: cloudv1.ClientProduct_CLIENT_PRODUCT_ANDROID,
 	})
 	if err != nil {
@@ -491,70 +487,6 @@ func (platform *cloudEntryPlatform) credentialLocked(endpointID, reference strin
 	return record
 }
 
-type signalingOnlyCloudPeerFactory struct{ fakeDirectPeerFactory }
-
-func (signalingOnlyCloudPeerFactory) OpenCloudPeer(context.Context, port.WebRTCConfig) (port.WebRTCPeer, error) {
-	return &signalingOnlyCloudPeer{channel: &signalingOnlyCloudChannel{}}, nil
-}
-
-type signalingOnlyCloudPeer struct {
-	channel *signalingOnlyCloudChannel
-}
-
-func (peer *signalingOnlyCloudPeer) Channel() port.WebRTCMessageChannel { return peer.channel }
-func (*signalingOnlyCloudPeer) CreateOffer(context.Context) (string, error) {
-	return "enginehost-public-offer", nil
-}
-func (*signalingOnlyCloudPeer) ApplyAnswer(context.Context, string, []port.ICECandidate) error {
-	return nil
-}
-func (*signalingOnlyCloudPeer) WaitReady(context.Context) error { return nil }
-func (*signalingOnlyCloudPeer) RemoteCertificateFingerprint() (string, error) {
-	parts := make([]string, 32)
-	for index := range parts {
-		parts[index] = "11"
-	}
-	return "sha-256:" + strings.Join(parts, ":"), nil
-}
-func (*signalingOnlyCloudPeer) ObservedPath() endpoint.Path { return endpoint.PathDirect }
-func (*signalingOnlyCloudPeer) Snapshot(time.Time) (port.WebRTCPeerSnapshot, bool) {
-	return port.WebRTCPeerSnapshot{}, false
-}
-func (peer *signalingOnlyCloudPeer) Close() error { return peer.channel.Close() }
-
-type signalingOnlyCloudChannel struct {
-	mu           sync.Mutex
-	closeHandler func()
-	closed       bool
-}
-
-func (*signalingOnlyCloudChannel) SetMessageHandler(func([]byte)) {}
-func (channel *signalingOnlyCloudChannel) SetCloseHandler(handler func()) {
-	channel.mu.Lock()
-	channel.closeHandler = handler
-	channel.closed = true
-	channel.mu.Unlock()
-	handler()
-}
-func (*signalingOnlyCloudChannel) BufferedAmount() uint64               { return 0 }
-func (*signalingOnlyCloudChannel) SetBufferedAmountLowThreshold(uint64) {}
-func (*signalingOnlyCloudChannel) SetBufferedAmountLowHandler(func())   {}
-func (*signalingOnlyCloudChannel) Send([]byte) error                    { return errCloudBootSignalingComplete }
-func (channel *signalingOnlyCloudChannel) Close() error {
-	channel.mu.Lock()
-	if channel.closed {
-		channel.mu.Unlock()
-		return nil
-	}
-	channel.closed = true
-	handler := channel.closeHandler
-	channel.mu.Unlock()
-	if handler != nil {
-		handler()
-	}
-	return nil
-}
-
 func cloudProfilesFromHost(t *testing.T, host *Host) platformCloudProfiles {
 	t.Helper()
 	connector, ok := host.routeConnectors(peeradapter.CapabilityAuthorizer{})[endpoint.RouteManagedWebRTC].(*platformCloudConnector)
@@ -569,7 +501,7 @@ func newCloudBootHost(t *testing.T, profile *bindingpb.CloudProfileRecord) *Host
 	broker := binding.NewPlatformBroker()
 	pumpCloudProfile(t, broker, profile)
 	host, err := New(Options{
-		Broker: broker, DirectPeers: fakeCloudPairingPeerFactory{}, ClientName: "enginehost-test", CredentialPrefix: "enginehost:test",
+		Broker: broker, ClientName: "enginehost-test", CredentialPrefix: "enginehost:test",
 		CloudProduct: cloudv1.ClientProduct_CLIENT_PRODUCT_ANDROID,
 	})
 	if err != nil {

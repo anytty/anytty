@@ -10,7 +10,6 @@ import (
 	"github.com/anytty/anytty/access/account"
 	accountpairing "github.com/anytty/anytty/access/account/pairing"
 	accesscontract "github.com/anytty/anytty/access/contract"
-	pionadapter "github.com/anytty/anytty/access/engine/adapter/webrtc/pion"
 	clientendpoint "github.com/anytty/anytty/access/engine/endpoint"
 	cloudclient "github.com/anytty/anytty/access/transport/client"
 	cloudv1 "github.com/anytty/anytty/proto/cloud/v1"
@@ -185,7 +184,7 @@ func EnsureUnifiedDevicePaired(ctx context.Context, device UnifiedDevice, option
 		Product:      cloudv1.ClientProduct_CLIENT_PRODUCT_TUI,
 		Credentials:  accountpairing.NewCredentialStore(options.CredentialDir),
 		RegistryPath: options.RegistryPath,
-		Peers:        pionadapter.Factory{}, Cloud: edgeClient, Now: options.Now,
+		Cloud:        edgeClient, Now: options.Now,
 	})
 	if err != nil {
 		if errors.Is(err, accountpairing.ErrCloudRouteUnavailable) || errors.Is(err, accountpairing.ErrDaemonUnavailable) {

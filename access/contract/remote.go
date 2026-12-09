@@ -18,24 +18,6 @@ type RemoteStatus struct {
 	UpdatedAt                                                                    time.Time
 }
 
-// RemoteLocalEnableRequest 是 local web/ICE runtime 的 core-native 装配输入。
-type RemoteLocalEnableRequest struct {
-	LocalWebAddress, ICETCPAddress, ControlURL, AccessToken, Region string
-	HubURLs                                                         []string
-	LocalWebPassword                                                []byte
-}
-
-// RemoteLocalStatus 是 local remote runtime 的 core-native 状态。
-type RemoteLocalStatus struct {
-	Enabled                                bool
-	HTTPURL, LocalWebAddress, LocalPairURL string
-	ICETCPEnabled                          bool
-	ICETCPAddress                          string
-	ICETCPPort                             int
-	PasswordProtected                      bool
-	UpdatedAt                              time.Time
-}
-
 type RemoteCloudEdgeMeasurement struct {
 	Reachable             bool
 	ConnectLatencyMS      uint32
@@ -75,9 +57,6 @@ type RemoteCloudStatus struct {
 // 它只接受 core-native 类型，不承接 protocol/application DTO。
 type RemoteService interface {
 	Status(ctx context.Context) (RemoteStatus, error)
-	LocalEnable(ctx context.Context, request RemoteLocalEnableRequest) (RemoteLocalStatus, error)
-	LocalStatus(ctx context.Context) (RemoteLocalStatus, error)
-	LocalDisable(ctx context.Context) (RemoteLocalStatus, error)
 	CloudStatus(ctx context.Context) (RemoteCloudStatus, error)
 	CloudEnable(ctx context.Context) (RemoteCloudStatus, error)
 	CloudDisable(ctx context.Context) (RemoteCloudStatus, error)

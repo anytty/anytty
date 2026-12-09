@@ -10,7 +10,6 @@ import (
 	"time"
 
 	"github.com/anytty/anytty/access/engine/endpoint"
-	"github.com/anytty/anytty/access/engine/port"
 	clientruntime "github.com/anytty/anytty/access/engine/runtime"
 	cloudclient "github.com/anytty/anytty/access/transport/client"
 	internalprotocol "github.com/anytty/anytty/internal/protocol"
@@ -53,14 +52,18 @@ func TestBootstrapAccountPeerUsesAccountAdmissionAndAccountOpen(t *testing.T) {
 	if err := remoteauth.SignAccountDeviceAttestation(controllerPrivate, "controller-account-key", attestation); err != nil {
 		t.Fatal(err)
 	}
-	fingerprint := "sha-256:44:44:44:44:44:44:44:44:44:44:44:44:44:44:44:44:44:44:44:44:44:44:44:44:44:44:44:44:44:44:44:44"
-	binding, err := remoteauth.DTLSChannelBinding(fingerprint)
+	var exporterMaterial [32]byte
+	for i := range exporterMaterial {
+		exporterMaterial[i] = 0x44
+	}
+	peerBinding := transport.ChannelBinding{Kind: transport.ChannelBindingTLSExporter, Hash: exporterMaterial}
+	binding, err := remoteauth.ChannelBindingFromTransport(peerBinding)
 	if err != nil {
 		t.Fatal(err)
 	}
 	verifier := bootstrapAccountVerifier{publicKey: controllerPublic, accountID: "bootstrap-account", daemonID: "bootstrap-daemon-id", now: now}
 	sawAccountResolution := false
-	openAccountCloudPeer = func(ctx context.Context, _ clientruntime.AttemptRequest, _ PeerFactory, _ *cloudclient.Client, resolved *cloudclient.RouteResolution, _ remoteauth.ClientAccessIdentity, _ cloudclient.Signer, _ cloudv1.ClientProduct, _ func(clientruntime.EndpointPhase), verify func(context.Context, *openedCloudPeer) error) (*openedCloudPeer, error) {
+	openAccountCloudPeer = func(ctx context.Context, _ clientruntime.AttemptRequest, _ *cloudclient.Client, resolved *cloudclient.RouteResolution, _ remoteauth.ClientAccessIdentity, _ cloudclient.Signer, _ cloudv1.ClientProduct, _ func(clientruntime.EndpointPhase), verify func(context.Context, *openedCloudPeer) error) (*openedCloudPeer, error) {
 		if resolved == nil || resolved.AccountAttestation() == nil || resolved.Locator() == nil {
 			return nil, errors.New("bootstrap did not use an account-only resolution")
 		}
@@ -90,7 +93,7 @@ func TestBootstrapAccountPeerUsesAccountAdmissionAndAccountOpen(t *testing.T) {
 			_, acceptErr = (remoteauth.ServerHandshake{Identity: daemonIdentity, AccessStore: store, Account: verifier}).Accept(ctx, carrier, binding)
 			serverDone <- acceptErr
 		}()
-		opened := &openedCloudPeer{peer: bootstrapAccountPeer{fingerprint: fingerprint}, session: clientSession, control: clientControl}
+		opened := &openedCloudPeer{session: clientSession, control: clientControl, peerBinding: peerBinding}
 		if err := verify(ctx, opened); err != nil {
 			_ = opened.Close()
 			<-serverDone
@@ -112,7 +115,7 @@ func TestBootstrapAccountPeerUsesAccountAdmissionAndAccountOpen(t *testing.T) {
 		Attestation: attestation, AttestationProduct: cloudv1.ClientProduct_CLIENT_PRODUCT_CLI,
 		Identity: clientIdentity, Signer: signer, ClientLabel: "CLI",
 	}
-	result, err := BootstrapAccountPeer(context.Background(), bootstrapAccountPeerFactory{}, &cloudclient.Client{}, request)
+	result, err := BootstrapAccountPeer(context.Background(), &cloudclient.Client{}, request)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -123,7 +126,7 @@ func TestBootstrapAccountPeerUsesAccountAdmissionAndAccountOpen(t *testing.T) {
 }
 
 func TestBootstrapAccountPeerRejectsNonManagedRoute(t *testing.T) {
-	_, err := BootstrapAccountPeer(context.Background(), bootstrapAccountPeerFactory{}, &cloudclient.Client{}, AccountBootstrapRequest{
+	_, err := BootstrapAccountPeer(context.Background(), &cloudclient.Client{}, AccountBootstrapRequest{
 		EndpointID: "endpoint", DaemonIdentity: endpoint.DaemonIdentity{DeviceID: "device", DeviceFingerprint: "ed25519-sha256:device"},
 		Route: endpoint.AccessRoute{ID: "local", Kind: endpoint.RouteLocalUnix}, Identity: remoteauth.ClientAccessIdentity{}, Signer: nil,
 	})
@@ -146,30 +149,4 @@ func (verifier bootstrapAccountVerifier) VerifyAccountDeviceAttestation(_ contex
 	return remoteauth.AccountAttestationClaims{AccountID: verifier.accountID, DaemonID: verifier.daemonID, ClientPublicKey: clientPublicKey}, nil
 }
 
-type bootstrapAccountPeerFactory struct{}
-
-func (bootstrapAccountPeerFactory) OpenCloudPeer(context.Context, port.WebRTCConfig) (port.WebRTCPeer, error) {
-	return nil, errors.New("test peer factory is not used")
-}
-
-type bootstrapAccountPeer struct{ fingerprint string }
-
-func (bootstrapAccountPeer) Channel() port.WebRTCMessageChannel { return nil }
-func (bootstrapAccountPeer) CreateOffer(context.Context) (string, error) {
-	return "", errors.New("unused")
-}
-func (bootstrapAccountPeer) ApplyAnswer(context.Context, string, []port.ICECandidate) error {
-	return errors.New("unused")
-}
-func (bootstrapAccountPeer) WaitReady(context.Context) error { return nil }
-func (peer bootstrapAccountPeer) RemoteCertificateFingerprint() (string, error) {
-	return peer.fingerprint, nil
-}
-func (bootstrapAccountPeer) ObservedPath() endpoint.Path { return endpoint.PathDirect }
-func (bootstrapAccountPeer) Snapshot(time.Time) (port.WebRTCPeerSnapshot, bool) {
-	return port.WebRTCPeerSnapshot{}, false
-}
-func (bootstrapAccountPeer) Close() error { return nil }
-
-var _ port.WebRTCPeer = bootstrapAccountPeer{}
 var _ transport.Transport = (*memory.Transport)(nil)

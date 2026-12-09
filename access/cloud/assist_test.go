@@ -10,14 +10,13 @@ import (
 
 	cloudprotocol "github.com/anytty/anytty/access/transport/protocol"
 	"github.com/anytty/anytty/access/transport/ticket"
-	"github.com/anytty/anytty/access/transport/webrtc"
 	cloudv1 "github.com/anytty/anytty/proto/cloud/v1"
 	"google.golang.org/protobuf/types/known/durationpb"
 	"google.golang.org/protobuf/types/known/timestamppb"
 )
 
 func TestAssistBridgeCorrelatesResponse(t *testing.T) {
-	runtime, _ := daemonRuntimeFixture(t, webrtc.Answerer{})
+	runtime, _ := daemonRuntimeFixture(t, noopSessionHandler{})
 	outbound := make(chan *cloudv1.AgentEvent, 4)
 	runtime.installAssistTransport("fixture-connection", outbound)
 	t.Cleanup(func() { runtime.clearAssistTransport("fixture-connection") })
@@ -46,7 +45,7 @@ func TestAssistBridgeCorrelatesResponse(t *testing.T) {
 }
 
 func TestAssistBridgeUsesDistinctCorrelationIDs(t *testing.T) {
-	runtime, _ := daemonRuntimeFixture(t, webrtc.Answerer{})
+	runtime, _ := daemonRuntimeFixture(t, noopSessionHandler{})
 	outbound := make(chan *cloudv1.AgentEvent, 8)
 	runtime.installAssistTransport("fixture-connection", outbound)
 	t.Cleanup(func() { runtime.clearAssistTransport("fixture-connection") })
@@ -100,7 +99,7 @@ func TestAssistBridgeUsesDistinctCorrelationIDs(t *testing.T) {
 
 func TestAssistBridgeTimeoutAndDisconnectFailWaiters(t *testing.T) {
 	t.Run("timeout", func(t *testing.T) {
-		runtime, _ := daemonRuntimeFixture(t, webrtc.Answerer{})
+		runtime, _ := daemonRuntimeFixture(t, noopSessionHandler{})
 		runtime.config.AssistRegistrationTimeout = 30 * time.Millisecond
 		outbound := make(chan *cloudv1.AgentEvent, 1)
 		runtime.installAssistTransport("fixture-connection", outbound)
@@ -116,7 +115,7 @@ func TestAssistBridgeTimeoutAndDisconnectFailWaiters(t *testing.T) {
 	})
 
 	t.Run("disconnect", func(t *testing.T) {
-		runtime, _ := daemonRuntimeFixture(t, webrtc.Answerer{})
+		runtime, _ := daemonRuntimeFixture(t, noopSessionHandler{})
 		outbound := make(chan *cloudv1.AgentEvent, 1)
 		runtime.installAssistTransport("fixture-connection", outbound)
 		t.Cleanup(func() { runtime.clearAssistTransport("fixture-connection") })
@@ -143,7 +142,7 @@ func TestAssistBridgeTimeoutAndDisconnectFailWaiters(t *testing.T) {
 }
 
 func TestAssistCodeRequiresActiveEdge(t *testing.T) {
-	runtime, _ := daemonRuntimeFixture(t, webrtc.Answerer{})
+	runtime, _ := daemonRuntimeFixture(t, noopSessionHandler{})
 	runtime.clearAgentReady("fixture-connection")
 	if err := runtime.RegisterAssistCode(context.Background(), "842917304", time.Now().Add(time.Minute)); !errors.Is(err, ErrAssistCloudUnavailable) {
 		t.Fatalf("inactive Edge registration error = %v", err)
@@ -154,7 +153,7 @@ func TestAssistCodeRequiresActiveEdge(t *testing.T) {
 }
 
 func TestAssistCodeRegistrationOverAgentGateway(t *testing.T) {
-	runtime, _ := daemonRuntimeFixture(t, webrtc.Answerer{})
+	runtime, _ := daemonRuntimeFixture(t, noopSessionHandler{})
 	runtime.clearAgentReady("fixture-connection")
 	gateway := &daemonAssistAgentGateway{register: make(chan *cloudv1.AgentAssistCodeRegister, 1), cancel: make(chan *cloudv1.AgentAssistCodeCancel, 1)}
 	locator := startDaemonTestAgentGateway(t, gateway)
@@ -203,7 +202,7 @@ func TestAssistCodeRegistrationOverAgentGateway(t *testing.T) {
 }
 
 func TestAssistCodeEdgeRejectionKeepsAgentGatewayStream(t *testing.T) {
-	runtime, _ := daemonRuntimeFixture(t, webrtc.Answerer{})
+	runtime, _ := daemonRuntimeFixture(t, noopSessionHandler{})
 	runtime.clearAgentReady("fixture-connection")
 	gateway := &daemonAssistAgentGateway{
 		register:       make(chan *cloudv1.AgentAssistCodeRegister, 1),

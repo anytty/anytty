@@ -16,7 +16,6 @@ import (
 
 	cloudadapter "github.com/anytty/anytty/access/engine/adapter/cloud"
 	"github.com/anytty/anytty/access/engine/endpoint"
-	"github.com/anytty/anytty/access/engine/port"
 	cloudclient "github.com/anytty/anytty/access/transport/client"
 	"github.com/anytty/anytty/access/transport/ticket"
 	"github.com/anytty/anytty/proto/access/remoteauthpb"
@@ -184,7 +183,7 @@ func TestPairRejectsCloudRouteGrantMismatch(t *testing.T) {
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
 			fixture := newPairFixture(t)
-			fixture.bootstrapOverride = func(ctx context.Context, peers cloudadapter.PeerFactory, cloud *cloudclient.Client, request cloudadapter.AccountBootstrapRequest) (remoteauth.ClientAccountResult, error) {
+			fixture.bootstrapOverride = func(ctx context.Context, cloud *cloudclient.Client, request cloudadapter.AccountBootstrapRequest) (remoteauth.ClientAccountResult, error) {
 				base := fixture.validResult(t, request, true)
 				return test.build(t, fixture, base), nil
 			}
@@ -200,7 +199,7 @@ func TestPairRejectsCloudRouteGrantMismatch(t *testing.T) {
 
 func TestPairQuotaLimitedDirectOnlyStillSavesLocalGrantAndRoute(t *testing.T) {
 	fixture := newPairFixture(t)
-	fixture.bootstrapOverride = func(_ context.Context, _ cloudadapter.PeerFactory, _ *cloudclient.Client, request cloudadapter.AccountBootstrapRequest) (remoteauth.ClientAccountResult, error) {
+	fixture.bootstrapOverride = func(_ context.Context, _ *cloudclient.Client, request cloudadapter.AccountBootstrapRequest) (remoteauth.ClientAccountResult, error) {
 		return fixture.validResult(t, request, false), nil
 	}
 	result, err := Pair(context.Background(), fixture.options())
@@ -285,7 +284,7 @@ func TestPairNetworkSetupDoesNotHoldRegistryTransaction(t *testing.T) {
 	fixture := newPairFixture(t)
 	started := make(chan struct{})
 	release := make(chan struct{})
-	fixture.bootstrapOverride = func(_ context.Context, _ cloudadapter.PeerFactory, _ *cloudclient.Client, request cloudadapter.AccountBootstrapRequest) (remoteauth.ClientAccountResult, error) {
+	fixture.bootstrapOverride = func(_ context.Context, _ *cloudclient.Client, request cloudadapter.AccountBootstrapRequest) (remoteauth.ClientAccountResult, error) {
 		close(started)
 		<-release
 		return fixture.validResult(t, request, true), nil
@@ -355,7 +354,7 @@ func TestPairConcurrentIdentityConflictIsDeterministic(t *testing.T) {
 	fixture := newPairFixture(t)
 	started := make(chan struct{})
 	release := make(chan struct{})
-	fixture.bootstrapOverride = func(_ context.Context, _ cloudadapter.PeerFactory, _ *cloudclient.Client, request cloudadapter.AccountBootstrapRequest) (remoteauth.ClientAccountResult, error) {
+	fixture.bootstrapOverride = func(_ context.Context, _ *cloudclient.Client, request cloudadapter.AccountBootstrapRequest) (remoteauth.ClientAccountResult, error) {
 		close(started)
 		<-release
 		return fixture.validResult(t, request, true), nil
@@ -483,28 +482,22 @@ func (fixture *pairFixture) options() Options {
 			fixture.attestationCalls.Add(1)
 			return fixture.requestAttestation(ctx, token, daemonID, publicKey)
 		},
-		Bootstrap: func(ctx context.Context, peers cloudadapter.PeerFactory, cloud *cloudclient.Client, request cloudadapter.AccountBootstrapRequest) (remoteauth.ClientAccountResult, error) {
+		Bootstrap: func(ctx context.Context, cloud *cloudclient.Client, request cloudadapter.AccountBootstrapRequest) (remoteauth.ClientAccountResult, error) {
 			fixture.bootstrapCalls.Add(1)
 			if err := remoteauth.VerifyAccountDeviceAttestation(request.Attestation, fixture.controllerPublic, fixture.accountID, fixture.daemonID, fixture.now); err != nil {
 				return remoteauth.ClientAccountResult{}, err
 			}
 			if fixture.bootstrapOverride != nil {
-				return fixture.bootstrapOverride(ctx, peers, cloud, request)
+				return fixture.bootstrapOverride(ctx, cloud, request)
 			}
 			return fixture.validResult(fixture.t, request, true), nil
 		},
-		Peers: pairPeerFactory{}, Cloud: &cloudclient.Client{},
+		Cloud: &cloudclient.Client{},
 	}
 	if fixture.optionsUpdateRegistry != nil {
 		options.UpdateRegistry = fixture.optionsUpdateRegistry
 	}
 	return options
-}
-
-type pairPeerFactory struct{}
-
-func (pairPeerFactory) OpenCloudPeer(context.Context, port.WebRTCConfig) (port.WebRTCPeer, error) {
-	return nil, errors.New("test peer factory is not used")
 }
 
 func (fixture *pairFixture) attestationFor(clientPublicKey ed25519.PublicKey) *cloudv1.AccountDeviceAttestation {

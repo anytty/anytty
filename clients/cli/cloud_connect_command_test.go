@@ -49,7 +49,7 @@ func TestCloudConnectCommandUsesSharedPairingAndPrintsRoutes(t *testing.T) {
 	}
 	if received.AccessToken != "account-access-token" || received.DaemonID != "daemon-cloud" || received.EndpointID != "ep-1" ||
 		received.Label != "Lab" || received.Product != cloudv1.ClientProduct_CLIENT_PRODUCT_CLI || received.Account == nil ||
-		received.Cloud == nil || received.Peers == nil || received.Credentials == nil {
+		received.Cloud == nil || received.Credentials == nil {
 		t.Fatalf("pairing options = %+v", received)
 	}
 	var view cloudConnectView

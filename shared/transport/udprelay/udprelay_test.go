@@ -3,6 +3,7 @@ package udprelay_test
 import (
 	"bytes"
 	"context"
+	"errors"
 	"net"
 	"net/netip"
 	"sync"
@@ -754,5 +755,157 @@ func TestServerSecurityUnknownExpiredAndMismatchedTokens(t *testing.T) {
 	_ = keepConn.Close()
 	if err := <-readErrCh; err != net.ErrClosed {
 		t.Fatalf("ReadFrom after Close(KeepUnderlyingOpen=true) err = %v, want net.ErrClosed", err)
+	}
+}
+
+func TestConnectedUDPConnFastPathAndTransientICMP(t *testing.T) {
+	t.Parallel()
+
+	relayPC, err := net.ListenPacket("udp4", "127.0.0.1:0")
+	if err != nil {
+		t.Fatalf("listen relay UDP: %v", err)
+	}
+	relayAddr := relayPC.LocalAddr().(*net.UDPAddr)
+
+	srv := udprelay.NewServer(relayPC, udprelay.ServerConfig{CloseConnOnClose: true})
+	serveDone := make(chan struct{})
+	go func() {
+		defer close(serveDone)
+		_ = srv.Serve()
+	}()
+	defer func() {
+		_ = srv.Close()
+		<-serveDone
+	}()
+
+	tokC, err := udprelay.NewToken()
+	if err != nil {
+		t.Fatal(err)
+	}
+	tokD, err := udprelay.NewToken()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := srv.RegisterSession(udprelay.SessionConfig{
+		SessionID:   "connected-udp-fastpath",
+		ClientToken: tokC,
+		DaemonToken: tokD,
+		ExpiresAt:   time.Now().Add(time.Minute),
+	}); err != nil {
+		t.Fatalf("RegisterSession: %v", err)
+	}
+
+	// Open real 4-tuple connected *net.UDPConn sockets on both client and daemon.
+	clientUDP, err := net.DialUDP("udp4", nil, relayAddr)
+	if err != nil {
+		t.Fatalf("DialUDP client: %v", err)
+	}
+	daemonUDP, err := net.DialUDP("udp4", nil, relayAddr)
+	if err != nil {
+		_ = clientUDP.Close()
+		t.Fatalf("DialUDP daemon: %v", err)
+	}
+
+	clientConn := udprelay.NewConn(clientUDP, relayAddr, tokC, tokC, udprelay.ConnConfig{
+		KeepAliveInterval: 50 * time.Millisecond,
+	})
+	defer clientConn.Close()
+	daemonConn := udprelay.NewConn(daemonUDP, relayAddr, tokD, tokD, udprelay.ConnConfig{
+		KeepAliveInterval: 50 * time.Millisecond,
+	})
+	defer daemonConn.Close()
+
+	// Exercise full QUIC handshake + stream over connected UDPConn udprelay.Conn.
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+
+	cert, err := quic.GenerateSelfSignedCert()
+	if err != nil {
+		t.Fatal(err)
+	}
+	serverDone := make(chan error, 1)
+	go func() {
+		sess, err := quic.ListenSinglePacketConn(ctx, daemonConn, cert, quic.PacketConnListenConfig{
+			CloseConnOnClose: true,
+		})
+		if err != nil {
+			serverDone <- err
+			return
+		}
+		defer sess.Close()
+		stream, err := sess.AcceptStream(ctx)
+		if err != nil {
+			serverDone <- err
+			return
+		}
+		msg, err := stream.Recv(ctx)
+		if err != nil {
+			serverDone <- err
+			return
+		}
+		if err := stream.Send(ctx, append([]byte("echo:"), msg...)); err != nil {
+			serverDone <- err
+			return
+		}
+		_ = stream.CloseWrite()
+		<-sess.Done()
+		serverDone <- nil
+	}()
+
+	clientSess, err := quic.DialPacketConn(ctx, clientConn, clientConn.PeerAddr(), quic.PacketConnDialConfig{
+		CloseConnOnClose: true,
+	})
+	if err != nil {
+		t.Fatalf("DialPacketConn over connected UDPConn: %v", err)
+	}
+	stream, err := clientSess.OpenStream(ctx, transport.StreamSpec{StreamID: "s1", ResourceKind: "control"})
+	if err != nil {
+		_ = clientSess.Close()
+		t.Fatalf("OpenStream: %v", err)
+	}
+	if err := stream.Send(ctx, []byte("fastpath")); err != nil {
+		_ = clientSess.Close()
+		t.Fatalf("Send: %v", err)
+	}
+	got, err := stream.Recv(ctx)
+	if err != nil {
+		_ = clientSess.Close()
+		t.Fatalf("Recv: %v", err)
+	}
+	if string(got) != "echo:fastpath" {
+		_ = clientSess.Close()
+		t.Fatalf("got %q, want echo:fastpath", got)
+	}
+	_ = clientSess.Close()
+	if err := <-serverDone; err != nil {
+		t.Fatalf("server error: %v", err)
+	}
+
+	// Verify transient ICMP ECONNREFUSED on a connected *net.UDPConn pointing
+	// at a closed loopback port does not abort ReadFrom; it keeps waiting until
+	// deadline instead of returning ECONNREFUSED immediately.
+	probePC, err := net.ListenPacket("udp4", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	closedAddr := probePC.LocalAddr().(*net.UDPAddr)
+	_ = probePC.Close()
+
+	icmpUDP, err := net.DialUDP("udp4", nil, closedAddr)
+	if err != nil {
+		t.Fatalf("DialUDP closed port: %v", err)
+	}
+	icmpConn := udprelay.NewConn(icmpUDP, closedAddr, tokC, tokC, udprelay.ConnConfig{
+		DisableKeepAlive:    true,
+		SkipInitialRegister: true,
+	})
+	defer icmpConn.Close()
+
+	_, _ = icmpConn.WriteTo([]byte("trigger-icmp"), icmpConn.PeerAddr())
+	_ = icmpConn.SetReadDeadline(time.Now().Add(80 * time.Millisecond))
+	_, _, readErr := icmpConn.ReadFrom(make([]byte, 64))
+	var netErr net.Error
+	if !errors.As(readErr, &netErr) || !netErr.Timeout() {
+		t.Fatalf("expected deadline timeout (transient ICMP ignored), got %v", readErr)
 	}
 }

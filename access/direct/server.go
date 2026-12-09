@@ -2,6 +2,8 @@ package direct
 
 import (
 	"context"
+	"crypto/tls"
+	"errors"
 	"fmt"
 	"log/slog"
 	"net"
@@ -10,21 +12,31 @@ import (
 	"sync/atomic"
 	"time"
 
-	remotev2webrtc "github.com/anytty/anytty/access/transport/webrtc"
 	"github.com/anytty/anytty/shared/remoteauth"
+	"github.com/anytty/anytty/shared/transport"
 	quictransport "github.com/anytty/anytty/shared/transport/quic"
+	"github.com/anytty/anytty/shared/transport/streammux"
+	tcptransport "github.com/anytty/anytty/shared/transport/tcp"
+	quicgo "github.com/quic-go/quic-go"
 )
+
+const directTCPHandshakeTimeout = 10 * time.Second
+
+// SessionHandler handles an authenticated-pending transport.Session accepted on
+// either the Direct QUIC UDP listener or the Direct TCP/TLS listener.
+type SessionHandler interface {
+	ServeSession(context.Context, transport.Session) error
+}
 
 // Options 描述一次 Direct listener 启动。
 // Identity 与 SessionHandler 必填；地址为空时回退 ConfiguredAddresses()。
 type Options struct {
 	Identity        remoteauth.Identity
-	SessionHandler  remotev2webrtc.SessionHandler
-	RequireMedia    bool
+	SessionHandler  SessionHandler
 	SignalingListen string
 	ICETCPListen    string
 	// DisableQUIC disables the companion Direct QUIC UDP listener on the same
-	// port (intended only for WebRTC-only fallback tests).
+	// port (intended only for TCP/TLS fallback tests).
 	DisableQUIC bool
 	// RecordPath 非空时，Start 会发布 owner-only listener 记录供 CLI pairing 默认地址读取。
 	RecordPath string
@@ -32,26 +44,23 @@ type Options struct {
 	Now        func() time.Time
 }
 
-// Server 是 access 进程中 Direct QUIC（默认优先）与 Direct WebRTC signaling/ICE-TCP（兜底）
-// 的生命周期 owner。两者使用同一端口号的不同协议（UDP 承载 QUIC，TCP 承载 WebRTC 信令/ICE-TCP），
-// 互不干扰，客户端默认优先走 QUIC，UDP 受限时自动回退 WebRTC-TCP。
+// Server 是 access 进程中 Direct QUIC（默认优先）与 Direct TCP/TLS+streammux（兜底及 SSH 隧道目标）
+// 的生命周期 owner。两者使用同一端口号的不同协议（UDP 承载 QUIC，TCP 承载 TLS+streammux），
+// 互不干扰，客户端默认优先走 QUIC，UDP 受限时自动回退 TCP/TLS。
 type Server struct {
-	server            *remotev2webrtc.DirectServer
-	signalingListener net.Listener
-	iceListener       net.Listener
-	quicListener      *quictransport.Listener
-	quicCancel        context.CancelFunc
-	quicWG            sync.WaitGroup
-	closeDiscovery    func()
-	signaling         string
-	ice               string
-	quicAddr          string
-	recordPath        string
-	done              chan struct{}
-	closed            atomic.Bool
+	tcpListeners   []net.Listener
+	quicListener   *quictransport.Listener
+	cancel         context.CancelFunc
+	wg             sync.WaitGroup
+	closeDiscovery func()
+	signaling      string
+	ice            string
+	quicAddr       string
+	recordPath     string
+	closed         atomic.Bool
 }
 
-// Start 绑定 Direct listener（UDP QUIC + TCP WebRTC 兜底）并启动 serve。调用方必须 Close 释放。
+// Start 绑定 Direct listener（UDP QUIC + TCP/TLS 兜底）并启动 serve。调用方必须 Close 释放。
 func Start(ctx context.Context, options Options) (*Server, error) {
 	if ctx == nil {
 		ctx = context.Background()
@@ -73,41 +82,36 @@ func Start(ctx context.Context, options Options) (*Server, error) {
 			iceAddress = configuredICE
 		}
 	}
+
+	tcpCert, err := tcptransport.GenerateSelfSignedCert()
+	if err != nil {
+		return nil, fmt.Errorf("Direct TCP TLS certificate: %w", err)
+	}
+	tcpTLSConfig := &tls.Config{
+		Certificates: []tls.Certificate{tcpCert},
+		MinVersion:   tls.VersionTLS13,
+	}
+
 	rootListener, err := net.Listen("tcp", signalingAddress)
 	if err != nil {
-		return nil, fmt.Errorf("listen Direct signaling %q: %w", signalingAddress, err)
+		return nil, fmt.Errorf("listen Direct TCP %q: %w", signalingAddress, err)
 	}
-	signalingListener := rootListener
-	var iceListener net.Listener
-	if signalingAddress == iceAddress {
-		signalingListener, iceListener, err = remotev2webrtc.SplitDirectListener(rootListener)
-		if err != nil {
+	tcpListeners := []net.Listener{rootListener}
+	actualSignaling := rootListener.Addr().String()
+	actualICE := actualSignaling
+	if signalingAddress != iceAddress {
+		secondary, secErr := net.Listen("tcp", iceAddress)
+		if secErr != nil {
 			_ = rootListener.Close()
-			return nil, fmt.Errorf("split Direct signaling and ICE-TCP listener: %w", err)
+			return nil, fmt.Errorf("listen Direct secondary TCP %q: %w", iceAddress, secErr)
 		}
-	} else {
-		iceListener, err = net.Listen("tcp", iceAddress)
-		if err != nil {
-			_ = signalingListener.Close()
-			return nil, fmt.Errorf("listen Direct ICE-TCP %q: %w", iceAddress, err)
-		}
+		tcpListeners = append(tcpListeners, secondary)
+		actualICE = secondary.Addr().String()
 	}
-	server, err := remotev2webrtc.NewDirectServer(
-		options.Identity, options.SessionHandler, signalingListener, iceListener, options.Now,
-		remotev2webrtc.WithPionLogger(options.Logger),
-		remotev2webrtc.WithRequireMedia(options.RequireMedia),
-	)
-	if err != nil {
-		_ = signalingListener.Close()
-		_ = iceListener.Close()
-		return nil, err
-	}
-	actualSignaling := signalingListener.Addr().String()
-	actualICE := iceListener.Addr().String()
 
 	// Bind companion Direct QUIC UDP listener on the exact same port number as
-	// TCP signaling so saved Direct routes and mDNS discoveries connect over
-	// QUIC first by default without requiring extra route config.
+	// TCP so saved Direct routes and mDNS discoveries connect over QUIC first
+	// by default without requiring extra route config.
 	var (
 		quicListener *quictransport.Listener
 		quicAddr     string
@@ -116,7 +120,7 @@ func Start(ctx context.Context, options Options) (*Server, error) {
 		udpBindAddr := directQUICBindAddress(signalingAddress, actualSignaling)
 		if ql, qErr := quictransport.ListenEphemeral(udpBindAddr, nil); qErr != nil {
 			if options.Logger != nil {
-				options.Logger.Warn("Direct QUIC listener unavailable (WebRTC fallback active)", "addr", udpBindAddr, "error", qErr)
+				options.Logger.Warn("Direct QUIC listener unavailable (TCP/TLS fallback active)", "addr", udpBindAddr, "error", qErr)
 			}
 		} else {
 			quicListener = ql
@@ -145,49 +149,95 @@ func Start(ctx context.Context, options Options) (*Server, error) {
 		}
 	}
 
-	quicCtx, quicCancel := context.WithCancel(ctx)
-	done := make(chan struct{})
+	serveCtx, cancel := context.WithCancel(ctx)
 	s := &Server{
-		server: server, signalingListener: signalingListener, iceListener: iceListener,
-		quicListener: quicListener, quicCancel: quicCancel,
-		closeDiscovery: closeDiscovery, signaling: actualSignaling, ice: actualICE,
-		quicAddr: quicAddr, recordPath: recordPath, done: done,
+		tcpListeners:   tcpListeners,
+		quicListener:   quicListener,
+		cancel:         cancel,
+		closeDiscovery: closeDiscovery,
+		signaling:      actualSignaling,
+		ice:            actualICE,
+		quicAddr:       quicAddr,
+		recordPath:     recordPath,
 	}
 
 	if quicListener != nil {
-		s.quicWG.Add(1)
+		s.wg.Add(1)
 		go func() {
-			defer s.quicWG.Done()
-			s.serveQUIC(quicCtx, options.SessionHandler, options.Logger)
+			defer s.wg.Done()
+			s.serveQUIC(serveCtx, options.SessionHandler, options.Logger)
 		}()
 	}
 
-	go func() {
-		defer close(done)
-		if serveErr := server.Serve(ctx); serveErr != nil && ctx.Err() == nil && options.Logger != nil {
-			options.Logger.Error("Direct WebRTC server stopped", "error", serveErr)
-		}
-	}()
+	for _, ln := range tcpListeners {
+		ln := ln
+		s.wg.Add(1)
+		go func() {
+			defer s.wg.Done()
+			s.serveTCP(serveCtx, ln, tcpTLSConfig, options.SessionHandler, options.Logger)
+		}()
+	}
+
 	if options.Logger != nil {
-		options.Logger.Info("Direct server listening", "quic", quicAddr, "signaling", actualSignaling, "ice_tcp", actualICE)
+		options.Logger.Info("Direct server listening", "quic", quicAddr, "tcp", actualSignaling, "secondary_tcp", actualICE)
 	}
 	return s, nil
 }
 
-func (server *Server) serveQUIC(ctx context.Context, handler remotev2webrtc.SessionHandler, logger *slog.Logger) {
+func (server *Server) serveQUIC(ctx context.Context, handler SessionHandler, logger *slog.Logger) {
 	for {
 		sess, err := server.quicListener.AcceptSession(ctx)
 		if err != nil {
-			return
+			if ctx.Err() != nil || server.closed.Load() ||
+				errors.Is(err, net.ErrClosed) ||
+				errors.Is(err, transport.ErrSessionClosed) ||
+				errors.Is(err, quicgo.ErrServerClosed) {
+				return
+			}
+			if logger != nil {
+				logger.Warn("Direct QUIC accept error", "error", err)
+			}
+			continue
 		}
-		server.quicWG.Add(1)
+		server.wg.Add(1)
 		go func() {
-			defer server.quicWG.Done()
+			defer server.wg.Done()
 			stopWatch := context.AfterFunc(ctx, func() { _ = sess.Close() })
 			defer stopWatch()
 			defer func() { _ = sess.Close() }()
 			if serveErr := handler.ServeSession(ctx, sess); serveErr != nil && ctx.Err() == nil && logger != nil {
 				logger.Debug("Direct QUIC session ended", "error", serveErr)
+			}
+		}()
+	}
+}
+
+func (server *Server) serveTCP(ctx context.Context, ln net.Listener, tlsConfig *tls.Config, handler SessionHandler, logger *slog.Logger) {
+	stopListener := context.AfterFunc(ctx, func() { _ = ln.Close() })
+	defer stopListener()
+	for {
+		rawConn, err := ln.Accept()
+		if err != nil {
+			if ctx.Err() != nil || errors.Is(err, net.ErrClosed) || server.closed.Load() {
+				return
+			}
+			continue
+		}
+		server.wg.Add(1)
+		go func() {
+			defer server.wg.Done()
+			handshakeCtx, cancelHandshake := context.WithTimeout(ctx, directTCPHandshakeTimeout)
+			sess, hsErr := tcptransport.AcceptTLSConn(handshakeCtx, rawConn, tlsConfig, streammux.IDSpaceHigh)
+			cancelHandshake()
+			if hsErr != nil {
+				// Pure TCP reachability probes (e.g. directprobe) close without a TLS ClientHello.
+				return
+			}
+			stopWatch := context.AfterFunc(ctx, func() { _ = sess.Close() })
+			defer stopWatch()
+			defer func() { _ = sess.Close() }()
+			if serveErr := handler.ServeSession(ctx, sess); serveErr != nil && ctx.Err() == nil && logger != nil {
+				logger.Debug("Direct TCP/TLS session ended", "error", serveErr)
 			}
 		}()
 	}
@@ -206,7 +256,7 @@ func directQUICBindAddress(configuredAddress, actualTCPAddress string) string {
 	return net.JoinHostPort(actualHost, port)
 }
 
-// Addresses 返回实际绑定的 signaling/ICE-TCP 地址。
+// Addresses 返回实际绑定的 TCP 地址（兼容原有 signaling/ICE-TCP 双返回签名）。
 func (server *Server) Addresses() (string, string) {
 	if server == nil {
 		return "", ""
@@ -231,22 +281,25 @@ func (server *Server) LiveAddresses() (string, string) {
 	return server.signaling, server.ice
 }
 
-// Close 关闭 discovery、QUIC/WebRTC listener 与所有已建立会话，并等待退出。
+// Close 关闭 discovery、QUIC/TCP listener 与所有已建立会话，并等待退出。
 func (server *Server) Close() {
 	if server == nil {
 		return
 	}
 	server.closed.Store(true)
 	server.closeDiscovery()
-	if server.quicCancel != nil {
-		server.quicCancel()
+	if server.cancel != nil {
+		server.cancel()
 	}
 	if server.quicListener != nil {
 		_ = server.quicListener.Close()
 	}
-	_ = server.server.Close()
-	<-server.done
-	server.quicWG.Wait()
+	for _, ln := range server.tcpListeners {
+		if ln != nil {
+			_ = ln.Close()
+		}
+	}
+	server.wg.Wait()
 	if server.recordPath != "" {
 		_ = RemoveListenerRecord(server.recordPath)
 	}

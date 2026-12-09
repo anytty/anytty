@@ -13,7 +13,6 @@ import (
 	"github.com/anytty/anytty/access/desktop"
 	"github.com/anytty/anytty/access/engine/binding"
 	clientruntime "github.com/anytty/anytty/access/engine/runtime"
-	transportwebrtc "github.com/anytty/anytty/access/transport/webrtc"
 	"github.com/anytty/anytty/proto/access/wire"
 	sharedtransport "github.com/anytty/anytty/shared/transport"
 )
@@ -38,19 +37,18 @@ const desktopVideoDamageMarker = "ATDR"
 // NextDesktopVideo and hands Annex-B access units to VideoToolbox/MediaCodec;
 // the Flutter layer never sees RTP.
 type desktopState struct {
-	mu           sync.Mutex
-	client       *transportwebrtc.DesktopClient
-	stream       clientruntime.ResourceStream
+	mu            sync.Mutex
+	stream        clientruntime.ResourceStream
 	mediaSession  sharedtransport.MediaSession
 	quicSession   sharedtransport.Session
 	quicMedia     sharedtransport.MediaSession
 	quicActive    atomic.Bool
 	audioReceiver *desktopOpusReceiver
 	streamCtx     context.Context
-	streamCancel context.CancelFunc
-	frames       chan []byte
-	audio        chan []byte
-	done         chan struct{}
+	streamCancel  context.CancelFunc
+	frames        chan []byte
+	audio         chan []byte
+	done          chan struct{}
 
 	engineDrops        atomic.Uint64
 	engineAudioDrops   atomic.Uint64
@@ -67,132 +65,13 @@ type desktopState struct {
 	clockSynced    atomic.Bool
 }
 
-// StartDesktop answers an endpoint SDP offer. The caller transports the
-// returned answer through the access signaling layer.
-//
-// This Pion direct-host path is retained for desktop hosts that do not use the
-// access Session. Access clients use transport.MediaSession instead; new access
-// code must not build on this method.
-func (host *Host) StartDesktop(ctx context.Context, offer string) (string, error) {
-	if strings.TrimSpace(offer) == "" {
-		return "", errors.New("desktop: offer is required")
-	}
-	if err := ctx.Err(); err != nil {
-		return "", err
-	}
-
-	host.desktop.mu.Lock()
-	previousClient := host.desktop.client
-	previousStream := host.desktop.stream
-	previousMediaSession := host.desktop.mediaSession
-	previousQUICMedia := host.desktop.quicMedia
-	previousQUICSession := host.desktop.quicSession
-	previousCancel := host.desktop.streamCancel
-	signalDesktopDoneLocked(host.desktop.done)
-	frames := make(chan []byte, desktopVideoQueueDepth)
-	audio := make(chan []byte, desktopAudioQueueDepth)
-	done := make(chan struct{})
-	host.desktop.frames = frames
-	host.desktop.audio = audio
-	host.desktop.done = done
-	host.desktop.client = nil
-	host.desktop.stream = nil
-	host.desktop.mediaSession = nil
-	host.desktop.quicMedia = nil
-	host.desktop.quicSession = nil
-	host.desktop.quicActive.Store(false)
-	host.desktop.audioReceiver = nil
-	host.desktop.streamCtx = nil
-	host.desktop.streamCancel = nil
-	host.desktop.engineDrops.Store(0)
-	host.desktop.engineAudioDrops.Store(0)
-	host.desktop.lastKeyframeAtUnix.Store(0)
-	host.desktop.cursorStyleJSON = nil
-	host.resetDesktopClock()
-	host.desktop.mu.Unlock()
-
-	// Close the old peer outside the lock: Pion may invoke its state callback
-	// synchronously, and that callback takes the same lock.
-	if previousCancel != nil {
-		previousCancel()
-	}
-	if previousStream != nil {
-		_ = previousStream.Close()
-	}
-	if previousQUICMedia != nil {
-		_ = previousQUICMedia.Close()
-	}
-	if previousQUICSession != nil {
-		_ = previousQUICSession.Close()
-	}
-	if previousMediaSession != nil {
-		_ = previousMediaSession.Close()
-	}
-	if previousClient != nil {
-		_ = previousClient.Close()
-	}
-
-	client, err := transportwebrtc.NewDesktopClient(transportwebrtc.DesktopClientOptions{
-		OnVideo: func(frame sharedtransport.MediaFrame) {
-			intraOnly := desktop.NormalizeVideoCodec(frame.Codec) == desktop.VideoCodecPyroWave
-			if !enqueueDesktopFrameWithMode(frames, frame.Data, intraOnly) {
-				host.noteDesktopFrameDrop(done)
-			}
-		},
-		OnAudio: func(sample desktop.AudioSample) {
-			if !enqueueDesktopAudio(audio, sample.PCM) {
-				host.noteDesktopAudioDrop(done)
-			}
-		},
-		OnHostMessage: func(message []byte) {
-			host.noteDesktopHostMessage(done, message)
-		},
-		OnConnectionState: func(state transportwebrtc.DesktopConnectionState) {
-			switch state {
-			case transportwebrtc.DesktopConnectionFailed,
-				transportwebrtc.DesktopConnectionDisconnected,
-				transportwebrtc.DesktopConnectionClosed:
-				// Wake NextDesktopVideo so the native reader exits and Flutter
-				// can leave the connected state instead of showing a stale
-				// texture forever.
-				host.desktop.mu.Lock()
-				if host.desktop.done == done {
-					signalDesktopDoneLocked(done)
-				}
-				host.desktop.mu.Unlock()
-			}
-		},
-	})
-	if err != nil {
-		return "", err
-	}
-	answer, err := client.AnswerOffer(offer)
-	if err != nil {
-		_ = client.Close()
-		return "", err
-	}
-	host.desktop.mu.Lock()
-	keep := host.desktop.done == done
-	if keep {
-		host.desktop.client = client
-	}
-	host.desktop.mu.Unlock()
-	if !keep {
-		// A newer StartDesktop/CloseDesktop replaced this session while the
-		// answer was being created.
-		_ = client.Close()
-	}
-	return answer, nil
-}
-
 // StartDesktopMediaSession attaches the authenticated transport.MediaSession
 // to the native desktop pipeline. Video/audio/cursor arrive as complete
 // MediaFrame values; the reliable control stream carries input, ready and
 // host clock/control messages.
 //
-// This is the only production desktop media path. It never registers a
-// DataChannel message handler and never depends on media transport packet
-// boundaries.
+// This is the only production desktop media path. It never depends on media
+// transport packet boundaries.
 func (host *Host) StartDesktopMediaSession(ctx context.Context, mediaSession sharedtransport.MediaSession, control clientruntime.ResourceStream) error {
 	if mediaSession == nil || control == nil {
 		return errors.New("desktop: media session and control stream are required")
@@ -204,7 +83,6 @@ func (host *Host) StartDesktopMediaSession(ctx context.Context, mediaSession sha
 		return binding.ErrClosed
 	}
 	host.desktop.mu.Lock()
-	previousClient := host.desktop.client
 	previousStream := host.desktop.stream
 	previousMediaSession := host.desktop.mediaSession
 	previousQUICMedia := host.desktop.quicMedia
@@ -218,7 +96,6 @@ func (host *Host) StartDesktopMediaSession(ctx context.Context, mediaSession sha
 	host.desktop.frames = frames
 	host.desktop.audio = audio
 	host.desktop.done = done
-	host.desktop.client = nil
 	host.desktop.stream = control
 	host.desktop.mediaSession = mediaSession
 	host.desktop.quicMedia = nil
@@ -265,9 +142,6 @@ func (host *Host) StartDesktopMediaSession(ctx context.Context, mediaSession sha
 	}
 	if previousMediaSession != nil && previousMediaSession != mediaSession {
 		_ = previousMediaSession.Close()
-	}
-	if previousClient != nil {
-		_ = previousClient.Close()
 	}
 
 	if syncer, ok := mediaSession.(interface{ OnClockSync(func(t0, t1, t2 int64)) }); ok {
@@ -518,17 +392,14 @@ func (host *Host) applyDesktopClockSyncSample(t0, t1, t2 int64) {
 	host.desktop.clockPendingT0.Store(0)
 }
 
-// DesktopMetrics returns the latest Go/Pion receiver metrics for the active
-// desktop peer. The native HUD polls this at its normal stats cadence.
+// DesktopMetrics returns the latest receiver metrics for the active desktop
+// session. The native HUD polls this at its normal stats cadence.
 func (host *Host) DesktopMetrics() desktop.ClientMetrics {
 	host.desktop.mu.Lock()
-	client := host.desktop.client
 	audioRx := host.desktop.audioReceiver
 	host.desktop.mu.Unlock()
 	metrics := desktop.ClientMetrics{}
-	if client != nil {
-		metrics = client.Metrics()
-	} else if audioRx != nil {
+	if audioRx != nil {
 		audioRx.FillMetrics(&metrics)
 	}
 	metrics.EngineVideoDrops = host.desktop.engineDrops.Load()
@@ -601,7 +472,6 @@ func (host *Host) noteDesktopFrameDrop(done chan struct{}) bool {
 		return false
 	}
 	host.desktop.engineDrops.Add(1)
-	client := host.desktop.client
 	stream := host.desktop.stream
 	mediaSession := host.desktop.mediaSession
 	now := time.Now().UnixMilli()
@@ -610,7 +480,7 @@ func (host *Host) noteDesktopFrameDrop(done chan struct{}) bool {
 		host.desktop.lastKeyframeAtUnix.Store(now)
 	}
 	host.desktop.mu.Unlock()
-	if !request || (client == nil && stream == nil && mediaSession == nil) {
+	if !request || (stream == nil && mediaSession == nil) {
 		return false
 	}
 	// When QUIC media is active, the caller immediately invokes
@@ -633,7 +503,6 @@ func (host *Host) noteDesktopFrameDrop(done chan struct{}) bool {
 // back to the primary session stream if QUIC is unavailable.
 func (host *Host) SendDesktopInput(message []byte) error {
 	host.desktop.mu.Lock()
-	client := host.desktop.client
 	stream := host.desktop.stream
 	quicMedia := host.desktop.quicMedia
 	quicActive := host.desktop.quicActive.Load()
@@ -645,26 +514,21 @@ func (host *Host) SendDesktopInput(message []byte) error {
 			}
 		}
 	}
-	if client != nil {
-		return client.SendInput(message)
-	}
 	if stream == nil {
 		return binding.ErrClosed
 	}
 	return stream.Send(context.Background(), wire.TypeDesktopInput, message)
 }
 
-// CloseDesktop stops the desktop peer and wakes any waiting video poller.
+// CloseDesktop stops the desktop media session and wakes any waiting video poller.
 func (host *Host) CloseDesktop() error {
 	host.desktop.mu.Lock()
-	client := host.desktop.client
 	stream := host.desktop.stream
 	mediaSession := host.desktop.mediaSession
 	quicMedia := host.desktop.quicMedia
 	quicSession := host.desktop.quicSession
 	cancel := host.desktop.streamCancel
 	signalDesktopDoneLocked(host.desktop.done)
-	host.desktop.client = nil
 	host.desktop.stream = nil
 	host.desktop.mediaSession = nil
 	host.desktop.quicMedia = nil
@@ -691,9 +555,6 @@ func (host *Host) CloseDesktop() error {
 	}
 	if mediaSession != nil {
 		_ = mediaSession.Close()
-	}
-	if client != nil {
-		return client.Close()
 	}
 	return nil
 }

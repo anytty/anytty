@@ -29,5 +29,5 @@ const html = `<!doctype html><html><head><meta charset="utf-8">
 </head><body><div id="root"></div><script id="preview-data" type="application/json">__ANYTTY_PREVIEW_DATA__</script><script nonce="__ANYTTY_NONCE__">${script}</script></body></html>`;
 await mkdir(output, { recursive: true });
 await writeFile(join(output, 'viewer.html'), html);
-await copyFile(join(root, 'clients/web/public/third-party/NPM_NOTICES.txt'), join(output, 'NPM_NOTICES.txt'));
+await copyFile(join(root, 'scripts/NPM_NOTICES.txt'), join(output, 'NPM_NOTICES.txt'));
 console.log(`Built offline mobile file viewer: ${(Buffer.byteLength(html) / 1024 / 1024).toFixed(2)} MB`);

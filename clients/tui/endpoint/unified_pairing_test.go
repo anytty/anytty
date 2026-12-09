@@ -88,7 +88,7 @@ func (fixture *unifiedPairFixture) requestAttestation(_ context.Context, _ strin
 	return attestation, nil
 }
 
-func (fixture *unifiedPairFixture) bootstrap(_ context.Context, _ cloudadapter.PeerFactory, _ *cloudclient.Client, request cloudadapter.AccountBootstrapRequest) (remoteauth.ClientAccountResult, error) {
+func (fixture *unifiedPairFixture) bootstrap(_ context.Context, _ *cloudclient.Client, request cloudadapter.AccountBootstrapRequest) (remoteauth.ClientAccountResult, error) {
 	fixture.bootstrapCalls.Add(1)
 	if request.DaemonIdentity != fixture.identity {
 		return remoteauth.ClientAccountResult{}, errors.New("bootstrap identity mismatch")
