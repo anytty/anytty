@@ -438,6 +438,9 @@ func describeAutoEnrollError(err error) string {
 	if status.Code(err) == codes.ResourceExhausted && strings.Contains(status.Convert(err).Message(), "cloud_daemon_limit_exhausted") {
 		return fmt.Sprintf("Cloud pool limit reached; manage devices at %s/devices", defaultCloudConsoleOrigin)
 	}
+	if status.Code(err) == codes.FailedPrecondition && strings.Contains(status.Convert(err).Message(), "DeviceIdentity conflicts") {
+		return fmt.Sprintf("this device identity is already registered in AnyTTY Cloud; delete the old device entry at %s/devices to re-enroll", defaultCloudConsoleOrigin)
+	}
 	return err.Error()
 }
 

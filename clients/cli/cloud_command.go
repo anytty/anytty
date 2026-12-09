@@ -490,6 +490,17 @@ func cloudEnrollCommand(socket, logFile, configPath *string) *cobra.Command {
 				if acctErr != nil {
 					return fmt.Errorf("no enrollment code provided and not signed in (%w); run `anytty cloud login` first or pass `anytty cloud enroll <CODE>`", acctErr)
 				}
+				if existing, loadErr := cloud.LoadRecord(v3CloudEnrollmentRecordPath()); loadErr == nil && strings.TrimSpace(existing.AccountID) == strings.TrimSpace(session.Profile.AccountID) {
+					fmt.Fprintf(cmd.OutOrStdout(), "Cloud enrollment: this device is already enrolled in this AnyTTY Cloud account (pool=%s).\n", existing.DaemonID)
+					if disabled, disErr := accessruntime.CloudDisabled(v3CloudDisabledPath()); disErr == nil && !disabled {
+						if status, ctrlErr := runCloudControlWhenRunning(cmd, socket, logFile, configPath, func(ctx context.Context, application localApplicationSession) (*apipb.RemoteCloudStatusResult, error) {
+							return application.RemoteCloudEnable(ctx, &apipb.RemoteCloudEnableCommand{})
+						}); ctrlErr == nil && status.Ready {
+							fmt.Fprintf(cmd.OutOrStdout(), "Cloud enrollment: connected to %s (%s) at %s.\n", status.EdgeName, status.EdgeRegion, status.PublicEndpoint)
+						}
+					}
+					return nil
+				}
 				client, clientErr := account.NewClient(session.ControllerOrigin)
 				if clientErr != nil {
 					return clientErr
@@ -517,6 +528,9 @@ func cloudEnrollCommand(socket, logFile, configPath *string) *cobra.Command {
 				}
 				if status.Code(err) == codes.ResourceExhausted && strings.Contains(status.Convert(err).Message(), "cloud_daemon_limit_exhausted") {
 					return fmt.Errorf("Cloud pool limit reached; upgrade the plan or permanently delete an unused pool at %s/devices", defaultCloudConsoleOrigin)
+				}
+				if status.Code(err) == codes.FailedPrecondition && strings.Contains(status.Convert(err).Message(), "DeviceIdentity conflicts") {
+					return fmt.Errorf("this device identity is already registered in AnyTTY Cloud; check `anytty cloud status` or delete the old device entry at %s/devices before re-enrolling", defaultCloudConsoleOrigin)
 				}
 				return fmt.Errorf("enroll pool in AnyTTY Cloud: %w", err)
 			}

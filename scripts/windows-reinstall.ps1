@@ -259,16 +259,10 @@ if ($LanOnly -or $SkipLogin -or $env:ANYTTY_SKIP_LOGIN) {
     return
 }
 
-Write-Host "Starting Cloud login and device enrollment (follow browser prompt):" -ForegroundColor Yellow
+Write-Host "Starting Cloud login and automatic device enrollment (follow browser prompt):" -ForegroundColor Yellow
 & $AnyttyBin cloud login
 if ($LASTEXITCODE -ne 0) {
-    Write-Warning "anytty cloud login exited with code $LASTEXITCODE. Retry later: anytty cloud login && anytty cloud enable"
-    return
-}
-
-& $AnyttyBin cloud enroll
-if ($LASTEXITCODE -ne 0) {
-    Write-Warning "anytty cloud enroll exited with code $LASTEXITCODE. Retry later: anytty cloud enroll"
+    Write-Warning "anytty cloud login exited with code $LASTEXITCODE. Retry later: anytty cloud login"
     return
 }
 
