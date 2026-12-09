@@ -135,11 +135,29 @@ func (client *Client) Current(ctx context.Context, accessToken string) (*cloudv1
 
 // ListDaemons returns the enrolled daemon devices owned by the current account.
 func (client *Client) ListDaemons(ctx context.Context, accessToken string) (*cloudv1.ListDaemonsResponse, error) {
-	response := &cloudv1.ListDaemonsResponse{}
+	response := &cloudv1.ListMyDaemonsResponse{}
 	header := http.Header{}
 	header.Set("Authorization", "Bearer "+strings.TrimSpace(accessToken))
 	if err := client.doProto(ctx, http.MethodGet, "/api/daemons", header, nil, response); err != nil {
 		return nil, err
+	}
+	return &cloudv1.ListDaemonsResponse{Daemons: response.GetDaemons()}, nil
+}
+
+// CreateMyDaemonEnrollment issues a one-time enrollment code for this account
+// so an already signed-in CLI can enroll the local device without copy-pasting
+// a code from the web console.
+func (client *Client) CreateMyDaemonEnrollment(ctx context.Context, accessToken, daemonName string) (*cloudv1.CreateDaemonEnrollmentResponse, error) {
+	response := &cloudv1.CreateDaemonEnrollmentResponse{}
+	header := http.Header{}
+	header.Set("Authorization", "Bearer "+strings.TrimSpace(accessToken))
+	if err := client.doProto(ctx, http.MethodPost, "/api/daemons/enroll", header, &cloudv1.CreateMyDaemonEnrollmentRequest{
+		DaemonName: strings.TrimSpace(daemonName),
+	}, response); err != nil {
+		return nil, err
+	}
+	if strings.TrimSpace(response.GetEnrollmentCode()) == "" {
+		return nil, fmt.Errorf("cloud Controller returned an empty enrollment code")
 	}
 	return response, nil
 }
@@ -233,7 +251,7 @@ func (client *Client) doProto(ctx context.Context, method, path string, header h
 	if response == nil || len(bytes.TrimSpace(payload)) == 0 {
 		return nil
 	}
-	if err := (protojson.UnmarshalOptions{DiscardUnknown: false}).Unmarshal(payload, response); err != nil {
+	if err := (protojson.UnmarshalOptions{DiscardUnknown: true}).Unmarshal(payload, response); err != nil {
 		return fmt.Errorf("decode cloud account response: %w", err)
 	}
 	return nil

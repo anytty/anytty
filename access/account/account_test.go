@@ -155,3 +155,67 @@ func readAll(t *testing.T, request *http.Request) []byte {
 	}
 	return payload
 }
+
+func TestListDaemonsDecodesListMyDaemonsResponseAndUnknownFields(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+		if request.URL.Path != "/api/daemons" || request.Method != http.MethodGet {
+			http.NotFound(writer, request)
+			return
+		}
+		if got := request.Header.Get("Authorization"); got != "Bearer tok-123" {
+			t.Fatalf("Authorization = %q", got)
+		}
+		writer.Header().Set("Content-Type", "application/json")
+		// Production Controller returns ListMyDaemonsResponse with daemon_count,
+		// daemon_limit, and potentially future additive fields.
+		_, _ = writer.Write([]byte(`{"daemons":[{"daemon":{"daemon_id":"d-1","display_name":"win-box"}}],"daemon_count":1,"daemon_limit":5,"future_field":"ignored"}`))
+	}))
+	defer server.Close()
+
+	client, err := NewClient(server.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	res, err := client.ListDaemons(context.Background(), "tok-123")
+	if err != nil {
+		t.Fatalf("ListDaemons failed: %v", err)
+	}
+	if len(res.GetDaemons()) != 1 || res.GetDaemons()[0].GetDaemon().GetDaemonId() != "d-1" {
+		t.Fatalf("unexpected daemons: %+v", res.GetDaemons())
+	}
+}
+
+func TestCreateMyDaemonEnrollment(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+		if request.URL.Path != "/api/daemons/enroll" || request.Method != http.MethodPost {
+			http.NotFound(writer, request)
+			return
+		}
+		input := &cloudv1.CreateMyDaemonEnrollmentRequest{}
+		if err := protojson.Unmarshal(readAll(t, request), input); err != nil {
+			t.Fatal(err)
+		}
+		if input.GetDaemonName() != "my-win" {
+			t.Fatalf("daemon_name = %q, want my-win", input.GetDaemonName())
+		}
+		writeProtoJSON(t, writer, &cloudv1.CreateDaemonEnrollmentResponse{
+			AccountId:      "acct-1",
+			EnrollmentCode: "enroll-code-xyz",
+			DaemonCount:    2,
+			DaemonLimit:    5,
+		})
+	}))
+	defer server.Close()
+
+	client, err := NewClient(server.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	res, err := client.CreateMyDaemonEnrollment(context.Background(), "tok-123", "my-win")
+	if err != nil {
+		t.Fatalf("CreateMyDaemonEnrollment failed: %v", err)
+	}
+	if res.GetEnrollmentCode() != "enroll-code-xyz" {
+		t.Fatalf("code = %q", res.GetEnrollmentCode())
+	}
+}

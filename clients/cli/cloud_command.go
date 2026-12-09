@@ -6,9 +6,11 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"os"
 	"strings"
 	"time"
 
+	"github.com/anytty/anytty/access/account"
 	cloud "github.com/anytty/anytty/access/cloud"
 	accesscontract "github.com/anytty/anytty/access/contract"
 	accessruntime "github.com/anytty/anytty/access/runtime"
@@ -461,8 +463,14 @@ func formatCloudTime(value time.Time) string {
 }
 
 func cloudEnrollCommand(socket, logFile, configPath *string) *cobra.Command {
+	var daemonName string
 	command := &cobra.Command{
-		Use: "enroll CODE", Short: "Enroll this terminal pool DeviceIdentity into AnyTTY Cloud", Args: cobra.ExactArgs(1),
+		Use:   "enroll [CODE]",
+		Short: "Enroll this terminal pool DeviceIdentity into AnyTTY Cloud",
+		Long: "Enroll this machine's terminal pool into AnyTTY Cloud.\n\n" +
+			"If you have already signed in with `anytty cloud login`, run `anytty cloud enroll` with no arguments to issue an enrollment code automatically. " +
+			"On headless servers without a logged-in account session, pass a one-time code created in the web console: `anytty cloud enroll <CODE>`.",
+		Args: cobra.MaximumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			controller, err := cliCloudControllerEndpointFromEnvironment()
 			if err != nil {
@@ -471,10 +479,36 @@ func cloudEnrollCommand(socket, logFile, configPath *string) *cobra.Command {
 			ctx := cmd.Context()
 			if _, ok := ctx.Deadline(); !ok {
 				var cancel context.CancelFunc
-				ctx, cancel = context.WithTimeout(ctx, 30*time.Second)
+				ctx, cancel = context.WithTimeout(ctx, 45*time.Second)
 				defer cancel()
 			}
-			record, err := cloud.EnrollLocalWithProgress(ctx, controller.address, controller.serverName, args[0], v3RemoteIdentityDir(), v3CloudEnrollmentRecordPath(), func(progress cloud.EnrollmentProgress) {
+			var enrollCode string
+			if len(args) == 1 {
+				enrollCode = strings.TrimSpace(args[0])
+			} else {
+				session, _, acctErr := loadCurrentCloudAccount(ctx)
+				if acctErr != nil {
+					return fmt.Errorf("no enrollment code provided and not signed in (%w); run `anytty cloud login` first or pass `anytty cloud enroll <CODE>`", acctErr)
+				}
+				client, clientErr := account.NewClient(session.ControllerOrigin)
+				if clientErr != nil {
+					return clientErr
+				}
+				name := strings.TrimSpace(daemonName)
+				if name == "" {
+					name, _ = os.Hostname()
+				}
+				if strings.TrimSpace(name) == "" {
+					name = "AnyTTY Host"
+				}
+				fmt.Fprintf(cmd.OutOrStdout(), "Cloud enrollment: creating enrollment code for %q using signed-in account %s...\n", name, cloudAccountLabel(session))
+				issued, issueErr := client.CreateMyDaemonEnrollment(ctx, session.AccessToken, name)
+				if issueErr != nil {
+					return fmt.Errorf("create Cloud enrollment code: %w", issueErr)
+				}
+				enrollCode = strings.TrimSpace(issued.GetEnrollmentCode())
+			}
+			record, err := cloud.EnrollLocalWithProgress(ctx, controller.address, controller.serverName, enrollCode, v3RemoteIdentityDir(), v3CloudEnrollmentRecordPath(), func(progress cloud.EnrollmentProgress) {
 				writeCloudEnrollmentProgress(cmd.OutOrStdout(), progress)
 			})
 			if err != nil {
@@ -509,6 +543,7 @@ func cloudEnrollCommand(socket, logFile, configPath *string) *cobra.Command {
 			return nil
 		},
 	}
+	command.Flags().StringVar(&daemonName, "name", "", "display name for this device when enrolling via signed-in account (defaults to local hostname)")
 	return command
 }
 
