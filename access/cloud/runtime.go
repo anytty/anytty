@@ -628,12 +628,10 @@ func (runtime *Runtime) connectEdge(ctx context.Context, daemonID string, bindin
 		challenge    *cloudv1.EdgeChallenge
 		connectionID string
 		command      *cloudv1.EdgeCommand
-		edgePeer     peer.Peer
 	)
 	includeSupportedTransports := !runtime.isLegacyEdge(locator)
 	for helloAttempt := 0; helloAttempt < 2; helloAttempt++ {
-		edgePeer = peer.Peer{}
-		stream, err = cloudv1.NewAgentGatewayClient(connection).Connect(attemptCtx, grpc.Peer(&edgePeer))
+		stream, err = cloudv1.NewAgentGatewayClient(connection).Connect(attemptCtx)
 		if err != nil {
 			return err
 		}
@@ -706,7 +704,8 @@ func (runtime *Runtime) connectEdge(ctx context.Context, daemonID string, bindin
 	if err := runtime.applyDaemonState(attemptCtx, daemonState); err != nil {
 		return err
 	}
-	runtime.setActiveEdgeNetwork(command.GetReady(), &edgePeer, locator)
+	streamPeer, _ := peer.FromContext(stream.Context())
+	runtime.setActiveEdgeNetwork(command.GetReady(), streamPeer, locator)
 	stopAttemptTimeout()
 	runtime.markAgentReady(connectionID)
 	runtime.reportAgentDiagnostic(agentDiagnosticAgentReady, command.GetReady().GetGeneration(), nil)

@@ -28,6 +28,17 @@ type BitrateCapHint interface {
 	MaxBitrateCapBPS() int64
 }
 
+// RelayPolicyHint is an optional capability implemented by transport sessions
+// traversing a policy-gated official Cloud relay. Sessions over LAN Direct,
+// P2P Direct (quic-punch-v1), or a self-hosted relay report
+// RelayRestricted() == false (or do not implement RelayPolicyHint) and remain
+// 100% unrestricted.
+type RelayPolicyHint interface {
+	RelayRestricted() bool
+	AllowDesktop() bool
+	AllowFileTransfer() bool
+}
+
 // MediaChannel is an optional, lossy/unordered message channel attached to the
 // same authenticated peer as the reliable protocol transport. It is used for
 // real-time video where retransmission and head-of-line ordering would add

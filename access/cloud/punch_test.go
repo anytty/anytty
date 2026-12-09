@@ -23,6 +23,7 @@ import (
 	"github.com/anytty/anytty/shared/transport"
 	quictransport "github.com/anytty/anytty/shared/transport/quic"
 	"github.com/anytty/anytty/shared/transport/udppunch"
+	"github.com/anytty/anytty/shared/transport/udprelay"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/peer"
 	"google.golang.org/grpc/status"
@@ -602,5 +603,124 @@ func TestDaemonPunchHostnameEdgeGathersSrflxViaLiteralSTUN(t *testing.T) {
 	v4STUN, _ := collectLiteralSTUNAddrs(nil, hostnameLocator, activeEdgeNetwork{peerSTUNAddr: wantPeerSTUN})
 	if len(v4STUN) != 1 || v4STUN[0].IP.String() != "198.51.100.20" || v4STUN[0].Port != 41102 {
 		t.Fatalf("collectLiteralSTUNAddrs(grpc.Peer fallback) = %v, want [198.51.100.20:41102]", v4STUN)
+	}
+}
+
+type capturePolicySessionHandler struct {
+	got chan transport.RelayPolicyHint
+}
+
+func (h *capturePolicySessionHandler) ServeSession(_ context.Context, session transport.Session) error {
+	if hint, ok := session.(transport.RelayPolicyHint); ok {
+		select {
+		case h.got <- hint:
+		default:
+		}
+	}
+	if session != nil {
+		_ = session.Close()
+	}
+	return nil
+}
+
+func TestAnswerQUICRelayOfferPropagatesRelayPolicyHint(t *testing.T) {
+	relayPC, err := net.ListenPacket("udp4", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	relaySrv := udprelay.NewServer(relayPC, udprelay.ServerConfig{CloseConnOnClose: true})
+	go func() { _ = relaySrv.Serve() }()
+	t.Cleanup(func() { _ = relaySrv.Close() })
+	relayAddr := relayPC.LocalAddr().(*net.UDPAddr)
+
+	for _, tc := range []struct {
+		name              string
+		allowDesktop      bool
+		allowFileTransfer bool
+	}{
+		{name: "free_official_relay", allowDesktop: false, allowFileTransfer: false},
+		{name: "pro_official_relay", allowDesktop: true, allowFileTransfer: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			cTok, err := udprelay.NewToken()
+			if err != nil {
+				t.Fatal(err)
+			}
+			dTok, err := udprelay.NewToken()
+			if err != nil {
+				t.Fatal(err)
+			}
+			sessionID := "sess-relay-policy-" + tc.name
+			if err := relaySrv.RegisterSession(udprelay.SessionConfig{
+				SessionID:   sessionID,
+				ClientToken: cTok,
+				DaemonToken: dTok,
+				ExpiresAt:   time.Now().Add(time.Minute),
+			}); err != nil {
+				t.Fatal(err)
+			}
+			defer relaySrv.RemoveSession(sessionID)
+
+			handler := &capturePolicySessionHandler{got: make(chan transport.RelayPolicyHint, 1)}
+			runtime, clientPub := daemonRuntimeFixture(t, handler)
+			runtime.daemonState = &cloudv1.DaemonStateRecord{
+				DaemonId: "daemon-runtime-test", State: cloudv1.DaemonState_DAEMON_STATE_ACTIVE, StateRevision: 1,
+			}
+			runtime.markAgentReady("conn-relay-policy")
+			runtime.markLifecycleAcknowledged("conn-relay-policy", 1)
+
+			var peers sync.WaitGroup
+			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+			defer cancel()
+
+			ev := runtime.answerOffer(ctx, &cloudv1.AgentOffer{
+				CorrelationId:   "corr-" + tc.name,
+				SessionId:       sessionID,
+				ClientPublicKey: clientPub,
+				AccessMode:      cloudv1.CloudClientAccessMode_CLOUD_CLIENT_ACCESS_MODE_CAPABILITY,
+				QuicRelay: &cloudv1.CloudQUICRelayConfig{
+					Endpoint:          relayAddr.String(),
+					DaemonToken:       dTok[:],
+					MaxRateBps:        20_000_000,
+					AllowDesktop:      tc.allowDesktop,
+					AllowFileTransfer: tc.allowFileTransfer,
+				},
+			}, &peers)
+			defer func() {
+				cancel()
+				peers.Wait()
+			}()
+
+			if ev.GetAnswer().GetPunchAnswer().GetTransport() != cloudprotocol.CloudTransportQUICRelayV1 {
+				t.Fatalf("unexpected answer: %+v", ev)
+			}
+
+			clientRaw, err := net.ListenPacket("udp4", "127.0.0.1:0")
+			if err != nil {
+				t.Fatal(err)
+			}
+			clientRelay := udprelay.NewConn(clientRaw, relayAddr, cTok, cTok, udprelay.ConnConfig{})
+			clientSess, err := quictransport.DialPacketConn(ctx, clientRelay, clientRelay.PeerAddr(), quictransport.PacketConnDialConfig{
+				CloseConnOnClose: true,
+			})
+			if err != nil {
+				_ = clientRelay.Close()
+				t.Fatalf("DialPacketConn via udprelay: %v", err)
+			}
+			defer clientSess.Close()
+
+			select {
+			case hint := <-handler.got:
+				if !hint.RelayRestricted() {
+					t.Fatal("expected RelayRestricted() == true for official QUIC relay session")
+				}
+				if hint.AllowDesktop() != tc.allowDesktop || hint.AllowFileTransfer() != tc.allowFileTransfer {
+					t.Fatalf("policy = (desktop=%v, file=%v), want (%v, %v)",
+						hint.AllowDesktop(), hint.AllowFileTransfer(), tc.allowDesktop, tc.allowFileTransfer)
+				}
+			case <-ctx.Done():
+				t.Fatal("timed out waiting for daemon session handler")
+			}
+		})
 	}
 }

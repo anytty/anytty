@@ -775,6 +775,12 @@ func (session *session) openDesktop(
 	command *apipb.CommandEnvelope,
 	open *apipb.DesktopSessionOpenCommand,
 ) (*apipb.ResultEnvelope, error) {
+	if hint, ok := session.transportSession.(sharedtransport.RelayPolicyHint); ok && hint != nil && hint.RelayRestricted() && !hint.AllowDesktop() {
+		return nil, &routeError{apiError: &apipb.ApiError{
+			Code:    apipb.ApiErrorCode_API_ERROR_CODE_FORBIDDEN,
+			Message: "remote desktop over official free relay requires P2P direct, a paid subscription, or a self-hosted relay",
+		}}
+	}
 	if session.server != nil {
 		session.server.desktopOpenMu.Lock()
 		defer session.server.desktopOpenMu.Unlock()

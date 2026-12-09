@@ -55,6 +55,19 @@ type PacketConnDialConfig struct {
 	// MaxBitrateCapBPS optionally caps maximum desktop bitrate (e.g.
 	// 20_000_000 for Relay sessions; 0 = unlimited for LAN/P2P).
 	MaxBitrateCapBPS int64
+
+	// RelayRestricted marks the session as traversing a policy-gated official
+	// relay. Default is false (LAN, P2P, and self-hosted relays are always
+	// unrestricted).
+	RelayRestricted bool
+
+	// AllowDesktop controls whether remote desktop is permitted when
+	// RelayRestricted is true.
+	AllowDesktop bool
+
+	// AllowFileTransfer controls whether file download, upload, and mutations
+	// are permitted when RelayRestricted is true.
+	AllowFileTransfer bool
 }
 
 // PacketConnListenConfig configures ListenSinglePacketConn over a pre-opened
@@ -89,6 +102,19 @@ type PacketConnListenConfig struct {
 	// MaxBitrateCapBPS optionally caps maximum desktop bitrate (e.g.
 	// 20_000_000 for Relay sessions; 0 = unlimited for LAN/P2P).
 	MaxBitrateCapBPS int64
+
+	// RelayRestricted marks the accepted session as traversing a policy-gated
+	// official relay. Default is false (LAN, P2P, and self-hosted relays are
+	// always unrestricted).
+	RelayRestricted bool
+
+	// AllowDesktop controls whether remote desktop is permitted when
+	// RelayRestricted is true.
+	AllowDesktop bool
+
+	// AllowFileTransfer controls whether file download, upload, and mutations
+	// are permitted when RelayRestricted is true.
+	AllowFileTransfer bool
 }
 
 // DialPacketConn dials a QUIC session over an existing net.PacketConn (for
@@ -151,7 +177,7 @@ func DialPacketConn(
 		return nil, err
 	}
 
-	sess, err := newPacketConnSession(conn, cfg.InitialBitrateCapBPS, cfg.MaxBitrateCapBPS)
+	sess, err := newPacketConnSession(conn, cfg.InitialBitrateCapBPS, cfg.MaxBitrateCapBPS, cfg.RelayRestricted, cfg.AllowDesktop, cfg.AllowFileTransfer)
 	if err != nil {
 		cleanup()
 		return nil, err
@@ -229,7 +255,7 @@ func ListenSinglePacketConn(
 		return nil, err
 	}
 
-	sess, err := newPacketConnSession(conn, cfg.InitialBitrateCapBPS, cfg.MaxBitrateCapBPS)
+	sess, err := newPacketConnSession(conn, cfg.InitialBitrateCapBPS, cfg.MaxBitrateCapBPS, cfg.RelayRestricted, cfg.AllowDesktop, cfg.AllowFileTransfer)
 	if err != nil {
 		cleanup()
 		return nil, err
@@ -238,13 +264,20 @@ func ListenSinglePacketConn(
 	return sess, nil
 }
 
-func newPacketConnSession(conn *quicgo.Conn, initialBitrateCapBPS, maxBitrateCapBPS int64) (*Session, error) {
+func newPacketConnSession(conn *quicgo.Conn, initialBitrateCapBPS, maxBitrateCapBPS int64, relayRestricted, allowDesktop, allowFileTransfer bool) (*Session, error) {
 	binding, err := transport.TLSExporterBinding(conn.ConnectionState().TLS)
 	if err != nil {
 		_ = conn.CloseWithError(appCloseCodeBase+quicgo.ApplicationErrorCode(transport.CloseReasonNormal), "binding error")
 		return nil, fmt.Errorf("transport/quic: derive TLS exporter binding: %w", err)
 	}
-	return newSessionWithBindingAndCaps(conn, binding, initialBitrateCapBPS, maxBitrateCapBPS)
+	sess, err := newSessionWithBindingAndCaps(conn, binding, initialBitrateCapBPS, maxBitrateCapBPS)
+	if err != nil {
+		return nil, err
+	}
+	sess.relayRestricted = relayRestricted
+	sess.allowDesktop = allowDesktop
+	sess.allowFileTransfer = allowFileTransfer
+	return sess, nil
 }
 
 func buildPacketConnClientTLS(override *tls.Config) *tls.Config {

@@ -8,7 +8,23 @@ import (
 	"github.com/anytty/anytty/access/files"
 	apimapping "github.com/anytty/anytty/api_mapping"
 	"github.com/anytty/anytty/proto/access/apipb"
+	sharedtransport "github.com/anytty/anytty/shared/transport"
 )
+
+const relayFileTransferDeniedMessage = "file transfer over official free relay is read-only; use P2P direct, upgrade subscription, or use a self-hosted relay"
+
+func (session *session) requireRelayFileTransfer() *routeError {
+	if session == nil {
+		return nil
+	}
+	if hint, ok := session.transportSession.(sharedtransport.RelayPolicyHint); ok && hint != nil && hint.RelayRestricted() && !hint.AllowFileTransfer() {
+		return &routeError{apiError: &apipb.ApiError{
+			Code:    apipb.ApiErrorCode_API_ERROR_CODE_FORBIDDEN,
+			Message: relayFileTransferDeniedMessage,
+		}}
+	}
+	return nil
+}
 
 // executeFiles 在 access 本地终结 file.* 命令（Phase 2 迁移）。
 // 路径解析、根目录约束与 transfer 状态全部由 access/files 拥有；resource token
@@ -35,6 +51,9 @@ func (session *session) executeFiles(ctx context.Context, command *apipb.Command
 		envelope.Result = &apipb.ResultEnvelope_FileStat{FileStat: fileStatResultToProto(entry)}
 		return envelope, nil
 	case *apipb.CommandEnvelope_FilePreview:
+		if routeErr := session.requireRelayFileTransfer(); routeErr != nil {
+			return nil, routeErr
+		}
 		result, err := session.server.files.Preview(filePreviewRequestFromProto(value.FilePreview))
 		if err != nil {
 			return nil, fileRouteError(err)
@@ -43,35 +62,59 @@ func (session *session) executeFiles(ctx context.Context, command *apipb.Command
 		envelope.Result = &apipb.ResultEnvelope_FilePreview{FilePreview: filePreviewResultToProto(result)}
 		return envelope, nil
 	case *apipb.CommandEnvelope_FileMkdir:
+		if routeErr := session.requireRelayFileTransfer(); routeErr != nil {
+			return nil, routeErr
+		}
 		result := session.server.files.Mkdir(filePathRequestFromProto(value.FileMkdir.GetPath(), value.FileMkdir.GetRecursive()))
 		envelope := newResultEnvelope(command)
 		envelope.Result = &apipb.ResultEnvelope_FileOperation{FileOperation: fileOperationToProto(result)}
 		return envelope, nil
 	case *apipb.CommandEnvelope_FileRename:
+		if routeErr := session.requireRelayFileTransfer(); routeErr != nil {
+			return nil, routeErr
+		}
 		result := session.server.files.Rename(fileRenameRequestFromProto(value.FileRename))
 		envelope := newResultEnvelope(command)
 		envelope.Result = &apipb.ResultEnvelope_FileOperation{FileOperation: fileOperationToProto(result)}
 		return envelope, nil
 	case *apipb.CommandEnvelope_FileDelete:
+		if routeErr := session.requireRelayFileTransfer(); routeErr != nil {
+			return nil, routeErr
+		}
 		result := session.server.files.Delete(filePathRequestFromProto(value.FileDelete.GetPath(), value.FileDelete.GetRecursive()))
 		envelope := newResultEnvelope(command)
 		envelope.Result = &apipb.ResultEnvelope_FileOperation{FileOperation: fileOperationToProto(result)}
 		return envelope, nil
 	case *apipb.CommandEnvelope_FileCopy:
+		if routeErr := session.requireRelayFileTransfer(); routeErr != nil {
+			return nil, routeErr
+		}
 		result := session.server.files.Copy(fileCopyMoveRequestFromProto(value.FileCopy))
 		envelope := newResultEnvelope(command)
 		envelope.Result = &apipb.ResultEnvelope_FileBatch{FileBatch: fileBatchResultToProto(result)}
 		return envelope, nil
 	case *apipb.CommandEnvelope_FileMove:
+		if routeErr := session.requireRelayFileTransfer(); routeErr != nil {
+			return nil, routeErr
+		}
 		result := session.server.files.Move(fileMoveRequestFromProto(value.FileMove))
 		envelope := newResultEnvelope(command)
 		envelope.Result = &apipb.ResultEnvelope_FileBatch{FileBatch: fileBatchResultToProto(result)}
 		return envelope, nil
 	case *apipb.CommandEnvelope_FileDownloadOpen:
+		if routeErr := session.requireRelayFileTransfer(); routeErr != nil {
+			return nil, routeErr
+		}
 		return session.openLocalDownload(ctx, command, value.FileDownloadOpen)
 	case *apipb.CommandEnvelope_FileUploadOpen:
+		if routeErr := session.requireRelayFileTransfer(); routeErr != nil {
+			return nil, routeErr
+		}
 		return session.openLocalUpload(ctx, command, value.FileUploadOpen)
 	case *apipb.CommandEnvelope_FileTransferCancel:
+		if routeErr := session.requireRelayFileTransfer(); routeErr != nil {
+			return nil, routeErr
+		}
 		return session.cancelLocalTransfer(command, value.FileTransferCancel)
 	default:
 		return nil, errUnsupportedCommand

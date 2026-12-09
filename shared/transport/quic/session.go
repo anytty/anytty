@@ -78,6 +78,9 @@ type Session struct {
 	datagrams            bool
 	initialBitrateCapBPS int64
 	maxBitrateCapBPS     int64
+	relayRestricted      bool
+	allowDesktop         bool
+	allowFileTransfer    bool
 
 	incomingStreams chan *Stream
 	incomingMedia   chan *MediaSession
@@ -95,8 +98,9 @@ type Session struct {
 }
 
 var (
-	_ transport.Session        = (*Session)(nil)
-	_ transport.BitrateCapHint = (*Session)(nil)
+	_ transport.Session         = (*Session)(nil)
+	_ transport.BitrateCapHint  = (*Session)(nil)
+	_ transport.RelayPolicyHint = (*Session)(nil)
 )
 
 // NewClientSession wraps an established client QUIC connection and derives a
@@ -207,6 +211,34 @@ func (s *Session) MaxBitrateCapBPS() int64 {
 		return 0
 	}
 	return s.maxBitrateCapBPS
+}
+
+// RelayRestricted reports whether this session traverses a policy-gated
+// official relay. Default is false (LAN, P2P, and self-hosted relays are
+// always unrestricted).
+func (s *Session) RelayRestricted() bool {
+	if s == nil {
+		return false
+	}
+	return s.relayRestricted
+}
+
+// AllowDesktop reports whether remote desktop is permitted on this session.
+// Unrestricted sessions always allow desktop.
+func (s *Session) AllowDesktop() bool {
+	if s == nil || !s.relayRestricted {
+		return true
+	}
+	return s.allowDesktop
+}
+
+// AllowFileTransfer reports whether file transfer and mutations are permitted
+// on this session. Unrestricted sessions always allow file transfer.
+func (s *Session) AllowFileTransfer() bool {
+	if s == nil || !s.relayRestricted {
+		return true
+	}
+	return s.allowFileTransfer
 }
 
 func (s *Session) Capabilities() transport.Capabilities {

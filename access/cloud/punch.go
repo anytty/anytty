@@ -292,6 +292,9 @@ func (runtime *Runtime) answerQUICRelayOffer(
 			CloseConnOnClose:     true,
 			InitialBitrateCapBPS: initialCap,
 			MaxBitrateCapBPS:     maxRateBPS,
+			RelayRestricted:      true,
+			AllowDesktop:         relayCfg.GetAllowDesktop(),
+			AllowFileTransfer:    relayCfg.GetAllowFileTransfer(),
 		})
 		cancelAccept()
 		if listenErr != nil {

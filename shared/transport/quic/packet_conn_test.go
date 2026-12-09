@@ -427,3 +427,103 @@ func TestDialAndListenSinglePacketConnNoGoroutineLeakOnCloseAndCancel(t *testing
 	}
 	t.Fatalf("goroutine leak detected: baseline=%d current=%d", baseline, runtime.NumGoroutine())
 }
+
+func TestPacketConnRelayPolicyHint(t *testing.T) {
+	world := nattest.NewWorld()
+	defer world.Close()
+
+	h1, err := world.AddPublicHost(netip.MustParseAddr("198.51.100.61"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	h2, err := world.AddPublicHost(netip.MustParseAddr("198.51.100.62"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	cert, err := GenerateSelfSignedCert()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	cases := []struct {
+		name           string
+		listenCfg      PacketConnListenConfig
+		wantRestricted bool
+		wantDesktop    bool
+		wantFile       bool
+	}{
+		{
+			name:           "default_unrestricted",
+			listenCfg:      PacketConnListenConfig{CloseConnOnClose: true},
+			wantRestricted: false,
+			wantDesktop:    true,
+			wantFile:       true,
+		},
+		{
+			name: "free_official_relay",
+			listenCfg: PacketConnListenConfig{
+				CloseConnOnClose:  true,
+				RelayRestricted:   true,
+				AllowDesktop:      false,
+				AllowFileTransfer: false,
+			},
+			wantRestricted: true,
+			wantDesktop:    false,
+			wantFile:       false,
+		},
+		{
+			name: "pro_official_relay",
+			listenCfg: PacketConnListenConfig{
+				CloseConnOnClose:  true,
+				RelayRestricted:   true,
+				AllowDesktop:      true,
+				AllowFileTransfer: true,
+			},
+			wantRestricted: true,
+			wantDesktop:    true,
+			wantFile:       true,
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			pc1, err := h1.ListenUDP(0)
+			if err != nil {
+				t.Fatal(err)
+			}
+			pc2, err := h2.ListenUDP(0)
+			if err != nil {
+				t.Fatal(err)
+			}
+			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+			defer cancel()
+
+			serverCh := make(chan *Session, 1)
+			go func() {
+				s, err := ListenSinglePacketConn(ctx, pc1, cert, tc.listenCfg)
+				if err == nil {
+					serverCh <- s
+				}
+			}()
+
+			cs, err := DialPacketConn(ctx, pc2, pc1.LocalAddr().(*net.UDPAddr), PacketConnDialConfig{CloseConnOnClose: true})
+			if err != nil {
+				t.Fatalf("DialPacketConn: %v", err)
+			}
+			defer cs.Close()
+			ss := <-serverCh
+			defer ss.Close()
+
+			var hint transport.RelayPolicyHint = ss
+			if hint.RelayRestricted() != tc.wantRestricted || hint.AllowDesktop() != tc.wantDesktop || hint.AllowFileTransfer() != tc.wantFile {
+				t.Fatalf("got (restricted=%v, desktop=%v, file=%v), want (%v, %v, %v)",
+					hint.RelayRestricted(), hint.AllowDesktop(), hint.AllowFileTransfer(),
+					tc.wantRestricted, tc.wantDesktop, tc.wantFile)
+			}
+			if cs.RelayRestricted() || !cs.AllowDesktop() || !cs.AllowFileTransfer() {
+				t.Fatalf("client default policy should be unrestricted, got (%v, %v, %v)",
+					cs.RelayRestricted(), cs.AllowDesktop(), cs.AllowFileTransfer())
+			}
+		})
+	}
+}

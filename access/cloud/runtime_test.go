@@ -1297,9 +1297,11 @@ func daemonQUICRelayAgentOffer(endpoint string, daemonTok [udprelay.TokenSize]by
 		AccessMode:      cloudv1.CloudClientAccessMode_CLOUD_CLIENT_ACCESS_MODE_CAPABILITY,
 		PunchOffer:      &cloudv1.CloudPunchOffer{Transport: cloudprotocol.CloudTransportQUICRelayV1},
 		QuicRelay: &cloudv1.CloudQUICRelayConfig{
-			Endpoint:    endpoint,
-			DaemonToken: append([]byte(nil), daemonTok[:]...),
-			MaxRateBps:  20_000_000,
+			Endpoint:          endpoint,
+			DaemonToken:       append([]byte(nil), daemonTok[:]...),
+			MaxRateBps:        20_000_000,
+			AllowDesktop:      true,
+			AllowFileTransfer: true,
 		},
 	}
 }
