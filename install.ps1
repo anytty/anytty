@@ -6,6 +6,10 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+try {
+    [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
+} catch {
+}
 $Repository = if ($env:ANYTTY_REPOSITORY) { $env:ANYTTY_REPOSITORY } else { 'anytty/anytty' }
 
 function Receive-AnyTTYFile {
@@ -26,18 +30,26 @@ if (-not $InstallDir) {
     $InstallDir = Join-Path $env:LOCALAPPDATA 'Programs\AnyTTY\bin'
 }
 if (-not $Version) {
-    $Version = (Invoke-WebRequest -UseBasicParsing "https://raw.githubusercontent.com/$Repository/main/VERSION").Content.Trim()
+    $RawVersion = Invoke-RestMethod -UseBasicParsing -Uri "https://raw.githubusercontent.com/$Repository/main/VERSION"
+    if ($RawVersion -is [byte[]]) {
+        $Version = [System.Text.Encoding]::UTF8.GetString($RawVersion)
+    } else {
+        $Version = [string]$RawVersion
+    }
+    $Version = $Version.Trim()
 }
 $Version = ($Version -split '\+')[0].Trim()
 if (-not $Version.StartsWith('v')) {
     $Version = "v$Version"
 }
 
-$Architecture = [System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture.ToString()
-switch ($Architecture) {
-    'X64' { $ReleaseArchitecture = 'amd64' }
-    'Arm64' { $ReleaseArchitecture = 'arm64' }
-    default { throw "Unsupported Windows architecture: $Architecture" }
+$ArchRaw = if ($env:PROCESSOR_ARCHITEW6432) { $env:PROCESSOR_ARCHITEW6432 } else { $env:PROCESSOR_ARCHITECTURE }
+$ArchUpper = ([string]$ArchRaw).ToUpperInvariant()
+$ReleaseArchitecture = switch ($ArchUpper) {
+    'AMD64' { 'amd64' }
+    'X64'   { 'amd64' }
+    'ARM64' { 'arm64' }
+    default { throw "Unsupported Windows architecture: $ArchRaw" }
 }
 
 $ArchiveBase = "anytty-$Version-windows-$ReleaseArchitecture"

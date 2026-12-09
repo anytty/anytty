@@ -12,6 +12,11 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+$ProgressPreference = 'SilentlyContinue'
+try {
+    [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
+} catch {
+}
 $Repository = if ($env:ANYTTY_REPOSITORY) { $env:ANYTTY_REPOSITORY } else { 'anytty/anytty' }
 
 if (-not $InstallDir) {
@@ -133,17 +138,28 @@ try {
         Invoke-WebRequest -UseBasicParsing -Uri $ZipUrl -OutFile $ArchivePath
     } else {
         if (-not $Version) {
-            $Version = (Invoke-WebRequest -UseBasicParsing "https://raw.githubusercontent.com/$Repository/main/VERSION").Content.Trim()
+            $RawVersion = Invoke-RestMethod -UseBasicParsing -Uri "https://raw.githubusercontent.com/$Repository/main/VERSION"
+            if ($RawVersion -is [byte[]]) {
+                $Version = [System.Text.Encoding]::UTF8.GetString($RawVersion)
+            } else {
+                $Version = [string]$RawVersion
+            }
+            $Version = $Version.Trim()
         }
         $Version = ($Version -split '\+')[0].Trim()
+        if (-not $Version) {
+            throw "Failed to resolve latest AnyTTY version from VERSION file"
+        }
         if (-not $Version.StartsWith('v')) {
             $Version = "v$Version"
         }
-        $Architecture = [System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture.ToString()
-        $ReleaseArch = switch ($Architecture) {
+        $ArchRaw = if ($env:PROCESSOR_ARCHITEW6432) { $env:PROCESSOR_ARCHITEW6432 } else { $env:PROCESSOR_ARCHITECTURE }
+        $ArchUpper = ([string]$ArchRaw).ToUpperInvariant()
+        $ReleaseArch = switch ($ArchUpper) {
+            'AMD64' { 'amd64' }
             'X64'   { 'amd64' }
-            'Arm64' { 'arm64' }
-            default { throw "Unsupported Windows architecture: $Architecture" }
+            'ARM64' { 'arm64' }
+            default { throw "Unsupported Windows architecture: $ArchRaw" }
         }
         $ArchiveName = "anytty-$Version-windows-$ReleaseArch.zip"
         $ReleaseBase = if ($env:ANYTTY_RELEASE_BASE_URL) {
@@ -232,7 +248,7 @@ $ScreenHelper = Join-Path $InstallDir 'anytty-screen-capture-windows.exe'
 
 # 6. Cloud login or LAN-only instructions.
 Write-AnyttyStep "6/6 Finishing setup"
-if ($LanOnly -or $SkipLogin) {
+if ($LanOnly -or $SkipLogin -or $env:ANYTTY_SKIP_LOGIN) {
     Write-Host "Skipped Cloud login (LAN-only mode). Start Direct QUIC access with:" -ForegroundColor Green
     if (Test-Path -LiteralPath $ScreenHelper) {
         Write-Host "  anytty access run --route :41121 --desktop-source screen --desktop-screen-helper `"$ScreenHelper`"" -ForegroundColor White
