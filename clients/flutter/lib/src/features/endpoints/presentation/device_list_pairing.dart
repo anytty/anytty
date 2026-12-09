@@ -278,6 +278,7 @@ final class _PairingSheetState extends ConsumerState<_PairingSheet> {
           context,
           container,
           deviceLoginCode,
+          isWebClient: isWebClientLoginQr(input),
         );
         if (!mounted) return;
         if (handled) {

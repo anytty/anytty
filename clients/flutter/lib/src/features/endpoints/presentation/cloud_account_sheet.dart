@@ -116,6 +116,14 @@ String? parseCloudDeviceLoginCode(
   return normalized;
 }
 
+/// Returns true when a validated Cloud device-login QR URI explicitly targets
+/// browser/web sign-in (`client=web`).
+bool isWebClientLoginQr(String raw) {
+  final uri = Uri.tryParse(raw.trim());
+  if (uri == null) return false;
+  return (uri.queryParameters['client'] ?? '').trim().toLowerCase() == 'web';
+}
+
 /// Opens the native Email + Password login bottom sheet for optional AnyTTY
 /// Cloud sign-in. Returns true if sign-in succeeded.
 Future<bool> showCloudAccountLoginSheet(BuildContext context) async {
@@ -147,8 +155,9 @@ Future<void> showCloudAccountPanelSheet(BuildContext context) {
 Future<bool> handleCloudDeviceLoginQr(
   BuildContext context,
   ProviderContainer container,
-  String userCode,
-) async {
+  String userCode, {
+  bool isWebClient = false,
+}) async {
   final messenger = ScaffoldMessenger.maybeOf(context);
   var status = container.read(cloudAccountStatusProvider).valueOrNull;
   if (status == null || !status.signedIn) {
@@ -213,11 +222,17 @@ Future<bool> handleCloudDeviceLoginQr(
       return AlertDialog(
         key: const ValueKey('cloud-device-approve-dialog'),
         title: Text(
-          anyttyText(
-            dialogContext,
-            en: 'Authorize device sign-in?',
-            zh: '确认授权设备登录？',
-          ),
+          isWebClient
+              ? anyttyText(
+                  dialogContext,
+                  en: 'Authorize web sign-in?',
+                  zh: '确认授权网页端登录？',
+                )
+              : anyttyText(
+                  dialogContext,
+                  en: 'Authorize device sign-in?',
+                  zh: '确认授权设备登录？',
+                ),
         ),
         content: Column(
           mainAxisSize: MainAxisSize.min,
@@ -269,11 +284,17 @@ Future<bool> handleCloudDeviceLoginQr(
             ),
             const SizedBox(height: 10),
             Text(
-              anyttyText(
-                dialogContext,
-                en: 'Only approve if you just ran `anytty cloud login` on your computer.',
-                zh: '仅当您刚刚在电脑上发起登录时点击确认。',
-              ),
+              isWebClient
+                  ? anyttyText(
+                      dialogContext,
+                      en: 'Only approve if you just scanned the QR code on the AnyTTY Cloud sign-in page.',
+                      zh: '仅当您刚刚在浏览器打开 AnyTTY Cloud 登录页扫码时点击确认。',
+                    )
+                  : anyttyText(
+                      dialogContext,
+                      en: 'Only approve if you just ran `anytty cloud login` on your computer.',
+                      zh: '仅当您刚刚在电脑上发起登录时点击确认。',
+                    ),
               style: TextStyle(color: palette.muted, fontSize: 13, height: 1.4),
             ),
           ],
@@ -296,16 +317,12 @@ Future<bool> handleCloudDeviceLoginQr(
   );
   if (decision == null || !context.mounted) return false;
 
-  final approveMessage = anyttyText(
-    context,
-    en: 'Device sign-in approved',
-    zh: '已授权该设备登录',
-  );
-  final denyMessage = anyttyText(
-    context,
-    en: 'Device sign-in denied',
-    zh: '已拒绝该登录请求',
-  );
+  final approveMessage = isWebClient
+      ? anyttyText(context, en: 'Web sign-in approved', zh: '已授权网页端登录')
+      : anyttyText(context, en: 'Device sign-in approved', zh: '已授权该设备登录');
+  final denyMessage = isWebClient
+      ? anyttyText(context, en: 'Web sign-in denied', zh: '已拒绝网页端登录请求')
+      : anyttyText(context, en: 'Device sign-in denied', zh: '已拒绝该登录请求');
   final repo = await container.read(cloudAccountRepositoryProvider.future);
   await repo.approveDeviceLogin(userCode: userCode, allow: decision);
   if (messenger != null && messenger.mounted) {
