@@ -20,7 +20,7 @@ require (
 	github.com/tphakala/go-opus v1.1.0
 	go.opentelemetry.io/otel v1.44.0
 	golang.org/x/crypto v0.55.0
-	golang.org/x/mod v0.38.0
+	golang.org/x/mod v0.41.0
 	golang.org/x/net v0.58.0
 	golang.org/x/sys v0.47.0
 	golang.org/x/term v0.45.0
