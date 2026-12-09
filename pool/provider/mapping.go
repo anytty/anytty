@@ -52,6 +52,8 @@ func terminalInfoToProto(info core.TerminalInfo) *providerv1.TerminalInfo {
 	return terminalInfoToProtoWithAttachments(info, 0)
 }
 
+const maxProviderResourceHistorySamples = 120
+
 func terminalInfoToProtoWithAttachments(info core.TerminalInfo, attachmentCount int) *providerv1.TerminalInfo {
 	projection := &providerv1.TerminalInfo{
 		TerminalId:           info.ID,
@@ -68,11 +70,36 @@ func terminalInfoToProtoWithAttachments(info core.TerminalInfo, attachmentCount 
 		ForegroundCwd:        info.ForegroundCWD,
 		LastOutputAtUnixNano: unixNanoOrZero(info.LastOutputAt),
 		AttachmentCount:      int32(attachmentCount),
+		Resources:            terminalResourceUsageToProto(info.Resources),
+	}
+	if len(info.ResourceHistory) > 0 {
+		history := info.ResourceHistory
+		if len(history) > maxProviderResourceHistorySamples {
+			history = history[len(history)-maxProviderResourceHistorySamples:]
+		}
+		projection.ResourceHistory = make([]*providerv1.TerminalResourceUsage, 0, len(history))
+		for _, sample := range history {
+			if mapped := terminalResourceUsageToProto(sample); mapped != nil {
+				projection.ResourceHistory = append(projection.ResourceHistory, mapped)
+			}
+		}
 	}
 	if info.ExitCode != nil {
 		projection.ExitCode = int32(*info.ExitCode)
 	}
 	return projection
+}
+
+func terminalResourceUsageToProto(usage core.TerminalResourceUsage) *providerv1.TerminalResourceUsage {
+	if usage.PID == 0 && usage.CPUPercentX100 == 0 && usage.MemoryBytes == 0 && usage.SampledAt.IsZero() {
+		return nil
+	}
+	return &providerv1.TerminalResourceUsage{
+		Pid:               int32(usage.PID),
+		CpuPercentX100:    int32(usage.CPUPercentX100),
+		MemoryBytes:       usage.MemoryBytes,
+		SampledAtUnixNano: unixNanoOrZero(usage.SampledAt),
+	}
 }
 
 func unixNanoOrZero(value time.Time) int64 {

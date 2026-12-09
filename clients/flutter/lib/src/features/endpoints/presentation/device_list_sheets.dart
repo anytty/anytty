@@ -540,49 +540,51 @@ final class _EmptyDevices extends StatelessWidget {
     final palette = AnyttyPalette.of(context);
     final isDark = Theme.of(context).brightness == Brightness.dark;
     return Container(
-      padding: const EdgeInsets.all(24),
-      decoration: BoxDecoration(
-        color: palette.surface,
-        border: Border.all(
-          color: isDark
-              ? palette.border
-              : palette.border.withValues(alpha: 0.75),
-        ),
-        borderRadius: BorderRadius.circular(16),
-        boxShadow: isDark
-            ? null
-            : const [
-                BoxShadow(
-                  color: Color(0x0A0F172A),
-                  blurRadius: 12,
-                  offset: Offset(0, 4),
-                ),
-              ],
-      ),
+      padding: const EdgeInsets.fromLTRB(24, 30, 24, 24),
+      decoration: anyttyCardDecoration(context, radius: 22),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Center(
             child: Container(
-              width: 56,
-              height: 56,
+              width: 72,
+              height: 72,
               alignment: Alignment.center,
               decoration: BoxDecoration(
-                color: palette.accent.withValues(alpha: 0.12),
-                borderRadius: BorderRadius.circular(16),
+                gradient: LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: isDark
+                      ? [
+                          palette.accent.withValues(alpha: 0.28),
+                          palette.accent.withValues(alpha: 0.10),
+                        ]
+                      : [
+                          const Color(0xFFEFF6FF),
+                          const Color(0xFFDBEAFE),
+                        ],
+                ),
+                borderRadius: BorderRadius.circular(22),
+                border: Border.all(
+                  color: palette.accent.withValues(alpha: isDark ? 0.30 : 0.16),
+                ),
               ),
               child: Icon(
                 Icons.devices_rounded,
-                size: 28,
+                size: 34,
                 color: palette.accent,
               ),
             ),
           ),
-          const SizedBox(height: 18),
+          const SizedBox(height: 20),
           Text(
             anyttyText(context, en: 'No paired devices', zh: '还没有可控制的设备'),
             textAlign: TextAlign.center,
-            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+            style: const TextStyle(
+              fontSize: 19,
+              fontWeight: FontWeight.w700,
+              height: 1.25,
+            ),
           ),
           const SizedBox(height: 8),
           Text(
@@ -592,9 +594,9 @@ final class _EmptyDevices extends StatelessWidget {
               zh: '登录 AnyTTY Cloud 自动同步你的电脑，或直接扫码添加离线局域网设备。',
             ),
             textAlign: TextAlign.center,
-            style: TextStyle(color: palette.muted, fontSize: 13, height: 1.5),
+            style: TextStyle(color: palette.muted, fontSize: 13.5, height: 1.55),
           ),
-          const SizedBox(height: 22),
+          const SizedBox(height: 24),
           FilledButton.icon(
             key: const ValueKey('empty-cloud-action-button'),
             onPressed: onCloudAction,

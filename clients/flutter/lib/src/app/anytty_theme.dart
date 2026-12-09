@@ -183,7 +183,7 @@ ThemeData anyttyTheme(
           surfaceContainerLow: palette.surface,
           surfaceContainer: palette.surfaceRaised,
         );
-  const radius = BorderRadius.all(Radius.circular(12));
+  const radius = BorderRadius.all(Radius.circular(14));
   final seed = ThemeData(
     useMaterial3: true,
     brightness: brightness,
@@ -206,7 +206,7 @@ ThemeData anyttyTheme(
   final base = seed.copyWith(textTheme: _zeroLetterSpacing(seed.textTheme));
   return base.copyWith(
     appBarTheme: AppBarTheme(
-      toolbarHeight: 48,
+      toolbarHeight: 52,
       backgroundColor: palette.background,
       foregroundColor: palette.text,
       surfaceTintColor: Colors.transparent,
@@ -218,7 +218,7 @@ ThemeData anyttyTheme(
       ),
       titleTextStyle: base.textTheme.titleLarge?.copyWith(
         color: palette.text,
-        fontSize: 20,
+        fontSize: 19,
         fontWeight: FontWeight.w700,
       ),
     ),
@@ -229,8 +229,9 @@ ThemeData anyttyTheme(
       modalBarrierColor: palette.overlay,
       showDragHandle: true,
       dragHandleColor: palette.borderStrong,
+      dragHandleSize: const Size(38, 4),
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
     ),
     cardTheme: CardThemeData(
@@ -239,27 +240,37 @@ ThemeData anyttyTheme(
       elevation: 0,
       margin: EdgeInsets.zero,
       shape: RoundedRectangleBorder(
-        borderRadius: const BorderRadius.all(Radius.circular(16)),
-        side: BorderSide(color: palette.border),
+        borderRadius: const BorderRadius.all(Radius.circular(18)),
+        side: BorderSide(
+          color: dark
+              ? palette.border
+              : palette.border.withValues(alpha: 0.72),
+        ),
       ),
     ),
-    dividerTheme: DividerThemeData(color: palette.border, thickness: 1),
+    dividerTheme: DividerThemeData(
+      color: dark ? palette.border : palette.border.withValues(alpha: 0.75),
+      thickness: 1,
+    ),
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
-      fillColor: palette.surface,
+      fillColor: dark ? palette.surfaceRaised : palette.surface,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
       border: OutlineInputBorder(
         borderRadius: radius,
-        borderSide: BorderSide(color: palette.borderStrong),
+        borderSide: BorderSide(color: palette.border),
       ),
       enabledBorder: OutlineInputBorder(
         borderRadius: radius,
-        borderSide: BorderSide(color: palette.borderStrong),
+        borderSide: BorderSide(
+          color: dark ? palette.borderStrong : palette.border,
+        ),
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: radius,
-        borderSide: BorderSide(color: palette.text, width: 1.5),
+        borderSide: BorderSide(color: palette.accent, width: 1.6),
       ),
-      labelStyle: TextStyle(color: palette.muted),
+      labelStyle: TextStyle(color: palette.muted, fontWeight: FontWeight.w500),
       hintStyle: TextStyle(color: palette.faint),
     ),
     searchBarTheme: SearchBarThemeData(
@@ -276,45 +287,94 @@ ThemeData anyttyTheme(
         base.textTheme.bodyMedium?.copyWith(color: palette.muted),
       ),
     ),
-    iconButtonTheme: const IconButtonThemeData(
+    iconButtonTheme: IconButtonThemeData(
       style: ButtonStyle(
-        minimumSize: WidgetStatePropertyAll(Size.square(48)),
-        overlayColor: WidgetStatePropertyAll(Color(0x12000000)),
+        minimumSize: const WidgetStatePropertyAll(Size.square(48)),
+        overlayColor: WidgetStatePropertyAll(
+          dark ? const Color(0x18FFFFFF) : const Color(0x0D0F172A),
+        ),
       ),
     ),
     filledButtonTheme: FilledButtonThemeData(
       style: ButtonStyle(
         elevation: const WidgetStatePropertyAll(0),
-        minimumSize: const WidgetStatePropertyAll(Size(48, 48)),
+        minimumSize: const WidgetStatePropertyAll(Size(48, 50)),
+        padding: const WidgetStatePropertyAll(
+          EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+        ),
         shape: const WidgetStatePropertyAll(
           RoundedRectangleBorder(borderRadius: radius),
         ),
         textStyle: WidgetStatePropertyAll(
-          base.textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w600),
+          base.textTheme.labelLarge?.copyWith(
+            fontSize: 15,
+            fontWeight: FontWeight.w600,
+          ),
         ),
       ),
     ),
-    outlinedButtonTheme: const OutlinedButtonThemeData(
+    outlinedButtonTheme: OutlinedButtonThemeData(
       style: ButtonStyle(
-        minimumSize: WidgetStatePropertyAll(Size(48, 48)),
-        shape: WidgetStatePropertyAll(
+        minimumSize: const WidgetStatePropertyAll(Size(48, 50)),
+        padding: const WidgetStatePropertyAll(
+          EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+        ),
+        backgroundColor: WidgetStateProperty.resolveWith((states) {
+          final baseBg = dark ? palette.surfaceRaised : palette.surface;
+          return states.contains(WidgetState.disabled)
+              ? baseBg.withValues(alpha: 0.5)
+              : baseBg;
+        }),
+        foregroundColor: WidgetStateProperty.resolveWith(
+          (states) => states.contains(WidgetState.disabled)
+              ? palette.faint
+              : palette.text,
+        ),
+        side: WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.disabled)) {
+            return BorderSide(color: palette.border.withValues(alpha: 0.6));
+          }
+          return BorderSide(
+            color: dark
+                ? palette.borderStrong
+                : palette.borderStrong.withValues(alpha: 0.85),
+          );
+        }),
+        shape: const WidgetStatePropertyAll(
           RoundedRectangleBorder(borderRadius: radius),
+        ),
+        textStyle: WidgetStatePropertyAll(
+          base.textTheme.labelLarge?.copyWith(
+            fontSize: 15,
+            fontWeight: FontWeight.w600,
+          ),
         ),
       ),
     ),
-    textButtonTheme: const TextButtonThemeData(
+    textButtonTheme: TextButtonThemeData(
       style: ButtonStyle(
-        minimumSize: WidgetStatePropertyAll(Size(48, 48)),
-        shape: WidgetStatePropertyAll(
+        minimumSize: const WidgetStatePropertyAll(Size(48, 48)),
+        padding: const WidgetStatePropertyAll(
+          EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+        ),
+        shape: const WidgetStatePropertyAll(
           RoundedRectangleBorder(borderRadius: radius),
+        ),
+        textStyle: WidgetStatePropertyAll(
+          base.textTheme.labelLarge?.copyWith(
+            fontSize: 14,
+            fontWeight: FontWeight.w600,
+          ),
         ),
       ),
     ),
     popupMenuTheme: PopupMenuThemeData(
       color: palette.surface,
       surfaceTintColor: Colors.transparent,
+      elevation: 6,
+      shadowColor: const Color(0x1F0F172A),
       shape: RoundedRectangleBorder(
-        borderRadius: radius,
+        borderRadius: const BorderRadius.all(Radius.circular(16)),
         side: BorderSide(color: palette.border),
       ),
     ),
@@ -336,13 +396,54 @@ ThemeData anyttyTheme(
         letterSpacing: 0,
       ),
       behavior: SnackBarBehavior.floating,
-      elevation: 1,
-      insetPadding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+      elevation: 3,
+      insetPadding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
       shape: RoundedRectangleBorder(
-        borderRadius: const BorderRadius.all(Radius.circular(8)),
+        borderRadius: const BorderRadius.all(Radius.circular(14)),
         side: BorderSide(color: palette.borderStrong),
       ),
     ),
+  );
+}
+
+/// Shared soft-elevated card decoration used across Device List, Terminal List,
+/// Assist, and Profile screens so every surface shares one cohesive design language.
+BoxDecoration anyttyCardDecoration(
+  BuildContext context, {
+  double radius = 18,
+  Color? color,
+  Color? borderColor,
+}) {
+  final palette = AnyttyPalette.of(context);
+  final dark = Theme.of(context).brightness == Brightness.dark;
+  return BoxDecoration(
+    color: color ?? palette.surface,
+    borderRadius: BorderRadius.circular(radius),
+    border: Border.all(
+      color:
+          borderColor ??
+          (dark ? palette.border : palette.border.withValues(alpha: 0.72)),
+    ),
+    boxShadow: dark
+        ? [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.22),
+              blurRadius: 14,
+              offset: const Offset(0, 4),
+            ),
+          ]
+        : const [
+            BoxShadow(
+              color: Color(0x0B0F172A),
+              blurRadius: 16,
+              offset: Offset(0, 5),
+            ),
+            BoxShadow(
+              color: Color(0x050F172A),
+              blurRadius: 3,
+              offset: Offset(0, 1),
+            ),
+          ],
   );
 }
 

@@ -12,6 +12,7 @@ final class _WorkspaceNetworkAction extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = AnyttyPalette.of(context);
+    final dark = Theme.of(context).brightness == Brightness.dark;
     final snapshot = diagnostics.valueOrNull?.snapshot;
     final connected = snapshot?.connected ?? false;
     final label = snapshot == null
@@ -19,7 +20,8 @@ final class _WorkspaceNetworkAction extends StatelessWidget {
               ? '...'
               : '--'
         : _workspaceConnectionKind(snapshot);
-    final color = connected ? palette.accent : palette.muted;
+    final dotColor = connected ? palette.success : palette.faint;
+    final fgColor = connected ? palette.text : palette.muted;
     final semanticLabel = anyttyText(
       context,
       en: 'Network status, $label, show details',
@@ -35,27 +37,61 @@ final class _WorkspaceNetworkAction extends StatelessWidget {
           color: Colors.transparent,
           child: InkWell(
             key: const ValueKey('terminal-network-status'),
-            onTap: onPressed,
-            child: SizedBox(
-              width: 44,
-              height: 38,
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(Icons.route_rounded, size: 16, color: color),
-                  const SizedBox(height: 1),
-                  Text(
-                    label,
-                    maxLines: 1,
-                    overflow: TextOverflow.fade,
-                    style: TextStyle(
-                      color: color,
-                      fontSize: 7,
-                      height: 1,
-                      fontWeight: FontWeight.w800,
+            borderRadius: BorderRadius.circular(24),
+            onTap: () {
+              HapticFeedback.selectionClick();
+              onPressed();
+            },
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 48),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 4),
+                child: Center(
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 6,
+                    ),
+                    decoration: ShapeDecoration(
+                      color: dark ? palette.surfaceRaised : palette.surface,
+                      shape: StadiumBorder(
+                        side: BorderSide(
+                          color: dark
+                              ? palette.border
+                              : palette.border.withValues(alpha: 0.85),
+                        ),
+                      ),
+                    ),
+                    child: MediaQuery.withClampedTextScaling(
+                      maxScaleFactor: 1.25,
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Container(
+                            width: 7,
+                            height: 7,
+                            decoration: BoxDecoration(
+                              color: dotColor,
+                              shape: BoxShape.circle,
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          Text(
+                            label,
+                            maxLines: 1,
+                            overflow: TextOverflow.fade,
+                            style: TextStyle(
+                              color: fgColor,
+                              fontSize: 11.5,
+                              height: 1.1,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
-                ],
+                ),
               ),
             ),
           ),

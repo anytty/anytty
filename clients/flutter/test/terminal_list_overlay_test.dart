@@ -399,21 +399,37 @@ void main() {
     );
     expect(
       find.byKey(const ValueKey('terminal-resource-strip-cpu')),
-      findsNothing,
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(const ValueKey('terminal-resource-strip-memory')),
+      findsOneWidget,
     );
     expect(
       find.byKey(const ValueKey('terminal-resource-sparkline-cpu-build')),
       findsOneWidget,
     );
-    expect(find.byTooltip('Files'), findsOneWidget);
-    final filesButton = find.widgetWithIcon(IconButton, Icons.folder_outlined);
-    expect(tester.widget<IconButton>(filesButton).onPressed, isNotNull);
+    final filesTile = find.byKey(const ValueKey('terminal-list-files'));
+    final browserTile = find.byKey(const ValueKey('terminal-list-browser'));
     final remoteDesktop = find.byKey(
       const ValueKey('terminal-list-remote-desktop'),
     );
+    expect(filesTile, findsOneWidget);
+    expect(browserTile, findsOneWidget);
     expect(remoteDesktop, findsOneWidget);
+    expect(find.byTooltip('Files'), findsOneWidget);
+    expect(find.byTooltip('Web'), findsOneWidget);
     expect(find.byTooltip('Remote desktop'), findsOneWidget);
-    expect(tester.widget<IconButton>(remoteDesktop).onPressed, isNotNull);
+    expect(tester.widget<InkWell>(filesTile).onTap, isNotNull);
+    expect(tester.widget<InkWell>(browserTile).onTap, isNotNull);
+    expect(tester.widget<InkWell>(remoteDesktop).onTap, isNotNull);
+    // All three prominent feature tiles sit directly above the terminal rows.
+    final firstTerminalTop = tester
+        .getTopLeft(find.byKey(const ValueKey('terminal-row-build')))
+        .dy;
+    expect(tester.getBottomLeft(filesTile).dy, lessThan(firstTerminalTop));
+    expect(tester.getBottomLeft(browserTile).dy, lessThan(firstTerminalTop));
+    expect(tester.getBottomLeft(remoteDesktop).dy, lessThan(firstTerminalTop));
     await tester.tap(find.byTooltip('Search terminals').first);
     await tester.pump();
     await tester.enterText(

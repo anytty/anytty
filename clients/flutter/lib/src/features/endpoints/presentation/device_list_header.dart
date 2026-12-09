@@ -122,28 +122,46 @@ final class _HeaderCircleAction extends StatelessWidget {
         button: true,
         enabled: enabled,
         label: tooltip,
-        child: Material(
-          color: enabled ? bg : bg.withValues(alpha: 0.5),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
-            side: BorderSide(
+        child: Container(
+          decoration: BoxDecoration(
+            color: enabled ? bg : bg.withValues(alpha: 0.5),
+            borderRadius: BorderRadius.circular(13),
+            border: Border.all(
               color: primary
                   ? palette.accent.withValues(alpha: isDark ? 0.35 : 0.22)
                   : (isDark
                         ? palette.border
-                        : palette.border.withValues(alpha: 0.85)),
+                        : palette.border.withValues(alpha: 0.72)),
             ),
+            boxShadow: isDark || primary
+                ? null
+                : const [
+                    BoxShadow(
+                      color: Color(0x0A0F172A),
+                      blurRadius: 10,
+                      offset: Offset(0, 3),
+                    ),
+                  ],
           ),
-          child: InkWell(
-            borderRadius: BorderRadius.circular(12),
-            onTap: enabled ? onTap : null,
-            child: SizedBox(
-              width: 40,
-              height: 40,
-              child: Icon(
-                icon,
-                size: 20,
-                color: enabled ? fg : palette.faint,
+          child: Material(
+            color: Colors.transparent,
+            borderRadius: BorderRadius.circular(13),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(13),
+              onTap: enabled
+                  ? () {
+                      HapticFeedback.selectionClick();
+                      onTap();
+                    }
+                  : null,
+              child: SizedBox(
+                width: 40,
+                height: 40,
+                child: Icon(
+                  icon,
+                  size: 20,
+                  color: enabled ? fg : palette.faint,
+                ),
               ),
             ),
           ),
@@ -447,15 +465,31 @@ final class _HomeBottomNavBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = AnyttyPalette.of(context);
+    final dark = Theme.of(context).brightness == Brightness.dark;
     return DecoratedBox(
       decoration: BoxDecoration(
         color: palette.surface,
-        border: Border(top: BorderSide(color: palette.border)),
+        border: Border(
+          top: BorderSide(
+            color: dark
+                ? palette.border
+                : palette.border.withValues(alpha: 0.72),
+          ),
+        ),
+        boxShadow: dark
+            ? null
+            : const [
+                BoxShadow(
+                  color: Color(0x0A0F172A),
+                  blurRadius: 16,
+                  offset: Offset(0, -4),
+                ),
+              ],
       ),
       child: SafeArea(
         top: false,
         child: SizedBox(
-          height: 60,
+          height: 64,
           child: Row(
             children: [
               Expanded(
@@ -515,17 +549,38 @@ final class _BottomNavItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = AnyttyPalette.of(context);
+    final dark = Theme.of(context).brightness == Brightness.dark;
     final color = selected ? palette.accent : palette.muted;
     return Semantics(
       button: true,
       selected: selected,
       label: label,
       child: InkWell(
-        onTap: onTap,
+        onTap: () {
+          HapticFeedback.selectionClick();
+          onTap();
+        },
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(selected ? activeIcon : inactiveIcon, size: 22, color: color),
+            AnimatedContainer(
+              duration: AnyttyMotion.resolve(context, AnyttyMotion.quick),
+              curve: AnyttyMotion.emphasized,
+              width: 54,
+              height: 30,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: selected
+                    ? palette.accent.withValues(alpha: dark ? 0.22 : 0.12)
+                    : Colors.transparent,
+                borderRadius: BorderRadius.circular(15),
+              ),
+              child: Icon(
+                selected ? activeIcon : inactiveIcon,
+                size: 21,
+                color: color,
+              ),
+            ),
             const SizedBox(height: 3),
             Text(
               label,

@@ -1,10 +1,21 @@
 part of 'terminal_workspace_screen.dart';
 
 final class _TerminalList extends ConsumerStatefulWidget {
-  const _TerminalList({required this.endpointId, required this.label});
+  const _TerminalList({
+    required this.endpointId,
+    required this.label,
+    required this.onOpenFiles,
+    required this.onOpenBrowser,
+    required this.onOpenRemoteDesktop,
+    required this.onCreateTerminal,
+  });
 
   final String endpointId;
   final String label;
+  final VoidCallback onOpenFiles;
+  final VoidCallback onOpenBrowser;
+  final VoidCallback onOpenRemoteDesktop;
+  final VoidCallback onCreateTerminal;
 
   @override
   ConsumerState<_TerminalList> createState() => _TerminalListState();
@@ -147,18 +158,78 @@ final class _TerminalListState extends ConsumerState<_TerminalList>
         onRetry: () => ref.invalidate(terminalListProvider(widget.endpointId)),
       ),
       data: (items) {
+        final featureDock = _WorkspaceFeatureDock(
+          onOpenFiles: widget.onOpenFiles,
+          onOpenBrowser: widget.onOpenBrowser,
+          onOpenRemoteDesktop: widget.onOpenRemoteDesktop,
+        );
         if (items.isEmpty) {
-          return Center(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
+          return RefreshIndicator(
+            onRefresh: () => _refreshInventory(force: true),
+            child: ListView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding: const EdgeInsets.fromLTRB(0, 6, 0, 32),
               children: [
-                Icon(Icons.terminal_rounded, size: 36, color: palette.muted),
-                const SizedBox(height: 12),
-                Text(
-                  anyttyText(context, en: 'No terminals', zh: '暂无终端'),
-                  style: const TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w600,
+                featureDock,
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+                  child: Container(
+                    padding: const EdgeInsets.fromLTRB(24, 32, 24, 24),
+                    decoration: anyttyCardDecoration(context, radius: 20),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Container(
+                          width: 56,
+                          height: 56,
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(
+                            color: palette.surfaceRaised,
+                            borderRadius: BorderRadius.circular(16),
+                          ),
+                          child: Icon(
+                            Icons.terminal_rounded,
+                            size: 28,
+                            color: palette.muted,
+                          ),
+                        ),
+                        const SizedBox(height: 14),
+                        Text(
+                          anyttyText(context, en: 'No terminals', zh: '暂无终端'),
+                          style: TextStyle(
+                            color: palette.text,
+                            fontSize: 16,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        Text(
+                          anyttyText(
+                            context,
+                            en: 'Start a shell session or use Files, Browser, and Remote Desktop above.',
+                            zh: '创建一个新终端会话，或直接使用上方的文件、浏览器和远程桌面。',
+                          ),
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            color: palette.muted,
+                            fontSize: 13,
+                            height: 1.45,
+                          ),
+                        ),
+                        const SizedBox(height: 18),
+                        FilledButton.icon(
+                          onPressed: widget.onCreateTerminal,
+                          icon: const Icon(Icons.add_rounded, size: 19),
+                          label: Text(
+                            anyttyText(
+                              context,
+                              en: 'New terminal',
+                              zh: '新建终端',
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ],
@@ -207,85 +278,92 @@ final class _TerminalListState extends ConsumerState<_TerminalList>
                     unawaited(_runBulkAction(items, _TerminalAction.remove)),
                 onClose: _closeSelection,
               ),
-            if (_searchOpen)
-              _TerminalSearchField(
-                controller: _searchController,
-                focusNode: _searchFocusNode,
-                onClose: _closeSearch,
-              )
-            else
-              _TerminalFilterBar(
-                status: _status,
-                runningCount: runningCount,
-                exitedCount: exitedCount,
-                totalCount: items.length,
-                selectedTagCount: _selectedTagIds.length,
-                tagsAvailable: tags.isNotEmpty,
-                onStatusChanged: (value) => setState(() {
-                  _status = value;
-                  _selectedTerminalIds = const {};
-                }),
-                onTags: () => _showTagFilters(tags, items),
-                onSearch: _openSearch,
-              ),
             Expanded(
               child: RefreshIndicator(
                 onRefresh: () => _refreshInventory(force: true),
-                child: filtered.isEmpty
-                    ? ListView(
-                        physics: const AlwaysScrollableScrollPhysics(),
-                        children: [
-                          const SizedBox(height: 120),
-                          Icon(
-                            Icons.filter_alt_off_rounded,
-                            color: palette.muted,
-                            size: 32,
+                child: LayoutBuilder(
+                  builder: (context, constraints) {
+                    const horizontalPadding = 16.0;
+                    const gap = 10.0;
+                    final columns = constraints.maxWidth >= 720 ? 2 : 1;
+                    final contentWidth =
+                        constraints.maxWidth - horizontalPadding * 2;
+                    final itemWidth =
+                        (contentWidth - gap * (columns - 1)) / columns;
+                    return ListView(
+                      physics: const AlwaysScrollableScrollPhysics(),
+                      padding: const EdgeInsets.fromLTRB(0, 6, 0, 32),
+                      children: [
+                        featureDock,
+                        TerminalResourceStrip(terminals: items),
+                        if (_searchOpen)
+                          _TerminalSearchField(
+                            controller: _searchController,
+                            focusNode: _searchFocusNode,
+                            onClose: _closeSearch,
+                          )
+                        else
+                          _TerminalFilterBar(
+                            status: _status,
+                            runningCount: runningCount,
+                            exitedCount: exitedCount,
+                            totalCount: items.length,
+                            selectedTagCount: _selectedTagIds.length,
+                            tagsAvailable: tags.isNotEmpty,
+                            onStatusChanged: (value) => setState(() {
+                              _status = value;
+                              _selectedTerminalIds = const {};
+                            }),
+                            onTags: () => _showTagFilters(tags, items),
+                            onSearch: _openSearch,
                           ),
-                          const SizedBox(height: 10),
-                          Center(
-                            child: Text(
-                              anyttyText(
-                                context,
-                                en: 'No matching terminals',
-                                zh: '没有符合条件的终端',
-                              ),
+                        const SizedBox(height: 10),
+                        if (filtered.isEmpty)
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(16, 28, 16, 16),
+                            child: Column(
+                              children: [
+                                Icon(
+                                  Icons.filter_alt_off_rounded,
+                                  color: palette.muted,
+                                  size: 32,
+                                ),
+                                const SizedBox(height: 10),
+                                Text(
+                                  anyttyText(
+                                    context,
+                                    en: 'No matching terminals',
+                                    zh: '没有符合条件的终端',
+                                  ),
+                                  style: TextStyle(
+                                    color: palette.muted,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          )
+                        else
+                          Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: horizontalPadding,
+                            ),
+                            child: Wrap(
+                              spacing: gap,
+                              runSpacing: gap,
+                              children: [
+                                for (final terminal in filtered)
+                                  SizedBox(
+                                    width: itemWidth,
+                                    child: _buildTerminalRow(terminal),
+                                  ),
+                              ],
                             ),
                           ),
-                        ],
-                      )
-                    : LayoutBuilder(
-                        builder: (context, constraints) {
-                          const horizontalPadding = 12.0;
-                          const gap = 8.0;
-                          final columns = constraints.maxWidth >= 720 ? 2 : 1;
-                          final contentWidth =
-                              constraints.maxWidth - horizontalPadding * 2;
-                          final itemWidth =
-                              (contentWidth - gap * (columns - 1)) / columns;
-                          return ListView(
-                            physics: const AlwaysScrollableScrollPhysics(),
-                            padding: const EdgeInsets.fromLTRB(
-                              horizontalPadding,
-                              8,
-                              horizontalPadding,
-                              32,
-                            ),
-                            children: [
-                              Wrap(
-                                spacing: gap,
-                                runSpacing: gap,
-                                children: [
-                                  for (final terminal in filtered)
-                                    SizedBox(
-                                      width: itemWidth,
-                                      child: _buildTerminalRow(terminal),
-                                    ),
-                                ],
-                              ),
-                            ],
-                          );
-                        },
-                      ),
+                      ],
+                    );
+                  },
+                ),
               ),
             ),
           ],
@@ -715,7 +793,7 @@ final class _TerminalListLoadingState
         // Anchor the mascot to the viewport, never to the changing route list.
         padding: EdgeInsets.fromLTRB(
           24,
-          (constraints.maxHeight * 0.22).clamp(16.0, 160.0),
+          (constraints.maxHeight * 0.16).clamp(16.0, 130.0),
           24,
           16,
         ),

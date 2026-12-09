@@ -978,6 +978,74 @@ func (x *TerminalCreateSpec) GetScrollback() *TerminalScrollback {
 	return nil
 }
 
+type TerminalResourceUsage struct {
+	state             protoimpl.MessageState `protogen:"open.v1"`
+	Pid               int32                  `protobuf:"varint,1,opt,name=pid,proto3" json:"pid,omitempty"`
+	CpuPercentX100    int32                  `protobuf:"varint,2,opt,name=cpu_percent_x100,json=cpuPercentX100,proto3" json:"cpu_percent_x100,omitempty"`
+	MemoryBytes       uint64                 `protobuf:"varint,3,opt,name=memory_bytes,json=memoryBytes,proto3" json:"memory_bytes,omitempty"`
+	SampledAtUnixNano int64                  `protobuf:"varint,4,opt,name=sampled_at_unix_nano,json=sampledAtUnixNano,proto3" json:"sampled_at_unix_nano,omitempty"`
+	unknownFields     protoimpl.UnknownFields
+	sizeCache         protoimpl.SizeCache
+}
+
+func (x *TerminalResourceUsage) Reset() {
+	*x = TerminalResourceUsage{}
+	mi := &file_provider_v1_provider_proto_msgTypes[6]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *TerminalResourceUsage) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*TerminalResourceUsage) ProtoMessage() {}
+
+func (x *TerminalResourceUsage) ProtoReflect() protoreflect.Message {
+	mi := &file_provider_v1_provider_proto_msgTypes[6]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use TerminalResourceUsage.ProtoReflect.Descriptor instead.
+func (*TerminalResourceUsage) Descriptor() ([]byte, []int) {
+	return file_provider_v1_provider_proto_rawDescGZIP(), []int{6}
+}
+
+func (x *TerminalResourceUsage) GetPid() int32 {
+	if x != nil {
+		return x.Pid
+	}
+	return 0
+}
+
+func (x *TerminalResourceUsage) GetCpuPercentX100() int32 {
+	if x != nil {
+		return x.CpuPercentX100
+	}
+	return 0
+}
+
+func (x *TerminalResourceUsage) GetMemoryBytes() uint64 {
+	if x != nil {
+		return x.MemoryBytes
+	}
+	return 0
+}
+
+func (x *TerminalResourceUsage) GetSampledAtUnixNano() int64 {
+	if x != nil {
+		return x.SampledAtUnixNano
+	}
+	return 0
+}
+
 type TerminalInfo struct {
 	state                protoimpl.MessageState `protogen:"open.v1"`
 	TerminalId           string                 `protobuf:"bytes,1,opt,name=terminal_id,json=terminalId,proto3" json:"terminal_id,omitempty"`
@@ -995,14 +1063,16 @@ type TerminalInfo struct {
 	ForegroundCwd        string                 `protobuf:"bytes,13,opt,name=foreground_cwd,json=foregroundCwd,proto3" json:"foreground_cwd,omitempty"`
 	LastOutputAtUnixNano int64                  `protobuf:"varint,14,opt,name=last_output_at_unix_nano,json=lastOutputAtUnixNano,proto3" json:"last_output_at_unix_nano,omitempty"`
 	// attachment_count 是 provider server 级 attachment 视图计数。
-	AttachmentCount int32 `protobuf:"varint,15,opt,name=attachment_count,json=attachmentCount,proto3" json:"attachment_count,omitempty"`
+	AttachmentCount int32                    `protobuf:"varint,15,opt,name=attachment_count,json=attachmentCount,proto3" json:"attachment_count,omitempty"`
+	Resources       *TerminalResourceUsage   `protobuf:"bytes,16,opt,name=resources,proto3" json:"resources,omitempty"`
+	ResourceHistory []*TerminalResourceUsage `protobuf:"bytes,17,rep,name=resource_history,json=resourceHistory,proto3" json:"resource_history,omitempty"`
 	unknownFields   protoimpl.UnknownFields
 	sizeCache       protoimpl.SizeCache
 }
 
 func (x *TerminalInfo) Reset() {
 	*x = TerminalInfo{}
-	mi := &file_provider_v1_provider_proto_msgTypes[6]
+	mi := &file_provider_v1_provider_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1014,7 +1084,7 @@ func (x *TerminalInfo) String() string {
 func (*TerminalInfo) ProtoMessage() {}
 
 func (x *TerminalInfo) ProtoReflect() protoreflect.Message {
-	mi := &file_provider_v1_provider_proto_msgTypes[6]
+	mi := &file_provider_v1_provider_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1027,7 +1097,7 @@ func (x *TerminalInfo) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TerminalInfo.ProtoReflect.Descriptor instead.
 func (*TerminalInfo) Descriptor() ([]byte, []int) {
-	return file_provider_v1_provider_proto_rawDescGZIP(), []int{6}
+	return file_provider_v1_provider_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *TerminalInfo) GetTerminalId() string {
@@ -1135,6 +1205,20 @@ func (x *TerminalInfo) GetAttachmentCount() int32 {
 	return 0
 }
 
+func (x *TerminalInfo) GetResources() *TerminalResourceUsage {
+	if x != nil {
+		return x.Resources
+	}
+	return nil
+}
+
+func (x *TerminalInfo) GetResourceHistory() []*TerminalResourceUsage {
+	if x != nil {
+		return x.ResourceHistory
+	}
+	return nil
+}
+
 type TerminalListCommand struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -1143,7 +1227,7 @@ type TerminalListCommand struct {
 
 func (x *TerminalListCommand) Reset() {
 	*x = TerminalListCommand{}
-	mi := &file_provider_v1_provider_proto_msgTypes[7]
+	mi := &file_provider_v1_provider_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1155,7 +1239,7 @@ func (x *TerminalListCommand) String() string {
 func (*TerminalListCommand) ProtoMessage() {}
 
 func (x *TerminalListCommand) ProtoReflect() protoreflect.Message {
-	mi := &file_provider_v1_provider_proto_msgTypes[7]
+	mi := &file_provider_v1_provider_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1168,7 +1252,7 @@ func (x *TerminalListCommand) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TerminalListCommand.ProtoReflect.Descriptor instead.
 func (*TerminalListCommand) Descriptor() ([]byte, []int) {
-	return file_provider_v1_provider_proto_rawDescGZIP(), []int{7}
+	return file_provider_v1_provider_proto_rawDescGZIP(), []int{8}
 }
 
 type TerminalListResult struct {
@@ -1180,7 +1264,7 @@ type TerminalListResult struct {
 
 func (x *TerminalListResult) Reset() {
 	*x = TerminalListResult{}
-	mi := &file_provider_v1_provider_proto_msgTypes[8]
+	mi := &file_provider_v1_provider_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1192,7 +1276,7 @@ func (x *TerminalListResult) String() string {
 func (*TerminalListResult) ProtoMessage() {}
 
 func (x *TerminalListResult) ProtoReflect() protoreflect.Message {
-	mi := &file_provider_v1_provider_proto_msgTypes[8]
+	mi := &file_provider_v1_provider_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1205,7 +1289,7 @@ func (x *TerminalListResult) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TerminalListResult.ProtoReflect.Descriptor instead.
 func (*TerminalListResult) Descriptor() ([]byte, []int) {
-	return file_provider_v1_provider_proto_rawDescGZIP(), []int{8}
+	return file_provider_v1_provider_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *TerminalListResult) GetTerminals() []*TerminalInfo {
@@ -1224,7 +1308,7 @@ type TerminalGetResult struct {
 
 func (x *TerminalGetResult) Reset() {
 	*x = TerminalGetResult{}
-	mi := &file_provider_v1_provider_proto_msgTypes[9]
+	mi := &file_provider_v1_provider_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1236,7 +1320,7 @@ func (x *TerminalGetResult) String() string {
 func (*TerminalGetResult) ProtoMessage() {}
 
 func (x *TerminalGetResult) ProtoReflect() protoreflect.Message {
-	mi := &file_provider_v1_provider_proto_msgTypes[9]
+	mi := &file_provider_v1_provider_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1249,7 +1333,7 @@ func (x *TerminalGetResult) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TerminalGetResult.ProtoReflect.Descriptor instead.
 func (*TerminalGetResult) Descriptor() ([]byte, []int) {
-	return file_provider_v1_provider_proto_rawDescGZIP(), []int{9}
+	return file_provider_v1_provider_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *TerminalGetResult) GetTerminal() *TerminalInfo {
@@ -1270,7 +1354,7 @@ type TerminalSetMetadataCommand struct {
 
 func (x *TerminalSetMetadataCommand) Reset() {
 	*x = TerminalSetMetadataCommand{}
-	mi := &file_provider_v1_provider_proto_msgTypes[10]
+	mi := &file_provider_v1_provider_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1282,7 +1366,7 @@ func (x *TerminalSetMetadataCommand) String() string {
 func (*TerminalSetMetadataCommand) ProtoMessage() {}
 
 func (x *TerminalSetMetadataCommand) ProtoReflect() protoreflect.Message {
-	mi := &file_provider_v1_provider_proto_msgTypes[10]
+	mi := &file_provider_v1_provider_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1295,7 +1379,7 @@ func (x *TerminalSetMetadataCommand) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TerminalSetMetadataCommand.ProtoReflect.Descriptor instead.
 func (*TerminalSetMetadataCommand) Descriptor() ([]byte, []int) {
-	return file_provider_v1_provider_proto_rawDescGZIP(), []int{10}
+	return file_provider_v1_provider_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *TerminalSetMetadataCommand) GetTerminal() *TerminalRef {
@@ -1329,7 +1413,7 @@ type TerminalSetTagsCommand struct {
 
 func (x *TerminalSetTagsCommand) Reset() {
 	*x = TerminalSetTagsCommand{}
-	mi := &file_provider_v1_provider_proto_msgTypes[11]
+	mi := &file_provider_v1_provider_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1341,7 +1425,7 @@ func (x *TerminalSetTagsCommand) String() string {
 func (*TerminalSetTagsCommand) ProtoMessage() {}
 
 func (x *TerminalSetTagsCommand) ProtoReflect() protoreflect.Message {
-	mi := &file_provider_v1_provider_proto_msgTypes[11]
+	mi := &file_provider_v1_provider_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1354,7 +1438,7 @@ func (x *TerminalSetTagsCommand) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TerminalSetTagsCommand.ProtoReflect.Descriptor instead.
 func (*TerminalSetTagsCommand) Descriptor() ([]byte, []int) {
-	return file_provider_v1_provider_proto_rawDescGZIP(), []int{11}
+	return file_provider_v1_provider_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *TerminalSetTagsCommand) GetTerminal() *TerminalRef {
@@ -1379,7 +1463,7 @@ type TerminalDefaultsCommand struct {
 
 func (x *TerminalDefaultsCommand) Reset() {
 	*x = TerminalDefaultsCommand{}
-	mi := &file_provider_v1_provider_proto_msgTypes[12]
+	mi := &file_provider_v1_provider_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1391,7 +1475,7 @@ func (x *TerminalDefaultsCommand) String() string {
 func (*TerminalDefaultsCommand) ProtoMessage() {}
 
 func (x *TerminalDefaultsCommand) ProtoReflect() protoreflect.Message {
-	mi := &file_provider_v1_provider_proto_msgTypes[12]
+	mi := &file_provider_v1_provider_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1404,7 +1488,7 @@ func (x *TerminalDefaultsCommand) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TerminalDefaultsCommand.ProtoReflect.Descriptor instead.
 func (*TerminalDefaultsCommand) Descriptor() ([]byte, []int) {
-	return file_provider_v1_provider_proto_rawDescGZIP(), []int{12}
+	return file_provider_v1_provider_proto_rawDescGZIP(), []int{13}
 }
 
 type TerminalDefaults struct {
@@ -1418,7 +1502,7 @@ type TerminalDefaults struct {
 
 func (x *TerminalDefaults) Reset() {
 	*x = TerminalDefaults{}
-	mi := &file_provider_v1_provider_proto_msgTypes[13]
+	mi := &file_provider_v1_provider_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1430,7 +1514,7 @@ func (x *TerminalDefaults) String() string {
 func (*TerminalDefaults) ProtoMessage() {}
 
 func (x *TerminalDefaults) ProtoReflect() protoreflect.Message {
-	mi := &file_provider_v1_provider_proto_msgTypes[13]
+	mi := &file_provider_v1_provider_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1443,7 +1527,7 @@ func (x *TerminalDefaults) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TerminalDefaults.ProtoReflect.Descriptor instead.
 func (*TerminalDefaults) Descriptor() ([]byte, []int) {
-	return file_provider_v1_provider_proto_rawDescGZIP(), []int{13}
+	return file_provider_v1_provider_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *TerminalDefaults) GetCommand() []string {
@@ -1477,7 +1561,7 @@ type PathListDirectoriesCommand struct {
 
 func (x *PathListDirectoriesCommand) Reset() {
 	*x = PathListDirectoriesCommand{}
-	mi := &file_provider_v1_provider_proto_msgTypes[14]
+	mi := &file_provider_v1_provider_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1489,7 +1573,7 @@ func (x *PathListDirectoriesCommand) String() string {
 func (*PathListDirectoriesCommand) ProtoMessage() {}
 
 func (x *PathListDirectoriesCommand) ProtoReflect() protoreflect.Message {
-	mi := &file_provider_v1_provider_proto_msgTypes[14]
+	mi := &file_provider_v1_provider_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1502,7 +1586,7 @@ func (x *PathListDirectoriesCommand) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PathListDirectoriesCommand.ProtoReflect.Descriptor instead.
 func (*PathListDirectoriesCommand) Descriptor() ([]byte, []int) {
-	return file_provider_v1_provider_proto_rawDescGZIP(), []int{14}
+	return file_provider_v1_provider_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *PathListDirectoriesCommand) GetPrefix() string {
@@ -1529,7 +1613,7 @@ type PathDirectory struct {
 
 func (x *PathDirectory) Reset() {
 	*x = PathDirectory{}
-	mi := &file_provider_v1_provider_proto_msgTypes[15]
+	mi := &file_provider_v1_provider_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1541,7 +1625,7 @@ func (x *PathDirectory) String() string {
 func (*PathDirectory) ProtoMessage() {}
 
 func (x *PathDirectory) ProtoReflect() protoreflect.Message {
-	mi := &file_provider_v1_provider_proto_msgTypes[15]
+	mi := &file_provider_v1_provider_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1554,7 +1638,7 @@ func (x *PathDirectory) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PathDirectory.ProtoReflect.Descriptor instead.
 func (*PathDirectory) Descriptor() ([]byte, []int) {
-	return file_provider_v1_provider_proto_rawDescGZIP(), []int{15}
+	return file_provider_v1_provider_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *PathDirectory) GetName() string {
@@ -1583,7 +1667,7 @@ type PathListDirectoriesResult struct {
 
 func (x *PathListDirectoriesResult) Reset() {
 	*x = PathListDirectoriesResult{}
-	mi := &file_provider_v1_provider_proto_msgTypes[16]
+	mi := &file_provider_v1_provider_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1595,7 +1679,7 @@ func (x *PathListDirectoriesResult) String() string {
 func (*PathListDirectoriesResult) ProtoMessage() {}
 
 func (x *PathListDirectoriesResult) ProtoReflect() protoreflect.Message {
-	mi := &file_provider_v1_provider_proto_msgTypes[16]
+	mi := &file_provider_v1_provider_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1608,7 +1692,7 @@ func (x *PathListDirectoriesResult) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PathListDirectoriesResult.ProtoReflect.Descriptor instead.
 func (*PathListDirectoriesResult) Descriptor() ([]byte, []int) {
-	return file_provider_v1_provider_proto_rawDescGZIP(), []int{16}
+	return file_provider_v1_provider_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *PathListDirectoriesResult) GetBasePath() string {
@@ -1647,7 +1731,7 @@ type Acknowledge struct {
 
 func (x *Acknowledge) Reset() {
 	*x = Acknowledge{}
-	mi := &file_provider_v1_provider_proto_msgTypes[17]
+	mi := &file_provider_v1_provider_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1659,7 +1743,7 @@ func (x *Acknowledge) String() string {
 func (*Acknowledge) ProtoMessage() {}
 
 func (x *Acknowledge) ProtoReflect() protoreflect.Message {
-	mi := &file_provider_v1_provider_proto_msgTypes[17]
+	mi := &file_provider_v1_provider_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1672,7 +1756,7 @@ func (x *Acknowledge) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Acknowledge.ProtoReflect.Descriptor instead.
 func (*Acknowledge) Descriptor() ([]byte, []int) {
-	return file_provider_v1_provider_proto_rawDescGZIP(), []int{17}
+	return file_provider_v1_provider_proto_rawDescGZIP(), []int{18}
 }
 
 type CellStyle struct {
@@ -1691,7 +1775,7 @@ type CellStyle struct {
 
 func (x *CellStyle) Reset() {
 	*x = CellStyle{}
-	mi := &file_provider_v1_provider_proto_msgTypes[18]
+	mi := &file_provider_v1_provider_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1703,7 +1787,7 @@ func (x *CellStyle) String() string {
 func (*CellStyle) ProtoMessage() {}
 
 func (x *CellStyle) ProtoReflect() protoreflect.Message {
-	mi := &file_provider_v1_provider_proto_msgTypes[18]
+	mi := &file_provider_v1_provider_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1716,7 +1800,7 @@ func (x *CellStyle) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CellStyle.ProtoReflect.Descriptor instead.
 func (*CellStyle) Descriptor() ([]byte, []int) {
-	return file_provider_v1_provider_proto_rawDescGZIP(), []int{18}
+	return file_provider_v1_provider_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *CellStyle) GetForeground() string {
@@ -1788,7 +1872,7 @@ type ScreenCell struct {
 
 func (x *ScreenCell) Reset() {
 	*x = ScreenCell{}
-	mi := &file_provider_v1_provider_proto_msgTypes[19]
+	mi := &file_provider_v1_provider_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1800,7 +1884,7 @@ func (x *ScreenCell) String() string {
 func (*ScreenCell) ProtoMessage() {}
 
 func (x *ScreenCell) ProtoReflect() protoreflect.Message {
-	mi := &file_provider_v1_provider_proto_msgTypes[19]
+	mi := &file_provider_v1_provider_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1813,7 +1897,7 @@ func (x *ScreenCell) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ScreenCell.ProtoReflect.Descriptor instead.
 func (*ScreenCell) Descriptor() ([]byte, []int) {
-	return file_provider_v1_provider_proto_rawDescGZIP(), []int{19}
+	return file_provider_v1_provider_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *ScreenCell) GetContent() string {
@@ -1863,7 +1947,7 @@ type ScreenRow struct {
 
 func (x *ScreenRow) Reset() {
 	*x = ScreenRow{}
-	mi := &file_provider_v1_provider_proto_msgTypes[20]
+	mi := &file_provider_v1_provider_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1875,7 +1959,7 @@ func (x *ScreenRow) String() string {
 func (*ScreenRow) ProtoMessage() {}
 
 func (x *ScreenRow) ProtoReflect() protoreflect.Message {
-	mi := &file_provider_v1_provider_proto_msgTypes[20]
+	mi := &file_provider_v1_provider_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1888,7 +1972,7 @@ func (x *ScreenRow) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ScreenRow.ProtoReflect.Descriptor instead.
 func (*ScreenRow) Descriptor() ([]byte, []int) {
-	return file_provider_v1_provider_proto_rawDescGZIP(), []int{20}
+	return file_provider_v1_provider_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *ScreenRow) GetCells() []*ScreenCell {
@@ -1925,7 +2009,7 @@ type TerminalCursor struct {
 
 func (x *TerminalCursor) Reset() {
 	*x = TerminalCursor{}
-	mi := &file_provider_v1_provider_proto_msgTypes[21]
+	mi := &file_provider_v1_provider_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1937,7 +2021,7 @@ func (x *TerminalCursor) String() string {
 func (*TerminalCursor) ProtoMessage() {}
 
 func (x *TerminalCursor) ProtoReflect() protoreflect.Message {
-	mi := &file_provider_v1_provider_proto_msgTypes[21]
+	mi := &file_provider_v1_provider_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1950,7 +2034,7 @@ func (x *TerminalCursor) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TerminalCursor.ProtoReflect.Descriptor instead.
 func (*TerminalCursor) Descriptor() ([]byte, []int) {
-	return file_provider_v1_provider_proto_rawDescGZIP(), []int{21}
+	return file_provider_v1_provider_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *TerminalCursor) GetRow() int32 {
@@ -2007,7 +2091,7 @@ type TerminalModes struct {
 
 func (x *TerminalModes) Reset() {
 	*x = TerminalModes{}
-	mi := &file_provider_v1_provider_proto_msgTypes[22]
+	mi := &file_provider_v1_provider_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2019,7 +2103,7 @@ func (x *TerminalModes) String() string {
 func (*TerminalModes) ProtoMessage() {}
 
 func (x *TerminalModes) ProtoReflect() protoreflect.Message {
-	mi := &file_provider_v1_provider_proto_msgTypes[22]
+	mi := &file_provider_v1_provider_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2032,7 +2116,7 @@ func (x *TerminalModes) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TerminalModes.ProtoReflect.Descriptor instead.
 func (*TerminalModes) Descriptor() ([]byte, []int) {
-	return file_provider_v1_provider_proto_rawDescGZIP(), []int{22}
+	return file_provider_v1_provider_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *TerminalModes) GetAlternateScreen() bool {
@@ -2123,7 +2207,7 @@ type HistoryCursor struct {
 
 func (x *HistoryCursor) Reset() {
 	*x = HistoryCursor{}
-	mi := &file_provider_v1_provider_proto_msgTypes[23]
+	mi := &file_provider_v1_provider_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2135,7 +2219,7 @@ func (x *HistoryCursor) String() string {
 func (*HistoryCursor) ProtoMessage() {}
 
 func (x *HistoryCursor) ProtoReflect() protoreflect.Message {
-	mi := &file_provider_v1_provider_proto_msgTypes[23]
+	mi := &file_provider_v1_provider_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2148,7 +2232,7 @@ func (x *HistoryCursor) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use HistoryCursor.ProtoReflect.Descriptor instead.
 func (*HistoryCursor) Descriptor() ([]byte, []int) {
-	return file_provider_v1_provider_proto_rawDescGZIP(), []int{23}
+	return file_provider_v1_provider_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *HistoryCursor) GetLineId() uint64 {
@@ -2184,7 +2268,7 @@ type HistoryRange struct {
 
 func (x *HistoryRange) Reset() {
 	*x = HistoryRange{}
-	mi := &file_provider_v1_provider_proto_msgTypes[24]
+	mi := &file_provider_v1_provider_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2196,7 +2280,7 @@ func (x *HistoryRange) String() string {
 func (*HistoryRange) ProtoMessage() {}
 
 func (x *HistoryRange) ProtoReflect() protoreflect.Message {
-	mi := &file_provider_v1_provider_proto_msgTypes[24]
+	mi := &file_provider_v1_provider_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2209,7 +2293,7 @@ func (x *HistoryRange) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use HistoryRange.ProtoReflect.Descriptor instead.
 func (*HistoryRange) Descriptor() ([]byte, []int) {
-	return file_provider_v1_provider_proto_rawDescGZIP(), []int{24}
+	return file_provider_v1_provider_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *HistoryRange) GetStartLineId() uint64 {
@@ -2259,7 +2343,7 @@ type HistoryWindowCommand struct {
 
 func (x *HistoryWindowCommand) Reset() {
 	*x = HistoryWindowCommand{}
-	mi := &file_provider_v1_provider_proto_msgTypes[25]
+	mi := &file_provider_v1_provider_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2271,7 +2355,7 @@ func (x *HistoryWindowCommand) String() string {
 func (*HistoryWindowCommand) ProtoMessage() {}
 
 func (x *HistoryWindowCommand) ProtoReflect() protoreflect.Message {
-	mi := &file_provider_v1_provider_proto_msgTypes[25]
+	mi := &file_provider_v1_provider_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2284,7 +2368,7 @@ func (x *HistoryWindowCommand) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use HistoryWindowCommand.ProtoReflect.Descriptor instead.
 func (*HistoryWindowCommand) Descriptor() ([]byte, []int) {
-	return file_provider_v1_provider_proto_rawDescGZIP(), []int{25}
+	return file_provider_v1_provider_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *HistoryWindowCommand) GetTerminal() *TerminalRef {
@@ -2376,7 +2460,7 @@ type HistoryCopyCommand struct {
 
 func (x *HistoryCopyCommand) Reset() {
 	*x = HistoryCopyCommand{}
-	mi := &file_provider_v1_provider_proto_msgTypes[26]
+	mi := &file_provider_v1_provider_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2388,7 +2472,7 @@ func (x *HistoryCopyCommand) String() string {
 func (*HistoryCopyCommand) ProtoMessage() {}
 
 func (x *HistoryCopyCommand) ProtoReflect() protoreflect.Message {
-	mi := &file_provider_v1_provider_proto_msgTypes[26]
+	mi := &file_provider_v1_provider_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2401,7 +2485,7 @@ func (x *HistoryCopyCommand) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use HistoryCopyCommand.ProtoReflect.Descriptor instead.
 func (*HistoryCopyCommand) Descriptor() ([]byte, []int) {
-	return file_provider_v1_provider_proto_rawDescGZIP(), []int{26}
+	return file_provider_v1_provider_proto_rawDescGZIP(), []int{27}
 }
 
 func (x *HistoryCopyCommand) GetTerminal() *TerminalRef {
@@ -2442,7 +2526,7 @@ type HistoryTextPosition struct {
 
 func (x *HistoryTextPosition) Reset() {
 	*x = HistoryTextPosition{}
-	mi := &file_provider_v1_provider_proto_msgTypes[27]
+	mi := &file_provider_v1_provider_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2454,7 +2538,7 @@ func (x *HistoryTextPosition) String() string {
 func (*HistoryTextPosition) ProtoMessage() {}
 
 func (x *HistoryTextPosition) ProtoReflect() protoreflect.Message {
-	mi := &file_provider_v1_provider_proto_msgTypes[27]
+	mi := &file_provider_v1_provider_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2467,7 +2551,7 @@ func (x *HistoryTextPosition) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use HistoryTextPosition.ProtoReflect.Descriptor instead.
 func (*HistoryTextPosition) Descriptor() ([]byte, []int) {
-	return file_provider_v1_provider_proto_rawDescGZIP(), []int{27}
+	return file_provider_v1_provider_proto_rawDescGZIP(), []int{28}
 }
 
 func (x *HistoryTextPosition) GetLineId() uint64 {
@@ -2505,7 +2589,7 @@ type HistorySearchCommand struct {
 
 func (x *HistorySearchCommand) Reset() {
 	*x = HistorySearchCommand{}
-	mi := &file_provider_v1_provider_proto_msgTypes[28]
+	mi := &file_provider_v1_provider_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2517,7 +2601,7 @@ func (x *HistorySearchCommand) String() string {
 func (*HistorySearchCommand) ProtoMessage() {}
 
 func (x *HistorySearchCommand) ProtoReflect() protoreflect.Message {
-	mi := &file_provider_v1_provider_proto_msgTypes[28]
+	mi := &file_provider_v1_provider_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2530,7 +2614,7 @@ func (x *HistorySearchCommand) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use HistorySearchCommand.ProtoReflect.Descriptor instead.
 func (*HistorySearchCommand) Descriptor() ([]byte, []int) {
-	return file_provider_v1_provider_proto_rawDescGZIP(), []int{28}
+	return file_provider_v1_provider_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *HistorySearchCommand) GetTerminal() *TerminalRef {
@@ -2628,7 +2712,7 @@ type HistoryReleaseCommand struct {
 
 func (x *HistoryReleaseCommand) Reset() {
 	*x = HistoryReleaseCommand{}
-	mi := &file_provider_v1_provider_proto_msgTypes[29]
+	mi := &file_provider_v1_provider_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2640,7 +2724,7 @@ func (x *HistoryReleaseCommand) String() string {
 func (*HistoryReleaseCommand) ProtoMessage() {}
 
 func (x *HistoryReleaseCommand) ProtoReflect() protoreflect.Message {
-	mi := &file_provider_v1_provider_proto_msgTypes[29]
+	mi := &file_provider_v1_provider_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2653,7 +2737,7 @@ func (x *HistoryReleaseCommand) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use HistoryReleaseCommand.ProtoReflect.Descriptor instead.
 func (*HistoryReleaseCommand) Descriptor() ([]byte, []int) {
-	return file_provider_v1_provider_proto_rawDescGZIP(), []int{29}
+	return file_provider_v1_provider_proto_rawDescGZIP(), []int{30}
 }
 
 func (x *HistoryReleaseCommand) GetTerminal() *TerminalRef {
@@ -2686,7 +2770,7 @@ type HistoryBacklogStatusCommand struct {
 
 func (x *HistoryBacklogStatusCommand) Reset() {
 	*x = HistoryBacklogStatusCommand{}
-	mi := &file_provider_v1_provider_proto_msgTypes[30]
+	mi := &file_provider_v1_provider_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2698,7 +2782,7 @@ func (x *HistoryBacklogStatusCommand) String() string {
 func (*HistoryBacklogStatusCommand) ProtoMessage() {}
 
 func (x *HistoryBacklogStatusCommand) ProtoReflect() protoreflect.Message {
-	mi := &file_provider_v1_provider_proto_msgTypes[30]
+	mi := &file_provider_v1_provider_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2711,7 +2795,7 @@ func (x *HistoryBacklogStatusCommand) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use HistoryBacklogStatusCommand.ProtoReflect.Descriptor instead.
 func (*HistoryBacklogStatusCommand) Descriptor() ([]byte, []int) {
-	return file_provider_v1_provider_proto_rawDescGZIP(), []int{30}
+	return file_provider_v1_provider_proto_rawDescGZIP(), []int{31}
 }
 
 func (x *HistoryBacklogStatusCommand) GetTerminal() *TerminalRef {
@@ -2741,7 +2825,7 @@ type HistoryLineSpan struct {
 
 func (x *HistoryLineSpan) Reset() {
 	*x = HistoryLineSpan{}
-	mi := &file_provider_v1_provider_proto_msgTypes[31]
+	mi := &file_provider_v1_provider_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2753,7 +2837,7 @@ func (x *HistoryLineSpan) String() string {
 func (*HistoryLineSpan) ProtoMessage() {}
 
 func (x *HistoryLineSpan) ProtoReflect() protoreflect.Message {
-	mi := &file_provider_v1_provider_proto_msgTypes[31]
+	mi := &file_provider_v1_provider_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2766,7 +2850,7 @@ func (x *HistoryLineSpan) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use HistoryLineSpan.ProtoReflect.Descriptor instead.
 func (*HistoryLineSpan) Descriptor() ([]byte, []int) {
-	return file_provider_v1_provider_proto_rawDescGZIP(), []int{31}
+	return file_provider_v1_provider_proto_rawDescGZIP(), []int{32}
 }
 
 func (x *HistoryLineSpan) GetStartRow() int32 {
@@ -2875,7 +2959,7 @@ type HistoryRow struct {
 
 func (x *HistoryRow) Reset() {
 	*x = HistoryRow{}
-	mi := &file_provider_v1_provider_proto_msgTypes[32]
+	mi := &file_provider_v1_provider_proto_msgTypes[33]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2887,7 +2971,7 @@ func (x *HistoryRow) String() string {
 func (*HistoryRow) ProtoMessage() {}
 
 func (x *HistoryRow) ProtoReflect() protoreflect.Message {
-	mi := &file_provider_v1_provider_proto_msgTypes[32]
+	mi := &file_provider_v1_provider_proto_msgTypes[33]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2900,7 +2984,7 @@ func (x *HistoryRow) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use HistoryRow.ProtoReflect.Descriptor instead.
 func (*HistoryRow) Descriptor() ([]byte, []int) {
-	return file_provider_v1_provider_proto_rawDescGZIP(), []int{32}
+	return file_provider_v1_provider_proto_rawDescGZIP(), []int{33}
 }
 
 func (x *HistoryRow) GetRow() *ScreenRow {
@@ -3014,7 +3098,7 @@ type HistoryViewportAnchor struct {
 
 func (x *HistoryViewportAnchor) Reset() {
 	*x = HistoryViewportAnchor{}
-	mi := &file_provider_v1_provider_proto_msgTypes[33]
+	mi := &file_provider_v1_provider_proto_msgTypes[34]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3026,7 +3110,7 @@ func (x *HistoryViewportAnchor) String() string {
 func (*HistoryViewportAnchor) ProtoMessage() {}
 
 func (x *HistoryViewportAnchor) ProtoReflect() protoreflect.Message {
-	mi := &file_provider_v1_provider_proto_msgTypes[33]
+	mi := &file_provider_v1_provider_proto_msgTypes[34]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3039,7 +3123,7 @@ func (x *HistoryViewportAnchor) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use HistoryViewportAnchor.ProtoReflect.Descriptor instead.
 func (*HistoryViewportAnchor) Descriptor() ([]byte, []int) {
-	return file_provider_v1_provider_proto_rawDescGZIP(), []int{33}
+	return file_provider_v1_provider_proto_rawDescGZIP(), []int{34}
 }
 
 func (x *HistoryViewportAnchor) GetTopLineId() uint64 {
@@ -3104,7 +3188,7 @@ type HistoryWindowResult struct {
 
 func (x *HistoryWindowResult) Reset() {
 	*x = HistoryWindowResult{}
-	mi := &file_provider_v1_provider_proto_msgTypes[34]
+	mi := &file_provider_v1_provider_proto_msgTypes[35]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3116,7 +3200,7 @@ func (x *HistoryWindowResult) String() string {
 func (*HistoryWindowResult) ProtoMessage() {}
 
 func (x *HistoryWindowResult) ProtoReflect() protoreflect.Message {
-	mi := &file_provider_v1_provider_proto_msgTypes[34]
+	mi := &file_provider_v1_provider_proto_msgTypes[35]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3129,7 +3213,7 @@ func (x *HistoryWindowResult) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use HistoryWindowResult.ProtoReflect.Descriptor instead.
 func (*HistoryWindowResult) Descriptor() ([]byte, []int) {
-	return file_provider_v1_provider_proto_rawDescGZIP(), []int{34}
+	return file_provider_v1_provider_proto_rawDescGZIP(), []int{35}
 }
 
 func (x *HistoryWindowResult) GetTerminal() *TerminalRef {
@@ -3276,7 +3360,7 @@ type HistoryCopyResult struct {
 
 func (x *HistoryCopyResult) Reset() {
 	*x = HistoryCopyResult{}
-	mi := &file_provider_v1_provider_proto_msgTypes[35]
+	mi := &file_provider_v1_provider_proto_msgTypes[36]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3288,7 +3372,7 @@ func (x *HistoryCopyResult) String() string {
 func (*HistoryCopyResult) ProtoMessage() {}
 
 func (x *HistoryCopyResult) ProtoReflect() protoreflect.Message {
-	mi := &file_provider_v1_provider_proto_msgTypes[35]
+	mi := &file_provider_v1_provider_proto_msgTypes[36]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3301,7 +3385,7 @@ func (x *HistoryCopyResult) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use HistoryCopyResult.ProtoReflect.Descriptor instead.
 func (*HistoryCopyResult) Descriptor() ([]byte, []int) {
-	return file_provider_v1_provider_proto_rawDescGZIP(), []int{35}
+	return file_provider_v1_provider_proto_rawDescGZIP(), []int{36}
 }
 
 func (x *HistoryCopyResult) GetText() string {
@@ -3340,7 +3424,7 @@ type HistorySearchResult struct {
 
 func (x *HistorySearchResult) Reset() {
 	*x = HistorySearchResult{}
-	mi := &file_provider_v1_provider_proto_msgTypes[36]
+	mi := &file_provider_v1_provider_proto_msgTypes[37]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3352,7 +3436,7 @@ func (x *HistorySearchResult) String() string {
 func (*HistorySearchResult) ProtoMessage() {}
 
 func (x *HistorySearchResult) ProtoReflect() protoreflect.Message {
-	mi := &file_provider_v1_provider_proto_msgTypes[36]
+	mi := &file_provider_v1_provider_proto_msgTypes[37]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3365,7 +3449,7 @@ func (x *HistorySearchResult) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use HistorySearchResult.ProtoReflect.Descriptor instead.
 func (*HistorySearchResult) Descriptor() ([]byte, []int) {
-	return file_provider_v1_provider_proto_rawDescGZIP(), []int{36}
+	return file_provider_v1_provider_proto_rawDescGZIP(), []int{37}
 }
 
 func (x *HistorySearchResult) GetFound() bool {
@@ -3438,7 +3522,7 @@ type HistoryBacklogStatusResult struct {
 
 func (x *HistoryBacklogStatusResult) Reset() {
 	*x = HistoryBacklogStatusResult{}
-	mi := &file_provider_v1_provider_proto_msgTypes[37]
+	mi := &file_provider_v1_provider_proto_msgTypes[38]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3450,7 +3534,7 @@ func (x *HistoryBacklogStatusResult) String() string {
 func (*HistoryBacklogStatusResult) ProtoMessage() {}
 
 func (x *HistoryBacklogStatusResult) ProtoReflect() protoreflect.Message {
-	mi := &file_provider_v1_provider_proto_msgTypes[37]
+	mi := &file_provider_v1_provider_proto_msgTypes[38]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3463,7 +3547,7 @@ func (x *HistoryBacklogStatusResult) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use HistoryBacklogStatusResult.ProtoReflect.Descriptor instead.
 func (*HistoryBacklogStatusResult) Descriptor() ([]byte, []int) {
-	return file_provider_v1_provider_proto_rawDescGZIP(), []int{37}
+	return file_provider_v1_provider_proto_rawDescGZIP(), []int{38}
 }
 
 func (x *HistoryBacklogStatusResult) GetTerminal() *TerminalRef {
@@ -3567,7 +3651,7 @@ type LiveScreenNextCommand struct {
 
 func (x *LiveScreenNextCommand) Reset() {
 	*x = LiveScreenNextCommand{}
-	mi := &file_provider_v1_provider_proto_msgTypes[38]
+	mi := &file_provider_v1_provider_proto_msgTypes[39]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3579,7 +3663,7 @@ func (x *LiveScreenNextCommand) String() string {
 func (*LiveScreenNextCommand) ProtoMessage() {}
 
 func (x *LiveScreenNextCommand) ProtoReflect() protoreflect.Message {
-	mi := &file_provider_v1_provider_proto_msgTypes[38]
+	mi := &file_provider_v1_provider_proto_msgTypes[39]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3592,7 +3676,7 @@ func (x *LiveScreenNextCommand) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LiveScreenNextCommand.ProtoReflect.Descriptor instead.
 func (*LiveScreenNextCommand) Descriptor() ([]byte, []int) {
-	return file_provider_v1_provider_proto_rawDescGZIP(), []int{38}
+	return file_provider_v1_provider_proto_rawDescGZIP(), []int{39}
 }
 
 func (x *LiveScreenNextCommand) GetTerminal() *TerminalRef {
@@ -3620,7 +3704,7 @@ type ScreenRowCopy struct {
 
 func (x *ScreenRowCopy) Reset() {
 	*x = ScreenRowCopy{}
-	mi := &file_provider_v1_provider_proto_msgTypes[39]
+	mi := &file_provider_v1_provider_proto_msgTypes[40]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3632,7 +3716,7 @@ func (x *ScreenRowCopy) String() string {
 func (*ScreenRowCopy) ProtoMessage() {}
 
 func (x *ScreenRowCopy) ProtoReflect() protoreflect.Message {
-	mi := &file_provider_v1_provider_proto_msgTypes[39]
+	mi := &file_provider_v1_provider_proto_msgTypes[40]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3645,7 +3729,7 @@ func (x *ScreenRowCopy) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ScreenRowCopy.ProtoReflect.Descriptor instead.
 func (*ScreenRowCopy) Descriptor() ([]byte, []int) {
-	return file_provider_v1_provider_proto_rawDescGZIP(), []int{39}
+	return file_provider_v1_provider_proto_rawDescGZIP(), []int{40}
 }
 
 func (x *ScreenRowCopy) GetSourceRow() int32 {
@@ -3679,7 +3763,7 @@ type ScreenRowReplace struct {
 
 func (x *ScreenRowReplace) Reset() {
 	*x = ScreenRowReplace{}
-	mi := &file_provider_v1_provider_proto_msgTypes[40]
+	mi := &file_provider_v1_provider_proto_msgTypes[41]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3691,7 +3775,7 @@ func (x *ScreenRowReplace) String() string {
 func (*ScreenRowReplace) ProtoMessage() {}
 
 func (x *ScreenRowReplace) ProtoReflect() protoreflect.Message {
-	mi := &file_provider_v1_provider_proto_msgTypes[40]
+	mi := &file_provider_v1_provider_proto_msgTypes[41]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3704,7 +3788,7 @@ func (x *ScreenRowReplace) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ScreenRowReplace.ProtoReflect.Descriptor instead.
 func (*ScreenRowReplace) Descriptor() ([]byte, []int) {
-	return file_provider_v1_provider_proto_rawDescGZIP(), []int{40}
+	return file_provider_v1_provider_proto_rawDescGZIP(), []int{41}
 }
 
 func (x *ScreenRowReplace) GetRowIndex() int32 {
@@ -3740,7 +3824,7 @@ type NativeScreenResult struct {
 
 func (x *NativeScreenResult) Reset() {
 	*x = NativeScreenResult{}
-	mi := &file_provider_v1_provider_proto_msgTypes[41]
+	mi := &file_provider_v1_provider_proto_msgTypes[42]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3752,7 +3836,7 @@ func (x *NativeScreenResult) String() string {
 func (*NativeScreenResult) ProtoMessage() {}
 
 func (x *NativeScreenResult) ProtoReflect() protoreflect.Message {
-	mi := &file_provider_v1_provider_proto_msgTypes[41]
+	mi := &file_provider_v1_provider_proto_msgTypes[42]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3765,7 +3849,7 @@ func (x *NativeScreenResult) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use NativeScreenResult.ProtoReflect.Descriptor instead.
 func (*NativeScreenResult) Descriptor() ([]byte, []int) {
-	return file_provider_v1_provider_proto_rawDescGZIP(), []int{41}
+	return file_provider_v1_provider_proto_rawDescGZIP(), []int{42}
 }
 
 func (x *NativeScreenResult) GetTerminal() *TerminalRef {
@@ -3856,7 +3940,7 @@ type TerminalAttachmentProjection struct {
 
 func (x *TerminalAttachmentProjection) Reset() {
 	*x = TerminalAttachmentProjection{}
-	mi := &file_provider_v1_provider_proto_msgTypes[42]
+	mi := &file_provider_v1_provider_proto_msgTypes[43]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3868,7 +3952,7 @@ func (x *TerminalAttachmentProjection) String() string {
 func (*TerminalAttachmentProjection) ProtoMessage() {}
 
 func (x *TerminalAttachmentProjection) ProtoReflect() protoreflect.Message {
-	mi := &file_provider_v1_provider_proto_msgTypes[42]
+	mi := &file_provider_v1_provider_proto_msgTypes[43]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3881,7 +3965,7 @@ func (x *TerminalAttachmentProjection) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TerminalAttachmentProjection.ProtoReflect.Descriptor instead.
 func (*TerminalAttachmentProjection) Descriptor() ([]byte, []int) {
-	return file_provider_v1_provider_proto_rawDescGZIP(), []int{42}
+	return file_provider_v1_provider_proto_rawDescGZIP(), []int{43}
 }
 
 func (x *TerminalAttachmentProjection) GetAttachmentCount() int32 {
@@ -3918,7 +4002,7 @@ type TerminalEvent struct {
 
 func (x *TerminalEvent) Reset() {
 	*x = TerminalEvent{}
-	mi := &file_provider_v1_provider_proto_msgTypes[43]
+	mi := &file_provider_v1_provider_proto_msgTypes[44]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3930,7 +4014,7 @@ func (x *TerminalEvent) String() string {
 func (*TerminalEvent) ProtoMessage() {}
 
 func (x *TerminalEvent) ProtoReflect() protoreflect.Message {
-	mi := &file_provider_v1_provider_proto_msgTypes[43]
+	mi := &file_provider_v1_provider_proto_msgTypes[44]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3943,7 +4027,7 @@ func (x *TerminalEvent) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TerminalEvent.ProtoReflect.Descriptor instead.
 func (*TerminalEvent) Descriptor() ([]byte, []int) {
-	return file_provider_v1_provider_proto_rawDescGZIP(), []int{43}
+	return file_provider_v1_provider_proto_rawDescGZIP(), []int{44}
 }
 
 func (x *TerminalEvent) GetType() TerminalEventType {
@@ -3991,7 +4075,7 @@ type EventSubscribeCommand struct {
 
 func (x *EventSubscribeCommand) Reset() {
 	*x = EventSubscribeCommand{}
-	mi := &file_provider_v1_provider_proto_msgTypes[44]
+	mi := &file_provider_v1_provider_proto_msgTypes[45]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4003,7 +4087,7 @@ func (x *EventSubscribeCommand) String() string {
 func (*EventSubscribeCommand) ProtoMessage() {}
 
 func (x *EventSubscribeCommand) ProtoReflect() protoreflect.Message {
-	mi := &file_provider_v1_provider_proto_msgTypes[44]
+	mi := &file_provider_v1_provider_proto_msgTypes[45]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4016,7 +4100,7 @@ func (x *EventSubscribeCommand) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EventSubscribeCommand.ProtoReflect.Descriptor instead.
 func (*EventSubscribeCommand) Descriptor() ([]byte, []int) {
-	return file_provider_v1_provider_proto_rawDescGZIP(), []int{44}
+	return file_provider_v1_provider_proto_rawDescGZIP(), []int{45}
 }
 
 func (x *EventSubscribeCommand) GetTerminalId() string {
@@ -4042,7 +4126,7 @@ type EventSubscriptionReleaseCommand struct {
 
 func (x *EventSubscriptionReleaseCommand) Reset() {
 	*x = EventSubscriptionReleaseCommand{}
-	mi := &file_provider_v1_provider_proto_msgTypes[45]
+	mi := &file_provider_v1_provider_proto_msgTypes[46]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4054,7 +4138,7 @@ func (x *EventSubscriptionReleaseCommand) String() string {
 func (*EventSubscriptionReleaseCommand) ProtoMessage() {}
 
 func (x *EventSubscriptionReleaseCommand) ProtoReflect() protoreflect.Message {
-	mi := &file_provider_v1_provider_proto_msgTypes[45]
+	mi := &file_provider_v1_provider_proto_msgTypes[46]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4067,7 +4151,7 @@ func (x *EventSubscriptionReleaseCommand) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EventSubscriptionReleaseCommand.ProtoReflect.Descriptor instead.
 func (*EventSubscriptionReleaseCommand) Descriptor() ([]byte, []int) {
-	return file_provider_v1_provider_proto_rawDescGZIP(), []int{45}
+	return file_provider_v1_provider_proto_rawDescGZIP(), []int{46}
 }
 
 func (x *EventSubscriptionReleaseCommand) GetOpaqueToken() []byte {
@@ -4087,7 +4171,7 @@ type EventSubscriptionResult struct {
 
 func (x *EventSubscriptionResult) Reset() {
 	*x = EventSubscriptionResult{}
-	mi := &file_provider_v1_provider_proto_msgTypes[46]
+	mi := &file_provider_v1_provider_proto_msgTypes[47]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4099,7 +4183,7 @@ func (x *EventSubscriptionResult) String() string {
 func (*EventSubscriptionResult) ProtoMessage() {}
 
 func (x *EventSubscriptionResult) ProtoReflect() protoreflect.Message {
-	mi := &file_provider_v1_provider_proto_msgTypes[46]
+	mi := &file_provider_v1_provider_proto_msgTypes[47]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4112,7 +4196,7 @@ func (x *EventSubscriptionResult) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EventSubscriptionResult.ProtoReflect.Descriptor instead.
 func (*EventSubscriptionResult) Descriptor() ([]byte, []int) {
-	return file_provider_v1_provider_proto_rawDescGZIP(), []int{46}
+	return file_provider_v1_provider_proto_rawDescGZIP(), []int{47}
 }
 
 func (x *EventSubscriptionResult) GetOpaqueToken() []byte {
@@ -4138,7 +4222,7 @@ type Event struct {
 
 func (x *Event) Reset() {
 	*x = Event{}
-	mi := &file_provider_v1_provider_proto_msgTypes[47]
+	mi := &file_provider_v1_provider_proto_msgTypes[48]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4150,7 +4234,7 @@ func (x *Event) String() string {
 func (*Event) ProtoMessage() {}
 
 func (x *Event) ProtoReflect() protoreflect.Message {
-	mi := &file_provider_v1_provider_proto_msgTypes[47]
+	mi := &file_provider_v1_provider_proto_msgTypes[48]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4163,7 +4247,7 @@ func (x *Event) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Event.ProtoReflect.Descriptor instead.
 func (*Event) Descriptor() ([]byte, []int) {
-	return file_provider_v1_provider_proto_rawDescGZIP(), []int{47}
+	return file_provider_v1_provider_proto_rawDescGZIP(), []int{48}
 }
 
 func (x *Event) GetTerminalEvent() *TerminalEvent {
@@ -4186,7 +4270,7 @@ type TerminalAttachCommand struct {
 
 func (x *TerminalAttachCommand) Reset() {
 	*x = TerminalAttachCommand{}
-	mi := &file_provider_v1_provider_proto_msgTypes[48]
+	mi := &file_provider_v1_provider_proto_msgTypes[49]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4198,7 +4282,7 @@ func (x *TerminalAttachCommand) String() string {
 func (*TerminalAttachCommand) ProtoMessage() {}
 
 func (x *TerminalAttachCommand) ProtoReflect() protoreflect.Message {
-	mi := &file_provider_v1_provider_proto_msgTypes[48]
+	mi := &file_provider_v1_provider_proto_msgTypes[49]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4211,7 +4295,7 @@ func (x *TerminalAttachCommand) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TerminalAttachCommand.ProtoReflect.Descriptor instead.
 func (*TerminalAttachCommand) Descriptor() ([]byte, []int) {
-	return file_provider_v1_provider_proto_rawDescGZIP(), []int{48}
+	return file_provider_v1_provider_proto_rawDescGZIP(), []int{49}
 }
 
 func (x *TerminalAttachCommand) GetTerminal() *TerminalRef {
@@ -4258,7 +4342,7 @@ type TerminalDetachCommand struct {
 
 func (x *TerminalDetachCommand) Reset() {
 	*x = TerminalDetachCommand{}
-	mi := &file_provider_v1_provider_proto_msgTypes[49]
+	mi := &file_provider_v1_provider_proto_msgTypes[50]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4270,7 +4354,7 @@ func (x *TerminalDetachCommand) String() string {
 func (*TerminalDetachCommand) ProtoMessage() {}
 
 func (x *TerminalDetachCommand) ProtoReflect() protoreflect.Message {
-	mi := &file_provider_v1_provider_proto_msgTypes[49]
+	mi := &file_provider_v1_provider_proto_msgTypes[50]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4283,7 +4367,7 @@ func (x *TerminalDetachCommand) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TerminalDetachCommand.ProtoReflect.Descriptor instead.
 func (*TerminalDetachCommand) Descriptor() ([]byte, []int) {
-	return file_provider_v1_provider_proto_rawDescGZIP(), []int{49}
+	return file_provider_v1_provider_proto_rawDescGZIP(), []int{50}
 }
 
 func (x *TerminalDetachCommand) GetOpaqueToken() []byte {
@@ -4303,7 +4387,7 @@ type TerminalInputCommand struct {
 
 func (x *TerminalInputCommand) Reset() {
 	*x = TerminalInputCommand{}
-	mi := &file_provider_v1_provider_proto_msgTypes[50]
+	mi := &file_provider_v1_provider_proto_msgTypes[51]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4315,7 +4399,7 @@ func (x *TerminalInputCommand) String() string {
 func (*TerminalInputCommand) ProtoMessage() {}
 
 func (x *TerminalInputCommand) ProtoReflect() protoreflect.Message {
-	mi := &file_provider_v1_provider_proto_msgTypes[50]
+	mi := &file_provider_v1_provider_proto_msgTypes[51]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4328,7 +4412,7 @@ func (x *TerminalInputCommand) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TerminalInputCommand.ProtoReflect.Descriptor instead.
 func (*TerminalInputCommand) Descriptor() ([]byte, []int) {
-	return file_provider_v1_provider_proto_rawDescGZIP(), []int{50}
+	return file_provider_v1_provider_proto_rawDescGZIP(), []int{51}
 }
 
 func (x *TerminalInputCommand) GetOpaqueToken() []byte {
@@ -4358,7 +4442,7 @@ type TerminalResizeCommand struct {
 
 func (x *TerminalResizeCommand) Reset() {
 	*x = TerminalResizeCommand{}
-	mi := &file_provider_v1_provider_proto_msgTypes[51]
+	mi := &file_provider_v1_provider_proto_msgTypes[52]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4370,7 +4454,7 @@ func (x *TerminalResizeCommand) String() string {
 func (*TerminalResizeCommand) ProtoMessage() {}
 
 func (x *TerminalResizeCommand) ProtoReflect() protoreflect.Message {
-	mi := &file_provider_v1_provider_proto_msgTypes[51]
+	mi := &file_provider_v1_provider_proto_msgTypes[52]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4383,7 +4467,7 @@ func (x *TerminalResizeCommand) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TerminalResizeCommand.ProtoReflect.Descriptor instead.
 func (*TerminalResizeCommand) Descriptor() ([]byte, []int) {
-	return file_provider_v1_provider_proto_rawDescGZIP(), []int{51}
+	return file_provider_v1_provider_proto_rawDescGZIP(), []int{52}
 }
 
 func (x *TerminalResizeCommand) GetOpaqueToken() []byte {
@@ -4431,7 +4515,7 @@ type TerminalResizeLockCommand struct {
 
 func (x *TerminalResizeLockCommand) Reset() {
 	*x = TerminalResizeLockCommand{}
-	mi := &file_provider_v1_provider_proto_msgTypes[52]
+	mi := &file_provider_v1_provider_proto_msgTypes[53]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4443,7 +4527,7 @@ func (x *TerminalResizeLockCommand) String() string {
 func (*TerminalResizeLockCommand) ProtoMessage() {}
 
 func (x *TerminalResizeLockCommand) ProtoReflect() protoreflect.Message {
-	mi := &file_provider_v1_provider_proto_msgTypes[52]
+	mi := &file_provider_v1_provider_proto_msgTypes[53]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4456,7 +4540,7 @@ func (x *TerminalResizeLockCommand) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TerminalResizeLockCommand.ProtoReflect.Descriptor instead.
 func (*TerminalResizeLockCommand) Descriptor() ([]byte, []int) {
-	return file_provider_v1_provider_proto_rawDescGZIP(), []int{52}
+	return file_provider_v1_provider_proto_rawDescGZIP(), []int{53}
 }
 
 func (x *TerminalResizeLockCommand) GetOpaqueToken() []byte {
@@ -4487,7 +4571,7 @@ type ResizeOwnership struct {
 
 func (x *ResizeOwnership) Reset() {
 	*x = ResizeOwnership{}
-	mi := &file_provider_v1_provider_proto_msgTypes[53]
+	mi := &file_provider_v1_provider_proto_msgTypes[54]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4499,7 +4583,7 @@ func (x *ResizeOwnership) String() string {
 func (*ResizeOwnership) ProtoMessage() {}
 
 func (x *ResizeOwnership) ProtoReflect() protoreflect.Message {
-	mi := &file_provider_v1_provider_proto_msgTypes[53]
+	mi := &file_provider_v1_provider_proto_msgTypes[54]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4512,7 +4596,7 @@ func (x *ResizeOwnership) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ResizeOwnership.ProtoReflect.Descriptor instead.
 func (*ResizeOwnership) Descriptor() ([]byte, []int) {
-	return file_provider_v1_provider_proto_rawDescGZIP(), []int{53}
+	return file_provider_v1_provider_proto_rawDescGZIP(), []int{54}
 }
 
 func (x *ResizeOwnership) GetOwnerAttachmentId() string {
@@ -4572,7 +4656,7 @@ type ResizeControl struct {
 
 func (x *ResizeControl) Reset() {
 	*x = ResizeControl{}
-	mi := &file_provider_v1_provider_proto_msgTypes[54]
+	mi := &file_provider_v1_provider_proto_msgTypes[55]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4584,7 +4668,7 @@ func (x *ResizeControl) String() string {
 func (*ResizeControl) ProtoMessage() {}
 
 func (x *ResizeControl) ProtoReflect() protoreflect.Message {
-	mi := &file_provider_v1_provider_proto_msgTypes[54]
+	mi := &file_provider_v1_provider_proto_msgTypes[55]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4597,7 +4681,7 @@ func (x *ResizeControl) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ResizeControl.ProtoReflect.Descriptor instead.
 func (*ResizeControl) Descriptor() ([]byte, []int) {
-	return file_provider_v1_provider_proto_rawDescGZIP(), []int{54}
+	return file_provider_v1_provider_proto_rawDescGZIP(), []int{55}
 }
 
 func (x *ResizeControl) GetCanResize() bool {
@@ -4665,7 +4749,7 @@ type AttachmentHandle struct {
 
 func (x *AttachmentHandle) Reset() {
 	*x = AttachmentHandle{}
-	mi := &file_provider_v1_provider_proto_msgTypes[55]
+	mi := &file_provider_v1_provider_proto_msgTypes[56]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4677,7 +4761,7 @@ func (x *AttachmentHandle) String() string {
 func (*AttachmentHandle) ProtoMessage() {}
 
 func (x *AttachmentHandle) ProtoReflect() protoreflect.Message {
-	mi := &file_provider_v1_provider_proto_msgTypes[55]
+	mi := &file_provider_v1_provider_proto_msgTypes[56]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4690,7 +4774,7 @@ func (x *AttachmentHandle) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AttachmentHandle.ProtoReflect.Descriptor instead.
 func (*AttachmentHandle) Descriptor() ([]byte, []int) {
-	return file_provider_v1_provider_proto_rawDescGZIP(), []int{55}
+	return file_provider_v1_provider_proto_rawDescGZIP(), []int{56}
 }
 
 func (x *AttachmentHandle) GetOpaqueToken() []byte {
@@ -4759,7 +4843,7 @@ type TerminalAttachResult struct {
 
 func (x *TerminalAttachResult) Reset() {
 	*x = TerminalAttachResult{}
-	mi := &file_provider_v1_provider_proto_msgTypes[56]
+	mi := &file_provider_v1_provider_proto_msgTypes[57]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4771,7 +4855,7 @@ func (x *TerminalAttachResult) String() string {
 func (*TerminalAttachResult) ProtoMessage() {}
 
 func (x *TerminalAttachResult) ProtoReflect() protoreflect.Message {
-	mi := &file_provider_v1_provider_proto_msgTypes[56]
+	mi := &file_provider_v1_provider_proto_msgTypes[57]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4784,7 +4868,7 @@ func (x *TerminalAttachResult) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TerminalAttachResult.ProtoReflect.Descriptor instead.
 func (*TerminalAttachResult) Descriptor() ([]byte, []int) {
-	return file_provider_v1_provider_proto_rawDescGZIP(), []int{56}
+	return file_provider_v1_provider_proto_rawDescGZIP(), []int{57}
 }
 
 func (x *TerminalAttachResult) GetAttachment() *AttachmentHandle {
@@ -4812,7 +4896,7 @@ type TerminalResizeResult struct {
 
 func (x *TerminalResizeResult) Reset() {
 	*x = TerminalResizeResult{}
-	mi := &file_provider_v1_provider_proto_msgTypes[57]
+	mi := &file_provider_v1_provider_proto_msgTypes[58]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4824,7 +4908,7 @@ func (x *TerminalResizeResult) String() string {
 func (*TerminalResizeResult) ProtoMessage() {}
 
 func (x *TerminalResizeResult) ProtoReflect() protoreflect.Message {
-	mi := &file_provider_v1_provider_proto_msgTypes[57]
+	mi := &file_provider_v1_provider_proto_msgTypes[58]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4837,7 +4921,7 @@ func (x *TerminalResizeResult) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TerminalResizeResult.ProtoReflect.Descriptor instead.
 func (*TerminalResizeResult) Descriptor() ([]byte, []int) {
-	return file_provider_v1_provider_proto_rawDescGZIP(), []int{57}
+	return file_provider_v1_provider_proto_rawDescGZIP(), []int{58}
 }
 
 func (x *TerminalResizeResult) GetSize() *Size {
@@ -4897,7 +4981,7 @@ type Request struct {
 
 func (x *Request) Reset() {
 	*x = Request{}
-	mi := &file_provider_v1_provider_proto_msgTypes[58]
+	mi := &file_provider_v1_provider_proto_msgTypes[59]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4909,7 +4993,7 @@ func (x *Request) String() string {
 func (*Request) ProtoMessage() {}
 
 func (x *Request) ProtoReflect() protoreflect.Message {
-	mi := &file_provider_v1_provider_proto_msgTypes[58]
+	mi := &file_provider_v1_provider_proto_msgTypes[59]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4922,7 +5006,7 @@ func (x *Request) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Request.ProtoReflect.Descriptor instead.
 func (*Request) Descriptor() ([]byte, []int) {
-	return file_provider_v1_provider_proto_rawDescGZIP(), []int{58}
+	return file_provider_v1_provider_proto_rawDescGZIP(), []int{59}
 }
 
 func (x *Request) GetId() uint64 {
@@ -5325,7 +5409,7 @@ type Response struct {
 
 func (x *Response) Reset() {
 	*x = Response{}
-	mi := &file_provider_v1_provider_proto_msgTypes[59]
+	mi := &file_provider_v1_provider_proto_msgTypes[60]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5337,7 +5421,7 @@ func (x *Response) String() string {
 func (*Response) ProtoMessage() {}
 
 func (x *Response) ProtoReflect() protoreflect.Message {
-	mi := &file_provider_v1_provider_proto_msgTypes[59]
+	mi := &file_provider_v1_provider_proto_msgTypes[60]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5350,7 +5434,7 @@ func (x *Response) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Response.ProtoReflect.Descriptor instead.
 func (*Response) Descriptor() ([]byte, []int) {
-	return file_provider_v1_provider_proto_rawDescGZIP(), []int{59}
+	return file_provider_v1_provider_proto_rawDescGZIP(), []int{60}
 }
 
 func (x *Response) GetId() uint64 {
@@ -5759,7 +5843,12 @@ const file_provider_v1_provider_proto_rawDesc = "" +
 	"scrollback\x1a7\n" +
 	"\tTagsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
-	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\xfd\x04\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\xa7\x01\n" +
+	"\x15TerminalResourceUsage\x12\x10\n" +
+	"\x03pid\x18\x01 \x01(\x05R\x03pid\x12(\n" +
+	"\x10cpu_percent_x100\x18\x02 \x01(\x05R\x0ecpuPercentX100\x12!\n" +
+	"\fmemory_bytes\x18\x03 \x01(\x04R\vmemoryBytes\x12/\n" +
+	"\x14sampled_at_unix_nano\x18\x04 \x01(\x03R\x11sampledAtUnixNano\"\x9c\x06\n" +
 	"\fTerminalInfo\x12\x1f\n" +
 	"\vterminal_id\x18\x01 \x01(\tR\n" +
 	"terminalId\x12\x12\n" +
@@ -5777,7 +5866,9 @@ const file_provider_v1_provider_proto_rawDesc = "" +
 	"\x12foreground_process\x18\f \x01(\tR\x11foregroundProcess\x12%\n" +
 	"\x0eforeground_cwd\x18\r \x01(\tR\rforegroundCwd\x126\n" +
 	"\x18last_output_at_unix_nano\x18\x0e \x01(\x03R\x14lastOutputAtUnixNano\x12)\n" +
-	"\x10attachment_count\x18\x0f \x01(\x05R\x0fattachmentCount\x1a7\n" +
+	"\x10attachment_count\x18\x0f \x01(\x05R\x0fattachmentCount\x12G\n" +
+	"\tresources\x18\x10 \x01(\v2).anytty.provider.v1.TerminalResourceUsageR\tresources\x12T\n" +
+	"\x10resource_history\x18\x11 \x03(\v2).anytty.provider.v1.TerminalResourceUsageR\x0fresourceHistory\x1a7\n" +
 	"\tTagsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\x15\n" +
@@ -6248,7 +6339,7 @@ func file_provider_v1_provider_proto_rawDescGZIP() []byte {
 }
 
 var file_provider_v1_provider_proto_enumTypes = make([]protoimpl.EnumInfo, 11)
-var file_provider_v1_provider_proto_msgTypes = make([]protoimpl.MessageInfo, 64)
+var file_provider_v1_provider_proto_msgTypes = make([]protoimpl.MessageInfo, 65)
 var file_provider_v1_provider_proto_goTypes = []any{
 	(HistoryWindowMode)(0),                  // 0: anytty.provider.v1.HistoryWindowMode
 	(HistoryWindowOperation)(0),             // 1: anytty.provider.v1.HistoryWindowOperation
@@ -6267,194 +6358,197 @@ var file_provider_v1_provider_proto_goTypes = []any{
 	(*TerminalRef)(nil),                     // 14: anytty.provider.v1.TerminalRef
 	(*TerminalScrollback)(nil),              // 15: anytty.provider.v1.TerminalScrollback
 	(*TerminalCreateSpec)(nil),              // 16: anytty.provider.v1.TerminalCreateSpec
-	(*TerminalInfo)(nil),                    // 17: anytty.provider.v1.TerminalInfo
-	(*TerminalListCommand)(nil),             // 18: anytty.provider.v1.TerminalListCommand
-	(*TerminalListResult)(nil),              // 19: anytty.provider.v1.TerminalListResult
-	(*TerminalGetResult)(nil),               // 20: anytty.provider.v1.TerminalGetResult
-	(*TerminalSetMetadataCommand)(nil),      // 21: anytty.provider.v1.TerminalSetMetadataCommand
-	(*TerminalSetTagsCommand)(nil),          // 22: anytty.provider.v1.TerminalSetTagsCommand
-	(*TerminalDefaultsCommand)(nil),         // 23: anytty.provider.v1.TerminalDefaultsCommand
-	(*TerminalDefaults)(nil),                // 24: anytty.provider.v1.TerminalDefaults
-	(*PathListDirectoriesCommand)(nil),      // 25: anytty.provider.v1.PathListDirectoriesCommand
-	(*PathDirectory)(nil),                   // 26: anytty.provider.v1.PathDirectory
-	(*PathListDirectoriesResult)(nil),       // 27: anytty.provider.v1.PathListDirectoriesResult
-	(*Acknowledge)(nil),                     // 28: anytty.provider.v1.Acknowledge
-	(*CellStyle)(nil),                       // 29: anytty.provider.v1.CellStyle
-	(*ScreenCell)(nil),                      // 30: anytty.provider.v1.ScreenCell
-	(*ScreenRow)(nil),                       // 31: anytty.provider.v1.ScreenRow
-	(*TerminalCursor)(nil),                  // 32: anytty.provider.v1.TerminalCursor
-	(*TerminalModes)(nil),                   // 33: anytty.provider.v1.TerminalModes
-	(*HistoryCursor)(nil),                   // 34: anytty.provider.v1.HistoryCursor
-	(*HistoryRange)(nil),                    // 35: anytty.provider.v1.HistoryRange
-	(*HistoryWindowCommand)(nil),            // 36: anytty.provider.v1.HistoryWindowCommand
-	(*HistoryCopyCommand)(nil),              // 37: anytty.provider.v1.HistoryCopyCommand
-	(*HistoryTextPosition)(nil),             // 38: anytty.provider.v1.HistoryTextPosition
-	(*HistorySearchCommand)(nil),            // 39: anytty.provider.v1.HistorySearchCommand
-	(*HistoryReleaseCommand)(nil),           // 40: anytty.provider.v1.HistoryReleaseCommand
-	(*HistoryBacklogStatusCommand)(nil),     // 41: anytty.provider.v1.HistoryBacklogStatusCommand
-	(*HistoryLineSpan)(nil),                 // 42: anytty.provider.v1.HistoryLineSpan
-	(*HistoryRow)(nil),                      // 43: anytty.provider.v1.HistoryRow
-	(*HistoryViewportAnchor)(nil),           // 44: anytty.provider.v1.HistoryViewportAnchor
-	(*HistoryWindowResult)(nil),             // 45: anytty.provider.v1.HistoryWindowResult
-	(*HistoryCopyResult)(nil),               // 46: anytty.provider.v1.HistoryCopyResult
-	(*HistorySearchResult)(nil),             // 47: anytty.provider.v1.HistorySearchResult
-	(*HistoryBacklogStatusResult)(nil),      // 48: anytty.provider.v1.HistoryBacklogStatusResult
-	(*LiveScreenNextCommand)(nil),           // 49: anytty.provider.v1.LiveScreenNextCommand
-	(*ScreenRowCopy)(nil),                   // 50: anytty.provider.v1.ScreenRowCopy
-	(*ScreenRowReplace)(nil),                // 51: anytty.provider.v1.ScreenRowReplace
-	(*NativeScreenResult)(nil),              // 52: anytty.provider.v1.NativeScreenResult
-	(*TerminalAttachmentProjection)(nil),    // 53: anytty.provider.v1.TerminalAttachmentProjection
-	(*TerminalEvent)(nil),                   // 54: anytty.provider.v1.TerminalEvent
-	(*EventSubscribeCommand)(nil),           // 55: anytty.provider.v1.EventSubscribeCommand
-	(*EventSubscriptionReleaseCommand)(nil), // 56: anytty.provider.v1.EventSubscriptionReleaseCommand
-	(*EventSubscriptionResult)(nil),         // 57: anytty.provider.v1.EventSubscriptionResult
-	(*Event)(nil),                           // 58: anytty.provider.v1.Event
-	(*TerminalAttachCommand)(nil),           // 59: anytty.provider.v1.TerminalAttachCommand
-	(*TerminalDetachCommand)(nil),           // 60: anytty.provider.v1.TerminalDetachCommand
-	(*TerminalInputCommand)(nil),            // 61: anytty.provider.v1.TerminalInputCommand
-	(*TerminalResizeCommand)(nil),           // 62: anytty.provider.v1.TerminalResizeCommand
-	(*TerminalResizeLockCommand)(nil),       // 63: anytty.provider.v1.TerminalResizeLockCommand
-	(*ResizeOwnership)(nil),                 // 64: anytty.provider.v1.ResizeOwnership
-	(*ResizeControl)(nil),                   // 65: anytty.provider.v1.ResizeControl
-	(*AttachmentHandle)(nil),                // 66: anytty.provider.v1.AttachmentHandle
-	(*TerminalAttachResult)(nil),            // 67: anytty.provider.v1.TerminalAttachResult
-	(*TerminalResizeResult)(nil),            // 68: anytty.provider.v1.TerminalResizeResult
-	(*Request)(nil),                         // 69: anytty.provider.v1.Request
-	(*Response)(nil),                        // 70: anytty.provider.v1.Response
-	nil,                                     // 71: anytty.provider.v1.TerminalCreateSpec.TagsEntry
-	nil,                                     // 72: anytty.provider.v1.TerminalInfo.TagsEntry
-	nil,                                     // 73: anytty.provider.v1.TerminalSetMetadataCommand.TagsEntry
-	nil,                                     // 74: anytty.provider.v1.TerminalSetTagsCommand.TagsEntry
+	(*TerminalResourceUsage)(nil),           // 17: anytty.provider.v1.TerminalResourceUsage
+	(*TerminalInfo)(nil),                    // 18: anytty.provider.v1.TerminalInfo
+	(*TerminalListCommand)(nil),             // 19: anytty.provider.v1.TerminalListCommand
+	(*TerminalListResult)(nil),              // 20: anytty.provider.v1.TerminalListResult
+	(*TerminalGetResult)(nil),               // 21: anytty.provider.v1.TerminalGetResult
+	(*TerminalSetMetadataCommand)(nil),      // 22: anytty.provider.v1.TerminalSetMetadataCommand
+	(*TerminalSetTagsCommand)(nil),          // 23: anytty.provider.v1.TerminalSetTagsCommand
+	(*TerminalDefaultsCommand)(nil),         // 24: anytty.provider.v1.TerminalDefaultsCommand
+	(*TerminalDefaults)(nil),                // 25: anytty.provider.v1.TerminalDefaults
+	(*PathListDirectoriesCommand)(nil),      // 26: anytty.provider.v1.PathListDirectoriesCommand
+	(*PathDirectory)(nil),                   // 27: anytty.provider.v1.PathDirectory
+	(*PathListDirectoriesResult)(nil),       // 28: anytty.provider.v1.PathListDirectoriesResult
+	(*Acknowledge)(nil),                     // 29: anytty.provider.v1.Acknowledge
+	(*CellStyle)(nil),                       // 30: anytty.provider.v1.CellStyle
+	(*ScreenCell)(nil),                      // 31: anytty.provider.v1.ScreenCell
+	(*ScreenRow)(nil),                       // 32: anytty.provider.v1.ScreenRow
+	(*TerminalCursor)(nil),                  // 33: anytty.provider.v1.TerminalCursor
+	(*TerminalModes)(nil),                   // 34: anytty.provider.v1.TerminalModes
+	(*HistoryCursor)(nil),                   // 35: anytty.provider.v1.HistoryCursor
+	(*HistoryRange)(nil),                    // 36: anytty.provider.v1.HistoryRange
+	(*HistoryWindowCommand)(nil),            // 37: anytty.provider.v1.HistoryWindowCommand
+	(*HistoryCopyCommand)(nil),              // 38: anytty.provider.v1.HistoryCopyCommand
+	(*HistoryTextPosition)(nil),             // 39: anytty.provider.v1.HistoryTextPosition
+	(*HistorySearchCommand)(nil),            // 40: anytty.provider.v1.HistorySearchCommand
+	(*HistoryReleaseCommand)(nil),           // 41: anytty.provider.v1.HistoryReleaseCommand
+	(*HistoryBacklogStatusCommand)(nil),     // 42: anytty.provider.v1.HistoryBacklogStatusCommand
+	(*HistoryLineSpan)(nil),                 // 43: anytty.provider.v1.HistoryLineSpan
+	(*HistoryRow)(nil),                      // 44: anytty.provider.v1.HistoryRow
+	(*HistoryViewportAnchor)(nil),           // 45: anytty.provider.v1.HistoryViewportAnchor
+	(*HistoryWindowResult)(nil),             // 46: anytty.provider.v1.HistoryWindowResult
+	(*HistoryCopyResult)(nil),               // 47: anytty.provider.v1.HistoryCopyResult
+	(*HistorySearchResult)(nil),             // 48: anytty.provider.v1.HistorySearchResult
+	(*HistoryBacklogStatusResult)(nil),      // 49: anytty.provider.v1.HistoryBacklogStatusResult
+	(*LiveScreenNextCommand)(nil),           // 50: anytty.provider.v1.LiveScreenNextCommand
+	(*ScreenRowCopy)(nil),                   // 51: anytty.provider.v1.ScreenRowCopy
+	(*ScreenRowReplace)(nil),                // 52: anytty.provider.v1.ScreenRowReplace
+	(*NativeScreenResult)(nil),              // 53: anytty.provider.v1.NativeScreenResult
+	(*TerminalAttachmentProjection)(nil),    // 54: anytty.provider.v1.TerminalAttachmentProjection
+	(*TerminalEvent)(nil),                   // 55: anytty.provider.v1.TerminalEvent
+	(*EventSubscribeCommand)(nil),           // 56: anytty.provider.v1.EventSubscribeCommand
+	(*EventSubscriptionReleaseCommand)(nil), // 57: anytty.provider.v1.EventSubscriptionReleaseCommand
+	(*EventSubscriptionResult)(nil),         // 58: anytty.provider.v1.EventSubscriptionResult
+	(*Event)(nil),                           // 59: anytty.provider.v1.Event
+	(*TerminalAttachCommand)(nil),           // 60: anytty.provider.v1.TerminalAttachCommand
+	(*TerminalDetachCommand)(nil),           // 61: anytty.provider.v1.TerminalDetachCommand
+	(*TerminalInputCommand)(nil),            // 62: anytty.provider.v1.TerminalInputCommand
+	(*TerminalResizeCommand)(nil),           // 63: anytty.provider.v1.TerminalResizeCommand
+	(*TerminalResizeLockCommand)(nil),       // 64: anytty.provider.v1.TerminalResizeLockCommand
+	(*ResizeOwnership)(nil),                 // 65: anytty.provider.v1.ResizeOwnership
+	(*ResizeControl)(nil),                   // 66: anytty.provider.v1.ResizeControl
+	(*AttachmentHandle)(nil),                // 67: anytty.provider.v1.AttachmentHandle
+	(*TerminalAttachResult)(nil),            // 68: anytty.provider.v1.TerminalAttachResult
+	(*TerminalResizeResult)(nil),            // 69: anytty.provider.v1.TerminalResizeResult
+	(*Request)(nil),                         // 70: anytty.provider.v1.Request
+	(*Response)(nil),                        // 71: anytty.provider.v1.Response
+	nil,                                     // 72: anytty.provider.v1.TerminalCreateSpec.TagsEntry
+	nil,                                     // 73: anytty.provider.v1.TerminalInfo.TagsEntry
+	nil,                                     // 74: anytty.provider.v1.TerminalSetMetadataCommand.TagsEntry
+	nil,                                     // 75: anytty.provider.v1.TerminalSetTagsCommand.TagsEntry
 }
 var file_provider_v1_provider_proto_depIdxs = []int32{
-	71,  // 0: anytty.provider.v1.TerminalCreateSpec.tags:type_name -> anytty.provider.v1.TerminalCreateSpec.TagsEntry
+	72,  // 0: anytty.provider.v1.TerminalCreateSpec.tags:type_name -> anytty.provider.v1.TerminalCreateSpec.TagsEntry
 	13,  // 1: anytty.provider.v1.TerminalCreateSpec.size:type_name -> anytty.provider.v1.Size
 	15,  // 2: anytty.provider.v1.TerminalCreateSpec.scrollback:type_name -> anytty.provider.v1.TerminalScrollback
-	72,  // 3: anytty.provider.v1.TerminalInfo.tags:type_name -> anytty.provider.v1.TerminalInfo.TagsEntry
+	73,  // 3: anytty.provider.v1.TerminalInfo.tags:type_name -> anytty.provider.v1.TerminalInfo.TagsEntry
 	13,  // 4: anytty.provider.v1.TerminalInfo.size:type_name -> anytty.provider.v1.Size
-	17,  // 5: anytty.provider.v1.TerminalListResult.terminals:type_name -> anytty.provider.v1.TerminalInfo
-	17,  // 6: anytty.provider.v1.TerminalGetResult.terminal:type_name -> anytty.provider.v1.TerminalInfo
-	14,  // 7: anytty.provider.v1.TerminalSetMetadataCommand.terminal:type_name -> anytty.provider.v1.TerminalRef
-	73,  // 8: anytty.provider.v1.TerminalSetMetadataCommand.tags:type_name -> anytty.provider.v1.TerminalSetMetadataCommand.TagsEntry
-	14,  // 9: anytty.provider.v1.TerminalSetTagsCommand.terminal:type_name -> anytty.provider.v1.TerminalRef
-	74,  // 10: anytty.provider.v1.TerminalSetTagsCommand.tags:type_name -> anytty.provider.v1.TerminalSetTagsCommand.TagsEntry
-	26,  // 11: anytty.provider.v1.PathListDirectoriesResult.entries:type_name -> anytty.provider.v1.PathDirectory
-	29,  // 12: anytty.provider.v1.ScreenCell.style:type_name -> anytty.provider.v1.CellStyle
-	30,  // 13: anytty.provider.v1.ScreenRow.cells:type_name -> anytty.provider.v1.ScreenCell
-	29,  // 14: anytty.provider.v1.ScreenRow.tail_fill:type_name -> anytty.provider.v1.CellStyle
-	6,   // 15: anytty.provider.v1.TerminalCursor.shape:type_name -> anytty.provider.v1.CursorShape
-	4,   // 16: anytty.provider.v1.HistoryCursor.segment:type_name -> anytty.provider.v1.HistoryCursorSegment
-	14,  // 17: anytty.provider.v1.HistoryWindowCommand.terminal:type_name -> anytty.provider.v1.TerminalRef
-	0,   // 18: anytty.provider.v1.HistoryWindowCommand.mode:type_name -> anytty.provider.v1.HistoryWindowMode
-	34,  // 19: anytty.provider.v1.HistoryWindowCommand.before_cursor:type_name -> anytty.provider.v1.HistoryCursor
-	34,  // 20: anytty.provider.v1.HistoryWindowCommand.after_cursor:type_name -> anytty.provider.v1.HistoryCursor
-	35,  // 21: anytty.provider.v1.HistoryWindowCommand.range:type_name -> anytty.provider.v1.HistoryRange
-	14,  // 22: anytty.provider.v1.HistoryCopyCommand.terminal:type_name -> anytty.provider.v1.TerminalRef
-	36,  // 23: anytty.provider.v1.HistoryCopyCommand.window:type_name -> anytty.provider.v1.HistoryWindowCommand
-	14,  // 24: anytty.provider.v1.HistorySearchCommand.terminal:type_name -> anytty.provider.v1.TerminalRef
-	2,   // 25: anytty.provider.v1.HistorySearchCommand.direction:type_name -> anytty.provider.v1.HistorySearchDirection
-	38,  // 26: anytty.provider.v1.HistorySearchCommand.start:type_name -> anytty.provider.v1.HistoryTextPosition
-	3,   // 27: anytty.provider.v1.HistorySearchCommand.mode:type_name -> anytty.provider.v1.HistorySearchMode
-	14,  // 28: anytty.provider.v1.HistoryReleaseCommand.terminal:type_name -> anytty.provider.v1.TerminalRef
-	14,  // 29: anytty.provider.v1.HistoryBacklogStatusCommand.terminal:type_name -> anytty.provider.v1.TerminalRef
-	31,  // 30: anytty.provider.v1.HistoryRow.row:type_name -> anytty.provider.v1.ScreenRow
-	5,   // 31: anytty.provider.v1.HistoryRow.ownership:type_name -> anytty.provider.v1.RowOwnership
-	4,   // 32: anytty.provider.v1.HistoryRow.segment:type_name -> anytty.provider.v1.HistoryCursorSegment
-	14,  // 33: anytty.provider.v1.HistoryWindowResult.terminal:type_name -> anytty.provider.v1.TerminalRef
-	1,   // 34: anytty.provider.v1.HistoryWindowResult.operation:type_name -> anytty.provider.v1.HistoryWindowOperation
-	13,  // 35: anytty.provider.v1.HistoryWindowResult.size:type_name -> anytty.provider.v1.Size
-	43,  // 36: anytty.provider.v1.HistoryWindowResult.rows:type_name -> anytty.provider.v1.HistoryRow
-	42,  // 37: anytty.provider.v1.HistoryWindowResult.lines:type_name -> anytty.provider.v1.HistoryLineSpan
-	34,  // 38: anytty.provider.v1.HistoryWindowResult.cursor:type_name -> anytty.provider.v1.HistoryCursor
-	44,  // 39: anytty.provider.v1.HistoryWindowResult.viewport_anchor:type_name -> anytty.provider.v1.HistoryViewportAnchor
-	38,  // 40: anytty.provider.v1.HistoryCopyResult.next:type_name -> anytty.provider.v1.HistoryTextPosition
-	35,  // 41: anytty.provider.v1.HistorySearchResult.match:type_name -> anytty.provider.v1.HistoryRange
-	45,  // 42: anytty.provider.v1.HistorySearchResult.window:type_name -> anytty.provider.v1.HistoryWindowResult
-	35,  // 43: anytty.provider.v1.HistorySearchResult.scan_matches:type_name -> anytty.provider.v1.HistoryRange
-	38,  // 44: anytty.provider.v1.HistorySearchResult.scan_next:type_name -> anytty.provider.v1.HistoryTextPosition
-	14,  // 45: anytty.provider.v1.HistoryBacklogStatusResult.terminal:type_name -> anytty.provider.v1.TerminalRef
-	14,  // 46: anytty.provider.v1.LiveScreenNextCommand.terminal:type_name -> anytty.provider.v1.TerminalRef
-	31,  // 47: anytty.provider.v1.ScreenRowReplace.row:type_name -> anytty.provider.v1.ScreenRow
-	14,  // 48: anytty.provider.v1.NativeScreenResult.terminal:type_name -> anytty.provider.v1.TerminalRef
-	13,  // 49: anytty.provider.v1.NativeScreenResult.size:type_name -> anytty.provider.v1.Size
-	51,  // 50: anytty.provider.v1.NativeScreenResult.row_replacements:type_name -> anytty.provider.v1.ScreenRowReplace
-	32,  // 51: anytty.provider.v1.NativeScreenResult.cursor:type_name -> anytty.provider.v1.TerminalCursor
-	33,  // 52: anytty.provider.v1.NativeScreenResult.modes:type_name -> anytty.provider.v1.TerminalModes
-	50,  // 53: anytty.provider.v1.NativeScreenResult.row_copies:type_name -> anytty.provider.v1.ScreenRowCopy
-	65,  // 54: anytty.provider.v1.TerminalAttachmentProjection.resize_control:type_name -> anytty.provider.v1.ResizeControl
-	7,   // 55: anytty.provider.v1.TerminalEvent.type:type_name -> anytty.provider.v1.TerminalEventType
-	17,  // 56: anytty.provider.v1.TerminalEvent.terminal:type_name -> anytty.provider.v1.TerminalInfo
-	53,  // 57: anytty.provider.v1.TerminalEvent.attachment:type_name -> anytty.provider.v1.TerminalAttachmentProjection
-	7,   // 58: anytty.provider.v1.EventSubscribeCommand.types:type_name -> anytty.provider.v1.TerminalEventType
-	54,  // 59: anytty.provider.v1.EventSubscriptionResult.initial_events:type_name -> anytty.provider.v1.TerminalEvent
-	54,  // 60: anytty.provider.v1.Event.terminal_event:type_name -> anytty.provider.v1.TerminalEvent
-	14,  // 61: anytty.provider.v1.TerminalAttachCommand.terminal:type_name -> anytty.provider.v1.TerminalRef
-	8,   // 62: anytty.provider.v1.TerminalAttachCommand.mode:type_name -> anytty.provider.v1.AttachmentMode
-	9,   // 63: anytty.provider.v1.TerminalAttachCommand.resize_policy:type_name -> anytty.provider.v1.ResizePolicy
-	13,  // 64: anytty.provider.v1.TerminalResizeCommand.size:type_name -> anytty.provider.v1.Size
-	9,   // 65: anytty.provider.v1.TerminalResizeCommand.resize_policy:type_name -> anytty.provider.v1.ResizePolicy
-	13,  // 66: anytty.provider.v1.ResizeOwnership.size:type_name -> anytty.provider.v1.Size
-	10,  // 67: anytty.provider.v1.ResizeControl.reason:type_name -> anytty.provider.v1.ResizeReason
-	64,  // 68: anytty.provider.v1.ResizeControl.resize_ownership:type_name -> anytty.provider.v1.ResizeOwnership
-	8,   // 69: anytty.provider.v1.AttachmentHandle.mode:type_name -> anytty.provider.v1.AttachmentMode
-	9,   // 70: anytty.provider.v1.AttachmentHandle.resize_policy:type_name -> anytty.provider.v1.ResizePolicy
-	13,  // 71: anytty.provider.v1.AttachmentHandle.size:type_name -> anytty.provider.v1.Size
-	66,  // 72: anytty.provider.v1.TerminalAttachResult.attachment:type_name -> anytty.provider.v1.AttachmentHandle
-	65,  // 73: anytty.provider.v1.TerminalAttachResult.resize_control:type_name -> anytty.provider.v1.ResizeControl
-	13,  // 74: anytty.provider.v1.TerminalResizeResult.size:type_name -> anytty.provider.v1.Size
-	65,  // 75: anytty.provider.v1.TerminalResizeResult.resize_control:type_name -> anytty.provider.v1.ResizeControl
-	16,  // 76: anytty.provider.v1.Request.terminal_create:type_name -> anytty.provider.v1.TerminalCreateSpec
-	18,  // 77: anytty.provider.v1.Request.terminal_list:type_name -> anytty.provider.v1.TerminalListCommand
-	14,  // 78: anytty.provider.v1.Request.terminal_get:type_name -> anytty.provider.v1.TerminalRef
-	14,  // 79: anytty.provider.v1.Request.terminal_restart:type_name -> anytty.provider.v1.TerminalRef
-	14,  // 80: anytty.provider.v1.Request.terminal_kill:type_name -> anytty.provider.v1.TerminalRef
-	14,  // 81: anytty.provider.v1.Request.terminal_remove:type_name -> anytty.provider.v1.TerminalRef
-	21,  // 82: anytty.provider.v1.Request.terminal_set_metadata:type_name -> anytty.provider.v1.TerminalSetMetadataCommand
-	22,  // 83: anytty.provider.v1.Request.terminal_set_tags:type_name -> anytty.provider.v1.TerminalSetTagsCommand
-	23,  // 84: anytty.provider.v1.Request.terminal_defaults:type_name -> anytty.provider.v1.TerminalDefaultsCommand
-	25,  // 85: anytty.provider.v1.Request.path_list_directories:type_name -> anytty.provider.v1.PathListDirectoriesCommand
-	59,  // 86: anytty.provider.v1.Request.terminal_attach:type_name -> anytty.provider.v1.TerminalAttachCommand
-	60,  // 87: anytty.provider.v1.Request.terminal_detach:type_name -> anytty.provider.v1.TerminalDetachCommand
-	61,  // 88: anytty.provider.v1.Request.terminal_input:type_name -> anytty.provider.v1.TerminalInputCommand
-	62,  // 89: anytty.provider.v1.Request.terminal_resize:type_name -> anytty.provider.v1.TerminalResizeCommand
-	63,  // 90: anytty.provider.v1.Request.terminal_resize_lock:type_name -> anytty.provider.v1.TerminalResizeLockCommand
-	36,  // 91: anytty.provider.v1.Request.history_window:type_name -> anytty.provider.v1.HistoryWindowCommand
-	37,  // 92: anytty.provider.v1.Request.history_copy:type_name -> anytty.provider.v1.HistoryCopyCommand
-	40,  // 93: anytty.provider.v1.Request.history_release:type_name -> anytty.provider.v1.HistoryReleaseCommand
-	39,  // 94: anytty.provider.v1.Request.history_search:type_name -> anytty.provider.v1.HistorySearchCommand
-	41,  // 95: anytty.provider.v1.Request.history_backlog_status:type_name -> anytty.provider.v1.HistoryBacklogStatusCommand
-	49,  // 96: anytty.provider.v1.Request.live_screen_next:type_name -> anytty.provider.v1.LiveScreenNextCommand
-	55,  // 97: anytty.provider.v1.Request.event_subscribe:type_name -> anytty.provider.v1.EventSubscribeCommand
-	56,  // 98: anytty.provider.v1.Request.event_release:type_name -> anytty.provider.v1.EventSubscriptionReleaseCommand
-	12,  // 99: anytty.provider.v1.Response.error:type_name -> anytty.provider.v1.ProtocolError
-	17,  // 100: anytty.provider.v1.Response.terminal_create:type_name -> anytty.provider.v1.TerminalInfo
-	19,  // 101: anytty.provider.v1.Response.terminal_list:type_name -> anytty.provider.v1.TerminalListResult
-	20,  // 102: anytty.provider.v1.Response.terminal_get:type_name -> anytty.provider.v1.TerminalGetResult
-	28,  // 103: anytty.provider.v1.Response.terminal_restart:type_name -> anytty.provider.v1.Acknowledge
-	28,  // 104: anytty.provider.v1.Response.terminal_kill:type_name -> anytty.provider.v1.Acknowledge
-	28,  // 105: anytty.provider.v1.Response.terminal_remove:type_name -> anytty.provider.v1.Acknowledge
-	28,  // 106: anytty.provider.v1.Response.terminal_set_metadata:type_name -> anytty.provider.v1.Acknowledge
-	28,  // 107: anytty.provider.v1.Response.terminal_set_tags:type_name -> anytty.provider.v1.Acknowledge
-	24,  // 108: anytty.provider.v1.Response.terminal_defaults:type_name -> anytty.provider.v1.TerminalDefaults
-	27,  // 109: anytty.provider.v1.Response.path_list_directories:type_name -> anytty.provider.v1.PathListDirectoriesResult
-	67,  // 110: anytty.provider.v1.Response.terminal_attach:type_name -> anytty.provider.v1.TerminalAttachResult
-	28,  // 111: anytty.provider.v1.Response.terminal_detach:type_name -> anytty.provider.v1.Acknowledge
-	28,  // 112: anytty.provider.v1.Response.terminal_input:type_name -> anytty.provider.v1.Acknowledge
-	68,  // 113: anytty.provider.v1.Response.terminal_resize:type_name -> anytty.provider.v1.TerminalResizeResult
-	68,  // 114: anytty.provider.v1.Response.terminal_resize_lock:type_name -> anytty.provider.v1.TerminalResizeResult
-	45,  // 115: anytty.provider.v1.Response.history_window:type_name -> anytty.provider.v1.HistoryWindowResult
-	46,  // 116: anytty.provider.v1.Response.history_copy:type_name -> anytty.provider.v1.HistoryCopyResult
-	28,  // 117: anytty.provider.v1.Response.history_release:type_name -> anytty.provider.v1.Acknowledge
-	47,  // 118: anytty.provider.v1.Response.history_search:type_name -> anytty.provider.v1.HistorySearchResult
-	48,  // 119: anytty.provider.v1.Response.history_backlog_status:type_name -> anytty.provider.v1.HistoryBacklogStatusResult
-	52,  // 120: anytty.provider.v1.Response.live_screen:type_name -> anytty.provider.v1.NativeScreenResult
-	57,  // 121: anytty.provider.v1.Response.event_subscribe:type_name -> anytty.provider.v1.EventSubscriptionResult
-	28,  // 122: anytty.provider.v1.Response.event_release:type_name -> anytty.provider.v1.Acknowledge
-	123, // [123:123] is the sub-list for method output_type
-	123, // [123:123] is the sub-list for method input_type
-	123, // [123:123] is the sub-list for extension type_name
-	123, // [123:123] is the sub-list for extension extendee
-	0,   // [0:123] is the sub-list for field type_name
+	17,  // 5: anytty.provider.v1.TerminalInfo.resources:type_name -> anytty.provider.v1.TerminalResourceUsage
+	17,  // 6: anytty.provider.v1.TerminalInfo.resource_history:type_name -> anytty.provider.v1.TerminalResourceUsage
+	18,  // 7: anytty.provider.v1.TerminalListResult.terminals:type_name -> anytty.provider.v1.TerminalInfo
+	18,  // 8: anytty.provider.v1.TerminalGetResult.terminal:type_name -> anytty.provider.v1.TerminalInfo
+	14,  // 9: anytty.provider.v1.TerminalSetMetadataCommand.terminal:type_name -> anytty.provider.v1.TerminalRef
+	74,  // 10: anytty.provider.v1.TerminalSetMetadataCommand.tags:type_name -> anytty.provider.v1.TerminalSetMetadataCommand.TagsEntry
+	14,  // 11: anytty.provider.v1.TerminalSetTagsCommand.terminal:type_name -> anytty.provider.v1.TerminalRef
+	75,  // 12: anytty.provider.v1.TerminalSetTagsCommand.tags:type_name -> anytty.provider.v1.TerminalSetTagsCommand.TagsEntry
+	27,  // 13: anytty.provider.v1.PathListDirectoriesResult.entries:type_name -> anytty.provider.v1.PathDirectory
+	30,  // 14: anytty.provider.v1.ScreenCell.style:type_name -> anytty.provider.v1.CellStyle
+	31,  // 15: anytty.provider.v1.ScreenRow.cells:type_name -> anytty.provider.v1.ScreenCell
+	30,  // 16: anytty.provider.v1.ScreenRow.tail_fill:type_name -> anytty.provider.v1.CellStyle
+	6,   // 17: anytty.provider.v1.TerminalCursor.shape:type_name -> anytty.provider.v1.CursorShape
+	4,   // 18: anytty.provider.v1.HistoryCursor.segment:type_name -> anytty.provider.v1.HistoryCursorSegment
+	14,  // 19: anytty.provider.v1.HistoryWindowCommand.terminal:type_name -> anytty.provider.v1.TerminalRef
+	0,   // 20: anytty.provider.v1.HistoryWindowCommand.mode:type_name -> anytty.provider.v1.HistoryWindowMode
+	35,  // 21: anytty.provider.v1.HistoryWindowCommand.before_cursor:type_name -> anytty.provider.v1.HistoryCursor
+	35,  // 22: anytty.provider.v1.HistoryWindowCommand.after_cursor:type_name -> anytty.provider.v1.HistoryCursor
+	36,  // 23: anytty.provider.v1.HistoryWindowCommand.range:type_name -> anytty.provider.v1.HistoryRange
+	14,  // 24: anytty.provider.v1.HistoryCopyCommand.terminal:type_name -> anytty.provider.v1.TerminalRef
+	37,  // 25: anytty.provider.v1.HistoryCopyCommand.window:type_name -> anytty.provider.v1.HistoryWindowCommand
+	14,  // 26: anytty.provider.v1.HistorySearchCommand.terminal:type_name -> anytty.provider.v1.TerminalRef
+	2,   // 27: anytty.provider.v1.HistorySearchCommand.direction:type_name -> anytty.provider.v1.HistorySearchDirection
+	39,  // 28: anytty.provider.v1.HistorySearchCommand.start:type_name -> anytty.provider.v1.HistoryTextPosition
+	3,   // 29: anytty.provider.v1.HistorySearchCommand.mode:type_name -> anytty.provider.v1.HistorySearchMode
+	14,  // 30: anytty.provider.v1.HistoryReleaseCommand.terminal:type_name -> anytty.provider.v1.TerminalRef
+	14,  // 31: anytty.provider.v1.HistoryBacklogStatusCommand.terminal:type_name -> anytty.provider.v1.TerminalRef
+	32,  // 32: anytty.provider.v1.HistoryRow.row:type_name -> anytty.provider.v1.ScreenRow
+	5,   // 33: anytty.provider.v1.HistoryRow.ownership:type_name -> anytty.provider.v1.RowOwnership
+	4,   // 34: anytty.provider.v1.HistoryRow.segment:type_name -> anytty.provider.v1.HistoryCursorSegment
+	14,  // 35: anytty.provider.v1.HistoryWindowResult.terminal:type_name -> anytty.provider.v1.TerminalRef
+	1,   // 36: anytty.provider.v1.HistoryWindowResult.operation:type_name -> anytty.provider.v1.HistoryWindowOperation
+	13,  // 37: anytty.provider.v1.HistoryWindowResult.size:type_name -> anytty.provider.v1.Size
+	44,  // 38: anytty.provider.v1.HistoryWindowResult.rows:type_name -> anytty.provider.v1.HistoryRow
+	43,  // 39: anytty.provider.v1.HistoryWindowResult.lines:type_name -> anytty.provider.v1.HistoryLineSpan
+	35,  // 40: anytty.provider.v1.HistoryWindowResult.cursor:type_name -> anytty.provider.v1.HistoryCursor
+	45,  // 41: anytty.provider.v1.HistoryWindowResult.viewport_anchor:type_name -> anytty.provider.v1.HistoryViewportAnchor
+	39,  // 42: anytty.provider.v1.HistoryCopyResult.next:type_name -> anytty.provider.v1.HistoryTextPosition
+	36,  // 43: anytty.provider.v1.HistorySearchResult.match:type_name -> anytty.provider.v1.HistoryRange
+	46,  // 44: anytty.provider.v1.HistorySearchResult.window:type_name -> anytty.provider.v1.HistoryWindowResult
+	36,  // 45: anytty.provider.v1.HistorySearchResult.scan_matches:type_name -> anytty.provider.v1.HistoryRange
+	39,  // 46: anytty.provider.v1.HistorySearchResult.scan_next:type_name -> anytty.provider.v1.HistoryTextPosition
+	14,  // 47: anytty.provider.v1.HistoryBacklogStatusResult.terminal:type_name -> anytty.provider.v1.TerminalRef
+	14,  // 48: anytty.provider.v1.LiveScreenNextCommand.terminal:type_name -> anytty.provider.v1.TerminalRef
+	32,  // 49: anytty.provider.v1.ScreenRowReplace.row:type_name -> anytty.provider.v1.ScreenRow
+	14,  // 50: anytty.provider.v1.NativeScreenResult.terminal:type_name -> anytty.provider.v1.TerminalRef
+	13,  // 51: anytty.provider.v1.NativeScreenResult.size:type_name -> anytty.provider.v1.Size
+	52,  // 52: anytty.provider.v1.NativeScreenResult.row_replacements:type_name -> anytty.provider.v1.ScreenRowReplace
+	33,  // 53: anytty.provider.v1.NativeScreenResult.cursor:type_name -> anytty.provider.v1.TerminalCursor
+	34,  // 54: anytty.provider.v1.NativeScreenResult.modes:type_name -> anytty.provider.v1.TerminalModes
+	51,  // 55: anytty.provider.v1.NativeScreenResult.row_copies:type_name -> anytty.provider.v1.ScreenRowCopy
+	66,  // 56: anytty.provider.v1.TerminalAttachmentProjection.resize_control:type_name -> anytty.provider.v1.ResizeControl
+	7,   // 57: anytty.provider.v1.TerminalEvent.type:type_name -> anytty.provider.v1.TerminalEventType
+	18,  // 58: anytty.provider.v1.TerminalEvent.terminal:type_name -> anytty.provider.v1.TerminalInfo
+	54,  // 59: anytty.provider.v1.TerminalEvent.attachment:type_name -> anytty.provider.v1.TerminalAttachmentProjection
+	7,   // 60: anytty.provider.v1.EventSubscribeCommand.types:type_name -> anytty.provider.v1.TerminalEventType
+	55,  // 61: anytty.provider.v1.EventSubscriptionResult.initial_events:type_name -> anytty.provider.v1.TerminalEvent
+	55,  // 62: anytty.provider.v1.Event.terminal_event:type_name -> anytty.provider.v1.TerminalEvent
+	14,  // 63: anytty.provider.v1.TerminalAttachCommand.terminal:type_name -> anytty.provider.v1.TerminalRef
+	8,   // 64: anytty.provider.v1.TerminalAttachCommand.mode:type_name -> anytty.provider.v1.AttachmentMode
+	9,   // 65: anytty.provider.v1.TerminalAttachCommand.resize_policy:type_name -> anytty.provider.v1.ResizePolicy
+	13,  // 66: anytty.provider.v1.TerminalResizeCommand.size:type_name -> anytty.provider.v1.Size
+	9,   // 67: anytty.provider.v1.TerminalResizeCommand.resize_policy:type_name -> anytty.provider.v1.ResizePolicy
+	13,  // 68: anytty.provider.v1.ResizeOwnership.size:type_name -> anytty.provider.v1.Size
+	10,  // 69: anytty.provider.v1.ResizeControl.reason:type_name -> anytty.provider.v1.ResizeReason
+	65,  // 70: anytty.provider.v1.ResizeControl.resize_ownership:type_name -> anytty.provider.v1.ResizeOwnership
+	8,   // 71: anytty.provider.v1.AttachmentHandle.mode:type_name -> anytty.provider.v1.AttachmentMode
+	9,   // 72: anytty.provider.v1.AttachmentHandle.resize_policy:type_name -> anytty.provider.v1.ResizePolicy
+	13,  // 73: anytty.provider.v1.AttachmentHandle.size:type_name -> anytty.provider.v1.Size
+	67,  // 74: anytty.provider.v1.TerminalAttachResult.attachment:type_name -> anytty.provider.v1.AttachmentHandle
+	66,  // 75: anytty.provider.v1.TerminalAttachResult.resize_control:type_name -> anytty.provider.v1.ResizeControl
+	13,  // 76: anytty.provider.v1.TerminalResizeResult.size:type_name -> anytty.provider.v1.Size
+	66,  // 77: anytty.provider.v1.TerminalResizeResult.resize_control:type_name -> anytty.provider.v1.ResizeControl
+	16,  // 78: anytty.provider.v1.Request.terminal_create:type_name -> anytty.provider.v1.TerminalCreateSpec
+	19,  // 79: anytty.provider.v1.Request.terminal_list:type_name -> anytty.provider.v1.TerminalListCommand
+	14,  // 80: anytty.provider.v1.Request.terminal_get:type_name -> anytty.provider.v1.TerminalRef
+	14,  // 81: anytty.provider.v1.Request.terminal_restart:type_name -> anytty.provider.v1.TerminalRef
+	14,  // 82: anytty.provider.v1.Request.terminal_kill:type_name -> anytty.provider.v1.TerminalRef
+	14,  // 83: anytty.provider.v1.Request.terminal_remove:type_name -> anytty.provider.v1.TerminalRef
+	22,  // 84: anytty.provider.v1.Request.terminal_set_metadata:type_name -> anytty.provider.v1.TerminalSetMetadataCommand
+	23,  // 85: anytty.provider.v1.Request.terminal_set_tags:type_name -> anytty.provider.v1.TerminalSetTagsCommand
+	24,  // 86: anytty.provider.v1.Request.terminal_defaults:type_name -> anytty.provider.v1.TerminalDefaultsCommand
+	26,  // 87: anytty.provider.v1.Request.path_list_directories:type_name -> anytty.provider.v1.PathListDirectoriesCommand
+	60,  // 88: anytty.provider.v1.Request.terminal_attach:type_name -> anytty.provider.v1.TerminalAttachCommand
+	61,  // 89: anytty.provider.v1.Request.terminal_detach:type_name -> anytty.provider.v1.TerminalDetachCommand
+	62,  // 90: anytty.provider.v1.Request.terminal_input:type_name -> anytty.provider.v1.TerminalInputCommand
+	63,  // 91: anytty.provider.v1.Request.terminal_resize:type_name -> anytty.provider.v1.TerminalResizeCommand
+	64,  // 92: anytty.provider.v1.Request.terminal_resize_lock:type_name -> anytty.provider.v1.TerminalResizeLockCommand
+	37,  // 93: anytty.provider.v1.Request.history_window:type_name -> anytty.provider.v1.HistoryWindowCommand
+	38,  // 94: anytty.provider.v1.Request.history_copy:type_name -> anytty.provider.v1.HistoryCopyCommand
+	41,  // 95: anytty.provider.v1.Request.history_release:type_name -> anytty.provider.v1.HistoryReleaseCommand
+	40,  // 96: anytty.provider.v1.Request.history_search:type_name -> anytty.provider.v1.HistorySearchCommand
+	42,  // 97: anytty.provider.v1.Request.history_backlog_status:type_name -> anytty.provider.v1.HistoryBacklogStatusCommand
+	50,  // 98: anytty.provider.v1.Request.live_screen_next:type_name -> anytty.provider.v1.LiveScreenNextCommand
+	56,  // 99: anytty.provider.v1.Request.event_subscribe:type_name -> anytty.provider.v1.EventSubscribeCommand
+	57,  // 100: anytty.provider.v1.Request.event_release:type_name -> anytty.provider.v1.EventSubscriptionReleaseCommand
+	12,  // 101: anytty.provider.v1.Response.error:type_name -> anytty.provider.v1.ProtocolError
+	18,  // 102: anytty.provider.v1.Response.terminal_create:type_name -> anytty.provider.v1.TerminalInfo
+	20,  // 103: anytty.provider.v1.Response.terminal_list:type_name -> anytty.provider.v1.TerminalListResult
+	21,  // 104: anytty.provider.v1.Response.terminal_get:type_name -> anytty.provider.v1.TerminalGetResult
+	29,  // 105: anytty.provider.v1.Response.terminal_restart:type_name -> anytty.provider.v1.Acknowledge
+	29,  // 106: anytty.provider.v1.Response.terminal_kill:type_name -> anytty.provider.v1.Acknowledge
+	29,  // 107: anytty.provider.v1.Response.terminal_remove:type_name -> anytty.provider.v1.Acknowledge
+	29,  // 108: anytty.provider.v1.Response.terminal_set_metadata:type_name -> anytty.provider.v1.Acknowledge
+	29,  // 109: anytty.provider.v1.Response.terminal_set_tags:type_name -> anytty.provider.v1.Acknowledge
+	25,  // 110: anytty.provider.v1.Response.terminal_defaults:type_name -> anytty.provider.v1.TerminalDefaults
+	28,  // 111: anytty.provider.v1.Response.path_list_directories:type_name -> anytty.provider.v1.PathListDirectoriesResult
+	68,  // 112: anytty.provider.v1.Response.terminal_attach:type_name -> anytty.provider.v1.TerminalAttachResult
+	29,  // 113: anytty.provider.v1.Response.terminal_detach:type_name -> anytty.provider.v1.Acknowledge
+	29,  // 114: anytty.provider.v1.Response.terminal_input:type_name -> anytty.provider.v1.Acknowledge
+	69,  // 115: anytty.provider.v1.Response.terminal_resize:type_name -> anytty.provider.v1.TerminalResizeResult
+	69,  // 116: anytty.provider.v1.Response.terminal_resize_lock:type_name -> anytty.provider.v1.TerminalResizeResult
+	46,  // 117: anytty.provider.v1.Response.history_window:type_name -> anytty.provider.v1.HistoryWindowResult
+	47,  // 118: anytty.provider.v1.Response.history_copy:type_name -> anytty.provider.v1.HistoryCopyResult
+	29,  // 119: anytty.provider.v1.Response.history_release:type_name -> anytty.provider.v1.Acknowledge
+	48,  // 120: anytty.provider.v1.Response.history_search:type_name -> anytty.provider.v1.HistorySearchResult
+	49,  // 121: anytty.provider.v1.Response.history_backlog_status:type_name -> anytty.provider.v1.HistoryBacklogStatusResult
+	53,  // 122: anytty.provider.v1.Response.live_screen:type_name -> anytty.provider.v1.NativeScreenResult
+	58,  // 123: anytty.provider.v1.Response.event_subscribe:type_name -> anytty.provider.v1.EventSubscriptionResult
+	29,  // 124: anytty.provider.v1.Response.event_release:type_name -> anytty.provider.v1.Acknowledge
+	125, // [125:125] is the sub-list for method output_type
+	125, // [125:125] is the sub-list for method input_type
+	125, // [125:125] is the sub-list for extension type_name
+	125, // [125:125] is the sub-list for extension extendee
+	0,   // [0:125] is the sub-list for field type_name
 }
 
 func init() { file_provider_v1_provider_proto_init() }
@@ -6462,7 +6556,7 @@ func file_provider_v1_provider_proto_init() {
 	if File_provider_v1_provider_proto != nil {
 		return
 	}
-	file_provider_v1_provider_proto_msgTypes[58].OneofWrappers = []any{
+	file_provider_v1_provider_proto_msgTypes[59].OneofWrappers = []any{
 		(*Request_TerminalCreate)(nil),
 		(*Request_TerminalList)(nil),
 		(*Request_TerminalGet)(nil),
@@ -6487,7 +6581,7 @@ func file_provider_v1_provider_proto_init() {
 		(*Request_EventSubscribe)(nil),
 		(*Request_EventRelease)(nil),
 	}
-	file_provider_v1_provider_proto_msgTypes[59].OneofWrappers = []any{
+	file_provider_v1_provider_proto_msgTypes[60].OneofWrappers = []any{
 		(*Response_TerminalCreate)(nil),
 		(*Response_TerminalList)(nil),
 		(*Response_TerminalGet)(nil),
@@ -6518,7 +6612,7 @@ func file_provider_v1_provider_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_provider_v1_provider_proto_rawDesc), len(file_provider_v1_provider_proto_rawDesc)),
 			NumEnums:      11,
-			NumMessages:   64,
+			NumMessages:   65,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

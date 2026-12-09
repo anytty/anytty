@@ -52,6 +52,13 @@ message TerminalCreateSpec {
   TerminalScrollback scrollback = 8;
 }
 
+message TerminalResourceUsage {
+  int32 pid = 1;
+  int32 cpu_percent_x100 = 2;
+  uint64 memory_bytes = 3;
+  int64 sampled_at_unix_nano = 4;
+}
+
 message TerminalInfo {
   string terminal_id = 1;
   string name = 2;
@@ -69,6 +76,8 @@ message TerminalInfo {
   int64 last_output_at_unix_nano = 14;
   // attachment_count 是 provider server 级 attachment 视图计数。
   int32 attachment_count = 15;
+  TerminalResourceUsage resources = 16;
+  repeated TerminalResourceUsage resource_history = 17;
 }
 
 message TerminalListCommand {}

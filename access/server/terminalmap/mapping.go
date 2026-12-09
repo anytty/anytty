@@ -54,6 +54,15 @@ func TerminalInfoToAPI(endpointID string, info *providerv1.TerminalInfo) *apipb.
 		ForegroundCwd:        info.GetForegroundCwd(),
 		LastOutputAtUnixNano: info.GetLastOutputAtUnixNano(),
 		AttachmentCount:      info.GetAttachmentCount(),
+		Resources:            terminalResourceUsageToAPI(info.GetResources()),
+	}
+	if history := info.GetResourceHistory(); len(history) > 0 {
+		projection.ResourceHistory = make([]*apipb.TerminalResourceUsage, 0, len(history))
+		for _, sample := range history {
+			if mapped := terminalResourceUsageToAPI(sample); mapped != nil {
+				projection.ResourceHistory = append(projection.ResourceHistory, mapped)
+			}
+		}
 	}
 	// provider 只报告 exit code 是否为 0 之外的值；显式 0 也需要投影成指针。
 	if info.GetExitCode() != 0 || info.GetState() == "exited" {
@@ -61,6 +70,18 @@ func TerminalInfoToAPI(endpointID string, info *providerv1.TerminalInfo) *apipb.
 		projection.ExitCode = &code
 	}
 	return projection
+}
+
+func terminalResourceUsageToAPI(usage *providerv1.TerminalResourceUsage) *apipb.TerminalResourceUsage {
+	if usage == nil {
+		return nil
+	}
+	return &apipb.TerminalResourceUsage{
+		Pid:               usage.GetPid(),
+		CpuPercentX100:    usage.GetCpuPercentX100(),
+		MemoryBytes:       usage.GetMemoryBytes(),
+		SampledAtUnixNano: usage.GetSampledAtUnixNano(),
+	}
 }
 
 // TerminalStateToAPI 投影 provider 状态字符串为 apipb 枚举。

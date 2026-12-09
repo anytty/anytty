@@ -197,13 +197,30 @@ final class _TerminalWorkspaceScreenState
     final listResourceTotals = selectedTerminal == null && terminalItems != null
         ? terminalResourceTotals(terminalItems)
         : null;
-    final listSubtitle = listResourceTotals == null
-        ? anyttyText(context, en: 'Terminals', zh: '终端')
+    final runningTerminalCount = terminalItems == null
+        ? null
+        : terminalItems
+              .where(
+                (terminal) =>
+                    terminal.state == TerminalState.TERMINAL_STATE_RUNNING,
+              )
+              .length;
+    final listSubtitle = runningTerminalCount == null
+        ? anyttyText(context, en: 'Device workspace', zh: '设备工作台')
+        : listResourceTotals == null
+        ? anyttyText(
+            context,
+            en: runningTerminalCount == 1
+                ? '1 running terminal'
+                : '$runningTerminalCount running terminals',
+            zh: '$runningTerminalCount 个运行中终端',
+          )
         : anyttyText(
             context,
-            en: 'Terminals · ${listResourceTotals.runningCount} running · CPU ${(listResourceTotals.cpuX100 / 100).toStringAsFixed(1)}% · RAM ${formatResourceBytes(listResourceTotals.memoryBytes)}',
-            zh: '终端 · ${listResourceTotals.runningCount} 运行 · CPU ${(listResourceTotals.cpuX100 / 100).toStringAsFixed(1)}% · 内存 ${formatResourceBytes(listResourceTotals.memoryBytes)}',
+            en: '${listResourceTotals.runningCount} running · CPU ${(listResourceTotals.cpuX100 / 100).toStringAsFixed(1)}%',
+            zh: '${listResourceTotals.runningCount} 运行中 · CPU ${(listResourceTotals.cpuX100 / 100).toStringAsFixed(1)}%',
           );
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final cwd = activeTerminal == null
         ? ''
         : (activeTerminal.liveCwd.isNotEmpty
@@ -259,18 +276,27 @@ final class _TerminalWorkspaceScreenState
         resizeToAvoidBottomInset: selectedTerminal == null && !browserVisible,
         backgroundColor: palette.background,
         appBar: AppBar(
-          toolbarHeight: 36,
-          leadingWidth: 40,
+          toolbarHeight: selectedTerminal == null ? 56 : 36,
+          leadingWidth: selectedTerminal == null ? 48 : 40,
           automaticallyImplyLeading: false,
           leading: IconButton(
             tooltip: anyttyText(context, en: 'Back', zh: '返回'),
-            constraints: const BoxConstraints.tightFor(width: 40, height: 36),
-            padding: const EdgeInsets.all(9),
+            constraints: selectedTerminal == null
+                ? const BoxConstraints.tightFor(width: 44, height: 44)
+                : const BoxConstraints.tightFor(width: 40, height: 36),
+            padding: selectedTerminal == null
+                ? const EdgeInsets.all(10)
+                : const EdgeInsets.all(9),
             onPressed: _handleWorkspaceBack,
-            icon: const Icon(Icons.arrow_back_rounded, size: 17),
+            icon: Icon(
+              Icons.arrow_back_rounded,
+              size: selectedTerminal == null ? 21 : 17,
+            ),
           ),
           titleSpacing: 0,
-          actionsIconTheme: const IconThemeData(size: 17),
+          actionsIconTheme: IconThemeData(
+            size: selectedTerminal == null ? 20 : 17,
+          ),
           backgroundColor: selectedTerminal == null
               ? palette.background
               : palette.surface,
@@ -296,39 +322,51 @@ final class _TerminalWorkspaceScreenState
                 child: InkWell(
                   onTap: terminalSwitcherAction,
                   child: ConstrainedBox(
-                    constraints: const BoxConstraints(minHeight: 34),
+                    constraints: BoxConstraints(
+                      minHeight: selectedTerminal == null ? 44 : 34,
+                    ),
                     child: Align(
                       alignment: Alignment.centerLeft,
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            title,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              color: palette.text,
-                              fontSize: 12,
-                              height: 1,
-                              fontWeight: FontWeight.w600,
+                      child: MediaQuery.withClampedTextScaling(
+                        maxScaleFactor: selectedTerminal == null ? 1.35 : 2.0,
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              title,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                color: palette.text,
+                                fontSize: selectedTerminal == null ? 18 : 12,
+                                height: selectedTerminal == null ? 1.15 : 1,
+                                fontWeight: selectedTerminal == null
+                                    ? FontWeight.w700
+                                    : FontWeight.w600,
+                              ),
                             ),
-                          ),
-                          Text(
-                            selectedTerminal == null
-                                ? listSubtitle
-                                : cwd.isEmpty
-                                ? endpointLabel
-                                : '$endpointLabel  ·  $cwd',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              color: palette.muted,
-                              fontSize: 8,
-                              height: 1,
+                            if (selectedTerminal == null)
+                              const SizedBox(height: 2),
+                            Text(
+                              selectedTerminal == null
+                                  ? listSubtitle
+                                  : cwd.isEmpty
+                                  ? endpointLabel
+                                  : '$endpointLabel  ·  $cwd',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                color: palette.muted,
+                                fontSize: selectedTerminal == null ? 11.5 : 8,
+                                height: selectedTerminal == null ? 1.1 : 1,
+                                fontWeight: selectedTerminal == null
+                                    ? FontWeight.w500
+                                    : FontWeight.w400,
+                              ),
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
                     ),
                   ),
@@ -339,25 +377,9 @@ final class _TerminalWorkspaceScreenState
           actions: [
             FileTransferCenterAction(
               controller: ref.read(fileTransferControllerProvider),
-              dimension: 38,
-              iconSize: 17,
+              dimension: selectedTerminal == null ? 40 : 38,
+              iconSize: selectedTerminal == null ? 19 : 17,
             ),
-            if (selectedTerminal == null)
-              IconButton(
-                tooltip: anyttyText(context, en: 'Files', zh: '文件管理'),
-                constraints: const BoxConstraints.tightFor(
-                  width: 38,
-                  height: 36,
-                ),
-                padding: const EdgeInsets.all(9),
-                onPressed: () => showAnyttyFileManager(
-                  context: context,
-                  endpointId: widget.endpointId,
-                  endpointLabel: endpointLabel,
-                  initialPath: '/',
-                ),
-                icon: const Icon(Icons.folder_outlined, size: 17),
-              ),
             if (selectedTerminal == null)
               _WorkspaceNetworkAction(
                 diagnostics: connectionDiagnostics!,
@@ -369,43 +391,63 @@ final class _TerminalWorkspaceScreenState
                 ),
               ),
             if (selectedTerminal == null)
-              IconButton(
-                tooltip: anyttyText(context, en: 'Web', zh: 'Web 浏览器'),
-                constraints: const BoxConstraints.tightFor(
-                  width: 38,
-                  height: 36,
+              Padding(
+                padding: const EdgeInsets.only(right: 6),
+                child: Semantics(
+                  button: true,
+                  label: anyttyText(
+                    context,
+                    en: 'Create terminal',
+                    zh: '新建终端',
+                  ),
+                  excludeSemantics: true,
+                  child: Tooltip(
+                    message: anyttyText(
+                      context,
+                      en: 'Create terminal',
+                      zh: '新建终端',
+                    ),
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(14),
+                      onTap: () {
+                        HapticFeedback.selectionClick();
+                        _createTerminal(
+                          context: context,
+                          ref: ref,
+                          endpointId: widget.endpointId,
+                          label: endpointLabel,
+                        );
+                      },
+                      child: SizedBox(
+                        width: 48,
+                        height: 48,
+                        child: Center(
+                          child: Container(
+                            width: 36,
+                            height: 36,
+                            alignment: Alignment.center,
+                            decoration: BoxDecoration(
+                              color: palette.accent.withValues(
+                                alpha: isDark ? 0.22 : 0.12,
+                              ),
+                              borderRadius: BorderRadius.circular(12),
+                              border: Border.all(
+                                color: palette.accent.withValues(
+                                  alpha: isDark ? 0.35 : 0.22,
+                                ),
+                              ),
+                            ),
+                            child: Icon(
+                              Icons.add_rounded,
+                              size: 20,
+                              color: palette.accent,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
                 ),
-                padding: const EdgeInsets.all(9),
-                onPressed: _showBrowser,
-                icon: const Icon(Icons.language_rounded, size: 17),
-              ),
-            if (selectedTerminal == null)
-              IconButton(
-                key: const ValueKey('terminal-list-remote-desktop'),
-                tooltip: anyttyText(context, en: 'Remote desktop', zh: '远程桌面'),
-                constraints: const BoxConstraints.tightFor(
-                  width: 38,
-                  height: 36,
-                ),
-                padding: const EdgeInsets.all(9),
-                onPressed: () => _openRemoteDesktop(context, endpointLabel),
-                icon: const Icon(Icons.desktop_windows_outlined, size: 17),
-              ),
-            if (selectedTerminal == null)
-              IconButton(
-                tooltip: anyttyText(context, en: 'Create terminal', zh: '新建终端'),
-                constraints: const BoxConstraints.tightFor(
-                  width: 38,
-                  height: 38,
-                ),
-                padding: const EdgeInsets.all(9),
-                onPressed: () => _createTerminal(
-                  context: context,
-                  ref: ref,
-                  endpointId: widget.endpointId,
-                  label: endpointLabel,
-                ),
-                icon: const Icon(Icons.add_rounded),
               ),
             if (selectedTerminal != null)
               IconButton(
@@ -460,6 +502,21 @@ final class _TerminalWorkspaceScreenState
                   ? _TerminalList(
                       endpointId: widget.endpointId,
                       label: endpointLabel,
+                      onOpenFiles: () => showAnyttyFileManager(
+                        context: context,
+                        endpointId: widget.endpointId,
+                        endpointLabel: endpointLabel,
+                        initialPath: '/',
+                      ),
+                      onOpenBrowser: _showBrowser,
+                      onOpenRemoteDesktop: () =>
+                          _openRemoteDesktop(context, endpointLabel),
+                      onCreateTerminal: () => _createTerminal(
+                        context: context,
+                        ref: ref,
+                        endpointId: widget.endpointId,
+                        label: endpointLabel,
+                      ),
                     )
                   : _ActiveTerminal(
                       endpointId: widget.endpointId,
