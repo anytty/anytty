@@ -1,28 +1,5 @@
-﻿<#
-.SYNOPSIS
-    AnyTTY Windows 一键干净重装/升级脚本（剔除所有旧版二进制、后台进程、过期 Cloud 凭证与旧缓存，安装最新 100% QUIC 版本）。
-
-.DESCRIPTION
-    1. 停止所有正在运行的旧版 anytty / tui2 / anytty-screen-capture / 旧版 anytty-desktop-host 进程；
-    2. 清理旧的计划任务（AnyTTY*）与开机自启快捷方式；
-    3. 删除旧二进制与过期状态目录（%LOCALAPPDATA%\Programs\AnyTTY、%USERPROFILE%\.local\bin\anytty*、%LOCALAPPDATA%\anytty\remote-v2 等）；
-    4. 从本地 zip、自定义 URL 或 GitHub Release 安装新版 anytty.exe、tui2.exe、tui2-shell.exe 及桌面采集组件（若包含）；
-    5. 将安装目录加入用户 PATH；
-    6. 可选立即执行 Cloud 登录与托管（默认引导登录，传入 -LanOnly 则跳过云端直接纯内网模式）。
-
-.EXAMPLE
-    # 使用本地或内网下载好的压缩包一键清理重装并登录 Cloud：
-    .\windows-reinstall.ps1 -ZipPath .\anytty-windows-amd64.zip
-
-.EXAMPLE
-    # 从指定 HTTP URL 一键清理重装：
-    .\windows-reinstall.ps1 -ZipUrl "http://192.168.0.114:8090/anytty-windows-amd64.zip"
-
-.EXAMPLE
-    # 仅纯内网使用（不登录云端，自动提示或启动内网 Direct 服务）：
-    .\windows-reinstall.ps1 -ZipPath .\anytty-windows-amd64.zip -LanOnly
-#>
-[CmdletBinding()]
+# AnyTTY Windows one-click clean reinstall script (100% ASCII for PowerShell 5.1 irm|iex).
+# Removes legacy binaries/processes/cloud credentials and installs the latest 100% QUIC build.
 param(
     [string]$ZipPath = $env:ANYTTY_ZIP_PATH,
     [string]$ZipUrl = $env:ANYTTY_ZIP_URL,
@@ -41,22 +18,22 @@ if (-not $InstallDir) {
     $InstallDir = Join-Path $env:LOCALAPPDATA 'Programs\AnyTTY\bin'
 }
 
-function Write-Step {
+function Write-AnyttyStep {
     param([string]$Message)
     Write-Host ""
     Write-Host "==> $Message" -ForegroundColor Cyan
 }
 
-function Remove-PathIfExists {
+function Remove-AnyttyPath {
     param([string]$Target)
     if ($Target -and (Test-Path -LiteralPath $Target)) {
-        Write-Host "    删除: $Target" -ForegroundColor DarkGray
+        Write-Host "    Removing: $Target" -ForegroundColor DarkGray
         Remove-Item -LiteralPath $Target -Recurse -Force -ErrorAction SilentlyContinue
     }
 }
 
-# 1. 停止所有旧版相关进程
-Write-Step "1/6 停止所有旧版 AnyTTY 进程"
+# 1. Stop all running AnyTTY processes (including legacy anytty-desktop-host).
+Write-AnyttyStep "1/6 Stopping running AnyTTY processes"
 $ProcessNames = @(
     'anytty',
     'tui2',
@@ -68,38 +45,37 @@ $ProcessNames = @(
 foreach ($Name in $ProcessNames) {
     $Procs = Get-Process -Name $Name -ErrorAction SilentlyContinue
     if ($Procs) {
-        Write-Host "    结束进程: $Name ($($Procs.Count) 个)" -ForegroundColor Yellow
+        Write-Host "    Stopping process: $Name ($($Procs.Count))" -ForegroundColor Yellow
         $Procs | Stop-Process -Force -ErrorAction SilentlyContinue
     }
 }
 Start-Sleep -Milliseconds 800
 
-# 2. 清理旧计划任务与开机启动项
-Write-Step "2/6 清理旧计划任务与开机启动项"
+# 2. Remove legacy scheduled tasks and startup shortcuts.
+Write-AnyttyStep "2/6 Cleaning legacy scheduled tasks and startup entries"
 try {
     $Tasks = Get-ScheduledTask -TaskName '*anytty*' -ErrorAction SilentlyContinue
     foreach ($Task in $Tasks) {
-        Write-Host "    注销计划任务: $($Task.TaskName)" -ForegroundColor Yellow
+        Write-Host "    Unregistering scheduled task: $($Task.TaskName)" -ForegroundColor Yellow
         Unregister-ScheduledTask -TaskName $Task.TaskName -Confirm:$false -ErrorAction SilentlyContinue
     }
 } catch {
-    # 无权限或无计划任务模块时忽略
 }
 
 $StartupDir = [Environment]::GetFolderPath('Startup')
 if ($StartupDir -and (Test-Path -LiteralPath $StartupDir)) {
     Get-ChildItem -LiteralPath $StartupDir -Filter '*anytty*' -ErrorAction SilentlyContinue | ForEach-Object {
-        Remove-PathIfExists $_.FullName
+        Remove-AnyttyPath $_.FullName
     }
 }
 
-# 3. 剔除旧版二进制、旧云端登录态、旧配对与端点缓存
-Write-Step "3/6 清理旧版安装文件、旧 Cloud 凭证与旧缓存"
+# 3. Remove legacy binaries, stale Cloud credentials, and old endpoint routes.
+Write-AnyttyStep "3/6 Removing old binaries, stale Cloud credentials, and cache"
 $LegacyProgramDir = Split-Path -Parent $InstallDir
 if ($LegacyProgramDir -and ($LegacyProgramDir -like '*AnyTTY*')) {
-    Remove-PathIfExists $LegacyProgramDir
+    Remove-AnyttyPath $LegacyProgramDir
 } else {
-    Remove-PathIfExists $InstallDir
+    Remove-AnyttyPath $InstallDir
 }
 
 $LegacyLocalBin = Join-Path $env:USERPROFILE '.local\bin'
@@ -113,7 +89,7 @@ if (Test-Path -LiteralPath $LegacyLocalBin) {
         'anytty-desktop-host.exe',
         'libpyrowave-shared-1.dll'
     )) {
-        Remove-PathIfExists (Join-Path $LegacyLocalBin $LegacyFile)
+        Remove-AnyttyPath (Join-Path $LegacyLocalBin $LegacyFile)
     }
 }
 
@@ -132,19 +108,17 @@ $StateDir = Join-Path $StateHome 'anytty'
 $ConfigDir = Join-Path $ConfigHome 'anytty'
 $UnixCompatStateDir = Join-Path $env:USERPROFILE '.local\state\anytty'
 
-# 删除旧的云端账号登录、设备注册、旧配对凭证与运行态
-Remove-PathIfExists $StateDir
-Remove-PathIfExists $UnixCompatStateDir
+Remove-AnyttyPath $StateDir
+Remove-AnyttyPath $UnixCompatStateDir
 if (-not $KeepConfig) {
-    Remove-PathIfExists $ConfigDir
+    Remove-AnyttyPath $ConfigDir
 } else {
-    # 即使保留 tui-v3.yaml，也清理旧的 endpoints.yaml 避免残留旧 WebRTC 路由
-    Remove-PathIfExists (Join-Path $ConfigDir 'endpoints.yaml')
-    Remove-PathIfExists (Join-Path $ConfigDir 'endpoints.yaml.lock')
+    Remove-AnyttyPath (Join-Path $ConfigDir 'endpoints.yaml')
+    Remove-AnyttyPath (Join-Path $ConfigDir 'endpoints.yaml.lock')
 }
 
-# 4. 获取并安装最新版 Windows 二进制
-Write-Step "4/6 获取并安装最新版 AnyTTY (100% QUIC)"
+# 4. Download and install the latest Windows release (100% QUIC).
+Write-AnyttyStep "4/6 Downloading and installing latest AnyTTY (100% QUIC)"
 $WorkDir = Join-Path ([System.IO.Path]::GetTempPath()) ("anytty-reinstall-" + [guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $WorkDir -Force | Out-Null
 
@@ -152,15 +126,16 @@ try {
     $ArchivePath = Join-Path $WorkDir 'anytty-windows.zip'
     if ($ZipPath) {
         $ResolvedZip = (Resolve-Path -LiteralPath $ZipPath).Path
-        Write-Host "    使用本地安装包: $ResolvedZip"
+        Write-Host "    Using local archive: $ResolvedZip"
         Copy-Item -LiteralPath $ResolvedZip -Destination $ArchivePath -Force
     } elseif ($ZipUrl) {
-        Write-Host "    正在下载: $ZipUrl"
+        Write-Host "    Downloading: $ZipUrl"
         Invoke-WebRequest -UseBasicParsing -Uri $ZipUrl -OutFile $ArchivePath
     } else {
         if (-not $Version) {
             $Version = (Invoke-WebRequest -UseBasicParsing "https://raw.githubusercontent.com/$Repository/main/VERSION").Content.Trim()
         }
+        $Version = ($Version -split '\+')[0].Trim()
         if (-not $Version.StartsWith('v')) {
             $Version = "v$Version"
         }
@@ -177,7 +152,7 @@ try {
             "https://github.com/$Repository/releases/download/$Version"
         }
         $DownloadUri = "$ReleaseBase/$ArchiveName"
-        Write-Host "    正在下载 GitHub Release: $DownloadUri"
+        Write-Host "    Downloading GitHub Release: $DownloadUri"
         Invoke-WebRequest -UseBasicParsing -Uri $DownloadUri -OutFile $ArchivePath
 
         $ChecksumPath = Join-Path $WorkDir 'SHA256SUMS'
@@ -191,11 +166,11 @@ try {
             }
         }
         if (-not $Expected) {
-            throw "SHA256SUMS 中未找到 $ArchiveName"
+            throw "Checksum not found for $ArchiveName"
         }
         $Actual = (Get-FileHash -Algorithm SHA256 -LiteralPath $ArchivePath).Hash.ToLowerInvariant()
         if ($Actual -ne $Expected) {
-            throw "SHA256 校验失败: expected=$Expected actual=$Actual"
+            throw "SHA256 checksum mismatch: expected=$Expected actual=$Actual"
         }
     }
 
@@ -204,7 +179,7 @@ try {
 
     $AnyttyExe = Get-ChildItem -LiteralPath $ExtractDir -Filter 'anytty.exe' -Recurse -File | Select-Object -First 1
     if (-not $AnyttyExe) {
-        throw "安装包中未找到 anytty.exe"
+        throw "Archive does not contain anytty.exe"
     }
     $PayloadRoot = $AnyttyExe.Directory.FullName
 
@@ -232,22 +207,22 @@ try {
             Copy-Item -LiteralPath $SrcConfig -Destination $DstConfig -Force
         }
     }
-    Write-Host "    已安装到 $InstallDir : $($InstalledFiles -join ', ')" -ForegroundColor Green
+    Write-Host "    Installed to $InstallDir : $($InstalledFiles -join ', ')" -ForegroundColor Green
 } finally {
-    Remove-PathIfExists $WorkDir
+    Remove-AnyttyPath $WorkDir
 }
 
-# 5. 更新用户 PATH
-Write-Step "5/6 配置用户 PATH"
+# 5. Update user PATH.
+Write-AnyttyStep "5/6 Updating user PATH"
 if (-not $NoModifyPath) {
     $UserPath = [Environment]::GetEnvironmentVariable('Path', 'User')
     $PathEntries = @($UserPath -split ';' | Where-Object { $_ })
     if (-not ($PathEntries | Where-Object { $_.TrimEnd('\') -ieq $InstallDir.TrimEnd('\') })) {
         $UpdatedPath = (@($PathEntries) + $InstallDir) -join ';'
         [Environment]::SetEnvironmentVariable('Path', $UpdatedPath, 'User')
-        Write-Host "    已添加 $InstallDir 到用户 PATH（新开终端即可直接使用 anytty）" -ForegroundColor Green
+        Write-Host "    Added $InstallDir to user PATH (open a new terminal to use anytty anywhere)" -ForegroundColor Green
     } else {
-        Write-Host "    PATH 已包含 $InstallDir"
+        Write-Host "    PATH already contains $InstallDir"
     }
     $env:Path = "$InstallDir;$env:Path"
 }
@@ -255,34 +230,34 @@ if (-not $NoModifyPath) {
 $AnyttyBin = Join-Path $InstallDir 'anytty.exe'
 $ScreenHelper = Join-Path $InstallDir 'anytty-screen-capture-windows.exe'
 
-# 6. 登录新 Cloud 或提示纯内网启动
-Write-Step "6/6 初始化连接"
+# 6. Cloud login or LAN-only instructions.
+Write-AnyttyStep "6/6 Finishing setup"
 if ($LanOnly -or $SkipLogin) {
-    Write-Host "已跳过云端登录（纯内网模式）。可直接运行以下命令开启本机局域网 Direct QUIC 服务：" -ForegroundColor Green
+    Write-Host "Skipped Cloud login (LAN-only mode). Start Direct QUIC access with:" -ForegroundColor Green
     if (Test-Path -LiteralPath $ScreenHelper) {
         Write-Host "  anytty access run --route :41121 --desktop-source screen --desktop-screen-helper `"$ScreenHelper`"" -ForegroundColor White
     } else {
         Write-Host "  anytty access run --route :41121" -ForegroundColor White
     }
-    Write-Host "然后在另一终端运行 `anytty pair create` 生成二维码/配对码，内网设备无需登录云端即可直连。" -ForegroundColor DarkGray
-    exit 0
+    Write-Host "Then run 'anytty pair create' in another terminal for offline LAN pairing." -ForegroundColor DarkGray
+    return
 }
 
-Write-Host "即将登录新版 AnyTTY Cloud 并启用云端托管（按提示完成浏览器授权即可）：" -ForegroundColor Yellow
+Write-Host "Starting Cloud login and device enrollment (follow browser prompt):" -ForegroundColor Yellow
 & $AnyttyBin cloud login
 if ($LASTEXITCODE -ne 0) {
-    Write-Warning "anytty cloud login 未完成（exit=$LASTEXITCODE），稍后可手动执行: anytty cloud login && anytty cloud enable"
-    exit $LASTEXITCODE
+    Write-Warning "anytty cloud login exited with code $LASTEXITCODE. Retry later: anytty cloud login && anytty cloud enable"
+    return
 }
 
 & $AnyttyBin cloud enable
 if ($LASTEXITCODE -ne 0) {
-    Write-Warning "anytty cloud enable 未完成（exit=$LASTEXITCODE），稍后可手动执行: anytty cloud enable"
-    exit $LASTEXITCODE
+    Write-Warning "anytty cloud enable exited with code $LASTEXITCODE. Retry later: anytty cloud enable"
+    return
 }
 
 Write-Host ""
-Write-Host "全部完成！如需开启桌面+终端远程访问，请运行：" -ForegroundColor Green
+Write-Host "Done! Start remote desktop + terminal access with:" -ForegroundColor Green
 if (Test-Path -LiteralPath $ScreenHelper) {
     Write-Host "  anytty access run --route :41121 --desktop-source screen --desktop-screen-helper `"$ScreenHelper`"" -ForegroundColor White
 } else {

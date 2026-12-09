@@ -50,6 +50,7 @@ if [ -z "$version" ]; then
   version="$(curl -fsSL "https://raw.githubusercontent.com/${repository}/main/VERSION")"
 fi
 version="$(printf '%s' "$version" | tr -d '[:space:]')"
+version="${version%%+*}"
 case "$version" in
   v*) ;;
   *) version="v$version" ;;

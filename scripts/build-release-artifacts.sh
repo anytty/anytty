@@ -71,6 +71,10 @@ for target in "${targets[@]}"; do
   install -m 0644 "$repo_root/clients/cli/THIRD_PARTY_NOTICES.txt" "$package_dir/THIRD_PARTY_NOTICES.txt"
   install -m 0644 "$repo_root/clients/cli/tui-v3.recommended.yaml" "$package_dir/tui-v3.yaml"
 
+  if [[ "$goos" == windows && "$goarch" == amd64 ]] && command -v zig >/dev/null 2>&1; then
+    "$repo_root/scripts/build-windows-screen-capture.sh" "$package_dir/anytty-screen-capture-windows.exe"
+    rm -f "$package_dir/anytty-screen-capture-windows.pdb"
+  fi
   if [[ "$goos" == windows ]]; then
     (cd "$work_dir" && zip -q -r "$output_dir/$artifact_base.zip" "$artifact_base")
   else

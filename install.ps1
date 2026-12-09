@@ -28,6 +28,7 @@ if (-not $InstallDir) {
 if (-not $Version) {
     $Version = (Invoke-WebRequest -UseBasicParsing "https://raw.githubusercontent.com/$Repository/main/VERSION").Content.Trim()
 }
+$Version = ($Version -split '\+')[0].Trim()
 if (-not $Version.StartsWith('v')) {
     $Version = "v$Version"
 }
@@ -83,8 +84,17 @@ try {
         throw 'Release archive does not contain tui-v3.yaml'
     }
     New-Item -ItemType Directory -Force -Path $InstallDir | Out-Null
+    foreach ($ProcName in @('anytty', 'tui2', 'tui2-shell', 'anytty-screen-capture-windows')) {
+        Get-Process -Name $ProcName -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+    }
     foreach ($BinaryName in @('anytty.exe', 'tui2.exe', 'tui2-shell.exe')) {
         Copy-Item -LiteralPath (Join-Path $WorkDir "$ArchiveBase\$BinaryName") -Destination (Join-Path $InstallDir $BinaryName) -Force
+    }
+    foreach ($OptionalName in @('anytty-screen-capture-windows.exe', 'libpyrowave-shared-1.dll')) {
+        $OptionalSource = Join-Path $WorkDir "$ArchiveBase\$OptionalName"
+        if (Test-Path -LiteralPath $OptionalSource -PathType Leaf) {
+            Copy-Item -LiteralPath $OptionalSource -Destination (Join-Path $InstallDir $OptionalName) -Force
+        }
     }
 
     $ConfigHome = if ($env:XDG_CONFIG_HOME -and $env:XDG_CONFIG_HOME.Trim()) {
