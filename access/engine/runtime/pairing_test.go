@@ -42,7 +42,7 @@ func pairingAttempt(t *testing.T) AttemptRequest {
 		ID: "pair", Label: "Pair", LabelSource: endpoint.SourceUser, DaemonIdentity: identity,
 		ConnectMode: endpoint.ConnectOnDemand, Enabled: true,
 		Routes: map[endpoint.RouteID]endpoint.AccessRoute{"direct": {
-			ID: "direct", Kind: endpoint.RouteDirectWebRTCTCP, Enabled: true, Source: endpoint.SourceBootstrap, PolicySource: endpoint.SourceUser,
+			ID: "direct", Kind: endpoint.RouteDirectQUIC, Enabled: true, Source: endpoint.SourceBootstrap, PolicySource: endpoint.SourceUser,
 			SignalingAddresses: []string{"pair.local:41120"}, ICETCPAddresses: []string{"pair.local:41121"},
 		}},
 	}

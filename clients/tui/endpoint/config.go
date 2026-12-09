@@ -22,27 +22,27 @@ const (
 	// transport as local-unix. The TCP peer must terminate at the daemon
 	// transport, e.g. an `ssh -L 127.0.0.1:PORT:/remote/daemon.sock` forward
 	// or a byte-transparent bridge (socat) in front of the remote socket.
-	// It is not the legacy WebRTC direct route.
+	// It is not the direct QUIC route.
 	ConnectDirectTCP = "tcp"
-	// ConnectDirectWebRTC is the shared-layer direct route
-	// (direct-webrtc-tcp): signaling + ICE-TCP + DTLS capability auth. tui2
+	// ConnectDirectQUIC is the shared-layer direct route
+	// (direct-quic): signaling + ICE-TCP + DTLS capability auth. tui2
 	// no longer implements the transport itself; the shared client layer
 	// (client/adapter/direct) dials it from the CLI-owned endpoints.yaml
 	// registry. A tui2 daemon endpoint in this mode fails with a readable
 	// error until it is configured there (see tui2/docs/CLIENT_SHARING.zh-CN.md).
-	ConnectDirectWebRTC = "direct-webrtc-tcp"
-	// ConnectManagedWebRTC is the shared-layer managed Cloud route
-	// (managed-webrtc): enrollment, route resolution and an Edge relay. It is
+	ConnectDirectQUIC = "direct-quic"
+	// ConnectCloudQUIC is the shared-layer managed Cloud route
+	// (cloud-quic): enrollment, route resolution and an Edge relay. It is
 	// dialed only by the shared client layer from endpoints.yaml; tui2 keeps
 	// the mode recognized so the endpoint stays listed (see
 	// tui2/docs/CLIENT_SHARING.zh-CN.md).
-	ConnectManagedWebRTC = "managed-webrtc"
-	// ConnectSSHWebRTC is the shared-layer SSH route (ssh-webrtc-tcp). tui2
+	ConnectCloudQUIC = "cloud-quic"
+	// ConnectSSHTCP is the shared-layer SSH route (ssh-tcp). tui2
 	// has no local representation for it: the full route (host, tunneled
 	// signaling/ICE-TCP addresses, credentials) comes from the CLI-owned
 	// registry and the shared SSH adapter dials it. The mode stays recognized
 	// so the picker can list the endpoint.
-	ConnectSSHWebRTC = "ssh-webrtc-tcp"
+	ConnectSSHTCP = "ssh-tcp"
 )
 
 // Health values published on Source.health and observed through Manager.
@@ -71,10 +71,10 @@ type Config struct {
 	// transparent bridge); local-unix ignores it.
 	Address string
 	// ConnectMode is "local-unix" (default for daemon), "tcp",
-	// "direct-webrtc-tcp" or "managed-webrtc".
+	// "direct-quic" or "cloud-quic".
 	ConnectMode string
 	// SignalingAddresses are the daemon embedded-signaling HOST:PORT
-	// locators for connect_mode direct-webrtc-tcp. Address is accepted as
+	// locators for connect_mode direct-quic. Address is accepted as
 	// the shared signaling+ICE shorthand.
 	SignalingAddresses []string
 	// ICETCPAddresses are the reachable ICE-TCP HOST:PORT locators. Empty
@@ -90,7 +90,7 @@ type Config struct {
 	CredentialDir string
 	CredentialRef string
 	// CloudGatewayAddress is the Cloud controller/client_gateway endpoint
-	// for connect_mode managed-webrtc.
+	// for connect_mode cloud-quic.
 	CloudGatewayAddress string
 }
 
@@ -116,22 +116,22 @@ func (c Config) ConnectModeName() string {
 
 // DialTarget returns the human-readable dial target for error messages:
 // the socket path for local-unix, host:port for tcp, the first signaling or
-// gateway locator for the WebRTC modes, and an empty string for command
+// gateway locator for the QUIC modes, and an empty string for command
 // endpoints.
 func (c Config) DialTarget() string {
 	switch c.ConnectModeName() {
 	case ConnectDirectTCP:
 		return strings.TrimSpace(c.Address)
-	case ConnectDirectWebRTC:
+	case ConnectDirectQUIC:
 		if locators := trimLocators(c.SignalingAddresses); len(locators) > 0 {
 			return strings.Join(locators, ",")
 		}
-		return ConnectDirectWebRTC
-	case ConnectManagedWebRTC:
+		return ConnectDirectQUIC
+	case ConnectCloudQUIC:
 		if address := strings.TrimSpace(c.CloudGatewayAddress); address != "" {
 			return address
 		}
-		return ConnectManagedWebRTC
+		return ConnectCloudQUIC
 	case ConnectLocalUnix:
 		return strings.TrimSpace(c.Socket)
 	default:
@@ -142,7 +142,7 @@ func (c Config) DialTarget() string {
 // Validate rejects configurations the manager cannot represent. An
 // unsupported connect mode is not a validation error: it is a recognized
 // value that fails at dial time with a readable message, so the picker can
-// still show the endpoint (webrtc is out of scope, tcp is implemented).
+// still show the endpoint (direct-quic/cloud-quic come from shared registry, tcp is implemented).
 func (c Config) Validate() error {
 	if strings.TrimSpace(c.Name) == "" {
 		return fmt.Errorf("endpoint name must not be empty")
@@ -159,7 +159,7 @@ func (c Config) Validate() error {
 			return nil
 		case ConnectDirectTCP:
 			return validateTCPAddress(c)
-		case ConnectDirectWebRTC, ConnectManagedWebRTC, ConnectSSHWebRTC:
+		case ConnectDirectQUIC, ConnectCloudQUIC, ConnectSSHTCP:
 			// Recognized shared-layer modes: their required fields are checked
 			// when the shared endpoint is resolved at dial time so the endpoint
 			// stays listed and the notice carries a readable, actionable error.
@@ -188,12 +188,12 @@ func validateTCPAddress(c Config) error {
 
 // UnsupportedModeError returns a readable error for connect modes the shared
 // client layer cannot represent at all, or nil when the mode is dialable
-// through it (local-unix/tcp/direct-webrtc-tcp/managed-webrtc). Missing route
+// through it (local-unix/tcp/direct-quic/cloud-quic). Missing route
 // parameters for direct/cloud are reported by the shared planner/validator at
 // dial time so the endpoint stays listed.
 func (c Config) UnsupportedModeError() error {
 	switch c.ConnectModeName() {
-	case ConnectLocalUnix, ConnectDirectTCP, ConnectDirectWebRTC, ConnectManagedWebRTC, ConnectSSHWebRTC:
+	case ConnectLocalUnix, ConnectDirectTCP, ConnectDirectQUIC, ConnectCloudQUIC, ConnectSSHTCP:
 		return nil
 	default:
 		return fmt.Errorf("endpoint %q: unsupported connect_mode %q", c.Name, c.ConnectModeName())

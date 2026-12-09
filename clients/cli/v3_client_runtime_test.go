@@ -98,9 +98,9 @@ func TestCLIRoutePlanEnvironmentRequiresCapabilityAndSSHCredentials(t *testing.T
 		DaemonIdentity: clientendpoint.DaemonIdentity{DeviceID: "device-studio", DeviceFingerprint: "SHA256:studio"},
 		Routes: map[clientendpoint.RouteID]clientendpoint.AccessRoute{
 			"local": {ID: "local", Kind: clientendpoint.RouteLocalUnix, Enabled: true, Source: clientendpoint.SourceLocal, PolicySource: clientendpoint.SourceUser, Socket: "auto"},
-			"ssh": {ID: "ssh", Kind: clientendpoint.RouteSSHWebRTCTCP, Enabled: true, Source: clientendpoint.SourceManual, PolicySource: clientendpoint.SourceUser,
+			"ssh": {ID: "ssh", Kind: clientendpoint.RouteSSHTCP, Enabled: true, Source: clientendpoint.SourceManual, PolicySource: clientendpoint.SourceUser,
 				Host: "studio", RemoteSignalingAddress: "127.0.0.1:41120", RemoteICETCPAddress: "127.0.0.1:41121", CredentialRef: "credential:ssh-studio", SSHCredentialRef: "ssh:studio"},
-			"direct": {ID: "direct", Kind: clientendpoint.RouteDirectWebRTCTCP, Enabled: true, Source: clientendpoint.SourceManual, PolicySource: clientendpoint.SourceUser,
+			"direct": {ID: "direct", Kind: clientendpoint.RouteDirectQUIC, Enabled: true, Source: clientendpoint.SourceManual, PolicySource: clientendpoint.SourceUser,
 				SignalingAddresses: []string{"studio:41120"}, ICETCPAddresses: []string{"studio:41121"}, CredentialRef: "credential:missing"},
 		},
 	}

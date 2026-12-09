@@ -22,14 +22,13 @@ var routeKindAliases = map[string]clientendpoint.RouteKind{
 	"local-unix":        clientendpoint.RouteLocalUnix,
 	"unix":              clientendpoint.RouteLocalUnix,
 	"tcp":               clientendpoint.RouteLocalUnix,
-	"ssh":               clientendpoint.RouteSSHWebRTCTCP,
-	"ssh-webrtc-tcp":    clientendpoint.RouteSSHWebRTCTCP,
-	"direct":            clientendpoint.RouteDirectWebRTCTCP,
-	"direct-webrtc-tcp": clientendpoint.RouteDirectWebRTCTCP,
-	"webrtc":            clientendpoint.RouteDirectWebRTCTCP,
-	"cloud":             clientendpoint.RouteManagedWebRTC,
-	"managed":           clientendpoint.RouteManagedWebRTC,
-	"managed-webrtc":    clientendpoint.RouteManagedWebRTC,
+	"ssh":               clientendpoint.RouteSSHTCP,
+	"ssh-tcp":    clientendpoint.RouteSSHTCP,
+	"direct":      clientendpoint.RouteDirectQUIC,
+	"direct-quic": clientendpoint.RouteDirectQUIC,
+	"cloud":       clientendpoint.RouteCloudQUIC,
+	"managed":     clientendpoint.RouteCloudQUIC,
+	"cloud-quic":  clientendpoint.RouteCloudQUIC,
 }
 
 // DefaultRouteKinds is the out-of-the-box dial policy: every transport kind a
@@ -41,9 +40,9 @@ var routeKindAliases = map[string]clientendpoint.RouteKind{
 func DefaultRouteKinds() []clientendpoint.RouteKind {
 	return []clientendpoint.RouteKind{
 		clientendpoint.RouteLocalUnix,
-		clientendpoint.RouteSSHWebRTCTCP,
-		clientendpoint.RouteDirectWebRTCTCP,
-		clientendpoint.RouteManagedWebRTC,
+		clientendpoint.RouteSSHTCP,
+		clientendpoint.RouteDirectQUIC,
+		clientendpoint.RouteCloudQUIC,
 	}
 }
 
@@ -84,7 +83,7 @@ func ParseRouteKinds(value string) ([]clientendpoint.RouteKind, error) {
 		}
 		kind, ok := routeKindAliases[name]
 		if !ok {
-			return nil, fmt.Errorf("unknown route %q (want local-unix, ssh-webrtc-tcp, direct-webrtc-tcp, managed-webrtc or all)", raw)
+			return nil, fmt.Errorf("unknown route %q (want local-unix, ssh-tcp, direct-quic, cloud-quic or all)", raw)
 		}
 		add(kind)
 	}

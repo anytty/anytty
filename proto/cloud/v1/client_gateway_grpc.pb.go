@@ -26,7 +26,7 @@ const (
 //
 // For semantics around ctx use and closing/ending streaming RPCs, please refer to https://pkg.go.dev/google.golang.org/grpc/?tab=doc#ClientConn.NewStream.
 //
-// ClientGateway 只承载 Cloud WebRTC 信令；DataChannel 建立后业务流量完全绕过该 stream。
+// ClientGateway 只承载 Cloud QUIC 信令；QUIC 会话建立后业务流量完全绕过该 stream。
 type ClientGatewayClient interface {
 	Connect(ctx context.Context, opts ...grpc.CallOption) (grpc.BidiStreamingClient[ClientSignal, EdgeSignal], error)
 }
@@ -56,7 +56,7 @@ type ClientGateway_ConnectClient = grpc.BidiStreamingClient[ClientSignal, EdgeSi
 // All implementations must embed UnimplementedClientGatewayServer
 // for forward compatibility.
 //
-// ClientGateway 只承载 Cloud WebRTC 信令；DataChannel 建立后业务流量完全绕过该 stream。
+// ClientGateway 只承载 Cloud QUIC 信令；QUIC 会话建立后业务流量完全绕过该 stream。
 type ClientGatewayServer interface {
 	Connect(grpc.BidiStreamingServer[ClientSignal, EdgeSignal]) error
 	mustEmbedUnimplementedClientGatewayServer()

@@ -30,7 +30,7 @@ func TestDecodeBootstrapAcceptsManualPairingClaimCode(t *testing.T) {
 
 func TestPairingClaimCandidateProducesValidDirectAttempt(t *testing.T) {
 	publicKey := bytes.Repeat([]byte{0x21}, 32)
-	route := &remoteauthpb.PairingRouteSeed{RouteId: "direct", Route: &remoteauthpb.PairingRouteSeed_DirectWebrtcTcp{DirectWebrtcTcp: &remoteauthpb.PairingDirectRouteSeed{SignalingAddress: "127.0.0.1:41001", IceTcpAddress: "127.0.0.1:41002"}}}
+	route := &remoteauthpb.PairingRouteSeed{RouteId: "direct", Route: &remoteauthpb.PairingRouteSeed_DirectQuic{DirectQuic: &remoteauthpb.PairingDirectRouteSeed{SignalingAddress: "127.0.0.1:41001", IceTcpAddress: "127.0.0.1:41002"}}}
 	candidate, err := remoteauth.PairingClaimEndpointCandidate(&remoteauthpb.PairingClaimOffer{SchemaVersion: remoteauth.PairingClaimOfferVersion, Claim: bytes.Repeat([]byte{0x31}, 16), DeviceId: "device-1", DevicePublicKey: publicKey, ExpiresAtUnixNano: 1, Routes: []*remoteauthpb.PairingRouteSeed{route}})
 	if err != nil {
 		t.Fatal(err)
@@ -54,7 +54,7 @@ func (values credentialAvailability) Available(_ context.Context, _, reference s
 func TestPairingTargetKeepsManagedFieldsOutOfDirectRoute(t *testing.T) {
 	identity := endpoint.DaemonIdentity{DeviceID: "daemon-1", DeviceFingerprint: "ed25519-sha256:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"}
 	route := endpoint.AccessRoute{
-		ID: "direct", Kind: endpoint.RouteDirectWebRTCTCP, Enabled: true, Source: endpoint.SourceBootstrap, PolicySource: endpoint.SourceBootstrap,
+		ID: "direct", Kind: endpoint.RouteDirectQUIC, Enabled: true, Source: endpoint.SourceBootstrap, PolicySource: endpoint.SourceBootstrap,
 		SignalingAddresses: []string{"127.0.0.1:41120"}, ICETCPAddresses: []string{"127.0.0.1:41121"},
 	}
 	target := pairingTarget("daemon-1", identity, []endpoint.AccessRoute{route}, "android-access-daemon-1")
@@ -74,8 +74,8 @@ func TestPairingTargetKeepsManagedFieldsOutOfDirectRoute(t *testing.T) {
 }
 
 func TestPairingClaimRoutesRequireCloudBootstrapDependencies(t *testing.T) {
-	direct := endpoint.AccessRoute{ID: "direct", Kind: endpoint.RouteDirectWebRTCTCP, Enabled: true}
-	cloud := endpoint.AccessRoute{ID: "cloud", Kind: endpoint.RouteManagedWebRTC, Enabled: true}
+	direct := endpoint.AccessRoute{ID: "direct", Kind: endpoint.RouteDirectQUIC, Enabled: true}
+	cloud := endpoint.AccessRoute{ID: "cloud", Kind: endpoint.RouteCloudQUIC, Enabled: true}
 	target := endpoint.EndpointCandidate{Routes: []endpoint.AccessRoute{direct, cloud}}
 	routes, err := pairingClaimRoutes(target, Options{})
 	if err != nil || len(routes) != 1 || routes[0].ID != direct.ID {
@@ -97,8 +97,8 @@ func TestPairingClaimRoutesRequireCloudBootstrapDependencies(t *testing.T) {
 func TestAllPairingRoutesUnavailableErrorListsStableRouteDetails(t *testing.T) {
 	identity := endpoint.DaemonIdentity{DeviceID: "daemon-1", DeviceFingerprint: "ed25519-sha256:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"}
 	routes := []endpoint.AccessRoute{
-		{ID: "direct", Kind: endpoint.RouteDirectWebRTCTCP, Enabled: true, Source: endpoint.SourceBootstrap, PolicySource: endpoint.SourceBootstrap, SignalingAddresses: []string{"127.0.0.1:41120"}, ICETCPAddresses: []string{"127.0.0.1:41121"}},
-		{ID: "cloud", Kind: endpoint.RouteManagedWebRTC, Enabled: true, Source: endpoint.SourceCloud, PolicySource: endpoint.SourceBootstrap, TargetDeviceID: identity.DeviceID, RelayMode: endpoint.RelayAuto},
+		{ID: "direct", Kind: endpoint.RouteDirectQUIC, Enabled: true, Source: endpoint.SourceBootstrap, PolicySource: endpoint.SourceBootstrap, SignalingAddresses: []string{"127.0.0.1:41120"}, ICETCPAddresses: []string{"127.0.0.1:41121"}},
+		{ID: "cloud", Kind: endpoint.RouteCloudQUIC, Enabled: true, Source: endpoint.SourceCloud, PolicySource: endpoint.SourceBootstrap, TargetDeviceID: identity.DeviceID, RelayMode: endpoint.RelayAuto},
 	}
 	target := pairingTarget("daemon-1", identity, routes, "credential:daemon-1")
 	attempts := make([]clientruntime.AttemptRequest, 0, len(routes))
@@ -130,8 +130,8 @@ func TestRoutePlanEnvironmentDisablesCloudWithoutAConnector(t *testing.T) {
 		ID: "studio", Label: "Studio", LabelSource: endpoint.SourceUser, Enabled: true, ConnectMode: endpoint.ConnectOnDemand,
 		DaemonIdentity: endpoint.DaemonIdentity{DeviceID: "daemon-1", DeviceFingerprint: "ed25519-sha256:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"},
 		Routes: map[endpoint.RouteID]endpoint.AccessRoute{
-			"direct": {ID: "direct", Kind: endpoint.RouteDirectWebRTCTCP, Enabled: true, Priority: &directPriority, CredentialRef: "grant:studio", Source: endpoint.SourceManual, PolicySource: endpoint.SourceUser, SignalingAddresses: []string{"studio:41120"}, ICETCPAddresses: []string{"studio:41121"}},
-			"cloud":  {ID: "cloud", Kind: endpoint.RouteManagedWebRTC, Enabled: true, Priority: &cloudPriority, CredentialRef: "grant:studio", Source: endpoint.SourceCloud, PolicySource: endpoint.SourceUser, TargetDeviceID: "daemon-1", RelayMode: endpoint.RelayAuto},
+			"direct": {ID: "direct", Kind: endpoint.RouteDirectQUIC, Enabled: true, Priority: &directPriority, CredentialRef: "grant:studio", Source: endpoint.SourceManual, PolicySource: endpoint.SourceUser, SignalingAddresses: []string{"studio:41120"}, ICETCPAddresses: []string{"studio:41121"}},
+			"cloud":  {ID: "cloud", Kind: endpoint.RouteCloudQUIC, Enabled: true, Priority: &cloudPriority, CredentialRef: "grant:studio", Source: endpoint.SourceCloud, PolicySource: endpoint.SourceUser, TargetDeviceID: "daemon-1", RelayMode: endpoint.RelayAuto},
 		},
 	}
 	planning, environment, err := routePlanEnvironment(context.Background(), target, Options{}, credentialAvailability{"grant:studio": true}, platformCloudProfiles{})
@@ -144,7 +144,7 @@ func TestRoutePlanEnvironmentDisablesCloudWithoutAConnector(t *testing.T) {
 	if route, _ := target.Route("cloud"); !route.Enabled {
 		t.Fatal("eligibility projection mutated persistent endpoint")
 	}
-	if len(environment.SupportedRouteKinds) != 1 || environment.SupportedRouteKinds[0] != endpoint.RouteDirectWebRTCTCP {
+	if len(environment.SupportedRouteKinds) != 1 || environment.SupportedRouteKinds[0] != endpoint.RouteDirectQUIC {
 		t.Fatalf("supported route kinds = %#v", environment.SupportedRouteKinds)
 	}
 	plan, err := (endpoint.RouteSelectionPlanner{}).Plan(endpoint.RouteSelectionRequest{

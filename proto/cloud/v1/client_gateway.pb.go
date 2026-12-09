@@ -325,10 +325,10 @@ type ClientHello struct {
 	AttemptGeneration uint64                 `protobuf:"varint,6,opt,name=attempt_generation,json=attemptGeneration,proto3" json:"attempt_generation,omitempty"`
 	RelayPreference   RelayPreference        `protobuf:"varint,7,opt,name=relay_preference,json=relayPreference,proto3,enum=anytty.cloud.v1.RelayPreference" json:"relay_preference,omitempty"`
 	// presence_probe only verifies this daemon's live AgentGateway presence.
-	// It never allocates a ClientSession, Relay reservation, or WebRTC peer.
+	// It never allocates a ClientSession, Relay reservation, or QUIC session.
 	PresenceProbe bool `protobuf:"varint,8,opt,name=presence_probe,json=presenceProbe,proto3" json:"presence_probe,omitempty"`
 	// Relay transport requested for this attempt. Edge must forward it to the
-	// daemon so both WebRTC peers use the same TURN transport.
+	// daemon so both QUIC peers use the same relay transport.
 	RelayTransport RelayTransport `protobuf:"varint,9,opt,name=relay_transport,json=relayTransport,proto3,enum=anytty.cloud.v1.RelayTransport" json:"relay_transport,omitempty"`
 	// Types that are valid to be assigned to Authorization:
 	//

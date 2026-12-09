@@ -88,7 +88,7 @@ func TestPairingClaimContractIsCompactAndSeparatedFromAuthorization(t *testing.T
 		t.Fatalf("PairingClaimOffer.routes cardinality = %v, want repeated", routes.Cardinality())
 	}
 	seed := (&PairingRouteSeed{}).ProtoReflect().Descriptor()
-	if route := seed.Oneofs().ByName("route"); route == nil || route.Fields().Len() != 3 || route.Fields().ByName("ssh_webrtc_tcp") == nil {
+	if route := seed.Oneofs().ByName("route"); route == nil || route.Fields().Len() != 3 || route.Fields().ByName("ssh_tcp") == nil {
 		t.Fatalf("PairingRouteSeed.route variants = %v", route)
 	}
 	for name, number := range map[protoreflect.Name]protoreflect.FieldNumber{"route_id": 4, "display_name": 5, "priority": 6} {
@@ -141,7 +141,7 @@ func TestEndpointRouteConfigV1OwnsVersionedRouteOneof(t *testing.T) {
 		t.Fatalf("EndpointRouteConfigV1.route variants = %v", routeOneof)
 	}
 	want := map[protoreflect.Name]protoreflect.FieldNumber{
-		"local_unix": 20, "direct_webrtc_tcp": 21, "ssh_webrtc_tcp": 22, "managed_webrtc": 23,
+		"local_unix": 20, "direct_quic": 21, "ssh_tcp": 22, "cloud_quic": 23,
 	}
 	for name, number := range want {
 		field := routeOneof.Fields().ByName(name)
@@ -171,9 +171,9 @@ func TestEndpointNetworkPolicyFieldsRemainAdditive(t *testing.T) {
 	if field := policy.Fields().ByName("route_preference"); field == nil || field.Number() != 3 {
 		t.Fatal("EndpointSelectionPolicy.route_preference must remain field 3")
 	}
-	managed := (&ManagedWebRTCRouteConfig{}).ProtoReflect().Descriptor()
-	if field := managed.Fields().ByName("relay_transport"); field == nil || field.Number() != 4 {
-		t.Fatal("ManagedWebRTCRouteConfig.relay_transport must remain field 4")
+	cloud := (&CloudQUICRouteConfig{}).ProtoReflect().Descriptor()
+	if field := cloud.Fields().ByName("relay_transport"); field == nil || field.Number() != 4 {
+		t.Fatal("CloudQUICRouteConfig.relay_transport must remain field 4")
 	}
 }
 

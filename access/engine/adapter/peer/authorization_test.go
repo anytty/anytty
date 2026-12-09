@@ -60,7 +60,7 @@ func authorizationAttempt(t *testing.T, identity endpoint.DaemonIdentity) client
 		ID: "web", DaemonIdentity: identity,
 		Routes: map[endpoint.RouteID]endpoint.AccessRoute{
 			"cloud": {
-				ID: "cloud", Kind: endpoint.RouteManagedWebRTC, Enabled: true, Source: endpoint.SourceCloud, PolicySource: endpoint.SourceUser,
+				ID: "cloud", Kind: endpoint.RouteCloudQUIC, Enabled: true, Source: endpoint.SourceCloud, PolicySource: endpoint.SourceUser,
 				CredentialRef: "credential:web", TargetDeviceID: identity.DeviceID, AccountProfileRef: "default", RelayMode: endpoint.RelayDirect,
 			},
 		},

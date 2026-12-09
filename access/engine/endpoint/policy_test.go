@@ -46,7 +46,7 @@ func TestSetConnectionPolicyUpdatesEveryManagedRouteAtomically(t *testing.T) {
 	registry := Registry{Version: RegistryVersion, Default: "studio", Endpoints: map[EndpointID]Endpoint{"studio": plannerEndpoint()}}
 	registry.Endpoints["studio"] = cloneEndpoint(registry.Endpoints["studio"])
 	target := registry.Endpoints["studio"]
-	target.Routes["cloud-backup"] = AccessRoute{ID: "cloud-backup", Kind: RouteManagedWebRTC, Enabled: true, TargetDeviceID: target.DaemonIdentity.DeviceID, CredentialRef: "credential:studio"}
+	target.Routes["cloud-backup"] = AccessRoute{ID: "cloud-backup", Kind: RouteCloudQUIC, Enabled: true, TargetDeviceID: target.DaemonIdentity.DeviceID, CredentialRef: "credential:studio"}
 	registry.Endpoints["studio"] = target
 
 	next, err := SetConnectionPolicy(registry, "studio", ConnectionPolicy{
@@ -136,7 +136,7 @@ func TestSetAutomaticRoutePrioritiesIsAtomicAndPreservesFullRace(t *testing.T) {
 	}
 	plan, err := (RouteSelectionPlanner{}).Plan(RouteSelectionRequest{
 		Endpoint: grouped.Endpoints["studio"], Intent: ConnectIntent{Kind: "interactive"}, Generation: 1,
-		SupportedRouteKinds:     []RouteKind{RouteLocalUnix, RouteSSHWebRTCTCP, RouteManagedWebRTC},
+		SupportedRouteKinds:     []RouteKind{RouteLocalUnix, RouteSSHTCP, RouteCloudQUIC},
 		AvailableCredentialRefs: []string{"credential:ssh-studio", "ssh:studio", "credential:studio"},
 	})
 	if err != nil {
@@ -174,7 +174,7 @@ func TestEvaluateRouteAvailabilityUsesSharedPlannerPrerequisites(t *testing.T) {
 	planning.Routes["cloud"] = cloud
 	availability, err := EvaluateRouteAvailability(RouteAvailabilityRequest{
 		Endpoint: target, PlanningEndpoint: planning,
-		SupportedRouteKinds:     []RouteKind{RouteLocalUnix, RouteSSHWebRTCTCP, RouteManagedWebRTC},
+		SupportedRouteKinds:     []RouteKind{RouteLocalUnix, RouteSSHTCP, RouteCloudQUIC},
 		AvailableCredentialRefs: []string{"credential:ssh-studio", "ssh:studio"},
 	})
 	if err != nil {

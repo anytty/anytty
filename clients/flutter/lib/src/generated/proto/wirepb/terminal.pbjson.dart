@@ -52,12 +52,14 @@ const SessionClose$json = {
   '1': 'SessionClose',
   '2': [
     {'1': 'version', '3': 1, '4': 1, '5': 13, '10': 'version'},
+    {'1': 'reason', '3': 2, '4': 1, '5': 13, '10': 'reason'},
   ],
 };
 
 /// Descriptor for `SessionClose`. Decode as a `google.protobuf.DescriptorProto`.
-final $typed_data.Uint8List sessionCloseDescriptor = $convert
-    .base64Decode('CgxTZXNzaW9uQ2xvc2USGAoHdmVyc2lvbhgBIAEoDVIHdmVyc2lvbg==');
+final $typed_data.Uint8List sessionCloseDescriptor = $convert.base64Decode(
+    'CgxTZXNzaW9uQ2xvc2USGAoHdmVyc2lvbhgBIAEoDVIHdmVyc2lvbhIWCgZyZWFzb24YAiABKA'
+    '1SBnJlYXNvbg==');
 
 @$core.Deprecated('Use requestCancelDescriptor instead')
 const RequestCancel$json = {

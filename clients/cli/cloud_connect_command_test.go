@@ -33,7 +33,7 @@ func TestCloudConnectCommandUsesSharedPairingAndPrintsRoutes(t *testing.T) {
 			DaemonIdentity: endpoint.DaemonIdentity{DeviceID: "device-local", DeviceFingerprint: "ed25519-sha256:daemon"},
 			ConnectMode:    endpoint.ConnectOnDemand, Enabled: true,
 			Routes: map[endpoint.RouteID]endpoint.AccessRoute{
-				"cloud": {ID: "cloud", Kind: endpoint.RouteManagedWebRTC, Enabled: true, Source: endpoint.SourceCloud, PolicySource: endpoint.SourceLocal, TargetDeviceID: "device-local", CredentialRef: "managed-ref", RelayMode: endpoint.RelayAuto},
+				"cloud": {ID: "cloud", Kind: endpoint.RouteCloudQUIC, Enabled: true, Source: endpoint.SourceCloud, PolicySource: endpoint.SourceLocal, TargetDeviceID: "device-local", CredentialRef: "managed-ref", RelayMode: endpoint.RelayAuto},
 			},
 		}
 		return accountpairing.Result{DaemonID: "daemon-cloud", Endpoint: target, Credential: remoteauth.ClientAccessCredential{
@@ -57,7 +57,7 @@ func TestCloudConnectCommandUsesSharedPairingAndPrintsRoutes(t *testing.T) {
 		t.Fatal(err)
 	}
 	if view.EndpointID != "ep-1" || view.DaemonID != "daemon-cloud" || view.DeviceID != "device-local" ||
-		len(view.Routes) != 1 || view.Routes[0].Kind != string(endpoint.RouteManagedWebRTC) {
+		len(view.Routes) != 1 || view.Routes[0].Kind != string(endpoint.RouteCloudQUIC) {
 		t.Fatalf("command view = %+v", view)
 	}
 	if len(view.NextSteps) == 0 {
@@ -77,7 +77,7 @@ func TestCloudConnectTextOutputPrintsCloudDaemonID(t *testing.T) {
 			DaemonIdentity: endpoint.DaemonIdentity{DeviceID: "device-local", DeviceFingerprint: "ed25519-sha256:device"},
 			Enabled:        true, ConnectMode: endpoint.ConnectOnDemand,
 			Routes: map[endpoint.RouteID]endpoint.AccessRoute{
-				"cloud": {ID: "cloud", Kind: endpoint.RouteManagedWebRTC, Enabled: true, Source: endpoint.SourceCloud, PolicySource: endpoint.SourceLocal, TargetDeviceID: "device-local", CredentialRef: "managed-ref"},
+				"cloud": {ID: "cloud", Kind: endpoint.RouteCloudQUIC, Enabled: true, Source: endpoint.SourceCloud, PolicySource: endpoint.SourceLocal, TargetDeviceID: "device-local", CredentialRef: "managed-ref"},
 			},
 		},
 		Credential: remoteauth.ClientAccessCredential{Version: 3, EndpointID: "ep-text", Identity: identity},

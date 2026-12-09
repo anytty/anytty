@@ -65,7 +65,7 @@ func (dialer *Dialer) Connect(ctx context.Context, request clientruntime.Attempt
 	if err := request.Validate(); err != nil {
 		return nil, err
 	}
-	if request.Route().Kind != endpoint.RouteManagedWebRTC {
+	if request.Route().Kind != endpoint.RouteCloudQUIC {
 		return nil, fmt.Errorf("route %q is not managed Cloud route", request.Route().ID)
 	}
 	clientruntime.ReportEndpointProgress(ctx, clientruntime.EndpointPhaseAuthorizing, clientruntime.EndpointStageAuthorizationPreparing)
@@ -526,7 +526,7 @@ func (session *Session) ConnectionSnapshot(at time.Time) (clientruntime.Connecti
 	if session == nil || session.ApplicationClient == nil {
 		return clientruntime.ConnectionSnapshot{}, false
 	}
-	result := clientruntime.ConnectionSnapshot{RouteID: session.Stamp().RouteID, RouteKind: endpoint.RouteManagedWebRTC, ObservedPath: session.ObservedPath(), SampledAt: at.UTC(), Connected: true}
+	result := clientruntime.ConnectionSnapshot{RouteID: session.Stamp().RouteID, RouteKind: endpoint.RouteCloudQUIC, ObservedPath: session.ObservedPath(), SampledAt: at.UTC(), Connected: true}
 	fillCloudQUICConnectionSnapshot(&result, session.transport)
 	return result, true
 }

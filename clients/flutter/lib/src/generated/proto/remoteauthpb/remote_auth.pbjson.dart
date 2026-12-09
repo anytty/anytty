@@ -33,6 +33,11 @@ const AuthErrorCode$json = {
     {'1': 'AUTH_ERROR_CODE_PAIRING_TICKET_INVALID', '2': 11},
     {'1': 'AUTH_ERROR_CODE_PAIRING_TICKET_EXPIRED', '2': 12},
     {'1': 'AUTH_ERROR_CODE_PAIRING_TICKET_CONSUMED', '2': 13},
+    {'1': 'AUTH_ERROR_CODE_ASSIST_CODE_INVALID', '2': 14},
+    {'1': 'AUTH_ERROR_CODE_ASSIST_HOST_DENIED', '2': 15},
+    {'1': 'AUTH_ERROR_CODE_ASSIST_CONSENT_TIMEOUT', '2': 16},
+    {'1': 'AUTH_ERROR_CODE_ACCOUNT_ATTESTATION_INVALID', '2': 17},
+    {'1': 'AUTH_ERROR_CODE_ACCOUNT_MISMATCH', '2': 18},
   ],
 };
 
@@ -48,24 +53,78 @@ final $typed_data.Uint8List authErrorCodeDescriptor = $convert.base64Decode(
     'RBVVRIX0VSUk9SX0NPREVfU1VCSkVDVF9LRVlfTUlTTUFUQ0gQChIqCiZBVVRIX0VSUk9SX0NP'
     'REVfUEFJUklOR19USUNLRVRfSU5WQUxJRBALEioKJkFVVEhfRVJST1JfQ09ERV9QQUlSSU5HX1'
     'RJQ0tFVF9FWFBJUkVEEAwSKwonQVVUSF9FUlJPUl9DT0RFX1BBSVJJTkdfVElDS0VUX0NPTlNV'
-    'TUVEEA0=');
+    'TUVEEA0SJwojQVVUSF9FUlJPUl9DT0RFX0FTU0lTVF9DT0RFX0lOVkFMSUQQDhImCiJBVVRIX0'
+    'VSUk9SX0NPREVfQVNTSVNUX0hPU1RfREVOSUVEEA8SKgomQVVUSF9FUlJPUl9DT0RFX0FTU0lT'
+    'VF9DT05TRU5UX1RJTUVPVVQQEBIvCitBVVRIX0VSUk9SX0NPREVfQUNDT1VOVF9BVFRFU1RBVE'
+    'lPTl9JTlZBTElEEBESJAogQVVUSF9FUlJPUl9DT0RFX0FDQ09VTlRfTUlTTUFUQ0gQEg==');
 
-@$core.Deprecated('Use scopeKindDescriptor instead')
-const ScopeKind$json = {
-  '1': 'ScopeKind',
+@$core.Deprecated('Use accessLevelDescriptor instead')
+const AccessLevel$json = {
+  '1': 'AccessLevel',
   '2': [
-    {'1': 'SCOPE_KIND_UNSPECIFIED', '2': 0},
-    {'1': 'SCOPE_KIND_DAEMON', '2': 1},
-    {'1': 'SCOPE_KIND_TERMINAL', '2': 2},
-    {'1': 'SCOPE_KIND_MACHINE_EVENTS', '2': 3},
+    {'1': 'ACCESS_LEVEL_UNSPECIFIED', '2': 0},
+    {'1': 'ACCESS_LEVEL_FULL', '2': 1},
+    {'1': 'ACCESS_LEVEL_VIEW_ONLY', '2': 2},
   ],
 };
 
-/// Descriptor for `ScopeKind`. Decode as a `google.protobuf.EnumDescriptorProto`.
-final $typed_data.Uint8List scopeKindDescriptor = $convert.base64Decode(
-    'CglTY29wZUtpbmQSGgoWU0NPUEVfS0lORF9VTlNQRUNJRklFRBAAEhUKEVNDT1BFX0tJTkRfRE'
-    'FFTU9OEAESFwoTU0NPUEVfS0lORF9URVJNSU5BTBACEh0KGVNDT1BFX0tJTkRfTUFDSElORV9F'
-    'VkVOVFMQAw==');
+/// Descriptor for `AccessLevel`. Decode as a `google.protobuf.EnumDescriptorProto`.
+final $typed_data.Uint8List accessLevelDescriptor = $convert.base64Decode(
+    'CgtBY2Nlc3NMZXZlbBIcChhBQ0NFU1NfTEVWRUxfVU5TUEVDSUZJRUQQABIVChFBQ0NFU1NfTE'
+    'VWRUxfRlVMTBABEhoKFkFDQ0VTU19MRVZFTF9WSUVXX09OTFkQAg==');
+
+@$core.Deprecated('Use grantModeDescriptor instead')
+const GrantMode$json = {
+  '1': 'GrantMode',
+  '2': [
+    {'1': 'GRANT_MODE_UNSPECIFIED', '2': 0},
+    {'1': 'GRANT_MODE_PERSISTENT', '2': 1},
+    {'1': 'GRANT_MODE_EPHEMERAL', '2': 2},
+  ],
+};
+
+/// Descriptor for `GrantMode`. Decode as a `google.protobuf.EnumDescriptorProto`.
+final $typed_data.Uint8List grantModeDescriptor = $convert.base64Decode(
+    'CglHcmFudE1vZGUSGgoWR1JBTlRfTU9ERV9VTlNQRUNJRklFRBAAEhkKFUdSQU5UX01PREVfUE'
+    'VSU0lTVEVOVBABEhgKFEdSQU5UX01PREVfRVBIRU1FUkFMEAI=');
+
+@$core.Deprecated('Use grantOriginDescriptor instead')
+const GrantOrigin$json = {
+  '1': 'GrantOrigin',
+  '2': [
+    {'1': 'GRANT_ORIGIN_UNSPECIFIED', '2': 0},
+    {'1': 'GRANT_ORIGIN_QR_CLAIM', '2': 1},
+    {'1': 'GRANT_ORIGIN_ASSIST_CODE', '2': 2},
+    {'1': 'GRANT_ORIGIN_ACCOUNT_ATTESTED', '2': 3},
+  ],
+};
+
+/// Descriptor for `GrantOrigin`. Decode as a `google.protobuf.EnumDescriptorProto`.
+final $typed_data.Uint8List grantOriginDescriptor = $convert.base64Decode(
+    'CgtHcmFudE9yaWdpbhIcChhHUkFOVF9PUklHSU5fVU5TUEVDSUZJRUQQABIZChVHUkFOVF9PUk'
+    'lHSU5fUVJfQ0xBSU0QARIcChhHUkFOVF9PUklHSU5fQVNTSVNUX0NPREUQAhIhCh1HUkFOVF9P'
+    'UklHSU5fQUNDT1VOVF9BVFRFU1RFRBAD');
+
+@$core.Deprecated('Use sessionCloseReasonDescriptor instead')
+const SessionCloseReason$json = {
+  '1': 'SessionCloseReason',
+  '2': [
+    {'1': 'SESSION_CLOSE_REASON_UNSPECIFIED', '2': 0},
+    {'1': 'SESSION_CLOSE_REASON_NORMAL', '2': 1},
+    {'1': 'SESSION_CLOSE_REASON_AUTH_REVOKED', '2': 2},
+    {'1': 'SESSION_CLOSE_REASON_AUTH_EXPIRED', '2': 3},
+    {'1': 'SESSION_CLOSE_REASON_EPHEMERAL_ENDED', '2': 4},
+    {'1': 'SESSION_CLOSE_REASON_HOST_DENIED', '2': 5},
+  ],
+};
+
+/// Descriptor for `SessionCloseReason`. Decode as a `google.protobuf.EnumDescriptorProto`.
+final $typed_data.Uint8List sessionCloseReasonDescriptor = $convert.base64Decode(
+    'ChJTZXNzaW9uQ2xvc2VSZWFzb24SJAogU0VTU0lPTl9DTE9TRV9SRUFTT05fVU5TUEVDSUZJRU'
+    'QQABIfChtTRVNTSU9OX0NMT1NFX1JFQVNPTl9OT1JNQUwQARIlCiFTRVNTSU9OX0NMT1NFX1JF'
+    'QVNPTl9BVVRIX1JFVk9LRUQQAhIlCiFTRVNTSU9OX0NMT1NFX1JFQVNPTl9BVVRIX0VYUElSRU'
+    'QQAxIoCiRTRVNTSU9OX0NMT1NFX1JFQVNPTl9FUEhFTUVSQUxfRU5ERUQQBBIkCiBTRVNTSU9O'
+    'X0NMT1NFX1JFQVNPTl9IT1NUX0RFTklFRBAF');
 
 @$core.Deprecated('Use channelBindingKindDescriptor instead')
 const ChannelBindingKind$json = {
@@ -75,6 +134,8 @@ const ChannelBindingKind$json = {
     {'1': 'CHANNEL_BINDING_KIND_DIRECT_TLS', '2': 1},
     {'1': 'CHANNEL_BINDING_KIND_DTLS', '2': 2},
     {'1': 'CHANNEL_BINDING_KIND_LOCAL_UNIX', '2': 3},
+    {'1': 'CHANNEL_BINDING_KIND_QUIC_TLS_EXPORTER', '2': 4},
+    {'1': 'CHANNEL_BINDING_KIND_SSH_HOST_KEY', '2': 5},
   ],
 };
 
@@ -82,7 +143,9 @@ const ChannelBindingKind$json = {
 final $typed_data.Uint8List channelBindingKindDescriptor = $convert.base64Decode(
     'ChJDaGFubmVsQmluZGluZ0tpbmQSJAogQ0hBTk5FTF9CSU5ESU5HX0tJTkRfVU5TUEVDSUZJRU'
     'QQABIjCh9DSEFOTkVMX0JJTkRJTkdfS0lORF9ESVJFQ1RfVExTEAESHQoZQ0hBTk5FTF9CSU5E'
-    'SU5HX0tJTkRfRFRMUxACEiMKH0NIQU5ORUxfQklORElOR19LSU5EX0xPQ0FMX1VOSVgQAw==');
+    'SU5HX0tJTkRfRFRMUxACEiMKH0NIQU5ORUxfQklORElOR19LSU5EX0xPQ0FMX1VOSVgQAxIqCi'
+    'ZDSEFOTkVMX0JJTkRJTkdfS0lORF9RVUlDX1RMU19FWFBPUlRFUhAEEiUKIUNIQU5ORUxfQklO'
+    'RElOR19LSU5EX1NTSF9IT1NUX0tFWRAF');
 
 @$core.Deprecated('Use authOpenKindDescriptor instead')
 const AuthOpenKind$json = {
@@ -91,13 +154,16 @@ const AuthOpenKind$json = {
     {'1': 'AUTH_OPEN_KIND_UNSPECIFIED', '2': 0},
     {'1': 'AUTH_OPEN_KIND_CAPABILITY', '2': 1},
     {'1': 'AUTH_OPEN_KIND_PAIRING', '2': 2},
+    {'1': 'AUTH_OPEN_KIND_ASSIST', '2': 3},
+    {'1': 'AUTH_OPEN_KIND_ACCOUNT', '2': 4},
   ],
 };
 
 /// Descriptor for `AuthOpenKind`. Decode as a `google.protobuf.EnumDescriptorProto`.
 final $typed_data.Uint8List authOpenKindDescriptor = $convert.base64Decode(
     'CgxBdXRoT3BlbktpbmQSHgoaQVVUSF9PUEVOX0tJTkRfVU5TUEVDSUZJRUQQABIdChlBVVRIX0'
-    '9QRU5fS0lORF9DQVBBQklMSVRZEAESGgoWQVVUSF9PUEVOX0tJTkRfUEFJUklORxAC');
+    '9QRU5fS0lORF9DQVBBQklMSVRZEAESGgoWQVVUSF9PUEVOX0tJTkRfUEFJUklORxACEhkKFUFV'
+    'VEhfT1BFTl9LSU5EX0FTU0lTVBADEhoKFkFVVEhfT1BFTl9LSU5EX0FDQ09VTlQQBA==');
 
 @$core.Deprecated('Use directSignalingErrorCodeDescriptor instead')
 const DirectSignalingErrorCode$json = {
@@ -141,25 +207,24 @@ final $typed_data.Uint8List endpointConnectModeDescriptor = $convert.base64Decod
     'lFRBAAEh4KGkVORFBPSU5UX0NPTk5FQ1RfTU9ERV9BVVRPEAESIwofRU5EUE9JTlRfQ09OTkVD'
     'VF9NT0RFX09OX0RFTUFORBACEiAKHEVORFBPSU5UX0NPTk5FQ1RfTU9ERV9NQU5VQUwQAw==');
 
-@$core.Deprecated('Use managedWebRTCRelayModeDescriptor instead')
-const ManagedWebRTCRelayMode$json = {
-  '1': 'ManagedWebRTCRelayMode',
+@$core.Deprecated('Use cloudRelayModeDescriptor instead')
+const CloudRelayMode$json = {
+  '1': 'CloudRelayMode',
   '2': [
-    {'1': 'MANAGED_WEBRTC_RELAY_MODE_UNSPECIFIED', '2': 0},
-    {'1': 'MANAGED_WEBRTC_RELAY_MODE_AUTO', '2': 1},
-    {'1': 'MANAGED_WEBRTC_RELAY_MODE_DIRECT', '2': 2},
-    {'1': 'MANAGED_WEBRTC_RELAY_MODE_RELAY_ONLY', '2': 3},
-    {'1': 'MANAGED_WEBRTC_RELAY_MODE_SMART_ROUTE', '2': 4},
+    {'1': 'CLOUD_RELAY_MODE_UNSPECIFIED', '2': 0},
+    {'1': 'CLOUD_RELAY_MODE_AUTO', '2': 1},
+    {'1': 'CLOUD_RELAY_MODE_DIRECT', '2': 2},
+    {'1': 'CLOUD_RELAY_MODE_RELAY_ONLY', '2': 3},
+    {'1': 'CLOUD_RELAY_MODE_SMART_ROUTE', '2': 4},
   ],
 };
 
-/// Descriptor for `ManagedWebRTCRelayMode`. Decode as a `google.protobuf.EnumDescriptorProto`.
-final $typed_data.Uint8List managedWebRTCRelayModeDescriptor = $convert.base64Decode(
-    'ChZNYW5hZ2VkV2ViUlRDUmVsYXlNb2RlEikKJU1BTkFHRURfV0VCUlRDX1JFTEFZX01PREVfVU'
-    '5TUEVDSUZJRUQQABIiCh5NQU5BR0VEX1dFQlJUQ19SRUxBWV9NT0RFX0FVVE8QARIkCiBNQU5B'
-    'R0VEX1dFQlJUQ19SRUxBWV9NT0RFX0RJUkVDVBACEigKJE1BTkFHRURfV0VCUlRDX1JFTEFZX0'
-    '1PREVfUkVMQVlfT05MWRADEikKJU1BTkFHRURfV0VCUlRDX1JFTEFZX01PREVfU01BUlRfUk9V'
-    'VEUQBA==');
+/// Descriptor for `CloudRelayMode`. Decode as a `google.protobuf.EnumDescriptorProto`.
+final $typed_data.Uint8List cloudRelayModeDescriptor = $convert.base64Decode(
+    'Cg5DbG91ZFJlbGF5TW9kZRIgChxDTE9VRF9SRUxBWV9NT0RFX1VOU1BFQ0lGSUVEEAASGQoVQ0'
+    'xPVURfUkVMQVlfTU9ERV9BVVRPEAESGwoXQ0xPVURfUkVMQVlfTU9ERV9ESVJFQ1QQAhIfChtD'
+    'TE9VRF9SRUxBWV9NT0RFX1JFTEFZX09OTFkQAxIgChxDTE9VRF9SRUxBWV9NT0RFX1NNQVJUX1'
+    'JPVVRFEAQ=');
 
 @$core.Deprecated('Use endpointRoutePreferenceDescriptor instead')
 const EndpointRoutePreference$json = {
@@ -180,23 +245,22 @@ final $typed_data.Uint8List endpointRoutePreferenceDescriptor = $convert.base64D
     'UE9JTlRfUk9VVEVfUFJFRkVSRU5DRV9ESVJFQ1QQAhIhCh1FTkRQT0lOVF9ST1VURV9QUkVGRV'
     'JFTkNFX1NTSBADEisKJ0VORFBPSU5UX1JPVVRFX1BSRUZFUkVOQ0VfTUFOQUdFRF9DTE9VRBAE');
 
-@$core.Deprecated('Use managedWebRTCRelayTransportDescriptor instead')
-const ManagedWebRTCRelayTransport$json = {
-  '1': 'ManagedWebRTCRelayTransport',
+@$core.Deprecated('Use cloudRelayTransportDescriptor instead')
+const CloudRelayTransport$json = {
+  '1': 'CloudRelayTransport',
   '2': [
-    {'1': 'MANAGED_WEBRTC_RELAY_TRANSPORT_UNSPECIFIED', '2': 0},
-    {'1': 'MANAGED_WEBRTC_RELAY_TRANSPORT_AUTO', '2': 1},
-    {'1': 'MANAGED_WEBRTC_RELAY_TRANSPORT_UDP', '2': 2},
-    {'1': 'MANAGED_WEBRTC_RELAY_TRANSPORT_TCP', '2': 3},
+    {'1': 'CLOUD_RELAY_TRANSPORT_UNSPECIFIED', '2': 0},
+    {'1': 'CLOUD_RELAY_TRANSPORT_AUTO', '2': 1},
+    {'1': 'CLOUD_RELAY_TRANSPORT_UDP', '2': 2},
+    {'1': 'CLOUD_RELAY_TRANSPORT_TCP', '2': 3},
   ],
 };
 
-/// Descriptor for `ManagedWebRTCRelayTransport`. Decode as a `google.protobuf.EnumDescriptorProto`.
-final $typed_data.Uint8List managedWebRTCRelayTransportDescriptor = $convert.base64Decode(
-    'ChtNYW5hZ2VkV2ViUlRDUmVsYXlUcmFuc3BvcnQSLgoqTUFOQUdFRF9XRUJSVENfUkVMQVlfVF'
-    'JBTlNQT1JUX1VOU1BFQ0lGSUVEEAASJwojTUFOQUdFRF9XRUJSVENfUkVMQVlfVFJBTlNQT1JU'
-    'X0FVVE8QARImCiJNQU5BR0VEX1dFQlJUQ19SRUxBWV9UUkFOU1BPUlRfVURQEAISJgoiTUFOQU'
-    'dFRF9XRUJSVENfUkVMQVlfVFJBTlNQT1JUX1RDUBAD');
+/// Descriptor for `CloudRelayTransport`. Decode as a `google.protobuf.EnumDescriptorProto`.
+final $typed_data.Uint8List cloudRelayTransportDescriptor = $convert.base64Decode(
+    'ChNDbG91ZFJlbGF5VHJhbnNwb3J0EiUKIUNMT1VEX1JFTEFZX1RSQU5TUE9SVF9VTlNQRUNJRk'
+    'lFRBAAEh4KGkNMT1VEX1JFTEFZX1RSQU5TUE9SVF9BVVRPEAESHQoZQ0xPVURfUkVMQVlfVFJB'
+    'TlNQT1JUX1VEUBACEh0KGUNMT1VEX1JFTEFZX1RSQU5TUE9SVF9UQ1AQAw==');
 
 @$core.Deprecated('Use endpointSourceDescriptor instead')
 const EndpointSource$json = {
@@ -326,6 +390,33 @@ const AuthEnvelope$json = {
       '9': 0,
       '10': 'pairingAccepted'
     },
+    {
+      '1': 'assist_open',
+      '3': 10,
+      '4': 1,
+      '5': 11,
+      '6': '.anytty.remote.auth.v1.AssistOpen',
+      '9': 0,
+      '10': 'assistOpen'
+    },
+    {
+      '1': 'assist_pending',
+      '3': 11,
+      '4': 1,
+      '5': 11,
+      '6': '.anytty.remote.auth.v1.AssistPending',
+      '9': 0,
+      '10': 'assistPending'
+    },
+    {
+      '1': 'account_open',
+      '3': 12,
+      '4': 1,
+      '5': 11,
+      '6': '.anytty.remote.auth.v1.AccountOpen',
+      '9': 0,
+      '10': 'accountOpen'
+    },
   ],
   '8': [
     {'1': 'payload'},
@@ -344,7 +435,11 @@ final $typed_data.Uint8List authEnvelopeDescriptor = $convert.base64Decode(
     '5hbnl0dHkucmVtb3RlLmF1dGgudjEuQ2FwYWJpbGl0eVJlamVjdGVkSABSEmNhcGFiaWxpdHlS'
     'ZWplY3RlZBJHCgxwYWlyaW5nX29wZW4YCCABKAsyIi5hbnl0dHkucmVtb3RlLmF1dGgudjEuUG'
     'FpcmluZ09wZW5IAFILcGFpcmluZ09wZW4SUwoQcGFpcmluZ19hY2NlcHRlZBgJIAEoCzImLmFu'
-    'eXR0eS5yZW1vdGUuYXV0aC52MS5QYWlyaW5nQWNjZXB0ZWRIAFIPcGFpcmluZ0FjY2VwdGVkQg'
+    'eXR0eS5yZW1vdGUuYXV0aC52MS5QYWlyaW5nQWNjZXB0ZWRIAFIPcGFpcmluZ0FjY2VwdGVkEk'
+    'QKC2Fzc2lzdF9vcGVuGAogASgLMiEuYW55dHR5LnJlbW90ZS5hdXRoLnYxLkFzc2lzdE9wZW5I'
+    'AFIKYXNzaXN0T3BlbhJNCg5hc3Npc3RfcGVuZGluZxgLIAEoCzIkLmFueXR0eS5yZW1vdGUuYX'
+    'V0aC52MS5Bc3Npc3RQZW5kaW5nSABSDWFzc2lzdFBlbmRpbmcSRwoMYWNjb3VudF9vcGVuGAwg'
+    'ASgLMiIuYW55dHR5LnJlbW90ZS5hdXRoLnYxLkFjY291bnRPcGVuSABSC2FjY291bnRPcGVuQg'
     'kKB3BheWxvYWQ=');
 
 @$core.Deprecated('Use deviceHelloDescriptor instead')
@@ -451,83 +546,160 @@ final $typed_data.Uint8List pairingOpenDescriptor = $convert.base64Decode(
     'llbnROb25jZRIUCgVwcm9vZhgFIAEoDFIFcHJvb2YSJQoOY2xpZW50X3Byb2R1Y3QYBiABKA1S'
     'DWNsaWVudFByb2R1Y3Q=');
 
-@$core.Deprecated('Use scopeSummaryDescriptor instead')
-const ScopeSummary$json = {
-  '1': 'ScopeSummary',
+@$core.Deprecated('Use accessPolicyDescriptor instead')
+const AccessPolicy$json = {
+  '1': 'AccessPolicy',
   '2': [
     {
-      '1': 'kind',
+      '1': 'level',
       '3': 1,
       '4': 1,
       '5': 14,
-      '6': '.anytty.remote.auth.v1.ScopeKind',
-      '10': 'kind'
+      '6': '.anytty.remote.auth.v1.AccessLevel',
+      '10': 'level'
     },
-    {'1': 'terminal_id', '3': 2, '4': 1, '5': 9, '10': 'terminalId'},
     {
-      '1': 'manage_client_access',
+      '1': 'mode',
+      '3': 2,
+      '4': 1,
+      '5': 14,
+      '6': '.anytty.remote.auth.v1.GrantMode',
+      '10': 'mode'
+    },
+    {
+      '1': 'origin',
       '3': 3,
       '4': 1,
-      '5': 8,
-      '10': 'manageClientAccess'
+      '5': 14,
+      '6': '.anytty.remote.auth.v1.GrantOrigin',
+      '10': 'origin'
     },
+    {'1': 'manage_access', '3': 4, '4': 1, '5': 8, '10': 'manageAccess'},
   ],
 };
 
-/// Descriptor for `ScopeSummary`. Decode as a `google.protobuf.DescriptorProto`.
-final $typed_data.Uint8List scopeSummaryDescriptor = $convert.base64Decode(
-    'CgxTY29wZVN1bW1hcnkSNAoEa2luZBgBIAEoDjIgLmFueXR0eS5yZW1vdGUuYXV0aC52MS5TY2'
-    '9wZUtpbmRSBGtpbmQSHwoLdGVybWluYWxfaWQYAiABKAlSCnRlcm1pbmFsSWQSMAoUbWFuYWdl'
-    'X2NsaWVudF9hY2Nlc3MYAyABKAhSEm1hbmFnZUNsaWVudEFjY2Vzcw==');
+/// Descriptor for `AccessPolicy`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List accessPolicyDescriptor = $convert.base64Decode(
+    'CgxBY2Nlc3NQb2xpY3kSOAoFbGV2ZWwYASABKA4yIi5hbnl0dHkucmVtb3RlLmF1dGgudjEuQW'
+    'NjZXNzTGV2ZWxSBWxldmVsEjQKBG1vZGUYAiABKA4yIC5hbnl0dHkucmVtb3RlLmF1dGgudjEu'
+    'R3JhbnRNb2RlUgRtb2RlEjoKBm9yaWdpbhgDIAEoDjIiLmFueXR0eS5yZW1vdGUuYXV0aC52MS'
+    '5HcmFudE9yaWdpblIGb3JpZ2luEiMKDW1hbmFnZV9hY2Nlc3MYBCABKAhSDG1hbmFnZUFjY2Vz'
+    'cw==');
 
-@$core.Deprecated('Use clientAccessScopeDescriptor instead')
-const ClientAccessScope$json = {
-  '1': 'ClientAccessScope',
+@$core.Deprecated('Use assistOpenDescriptor instead')
+const AssistOpen$json = {
+  '1': 'AssistOpen',
   '2': [
-    {'1': 'allow_daemon', '3': 1, '4': 1, '5': 8, '10': 'allowDaemon'},
-    {'1': 'terminal_id', '3': 2, '4': 1, '5': 9, '10': 'terminalId'},
+    {'1': 'assist_code', '3': 1, '4': 1, '5': 9, '10': 'assistCode'},
     {
-      '1': 'machine_events_only',
-      '3': 3,
+      '1': 'client_public_key',
+      '3': 2,
       '4': 1,
-      '5': 8,
-      '10': 'machineEventsOnly'
+      '5': 12,
+      '10': 'clientPublicKey'
     },
+    {'1': 'client_label', '3': 3, '4': 1, '5': 9, '10': 'clientLabel'},
     {
-      '1': 'file_read_metadata',
+      '1': 'requested_level',
       '3': 4,
       '4': 1,
-      '5': 8,
-      '10': 'fileReadMetadata'
+      '5': 14,
+      '6': '.anytty.remote.auth.v1.AccessLevel',
+      '10': 'requestedLevel'
     },
-    {'1': 'file_read_content', '3': 5, '4': 1, '5': 8, '10': 'fileReadContent'},
+    {'1': 'client_nonce', '3': 5, '4': 1, '5': 12, '10': 'clientNonce'},
+    {'1': 'proof', '3': 6, '4': 1, '5': 12, '10': 'proof'},
+    {'1': 'client_product', '3': 7, '4': 1, '5': 13, '10': 'clientProduct'},
+  ],
+};
+
+/// Descriptor for `AssistOpen`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List assistOpenDescriptor = $convert.base64Decode(
+    'CgpBc3Npc3RPcGVuEh8KC2Fzc2lzdF9jb2RlGAEgASgJUgphc3Npc3RDb2RlEioKEWNsaWVudF'
+    '9wdWJsaWNfa2V5GAIgASgMUg9jbGllbnRQdWJsaWNLZXkSIQoMY2xpZW50X2xhYmVsGAMgASgJ'
+    'UgtjbGllbnRMYWJlbBJLCg9yZXF1ZXN0ZWRfbGV2ZWwYBCABKA4yIi5hbnl0dHkucmVtb3RlLm'
+    'F1dGgudjEuQWNjZXNzTGV2ZWxSDnJlcXVlc3RlZExldmVsEiEKDGNsaWVudF9ub25jZRgFIAEo'
+    'DFILY2xpZW50Tm9uY2USFAoFcHJvb2YYBiABKAxSBXByb29mEiUKDmNsaWVudF9wcm9kdWN0GA'
+    'cgASgNUg1jbGllbnRQcm9kdWN0');
+
+@$core.Deprecated('Use assistPendingDescriptor instead')
+const AssistPending$json = {
+  '1': 'AssistPending',
+  '2': [
+    {'1': 'request_id', '3': 1, '4': 1, '5': 9, '10': 'requestId'},
     {
-      '1': 'file_write_content',
-      '3': 6,
+      '1': 'wait_deadline_unix_nano',
+      '3': 2,
       '4': 1,
-      '5': 8,
-      '10': 'fileWriteContent'
-    },
-    {'1': 'file_mutate', '3': 7, '4': 1, '5': 8, '10': 'fileMutate'},
-    {
-      '1': 'manage_client_access',
-      '3': 8,
-      '4': 1,
-      '5': 8,
-      '10': 'manageClientAccess'
+      '5': 3,
+      '10': 'waitDeadlineUnixNano'
     },
   ],
 };
 
-/// Descriptor for `ClientAccessScope`. Decode as a `google.protobuf.DescriptorProto`.
-final $typed_data.Uint8List clientAccessScopeDescriptor = $convert.base64Decode(
-    'ChFDbGllbnRBY2Nlc3NTY29wZRIhCgxhbGxvd19kYWVtb24YASABKAhSC2FsbG93RGFlbW9uEh'
-    '8KC3Rlcm1pbmFsX2lkGAIgASgJUgp0ZXJtaW5hbElkEi4KE21hY2hpbmVfZXZlbnRzX29ubHkY'
-    'AyABKAhSEW1hY2hpbmVFdmVudHNPbmx5EiwKEmZpbGVfcmVhZF9tZXRhZGF0YRgEIAEoCFIQZm'
-    'lsZVJlYWRNZXRhZGF0YRIqChFmaWxlX3JlYWRfY29udGVudBgFIAEoCFIPZmlsZVJlYWRDb250'
-    'ZW50EiwKEmZpbGVfd3JpdGVfY29udGVudBgGIAEoCFIQZmlsZVdyaXRlQ29udGVudBIfCgtmaW'
-    'xlX211dGF0ZRgHIAEoCFIKZmlsZU11dGF0ZRIwChRtYW5hZ2VfY2xpZW50X2FjY2VzcxgIIAEo'
-    'CFISbWFuYWdlQ2xpZW50QWNjZXNz');
+/// Descriptor for `AssistPending`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List assistPendingDescriptor = $convert.base64Decode(
+    'Cg1Bc3Npc3RQZW5kaW5nEh0KCnJlcXVlc3RfaWQYASABKAlSCXJlcXVlc3RJZBI1Chd3YWl0X2'
+    'RlYWRsaW5lX3VuaXhfbmFubxgCIAEoA1IUd2FpdERlYWRsaW5lVW5peE5hbm8=');
+
+@$core.Deprecated('Use accountOpenDescriptor instead')
+const AccountOpen$json = {
+  '1': 'AccountOpen',
+  '2': [
+    {'1': 'attestation', '3': 1, '4': 1, '5': 12, '10': 'attestation'},
+    {
+      '1': 'client_public_key',
+      '3': 2,
+      '4': 1,
+      '5': 12,
+      '10': 'clientPublicKey'
+    },
+    {'1': 'client_label', '3': 3, '4': 1, '5': 9, '10': 'clientLabel'},
+    {'1': 'client_nonce', '3': 4, '4': 1, '5': 12, '10': 'clientNonce'},
+    {'1': 'proof', '3': 5, '4': 1, '5': 12, '10': 'proof'},
+    {'1': 'client_product', '3': 6, '4': 1, '5': 13, '10': 'clientProduct'},
+  ],
+};
+
+/// Descriptor for `AccountOpen`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List accountOpenDescriptor = $convert.base64Decode(
+    'CgtBY2NvdW50T3BlbhIgCgthdHRlc3RhdGlvbhgBIAEoDFILYXR0ZXN0YXRpb24SKgoRY2xpZW'
+    '50X3B1YmxpY19rZXkYAiABKAxSD2NsaWVudFB1YmxpY0tleRIhCgxjbGllbnRfbGFiZWwYAyAB'
+    'KAlSC2NsaWVudExhYmVsEiEKDGNsaWVudF9ub25jZRgEIAEoDFILY2xpZW50Tm9uY2USFAoFcH'
+    'Jvb2YYBSABKAxSBXByb29mEiUKDmNsaWVudF9wcm9kdWN0GAYgASgNUg1jbGllbnRQcm9kdWN0');
+
+@$core.Deprecated('Use accountRouteProjectionDescriptor instead')
+const AccountRouteProjection$json = {
+  '1': 'AccountRouteProjection',
+  '2': [
+    {
+      '1': 'identity',
+      '3': 1,
+      '4': 1,
+      '5': 11,
+      '6': '.anytty.remote.auth.v1.EndpointDaemonIdentity',
+      '10': 'identity'
+    },
+    {'1': 'suggested_label', '3': 2, '4': 1, '5': 9, '10': 'suggestedLabel'},
+    {'1': 'platform', '3': 3, '4': 1, '5': 9, '10': 'platform'},
+    {
+      '1': 'routes',
+      '3': 4,
+      '4': 3,
+      '5': 11,
+      '6': '.anytty.remote.auth.v1.EndpointRouteConfigV1',
+      '10': 'routes'
+    },
+  ],
+};
+
+/// Descriptor for `AccountRouteProjection`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List accountRouteProjectionDescriptor = $convert.base64Decode(
+    'ChZBY2NvdW50Um91dGVQcm9qZWN0aW9uEkkKCGlkZW50aXR5GAEgASgLMi0uYW55dHR5LnJlbW'
+    '90ZS5hdXRoLnYxLkVuZHBvaW50RGFlbW9uSWRlbnRpdHlSCGlkZW50aXR5EicKD3N1Z2dlc3Rl'
+    'ZF9sYWJlbBgCIAEoCVIOc3VnZ2VzdGVkTGFiZWwSGgoIcGxhdGZvcm0YAyABKAlSCHBsYXRmb3'
+    'JtEkQKBnJvdXRlcxgEIAMoCzIsLmFueXR0eS5yZW1vdGUuYXV0aC52MS5FbmRwb2ludFJvdXRl'
+    'Q29uZmlnVjFSBnJvdXRlcw==');
 
 @$core.Deprecated('Use clientAccessIdentityResultDescriptor instead')
 const ClientAccessIdentityResult$json = {
@@ -595,12 +767,12 @@ const ClientAccessTicketCreateRequest$json = {
   '2': [
     {'1': 'label', '3': 1, '4': 1, '5': 9, '10': 'label'},
     {
-      '1': 'scope',
+      '1': 'policy',
       '3': 2,
       '4': 1,
       '5': 11,
-      '6': '.anytty.remote.auth.v1.ClientAccessScope',
-      '10': 'scope'
+      '6': '.anytty.remote.auth.v1.AccessPolicy',
+      '10': 'policy'
     },
     {
       '1': 'ticket_ttl_seconds',
@@ -631,11 +803,11 @@ const ClientAccessTicketCreateRequest$json = {
 /// Descriptor for `ClientAccessTicketCreateRequest`. Decode as a `google.protobuf.DescriptorProto`.
 final $typed_data.Uint8List clientAccessTicketCreateRequestDescriptor = $convert.base64Decode(
     'Ch9DbGllbnRBY2Nlc3NUaWNrZXRDcmVhdGVSZXF1ZXN0EhQKBWxhYmVsGAEgASgJUgVsYWJlbB'
-    'I+CgVzY29wZRgCIAEoCzIoLmFueXR0eS5yZW1vdGUuYXV0aC52MS5DbGllbnRBY2Nlc3NTY29w'
-    'ZVIFc2NvcGUSLAoSdGlja2V0X3R0bF9zZWNvbmRzGAMgASgDUhB0aWNrZXRUdGxTZWNvbmRzEj'
-    'QKFmdyYW50X2xpZmV0aW1lX3NlY29uZHMYBCABKANSFGdyYW50TGlmZXRpbWVTZWNvbmRzEkQK'
-    'BnJvdXRlcxgFIAMoCzIsLmFueXR0eS5yZW1vdGUuYXV0aC52MS5FbmRwb2ludFJvdXRlQ29uZm'
-    'lnVjFSBnJvdXRlcxIhCgxhY2Nlc3NfbGFiZWwYBiABKAlSC2FjY2Vzc0xhYmVs');
+    'I7CgZwb2xpY3kYAiABKAsyIy5hbnl0dHkucmVtb3RlLmF1dGgudjEuQWNjZXNzUG9saWN5UgZw'
+    'b2xpY3kSLAoSdGlja2V0X3R0bF9zZWNvbmRzGAMgASgDUhB0aWNrZXRUdGxTZWNvbmRzEjQKFm'
+    'dyYW50X2xpZmV0aW1lX3NlY29uZHMYBCABKANSFGdyYW50TGlmZXRpbWVTZWNvbmRzEkQKBnJv'
+    'dXRlcxgFIAMoCzIsLmFueXR0eS5yZW1vdGUuYXV0aC52MS5FbmRwb2ludFJvdXRlQ29uZmlnVj'
+    'FSBnJvdXRlcxIhCgxhY2Nlc3NfbGFiZWwYBiABKAlSC2FjY2Vzc0xhYmVs');
 
 @$core.Deprecated('Use clientAccessTicketCreateResultDescriptor instead')
 const ClientAccessTicketCreateResult$json = {
@@ -690,12 +862,12 @@ const ClientAccessRecord$json = {
     },
     {'1': 'client_label', '3': 4, '4': 1, '5': 9, '10': 'clientLabel'},
     {
-      '1': 'scope',
+      '1': 'policy',
       '3': 5,
       '4': 1,
       '5': 11,
-      '6': '.anytty.remote.auth.v1.ClientAccessScope',
-      '10': 'scope'
+      '6': '.anytty.remote.auth.v1.AccessPolicy',
+      '10': 'policy'
     },
     {
       '1': 'issued_at_unix_nano',
@@ -727,11 +899,11 @@ final $typed_data.Uint8List clientAccessRecordDescriptor = $convert.base64Decode
     'ChJDbGllbnRBY2Nlc3NSZWNvcmQSGQoIZ3JhbnRfaWQYASABKAlSB2dyYW50SWQSIwoNcmV2b2'
     'NhdGlvbl9pZBgCIAEoCVIMcmV2b2NhdGlvbklkEjYKF3N1YmplY3Rfa2V5X2ZpbmdlcnByaW50'
     'GAMgASgJUhVzdWJqZWN0S2V5RmluZ2VycHJpbnQSIQoMY2xpZW50X2xhYmVsGAQgASgJUgtjbG'
-    'llbnRMYWJlbBI+CgVzY29wZRgFIAEoCzIoLmFueXR0eS5yZW1vdGUuYXV0aC52MS5DbGllbnRB'
-    'Y2Nlc3NTY29wZVIFc2NvcGUSLQoTaXNzdWVkX2F0X3VuaXhfbmFubxgGIAEoA1IQaXNzdWVkQX'
-    'RVbml4TmFubxIvChRleHBpcmVzX2F0X3VuaXhfbmFubxgHIAEoA1IRZXhwaXJlc0F0VW5peE5h'
-    'bm8SLwoUcmV2b2tlZF9hdF91bml4X25hbm8YCCABKANSEXJldm9rZWRBdFVuaXhOYW5vEiEKDG'
-    'FjY2Vzc19sYWJlbBgJIAEoCVILYWNjZXNzTGFiZWw=');
+    'llbnRMYWJlbBI7CgZwb2xpY3kYBSABKAsyIy5hbnl0dHkucmVtb3RlLmF1dGgudjEuQWNjZXNz'
+    'UG9saWN5UgZwb2xpY3kSLQoTaXNzdWVkX2F0X3VuaXhfbmFubxgGIAEoA1IQaXNzdWVkQXRVbm'
+    'l4TmFubxIvChRleHBpcmVzX2F0X3VuaXhfbmFubxgHIAEoA1IRZXhwaXJlc0F0VW5peE5hbm8S'
+    'LwoUcmV2b2tlZF9hdF91bml4X25hbm8YCCABKANSEXJldm9rZWRBdFVuaXhOYW5vEiEKDGFjY2'
+    'Vzc19sYWJlbBgJIAEoCVILYWNjZXNzTGFiZWw=');
 
 @$core.Deprecated('Use clientAccessListResultDescriptor instead')
 const ClientAccessListResult$json = {
@@ -760,12 +932,12 @@ const CapabilityAccepted$json = {
   '2': [
     {'1': 'grant_id', '3': 1, '4': 1, '5': 9, '10': 'grantId'},
     {
-      '1': 'scope',
+      '1': 'policy',
       '3': 2,
       '4': 1,
       '5': 11,
-      '6': '.anytty.remote.auth.v1.ScopeSummary',
-      '10': 'scope'
+      '6': '.anytty.remote.auth.v1.AccessPolicy',
+      '10': 'policy'
     },
     {
       '1': 'subject_key_fingerprint',
@@ -774,14 +946,41 @@ const CapabilityAccepted$json = {
       '5': 9,
       '10': 'subjectKeyFingerprint'
     },
+    {'1': 'grant', '3': 4, '4': 1, '5': 9, '10': 'grant'},
+    {
+      '1': 'cloud_route_grant',
+      '3': 5,
+      '4': 1,
+      '5': 12,
+      '10': 'cloudRouteGrant'
+    },
+    {
+      '1': 'cloud_edge_locator',
+      '3': 6,
+      '4': 1,
+      '5': 12,
+      '10': 'cloudEdgeLocator'
+    },
+    {
+      '1': 'account_route',
+      '3': 7,
+      '4': 1,
+      '5': 11,
+      '6': '.anytty.remote.auth.v1.AccountRouteProjection',
+      '10': 'accountRoute'
+    },
   ],
 };
 
 /// Descriptor for `CapabilityAccepted`. Decode as a `google.protobuf.DescriptorProto`.
 final $typed_data.Uint8List capabilityAcceptedDescriptor = $convert.base64Decode(
-    'ChJDYXBhYmlsaXR5QWNjZXB0ZWQSGQoIZ3JhbnRfaWQYASABKAlSB2dyYW50SWQSOQoFc2NvcG'
-    'UYAiABKAsyIy5hbnl0dHkucmVtb3RlLmF1dGgudjEuU2NvcGVTdW1tYXJ5UgVzY29wZRI2Chdz'
-    'dWJqZWN0X2tleV9maW5nZXJwcmludBgDIAEoCVIVc3ViamVjdEtleUZpbmdlcnByaW50');
+    'ChJDYXBhYmlsaXR5QWNjZXB0ZWQSGQoIZ3JhbnRfaWQYASABKAlSB2dyYW50SWQSOwoGcG9saW'
+    'N5GAIgASgLMiMuYW55dHR5LnJlbW90ZS5hdXRoLnYxLkFjY2Vzc1BvbGljeVIGcG9saWN5EjYK'
+    'F3N1YmplY3Rfa2V5X2ZpbmdlcnByaW50GAMgASgJUhVzdWJqZWN0S2V5RmluZ2VycHJpbnQSFA'
+    'oFZ3JhbnQYBCABKAlSBWdyYW50EioKEWNsb3VkX3JvdXRlX2dyYW50GAUgASgMUg9jbG91ZFJv'
+    'dXRlR3JhbnQSLAoSY2xvdWRfZWRnZV9sb2NhdG9yGAYgASgMUhBjbG91ZEVkZ2VMb2NhdG9yEl'
+    'IKDWFjY291bnRfcm91dGUYByABKAsyLS5hbnl0dHkucmVtb3RlLmF1dGgudjEuQWNjb3VudFJv'
+    'dXRlUHJvamVjdGlvblIMYWNjb3VudFJvdXRl');
 
 @$core.Deprecated('Use pairingAcceptedDescriptor instead')
 const PairingAccepted$json = {
@@ -797,12 +996,12 @@ const PairingAccepted$json = {
       '10': 'subjectKeyFingerprint'
     },
     {
-      '1': 'scope',
+      '1': 'policy',
       '3': 4,
       '4': 1,
       '5': 11,
-      '6': '.anytty.remote.auth.v1.ScopeSummary',
-      '10': 'scope'
+      '6': '.anytty.remote.auth.v1.AccessPolicy',
+      '10': 'policy'
     },
     {'1': 'pairing_bundle', '3': 5, '4': 1, '5': 12, '10': 'pairingBundle'},
     {
@@ -826,10 +1025,10 @@ const PairingAccepted$json = {
 final $typed_data.Uint8List pairingAcceptedDescriptor = $convert.base64Decode(
     'Cg9QYWlyaW5nQWNjZXB0ZWQSFAoFZ3JhbnQYASABKAlSBWdyYW50EikKEGRlbGl2ZXJ5X3JlY2'
     'VpcHQYAiABKAlSD2RlbGl2ZXJ5UmVjZWlwdBI2ChdzdWJqZWN0X2tleV9maW5nZXJwcmludBgD'
-    'IAEoCVIVc3ViamVjdEtleUZpbmdlcnByaW50EjkKBXNjb3BlGAQgASgLMiMuYW55dHR5LnJlbW'
-    '90ZS5hdXRoLnYxLlNjb3BlU3VtbWFyeVIFc2NvcGUSJQoOcGFpcmluZ19idW5kbGUYBSABKAxS'
-    'DXBhaXJpbmdCdW5kbGUSKgoRY2xvdWRfcm91dGVfZ3JhbnQYBiABKAxSD2Nsb3VkUm91dGVHcm'
-    'FudBIsChJjbG91ZF9lZGdlX2xvY2F0b3IYByABKAxSEGNsb3VkRWRnZUxvY2F0b3I=');
+    'IAEoCVIVc3ViamVjdEtleUZpbmdlcnByaW50EjsKBnBvbGljeRgEIAEoCzIjLmFueXR0eS5yZW'
+    '1vdGUuYXV0aC52MS5BY2Nlc3NQb2xpY3lSBnBvbGljeRIlCg5wYWlyaW5nX2J1bmRsZRgFIAEo'
+    'DFINcGFpcmluZ0J1bmRsZRIqChFjbG91ZF9yb3V0ZV9ncmFudBgGIAEoDFIPY2xvdWRSb3V0ZU'
+    'dyYW50EiwKEmNsb3VkX2VkZ2VfbG9jYXRvchgHIAEoDFIQY2xvdWRFZGdlTG9jYXRvcg==');
 
 @$core.Deprecated('Use capabilityRejectedDescriptor instead')
 const CapabilityRejected$json = {
@@ -1295,9 +1494,9 @@ final $typed_data.Uint8List localUnixRouteConfigDescriptor =
     $convert.base64Decode(
         'ChRMb2NhbFVuaXhSb3V0ZUNvbmZpZxIWCgZzb2NrZXQYASABKAlSBnNvY2tldA==');
 
-@$core.Deprecated('Use directWebRTCTCPRouteConfigDescriptor instead')
-const DirectWebRTCTCPRouteConfig$json = {
-  '1': 'DirectWebRTCTCPRouteConfig',
+@$core.Deprecated('Use directQUICRouteConfigDescriptor instead')
+const DirectQUICRouteConfig$json = {
+  '1': 'DirectQUICRouteConfig',
   '2': [
     {
       '1': 'signaling_addresses',
@@ -1318,16 +1517,16 @@ const DirectWebRTCTCPRouteConfig$json = {
   ],
 };
 
-/// Descriptor for `DirectWebRTCTCPRouteConfig`. Decode as a `google.protobuf.DescriptorProto`.
-final $typed_data.Uint8List directWebRTCTCPRouteConfigDescriptor = $convert.base64Decode(
-    'ChpEaXJlY3RXZWJSVENUQ1BSb3V0ZUNvbmZpZxIvChNzaWduYWxpbmdfYWRkcmVzc2VzGAEgAy'
-    'gJUhJzaWduYWxpbmdBZGRyZXNzZXMSKgoRaWNlX3RjcF9hZGRyZXNzZXMYAiADKAlSD2ljZVRj'
-    'cEFkZHJlc3NlcxIxChRhZHZlcnRpc2VkX2FkZHJlc3NlcxgDIAMoCVITYWR2ZXJ0aXNlZEFkZH'
-    'Jlc3NlcxIfCgtzZXJ2ZXJfbmFtZRgEIAEoCVIKc2VydmVyTmFtZQ==');
+/// Descriptor for `DirectQUICRouteConfig`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List directQUICRouteConfigDescriptor = $convert.base64Decode(
+    'ChVEaXJlY3RRVUlDUm91dGVDb25maWcSLwoTc2lnbmFsaW5nX2FkZHJlc3NlcxgBIAMoCVISc2'
+    'lnbmFsaW5nQWRkcmVzc2VzEioKEWljZV90Y3BfYWRkcmVzc2VzGAIgAygJUg9pY2VUY3BBZGRy'
+    'ZXNzZXMSMQoUYWR2ZXJ0aXNlZF9hZGRyZXNzZXMYAyADKAlSE2FkdmVydGlzZWRBZGRyZXNzZX'
+    'MSHwoLc2VydmVyX25hbWUYBCABKAlSCnNlcnZlck5hbWU=');
 
-@$core.Deprecated('Use sSHWebRTCTCPRouteConfigDescriptor instead')
-const SSHWebRTCTCPRouteConfig$json = {
-  '1': 'SSHWebRTCTCPRouteConfig',
+@$core.Deprecated('Use sSHTCPRouteConfigDescriptor instead')
+const SSHTCPRouteConfig$json = {
+  '1': 'SSHTCPRouteConfig',
   '2': [
     {'1': 'host', '3': 1, '4': 1, '5': 9, '10': 'host'},
     {'1': 'port', '3': 2, '4': 1, '5': 13, '10': 'port'},
@@ -1372,20 +1571,20 @@ const SSHWebRTCTCPRouteConfig$json = {
   ],
 };
 
-/// Descriptor for `SSHWebRTCTCPRouteConfig`. Decode as a `google.protobuf.DescriptorProto`.
-final $typed_data.Uint8List sSHWebRTCTCPRouteConfigDescriptor = $convert.base64Decode(
-    'ChdTU0hXZWJSVENUQ1BSb3V0ZUNvbmZpZxISCgRob3N0GAEgASgJUgRob3N0EhIKBHBvcnQYAi'
-    'ABKA1SBHBvcnQSEgoEdXNlchgDIAEoCVIEdXNlchIyChVob3N0X2tleV9maW5nZXJwcmludHMY'
-    'BCADKAlSE2hvc3RLZXlGaW5nZXJwcmludHMSHQoKcHJveHlfanVtcBgFIAEoCVIJcHJveHlKdW'
-    '1wEmgKFWNyZWRlbnRpYWxfZGVzY3JpcHRvchgGIAEoCzIzLmFueXR0eS5yZW1vdGUuYXV0aC52'
-    'MS5FbmRwb2ludENyZWRlbnRpYWxEZXNjcmlwdG9yUhRjcmVkZW50aWFsRGVzY3JpcHRvchI4Ch'
-    'hyZW1vdGVfc2lnbmFsaW5nX2FkZHJlc3MYByABKAlSFnJlbW90ZVNpZ25hbGluZ0FkZHJlc3MS'
-    'MwoWcmVtb3RlX2ljZV90Y3BfYWRkcmVzcxgIIAEoCVITcmVtb3RlSWNlVGNwQWRkcmVzcxIsCh'
-    'Jzc2hfY3JlZGVudGlhbF9yZWYYCSABKAlSEHNzaENyZWRlbnRpYWxSZWY=');
+/// Descriptor for `SSHTCPRouteConfig`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List sSHTCPRouteConfigDescriptor = $convert.base64Decode(
+    'ChFTU0hUQ1BSb3V0ZUNvbmZpZxISCgRob3N0GAEgASgJUgRob3N0EhIKBHBvcnQYAiABKA1SBH'
+    'BvcnQSEgoEdXNlchgDIAEoCVIEdXNlchIyChVob3N0X2tleV9maW5nZXJwcmludHMYBCADKAlS'
+    'E2hvc3RLZXlGaW5nZXJwcmludHMSHQoKcHJveHlfanVtcBgFIAEoCVIJcHJveHlKdW1wEmgKFW'
+    'NyZWRlbnRpYWxfZGVzY3JpcHRvchgGIAEoCzIzLmFueXR0eS5yZW1vdGUuYXV0aC52MS5FbmRw'
+    'b2ludENyZWRlbnRpYWxEZXNjcmlwdG9yUhRjcmVkZW50aWFsRGVzY3JpcHRvchI4ChhyZW1vdG'
+    'Vfc2lnbmFsaW5nX2FkZHJlc3MYByABKAlSFnJlbW90ZVNpZ25hbGluZ0FkZHJlc3MSMwoWcmVt'
+    'b3RlX2ljZV90Y3BfYWRkcmVzcxgIIAEoCVITcmVtb3RlSWNlVGNwQWRkcmVzcxIsChJzc2hfY3'
+    'JlZGVudGlhbF9yZWYYCSABKAlSEHNzaENyZWRlbnRpYWxSZWY=');
 
-@$core.Deprecated('Use managedWebRTCRouteConfigDescriptor instead')
-const ManagedWebRTCRouteConfig$json = {
-  '1': 'ManagedWebRTCRouteConfig',
+@$core.Deprecated('Use cloudQUICRouteConfigDescriptor instead')
+const CloudQUICRouteConfig$json = {
+  '1': 'CloudQUICRouteConfig',
   '2': [
     {'1': 'target_device_id', '3': 1, '4': 1, '5': 9, '10': 'targetDeviceId'},
     {
@@ -1400,7 +1599,7 @@ const ManagedWebRTCRouteConfig$json = {
       '3': 3,
       '4': 1,
       '5': 14,
-      '6': '.anytty.remote.auth.v1.ManagedWebRTCRelayMode',
+      '6': '.anytty.remote.auth.v1.CloudRelayMode',
       '10': 'relayMode'
     },
     {
@@ -1408,20 +1607,19 @@ const ManagedWebRTCRouteConfig$json = {
       '3': 4,
       '4': 1,
       '5': 14,
-      '6': '.anytty.remote.auth.v1.ManagedWebRTCRelayTransport',
+      '6': '.anytty.remote.auth.v1.CloudRelayTransport',
       '10': 'relayTransport'
     },
   ],
 };
 
-/// Descriptor for `ManagedWebRTCRouteConfig`. Decode as a `google.protobuf.DescriptorProto`.
-final $typed_data.Uint8List managedWebRTCRouteConfigDescriptor = $convert.base64Decode(
-    'ChhNYW5hZ2VkV2ViUlRDUm91dGVDb25maWcSKAoQdGFyZ2V0X2RldmljZV9pZBgBIAEoCVIOdG'
-    'FyZ2V0RGV2aWNlSWQSLgoTYWNjb3VudF9wcm9maWxlX3JlZhgCIAEoCVIRYWNjb3VudFByb2Zp'
-    'bGVSZWYSTAoKcmVsYXlfbW9kZRgDIAEoDjItLmFueXR0eS5yZW1vdGUuYXV0aC52MS5NYW5hZ2'
-    'VkV2ViUlRDUmVsYXlNb2RlUglyZWxheU1vZGUSWwoPcmVsYXlfdHJhbnNwb3J0GAQgASgOMjIu'
-    'YW55dHR5LnJlbW90ZS5hdXRoLnYxLk1hbmFnZWRXZWJSVENSZWxheVRyYW5zcG9ydFIOcmVsYX'
-    'lUcmFuc3BvcnQ=');
+/// Descriptor for `CloudQUICRouteConfig`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List cloudQUICRouteConfigDescriptor = $convert.base64Decode(
+    'ChRDbG91ZFFVSUNSb3V0ZUNvbmZpZxIoChB0YXJnZXRfZGV2aWNlX2lkGAEgASgJUg50YXJnZX'
+    'REZXZpY2VJZBIuChNhY2NvdW50X3Byb2ZpbGVfcmVmGAIgASgJUhFhY2NvdW50UHJvZmlsZVJl'
+    'ZhJECgpyZWxheV9tb2RlGAMgASgOMiUuYW55dHR5LnJlbW90ZS5hdXRoLnYxLkNsb3VkUmVsYX'
+    'lNb2RlUglyZWxheU1vZGUSUwoPcmVsYXlfdHJhbnNwb3J0GAQgASgOMiouYW55dHR5LnJlbW90'
+    'ZS5hdXRoLnYxLkNsb3VkUmVsYXlUcmFuc3BvcnRSDnJlbGF5VHJhbnNwb3J0');
 
 @$core.Deprecated('Use endpointRouteConfigV1Descriptor instead')
 const EndpointRouteConfigV1$json = {
@@ -1468,31 +1666,31 @@ const EndpointRouteConfigV1$json = {
       '10': 'localUnix'
     },
     {
-      '1': 'direct_webrtc_tcp',
+      '1': 'direct_quic',
       '3': 21,
       '4': 1,
       '5': 11,
-      '6': '.anytty.remote.auth.v1.DirectWebRTCTCPRouteConfig',
+      '6': '.anytty.remote.auth.v1.DirectQUICRouteConfig',
       '9': 0,
-      '10': 'directWebrtcTcp'
+      '10': 'directQuic'
     },
     {
-      '1': 'ssh_webrtc_tcp',
+      '1': 'ssh_tcp',
       '3': 22,
       '4': 1,
       '5': 11,
-      '6': '.anytty.remote.auth.v1.SSHWebRTCTCPRouteConfig',
+      '6': '.anytty.remote.auth.v1.SSHTCPRouteConfig',
       '9': 0,
-      '10': 'sshWebrtcTcp'
+      '10': 'sshTcp'
     },
     {
-      '1': 'managed_webrtc',
+      '1': 'cloud_quic',
       '3': 23,
       '4': 1,
       '5': 11,
-      '6': '.anytty.remote.auth.v1.ManagedWebRTCRouteConfig',
+      '6': '.anytty.remote.auth.v1.CloudQUICRouteConfig',
       '9': 0,
-      '10': 'managedWebrtc'
+      '10': 'cloudQuic'
     },
   ],
   '8': [
@@ -1511,12 +1709,12 @@ final $typed_data.Uint8List endpointRouteConfigV1Descriptor = $convert.base64Dec
     'NvdXJjZRJKCg1wb2xpY3lfc291cmNlGAggASgOMiUuYW55dHR5LnJlbW90ZS5hdXRoLnYxLkVu'
     'ZHBvaW50U291cmNlUgxwb2xpY3lTb3VyY2USIQoMZGlzcGxheV9uYW1lGAkgASgJUgtkaXNwbG'
     'F5TmFtZRJMCgpsb2NhbF91bml4GBQgASgLMisuYW55dHR5LnJlbW90ZS5hdXRoLnYxLkxvY2Fs'
-    'VW5peFJvdXRlQ29uZmlnSABSCWxvY2FsVW5peBJfChFkaXJlY3Rfd2VicnRjX3RjcBgVIAEoCz'
-    'IxLmFueXR0eS5yZW1vdGUuYXV0aC52MS5EaXJlY3RXZWJSVENUQ1BSb3V0ZUNvbmZpZ0gAUg9k'
-    'aXJlY3RXZWJydGNUY3ASVgoOc3NoX3dlYnJ0Y190Y3AYFiABKAsyLi5hbnl0dHkucmVtb3RlLm'
-    'F1dGgudjEuU1NIV2ViUlRDVENQUm91dGVDb25maWdIAFIMc3NoV2VicnRjVGNwElgKDm1hbmFn'
-    'ZWRfd2VicnRjGBcgASgLMi8uYW55dHR5LnJlbW90ZS5hdXRoLnYxLk1hbmFnZWRXZWJSVENSb3'
-    'V0ZUNvbmZpZ0gAUg1tYW5hZ2VkV2VicnRjQgcKBXJvdXRlQgsKCV9wcmlvcml0eQ==');
+    'VW5peFJvdXRlQ29uZmlnSABSCWxvY2FsVW5peBJPCgtkaXJlY3RfcXVpYxgVIAEoCzIsLmFueX'
+    'R0eS5yZW1vdGUuYXV0aC52MS5EaXJlY3RRVUlDUm91dGVDb25maWdIAFIKZGlyZWN0UXVpYxJD'
+    'Cgdzc2hfdGNwGBYgASgLMiguYW55dHR5LnJlbW90ZS5hdXRoLnYxLlNTSFRDUFJvdXRlQ29uZm'
+    'lnSABSBnNzaFRjcBJMCgpjbG91ZF9xdWljGBcgASgLMisuYW55dHR5LnJlbW90ZS5hdXRoLnYx'
+    'LkNsb3VkUVVJQ1JvdXRlQ29uZmlnSABSCWNsb3VkUXVpY0IHCgVyb3V0ZUILCglfcHJpb3JpdH'
+    'k=');
 
 @$core.Deprecated('Use pairingDirectRouteSeedDescriptor instead')
 const PairingDirectRouteSeed$json = {
@@ -1620,31 +1818,31 @@ const PairingRouteSeed$json = {
   '1': 'PairingRouteSeed',
   '2': [
     {
-      '1': 'direct_webrtc_tcp',
+      '1': 'direct_quic',
       '3': 1,
       '4': 1,
       '5': 11,
       '6': '.anytty.remote.auth.v1.PairingDirectRouteSeed',
       '9': 0,
-      '10': 'directWebrtcTcp'
+      '10': 'directQuic'
     },
     {
-      '1': 'managed_webrtc',
+      '1': 'cloud_quic',
       '3': 2,
       '4': 1,
       '5': 11,
       '6': '.anytty.remote.auth.v1.PairingManagedRouteSeed',
       '9': 0,
-      '10': 'managedWebrtc'
+      '10': 'cloudQuic'
     },
     {
-      '1': 'ssh_webrtc_tcp',
+      '1': 'ssh_tcp',
       '3': 3,
       '4': 1,
       '5': 11,
       '6': '.anytty.remote.auth.v1.PairingSSHRouteSeed',
       '9': 0,
-      '10': 'sshWebrtcTcp'
+      '10': 'sshTcp'
     },
     {'1': 'route_id', '3': 4, '4': 1, '5': 9, '10': 'routeId'},
     {'1': 'display_name', '3': 5, '4': 1, '5': 9, '10': 'displayName'},
@@ -1666,14 +1864,13 @@ const PairingRouteSeed$json = {
 
 /// Descriptor for `PairingRouteSeed`. Decode as a `google.protobuf.DescriptorProto`.
 final $typed_data.Uint8List pairingRouteSeedDescriptor = $convert.base64Decode(
-    'ChBQYWlyaW5nUm91dGVTZWVkElsKEWRpcmVjdF93ZWJydGNfdGNwGAEgASgLMi0uYW55dHR5Ln'
-    'JlbW90ZS5hdXRoLnYxLlBhaXJpbmdEaXJlY3RSb3V0ZVNlZWRIAFIPZGlyZWN0V2VicnRjVGNw'
-    'ElcKDm1hbmFnZWRfd2VicnRjGAIgASgLMi4uYW55dHR5LnJlbW90ZS5hdXRoLnYxLlBhaXJpbm'
-    'dNYW5hZ2VkUm91dGVTZWVkSABSDW1hbmFnZWRXZWJydGMSUgoOc3NoX3dlYnJ0Y190Y3AYAyAB'
-    'KAsyKi5hbnl0dHkucmVtb3RlLmF1dGgudjEuUGFpcmluZ1NTSFJvdXRlU2VlZEgAUgxzc2hXZW'
-    'JydGNUY3ASGQoIcm91dGVfaWQYBCABKAlSB3JvdXRlSWQSIQoMZGlzcGxheV9uYW1lGAUgASgJ'
-    'UgtkaXNwbGF5TmFtZRIfCghwcmlvcml0eRgGIAEoBUgBUghwcmlvcml0eYgBAUIHCgVyb3V0ZU'
-    'ILCglfcHJpb3JpdHk=');
+    'ChBQYWlyaW5nUm91dGVTZWVkElAKC2RpcmVjdF9xdWljGAEgASgLMi0uYW55dHR5LnJlbW90ZS'
+    '5hdXRoLnYxLlBhaXJpbmdEaXJlY3RSb3V0ZVNlZWRIAFIKZGlyZWN0UXVpYxJPCgpjbG91ZF9x'
+    'dWljGAIgASgLMi4uYW55dHR5LnJlbW90ZS5hdXRoLnYxLlBhaXJpbmdNYW5hZ2VkUm91dGVTZW'
+    'VkSABSCWNsb3VkUXVpYxJFCgdzc2hfdGNwGAMgASgLMiouYW55dHR5LnJlbW90ZS5hdXRoLnYx'
+    'LlBhaXJpbmdTU0hSb3V0ZVNlZWRIAFIGc3NoVGNwEhkKCHJvdXRlX2lkGAQgASgJUgdyb3V0ZU'
+    'lkEiEKDGRpc3BsYXlfbmFtZRgFIAEoCVILZGlzcGxheU5hbWUSHwoIcHJpb3JpdHkYBiABKAVI'
+    'AVIIcHJpb3JpdHmIAQFCBwoFcm91dGVCCwoJX3ByaW9yaXR5');
 
 @$core.Deprecated('Use pairingClaimOfferDescriptor instead')
 const PairingClaimOffer$json = {
@@ -1815,7 +2012,6 @@ const PairingTicketDescriptor$json = {
   '1': 'PairingTicketDescriptor',
   '2': [
     {'1': 'ticket_id', '3': 1, '4': 1, '5': 9, '10': 'ticketId'},
-    {'1': 'scope_ceiling', '3': 2, '4': 3, '5': 9, '10': 'scopeCeiling'},
     {
       '1': 'expires_at_unix_nano',
       '3': 3,
@@ -1840,18 +2036,29 @@ const PairingTicketDescriptor$json = {
       '5': 3,
       '10': 'grantLifetimeSeconds'
     },
+    {
+      '1': 'policy',
+      '3': 9,
+      '4': 1,
+      '5': 11,
+      '6': '.anytty.remote.auth.v1.AccessPolicy',
+      '10': 'policy'
+    },
+  ],
+  '9': [
+    {'1': 2, '2': 3},
   ],
 };
 
 /// Descriptor for `PairingTicketDescriptor`. Decode as a `google.protobuf.DescriptorProto`.
 final $typed_data.Uint8List pairingTicketDescriptorDescriptor = $convert.base64Decode(
     'ChdQYWlyaW5nVGlja2V0RGVzY3JpcHRvchIbCgl0aWNrZXRfaWQYASABKAlSCHRpY2tldElkEi'
-    'MKDXNjb3BlX2NlaWxpbmcYAiADKAlSDHNjb3BlQ2VpbGluZxIvChRleHBpcmVzX2F0X3VuaXhf'
-    'bmFubxgDIAEoA1IRZXhwaXJlc0F0VW5peE5hbm8SFAoFbm9uY2UYBCABKAxSBW5vbmNlEicKD2'
-    '1heF9yZWRlbXB0aW9ucxgFIAEoDVIObWF4UmVkZW1wdGlvbnMSHAoJc2lnbmF0dXJlGAYgASgM'
-    'UglzaWduYXR1cmUSLQoTaXNzdWVkX2F0X3VuaXhfbmFubxgHIAEoA1IQaXNzdWVkQXRVbml4Tm'
-    'FubxI0ChZncmFudF9saWZldGltZV9zZWNvbmRzGAggASgDUhRncmFudExpZmV0aW1lU2Vjb25k'
-    'cw==');
+    '8KFGV4cGlyZXNfYXRfdW5peF9uYW5vGAMgASgDUhFleHBpcmVzQXRVbml4TmFubxIUCgVub25j'
+    'ZRgEIAEoDFIFbm9uY2USJwoPbWF4X3JlZGVtcHRpb25zGAUgASgNUg5tYXhSZWRlbXB0aW9ucx'
+    'IcCglzaWduYXR1cmUYBiABKAxSCXNpZ25hdHVyZRItChNpc3N1ZWRfYXRfdW5peF9uYW5vGAcg'
+    'ASgDUhBpc3N1ZWRBdFVuaXhOYW5vEjQKFmdyYW50X2xpZmV0aW1lX3NlY29uZHMYCCABKANSFG'
+    'dyYW50TGlmZXRpbWVTZWNvbmRzEjsKBnBvbGljeRgJIAEoCzIjLmFueXR0eS5yZW1vdGUuYXV0'
+    'aC52MS5BY2Nlc3NQb2xpY3lSBnBvbGljeUoECAIQAw==');
 
 @$core.Deprecated('Use endpointAuthorizationBootstrapDescriptor instead')
 const EndpointAuthorizationBootstrap$json = {
@@ -2000,334 +2207,3 @@ final $typed_data.Uint8List endpointBootstrapSignatureInputDescriptor =
         'Ch9FbmRwb2ludEJvb3RzdHJhcFNpZ25hdHVyZUlucHV0EhoKCHByb3RvY29sGAEgASgJUghwcm'
         '90b2NvbBIYCgd2ZXJzaW9uGAIgASgNUgd2ZXJzaW9uEkgKBmJ1bmRsZRgDIAEoCzIwLmFueXR0'
         'eS5yZW1vdGUuYXV0aC52MS5FbmRwb2ludEJvb3RzdHJhcEJ1bmRsZVYyUgZidW5kbGU=');
-
-@$core.Deprecated('Use clientEndpointShareBundleV1Descriptor instead')
-const ClientEndpointShareBundleV1$json = {
-  '1': 'ClientEndpointShareBundleV1',
-  '2': [
-    {'1': 'schema_version', '3': 1, '4': 1, '5': 13, '10': 'schemaVersion'},
-    {'1': 'transfer_id', '3': 2, '4': 1, '5': 9, '10': 'transferId'},
-    {
-      '1': 'identity',
-      '3': 3,
-      '4': 1,
-      '5': 11,
-      '6': '.anytty.remote.auth.v1.EndpointDaemonIdentity',
-      '10': 'identity'
-    },
-    {'1': 'suggested_label', '3': 4, '4': 1, '5': 9, '10': 'suggestedLabel'},
-    {
-      '1': 'routes',
-      '3': 5,
-      '4': 3,
-      '5': 11,
-      '6': '.anytty.remote.auth.v1.EndpointRouteConfigV1',
-      '10': 'routes'
-    },
-    {
-      '1': 'connect_mode',
-      '3': 6,
-      '4': 1,
-      '5': 14,
-      '6': '.anytty.remote.auth.v1.EndpointConnectMode',
-      '10': 'connectMode'
-    },
-    {
-      '1': 'selection_policy',
-      '3': 7,
-      '4': 1,
-      '5': 11,
-      '6': '.anytty.remote.auth.v1.EndpointSelectionPolicy',
-      '10': 'selectionPolicy'
-    },
-    {
-      '1': 'credential_descriptors',
-      '3': 8,
-      '4': 3,
-      '5': 11,
-      '6': '.anytty.remote.auth.v1.EndpointCredentialDescriptor',
-      '10': 'credentialDescriptors'
-    },
-    {'1': 'bound_grant', '3': 9, '4': 1, '5': 12, '10': 'boundGrant'},
-    {
-      '1': 'issued_at_unix_nano',
-      '3': 10,
-      '4': 1,
-      '5': 3,
-      '10': 'issuedAtUnixNano'
-    },
-    {
-      '1': 'expires_at_unix_nano',
-      '3': 11,
-      '4': 1,
-      '5': 3,
-      '10': 'expiresAtUnixNano'
-    },
-    {'1': 'platform', '3': 12, '4': 1, '5': 9, '10': 'platform'},
-  ],
-};
-
-/// Descriptor for `ClientEndpointShareBundleV1`. Decode as a `google.protobuf.DescriptorProto`.
-final $typed_data.Uint8List clientEndpointShareBundleV1Descriptor = $convert.base64Decode(
-    'ChtDbGllbnRFbmRwb2ludFNoYXJlQnVuZGxlVjESJQoOc2NoZW1hX3ZlcnNpb24YASABKA1SDX'
-    'NjaGVtYVZlcnNpb24SHwoLdHJhbnNmZXJfaWQYAiABKAlSCnRyYW5zZmVySWQSSQoIaWRlbnRp'
-    'dHkYAyABKAsyLS5hbnl0dHkucmVtb3RlLmF1dGgudjEuRW5kcG9pbnREYWVtb25JZGVudGl0eV'
-    'IIaWRlbnRpdHkSJwoPc3VnZ2VzdGVkX2xhYmVsGAQgASgJUg5zdWdnZXN0ZWRMYWJlbBJECgZy'
-    'b3V0ZXMYBSADKAsyLC5hbnl0dHkucmVtb3RlLmF1dGgudjEuRW5kcG9pbnRSb3V0ZUNvbmZpZ1'
-    'YxUgZyb3V0ZXMSTQoMY29ubmVjdF9tb2RlGAYgASgOMiouYW55dHR5LnJlbW90ZS5hdXRoLnYx'
-    'LkVuZHBvaW50Q29ubmVjdE1vZGVSC2Nvbm5lY3RNb2RlElkKEHNlbGVjdGlvbl9wb2xpY3kYBy'
-    'ABKAsyLi5hbnl0dHkucmVtb3RlLmF1dGgudjEuRW5kcG9pbnRTZWxlY3Rpb25Qb2xpY3lSD3Nl'
-    'bGVjdGlvblBvbGljeRJqChZjcmVkZW50aWFsX2Rlc2NyaXB0b3JzGAggAygLMjMuYW55dHR5Ln'
-    'JlbW90ZS5hdXRoLnYxLkVuZHBvaW50Q3JlZGVudGlhbERlc2NyaXB0b3JSFWNyZWRlbnRpYWxE'
-    'ZXNjcmlwdG9ycxIfCgtib3VuZF9ncmFudBgJIAEoDFIKYm91bmRHcmFudBItChNpc3N1ZWRfYX'
-    'RfdW5peF9uYW5vGAogASgDUhBpc3N1ZWRBdFVuaXhOYW5vEi8KFGV4cGlyZXNfYXRfdW5peF9u'
-    'YW5vGAsgASgDUhFleHBpcmVzQXRVbml4TmFubxIaCghwbGF0Zm9ybRgMIAEoCVIIcGxhdGZvcm'
-    '0=');
-
-@$core.Deprecated('Use shareSessionOfferDescriptor instead')
-const ShareSessionOffer$json = {
-  '1': 'ShareSessionOffer',
-  '2': [
-    {'1': 'schema_version', '3': 1, '4': 1, '5': 13, '10': 'schemaVersion'},
-    {'1': 'transfer_id', '3': 2, '4': 1, '5': 9, '10': 'transferId'},
-    {
-      '1': 'listener_addresses',
-      '3': 3,
-      '4': 3,
-      '5': 9,
-      '10': 'listenerAddresses'
-    },
-    {
-      '1': 'ephemeral_certificate_sha256',
-      '3': 4,
-      '4': 1,
-      '5': 9,
-      '10': 'ephemeralCertificateSha256'
-    },
-    {
-      '1': 'one_time_session_secret',
-      '3': 5,
-      '4': 1,
-      '5': 12,
-      '10': 'oneTimeSessionSecret'
-    },
-    {
-      '1': 'expires_at_unix_nano',
-      '3': 6,
-      '4': 1,
-      '5': 3,
-      '10': 'expiresAtUnixNano'
-    },
-  ],
-};
-
-/// Descriptor for `ShareSessionOffer`. Decode as a `google.protobuf.DescriptorProto`.
-final $typed_data.Uint8List shareSessionOfferDescriptor = $convert.base64Decode(
-    'ChFTaGFyZVNlc3Npb25PZmZlchIlCg5zY2hlbWFfdmVyc2lvbhgBIAEoDVINc2NoZW1hVmVyc2'
-    'lvbhIfCgt0cmFuc2Zlcl9pZBgCIAEoCVIKdHJhbnNmZXJJZBItChJsaXN0ZW5lcl9hZGRyZXNz'
-    'ZXMYAyADKAlSEWxpc3RlbmVyQWRkcmVzc2VzEkAKHGVwaGVtZXJhbF9jZXJ0aWZpY2F0ZV9zaG'
-    'EyNTYYBCABKAlSGmVwaGVtZXJhbENlcnRpZmljYXRlU2hhMjU2EjUKF29uZV90aW1lX3Nlc3Np'
-    'b25fc2VjcmV0GAUgASgMUhRvbmVUaW1lU2Vzc2lvblNlY3JldBIvChRleHBpcmVzX2F0X3VuaX'
-    'hfbmFubxgGIAEoA1IRZXhwaXJlc0F0VW5peE5hbm8=');
-
-@$core.Deprecated('Use shareReceiverHelloDescriptor instead')
-const ShareReceiverHello$json = {
-  '1': 'ShareReceiverHello',
-  '2': [
-    {'1': 'schema_version', '3': 1, '4': 1, '5': 13, '10': 'schemaVersion'},
-    {'1': 'transfer_id', '3': 2, '4': 1, '5': 9, '10': 'transferId'},
-    {
-      '1': 'one_time_session_secret',
-      '3': 3,
-      '4': 1,
-      '5': 12,
-      '10': 'oneTimeSessionSecret'
-    },
-    {
-      '1': 'receiver_public_key',
-      '3': 4,
-      '4': 1,
-      '5': 12,
-      '10': 'receiverPublicKey'
-    },
-    {'1': 'receiver_nonce', '3': 5, '4': 1, '5': 12, '10': 'receiverNonce'},
-  ],
-};
-
-/// Descriptor for `ShareReceiverHello`. Decode as a `google.protobuf.DescriptorProto`.
-final $typed_data.Uint8List shareReceiverHelloDescriptor = $convert.base64Decode(
-    'ChJTaGFyZVJlY2VpdmVySGVsbG8SJQoOc2NoZW1hX3ZlcnNpb24YASABKA1SDXNjaGVtYVZlcn'
-    'Npb24SHwoLdHJhbnNmZXJfaWQYAiABKAlSCnRyYW5zZmVySWQSNQoXb25lX3RpbWVfc2Vzc2lv'
-    'bl9zZWNyZXQYAyABKAxSFG9uZVRpbWVTZXNzaW9uU2VjcmV0Ei4KE3JlY2VpdmVyX3B1YmxpY1'
-    '9rZXkYBCABKAxSEXJlY2VpdmVyUHVibGljS2V5EiUKDnJlY2VpdmVyX25vbmNlGAUgASgMUg1y'
-    'ZWNlaXZlck5vbmNl');
-
-@$core.Deprecated('Use shareSenderChallengeDescriptor instead')
-const ShareSenderChallenge$json = {
-  '1': 'ShareSenderChallenge',
-  '2': [
-    {'1': 'schema_version', '3': 1, '4': 1, '5': 13, '10': 'schemaVersion'},
-    {'1': 'transfer_id', '3': 2, '4': 1, '5': 9, '10': 'transferId'},
-    {'1': 'receiver_nonce', '3': 3, '4': 1, '5': 12, '10': 'receiverNonce'},
-    {'1': 'sender_nonce', '3': 4, '4': 1, '5': 12, '10': 'senderNonce'},
-    {
-      '1': 'expires_at_unix_nano',
-      '3': 5,
-      '4': 1,
-      '5': 3,
-      '10': 'expiresAtUnixNano'
-    },
-  ],
-};
-
-/// Descriptor for `ShareSenderChallenge`. Decode as a `google.protobuf.DescriptorProto`.
-final $typed_data.Uint8List shareSenderChallengeDescriptor = $convert.base64Decode(
-    'ChRTaGFyZVNlbmRlckNoYWxsZW5nZRIlCg5zY2hlbWFfdmVyc2lvbhgBIAEoDVINc2NoZW1hVm'
-    'Vyc2lvbhIfCgt0cmFuc2Zlcl9pZBgCIAEoCVIKdHJhbnNmZXJJZBIlCg5yZWNlaXZlcl9ub25j'
-    'ZRgDIAEoDFINcmVjZWl2ZXJOb25jZRIhCgxzZW5kZXJfbm9uY2UYBCABKAxSC3NlbmRlck5vbm'
-    'NlEi8KFGV4cGlyZXNfYXRfdW5peF9uYW5vGAUgASgDUhFleHBpcmVzQXRVbml4TmFubw==');
-
-@$core.Deprecated('Use shareReceiverProofInputDescriptor instead')
-const ShareReceiverProofInput$json = {
-  '1': 'ShareReceiverProofInput',
-  '2': [
-    {'1': 'protocol', '3': 1, '4': 1, '5': 9, '10': 'protocol'},
-    {'1': 'version', '3': 2, '4': 1, '5': 13, '10': 'version'},
-    {'1': 'transfer_id', '3': 3, '4': 1, '5': 9, '10': 'transferId'},
-    {'1': 'receiver_nonce', '3': 4, '4': 1, '5': 12, '10': 'receiverNonce'},
-    {'1': 'sender_nonce', '3': 5, '4': 1, '5': 12, '10': 'senderNonce'},
-    {
-      '1': 'ephemeral_certificate_sha256',
-      '3': 6,
-      '4': 1,
-      '5': 9,
-      '10': 'ephemeralCertificateSha256'
-    },
-    {
-      '1': 'one_time_session_secret_sha256',
-      '3': 7,
-      '4': 1,
-      '5': 12,
-      '10': 'oneTimeSessionSecretSha256'
-    },
-  ],
-};
-
-/// Descriptor for `ShareReceiverProofInput`. Decode as a `google.protobuf.DescriptorProto`.
-final $typed_data.Uint8List shareReceiverProofInputDescriptor = $convert.base64Decode(
-    'ChdTaGFyZVJlY2VpdmVyUHJvb2ZJbnB1dBIaCghwcm90b2NvbBgBIAEoCVIIcHJvdG9jb2wSGA'
-    'oHdmVyc2lvbhgCIAEoDVIHdmVyc2lvbhIfCgt0cmFuc2Zlcl9pZBgDIAEoCVIKdHJhbnNmZXJJ'
-    'ZBIlCg5yZWNlaXZlcl9ub25jZRgEIAEoDFINcmVjZWl2ZXJOb25jZRIhCgxzZW5kZXJfbm9uY2'
-    'UYBSABKAxSC3NlbmRlck5vbmNlEkAKHGVwaGVtZXJhbF9jZXJ0aWZpY2F0ZV9zaGEyNTYYBiAB'
-    'KAlSGmVwaGVtZXJhbENlcnRpZmljYXRlU2hhMjU2EkIKHm9uZV90aW1lX3Nlc3Npb25fc2Vjcm'
-    'V0X3NoYTI1NhgHIAEoDFIab25lVGltZVNlc3Npb25TZWNyZXRTaGEyNTY=');
-
-@$core.Deprecated('Use shareReceiverProofDescriptor instead')
-const ShareReceiverProof$json = {
-  '1': 'ShareReceiverProof',
-  '2': [
-    {'1': 'schema_version', '3': 1, '4': 1, '5': 13, '10': 'schemaVersion'},
-    {'1': 'transfer_id', '3': 2, '4': 1, '5': 9, '10': 'transferId'},
-    {'1': 'signature', '3': 3, '4': 1, '5': 12, '10': 'signature'},
-  ],
-};
-
-/// Descriptor for `ShareReceiverProof`. Decode as a `google.protobuf.DescriptorProto`.
-final $typed_data.Uint8List shareReceiverProofDescriptor = $convert.base64Decode(
-    'ChJTaGFyZVJlY2VpdmVyUHJvb2YSJQoOc2NoZW1hX3ZlcnNpb24YASABKA1SDXNjaGVtYVZlcn'
-    'Npb24SHwoLdHJhbnNmZXJfaWQYAiABKAlSCnRyYW5zZmVySWQSHAoJc2lnbmF0dXJlGAMgASgM'
-    'UglzaWduYXR1cmU=');
-
-@$core.Deprecated('Use shareSessionClientEnvelopeDescriptor instead')
-const ShareSessionClientEnvelope$json = {
-  '1': 'ShareSessionClientEnvelope',
-  '2': [
-    {
-      '1': 'hello',
-      '3': 1,
-      '4': 1,
-      '5': 11,
-      '6': '.anytty.remote.auth.v1.ShareReceiverHello',
-      '9': 0,
-      '10': 'hello'
-    },
-    {
-      '1': 'proof',
-      '3': 2,
-      '4': 1,
-      '5': 11,
-      '6': '.anytty.remote.auth.v1.ShareReceiverProof',
-      '9': 0,
-      '10': 'proof'
-    },
-  ],
-  '8': [
-    {'1': 'message'},
-  ],
-};
-
-/// Descriptor for `ShareSessionClientEnvelope`. Decode as a `google.protobuf.DescriptorProto`.
-final $typed_data.Uint8List shareSessionClientEnvelopeDescriptor = $convert.base64Decode(
-    'ChpTaGFyZVNlc3Npb25DbGllbnRFbnZlbG9wZRJBCgVoZWxsbxgBIAEoCzIpLmFueXR0eS5yZW'
-    '1vdGUuYXV0aC52MS5TaGFyZVJlY2VpdmVySGVsbG9IAFIFaGVsbG8SQQoFcHJvb2YYAiABKAsy'
-    'KS5hbnl0dHkucmVtb3RlLmF1dGgudjEuU2hhcmVSZWNlaXZlclByb29mSABSBXByb29mQgkKB2'
-    '1lc3NhZ2U=');
-
-@$core.Deprecated('Use shareSessionErrorDescriptor instead')
-const ShareSessionError$json = {
-  '1': 'ShareSessionError',
-  '2': [
-    {'1': 'code', '3': 1, '4': 1, '5': 9, '10': 'code'},
-    {'1': 'message', '3': 2, '4': 1, '5': 9, '10': 'message'},
-  ],
-};
-
-/// Descriptor for `ShareSessionError`. Decode as a `google.protobuf.DescriptorProto`.
-final $typed_data.Uint8List shareSessionErrorDescriptor = $convert.base64Decode(
-    'ChFTaGFyZVNlc3Npb25FcnJvchISCgRjb2RlGAEgASgJUgRjb2RlEhgKB21lc3NhZ2UYAiABKA'
-    'lSB21lc3NhZ2U=');
-
-@$core.Deprecated('Use shareSessionServerEnvelopeDescriptor instead')
-const ShareSessionServerEnvelope$json = {
-  '1': 'ShareSessionServerEnvelope',
-  '2': [
-    {
-      '1': 'challenge',
-      '3': 1,
-      '4': 1,
-      '5': 11,
-      '6': '.anytty.remote.auth.v1.ShareSenderChallenge',
-      '9': 0,
-      '10': 'challenge'
-    },
-    {
-      '1': 'bundle',
-      '3': 2,
-      '4': 1,
-      '5': 11,
-      '6': '.anytty.remote.auth.v1.ClientEndpointShareBundleV1',
-      '9': 0,
-      '10': 'bundle'
-    },
-    {
-      '1': 'error',
-      '3': 3,
-      '4': 1,
-      '5': 11,
-      '6': '.anytty.remote.auth.v1.ShareSessionError',
-      '9': 0,
-      '10': 'error'
-    },
-  ],
-  '8': [
-    {'1': 'message'},
-  ],
-};
-
-/// Descriptor for `ShareSessionServerEnvelope`. Decode as a `google.protobuf.DescriptorProto`.
-final $typed_data.Uint8List shareSessionServerEnvelopeDescriptor = $convert.base64Decode(
-    'ChpTaGFyZVNlc3Npb25TZXJ2ZXJFbnZlbG9wZRJLCgljaGFsbGVuZ2UYASABKAsyKy5hbnl0dH'
-    'kucmVtb3RlLmF1dGgudjEuU2hhcmVTZW5kZXJDaGFsbGVuZ2VIAFIJY2hhbGxlbmdlEkwKBmJ1'
-    'bmRsZRgCIAEoCzIyLmFueXR0eS5yZW1vdGUuYXV0aC52MS5DbGllbnRFbmRwb2ludFNoYXJlQn'
-    'VuZGxlVjFIAFIGYnVuZGxlEkAKBWVycm9yGAMgASgLMiguYW55dHR5LnJlbW90ZS5hdXRoLnYx'
-    'LlNoYXJlU2Vzc2lvbkVycm9ySABSBWVycm9yQgkKB21lc3NhZ2U=');

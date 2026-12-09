@@ -498,7 +498,7 @@ func unifiedLocalDevice(ctx context.Context, target clientendpoint.Endpoint, man
 
 func endpointHasManagedRoute(target clientendpoint.Endpoint) bool {
 	for _, route := range target.Routes {
-		if route.Kind == clientendpoint.RouteManagedWebRTC {
+		if route.Kind == clientendpoint.RouteCloudQUIC {
 			return true
 		}
 	}
@@ -552,7 +552,7 @@ func unifiedEndpointReachability(ctx context.Context, target clientendpoint.Endp
 			continue
 		}
 		switch route.Kind {
-		case clientendpoint.RouteManagedWebRTC:
+		case clientendpoint.RouteCloudQUIC:
 			if !cloudUsable || !unifiedRouteCredentialAvailable(ctx, credentials, target.ID, route.CredentialRef, true) {
 				planned := planning.Routes[route.ID]
 				planned.Enabled = false
@@ -560,11 +560,11 @@ func unifiedEndpointReachability(ctx context.Context, target clientendpoint.Endp
 				continue
 			}
 			addRef(route.CredentialRef)
-		case clientendpoint.RouteDirectWebRTCTCP:
+		case clientendpoint.RouteDirectQUIC:
 			if unifiedRouteCredentialAvailable(ctx, credentials, target.ID, route.CredentialRef, false) {
 				addRef(route.CredentialRef)
 			}
-		case clientendpoint.RouteSSHWebRTCTCP:
+		case clientendpoint.RouteSSHTCP:
 			if unifiedRouteCredentialAvailable(ctx, credentials, target.ID, route.CredentialRef, false) {
 				addRef(route.CredentialRef)
 			}
@@ -614,7 +614,7 @@ func unifiedCloudOnlyReachability(endpointID string, managed *cloudv1.ManagedDae
 		reason = clientendpoint.RouteAvailabilityAvailable
 	}
 	return clientendpoint.ReachabilityForAvailability(clientendpoint.EndpointID(endpointID), state, []clientendpoint.RouteAvailability{{
-		RouteID: "cloud", Kind: clientendpoint.RouteManagedWebRTC, Available: available, Reason: reason,
+		RouteID: "cloud", Kind: clientendpoint.RouteCloudQUIC, Available: available, Reason: reason,
 	}})
 }
 

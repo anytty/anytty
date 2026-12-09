@@ -430,7 +430,7 @@ func TestAgentHelloProofBytesStableWithSupportedTransports(t *testing.T) {
 		}},
 	}
 	withCaps := proto.Clone(base).(*cloudv1.AgentEvent)
-	withCaps.GetHello().SupportedTransports = []string{"quic-punch-v1", "webrtc-v1"}
+	withCaps.GetHello().SupportedTransports = []string{"quic-punch-v1", "quic-relay-v1"}
 
 	baseBytes, err := ticket.AgentHelloProofBytes(challenge, base, now)
 	if err != nil {

@@ -918,7 +918,7 @@ func (client *Client) PairingRoute(pairingClaimOffer []byte) (*RouteResolution, 
 	}
 	var bootstrap *remoteauthpb.PairingManagedRouteSeed
 	for _, route := range offer.GetRoutes() {
-		managed := route.GetManagedWebrtc()
+		managed := route.GetCloudQuic()
 		if managed == nil {
 			continue
 		}
@@ -939,7 +939,7 @@ func (client *Client) PairingRoute(pairingClaimOffer []byte) (*RouteResolution, 
 // ProbePresence asks the cached Edge whether the paired pool currently owns
 // an authenticated AgentGateway connection. It deliberately does not fall back
 // to the Controller and never creates a signaling session, Relay reservation,
-// WebRTC peer, or application protocol client.
+// QUIC session, or application protocol client.
 func (client *Client) ProbePresence(ctx context.Context, resolution *RouteResolution, identity remoteauth.ClientAccessIdentity, signer Signer, product cloudv1.ClientProduct) (bool, error) {
 	capabilityRoute := resolution != nil && resolution.locator != nil && resolution.routeGrant != nil && resolution.pairingBootstrap == nil && resolution.pairingAdmission == nil
 	if client == nil || !capabilityRoute || signer == nil || identity.ValidatePublic() != nil || product == cloudv1.ClientProduct_CLIENT_PRODUCT_UNSPECIFIED {
@@ -999,7 +999,7 @@ func (client *Client) ProbePresence(ctx context.Context, resolution *RouteResolu
 	return response.GetPresence().GetOnline(), nil
 }
 
-// ExchangeOfferPayload carries either a legacy WebRTC SDP offer or a direct
+// ExchangeOfferPayload carries either a legacy SDP offer or a direct
 // CloudPunchOffer (mutually exclusive).
 type ExchangeOfferPayload struct {
 	OfferSDP   string
@@ -1019,7 +1019,7 @@ func (client *Client) Exchange(ctx context.Context, resolution *RouteResolution,
 }
 
 // ExchangeOffer 连接目标 Edge，等待真实 ClientReady（包含能力位与探测端点）后，由调用方决定发送
-// WebRTC OfferSDP 或 CloudPunchOffer，并返回匹配的 EdgeAnswer。
+// OfferSDP 或 CloudPunchOffer，并返回匹配的 EdgeAnswer。
 func (client *Client) ExchangeOffer(ctx context.Context, resolution *RouteResolution, identity remoteauth.ClientAccessIdentity, signer Signer, product cloudv1.ClientProduct, attemptGeneration uint64, relayPreference cloudv1.RelayPreference, relayTransport cloudv1.RelayTransport, createOffer func(context.Context, *cloudv1.ClientReady) (ExchangeOfferPayload, error)) (*SignalSession, error) {
 	return client.exchange(ctx, resolution, identity, signer, product, attemptGeneration, relayPreference, relayTransport, false, createOffer)
 }

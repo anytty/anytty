@@ -71,8 +71,8 @@ func v3PairingRoutes(flags v3PairRouteFlags) ([]*remoteauthpb.EndpointRouteConfi
 			hasCloud = true
 			route = &remoteauthpb.EndpointRouteConfigV1{
 				SchemaVersion: endpoint.RouteConfigVersion, RouteId: "cloud", Enabled: true,
-				Route: &remoteauthpb.EndpointRouteConfigV1_ManagedWebrtc{ManagedWebrtc: &remoteauthpb.ManagedWebRTCRouteConfig{
-					AccountProfileRef: "default", RelayMode: remoteauthpb.ManagedWebRTCRelayMode_MANAGED_WEBRTC_RELAY_MODE_AUTO,
+				Route: &remoteauthpb.EndpointRouteConfigV1_CloudQuic{CloudQuic: &remoteauthpb.CloudQUICRouteConfig{
+					AccountProfileRef: "default", RelayMode: remoteauthpb.CloudRelayMode_CLOUD_RELAY_MODE_AUTO,
 				}},
 			}
 		case "ssh":
@@ -222,7 +222,7 @@ func v3SSHRoute(id, name, host string, port uint16, user string, hostKeys []stri
 	}
 	return &remoteauthpb.EndpointRouteConfigV1{
 		SchemaVersion: endpoint.RouteConfigVersion, RouteId: id, DisplayName: name, Enabled: true,
-		Route: &remoteauthpb.EndpointRouteConfigV1_SshWebrtcTcp{SshWebrtcTcp: &remoteauthpb.SSHWebRTCTCPRouteConfig{
+		Route: &remoteauthpb.EndpointRouteConfigV1_SshTcp{SshTcp: &remoteauthpb.SSHTCPRouteConfig{
 			Host: host, Port: uint32(port), User: user, HostKeyFingerprints: pins,
 			CredentialDescriptor:   &remoteauthpb.EndpointCredentialDescriptor{DescriptorId: id + "-key", Kind: remoteauthpb.EndpointCredentialKind_ENDPOINT_CREDENTIAL_KIND_SSH_PRIVATE_KEY},
 			RemoteSignalingAddress: "127.0.0.1:41120", RemoteIceTcpAddress: "127.0.0.1:41121",

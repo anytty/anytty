@@ -48,7 +48,7 @@ func TestManagedPairingClaimRequiresAndEmbedsCompactBootstrap(t *testing.T) {
 		Policy: DefaultPersistentPolicy(), TicketTTL: 10 * time.Minute,
 		Routes: []*remoteauthpb.EndpointRouteConfigV1{{
 			SchemaVersion: 1, RouteId: "cloud", Enabled: true,
-			Route: &remoteauthpb.EndpointRouteConfigV1_ManagedWebrtc{ManagedWebrtc: &remoteauthpb.ManagedWebRTCRouteConfig{TargetDeviceId: identity.DeviceID}},
+			Route: &remoteauthpb.EndpointRouteConfigV1_CloudQuic{CloudQuic: &remoteauthpb.CloudQUICRouteConfig{TargetDeviceId: identity.DeviceID}},
 		}},
 	}
 	if _, err := store.IssuePairingClaim(options); err == nil || !strings.Contains(err.Error(), "managed pairing bootstrap issuer is unavailable") {
@@ -64,7 +64,7 @@ func TestManagedPairingClaimRequiresAndEmbedsCompactBootstrap(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	managed := issued.Offer.GetRoutes()[0].GetManagedWebrtc()
+	managed := issued.Offer.GetRoutes()[0].GetCloudQuic()
 	if managed.GetDaemonId() != "daemon-1" || managed.GetEdgeId() != "edge-1" || managed.GetPublicEndpoint() != "edge.example:443" || managed.GetServerName() != "edge.example" || !bytes.Equal(managed.GetCaCertificateDerSha256(), pin) {
 		t.Fatalf("managed bootstrap route=%#v", managed)
 	}
@@ -86,7 +86,7 @@ func TestPairingClaimIsMemoryOnlySingleUseAndClientBound(t *testing.T) {
 	}
 	issued, err := store.IssuePairingClaim(PairingIssueOptions{
 		Label: "Claim daemon", Policy: DefaultViewOnlyPolicy(), TicketTTL: 10 * time.Minute, GrantLifetime: time.Hour, Now: now,
-		Routes: []*remoteauthpb.EndpointRouteConfigV1{{SchemaVersion: 1, RouteId: "direct", Enabled: true, Route: &remoteauthpb.EndpointRouteConfigV1_DirectWebrtcTcp{DirectWebrtcTcp: &remoteauthpb.DirectWebRTCTCPRouteConfig{SignalingAddresses: []string{"127.0.0.1:4040"}, IceTcpAddresses: []string{"127.0.0.1:4041"}}}}},
+		Routes: []*remoteauthpb.EndpointRouteConfigV1{{SchemaVersion: 1, RouteId: "direct", Enabled: true, Route: &remoteauthpb.EndpointRouteConfigV1_DirectQuic{DirectQuic: &remoteauthpb.DirectQUICRouteConfig{SignalingAddresses: []string{"127.0.0.1:4040"}, IceTcpAddresses: []string{"127.0.0.1:4041"}}}}},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -162,7 +162,7 @@ func TestManagedPairingResultPersistsLocatorForDeliveryRecovery(t *testing.T) {
 	}
 	issued, err := store.IssuePairingClaim(PairingIssueOptions{
 		Policy: DefaultPersistentPolicy(), TicketTTL: time.Minute, GrantLifetime: time.Hour, Now: now,
-		Routes: []*remoteauthpb.EndpointRouteConfigV1{{SchemaVersion: 1, RouteId: "cloud", Enabled: true, Route: &remoteauthpb.EndpointRouteConfigV1_ManagedWebrtc{ManagedWebrtc: &remoteauthpb.ManagedWebRTCRouteConfig{TargetDeviceId: identity.DeviceID}}}},
+		Routes: []*remoteauthpb.EndpointRouteConfigV1{{SchemaVersion: 1, RouteId: "cloud", Enabled: true, Route: &remoteauthpb.EndpointRouteConfigV1_CloudQuic{CloudQuic: &remoteauthpb.CloudQUICRouteConfig{TargetDeviceId: identity.DeviceID}}}},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -197,7 +197,7 @@ func TestPairingClaimRejectsExpiryAndWrongDaemon(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer store.Close()
-	issued, err := store.IssuePairingClaim(PairingIssueOptions{Policy: DefaultPersistentPolicy(), TicketTTL: time.Minute, Routes: []*remoteauthpb.EndpointRouteConfigV1{{SchemaVersion: 1, RouteId: "direct", Enabled: true, Route: &remoteauthpb.EndpointRouteConfigV1_DirectWebrtcTcp{DirectWebrtcTcp: &remoteauthpb.DirectWebRTCTCPRouteConfig{SignalingAddresses: []string{"127.0.0.1:4040"}, IceTcpAddresses: []string{"127.0.0.1:4041"}}}}}})
+	issued, err := store.IssuePairingClaim(PairingIssueOptions{Policy: DefaultPersistentPolicy(), TicketTTL: time.Minute, Routes: []*remoteauthpb.EndpointRouteConfigV1{{SchemaVersion: 1, RouteId: "direct", Enabled: true, Route: &remoteauthpb.EndpointRouteConfigV1_DirectQuic{DirectQuic: &remoteauthpb.DirectQUICRouteConfig{SignalingAddresses: []string{"127.0.0.1:4040"}, IceTcpAddresses: []string{"127.0.0.1:4041"}}}}}})
 	if err != nil {
 		t.Fatal(err)
 	}

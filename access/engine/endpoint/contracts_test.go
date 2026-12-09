@@ -75,7 +75,7 @@ func TestPortableContractsUseDeterministicStrictProtobuf(t *testing.T) {
 		t.Fatalf("bootstrap priority error = %v", err)
 	}
 	tampered := proto.Clone(bundle).(*remoteauthpb.EndpointBootstrapBundleV2)
-	tampered.Routes[0].GetDirectWebrtcTcp().SignalingAddresses[0] = "attacker.example:41120"
+	tampered.Routes[0].GetDirectQuic().SignalingAddresses[0] = "attacker.example:41120"
 	if _, err := MarshalEndpointBootstrapBundle(tampered); !IsCode(err, ErrorIdentityConflict) {
 		t.Fatalf("tampered bootstrap signature error = %v", err)
 	}
@@ -121,7 +121,7 @@ func testDirectRoute(routeID string, addresses ...string) *remoteauthpb.Endpoint
 		SchemaVersion: RouteConfigVersion,
 		RouteId:       routeID,
 		Enabled:       true,
-		Route: &remoteauthpb.EndpointRouteConfigV1_DirectWebrtcTcp{DirectWebrtcTcp: &remoteauthpb.DirectWebRTCTCPRouteConfig{
+		Route: &remoteauthpb.EndpointRouteConfigV1_DirectQuic{DirectQuic: &remoteauthpb.DirectQUICRouteConfig{
 			SignalingAddresses: append([]string(nil), addresses...),
 			IceTcpAddresses:    append([]string(nil), addresses...),
 		}},

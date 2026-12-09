@@ -42,6 +42,7 @@ const CloudClientAccessMode$json = {
     {'1': 'CLOUD_CLIENT_ACCESS_MODE_UNSPECIFIED', '2': 0},
     {'1': 'CLOUD_CLIENT_ACCESS_MODE_CAPABILITY', '2': 1},
     {'1': 'CLOUD_CLIENT_ACCESS_MODE_PAIRING', '2': 2},
+    {'1': 'CLOUD_CLIENT_ACCESS_MODE_ACCOUNT', '2': 3},
   ],
 };
 
@@ -49,7 +50,8 @@ const CloudClientAccessMode$json = {
 final $typed_data.Uint8List cloudClientAccessModeDescriptor = $convert.base64Decode(
     'ChVDbG91ZENsaWVudEFjY2Vzc01vZGUSKAokQ0xPVURfQ0xJRU5UX0FDQ0VTU19NT0RFX1VOU1'
     'BFQ0lGSUVEEAASJwojQ0xPVURfQ0xJRU5UX0FDQ0VTU19NT0RFX0NBUEFCSUxJVFkQARIkCiBD'
-    'TE9VRF9DTElFTlRfQUNDRVNTX01PREVfUEFJUklORxAC');
+    'TE9VRF9DTElFTlRfQUNDRVNTX01PREVfUEFJUklORxACEiQKIENMT1VEX0NMSUVOVF9BQ0NFU1'
+    'NfTU9ERV9BQ0NPVU5UEAM=');
 
 @$core.Deprecated('Use agentPresenceDescriptor instead')
 const AgentPresence$json = {

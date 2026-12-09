@@ -1,6 +1,6 @@
 // Package directprobe performs a lightweight TCP reachability check for a
 // configured Direct route. It does not authenticate the pool or create a
-// WebRTC session.
+// QUIC session.
 package directprobe
 
 import (
@@ -24,7 +24,7 @@ func DefaultDialAddress(ctx context.Context, address string) (net.Conn, error) {
 // Reachable probes the signaling addresses because a Direct session cannot
 // start when its signaling TCP entry point is unavailable. Multiple configured
 // addresses race so one slow address does not delay a reachable route.
-func Reachable(ctx context.Context, route *remoteauthpb.DirectWebRTCTCPRouteConfig, dial DialAddress) bool {
+func Reachable(ctx context.Context, route *remoteauthpb.DirectQUICRouteConfig, dial DialAddress) bool {
 	if route == nil {
 		return false
 	}

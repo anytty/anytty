@@ -337,7 +337,7 @@ func (SessionCloseReason) EnumDescriptor() ([]byte, []int) {
 }
 
 // ChannelBindingKind 区分实际 transport 提供的安全 channel 证明来源。
-// direct TLS 与 managed WebRTC 共用同一 canonical 结构，但不能互相替换 kind 后重放 proof。
+// direct TLS、QUIC 与 local Unix 共用同一 canonical 结构，但不能互相替换 kind 后重放 proof。
 type ChannelBindingKind int32
 
 const (
@@ -452,8 +452,8 @@ func (AuthOpenKind) EnumDescriptor() ([]byte, []int) {
 	return file_remoteauthpb_remote_auth_proto_rawDescGZIP(), []int{6}
 }
 
-// DirectSignalingErrorCode 是 daemon embedded signaling 在创建 WebRTC peer 前返回的稳定失败分类。
-// 该错误只描述信令 admission，不替代 DataChannel 内的 DeviceIdentity 与 CapabilityGrant 校验。
+// DirectSignalingErrorCode 是 daemon embedded signaling 在建立直连会话前返回的稳定失败分类。
+// 该错误只描述信令 admission，不替代传输通道内的 DeviceIdentity 与 CapabilityGrant 校验。
 type DirectSignalingErrorCode int32
 
 const (
@@ -571,59 +571,59 @@ func (EndpointConnectMode) EnumDescriptor() ([]byte, []int) {
 	return file_remoteauthpb_remote_auth_proto_rawDescGZIP(), []int{8}
 }
 
-// ManagedWebRTCRelayMode 只描述 AnyTTY Cloud managed route 内部允许的 ICE/Relay 策略。
-type ManagedWebRTCRelayMode int32
+// CloudRelayMode 描述 AnyTTY Cloud QUIC route 内部允许的直连/中继策略。
+type CloudRelayMode int32
 
 const (
-	ManagedWebRTCRelayMode_MANAGED_WEBRTC_RELAY_MODE_UNSPECIFIED ManagedWebRTCRelayMode = 0
-	ManagedWebRTCRelayMode_MANAGED_WEBRTC_RELAY_MODE_AUTO        ManagedWebRTCRelayMode = 1
-	ManagedWebRTCRelayMode_MANAGED_WEBRTC_RELAY_MODE_DIRECT      ManagedWebRTCRelayMode = 2
-	ManagedWebRTCRelayMode_MANAGED_WEBRTC_RELAY_MODE_RELAY_ONLY  ManagedWebRTCRelayMode = 3
-	ManagedWebRTCRelayMode_MANAGED_WEBRTC_RELAY_MODE_SMART_ROUTE ManagedWebRTCRelayMode = 4
+	CloudRelayMode_CLOUD_RELAY_MODE_UNSPECIFIED CloudRelayMode = 0
+	CloudRelayMode_CLOUD_RELAY_MODE_AUTO        CloudRelayMode = 1
+	CloudRelayMode_CLOUD_RELAY_MODE_DIRECT      CloudRelayMode = 2
+	CloudRelayMode_CLOUD_RELAY_MODE_RELAY_ONLY  CloudRelayMode = 3
+	CloudRelayMode_CLOUD_RELAY_MODE_SMART_ROUTE CloudRelayMode = 4
 )
 
-// Enum value maps for ManagedWebRTCRelayMode.
+// Enum value maps for CloudRelayMode.
 var (
-	ManagedWebRTCRelayMode_name = map[int32]string{
-		0: "MANAGED_WEBRTC_RELAY_MODE_UNSPECIFIED",
-		1: "MANAGED_WEBRTC_RELAY_MODE_AUTO",
-		2: "MANAGED_WEBRTC_RELAY_MODE_DIRECT",
-		3: "MANAGED_WEBRTC_RELAY_MODE_RELAY_ONLY",
-		4: "MANAGED_WEBRTC_RELAY_MODE_SMART_ROUTE",
+	CloudRelayMode_name = map[int32]string{
+		0: "CLOUD_RELAY_MODE_UNSPECIFIED",
+		1: "CLOUD_RELAY_MODE_AUTO",
+		2: "CLOUD_RELAY_MODE_DIRECT",
+		3: "CLOUD_RELAY_MODE_RELAY_ONLY",
+		4: "CLOUD_RELAY_MODE_SMART_ROUTE",
 	}
-	ManagedWebRTCRelayMode_value = map[string]int32{
-		"MANAGED_WEBRTC_RELAY_MODE_UNSPECIFIED": 0,
-		"MANAGED_WEBRTC_RELAY_MODE_AUTO":        1,
-		"MANAGED_WEBRTC_RELAY_MODE_DIRECT":      2,
-		"MANAGED_WEBRTC_RELAY_MODE_RELAY_ONLY":  3,
-		"MANAGED_WEBRTC_RELAY_MODE_SMART_ROUTE": 4,
+	CloudRelayMode_value = map[string]int32{
+		"CLOUD_RELAY_MODE_UNSPECIFIED": 0,
+		"CLOUD_RELAY_MODE_AUTO":        1,
+		"CLOUD_RELAY_MODE_DIRECT":      2,
+		"CLOUD_RELAY_MODE_RELAY_ONLY":  3,
+		"CLOUD_RELAY_MODE_SMART_ROUTE": 4,
 	}
 )
 
-func (x ManagedWebRTCRelayMode) Enum() *ManagedWebRTCRelayMode {
-	p := new(ManagedWebRTCRelayMode)
+func (x CloudRelayMode) Enum() *CloudRelayMode {
+	p := new(CloudRelayMode)
 	*p = x
 	return p
 }
 
-func (x ManagedWebRTCRelayMode) String() string {
+func (x CloudRelayMode) String() string {
 	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
 }
 
-func (ManagedWebRTCRelayMode) Descriptor() protoreflect.EnumDescriptor {
+func (CloudRelayMode) Descriptor() protoreflect.EnumDescriptor {
 	return file_remoteauthpb_remote_auth_proto_enumTypes[9].Descriptor()
 }
 
-func (ManagedWebRTCRelayMode) Type() protoreflect.EnumType {
+func (CloudRelayMode) Type() protoreflect.EnumType {
 	return &file_remoteauthpb_remote_auth_proto_enumTypes[9]
 }
 
-func (x ManagedWebRTCRelayMode) Number() protoreflect.EnumNumber {
+func (x CloudRelayMode) Number() protoreflect.EnumNumber {
 	return protoreflect.EnumNumber(x)
 }
 
-// Deprecated: Use ManagedWebRTCRelayMode.Descriptor instead.
-func (ManagedWebRTCRelayMode) EnumDescriptor() ([]byte, []int) {
+// Deprecated: Use CloudRelayMode.Descriptor instead.
+func (CloudRelayMode) EnumDescriptor() ([]byte, []int) {
 	return file_remoteauthpb_remote_auth_proto_rawDescGZIP(), []int{9}
 }
 
@@ -684,57 +684,57 @@ func (EndpointRoutePreference) EnumDescriptor() ([]byte, []int) {
 	return file_remoteauthpb_remote_auth_proto_rawDescGZIP(), []int{10}
 }
 
-// ManagedWebRTCRelayTransport 约束 managed Route 可使用的 TURN transport。
-// 它不表达系统 Wi-Fi、移动网络或 VPN，也不推断实际选中的 candidate pair。
-type ManagedWebRTCRelayTransport int32
+// CloudRelayTransport 约束 Cloud QUIC Route 可使用的中继传输协议。
+// 它不表达系统 Wi-Fi、移动网络或 VPN，也不推断实际选中的路径。
+type CloudRelayTransport int32
 
 const (
-	ManagedWebRTCRelayTransport_MANAGED_WEBRTC_RELAY_TRANSPORT_UNSPECIFIED ManagedWebRTCRelayTransport = 0
-	ManagedWebRTCRelayTransport_MANAGED_WEBRTC_RELAY_TRANSPORT_AUTO        ManagedWebRTCRelayTransport = 1
-	ManagedWebRTCRelayTransport_MANAGED_WEBRTC_RELAY_TRANSPORT_UDP         ManagedWebRTCRelayTransport = 2
-	ManagedWebRTCRelayTransport_MANAGED_WEBRTC_RELAY_TRANSPORT_TCP         ManagedWebRTCRelayTransport = 3
+	CloudRelayTransport_CLOUD_RELAY_TRANSPORT_UNSPECIFIED CloudRelayTransport = 0
+	CloudRelayTransport_CLOUD_RELAY_TRANSPORT_AUTO        CloudRelayTransport = 1
+	CloudRelayTransport_CLOUD_RELAY_TRANSPORT_UDP         CloudRelayTransport = 2
+	CloudRelayTransport_CLOUD_RELAY_TRANSPORT_TCP         CloudRelayTransport = 3
 )
 
-// Enum value maps for ManagedWebRTCRelayTransport.
+// Enum value maps for CloudRelayTransport.
 var (
-	ManagedWebRTCRelayTransport_name = map[int32]string{
-		0: "MANAGED_WEBRTC_RELAY_TRANSPORT_UNSPECIFIED",
-		1: "MANAGED_WEBRTC_RELAY_TRANSPORT_AUTO",
-		2: "MANAGED_WEBRTC_RELAY_TRANSPORT_UDP",
-		3: "MANAGED_WEBRTC_RELAY_TRANSPORT_TCP",
+	CloudRelayTransport_name = map[int32]string{
+		0: "CLOUD_RELAY_TRANSPORT_UNSPECIFIED",
+		1: "CLOUD_RELAY_TRANSPORT_AUTO",
+		2: "CLOUD_RELAY_TRANSPORT_UDP",
+		3: "CLOUD_RELAY_TRANSPORT_TCP",
 	}
-	ManagedWebRTCRelayTransport_value = map[string]int32{
-		"MANAGED_WEBRTC_RELAY_TRANSPORT_UNSPECIFIED": 0,
-		"MANAGED_WEBRTC_RELAY_TRANSPORT_AUTO":        1,
-		"MANAGED_WEBRTC_RELAY_TRANSPORT_UDP":         2,
-		"MANAGED_WEBRTC_RELAY_TRANSPORT_TCP":         3,
+	CloudRelayTransport_value = map[string]int32{
+		"CLOUD_RELAY_TRANSPORT_UNSPECIFIED": 0,
+		"CLOUD_RELAY_TRANSPORT_AUTO":        1,
+		"CLOUD_RELAY_TRANSPORT_UDP":         2,
+		"CLOUD_RELAY_TRANSPORT_TCP":         3,
 	}
 )
 
-func (x ManagedWebRTCRelayTransport) Enum() *ManagedWebRTCRelayTransport {
-	p := new(ManagedWebRTCRelayTransport)
+func (x CloudRelayTransport) Enum() *CloudRelayTransport {
+	p := new(CloudRelayTransport)
 	*p = x
 	return p
 }
 
-func (x ManagedWebRTCRelayTransport) String() string {
+func (x CloudRelayTransport) String() string {
 	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
 }
 
-func (ManagedWebRTCRelayTransport) Descriptor() protoreflect.EnumDescriptor {
+func (CloudRelayTransport) Descriptor() protoreflect.EnumDescriptor {
 	return file_remoteauthpb_remote_auth_proto_enumTypes[11].Descriptor()
 }
 
-func (ManagedWebRTCRelayTransport) Type() protoreflect.EnumType {
+func (CloudRelayTransport) Type() protoreflect.EnumType {
 	return &file_remoteauthpb_remote_auth_proto_enumTypes[11]
 }
 
-func (x ManagedWebRTCRelayTransport) Number() protoreflect.EnumNumber {
+func (x CloudRelayTransport) Number() protoreflect.EnumNumber {
 	return protoreflect.EnumNumber(x)
 }
 
-// Deprecated: Use ManagedWebRTCRelayTransport.Descriptor instead.
-func (ManagedWebRTCRelayTransport) EnumDescriptor() ([]byte, []int) {
+// Deprecated: Use CloudRelayTransport.Descriptor instead.
+func (CloudRelayTransport) EnumDescriptor() ([]byte, []int) {
 	return file_remoteauthpb_remote_auth_proto_rawDescGZIP(), []int{11}
 }
 
@@ -3445,9 +3445,9 @@ func (x *LocalUnixRouteConfig) GetSocket() string {
 	return ""
 }
 
-// DirectWebRTCTCPRouteConfig 描述不依赖 AnyTTY Cloud 的 daemon embedded signaling 与 ICE-TCP locator。
-// advertised_addresses 允许 pair create 为 LAN、FRP 或其它 TCP 映射显式覆盖对外地址，但不改变 Endpoint identity。
-type DirectWebRTCTCPRouteConfig struct {
+// DirectQUICRouteConfig 描述不依赖 AnyTTY Cloud 的 daemon 直连 QUIC / TLS-TCP locator。
+// advertised_addresses 允许 pair create 为 LAN、FRP 或其它端口映射显式覆盖对外地址，但不改变 Endpoint identity。
+type DirectQUICRouteConfig struct {
 	state               protoimpl.MessageState `protogen:"open.v1"`
 	SignalingAddresses  []string               `protobuf:"bytes,1,rep,name=signaling_addresses,json=signalingAddresses,proto3" json:"signaling_addresses,omitempty"`
 	IceTcpAddresses     []string               `protobuf:"bytes,2,rep,name=ice_tcp_addresses,json=iceTcpAddresses,proto3" json:"ice_tcp_addresses,omitempty"`
@@ -3457,20 +3457,20 @@ type DirectWebRTCTCPRouteConfig struct {
 	sizeCache           protoimpl.SizeCache
 }
 
-func (x *DirectWebRTCTCPRouteConfig) Reset() {
-	*x = DirectWebRTCTCPRouteConfig{}
+func (x *DirectQUICRouteConfig) Reset() {
+	*x = DirectQUICRouteConfig{}
 	mi := &file_remoteauthpb_remote_auth_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *DirectWebRTCTCPRouteConfig) String() string {
+func (x *DirectQUICRouteConfig) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*DirectWebRTCTCPRouteConfig) ProtoMessage() {}
+func (*DirectQUICRouteConfig) ProtoMessage() {}
 
-func (x *DirectWebRTCTCPRouteConfig) ProtoReflect() protoreflect.Message {
+func (x *DirectQUICRouteConfig) ProtoReflect() protoreflect.Message {
 	mi := &file_remoteauthpb_remote_auth_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -3482,42 +3482,42 @@ func (x *DirectWebRTCTCPRouteConfig) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use DirectWebRTCTCPRouteConfig.ProtoReflect.Descriptor instead.
-func (*DirectWebRTCTCPRouteConfig) Descriptor() ([]byte, []int) {
+// Deprecated: Use DirectQUICRouteConfig.ProtoReflect.Descriptor instead.
+func (*DirectQUICRouteConfig) Descriptor() ([]byte, []int) {
 	return file_remoteauthpb_remote_auth_proto_rawDescGZIP(), []int{32}
 }
 
-func (x *DirectWebRTCTCPRouteConfig) GetSignalingAddresses() []string {
+func (x *DirectQUICRouteConfig) GetSignalingAddresses() []string {
 	if x != nil {
 		return x.SignalingAddresses
 	}
 	return nil
 }
 
-func (x *DirectWebRTCTCPRouteConfig) GetIceTcpAddresses() []string {
+func (x *DirectQUICRouteConfig) GetIceTcpAddresses() []string {
 	if x != nil {
 		return x.IceTcpAddresses
 	}
 	return nil
 }
 
-func (x *DirectWebRTCTCPRouteConfig) GetAdvertisedAddresses() []string {
+func (x *DirectQUICRouteConfig) GetAdvertisedAddresses() []string {
 	if x != nil {
 		return x.AdvertisedAddresses
 	}
 	return nil
 }
 
-func (x *DirectWebRTCTCPRouteConfig) GetServerName() string {
+func (x *DirectQUICRouteConfig) GetServerName() string {
 	if x != nil {
 		return x.ServerName
 	}
 	return ""
 }
 
-// SSHWebRTCTCPRouteConfig 描述 Go SSH direct-tcpip tunnel 需要的 portable 配置。
+// SSHTCPRouteConfig 描述 Go SSH direct-tcpip tunnel 需要的 portable 配置。
 // credential_descriptor 只说明目标平台要解析的凭据类别；credential body 和源平台 ref 永远不得进入 wire contract。
-type SSHWebRTCTCPRouteConfig struct {
+type SSHTCPRouteConfig struct {
 	state                  protoimpl.MessageState        `protogen:"open.v1"`
 	Host                   string                        `protobuf:"bytes,1,opt,name=host,proto3" json:"host,omitempty"`
 	Port                   uint32                        `protobuf:"varint,2,opt,name=port,proto3" json:"port,omitempty"`
@@ -3532,20 +3532,20 @@ type SSHWebRTCTCPRouteConfig struct {
 	sizeCache              protoimpl.SizeCache
 }
 
-func (x *SSHWebRTCTCPRouteConfig) Reset() {
-	*x = SSHWebRTCTCPRouteConfig{}
+func (x *SSHTCPRouteConfig) Reset() {
+	*x = SSHTCPRouteConfig{}
 	mi := &file_remoteauthpb_remote_auth_proto_msgTypes[33]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *SSHWebRTCTCPRouteConfig) String() string {
+func (x *SSHTCPRouteConfig) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*SSHWebRTCTCPRouteConfig) ProtoMessage() {}
+func (*SSHTCPRouteConfig) ProtoMessage() {}
 
-func (x *SSHWebRTCTCPRouteConfig) ProtoReflect() protoreflect.Message {
+func (x *SSHTCPRouteConfig) ProtoReflect() protoreflect.Message {
 	mi := &file_remoteauthpb_remote_auth_proto_msgTypes[33]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -3557,99 +3557,99 @@ func (x *SSHWebRTCTCPRouteConfig) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use SSHWebRTCTCPRouteConfig.ProtoReflect.Descriptor instead.
-func (*SSHWebRTCTCPRouteConfig) Descriptor() ([]byte, []int) {
+// Deprecated: Use SSHTCPRouteConfig.ProtoReflect.Descriptor instead.
+func (*SSHTCPRouteConfig) Descriptor() ([]byte, []int) {
 	return file_remoteauthpb_remote_auth_proto_rawDescGZIP(), []int{33}
 }
 
-func (x *SSHWebRTCTCPRouteConfig) GetHost() string {
+func (x *SSHTCPRouteConfig) GetHost() string {
 	if x != nil {
 		return x.Host
 	}
 	return ""
 }
 
-func (x *SSHWebRTCTCPRouteConfig) GetPort() uint32 {
+func (x *SSHTCPRouteConfig) GetPort() uint32 {
 	if x != nil {
 		return x.Port
 	}
 	return 0
 }
 
-func (x *SSHWebRTCTCPRouteConfig) GetUser() string {
+func (x *SSHTCPRouteConfig) GetUser() string {
 	if x != nil {
 		return x.User
 	}
 	return ""
 }
 
-func (x *SSHWebRTCTCPRouteConfig) GetHostKeyFingerprints() []string {
+func (x *SSHTCPRouteConfig) GetHostKeyFingerprints() []string {
 	if x != nil {
 		return x.HostKeyFingerprints
 	}
 	return nil
 }
 
-func (x *SSHWebRTCTCPRouteConfig) GetProxyJump() string {
+func (x *SSHTCPRouteConfig) GetProxyJump() string {
 	if x != nil {
 		return x.ProxyJump
 	}
 	return ""
 }
 
-func (x *SSHWebRTCTCPRouteConfig) GetCredentialDescriptor() *EndpointCredentialDescriptor {
+func (x *SSHTCPRouteConfig) GetCredentialDescriptor() *EndpointCredentialDescriptor {
 	if x != nil {
 		return x.CredentialDescriptor
 	}
 	return nil
 }
 
-func (x *SSHWebRTCTCPRouteConfig) GetRemoteSignalingAddress() string {
+func (x *SSHTCPRouteConfig) GetRemoteSignalingAddress() string {
 	if x != nil {
 		return x.RemoteSignalingAddress
 	}
 	return ""
 }
 
-func (x *SSHWebRTCTCPRouteConfig) GetRemoteIceTcpAddress() string {
+func (x *SSHTCPRouteConfig) GetRemoteIceTcpAddress() string {
 	if x != nil {
 		return x.RemoteIceTcpAddress
 	}
 	return ""
 }
 
-func (x *SSHWebRTCTCPRouteConfig) GetSshCredentialRef() string {
+func (x *SSHTCPRouteConfig) GetSshCredentialRef() string {
 	if x != nil {
 		return x.SshCredentialRef
 	}
 	return ""
 }
 
-// ManagedWebRTCRouteConfig 描述同一个 App 内由 AnyTTY Cloud 提供的可选 managed Route。
-type ManagedWebRTCRouteConfig struct {
-	state             protoimpl.MessageState      `protogen:"open.v1"`
-	TargetDeviceId    string                      `protobuf:"bytes,1,opt,name=target_device_id,json=targetDeviceId,proto3" json:"target_device_id,omitempty"`
-	AccountProfileRef string                      `protobuf:"bytes,2,opt,name=account_profile_ref,json=accountProfileRef,proto3" json:"account_profile_ref,omitempty"`
-	RelayMode         ManagedWebRTCRelayMode      `protobuf:"varint,3,opt,name=relay_mode,json=relayMode,proto3,enum=anytty.remote.auth.v1.ManagedWebRTCRelayMode" json:"relay_mode,omitempty"`
-	RelayTransport    ManagedWebRTCRelayTransport `protobuf:"varint,4,opt,name=relay_transport,json=relayTransport,proto3,enum=anytty.remote.auth.v1.ManagedWebRTCRelayTransport" json:"relay_transport,omitempty"`
+// CloudQUICRouteConfig 描述同一个 App 内由 AnyTTY Cloud 提供的可选 Cloud QUIC Route。
+type CloudQUICRouteConfig struct {
+	state             protoimpl.MessageState `protogen:"open.v1"`
+	TargetDeviceId    string                 `protobuf:"bytes,1,opt,name=target_device_id,json=targetDeviceId,proto3" json:"target_device_id,omitempty"`
+	AccountProfileRef string                 `protobuf:"bytes,2,opt,name=account_profile_ref,json=accountProfileRef,proto3" json:"account_profile_ref,omitempty"`
+	RelayMode         CloudRelayMode         `protobuf:"varint,3,opt,name=relay_mode,json=relayMode,proto3,enum=anytty.remote.auth.v1.CloudRelayMode" json:"relay_mode,omitempty"`
+	RelayTransport    CloudRelayTransport    `protobuf:"varint,4,opt,name=relay_transport,json=relayTransport,proto3,enum=anytty.remote.auth.v1.CloudRelayTransport" json:"relay_transport,omitempty"`
 	unknownFields     protoimpl.UnknownFields
 	sizeCache         protoimpl.SizeCache
 }
 
-func (x *ManagedWebRTCRouteConfig) Reset() {
-	*x = ManagedWebRTCRouteConfig{}
+func (x *CloudQUICRouteConfig) Reset() {
+	*x = CloudQUICRouteConfig{}
 	mi := &file_remoteauthpb_remote_auth_proto_msgTypes[34]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *ManagedWebRTCRouteConfig) String() string {
+func (x *CloudQUICRouteConfig) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*ManagedWebRTCRouteConfig) ProtoMessage() {}
+func (*CloudQUICRouteConfig) ProtoMessage() {}
 
-func (x *ManagedWebRTCRouteConfig) ProtoReflect() protoreflect.Message {
+func (x *CloudQUICRouteConfig) ProtoReflect() protoreflect.Message {
 	mi := &file_remoteauthpb_remote_auth_proto_msgTypes[34]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -3661,37 +3661,37 @@ func (x *ManagedWebRTCRouteConfig) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use ManagedWebRTCRouteConfig.ProtoReflect.Descriptor instead.
-func (*ManagedWebRTCRouteConfig) Descriptor() ([]byte, []int) {
+// Deprecated: Use CloudQUICRouteConfig.ProtoReflect.Descriptor instead.
+func (*CloudQUICRouteConfig) Descriptor() ([]byte, []int) {
 	return file_remoteauthpb_remote_auth_proto_rawDescGZIP(), []int{34}
 }
 
-func (x *ManagedWebRTCRouteConfig) GetTargetDeviceId() string {
+func (x *CloudQUICRouteConfig) GetTargetDeviceId() string {
 	if x != nil {
 		return x.TargetDeviceId
 	}
 	return ""
 }
 
-func (x *ManagedWebRTCRouteConfig) GetAccountProfileRef() string {
+func (x *CloudQUICRouteConfig) GetAccountProfileRef() string {
 	if x != nil {
 		return x.AccountProfileRef
 	}
 	return ""
 }
 
-func (x *ManagedWebRTCRouteConfig) GetRelayMode() ManagedWebRTCRelayMode {
+func (x *CloudQUICRouteConfig) GetRelayMode() CloudRelayMode {
 	if x != nil {
 		return x.RelayMode
 	}
-	return ManagedWebRTCRelayMode_MANAGED_WEBRTC_RELAY_MODE_UNSPECIFIED
+	return CloudRelayMode_CLOUD_RELAY_MODE_UNSPECIFIED
 }
 
-func (x *ManagedWebRTCRouteConfig) GetRelayTransport() ManagedWebRTCRelayTransport {
+func (x *CloudQUICRouteConfig) GetRelayTransport() CloudRelayTransport {
 	if x != nil {
 		return x.RelayTransport
 	}
-	return ManagedWebRTCRelayTransport_MANAGED_WEBRTC_RELAY_TRANSPORT_UNSPECIFIED
+	return CloudRelayTransport_CLOUD_RELAY_TRANSPORT_UNSPECIFIED
 }
 
 // EndpointRouteConfigV1 是跨 Go、JNI、未来 C ABI/WASM 的唯一持久 Route schema。
@@ -3710,9 +3710,9 @@ type EndpointRouteConfigV1 struct {
 	// Types that are valid to be assigned to Route:
 	//
 	//	*EndpointRouteConfigV1_LocalUnix
-	//	*EndpointRouteConfigV1_DirectWebrtcTcp
-	//	*EndpointRouteConfigV1_SshWebrtcTcp
-	//	*EndpointRouteConfigV1_ManagedWebrtc
+	//	*EndpointRouteConfigV1_DirectQuic
+	//	*EndpointRouteConfigV1_SshTcp
+	//	*EndpointRouteConfigV1_CloudQuic
 	Route         isEndpointRouteConfigV1_Route `protobuf_oneof:"route"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -3827,28 +3827,28 @@ func (x *EndpointRouteConfigV1) GetLocalUnix() *LocalUnixRouteConfig {
 	return nil
 }
 
-func (x *EndpointRouteConfigV1) GetDirectWebrtcTcp() *DirectWebRTCTCPRouteConfig {
+func (x *EndpointRouteConfigV1) GetDirectQuic() *DirectQUICRouteConfig {
 	if x != nil {
-		if x, ok := x.Route.(*EndpointRouteConfigV1_DirectWebrtcTcp); ok {
-			return x.DirectWebrtcTcp
+		if x, ok := x.Route.(*EndpointRouteConfigV1_DirectQuic); ok {
+			return x.DirectQuic
 		}
 	}
 	return nil
 }
 
-func (x *EndpointRouteConfigV1) GetSshWebrtcTcp() *SSHWebRTCTCPRouteConfig {
+func (x *EndpointRouteConfigV1) GetSshTcp() *SSHTCPRouteConfig {
 	if x != nil {
-		if x, ok := x.Route.(*EndpointRouteConfigV1_SshWebrtcTcp); ok {
-			return x.SshWebrtcTcp
+		if x, ok := x.Route.(*EndpointRouteConfigV1_SshTcp); ok {
+			return x.SshTcp
 		}
 	}
 	return nil
 }
 
-func (x *EndpointRouteConfigV1) GetManagedWebrtc() *ManagedWebRTCRouteConfig {
+func (x *EndpointRouteConfigV1) GetCloudQuic() *CloudQUICRouteConfig {
 	if x != nil {
-		if x, ok := x.Route.(*EndpointRouteConfigV1_ManagedWebrtc); ok {
-			return x.ManagedWebrtc
+		if x, ok := x.Route.(*EndpointRouteConfigV1_CloudQuic); ok {
+			return x.CloudQuic
 		}
 	}
 	return nil
@@ -3862,25 +3862,25 @@ type EndpointRouteConfigV1_LocalUnix struct {
 	LocalUnix *LocalUnixRouteConfig `protobuf:"bytes,20,opt,name=local_unix,json=localUnix,proto3,oneof"`
 }
 
-type EndpointRouteConfigV1_DirectWebrtcTcp struct {
-	DirectWebrtcTcp *DirectWebRTCTCPRouteConfig `protobuf:"bytes,21,opt,name=direct_webrtc_tcp,json=directWebrtcTcp,proto3,oneof"`
+type EndpointRouteConfigV1_DirectQuic struct {
+	DirectQuic *DirectQUICRouteConfig `protobuf:"bytes,21,opt,name=direct_quic,json=directQuic,proto3,oneof"`
 }
 
-type EndpointRouteConfigV1_SshWebrtcTcp struct {
-	SshWebrtcTcp *SSHWebRTCTCPRouteConfig `protobuf:"bytes,22,opt,name=ssh_webrtc_tcp,json=sshWebrtcTcp,proto3,oneof"`
+type EndpointRouteConfigV1_SshTcp struct {
+	SshTcp *SSHTCPRouteConfig `protobuf:"bytes,22,opt,name=ssh_tcp,json=sshTcp,proto3,oneof"`
 }
 
-type EndpointRouteConfigV1_ManagedWebrtc struct {
-	ManagedWebrtc *ManagedWebRTCRouteConfig `protobuf:"bytes,23,opt,name=managed_webrtc,json=managedWebrtc,proto3,oneof"`
+type EndpointRouteConfigV1_CloudQuic struct {
+	CloudQuic *CloudQUICRouteConfig `protobuf:"bytes,23,opt,name=cloud_quic,json=cloudQuic,proto3,oneof"`
 }
 
 func (*EndpointRouteConfigV1_LocalUnix) isEndpointRouteConfigV1_Route() {}
 
-func (*EndpointRouteConfigV1_DirectWebrtcTcp) isEndpointRouteConfigV1_Route() {}
+func (*EndpointRouteConfigV1_DirectQuic) isEndpointRouteConfigV1_Route() {}
 
-func (*EndpointRouteConfigV1_SshWebrtcTcp) isEndpointRouteConfigV1_Route() {}
+func (*EndpointRouteConfigV1_SshTcp) isEndpointRouteConfigV1_Route() {}
 
-func (*EndpointRouteConfigV1_ManagedWebrtc) isEndpointRouteConfigV1_Route() {}
+func (*EndpointRouteConfigV1_CloudQuic) isEndpointRouteConfigV1_Route() {}
 
 // PairingDirectRouteSeed 只携带建立首个 Direct pairing DataChannel 必需的单个公开 locator。
 // 完整 Route 配置在 claim 兑换后由 owning daemon 的签名 bundle 提供。
@@ -4124,14 +4124,14 @@ func (x *PairingSSHRouteSeed) GetCredentialKind() EndpointCredentialKind {
 	return EndpointCredentialKind_ENDPOINT_CREDENTIAL_KIND_UNSPECIFIED
 }
 
-// PairingRouteSeed 是短码中建立一次 pairing peer 所需的最小 Route 投影。
+// PairingRouteSeed 是短码中建立一次 pairing 会话所需的最小 Route 投影。
 type PairingRouteSeed struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Types that are valid to be assigned to Route:
 	//
-	//	*PairingRouteSeed_DirectWebrtcTcp
-	//	*PairingRouteSeed_ManagedWebrtc
-	//	*PairingRouteSeed_SshWebrtcTcp
+	//	*PairingRouteSeed_DirectQuic
+	//	*PairingRouteSeed_CloudQuic
+	//	*PairingRouteSeed_SshTcp
 	Route         isPairingRouteSeed_Route `protobuf_oneof:"route"`
 	RouteId       string                   `protobuf:"bytes,4,opt,name=route_id,json=routeId,proto3" json:"route_id,omitempty"`
 	DisplayName   string                   `protobuf:"bytes,5,opt,name=display_name,json=displayName,proto3" json:"display_name,omitempty"`
@@ -4177,28 +4177,28 @@ func (x *PairingRouteSeed) GetRoute() isPairingRouteSeed_Route {
 	return nil
 }
 
-func (x *PairingRouteSeed) GetDirectWebrtcTcp() *PairingDirectRouteSeed {
+func (x *PairingRouteSeed) GetDirectQuic() *PairingDirectRouteSeed {
 	if x != nil {
-		if x, ok := x.Route.(*PairingRouteSeed_DirectWebrtcTcp); ok {
-			return x.DirectWebrtcTcp
+		if x, ok := x.Route.(*PairingRouteSeed_DirectQuic); ok {
+			return x.DirectQuic
 		}
 	}
 	return nil
 }
 
-func (x *PairingRouteSeed) GetManagedWebrtc() *PairingManagedRouteSeed {
+func (x *PairingRouteSeed) GetCloudQuic() *PairingManagedRouteSeed {
 	if x != nil {
-		if x, ok := x.Route.(*PairingRouteSeed_ManagedWebrtc); ok {
-			return x.ManagedWebrtc
+		if x, ok := x.Route.(*PairingRouteSeed_CloudQuic); ok {
+			return x.CloudQuic
 		}
 	}
 	return nil
 }
 
-func (x *PairingRouteSeed) GetSshWebrtcTcp() *PairingSSHRouteSeed {
+func (x *PairingRouteSeed) GetSshTcp() *PairingSSHRouteSeed {
 	if x != nil {
-		if x, ok := x.Route.(*PairingRouteSeed_SshWebrtcTcp); ok {
-			return x.SshWebrtcTcp
+		if x, ok := x.Route.(*PairingRouteSeed_SshTcp); ok {
+			return x.SshTcp
 		}
 	}
 	return nil
@@ -4229,23 +4229,23 @@ type isPairingRouteSeed_Route interface {
 	isPairingRouteSeed_Route()
 }
 
-type PairingRouteSeed_DirectWebrtcTcp struct {
-	DirectWebrtcTcp *PairingDirectRouteSeed `protobuf:"bytes,1,opt,name=direct_webrtc_tcp,json=directWebrtcTcp,proto3,oneof"`
+type PairingRouteSeed_DirectQuic struct {
+	DirectQuic *PairingDirectRouteSeed `protobuf:"bytes,1,opt,name=direct_quic,json=directQuic,proto3,oneof"`
 }
 
-type PairingRouteSeed_ManagedWebrtc struct {
-	ManagedWebrtc *PairingManagedRouteSeed `protobuf:"bytes,2,opt,name=managed_webrtc,json=managedWebrtc,proto3,oneof"`
+type PairingRouteSeed_CloudQuic struct {
+	CloudQuic *PairingManagedRouteSeed `protobuf:"bytes,2,opt,name=cloud_quic,json=cloudQuic,proto3,oneof"`
 }
 
-type PairingRouteSeed_SshWebrtcTcp struct {
-	SshWebrtcTcp *PairingSSHRouteSeed `protobuf:"bytes,3,opt,name=ssh_webrtc_tcp,json=sshWebrtcTcp,proto3,oneof"`
+type PairingRouteSeed_SshTcp struct {
+	SshTcp *PairingSSHRouteSeed `protobuf:"bytes,3,opt,name=ssh_tcp,json=sshTcp,proto3,oneof"`
 }
 
-func (*PairingRouteSeed_DirectWebrtcTcp) isPairingRouteSeed_Route() {}
+func (*PairingRouteSeed_DirectQuic) isPairingRouteSeed_Route() {}
 
-func (*PairingRouteSeed_ManagedWebrtc) isPairingRouteSeed_Route() {}
+func (*PairingRouteSeed_CloudQuic) isPairingRouteSeed_Route() {}
 
-func (*PairingRouteSeed_SshWebrtcTcp) isPairingRouteSeed_Route() {}
+func (*PairingRouteSeed_SshTcp) isPairingRouteSeed_Route() {}
 
 // PairingClaimOffer 是二维码和无摄像头输入使用的紧凑一次性 claim。
 // claim 固定 128-bit，只由 owning daemon 内存持有；消息不包含 PairingTicket、CapabilityGrant、scope 或 terminal 信息。
@@ -5165,14 +5165,14 @@ const file_remoteauthpb_remote_auth_proto_rawDesc = "" +
 	"exportable\x18\x03 \x01(\bR\n" +
 	"exportable\".\n" +
 	"\x14LocalUnixRouteConfig\x12\x16\n" +
-	"\x06socket\x18\x01 \x01(\tR\x06socket\"\xcd\x01\n" +
-	"\x1aDirectWebRTCTCPRouteConfig\x12/\n" +
+	"\x06socket\x18\x01 \x01(\tR\x06socket\"\xc8\x01\n" +
+	"\x15DirectQUICRouteConfig\x12/\n" +
 	"\x13signaling_addresses\x18\x01 \x03(\tR\x12signalingAddresses\x12*\n" +
 	"\x11ice_tcp_addresses\x18\x02 \x03(\tR\x0ficeTcpAddresses\x121\n" +
 	"\x14advertised_addresses\x18\x03 \x03(\tR\x13advertisedAddresses\x12\x1f\n" +
 	"\vserver_name\x18\x04 \x01(\tR\n" +
-	"serverName\"\xaf\x03\n" +
-	"\x17SSHWebRTCTCPRouteConfig\x12\x12\n" +
+	"serverName\"\xa9\x03\n" +
+	"\x11SSHTCPRouteConfig\x12\x12\n" +
 	"\x04host\x18\x01 \x01(\tR\x04host\x12\x12\n" +
 	"\x04port\x18\x02 \x01(\rR\x04port\x12\x12\n" +
 	"\x04user\x18\x03 \x01(\tR\x04user\x122\n" +
@@ -5182,13 +5182,13 @@ const file_remoteauthpb_remote_auth_proto_rawDesc = "" +
 	"\x15credential_descriptor\x18\x06 \x01(\v23.anytty.remote.auth.v1.EndpointCredentialDescriptorR\x14credentialDescriptor\x128\n" +
 	"\x18remote_signaling_address\x18\a \x01(\tR\x16remoteSignalingAddress\x123\n" +
 	"\x16remote_ice_tcp_address\x18\b \x01(\tR\x13remoteIceTcpAddress\x12,\n" +
-	"\x12ssh_credential_ref\x18\t \x01(\tR\x10sshCredentialRef\"\x9f\x02\n" +
-	"\x18ManagedWebRTCRouteConfig\x12(\n" +
+	"\x12ssh_credential_ref\x18\t \x01(\tR\x10sshCredentialRef\"\x8b\x02\n" +
+	"\x14CloudQUICRouteConfig\x12(\n" +
 	"\x10target_device_id\x18\x01 \x01(\tR\x0etargetDeviceId\x12.\n" +
-	"\x13account_profile_ref\x18\x02 \x01(\tR\x11accountProfileRef\x12L\n" +
+	"\x13account_profile_ref\x18\x02 \x01(\tR\x11accountProfileRef\x12D\n" +
 	"\n" +
-	"relay_mode\x18\x03 \x01(\x0e2-.anytty.remote.auth.v1.ManagedWebRTCRelayModeR\trelayMode\x12[\n" +
-	"\x0frelay_transport\x18\x04 \x01(\x0e22.anytty.remote.auth.v1.ManagedWebRTCRelayTransportR\x0erelayTransport\"\x81\x06\n" +
+	"relay_mode\x18\x03 \x01(\x0e2%.anytty.remote.auth.v1.CloudRelayModeR\trelayMode\x12S\n" +
+	"\x0frelay_transport\x18\x04 \x01(\x0e2*.anytty.remote.auth.v1.CloudRelayTransportR\x0erelayTransport\"\xd2\x05\n" +
 	"\x15EndpointRouteConfigV1\x12%\n" +
 	"\x0eschema_version\x18\x01 \x01(\rR\rschemaVersion\x12\x19\n" +
 	"\broute_id\x18\x02 \x01(\tR\arouteId\x12\x18\n" +
@@ -5201,10 +5201,12 @@ const file_remoteauthpb_remote_auth_proto_rawDesc = "" +
 	"\rpolicy_source\x18\b \x01(\x0e2%.anytty.remote.auth.v1.EndpointSourceR\fpolicySource\x12!\n" +
 	"\fdisplay_name\x18\t \x01(\tR\vdisplayName\x12L\n" +
 	"\n" +
-	"local_unix\x18\x14 \x01(\v2+.anytty.remote.auth.v1.LocalUnixRouteConfigH\x00R\tlocalUnix\x12_\n" +
-	"\x11direct_webrtc_tcp\x18\x15 \x01(\v21.anytty.remote.auth.v1.DirectWebRTCTCPRouteConfigH\x00R\x0fdirectWebrtcTcp\x12V\n" +
-	"\x0essh_webrtc_tcp\x18\x16 \x01(\v2..anytty.remote.auth.v1.SSHWebRTCTCPRouteConfigH\x00R\fsshWebrtcTcp\x12X\n" +
-	"\x0emanaged_webrtc\x18\x17 \x01(\v2/.anytty.remote.auth.v1.ManagedWebRTCRouteConfigH\x00R\rmanagedWebrtcB\a\n" +
+	"local_unix\x18\x14 \x01(\v2+.anytty.remote.auth.v1.LocalUnixRouteConfigH\x00R\tlocalUnix\x12O\n" +
+	"\vdirect_quic\x18\x15 \x01(\v2,.anytty.remote.auth.v1.DirectQUICRouteConfigH\x00R\n" +
+	"directQuic\x12C\n" +
+	"\assh_tcp\x18\x16 \x01(\v2(.anytty.remote.auth.v1.SSHTCPRouteConfigH\x00R\x06sshTcp\x12L\n" +
+	"\n" +
+	"cloud_quic\x18\x17 \x01(\v2+.anytty.remote.auth.v1.CloudQUICRouteConfigH\x00R\tcloudQuicB\a\n" +
 	"\x05routeB\v\n" +
 	"\t_priority\"\x8e\x01\n" +
 	"\x16PairingDirectRouteSeed\x12+\n" +
@@ -5228,11 +5230,13 @@ const file_remoteauthpb_remote_auth_proto_rawDesc = "" +
 	"proxy_jump\x18\x05 \x01(\tR\tproxyJump\x128\n" +
 	"\x18remote_signaling_address\x18\x06 \x01(\tR\x16remoteSignalingAddress\x123\n" +
 	"\x16remote_ice_tcp_address\x18\a \x01(\tR\x13remoteIceTcpAddress\x12V\n" +
-	"\x0fcredential_kind\x18\b \x01(\x0e2-.anytty.remote.auth.v1.EndpointCredentialKindR\x0ecredentialKind\"\x91\x03\n" +
-	"\x10PairingRouteSeed\x12[\n" +
-	"\x11direct_webrtc_tcp\x18\x01 \x01(\v2-.anytty.remote.auth.v1.PairingDirectRouteSeedH\x00R\x0fdirectWebrtcTcp\x12W\n" +
-	"\x0emanaged_webrtc\x18\x02 \x01(\v2..anytty.remote.auth.v1.PairingManagedRouteSeedH\x00R\rmanagedWebrtc\x12R\n" +
-	"\x0essh_webrtc_tcp\x18\x03 \x01(\v2*.anytty.remote.auth.v1.PairingSSHRouteSeedH\x00R\fsshWebrtcTcp\x12\x19\n" +
+	"\x0fcredential_kind\x18\b \x01(\x0e2-.anytty.remote.auth.v1.EndpointCredentialKindR\x0ecredentialKind\"\xf1\x02\n" +
+	"\x10PairingRouteSeed\x12P\n" +
+	"\vdirect_quic\x18\x01 \x01(\v2-.anytty.remote.auth.v1.PairingDirectRouteSeedH\x00R\n" +
+	"directQuic\x12O\n" +
+	"\n" +
+	"cloud_quic\x18\x02 \x01(\v2..anytty.remote.auth.v1.PairingManagedRouteSeedH\x00R\tcloudQuic\x12E\n" +
+	"\assh_tcp\x18\x03 \x01(\v2*.anytty.remote.auth.v1.PairingSSHRouteSeedH\x00R\x06sshTcp\x12\x19\n" +
 	"\broute_id\x18\x04 \x01(\tR\arouteId\x12!\n" +
 	"\fdisplay_name\x18\x05 \x01(\tR\vdisplayName\x12\x1f\n" +
 	"\bpriority\x18\x06 \x01(\x05H\x01R\bpriority\x88\x01\x01B\a\n" +
@@ -5365,24 +5369,24 @@ const file_remoteauthpb_remote_auth_proto_rawDesc = "" +
 	"!ENDPOINT_CONNECT_MODE_UNSPECIFIED\x10\x00\x12\x1e\n" +
 	"\x1aENDPOINT_CONNECT_MODE_AUTO\x10\x01\x12#\n" +
 	"\x1fENDPOINT_CONNECT_MODE_ON_DEMAND\x10\x02\x12 \n" +
-	"\x1cENDPOINT_CONNECT_MODE_MANUAL\x10\x03*\xe2\x01\n" +
-	"\x16ManagedWebRTCRelayMode\x12)\n" +
-	"%MANAGED_WEBRTC_RELAY_MODE_UNSPECIFIED\x10\x00\x12\"\n" +
-	"\x1eMANAGED_WEBRTC_RELAY_MODE_AUTO\x10\x01\x12$\n" +
-	" MANAGED_WEBRTC_RELAY_MODE_DIRECT\x10\x02\x12(\n" +
-	"$MANAGED_WEBRTC_RELAY_MODE_RELAY_ONLY\x10\x03\x12)\n" +
-	"%MANAGED_WEBRTC_RELAY_MODE_SMART_ROUTE\x10\x04*\xde\x01\n" +
+	"\x1cENDPOINT_CONNECT_MODE_MANUAL\x10\x03*\xad\x01\n" +
+	"\x0eCloudRelayMode\x12 \n" +
+	"\x1cCLOUD_RELAY_MODE_UNSPECIFIED\x10\x00\x12\x19\n" +
+	"\x15CLOUD_RELAY_MODE_AUTO\x10\x01\x12\x1b\n" +
+	"\x17CLOUD_RELAY_MODE_DIRECT\x10\x02\x12\x1f\n" +
+	"\x1bCLOUD_RELAY_MODE_RELAY_ONLY\x10\x03\x12 \n" +
+	"\x1cCLOUD_RELAY_MODE_SMART_ROUTE\x10\x04*\xde\x01\n" +
 	"\x17EndpointRoutePreference\x12)\n" +
 	"%ENDPOINT_ROUTE_PREFERENCE_UNSPECIFIED\x10\x00\x12\"\n" +
 	"\x1eENDPOINT_ROUTE_PREFERENCE_AUTO\x10\x01\x12$\n" +
 	" ENDPOINT_ROUTE_PREFERENCE_DIRECT\x10\x02\x12!\n" +
 	"\x1dENDPOINT_ROUTE_PREFERENCE_SSH\x10\x03\x12+\n" +
-	"'ENDPOINT_ROUTE_PREFERENCE_MANAGED_CLOUD\x10\x04*\xc6\x01\n" +
-	"\x1bManagedWebRTCRelayTransport\x12.\n" +
-	"*MANAGED_WEBRTC_RELAY_TRANSPORT_UNSPECIFIED\x10\x00\x12'\n" +
-	"#MANAGED_WEBRTC_RELAY_TRANSPORT_AUTO\x10\x01\x12&\n" +
-	"\"MANAGED_WEBRTC_RELAY_TRANSPORT_UDP\x10\x02\x12&\n" +
-	"\"MANAGED_WEBRTC_RELAY_TRANSPORT_TCP\x10\x03*\xf0\x01\n" +
+	"'ENDPOINT_ROUTE_PREFERENCE_MANAGED_CLOUD\x10\x04*\x9a\x01\n" +
+	"\x13CloudRelayTransport\x12%\n" +
+	"!CLOUD_RELAY_TRANSPORT_UNSPECIFIED\x10\x00\x12\x1e\n" +
+	"\x1aCLOUD_RELAY_TRANSPORT_AUTO\x10\x01\x12\x1d\n" +
+	"\x19CLOUD_RELAY_TRANSPORT_UDP\x10\x02\x12\x1d\n" +
+	"\x19CLOUD_RELAY_TRANSPORT_TCP\x10\x03*\xf0\x01\n" +
 	"\x0eEndpointSource\x12\x1f\n" +
 	"\x1bENDPOINT_SOURCE_UNSPECIFIED\x10\x00\x12\x17\n" +
 	"\x13ENDPOINT_SOURCE_LAN\x10\x01\x12\x19\n" +
@@ -5424,9 +5428,9 @@ var file_remoteauthpb_remote_auth_proto_goTypes = []any{
 	(AuthOpenKind)(0),                           // 6: anytty.remote.auth.v1.AuthOpenKind
 	(DirectSignalingErrorCode)(0),               // 7: anytty.remote.auth.v1.DirectSignalingErrorCode
 	(EndpointConnectMode)(0),                    // 8: anytty.remote.auth.v1.EndpointConnectMode
-	(ManagedWebRTCRelayMode)(0),                 // 9: anytty.remote.auth.v1.ManagedWebRTCRelayMode
+	(CloudRelayMode)(0),                         // 9: anytty.remote.auth.v1.CloudRelayMode
 	(EndpointRoutePreference)(0),                // 10: anytty.remote.auth.v1.EndpointRoutePreference
-	(ManagedWebRTCRelayTransport)(0),            // 11: anytty.remote.auth.v1.ManagedWebRTCRelayTransport
+	(CloudRelayTransport)(0),                    // 11: anytty.remote.auth.v1.CloudRelayTransport
 	(EndpointSource)(0),                         // 12: anytty.remote.auth.v1.EndpointSource
 	(EndpointCredentialKind)(0),                 // 13: anytty.remote.auth.v1.EndpointCredentialKind
 	(*ChannelBinding)(nil),                      // 14: anytty.remote.auth.v1.ChannelBinding
@@ -5461,9 +5465,9 @@ var file_remoteauthpb_remote_auth_proto_goTypes = []any{
 	(*EndpointSelectionPolicy)(nil),             // 43: anytty.remote.auth.v1.EndpointSelectionPolicy
 	(*EndpointCredentialDescriptor)(nil),        // 44: anytty.remote.auth.v1.EndpointCredentialDescriptor
 	(*LocalUnixRouteConfig)(nil),                // 45: anytty.remote.auth.v1.LocalUnixRouteConfig
-	(*DirectWebRTCTCPRouteConfig)(nil),          // 46: anytty.remote.auth.v1.DirectWebRTCTCPRouteConfig
-	(*SSHWebRTCTCPRouteConfig)(nil),             // 47: anytty.remote.auth.v1.SSHWebRTCTCPRouteConfig
-	(*ManagedWebRTCRouteConfig)(nil),            // 48: anytty.remote.auth.v1.ManagedWebRTCRouteConfig
+	(*DirectQUICRouteConfig)(nil),               // 46: anytty.remote.auth.v1.DirectQUICRouteConfig
+	(*SSHTCPRouteConfig)(nil),                   // 47: anytty.remote.auth.v1.SSHTCPRouteConfig
+	(*CloudQUICRouteConfig)(nil),                // 48: anytty.remote.auth.v1.CloudQUICRouteConfig
 	(*EndpointRouteConfigV1)(nil),               // 49: anytty.remote.auth.v1.EndpointRouteConfigV1
 	(*PairingDirectRouteSeed)(nil),              // 50: anytty.remote.auth.v1.PairingDirectRouteSeed
 	(*PairingManagedRouteSeed)(nil),             // 51: anytty.remote.auth.v1.PairingManagedRouteSeed
@@ -5515,19 +5519,19 @@ var file_remoteauthpb_remote_auth_proto_depIdxs = []int32{
 	40, // 33: anytty.remote.auth.v1.DirectSignalingResponseV2.error:type_name -> anytty.remote.auth.v1.DirectSignalingErrorV2
 	10, // 34: anytty.remote.auth.v1.EndpointSelectionPolicy.route_preference:type_name -> anytty.remote.auth.v1.EndpointRoutePreference
 	13, // 35: anytty.remote.auth.v1.EndpointCredentialDescriptor.kind:type_name -> anytty.remote.auth.v1.EndpointCredentialKind
-	44, // 36: anytty.remote.auth.v1.SSHWebRTCTCPRouteConfig.credential_descriptor:type_name -> anytty.remote.auth.v1.EndpointCredentialDescriptor
-	9,  // 37: anytty.remote.auth.v1.ManagedWebRTCRouteConfig.relay_mode:type_name -> anytty.remote.auth.v1.ManagedWebRTCRelayMode
-	11, // 38: anytty.remote.auth.v1.ManagedWebRTCRouteConfig.relay_transport:type_name -> anytty.remote.auth.v1.ManagedWebRTCRelayTransport
+	44, // 36: anytty.remote.auth.v1.SSHTCPRouteConfig.credential_descriptor:type_name -> anytty.remote.auth.v1.EndpointCredentialDescriptor
+	9,  // 37: anytty.remote.auth.v1.CloudQUICRouteConfig.relay_mode:type_name -> anytty.remote.auth.v1.CloudRelayMode
+	11, // 38: anytty.remote.auth.v1.CloudQUICRouteConfig.relay_transport:type_name -> anytty.remote.auth.v1.CloudRelayTransport
 	12, // 39: anytty.remote.auth.v1.EndpointRouteConfigV1.source:type_name -> anytty.remote.auth.v1.EndpointSource
 	12, // 40: anytty.remote.auth.v1.EndpointRouteConfigV1.policy_source:type_name -> anytty.remote.auth.v1.EndpointSource
 	45, // 41: anytty.remote.auth.v1.EndpointRouteConfigV1.local_unix:type_name -> anytty.remote.auth.v1.LocalUnixRouteConfig
-	46, // 42: anytty.remote.auth.v1.EndpointRouteConfigV1.direct_webrtc_tcp:type_name -> anytty.remote.auth.v1.DirectWebRTCTCPRouteConfig
-	47, // 43: anytty.remote.auth.v1.EndpointRouteConfigV1.ssh_webrtc_tcp:type_name -> anytty.remote.auth.v1.SSHWebRTCTCPRouteConfig
-	48, // 44: anytty.remote.auth.v1.EndpointRouteConfigV1.managed_webrtc:type_name -> anytty.remote.auth.v1.ManagedWebRTCRouteConfig
+	46, // 42: anytty.remote.auth.v1.EndpointRouteConfigV1.direct_quic:type_name -> anytty.remote.auth.v1.DirectQUICRouteConfig
+	47, // 43: anytty.remote.auth.v1.EndpointRouteConfigV1.ssh_tcp:type_name -> anytty.remote.auth.v1.SSHTCPRouteConfig
+	48, // 44: anytty.remote.auth.v1.EndpointRouteConfigV1.cloud_quic:type_name -> anytty.remote.auth.v1.CloudQUICRouteConfig
 	13, // 45: anytty.remote.auth.v1.PairingSSHRouteSeed.credential_kind:type_name -> anytty.remote.auth.v1.EndpointCredentialKind
-	50, // 46: anytty.remote.auth.v1.PairingRouteSeed.direct_webrtc_tcp:type_name -> anytty.remote.auth.v1.PairingDirectRouteSeed
-	51, // 47: anytty.remote.auth.v1.PairingRouteSeed.managed_webrtc:type_name -> anytty.remote.auth.v1.PairingManagedRouteSeed
-	52, // 48: anytty.remote.auth.v1.PairingRouteSeed.ssh_webrtc_tcp:type_name -> anytty.remote.auth.v1.PairingSSHRouteSeed
+	50, // 46: anytty.remote.auth.v1.PairingRouteSeed.direct_quic:type_name -> anytty.remote.auth.v1.PairingDirectRouteSeed
+	51, // 47: anytty.remote.auth.v1.PairingRouteSeed.cloud_quic:type_name -> anytty.remote.auth.v1.PairingManagedRouteSeed
+	52, // 48: anytty.remote.auth.v1.PairingRouteSeed.ssh_tcp:type_name -> anytty.remote.auth.v1.PairingSSHRouteSeed
 	53, // 49: anytty.remote.auth.v1.PairingClaimOffer.routes:type_name -> anytty.remote.auth.v1.PairingRouteSeed
 	12, // 50: anytty.remote.auth.v1.EndpointConfigV1.label_source:type_name -> anytty.remote.auth.v1.EndpointSource
 	42, // 51: anytty.remote.auth.v1.EndpointConfigV1.identity:type_name -> anytty.remote.auth.v1.EndpointDaemonIdentity
@@ -5571,14 +5575,14 @@ func file_remoteauthpb_remote_auth_proto_init() {
 	}
 	file_remoteauthpb_remote_auth_proto_msgTypes[35].OneofWrappers = []any{
 		(*EndpointRouteConfigV1_LocalUnix)(nil),
-		(*EndpointRouteConfigV1_DirectWebrtcTcp)(nil),
-		(*EndpointRouteConfigV1_SshWebrtcTcp)(nil),
-		(*EndpointRouteConfigV1_ManagedWebrtc)(nil),
+		(*EndpointRouteConfigV1_DirectQuic)(nil),
+		(*EndpointRouteConfigV1_SshTcp)(nil),
+		(*EndpointRouteConfigV1_CloudQuic)(nil),
 	}
 	file_remoteauthpb_remote_auth_proto_msgTypes[39].OneofWrappers = []any{
-		(*PairingRouteSeed_DirectWebrtcTcp)(nil),
-		(*PairingRouteSeed_ManagedWebrtc)(nil),
-		(*PairingRouteSeed_SshWebrtcTcp)(nil),
+		(*PairingRouteSeed_DirectQuic)(nil),
+		(*PairingRouteSeed_CloudQuic)(nil),
+		(*PairingRouteSeed_SshTcp)(nil),
 	}
 	file_remoteauthpb_remote_auth_proto_msgTypes[44].OneofWrappers = []any{
 		(*EndpointAuthorizationBootstrap_PairingTicket)(nil),

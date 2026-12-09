@@ -70,7 +70,7 @@ func TestDirectPairingRouteRequiresActiveDefaultListener(t *testing.T) {
 	if err != nil {
 		t.Fatalf("explicit address should not depend on a local listener: %v", err)
 	}
-	if got := route.GetDirectWebrtcTcp().GetSignalingAddresses(); len(got) != 1 || got[0] != "frp.example.com:51020" {
+	if got := route.GetDirectQuic().GetSignalingAddresses(); len(got) != 1 || got[0] != "frp.example.com:51020" {
 		t.Fatalf("explicit route = %#v", got)
 	}
 }

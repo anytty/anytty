@@ -446,16 +446,16 @@ func renderV3PairingPreview(output io.Writer, payload []byte, expiresAt time.Tim
 	}
 	rows := make([][]string, 0, len(offer.GetRoutes()))
 	for _, route := range offer.GetRoutes() {
-		if direct := route.GetDirectWebrtcTcp(); direct != nil {
+		if direct := route.GetDirectQuic(); direct != nil {
 			details := directPairingPreviewDetails(direct)
 			rows = append(rows, []string{route.GetRouteId(), "direct", details})
 			continue
 		}
-		if managed := route.GetManagedWebrtc(); managed != nil {
+		if managed := route.GetCloudQuic(); managed != nil {
 			rows = append(rows, []string{route.GetRouteId(), "cloud", fmt.Sprintf("edge=%s, endpoint=%s", managed.GetEdgeId(), managed.GetPublicEndpoint())})
 			continue
 		}
-		if ssh := route.GetSshWebrtcTcp(); ssh != nil {
+		if ssh := route.GetSshTcp(); ssh != nil {
 			rows = append(rows, []string{route.GetRouteId(), "ssh", fmt.Sprintf("%s@%s:%d", ssh.GetUser(), ssh.GetHost(), ssh.GetPort())})
 		}
 	}
@@ -474,22 +474,22 @@ func directPairingPreviewDetails(direct *remoteauthpb.PairingDirectRouteSeed) st
 func pairingClaimRouteViews(offer *remoteauthpb.PairingClaimOffer) []pairRouteView {
 	views := make([]pairRouteView, 0, len(offer.GetRoutes()))
 	for _, route := range offer.GetRoutes() {
-		if direct := route.GetDirectWebrtcTcp(); direct != nil {
+		if direct := route.GetDirectQuic(); direct != nil {
 			views = append(views, pairRouteView{
-				RouteID: route.GetRouteId(), Kind: string(endpointdomain.RouteDirectWebRTCTCP),
+				RouteID: route.GetRouteId(), Kind: string(endpointdomain.RouteDirectQUIC),
 				SignalingAddresses: []string{direct.GetSignalingAddress()}, ICETCPAddresses: []string{direct.GetIceTcpAddress()}, ServerName: direct.GetServerName(),
 			})
 			continue
 		}
-		if managed := route.GetManagedWebrtc(); managed != nil {
+		if managed := route.GetCloudQuic(); managed != nil {
 			views = append(views, pairRouteView{
-				RouteID: route.GetRouteId(), Kind: string(endpointdomain.RouteManagedWebRTC), TargetDeviceID: offer.GetDeviceId(),
+				RouteID: route.GetRouteId(), Kind: string(endpointdomain.RouteCloudQUIC), TargetDeviceID: offer.GetDeviceId(),
 				DaemonID: managed.GetDaemonId(), EdgeID: managed.GetEdgeId(), PublicEndpoint: managed.GetPublicEndpoint(), ServerName: managed.GetServerName(),
 			})
 			continue
 		}
-		if ssh := route.GetSshWebrtcTcp(); ssh != nil {
-			views = append(views, pairRouteView{RouteID: route.GetRouteId(), Kind: string(endpointdomain.RouteSSHWebRTCTCP)})
+		if ssh := route.GetSshTcp(); ssh != nil {
+			views = append(views, pairRouteView{RouteID: route.GetRouteId(), Kind: string(endpointdomain.RouteSSHTCP)})
 		}
 	}
 	return views
@@ -667,7 +667,7 @@ func mergePairingEndpoint(
 	grantRef := v3PairingGrantRef(actualID, identity.DeviceID)
 	if targetExists {
 		for _, route := range target.Routes {
-			if route.Kind != endpointdomain.RouteDirectWebRTCTCP && route.Kind != endpointdomain.RouteSSHWebRTCTCP && route.Kind != endpointdomain.RouteManagedWebRTC || strings.TrimSpace(route.CredentialRef) == "" {
+			if route.Kind != endpointdomain.RouteDirectQUIC && route.Kind != endpointdomain.RouteSSHTCP && route.Kind != endpointdomain.RouteCloudQUIC || strings.TrimSpace(route.CredentialRef) == "" {
 				continue
 			}
 			if grantRef != v3PairingGrantRef(actualID, identity.DeviceID) && grantRef != route.CredentialRef {
@@ -680,7 +680,7 @@ func mergePairingEndpoint(
 		return endpointdomain.Registry{}, endpointdomain.Endpoint{}, "", fmt.Errorf("pairing bundle contains no portable route and no existing endpoint matches pool %q", identity.DeviceID)
 	}
 	for index := range candidate.Routes {
-		if candidate.Routes[index].Kind == endpointdomain.RouteDirectWebRTCTCP || candidate.Routes[index].Kind == endpointdomain.RouteSSHWebRTCTCP || candidate.Routes[index].Kind == endpointdomain.RouteManagedWebRTC {
+		if candidate.Routes[index].Kind == endpointdomain.RouteDirectQUIC || candidate.Routes[index].Kind == endpointdomain.RouteSSHTCP || candidate.Routes[index].Kind == endpointdomain.RouteCloudQUIC {
 			candidate.Routes[index].CredentialRef = grantRef
 		}
 	}
@@ -713,7 +713,7 @@ func mergePairingEndpoint(
 	endpoint := result.Registry.Endpoints[resolvedID]
 	authRoutes := 0
 	for routeID, route := range endpoint.Routes {
-		if route.Kind != endpointdomain.RouteDirectWebRTCTCP && route.Kind != endpointdomain.RouteSSHWebRTCTCP && route.Kind != endpointdomain.RouteManagedWebRTC {
+		if route.Kind != endpointdomain.RouteDirectQUIC && route.Kind != endpointdomain.RouteSSHTCP && route.Kind != endpointdomain.RouteCloudQUIC {
 			continue
 		}
 		if strings.TrimSpace(route.CredentialRef) != "" && route.CredentialRef != grantRef {
@@ -724,7 +724,7 @@ func mergePairingEndpoint(
 		authRoutes++
 	}
 	if authRoutes == 0 {
-		return endpointdomain.Registry{}, endpointdomain.Endpoint{}, "", fmt.Errorf("endpoint %q has no WebRTC route that can use the paired capability", resolvedID)
+		return endpointdomain.Registry{}, endpointdomain.Endpoint{}, "", fmt.Errorf("endpoint %q has no remote route that can use the paired capability", resolvedID)
 	}
 	result.Registry.Endpoints[resolvedID] = endpoint
 	result.Registry, err = result.Registry.Normalize()

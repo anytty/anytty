@@ -33,7 +33,7 @@ func unifiedHostRegistryEndpoint(id, label string, identity clientendpoint.Daemo
 	}
 	if len(direct) > 0 {
 		target.Routes["direct"] = clientendpoint.AccessRoute{
-			ID: "direct", Kind: clientendpoint.RouteDirectWebRTCTCP, Enabled: true,
+			ID: "direct", Kind: clientendpoint.RouteDirectQUIC, Enabled: true,
 			Source: clientendpoint.SourceManual, PolicySource: clientendpoint.SourceManual,
 			SignalingAddresses: append([]string(nil), direct...), ICETCPAddresses: append([]string(nil), direct...),
 		}
@@ -44,7 +44,7 @@ func unifiedHostRegistryEndpoint(id, label string, identity clientendpoint.Daemo
 			host = ssh[0]
 		}
 		target.Routes["ssh"] = clientendpoint.AccessRoute{
-			ID: "ssh", Kind: clientendpoint.RouteSSHWebRTCTCP, Enabled: true,
+			ID: "ssh", Kind: clientendpoint.RouteSSHTCP, Enabled: true,
 			Source: clientendpoint.SourceManual, PolicySource: clientendpoint.SourceManual,
 			Host: host, RemoteSignalingAddress: ssh[0], RemoteICETCPAddress: ssh[len(ssh)-1],
 		}

@@ -82,7 +82,7 @@ endpoints:
       hedge_delay: 250ms
     routes:
       cloud:
-        kind: managed-webrtc
+        kind: cloud-quic
         enabled: true
         priority: 30
         credential_ref: grant:studio
@@ -90,7 +90,7 @@ endpoints:
         target_device_id: device-studio
         relay_mode: relay_only
       lan:
-        kind: direct-webrtc-tcp
+        kind: direct-quic
         enabled: true
         priority: 10
         credential_ref: grant:studio
@@ -103,7 +103,7 @@ endpoints:
           - studio.local:41120
         server_name: studio.local
       ssh:
-        kind: ssh-webrtc-tcp
+        kind: ssh-tcp
         enabled: true
         priority: 20
         credential_ref: ssh:studio
@@ -127,7 +127,7 @@ endpoints:
 	if got := studio.RouteList(); len(got) != 3 || got[0].ID != "cloud" || got[1].ID != "lan" || got[2].ID != "ssh" {
 		t.Fatalf("route list is not stable: %#v", got)
 	}
-	if route := studio.Routes["ssh"]; route.Kind != RouteSSHWebRTCTCP || route.Host != "studio-host" || route.User != "build" || route.ProxyJump != "bastion" || route.RemoteSignalingAddress != "127.0.0.1:41120" || route.RemoteICETCPAddress != "127.0.0.1:41121" {
+	if route := studio.Routes["ssh"]; route.Kind != RouteSSHTCP || route.Host != "studio-host" || route.User != "build" || route.ProxyJump != "bastion" || route.RemoteSignalingAddress != "127.0.0.1:41120" || route.RemoteICETCPAddress != "127.0.0.1:41121" {
 		t.Fatalf("unexpected ssh route %#v", route)
 	}
 }
@@ -141,15 +141,15 @@ func TestParseRejectsOldUnknownOversizeAndInvalidRegistry(t *testing.T) {
 		{name: "empty document", data: nil, code: ErrorConfig},
 		{name: "missing endpoints", data: []byte("version: 3\ndefault: ''\n"), code: ErrorConfig},
 		{name: "missing default", data: []byte("version: 3\nendpoints: {}\n"), code: ErrorConfig},
-		{name: "non portable hedge delay", data: []byte("version: 3\ndefault: lab\nendpoints:\n  lab:\n    selection:\n      hedge_delay: 1.5s\n    routes:\n      ssh:\n        kind: ssh-webrtc-tcp\n        host: lab\n"), code: ErrorConfig},
+		{name: "non portable hedge delay", data: []byte("version: 3\ndefault: lab\nendpoints:\n  lab:\n    selection:\n      hedge_delay: 1.5s\n    routes:\n      ssh:\n        kind: ssh-tcp\n        host: lab\n"), code: ErrorConfig},
 		{name: "old schema", data: []byte("version: 1\nconnections:\n  local:\n    transport: local\n"), code: ErrorConfig},
 		{name: "unknown field", data: []byte("version: 3\nendpoints:\n  local:\n    routes:\n      local:\n        kind: local-unix\n        socket: auto\n        surprise: true\n"), code: ErrorConfig},
 		{name: "multiple documents", data: []byte("version: 3\nendpoints: {}\n---\nversion: 3\n"), code: ErrorConfig},
 		{name: "oversize", data: bytes.Repeat([]byte("x"), MaxRegistryBytes+1), code: ErrorSizeLimit},
-		{name: "identity half", data: []byte("version: 3\nendpoints:\n  peer:\n    device_id: device\n    routes:\n      ssh:\n        kind: ssh-webrtc-tcp\n        host: peer\n"), code: ErrorConfig},
-		{name: "identity whitespace", data: []byte("version: 3\ndefault: peer\nendpoints:\n  peer:\n    device_id: ' device'\n    device_fingerprint: SHA256:device\n    routes:\n      ssh:\n        kind: ssh-webrtc-tcp\n        host: peer\n"), code: ErrorConfig},
-		{name: "direct missing identity", data: []byte("version: 3\nendpoints:\n  peer:\n    routes:\n      lan:\n        kind: direct-webrtc-tcp\n        signaling_addresses: [peer:41120]\n        ice_tcp_addresses: [peer:41120]\n"), code: ErrorConfig},
-		{name: "mixed priority", data: []byte("version: 3\nendpoints:\n  peer:\n    routes:\n      one:\n        kind: ssh-webrtc-tcp\n        host: one\n        priority: 10\n      two:\n        kind: ssh-webrtc-tcp\n        host: two\n"), code: ErrorConfig},
+		{name: "identity half", data: []byte("version: 3\nendpoints:\n  peer:\n    device_id: device\n    routes:\n      ssh:\n        kind: ssh-tcp\n        host: peer\n"), code: ErrorConfig},
+		{name: "identity whitespace", data: []byte("version: 3\ndefault: peer\nendpoints:\n  peer:\n    device_id: ' device'\n    device_fingerprint: SHA256:device\n    routes:\n      ssh:\n        kind: ssh-tcp\n        host: peer\n"), code: ErrorConfig},
+		{name: "direct missing identity", data: []byte("version: 3\nendpoints:\n  peer:\n    routes:\n      lan:\n        kind: direct-quic\n        signaling_addresses: [peer:41120]\n        ice_tcp_addresses: [peer:41120]\n"), code: ErrorConfig},
+		{name: "mixed priority", data: []byte("version: 3\nendpoints:\n  peer:\n    routes:\n      one:\n        kind: ssh-tcp\n        host: one\n        priority: 10\n      two:\n        kind: ssh-tcp\n        host: two\n"), code: ErrorConfig},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -210,7 +210,7 @@ func TestSaveRoundTripV2AndFileMode(t *testing.T) {
 	priority := 10
 	endpoint := NewManagedEndpoint("studio", "Studio", DaemonIdentity{DeviceID: "device-studio", DeviceFingerprint: "SHA256:studio"}, "device-studio", "grant:studio", RelayDirect, ConnectOnDemand)
 	endpoint.SelectionPolicy = SelectionPolicy{HedgeDelay: 1500 * time.Millisecond, HedgeDelayConfigured: true, RoutePreference: RoutePreferenceManagedCloud}
-	endpoint.Routes["lan"] = AccessRoute{ID: "lan", Kind: RouteDirectWebRTCTCP, Enabled: true, Priority: &priority, Source: SourceBootstrap, CredentialRef: "grant:studio", SignalingAddresses: []string{"studio.local:41120"}, ICETCPAddresses: []string{"studio.local:41120"}}
+	endpoint.Routes["lan"] = AccessRoute{ID: "lan", Kind: RouteDirectQUIC, Enabled: true, Priority: &priority, Source: SourceBootstrap, CredentialRef: "grant:studio", SignalingAddresses: []string{"studio.local:41120"}, ICETCPAddresses: []string{"studio.local:41120"}}
 	cloud := endpoint.Routes["cloud"]
 	cloud.Priority = intPointer(20)
 	cloud.RelayTransport = RelayTransportTCP

@@ -19,6 +19,4 @@ const (
 	CloudTransportQUICPunchV1 = "quic-punch-v1"
 	// CloudTransportQUICRelayV1 identifies QUIC over the fixed-header UDP relay.
 	CloudTransportQUICRelayV1 = "quic-relay-v1"
-	// CloudTransportWebRTCV1 identifies the legacy WebRTC ICE / DataChannel transport.
-	CloudTransportWebRTCV1 = "webrtc-v1"
 )

@@ -32,7 +32,7 @@ func main() {
 	shellPath := flag.String("shell", "", "layout program to launch: a path or a command with arguments (e.g. \"python3 tui2/examples/python-shell/shell.py\"); default: look for tui2-shell in PATH or next to this binary")
 	endpointsPath := flag.String("endpoints", "", "explicit CLI-owned endpoints.yaml path list to read (os path separator); read-only, explicit files win by endpoint name over $TUI2_ENDPOINTS and the default registry")
 	logFilePath := flag.String("log-file", "", "host and shared-client log file (default: $TUI2_LOG_FILE or $XDG_STATE_HOME/anytty/tui2.log); diagnostics never go to the terminal")
-	routesValue := flag.String("routes", "", "comma-separated shared route kinds to race, narrowing the default: local-unix,ssh-webrtc-tcp,direct-webrtc-tcp,managed-webrtc or all (default: all configured kinds race, best connection wins; also $TUI2_ROUTES)")
+	routesValue := flag.String("routes", "", "comma-separated shared route kinds to race, narrowing the default: local-unix,ssh-tcp,direct-quic,cloud-quic or all (default: all configured kinds race, best connection wins; also $TUI2_ROUTES)")
 	devFlag := flag.Bool("dev", false, "development mode: write the decoded frame log (default $XDG_STATE_HOME/anytty/tui2-dev.log), capture layout program stderr and surface crashes/view_rejected/protocol errors as notices")
 	protocolLog := flag.String("protocol-log", "", "decode host<->program frames into readable JSON lines at <file> (one timestamped record per frame per direction); implies -dev logging")
 	watchPaths := stringListFlag{}

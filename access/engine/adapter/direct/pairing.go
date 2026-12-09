@@ -42,7 +42,7 @@ func (connector *PairingConnector) Redeem(ctx context.Context, request clientrun
 	route := request.Route()
 	expectedKind := connector.RouteKind
 	if expectedKind == "" {
-		expectedKind = endpoint.RouteDirectWebRTCTCP
+		expectedKind = endpoint.RouteDirectQUIC
 	}
 	if route.Kind != expectedKind {
 		return remoteauth.PairingExchangeResult{}, fmt.Errorf("route %q kind %q does not match pairing connector kind %q", route.ID, route.Kind, expectedKind)
@@ -69,7 +69,7 @@ func (connector *PairingConnector) Redeem(ctx context.Context, request clientrun
 		connector.Phase(clientruntime.EndpointPhaseConnecting)
 	}
 	var transportSess transport.Session
-	if !connector.DisableQUIC && connector.NetworkDialer == nil && route.Kind == endpoint.RouteDirectWebRTCTCP && supportsDirectQUIC() {
+	if !connector.DisableQUIC && connector.NetworkDialer == nil && route.Kind == endpoint.RouteDirectQUIC && supportsDirectQUIC() {
 		timeout := connector.QUICDialTimeout
 		if timeout <= 0 {
 			timeout = defaultDirectQUICDialTimeout

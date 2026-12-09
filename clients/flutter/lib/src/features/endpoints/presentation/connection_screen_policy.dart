@@ -13,8 +13,8 @@ final class _CloudPolicyControls extends StatelessWidget {
   final ConnectionPolicyState state;
   final ConnectionPolicy policy;
   final bool enabled;
-  final ValueChanged<ManagedWebRTCRelayMode> onCloudChanged;
-  final ValueChanged<ManagedWebRTCRelayTransport> onTransportChanged;
+  final ValueChanged<CloudRelayMode> onCloudChanged;
+  final ValueChanged<CloudRelayTransport> onTransportChanged;
 
   @override
   Widget build(BuildContext context) {
@@ -36,7 +36,7 @@ final class _CloudPolicyControls extends StatelessWidget {
     final cloudMode = _normalizeCloudMode(policy.cloudRelayMode);
     final relayEnabled =
         controlsEnabled &&
-        cloudMode != ManagedWebRTCRelayMode.MANAGED_WEBRTC_RELAY_MODE_DIRECT;
+        cloudMode != CloudRelayMode.CLOUD_RELAY_MODE_DIRECT;
 
     return Container(
       padding: const EdgeInsets.all(12),
@@ -62,20 +62,20 @@ final class _CloudPolicyControls extends StatelessWidget {
                   ),
           ),
           const SizedBox(height: 8),
-          SegmentedButton<ManagedWebRTCRelayMode>(
+          SegmentedButton<CloudRelayMode>(
             showSelectedIcon: false,
             segments: const [
               ButtonSegment(
-                value: ManagedWebRTCRelayMode.MANAGED_WEBRTC_RELAY_MODE_AUTO,
+                value: CloudRelayMode.CLOUD_RELAY_MODE_AUTO,
                 label: Text('Auto'),
               ),
               ButtonSegment(
-                value: ManagedWebRTCRelayMode.MANAGED_WEBRTC_RELAY_MODE_DIRECT,
+                value: CloudRelayMode.CLOUD_RELAY_MODE_DIRECT,
                 label: Text('P2P'),
               ),
               ButtonSegment(
                 value:
-                    ManagedWebRTCRelayMode.MANAGED_WEBRTC_RELAY_MODE_RELAY_ONLY,
+                    CloudRelayMode.CLOUD_RELAY_MODE_RELAY_ONLY,
                 label: Text('Relay'),
               ),
             ],
@@ -92,17 +92,17 @@ final class _CloudPolicyControls extends StatelessWidget {
                 : 'Relay transport is not active for this path',
           ),
           const SizedBox(height: 8),
-          SegmentedButton<ManagedWebRTCRelayTransport>(
+          SegmentedButton<CloudRelayTransport>(
             showSelectedIcon: false,
             segments: const [
               ButtonSegment(
-                value: ManagedWebRTCRelayTransport
-                    .MANAGED_WEBRTC_RELAY_TRANSPORT_TCP,
+                value: CloudRelayTransport
+                    .CLOUD_RELAY_TRANSPORT_TCP,
                 label: Text('TCP'),
               ),
               ButtonSegment(
-                value: ManagedWebRTCRelayTransport
-                    .MANAGED_WEBRTC_RELAY_TRANSPORT_UDP,
+                value: CloudRelayTransport
+                    .CLOUD_RELAY_TRANSPORT_UDP,
                 label: Text('UDP'),
               ),
             ],

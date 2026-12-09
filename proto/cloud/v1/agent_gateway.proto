@@ -21,7 +21,7 @@ message AgentHello {
   // offline Edge knows which AccountSubjectRevocation entries to replay.
   uint64 applied_account_revocation_seq = 5;
   // supported_transports advertises optional P2P transport capabilities
-  // supported by this daemon (e.g. "quic-punch-v1", "webrtc-v1").
+  // supported by this daemon (e.g. "quic-punch-v1", "quic-relay-v1").
   repeated string supported_transports = 6;
 }
 

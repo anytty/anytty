@@ -114,8 +114,8 @@ func validateAccountRouteConfig(route *remoteauthpb.EndpointRouteConfigV1, expec
 		return fmt.Errorf("account route config must not carry a client credential ref")
 	}
 	switch payload := route.GetRoute().(type) {
-	case *remoteauthpb.EndpointRouteConfigV1_DirectWebrtcTcp:
-		direct := payload.DirectWebrtcTcp
+	case *remoteauthpb.EndpointRouteConfigV1_DirectQuic:
+		direct := payload.DirectQuic
 		if direct == nil || len(direct.GetSignalingAddresses()) == 0 || len(direct.GetIceTcpAddresses()) == 0 {
 			return fmt.Errorf("account Direct route has no signaling or ICE-TCP address")
 		}
@@ -127,8 +127,8 @@ func validateAccountRouteConfig(route *remoteauthpb.EndpointRouteConfigV1, expec
 		if serverName := strings.TrimSpace(direct.GetServerName()); serverName != "" && strings.ContainsAny(serverName, "\r\n\t ") {
 			return fmt.Errorf("account Direct route server name is invalid")
 		}
-	case *remoteauthpb.EndpointRouteConfigV1_SshWebrtcTcp:
-		ssh := payload.SshWebrtcTcp
+	case *remoteauthpb.EndpointRouteConfigV1_SshTcp:
+		ssh := payload.SshTcp
 		if ssh == nil || strings.TrimSpace(ssh.GetHost()) == "" || ssh.GetPort() == 0 {
 			return fmt.Errorf("account SSH route is incomplete")
 		}
@@ -145,8 +145,8 @@ func validateAccountRouteConfig(route *remoteauthpb.EndpointRouteConfigV1, expec
 				return err
 			}
 		}
-	case *remoteauthpb.EndpointRouteConfigV1_ManagedWebrtc:
-		managed := payload.ManagedWebrtc
+	case *remoteauthpb.EndpointRouteConfigV1_CloudQuic:
+		managed := payload.CloudQuic
 		if managed == nil || managed.GetTargetDeviceId() != expectedDeviceID {
 			return fmt.Errorf("account managed route targets another daemon")
 		}
@@ -234,7 +234,7 @@ func accountRouteProjectionHasManagedRoute(projection *remoteauthpb.AccountRoute
 		return false
 	}
 	for _, route := range projection.GetRoutes() {
-		if route.GetManagedWebrtc() != nil {
+		if route.GetCloudQuic() != nil {
 			return true
 		}
 	}

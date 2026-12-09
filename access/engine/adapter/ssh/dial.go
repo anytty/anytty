@@ -59,7 +59,7 @@ func (dialer *Dialer) Connect(ctx context.Context, request clientruntime.Attempt
 		return nil, err
 	}
 	route := request.Route()
-	if route.Kind != endpoint.RouteSSHWebRTCTCP {
+	if route.Kind != endpoint.RouteSSHTCP {
 		return nil, fmt.Errorf("SSH adapter cannot dial route kind %s", route.Kind)
 	}
 	if dialer.options.Authorization == nil || dialer.options.Credentials == nil {
@@ -96,7 +96,7 @@ func (dialer *Dialer) Connect(ctx context.Context, request clientruntime.Attempt
 	clientruntime.ReportEndpointProgress(ctx, clientruntime.EndpointPhaseConnecting, clientruntime.EndpointStageSSHTunnelReady)
 	base, err := (&direct.Dialer{
 		Authorization: dialer.options.Authorization,
-		RouteKind:     endpoint.RouteSSHWebRTCTCP,
+		RouteKind:     endpoint.RouteSSHTCP,
 		Locators:      remoteLocators,
 		NetworkDialer: sshClientDialer{client: sshClient},
 		DisableQUIC:   true,
@@ -164,7 +164,7 @@ func (session *Session) ConnectionSnapshot(at time.Time) (clientruntime.Connecti
 	}
 	snapshot, ok := session.Session.ConnectionSnapshot(at)
 	if ok {
-		snapshot.RouteKind = endpoint.RouteSSHWebRTCTCP
+		snapshot.RouteKind = endpoint.RouteSSHTCP
 	}
 	return snapshot, ok
 }

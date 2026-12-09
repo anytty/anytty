@@ -39,7 +39,7 @@ type Options struct {
 	Dial SessionDialer
 	// Routes is the shared route policy this manager may dial (nil = the
 	// default policy: local-unix plus credential-gated ssh). Direct and
-	// managed WebRTC only enter the plan when explicitly enabled; see
+	// Cloud QUIC only enter the plan when explicitly enabled; see
 	// policy.go and tui2/docs/REMOTE.zh-CN.md §3.1.
 	Routes []clientendpoint.RouteKind
 	// RegistryPath overrides the shared endpoints.yaml path with a single

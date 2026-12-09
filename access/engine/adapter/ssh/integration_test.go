@@ -80,7 +80,7 @@ func TestSSHDirectTCPIPCompletesTCPTLSAuthHelloAndProtoAPI(t *testing.T) {
 	if caps := session.TransportSession().Capabilities(); !caps.ReliableStreams || caps.TransportKind != "tcp-tls" {
 		t.Fatalf("SSH transport Session capabilities = %+v", caps)
 	}
-	if snap, ok := session.ConnectionSnapshot(time.Now()); !ok || snap.RouteKind != endpoint.RouteSSHWebRTCTCP {
+	if snap, ok := session.ConnectionSnapshot(time.Now()); !ok || snap.RouteKind != endpoint.RouteSSHTCP {
 		t.Fatalf("SSH ConnectionSnapshot = %+v ok=%v", snap, ok)
 	}
 	content := append(bytes.Repeat([]byte("ssh-e2e-file-payload-"), 1<<16), []byte("ssh-e2e-tail")...)
@@ -105,7 +105,7 @@ func TestSSHDirectTCPIPRedeemsPairingClaim(t *testing.T) {
 
 	issued, err := fixture.store.IssuePairingClaim(remoteauth.PairingIssueOptions{
 		Policy: remoteauth.DefaultPersistentPolicy(), TicketTTL: 10 * time.Minute, GrantLifetime: time.Hour, Now: fixture.now,
-		Routes: []*remoteauthpb.EndpointRouteConfigV1{{SchemaVersion: 1, RouteId: "direct", Enabled: true, Route: &remoteauthpb.EndpointRouteConfigV1_DirectWebrtcTcp{DirectWebrtcTcp: &remoteauthpb.DirectWebRTCTCPRouteConfig{SignalingAddresses: []string{fixture.signalingAddress}, IceTcpAddresses: []string{fixture.iceAddress}}}}},
+		Routes: []*remoteauthpb.EndpointRouteConfigV1{{SchemaVersion: 1, RouteId: "direct", Enabled: true, Route: &remoteauthpb.EndpointRouteConfigV1_DirectQuic{DirectQuic: &remoteauthpb.DirectQUICRouteConfig{SignalingAddresses: []string{fixture.signalingAddress}, IceTcpAddresses: []string{fixture.iceAddress}}}}},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -300,7 +300,7 @@ func (fixture *sshDirectFixture) attempt(t *testing.T, host *isolatedSSHD) clien
 	target := endpoint.Endpoint{
 		ID: "ssh-e2e", DaemonIdentity: endpoint.DaemonIdentity{DeviceID: fixture.identity.DeviceID, DeviceFingerprint: fixture.identity.Fingerprint},
 		Routes: map[endpoint.RouteID]endpoint.AccessRoute{"ssh": {
-			ID: "ssh", Kind: endpoint.RouteSSHWebRTCTCP, Enabled: true, Source: endpoint.SourceManual, PolicySource: endpoint.SourceUser,
+			ID: "ssh", Kind: endpoint.RouteSSHTCP, Enabled: true, Source: endpoint.SourceManual, PolicySource: endpoint.SourceUser,
 			Host: "127.0.0.1", Port: uint16(host.port), User: host.user,
 			CredentialRef: "credential:ssh-e2e", SSHCredentialRef: "ssh:key",
 			HostKeyFingerprints:    []string{host.hostFingerprint},

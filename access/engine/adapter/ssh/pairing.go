@@ -32,7 +32,7 @@ func (connector *PairingConnector) Redeem(ctx context.Context, request clientrun
 		return result, err
 	}
 	route := request.Route()
-	if route.Kind != endpoint.RouteSSHWebRTCTCP || len(route.HostKeyFingerprints) == 0 {
+	if route.Kind != endpoint.RouteSSHTCP || len(route.HostKeyFingerprints) == 0 {
 		return result, fmt.Errorf("SSH pairing Route requires pinned host keys")
 	}
 	remoteLocators := sshRemoteLocators(route)
@@ -61,7 +61,7 @@ func (connector *PairingConnector) Redeem(ctx context.Context, request clientrun
 		}
 	}()
 	return (&direct.PairingConnector{
-		RouteKind:     endpoint.RouteSSHWebRTCTCP,
+		RouteKind:     endpoint.RouteSSHTCP,
 		Locators:      remoteLocators,
 		NetworkDialer: sshClientDialer{client: sshClient},
 		DisableQUIC:   true,

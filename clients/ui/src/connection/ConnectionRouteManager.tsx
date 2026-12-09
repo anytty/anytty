@@ -4,13 +4,13 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { SSHCredentialProvisionResult } from '../generated/bindingpb/client_binding_pb'
 import {
-  DirectWebRTCTCPRouteConfigSchema,
+  DirectQUICRouteConfigSchema,
   EndpointCredentialDescriptorSchema,
   EndpointCredentialKind,
   EndpointConfigV1Schema,
   EndpointRouteConfigV1Schema,
   EndpointSource,
-  SSHWebRTCTCPRouteConfigSchema,
+  SSHTCPRouteConfigSchema,
   type EndpointConfigV1,
   type EndpointRouteConfigV1,
 } from '../generated/remoteauthpb/remote_auth_pb'
@@ -33,9 +33,9 @@ type RouteOperation = { kind: 'idle' | 'testing' | 'saving' | 'ready' | 'failed'
 
 export function routeKind(route: EndpointRouteConfigV1): RouteKind | 'cloud' | 'local' | 'unknown' {
   switch (route.route.case) {
-    case 'directWebrtcTcp': return 'direct'
-    case 'sshWebrtcTcp': return 'ssh'
-    case 'managedWebrtc': return 'cloud'
+    case 'directQuic': return 'direct'
+    case 'sshTcp': return 'ssh'
+    case 'cloudQuic': return 'cloud'
     case 'localUnix': return 'local'
     default: return 'unknown'
   }
@@ -236,10 +236,10 @@ function RouteEditForm({ endpoint, route, isNew = false, onCancel, onSave }: { e
   const { t } = useTranslation()
   const [draft, setDraft] = useState(() => create(EndpointRouteConfigV1Schema, route))
   const [error, setError] = useState<string | null>(null)
-  const [advancedDirect, setAdvancedDirect] = useState(() => route.route.case === 'directWebrtcTcp' && !sameAddresses(route.route.value.signalingAddresses, route.route.value.iceTcpAddresses))
+  const [advancedDirect, setAdvancedDirect] = useState(() => route.route.case === 'directQuic' && !sameAddresses(route.route.value.signalingAddresses, route.route.value.iceTcpAddresses))
   const kind = routeKind(draft)
-  const direct = draft.route.case === 'directWebrtcTcp' ? draft.route.value : null
-  const ssh = draft.route.case === 'sshWebrtcTcp' ? draft.route.value : null
+  const direct = draft.route.case === 'directQuic' ? draft.route.value : null
+  const ssh = draft.route.case === 'sshTcp' ? draft.route.value : null
   const setRoute = (value: EndpointRouteConfigV1['route']) => setDraft((current) => create(EndpointRouteConfigV1Schema, { ...current, route: value }))
   const submit = () => {
     const validation = validateRouteDraft(endpoint, draft, isNew, t)
@@ -256,8 +256,8 @@ function RouteEditForm({ endpoint, route, isNew = false, onCancel, onSave }: { e
         <>
           {advancedDirect ? (
             <div className="grid gap-3 sm:grid-cols-2">
-              <RouteField label={t('workspace.routeManager.signalingAddresses')} multiline value={direct.signalingAddresses.join('\n')} onChange={(value) => setRoute({ case: 'directWebrtcTcp', value: create(DirectWebRTCTCPRouteConfigSchema, { ...direct, signalingAddresses: splitLines(value) }) })} />
-              <RouteField label={t('workspace.routeManager.iceAddresses')} multiline value={direct.iceTcpAddresses.join('\n')} onChange={(value) => setRoute({ case: 'directWebrtcTcp', value: create(DirectWebRTCTCPRouteConfigSchema, { ...direct, iceTcpAddresses: splitLines(value) }) })} />
+              <RouteField label={t('workspace.routeManager.signalingAddresses')} multiline value={direct.signalingAddresses.join('\n')} onChange={(value) => setRoute({ case: 'directQuic', value: create(DirectQUICRouteConfigSchema, { ...direct, signalingAddresses: splitLines(value) }) })} />
+              <RouteField label={t('workspace.routeManager.iceAddresses')} multiline value={direct.iceTcpAddresses.join('\n')} onChange={(value) => setRoute({ case: 'directQuic', value: create(DirectQUICRouteConfigSchema, { ...direct, iceTcpAddresses: splitLines(value) }) })} />
             </div>
           ) : (
             <RouteField
@@ -267,7 +267,7 @@ function RouteEditForm({ endpoint, route, isNew = false, onCancel, onSave }: { e
               value={direct.signalingAddresses.join('\n')}
               onChange={(value) => {
                 const addresses = splitLines(value)
-                setRoute({ case: 'directWebrtcTcp', value: create(DirectWebRTCTCPRouteConfigSchema, { ...direct, signalingAddresses: addresses, iceTcpAddresses: addresses }) })
+                setRoute({ case: 'directQuic', value: create(DirectQUICRouteConfigSchema, { ...direct, signalingAddresses: addresses, iceTcpAddresses: addresses }) })
               }}
             />
           )}
@@ -280,7 +280,7 @@ function RouteEditForm({ endpoint, route, isNew = false, onCancel, onSave }: { e
               setAdvancedDirect(checked)
               if (!checked) {
                 const addresses = direct.signalingAddresses.length > 0 ? direct.signalingAddresses : direct.iceTcpAddresses
-                setRoute({ case: 'directWebrtcTcp', value: create(DirectWebRTCTCPRouteConfigSchema, { ...direct, signalingAddresses: addresses, iceTcpAddresses: addresses }) })
+                setRoute({ case: 'directQuic', value: create(DirectQUICRouteConfigSchema, { ...direct, signalingAddresses: addresses, iceTcpAddresses: addresses }) })
               }
             }} />
           </label>
@@ -289,14 +289,14 @@ function RouteEditForm({ endpoint, route, isNew = false, onCancel, onSave }: { e
       {kind === 'ssh' && ssh ? (
         <>
           <div className="grid gap-3 sm:grid-cols-3">
-            <RouteField label={t('workspace.routeManager.sshHost')} value={ssh.host} onChange={(host) => setRoute({ case: 'sshWebrtcTcp', value: create(SSHWebRTCTCPRouteConfigSchema, { ...ssh, host }) })} />
-            <RouteField label={t('workspace.routeManager.sshPort')} inputMode="numeric" value={String(ssh.port || 22)} onChange={(value) => setRoute({ case: 'sshWebrtcTcp', value: create(SSHWebRTCTCPRouteConfigSchema, { ...ssh, port: Number.parseInt(value, 10) || 0 }) })} />
-            <RouteField label={t('workspace.routeManager.sshUser')} value={ssh.user} onChange={(user) => setRoute({ case: 'sshWebrtcTcp', value: create(SSHWebRTCTCPRouteConfigSchema, { ...ssh, user }) })} />
+            <RouteField label={t('workspace.routeManager.sshHost')} value={ssh.host} onChange={(host) => setRoute({ case: 'sshTcp', value: create(SSHTCPRouteConfigSchema, { ...ssh, host }) })} />
+            <RouteField label={t('workspace.routeManager.sshPort')} inputMode="numeric" value={String(ssh.port || 22)} onChange={(value) => setRoute({ case: 'sshTcp', value: create(SSHTCPRouteConfigSchema, { ...ssh, port: Number.parseInt(value, 10) || 0 }) })} />
+            <RouteField label={t('workspace.routeManager.sshUser')} value={ssh.user} onChange={(user) => setRoute({ case: 'sshTcp', value: create(SSHTCPRouteConfigSchema, { ...ssh, user }) })} />
           </div>
-          <RouteField label={t('workspace.routeManager.hostKeys')} multiline value={ssh.hostKeyFingerprints.join('\n')} onChange={(value) => setRoute({ case: 'sshWebrtcTcp', value: create(SSHWebRTCTCPRouteConfigSchema, { ...ssh, hostKeyFingerprints: splitLines(value) }) })} />
+          <RouteField label={t('workspace.routeManager.hostKeys')} multiline value={ssh.hostKeyFingerprints.join('\n')} onChange={(value) => setRoute({ case: 'sshTcp', value: create(SSHTCPRouteConfigSchema, { ...ssh, hostKeyFingerprints: splitLines(value) }) })} />
           <div className="grid gap-3 sm:grid-cols-2">
-            <RouteField label={t('workspace.routeManager.remoteSignaling')} value={ssh.remoteSignalingAddress} onChange={(remoteSignalingAddress) => setRoute({ case: 'sshWebrtcTcp', value: create(SSHWebRTCTCPRouteConfigSchema, { ...ssh, remoteSignalingAddress }) })} />
-            <RouteField label={t('workspace.routeManager.remoteICE')} value={ssh.remoteIceTcpAddress} onChange={(remoteIceTcpAddress) => setRoute({ case: 'sshWebrtcTcp', value: create(SSHWebRTCTCPRouteConfigSchema, { ...ssh, remoteIceTcpAddress }) })} />
+            <RouteField label={t('workspace.routeManager.remoteSignaling')} value={ssh.remoteSignalingAddress} onChange={(remoteSignalingAddress) => setRoute({ case: 'sshTcp', value: create(SSHTCPRouteConfigSchema, { ...ssh, remoteSignalingAddress }) })} />
+            <RouteField label={t('workspace.routeManager.remoteICE')} value={ssh.remoteIceTcpAddress} onChange={(remoteIceTcpAddress) => setRoute({ case: 'sshTcp', value: create(SSHTCPRouteConfigSchema, { ...ssh, remoteIceTcpAddress }) })} />
           </div>
         </>
       ) : null}
@@ -323,8 +323,8 @@ function IconAction({ label, disabled = false, onClick, children }: { label: str
 function newRouteDraft(endpoint: EndpointConfigV1, kind: RouteKind): EndpointRouteConfigV1 {
   const credentialRef = endpoint.routes.find((route) => route.credentialRef.trim())?.credentialRef ?? ''
   const common = { schemaVersion: 1, routeId: uniqueRouteId(endpoint, kind), displayName: '', enabled: true, source: EndpointSource.USER, policySource: EndpointSource.USER, credentialRef }
-  if (kind === 'direct') return create(EndpointRouteConfigV1Schema, { ...common, route: { case: 'directWebrtcTcp', value: create(DirectWebRTCTCPRouteConfigSchema) } })
-  if (kind === 'ssh') return create(EndpointRouteConfigV1Schema, { ...common, route: { case: 'sshWebrtcTcp', value: create(SSHWebRTCTCPRouteConfigSchema, {
+  if (kind === 'direct') return create(EndpointRouteConfigV1Schema, { ...common, route: { case: 'directQuic', value: create(DirectQUICRouteConfigSchema) } })
+  if (kind === 'ssh') return create(EndpointRouteConfigV1Schema, { ...common, route: { case: 'sshTcp', value: create(SSHTCPRouteConfigSchema, {
     port: 22, remoteSignalingAddress: '127.0.0.1:41120', remoteIceTcpAddress: '127.0.0.1:41121',
     credentialDescriptor: create(EndpointCredentialDescriptorSchema, { descriptorId: `${common.routeId}-key`, kind: EndpointCredentialKind.SSH_PRIVATE_KEY }),
   }) } })
@@ -342,8 +342,8 @@ function uniqueRouteId(endpoint: EndpointConfigV1, kind: RouteKind): string {
 function validateRouteDraft(endpoint: EndpointConfigV1, route: EndpointRouteConfigV1, isNew: boolean, t: ReturnType<typeof useTranslation>['t']): string | null {
   if (!/^[A-Za-z0-9._-]+$/.test(route.routeId)) return t('workspace.routeManager.validation.routeId')
   if (isNew && endpoint.routes.some((candidate) => candidate.routeId === route.routeId)) return t('workspace.routeManager.validation.duplicate')
-  if (route.route.case === 'directWebrtcTcp' && (route.route.value.signalingAddresses.length === 0 || route.route.value.iceTcpAddresses.length === 0)) return t('workspace.routeManager.validation.direct')
-  if (route.route.case === 'sshWebrtcTcp') {
+  if (route.route.case === 'directQuic' && (route.route.value.signalingAddresses.length === 0 || route.route.value.iceTcpAddresses.length === 0)) return t('workspace.routeManager.validation.direct')
+  if (route.route.case === 'sshTcp') {
     const value = route.route.value
     if (!value.host.trim() || !value.user.trim() || value.port < 1 || value.port > 65535 || value.hostKeyFingerprints.length === 0) return t('workspace.routeManager.validation.ssh')
   }

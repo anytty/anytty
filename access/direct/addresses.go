@@ -1,4 +1,4 @@
-// Package direct 拥有 Direct WebRTC 的网络入口、地址投影与 LAN discovery。
+// Package direct 拥有 Direct QUIC/TCP 的网络入口、地址投影与 LAN discovery。
 // access gateway 组合本包；pool 不再是 Direct listener 的 owner。
 package direct
 
@@ -147,7 +147,7 @@ func PairingRoute(options RouteOptions) (*remoteauthpb.EndpointRouteConfigV1, er
 	}
 	return &remoteauthpb.EndpointRouteConfigV1{
 		SchemaVersion: endpoint.RouteConfigVersion, RouteId: "direct", Enabled: true,
-		Route: &remoteauthpb.EndpointRouteConfigV1_DirectWebrtcTcp{DirectWebrtcTcp: &remoteauthpb.DirectWebRTCTCPRouteConfig{
+		Route: &remoteauthpb.EndpointRouteConfigV1_DirectQuic{DirectQuic: &remoteauthpb.DirectQUICRouteConfig{
 			SignalingAddresses: signalingOverrides, IceTcpAddresses: iceOverrides, AdvertisedAddresses: advertised, ServerName: serverName,
 		}},
 	}, nil

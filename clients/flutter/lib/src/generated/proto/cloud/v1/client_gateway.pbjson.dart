@@ -16,10 +16,11 @@ import 'dart:core' as $core;
 import 'dart:typed_data' as $typed_data;
 
 import 'package:protobuf/well_known_types/google/protobuf/timestamp.pbjson.dart'
-    as $2;
+    as $3;
 
+import 'account.pbjson.dart' as $1;
 import 'common.pbjson.dart' as $0;
-import 'usage.pbjson.dart' as $1;
+import 'usage.pbjson.dart' as $2;
 
 @$core.Deprecated('Use selectedCloudPathDescriptor instead')
 const SelectedCloudPath$json = {
@@ -193,6 +194,15 @@ const ClientHello$json = {
       '9': 0,
       '10': 'pairingAdmission'
     },
+    {
+      '1': 'account_admission',
+      '3': 12,
+      '4': 1,
+      '5': 11,
+      '6': '.anytty.cloud.v1.AccountDeviceAttestation',
+      '9': 0,
+      '10': 'accountAdmission'
+    },
   ],
   '8': [
     {'1': 'authorization'},
@@ -211,7 +221,171 @@ final $typed_data.Uint8List clientHelloDescriptor = $convert.base64Decode(
     'R5LmNsb3VkLnYxLlJlbGF5VHJhbnNwb3J0Ug5yZWxheVRyYW5zcG9ydBJNChFjbG91ZF9yb3V0'
     'ZV9ncmFudBgKIAEoCzIfLmFueXR0eS5jbG91ZC52MS5TaWduZWRFbnZlbG9wZUgAUg9jbG91ZF'
     'JvdXRlR3JhbnQSUAoRcGFpcmluZ19hZG1pc3Npb24YCyABKAsyIS5hbnl0dHkuY2xvdWQudjEu'
-    'UGFpcmluZ0FkbWlzc2lvbkgAUhBwYWlyaW5nQWRtaXNzaW9uQg8KDWF1dGhvcml6YXRpb24=');
+    'UGFpcmluZ0FkbWlzc2lvbkgAUhBwYWlyaW5nQWRtaXNzaW9uElgKEWFjY291bnRfYWRtaXNzaW'
+    '9uGAwgASgLMikuYW55dHR5LmNsb3VkLnYxLkFjY291bnREZXZpY2VBdHRlc3RhdGlvbkgAUhBh'
+    'Y2NvdW50QWRtaXNzaW9uQg8KDWF1dGhvcml6YXRpb24=');
+
+@$core.Deprecated('Use cloudNATProbeEndpointDescriptor instead')
+const CloudNATProbeEndpoint$json = {
+  '1': 'CloudNATProbeEndpoint',
+  '2': [
+    {'1': 'ip', '3': 1, '4': 1, '5': 9, '10': 'ip'},
+    {'1': 'primary_port', '3': 2, '4': 1, '5': 13, '10': 'primaryPort'},
+    {'1': 'alt_port', '3': 3, '4': 1, '5': 13, '10': 'altPort'},
+  ],
+};
+
+/// Descriptor for `CloudNATProbeEndpoint`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List cloudNATProbeEndpointDescriptor = $convert.base64Decode(
+    'ChVDbG91ZE5BVFByb2JlRW5kcG9pbnQSDgoCaXAYASABKAlSAmlwEiEKDHByaW1hcnlfcG9ydB'
+    'gCIAEoDVILcHJpbWFyeVBvcnQSGQoIYWx0X3BvcnQYAyABKA1SB2FsdFBvcnQ=');
+
+@$core.Deprecated('Use cloudPunchCandidateDescriptor instead')
+const CloudPunchCandidate$json = {
+  '1': 'CloudPunchCandidate',
+  '2': [
+    {'1': 'ip', '3': 1, '4': 1, '5': 9, '10': 'ip'},
+    {'1': 'port', '3': 2, '4': 1, '5': 13, '10': 'port'},
+    {'1': 'is_lan', '3': 3, '4': 1, '5': 8, '10': 'isLan'},
+    {'1': 'is_ipv6', '3': 4, '4': 1, '5': 8, '10': 'isIpv6'},
+    {'1': 'kind', '3': 5, '4': 1, '5': 9, '10': 'kind'},
+  ],
+};
+
+/// Descriptor for `CloudPunchCandidate`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List cloudPunchCandidateDescriptor = $convert.base64Decode(
+    'ChNDbG91ZFB1bmNoQ2FuZGlkYXRlEg4KAmlwGAEgASgJUgJpcBISCgRwb3J0GAIgASgNUgRwb3'
+    'J0EhUKBmlzX2xhbhgDIAEoCFIFaXNMYW4SFwoHaXNfaXB2NhgEIAEoCFIGaXNJcHY2EhIKBGtp'
+    'bmQYBSABKAlSBGtpbmQ=');
+
+@$core.Deprecated('Use cloudNATProfileHintDescriptor instead')
+const CloudNATProfileHint$json = {
+  '1': 'CloudNATProfileHint',
+  '2': [
+    {'1': 'nat_class', '3': 1, '4': 1, '5': 9, '10': 'natClass'},
+    {'1': 'has_global_ipv6', '3': 2, '4': 1, '5': 8, '10': 'hasGlobalIpv6'},
+    {'1': 'ipv6_verified', '3': 3, '4': 1, '5': 8, '10': 'ipv6Verified'},
+  ],
+};
+
+/// Descriptor for `CloudNATProfileHint`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List cloudNATProfileHintDescriptor = $convert.base64Decode(
+    'ChNDbG91ZE5BVFByb2ZpbGVIaW50EhsKCW5hdF9jbGFzcxgBIAEoCVIIbmF0Q2xhc3MSJgoPaG'
+    'FzX2dsb2JhbF9pcHY2GAIgASgIUg1oYXNHbG9iYWxJcHY2EiMKDWlwdjZfdmVyaWZpZWQYAyAB'
+    'KAhSDGlwdjZWZXJpZmllZA==');
+
+@$core.Deprecated('Use cloudPunchOfferDescriptor instead')
+const CloudPunchOffer$json = {
+  '1': 'CloudPunchOffer',
+  '2': [
+    {'1': 'transport', '3': 1, '4': 1, '5': 9, '10': 'transport'},
+    {
+      '1': 'client_to_daemon_token',
+      '3': 2,
+      '4': 1,
+      '5': 12,
+      '10': 'clientToDaemonToken'
+    },
+    {
+      '1': 'daemon_to_client_token',
+      '3': 3,
+      '4': 1,
+      '5': 12,
+      '10': 'daemonToClientToken'
+    },
+    {
+      '1': 'candidates',
+      '3': 4,
+      '4': 3,
+      '5': 11,
+      '6': '.anytty.cloud.v1.CloudPunchCandidate',
+      '10': 'candidates'
+    },
+    {
+      '1': 'nat_profile',
+      '3': 5,
+      '4': 1,
+      '5': 11,
+      '6': '.anytty.cloud.v1.CloudNATProfileHint',
+      '10': 'natProfile'
+    },
+  ],
+};
+
+/// Descriptor for `CloudPunchOffer`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List cloudPunchOfferDescriptor = $convert.base64Decode(
+    'Cg9DbG91ZFB1bmNoT2ZmZXISHAoJdHJhbnNwb3J0GAEgASgJUgl0cmFuc3BvcnQSMwoWY2xpZW'
+    '50X3RvX2RhZW1vbl90b2tlbhgCIAEoDFITY2xpZW50VG9EYWVtb25Ub2tlbhIzChZkYWVtb25f'
+    'dG9fY2xpZW50X3Rva2VuGAMgASgMUhNkYWVtb25Ub0NsaWVudFRva2VuEkQKCmNhbmRpZGF0ZX'
+    'MYBCADKAsyJC5hbnl0dHkuY2xvdWQudjEuQ2xvdWRQdW5jaENhbmRpZGF0ZVIKY2FuZGlkYXRl'
+    'cxJFCgtuYXRfcHJvZmlsZRgFIAEoCzIkLmFueXR0eS5jbG91ZC52MS5DbG91ZE5BVFByb2ZpbG'
+    'VIaW50UgpuYXRQcm9maWxl');
+
+@$core.Deprecated('Use cloudPunchAnswerDescriptor instead')
+const CloudPunchAnswer$json = {
+  '1': 'CloudPunchAnswer',
+  '2': [
+    {'1': 'transport', '3': 1, '4': 1, '5': 9, '10': 'transport'},
+    {
+      '1': 'candidates',
+      '3': 2,
+      '4': 3,
+      '5': 11,
+      '6': '.anytty.cloud.v1.CloudPunchCandidate',
+      '10': 'candidates'
+    },
+    {
+      '1': 'nat_profile',
+      '3': 3,
+      '4': 1,
+      '5': 11,
+      '6': '.anytty.cloud.v1.CloudNATProfileHint',
+      '10': 'natProfile'
+    },
+  ],
+};
+
+/// Descriptor for `CloudPunchAnswer`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List cloudPunchAnswerDescriptor = $convert.base64Decode(
+    'ChBDbG91ZFB1bmNoQW5zd2VyEhwKCXRyYW5zcG9ydBgBIAEoCVIJdHJhbnNwb3J0EkQKCmNhbm'
+    'RpZGF0ZXMYAiADKAsyJC5hbnl0dHkuY2xvdWQudjEuQ2xvdWRQdW5jaENhbmRpZGF0ZVIKY2Fu'
+    'ZGlkYXRlcxJFCgtuYXRfcHJvZmlsZRgDIAEoCzIkLmFueXR0eS5jbG91ZC52MS5DbG91ZE5BVF'
+    'Byb2ZpbGVIaW50UgpuYXRQcm9maWxl');
+
+@$core.Deprecated('Use cloudQUICRelayConfigDescriptor instead')
+const CloudQUICRelayConfig$json = {
+  '1': 'CloudQUICRelayConfig',
+  '2': [
+    {'1': 'endpoint', '3': 1, '4': 1, '5': 9, '10': 'endpoint'},
+    {'1': 'client_token', '3': 2, '4': 1, '5': 12, '10': 'clientToken'},
+    {'1': 'daemon_token', '3': 3, '4': 1, '5': 12, '10': 'daemonToken'},
+    {
+      '1': 'expires_at_unix_nano',
+      '3': 4,
+      '4': 1,
+      '5': 3,
+      '10': 'expiresAtUnixNano'
+    },
+    {'1': 'max_rate_bps', '3': 5, '4': 1, '5': 4, '10': 'maxRateBps'},
+    {'1': 'allow_desktop', '3': 6, '4': 1, '5': 8, '10': 'allowDesktop'},
+    {
+      '1': 'allow_file_transfer',
+      '3': 7,
+      '4': 1,
+      '5': 8,
+      '10': 'allowFileTransfer'
+    },
+  ],
+};
+
+/// Descriptor for `CloudQUICRelayConfig`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List cloudQUICRelayConfigDescriptor = $convert.base64Decode(
+    'ChRDbG91ZFFVSUNSZWxheUNvbmZpZxIaCghlbmRwb2ludBgBIAEoCVIIZW5kcG9pbnQSIQoMY2'
+    'xpZW50X3Rva2VuGAIgASgMUgtjbGllbnRUb2tlbhIhCgxkYWVtb25fdG9rZW4YAyABKAxSC2Rh'
+    'ZW1vblRva2VuEi8KFGV4cGlyZXNfYXRfdW5peF9uYW5vGAQgASgDUhFleHBpcmVzQXRVbml4Tm'
+    'FubxIgCgxtYXhfcmF0ZV9icHMYBSABKARSCm1heFJhdGVCcHMSIwoNYWxsb3dfZGVza3RvcBgG'
+    'IAEoCFIMYWxsb3dEZXNrdG9wEi4KE2FsbG93X2ZpbGVfdHJhbnNmZXIYByABKAhSEWFsbG93Rm'
+    'lsZVRyYW5zZmVy');
 
 @$core.Deprecated('Use clientReadyDescriptor instead')
 const ClientReady$json = {
@@ -235,6 +409,37 @@ const ClientReady$json = {
       '6': '.anytty.cloud.v1.CloudEntitlementFailure',
       '10': 'relayFailure'
     },
+    {
+      '1': 'edge_capabilities',
+      '3': 5,
+      '4': 3,
+      '5': 9,
+      '10': 'edgeCapabilities'
+    },
+    {
+      '1': 'daemon_capabilities',
+      '3': 6,
+      '4': 3,
+      '5': 9,
+      '10': 'daemonCapabilities'
+    },
+    {'1': 'edge_public_ips', '3': 7, '4': 3, '5': 9, '10': 'edgePublicIps'},
+    {
+      '1': 'nat_probe_endpoints',
+      '3': 8,
+      '4': 3,
+      '5': 11,
+      '6': '.anytty.cloud.v1.CloudNATProbeEndpoint',
+      '10': 'natProbeEndpoints'
+    },
+    {
+      '1': 'quic_relay',
+      '3': 9,
+      '4': 1,
+      '5': 11,
+      '6': '.anytty.cloud.v1.CloudQUICRelayConfig',
+      '10': 'quicRelay'
+    },
   ],
 };
 
@@ -243,7 +448,13 @@ final $typed_data.Uint8List clientReadyDescriptor = $convert.base64Decode(
     'CgtDbGllbnRSZWFkeRIdCgpzZXNzaW9uX2lkGAEgASgJUglzZXNzaW9uSWQSHgoKZ2VuZXJhdG'
     'lvbhgCIAEoBFIKZ2VuZXJhdGlvbhI1CgVyZWxheRgDIAEoCzIfLmFueXR0eS5jbG91ZC52MS5S'
     'ZWxheUlDRUNvbmZpZ1IFcmVsYXkSTQoNcmVsYXlfZmFpbHVyZRgEIAEoCzIoLmFueXR0eS5jbG'
-    '91ZC52MS5DbG91ZEVudGl0bGVtZW50RmFpbHVyZVIMcmVsYXlGYWlsdXJl');
+    '91ZC52MS5DbG91ZEVudGl0bGVtZW50RmFpbHVyZVIMcmVsYXlGYWlsdXJlEisKEWVkZ2VfY2Fw'
+    'YWJpbGl0aWVzGAUgAygJUhBlZGdlQ2FwYWJpbGl0aWVzEi8KE2RhZW1vbl9jYXBhYmlsaXRpZX'
+    'MYBiADKAlSEmRhZW1vbkNhcGFiaWxpdGllcxImCg9lZGdlX3B1YmxpY19pcHMYByADKAlSDWVk'
+    'Z2VQdWJsaWNJcHMSVgoTbmF0X3Byb2JlX2VuZHBvaW50cxgIIAMoCzImLmFueXR0eS5jbG91ZC'
+    '52MS5DbG91ZE5BVFByb2JlRW5kcG9pbnRSEW5hdFByb2JlRW5kcG9pbnRzEkQKCnF1aWNfcmVs'
+    'YXkYCSABKAsyJS5hbnl0dHkuY2xvdWQudjEuQ2xvdWRRVUlDUmVsYXlDb25maWdSCXF1aWNSZW'
+    'xheQ==');
 
 @$core.Deprecated('Use clientPathDecisionDescriptor instead')
 const ClientPathDecision$json = {
@@ -333,6 +544,14 @@ const ClientOffer$json = {
       '6': '.anytty.cloud.v1.CloudICECandidate',
       '10': 'candidates'
     },
+    {
+      '1': 'punch_offer',
+      '3': 4,
+      '4': 1,
+      '5': 11,
+      '6': '.anytty.cloud.v1.CloudPunchOffer',
+      '10': 'punchOffer'
+    },
   ],
 };
 
@@ -340,7 +559,8 @@ const ClientOffer$json = {
 final $typed_data.Uint8List clientOfferDescriptor = $convert.base64Decode(
     'CgtDbGllbnRPZmZlchIdCgpzZXNzaW9uX2lkGAEgASgJUglzZXNzaW9uSWQSGwoJb2ZmZXJfc2'
     'RwGAIgASgJUghvZmZlclNkcBJCCgpjYW5kaWRhdGVzGAMgAygLMiIuYW55dHR5LmNsb3VkLnYx'
-    'LkNsb3VkSUNFQ2FuZGlkYXRlUgpjYW5kaWRhdGVz');
+    'LkNsb3VkSUNFQ2FuZGlkYXRlUgpjYW5kaWRhdGVzEkEKC3B1bmNoX29mZmVyGAQgASgLMiAuYW'
+    '55dHR5LmNsb3VkLnYxLkNsb3VkUHVuY2hPZmZlclIKcHVuY2hPZmZlcg==');
 
 @$core.Deprecated('Use edgeAnswerDescriptor instead')
 const EdgeAnswer$json = {
@@ -356,6 +576,14 @@ const EdgeAnswer$json = {
       '6': '.anytty.cloud.v1.CloudICECandidate',
       '10': 'candidates'
     },
+    {
+      '1': 'punch_answer',
+      '3': 4,
+      '4': 1,
+      '5': 11,
+      '6': '.anytty.cloud.v1.CloudPunchAnswer',
+      '10': 'punchAnswer'
+    },
   ],
 };
 
@@ -363,7 +591,8 @@ const EdgeAnswer$json = {
 final $typed_data.Uint8List edgeAnswerDescriptor = $convert.base64Decode(
     'CgpFZGdlQW5zd2VyEh0KCnNlc3Npb25faWQYASABKAlSCXNlc3Npb25JZBIdCgphbnN3ZXJfc2'
     'RwGAIgASgJUglhbnN3ZXJTZHASQgoKY2FuZGlkYXRlcxgDIAMoCzIiLmFueXR0eS5jbG91ZC52'
-    'MS5DbG91ZElDRUNhbmRpZGF0ZVIKY2FuZGlkYXRlcw==');
+    'MS5DbG91ZElDRUNhbmRpZGF0ZVIKY2FuZGlkYXRlcxJECgxwdW5jaF9hbnN3ZXIYBCABKAsyIS'
+    '5hbnl0dHkuY2xvdWQudjEuQ2xvdWRQdW5jaEFuc3dlclILcHVuY2hBbnN3ZXI=');
 
 @$core.Deprecated('Use signalRejectedDescriptor instead')
 const SignalRejected$json = {
@@ -629,19 +858,26 @@ const $core.Map<$core.String, $core.dynamic> ClientGatewayServiceBase$json = {
 const $core.Map<$core.String, $core.Map<$core.String, $core.dynamic>>
     ClientGatewayServiceBase$messageJson = {
   '.anytty.cloud.v1.ClientSignal': ClientSignal$json,
-  '.google.protobuf.Timestamp': $2.Timestamp$json,
+  '.google.protobuf.Timestamp': $3.Timestamp$json,
   '.anytty.cloud.v1.ClientHello': ClientHello$json,
   '.anytty.cloud.v1.SignedEnvelope': $0.SignedEnvelope$json,
   '.anytty.cloud.v1.PairingAdmission': PairingAdmission$json,
+  '.anytty.cloud.v1.AccountDeviceAttestation': $1.AccountDeviceAttestation$json,
   '.anytty.cloud.v1.ClientOffer': ClientOffer$json,
   '.anytty.cloud.v1.CloudICECandidate': CloudICECandidate$json,
+  '.anytty.cloud.v1.CloudPunchOffer': CloudPunchOffer$json,
+  '.anytty.cloud.v1.CloudPunchCandidate': CloudPunchCandidate$json,
+  '.anytty.cloud.v1.CloudNATProfileHint': CloudNATProfileHint$json,
   '.anytty.cloud.v1.ClientPathDecision': ClientPathDecision$json,
   '.anytty.cloud.v1.ClientSessionRelease': ClientSessionRelease$json,
   '.anytty.cloud.v1.EdgeSignal': EdgeSignal$json,
   '.anytty.cloud.v1.ClientReady': ClientReady$json,
-  '.anytty.cloud.v1.RelayICEConfig': $1.RelayICEConfig$json,
+  '.anytty.cloud.v1.RelayICEConfig': $2.RelayICEConfig$json,
   '.anytty.cloud.v1.CloudEntitlementFailure': $0.CloudEntitlementFailure$json,
+  '.anytty.cloud.v1.CloudNATProbeEndpoint': CloudNATProbeEndpoint$json,
+  '.anytty.cloud.v1.CloudQUICRelayConfig': CloudQUICRelayConfig$json,
   '.anytty.cloud.v1.EdgeAnswer': EdgeAnswer$json,
+  '.anytty.cloud.v1.CloudPunchAnswer': CloudPunchAnswer$json,
   '.anytty.cloud.v1.SignalRejected': SignalRejected$json,
   '.anytty.cloud.v1.EdgeChallenge': $0.EdgeChallenge$json,
   '.anytty.cloud.v1.SignalSessionClosed': SignalSessionClosed$json,

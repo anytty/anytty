@@ -470,7 +470,7 @@ func (m *MediaSession) OnInput(callback func([]byte)) {
 
 // SendInput sends one desktop input payload directly over the high-priority
 // QUIC media control stream so interactive mouse/keyboard/IME input never
-// traverses fallback WebRTC/TURN while QUIC is active.
+// traverses a fallback control path while QUIC media is active.
 func (m *MediaSession) SendInput(payload []byte) error {
 	if m == nil || m.isClosed() {
 		return transport.ErrStreamClosed

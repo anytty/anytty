@@ -257,7 +257,7 @@ func (host *Host) GetEndpointCloudPresence(ctx context.Context, request *binding
 	}
 	var cloudRoute *endpoint.AccessRoute
 	for _, candidate := range target.RouteList() {
-		if candidate.Kind == endpoint.RouteManagedWebRTC && candidate.Enabled {
+		if candidate.Kind == endpoint.RouteCloudQUIC && candidate.Enabled {
 			value := candidate
 			cloudRoute = &value
 			break
@@ -387,17 +387,17 @@ func (host *Host) routeConnectors(authorizer peeradapter.CapabilityAuthorizer) m
 
 func (host *Host) routeConnectorsWithProfiles(authorizer peeradapter.CapabilityAuthorizer, profiles platformCloudProfiles) map[endpoint.RouteKind]clientruntime.PeerConnector {
 	connectors := make(map[endpoint.RouteKind]clientruntime.PeerConnector, 3)
-	connectors[endpoint.RouteDirectWebRTCTCP] = &direct.Dialer{
+	connectors[endpoint.RouteDirectQUIC] = &direct.Dialer{
 		Authorization: authorizer, RouteControl: host.options.RouteControl, ClientName: host.options.ClientName, Now: host.options.Now,
 	}
 	if host.options.SSHCredentials != nil {
-		connectors[endpoint.RouteSSHWebRTCTCP] = sshadapter.NewDialer(sshadapter.Options{
+		connectors[endpoint.RouteSSHTCP] = sshadapter.NewDialer(sshadapter.Options{
 			Authorization: authorizer, Credentials: host.options.SSHCredentials,
 			ClientName: host.options.ClientName,
 		})
 	}
 	if validCloudProduct(host.options.CloudProduct) {
-		connectors[endpoint.RouteManagedWebRTC] = &platformCloudConnector{
+		connectors[endpoint.RouteCloudQUIC] = &platformCloudConnector{
 			profiles:      profiles,
 			authorization: authorizer, product: host.options.CloudProduct, clientName: host.options.ClientName,
 		}
@@ -530,13 +530,13 @@ func pairingClaimRoutes(candidate endpoint.EndpointCandidate, options Options) (
 			continue
 		}
 		switch route.Kind {
-		case endpoint.RouteDirectWebRTCTCP:
+		case endpoint.RouteDirectQUIC:
 			routes = append(routes, route)
-		case endpoint.RouteSSHWebRTCTCP:
+		case endpoint.RouteSSHTCP:
 			if options.SSHCredentials != nil {
 				routes = append(routes, route)
 			}
-		case endpoint.RouteManagedWebRTC:
+		case endpoint.RouteCloudQUIC:
 			if options.Broker != nil && validCloudProduct(options.CloudProduct) {
 				routes = append(routes, route)
 			}
@@ -566,11 +566,11 @@ func (host *Host) redeemPairingRace(ctx context.Context, attempts []clientruntim
 			var paired remoteauth.PairingExchangeResult
 			var err error
 			switch attempt.Route().Kind {
-			case endpoint.RouteDirectWebRTCTCP:
+			case endpoint.RouteDirectQUIC:
 				paired, err = (&direct.PairingConnector{RouteControl: host.options.RouteControl, Now: host.options.Now}).Redeem(raceContext, attempt, request)
-			case endpoint.RouteSSHWebRTCTCP:
+			case endpoint.RouteSSHTCP:
 				paired, err = (&sshadapter.PairingConnector{Credentials: host.options.SSHCredentials, Now: host.options.Now}).Redeem(raceContext, attempt, request)
-			case endpoint.RouteManagedWebRTC:
+			case endpoint.RouteCloudQUIC:
 				protocolClient, resolveErr := host.cloudProfiles().Resolve(raceContext, attempt.Route().AccountProfileRef)
 				if resolveErr != nil {
 					err = resolveErr
@@ -675,22 +675,22 @@ func routePlanEnvironment(ctx context.Context, target endpoint.Endpoint, options
 		go func() { results <- applyPlatformLocalDiscovery(ctx, original, options) }()
 	}
 	environment := clientruntime.RoutePlanEnvironment{
-		SupportedRouteKinds: []endpoint.RouteKind{endpoint.RouteDirectWebRTCTCP},
+		SupportedRouteKinds: []endpoint.RouteKind{endpoint.RouteDirectQUIC},
 	}
 	_, sshContextSupported := options.SSHCredentials.(contextSSHCredentialAvailability)
 	_, sshLegacySupported := options.SSHCredentials.(sshCredentialAvailability)
 	sshSupported := options.SSHCredentials != nil && (sshContextSupported || sshLegacySupported)
 	if sshSupported {
-		environment.SupportedRouteKinds = append(environment.SupportedRouteKinds, endpoint.RouteSSHWebRTCTCP)
+		environment.SupportedRouteKinds = append(environment.SupportedRouteKinds, endpoint.RouteSSHTCP)
 	}
 	cloudSupported := validCloudProduct(options.CloudProduct)
 	if cloudSupported {
-		environment.SupportedRouteKinds = append(environment.SupportedRouteKinds, endpoint.RouteManagedWebRTC)
+		environment.SupportedRouteKinds = append(environment.SupportedRouteKinds, endpoint.RouteCloudQUIC)
 	}
 	available := make(map[string]struct{})
 	credentialChecked := make(map[string]bool)
 	for _, route := range planningTarget.RouteList() {
-		if route.Kind != endpoint.RouteManagedWebRTC && route.CredentialRef != "" && credentials != nil {
+		if route.Kind != endpoint.RouteCloudQUIC && route.CredentialRef != "" && credentials != nil {
 			credentialAvailable, checked := credentialChecked[route.CredentialRef]
 			if !checked {
 				credentialAvailable = credentials.Available(ctx, string(planningTarget.ID), route.CredentialRef)
@@ -701,11 +701,11 @@ func routePlanEnvironment(ctx context.Context, target endpoint.Endpoint, options
 			}
 		}
 		switch route.Kind {
-		case endpoint.RouteSSHWebRTCTCP:
+		case endpoint.RouteSSHTCP:
 			if sshSupported && sshCredentialAvailable(ctx, options.SSHCredentials, route.SSHCredentialRef) {
 				available[route.SSHCredentialRef] = struct{}{}
 			}
-		case endpoint.RouteManagedWebRTC:
+		case endpoint.RouteCloudQUIC:
 			cloudCredentials, credentialSupported := credentials.(cloudCredentialAvailability)
 			if !cloudSupported || !credentialSupported || !cloudProfiles.Available(ctx, route.AccountProfileRef) || !cloudCredentials.CloudAvailable(ctx, string(planningTarget.ID), route.CredentialRef) {
 				route.Enabled = false

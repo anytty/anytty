@@ -10,8 +10,8 @@ import (
 func TestReachabilityForCloudStatusMergesSharedProjection(t *testing.T) {
 	availability := []clientendpoint.RouteAvailability{
 		{RouteID: "local", Kind: clientendpoint.RouteLocalUnix, Available: true, Reason: clientendpoint.RouteAvailabilityAvailable},
-		{RouteID: "ssh", Kind: clientendpoint.RouteSSHWebRTCTCP, Available: true, Reason: clientendpoint.RouteAvailabilityAvailable},
-		{RouteID: "cloud", Kind: clientendpoint.RouteManagedWebRTC, Available: true, Reason: clientendpoint.RouteAvailabilityAvailable},
+		{RouteID: "ssh", Kind: clientendpoint.RouteSSHTCP, Available: true, Reason: clientendpoint.RouteAvailabilityAvailable},
+		{RouteID: "cloud", Kind: clientendpoint.RouteCloudQUIC, Available: true, Reason: clientendpoint.RouteAvailabilityAvailable},
 	}
 	status := accesscontract.RemoteCloudStatus{
 		Enabled: true, Enrolled: true, Running: true, Ready: false,

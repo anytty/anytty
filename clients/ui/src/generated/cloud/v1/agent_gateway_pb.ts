@@ -6,9 +6,11 @@ import type { GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegen
 import { fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
 import type { EdgeChallenge, HeartbeatPolicy, SignedEnvelope } from "./common_pb";
 import { file_cloud_v1_common } from "./common_pb";
-import type { CloudICECandidate } from "./client_gateway_pb";
+import type { CloudICECandidate, CloudNATProbeEndpoint, CloudPunchAnswer, CloudPunchOffer, CloudQUICRelayConfig } from "./client_gateway_pb";
 import { file_cloud_v1_client_gateway } from "./client_gateway_pb";
-import type { DaemonStateRecord } from "./enrollment_pb";
+import type { AccountSubjectRevocation } from "./edge_control_pb";
+import { file_cloud_v1_edge_control } from "./edge_control_pb";
+import type { DaemonStateRecord, EdgeLocator } from "./enrollment_pb";
 import { file_cloud_v1_enrollment } from "./enrollment_pb";
 import type { ClientProduct, CloudClientAccessMode } from "./runtime_pb";
 import { file_cloud_v1_runtime } from "./runtime_pb";
@@ -22,7 +24,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file cloud/v1/agent_gateway.proto.
  */
 export const file_cloud_v1_agent_gateway: GenFile = /*@__PURE__*/
-  fileDesc("ChxjbG91ZC92MS9hZ2VudF9nYXRld2F5LnByb3RvEg9hbnl0dHkuY2xvdWQudjEikQEKCkFnZW50SGVsbG8SNwoOZGFlbW9uX2JpbmRpbmcYASABKAsyHy5hbnl0dHkuY2xvdWQudjEuU2lnbmVkRW52ZWxvcGUSFAoMZGV2aWNlX3Byb29mGAIgASgMEhgKEHNvZnR3YXJlX3ZlcnNpb24YAyABKAkSGgoSYXR0ZW1wdF9nZW5lcmF0aW9uGAQgASgEIiQKDkFnZW50SGVhcnRiZWF0EhIKCmdlbmVyYXRpb24YASABKAQi/QIKCkFnZW50T2ZmZXISFgoOY29ycmVsYXRpb25faWQYASABKAkSEgoKc2Vzc2lvbl9pZBgCIAEoCRIYChBhZ2VudF9nZW5lcmF0aW9uGAMgASgEEhkKEWNsaWVudF9wdWJsaWNfa2V5GAQgASgMEhEKCW9mZmVyX3NkcBgFIAEoCRI2CgpjYW5kaWRhdGVzGAYgAygLMiIuYW55dHR5LmNsb3VkLnYxLkNsb3VkSUNFQ2FuZGlkYXRlEi4KBXJlbGF5GAcgASgLMh8uYW55dHR5LmNsb3VkLnYxLlJlbGF5SUNFQ29uZmlnEjsKC2FjY2Vzc19tb2RlGAggASgOMiYuYW55dHR5LmNsb3VkLnYxLkNsb3VkQ2xpZW50QWNjZXNzTW9kZRIcChRwYWlyaW5nX2NsYWltX3NoYTI1NhgJIAEoDBI4Cg9yZWxheV90cmFuc3BvcnQYCiABKA4yHy5hbnl0dHkuY2xvdWQudjEuUmVsYXlUcmFuc3BvcnQi/QEKDkFnZW50QXV0aG9yaXplEhYKDmNvcnJlbGF0aW9uX2lkGAEgASgJEhIKCnNlc3Npb25faWQYAiABKAkSGAoQYWdlbnRfZ2VuZXJhdGlvbhgDIAEoBBIZChFjbGllbnRfcHVibGljX2tleRgEIAEoDBIvCgdwcm9kdWN0GAUgASgOMh4uYW55dHR5LmNsb3VkLnYxLkNsaWVudFByb2R1Y3QSOwoLYWNjZXNzX21vZGUYBiABKA4yJi5hbnl0dHkuY2xvdWQudjEuQ2xvdWRDbGllbnRBY2Nlc3NNb2RlEhwKFHBhaXJpbmdfY2xhaW1fc2hhMjU2GAcgASgMInkKGEFnZW50QXV0aG9yaXphdGlvblJlc3VsdBIWCg5jb3JyZWxhdGlvbl9pZBgBIAEoCRISCgpzZXNzaW9uX2lkGAIgASgJEhIKCmF1dGhvcml6ZWQYAyABKAgSDAoEY29kZRgEIAEoCRIPCgdtZXNzYWdlGAUgASgJIoUBCgtBZ2VudEFuc3dlchIWCg5jb3JyZWxhdGlvbl9pZBgBIAEoCRISCgpzZXNzaW9uX2lkGAIgASgJEhIKCmFuc3dlcl9zZHAYAyABKAkSNgoKY2FuZGlkYXRlcxgEIAMoCzIiLmFueXR0eS5jbG91ZC52MS5DbG91ZElDRUNhbmRpZGF0ZSJgChNBZ2VudFNpZ25hbFJlamVjdGVkEhYKDmNvcnJlbGF0aW9uX2lkGAEgASgJEhIKCnNlc3Npb25faWQYAiABKAkSDAoEY29kZRgDIAEoCRIPCgdtZXNzYWdlGAQgASgJIo8BCgpBZ2VudFJlYWR5EhIKCmdlbmVyYXRpb24YASABKAQSMwoJaGVhcnRiZWF0GAIgASgLMiAuYW55dHR5LmNsb3VkLnYxLkhlYXJ0YmVhdFBvbGljeRI4CgxkYWVtb25fc3RhdGUYAyABKAsyIi5hbnl0dHkuY2xvdWQudjEuRGFlbW9uU3RhdGVSZWNvcmQibAoWRGFlbW9uTGlmZWN5Y2xlQ29tbWFuZBI4CgxkYWVtb25fc3RhdGUYASABKAsyIi5hbnl0dHkuY2xvdWQudjEuRGFlbW9uU3RhdGVSZWNvcmQSGAoQYWdlbnRfZ2VuZXJhdGlvbhgCIAEoBCKTAQoVRGFlbW9uTGlmZWN5Y2xlUmVzdWx0EjgKDGRhZW1vbl9zdGF0ZRgBIAEoCzIiLmFueXR0eS5jbG91ZC52MS5EYWVtb25TdGF0ZVJlY29yZBIYChBhZ2VudF9nZW5lcmF0aW9uGAIgASgEEg8KB2FwcGxpZWQYAyABKAgSFQoNZXJyb3JfbWVzc2FnZRgEIAEoCSJSChlEYWVtb25FZGdlUmVzZWxlY3RDb21tYW5kEhgKEGFnZW50X2dlbmVyYXRpb24YASABKAQSGwoTcHJlZmVyZW5jZV9yZXZpc2lvbhgCIAEoBCKXBAoKQWdlbnRFdmVudBIYChBwcm90b2NvbF92ZXJzaW9uGAEgASgNEhIKCm1lc3NhZ2VfaWQYAiABKAkSEQoJc2VuZGVyX2lkGAMgASgJEg8KB2Jvb3RfaWQYBCABKAkSFQoNY29ubmVjdGlvbl9pZBgFIAEoCRISCgpzdHJlYW1fc2VxGAYgASgEEisKB3NlbnRfYXQYByABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEiwKBWhlbGxvGBQgASgLMhsuYW55dHR5LmNsb3VkLnYxLkFnZW50SGVsbG9IABI0CgloZWFydGJlYXQYFSABKAsyHy5hbnl0dHkuY2xvdWQudjEuQWdlbnRIZWFydGJlYXRIABIuCgZhbnN3ZXIYFiABKAsyHC5hbnl0dHkuY2xvdWQudjEuQWdlbnRBbnN3ZXJIABI4CghyZWplY3RlZBgXIAEoCzIkLmFueXR0eS5jbG91ZC52MS5BZ2VudFNpZ25hbFJlamVjdGVkSAASQgoNYXV0aG9yaXphdGlvbhgYIAEoCzIpLmFueXR0eS5jbG91ZC52MS5BZ2VudEF1dGhvcml6YXRpb25SZXN1bHRIABJCChBsaWZlY3ljbGVfcmVzdWx0GBkgASgLMiYuYW55dHR5LmNsb3VkLnYxLkRhZW1vbkxpZmVjeWNsZVJlc3VsdEgAQgkKB3BheWxvYWQijAQKC0VkZ2VDb21tYW5kEhgKEHByb3RvY29sX3ZlcnNpb24YASABKA0SEgoKbWVzc2FnZV9pZBgCIAEoCRIRCglzZW5kZXJfaWQYAyABKAkSDwoHYm9vdF9pZBgEIAEoCRIVCg1jb25uZWN0aW9uX2lkGAUgASgJEhIKCnN0cmVhbV9zZXEYBiABKAQSKwoHc2VudF9hdBgHIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASLAoFcmVhZHkYFCABKAsyGy5hbnl0dHkuY2xvdWQudjEuQWdlbnRSZWFkeUgAEiwKBW9mZmVyGBUgASgLMhsuYW55dHR5LmNsb3VkLnYxLkFnZW50T2ZmZXJIABI0CglhdXRob3JpemUYFiABKAsyHy5hbnl0dHkuY2xvdWQudjEuQWdlbnRBdXRob3JpemVIABIzCgljaGFsbGVuZ2UYFyABKAsyHi5hbnl0dHkuY2xvdWQudjEuRWRnZUNoYWxsZW5nZUgAEjwKCWxpZmVjeWNsZRgYIAEoCzInLmFueXR0eS5jbG91ZC52MS5EYWVtb25MaWZlY3ljbGVDb21tYW5kSAASQwoNZWRnZV9yZXNlbGVjdBgZIAEoCzIqLmFueXR0eS5jbG91ZC52MS5EYWVtb25FZGdlUmVzZWxlY3RDb21tYW5kSABCCQoHcGF5bG9hZDJYCgxBZ2VudEdhdGV3YXkSSAoHQ29ubmVjdBIbLmFueXR0eS5jbG91ZC52MS5BZ2VudEV2ZW50GhwuYW55dHR5LmNsb3VkLnYxLkVkZ2VDb21tYW5kKAEwAUIxWi9naXRodWIuY29tL2FueXR0eS9hbnl0dHkvcHJvdG8vY2xvdWQvdjE7Y2xvdWR2MWIGcHJvdG8z", [file_cloud_v1_common, file_cloud_v1_client_gateway, file_cloud_v1_enrollment, file_cloud_v1_runtime, file_cloud_v1_usage, file_google_protobuf_timestamp]);
+  fileDesc("ChxjbG91ZC92MS9hZ2VudF9nYXRld2F5LnByb3RvEg9hbnl0dHkuY2xvdWQudjEi1wEKCkFnZW50SGVsbG8SNwoOZGFlbW9uX2JpbmRpbmcYASABKAsyHy5hbnl0dHkuY2xvdWQudjEuU2lnbmVkRW52ZWxvcGUSFAoMZGV2aWNlX3Byb29mGAIgASgMEhgKEHNvZnR3YXJlX3ZlcnNpb24YAyABKAkSGgoSYXR0ZW1wdF9nZW5lcmF0aW9uGAQgASgEEiYKHmFwcGxpZWRfYWNjb3VudF9yZXZvY2F0aW9uX3NlcRgFIAEoBBIcChRzdXBwb3J0ZWRfdHJhbnNwb3J0cxgGIAMoCSIkCg5BZ2VudEhlYXJ0YmVhdBISCgpnZW5lcmF0aW9uGAEgASgEIu8DCgpBZ2VudE9mZmVyEhYKDmNvcnJlbGF0aW9uX2lkGAEgASgJEhIKCnNlc3Npb25faWQYAiABKAkSGAoQYWdlbnRfZ2VuZXJhdGlvbhgDIAEoBBIZChFjbGllbnRfcHVibGljX2tleRgEIAEoDBIRCglvZmZlcl9zZHAYBSABKAkSNgoKY2FuZGlkYXRlcxgGIAMoCzIiLmFueXR0eS5jbG91ZC52MS5DbG91ZElDRUNhbmRpZGF0ZRIuCgVyZWxheRgHIAEoCzIfLmFueXR0eS5jbG91ZC52MS5SZWxheUlDRUNvbmZpZxI7CgthY2Nlc3NfbW9kZRgIIAEoDjImLmFueXR0eS5jbG91ZC52MS5DbG91ZENsaWVudEFjY2Vzc01vZGUSHAoUcGFpcmluZ19jbGFpbV9zaGEyNTYYCSABKAwSOAoPcmVsYXlfdHJhbnNwb3J0GAogASgOMh8uYW55dHR5LmNsb3VkLnYxLlJlbGF5VHJhbnNwb3J0EjUKC3B1bmNoX29mZmVyGAsgASgLMiAuYW55dHR5LmNsb3VkLnYxLkNsb3VkUHVuY2hPZmZlchI5CgpxdWljX3JlbGF5GAwgASgLMiUuYW55dHR5LmNsb3VkLnYxLkNsb3VkUVVJQ1JlbGF5Q29uZmlnIv0BCg5BZ2VudEF1dGhvcml6ZRIWCg5jb3JyZWxhdGlvbl9pZBgBIAEoCRISCgpzZXNzaW9uX2lkGAIgASgJEhgKEGFnZW50X2dlbmVyYXRpb24YAyABKAQSGQoRY2xpZW50X3B1YmxpY19rZXkYBCABKAwSLwoHcHJvZHVjdBgFIAEoDjIeLmFueXR0eS5jbG91ZC52MS5DbGllbnRQcm9kdWN0EjsKC2FjY2Vzc19tb2RlGAYgASgOMiYuYW55dHR5LmNsb3VkLnYxLkNsb3VkQ2xpZW50QWNjZXNzTW9kZRIcChRwYWlyaW5nX2NsYWltX3NoYTI1NhgHIAEoDCJ5ChhBZ2VudEF1dGhvcml6YXRpb25SZXN1bHQSFgoOY29ycmVsYXRpb25faWQYASABKAkSEgoKc2Vzc2lvbl9pZBgCIAEoCRISCgphdXRob3JpemVkGAMgASgIEgwKBGNvZGUYBCABKAkSDwoHbWVzc2FnZRgFIAEoCSK+AQoLQWdlbnRBbnN3ZXISFgoOY29ycmVsYXRpb25faWQYASABKAkSEgoKc2Vzc2lvbl9pZBgCIAEoCRISCgphbnN3ZXJfc2RwGAMgASgJEjYKCmNhbmRpZGF0ZXMYBCADKAsyIi5hbnl0dHkuY2xvdWQudjEuQ2xvdWRJQ0VDYW5kaWRhdGUSNwoMcHVuY2hfYW5zd2VyGAUgASgLMiEuYW55dHR5LmNsb3VkLnYxLkNsb3VkUHVuY2hBbnN3ZXIiYAoTQWdlbnRTaWduYWxSZWplY3RlZBIWCg5jb3JyZWxhdGlvbl9pZBgBIAEoCRISCgpzZXNzaW9uX2lkGAIgASgJEgwKBGNvZGUYAyABKAkSDwoHbWVzc2FnZRgEIAEoCSLtAQoKQWdlbnRSZWFkeRISCgpnZW5lcmF0aW9uGAEgASgEEjMKCWhlYXJ0YmVhdBgCIAEoCzIgLmFueXR0eS5jbG91ZC52MS5IZWFydGJlYXRQb2xpY3kSOAoMZGFlbW9uX3N0YXRlGAMgASgLMiIuYW55dHR5LmNsb3VkLnYxLkRhZW1vblN0YXRlUmVjb3JkEhcKD2VkZ2VfcHVibGljX2lwcxgEIAMoCRJDChNuYXRfcHJvYmVfZW5kcG9pbnRzGAUgAygLMiYuYW55dHR5LmNsb3VkLnYxLkNsb3VkTkFUUHJvYmVFbmRwb2ludCJ2ChdBZ2VudEFzc2lzdENvZGVSZWdpc3RlchIWCg5jb3JyZWxhdGlvbl9pZBgBIAEoCRITCgthc3Npc3RfY29kZRgCIAEoCRIuCgpleHBpcmVzX2F0GAMgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCJEChVBZ2VudEFzc2lzdENvZGVDYW5jZWwSFgoOY29ycmVsYXRpb25faWQYASABKAkSEwoLYXNzaXN0X2NvZGUYAiABKAkingEKFEVkZ2VBc3Npc3RDb2RlUmVzdWx0EhYKDmNvcnJlbGF0aW9uX2lkGAEgASgJEg8KB2FwcGxpZWQYAiABKAgSEgoKZXJyb3JfY29kZRgDIAEoCRIVCg1lcnJvcl9tZXNzYWdlGAQgASgJEjIKDGVkZ2VfbG9jYXRvchgFIAEoCzIcLmFueXR0eS5jbG91ZC52MS5FZGdlTG9jYXRvciJsChZEYWVtb25MaWZlY3ljbGVDb21tYW5kEjgKDGRhZW1vbl9zdGF0ZRgBIAEoCzIiLmFueXR0eS5jbG91ZC52MS5EYWVtb25TdGF0ZVJlY29yZBIYChBhZ2VudF9nZW5lcmF0aW9uGAIgASgEIpMBChVEYWVtb25MaWZlY3ljbGVSZXN1bHQSOAoMZGFlbW9uX3N0YXRlGAEgASgLMiIuYW55dHR5LmNsb3VkLnYxLkRhZW1vblN0YXRlUmVjb3JkEhgKEGFnZW50X2dlbmVyYXRpb24YAiABKAQSDwoHYXBwbGllZBgDIAEoCBIVCg1lcnJvcl9tZXNzYWdlGAQgASgJIlIKGURhZW1vbkVkZ2VSZXNlbGVjdENvbW1hbmQSGAoQYWdlbnRfZ2VuZXJhdGlvbhgBIAEoBBIbChNwcmVmZXJlbmNlX3JldmlzaW9uGAIgASgEInoKHkRhZW1vblN1YmplY3RSZXZvY2F0aW9uQ29tbWFuZBIYChBhZ2VudF9nZW5lcmF0aW9uGAEgASgEEj4KC3Jldm9jYXRpb25zGAIgAygLMikuYW55dHR5LmNsb3VkLnYxLkFjY291bnRTdWJqZWN0UmV2b2NhdGlvbiKBAQodRGFlbW9uU3ViamVjdFJldm9jYXRpb25SZXN1bHQSGAoQYWdlbnRfZ2VuZXJhdGlvbhgBIAEoBBIeChZhcHBsaWVkX3Jldm9jYXRpb25fc2VxGAIgASgEEg8KB2FwcGxpZWQYAyABKAgSFQoNZXJyb3JfbWVzc2FnZRgEIAEoCSKDBgoKQWdlbnRFdmVudBIYChBwcm90b2NvbF92ZXJzaW9uGAEgASgNEhIKCm1lc3NhZ2VfaWQYAiABKAkSEQoJc2VuZGVyX2lkGAMgASgJEg8KB2Jvb3RfaWQYBCABKAkSFQoNY29ubmVjdGlvbl9pZBgFIAEoCRISCgpzdHJlYW1fc2VxGAYgASgEEisKB3NlbnRfYXQYByABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEiwKBWhlbGxvGBQgASgLMhsuYW55dHR5LmNsb3VkLnYxLkFnZW50SGVsbG9IABI0CgloZWFydGJlYXQYFSABKAsyHy5hbnl0dHkuY2xvdWQudjEuQWdlbnRIZWFydGJlYXRIABIuCgZhbnN3ZXIYFiABKAsyHC5hbnl0dHkuY2xvdWQudjEuQWdlbnRBbnN3ZXJIABI4CghyZWplY3RlZBgXIAEoCzIkLmFueXR0eS5jbG91ZC52MS5BZ2VudFNpZ25hbFJlamVjdGVkSAASQgoNYXV0aG9yaXphdGlvbhgYIAEoCzIpLmFueXR0eS5jbG91ZC52MS5BZ2VudEF1dGhvcml6YXRpb25SZXN1bHRIABJCChBsaWZlY3ljbGVfcmVzdWx0GBkgASgLMiYuYW55dHR5LmNsb3VkLnYxLkRhZW1vbkxpZmVjeWNsZVJlc3VsdEgAEkgKFGFzc2lzdF9jb2RlX3JlZ2lzdGVyGBogASgLMiguYW55dHR5LmNsb3VkLnYxLkFnZW50QXNzaXN0Q29kZVJlZ2lzdGVySAASRAoSYXNzaXN0X2NvZGVfY2FuY2VsGBsgASgLMiYuYW55dHR5LmNsb3VkLnYxLkFnZW50QXNzaXN0Q29kZUNhbmNlbEgAEloKIGRhZW1vbl9zdWJqZWN0X3Jldm9jYXRpb25fcmVzdWx0GBwgASgLMi4uYW55dHR5LmNsb3VkLnYxLkRhZW1vblN1YmplY3RSZXZvY2F0aW9uUmVzdWx0SABCCQoHcGF5bG9hZCKnBQoLRWRnZUNvbW1hbmQSGAoQcHJvdG9jb2xfdmVyc2lvbhgBIAEoDRISCgptZXNzYWdlX2lkGAIgASgJEhEKCXNlbmRlcl9pZBgDIAEoCRIPCgdib290X2lkGAQgASgJEhUKDWNvbm5lY3Rpb25faWQYBSABKAkSEgoKc3RyZWFtX3NlcRgGIAEoBBIrCgdzZW50X2F0GAcgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIsCgVyZWFkeRgUIAEoCzIbLmFueXR0eS5jbG91ZC52MS5BZ2VudFJlYWR5SAASLAoFb2ZmZXIYFSABKAsyGy5hbnl0dHkuY2xvdWQudjEuQWdlbnRPZmZlckgAEjQKCWF1dGhvcml6ZRgWIAEoCzIfLmFueXR0eS5jbG91ZC52MS5BZ2VudEF1dGhvcml6ZUgAEjMKCWNoYWxsZW5nZRgXIAEoCzIeLmFueXR0eS5jbG91ZC52MS5FZGdlQ2hhbGxlbmdlSAASPAoJbGlmZWN5Y2xlGBggASgLMicuYW55dHR5LmNsb3VkLnYxLkRhZW1vbkxpZmVjeWNsZUNvbW1hbmRIABJDCg1lZGdlX3Jlc2VsZWN0GBkgASgLMiouYW55dHR5LmNsb3VkLnYxLkRhZW1vbkVkZ2VSZXNlbGVjdENvbW1hbmRIABJDChJhc3Npc3RfY29kZV9yZXN1bHQYGiABKAsyJS5hbnl0dHkuY2xvdWQudjEuRWRnZUFzc2lzdENvZGVSZXN1bHRIABJUChlkYWVtb25fc3ViamVjdF9yZXZvY2F0aW9uGBsgASgLMi8uYW55dHR5LmNsb3VkLnYxLkRhZW1vblN1YmplY3RSZXZvY2F0aW9uQ29tbWFuZEgAQgkKB3BheWxvYWQyWAoMQWdlbnRHYXRld2F5EkgKB0Nvbm5lY3QSGy5hbnl0dHkuY2xvdWQudjEuQWdlbnRFdmVudBocLmFueXR0eS5jbG91ZC52MS5FZGdlQ29tbWFuZCgBMAFCMVovZ2l0aHViLmNvbS9hbnl0dHkvYW55dHR5L3Byb3RvL2Nsb3VkL3YxO2Nsb3VkdjFiBnByb3RvMw", [file_cloud_v1_common, file_cloud_v1_client_gateway, file_cloud_v1_edge_control, file_cloud_v1_enrollment, file_cloud_v1_runtime, file_cloud_v1_usage, file_google_protobuf_timestamp]);
 
 /**
  * @generated from message anytty.cloud.v1.AgentHello
@@ -47,6 +49,22 @@ export type AgentHello = Message<"anytty.cloud.v1.AgentHello"> & {
    * @generated from field: uint64 attempt_generation = 4;
    */
   attemptGeneration: bigint;
+
+  /**
+   * applied_account_revocation_seq is the durable daemon cursor, so a fresh or
+   * offline Edge knows which AccountSubjectRevocation entries to replay.
+   *
+   * @generated from field: uint64 applied_account_revocation_seq = 5;
+   */
+  appliedAccountRevocationSeq: bigint;
+
+  /**
+   * supported_transports advertises optional P2P transport capabilities
+   * supported by this daemon (e.g. "quic-punch-v1", "quic-relay-v1").
+   *
+   * @generated from field: repeated string supported_transports = 6;
+   */
+  supportedTransports: string[];
 };
 
 /**
@@ -128,6 +146,16 @@ export type AgentOffer = Message<"anytty.cloud.v1.AgentOffer"> & {
    * @generated from field: anytty.cloud.v1.RelayTransport relay_transport = 10;
    */
   relayTransport: RelayTransport;
+
+  /**
+   * @generated from field: anytty.cloud.v1.CloudPunchOffer punch_offer = 11;
+   */
+  punchOffer?: CloudPunchOffer | undefined;
+
+  /**
+   * @generated from field: anytty.cloud.v1.CloudQUICRelayConfig quic_relay = 12;
+   */
+  quicRelay?: CloudQUICRelayConfig | undefined;
 };
 
 /**
@@ -246,6 +274,11 @@ export type AgentAnswer = Message<"anytty.cloud.v1.AgentAnswer"> & {
    * @generated from field: repeated anytty.cloud.v1.CloudICECandidate candidates = 4;
    */
   candidates: CloudICECandidate[];
+
+  /**
+   * @generated from field: anytty.cloud.v1.CloudPunchAnswer punch_answer = 5;
+   */
+  punchAnswer?: CloudPunchAnswer | undefined;
 };
 
 /**
@@ -305,6 +338,16 @@ export type AgentReady = Message<"anytty.cloud.v1.AgentReady"> & {
    * @generated from field: anytty.cloud.v1.DaemonStateRecord daemon_state = 3;
    */
   daemonState?: DaemonStateRecord | undefined;
+
+  /**
+   * @generated from field: repeated string edge_public_ips = 4;
+   */
+  edgePublicIps: string[];
+
+  /**
+   * @generated from field: repeated anytty.cloud.v1.CloudNATProbeEndpoint nat_probe_endpoints = 5;
+   */
+  natProbeEndpoints: CloudNATProbeEndpoint[];
 };
 
 /**
@@ -313,6 +356,100 @@ export type AgentReady = Message<"anytty.cloud.v1.AgentReady"> & {
  */
 export const AgentReadySchema: GenMessage<AgentReady> = /*@__PURE__*/
   messageDesc(file_cloud_v1_agent_gateway, 7);
+
+/**
+ * AgentAssistCodeRegister publishes one short-lived host assistance code on the
+ * authenticated AgentGateway stream. The owning daemon is identified by the
+ * AgentGateway binding, never by this payload.
+ *
+ * @generated from message anytty.cloud.v1.AgentAssistCodeRegister
+ */
+export type AgentAssistCodeRegister = Message<"anytty.cloud.v1.AgentAssistCodeRegister"> & {
+  /**
+   * @generated from field: string correlation_id = 1;
+   */
+  correlationId: string;
+
+  /**
+   * @generated from field: string assist_code = 2;
+   */
+  assistCode: string;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp expires_at = 3;
+   */
+  expiresAt?: Timestamp | undefined;
+};
+
+/**
+ * Describes the message anytty.cloud.v1.AgentAssistCodeRegister.
+ * Use `create(AgentAssistCodeRegisterSchema)` to create a new message.
+ */
+export const AgentAssistCodeRegisterSchema: GenMessage<AgentAssistCodeRegister> = /*@__PURE__*/
+  messageDesc(file_cloud_v1_agent_gateway, 8);
+
+/**
+ * AgentAssistCodeCancel removes one previously registered assistance code.
+ *
+ * @generated from message anytty.cloud.v1.AgentAssistCodeCancel
+ */
+export type AgentAssistCodeCancel = Message<"anytty.cloud.v1.AgentAssistCodeCancel"> & {
+  /**
+   * @generated from field: string correlation_id = 1;
+   */
+  correlationId: string;
+
+  /**
+   * @generated from field: string assist_code = 2;
+   */
+  assistCode: string;
+};
+
+/**
+ * Describes the message anytty.cloud.v1.AgentAssistCodeCancel.
+ * Use `create(AgentAssistCodeCancelSchema)` to create a new message.
+ */
+export const AgentAssistCodeCancelSchema: GenMessage<AgentAssistCodeCancel> = /*@__PURE__*/
+  messageDesc(file_cloud_v1_agent_gateway, 9);
+
+/**
+ * EdgeAssistCodeResult acknowledges one assist code registration or cancel.
+ *
+ * @generated from message anytty.cloud.v1.EdgeAssistCodeResult
+ */
+export type EdgeAssistCodeResult = Message<"anytty.cloud.v1.EdgeAssistCodeResult"> & {
+  /**
+   * @generated from field: string correlation_id = 1;
+   */
+  correlationId: string;
+
+  /**
+   * @generated from field: bool applied = 2;
+   */
+  applied: boolean;
+
+  /**
+   * @generated from field: string error_code = 3;
+   */
+  errorCode: string;
+
+  /**
+   * @generated from field: string error_message = 4;
+   */
+  errorMessage: string;
+
+  /**
+   * @generated from field: anytty.cloud.v1.EdgeLocator edge_locator = 5;
+   */
+  edgeLocator?: EdgeLocator | undefined;
+};
+
+/**
+ * Describes the message anytty.cloud.v1.EdgeAssistCodeResult.
+ * Use `create(EdgeAssistCodeResultSchema)` to create a new message.
+ */
+export const EdgeAssistCodeResultSchema: GenMessage<EdgeAssistCodeResult> = /*@__PURE__*/
+  messageDesc(file_cloud_v1_agent_gateway, 10);
 
 /**
  * DaemonLifecycleCommand 要求当前 Agent generation 应用最新持久状态。
@@ -336,7 +473,7 @@ export type DaemonLifecycleCommand = Message<"anytty.cloud.v1.DaemonLifecycleCom
  * Use `create(DaemonLifecycleCommandSchema)` to create a new message.
  */
 export const DaemonLifecycleCommandSchema: GenMessage<DaemonLifecycleCommand> = /*@__PURE__*/
-  messageDesc(file_cloud_v1_agent_gateway, 8);
+  messageDesc(file_cloud_v1_agent_gateway, 11);
 
 /**
  * DaemonLifecycleResult 在 Cloud peers 已按状态收敛后返回。
@@ -370,7 +507,7 @@ export type DaemonLifecycleResult = Message<"anytty.cloud.v1.DaemonLifecycleResu
  * Use `create(DaemonLifecycleResultSchema)` to create a new message.
  */
 export const DaemonLifecycleResultSchema: GenMessage<DaemonLifecycleResult> = /*@__PURE__*/
-  messageDesc(file_cloud_v1_agent_gateway, 9);
+  messageDesc(file_cloud_v1_agent_gateway, 12);
 
 /**
  * DaemonEdgeReselectCommand 让 daemon 立即测速并刷新 binding；不会重启 daemon 进程。
@@ -394,7 +531,68 @@ export type DaemonEdgeReselectCommand = Message<"anytty.cloud.v1.DaemonEdgeResel
  * Use `create(DaemonEdgeReselectCommandSchema)` to create a new message.
  */
 export const DaemonEdgeReselectCommandSchema: GenMessage<DaemonEdgeReselectCommand> = /*@__PURE__*/
-  messageDesc(file_cloud_v1_agent_gateway, 10);
+  messageDesc(file_cloud_v1_agent_gateway, 13);
+
+/**
+ * DaemonSubjectRevocationCommand carries durable account-subject revocations
+ * from Edge to the owning daemon. The payload never contains account tokens.
+ *
+ * @generated from message anytty.cloud.v1.DaemonSubjectRevocationCommand
+ */
+export type DaemonSubjectRevocationCommand = Message<"anytty.cloud.v1.DaemonSubjectRevocationCommand"> & {
+  /**
+   * @generated from field: uint64 agent_generation = 1;
+   */
+  agentGeneration: bigint;
+
+  /**
+   * @generated from field: repeated anytty.cloud.v1.AccountSubjectRevocation revocations = 2;
+   */
+  revocations: AccountSubjectRevocation[];
+};
+
+/**
+ * Describes the message anytty.cloud.v1.DaemonSubjectRevocationCommand.
+ * Use `create(DaemonSubjectRevocationCommandSchema)` to create a new message.
+ */
+export const DaemonSubjectRevocationCommandSchema: GenMessage<DaemonSubjectRevocationCommand> = /*@__PURE__*/
+  messageDesc(file_cloud_v1_agent_gateway, 14);
+
+/**
+ * DaemonSubjectRevocationResult reports the daemon's durable cursor after a
+ * best-effort batch. applied=false means no new cursor was persisted; Edge must
+ * replay from the previous cursor, which is idempotent.
+ *
+ * @generated from message anytty.cloud.v1.DaemonSubjectRevocationResult
+ */
+export type DaemonSubjectRevocationResult = Message<"anytty.cloud.v1.DaemonSubjectRevocationResult"> & {
+  /**
+   * @generated from field: uint64 agent_generation = 1;
+   */
+  agentGeneration: bigint;
+
+  /**
+   * @generated from field: uint64 applied_revocation_seq = 2;
+   */
+  appliedRevocationSeq: bigint;
+
+  /**
+   * @generated from field: bool applied = 3;
+   */
+  applied: boolean;
+
+  /**
+   * @generated from field: string error_message = 4;
+   */
+  errorMessage: string;
+};
+
+/**
+ * Describes the message anytty.cloud.v1.DaemonSubjectRevocationResult.
+ * Use `create(DaemonSubjectRevocationResultSchema)` to create a new message.
+ */
+export const DaemonSubjectRevocationResultSchema: GenMessage<DaemonSubjectRevocationResult> = /*@__PURE__*/
+  messageDesc(file_cloud_v1_agent_gateway, 15);
 
 /**
  * @generated from message anytty.cloud.v1.AgentEvent
@@ -474,6 +672,24 @@ export type AgentEvent = Message<"anytty.cloud.v1.AgentEvent"> & {
      */
     value: DaemonLifecycleResult;
     case: "lifecycleResult";
+  } | {
+    /**
+     * @generated from field: anytty.cloud.v1.AgentAssistCodeRegister assist_code_register = 26;
+     */
+    value: AgentAssistCodeRegister;
+    case: "assistCodeRegister";
+  } | {
+    /**
+     * @generated from field: anytty.cloud.v1.AgentAssistCodeCancel assist_code_cancel = 27;
+     */
+    value: AgentAssistCodeCancel;
+    case: "assistCodeCancel";
+  } | {
+    /**
+     * @generated from field: anytty.cloud.v1.DaemonSubjectRevocationResult daemon_subject_revocation_result = 28;
+     */
+    value: DaemonSubjectRevocationResult;
+    case: "daemonSubjectRevocationResult";
   } | { case: undefined; value?: undefined };
 };
 
@@ -482,7 +698,7 @@ export type AgentEvent = Message<"anytty.cloud.v1.AgentEvent"> & {
  * Use `create(AgentEventSchema)` to create a new message.
  */
 export const AgentEventSchema: GenMessage<AgentEvent> = /*@__PURE__*/
-  messageDesc(file_cloud_v1_agent_gateway, 11);
+  messageDesc(file_cloud_v1_agent_gateway, 16);
 
 /**
  * @generated from message anytty.cloud.v1.EdgeCommand
@@ -562,6 +778,18 @@ export type EdgeCommand = Message<"anytty.cloud.v1.EdgeCommand"> & {
      */
     value: DaemonEdgeReselectCommand;
     case: "edgeReselect";
+  } | {
+    /**
+     * @generated from field: anytty.cloud.v1.EdgeAssistCodeResult assist_code_result = 26;
+     */
+    value: EdgeAssistCodeResult;
+    case: "assistCodeResult";
+  } | {
+    /**
+     * @generated from field: anytty.cloud.v1.DaemonSubjectRevocationCommand daemon_subject_revocation = 27;
+     */
+    value: DaemonSubjectRevocationCommand;
+    case: "daemonSubjectRevocation";
   } | { case: undefined; value?: undefined };
 };
 
@@ -570,7 +798,7 @@ export type EdgeCommand = Message<"anytty.cloud.v1.EdgeCommand"> & {
  * Use `create(EdgeCommandSchema)` to create a new message.
  */
 export const EdgeCommandSchema: GenMessage<EdgeCommand> = /*@__PURE__*/
-  messageDesc(file_cloud_v1_agent_gateway, 12);
+  messageDesc(file_cloud_v1_agent_gateway, 17);
 
 /**
  * AgentGateway 是 daemon 到单个 Edge 的唯一长连接控制流。

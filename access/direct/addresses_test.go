@@ -10,16 +10,16 @@ func TestListenerRouteUsesExplicitLiveListenerPair(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if route.GetRouteId() != "direct" || !route.GetEnabled() || route.GetDirectWebrtcTcp() == nil {
+	if route.GetRouteId() != "direct" || !route.GetEnabled() || route.GetDirectQuic() == nil {
 		t.Fatalf("listener route = %+v", route)
 	}
-	if got, want := route.GetDirectWebrtcTcp().GetSignalingAddresses(), []string{"192.0.2.10:41120"}; !reflect.DeepEqual(got, want) {
+	if got, want := route.GetDirectQuic().GetSignalingAddresses(), []string{"192.0.2.10:41120"}; !reflect.DeepEqual(got, want) {
 		t.Fatalf("signaling addresses = %v, want %v", got, want)
 	}
-	if got, want := route.GetDirectWebrtcTcp().GetIceTcpAddresses(), []string{"192.0.2.11:41121"}; !reflect.DeepEqual(got, want) {
+	if got, want := route.GetDirectQuic().GetIceTcpAddresses(), []string{"192.0.2.11:41121"}; !reflect.DeepEqual(got, want) {
 		t.Fatalf("ICE-TCP addresses = %v, want %v", got, want)
 	}
-	if got, want := route.GetDirectWebrtcTcp().GetAdvertisedAddresses(), []string{"192.0.2.10:41120", "192.0.2.11:41121"}; !reflect.DeepEqual(got, want) {
+	if got, want := route.GetDirectQuic().GetAdvertisedAddresses(), []string{"192.0.2.10:41120", "192.0.2.11:41121"}; !reflect.DeepEqual(got, want) {
 		t.Fatalf("advertised addresses = %v, want %v", got, want)
 	}
 }
@@ -33,7 +33,7 @@ func TestListenerRouteExpandsWildcardListenerToPrivateLAN(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	direct := route.GetDirectWebrtcTcp()
+	direct := route.GetDirectQuic()
 	if got, want := direct.GetSignalingAddresses(), []string{"10.0.0.7:41120"}; !reflect.DeepEqual(got, want) {
 		t.Fatalf("wildcard signaling addresses = %v, want %v", got, want)
 	}

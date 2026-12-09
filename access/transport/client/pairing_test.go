@@ -16,7 +16,7 @@ func TestPairingRouteBuildsOnlineAdmissionWithoutGrantOrFullCA(t *testing.T) {
 	offer := &remoteauthpb.PairingClaimOffer{
 		SchemaVersion: remoteauth.PairingClaimOfferVersion, Claim: claim, DeviceId: "device-1", DevicePublicKey: bytes.Repeat([]byte{0x42}, ed25519.PublicKeySize),
 		ExpiresAtUnixNano: time.Now().Add(time.Minute).UnixNano(),
-		Routes: []*remoteauthpb.PairingRouteSeed{{RouteId: "cloud", Route: &remoteauthpb.PairingRouteSeed_ManagedWebrtc{ManagedWebrtc: &remoteauthpb.PairingManagedRouteSeed{
+		Routes: []*remoteauthpb.PairingRouteSeed{{RouteId: "cloud", Route: &remoteauthpb.PairingRouteSeed_CloudQuic{CloudQuic: &remoteauthpb.PairingManagedRouteSeed{
 			DaemonId: "daemon-1", EdgeId: "edge-1", PublicEndpoint: "edge.example:443", ServerName: "edge.example", CaCertificateDerSha256: bytes.Repeat([]byte{0x43}, sha256.Size),
 		}}}},
 	}

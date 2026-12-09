@@ -115,9 +115,11 @@ class Hello extends $pb.GeneratedMessage {
 class SessionClose extends $pb.GeneratedMessage {
   factory SessionClose({
     $core.int? version,
+    $core.int? reason,
   }) {
     final result = SessionClose._();
     if (version != null) result.version = version;
+    if (reason != null) result.reason = reason;
     return result;
   }
 
@@ -136,6 +138,7 @@ class SessionClose extends $pb.GeneratedMessage {
           _omitMessageNames ? '' : 'anytty.protocol.wirepb'),
       createEmptyInstance: SessionClose.$_createMessage)
     ..aI(1, _omitFieldNames ? '' : 'version', fieldType: $pb.PbFieldType.OU3)
+    ..aI(2, _omitFieldNames ? '' : 'reason', fieldType: $pb.PbFieldType.OU3)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -168,6 +171,19 @@ class SessionClose extends $pb.GeneratedMessage {
   $core.bool hasVersion() => $_has(0);
   @$pb.TagNumber(1)
   void clearVersion() => $_clearField(1);
+
+  /// reason is set by the server when authorization is revoked/expired or an
+  /// ephemeral assistance session ends. Old clients ignore the field.
+  /// Numeric value matches anytty.remote.auth.v1.SessionCloseReason; wirepb
+  /// stays independent of the remote-auth schema.
+  @$pb.TagNumber(2)
+  $core.int get reason => $_getIZ(1);
+  @$pb.TagNumber(2)
+  set reason($core.int value) => $_setUnsignedInt32(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasReason() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearReason() => $_clearField(2);
 }
 
 /// RequestCancel cancels one in-flight control request without closing the

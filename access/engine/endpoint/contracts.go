@@ -377,19 +377,19 @@ func accessRouteFromWire(route *remoteauthpb.EndpointRouteConfigV1, enabled bool
 	case route.GetLocalUnix() != nil:
 		model.Kind = RouteLocalUnix
 		model.Socket = route.GetLocalUnix().GetSocket()
-	case route.GetDirectWebrtcTcp() != nil:
-		config := route.GetDirectWebrtcTcp()
-		model.Kind = RouteDirectWebRTCTCP
+	case route.GetDirectQuic() != nil:
+		config := route.GetDirectQuic()
+		model.Kind = RouteDirectQUIC
 		model.SignalingAddresses = append([]string(nil), config.GetSignalingAddresses()...)
 		model.ICETCPAddresses = append([]string(nil), config.GetIceTcpAddresses()...)
 		model.AdvertisedAddresses = append([]string(nil), config.GetAdvertisedAddresses()...)
 		model.ServerName = config.GetServerName()
-	case route.GetSshWebrtcTcp() != nil:
-		config := route.GetSshWebrtcTcp()
+	case route.GetSshTcp() != nil:
+		config := route.GetSshTcp()
 		if config.GetPort() > 65535 {
 			return AccessRoute{}, connectionError(ErrorConfig, "portable route port is invalid")
 		}
-		model.Kind = RouteSSHWebRTCTCP
+		model.Kind = RouteSSHTCP
 		model.Host = config.GetHost()
 		model.Port = uint16(config.GetPort())
 		model.User = config.GetUser()
@@ -403,9 +403,9 @@ func accessRouteFromWire(route *remoteauthpb.EndpointRouteConfigV1, enabled bool
 				DescriptorID: descriptor.GetDescriptorId(), Kind: mapWireCredentialKind(descriptor.GetKind()), Exportable: descriptor.GetExportable(),
 			}
 		}
-	case route.GetManagedWebrtc() != nil:
-		config := route.GetManagedWebrtc()
-		model.Kind = RouteManagedWebRTC
+	case route.GetCloudQuic() != nil:
+		config := route.GetCloudQuic()
+		model.Kind = RouteCloudQUIC
 		model.TargetDeviceID = config.GetTargetDeviceId()
 		model.AccountProfileRef = config.GetAccountProfileRef()
 		model.RelayMode = mapWireRelayMode(config.GetRelayMode())
@@ -451,16 +451,16 @@ func hasUnknownFields(message protoreflect.Message) bool {
 	return found
 }
 
-func mapWireRelayMode(mode remoteauthpb.ManagedWebRTCRelayMode) RelayMode {
+func mapWireRelayMode(mode remoteauthpb.CloudRelayMode) RelayMode {
 	switch mode {
-	case remoteauthpb.ManagedWebRTCRelayMode_MANAGED_WEBRTC_RELAY_MODE_UNSPECIFIED,
-		remoteauthpb.ManagedWebRTCRelayMode_MANAGED_WEBRTC_RELAY_MODE_AUTO:
+	case remoteauthpb.CloudRelayMode_CLOUD_RELAY_MODE_UNSPECIFIED,
+		remoteauthpb.CloudRelayMode_CLOUD_RELAY_MODE_AUTO:
 		return RelayAuto
-	case remoteauthpb.ManagedWebRTCRelayMode_MANAGED_WEBRTC_RELAY_MODE_DIRECT:
+	case remoteauthpb.CloudRelayMode_CLOUD_RELAY_MODE_DIRECT:
 		return RelayDirect
-	case remoteauthpb.ManagedWebRTCRelayMode_MANAGED_WEBRTC_RELAY_MODE_RELAY_ONLY:
+	case remoteauthpb.CloudRelayMode_CLOUD_RELAY_MODE_RELAY_ONLY:
 		return RelayOnly
-	case remoteauthpb.ManagedWebRTCRelayMode_MANAGED_WEBRTC_RELAY_MODE_SMART_ROUTE:
+	case remoteauthpb.CloudRelayMode_CLOUD_RELAY_MODE_SMART_ROUTE:
 		return RelaySmart
 	default:
 		return ""

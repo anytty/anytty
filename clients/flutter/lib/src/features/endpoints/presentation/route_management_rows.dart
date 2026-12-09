@@ -281,10 +281,10 @@ IconData _routeKindIcon(EndpointRouteKind kind) {
 String _routeSummary(EndpointRouteConfigV1 route) {
   switch (endpointRouteKind(route)) {
     case EndpointRouteKind.direct:
-      final values = route.directWebrtcTcp.signalingAddresses;
+      final values = route.directQuic.signalingAddresses;
       return values.isEmpty ? 'No setup address' : values.join(', ');
     case EndpointRouteKind.ssh:
-      final ssh = route.sshWebrtcTcp;
+      final ssh = route.sshTcp;
       final host = ssh.host.trim().isEmpty ? 'Unconfigured' : ssh.host.trim();
       final port = ssh.port == 0 ? 22 : ssh.port;
       return '${ssh.user.trim().isEmpty ? 'user' : ssh.user.trim()}@$host:$port';

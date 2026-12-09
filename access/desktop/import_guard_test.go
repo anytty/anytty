@@ -10,13 +10,11 @@ import (
 )
 
 // TestDesktopImportGuard keeps the neutral desktop production tree free of
-// Pion, SDP media packages and the WebRTC adapter. Test files may exercise the
-// adapter, but every non-test Go file under access/desktop (including
-// endpointhost) must stay transport-neutral.
+// Pion and legacy SDP media packages. Every non-test Go file under
+// access/desktop (including endpointhost) must stay transport-neutral.
 func TestDesktopImportGuard(t *testing.T) {
 	forbidden := []string{
 		"github.com/pion/",
-		"github.com/anytty/anytty/access/transport/webrtc",
 	}
 	err := filepath.WalkDir(".", func(path string, entry fs.DirEntry, err error) error {
 		if err != nil {

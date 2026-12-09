@@ -270,11 +270,11 @@ func TestTCPConnectModeSurface(t *testing.T) {
 	if err := cfg.UnsupportedModeError(); err != nil {
 		t.Fatalf("tcp UnsupportedModeError = %v", err)
 	}
-	webrtc := Config{Name: "webrtc", Kind: KindDaemon, ConnectMode: ConnectDirectWebRTC}
-	if err := webrtc.UnsupportedModeError(); err != nil {
-		t.Fatalf("webrtc UnsupportedModeError = %v; want nil (shared layer owns direct/cloud)", err)
+	direct := Config{Name: "direct", Kind: KindDaemon, ConnectMode: ConnectDirectQUIC}
+	if err := direct.UnsupportedModeError(); err != nil {
+		t.Fatalf("direct UnsupportedModeError = %v; want nil (shared layer owns direct/cloud)", err)
 	}
-	if _, err := endpointFromConfig(webrtc, ""); err == nil || !strings.Contains(err.Error(), "signaling") {
-		t.Fatalf("webrtc endpointFromConfig error = %v; want readable missing-route error", err)
+	if _, err := endpointFromConfig(direct, ""); err == nil || !strings.Contains(err.Error(), "signaling") {
+		t.Fatalf("direct endpointFromConfig error = %v; want readable missing-route error", err)
 	}
 }

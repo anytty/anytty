@@ -53,14 +53,14 @@ func writeUnifiedTestRegistry(t *testing.T, path string, endpoints ...unifiedTes
 		}
 		if len(entry.Direct) > 0 {
 			target.Routes["direct"] = clientendpoint.AccessRoute{
-				ID: "direct", Kind: clientendpoint.RouteDirectWebRTCTCP, Enabled: true,
+				ID: "direct", Kind: clientendpoint.RouteDirectQUIC, Enabled: true,
 				Source: clientendpoint.SourceManual, PolicySource: clientendpoint.SourceManual,
 				SignalingAddresses: append([]string(nil), entry.Direct...), ICETCPAddresses: append([]string(nil), entry.Direct...),
 			}
 		}
 		if entry.Managed != "" {
 			target.Routes["cloud"] = clientendpoint.AccessRoute{
-				ID: "cloud", Kind: clientendpoint.RouteManagedWebRTC, Enabled: true,
+				ID: "cloud", Kind: clientendpoint.RouteCloudQUIC, Enabled: true,
 				Source: clientendpoint.SourceManual, PolicySource: clientendpoint.SourceManual,
 				TargetDeviceID: entry.Identity.DeviceID, CredentialRef: entry.Managed,
 				RelayMode: clientendpoint.RelayAuto, RelayTransport: clientendpoint.RelayTransportTCP,

@@ -165,11 +165,11 @@ func newCLIEndpointRuntimeWithRegistry(ctx context.Context, owner *clientruntime
 	localDialer := localadapter.NewDialer(localOptions)
 	connectors := map[clientendpoint.RouteKind]clientruntime.PeerConnector{
 		clientendpoint.RouteLocalUnix: localDialer,
-		clientendpoint.RouteDirectWebRTCTCP: &directadapter.Dialer{
+		clientendpoint.RouteDirectQUIC: &directadapter.Dialer{
 			Authorization: peeradapter.CapabilityAuthorizer{Credentials: credentials},
 			ClientName:    clientName, Now: time.Now,
 		},
-		clientendpoint.RouteSSHWebRTCTCP: sshadapter.NewDialer(sshadapter.Options{
+		clientendpoint.RouteSSHTCP: sshadapter.NewDialer(sshadapter.Options{
 			Authorization: peeradapter.CapabilityAuthorizer{Credentials: credentials},
 			Credentials:   sshCredentials, ClientName: clientName,
 		}),
@@ -179,7 +179,7 @@ func newCLIEndpointRuntimeWithRegistry(ctx context.Context, owner *clientruntime
 		return nil, err
 	}
 	if cloudProtocol != nil {
-		connectors[clientendpoint.RouteManagedWebRTC] = &cloudadapter.Dialer{Cloud: cloudProtocol, Authorization: peeradapter.CapabilityAuthorizer{Credentials: credentials}, Product: cloudProduct, ClientName: clientName}
+		connectors[clientendpoint.RouteCloudQUIC] = &cloudadapter.Dialer{Cloud: cloudProtocol, Authorization: peeradapter.CapabilityAuthorizer{Credentials: credentials}, Product: cloudProduct, ClientName: clientName}
 	}
 	dialers, err := clientruntime.NewPeerConnectorMap(connectors)
 	if err != nil {
@@ -226,25 +226,25 @@ type cliCloudCredentialAvailability interface {
 func cliRoutePlanEnvironment(ctx context.Context, target clientendpoint.Endpoint, credentials cliCapabilityAvailability, sshCredentials cliSSHCredentialAvailability, cloudEnabled ...bool) clientruntime.RoutePlanEnvironment {
 	cloudAvailable := len(cloudEnabled) != 0 && cloudEnabled[0]
 	environment := clientruntime.RoutePlanEnvironment{SupportedRouteKinds: []clientendpoint.RouteKind{
-		clientendpoint.RouteLocalUnix, clientendpoint.RouteDirectWebRTCTCP, clientendpoint.RouteSSHWebRTCTCP,
+		clientendpoint.RouteLocalUnix, clientendpoint.RouteDirectQUIC, clientendpoint.RouteSSHTCP,
 	}}
 	if cloudAvailable {
-		environment.SupportedRouteKinds = append(environment.SupportedRouteKinds, clientendpoint.RouteManagedWebRTC)
+		environment.SupportedRouteKinds = append(environment.SupportedRouteKinds, clientendpoint.RouteCloudQUIC)
 	}
 	for _, route := range target.RouteList() {
 		reference := strings.TrimSpace(route.CredentialRef)
 		switch route.Kind {
-		case clientendpoint.RouteDirectWebRTCTCP:
+		case clientendpoint.RouteDirectQUIC:
 			if credentials != nil && credentials.Available(ctx, string(target.ID), reference) {
 				environment.AvailableCredentialRefs = append(environment.AvailableCredentialRefs, reference)
 			}
-		case clientendpoint.RouteManagedWebRTC:
+		case clientendpoint.RouteCloudQUIC:
 			if cloudCredentials, ok := credentials.(cliCloudCredentialAvailability); cloudAvailable && ok {
 				if cloudCredentials.CloudAvailable(ctx, string(target.ID), reference) {
 					environment.AvailableCredentialRefs = append(environment.AvailableCredentialRefs, reference)
 				}
 			}
-		case clientendpoint.RouteSSHWebRTCTCP:
+		case clientendpoint.RouteSSHTCP:
 			if credentials != nil && credentials.Available(ctx, string(target.ID), reference) {
 				environment.AvailableCredentialRefs = append(environment.AvailableCredentialRefs, reference)
 				if sshCredentials != nil && sshCredentials.Available(route.SSHCredentialRef) {
@@ -293,12 +293,12 @@ func redeemV3RemotePairing(ctx context.Context, endpointID clientendpoint.Endpoi
 			continue
 		}
 		switch route.Kind {
-		case clientendpoint.RouteDirectWebRTCTCP:
-		case clientendpoint.RouteSSHWebRTCTCP:
+		case clientendpoint.RouteDirectQUIC:
+		case clientendpoint.RouteSSHTCP:
 			if route.SSHCredentialRef == "" && route.CredentialDescriptor != nil {
 				route.SSHCredentialRef = route.CredentialDescriptor.DescriptorID
 			}
-		case clientendpoint.RouteManagedWebRTC:
+		case clientendpoint.RouteCloudQUIC:
 			if cloudProtocol == nil && cloudInitErr == nil {
 				continue
 			}
@@ -333,11 +333,11 @@ func redeemV3RemotePairing(ctx context.Context, endpointID clientendpoint.Endpoi
 			var paired remoteauth.PairingExchangeResult
 			var attemptErr error
 			switch attempt.Route().Kind {
-			case clientendpoint.RouteDirectWebRTCTCP:
+			case clientendpoint.RouteDirectQUIC:
 				paired, attemptErr = (&directadapter.PairingConnector{Now: time.Now}).Redeem(raceContext, attempt, request)
-			case clientendpoint.RouteSSHWebRTCTCP:
+			case clientendpoint.RouteSSHTCP:
 				paired, attemptErr = (&sshadapter.PairingConnector{Credentials: sshCredentials, Now: time.Now}).Redeem(raceContext, attempt, request)
-			case clientendpoint.RouteManagedWebRTC:
+			case clientendpoint.RouteCloudQUIC:
 				if cloudInitErr != nil {
 					attemptErr = cloudInitErr
 					break

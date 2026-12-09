@@ -191,6 +191,14 @@ const ManagedDaemon$json = {
       '6': '.anytty.cloud.v1.DaemonRuntimeProjection',
       '10': 'runtime'
     },
+    {
+      '1': 'edge_locator',
+      '3': 3,
+      '4': 1,
+      '5': 11,
+      '6': '.anytty.cloud.v1.EdgeLocator',
+      '10': 'edgeLocator'
+    },
   ],
 };
 
@@ -198,7 +206,8 @@ const ManagedDaemon$json = {
 final $typed_data.Uint8List managedDaemonDescriptor = $convert.base64Decode(
     'Cg1NYW5hZ2VkRGFlbW9uEjUKBmRhZW1vbhgBIAEoCzIdLmFueXR0eS5jbG91ZC52MS5EYWVtb2'
     '5SZWNvcmRSBmRhZW1vbhJCCgdydW50aW1lGAIgASgLMiguYW55dHR5LmNsb3VkLnYxLkRhZW1v'
-    'blJ1bnRpbWVQcm9qZWN0aW9uUgdydW50aW1l');
+    'blJ1bnRpbWVQcm9qZWN0aW9uUgdydW50aW1lEj8KDGVkZ2VfbG9jYXRvchgDIAEoCzIcLmFueX'
+    'R0eS5jbG91ZC52MS5FZGdlTG9jYXRvclILZWRnZUxvY2F0b3I=');
 
 @$core.Deprecated('Use daemonEdgeMeasurementDescriptor instead')
 const DaemonEdgeMeasurement$json = {
@@ -819,6 +828,20 @@ const CompleteDaemonEnrollmentResponse$json = {
       '6': '.anytty.cloud.v1.DaemonEdgeSelection',
       '10': 'edgeSelection'
     },
+    {
+      '1': 'account_attestation_public_key',
+      '3': 7,
+      '4': 1,
+      '5': 12,
+      '10': 'accountAttestationPublicKey'
+    },
+    {
+      '1': 'account_attestation_key_id',
+      '3': 8,
+      '4': 1,
+      '5': 9,
+      '10': 'accountAttestationKeyId'
+    },
   ],
 };
 
@@ -830,7 +853,10 @@ final $typed_data.Uint8List completeDaemonEnrollmentResponseDescriptor = $conver
     'RnZV9sb2NhdG9yGAMgASgLMhwuYW55dHR5LmNsb3VkLnYxLkVkZ2VMb2NhdG9yUgtlZGdlTG9j'
     'YXRvchIhCgxkYWVtb25fY291bnQYBCABKA1SC2RhZW1vbkNvdW50EiEKDGRhZW1vbl9saW1pdB'
     'gFIAEoDVILZGFlbW9uTGltaXQSSwoOZWRnZV9zZWxlY3Rpb24YBiABKAsyJC5hbnl0dHkuY2xv'
-    'dWQudjEuRGFlbW9uRWRnZVNlbGVjdGlvblINZWRnZVNlbGVjdGlvbg==');
+    'dWQudjEuRGFlbW9uRWRnZVNlbGVjdGlvblINZWRnZVNlbGVjdGlvbhJDCh5hY2NvdW50X2F0dG'
+    'VzdGF0aW9uX3B1YmxpY19rZXkYByABKAxSG2FjY291bnRBdHRlc3RhdGlvblB1YmxpY0tleRI7'
+    'ChphY2NvdW50X2F0dGVzdGF0aW9uX2tleV9pZBgIIAEoCVIXYWNjb3VudEF0dGVzdGF0aW9uS2'
+    'V5SWQ=');
 
 @$core.Deprecated('Use beginDaemonBindingRefreshRequestDescriptor instead')
 const BeginDaemonBindingRefreshRequest$json = {
@@ -924,6 +950,20 @@ const RefreshDaemonBindingResponse$json = {
       '6': '.anytty.cloud.v1.DaemonEdgeSelection',
       '10': 'edgeSelection'
     },
+    {
+      '1': 'account_attestation_public_key',
+      '3': 5,
+      '4': 1,
+      '5': 12,
+      '10': 'accountAttestationPublicKey'
+    },
+    {
+      '1': 'account_attestation_key_id',
+      '3': 6,
+      '4': 1,
+      '5': 9,
+      '10': 'accountAttestationKeyId'
+    },
   ],
 };
 
@@ -934,7 +974,9 @@ final $typed_data.Uint8List refreshDaemonBindingResponseDescriptor = $convert.ba
     'LmFueXR0eS5jbG91ZC52MS5TaWduZWRFbnZlbG9wZVINZGFlbW9uQmluZGluZxI/CgxlZGdlX2'
     'xvY2F0b3IYAyABKAsyHC5hbnl0dHkuY2xvdWQudjEuRWRnZUxvY2F0b3JSC2VkZ2VMb2NhdG9y'
     'EksKDmVkZ2Vfc2VsZWN0aW9uGAQgASgLMiQuYW55dHR5LmNsb3VkLnYxLkRhZW1vbkVkZ2VTZW'
-    'xlY3Rpb25SDWVkZ2VTZWxlY3Rpb24=');
+    'xlY3Rpb25SDWVkZ2VTZWxlY3Rpb24SQwoeYWNjb3VudF9hdHRlc3RhdGlvbl9wdWJsaWNfa2V5'
+    'GAUgASgMUhthY2NvdW50QXR0ZXN0YXRpb25QdWJsaWNLZXkSOwoaYWNjb3VudF9hdHRlc3RhdG'
+    'lvbl9rZXlfaWQYBiABKAlSF2FjY291bnRBdHRlc3RhdGlvbktleUlk');
 
 const $core.Map<$core.String, $core.dynamic> EnrollmentServiceBase$json = {
   '1': 'EnrollmentService',
@@ -1051,6 +1093,7 @@ const $core.Map<$core.String, $core.Map<$core.String, $core.dynamic>>
   '.anytty.cloud.v1.ManagedDaemon': ManagedDaemon$json,
   '.anytty.cloud.v1.DaemonRecord': DaemonRecord$json,
   '.anytty.cloud.v1.DaemonRuntimeProjection': DaemonRuntimeProjection$json,
+  '.anytty.cloud.v1.EdgeLocator': EdgeLocator$json,
   '.anytty.cloud.v1.ChangeMyDaemonStateRequest':
       ChangeMyDaemonStateRequest$json,
   '.anytty.cloud.v1.ChangeMyDaemonStateResponse':
@@ -1059,7 +1102,6 @@ const $core.Map<$core.String, $core.Map<$core.String, $core.dynamic>>
   '.anytty.cloud.v1.ListMyDaemonEdgesResponse': ListMyDaemonEdgesResponse$json,
   '.anytty.cloud.v1.DaemonEdgeSelection': DaemonEdgeSelection$json,
   '.anytty.cloud.v1.DaemonEdgeCandidate': DaemonEdgeCandidate$json,
-  '.anytty.cloud.v1.EdgeLocator': EdgeLocator$json,
   '.anytty.cloud.v1.DaemonEdgeMeasurement': DaemonEdgeMeasurement$json,
   '.anytty.cloud.v1.ChangeMyDaemonEdgePreferenceRequest':
       ChangeMyDaemonEdgePreferenceRequest$json,

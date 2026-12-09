@@ -32,7 +32,7 @@ type AgentHello struct {
 	// offline Edge knows which AccountSubjectRevocation entries to replay.
 	AppliedAccountRevocationSeq uint64 `protobuf:"varint,5,opt,name=applied_account_revocation_seq,json=appliedAccountRevocationSeq,proto3" json:"applied_account_revocation_seq,omitempty"`
 	// supported_transports advertises optional P2P transport capabilities
-	// supported by this daemon (e.g. "quic-punch-v1", "webrtc-v1").
+	// supported by this daemon (e.g. "quic-punch-v1", "quic-relay-v1").
 	SupportedTransports []string `protobuf:"bytes,6,rep,name=supported_transports,json=supportedTransports,proto3" json:"supported_transports,omitempty"`
 	unknownFields       protoimpl.UnknownFields
 	sizeCache           protoimpl.SizeCache

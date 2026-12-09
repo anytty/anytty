@@ -87,7 +87,7 @@ func (host *Host) connectionPolicyState(ctx context.Context, target endpoint.End
 		return nil, err
 	}
 	state := &bindingpb.ConnectionPolicyState{Policy: connectionPolicyToProto(target)}
-	for _, kind := range []endpoint.RouteKind{endpoint.RouteDirectWebRTCTCP, endpoint.RouteSSHWebRTCTCP, endpoint.RouteManagedWebRTC} {
+	for _, kind := range []endpoint.RouteKind{endpoint.RouteDirectQUIC, endpoint.RouteSSHTCP, endpoint.RouteCloudQUIC} {
 		available, reason, err := connectionRouteAvailability(target, planningTarget, environment, kind)
 		if err != nil {
 			return nil, err
@@ -179,25 +179,25 @@ func connectionPolicyFromProto(policy *bindingpb.ConnectionPolicy) (endpoint.Rou
 	}
 	var relayMode endpoint.RelayMode
 	switch policy.GetCloudRelayMode() {
-	case remoteauthpb.ManagedWebRTCRelayMode_MANAGED_WEBRTC_RELAY_MODE_AUTO:
+	case remoteauthpb.CloudRelayMode_CLOUD_RELAY_MODE_AUTO:
 		relayMode = endpoint.RelayAuto
-	case remoteauthpb.ManagedWebRTCRelayMode_MANAGED_WEBRTC_RELAY_MODE_DIRECT:
+	case remoteauthpb.CloudRelayMode_CLOUD_RELAY_MODE_DIRECT:
 		relayMode = endpoint.RelayDirect
-	case remoteauthpb.ManagedWebRTCRelayMode_MANAGED_WEBRTC_RELAY_MODE_RELAY_ONLY:
+	case remoteauthpb.CloudRelayMode_CLOUD_RELAY_MODE_RELAY_ONLY:
 		relayMode = endpoint.RelayOnly
-	case remoteauthpb.ManagedWebRTCRelayMode_MANAGED_WEBRTC_RELAY_MODE_SMART_ROUTE:
+	case remoteauthpb.CloudRelayMode_CLOUD_RELAY_MODE_SMART_ROUTE:
 		relayMode = endpoint.RelaySmart
 	default:
 		return "", "", "", fmt.Errorf("connection Cloud relay mode is unsupported")
 	}
 	var relayTransport endpoint.RelayTransport
 	switch policy.GetRelayTransport() {
-	case remoteauthpb.ManagedWebRTCRelayTransport_MANAGED_WEBRTC_RELAY_TRANSPORT_UNSPECIFIED,
-		remoteauthpb.ManagedWebRTCRelayTransport_MANAGED_WEBRTC_RELAY_TRANSPORT_AUTO:
+	case remoteauthpb.CloudRelayTransport_CLOUD_RELAY_TRANSPORT_UNSPECIFIED,
+		remoteauthpb.CloudRelayTransport_CLOUD_RELAY_TRANSPORT_AUTO:
 		relayTransport = endpoint.RelayTransportTCP
-	case remoteauthpb.ManagedWebRTCRelayTransport_MANAGED_WEBRTC_RELAY_TRANSPORT_UDP:
+	case remoteauthpb.CloudRelayTransport_CLOUD_RELAY_TRANSPORT_UDP:
 		relayTransport = endpoint.RelayTransportUDP
-	case remoteauthpb.ManagedWebRTCRelayTransport_MANAGED_WEBRTC_RELAY_TRANSPORT_TCP:
+	case remoteauthpb.CloudRelayTransport_CLOUD_RELAY_TRANSPORT_TCP:
 		relayTransport = endpoint.RelayTransportTCP
 	default:
 		return "", "", "", fmt.Errorf("connection Relay transport is unsupported")
@@ -208,8 +208,8 @@ func connectionPolicyFromProto(policy *bindingpb.ConnectionPolicy) (endpoint.Rou
 func connectionPolicyToProto(target endpoint.Endpoint) *bindingpb.ConnectionPolicy {
 	policy := &bindingpb.ConnectionPolicy{
 		RoutePreference: remoteauthpb.EndpointRoutePreference_ENDPOINT_ROUTE_PREFERENCE_AUTO,
-		CloudRelayMode:  remoteauthpb.ManagedWebRTCRelayMode_MANAGED_WEBRTC_RELAY_MODE_AUTO,
-		RelayTransport:  remoteauthpb.ManagedWebRTCRelayTransport_MANAGED_WEBRTC_RELAY_TRANSPORT_TCP,
+		CloudRelayMode:  remoteauthpb.CloudRelayMode_CLOUD_RELAY_MODE_AUTO,
+		RelayTransport:  remoteauthpb.CloudRelayTransport_CLOUD_RELAY_TRANSPORT_TCP,
 	}
 	switch target.SelectionPolicy.RoutePreference {
 	case endpoint.RoutePreferenceDirect:
@@ -220,22 +220,22 @@ func connectionPolicyToProto(target endpoint.Endpoint) *bindingpb.ConnectionPoli
 		policy.RoutePreference = remoteauthpb.EndpointRoutePreference_ENDPOINT_ROUTE_PREFERENCE_MANAGED_CLOUD
 	}
 	for _, route := range target.RouteList() {
-		if route.Kind != endpoint.RouteManagedWebRTC {
+		if route.Kind != endpoint.RouteCloudQUIC {
 			continue
 		}
 		switch route.RelayMode {
 		case endpoint.RelayDirect:
-			policy.CloudRelayMode = remoteauthpb.ManagedWebRTCRelayMode_MANAGED_WEBRTC_RELAY_MODE_DIRECT
+			policy.CloudRelayMode = remoteauthpb.CloudRelayMode_CLOUD_RELAY_MODE_DIRECT
 		case endpoint.RelayOnly:
-			policy.CloudRelayMode = remoteauthpb.ManagedWebRTCRelayMode_MANAGED_WEBRTC_RELAY_MODE_RELAY_ONLY
+			policy.CloudRelayMode = remoteauthpb.CloudRelayMode_CLOUD_RELAY_MODE_RELAY_ONLY
 		case endpoint.RelaySmart:
-			policy.CloudRelayMode = remoteauthpb.ManagedWebRTCRelayMode_MANAGED_WEBRTC_RELAY_MODE_SMART_ROUTE
+			policy.CloudRelayMode = remoteauthpb.CloudRelayMode_CLOUD_RELAY_MODE_SMART_ROUTE
 		}
 		switch route.RelayTransport {
 		case endpoint.RelayTransportUDP:
-			policy.RelayTransport = remoteauthpb.ManagedWebRTCRelayTransport_MANAGED_WEBRTC_RELAY_TRANSPORT_UDP
+			policy.RelayTransport = remoteauthpb.CloudRelayTransport_CLOUD_RELAY_TRANSPORT_UDP
 		case endpoint.RelayTransportTCP:
-			policy.RelayTransport = remoteauthpb.ManagedWebRTCRelayTransport_MANAGED_WEBRTC_RELAY_TRANSPORT_TCP
+			policy.RelayTransport = remoteauthpb.CloudRelayTransport_CLOUD_RELAY_TRANSPORT_TCP
 		}
 		break
 	}
@@ -244,11 +244,11 @@ func connectionPolicyToProto(target endpoint.Endpoint) *bindingpb.ConnectionPoli
 
 func bindingPolicyRouteKind(kind endpoint.RouteKind) bindingpb.ConnectionRouteKind {
 	switch kind {
-	case endpoint.RouteDirectWebRTCTCP:
+	case endpoint.RouteDirectQUIC:
 		return bindingpb.ConnectionRouteKind_CONNECTION_ROUTE_KIND_DIRECT
-	case endpoint.RouteSSHWebRTCTCP:
+	case endpoint.RouteSSHTCP:
 		return bindingpb.ConnectionRouteKind_CONNECTION_ROUTE_KIND_SSH
-	case endpoint.RouteManagedWebRTC:
+	case endpoint.RouteCloudQUIC:
 		return bindingpb.ConnectionRouteKind_CONNECTION_ROUTE_KIND_CLOUD
 	default:
 		return bindingpb.ConnectionRouteKind_CONNECTION_ROUTE_KIND_UNSPECIFIED
@@ -448,7 +448,7 @@ func (host *Host) commitPairingEndpoint(ctx context.Context, preferredID endpoin
 	// 必须在 assembler 完成后绑定全部远程 Route，否则 share/manual Route 会保留配置却丢失 terminal capability。
 	pairedEndpoint := assembled.Registry.Endpoints[resolvedID]
 	for routeID, route := range pairedEndpoint.Routes {
-		if route.Kind == endpoint.RouteDirectWebRTCTCP || route.Kind == endpoint.RouteSSHWebRTCTCP || route.Kind == endpoint.RouteManagedWebRTC {
+		if route.Kind == endpoint.RouteDirectQUIC || route.Kind == endpoint.RouteSSHTCP || route.Kind == endpoint.RouteCloudQUIC {
 			route.CredentialRef = credentialRef
 			pairedEndpoint.Routes[routeID] = route
 		}

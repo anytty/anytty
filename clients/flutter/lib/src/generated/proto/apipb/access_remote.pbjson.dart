@@ -191,25 +191,6 @@ const RemoteStatusCommand$json = {
 final $typed_data.Uint8List remoteStatusCommandDescriptor =
     $convert.base64Decode('ChNSZW1vdGVTdGF0dXNDb21tYW5kSgQIARAC');
 
-@$core.Deprecated('Use remotePairStartCommandDescriptor instead')
-const RemotePairStartCommand$json = {
-  '1': 'RemotePairStartCommand',
-  '2': [
-    {'1': 'local_pair_url', '3': 2, '4': 1, '5': 9, '10': 'localPairUrl'},
-    {'1': 'ttl_seconds', '3': 3, '4': 1, '5': 5, '10': 'ttlSeconds'},
-    {'1': 'auth_ttl_seconds', '3': 4, '4': 1, '5': 5, '10': 'authTtlSeconds'},
-  ],
-  '9': [
-    {'1': 1, '2': 2},
-  ],
-};
-
-/// Descriptor for `RemotePairStartCommand`. Decode as a `google.protobuf.DescriptorProto`.
-final $typed_data.Uint8List remotePairStartCommandDescriptor = $convert.base64Decode(
-    'ChZSZW1vdGVQYWlyU3RhcnRDb21tYW5kEiQKDmxvY2FsX3BhaXJfdXJsGAIgASgJUgxsb2NhbF'
-    'BhaXJVcmwSHwoLdHRsX3NlY29uZHMYAyABKAVSCnR0bFNlY29uZHMSKAoQYXV0aF90dGxfc2Vj'
-    'b25kcxgEIAEoBVIOYXV0aFR0bFNlY29uZHNKBAgBEAI=');
-
 @$core.Deprecated('Use remoteLocalEnableCommandDescriptor instead')
 const RemoteLocalEnableCommand$json = {
   '1': 'RemoteLocalEnableCommand',
@@ -387,42 +368,6 @@ final $typed_data.Uint8List remoteStatusResultDescriptor = $convert.base64Decode
     'YWxDb3VudBIvChR1cGRhdGVkX2F0X3VuaXhfbmFubxgMIAEoA1IRdXBkYXRlZEF0VW5peE5hbm'
     '8=');
 
-@$core.Deprecated('Use remotePairStartResultDescriptor instead')
-const RemotePairStartResult$json = {
-  '1': 'RemotePairStartResult',
-  '2': [
-    {'1': 'type', '3': 1, '4': 1, '5': 9, '10': 'type'},
-    {'1': 'machine_id', '3': 2, '4': 1, '5': 9, '10': 'machineId'},
-    {'1': 'machine_name', '3': 3, '4': 1, '5': 9, '10': 'machineName'},
-    {'1': 'local_pair_url', '3': 4, '4': 1, '5': 9, '10': 'localPairUrl'},
-    {'1': 'pair_session_id', '3': 5, '4': 1, '5': 9, '10': 'pairSessionId'},
-    {'1': 'pair_secret', '3': 6, '4': 1, '5': 9, '10': 'pairSecret'},
-    {
-      '1': 'answer_proof_secret',
-      '3': 7,
-      '4': 1,
-      '5': 9,
-      '10': 'answerProofSecret'
-    },
-    {
-      '1': 'expires_at_unix_nano',
-      '3': 8,
-      '4': 1,
-      '5': 3,
-      '10': 'expiresAtUnixNano'
-    },
-  ],
-};
-
-/// Descriptor for `RemotePairStartResult`. Decode as a `google.protobuf.DescriptorProto`.
-final $typed_data.Uint8List remotePairStartResultDescriptor = $convert.base64Decode(
-    'ChVSZW1vdGVQYWlyU3RhcnRSZXN1bHQSEgoEdHlwZRgBIAEoCVIEdHlwZRIdCgptYWNoaW5lX2'
-    'lkGAIgASgJUgltYWNoaW5lSWQSIQoMbWFjaGluZV9uYW1lGAMgASgJUgttYWNoaW5lTmFtZRIk'
-    'Cg5sb2NhbF9wYWlyX3VybBgEIAEoCVIMbG9jYWxQYWlyVXJsEiYKD3BhaXJfc2Vzc2lvbl9pZB'
-    'gFIAEoCVINcGFpclNlc3Npb25JZBIfCgtwYWlyX3NlY3JldBgGIAEoCVIKcGFpclNlY3JldBIu'
-    'ChNhbnN3ZXJfcHJvb2Zfc2VjcmV0GAcgASgJUhFhbnN3ZXJQcm9vZlNlY3JldBIvChRleHBpcm'
-    'VzX2F0X3VuaXhfbmFubxgIIAEoA1IRZXhwaXJlc0F0VW5peE5hbm8=');
-
 @$core.Deprecated('Use remoteLocalStatusResultDescriptor instead')
 const RemoteLocalStatusResult$json = {
   '1': 'RemoteLocalStatusResult',
@@ -460,6 +405,338 @@ final $typed_data.Uint8List remoteLocalStatusResultDescriptor = $convert.base64D
     'ASgJUg1pY2VUY3BBZGRyZXNzEiAKDGljZV90Y3BfcG9ydBgHIAEoBVIKaWNlVGNwUG9ydBIvCh'
     'R1cGRhdGVkX2F0X3VuaXhfbmFubxgIIAEoA1IRdXBkYXRlZEF0VW5peE5hbm8SLQoScGFzc3dv'
     'cmRfcHJvdGVjdGVkGAkgASgIUhFwYXNzd29yZFByb3RlY3RlZA==');
+
+@$core.Deprecated('Use activeRemoteSessionDescriptor instead')
+const ActiveRemoteSession$json = {
+  '1': 'ActiveRemoteSession',
+  '2': [
+    {'1': 'session_id', '3': 1, '4': 1, '5': 9, '10': 'sessionId'},
+    {'1': 'grant_id', '3': 2, '4': 1, '5': 9, '10': 'grantId'},
+    {'1': 'client_label', '3': 3, '4': 1, '5': 9, '10': 'clientLabel'},
+    {'1': 'access_label', '3': 4, '4': 1, '5': 9, '10': 'accessLabel'},
+    {
+      '1': 'effective_level',
+      '3': 5,
+      '4': 1,
+      '5': 14,
+      '6': '.anytty.remote.auth.v1.AccessLevel',
+      '10': 'effectiveLevel'
+    },
+    {
+      '1': 'grant_mode',
+      '3': 6,
+      '4': 1,
+      '5': 14,
+      '6': '.anytty.remote.auth.v1.GrantMode',
+      '10': 'grantMode'
+    },
+    {
+      '1': 'origin',
+      '3': 7,
+      '4': 1,
+      '5': 14,
+      '6': '.anytty.remote.auth.v1.GrantOrigin',
+      '10': 'origin'
+    },
+    {
+      '1': 'connected_at_unix_nano',
+      '3': 8,
+      '4': 1,
+      '5': 3,
+      '10': 'connectedAtUnixNano'
+    },
+    {
+      '1': 'expires_at_unix_nano',
+      '3': 9,
+      '4': 1,
+      '5': 3,
+      '10': 'expiresAtUnixNano'
+    },
+    {'1': 'desktop_active', '3': 10, '4': 1, '5': 8, '10': 'desktopActive'},
+  ],
+};
+
+/// Descriptor for `ActiveRemoteSession`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List activeRemoteSessionDescriptor = $convert.base64Decode(
+    'ChNBY3RpdmVSZW1vdGVTZXNzaW9uEh0KCnNlc3Npb25faWQYASABKAlSCXNlc3Npb25JZBIZCg'
+    'hncmFudF9pZBgCIAEoCVIHZ3JhbnRJZBIhCgxjbGllbnRfbGFiZWwYAyABKAlSC2NsaWVudExh'
+    'YmVsEiEKDGFjY2Vzc19sYWJlbBgEIAEoCVILYWNjZXNzTGFiZWwSSwoPZWZmZWN0aXZlX2xldm'
+    'VsGAUgASgOMiIuYW55dHR5LnJlbW90ZS5hdXRoLnYxLkFjY2Vzc0xldmVsUg5lZmZlY3RpdmVM'
+    'ZXZlbBI/CgpncmFudF9tb2RlGAYgASgOMiAuYW55dHR5LnJlbW90ZS5hdXRoLnYxLkdyYW50TW'
+    '9kZVIJZ3JhbnRNb2RlEjoKBm9yaWdpbhgHIAEoDjIiLmFueXR0eS5yZW1vdGUuYXV0aC52MS5H'
+    'cmFudE9yaWdpblIGb3JpZ2luEjMKFmNvbm5lY3RlZF9hdF91bml4X25hbm8YCCABKANSE2Nvbm'
+    '5lY3RlZEF0VW5peE5hbm8SLwoUZXhwaXJlc19hdF91bml4X25hbm8YCSABKANSEWV4cGlyZXNB'
+    'dFVuaXhOYW5vEiUKDmRlc2t0b3BfYWN0aXZlGAogASgIUg1kZXNrdG9wQWN0aXZl');
+
+@$core.Deprecated('Use activeSessionListCommandDescriptor instead')
+const ActiveSessionListCommand$json = {
+  '1': 'ActiveSessionListCommand',
+};
+
+/// Descriptor for `ActiveSessionListCommand`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List activeSessionListCommandDescriptor =
+    $convert.base64Decode('ChhBY3RpdmVTZXNzaW9uTGlzdENvbW1hbmQ=');
+
+@$core.Deprecated('Use activeSessionListResultDescriptor instead')
+const ActiveSessionListResult$json = {
+  '1': 'ActiveSessionListResult',
+  '2': [
+    {
+      '1': 'sessions',
+      '3': 1,
+      '4': 3,
+      '5': 11,
+      '6': '.anytty.api.v1.ActiveRemoteSession',
+      '10': 'sessions'
+    },
+  ],
+};
+
+/// Descriptor for `ActiveSessionListResult`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List activeSessionListResultDescriptor =
+    $convert.base64Decode(
+        'ChdBY3RpdmVTZXNzaW9uTGlzdFJlc3VsdBI+CghzZXNzaW9ucxgBIAMoCzIiLmFueXR0eS5hcG'
+        'kudjEuQWN0aXZlUmVtb3RlU2Vzc2lvblIIc2Vzc2lvbnM=');
+
+@$core.Deprecated('Use activeSessionSetViewOnlyCommandDescriptor instead')
+const ActiveSessionSetViewOnlyCommand$json = {
+  '1': 'ActiveSessionSetViewOnlyCommand',
+  '2': [
+    {'1': 'session_id', '3': 1, '4': 1, '5': 9, '10': 'sessionId'},
+    {'1': 'view_only', '3': 2, '4': 1, '5': 8, '10': 'viewOnly'},
+  ],
+};
+
+/// Descriptor for `ActiveSessionSetViewOnlyCommand`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List activeSessionSetViewOnlyCommandDescriptor =
+    $convert.base64Decode(
+        'Ch9BY3RpdmVTZXNzaW9uU2V0Vmlld09ubHlDb21tYW5kEh0KCnNlc3Npb25faWQYASABKAlSCX'
+        'Nlc3Npb25JZBIbCgl2aWV3X29ubHkYAiABKAhSCHZpZXdPbmx5');
+
+@$core.Deprecated('Use activeSessionSetViewOnlyResultDescriptor instead')
+const ActiveSessionSetViewOnlyResult$json = {
+  '1': 'ActiveSessionSetViewOnlyResult',
+  '2': [
+    {
+      '1': 'session',
+      '3': 1,
+      '4': 1,
+      '5': 11,
+      '6': '.anytty.api.v1.ActiveRemoteSession',
+      '10': 'session'
+    },
+  ],
+};
+
+/// Descriptor for `ActiveSessionSetViewOnlyResult`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List activeSessionSetViewOnlyResultDescriptor =
+    $convert.base64Decode(
+        'Ch5BY3RpdmVTZXNzaW9uU2V0Vmlld09ubHlSZXN1bHQSPAoHc2Vzc2lvbhgBIAEoCzIiLmFueX'
+        'R0eS5hcGkudjEuQWN0aXZlUmVtb3RlU2Vzc2lvblIHc2Vzc2lvbg==');
+
+@$core.Deprecated('Use activeSessionKickCommandDescriptor instead')
+const ActiveSessionKickCommand$json = {
+  '1': 'ActiveSessionKickCommand',
+  '2': [
+    {'1': 'session_id', '3': 1, '4': 1, '5': 9, '10': 'sessionId'},
+    {'1': 'revoke_grant', '3': 2, '4': 1, '5': 8, '10': 'revokeGrant'},
+  ],
+};
+
+/// Descriptor for `ActiveSessionKickCommand`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List activeSessionKickCommandDescriptor =
+    $convert.base64Decode(
+        'ChhBY3RpdmVTZXNzaW9uS2lja0NvbW1hbmQSHQoKc2Vzc2lvbl9pZBgBIAEoCVIJc2Vzc2lvbk'
+        'lkEiEKDHJldm9rZV9ncmFudBgCIAEoCFILcmV2b2tlR3JhbnQ=');
+
+@$core.Deprecated('Use activeSessionKickResultDescriptor instead')
+const ActiveSessionKickResult$json = {
+  '1': 'ActiveSessionKickResult',
+  '2': [
+    {'1': 'revoked', '3': 1, '4': 1, '5': 8, '10': 'revoked'},
+  ],
+};
+
+/// Descriptor for `ActiveSessionKickResult`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List activeSessionKickResultDescriptor =
+    $convert.base64Decode(
+        'ChdBY3RpdmVTZXNzaW9uS2lja1Jlc3VsdBIYCgdyZXZva2VkGAEgASgIUgdyZXZva2Vk');
+
+@$core.Deprecated('Use assistCodeCreateCommandDescriptor instead')
+const AssistCodeCreateCommand$json = {
+  '1': 'AssistCodeCreateCommand',
+  '2': [
+    {'1': 'ttl_seconds', '3': 1, '4': 1, '5': 3, '10': 'ttlSeconds'},
+    {
+      '1': 'max_level',
+      '3': 2,
+      '4': 1,
+      '5': 14,
+      '6': '.anytty.remote.auth.v1.AccessLevel',
+      '10': 'maxLevel'
+    },
+  ],
+};
+
+/// Descriptor for `AssistCodeCreateCommand`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List assistCodeCreateCommandDescriptor = $convert.base64Decode(
+    'ChdBc3Npc3RDb2RlQ3JlYXRlQ29tbWFuZBIfCgt0dGxfc2Vjb25kcxgBIAEoA1IKdHRsU2Vjb2'
+    '5kcxI/CgltYXhfbGV2ZWwYAiABKA4yIi5hbnl0dHkucmVtb3RlLmF1dGgudjEuQWNjZXNzTGV2'
+    'ZWxSCG1heExldmVs');
+
+@$core.Deprecated('Use assistCodeCreateResultDescriptor instead')
+const AssistCodeCreateResult$json = {
+  '1': 'AssistCodeCreateResult',
+  '2': [
+    {'1': 'assist_code', '3': 1, '4': 1, '5': 9, '10': 'assistCode'},
+    {
+      '1': 'expires_at_unix_nano',
+      '3': 2,
+      '4': 1,
+      '5': 3,
+      '10': 'expiresAtUnixNano'
+    },
+    {'1': 'lan_pin', '3': 3, '4': 1, '5': 9, '10': 'lanPin'},
+  ],
+};
+
+/// Descriptor for `AssistCodeCreateResult`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List assistCodeCreateResultDescriptor = $convert.base64Decode(
+    'ChZBc3Npc3RDb2RlQ3JlYXRlUmVzdWx0Eh8KC2Fzc2lzdF9jb2RlGAEgASgJUgphc3Npc3RDb2'
+    'RlEi8KFGV4cGlyZXNfYXRfdW5peF9uYW5vGAIgASgDUhFleHBpcmVzQXRVbml4TmFubxIXCgds'
+    'YW5fcGluGAMgASgJUgZsYW5QaW4=');
+
+@$core.Deprecated('Use assistCodeCancelCommandDescriptor instead')
+const AssistCodeCancelCommand$json = {
+  '1': 'AssistCodeCancelCommand',
+  '2': [
+    {'1': 'assist_code', '3': 1, '4': 1, '5': 9, '10': 'assistCode'},
+  ],
+};
+
+/// Descriptor for `AssistCodeCancelCommand`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List assistCodeCancelCommandDescriptor =
+    $convert.base64Decode(
+        'ChdBc3Npc3RDb2RlQ2FuY2VsQ29tbWFuZBIfCgthc3Npc3RfY29kZRgBIAEoCVIKYXNzaXN0Q2'
+        '9kZQ==');
+
+@$core.Deprecated('Use assistCodeCancelResultDescriptor instead')
+const AssistCodeCancelResult$json = {
+  '1': 'AssistCodeCancelResult',
+};
+
+/// Descriptor for `AssistCodeCancelResult`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List assistCodeCancelResultDescriptor =
+    $convert.base64Decode('ChZBc3Npc3RDb2RlQ2FuY2VsUmVzdWx0');
+
+@$core.Deprecated('Use assistConsentRequestViewDescriptor instead')
+const AssistConsentRequestView$json = {
+  '1': 'AssistConsentRequestView',
+  '2': [
+    {'1': 'request_id', '3': 1, '4': 1, '5': 9, '10': 'requestId'},
+    {'1': 'assist_code', '3': 2, '4': 1, '5': 9, '10': 'assistCode'},
+    {'1': 'client_label', '3': 3, '4': 1, '5': 9, '10': 'clientLabel'},
+    {
+      '1': 'subject_key_fingerprint',
+      '3': 4,
+      '4': 1,
+      '5': 9,
+      '10': 'subjectKeyFingerprint'
+    },
+    {
+      '1': 'requested_level',
+      '3': 5,
+      '4': 1,
+      '5': 14,
+      '6': '.anytty.remote.auth.v1.AccessLevel',
+      '10': 'requestedLevel'
+    },
+    {
+      '1': 'expires_at_unix_nano',
+      '3': 6,
+      '4': 1,
+      '5': 3,
+      '10': 'expiresAtUnixNano'
+    },
+  ],
+};
+
+/// Descriptor for `AssistConsentRequestView`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List assistConsentRequestViewDescriptor = $convert.base64Decode(
+    'ChhBc3Npc3RDb25zZW50UmVxdWVzdFZpZXcSHQoKcmVxdWVzdF9pZBgBIAEoCVIJcmVxdWVzdE'
+    'lkEh8KC2Fzc2lzdF9jb2RlGAIgASgJUgphc3Npc3RDb2RlEiEKDGNsaWVudF9sYWJlbBgDIAEo'
+    'CVILY2xpZW50TGFiZWwSNgoXc3ViamVjdF9rZXlfZmluZ2VycHJpbnQYBCABKAlSFXN1YmplY3'
+    'RLZXlGaW5nZXJwcmludBJLCg9yZXF1ZXN0ZWRfbGV2ZWwYBSABKA4yIi5hbnl0dHkucmVtb3Rl'
+    'LmF1dGgudjEuQWNjZXNzTGV2ZWxSDnJlcXVlc3RlZExldmVsEi8KFGV4cGlyZXNfYXRfdW5peF'
+    '9uYW5vGAYgASgDUhFleHBpcmVzQXRVbml4TmFubw==');
+
+@$core.Deprecated('Use assistConsentListCommandDescriptor instead')
+const AssistConsentListCommand$json = {
+  '1': 'AssistConsentListCommand',
+};
+
+/// Descriptor for `AssistConsentListCommand`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List assistConsentListCommandDescriptor =
+    $convert.base64Decode('ChhBc3Npc3RDb25zZW50TGlzdENvbW1hbmQ=');
+
+@$core.Deprecated('Use assistConsentListResultDescriptor instead')
+const AssistConsentListResult$json = {
+  '1': 'AssistConsentListResult',
+  '2': [
+    {
+      '1': 'requests',
+      '3': 1,
+      '4': 3,
+      '5': 11,
+      '6': '.anytty.api.v1.AssistConsentRequestView',
+      '10': 'requests'
+    },
+  ],
+};
+
+/// Descriptor for `AssistConsentListResult`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List assistConsentListResultDescriptor =
+    $convert.base64Decode(
+        'ChdBc3Npc3RDb25zZW50TGlzdFJlc3VsdBJDCghyZXF1ZXN0cxgBIAMoCzInLmFueXR0eS5hcG'
+        'kudjEuQXNzaXN0Q29uc2VudFJlcXVlc3RWaWV3UghyZXF1ZXN0cw==');
+
+@$core.Deprecated('Use assistConsentDecideCommandDescriptor instead')
+const AssistConsentDecideCommand$json = {
+  '1': 'AssistConsentDecideCommand',
+  '2': [
+    {'1': 'request_id', '3': 1, '4': 1, '5': 9, '10': 'requestId'},
+    {'1': 'allow', '3': 2, '4': 1, '5': 8, '10': 'allow'},
+    {
+      '1': 'granted_level',
+      '3': 3,
+      '4': 1,
+      '5': 14,
+      '6': '.anytty.remote.auth.v1.AccessLevel',
+      '10': 'grantedLevel'
+    },
+  ],
+};
+
+/// Descriptor for `AssistConsentDecideCommand`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List assistConsentDecideCommandDescriptor =
+    $convert.base64Decode(
+        'ChpBc3Npc3RDb25zZW50RGVjaWRlQ29tbWFuZBIdCgpyZXF1ZXN0X2lkGAEgASgJUglyZXF1ZX'
+        'N0SWQSFAoFYWxsb3cYAiABKAhSBWFsbG93EkcKDWdyYW50ZWRfbGV2ZWwYAyABKA4yIi5hbnl0'
+        'dHkucmVtb3RlLmF1dGgudjEuQWNjZXNzTGV2ZWxSDGdyYW50ZWRMZXZlbA==');
+
+@$core.Deprecated('Use assistConsentDecideResultDescriptor instead')
+const AssistConsentDecideResult$json = {
+  '1': 'AssistConsentDecideResult',
+  '2': [
+    {'1': 'accepted', '3': 1, '4': 1, '5': 8, '10': 'accepted'},
+  ],
+};
+
+/// Descriptor for `AssistConsentDecideResult`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List assistConsentDecideResultDescriptor =
+    $convert.base64Decode(
+        'ChlBc3Npc3RDb25zZW50RGVjaWRlUmVzdWx0EhoKCGFjY2VwdGVkGAEgASgIUghhY2NlcHRlZA'
+        '==');
 
 @$core.Deprecated('Use remoteCloudStatusResultDescriptor instead')
 const RemoteCloudStatusResult$json = {

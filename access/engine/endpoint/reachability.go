@@ -24,11 +24,11 @@ func (reachability EndpointReachability) Allows(kind RouteKind) bool {
 	switch kind {
 	case RouteLocalUnix:
 		return reachability.Local
-	case RouteDirectWebRTCTCP:
+	case RouteDirectQUIC:
 		return reachability.LAN
-	case RouteSSHWebRTCTCP:
+	case RouteSSHTCP:
 		return reachability.SSH
-	case RouteManagedWebRTC:
+	case RouteCloudQUIC:
 		return reachability.Cloud
 	default:
 		return false
@@ -62,11 +62,11 @@ func ReachabilityForEndpoint(endpointID EndpointID, cloud cloudroute.State, rout
 		switch kind {
 		case RouteLocalUnix:
 			projection.Local = true
-		case RouteDirectWebRTCTCP:
+		case RouteDirectQUIC:
 			projection.LAN = true
-		case RouteSSHWebRTCTCP:
+		case RouteSSHTCP:
 			projection.SSH = true
-		case RouteManagedWebRTC:
+		case RouteCloudQUIC:
 			projection.Cloud = true
 		}
 	}

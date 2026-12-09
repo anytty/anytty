@@ -8,7 +8,7 @@ import (
 
 func TestPairingTargetKeepsClaimRoutesIsolatedFromLocalDiscovery(t *testing.T) {
 	claimRoute := endpoint.AccessRoute{
-		ID: "direct", Kind: endpoint.RouteDirectWebRTCTCP, Enabled: true,
+		ID: "direct", Kind: endpoint.RouteDirectQUIC, Enabled: true,
 		Source: endpoint.SourceBootstrap, PolicySource: endpoint.SourceBootstrap,
 		SignalingAddresses: []string{"47.108.66.192:41120"},
 		ICETCPAddresses:    []string{"47.108.66.192:41120"},

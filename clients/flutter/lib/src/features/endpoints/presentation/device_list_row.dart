@@ -231,7 +231,7 @@ bool _hasEnabledCloudRoute(EndpointConfigV1 endpoint) {
   return endpoint.routes.any(
     (route) =>
         route.enabled &&
-        route.whichRoute() == EndpointRouteConfigV1_Route.managedWebrtc,
+        route.whichRoute() == EndpointRouteConfigV1_Route.cloudQuic,
   );
 }
 
@@ -362,20 +362,20 @@ String _routeLabels(BuildContext context, EndpointConfigV1 endpoint) {
   }
   final selected = switch (endpoint.selectionPolicy.routePreference) {
     EndpointRoutePreference.ENDPOINT_ROUTE_PREFERENCE_DIRECT =>
-      EndpointRouteConfigV1_Route.directWebrtcTcp,
+      EndpointRouteConfigV1_Route.directQuic,
     EndpointRoutePreference.ENDPOINT_ROUTE_PREFERENCE_SSH =>
-      EndpointRouteConfigV1_Route.sshWebrtcTcp,
+      EndpointRouteConfigV1_Route.sshTcp,
     EndpointRoutePreference.ENDPOINT_ROUTE_PREFERENCE_MANAGED_CLOUD =>
-      EndpointRouteConfigV1_Route.managedWebrtc,
+      EndpointRouteConfigV1_Route.cloudQuic,
     _ => null,
   };
   if (selected != null) configured.add(selected);
 
   const order = [
     EndpointRouteConfigV1_Route.localUnix,
-    EndpointRouteConfigV1_Route.directWebrtcTcp,
-    EndpointRouteConfigV1_Route.sshWebrtcTcp,
-    EndpointRouteConfigV1_Route.managedWebrtc,
+    EndpointRouteConfigV1_Route.directQuic,
+    EndpointRouteConfigV1_Route.sshTcp,
+    EndpointRouteConfigV1_Route.cloudQuic,
   ];
   return [
     for (final kind in order)
@@ -400,13 +400,13 @@ String _configuredRouteLabel(
       en: 'Local',
       zh: '本地',
     ),
-    EndpointRouteConfigV1_Route.directWebrtcTcp => anyttyText(
+    EndpointRouteConfigV1_Route.directQuic => anyttyText(
       context,
       en: 'Direct',
       zh: '直连',
     ),
-    EndpointRouteConfigV1_Route.sshWebrtcTcp => 'SSH',
-    EndpointRouteConfigV1_Route.managedWebrtc => 'Cloud',
+    EndpointRouteConfigV1_Route.sshTcp => 'SSH',
+    EndpointRouteConfigV1_Route.cloudQuic => 'Cloud',
     EndpointRouteConfigV1_Route.notSet => anyttyText(
       context,
       en: 'Route',

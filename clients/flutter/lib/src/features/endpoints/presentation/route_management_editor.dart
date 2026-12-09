@@ -107,12 +107,12 @@ final class _RouteEditorFormState extends ConsumerState<_RouteEditorForm> {
   void initState() {
     super.initState();
     final route = widget.route;
-    final direct = route.hasDirectWebrtcTcp()
-        ? route.directWebrtcTcp
-        : DirectWebRTCTCPRouteConfig();
-    final ssh = route.hasSshWebrtcTcp()
-        ? route.sshWebrtcTcp
-        : SSHWebRTCTCPRouteConfig(port: 22);
+    final direct = route.hasDirectQuic()
+        ? route.directQuic
+        : DirectQUICRouteConfig();
+    final ssh = route.hasSshTcp()
+        ? route.sshTcp
+        : SSHTCPRouteConfig(port: 22);
     _routeId = TextEditingController(text: route.routeId);
     _displayName = TextEditingController(text: route.displayName);
     _advancedDirect = !sameRouteValues(
@@ -402,7 +402,7 @@ final class _RouteEditorFormState extends ConsumerState<_RouteEditorForm> {
       ..source = EndpointSource.ENDPOINT_SOURCE_USER
       ..policySource = EndpointSource.ENDPOINT_SOURCE_USER;
     if (_kind == EndpointRouteKind.direct) {
-      final direct = route.directWebrtcTcp.deepCopy();
+      final direct = route.directQuic.deepCopy();
       final setup = splitRouteValues(
         _advancedDirect ? _setupAddresses.text : _directAddresses.text,
       );
@@ -414,9 +414,9 @@ final class _RouteEditorFormState extends ConsumerState<_RouteEditorForm> {
         ..signalingAddresses.addAll(setup)
         ..iceTcpAddresses.clear()
         ..iceTcpAddresses.addAll(ice);
-      route.directWebrtcTcp = direct;
+      route.directQuic = direct;
     } else if (_kind == EndpointRouteKind.ssh) {
-      final ssh = route.sshWebrtcTcp.deepCopy()
+      final ssh = route.sshTcp.deepCopy()
         ..host = _sshHost.text.trim()
         ..port = int.tryParse(_sshPort.text) ?? 0
         ..user = _sshUser.text.trim()
@@ -426,7 +426,7 @@ final class _RouteEditorFormState extends ConsumerState<_RouteEditorForm> {
       ssh.hostKeyFingerprints
         ..clear()
         ..addAll(splitRouteValues(_hostKeys.text));
-      route.sshWebrtcTcp = ssh;
+      route.sshTcp = ssh;
     }
     final error = validateEndpointRoute(
       widget.endpoint,

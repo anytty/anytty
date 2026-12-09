@@ -63,8 +63,8 @@ func TestConnectionPolicyUsesGoRegistryTransactionAndAvailability(t *testing.T) 
 		EndpointId: "studio",
 		Policy: &bindingpb.ConnectionPolicy{
 			RoutePreference: remoteauthpb.EndpointRoutePreference_ENDPOINT_ROUTE_PREFERENCE_DIRECT,
-			CloudRelayMode:  remoteauthpb.ManagedWebRTCRelayMode_MANAGED_WEBRTC_RELAY_MODE_RELAY_ONLY,
-			RelayTransport:  remoteauthpb.ManagedWebRTCRelayTransport_MANAGED_WEBRTC_RELAY_TRANSPORT_TCP,
+			CloudRelayMode:  remoteauthpb.CloudRelayMode_CLOUD_RELAY_MODE_RELAY_ONLY,
+			RelayTransport:  remoteauthpb.CloudRelayTransport_CLOUD_RELAY_TRANSPORT_TCP,
 		},
 	})
 	if err != nil {
@@ -92,8 +92,8 @@ func TestConnectionPolicyUsesGoRegistryTransactionAndAvailability(t *testing.T) 
 		EndpointId: "studio",
 		Policy: &bindingpb.ConnectionPolicy{
 			RoutePreference: remoteauthpb.EndpointRoutePreference_ENDPOINT_ROUTE_PREFERENCE_MANAGED_CLOUD,
-			CloudRelayMode:  remoteauthpb.ManagedWebRTCRelayMode_MANAGED_WEBRTC_RELAY_MODE_RELAY_ONLY,
-			RelayTransport:  remoteauthpb.ManagedWebRTCRelayTransport_MANAGED_WEBRTC_RELAY_TRANSPORT_TCP,
+			CloudRelayMode:  remoteauthpb.CloudRelayMode_CLOUD_RELAY_MODE_RELAY_ONLY,
+			RelayTransport:  remoteauthpb.CloudRelayTransport_CLOUD_RELAY_TRANSPORT_TCP,
 		},
 	})
 	if err != nil {
@@ -235,9 +235,9 @@ func TestPairingBindsGrantToExistingShareRoutesAfterAssembly(t *testing.T) {
 		ID: "shared", Label: "Shared", LabelSource: endpoint.SourceShare, DaemonIdentity: identity,
 		ConnectMode: endpoint.ConnectOnDemand, Enabled: true,
 		Routes: map[endpoint.RouteID]endpoint.AccessRoute{
-			"direct": {ID: "direct", Kind: endpoint.RouteDirectWebRTCTCP, Enabled: true, Source: endpoint.SourceShare, PolicySource: endpoint.SourceShare, SignalingAddresses: []string{"127.0.0.1:41120"}, ICETCPAddresses: []string{"127.0.0.1:41121"}},
-			"ssh":    {ID: "ssh", Kind: endpoint.RouteSSHWebRTCTCP, Enabled: true, Source: endpoint.SourceShare, PolicySource: endpoint.SourceShare, Host: "127.0.0.1", User: "anytty", HostKeyFingerprints: []string{"SHA256:test"}, CredentialDescriptor: &endpoint.CredentialDescriptor{DescriptorID: "ssh-key", Kind: endpoint.CredentialSSHPrivateKey}, SSHCredentialRef: "ssh-platform-existing", RemoteSignalingAddress: "127.0.0.1:41120", RemoteICETCPAddress: "127.0.0.1:41121"},
-			"cloud":  {ID: "cloud", Kind: endpoint.RouteManagedWebRTC, Enabled: true, Source: endpoint.SourceShare, PolicySource: endpoint.SourceShare, TargetDeviceID: identity.DeviceID, RelayMode: endpoint.RelayAuto},
+			"direct": {ID: "direct", Kind: endpoint.RouteDirectQUIC, Enabled: true, Source: endpoint.SourceShare, PolicySource: endpoint.SourceShare, SignalingAddresses: []string{"127.0.0.1:41120"}, ICETCPAddresses: []string{"127.0.0.1:41121"}},
+			"ssh":    {ID: "ssh", Kind: endpoint.RouteSSHTCP, Enabled: true, Source: endpoint.SourceShare, PolicySource: endpoint.SourceShare, Host: "127.0.0.1", User: "anytty", HostKeyFingerprints: []string{"SHA256:test"}, CredentialDescriptor: &endpoint.CredentialDescriptor{DescriptorID: "ssh-key", Kind: endpoint.CredentialSSHPrivateKey}, SSHCredentialRef: "ssh-platform-existing", RemoteSignalingAddress: "127.0.0.1:41120", RemoteICETCPAddress: "127.0.0.1:41121"},
+			"cloud":  {ID: "cloud", Kind: endpoint.RouteCloudQUIC, Enabled: true, Source: endpoint.SourceShare, PolicySource: endpoint.SourceShare, TargetDeviceID: identity.DeviceID, RelayMode: endpoint.RelayAuto},
 		},
 	}
 	wireShared, err := endpoint.EndpointToProto(shared)
@@ -248,7 +248,7 @@ func TestPairingBindsGrantToExistingShareRoutesAfterAssembly(t *testing.T) {
 		t.Fatal(err)
 	}
 	candidate := endpoint.EndpointCandidate{Source: endpoint.SourceBootstrap, Identity: identity, Routes: []endpoint.AccessRoute{{
-		ID: "direct", Kind: endpoint.RouteDirectWebRTCTCP, Enabled: true, Source: endpoint.SourceBootstrap, PolicySource: endpoint.SourceBootstrap,
+		ID: "direct", Kind: endpoint.RouteDirectQUIC, Enabled: true, Source: endpoint.SourceBootstrap, PolicySource: endpoint.SourceBootstrap,
 		SignalingAddresses: []string{"127.0.0.1:41120"}, ICETCPAddresses: []string{"127.0.0.1:41121"},
 	}}}
 	paired, _, err := host.commitPairingEndpoint(context.Background(), "shared", candidate, "grant-shared")
@@ -264,7 +264,7 @@ func TestPairingBindsGrantToExistingShareRoutesAfterAssembly(t *testing.T) {
 		}
 	}
 	for _, route := range paired.GetRoutes() {
-		if route.GetRouteId() == "ssh" && route.GetSshWebrtcTcp().GetSshCredentialRef() != "ssh-platform-existing" {
+		if route.GetRouteId() == "ssh" && route.GetSshTcp().GetSshCredentialRef() != "ssh-platform-existing" {
 			t.Fatalf("SSH signer ref was replaced: %#v", route)
 		}
 	}
@@ -280,7 +280,7 @@ func TestSSHCredentialProvisionCommitsRouteAndRollsBackNewKeyOnStoreFailure(t *t
 	if err != nil {
 		t.Fatal(err)
 	}
-	route := result.GetEndpoint().GetRoutes()[0].GetSshWebrtcTcp()
+	route := result.GetEndpoint().GetRoutes()[0].GetSshTcp()
 	if route.GetSshCredentialRef() != result.GetCredentialRef() || !strings.HasPrefix(result.GetCredentialRef(), platformSSHCredentialPrefix) {
 		t.Fatalf("provisioned SSH route = %#v result=%#v", route, result)
 	}
@@ -311,7 +311,7 @@ func TestSSHCredentialProvisionCommitsRouteAndRollsBackNewKeyOnStoreFailure(t *t
 		t.Fatal(err)
 	}
 	for _, value := range registry.GetRegistry().GetEndpoints() {
-		if value.GetEndpointId() == "backup" && value.GetRoutes()[0].GetSshWebrtcTcp().GetSshCredentialRef() != "" {
+		if value.GetEndpointId() == "backup" && value.GetRoutes()[0].GetSshTcp().GetSshCredentialRef() != "" {
 			t.Fatalf("failed provision published SSH credential ref: %#v", value)
 		}
 	}
@@ -322,7 +322,7 @@ func TestEndpointUpsertRemovingRouteDeletesUnreferencedCredentials(t *testing.T)
 	host := platform.host()
 	configured := testSSHEndpointProto(t, "studio")
 	configured.Routes[0].CredentialRef = "credential:studio"
-	configured.Routes[0].GetSshWebrtcTcp().SshCredentialRef = platformSSHCredentialRef("studio", "ssh")
+	configured.Routes[0].GetSshTcp().SshCredentialRef = platformSSHCredentialRef("studio", "ssh")
 	platform.credentials["credential:studio"] = "grant"
 	platform.sshKeys[platformSSHCredentialRef("studio", "ssh")] = []byte("private-key")
 	if _, err := host.UpsertEndpoint(context.Background(), &bindingpb.EndpointUpsertRequest{Endpoint: configured}); err != nil {
@@ -353,7 +353,7 @@ func testEndpointProto(t *testing.T, id, deviceID, credentialRef string) *remote
 		ConnectMode:    endpoint.ConnectOnDemand, Enabled: true,
 		Routes: map[endpoint.RouteID]endpoint.AccessRoute{
 			"direct": {
-				ID: "direct", Kind: endpoint.RouteDirectWebRTCTCP, Enabled: true, Source: endpoint.SourceBootstrap, PolicySource: endpoint.SourceBootstrap,
+				ID: "direct", Kind: endpoint.RouteDirectQUIC, Enabled: true, Source: endpoint.SourceBootstrap, PolicySource: endpoint.SourceBootstrap,
 				CredentialRef: credentialRef, SignalingAddresses: []string{"127.0.0.1:41120"}, ICETCPAddresses: []string{"127.0.0.1:41121"},
 			},
 		},
@@ -373,7 +373,7 @@ func testManagedEndpointProto(t *testing.T, id, deviceID, credentialRef string) 
 		t.Fatal(err)
 	}
 	model.Routes["cloud"] = endpoint.AccessRoute{
-		ID: "cloud", Kind: endpoint.RouteManagedWebRTC, Enabled: true,
+		ID: "cloud", Kind: endpoint.RouteCloudQUIC, Enabled: true,
 		Source: endpoint.SourceCloud, PolicySource: endpoint.SourceBootstrap,
 		TargetDeviceID: deviceID, RelayMode: endpoint.RelayAuto, RelayTransport: endpoint.RelayTransportAuto,
 	}
@@ -393,7 +393,7 @@ func testSSHEndpointProto(t *testing.T, id string) *remoteauthpb.EndpointConfigV
 		ConnectMode:    endpoint.ConnectOnDemand, Enabled: true,
 		Routes: map[endpoint.RouteID]endpoint.AccessRoute{
 			"ssh": {
-				ID: "ssh", Kind: endpoint.RouteSSHWebRTCTCP, Enabled: true, Source: endpoint.SourceShare, PolicySource: endpoint.SourceShare,
+				ID: "ssh", Kind: endpoint.RouteSSHTCP, Enabled: true, Source: endpoint.SourceShare, PolicySource: endpoint.SourceShare,
 				Host: "127.0.0.1", User: "anytty", HostKeyFingerprints: []string{"SHA256:test"},
 				CredentialDescriptor:   &endpoint.CredentialDescriptor{DescriptorID: "ssh-key", Kind: endpoint.CredentialSSHPrivateKey},
 				RemoteSignalingAddress: "127.0.0.1:41120", RemoteICETCPAddress: "127.0.0.1:41121",

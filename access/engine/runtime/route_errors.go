@@ -39,11 +39,11 @@ func routeLabel(route endpoint.AccessRoute) string {
 		return name
 	}
 	switch route.Kind {
-	case endpoint.RouteDirectWebRTCTCP:
+	case endpoint.RouteDirectQUIC:
 		return "Direct"
-	case endpoint.RouteManagedWebRTC:
+	case endpoint.RouteCloudQUIC:
 		return "Cloud"
-	case endpoint.RouteSSHWebRTCTCP:
+	case endpoint.RouteSSHTCP:
 		return "SSH"
 	default:
 		return string(route.Kind)

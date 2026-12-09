@@ -59,15 +59,21 @@ class CloudClientAccessMode extends $pb.ProtobufEnum {
       CloudClientAccessMode._(
           2, _omitEnumNames ? '' : 'CLOUD_CLIENT_ACCESS_MODE_PAIRING');
 
+  /// ACCOUNT 只用于同账号首次连接的短 attestation 信令准入；DataChannel 仍执行 AccountOpen。
+  static const CloudClientAccessMode CLOUD_CLIENT_ACCESS_MODE_ACCOUNT =
+      CloudClientAccessMode._(
+          3, _omitEnumNames ? '' : 'CLOUD_CLIENT_ACCESS_MODE_ACCOUNT');
+
   static const $core.List<CloudClientAccessMode> values =
       <CloudClientAccessMode>[
     CLOUD_CLIENT_ACCESS_MODE_UNSPECIFIED,
     CLOUD_CLIENT_ACCESS_MODE_CAPABILITY,
     CLOUD_CLIENT_ACCESS_MODE_PAIRING,
+    CLOUD_CLIENT_ACCESS_MODE_ACCOUNT,
   ];
 
   static final $core.List<CloudClientAccessMode?> _byValue =
-      $pb.ProtobufEnum.$_initByValueList(values, 2);
+      $pb.ProtobufEnum.$_initByValueList(values, 3);
   static CloudClientAccessMode? valueOf($core.int value) =>
       value < 0 || value >= _byValue.length ? null : _byValue[value];
 

@@ -47,7 +47,7 @@ func BootstrapAccountPeer(ctx context.Context, cloud *cloudclient.Client, reques
 		return remoteauth.ClientAccountResult{}, errors.New("account bootstrap request is incomplete")
 	}
 	route := request.Route
-	if route.Kind != endpoint.RouteManagedWebRTC {
+	if route.Kind != endpoint.RouteCloudQUIC {
 		return remoteauth.ClientAccountResult{}, errors.New("account bootstrap requires a managed Cloud route")
 	}
 	if route.ID == "" {

@@ -32,7 +32,7 @@ func TestAttemptRequestBindsOneRouteAndGeneration(t *testing.T) {
 	if stamp := request.Stamp(); stamp.EndpointID != "studio" || stamp.RouteID != "ssh" || stamp.Generation != 7 {
 		t.Fatalf("attempt stamp = %#v", stamp)
 	}
-	if request.Route().Kind != endpoint.RouteSSHWebRTCTCP || request.Intent() != ConnectIntentInteractive {
+	if request.Route().Kind != endpoint.RouteSSHTCP || request.Intent() != ConnectIntentInteractive {
 		t.Fatalf("attempt contract = route %#v intent %q", request.Route(), request.Intent())
 	}
 }

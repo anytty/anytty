@@ -36,10 +36,10 @@ message ClientHello {
   uint64 attempt_generation = 6;
   RelayPreference relay_preference = 7;
   // presence_probe only verifies this daemon's live AgentGateway presence.
-  // It never allocates a ClientSession, Relay reservation, or WebRTC peer.
+  // It never allocates a ClientSession, Relay reservation, or QUIC session.
   bool presence_probe = 8;
   // Relay transport requested for this attempt. Edge must forward it to the
-  // daemon so both WebRTC peers use the same TURN transport.
+  // daemon so both QUIC peers use the same relay transport.
   RelayTransport relay_transport = 9;
   oneof authorization {
     // cloud_route_grant 是 owning daemon 签发给已配对 ClientAccessIdentity 的长期发现和信令授权。
@@ -241,7 +241,7 @@ message EdgeSignal {
   }
 }
 
-// ClientGateway 只承载 Cloud WebRTC 信令；DataChannel 建立后业务流量完全绕过该 stream。
+// ClientGateway 只承载 Cloud QUIC 信令；QUIC 会话建立后业务流量完全绕过该 stream。
 service ClientGateway {
   rpc Connect(stream ClientSignal) returns (stream EdgeSignal);
 }

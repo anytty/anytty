@@ -108,7 +108,7 @@ func (capabilities SessionCapabilities) Satisfies(requirements SessionRequiremen
 }
 
 // DefaultSessionCapabilities is the conservative per-kind projection used when
-// the composition root has no route-specific evidence. Existing WebRTC routes
+// the composition root has no route-specific evidence. Remote routes
 // may carry unreliable media; local Unix may not. Raw TCP/SSH/WebSocket
 // adapters must supply explicit evidence because they have no registry kind of
 // their own in Phase 4A.
@@ -119,7 +119,7 @@ func DefaultSessionCapabilities(kind RouteKind) SessionCapabilities {
 		TransportKind:   string(kind),
 	}
 	switch kind {
-	case RouteDirectWebRTCTCP, RouteSSHWebRTCTCP, RouteManagedWebRTC:
+	case RouteDirectQUIC, RouteSSHTCP, RouteCloudQUIC:
 		capabilities.UnreliableMedia = true
 	}
 	return capabilities

@@ -45,37 +45,6 @@ void main() {
     expect(runtime.lastCommand?.importPairing.expectedEndpointId, 'studio');
   });
 
-  test(
-    'previews and commits endpoint shares through separate Go operations',
-    () async {
-      final runtime = _FakeRuntime();
-      final repository = EndpointRepository(runtime);
-
-      final preview = await repository.receiveEndpointShare(
-        'anytty://share?payload=test-offer',
-      );
-      expect(preview.endpointId, 'shared-studio');
-      expect(preview.routeDiffs.single.action, 'add');
-      expect(runtime.released, [86]);
-      expect(
-        runtime.lastCommand?.whichCommand(),
-        EngineCommand_Command.endpointShareReceive,
-      );
-
-      final imported = await repository.commitEndpointShare(
-        preview.importToken,
-      );
-      expect(imported.endpoint.endpointId, 'shared-studio');
-      expect(imported.authorizationRequired, isTrue);
-      expect(runtime.released, [86, 87]);
-      expect(
-        runtime.lastCommand?.whichCommand(),
-        EngineCommand_Command.endpointShareCommit,
-      );
-      expect(runtime.lastCommand?.endpointShareCommit.importToken, 'preview-1');
-    },
-  );
-
   test('probes Cloud presence without opening a terminal session', () async {
     final runtime = _FakeRuntime();
     final presence = await EndpointRepository(runtime)
@@ -183,58 +152,6 @@ final class _FakeRuntime implements AnyttyEngineRuntime {
   @override
   int command(EngineCommand command) {
     lastCommand = command.deepCopy();
-    if (command.whichCommand() == EngineCommand_Command.endpointShareReceive) {
-      scheduleMicrotask(() {
-        _events.add(
-          EventEnvelope(
-            endpointShareReceive: EndpointShareReceiveResult(
-              requestId: command.endpointShareReceive.requestId,
-              operationHandle: Int64(86),
-              preview: EndpointSharePreview(
-                importToken: 'preview-1',
-                endpointId: 'shared-studio',
-                label: 'Shared Studio',
-                identity: EndpointDaemonIdentity(
-                  deviceId: 'shared-studio',
-                  deviceFingerprint: 'SHA256:shared',
-                ),
-                routeDiffs: [
-                  EndpointShareRouteDiff(
-                    routeId: 'direct-office',
-                    routeKind: 'direct',
-                    action: 'add',
-                  ),
-                ],
-              ),
-            ),
-          ),
-        );
-      });
-      return 86;
-    }
-    if (command.whichCommand() == EngineCommand_Command.endpointShareCommit) {
-      scheduleMicrotask(() {
-        final endpoint = EndpointConfigV1(
-          endpointId: 'shared-studio',
-          label: 'Shared Studio',
-        );
-        _events.add(
-          EventEnvelope(
-            endpointShareCommit: EndpointShareCommitResult(
-              requestId: command.endpointShareCommit.requestId,
-              operationHandle: Int64(87),
-              endpoint: endpoint,
-              registry: EndpointRegistryV1(
-                schemaVersion: 1,
-                endpoints: [endpoint],
-              ),
-              authorizationRequired: true,
-            ),
-          ),
-        );
-      });
-      return 87;
-    }
     if (command.whichCommand() ==
         EngineCommand_Command.endpointCloudPresenceGet) {
       if (holdCloudPresence) return 85;
@@ -315,7 +232,7 @@ final class _FakeRuntime implements AnyttyEngineRuntime {
                 routes: [
                   EndpointRouteConfigV1(
                     routeId: command.sshCredentialProvision.routeId,
-                    sshWebrtcTcp: SSHWebRTCTCPRouteConfig(),
+                    sshTcp: SSHTCPRouteConfig(),
                   ),
                 ],
               ),

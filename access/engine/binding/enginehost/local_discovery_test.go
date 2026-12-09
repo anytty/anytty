@@ -23,7 +23,7 @@ func TestApplyPlatformLocalDiscoveryUpdatesOnlyPlanningTarget(t *testing.T) {
 		ID: "studio", Label: "Studio", Enabled: true,
 		DaemonIdentity: endpoint.DaemonIdentity{DeviceID: "device-1", DeviceFingerprint: "ed25519-sha256:test"},
 		Routes: map[endpoint.RouteID]endpoint.AccessRoute{"cloud": {
-			ID: "cloud", Kind: endpoint.RouteManagedWebRTC, Enabled: true, CredentialRef: "grant:1", Source: endpoint.SourceCloud, PolicySource: endpoint.SourceCloud,
+			ID: "cloud", Kind: endpoint.RouteCloudQUIC, Enabled: true, CredentialRef: "grant:1", Source: endpoint.SourceCloud, PolicySource: endpoint.SourceCloud,
 			TargetDeviceID: "device-1", AccountProfileRef: "default", RelayMode: endpoint.RelayAuto,
 		}},
 	}
@@ -48,7 +48,7 @@ func TestApplyPlatformLocalDiscoveryKeepsSourceNetworksSeparate(t *testing.T) {
 	target := endpoint.Endpoint{
 		ID: "studio", DaemonIdentity: endpoint.DaemonIdentity{DeviceID: "device-1", DeviceFingerprint: "ed25519-sha256:test"},
 		Routes: map[endpoint.RouteID]endpoint.AccessRoute{"cloud": {
-			ID: "cloud", Kind: endpoint.RouteManagedWebRTC, Enabled: true, CredentialRef: "grant:1", Source: endpoint.SourceCloud, PolicySource: endpoint.SourceCloud,
+			ID: "cloud", Kind: endpoint.RouteCloudQUIC, Enabled: true, CredentialRef: "grant:1", Source: endpoint.SourceCloud, PolicySource: endpoint.SourceCloud,
 			TargetDeviceID: "device-1", AccountProfileRef: "default", RelayMode: endpoint.RelayAuto,
 		}},
 	}
@@ -84,7 +84,7 @@ func TestApplyPlatformLocalDiscoveryPrependsCandidateToPairingDirectRoute(t *tes
 	target := endpoint.Endpoint{
 		ID: "studio", DaemonIdentity: endpoint.DaemonIdentity{DeviceID: "device-1", DeviceFingerprint: "ed25519-sha256:test"},
 		Routes: map[endpoint.RouteID]endpoint.AccessRoute{"direct": {
-			ID: "direct", Kind: endpoint.RouteDirectWebRTCTCP, Enabled: true, CredentialRef: "grant:1", Source: endpoint.SourceBootstrap, PolicySource: endpoint.SourceBootstrap,
+			ID: "direct", Kind: endpoint.RouteDirectQUIC, Enabled: true, CredentialRef: "grant:1", Source: endpoint.SourceBootstrap, PolicySource: endpoint.SourceBootstrap,
 			SignalingAddresses: []string{"192.168.1.8:41120"}, ICETCPAddresses: []string{"192.168.1.8:41120"},
 		}},
 	}
@@ -111,15 +111,15 @@ func TestApplyPlatformLocalDiscoveryDoesNotOverwriteAConfiguredRouteID(t *testin
 	target := endpoint.Endpoint{
 		ID: "studio", DaemonIdentity: endpoint.DaemonIdentity{DeviceID: "device-1", DeviceFingerprint: "ed25519-sha256:test"},
 		Routes: map[endpoint.RouteID]endpoint.AccessRoute{
-			"cloud":               {ID: "cloud", Kind: endpoint.RouteManagedWebRTC, Enabled: true, CredentialRef: "grant:1", Source: endpoint.SourceCloud, PolicySource: endpoint.SourceCloud, TargetDeviceID: "device-1", AccountProfileRef: "default", RelayMode: endpoint.RelayAuto},
-			localDiscoveryRouteID: {ID: localDiscoveryRouteID, Kind: endpoint.RouteSSHWebRTCTCP, Enabled: true, Source: endpoint.SourceUser, PolicySource: endpoint.SourceUser},
+			"cloud":               {ID: "cloud", Kind: endpoint.RouteCloudQUIC, Enabled: true, CredentialRef: "grant:1", Source: endpoint.SourceCloud, PolicySource: endpoint.SourceCloud, TargetDeviceID: "device-1", AccountProfileRef: "default", RelayMode: endpoint.RelayAuto},
+			localDiscoveryRouteID: {ID: localDiscoveryRouteID, Kind: endpoint.RouteSSHTCP, Enabled: true, Source: endpoint.SourceUser, PolicySource: endpoint.SourceUser},
 		},
 	}
 	planning := applyPlatformLocalDiscovery(context.Background(), target, Options{Broker: broker, Now: func() time.Time { return now }, EnableLocalDiscovery: true})
-	if planning.Routes[localDiscoveryRouteID].Kind != endpoint.RouteSSHWebRTCTCP {
+	if planning.Routes[localDiscoveryRouteID].Kind != endpoint.RouteSSHTCP {
 		t.Fatal("configured route was overwritten by local discovery")
 	}
-	if planning.Routes["lan-discovery-2"].Kind != endpoint.RouteDirectWebRTCTCP {
+	if planning.Routes["lan-discovery-2"].Kind != endpoint.RouteDirectQUIC {
 		t.Fatalf("collision-safe LAN route missing: %#v", planning.Routes)
 	}
 }

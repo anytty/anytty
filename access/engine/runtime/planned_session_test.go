@@ -46,10 +46,10 @@ func TestAttemptedRuntimeErrorExplainsRouteAndSocket(t *testing.T) {
 		},
 		{
 			name:  "network route",
-			route: endpoint.AccessRoute{ID: "cloud", Kind: endpoint.RouteManagedWebRTC},
+			route: endpoint.AccessRoute{ID: "cloud", Kind: endpoint.RouteCloudQUIC},
 			cause: errors.New("controller unavailable"),
 			wants: []string{
-				`route "cloud" (managed-webrtc) failed`,
+				`route "cloud" (cloud-quic) failed`,
 				"check this route's configuration",
 				"choose another configured route",
 				"controller unavailable",
@@ -85,7 +85,7 @@ func TestSessionOwnerFullRaceReturnsFirstReadyBeforeIgnoredCancelLoserCleanup(t 
 	})
 	resolver, err := NewPeerConnectorMap(map[endpoint.RouteKind]PeerConnector{
 		endpoint.RouteLocalUnix:    dialer,
-		endpoint.RouteSSHWebRTCTCP: dialer,
+		endpoint.RouteSSHTCP: dialer,
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -163,17 +163,17 @@ func TestDirectSSHAndCloudConnectorsReturnOneReadyPeerSessionContract(t *testing
 		ConnectMode: endpoint.ConnectOnDemand, Enabled: true,
 		Routes: map[endpoint.RouteID]endpoint.AccessRoute{
 			"direct": {
-				ID: "direct", Kind: endpoint.RouteDirectWebRTCTCP, Enabled: true, CredentialRef: "grant:peer",
+				ID: "direct", Kind: endpoint.RouteDirectQUIC, Enabled: true, CredentialRef: "grant:peer",
 				Source: endpoint.SourceBootstrap, PolicySource: endpoint.SourceUser,
 				SignalingAddresses: []string{"peer.local:41120"}, ICETCPAddresses: []string{"peer.local:41121"},
 			},
 			"ssh": {
-				ID: "ssh", Kind: endpoint.RouteSSHWebRTCTCP, Enabled: true, CredentialRef: "ssh:peer",
+				ID: "ssh", Kind: endpoint.RouteSSHTCP, Enabled: true, CredentialRef: "ssh:peer",
 				Source: endpoint.SourceManual, PolicySource: endpoint.SourceUser, Host: "peer-ssh",
 				RemoteSignalingAddress: "127.0.0.1:41120", RemoteICETCPAddress: "127.0.0.1:41121",
 			},
 			"cloud": {
-				ID: "cloud", Kind: endpoint.RouteManagedWebRTC, Enabled: true, CredentialRef: "grant:peer",
+				ID: "cloud", Kind: endpoint.RouteCloudQUIC, Enabled: true, CredentialRef: "grant:peer",
 				Source: endpoint.SourceCloud, PolicySource: endpoint.SourceUser, TargetDeviceID: identity.DeviceID, RelayMode: endpoint.RelayAuto,
 			},
 		},
@@ -187,9 +187,9 @@ func TestDirectSSHAndCloudConnectorsReturnOneReadyPeerSessionContract(t *testing
 		"cloud":  {release: cloudRelease},
 	})
 	connectors, err := NewPeerConnectorMap(map[endpoint.RouteKind]PeerConnector{
-		endpoint.RouteDirectWebRTCTCP: routeBoundTestConnector{kind: endpoint.RouteDirectWebRTCTCP, inner: connector},
-		endpoint.RouteSSHWebRTCTCP:    routeBoundTestConnector{kind: endpoint.RouteSSHWebRTCTCP, inner: connector},
-		endpoint.RouteManagedWebRTC:   routeBoundTestConnector{kind: endpoint.RouteManagedWebRTC, inner: connector},
+		endpoint.RouteDirectQUIC: routeBoundTestConnector{kind: endpoint.RouteDirectQUIC, inner: connector},
+		endpoint.RouteSSHTCP:    routeBoundTestConnector{kind: endpoint.RouteSSHTCP, inner: connector},
+		endpoint.RouteCloudQUIC:   routeBoundTestConnector{kind: endpoint.RouteCloudQUIC, inner: connector},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -197,7 +197,7 @@ func TestDirectSSHAndCloudConnectorsReturnOneReadyPeerSessionContract(t *testing
 	result := make(chan plannedResult, 1)
 	go func() {
 		lease, connectErr := owner.ConnectPlanned(context.Background(), target, "", ConnectIntentInteractive, RoutePlanEnvironment{
-			SupportedRouteKinds:     []endpoint.RouteKind{endpoint.RouteDirectWebRTCTCP, endpoint.RouteSSHWebRTCTCP, endpoint.RouteManagedWebRTC},
+			SupportedRouteKinds:     []endpoint.RouteKind{endpoint.RouteDirectQUIC, endpoint.RouteSSHTCP, endpoint.RouteCloudQUIC},
 			AvailableCredentialRefs: []string{"grant:peer", "ssh:peer"},
 		}, realTestClock{}, connectors)
 		result <- plannedResult{lease: lease, err: connectErr}
@@ -238,7 +238,7 @@ func TestSessionOwnerPriorityHedgeUsesClockAndStopsTimer(t *testing.T) {
 	})
 	resolver, _ := NewPeerConnectorMap(map[endpoint.RouteKind]PeerConnector{
 		endpoint.RouteLocalUnix:    dialer,
-		endpoint.RouteSSHWebRTCTCP: dialer,
+		endpoint.RouteSSHTCP: dialer,
 	})
 	clock := &manualTestClock{}
 	result := make(chan plannedResult, 1)
@@ -277,7 +277,7 @@ func TestSessionOwnerPriorityHedgeStartsNextGroupWhenEarlierGroupFails(t *testin
 	})
 	resolver, _ := NewPeerConnectorMap(map[endpoint.RouteKind]PeerConnector{
 		endpoint.RouteLocalUnix:    dialer,
-		endpoint.RouteSSHWebRTCTCP: dialer,
+		endpoint.RouteSSHTCP: dialer,
 	})
 	clock := &manualTestClock{}
 	result := make(chan plannedResult, 1)
@@ -306,7 +306,7 @@ func TestSessionOwnerPriorityHedgeWaitsForEveryAttemptInEarlierGroup(t *testing.
 	target := plannedEndpoint(true)
 	firstPriority, secondPriority := 10, 20
 	direct := endpoint.AccessRoute{
-		ID: "direct", Kind: endpoint.RouteDirectWebRTCTCP, Enabled: true, Source: endpoint.SourceBootstrap, PolicySource: endpoint.SourceUser,
+		ID: "direct", Kind: endpoint.RouteDirectQUIC, Enabled: true, Source: endpoint.SourceBootstrap, PolicySource: endpoint.SourceUser,
 		Priority: &firstPriority, CredentialRef: "grant:planned", SignalingAddresses: []string{"planned:41120"}, ICETCPAddresses: []string{"planned:41121"},
 	}
 	local := target.Routes["local"]
@@ -321,8 +321,8 @@ func TestSessionOwnerPriorityHedgeWaitsForEveryAttemptInEarlierGroup(t *testing.
 	})
 	resolver, err := NewPeerConnectorMap(map[endpoint.RouteKind]PeerConnector{
 		endpoint.RouteLocalUnix:       dialer,
-		endpoint.RouteDirectWebRTCTCP: dialer,
-		endpoint.RouteSSHWebRTCTCP:    dialer,
+		endpoint.RouteDirectQUIC: dialer,
+		endpoint.RouteSSHTCP:    dialer,
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -331,7 +331,7 @@ func TestSessionOwnerPriorityHedgeWaitsForEveryAttemptInEarlierGroup(t *testing.
 	result := make(chan plannedResult, 1)
 	go func() {
 		lease, connectErr := owner.ConnectPlanned(context.Background(), target, "", ConnectIntentInteractive, RoutePlanEnvironment{
-			SupportedRouteKinds:     []endpoint.RouteKind{endpoint.RouteLocalUnix, endpoint.RouteDirectWebRTCTCP, endpoint.RouteSSHWebRTCTCP},
+			SupportedRouteKinds:     []endpoint.RouteKind{endpoint.RouteLocalUnix, endpoint.RouteDirectQUIC, endpoint.RouteSSHTCP},
 			AvailableCredentialRefs: []string{"grant:planned", "ssh:planned"},
 		}, clock, resolver)
 		result <- plannedResult{lease: lease, err: connectErr}
@@ -359,7 +359,7 @@ func TestSessionOwnerAcquirePlannedSharesLeaseAndKeepsExplicitRouteSticky(t *tes
 	dialer := newPlannedDialer(map[endpoint.RouteID]*plannedBehavior{"local": {}, "ssh": {}})
 	resolver, _ := NewPeerConnectorMap(map[endpoint.RouteKind]PeerConnector{
 		endpoint.RouteLocalUnix:    dialer,
-		endpoint.RouteSSHWebRTCTCP: dialer,
+		endpoint.RouteSSHTCP: dialer,
 	})
 	first, err := owner.AcquirePlanned(context.Background(), target, "ssh", ConnectIntentInteractive, "config-a", plannedEnvironment(), realTestClock{}, resolver)
 	if err != nil {
@@ -398,7 +398,7 @@ func TestSessionOwnerAcquirePlannedClearsStickyRouteWhenConfigChanges(t *testing
 	dialer := newPlannedDialer(map[endpoint.RouteID]*plannedBehavior{"local": {}, "ssh": {}})
 	resolver, err := NewPeerConnectorMap(map[endpoint.RouteKind]PeerConnector{
 		endpoint.RouteLocalUnix:    dialer,
-		endpoint.RouteSSHWebRTCTCP: dialer,
+		endpoint.RouteSSHTCP: dialer,
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -432,7 +432,7 @@ func TestSessionOwnerEnsurePlannedExplicitOverrideReplacesDifferentCurrentWinner
 	target := plannedEndpoint(false)
 	dialer := newPlannedDialer(map[endpoint.RouteID]*plannedBehavior{"local": {}, "ssh": {}})
 	resolver, err := NewPeerConnectorMap(map[endpoint.RouteKind]PeerConnector{
-		endpoint.RouteLocalUnix: dialer, endpoint.RouteSSHWebRTCTCP: dialer,
+		endpoint.RouteLocalUnix: dialer, endpoint.RouteSSHTCP: dialer,
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -456,7 +456,7 @@ func TestSessionOwnerEnsurePlannedExplicitCurrentRouteBecomesSticky(t *testing.T
 	target := plannedEndpoint(true)
 	dialer := newPlannedDialer(map[endpoint.RouteID]*plannedBehavior{"local": {}, "ssh": {}})
 	resolver, err := NewPeerConnectorMap(map[endpoint.RouteKind]PeerConnector{
-		endpoint.RouteLocalUnix: dialer, endpoint.RouteSSHWebRTCTCP: dialer,
+		endpoint.RouteLocalUnix: dialer, endpoint.RouteSSHTCP: dialer,
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -494,7 +494,7 @@ func TestSessionOwnerPlannedRaceCancellationFailsAfterAdapterAttempt(t *testing.
 	})
 	resolver, _ := NewPeerConnectorMap(map[endpoint.RouteKind]PeerConnector{
 		endpoint.RouteLocalUnix:    dialer,
-		endpoint.RouteSSHWebRTCTCP: dialer,
+		endpoint.RouteSSHTCP: dialer,
 	})
 	ctx, cancel := context.WithCancel(context.Background())
 	result := make(chan error, 1)
@@ -521,7 +521,7 @@ func TestSessionOwnerPlannedRaceReturnsStableFirstFailure(t *testing.T) {
 	})
 	resolver, _ := NewPeerConnectorMap(map[endpoint.RouteKind]PeerConnector{
 		endpoint.RouteLocalUnix:    dialer,
-		endpoint.RouteSSHWebRTCTCP: dialer,
+		endpoint.RouteSSHTCP: dialer,
 	})
 	_, err := owner.ConnectPlanned(context.Background(), target, "", ConnectIntentInteractive, plannedEnvironment(), realTestClock{}, resolver)
 	if !errors.Is(err, io.ErrUnexpectedEOF) || !WasAttempted(err) {
@@ -561,7 +561,7 @@ func TestSessionOwnerPlannedRacePrioritizesDaemonLifecycleFailure(t *testing.T) 
 			})
 			resolver, _ := NewPeerConnectorMap(map[endpoint.RouteKind]PeerConnector{
 				endpoint.RouteLocalUnix:    dialer,
-				endpoint.RouteSSHWebRTCTCP: dialer,
+				endpoint.RouteSSHTCP: dialer,
 			})
 			_, err := owner.ConnectPlanned(context.Background(), plannedEndpoint(false), "", ConnectIntentInteractive, plannedEnvironment(), realTestClock{}, resolver)
 			if CodeOf(err) != test.wantCode || !WasAttempted(err) {
@@ -585,7 +585,7 @@ func TestSessionOwnerPlannedRaceKeepsSuccessfulRouteOverDaemonLifecycleFailure(t
 	})
 	resolver, _ := NewPeerConnectorMap(map[endpoint.RouteKind]PeerConnector{
 		endpoint.RouteLocalUnix:    dialer,
-		endpoint.RouteSSHWebRTCTCP: dialer,
+		endpoint.RouteSSHTCP: dialer,
 	})
 	lease, err := owner.ConnectPlanned(context.Background(), plannedEndpoint(false), "", ConnectIntentInteractive, plannedEnvironment(), realTestClock{}, resolver)
 	if err != nil {
@@ -624,7 +624,7 @@ func TestClientRuntimeEnsureSessionReusesOwnerWinner(t *testing.T) {
 	dialer := newPlannedDialer(map[endpoint.RouteID]*plannedBehavior{"local": {}, "ssh": {}})
 	resolver, _ := NewPeerConnectorMap(map[endpoint.RouteKind]PeerConnector{
 		endpoint.RouteLocalUnix:    dialer,
-		endpoint.RouteSSHWebRTCTCP: dialer,
+		endpoint.RouteSSHTCP: dialer,
 	})
 	source := &staticPlanSource{snapshots: map[endpoint.EndpointID]EndpointPlanSnapshot{
 		target.ID: {Endpoint: target, Environment: plannedEnvironment(), ConfigKey: "planned-config"},
@@ -693,7 +693,7 @@ func TestSessionOwnerPlannedEntryPointsReclaimEndpointLocks(t *testing.T) {
 			target := plannedEndpoint(false)
 			release := make(chan struct{})
 			dialer := newPlannedDialer(map[endpoint.RouteID]*plannedBehavior{"ssh": {release: release}})
-			resolver, err := NewPeerConnectorMap(map[endpoint.RouteKind]PeerConnector{endpoint.RouteSSHWebRTCTCP: dialer})
+			resolver, err := NewPeerConnectorMap(map[endpoint.RouteKind]PeerConnector{endpoint.RouteSSHTCP: dialer})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -780,7 +780,7 @@ func TestSessionOwnerPlannedEntryPointsCancelWhileWaitingForEndpoint(t *testing.
 			owner := NewSessionOwner()
 			target := plannedEndpoint(false)
 			dialer := newPlannedDialer(map[endpoint.RouteID]*plannedBehavior{"ssh": {}})
-			resolver, err := NewPeerConnectorMap(map[endpoint.RouteKind]PeerConnector{endpoint.RouteSSHWebRTCTCP: dialer})
+			resolver, err := NewPeerConnectorMap(map[endpoint.RouteKind]PeerConnector{endpoint.RouteSSHTCP: dialer})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -855,13 +855,13 @@ func TestSessionOwnerLocalFailureFallsBackToDirectAndSSH(t *testing.T) {
 		"direct": {err: errors.New("direct unavailable")},
 		"ssh": {
 			release:      make(chan struct{}),
-			capabilities: endpoint.SessionCapabilities{ReliableStreams: true, HalfClose: true, UnreliableMedia: true, TransportKind: "ssh-webrtc"},
+			capabilities: endpoint.SessionCapabilities{ReliableStreams: true, HalfClose: true, UnreliableMedia: true, TransportKind: "ssh-tcp"},
 		},
 	})
 	resolver, err := NewPeerConnectorMap(map[endpoint.RouteKind]PeerConnector{
 		endpoint.RouteLocalUnix:       dialer,
-		endpoint.RouteDirectWebRTCTCP: dialer,
-		endpoint.RouteSSHWebRTCTCP:    dialer,
+		endpoint.RouteDirectQUIC: dialer,
+		endpoint.RouteSSHTCP:    dialer,
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -900,14 +900,14 @@ func TestSessionOwnerDesktopRequirementSkipsLocalSSHAndWebTransports(t *testing.
 		"websocket": {},
 		"direct":    {err: errors.New("direct unavailable")},
 		"cloud": {
-			capabilities: endpoint.SessionCapabilities{ReliableStreams: true, HalfClose: true, UnreliableMedia: true, TransportKind: "webrtc"},
+			capabilities: endpoint.SessionCapabilities{ReliableStreams: true, HalfClose: true, UnreliableMedia: true, TransportKind: "quic"},
 		},
 	})
 	resolver, err := NewPeerConnectorMap(map[endpoint.RouteKind]PeerConnector{
 		endpoint.RouteLocalUnix:       dialer,
-		endpoint.RouteDirectWebRTCTCP: dialer,
-		endpoint.RouteSSHWebRTCTCP:    dialer,
-		endpoint.RouteManagedWebRTC:   dialer,
+		endpoint.RouteDirectQUIC: dialer,
+		endpoint.RouteSSHTCP:    dialer,
+		endpoint.RouteCloudQUIC:   dialer,
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -937,8 +937,8 @@ func TestSessionOwnerDesktopOverrideDoesNotFallback(t *testing.T) {
 	dialer := newPlannedDialer(map[endpoint.RouteID]*plannedBehavior{"local": {}, "ssh": {}, "cloud": {}})
 	resolver, err := NewPeerConnectorMap(map[endpoint.RouteKind]PeerConnector{
 		endpoint.RouteLocalUnix:     dialer,
-		endpoint.RouteSSHWebRTCTCP:  dialer,
-		endpoint.RouteManagedWebRTC: dialer,
+		endpoint.RouteSSHTCP:  dialer,
+		endpoint.RouteCloudQUIC: dialer,
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -961,7 +961,7 @@ func TestSessionOwnerRejectsReadyEvidenceWithoutRequiredCapabilities(t *testing.
 	dialer := newPlannedDialer(map[endpoint.RouteID]*plannedBehavior{
 		"direct": {capabilities: endpoint.SessionCapabilities{ReliableStreams: true, HalfClose: true}},
 	})
-	resolver, err := NewPeerConnectorMap(map[endpoint.RouteKind]PeerConnector{endpoint.RouteDirectWebRTCTCP: dialer})
+	resolver, err := NewPeerConnectorMap(map[endpoint.RouteKind]PeerConnector{endpoint.RouteDirectQUIC: dialer})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -978,11 +978,11 @@ func TestSessionOwnerAcquireDoesNotReuseWinnerWithoutRequiredCapabilities(t *tes
 	disableRuntimeRoutes(&localOnly, "direct", "ssh", "tcp", "websocket", "cloud")
 	dialer := newPlannedDialer(map[endpoint.RouteID]*plannedBehavior{
 		"local":  {capabilities: endpoint.SessionCapabilities{ReliableStreams: true, HalfClose: true, TransportKind: "unix"}},
-		"direct": {capabilities: endpoint.SessionCapabilities{ReliableStreams: true, HalfClose: true, UnreliableMedia: true, TransportKind: "webrtc"}},
+		"direct": {capabilities: endpoint.SessionCapabilities{ReliableStreams: true, HalfClose: true, UnreliableMedia: true, TransportKind: "quic"}},
 	})
 	resolver, err := NewPeerConnectorMap(map[endpoint.RouteKind]PeerConnector{
 		endpoint.RouteLocalUnix:       dialer,
-		endpoint.RouteDirectWebRTCTCP: dialer,
+		endpoint.RouteDirectQUIC: dialer,
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -1028,24 +1028,24 @@ func capabilityRuntimeEndpoint() endpoint.Endpoint {
 		Routes: map[endpoint.RouteID]endpoint.AccessRoute{
 			"local": {ID: "local", Kind: endpoint.RouteLocalUnix, Enabled: true, Source: endpoint.SourceLocal, PolicySource: endpoint.SourceUser, Socket: "auto"},
 			"direct": {
-				ID: "direct", Kind: endpoint.RouteDirectWebRTCTCP, Enabled: true, Source: endpoint.SourceBootstrap, PolicySource: endpoint.SourceUser,
+				ID: "direct", Kind: endpoint.RouteDirectQUIC, Enabled: true, Source: endpoint.SourceBootstrap, PolicySource: endpoint.SourceUser,
 				CredentialRef: "grant:cap", SignalingAddresses: []string{"cap:41120"}, ICETCPAddresses: []string{"cap:41121"},
 			},
 			"ssh": {
-				ID: "ssh", Kind: endpoint.RouteSSHWebRTCTCP, Enabled: true, Source: endpoint.SourceManual, PolicySource: endpoint.SourceUser,
+				ID: "ssh", Kind: endpoint.RouteSSHTCP, Enabled: true, Source: endpoint.SourceManual, PolicySource: endpoint.SourceUser,
 				Host: "cap", RemoteSignalingAddress: "127.0.0.1:41120", RemoteICETCPAddress: "127.0.0.1:41121",
 				CredentialRef: "grant:cap", SSHCredentialRef: "ssh:cap",
 			},
 			"tcp": {
-				ID: "tcp", Kind: endpoint.RouteDirectWebRTCTCP, Enabled: true, Source: endpoint.SourceManual, PolicySource: endpoint.SourceUser,
+				ID: "tcp", Kind: endpoint.RouteDirectQUIC, Enabled: true, Source: endpoint.SourceManual, PolicySource: endpoint.SourceUser,
 				CredentialRef: "grant:cap", SignalingAddresses: []string{"tcp:41120"}, ICETCPAddresses: []string{"tcp:41121"},
 			},
 			"websocket": {
-				ID: "websocket", Kind: endpoint.RouteDirectWebRTCTCP, Enabled: true, Source: endpoint.SourceManual, PolicySource: endpoint.SourceUser,
+				ID: "websocket", Kind: endpoint.RouteDirectQUIC, Enabled: true, Source: endpoint.SourceManual, PolicySource: endpoint.SourceUser,
 				CredentialRef: "grant:cap", SignalingAddresses: []string{"websocket:41120"}, ICETCPAddresses: []string{"websocket:41121"},
 			},
 			"cloud": {
-				ID: "cloud", Kind: endpoint.RouteManagedWebRTC, Enabled: true, Source: endpoint.SourceCloud, PolicySource: endpoint.SourceUser,
+				ID: "cloud", Kind: endpoint.RouteCloudQUIC, Enabled: true, Source: endpoint.SourceCloud, PolicySource: endpoint.SourceUser,
 				TargetDeviceID: identity.DeviceID, RelayMode: endpoint.RelayAuto, CredentialRef: "grant:cap",
 			},
 		},
@@ -1054,15 +1054,15 @@ func capabilityRuntimeEndpoint() endpoint.Endpoint {
 
 func capabilityRuntimeEnvironment() RoutePlanEnvironment {
 	return RoutePlanEnvironment{
-		SupportedRouteKinds:     []endpoint.RouteKind{endpoint.RouteLocalUnix, endpoint.RouteDirectWebRTCTCP, endpoint.RouteSSHWebRTCTCP, endpoint.RouteManagedWebRTC},
+		SupportedRouteKinds:     []endpoint.RouteKind{endpoint.RouteLocalUnix, endpoint.RouteDirectQUIC, endpoint.RouteSSHTCP, endpoint.RouteCloudQUIC},
 		AvailableCredentialRefs: []string{"grant:cap", "ssh:cap"},
 		RouteCapabilities: []endpoint.RouteCapabilities{
 			{RouteID: "local", Capabilities: endpoint.SessionCapabilities{ReliableStreams: true, HalfClose: true, TransportKind: "unix"}},
 			{RouteID: "tcp", Capabilities: endpoint.SessionCapabilities{ReliableStreams: true, HalfClose: true, TransportKind: "tcp"}},
 			{RouteID: "ssh", Capabilities: endpoint.SessionCapabilities{ReliableStreams: true, HalfClose: true, TransportKind: "ssh"}},
 			{RouteID: "websocket", Capabilities: endpoint.SessionCapabilities{ReliableStreams: true, HalfClose: true, TransportKind: "websocket"}},
-			{RouteID: "direct", Capabilities: endpoint.SessionCapabilities{ReliableStreams: true, HalfClose: true, UnreliableMedia: true, TransportKind: "webrtc"}},
-			{RouteID: "cloud", Capabilities: endpoint.SessionCapabilities{ReliableStreams: true, HalfClose: true, UnreliableMedia: true, TransportKind: "webrtc"}},
+			{RouteID: "direct", Capabilities: endpoint.SessionCapabilities{ReliableStreams: true, HalfClose: true, UnreliableMedia: true, TransportKind: "quic"}},
+			{RouteID: "cloud", Capabilities: endpoint.SessionCapabilities{ReliableStreams: true, HalfClose: true, UnreliableMedia: true, TransportKind: "quic"}},
 		},
 	}
 }
@@ -1184,7 +1184,7 @@ func plannedEndpoint(priority bool) endpoint.Endpoint {
 		ConnectMode: endpoint.ConnectOnDemand, Enabled: true,
 		Routes: map[endpoint.RouteID]endpoint.AccessRoute{
 			"local": {ID: "local", Kind: endpoint.RouteLocalUnix, Enabled: true, Source: endpoint.SourceLocal, PolicySource: endpoint.SourceUser, Socket: "auto"},
-			"ssh":   {ID: "ssh", Kind: endpoint.RouteSSHWebRTCTCP, Enabled: true, Source: endpoint.SourceManual, PolicySource: endpoint.SourceUser, Host: "planned", RemoteSignalingAddress: "127.0.0.1:41120", RemoteICETCPAddress: "127.0.0.1:41121", CredentialRef: "ssh:planned"},
+			"ssh":   {ID: "ssh", Kind: endpoint.RouteSSHTCP, Enabled: true, Source: endpoint.SourceManual, PolicySource: endpoint.SourceUser, Host: "planned", RemoteSignalingAddress: "127.0.0.1:41120", RemoteICETCPAddress: "127.0.0.1:41121", CredentialRef: "ssh:planned"},
 		},
 	}
 	if priority {
@@ -1198,7 +1198,7 @@ func plannedEndpoint(priority bool) endpoint.Endpoint {
 }
 
 func plannedEnvironment() RoutePlanEnvironment {
-	return RoutePlanEnvironment{SupportedRouteKinds: []endpoint.RouteKind{endpoint.RouteLocalUnix, endpoint.RouteSSHWebRTCTCP}, AvailableCredentialRefs: []string{"ssh:planned"}}
+	return RoutePlanEnvironment{SupportedRouteKinds: []endpoint.RouteKind{endpoint.RouteLocalUnix, endpoint.RouteSSHTCP}, AvailableCredentialRefs: []string{"ssh:planned"}}
 }
 
 func waitPlannedStarts(t *testing.T, started <-chan endpoint.RouteID, expected ...endpoint.RouteID) {

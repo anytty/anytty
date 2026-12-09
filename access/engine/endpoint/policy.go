@@ -116,7 +116,7 @@ func SetConnectionPolicy(registry Registry, endpointID EndpointID, policy Connec
 	}
 	target.SelectionPolicy.RoutePreference = policy.RoutePreference
 	for routeID, route := range target.Routes {
-		if route.Kind != RouteManagedWebRTC {
+		if route.Kind != RouteCloudQUIC {
 			continue
 		}
 		route.RelayMode = policy.CloudRelayMode
@@ -167,7 +167,7 @@ func EvaluateRouteAvailability(request RouteAvailabilityRequest) ([]RouteAvailab
 			result = append(result, item)
 			continue
 		}
-		if route.Kind == RouteManagedWebRTC {
+		if route.Kind == RouteCloudQUIC {
 			planned, ok := planningTarget.Routes[route.ID]
 			if !ok || !planned.Enabled {
 				item.Reason = RouteAvailabilityCloudUnavailable

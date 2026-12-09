@@ -31,11 +31,11 @@ func TestSessionCapabilitiesSatisfyRequirements(t *testing.T) {
 	}
 }
 
-func TestDefaultSessionCapabilitiesKeepWebRTCMediaAndUnixReliableOnly(t *testing.T) {
+func TestDefaultSessionCapabilitiesKeepRemoteMediaAndUnixReliableOnly(t *testing.T) {
 	if capabilities := DefaultSessionCapabilities(RouteLocalUnix); capabilities.UnreliableMedia || !capabilities.ReliableStreams {
 		t.Fatalf("local default capabilities = %+v", capabilities)
 	}
-	for _, kind := range []RouteKind{RouteDirectWebRTCTCP, RouteSSHWebRTCTCP, RouteManagedWebRTC} {
+	for _, kind := range []RouteKind{RouteDirectQUIC, RouteSSHTCP, RouteCloudQUIC} {
 		capabilities := DefaultSessionCapabilities(kind)
 		if !capabilities.UnreliableMedia || !capabilities.ReliableStreams || !capabilities.HalfClose {
 			t.Fatalf("%s default capabilities = %+v", kind, capabilities)
@@ -48,7 +48,7 @@ func TestRouteSelectionPlannerDesktopRequirementSkipsNonMediaSessions(t *testing
 	requirements := SessionRequirements{ReliableStreams: true, HalfClose: true, UnreliableMedia: true}
 	plan, err := (RouteSelectionPlanner{}).Plan(RouteSelectionRequest{
 		Endpoint: target, Intent: ConnectIntent{Kind: "desktop"}, Generation: 21,
-		SupportedRouteKinds:         []RouteKind{RouteLocalUnix, RouteDirectWebRTCTCP, RouteSSHWebRTCTCP, RouteManagedWebRTC},
+		SupportedRouteKinds:         []RouteKind{RouteLocalUnix, RouteDirectQUIC, RouteSSHTCP, RouteCloudQUIC},
 		AvailableCredentialRefs:     []string{"grant:desktop", "ssh:desktop"},
 		RouteCapabilities:           desktopRouteCapabilities(),
 		RequiredSessionCapabilities: requirements,
@@ -97,7 +97,7 @@ func TestRouteSelectionPlannerCapabilityOverrideDoesNotFallback(t *testing.T) {
 	target := capabilityPlannerEndpoint()
 	request := RouteSelectionRequest{
 		Endpoint: target, Intent: ConnectIntent{Kind: "desktop"}, RouteOverride: "ssh", Generation: 22,
-		SupportedRouteKinds:         []RouteKind{RouteLocalUnix, RouteDirectWebRTCTCP, RouteSSHWebRTCTCP, RouteManagedWebRTC},
+		SupportedRouteKinds:         []RouteKind{RouteLocalUnix, RouteDirectQUIC, RouteSSHTCP, RouteCloudQUIC},
 		AvailableCredentialRefs:     []string{"grant:desktop", "ssh:desktop"},
 		RouteCapabilities:           desktopRouteCapabilities(),
 		RequiredSessionCapabilities: SessionRequirements{UnreliableMedia: true},
@@ -135,7 +135,7 @@ func TestRouteSelectionPlannerCapabilityFilterPreservesPriorityGroups(t *testing
 	}
 	plan, err := (RouteSelectionPlanner{}).Plan(RouteSelectionRequest{
 		Endpoint: target, Intent: ConnectIntent{Kind: "desktop"}, Generation: 23,
-		SupportedRouteKinds:         []RouteKind{RouteLocalUnix, RouteDirectWebRTCTCP, RouteSSHWebRTCTCP, RouteManagedWebRTC},
+		SupportedRouteKinds:         []RouteKind{RouteLocalUnix, RouteDirectQUIC, RouteSSHTCP, RouteCloudQUIC},
 		AvailableCredentialRefs:     []string{"grant:desktop", "ssh:desktop"},
 		RouteCapabilities:           desktopRouteCapabilities(),
 		RequiredSessionCapabilities: SessionRequirements{UnreliableMedia: true},
@@ -184,7 +184,7 @@ func TestRouteSelectionPlannerCloudGating(t *testing.T) {
 	}
 	plan, err = (RouteSelectionPlanner{}).Plan(RouteSelectionRequest{
 		Endpoint: target, Intent: ConnectIntent{Kind: "interactive"}, Generation: 25,
-		SupportedRouteKinds:     []RouteKind{RouteManagedWebRTC},
+		SupportedRouteKinds:     []RouteKind{RouteCloudQUIC},
 		AvailableCredentialRefs: []string{"grant:desktop"},
 	})
 	if err != nil {
@@ -200,7 +200,7 @@ func TestEvaluateRouteAvailabilityProjectsCapabilityMismatch(t *testing.T) {
 	target := capabilityPlannerEndpoint()
 	availability, err := EvaluateRouteAvailability(RouteAvailabilityRequest{
 		Endpoint: target, PlanningEndpoint: target,
-		SupportedRouteKinds:         []RouteKind{RouteLocalUnix, RouteDirectWebRTCTCP, RouteSSHWebRTCTCP, RouteManagedWebRTC},
+		SupportedRouteKinds:         []RouteKind{RouteLocalUnix, RouteDirectQUIC, RouteSSHTCP, RouteCloudQUIC},
 		AvailableCredentialRefs:     []string{"grant:desktop", "ssh:desktop"},
 		RouteCapabilities:           desktopRouteCapabilities(),
 		RequiredSessionCapabilities: SessionRequirements{UnreliableMedia: true},
@@ -234,24 +234,24 @@ func capabilityPlannerEndpoint() Endpoint {
 		Routes: map[RouteID]AccessRoute{
 			"local": {ID: "local", Kind: RouteLocalUnix, Enabled: true, Source: SourceLocal, PolicySource: SourceUser, Socket: "auto"},
 			"direct": {
-				ID: "direct", Kind: RouteDirectWebRTCTCP, Enabled: true, Source: SourceBootstrap, PolicySource: SourceUser,
+				ID: "direct", Kind: RouteDirectQUIC, Enabled: true, Source: SourceBootstrap, PolicySource: SourceUser,
 				CredentialRef: "grant:desktop", SignalingAddresses: []string{"desktop:41120"}, ICETCPAddresses: []string{"desktop:41121"},
 			},
 			"ssh": {
-				ID: "ssh", Kind: RouteSSHWebRTCTCP, Enabled: true, Source: SourceManual, PolicySource: SourceUser,
+				ID: "ssh", Kind: RouteSSHTCP, Enabled: true, Source: SourceManual, PolicySource: SourceUser,
 				Host: "desktop", RemoteSignalingAddress: "127.0.0.1:41120", RemoteICETCPAddress: "127.0.0.1:41121",
 				CredentialRef: "grant:desktop", SSHCredentialRef: "ssh:desktop",
 			},
 			"tcp": {
-				ID: "tcp", Kind: RouteDirectWebRTCTCP, Enabled: true, Source: SourceManual, PolicySource: SourceUser,
+				ID: "tcp", Kind: RouteDirectQUIC, Enabled: true, Source: SourceManual, PolicySource: SourceUser,
 				CredentialRef: "grant:desktop", SignalingAddresses: []string{"tcp:41120"}, ICETCPAddresses: []string{"tcp:41121"},
 			},
 			"websocket": {
-				ID: "websocket", Kind: RouteDirectWebRTCTCP, Enabled: true, Source: SourceManual, PolicySource: SourceUser,
+				ID: "websocket", Kind: RouteDirectQUIC, Enabled: true, Source: SourceManual, PolicySource: SourceUser,
 				CredentialRef: "grant:desktop", SignalingAddresses: []string{"websocket:41120"}, ICETCPAddresses: []string{"websocket:41121"},
 			},
 			"cloud": {
-				ID: "cloud", Kind: RouteManagedWebRTC, Enabled: true, Source: SourceCloud, PolicySource: SourceUser,
+				ID: "cloud", Kind: RouteCloudQUIC, Enabled: true, Source: SourceCloud, PolicySource: SourceUser,
 				TargetDeviceID: identity.DeviceID, RelayMode: RelayAuto, CredentialRef: "grant:desktop",
 			},
 		},

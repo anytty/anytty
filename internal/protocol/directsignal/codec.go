@@ -1,5 +1,5 @@
 // Package directsignal 实现 Direct embedded signaling 的长度前缀 protobuf framing。
-// 本包只拥有 wire 边界与 payload 上限，不解释 identity、有效期、重放或 WebRTC 语义。
+// 本包只拥有 wire 边界与 payload 上限，不解释 identity、有效期、重放或上层传输语义。
 package directsignal
 
 import (

@@ -147,10 +147,10 @@ func TestAccountOpenIssuesPersistentGrantAndClientVerifiesIt(t *testing.T) {
 	if len(result.AccountRoute.GetRoutes()) != 2 {
 		t.Fatalf("account routes = %+v", result.AccountRoute.GetRoutes())
 	}
-	if managed := result.AccountRoute.GetRoutes()[0].GetManagedWebrtc(); managed == nil || managed.GetTargetDeviceId() != fixture.identity.DeviceID {
+	if managed := result.AccountRoute.GetRoutes()[0].GetCloudQuic(); managed == nil || managed.GetTargetDeviceId() != fixture.identity.DeviceID {
 		t.Fatalf("managed account route = %+v", result.AccountRoute.GetRoutes()[0])
 	}
-	if direct := result.AccountRoute.GetRoutes()[1].GetDirectWebrtcTcp(); direct == nil {
+	if direct := result.AccountRoute.GetRoutes()[1].GetDirectQuic(); direct == nil {
 		t.Fatalf("direct account route = %+v", result.AccountRoute.GetRoutes()[1])
 	}
 	if _, err := decodeAccountEdgeLocator(result.CloudEdgeLocator); err != nil {
@@ -294,7 +294,7 @@ func TestAccountRouteMaterialRejectsPartialOrForeignProjection(t *testing.T) {
 				projection := validProjection()
 				projection.Routes = []*remoteauthpb.EndpointRouteConfigV1{{
 					SchemaVersion: 1, RouteId: "cloud", Enabled: true,
-					Route: &remoteauthpb.EndpointRouteConfigV1_ManagedWebrtc{ManagedWebrtc: &remoteauthpb.ManagedWebRTCRouteConfig{TargetDeviceId: "another-daemon"}},
+					Route: &remoteauthpb.EndpointRouteConfigV1_CloudQuic{CloudQuic: &remoteauthpb.CloudQUICRouteConfig{TargetDeviceId: "another-daemon"}},
 				}}
 				return projection
 			}(),
@@ -344,7 +344,7 @@ func accountTestEdgeLocator(t *testing.T) *cloudv1.EdgeLocator {
 func accountTestDirectRoute() *remoteauthpb.EndpointRouteConfigV1 {
 	return &remoteauthpb.EndpointRouteConfigV1{
 		SchemaVersion: 1, RouteId: "direct", Enabled: true, Source: remoteauthpb.EndpointSource_ENDPOINT_SOURCE_LAN,
-		Route: &remoteauthpb.EndpointRouteConfigV1_DirectWebrtcTcp{DirectWebrtcTcp: &remoteauthpb.DirectWebRTCTCPRouteConfig{
+		Route: &remoteauthpb.EndpointRouteConfigV1_DirectQuic{DirectQuic: &remoteauthpb.DirectQUICRouteConfig{
 			SignalingAddresses: []string{"192.0.2.10:41120"}, IceTcpAddresses: []string{"192.0.2.10:41120"},
 			AdvertisedAddresses: []string{"192.0.2.10:41120"},
 		}},

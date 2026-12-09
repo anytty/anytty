@@ -101,7 +101,7 @@ func TestEngineUsesProtoBytesOpaqueHandlesAndOrderedEvents(t *testing.T) {
 func TestEngineOpenSessionReturnsReadyConnectionSnapshot(t *testing.T) {
 	session := newBindingSession()
 	session.connection = &clientruntime.ConnectionSnapshot{
-		RouteID: "direct", RouteKind: endpoint.RouteDirectWebRTCTCP, ObservedPath: string(endpoint.PathDirect),
+		RouteID: "direct", RouteKind: endpoint.RouteDirectQUIC, ObservedPath: string(endpoint.PathDirect),
 		SampledAt: time.Unix(1_800_000_000, 0).UTC(), RoundTrip: 42 * time.Millisecond,
 		LocalCandidateType: "relay", RemoteCandidateType: "relay", LocalAddress: "192.0.2.10", RemoteAddress: "2001:db8::20", LocalPort: 41000, RemotePort: 41121,
 		PairID: "pair-selected", LocalRelatedAddress: "10.0.0.2", LocalRelatedPort: 40000,
@@ -154,7 +154,7 @@ func TestEngineForwardsGoOwnedEndpointLifecycleBeforeOpenResult(t *testing.T) {
 		EndpointID:         "studio",
 		Stamp:              session.Stamp(),
 		Phase:              clientruntime.EndpointPhaseConnecting,
-		AttemptedRouteKind: endpoint.RouteManagedWebRTC,
+		AttemptedRouteKind: endpoint.RouteCloudQUIC,
 		ConnectionStage:    clientruntime.EndpointStageCloudP2PAttempt,
 	}
 	host.events <- clientruntime.EndpointEvent{EndpointID: "studio", Stamp: session.Stamp(), Phase: clientruntime.EndpointPhaseReady, ObservedPath: string(endpoint.PathSingleRelay), RouteSelectionReason: "only_viable"}
@@ -245,9 +245,9 @@ func TestEngineCancelledOpenOnlyReleasesItsLateConsumerLease(t *testing.T) {
 func TestBindingRouteKindIncludesManagedCloud(t *testing.T) {
 	for kind, want := range map[endpoint.RouteKind]bindingpb.ConnectionRouteKind{
 		endpoint.RouteLocalUnix:       bindingpb.ConnectionRouteKind_CONNECTION_ROUTE_KIND_LOCAL,
-		endpoint.RouteDirectWebRTCTCP: bindingpb.ConnectionRouteKind_CONNECTION_ROUTE_KIND_DIRECT,
-		endpoint.RouteSSHWebRTCTCP:    bindingpb.ConnectionRouteKind_CONNECTION_ROUTE_KIND_SSH,
-		endpoint.RouteManagedWebRTC:   bindingpb.ConnectionRouteKind_CONNECTION_ROUTE_KIND_CLOUD,
+		endpoint.RouteDirectQUIC: bindingpb.ConnectionRouteKind_CONNECTION_ROUTE_KIND_DIRECT,
+		endpoint.RouteSSHTCP:    bindingpb.ConnectionRouteKind_CONNECTION_ROUTE_KIND_SSH,
+		endpoint.RouteCloudQUIC:   bindingpb.ConnectionRouteKind_CONNECTION_ROUTE_KIND_CLOUD,
 	} {
 		if got := bindingRouteKind(kind); got != want {
 			t.Fatalf("bindingRouteKind(%q) = %v, want %v", kind, got, want)
@@ -257,7 +257,7 @@ func TestBindingRouteKindIncludesManagedCloud(t *testing.T) {
 
 func TestEngineConnectionSnapshotCommandResamplesCurrentSession(t *testing.T) {
 	session := newBindingSession()
-	session.connection = &clientruntime.ConnectionSnapshot{RouteID: "direct", RouteKind: endpoint.RouteDirectWebRTCTCP, SampledAt: time.Unix(1_800_000_000, 0).UTC(), BytesReceived: 10, Connected: true}
+	session.connection = &clientruntime.ConnectionSnapshot{RouteID: "direct", RouteKind: endpoint.RouteDirectQUIC, SampledAt: time.Unix(1_800_000_000, 0).UTC(), BytesReceived: 10, Connected: true}
 	engine, err := NewEngine(&bindingHost{session: session})
 	if err != nil {
 		t.Fatal(err)
@@ -272,7 +272,7 @@ func TestEngineConnectionSnapshotCommandResamplesCurrentSession(t *testing.T) {
 	if err := engine.Release(openOperation); err != nil {
 		t.Fatal(err)
 	}
-	session.connection = &clientruntime.ConnectionSnapshot{RouteID: "direct", RouteKind: endpoint.RouteDirectWebRTCTCP, SampledAt: time.Unix(1_800_000_005, 0).UTC(), BytesReceived: 99, Connected: true}
+	session.connection = &clientruntime.ConnectionSnapshot{RouteID: "direct", RouteKind: endpoint.RouteDirectQUIC, SampledAt: time.Unix(1_800_000_005, 0).UTC(), BytesReceived: 99, Connected: true}
 	command, _ := proto.Marshal(&bindingpb.EngineCommand{Command: &bindingpb.EngineCommand_ConnectionSnapshotGet{ConnectionSnapshotGet: &bindingpb.ConnectionSnapshotGetRequest{
 		RequestId: "resample", SessionHandle: opened.GetSessionHandle(),
 	}}})
@@ -1542,7 +1542,7 @@ func TestAPIErrorPreservesRuntimeDiagnosticMessage(t *testing.T) {
 			name: "unsupported route",
 			runtime: &clientruntime.Error{
 				Code:      clientruntime.ErrorUnsupportedRoute,
-				Message:   `route "cloud" (managed_webrtc) failed: no eligible route for current platform`,
+				Message:   `route "cloud" (cloud_quic) failed: no eligible route for current platform`,
 				Attempted: false,
 				Retryable: true,
 			},

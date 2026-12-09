@@ -92,7 +92,7 @@ final class DesktopTextureBridge: NSObject, FlutterTexture {
     }
     let nativePeer = (arguments["nativePeer"] as? Bool) ?? false
     if nativePeer {
-      result(flutterError("legacy WebRTC desktop signaling has been removed; use anytty_engine_start_desktop_stream"))
+      result(flutterError("legacy desktop signaling has been removed; use anytty_engine_start_desktop_stream"))
       return
     }
 

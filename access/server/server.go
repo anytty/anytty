@@ -121,7 +121,7 @@ func (server *Server) Socket() string {
 }
 
 // DesktopEnabled reports whether this access server can serve desktop media.
-// WebRTC ingress uses it to decide whether to wait for the media DataChannel;
+// Remote ingress uses it to decide whether to wait for a media stream;
 // terminal-only endpoints must not pay a media-ready timeout.
 func (server *Server) DesktopEnabled() bool {
 	return server != nil && server.cfg.Desktop != nil

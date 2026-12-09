@@ -369,7 +369,7 @@ void main() {
           routeId: 'cloud',
           enabled: true,
           credentialRef: 'credential:cloud-mac',
-          managedWebrtc: ManagedWebRTCRouteConfig(targetDeviceId: 'device-1'),
+          cloudQuic: CloudQUICRouteConfig(targetDeviceId: 'device-1'),
         ),
       ],
     );
@@ -413,7 +413,7 @@ void main() {
         EndpointRouteConfigV1(
           routeId: 'direct',
           enabled: true,
-          directWebrtcTcp: DirectWebRTCTCPRouteConfig(
+          directQuic: DirectQUICRouteConfig(
             signalingAddresses: ['127.0.0.1:41120'],
             iceTcpAddresses: ['127.0.0.1:41121'],
           ),
@@ -468,7 +468,7 @@ void main() {
           routeId: 'direct',
           enabled: true,
           credentialRef: 'credential:landscape',
-          directWebrtcTcp: DirectWebRTCTCPRouteConfig(
+          directQuic: DirectQUICRouteConfig(
             signalingAddresses: ['127.0.0.1:41120'],
             iceTcpAddresses: ['127.0.0.1:41121'],
           ),

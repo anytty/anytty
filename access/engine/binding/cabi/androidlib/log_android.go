@@ -33,7 +33,6 @@ var (
 	pairingDiagnosticPrefix      = []byte("anytty pairing ")
 	directTimingPrefix           = []byte("anytty direct connect ")
 	directFailurePrefix          = []byte("anytty direct failure ")
-	webRTCDiagnosticPrefix       = []byte("anytty webrtc ")
 	transportDiagnosticPrefix    = []byte("anytty transport ")
 	browserProxyDiagnosticPrefix = []byte("anytty browser proxy ")
 	networkDiagnosticPrefix      = []byte("anytty network attempt ")
@@ -64,7 +63,6 @@ func (androidTimingWriter) Write(payload []byte) (int, error) {
 		!bytes.HasPrefix(payload, pairingDiagnosticPrefix) &&
 		!bytes.HasPrefix(payload, directTimingPrefix) &&
 		!bytes.HasPrefix(payload, directFailurePrefix) &&
-		!bytes.HasPrefix(payload, webRTCDiagnosticPrefix) &&
 		!bytes.HasPrefix(payload, transportDiagnosticPrefix) &&
 		!bytes.HasPrefix(payload, browserProxyDiagnosticPrefix) &&
 		!bytes.HasPrefix(payload, networkDiagnosticPrefix) &&

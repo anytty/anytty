@@ -8,7 +8,6 @@ const runtimeSources = import.meta.glob('../**/*.{ts,tsx}', { query: '?raw', imp
 
 describe('legacy transport cleanup', () => {
   it('does not keep compatibility modules for old local transport names', () => {
-    expect(sourceModules).not.toHaveProperty('./localWebRtcTransport.ts')
     expect(sourceModules).not.toHaveProperty('./localTerminalProtocolTransport.ts')
   })
 
@@ -23,8 +22,8 @@ describe('legacy transport cleanup', () => {
     }
   })
 
-  it('does not export old local WebRTC or terminal transport aliases from the package barrel', () => {
-    expect(indexSource).not.toMatch(/LocalWebRtc|LocalTerminalProtocolTransport|createLocalWebRtc|createLocalTerminalProtocolTransport/)
+  it('does not export old local terminal transport aliases from the package barrel', () => {
+    expect(indexSource).not.toMatch(/LocalTerminalProtocolTransport|createLocalTerminalProtocolTransport/)
     expect(indexSource).not.toMatch(/RTCDataChannelLike|RTCPeerConnectionLike/)
     expect(indexSource).not.toMatch(/browserRtcSession|BrowserRtc/)
   })

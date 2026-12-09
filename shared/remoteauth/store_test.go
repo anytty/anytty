@@ -104,7 +104,7 @@ func TestCredentialStoreBindsAccountRouteMaterial(t *testing.T) {
 		Identity: &remoteauthpb.EndpointDaemonIdentity{DeviceId: "device-account", DevicePublicKey: daemonPublic, DeviceFingerprint: Fingerprint(daemonPublic)},
 		Routes: []*remoteauthpb.EndpointRouteConfigV1{{
 			SchemaVersion: 1, RouteId: "direct", Enabled: true,
-			Route: &remoteauthpb.EndpointRouteConfigV1_DirectWebrtcTcp{DirectWebrtcTcp: &remoteauthpb.DirectWebRTCTCPRouteConfig{SignalingAddresses: []string{"192.0.2.10:41120"}, IceTcpAddresses: []string{"192.0.2.10:41121"}}},
+			Route: &remoteauthpb.EndpointRouteConfigV1_DirectQuic{DirectQuic: &remoteauthpb.DirectQUICRouteConfig{SignalingAddresses: []string{"192.0.2.10:41120"}, IceTcpAddresses: []string{"192.0.2.10:41121"}}},
 		}},
 	})
 	if err != nil {
@@ -200,7 +200,7 @@ func TestCredentialStoreChecksScopeBeforeCommitAndRecoversByClaimDigest(t *testi
 	issue := func(policy AccessPolicy, grantLifetime time.Duration) PairingClaimIssueResult {
 		issued, issueErr := accessStore.IssuePairingClaim(PairingIssueOptions{
 			Policy: policy, TicketTTL: time.Hour, GrantLifetime: grantLifetime, Now: now,
-			Routes: []*remoteauthpb.EndpointRouteConfigV1{{SchemaVersion: 1, RouteId: "direct", Enabled: true, Route: &remoteauthpb.EndpointRouteConfigV1_DirectWebrtcTcp{DirectWebrtcTcp: &remoteauthpb.DirectWebRTCTCPRouteConfig{SignalingAddresses: []string{"127.0.0.1:4040"}, IceTcpAddresses: []string{"127.0.0.1:4041"}}}}},
+			Routes: []*remoteauthpb.EndpointRouteConfigV1{{SchemaVersion: 1, RouteId: "direct", Enabled: true, Route: &remoteauthpb.EndpointRouteConfigV1_DirectQuic{DirectQuic: &remoteauthpb.DirectQUICRouteConfig{SignalingAddresses: []string{"127.0.0.1:4040"}, IceTcpAddresses: []string{"127.0.0.1:4041"}}}}},
 		})
 		if issueErr != nil {
 			t.Fatal(issueErr)

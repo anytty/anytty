@@ -116,7 +116,7 @@ func TestEndpointSupervisorAcquireDeadlinePreservesLastRouteFailure(t *testing.T
 	controller := newSupervisorController("studio", 0)
 	controller.connectFailures = []error{&Error{
 		Code:      ErrorUnavailable,
-		Message:   `route "cloud" (managed-webrtc) failed: WebRTC DataChannel timed out`,
+		Message:   `route "cloud" (cloud-quic) failed: QUIC transport timed out`,
 		Attempted: true,
 		Retryable: true,
 	}}
@@ -140,7 +140,7 @@ func TestEndpointSupervisorAcquireDeadlinePreservesLastRouteFailure(t *testing.T
 	if !errors.As(err, &runtimeErr) || runtimeErr.Code != ErrorUnavailable || !runtimeErr.Retryable || !runtimeErr.Attempted {
 		t.Fatalf("Acquire error = %#v", err)
 	}
-	if !strings.Contains(runtimeErr.Message, "did not become ready before timeout") || !strings.Contains(runtimeErr.Message, "WebRTC DataChannel timed out") {
+	if !strings.Contains(runtimeErr.Message, "did not become ready before timeout") || !strings.Contains(runtimeErr.Message, "QUIC transport timed out") {
 		t.Fatalf("Acquire diagnostic = %q", runtimeErr.Message)
 	}
 }

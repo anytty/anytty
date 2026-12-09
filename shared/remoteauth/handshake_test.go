@@ -395,7 +395,7 @@ func TestPairingHandshakeRedeemsClaimAndReturnsSignedBundle(t *testing.T) {
 	identity, _, store, now := handshakeFixture(t, DefaultPersistentPolicy())
 	issued, err := store.IssuePairingClaim(PairingIssueOptions{
 		Policy: DefaultViewOnlyPolicy(), TicketTTL: 10 * time.Minute, GrantLifetime: time.Hour, Now: now,
-		Routes: []*remoteauthpb.EndpointRouteConfigV1{{SchemaVersion: 1, RouteId: "direct", Enabled: true, Route: &remoteauthpb.EndpointRouteConfigV1_DirectWebrtcTcp{DirectWebrtcTcp: &remoteauthpb.DirectWebRTCTCPRouteConfig{SignalingAddresses: []string{"127.0.0.1:4040"}, IceTcpAddresses: []string{"127.0.0.1:4041"}}}}},
+		Routes: []*remoteauthpb.EndpointRouteConfigV1{{SchemaVersion: 1, RouteId: "direct", Enabled: true, Route: &remoteauthpb.EndpointRouteConfigV1_DirectQuic{DirectQuic: &remoteauthpb.DirectQUICRouteConfig{SignalingAddresses: []string{"127.0.0.1:4040"}, IceTcpAddresses: []string{"127.0.0.1:4041"}}}}},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -542,7 +542,7 @@ func issueHandshakePairingClaim(t *testing.T, store *AccessStore, policy AccessP
 		Policy: policy, TicketTTL: ticketTTL, GrantLifetime: grantLifetime, Now: now,
 		Routes: []*remoteauthpb.EndpointRouteConfigV1{{
 			SchemaVersion: 1, RouteId: "direct", Enabled: true,
-			Route: &remoteauthpb.EndpointRouteConfigV1_DirectWebrtcTcp{DirectWebrtcTcp: &remoteauthpb.DirectWebRTCTCPRouteConfig{
+			Route: &remoteauthpb.EndpointRouteConfigV1_DirectQuic{DirectQuic: &remoteauthpb.DirectQUICRouteConfig{
 				SignalingAddresses: []string{"127.0.0.1:4040"}, IceTcpAddresses: []string{"127.0.0.1:4041"},
 			}},
 		}},

@@ -810,9 +810,9 @@ func (store *AccessStore) issueAccountRouteMaterialLocked(clientPublicKey ed2551
 func managedAccountRoute(deviceID string) *remoteauthpb.EndpointRouteConfigV1 {
 	return &remoteauthpb.EndpointRouteConfigV1{
 		SchemaVersion: accountRouteSchemaVersion, RouteId: "cloud", Enabled: true, Source: remoteauthpb.EndpointSource_ENDPOINT_SOURCE_CLOUD,
-		Route: &remoteauthpb.EndpointRouteConfigV1_ManagedWebrtc{ManagedWebrtc: &remoteauthpb.ManagedWebRTCRouteConfig{
-			TargetDeviceId: deviceID, RelayMode: remoteauthpb.ManagedWebRTCRelayMode_MANAGED_WEBRTC_RELAY_MODE_AUTO,
-			RelayTransport: remoteauthpb.ManagedWebRTCRelayTransport_MANAGED_WEBRTC_RELAY_TRANSPORT_AUTO,
+		Route: &remoteauthpb.EndpointRouteConfigV1_CloudQuic{CloudQuic: &remoteauthpb.CloudQUICRouteConfig{
+			TargetDeviceId: deviceID, RelayMode: remoteauthpb.CloudRelayMode_CLOUD_RELAY_MODE_AUTO,
+			RelayTransport: remoteauthpb.CloudRelayTransport_CLOUD_RELAY_TRANSPORT_AUTO,
 		}},
 	}
 }
@@ -1291,7 +1291,7 @@ func pairingBundleHasManagedRoute(bundle *PairingBundle) bool {
 		return false
 	}
 	for _, route := range bundle.GetRoutes() {
-		if route.GetManagedWebrtc() != nil {
+		if route.GetCloudQuic() != nil {
 			return true
 		}
 	}

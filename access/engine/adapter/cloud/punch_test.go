@@ -36,11 +36,11 @@ import (
 
 func TestShouldUseCloudQUICPunchCapabilityMatrix(t *testing.T) {
 	both := &cloudv1.ClientReady{
-		EdgeCapabilities:   []string{cloudprotocol.CloudTransportQUICPunchV1, cloudprotocol.CloudTransportWebRTCV1},
-		DaemonCapabilities: []string{cloudprotocol.CloudTransportQUICPunchV1, cloudprotocol.CloudTransportWebRTCV1},
+		EdgeCapabilities:   []string{cloudprotocol.CloudTransportQUICPunchV1, cloudprotocol.CloudTransportQUICRelayV1},
+		DaemonCapabilities: []string{cloudprotocol.CloudTransportQUICPunchV1, cloudprotocol.CloudTransportQUICRelayV1},
 	}
 	legacyDaemon := &cloudv1.ClientReady{
-		EdgeCapabilities:   []string{cloudprotocol.CloudTransportQUICPunchV1, cloudprotocol.CloudTransportWebRTCV1},
+		EdgeCapabilities:   []string{cloudprotocol.CloudTransportQUICPunchV1, cloudprotocol.CloudTransportQUICRelayV1},
 		DaemonCapabilities: nil,
 	}
 	legacyEdge := &cloudv1.ClientReady{
@@ -58,10 +58,10 @@ func TestShouldUseCloudQUICPunchCapabilityMatrix(t *testing.T) {
 		t.Fatal("RELAY_ONLY must never use QUIC punch")
 	}
 	if shouldUseCloudQUICPunch(legacyDaemon, cloudv1.RelayPreference_RELAY_PREFERENCE_DIRECT_ONLY) {
-		t.Fatal("legacy Daemon without daemon_capabilities must fall back to WebRTC")
+		t.Fatal("legacy Daemon without daemon_capabilities must not use QUIC punch")
 	}
 	if shouldUseCloudQUICPunch(legacyEdge, cloudv1.RelayPreference_RELAY_PREFERENCE_DIRECT_ONLY) {
-		t.Fatal("legacy Edge without edge_capabilities must fall back to WebRTC")
+		t.Fatal("legacy Edge without edge_capabilities must not use QUIC punch")
 	}
 }
 
@@ -289,7 +289,7 @@ func TestOpenedCloudPeerBindingAndBootstrapAccountPeerOverQUICBinding(t *testing
 		EndpointID:     "quic-bootstrap-endpoint",
 		DaemonIdentity: endpoint.DaemonIdentity{DeviceID: daemonIdentity.DeviceID, DeviceFingerprint: daemonIdentity.Fingerprint},
 		Route: endpoint.AccessRoute{
-			ID: "cloud", Kind: endpoint.RouteManagedWebRTC, Enabled: true, Source: endpoint.SourceCloud, PolicySource: endpoint.SourceCloud,
+			ID: "cloud", Kind: endpoint.RouteCloudQUIC, Enabled: true, Source: endpoint.SourceCloud, PolicySource: endpoint.SourceCloud,
 			TargetDeviceID: daemonIdentity.DeviceID, RelayMode: endpoint.RelayAuto,
 		},
 		Locator:            &cloudv1.EdgeLocator{EdgeId: "edge-quic", PublicEndpoint: "edge.example:41102", ServerName: "edge.example", CaCertificatePem: []byte("ca")},

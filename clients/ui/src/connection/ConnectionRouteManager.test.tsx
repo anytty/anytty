@@ -5,12 +5,12 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import '../i18n'
 import { SSHCredentialProvisionResultSchema } from '../generated/bindingpb/client_binding_pb'
 import {
-  DirectWebRTCTCPRouteConfigSchema,
+  DirectQUICRouteConfigSchema,
   EndpointConfigV1Schema,
   type EndpointConfigV1,
   EndpointRouteConfigV1Schema,
   EndpointSource,
-  SSHWebRTCTCPRouteConfigSchema,
+  SSHTCPRouteConfigSchema,
 } from '../generated/remoteauthpb/remote_auth_pb'
 import { ConnectionRouteManager, moveRoute, orderedRoutes, removeRoute } from './ConnectionRouteManager'
 
@@ -114,7 +114,7 @@ describe('ConnectionRouteManager', () => {
     const user = userEvent.setup()
     const endpoint = testEndpoint()
     const direct = endpoint.routes[0]?.route
-    if (direct?.case !== 'directWebrtcTcp') throw new Error('missing Direct fixture')
+    if (direct?.case !== 'directQuic') throw new Error('missing Direct fixture')
     direct.value.signalingAddresses = ['192.0.2.10:41120']
     direct.value.iceTcpAddresses = ['192.0.2.10:41120']
     direct.value.serverName = 'legacy-unused.example'
@@ -135,8 +135,8 @@ describe('ConnectionRouteManager', () => {
 
     await waitFor(() => expect(save).toHaveBeenCalledTimes(1))
     const saved = save.mock.calls[0]?.[0].routes.find((route) => route.routeId === 'direct')?.route
-    expect(saved?.case).toBe('directWebrtcTcp')
-    if (saved?.case !== 'directWebrtcTcp') return
+    expect(saved?.case).toBe('directQuic')
+    if (saved?.case !== 'directQuic') return
     expect(saved.value.signalingAddresses).toEqual(['direct.example.test:443'])
     expect(saved.value.iceTcpAddresses).toEqual(['direct.example.test:443'])
     expect(saved.value.serverName).toBe('legacy-unused.example')
@@ -166,8 +166,8 @@ describe('ConnectionRouteManager', () => {
       priority: 30,
       enabled: true,
       route: {
-        case: 'sshWebrtcTcp',
-        value: create(SSHWebRTCTCPRouteConfigSchema, {
+        case: 'sshTcp',
+        value: create(SSHTCPRouteConfigSchema, {
           host: 'ssh.example.test',
           port: 22,
           user: 'anytty',
@@ -213,8 +213,8 @@ function testEndpoint() {
         priority: 10,
         enabled: true,
         route: {
-          case: 'directWebrtcTcp',
-          value: create(DirectWebRTCTCPRouteConfigSchema, {
+          case: 'directQuic',
+          value: create(DirectQUICRouteConfigSchema, {
             signalingAddresses: ['192.0.2.10:41120'],
             iceTcpAddresses: ['192.0.2.10:41121'],
           }),
@@ -227,8 +227,8 @@ function testEndpoint() {
         priority: 20,
         enabled: true,
         route: {
-          case: 'sshWebrtcTcp',
-          value: create(SSHWebRTCTCPRouteConfigSchema, {
+          case: 'sshTcp',
+          value: create(SSHTCPRouteConfigSchema, {
             host: 'ssh.example.test',
             port: 22,
             user: 'anytty',

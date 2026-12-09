@@ -13,7 +13,7 @@ import (
 // HeaderSize is the fixed mux header size: [kind:1B][streamID:4B].
 //
 // The header is owned by streammux. It is intentionally independent of
-// proto/access/wire and of any WebRTC/QUIC framing: the payload of a Data
+// proto/access/wire and of any QUIC/TCP framing: the payload of a Data
 // frame is 100% opaque to this package.
 const HeaderSize = 5
 

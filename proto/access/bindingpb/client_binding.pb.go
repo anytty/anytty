@@ -234,7 +234,7 @@ func (ConnectionRouteKind) EnumDescriptor() ([]byte, []int) {
 	return file_bindingpb_client_binding_proto_rawDescGZIP(), []int{2}
 }
 
-// ConnectionObservedPath 是已建立 WebRTC candidate pair 的中性路径投影。
+// ConnectionObservedPath 是已建立连接路径的中性投影。
 type ConnectionObservedPath int32
 
 const (
@@ -823,10 +823,10 @@ func (x *ConnectionSnapshot) GetRemoteRelatedPort() uint32 {
 type ConnectionPolicy struct {
 	state           protoimpl.MessageState               `protogen:"open.v1"`
 	RoutePreference remoteauthpb.EndpointRoutePreference `protobuf:"varint,1,opt,name=route_preference,json=routePreference,proto3,enum=anytty.remote.auth.v1.EndpointRoutePreference" json:"route_preference,omitempty"`
-	// cloud_relay_mode 约束 managed Cloud Route 使用 P2P、Relay 或自动选择；持久真值在 Go Endpoint registry。
-	CloudRelayMode remoteauthpb.ManagedWebRTCRelayMode `protobuf:"varint,2,opt,name=cloud_relay_mode,json=cloudRelayMode,proto3,enum=anytty.remote.auth.v1.ManagedWebRTCRelayMode" json:"cloud_relay_mode,omitempty"`
-	// relay_transport 只在 Cloud Relay 可用时收缩 TURN UDP/TCP；UI 不得把它保存成第二份连接状态。
-	RelayTransport remoteauthpb.ManagedWebRTCRelayTransport `protobuf:"varint,3,opt,name=relay_transport,json=relayTransport,proto3,enum=anytty.remote.auth.v1.ManagedWebRTCRelayTransport" json:"relay_transport,omitempty"`
+	// cloud_relay_mode 约束 Cloud QUIC Route 使用直连、中继或自动选择；持久真值在 Go Endpoint registry。
+	CloudRelayMode remoteauthpb.CloudRelayMode `protobuf:"varint,2,opt,name=cloud_relay_mode,json=cloudRelayMode,proto3,enum=anytty.remote.auth.v1.CloudRelayMode" json:"cloud_relay_mode,omitempty"`
+	// relay_transport 只在 Cloud Relay 可用时收缩中继传输协议（UDP/TCP）；UI 不得把它保存成第二份连接状态。
+	RelayTransport remoteauthpb.CloudRelayTransport `protobuf:"varint,3,opt,name=relay_transport,json=relayTransport,proto3,enum=anytty.remote.auth.v1.CloudRelayTransport" json:"relay_transport,omitempty"`
 	unknownFields  protoimpl.UnknownFields
 	sizeCache      protoimpl.SizeCache
 }
@@ -868,18 +868,18 @@ func (x *ConnectionPolicy) GetRoutePreference() remoteauthpb.EndpointRoutePrefer
 	return remoteauthpb.EndpointRoutePreference(0)
 }
 
-func (x *ConnectionPolicy) GetCloudRelayMode() remoteauthpb.ManagedWebRTCRelayMode {
+func (x *ConnectionPolicy) GetCloudRelayMode() remoteauthpb.CloudRelayMode {
 	if x != nil {
 		return x.CloudRelayMode
 	}
-	return remoteauthpb.ManagedWebRTCRelayMode(0)
+	return remoteauthpb.CloudRelayMode(0)
 }
 
-func (x *ConnectionPolicy) GetRelayTransport() remoteauthpb.ManagedWebRTCRelayTransport {
+func (x *ConnectionPolicy) GetRelayTransport() remoteauthpb.CloudRelayTransport {
 	if x != nil {
 		return x.RelayTransport
 	}
-	return remoteauthpb.ManagedWebRTCRelayTransport(0)
+	return remoteauthpb.CloudRelayTransport(0)
 }
 
 type ConnectionPolicyRouteAvailability struct {
@@ -4478,7 +4478,7 @@ func (x *CredentialSignResponse) GetSignature() []byte {
 }
 
 // CloudProfileResolveRequest 只解析本机账号/构建配置中的 Controller TLS locator。
-// 平台不得在该请求内执行 Directory、ClientGateway、WebRTC 或认证逻辑。
+// 平台不得在该请求内执行 Directory、ClientGateway、传输建连或认证逻辑。
 type CloudProfileResolveRequest struct {
 	state             protoimpl.MessageState `protogen:"open.v1"`
 	AccountProfileRef string                 `protobuf:"bytes,1,opt,name=account_profile_ref,json=accountProfileRef,proto3" json:"account_profile_ref,omitempty"`
@@ -5166,7 +5166,7 @@ func (x *LocalDiscoveryLookupResult) GetCandidates() []*LocalDiscoveryCandidate 
 }
 
 // PlatformEvent 保留窄 binding 的异步平台入口。
-// 旧 Cloud/WebRTC 浏览器 primitive 已删除，后续能力必须由新 Proto 重新分配字段。
+// 旧 Cloud 浏览器 primitive 已删除，后续能力必须由新 Proto 重新分配字段。
 type PlatformEvent struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -6107,11 +6107,11 @@ const file_bindingpb_client_binding_proto_rawDesc = "" +
 	"\x10local_related_ip\x18\x17 \x01(\tR\x0elocalRelatedIp\x12,\n" +
 	"\x12local_related_port\x18\x18 \x01(\rR\x10localRelatedPort\x12*\n" +
 	"\x11remote_related_ip\x18\x19 \x01(\tR\x0fremoteRelatedIp\x12.\n" +
-	"\x13remote_related_port\x18\x1a \x01(\rR\x11remoteRelatedPort\"\xa3\x02\n" +
+	"\x13remote_related_port\x18\x1a \x01(\rR\x11remoteRelatedPort\"\x93\x02\n" +
 	"\x10ConnectionPolicy\x12Y\n" +
-	"\x10route_preference\x18\x01 \x01(\x0e2..anytty.remote.auth.v1.EndpointRoutePreferenceR\x0froutePreference\x12W\n" +
-	"\x10cloud_relay_mode\x18\x02 \x01(\x0e2-.anytty.remote.auth.v1.ManagedWebRTCRelayModeR\x0ecloudRelayMode\x12[\n" +
-	"\x0frelay_transport\x18\x03 \x01(\x0e22.anytty.remote.auth.v1.ManagedWebRTCRelayTransportR\x0erelayTransport\"\xe5\x01\n" +
+	"\x10route_preference\x18\x01 \x01(\x0e2..anytty.remote.auth.v1.EndpointRoutePreferenceR\x0froutePreference\x12O\n" +
+	"\x10cloud_relay_mode\x18\x02 \x01(\x0e2%.anytty.remote.auth.v1.CloudRelayModeR\x0ecloudRelayMode\x12S\n" +
+	"\x0frelay_transport\x18\x03 \x01(\x0e2*.anytty.remote.auth.v1.CloudRelayTransportR\x0erelayTransport\"\xe5\x01\n" +
 	"!ConnectionPolicyRouteAvailability\x12L\n" +
 	"\n" +
 	"route_kind\x18\x01 \x01(\x0e2-.anytty.client.binding.v1.ConnectionRouteKindR\trouteKind\x12\x1c\n" +
@@ -6618,96 +6618,96 @@ func file_bindingpb_client_binding_proto_rawDescGZIP() []byte {
 var file_bindingpb_client_binding_proto_enumTypes = make([]protoimpl.EnumInfo, 9)
 var file_bindingpb_client_binding_proto_msgTypes = make([]protoimpl.MessageInfo, 71)
 var file_bindingpb_client_binding_proto_goTypes = []any{
-	(ConnectIntent)(0),                            // 0: anytty.client.binding.v1.ConnectIntent
-	(ResourceStreamFrameType)(0),                  // 1: anytty.client.binding.v1.ResourceStreamFrameType
-	(ConnectionRouteKind)(0),                      // 2: anytty.client.binding.v1.ConnectionRouteKind
-	(ConnectionObservedPath)(0),                   // 3: anytty.client.binding.v1.ConnectionObservedPath
-	(ConnectionCandidateType)(0),                  // 4: anytty.client.binding.v1.ConnectionCandidateType
-	(ConnectionTransport)(0),                      // 5: anytty.client.binding.v1.ConnectionTransport
-	(ConnectionPolicyAvailabilityReason)(0),       // 6: anytty.client.binding.v1.ConnectionPolicyAvailabilityReason
-	(EndpointConnectionPhase)(0),                  // 7: anytty.client.binding.v1.EndpointConnectionPhase
-	(EndpointSupervisorMode)(0),                   // 8: anytty.client.binding.v1.EndpointSupervisorMode
-	(*ConnectionSnapshot)(nil),                    // 9: anytty.client.binding.v1.ConnectionSnapshot
-	(*ConnectionPolicy)(nil),                      // 10: anytty.client.binding.v1.ConnectionPolicy
-	(*ConnectionPolicyRouteAvailability)(nil),     // 11: anytty.client.binding.v1.ConnectionPolicyRouteAvailability
-	(*ConnectionPolicyState)(nil),                 // 12: anytty.client.binding.v1.ConnectionPolicyState
-	(*ConnectionPolicyGetRequest)(nil),            // 13: anytty.client.binding.v1.ConnectionPolicyGetRequest
-	(*ConnectionPolicyGetResult)(nil),             // 14: anytty.client.binding.v1.ConnectionPolicyGetResult
-	(*ConnectionPolicyApplyRequest)(nil),          // 15: anytty.client.binding.v1.ConnectionPolicyApplyRequest
-	(*ConnectionPolicyApplyResult)(nil),           // 16: anytty.client.binding.v1.ConnectionPolicyApplyResult
-	(*ConnectionSnapshotGetRequest)(nil),          // 17: anytty.client.binding.v1.ConnectionSnapshotGetRequest
-	(*ConnectionSnapshotGetResult)(nil),           // 18: anytty.client.binding.v1.ConnectionSnapshotGetResult
-	(*SessionInvalidateRequest)(nil),              // 19: anytty.client.binding.v1.SessionInvalidateRequest
-	(*SessionInvalidateResult)(nil),               // 20: anytty.client.binding.v1.SessionInvalidateResult
-	(*EndpointDisconnectRequest)(nil),             // 21: anytty.client.binding.v1.EndpointDisconnectRequest
-	(*EndpointDisconnectResult)(nil),              // 22: anytty.client.binding.v1.EndpointDisconnectResult
-	(*EndpointCloudPresenceGetRequest)(nil),       // 23: anytty.client.binding.v1.EndpointCloudPresenceGetRequest
-	(*EndpointCloudPresenceGetResult)(nil),        // 24: anytty.client.binding.v1.EndpointCloudPresenceGetResult
-	(*OpenSessionRequest)(nil),                    // 25: anytty.client.binding.v1.OpenSessionRequest
-	(*ImportPairingRequest)(nil),                  // 26: anytty.client.binding.v1.ImportPairingRequest
-	(*ImportPairingResult)(nil),                   // 27: anytty.client.binding.v1.ImportPairingResult
-	(*DeleteCredentialRequest)(nil),               // 28: anytty.client.binding.v1.DeleteCredentialRequest
-	(*DeleteCredentialResult)(nil),                // 29: anytty.client.binding.v1.DeleteCredentialResult
-	(*EndpointRegistryGetRequest)(nil),            // 30: anytty.client.binding.v1.EndpointRegistryGetRequest
-	(*EndpointRegistryGetResult)(nil),             // 31: anytty.client.binding.v1.EndpointRegistryGetResult
-	(*EndpointUpsertRequest)(nil),                 // 32: anytty.client.binding.v1.EndpointUpsertRequest
-	(*EndpointUpsertResult)(nil),                  // 33: anytty.client.binding.v1.EndpointUpsertResult
-	(*EndpointDeleteRequest)(nil),                 // 34: anytty.client.binding.v1.EndpointDeleteRequest
-	(*EndpointDeleteResult)(nil),                  // 35: anytty.client.binding.v1.EndpointDeleteResult
-	(*SSHCredentialProvisionRequest)(nil),         // 36: anytty.client.binding.v1.SSHCredentialProvisionRequest
-	(*SSHCredentialProvisionResult)(nil),          // 37: anytty.client.binding.v1.SSHCredentialProvisionResult
-	(*BrowserProxyListenRequest)(nil),             // 38: anytty.client.binding.v1.BrowserProxyListenRequest
-	(*BrowserProxyListenResult)(nil),              // 39: anytty.client.binding.v1.BrowserProxyListenResult
-	(*EngineCommand)(nil),                         // 40: anytty.client.binding.v1.EngineCommand
-	(*OpenSessionResult)(nil),                     // 41: anytty.client.binding.v1.OpenSessionResult
-	(*ExecuteResult)(nil),                         // 42: anytty.client.binding.v1.ExecuteResult
-	(*ApplicationEvent)(nil),                      // 43: anytty.client.binding.v1.ApplicationEvent
-	(*OpenResourceStreamRequest)(nil),             // 44: anytty.client.binding.v1.OpenResourceStreamRequest
-	(*ResourceStreamFrame)(nil),                   // 45: anytty.client.binding.v1.ResourceStreamFrame
-	(*ResourceStreamClosedEvent)(nil),             // 46: anytty.client.binding.v1.ResourceStreamClosedEvent
-	(*SessionClosedEvent)(nil),                    // 47: anytty.client.binding.v1.SessionClosedEvent
-	(*EndpointConnectionEvent)(nil),               // 48: anytty.client.binding.v1.EndpointConnectionEvent
-	(*EventEnvelope)(nil),                         // 49: anytty.client.binding.v1.EventEnvelope
-	(*CredentialResolveRequest)(nil),              // 50: anytty.client.binding.v1.CredentialResolveRequest
-	(*CredentialPrepareRequest)(nil),              // 51: anytty.client.binding.v1.CredentialPrepareRequest
-	(*CredentialDeleteRequest)(nil),               // 52: anytty.client.binding.v1.CredentialDeleteRequest
-	(*CredentialBindRequest)(nil),                 // 53: anytty.client.binding.v1.CredentialBindRequest
-	(*CredentialRecord)(nil),                      // 54: anytty.client.binding.v1.CredentialRecord
-	(*CredentialSignRequest)(nil),                 // 55: anytty.client.binding.v1.CredentialSignRequest
-	(*CredentialSignResponse)(nil),                // 56: anytty.client.binding.v1.CredentialSignResponse
-	(*CloudProfileResolveRequest)(nil),            // 57: anytty.client.binding.v1.CloudProfileResolveRequest
-	(*CloudProfileRecord)(nil),                    // 58: anytty.client.binding.v1.CloudProfileRecord
-	(*SSHCredentialLookupRequest)(nil),            // 59: anytty.client.binding.v1.SSHCredentialLookupRequest
-	(*SSHCredentialDeleteRequest)(nil),            // 60: anytty.client.binding.v1.SSHCredentialDeleteRequest
-	(*SSHCredentialRecord)(nil),                   // 61: anytty.client.binding.v1.SSHCredentialRecord
-	(*SSHCredentialSignRequest)(nil),              // 62: anytty.client.binding.v1.SSHCredentialSignRequest
-	(*SSHCredentialSignResponse)(nil),             // 63: anytty.client.binding.v1.SSHCredentialSignResponse
-	(*EndpointRegistryLoadRequest)(nil),           // 64: anytty.client.binding.v1.EndpointRegistryLoadRequest
-	(*EndpointRegistryStoreRequest)(nil),          // 65: anytty.client.binding.v1.EndpointRegistryStoreRequest
-	(*EndpointRegistryLoaded)(nil),                // 66: anytty.client.binding.v1.EndpointRegistryLoaded
-	(*LocalDiscoveryLookupRequest)(nil),           // 67: anytty.client.binding.v1.LocalDiscoveryLookupRequest
-	(*LocalDiscoveryCandidate)(nil),               // 68: anytty.client.binding.v1.LocalDiscoveryCandidate
-	(*LocalDiscoveryLookupResult)(nil),            // 69: anytty.client.binding.v1.LocalDiscoveryLookupResult
-	(*PlatformEvent)(nil),                         // 70: anytty.client.binding.v1.PlatformEvent
-	(*PlatformRequest)(nil),                       // 71: anytty.client.binding.v1.PlatformRequest
-	(*PlatformResponse)(nil),                      // 72: anytty.client.binding.v1.PlatformResponse
-	(*PTYStreamSyncLost)(nil),                     // 73: anytty.client.binding.v1.PTYStreamSyncLost
-	(*PTYStreamClosed)(nil),                       // 74: anytty.client.binding.v1.PTYStreamClosed
-	(*EndpointSupervisorDemand)(nil),              // 75: anytty.client.binding.v1.EndpointSupervisorDemand
-	(*EndpointSupervisorDemandSnapshot)(nil),      // 76: anytty.client.binding.v1.EndpointSupervisorDemandSnapshot
-	(*EndpointSupervisorHostSignal)(nil),          // 77: anytty.client.binding.v1.EndpointSupervisorHostSignal
-	(*EndpointSupervisorProjection)(nil),          // 78: anytty.client.binding.v1.EndpointSupervisorProjection
-	(*EndpointSupervisorSnapshot)(nil),            // 79: anytty.client.binding.v1.EndpointSupervisorSnapshot
-	(remoteauthpb.EndpointRoutePreference)(0),     // 80: anytty.remote.auth.v1.EndpointRoutePreference
-	(remoteauthpb.ManagedWebRTCRelayMode)(0),      // 81: anytty.remote.auth.v1.ManagedWebRTCRelayMode
-	(remoteauthpb.ManagedWebRTCRelayTransport)(0), // 82: anytty.remote.auth.v1.ManagedWebRTCRelayTransport
-	(*apipb.ApiError)(nil),                        // 83: anytty.api.v1.ApiError
-	(*remoteauthpb.EndpointConfigV1)(nil),         // 84: anytty.remote.auth.v1.EndpointConfigV1
-	(*remoteauthpb.EndpointRegistryV1)(nil),       // 85: anytty.remote.auth.v1.EndpointRegistryV1
-	(*apipb.EndpointSessionStamp)(nil),            // 86: anytty.api.v1.EndpointSessionStamp
-	(*apipb.ResultEnvelope)(nil),                  // 87: anytty.api.v1.ResultEnvelope
-	(*apipb.EventEnvelope)(nil),                   // 88: anytty.api.v1.EventEnvelope
-	(*apipb.ResourceHandle)(nil),                  // 89: anytty.api.v1.ResourceHandle
+	(ConnectIntent)(0),                        // 0: anytty.client.binding.v1.ConnectIntent
+	(ResourceStreamFrameType)(0),              // 1: anytty.client.binding.v1.ResourceStreamFrameType
+	(ConnectionRouteKind)(0),                  // 2: anytty.client.binding.v1.ConnectionRouteKind
+	(ConnectionObservedPath)(0),               // 3: anytty.client.binding.v1.ConnectionObservedPath
+	(ConnectionCandidateType)(0),              // 4: anytty.client.binding.v1.ConnectionCandidateType
+	(ConnectionTransport)(0),                  // 5: anytty.client.binding.v1.ConnectionTransport
+	(ConnectionPolicyAvailabilityReason)(0),   // 6: anytty.client.binding.v1.ConnectionPolicyAvailabilityReason
+	(EndpointConnectionPhase)(0),              // 7: anytty.client.binding.v1.EndpointConnectionPhase
+	(EndpointSupervisorMode)(0),               // 8: anytty.client.binding.v1.EndpointSupervisorMode
+	(*ConnectionSnapshot)(nil),                // 9: anytty.client.binding.v1.ConnectionSnapshot
+	(*ConnectionPolicy)(nil),                  // 10: anytty.client.binding.v1.ConnectionPolicy
+	(*ConnectionPolicyRouteAvailability)(nil), // 11: anytty.client.binding.v1.ConnectionPolicyRouteAvailability
+	(*ConnectionPolicyState)(nil),             // 12: anytty.client.binding.v1.ConnectionPolicyState
+	(*ConnectionPolicyGetRequest)(nil),        // 13: anytty.client.binding.v1.ConnectionPolicyGetRequest
+	(*ConnectionPolicyGetResult)(nil),         // 14: anytty.client.binding.v1.ConnectionPolicyGetResult
+	(*ConnectionPolicyApplyRequest)(nil),      // 15: anytty.client.binding.v1.ConnectionPolicyApplyRequest
+	(*ConnectionPolicyApplyResult)(nil),       // 16: anytty.client.binding.v1.ConnectionPolicyApplyResult
+	(*ConnectionSnapshotGetRequest)(nil),      // 17: anytty.client.binding.v1.ConnectionSnapshotGetRequest
+	(*ConnectionSnapshotGetResult)(nil),       // 18: anytty.client.binding.v1.ConnectionSnapshotGetResult
+	(*SessionInvalidateRequest)(nil),          // 19: anytty.client.binding.v1.SessionInvalidateRequest
+	(*SessionInvalidateResult)(nil),           // 20: anytty.client.binding.v1.SessionInvalidateResult
+	(*EndpointDisconnectRequest)(nil),         // 21: anytty.client.binding.v1.EndpointDisconnectRequest
+	(*EndpointDisconnectResult)(nil),          // 22: anytty.client.binding.v1.EndpointDisconnectResult
+	(*EndpointCloudPresenceGetRequest)(nil),   // 23: anytty.client.binding.v1.EndpointCloudPresenceGetRequest
+	(*EndpointCloudPresenceGetResult)(nil),    // 24: anytty.client.binding.v1.EndpointCloudPresenceGetResult
+	(*OpenSessionRequest)(nil),                // 25: anytty.client.binding.v1.OpenSessionRequest
+	(*ImportPairingRequest)(nil),              // 26: anytty.client.binding.v1.ImportPairingRequest
+	(*ImportPairingResult)(nil),               // 27: anytty.client.binding.v1.ImportPairingResult
+	(*DeleteCredentialRequest)(nil),           // 28: anytty.client.binding.v1.DeleteCredentialRequest
+	(*DeleteCredentialResult)(nil),            // 29: anytty.client.binding.v1.DeleteCredentialResult
+	(*EndpointRegistryGetRequest)(nil),        // 30: anytty.client.binding.v1.EndpointRegistryGetRequest
+	(*EndpointRegistryGetResult)(nil),         // 31: anytty.client.binding.v1.EndpointRegistryGetResult
+	(*EndpointUpsertRequest)(nil),             // 32: anytty.client.binding.v1.EndpointUpsertRequest
+	(*EndpointUpsertResult)(nil),              // 33: anytty.client.binding.v1.EndpointUpsertResult
+	(*EndpointDeleteRequest)(nil),             // 34: anytty.client.binding.v1.EndpointDeleteRequest
+	(*EndpointDeleteResult)(nil),              // 35: anytty.client.binding.v1.EndpointDeleteResult
+	(*SSHCredentialProvisionRequest)(nil),     // 36: anytty.client.binding.v1.SSHCredentialProvisionRequest
+	(*SSHCredentialProvisionResult)(nil),      // 37: anytty.client.binding.v1.SSHCredentialProvisionResult
+	(*BrowserProxyListenRequest)(nil),         // 38: anytty.client.binding.v1.BrowserProxyListenRequest
+	(*BrowserProxyListenResult)(nil),          // 39: anytty.client.binding.v1.BrowserProxyListenResult
+	(*EngineCommand)(nil),                     // 40: anytty.client.binding.v1.EngineCommand
+	(*OpenSessionResult)(nil),                 // 41: anytty.client.binding.v1.OpenSessionResult
+	(*ExecuteResult)(nil),                     // 42: anytty.client.binding.v1.ExecuteResult
+	(*ApplicationEvent)(nil),                  // 43: anytty.client.binding.v1.ApplicationEvent
+	(*OpenResourceStreamRequest)(nil),         // 44: anytty.client.binding.v1.OpenResourceStreamRequest
+	(*ResourceStreamFrame)(nil),               // 45: anytty.client.binding.v1.ResourceStreamFrame
+	(*ResourceStreamClosedEvent)(nil),         // 46: anytty.client.binding.v1.ResourceStreamClosedEvent
+	(*SessionClosedEvent)(nil),                // 47: anytty.client.binding.v1.SessionClosedEvent
+	(*EndpointConnectionEvent)(nil),           // 48: anytty.client.binding.v1.EndpointConnectionEvent
+	(*EventEnvelope)(nil),                     // 49: anytty.client.binding.v1.EventEnvelope
+	(*CredentialResolveRequest)(nil),          // 50: anytty.client.binding.v1.CredentialResolveRequest
+	(*CredentialPrepareRequest)(nil),          // 51: anytty.client.binding.v1.CredentialPrepareRequest
+	(*CredentialDeleteRequest)(nil),           // 52: anytty.client.binding.v1.CredentialDeleteRequest
+	(*CredentialBindRequest)(nil),             // 53: anytty.client.binding.v1.CredentialBindRequest
+	(*CredentialRecord)(nil),                  // 54: anytty.client.binding.v1.CredentialRecord
+	(*CredentialSignRequest)(nil),             // 55: anytty.client.binding.v1.CredentialSignRequest
+	(*CredentialSignResponse)(nil),            // 56: anytty.client.binding.v1.CredentialSignResponse
+	(*CloudProfileResolveRequest)(nil),        // 57: anytty.client.binding.v1.CloudProfileResolveRequest
+	(*CloudProfileRecord)(nil),                // 58: anytty.client.binding.v1.CloudProfileRecord
+	(*SSHCredentialLookupRequest)(nil),        // 59: anytty.client.binding.v1.SSHCredentialLookupRequest
+	(*SSHCredentialDeleteRequest)(nil),        // 60: anytty.client.binding.v1.SSHCredentialDeleteRequest
+	(*SSHCredentialRecord)(nil),               // 61: anytty.client.binding.v1.SSHCredentialRecord
+	(*SSHCredentialSignRequest)(nil),          // 62: anytty.client.binding.v1.SSHCredentialSignRequest
+	(*SSHCredentialSignResponse)(nil),         // 63: anytty.client.binding.v1.SSHCredentialSignResponse
+	(*EndpointRegistryLoadRequest)(nil),       // 64: anytty.client.binding.v1.EndpointRegistryLoadRequest
+	(*EndpointRegistryStoreRequest)(nil),      // 65: anytty.client.binding.v1.EndpointRegistryStoreRequest
+	(*EndpointRegistryLoaded)(nil),            // 66: anytty.client.binding.v1.EndpointRegistryLoaded
+	(*LocalDiscoveryLookupRequest)(nil),       // 67: anytty.client.binding.v1.LocalDiscoveryLookupRequest
+	(*LocalDiscoveryCandidate)(nil),           // 68: anytty.client.binding.v1.LocalDiscoveryCandidate
+	(*LocalDiscoveryLookupResult)(nil),        // 69: anytty.client.binding.v1.LocalDiscoveryLookupResult
+	(*PlatformEvent)(nil),                     // 70: anytty.client.binding.v1.PlatformEvent
+	(*PlatformRequest)(nil),                   // 71: anytty.client.binding.v1.PlatformRequest
+	(*PlatformResponse)(nil),                  // 72: anytty.client.binding.v1.PlatformResponse
+	(*PTYStreamSyncLost)(nil),                 // 73: anytty.client.binding.v1.PTYStreamSyncLost
+	(*PTYStreamClosed)(nil),                   // 74: anytty.client.binding.v1.PTYStreamClosed
+	(*EndpointSupervisorDemand)(nil),          // 75: anytty.client.binding.v1.EndpointSupervisorDemand
+	(*EndpointSupervisorDemandSnapshot)(nil),  // 76: anytty.client.binding.v1.EndpointSupervisorDemandSnapshot
+	(*EndpointSupervisorHostSignal)(nil),      // 77: anytty.client.binding.v1.EndpointSupervisorHostSignal
+	(*EndpointSupervisorProjection)(nil),      // 78: anytty.client.binding.v1.EndpointSupervisorProjection
+	(*EndpointSupervisorSnapshot)(nil),        // 79: anytty.client.binding.v1.EndpointSupervisorSnapshot
+	(remoteauthpb.EndpointRoutePreference)(0), // 80: anytty.remote.auth.v1.EndpointRoutePreference
+	(remoteauthpb.CloudRelayMode)(0),          // 81: anytty.remote.auth.v1.CloudRelayMode
+	(remoteauthpb.CloudRelayTransport)(0),     // 82: anytty.remote.auth.v1.CloudRelayTransport
+	(*apipb.ApiError)(nil),                    // 83: anytty.api.v1.ApiError
+	(*remoteauthpb.EndpointConfigV1)(nil),     // 84: anytty.remote.auth.v1.EndpointConfigV1
+	(*remoteauthpb.EndpointRegistryV1)(nil),   // 85: anytty.remote.auth.v1.EndpointRegistryV1
+	(*apipb.EndpointSessionStamp)(nil),        // 86: anytty.api.v1.EndpointSessionStamp
+	(*apipb.ResultEnvelope)(nil),              // 87: anytty.api.v1.ResultEnvelope
+	(*apipb.EventEnvelope)(nil),               // 88: anytty.api.v1.EventEnvelope
+	(*apipb.ResourceHandle)(nil),              // 89: anytty.api.v1.ResourceHandle
 }
 var file_bindingpb_client_binding_proto_depIdxs = []int32{
 	2,   // 0: anytty.client.binding.v1.ConnectionSnapshot.route_kind:type_name -> anytty.client.binding.v1.ConnectionRouteKind
@@ -6718,8 +6718,8 @@ var file_bindingpb_client_binding_proto_depIdxs = []int32{
 	5,   // 5: anytty.client.binding.v1.ConnectionSnapshot.remote_protocol:type_name -> anytty.client.binding.v1.ConnectionTransport
 	5,   // 6: anytty.client.binding.v1.ConnectionSnapshot.relay_transport:type_name -> anytty.client.binding.v1.ConnectionTransport
 	80,  // 7: anytty.client.binding.v1.ConnectionPolicy.route_preference:type_name -> anytty.remote.auth.v1.EndpointRoutePreference
-	81,  // 8: anytty.client.binding.v1.ConnectionPolicy.cloud_relay_mode:type_name -> anytty.remote.auth.v1.ManagedWebRTCRelayMode
-	82,  // 9: anytty.client.binding.v1.ConnectionPolicy.relay_transport:type_name -> anytty.remote.auth.v1.ManagedWebRTCRelayTransport
+	81,  // 8: anytty.client.binding.v1.ConnectionPolicy.cloud_relay_mode:type_name -> anytty.remote.auth.v1.CloudRelayMode
+	82,  // 9: anytty.client.binding.v1.ConnectionPolicy.relay_transport:type_name -> anytty.remote.auth.v1.CloudRelayTransport
 	2,   // 10: anytty.client.binding.v1.ConnectionPolicyRouteAvailability.route_kind:type_name -> anytty.client.binding.v1.ConnectionRouteKind
 	6,   // 11: anytty.client.binding.v1.ConnectionPolicyRouteAvailability.reason:type_name -> anytty.client.binding.v1.ConnectionPolicyAvailabilityReason
 	10,  // 12: anytty.client.binding.v1.ConnectionPolicyState.policy:type_name -> anytty.client.binding.v1.ConnectionPolicy

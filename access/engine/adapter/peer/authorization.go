@@ -1,4 +1,4 @@
-// Package peer 提供 Direct、SSH 与 Cloud WebRTC connector 共用的客户端认证事务。
+// Package peer 提供 Direct、SSH 与 Cloud QUIC connector 共用的客户端认证事务。
 // 本包不建立网络、不选择 Route，也不拥有 session generation；它只冻结 endpoint-bound credential 并执行 DTLS-bound remote auth。
 package peer
 
@@ -69,7 +69,7 @@ type Authorizer interface {
 	Prepare(context.Context, clientruntime.AttemptRequest) (PreparedAuthorization, error)
 }
 
-// CapabilityAuthorizer 使用共享 Go remote-auth 状态机完成 WebRTC DataChannel 授权。
+// CapabilityAuthorizer 使用共享 Go remote-auth 状态机完成端到端通道授权。
 // Credentials 是平台 secure-store adapter；Random/Now 仅用于 deterministic harness，生产零值使用安全默认值。
 type CapabilityAuthorizer struct {
 	Credentials CredentialSource

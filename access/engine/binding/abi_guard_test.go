@@ -52,7 +52,7 @@ func TestBindingCoreDoesNotImportPlatformOrDomainOwners(t *testing.T) {
 		"C", "unsafe", "syscall/js", "encoding/json", "encoding/base64",
 		"github.com/anytty/anytty/pool/core", "github.com/anytty/anytty/tui", "github.com/anytty/anytty/clients/cli",
 		"github.com/anytty/anytty/private", "github.com/anytty/anytty/internal/protocol",
-		"github.com/anytty/anytty/remote", "github.com/pion/webrtc",
+		"github.com/anytty/anytty/remote", "github.com/pion",
 	}
 	err := filepath.WalkDir(".", func(path string, entry fs.DirEntry, err error) error {
 		if err != nil {

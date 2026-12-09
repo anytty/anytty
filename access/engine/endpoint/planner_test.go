@@ -9,7 +9,7 @@ func TestRouteSelectionPlannerFullRaceAndImmutableOutput(t *testing.T) {
 	target := plannerEndpoint()
 	plan, err := (RouteSelectionPlanner{}).Plan(RouteSelectionRequest{
 		Endpoint: target, Intent: ConnectIntent{Kind: "interactive"}, Generation: 7,
-		SupportedRouteKinds:     []RouteKind{RouteLocalUnix, RouteSSHWebRTCTCP, RouteManagedWebRTC},
+		SupportedRouteKinds:     []RouteKind{RouteLocalUnix, RouteSSHTCP, RouteCloudQUIC},
 		AvailableCredentialRefs: []string{"credential:ssh-studio", "ssh:studio", "credential:studio"},
 	})
 	if err != nil {
@@ -58,7 +58,7 @@ func TestRouteSelectionPlannerGroupsPriorityWithCumulativeHedge(t *testing.T) {
 
 	plan, err := (RouteSelectionPlanner{}).Plan(RouteSelectionRequest{
 		Endpoint: target, Intent: ConnectIntent{Kind: "background"}, Generation: 3,
-		SupportedRouteKinds:     []RouteKind{RouteLocalUnix, RouteSSHWebRTCTCP, RouteManagedWebRTC},
+		SupportedRouteKinds:     []RouteKind{RouteLocalUnix, RouteSSHTCP, RouteCloudQUIC},
 		AvailableCredentialRefs: []string{"credential:ssh-studio", "ssh:studio", "credential:studio"},
 	})
 	if err != nil {
@@ -82,7 +82,7 @@ func TestRouteSelectionPlannerExplicitManualRouteAndFailures(t *testing.T) {
 
 	plan, err := planner.Plan(RouteSelectionRequest{
 		Endpoint: target, Intent: ConnectIntent{Kind: "probe"}, RouteOverride: "ssh", Generation: 2,
-		SupportedRouteKinds: []RouteKind{RouteSSHWebRTCTCP}, AvailableCredentialRefs: []string{"credential:ssh-studio", "ssh:studio"},
+		SupportedRouteKinds: []RouteKind{RouteSSHTCP}, AvailableCredentialRefs: []string{"credential:ssh-studio", "ssh:studio"},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -93,7 +93,7 @@ func TestRouteSelectionPlannerExplicitManualRouteAndFailures(t *testing.T) {
 
 	request := RouteSelectionRequest{
 		Endpoint: target, Intent: ConnectIntent{Kind: "interactive"}, RouteOverride: "ssh", Generation: 2,
-		SupportedRouteKinds: []RouteKind{RouteSSHWebRTCTCP},
+		SupportedRouteKinds: []RouteKind{RouteSSHTCP},
 	}
 	if _, err := planner.Plan(request); !IsCode(err, ErrorCredentialRequired) {
 		t.Fatalf("missing credential error = %v", err)
@@ -103,7 +103,7 @@ func TestRouteSelectionPlannerExplicitManualRouteAndFailures(t *testing.T) {
 	if _, err := planner.Plan(request); !IsCode(err, ErrorRouteUnavailable) {
 		t.Fatalf("unsupported platform error = %v", err)
 	}
-	request.SupportedRouteKinds = []RouteKind{RouteSSHWebRTCTCP}
+	request.SupportedRouteKinds = []RouteKind{RouteSSHTCP}
 	request.RouteOverride = "missing"
 	if _, err := planner.Plan(request); !IsCode(err, ErrorRouteUnavailable) {
 		t.Fatalf("missing override error = %v", err)
@@ -113,12 +113,12 @@ func TestRouteSelectionPlannerExplicitManualRouteAndFailures(t *testing.T) {
 func TestRouteSelectionPlannerAllowsExplicitDirectRoute(t *testing.T) {
 	target := plannerEndpoint()
 	target.Routes["direct"] = AccessRoute{
-		ID: "direct", Kind: RouteDirectWebRTCTCP, Enabled: true, Source: SourceManual, PolicySource: SourceUser,
+		ID: "direct", Kind: RouteDirectQUIC, Enabled: true, Source: SourceManual, PolicySource: SourceUser,
 		CredentialRef: "credential:studio", SignalingAddresses: []string{"studio:41120"}, ICETCPAddresses: []string{"studio:41121"},
 	}
 	plan, err := (RouteSelectionPlanner{}).Plan(RouteSelectionRequest{
 		Endpoint: target, Intent: ConnectIntent{Kind: "interactive"}, RouteOverride: "direct", Generation: 2,
-		SupportedRouteKinds: []RouteKind{RouteDirectWebRTCTCP}, AvailableCredentialRefs: []string{"credential:studio"},
+		SupportedRouteKinds: []RouteKind{RouteDirectQUIC}, AvailableCredentialRefs: []string{"credential:studio"},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -137,12 +137,12 @@ func TestRouteSelectionPlannerKeepsSingleManagedRouteOutOfCommonRace(t *testing.
 	}
 	plan, err := (RouteSelectionPlanner{}).Plan(RouteSelectionRequest{
 		Endpoint: target, Intent: ConnectIntent{Kind: "interactive"}, Generation: 4,
-		SupportedRouteKinds: []RouteKind{RouteManagedWebRTC}, AvailableCredentialRefs: []string{"credential:studio"},
+		SupportedRouteKinds: []RouteKind{RouteCloudQUIC}, AvailableCredentialRefs: []string{"credential:studio"},
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if attempts := plan.Groups()[0].Attempts(); len(attempts) != 1 || attempts[0].Route.Kind != RouteManagedWebRTC {
+	if attempts := plan.Groups()[0].Attempts(); len(attempts) != 1 || attempts[0].Route.Kind != RouteCloudQUIC {
 		t.Fatalf("single managed plan = %#v", attempts)
 	}
 }
@@ -152,21 +152,21 @@ func TestRouteSelectionPlannerEnforcesRoutePreferenceWithoutFallback(t *testing.
 	target.SelectionPolicy.RoutePreference = RoutePreferenceSSH
 	plan, err := (RouteSelectionPlanner{}).Plan(RouteSelectionRequest{
 		Endpoint: target, Intent: ConnectIntent{Kind: "interactive"}, Generation: 5,
-		SupportedRouteKinds:     []RouteKind{RouteDirectWebRTCTCP, RouteSSHWebRTCTCP, RouteManagedWebRTC},
+		SupportedRouteKinds:     []RouteKind{RouteDirectQUIC, RouteSSHTCP, RouteCloudQUIC},
 		AvailableCredentialRefs: []string{"credential:ssh-studio", "ssh:studio", "credential:studio"},
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
 	attempts := plan.Groups()[0].Attempts()
-	if len(attempts) != 1 || attempts[0].Route.Kind != RouteSSHWebRTCTCP {
+	if len(attempts) != 1 || attempts[0].Route.Kind != RouteSSHTCP {
 		t.Fatalf("forced SSH attempts = %#v", attempts)
 	}
 
 	target.SelectionPolicy.RoutePreference = RoutePreferenceDirect
 	if _, err := (RouteSelectionPlanner{}).Plan(RouteSelectionRequest{
 		Endpoint: target, Intent: ConnectIntent{Kind: "interactive"}, Generation: 6,
-		SupportedRouteKinds:     []RouteKind{RouteSSHWebRTCTCP, RouteManagedWebRTC},
+		SupportedRouteKinds:     []RouteKind{RouteSSHTCP, RouteCloudQUIC},
 		AvailableCredentialRefs: []string{"credential:ssh-studio", "ssh:studio", "credential:studio"},
 	}); !IsCode(err, ErrorRouteUnavailable) {
 		t.Fatalf("unavailable forced Direct error = %v", err)
@@ -179,8 +179,8 @@ func plannerEndpoint() Endpoint {
 		ID: "studio", Label: "Studio", LabelSource: SourceUser, DaemonIdentity: identity, ConnectMode: ConnectOnDemand, Enabled: true,
 		Routes: map[RouteID]AccessRoute{
 			"local": {ID: "local", Kind: RouteLocalUnix, Enabled: true, Source: SourceLocal, PolicySource: SourceUser, Socket: "auto"},
-			"ssh":   {ID: "ssh", Kind: RouteSSHWebRTCTCP, Enabled: true, Source: SourceManual, PolicySource: SourceUser, Host: "studio", RemoteSignalingAddress: "127.0.0.1:41120", RemoteICETCPAddress: "127.0.0.1:41121", CredentialRef: "credential:ssh-studio", SSHCredentialRef: "ssh:studio"},
-			"cloud": {ID: "cloud", Kind: RouteManagedWebRTC, Enabled: true, Source: SourceCloud, PolicySource: SourceUser, TargetDeviceID: identity.DeviceID, RelayMode: RelayAuto, CredentialRef: "credential:studio"},
+			"ssh":   {ID: "ssh", Kind: RouteSSHTCP, Enabled: true, Source: SourceManual, PolicySource: SourceUser, Host: "studio", RemoteSignalingAddress: "127.0.0.1:41120", RemoteICETCPAddress: "127.0.0.1:41121", CredentialRef: "credential:ssh-studio", SSHCredentialRef: "ssh:studio"},
+			"cloud": {ID: "cloud", Kind: RouteCloudQUIC, Enabled: true, Source: SourceCloud, PolicySource: SourceUser, TargetDeviceID: identity.DeviceID, RelayMode: RelayAuto, CredentialRef: "credential:studio"},
 		},
 	}
 }

@@ -143,7 +143,7 @@ EndpointConfigV1 _endpoint() => EndpointConfigV1(
       displayName: 'Office LAN',
       priority: 10,
       enabled: true,
-      directWebrtcTcp: DirectWebRTCTCPRouteConfig(
+      directQuic: DirectQUICRouteConfig(
         signalingAddresses: ['192.0.2.10:41120'],
         iceTcpAddresses: ['192.0.2.10:41121'],
       ),
@@ -154,7 +154,7 @@ EndpointConfigV1 _endpoint() => EndpointConfigV1(
       displayName: 'Office SSH',
       priority: 20,
       enabled: true,
-      sshWebrtcTcp: SSHWebRTCTCPRouteConfig(
+      sshTcp: SSHTCPRouteConfig(
         host: 'ssh.example.test',
         port: 22,
         user: 'anytty',
@@ -167,7 +167,7 @@ EndpointConfigV1 _endpoint() => EndpointConfigV1(
       displayName: 'AnyTTY Cloud',
       priority: 30,
       enabled: true,
-      managedWebrtc: ManagedWebRTCRouteConfig(targetDeviceId: 'daemon-studio'),
+      cloudQuic: CloudQUICRouteConfig(targetDeviceId: 'daemon-studio'),
     ),
   ],
 );

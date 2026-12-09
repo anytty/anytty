@@ -65,7 +65,7 @@ enum SessionCloseReason {
 }
 
 // ChannelBindingKind 区分实际 transport 提供的安全 channel 证明来源。
-// direct TLS 与 managed WebRTC 共用同一 canonical 结构，但不能互相替换 kind 后重放 proof。
+// direct TLS、QUIC 与 local Unix 共用同一 canonical 结构，但不能互相替换 kind 后重放 proof。
 enum ChannelBindingKind {
   CHANNEL_BINDING_KIND_UNSPECIFIED = 0;
   CHANNEL_BINDING_KIND_DIRECT_TLS = 1;
@@ -305,8 +305,8 @@ message ClientProofInput {
   AuthOpenKind open_kind = 9;
 }
 
-// DirectSignalingErrorCode 是 daemon embedded signaling 在创建 WebRTC peer 前返回的稳定失败分类。
-// 该错误只描述信令 admission，不替代 DataChannel 内的 DeviceIdentity 与 CapabilityGrant 校验。
+// DirectSignalingErrorCode 是 daemon embedded signaling 在建立直连会话前返回的稳定失败分类。
+// 该错误只描述信令 admission，不替代传输通道内的 DeviceIdentity 与 CapabilityGrant 校验。
 enum DirectSignalingErrorCode {
   DIRECT_SIGNALING_ERROR_CODE_UNSPECIFIED = 0;
   DIRECT_SIGNALING_ERROR_CODE_PROTOCOL = 1;
@@ -387,13 +387,13 @@ enum EndpointConnectMode {
   ENDPOINT_CONNECT_MODE_MANUAL = 3;
 }
 
-// ManagedWebRTCRelayMode 只描述 AnyTTY Cloud managed route 内部允许的 ICE/Relay 策略。
-enum ManagedWebRTCRelayMode {
-  MANAGED_WEBRTC_RELAY_MODE_UNSPECIFIED = 0;
-  MANAGED_WEBRTC_RELAY_MODE_AUTO = 1;
-  MANAGED_WEBRTC_RELAY_MODE_DIRECT = 2;
-  MANAGED_WEBRTC_RELAY_MODE_RELAY_ONLY = 3;
-  MANAGED_WEBRTC_RELAY_MODE_SMART_ROUTE = 4;
+// CloudRelayMode 描述 AnyTTY Cloud QUIC route 内部允许的直连/中继策略。
+enum CloudRelayMode {
+  CLOUD_RELAY_MODE_UNSPECIFIED = 0;
+  CLOUD_RELAY_MODE_AUTO = 1;
+  CLOUD_RELAY_MODE_DIRECT = 2;
+  CLOUD_RELAY_MODE_RELAY_ONLY = 3;
+  CLOUD_RELAY_MODE_SMART_ROUTE = 4;
 }
 
 // EndpointRoutePreference 是用户对 Endpoint planner 的顶层 Route 约束。
@@ -406,13 +406,13 @@ enum EndpointRoutePreference {
   ENDPOINT_ROUTE_PREFERENCE_MANAGED_CLOUD = 4;
 }
 
-// ManagedWebRTCRelayTransport 约束 managed Route 可使用的 TURN transport。
-// 它不表达系统 Wi-Fi、移动网络或 VPN，也不推断实际选中的 candidate pair。
-enum ManagedWebRTCRelayTransport {
-  MANAGED_WEBRTC_RELAY_TRANSPORT_UNSPECIFIED = 0;
-  MANAGED_WEBRTC_RELAY_TRANSPORT_AUTO = 1;
-  MANAGED_WEBRTC_RELAY_TRANSPORT_UDP = 2;
-  MANAGED_WEBRTC_RELAY_TRANSPORT_TCP = 3;
+// CloudRelayTransport 约束 Cloud QUIC Route 可使用的中继传输协议。
+// 它不表达系统 Wi-Fi、移动网络或 VPN，也不推断实际选中的路径。
+enum CloudRelayTransport {
+  CLOUD_RELAY_TRANSPORT_UNSPECIFIED = 0;
+  CLOUD_RELAY_TRANSPORT_AUTO = 1;
+  CLOUD_RELAY_TRANSPORT_UDP = 2;
+  CLOUD_RELAY_TRANSPORT_TCP = 3;
 }
 
 // EndpointSource 记录 route 或用户策略的来源，供确定性 assembler 保留更高权重的已确认信息。
@@ -464,18 +464,18 @@ message LocalUnixRouteConfig {
   string socket = 1;
 }
 
-// DirectWebRTCTCPRouteConfig 描述不依赖 AnyTTY Cloud 的 daemon embedded signaling 与 ICE-TCP locator。
-// advertised_addresses 允许 pair create 为 LAN、FRP 或其它 TCP 映射显式覆盖对外地址，但不改变 Endpoint identity。
-message DirectWebRTCTCPRouteConfig {
+// DirectQUICRouteConfig 描述不依赖 AnyTTY Cloud 的 daemon 直连 QUIC / TLS-TCP locator。
+// advertised_addresses 允许 pair create 为 LAN、FRP 或其它端口映射显式覆盖对外地址，但不改变 Endpoint identity。
+message DirectQUICRouteConfig {
   repeated string signaling_addresses = 1;
   repeated string ice_tcp_addresses = 2;
   repeated string advertised_addresses = 3;
   string server_name = 4;
 }
 
-// SSHWebRTCTCPRouteConfig 描述 Go SSH direct-tcpip tunnel 需要的 portable 配置。
+// SSHTCPRouteConfig 描述 Go SSH direct-tcpip tunnel 需要的 portable 配置。
 // credential_descriptor 只说明目标平台要解析的凭据类别；credential body 和源平台 ref 永远不得进入 wire contract。
-message SSHWebRTCTCPRouteConfig {
+message SSHTCPRouteConfig {
   string host = 1;
   uint32 port = 2;
   string user = 3;
@@ -487,12 +487,12 @@ message SSHWebRTCTCPRouteConfig {
   string ssh_credential_ref = 9;
 }
 
-// ManagedWebRTCRouteConfig 描述同一个 App 内由 AnyTTY Cloud 提供的可选 managed Route。
-message ManagedWebRTCRouteConfig {
+// CloudQUICRouteConfig 描述同一个 App 内由 AnyTTY Cloud 提供的可选 Cloud QUIC Route。
+message CloudQUICRouteConfig {
   string target_device_id = 1;
   string account_profile_ref = 2;
-  ManagedWebRTCRelayMode relay_mode = 3;
-  ManagedWebRTCRelayTransport relay_transport = 4;
+  CloudRelayMode relay_mode = 3;
+  CloudRelayTransport relay_transport = 4;
 }
 
 // EndpointRouteConfigV1 是跨 Go、JNI、未来 C ABI/WASM 的唯一持久 Route schema。
@@ -510,9 +510,9 @@ message EndpointRouteConfigV1 {
 
   oneof route {
     LocalUnixRouteConfig local_unix = 20;
-    DirectWebRTCTCPRouteConfig direct_webrtc_tcp = 21;
-    SSHWebRTCTCPRouteConfig ssh_webrtc_tcp = 22;
-    ManagedWebRTCRouteConfig managed_webrtc = 23;
+    DirectQUICRouteConfig direct_quic = 21;
+    SSHTCPRouteConfig ssh_tcp = 22;
+    CloudQUICRouteConfig cloud_quic = 23;
   }
 }
 
@@ -547,12 +547,12 @@ message PairingSSHRouteSeed {
   EndpointCredentialKind credential_kind = 8;
 }
 
-// PairingRouteSeed 是短码中建立一次 pairing peer 所需的最小 Route 投影。
+// PairingRouteSeed 是短码中建立一次 pairing 会话所需的最小 Route 投影。
 message PairingRouteSeed {
   oneof route {
-    PairingDirectRouteSeed direct_webrtc_tcp = 1;
-    PairingManagedRouteSeed managed_webrtc = 2;
-    PairingSSHRouteSeed ssh_webrtc_tcp = 3;
+    PairingDirectRouteSeed direct_quic = 1;
+    PairingManagedRouteSeed cloud_quic = 2;
+    PairingSSHRouteSeed ssh_tcp = 3;
   }
   string route_id = 4;
   string display_name = 5;

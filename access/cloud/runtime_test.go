@@ -293,13 +293,13 @@ func TestManagedPairingClaimRequiresReadyEdge(t *testing.T) {
 		Policy: remoteauth.DefaultPersistentPolicy(), TicketTTL: time.Minute,
 		Routes: []*remoteauthpb.EndpointRouteConfigV1{{
 			SchemaVersion: 1, RouteId: "cloud", Enabled: true,
-			Route: &remoteauthpb.EndpointRouteConfigV1_ManagedWebrtc{ManagedWebrtc: &remoteauthpb.ManagedWebRTCRouteConfig{TargetDeviceId: identity.DeviceID}},
+			Route: &remoteauthpb.EndpointRouteConfigV1_CloudQuic{CloudQuic: &remoteauthpb.CloudQUICRouteConfig{TargetDeviceId: identity.DeviceID}},
 		}},
 	}
 	direct := options
 	direct.Routes = []*remoteauthpb.EndpointRouteConfigV1{{
 		SchemaVersion: 1, RouteId: "direct", Enabled: true,
-		Route: &remoteauthpb.EndpointRouteConfigV1_DirectWebrtcTcp{DirectWebrtcTcp: &remoteauthpb.DirectWebRTCTCPRouteConfig{SignalingAddresses: []string{"127.0.0.1:41120"}, IceTcpAddresses: []string{"127.0.0.1:41121"}}},
+		Route: &remoteauthpb.EndpointRouteConfigV1_DirectQuic{DirectQuic: &remoteauthpb.DirectQUICRouteConfig{SignalingAddresses: []string{"127.0.0.1:41120"}, IceTcpAddresses: []string{"127.0.0.1:41121"}}},
 	}}
 	if _, err := store.IssuePairingClaim(direct); err != nil {
 		t.Fatalf("offline Cloud state affected Direct pairing: %v", err)
@@ -313,7 +313,7 @@ func TestManagedPairingClaimRequiresReadyEdge(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := issued.Offer.GetRoutes()[0].GetManagedWebrtc().GetPublicEndpoint(); got != locator.GetPublicEndpoint() {
+	if got := issued.Offer.GetRoutes()[0].GetCloudQuic().GetPublicEndpoint(); got != locator.GetPublicEndpoint() {
 		t.Fatalf("pairing locator = %q, want %q", got, locator.GetPublicEndpoint())
 	}
 	runtime.clearAgentReady("connection")
@@ -1131,7 +1131,7 @@ func TestCloudSessionCapacityIsAtomic(t *testing.T) {
 	}
 }
 
-func TestAnswerOfferRejectsLegacyWebRTCAndInvalidQUICRelay(t *testing.T) {
+func TestAnswerOfferRejectsLegacySDPAndInvalidQUICRelay(t *testing.T) {
 	runtime, clientPublicKey := daemonRuntimeFixture(t, daemonBlockingHandler{})
 	tests := []struct {
 		name     string

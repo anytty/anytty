@@ -633,15 +633,6 @@ const CommandEnvelope$json = {
       '10': 'remoteStatus'
     },
     {
-      '1': 'remote_pair_start',
-      '3': 111,
-      '4': 1,
-      '5': 11,
-      '6': '.anytty.api.v1.RemotePairStartCommand',
-      '9': 0,
-      '10': 'remotePairStart'
-    },
-    {
       '1': 'remote_local_enable',
       '3': 112,
       '4': 1,
@@ -767,6 +758,69 @@ const CommandEnvelope$json = {
       '9': 0,
       '10': 'desktopSessionClose'
     },
+    {
+      '1': 'active_session_list',
+      '3': 140,
+      '4': 1,
+      '5': 11,
+      '6': '.anytty.api.v1.ActiveSessionListCommand',
+      '9': 0,
+      '10': 'activeSessionList'
+    },
+    {
+      '1': 'active_session_set_view_only',
+      '3': 141,
+      '4': 1,
+      '5': 11,
+      '6': '.anytty.api.v1.ActiveSessionSetViewOnlyCommand',
+      '9': 0,
+      '10': 'activeSessionSetViewOnly'
+    },
+    {
+      '1': 'active_session_kick',
+      '3': 142,
+      '4': 1,
+      '5': 11,
+      '6': '.anytty.api.v1.ActiveSessionKickCommand',
+      '9': 0,
+      '10': 'activeSessionKick'
+    },
+    {
+      '1': 'assist_code_create',
+      '3': 150,
+      '4': 1,
+      '5': 11,
+      '6': '.anytty.api.v1.AssistCodeCreateCommand',
+      '9': 0,
+      '10': 'assistCodeCreate'
+    },
+    {
+      '1': 'assist_code_cancel',
+      '3': 151,
+      '4': 1,
+      '5': 11,
+      '6': '.anytty.api.v1.AssistCodeCancelCommand',
+      '9': 0,
+      '10': 'assistCodeCancel'
+    },
+    {
+      '1': 'assist_consent_list',
+      '3': 152,
+      '4': 1,
+      '5': 11,
+      '6': '.anytty.api.v1.AssistConsentListCommand',
+      '9': 0,
+      '10': 'assistConsentList'
+    },
+    {
+      '1': 'assist_consent_decide',
+      '3': 153,
+      '4': 1,
+      '5': 11,
+      '6': '.anytty.api.v1.AssistConsentDecideCommand',
+      '9': 0,
+      '10': 'assistConsentDecide'
+    },
   ],
   '8': [
     {'1': 'command'},
@@ -840,32 +894,43 @@ final $typed_data.Uint8List commandEnvelopeDescriptor = $convert.base64Decode(
     'YXRlElwKFGNsaWVudF9hY2Nlc3NfcmV2b2tlGGcgASgLMiguYW55dHR5LmFwaS52MS5DbGllbn'
     'RBY2Nlc3NSZXZva2VDb21tYW5kSABSEmNsaWVudEFjY2Vzc1Jldm9rZRJJCg1yZW1vdGVfc3Rh'
     'dHVzGG4gASgLMiIuYW55dHR5LmFwaS52MS5SZW1vdGVTdGF0dXNDb21tYW5kSABSDHJlbW90ZV'
-    'N0YXR1cxJTChFyZW1vdGVfcGFpcl9zdGFydBhvIAEoCzIlLmFueXR0eS5hcGkudjEuUmVtb3Rl'
-    'UGFpclN0YXJ0Q29tbWFuZEgAUg9yZW1vdGVQYWlyU3RhcnQSWQoTcmVtb3RlX2xvY2FsX2VuYW'
-    'JsZRhwIAEoCzInLmFueXR0eS5hcGkudjEuUmVtb3RlTG9jYWxFbmFibGVDb21tYW5kSABSEXJl'
-    'bW90ZUxvY2FsRW5hYmxlElkKE3JlbW90ZV9sb2NhbF9zdGF0dXMYcSABKAsyJy5hbnl0dHkuYX'
-    'BpLnYxLlJlbW90ZUxvY2FsU3RhdHVzQ29tbWFuZEgAUhFyZW1vdGVMb2NhbFN0YXR1cxJcChRy'
-    'ZW1vdGVfbG9jYWxfZGlzYWJsZRhyIAEoCzIoLmFueXR0eS5hcGkudjEuUmVtb3RlTG9jYWxEaX'
-    'NhYmxlQ29tbWFuZEgAUhJyZW1vdGVMb2NhbERpc2FibGUSVgoScmVtb3RlX2Nsb3VkX2VkZ2Vz'
-    'GHMgASgLMiYuYW55dHR5LmFwaS52MS5SZW1vdGVDbG91ZEVkZ2VzQ29tbWFuZEgAUhByZW1vdG'
-    'VDbG91ZEVkZ2VzEmYKGHJlbW90ZV9jbG91ZF9wcmVmZXJfZWRnZRh0IAEoCzIrLmFueXR0eS5h'
-    'cGkudjEuUmVtb3RlQ2xvdWRQcmVmZXJFZGdlQ29tbWFuZEgAUhVyZW1vdGVDbG91ZFByZWZlck'
-    'VkZ2USbAoacmVtb3RlX2Nsb3VkX3Jlc2VsZWN0X2VkZ2UYdSABKAsyLS5hbnl0dHkuYXBpLnYx'
-    'LlJlbW90ZUNsb3VkUmVzZWxlY3RFZGdlQ29tbWFuZEgAUhdyZW1vdGVDbG91ZFJlc2VsZWN0RW'
-    'RnZRJZChNyZW1vdGVfY2xvdWRfc3RhdHVzGHYgASgLMicuYW55dHR5LmFwaS52MS5SZW1vdGVD'
-    'bG91ZFN0YXR1c0NvbW1hbmRIAFIRcmVtb3RlQ2xvdWRTdGF0dXMSWQoTcmVtb3RlX2Nsb3VkX2'
-    'VuYWJsZRh3IAEoCzInLmFueXR0eS5hcGkudjEuUmVtb3RlQ2xvdWRFbmFibGVDb21tYW5kSABS'
-    'EXJlbW90ZUNsb3VkRW5hYmxlElwKFHJlbW90ZV9jbG91ZF9kaXNhYmxlGHggASgLMiguYW55dH'
-    'R5LmFwaS52MS5SZW1vdGVDbG91ZERpc2FibGVDb21tYW5kSABSEnJlbW90ZUNsb3VkRGlzYWJs'
-    'ZRJWChJicm93c2VyX3Byb3h5X29wZW4YeSABKAsyJi5hbnl0dHkuYXBpLnYxLkJyb3dzZXJQcm'
-    '94eU9wZW5Db21tYW5kSABSEGJyb3dzZXJQcm94eU9wZW4SXQoUZGVza3RvcF9zZXNzaW9uX29w'
-    'ZW4YggEgASgLMiguYW55dHR5LmFwaS52MS5EZXNrdG9wU2Vzc2lvbk9wZW5Db21tYW5kSABSEm'
-    'Rlc2t0b3BTZXNzaW9uT3BlbhJjChZkZXNrdG9wX3Nlc3Npb25fYW5zd2VyGIMBIAEoCzIqLmFu'
-    'eXR0eS5hcGkudjEuRGVza3RvcFNlc3Npb25BbnN3ZXJDb21tYW5kSABSFGRlc2t0b3BTZXNzaW'
-    '9uQW5zd2VyEmYKF2Rlc2t0b3Bfc2Vzc2lvbl9jb250cm9sGIQBIAEoCzIrLmFueXR0eS5hcGku'
-    'djEuRGVza3RvcFNlc3Npb25Db250cm9sQ29tbWFuZEgAUhVkZXNrdG9wU2Vzc2lvbkNvbnRyb2'
-    'wSYAoVZGVza3RvcF9zZXNzaW9uX2Nsb3NlGIUBIAEoCzIpLmFueXR0eS5hcGkudjEuRGVza3Rv'
-    'cFNlc3Npb25DbG9zZUNvbW1hbmRIAFITZGVza3RvcFNlc3Npb25DbG9zZUIJCgdjb21tYW5k');
+    'N0YXR1cxJZChNyZW1vdGVfbG9jYWxfZW5hYmxlGHAgASgLMicuYW55dHR5LmFwaS52MS5SZW1v'
+    'dGVMb2NhbEVuYWJsZUNvbW1hbmRIAFIRcmVtb3RlTG9jYWxFbmFibGUSWQoTcmVtb3RlX2xvY2'
+    'FsX3N0YXR1cxhxIAEoCzInLmFueXR0eS5hcGkudjEuUmVtb3RlTG9jYWxTdGF0dXNDb21tYW5k'
+    'SABSEXJlbW90ZUxvY2FsU3RhdHVzElwKFHJlbW90ZV9sb2NhbF9kaXNhYmxlGHIgASgLMiguYW'
+    '55dHR5LmFwaS52MS5SZW1vdGVMb2NhbERpc2FibGVDb21tYW5kSABSEnJlbW90ZUxvY2FsRGlz'
+    'YWJsZRJWChJyZW1vdGVfY2xvdWRfZWRnZXMYcyABKAsyJi5hbnl0dHkuYXBpLnYxLlJlbW90ZU'
+    'Nsb3VkRWRnZXNDb21tYW5kSABSEHJlbW90ZUNsb3VkRWRnZXMSZgoYcmVtb3RlX2Nsb3VkX3By'
+    'ZWZlcl9lZGdlGHQgASgLMisuYW55dHR5LmFwaS52MS5SZW1vdGVDbG91ZFByZWZlckVkZ2VDb2'
+    '1tYW5kSABSFXJlbW90ZUNsb3VkUHJlZmVyRWRnZRJsChpyZW1vdGVfY2xvdWRfcmVzZWxlY3Rf'
+    'ZWRnZRh1IAEoCzItLmFueXR0eS5hcGkudjEuUmVtb3RlQ2xvdWRSZXNlbGVjdEVkZ2VDb21tYW'
+    '5kSABSF3JlbW90ZUNsb3VkUmVzZWxlY3RFZGdlElkKE3JlbW90ZV9jbG91ZF9zdGF0dXMYdiAB'
+    'KAsyJy5hbnl0dHkuYXBpLnYxLlJlbW90ZUNsb3VkU3RhdHVzQ29tbWFuZEgAUhFyZW1vdGVDbG'
+    '91ZFN0YXR1cxJZChNyZW1vdGVfY2xvdWRfZW5hYmxlGHcgASgLMicuYW55dHR5LmFwaS52MS5S'
+    'ZW1vdGVDbG91ZEVuYWJsZUNvbW1hbmRIAFIRcmVtb3RlQ2xvdWRFbmFibGUSXAoUcmVtb3RlX2'
+    'Nsb3VkX2Rpc2FibGUYeCABKAsyKC5hbnl0dHkuYXBpLnYxLlJlbW90ZUNsb3VkRGlzYWJsZUNv'
+    'bW1hbmRIAFIScmVtb3RlQ2xvdWREaXNhYmxlElYKEmJyb3dzZXJfcHJveHlfb3Blbhh5IAEoCz'
+    'ImLmFueXR0eS5hcGkudjEuQnJvd3NlclByb3h5T3BlbkNvbW1hbmRIAFIQYnJvd3NlclByb3h5'
+    'T3BlbhJdChRkZXNrdG9wX3Nlc3Npb25fb3BlbhiCASABKAsyKC5hbnl0dHkuYXBpLnYxLkRlc2'
+    't0b3BTZXNzaW9uT3BlbkNvbW1hbmRIAFISZGVza3RvcFNlc3Npb25PcGVuEmMKFmRlc2t0b3Bf'
+    'c2Vzc2lvbl9hbnN3ZXIYgwEgASgLMiouYW55dHR5LmFwaS52MS5EZXNrdG9wU2Vzc2lvbkFuc3'
+    'dlckNvbW1hbmRIAFIUZGVza3RvcFNlc3Npb25BbnN3ZXISZgoXZGVza3RvcF9zZXNzaW9uX2Nv'
+    'bnRyb2wYhAEgASgLMisuYW55dHR5LmFwaS52MS5EZXNrdG9wU2Vzc2lvbkNvbnRyb2xDb21tYW'
+    '5kSABSFWRlc2t0b3BTZXNzaW9uQ29udHJvbBJgChVkZXNrdG9wX3Nlc3Npb25fY2xvc2UYhQEg'
+    'ASgLMikuYW55dHR5LmFwaS52MS5EZXNrdG9wU2Vzc2lvbkNsb3NlQ29tbWFuZEgAUhNkZXNrdG'
+    '9wU2Vzc2lvbkNsb3NlEloKE2FjdGl2ZV9zZXNzaW9uX2xpc3QYjAEgASgLMicuYW55dHR5LmFw'
+    'aS52MS5BY3RpdmVTZXNzaW9uTGlzdENvbW1hbmRIAFIRYWN0aXZlU2Vzc2lvbkxpc3QScQocYW'
+    'N0aXZlX3Nlc3Npb25fc2V0X3ZpZXdfb25seRiNASABKAsyLi5hbnl0dHkuYXBpLnYxLkFjdGl2'
+    'ZVNlc3Npb25TZXRWaWV3T25seUNvbW1hbmRIAFIYYWN0aXZlU2Vzc2lvblNldFZpZXdPbmx5El'
+    'oKE2FjdGl2ZV9zZXNzaW9uX2tpY2sYjgEgASgLMicuYW55dHR5LmFwaS52MS5BY3RpdmVTZXNz'
+    'aW9uS2lja0NvbW1hbmRIAFIRYWN0aXZlU2Vzc2lvbktpY2sSVwoSYXNzaXN0X2NvZGVfY3JlYX'
+    'RlGJYBIAEoCzImLmFueXR0eS5hcGkudjEuQXNzaXN0Q29kZUNyZWF0ZUNvbW1hbmRIAFIQYXNz'
+    'aXN0Q29kZUNyZWF0ZRJXChJhc3Npc3RfY29kZV9jYW5jZWwYlwEgASgLMiYuYW55dHR5LmFwaS'
+    '52MS5Bc3Npc3RDb2RlQ2FuY2VsQ29tbWFuZEgAUhBhc3Npc3RDb2RlQ2FuY2VsEloKE2Fzc2lz'
+    'dF9jb25zZW50X2xpc3QYmAEgASgLMicuYW55dHR5LmFwaS52MS5Bc3Npc3RDb25zZW50TGlzdE'
+    'NvbW1hbmRIAFIRYXNzaXN0Q29uc2VudExpc3QSYAoVYXNzaXN0X2NvbnNlbnRfZGVjaWRlGJkB'
+    'IAEoCzIpLmFueXR0eS5hcGkudjEuQXNzaXN0Q29uc2VudERlY2lkZUNvbW1hbmRIAFITYXNzaX'
+    'N0Q29uc2VudERlY2lkZUIJCgdjb21tYW5k');
 
 @$core.Deprecated('Use acknowledgeResultDescriptor instead')
 const AcknowledgeResult$json = {
@@ -1169,15 +1234,6 @@ const ResultEnvelope$json = {
       '10': 'remoteStatus'
     },
     {
-      '1': 'remote_pair_start',
-      '3': 111,
-      '4': 1,
-      '5': 11,
-      '6': '.anytty.api.v1.RemotePairStartResult',
-      '9': 0,
-      '10': 'remotePairStart'
-    },
-    {
       '1': 'remote_local_status',
       '3': 112,
       '4': 1,
@@ -1221,6 +1277,69 @@ const ResultEnvelope$json = {
       '6': '.anytty.api.v1.DesktopSessionOpenResult',
       '9': 0,
       '10': 'desktopSessionOpen'
+    },
+    {
+      '1': 'active_session_list',
+      '3': 140,
+      '4': 1,
+      '5': 11,
+      '6': '.anytty.api.v1.ActiveSessionListResult',
+      '9': 0,
+      '10': 'activeSessionList'
+    },
+    {
+      '1': 'active_session_set_view_only',
+      '3': 141,
+      '4': 1,
+      '5': 11,
+      '6': '.anytty.api.v1.ActiveSessionSetViewOnlyResult',
+      '9': 0,
+      '10': 'activeSessionSetViewOnly'
+    },
+    {
+      '1': 'active_session_kick',
+      '3': 142,
+      '4': 1,
+      '5': 11,
+      '6': '.anytty.api.v1.ActiveSessionKickResult',
+      '9': 0,
+      '10': 'activeSessionKick'
+    },
+    {
+      '1': 'assist_code_create',
+      '3': 150,
+      '4': 1,
+      '5': 11,
+      '6': '.anytty.api.v1.AssistCodeCreateResult',
+      '9': 0,
+      '10': 'assistCodeCreate'
+    },
+    {
+      '1': 'assist_code_cancel',
+      '3': 151,
+      '4': 1,
+      '5': 11,
+      '6': '.anytty.api.v1.AssistCodeCancelResult',
+      '9': 0,
+      '10': 'assistCodeCancel'
+    },
+    {
+      '1': 'assist_consent_list',
+      '3': 152,
+      '4': 1,
+      '5': 11,
+      '6': '.anytty.api.v1.AssistConsentListResult',
+      '9': 0,
+      '10': 'assistConsentList'
+    },
+    {
+      '1': 'assist_consent_decide',
+      '3': 153,
+      '4': 1,
+      '5': 11,
+      '6': '.anytty.api.v1.AssistConsentDecideResult',
+      '9': 0,
+      '10': 'assistConsentDecide'
     },
   ],
   '8': [
@@ -1276,16 +1395,27 @@ final $typed_data.Uint8List resultEnvelopeDescriptor = $convert.base64Decode(
     'JlYXRlElsKFGNsaWVudF9hY2Nlc3NfcmV2b2tlGGcgASgLMicuYW55dHR5LmFwaS52MS5DbGll'
     'bnRBY2Nlc3NSZXZva2VSZXN1bHRIAFISY2xpZW50QWNjZXNzUmV2b2tlEkgKDXJlbW90ZV9zdG'
     'F0dXMYbiABKAsyIS5hbnl0dHkuYXBpLnYxLlJlbW90ZVN0YXR1c1Jlc3VsdEgAUgxyZW1vdGVT'
-    'dGF0dXMSUgoRcmVtb3RlX3BhaXJfc3RhcnQYbyABKAsyJC5hbnl0dHkuYXBpLnYxLlJlbW90ZV'
-    'BhaXJTdGFydFJlc3VsdEgAUg9yZW1vdGVQYWlyU3RhcnQSWAoTcmVtb3RlX2xvY2FsX3N0YXR1'
-    'cxhwIAEoCzImLmFueXR0eS5hcGkudjEuUmVtb3RlTG9jYWxTdGF0dXNSZXN1bHRIAFIRcmVtb3'
-    'RlTG9jYWxTdGF0dXMSVQoScmVtb3RlX2Nsb3VkX2VkZ2VzGHEgASgLMiUuYW55dHR5LmFwaS52'
-    'MS5SZW1vdGVDbG91ZEVkZ2VzUmVzdWx0SABSEHJlbW90ZUNsb3VkRWRnZXMSWAoTcmVtb3RlX2'
-    'Nsb3VkX3N0YXR1cxhyIAEoCzImLmFueXR0eS5hcGkudjEuUmVtb3RlQ2xvdWRTdGF0dXNSZXN1'
-    'bHRIAFIRcmVtb3RlQ2xvdWRTdGF0dXMSVQoSYnJvd3Nlcl9wcm94eV9vcGVuGHMgASgLMiUuYW'
-    '55dHR5LmFwaS52MS5Ccm93c2VyUHJveHlPcGVuUmVzdWx0SABSEGJyb3dzZXJQcm94eU9wZW4S'
-    'XAoUZGVza3RvcF9zZXNzaW9uX29wZW4YggEgASgLMicuYW55dHR5LmFwaS52MS5EZXNrdG9wU2'
-    'Vzc2lvbk9wZW5SZXN1bHRIAFISZGVza3RvcFNlc3Npb25PcGVuQggKBnJlc3VsdA==');
+    'dGF0dXMSWAoTcmVtb3RlX2xvY2FsX3N0YXR1cxhwIAEoCzImLmFueXR0eS5hcGkudjEuUmVtb3'
+    'RlTG9jYWxTdGF0dXNSZXN1bHRIAFIRcmVtb3RlTG9jYWxTdGF0dXMSVQoScmVtb3RlX2Nsb3Vk'
+    'X2VkZ2VzGHEgASgLMiUuYW55dHR5LmFwaS52MS5SZW1vdGVDbG91ZEVkZ2VzUmVzdWx0SABSEH'
+    'JlbW90ZUNsb3VkRWRnZXMSWAoTcmVtb3RlX2Nsb3VkX3N0YXR1cxhyIAEoCzImLmFueXR0eS5h'
+    'cGkudjEuUmVtb3RlQ2xvdWRTdGF0dXNSZXN1bHRIAFIRcmVtb3RlQ2xvdWRTdGF0dXMSVQoSYn'
+    'Jvd3Nlcl9wcm94eV9vcGVuGHMgASgLMiUuYW55dHR5LmFwaS52MS5Ccm93c2VyUHJveHlPcGVu'
+    'UmVzdWx0SABSEGJyb3dzZXJQcm94eU9wZW4SXAoUZGVza3RvcF9zZXNzaW9uX29wZW4YggEgAS'
+    'gLMicuYW55dHR5LmFwaS52MS5EZXNrdG9wU2Vzc2lvbk9wZW5SZXN1bHRIAFISZGVza3RvcFNl'
+    'c3Npb25PcGVuElkKE2FjdGl2ZV9zZXNzaW9uX2xpc3QYjAEgASgLMiYuYW55dHR5LmFwaS52MS'
+    '5BY3RpdmVTZXNzaW9uTGlzdFJlc3VsdEgAUhFhY3RpdmVTZXNzaW9uTGlzdBJwChxhY3RpdmVf'
+    'c2Vzc2lvbl9zZXRfdmlld19vbmx5GI0BIAEoCzItLmFueXR0eS5hcGkudjEuQWN0aXZlU2Vzc2'
+    'lvblNldFZpZXdPbmx5UmVzdWx0SABSGGFjdGl2ZVNlc3Npb25TZXRWaWV3T25seRJZChNhY3Rp'
+    'dmVfc2Vzc2lvbl9raWNrGI4BIAEoCzImLmFueXR0eS5hcGkudjEuQWN0aXZlU2Vzc2lvbktpY2'
+    'tSZXN1bHRIAFIRYWN0aXZlU2Vzc2lvbktpY2sSVgoSYXNzaXN0X2NvZGVfY3JlYXRlGJYBIAEo'
+    'CzIlLmFueXR0eS5hcGkudjEuQXNzaXN0Q29kZUNyZWF0ZVJlc3VsdEgAUhBhc3Npc3RDb2RlQ3'
+    'JlYXRlElYKEmFzc2lzdF9jb2RlX2NhbmNlbBiXASABKAsyJS5hbnl0dHkuYXBpLnYxLkFzc2lz'
+    'dENvZGVDYW5jZWxSZXN1bHRIAFIQYXNzaXN0Q29kZUNhbmNlbBJZChNhc3Npc3RfY29uc2VudF'
+    '9saXN0GJgBIAEoCzImLmFueXR0eS5hcGkudjEuQXNzaXN0Q29uc2VudExpc3RSZXN1bHRIAFIR'
+    'YXNzaXN0Q29uc2VudExpc3QSXwoVYXNzaXN0X2NvbnNlbnRfZGVjaWRlGJkBIAEoCzIoLmFueX'
+    'R0eS5hcGkudjEuQXNzaXN0Q29uc2VudERlY2lkZVJlc3VsdEgAUhNhc3Npc3RDb25zZW50RGVj'
+    'aWRlQggKBnJlc3VsdA==');
 
 @$core.Deprecated('Use browserProxyOpenResultDescriptor instead')
 const BrowserProxyOpenResult$json = {

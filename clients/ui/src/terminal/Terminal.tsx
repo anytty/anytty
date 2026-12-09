@@ -36,7 +36,7 @@ import { NativeSelect } from '../ui/native-select'
 import { Spinner } from '../ui/spinner'
 import { useConnectionRecoveryOverlay, type ConnectionRecoveryOverlayIntent } from '../connection/ConnectionRecoveryOverlay'
 
-// Keep history responses comfortably below WebRTC DataChannel's 64 KiB message limit.
+// Keep history responses comfortably below the 64 KiB message limit.
 const historyScrollbackPageRows = 100
 const historyInitialPrefetchDelayMs = 420
 const historyLoadSkipLogIntervalMs = 1000

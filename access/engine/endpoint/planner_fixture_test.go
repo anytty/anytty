@@ -125,14 +125,14 @@ func endpointFromPlannerFixture(test plannerFixtureCase) Endpoint {
 		switch route.Kind {
 		case RouteLocalUnix:
 			route.Socket = "auto"
-		case RouteSSHWebRTCTCP:
+		case RouteSSHTCP:
 			route.Host = "fixture-host"
 			route.RemoteSignalingAddress = "127.0.0.1:41120"
 			route.RemoteICETCPAddress = "127.0.0.1:41121"
-		case RouteDirectWebRTCTCP:
+		case RouteDirectQUIC:
 			route.SignalingAddresses = []string{"fixture.local:41120"}
 			route.ICETCPAddresses = []string{"fixture.local:41121"}
-		case RouteManagedWebRTC:
+		case RouteCloudQUIC:
 			route.TargetDeviceID = identity.DeviceID
 			route.RelayMode = RelayAuto
 		}

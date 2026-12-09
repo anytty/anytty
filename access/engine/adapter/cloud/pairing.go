@@ -29,7 +29,7 @@ func (connector *PairingConnector) Redeem(ctx context.Context, request clientrun
 	if err := clientruntime.ValidatePairingAttempt(request, pairing); err != nil {
 		return remoteauth.PairingExchangeResult{}, err
 	}
-	if request.Route().Kind != endpoint.RouteManagedWebRTC {
+	if request.Route().Kind != endpoint.RouteCloudQUIC {
 		return remoteauth.PairingExchangeResult{}, fmt.Errorf("route %q is not managed Cloud route", request.Route().ID)
 	}
 	if len(pairing.PairingClaimOffer) == 0 {

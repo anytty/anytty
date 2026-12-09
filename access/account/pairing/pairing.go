@@ -382,7 +382,7 @@ func accountOpen(
 		return remoteauth.ClientAccessCredential{}, err
 	}
 	route := endpoint.AccessRoute{
-		ID: "cloud", Kind: endpoint.RouteManagedWebRTC, Enabled: true, Source: endpoint.SourceCloud, PolicySource: endpoint.SourceCloud,
+		ID: "cloud", Kind: endpoint.RouteCloudQUIC, Enabled: true, Source: endpoint.SourceCloud, PolicySource: endpoint.SourceCloud,
 		TargetDeviceID: identity.DeviceID, RelayMode: endpoint.RelayAuto, RelayTransport: endpoint.RelayTransportTCP,
 	}
 	result, err := bootstrap(ctx, options.Cloud, cloudadapter.AccountBootstrapRequest{
@@ -451,7 +451,7 @@ func verifyAccountResult(result remoteauth.ClientAccountResult, identity endpoin
 	}
 	if len(result.CloudRouteGrant) == 0 && result.AccountRoute != nil {
 		for _, route := range result.AccountRoute.GetRoutes() {
-			if route.GetManagedWebrtc() != nil {
+			if route.GetCloudQuic() != nil {
 				return errors.New("account bootstrap advertised a managed route without Cloud material")
 			}
 		}
@@ -499,7 +499,7 @@ func accountRoutes(credential remoteauth.ClientAccessCredential, identity endpoi
 		return nil, errors.New("account credential has no route material")
 	}
 	return []endpoint.AccessRoute{{
-		ID: "cloud", Kind: endpoint.RouteManagedWebRTC, Enabled: true, Source: endpoint.SourceCloud, PolicySource: endpoint.SourceCloud,
+		ID: "cloud", Kind: endpoint.RouteCloudQUIC, Enabled: true, Source: endpoint.SourceCloud, PolicySource: endpoint.SourceCloud,
 		TargetDeviceID: identity.DeviceID, RelayMode: endpoint.RelayAuto, RelayTransport: endpoint.RelayTransportTCP,
 	}}, nil
 }
@@ -511,7 +511,7 @@ func accountRoutesWithRef(credential remoteauth.ClientAccessCredential, identity
 	}
 	for index := range routes {
 		switch routes[index].Kind {
-		case endpoint.RouteDirectWebRTCTCP, endpoint.RouteSSHWebRTCTCP, endpoint.RouteManagedWebRTC:
+		case endpoint.RouteDirectQUIC, endpoint.RouteSSHTCP, endpoint.RouteCloudQUIC:
 			routes[index].CredentialRef = grantRef
 		default:
 			return nil, fmt.Errorf("account route projection contains unsupported route kind %q", routes[index].Kind)
@@ -523,7 +523,7 @@ func accountRoutesWithRef(credential remoteauth.ClientAccessCredential, identity
 func accountEndpointReady(value endpoint.Endpoint) bool {
 	for _, route := range value.Routes {
 		switch route.Kind {
-		case endpoint.RouteDirectWebRTCTCP, endpoint.RouteSSHWebRTCTCP, endpoint.RouteManagedWebRTC:
+		case endpoint.RouteDirectQUIC, endpoint.RouteSSHTCP, endpoint.RouteCloudQUIC:
 			if strings.TrimSpace(route.CredentialRef) != "" {
 				return true
 			}

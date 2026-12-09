@@ -237,7 +237,7 @@ func unifiedEndpointPaired(ctx context.Context, target clientendpoint.Endpoint, 
 	found := false
 	for _, route := range target.RouteList() {
 		switch route.Kind {
-		case clientendpoint.RouteDirectWebRTCTCP, clientendpoint.RouteSSHWebRTCTCP, clientendpoint.RouteManagedWebRTC:
+		case clientendpoint.RouteDirectQUIC, clientendpoint.RouteSSHTCP, clientendpoint.RouteCloudQUIC:
 		default:
 			continue
 		}

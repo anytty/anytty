@@ -20,8 +20,9 @@ import 'package:protobuf/well_known_types/google/protobuf/timestamp.pb.dart'
 
 import 'client_gateway.pb.dart' as $1;
 import 'common.pb.dart' as $0;
+import 'edge_control.pb.dart' as $5;
 import 'enrollment.pb.dart' as $3;
-import 'runtime.pbenum.dart' as $5;
+import 'runtime.pbenum.dart' as $6;
 import 'usage.pb.dart' as $2;
 
 export 'package:protobuf/protobuf.dart' show GeneratedMessageGenericExtensions;
@@ -32,12 +33,18 @@ class AgentHello extends $pb.GeneratedMessage {
     $core.List<$core.int>? deviceProof,
     $core.String? softwareVersion,
     $fixnum.Int64? attemptGeneration,
+    $fixnum.Int64? appliedAccountRevocationSeq,
+    $core.Iterable<$core.String>? supportedTransports,
   }) {
     final result = AgentHello._();
     if (daemonBinding != null) result.daemonBinding = daemonBinding;
     if (deviceProof != null) result.deviceProof = deviceProof;
     if (softwareVersion != null) result.softwareVersion = softwareVersion;
     if (attemptGeneration != null) result.attemptGeneration = attemptGeneration;
+    if (appliedAccountRevocationSeq != null)
+      result.appliedAccountRevocationSeq = appliedAccountRevocationSeq;
+    if (supportedTransports != null)
+      result.supportedTransports.addAll(supportedTransports);
     return result;
   }
 
@@ -63,6 +70,10 @@ class AgentHello extends $pb.GeneratedMessage {
     ..a<$fixnum.Int64>(
         4, _omitFieldNames ? '' : 'attemptGeneration', $pb.PbFieldType.OU6,
         defaultOrMaker: $fixnum.Int64.ZERO)
+    ..a<$fixnum.Int64>(5, _omitFieldNames ? '' : 'appliedAccountRevocationSeq',
+        $pb.PbFieldType.OU6,
+        defaultOrMaker: $fixnum.Int64.ZERO)
+    ..pPS(6, _omitFieldNames ? '' : 'supportedTransports')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -122,6 +133,22 @@ class AgentHello extends $pb.GeneratedMessage {
   $core.bool hasAttemptGeneration() => $_has(3);
   @$pb.TagNumber(4)
   void clearAttemptGeneration() => $_clearField(4);
+
+  /// applied_account_revocation_seq is the durable daemon cursor, so a fresh or
+  /// offline Edge knows which AccountSubjectRevocation entries to replay.
+  @$pb.TagNumber(5)
+  $fixnum.Int64 get appliedAccountRevocationSeq => $_getI64(4);
+  @$pb.TagNumber(5)
+  set appliedAccountRevocationSeq($fixnum.Int64 value) => $_setInt64(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasAppliedAccountRevocationSeq() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearAppliedAccountRevocationSeq() => $_clearField(5);
+
+  /// supported_transports advertises optional P2P transport capabilities
+  /// supported by this daemon (e.g. "quic-punch-v1", "quic-relay-v1").
+  @$pb.TagNumber(6)
+  $pb.PbList<$core.String> get supportedTransports => $_getList(5);
 }
 
 class AgentHeartbeat extends $pb.GeneratedMessage {
@@ -193,9 +220,11 @@ class AgentOffer extends $pb.GeneratedMessage {
     $core.String? offerSdp,
     $core.Iterable<$1.CloudICECandidate>? candidates,
     $2.RelayICEConfig? relay,
-    $5.CloudClientAccessMode? accessMode,
+    $6.CloudClientAccessMode? accessMode,
     $core.List<$core.int>? pairingClaimSha256,
     $2.RelayTransport? relayTransport,
+    $1.CloudPunchOffer? punchOffer,
+    $1.CloudQUICRelayConfig? quicRelay,
   }) {
     final result = AgentOffer._();
     if (correlationId != null) result.correlationId = correlationId;
@@ -209,6 +238,8 @@ class AgentOffer extends $pb.GeneratedMessage {
     if (pairingClaimSha256 != null)
       result.pairingClaimSha256 = pairingClaimSha256;
     if (relayTransport != null) result.relayTransport = relayTransport;
+    if (punchOffer != null) result.punchOffer = punchOffer;
+    if (quicRelay != null) result.quicRelay = quicRelay;
     return result;
   }
 
@@ -238,12 +269,16 @@ class AgentOffer extends $pb.GeneratedMessage {
         subBuilder: $1.CloudICECandidate.$_createMessage)
     ..aOM<$2.RelayICEConfig>(7, _omitFieldNames ? '' : 'relay',
         subBuilder: $2.RelayICEConfig.$_createMessage)
-    ..aE<$5.CloudClientAccessMode>(8, _omitFieldNames ? '' : 'accessMode',
-        enumValues: $5.CloudClientAccessMode.values)
+    ..aE<$6.CloudClientAccessMode>(8, _omitFieldNames ? '' : 'accessMode',
+        enumValues: $6.CloudClientAccessMode.values)
     ..a<$core.List<$core.int>>(
         9, _omitFieldNames ? '' : 'pairingClaimSha256', $pb.PbFieldType.OY)
     ..aE<$2.RelayTransport>(10, _omitFieldNames ? '' : 'relayTransport',
         enumValues: $2.RelayTransport.values)
+    ..aOM<$1.CloudPunchOffer>(11, _omitFieldNames ? '' : 'punchOffer',
+        subBuilder: $1.CloudPunchOffer.$_createMessage)
+    ..aOM<$1.CloudQUICRelayConfig>(12, _omitFieldNames ? '' : 'quicRelay',
+        subBuilder: $1.CloudQUICRelayConfig.$_createMessage)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -326,9 +361,9 @@ class AgentOffer extends $pb.GeneratedMessage {
   $2.RelayICEConfig ensureRelay() => $_ensure(6);
 
   @$pb.TagNumber(8)
-  $5.CloudClientAccessMode get accessMode => $_getN(7);
+  $6.CloudClientAccessMode get accessMode => $_getN(7);
   @$pb.TagNumber(8)
-  set accessMode($5.CloudClientAccessMode value) => $_setField(8, value);
+  set accessMode($6.CloudClientAccessMode value) => $_setField(8, value);
   @$pb.TagNumber(8)
   $core.bool hasAccessMode() => $_has(7);
   @$pb.TagNumber(8)
@@ -352,6 +387,28 @@ class AgentOffer extends $pb.GeneratedMessage {
   $core.bool hasRelayTransport() => $_has(9);
   @$pb.TagNumber(10)
   void clearRelayTransport() => $_clearField(10);
+
+  @$pb.TagNumber(11)
+  $1.CloudPunchOffer get punchOffer => $_getN(10);
+  @$pb.TagNumber(11)
+  set punchOffer($1.CloudPunchOffer value) => $_setField(11, value);
+  @$pb.TagNumber(11)
+  $core.bool hasPunchOffer() => $_has(10);
+  @$pb.TagNumber(11)
+  void clearPunchOffer() => $_clearField(11);
+  @$pb.TagNumber(11)
+  $1.CloudPunchOffer ensurePunchOffer() => $_ensure(10);
+
+  @$pb.TagNumber(12)
+  $1.CloudQUICRelayConfig get quicRelay => $_getN(11);
+  @$pb.TagNumber(12)
+  set quicRelay($1.CloudQUICRelayConfig value) => $_setField(12, value);
+  @$pb.TagNumber(12)
+  $core.bool hasQuicRelay() => $_has(11);
+  @$pb.TagNumber(12)
+  void clearQuicRelay() => $_clearField(12);
+  @$pb.TagNumber(12)
+  $1.CloudQUICRelayConfig ensureQuicRelay() => $_ensure(11);
 }
 
 /// AgentAuthorize 要求 owning daemon 在产生 TURN credential 前按本地 AccessStore 预检客户端。
@@ -361,8 +418,8 @@ class AgentAuthorize extends $pb.GeneratedMessage {
     $core.String? sessionId,
     $fixnum.Int64? agentGeneration,
     $core.List<$core.int>? clientPublicKey,
-    $5.ClientProduct? product,
-    $5.CloudClientAccessMode? accessMode,
+    $6.ClientProduct? product,
+    $6.CloudClientAccessMode? accessMode,
     $core.List<$core.int>? pairingClaimSha256,
   }) {
     final result = AgentAuthorize._();
@@ -398,10 +455,10 @@ class AgentAuthorize extends $pb.GeneratedMessage {
         defaultOrMaker: $fixnum.Int64.ZERO)
     ..a<$core.List<$core.int>>(
         4, _omitFieldNames ? '' : 'clientPublicKey', $pb.PbFieldType.OY)
-    ..aE<$5.ClientProduct>(5, _omitFieldNames ? '' : 'product',
-        enumValues: $5.ClientProduct.values)
-    ..aE<$5.CloudClientAccessMode>(6, _omitFieldNames ? '' : 'accessMode',
-        enumValues: $5.CloudClientAccessMode.values)
+    ..aE<$6.ClientProduct>(5, _omitFieldNames ? '' : 'product',
+        enumValues: $6.ClientProduct.values)
+    ..aE<$6.CloudClientAccessMode>(6, _omitFieldNames ? '' : 'accessMode',
+        enumValues: $6.CloudClientAccessMode.values)
     ..a<$core.List<$core.int>>(
         7, _omitFieldNames ? '' : 'pairingClaimSha256', $pb.PbFieldType.OY)
     ..hasRequiredFields = false;
@@ -465,18 +522,18 @@ class AgentAuthorize extends $pb.GeneratedMessage {
   void clearClientPublicKey() => $_clearField(4);
 
   @$pb.TagNumber(5)
-  $5.ClientProduct get product => $_getN(4);
+  $6.ClientProduct get product => $_getN(4);
   @$pb.TagNumber(5)
-  set product($5.ClientProduct value) => $_setField(5, value);
+  set product($6.ClientProduct value) => $_setField(5, value);
   @$pb.TagNumber(5)
   $core.bool hasProduct() => $_has(4);
   @$pb.TagNumber(5)
   void clearProduct() => $_clearField(5);
 
   @$pb.TagNumber(6)
-  $5.CloudClientAccessMode get accessMode => $_getN(5);
+  $6.CloudClientAccessMode get accessMode => $_getN(5);
   @$pb.TagNumber(6)
-  set accessMode($5.CloudClientAccessMode value) => $_setField(6, value);
+  set accessMode($6.CloudClientAccessMode value) => $_setField(6, value);
   @$pb.TagNumber(6)
   $core.bool hasAccessMode() => $_has(5);
   @$pb.TagNumber(6)
@@ -607,12 +664,14 @@ class AgentAnswer extends $pb.GeneratedMessage {
     $core.String? sessionId,
     $core.String? answerSdp,
     $core.Iterable<$1.CloudICECandidate>? candidates,
+    $1.CloudPunchAnswer? punchAnswer,
   }) {
     final result = AgentAnswer._();
     if (correlationId != null) result.correlationId = correlationId;
     if (sessionId != null) result.sessionId = sessionId;
     if (answerSdp != null) result.answerSdp = answerSdp;
     if (candidates != null) result.candidates.addAll(candidates);
+    if (punchAnswer != null) result.punchAnswer = punchAnswer;
     return result;
   }
 
@@ -635,6 +694,8 @@ class AgentAnswer extends $pb.GeneratedMessage {
     ..aOS(3, _omitFieldNames ? '' : 'answerSdp')
     ..pPM<$1.CloudICECandidate>(4, _omitFieldNames ? '' : 'candidates',
         subBuilder: $1.CloudICECandidate.$_createMessage)
+    ..aOM<$1.CloudPunchAnswer>(5, _omitFieldNames ? '' : 'punchAnswer',
+        subBuilder: $1.CloudPunchAnswer.$_createMessage)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -688,6 +749,17 @@ class AgentAnswer extends $pb.GeneratedMessage {
 
   @$pb.TagNumber(4)
   $pb.PbList<$1.CloudICECandidate> get candidates => $_getList(3);
+
+  @$pb.TagNumber(5)
+  $1.CloudPunchAnswer get punchAnswer => $_getN(4);
+  @$pb.TagNumber(5)
+  set punchAnswer($1.CloudPunchAnswer value) => $_setField(5, value);
+  @$pb.TagNumber(5)
+  $core.bool hasPunchAnswer() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearPunchAnswer() => $_clearField(5);
+  @$pb.TagNumber(5)
+  $1.CloudPunchAnswer ensurePunchAnswer() => $_ensure(4);
 }
 
 class AgentSignalRejected extends $pb.GeneratedMessage {
@@ -790,11 +862,16 @@ class AgentReady extends $pb.GeneratedMessage {
     $fixnum.Int64? generation,
     $0.HeartbeatPolicy? heartbeat,
     $3.DaemonStateRecord? daemonState,
+    $core.Iterable<$core.String>? edgePublicIps,
+    $core.Iterable<$1.CloudNATProbeEndpoint>? natProbeEndpoints,
   }) {
     final result = AgentReady._();
     if (generation != null) result.generation = generation;
     if (heartbeat != null) result.heartbeat = heartbeat;
     if (daemonState != null) result.daemonState = daemonState;
+    if (edgePublicIps != null) result.edgePublicIps.addAll(edgePublicIps);
+    if (natProbeEndpoints != null)
+      result.natProbeEndpoints.addAll(natProbeEndpoints);
     return result;
   }
 
@@ -819,6 +896,10 @@ class AgentReady extends $pb.GeneratedMessage {
         subBuilder: $0.HeartbeatPolicy.$_createMessage)
     ..aOM<$3.DaemonStateRecord>(3, _omitFieldNames ? '' : 'daemonState',
         subBuilder: $3.DaemonStateRecord.$_createMessage)
+    ..pPS(4, _omitFieldNames ? '' : 'edgePublicIps')
+    ..pPM<$1.CloudNATProbeEndpoint>(
+        5, _omitFieldNames ? '' : 'natProbeEndpoints',
+        subBuilder: $1.CloudNATProbeEndpoint.$_createMessage)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -871,6 +952,286 @@ class AgentReady extends $pb.GeneratedMessage {
   void clearDaemonState() => $_clearField(3);
   @$pb.TagNumber(3)
   $3.DaemonStateRecord ensureDaemonState() => $_ensure(2);
+
+  @$pb.TagNumber(4)
+  $pb.PbList<$core.String> get edgePublicIps => $_getList(3);
+
+  @$pb.TagNumber(5)
+  $pb.PbList<$1.CloudNATProbeEndpoint> get natProbeEndpoints => $_getList(4);
+}
+
+/// AgentAssistCodeRegister publishes one short-lived host assistance code on the
+/// authenticated AgentGateway stream. The owning daemon is identified by the
+/// AgentGateway binding, never by this payload.
+class AgentAssistCodeRegister extends $pb.GeneratedMessage {
+  factory AgentAssistCodeRegister({
+    $core.String? correlationId,
+    $core.String? assistCode,
+    $4.Timestamp? expiresAt,
+  }) {
+    final result = AgentAssistCodeRegister._();
+    if (correlationId != null) result.correlationId = correlationId;
+    if (assistCode != null) result.assistCode = assistCode;
+    if (expiresAt != null) result.expiresAt = expiresAt;
+    return result;
+  }
+
+  AgentAssistCodeRegister._();
+
+  factory AgentAssistCodeRegister.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      AgentAssistCodeRegister()..mergeFromBuffer(data, registry);
+  factory AgentAssistCodeRegister.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      AgentAssistCodeRegister()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'AgentAssistCodeRegister',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'anytty.cloud.v1'),
+      createEmptyInstance: AgentAssistCodeRegister.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'correlationId')
+    ..aOS(2, _omitFieldNames ? '' : 'assistCode')
+    ..aOM<$4.Timestamp>(3, _omitFieldNames ? '' : 'expiresAt',
+        subBuilder: $4.Timestamp.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  AgentAssistCodeRegister clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  AgentAssistCodeRegister copyWith(
+          void Function(AgentAssistCodeRegister) updates) =>
+      super.copyWith((message) => updates(message as AgentAssistCodeRegister))
+          as AgentAssistCodeRegister;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use AgentAssistCodeRegister() / AgentAssistCodeRegister.new instead')
+  static AgentAssistCodeRegister create() => AgentAssistCodeRegister._();
+  static $pb.GeneratedMessage $_createMessage() => AgentAssistCodeRegister._();
+  @$core.override
+  AgentAssistCodeRegister createEmptyInstance() => AgentAssistCodeRegister._();
+  @$core.pragma('dart2js:noInline')
+  static AgentAssistCodeRegister getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<AgentAssistCodeRegister>(
+          AgentAssistCodeRegister.$_createMessage);
+  static AgentAssistCodeRegister? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get correlationId => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set correlationId($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasCorrelationId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearCorrelationId() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.String get assistCode => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set assistCode($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasAssistCode() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearAssistCode() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $4.Timestamp get expiresAt => $_getN(2);
+  @$pb.TagNumber(3)
+  set expiresAt($4.Timestamp value) => $_setField(3, value);
+  @$pb.TagNumber(3)
+  $core.bool hasExpiresAt() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearExpiresAt() => $_clearField(3);
+  @$pb.TagNumber(3)
+  $4.Timestamp ensureExpiresAt() => $_ensure(2);
+}
+
+/// AgentAssistCodeCancel removes one previously registered assistance code.
+class AgentAssistCodeCancel extends $pb.GeneratedMessage {
+  factory AgentAssistCodeCancel({
+    $core.String? correlationId,
+    $core.String? assistCode,
+  }) {
+    final result = AgentAssistCodeCancel._();
+    if (correlationId != null) result.correlationId = correlationId;
+    if (assistCode != null) result.assistCode = assistCode;
+    return result;
+  }
+
+  AgentAssistCodeCancel._();
+
+  factory AgentAssistCodeCancel.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      AgentAssistCodeCancel()..mergeFromBuffer(data, registry);
+  factory AgentAssistCodeCancel.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      AgentAssistCodeCancel()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'AgentAssistCodeCancel',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'anytty.cloud.v1'),
+      createEmptyInstance: AgentAssistCodeCancel.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'correlationId')
+    ..aOS(2, _omitFieldNames ? '' : 'assistCode')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  AgentAssistCodeCancel clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  AgentAssistCodeCancel copyWith(
+          void Function(AgentAssistCodeCancel) updates) =>
+      super.copyWith((message) => updates(message as AgentAssistCodeCancel))
+          as AgentAssistCodeCancel;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use AgentAssistCodeCancel() / AgentAssistCodeCancel.new instead')
+  static AgentAssistCodeCancel create() => AgentAssistCodeCancel._();
+  static $pb.GeneratedMessage $_createMessage() => AgentAssistCodeCancel._();
+  @$core.override
+  AgentAssistCodeCancel createEmptyInstance() => AgentAssistCodeCancel._();
+  @$core.pragma('dart2js:noInline')
+  static AgentAssistCodeCancel getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<AgentAssistCodeCancel>(
+          AgentAssistCodeCancel.$_createMessage);
+  static AgentAssistCodeCancel? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get correlationId => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set correlationId($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasCorrelationId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearCorrelationId() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.String get assistCode => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set assistCode($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasAssistCode() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearAssistCode() => $_clearField(2);
+}
+
+/// EdgeAssistCodeResult acknowledges one assist code registration or cancel.
+class EdgeAssistCodeResult extends $pb.GeneratedMessage {
+  factory EdgeAssistCodeResult({
+    $core.String? correlationId,
+    $core.bool? applied,
+    $core.String? errorCode,
+    $core.String? errorMessage,
+    $3.EdgeLocator? edgeLocator,
+  }) {
+    final result = EdgeAssistCodeResult._();
+    if (correlationId != null) result.correlationId = correlationId;
+    if (applied != null) result.applied = applied;
+    if (errorCode != null) result.errorCode = errorCode;
+    if (errorMessage != null) result.errorMessage = errorMessage;
+    if (edgeLocator != null) result.edgeLocator = edgeLocator;
+    return result;
+  }
+
+  EdgeAssistCodeResult._();
+
+  factory EdgeAssistCodeResult.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      EdgeAssistCodeResult()..mergeFromBuffer(data, registry);
+  factory EdgeAssistCodeResult.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      EdgeAssistCodeResult()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'EdgeAssistCodeResult',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'anytty.cloud.v1'),
+      createEmptyInstance: EdgeAssistCodeResult.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'correlationId')
+    ..aOB(2, _omitFieldNames ? '' : 'applied')
+    ..aOS(3, _omitFieldNames ? '' : 'errorCode')
+    ..aOS(4, _omitFieldNames ? '' : 'errorMessage')
+    ..aOM<$3.EdgeLocator>(5, _omitFieldNames ? '' : 'edgeLocator',
+        subBuilder: $3.EdgeLocator.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  EdgeAssistCodeResult clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  EdgeAssistCodeResult copyWith(void Function(EdgeAssistCodeResult) updates) =>
+      super.copyWith((message) => updates(message as EdgeAssistCodeResult))
+          as EdgeAssistCodeResult;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use EdgeAssistCodeResult() / EdgeAssistCodeResult.new instead')
+  static EdgeAssistCodeResult create() => EdgeAssistCodeResult._();
+  static $pb.GeneratedMessage $_createMessage() => EdgeAssistCodeResult._();
+  @$core.override
+  EdgeAssistCodeResult createEmptyInstance() => EdgeAssistCodeResult._();
+  @$core.pragma('dart2js:noInline')
+  static EdgeAssistCodeResult getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<EdgeAssistCodeResult>(
+          EdgeAssistCodeResult.$_createMessage);
+  static EdgeAssistCodeResult? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get correlationId => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set correlationId($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasCorrelationId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearCorrelationId() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.bool get applied => $_getBF(1);
+  @$pb.TagNumber(2)
+  set applied($core.bool value) => $_setBool(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasApplied() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearApplied() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.String get errorCode => $_getSZ(2);
+  @$pb.TagNumber(3)
+  set errorCode($core.String value) => $_setString(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasErrorCode() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearErrorCode() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $core.String get errorMessage => $_getSZ(3);
+  @$pb.TagNumber(4)
+  set errorMessage($core.String value) => $_setString(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasErrorMessage() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearErrorMessage() => $_clearField(4);
+
+  @$pb.TagNumber(5)
+  $3.EdgeLocator get edgeLocator => $_getN(4);
+  @$pb.TagNumber(5)
+  set edgeLocator($3.EdgeLocator value) => $_setField(5, value);
+  @$pb.TagNumber(5)
+  $core.bool hasEdgeLocator() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearEdgeLocator() => $_clearField(5);
+  @$pb.TagNumber(5)
+  $3.EdgeLocator ensureEdgeLocator() => $_ensure(4);
 }
 
 /// DaemonLifecycleCommand 要求当前 Agent generation 应用最新持久状态。
@@ -1133,6 +1494,189 @@ class DaemonEdgeReselectCommand extends $pb.GeneratedMessage {
   void clearPreferenceRevision() => $_clearField(2);
 }
 
+/// DaemonSubjectRevocationCommand carries durable account-subject revocations
+/// from Edge to the owning daemon. The payload never contains account tokens.
+class DaemonSubjectRevocationCommand extends $pb.GeneratedMessage {
+  factory DaemonSubjectRevocationCommand({
+    $fixnum.Int64? agentGeneration,
+    $core.Iterable<$5.AccountSubjectRevocation>? revocations,
+  }) {
+    final result = DaemonSubjectRevocationCommand._();
+    if (agentGeneration != null) result.agentGeneration = agentGeneration;
+    if (revocations != null) result.revocations.addAll(revocations);
+    return result;
+  }
+
+  DaemonSubjectRevocationCommand._();
+
+  factory DaemonSubjectRevocationCommand.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      DaemonSubjectRevocationCommand()..mergeFromBuffer(data, registry);
+  factory DaemonSubjectRevocationCommand.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      DaemonSubjectRevocationCommand()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'DaemonSubjectRevocationCommand',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'anytty.cloud.v1'),
+      createEmptyInstance: DaemonSubjectRevocationCommand.$_createMessage)
+    ..a<$fixnum.Int64>(
+        1, _omitFieldNames ? '' : 'agentGeneration', $pb.PbFieldType.OU6,
+        defaultOrMaker: $fixnum.Int64.ZERO)
+    ..pPM<$5.AccountSubjectRevocation>(2, _omitFieldNames ? '' : 'revocations',
+        subBuilder: $5.AccountSubjectRevocation.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  DaemonSubjectRevocationCommand clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  DaemonSubjectRevocationCommand copyWith(
+          void Function(DaemonSubjectRevocationCommand) updates) =>
+      super.copyWith(
+              (message) => updates(message as DaemonSubjectRevocationCommand))
+          as DaemonSubjectRevocationCommand;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use DaemonSubjectRevocationCommand() / DaemonSubjectRevocationCommand.new instead')
+  static DaemonSubjectRevocationCommand create() =>
+      DaemonSubjectRevocationCommand._();
+  static $pb.GeneratedMessage $_createMessage() =>
+      DaemonSubjectRevocationCommand._();
+  @$core.override
+  DaemonSubjectRevocationCommand createEmptyInstance() =>
+      DaemonSubjectRevocationCommand._();
+  @$core.pragma('dart2js:noInline')
+  static DaemonSubjectRevocationCommand getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<DaemonSubjectRevocationCommand>(
+          DaemonSubjectRevocationCommand.$_createMessage);
+  static DaemonSubjectRevocationCommand? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $fixnum.Int64 get agentGeneration => $_getI64(0);
+  @$pb.TagNumber(1)
+  set agentGeneration($fixnum.Int64 value) => $_setInt64(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasAgentGeneration() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearAgentGeneration() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $pb.PbList<$5.AccountSubjectRevocation> get revocations => $_getList(1);
+}
+
+/// DaemonSubjectRevocationResult reports the daemon's durable cursor after a
+/// best-effort batch. applied=false means no new cursor was persisted; Edge must
+/// replay from the previous cursor, which is idempotent.
+class DaemonSubjectRevocationResult extends $pb.GeneratedMessage {
+  factory DaemonSubjectRevocationResult({
+    $fixnum.Int64? agentGeneration,
+    $fixnum.Int64? appliedRevocationSeq,
+    $core.bool? applied,
+    $core.String? errorMessage,
+  }) {
+    final result = DaemonSubjectRevocationResult._();
+    if (agentGeneration != null) result.agentGeneration = agentGeneration;
+    if (appliedRevocationSeq != null)
+      result.appliedRevocationSeq = appliedRevocationSeq;
+    if (applied != null) result.applied = applied;
+    if (errorMessage != null) result.errorMessage = errorMessage;
+    return result;
+  }
+
+  DaemonSubjectRevocationResult._();
+
+  factory DaemonSubjectRevocationResult.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      DaemonSubjectRevocationResult()..mergeFromBuffer(data, registry);
+  factory DaemonSubjectRevocationResult.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      DaemonSubjectRevocationResult()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'DaemonSubjectRevocationResult',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'anytty.cloud.v1'),
+      createEmptyInstance: DaemonSubjectRevocationResult.$_createMessage)
+    ..a<$fixnum.Int64>(
+        1, _omitFieldNames ? '' : 'agentGeneration', $pb.PbFieldType.OU6,
+        defaultOrMaker: $fixnum.Int64.ZERO)
+    ..a<$fixnum.Int64>(
+        2, _omitFieldNames ? '' : 'appliedRevocationSeq', $pb.PbFieldType.OU6,
+        defaultOrMaker: $fixnum.Int64.ZERO)
+    ..aOB(3, _omitFieldNames ? '' : 'applied')
+    ..aOS(4, _omitFieldNames ? '' : 'errorMessage')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  DaemonSubjectRevocationResult clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  DaemonSubjectRevocationResult copyWith(
+          void Function(DaemonSubjectRevocationResult) updates) =>
+      super.copyWith(
+              (message) => updates(message as DaemonSubjectRevocationResult))
+          as DaemonSubjectRevocationResult;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use DaemonSubjectRevocationResult() / DaemonSubjectRevocationResult.new instead')
+  static DaemonSubjectRevocationResult create() =>
+      DaemonSubjectRevocationResult._();
+  static $pb.GeneratedMessage $_createMessage() =>
+      DaemonSubjectRevocationResult._();
+  @$core.override
+  DaemonSubjectRevocationResult createEmptyInstance() =>
+      DaemonSubjectRevocationResult._();
+  @$core.pragma('dart2js:noInline')
+  static DaemonSubjectRevocationResult getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<DaemonSubjectRevocationResult>(
+          DaemonSubjectRevocationResult.$_createMessage);
+  static DaemonSubjectRevocationResult? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $fixnum.Int64 get agentGeneration => $_getI64(0);
+  @$pb.TagNumber(1)
+  set agentGeneration($fixnum.Int64 value) => $_setInt64(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasAgentGeneration() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearAgentGeneration() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $fixnum.Int64 get appliedRevocationSeq => $_getI64(1);
+  @$pb.TagNumber(2)
+  set appliedRevocationSeq($fixnum.Int64 value) => $_setInt64(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasAppliedRevocationSeq() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearAppliedRevocationSeq() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.bool get applied => $_getBF(2);
+  @$pb.TagNumber(3)
+  set applied($core.bool value) => $_setBool(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasApplied() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearApplied() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $core.String get errorMessage => $_getSZ(3);
+  @$pb.TagNumber(4)
+  set errorMessage($core.String value) => $_setString(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasErrorMessage() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearErrorMessage() => $_clearField(4);
+}
+
 enum AgentEvent_Payload {
   hello,
   heartbeat,
@@ -1140,6 +1684,9 @@ enum AgentEvent_Payload {
   rejected,
   authorization,
   lifecycleResult,
+  assistCodeRegister,
+  assistCodeCancel,
+  daemonSubjectRevocationResult,
   notSet
 }
 
@@ -1158,6 +1705,9 @@ class AgentEvent extends $pb.GeneratedMessage {
     AgentSignalRejected? rejected,
     AgentAuthorizationResult? authorization,
     DaemonLifecycleResult? lifecycleResult,
+    AgentAssistCodeRegister? assistCodeRegister,
+    AgentAssistCodeCancel? assistCodeCancel,
+    DaemonSubjectRevocationResult? daemonSubjectRevocationResult,
   }) {
     final result = AgentEvent._();
     if (protocolVersion != null) result.protocolVersion = protocolVersion;
@@ -1173,6 +1723,11 @@ class AgentEvent extends $pb.GeneratedMessage {
     if (rejected != null) result.rejected = rejected;
     if (authorization != null) result.authorization = authorization;
     if (lifecycleResult != null) result.lifecycleResult = lifecycleResult;
+    if (assistCodeRegister != null)
+      result.assistCodeRegister = assistCodeRegister;
+    if (assistCodeCancel != null) result.assistCodeCancel = assistCodeCancel;
+    if (daemonSubjectRevocationResult != null)
+      result.daemonSubjectRevocationResult = daemonSubjectRevocationResult;
     return result;
   }
 
@@ -1193,6 +1748,9 @@ class AgentEvent extends $pb.GeneratedMessage {
     23: AgentEvent_Payload.rejected,
     24: AgentEvent_Payload.authorization,
     25: AgentEvent_Payload.lifecycleResult,
+    26: AgentEvent_Payload.assistCodeRegister,
+    27: AgentEvent_Payload.assistCodeCancel,
+    28: AgentEvent_Payload.daemonSubjectRevocationResult,
     0: AgentEvent_Payload.notSet
   };
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
@@ -1200,7 +1758,7 @@ class AgentEvent extends $pb.GeneratedMessage {
       package:
           const $pb.PackageName(_omitMessageNames ? '' : 'anytty.cloud.v1'),
       createEmptyInstance: AgentEvent.$_createMessage)
-    ..oo(0, [20, 21, 22, 23, 24, 25])
+    ..oo(0, [20, 21, 22, 23, 24, 25, 26, 27, 28])
     ..aI(1, _omitFieldNames ? '' : 'protocolVersion',
         fieldType: $pb.PbFieldType.OU3)
     ..aOS(2, _omitFieldNames ? '' : 'messageId')
@@ -1224,6 +1782,14 @@ class AgentEvent extends $pb.GeneratedMessage {
         subBuilder: AgentAuthorizationResult.$_createMessage)
     ..aOM<DaemonLifecycleResult>(25, _omitFieldNames ? '' : 'lifecycleResult',
         subBuilder: DaemonLifecycleResult.$_createMessage)
+    ..aOM<AgentAssistCodeRegister>(
+        26, _omitFieldNames ? '' : 'assistCodeRegister',
+        subBuilder: AgentAssistCodeRegister.$_createMessage)
+    ..aOM<AgentAssistCodeCancel>(27, _omitFieldNames ? '' : 'assistCodeCancel',
+        subBuilder: AgentAssistCodeCancel.$_createMessage)
+    ..aOM<DaemonSubjectRevocationResult>(
+        28, _omitFieldNames ? '' : 'daemonSubjectRevocationResult',
+        subBuilder: DaemonSubjectRevocationResult.$_createMessage)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -1252,6 +1818,9 @@ class AgentEvent extends $pb.GeneratedMessage {
   @$pb.TagNumber(23)
   @$pb.TagNumber(24)
   @$pb.TagNumber(25)
+  @$pb.TagNumber(26)
+  @$pb.TagNumber(27)
+  @$pb.TagNumber(28)
   AgentEvent_Payload whichPayload() =>
       _AgentEvent_PayloadByTag[$_whichOneof(0)]!;
   @$pb.TagNumber(20)
@@ -1260,6 +1829,9 @@ class AgentEvent extends $pb.GeneratedMessage {
   @$pb.TagNumber(23)
   @$pb.TagNumber(24)
   @$pb.TagNumber(25)
+  @$pb.TagNumber(26)
+  @$pb.TagNumber(27)
+  @$pb.TagNumber(28)
   void clearPayload() => $_clearField($_whichOneof(0));
 
   @$pb.TagNumber(1)
@@ -1392,6 +1964,42 @@ class AgentEvent extends $pb.GeneratedMessage {
   void clearLifecycleResult() => $_clearField(25);
   @$pb.TagNumber(25)
   DaemonLifecycleResult ensureLifecycleResult() => $_ensure(12);
+
+  @$pb.TagNumber(26)
+  AgentAssistCodeRegister get assistCodeRegister => $_getN(13);
+  @$pb.TagNumber(26)
+  set assistCodeRegister(AgentAssistCodeRegister value) =>
+      $_setField(26, value);
+  @$pb.TagNumber(26)
+  $core.bool hasAssistCodeRegister() => $_has(13);
+  @$pb.TagNumber(26)
+  void clearAssistCodeRegister() => $_clearField(26);
+  @$pb.TagNumber(26)
+  AgentAssistCodeRegister ensureAssistCodeRegister() => $_ensure(13);
+
+  @$pb.TagNumber(27)
+  AgentAssistCodeCancel get assistCodeCancel => $_getN(14);
+  @$pb.TagNumber(27)
+  set assistCodeCancel(AgentAssistCodeCancel value) => $_setField(27, value);
+  @$pb.TagNumber(27)
+  $core.bool hasAssistCodeCancel() => $_has(14);
+  @$pb.TagNumber(27)
+  void clearAssistCodeCancel() => $_clearField(27);
+  @$pb.TagNumber(27)
+  AgentAssistCodeCancel ensureAssistCodeCancel() => $_ensure(14);
+
+  @$pb.TagNumber(28)
+  DaemonSubjectRevocationResult get daemonSubjectRevocationResult => $_getN(15);
+  @$pb.TagNumber(28)
+  set daemonSubjectRevocationResult(DaemonSubjectRevocationResult value) =>
+      $_setField(28, value);
+  @$pb.TagNumber(28)
+  $core.bool hasDaemonSubjectRevocationResult() => $_has(15);
+  @$pb.TagNumber(28)
+  void clearDaemonSubjectRevocationResult() => $_clearField(28);
+  @$pb.TagNumber(28)
+  DaemonSubjectRevocationResult ensureDaemonSubjectRevocationResult() =>
+      $_ensure(15);
 }
 
 enum EdgeCommand_Payload {
@@ -1401,6 +2009,8 @@ enum EdgeCommand_Payload {
   challenge,
   lifecycle,
   edgeReselect,
+  assistCodeResult,
+  daemonSubjectRevocation,
   notSet
 }
 
@@ -1419,6 +2029,8 @@ class EdgeCommand extends $pb.GeneratedMessage {
     $0.EdgeChallenge? challenge,
     DaemonLifecycleCommand? lifecycle,
     DaemonEdgeReselectCommand? edgeReselect,
+    EdgeAssistCodeResult? assistCodeResult,
+    DaemonSubjectRevocationCommand? daemonSubjectRevocation,
   }) {
     final result = EdgeCommand._();
     if (protocolVersion != null) result.protocolVersion = protocolVersion;
@@ -1434,6 +2046,9 @@ class EdgeCommand extends $pb.GeneratedMessage {
     if (challenge != null) result.challenge = challenge;
     if (lifecycle != null) result.lifecycle = lifecycle;
     if (edgeReselect != null) result.edgeReselect = edgeReselect;
+    if (assistCodeResult != null) result.assistCodeResult = assistCodeResult;
+    if (daemonSubjectRevocation != null)
+      result.daemonSubjectRevocation = daemonSubjectRevocation;
     return result;
   }
 
@@ -1454,6 +2069,8 @@ class EdgeCommand extends $pb.GeneratedMessage {
     23: EdgeCommand_Payload.challenge,
     24: EdgeCommand_Payload.lifecycle,
     25: EdgeCommand_Payload.edgeReselect,
+    26: EdgeCommand_Payload.assistCodeResult,
+    27: EdgeCommand_Payload.daemonSubjectRevocation,
     0: EdgeCommand_Payload.notSet
   };
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
@@ -1461,7 +2078,7 @@ class EdgeCommand extends $pb.GeneratedMessage {
       package:
           const $pb.PackageName(_omitMessageNames ? '' : 'anytty.cloud.v1'),
       createEmptyInstance: EdgeCommand.$_createMessage)
-    ..oo(0, [20, 21, 22, 23, 24, 25])
+    ..oo(0, [20, 21, 22, 23, 24, 25, 26, 27])
     ..aI(1, _omitFieldNames ? '' : 'protocolVersion',
         fieldType: $pb.PbFieldType.OU3)
     ..aOS(2, _omitFieldNames ? '' : 'messageId')
@@ -1485,6 +2102,11 @@ class EdgeCommand extends $pb.GeneratedMessage {
         subBuilder: DaemonLifecycleCommand.$_createMessage)
     ..aOM<DaemonEdgeReselectCommand>(25, _omitFieldNames ? '' : 'edgeReselect',
         subBuilder: DaemonEdgeReselectCommand.$_createMessage)
+    ..aOM<EdgeAssistCodeResult>(26, _omitFieldNames ? '' : 'assistCodeResult',
+        subBuilder: EdgeAssistCodeResult.$_createMessage)
+    ..aOM<DaemonSubjectRevocationCommand>(
+        27, _omitFieldNames ? '' : 'daemonSubjectRevocation',
+        subBuilder: DaemonSubjectRevocationCommand.$_createMessage)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -1515,6 +2137,8 @@ class EdgeCommand extends $pb.GeneratedMessage {
   @$pb.TagNumber(23)
   @$pb.TagNumber(24)
   @$pb.TagNumber(25)
+  @$pb.TagNumber(26)
+  @$pb.TagNumber(27)
   EdgeCommand_Payload whichPayload() =>
       _EdgeCommand_PayloadByTag[$_whichOneof(0)]!;
   @$pb.TagNumber(20)
@@ -1523,6 +2147,8 @@ class EdgeCommand extends $pb.GeneratedMessage {
   @$pb.TagNumber(23)
   @$pb.TagNumber(24)
   @$pb.TagNumber(25)
+  @$pb.TagNumber(26)
+  @$pb.TagNumber(27)
   void clearPayload() => $_clearField($_whichOneof(0));
 
   @$pb.TagNumber(1)
@@ -1655,6 +2281,30 @@ class EdgeCommand extends $pb.GeneratedMessage {
   void clearEdgeReselect() => $_clearField(25);
   @$pb.TagNumber(25)
   DaemonEdgeReselectCommand ensureEdgeReselect() => $_ensure(12);
+
+  @$pb.TagNumber(26)
+  EdgeAssistCodeResult get assistCodeResult => $_getN(13);
+  @$pb.TagNumber(26)
+  set assistCodeResult(EdgeAssistCodeResult value) => $_setField(26, value);
+  @$pb.TagNumber(26)
+  $core.bool hasAssistCodeResult() => $_has(13);
+  @$pb.TagNumber(26)
+  void clearAssistCodeResult() => $_clearField(26);
+  @$pb.TagNumber(26)
+  EdgeAssistCodeResult ensureAssistCodeResult() => $_ensure(13);
+
+  @$pb.TagNumber(27)
+  DaemonSubjectRevocationCommand get daemonSubjectRevocation => $_getN(14);
+  @$pb.TagNumber(27)
+  set daemonSubjectRevocation(DaemonSubjectRevocationCommand value) =>
+      $_setField(27, value);
+  @$pb.TagNumber(27)
+  $core.bool hasDaemonSubjectRevocation() => $_has(14);
+  @$pb.TagNumber(27)
+  void clearDaemonSubjectRevocation() => $_clearField(27);
+  @$pb.TagNumber(27)
+  DaemonSubjectRevocationCommand ensureDaemonSubjectRevocation() =>
+      $_ensure(14);
 }
 
 /// AgentGateway 是 daemon 到单个 Edge 的唯一长连接控制流。

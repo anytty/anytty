@@ -183,7 +183,7 @@ func (RouteSelectionPlanner) Plan(request RouteSelectionRequest) (RouteSelection
 			continue
 		}
 		switch route.Kind {
-		case RouteLocalUnix, RouteDirectWebRTCTCP, RouteSSHWebRTCTCP, RouteManagedWebRTC:
+		case RouteLocalUnix, RouteDirectQUIC, RouteSSHTCP, RouteCloudQUIC:
 			automatic = append(automatic, route)
 		default:
 			diagnostics = append(diagnostics, routePlanDiagnostic(route, ErrorRouteUnavailable, RoutePlanPlatformUnsupported))
@@ -207,11 +207,11 @@ func routeMatchesPreference(kind RouteKind, preference RoutePreference) bool {
 	case "", RoutePreferenceAuto:
 		return true
 	case RoutePreferenceDirect:
-		return kind == RouteDirectWebRTCTCP
+		return kind == RouteDirectQUIC
 	case RoutePreferenceSSH:
-		return kind == RouteSSHWebRTCTCP
+		return kind == RouteSSHTCP
 	case RoutePreferenceManagedCloud:
-		return kind == RouteManagedWebRTC
+		return kind == RouteCloudQUIC
 	default:
 		return false
 	}
@@ -279,7 +279,7 @@ func validatePlannedRoute(route AccessRoute, supported map[RouteKind]struct{}, c
 		return connectionError(ErrorRouteUnavailable, "route %q kind %q is not supported by the current platform", route.ID, route.Kind)
 	}
 	switch route.Kind {
-	case RouteLocalUnix, RouteDirectWebRTCTCP, RouteSSHWebRTCTCP, RouteManagedWebRTC:
+	case RouteLocalUnix, RouteDirectQUIC, RouteSSHTCP, RouteCloudQUIC:
 	default:
 		return connectionError(ErrorRouteUnavailable, "route %q kind %q is not available in C3B", route.ID, route.Kind)
 	}
@@ -305,7 +305,7 @@ func routeKindSet(values []RouteKind) (map[RouteKind]struct{}, error) {
 	result := make(map[RouteKind]struct{}, len(values))
 	for _, value := range values {
 		switch value {
-		case RouteLocalUnix, RouteSSHWebRTCTCP, RouteManagedWebRTC, RouteDirectWebRTCTCP:
+		case RouteLocalUnix, RouteSSHTCP, RouteCloudQUIC, RouteDirectQUIC:
 		default:
 			return nil, connectionError(ErrorConfig, "route planner received unknown platform route kind %q", value)
 		}

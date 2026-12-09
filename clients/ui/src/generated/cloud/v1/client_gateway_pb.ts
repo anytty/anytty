@@ -4,6 +4,8 @@
 
 import type { GenEnum, GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
 import { enumDesc, fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
+import type { AccountDeviceAttestation } from "./account_pb";
+import { file_cloud_v1_account } from "./account_pb";
 import type { CloudEntitlementFailure, EdgeChallenge, SignedEnvelope } from "./common_pb";
 import { file_cloud_v1_common } from "./common_pb";
 import type { ClientProduct } from "./runtime_pb";
@@ -18,7 +20,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file cloud/v1/client_gateway.proto.
  */
 export const file_cloud_v1_client_gateway: GenFile = /*@__PURE__*/
-  fileDesc("Ch1jbG91ZC92MS9jbGllbnRfZ2F0ZXdheS5wcm90bxIPYW55dHR5LmNsb3VkLnYxImsKEUNsb3VkSUNFQ2FuZGlkYXRlEhEKCWNhbmRpZGF0ZRgBIAEoCRIPCgdzZHBfbWlkGAIgASgJEhcKD3NkcF9tbGluZV9pbmRleBgDIAEoDRIZChF1c2VybmFtZV9mcmFnbWVudBgEIAEoCSKPAQoQUGFpcmluZ0FkbWlzc2lvbhIRCglkYWVtb25faWQYASABKAkSEQoJZGV2aWNlX2lkGAIgASgJEhkKEWRldmljZV9wdWJsaWNfa2V5GAMgASgMEhwKFHBhaXJpbmdfY2xhaW1fc2hhMjU2GAQgASgMEhwKFGV4cGlyZXNfYXRfdW5peF9uYW5vGAUgASgDIsIDCgtDbGllbnRIZWxsbxIZChFjbGllbnRfcHVibGljX2tleRgCIAEoDBIUCgxjbGllbnRfcHJvb2YYAyABKAwSLwoHcHJvZHVjdBgEIAEoDjIeLmFueXR0eS5jbG91ZC52MS5DbGllbnRQcm9kdWN0EhgKEHNvZnR3YXJlX3ZlcnNpb24YBSABKAkSGgoSYXR0ZW1wdF9nZW5lcmF0aW9uGAYgASgEEjoKEHJlbGF5X3ByZWZlcmVuY2UYByABKA4yIC5hbnl0dHkuY2xvdWQudjEuUmVsYXlQcmVmZXJlbmNlEhYKDnByZXNlbmNlX3Byb2JlGAggASgIEjgKD3JlbGF5X3RyYW5zcG9ydBgJIAEoDjIfLmFueXR0eS5jbG91ZC52MS5SZWxheVRyYW5zcG9ydBI8ChFjbG91ZF9yb3V0ZV9ncmFudBgKIAEoCzIfLmFueXR0eS5jbG91ZC52MS5TaWduZWRFbnZlbG9wZUgAEj4KEXBhaXJpbmdfYWRtaXNzaW9uGAsgASgLMiEuYW55dHR5LmNsb3VkLnYxLlBhaXJpbmdBZG1pc3Npb25IAEIPCg1hdXRob3JpemF0aW9uIqYBCgtDbGllbnRSZWFkeRISCgpzZXNzaW9uX2lkGAEgASgJEhIKCmdlbmVyYXRpb24YAiABKAQSLgoFcmVsYXkYAyABKAsyHy5hbnl0dHkuY2xvdWQudjEuUmVsYXlJQ0VDb25maWcSPwoNcmVsYXlfZmFpbHVyZRgEIAEoCzIoLmFueXR0eS5jbG91ZC52MS5DbG91ZEVudGl0bGVtZW50RmFpbHVyZSJzChJDbGllbnRQYXRoRGVjaXNpb24SEgoKc2Vzc2lvbl9pZBgBIAEoCRITCgtkZWNpc2lvbl9pZBgCIAEoCRI0CghkZWNpc2lvbhgDIAEoDjIiLmFueXR0eS5jbG91ZC52MS5DbG91ZFBhdGhEZWNpc2lvbiJ0ChNFZGdlUGF0aERlY2lzaW9uQWNrEhIKCnNlc3Npb25faWQYASABKAkSEwoLZGVjaXNpb25faWQYAiABKAkSNAoIZGVjaXNpb24YAyABKA4yIi5hbnl0dHkuY2xvdWQudjEuQ2xvdWRQYXRoRGVjaXNpb24iPgoUQ2xpZW50U2Vzc2lvblJlbGVhc2USEgoKc2Vzc2lvbl9pZBgBIAEoCRISCgpyZWxlYXNlX2lkGAIgASgJIj8KFUVkZ2VTZXNzaW9uUmVsZWFzZUFjaxISCgpzZXNzaW9uX2lkGAEgASgJEhIKCnJlbGVhc2VfaWQYAiABKAkibAoLQ2xpZW50T2ZmZXISEgoKc2Vzc2lvbl9pZBgBIAEoCRIRCglvZmZlcl9zZHAYAiABKAkSNgoKY2FuZGlkYXRlcxgDIAMoCzIiLmFueXR0eS5jbG91ZC52MS5DbG91ZElDRUNhbmRpZGF0ZSJsCgpFZGdlQW5zd2VyEhIKCnNlc3Npb25faWQYASABKAkSEgoKYW5zd2VyX3NkcBgCIAEoCRI2CgpjYW5kaWRhdGVzGAMgAygLMiIuYW55dHR5LmNsb3VkLnYxLkNsb3VkSUNFQ2FuZGlkYXRlIooBCg5TaWduYWxSZWplY3RlZBISCgpzZXNzaW9uX2lkGAEgASgJEgwKBGNvZGUYAiABKAkSDwoHbWVzc2FnZRgDIAEoCRJFChNlbnRpdGxlbWVudF9mYWlsdXJlGAQgASgLMiguYW55dHR5LmNsb3VkLnYxLkNsb3VkRW50aXRsZW1lbnRGYWlsdXJlInEKE1NpZ25hbFNlc3Npb25DbG9zZWQSEgoKc2Vzc2lvbl9pZBgBIAEoCRI1CgRjb2RlGAIgASgOMicuYW55dHR5LmNsb3VkLnYxLlNpZ25hbFNlc3Npb25DbG9zZUNvZGUSDwoHbWVzc2FnZRgDIAEoCSIgCg5EYWVtb25QcmVzZW5jZRIOCgZvbmxpbmUYASABKAgioQMKDENsaWVudFNpZ25hbBIYChBwcm90b2NvbF92ZXJzaW9uGAEgASgNEhIKCm1lc3NhZ2VfaWQYAiABKAkSEQoJc2VuZGVyX2lkGAMgASgJEg8KB2Jvb3RfaWQYBCABKAkSFQoNY29ubmVjdGlvbl9pZBgFIAEoCRISCgpzdHJlYW1fc2VxGAYgASgEEisKB3NlbnRfYXQYByABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEi0KBWhlbGxvGBQgASgLMhwuYW55dHR5LmNsb3VkLnYxLkNsaWVudEhlbGxvSAASLQoFb2ZmZXIYFSABKAsyHC5hbnl0dHkuY2xvdWQudjEuQ2xpZW50T2ZmZXJIABI8Cg1wYXRoX2RlY2lzaW9uGBYgASgLMiMuYW55dHR5LmNsb3VkLnYxLkNsaWVudFBhdGhEZWNpc2lvbkgAEkAKD3Nlc3Npb25fcmVsZWFzZRgXIAEoCzIlLmFueXR0eS5jbG91ZC52MS5DbGllbnRTZXNzaW9uUmVsZWFzZUgAQgkKB3BheWxvYWQigAUKCkVkZ2VTaWduYWwSGAoQcHJvdG9jb2xfdmVyc2lvbhgBIAEoDRISCgptZXNzYWdlX2lkGAIgASgJEhEKCXNlbmRlcl9pZBgDIAEoCRIPCgdib290X2lkGAQgASgJEhUKDWNvbm5lY3Rpb25faWQYBSABKAkSEgoKc3RyZWFtX3NlcRgGIAEoBBIrCgdzZW50X2F0GAcgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBItCgVyZWFkeRgUIAEoCzIcLmFueXR0eS5jbG91ZC52MS5DbGllbnRSZWFkeUgAEi0KBmFuc3dlchgVIAEoCzIbLmFueXR0eS5jbG91ZC52MS5FZGdlQW5zd2VySAASMwoIcmVqZWN0ZWQYFiABKAsyHy5hbnl0dHkuY2xvdWQudjEuU2lnbmFsUmVqZWN0ZWRIABIzCgljaGFsbGVuZ2UYFyABKAsyHi5hbnl0dHkuY2xvdWQudjEuRWRnZUNoYWxsZW5nZUgAEjYKBmNsb3NlZBgYIAEoCzIkLmFueXR0eS5jbG91ZC52MS5TaWduYWxTZXNzaW9uQ2xvc2VkSAASMwoIcHJlc2VuY2UYGSABKAsyHy5hbnl0dHkuY2xvdWQudjEuRGFlbW9uUHJlc2VuY2VIABJBChFwYXRoX2RlY2lzaW9uX2FjaxgaIAEoCzIkLmFueXR0eS5jbG91ZC52MS5FZGdlUGF0aERlY2lzaW9uQWNrSAASRQoTc2Vzc2lvbl9yZWxlYXNlX2FjaxgbIAEoCzImLmFueXR0eS5jbG91ZC52MS5FZGdlU2Vzc2lvblJlbGVhc2VBY2tIAEIJCgdwYXlsb2FkKncKEVNlbGVjdGVkQ2xvdWRQYXRoEiMKH1NFTEVDVEVEX0NMT1VEX1BBVEhfVU5TUEVDSUZJRUQQABIeChpTRUxFQ1RFRF9DTE9VRF9QQVRIX0RJUkVDVBABEh0KGVNFTEVDVEVEX0NMT1VEX1BBVEhfUkVMQVkQAiqoAQoRQ2xvdWRQYXRoRGVjaXNpb24SIwofQ0xPVURfUEFUSF9ERUNJU0lPTl9VTlNQRUNJRklFRBAAEiYKIkNMT1VEX1BBVEhfREVDSVNJT05fQ09ORklSTV9ESVJFQ1QQARIlCiFDTE9VRF9QQVRIX0RFQ0lTSU9OX0NPTkZJUk1fUkVMQVkQAhIfChtDTE9VRF9QQVRIX0RFQ0lTSU9OX0FCQU5ET04QAypzChZTaWduYWxTZXNzaW9uQ2xvc2VDb2RlEikKJVNJR05BTF9TRVNTSU9OX0NMT1NFX0NPREVfVU5TUEVDSUZJRUQQABIuCipTSUdOQUxfU0VTU0lPTl9DTE9TRV9DT0RFX0FETUlOX0RJU0NPTk5FQ1QQATJaCg1DbGllbnRHYXRld2F5EkkKB0Nvbm5lY3QSHS5hbnl0dHkuY2xvdWQudjEuQ2xpZW50U2lnbmFsGhsuYW55dHR5LmNsb3VkLnYxLkVkZ2VTaWduYWwoATABQjFaL2dpdGh1Yi5jb20vYW55dHR5L2FueXR0eS9wcm90by9jbG91ZC92MTtjbG91ZHYxYgZwcm90bzM", [file_cloud_v1_common, file_cloud_v1_runtime, file_cloud_v1_usage, file_google_protobuf_timestamp]);
+  fileDesc("Ch1jbG91ZC92MS9jbGllbnRfZ2F0ZXdheS5wcm90bxIPYW55dHR5LmNsb3VkLnYxImsKEUNsb3VkSUNFQ2FuZGlkYXRlEhEKCWNhbmRpZGF0ZRgBIAEoCRIPCgdzZHBfbWlkGAIgASgJEhcKD3NkcF9tbGluZV9pbmRleBgDIAEoDRIZChF1c2VybmFtZV9mcmFnbWVudBgEIAEoCSKPAQoQUGFpcmluZ0FkbWlzc2lvbhIRCglkYWVtb25faWQYASABKAkSEQoJZGV2aWNlX2lkGAIgASgJEhkKEWRldmljZV9wdWJsaWNfa2V5GAMgASgMEhwKFHBhaXJpbmdfY2xhaW1fc2hhMjU2GAQgASgMEhwKFGV4cGlyZXNfYXRfdW5peF9uYW5vGAUgASgDIooECgtDbGllbnRIZWxsbxIZChFjbGllbnRfcHVibGljX2tleRgCIAEoDBIUCgxjbGllbnRfcHJvb2YYAyABKAwSLwoHcHJvZHVjdBgEIAEoDjIeLmFueXR0eS5jbG91ZC52MS5DbGllbnRQcm9kdWN0EhgKEHNvZnR3YXJlX3ZlcnNpb24YBSABKAkSGgoSYXR0ZW1wdF9nZW5lcmF0aW9uGAYgASgEEjoKEHJlbGF5X3ByZWZlcmVuY2UYByABKA4yIC5hbnl0dHkuY2xvdWQudjEuUmVsYXlQcmVmZXJlbmNlEhYKDnByZXNlbmNlX3Byb2JlGAggASgIEjgKD3JlbGF5X3RyYW5zcG9ydBgJIAEoDjIfLmFueXR0eS5jbG91ZC52MS5SZWxheVRyYW5zcG9ydBI8ChFjbG91ZF9yb3V0ZV9ncmFudBgKIAEoCzIfLmFueXR0eS5jbG91ZC52MS5TaWduZWRFbnZlbG9wZUgAEj4KEXBhaXJpbmdfYWRtaXNzaW9uGAsgASgLMiEuYW55dHR5LmNsb3VkLnYxLlBhaXJpbmdBZG1pc3Npb25IABJGChFhY2NvdW50X2FkbWlzc2lvbhgMIAEoCzIpLmFueXR0eS5jbG91ZC52MS5BY2NvdW50RGV2aWNlQXR0ZXN0YXRpb25IAEIPCg1hdXRob3JpemF0aW9uIksKFUNsb3VkTkFUUHJvYmVFbmRwb2ludBIKCgJpcBgBIAEoCRIUCgxwcmltYXJ5X3BvcnQYAiABKA0SEAoIYWx0X3BvcnQYAyABKA0iXgoTQ2xvdWRQdW5jaENhbmRpZGF0ZRIKCgJpcBgBIAEoCRIMCgRwb3J0GAIgASgNEg4KBmlzX2xhbhgDIAEoCBIPCgdpc19pcHY2GAQgASgIEgwKBGtpbmQYBSABKAkiWAoTQ2xvdWROQVRQcm9maWxlSGludBIRCgluYXRfY2xhc3MYASABKAkSFwoPaGFzX2dsb2JhbF9pcHY2GAIgASgIEhUKDWlwdjZfdmVyaWZpZWQYAyABKAgi2QEKD0Nsb3VkUHVuY2hPZmZlchIRCgl0cmFuc3BvcnQYASABKAkSHgoWY2xpZW50X3RvX2RhZW1vbl90b2tlbhgCIAEoDBIeChZkYWVtb25fdG9fY2xpZW50X3Rva2VuGAMgASgMEjgKCmNhbmRpZGF0ZXMYBCADKAsyJC5hbnl0dHkuY2xvdWQudjEuQ2xvdWRQdW5jaENhbmRpZGF0ZRI5CgtuYXRfcHJvZmlsZRgFIAEoCzIkLmFueXR0eS5jbG91ZC52MS5DbG91ZE5BVFByb2ZpbGVIaW50IpoBChBDbG91ZFB1bmNoQW5zd2VyEhEKCXRyYW5zcG9ydBgBIAEoCRI4CgpjYW5kaWRhdGVzGAIgAygLMiQuYW55dHR5LmNsb3VkLnYxLkNsb3VkUHVuY2hDYW5kaWRhdGUSOQoLbmF0X3Byb2ZpbGUYAyABKAsyJC5hbnl0dHkuY2xvdWQudjEuQ2xvdWROQVRQcm9maWxlSGludCK8AQoUQ2xvdWRRVUlDUmVsYXlDb25maWcSEAoIZW5kcG9pbnQYASABKAkSFAoMY2xpZW50X3Rva2VuGAIgASgMEhQKDGRhZW1vbl90b2tlbhgDIAEoDBIcChRleHBpcmVzX2F0X3VuaXhfbmFubxgEIAEoAxIUCgxtYXhfcmF0ZV9icHMYBSABKAQSFQoNYWxsb3dfZGVza3RvcBgGIAEoCBIbChNhbGxvd19maWxlX3RyYW5zZmVyGAcgASgIIvcCCgtDbGllbnRSZWFkeRISCgpzZXNzaW9uX2lkGAEgASgJEhIKCmdlbmVyYXRpb24YAiABKAQSLgoFcmVsYXkYAyABKAsyHy5hbnl0dHkuY2xvdWQudjEuUmVsYXlJQ0VDb25maWcSPwoNcmVsYXlfZmFpbHVyZRgEIAEoCzIoLmFueXR0eS5jbG91ZC52MS5DbG91ZEVudGl0bGVtZW50RmFpbHVyZRIZChFlZGdlX2NhcGFiaWxpdGllcxgFIAMoCRIbChNkYWVtb25fY2FwYWJpbGl0aWVzGAYgAygJEhcKD2VkZ2VfcHVibGljX2lwcxgHIAMoCRJDChNuYXRfcHJvYmVfZW5kcG9pbnRzGAggAygLMiYuYW55dHR5LmNsb3VkLnYxLkNsb3VkTkFUUHJvYmVFbmRwb2ludBI5CgpxdWljX3JlbGF5GAkgASgLMiUuYW55dHR5LmNsb3VkLnYxLkNsb3VkUVVJQ1JlbGF5Q29uZmlnInMKEkNsaWVudFBhdGhEZWNpc2lvbhISCgpzZXNzaW9uX2lkGAEgASgJEhMKC2RlY2lzaW9uX2lkGAIgASgJEjQKCGRlY2lzaW9uGAMgASgOMiIuYW55dHR5LmNsb3VkLnYxLkNsb3VkUGF0aERlY2lzaW9uInQKE0VkZ2VQYXRoRGVjaXNpb25BY2sSEgoKc2Vzc2lvbl9pZBgBIAEoCRITCgtkZWNpc2lvbl9pZBgCIAEoCRI0CghkZWNpc2lvbhgDIAEoDjIiLmFueXR0eS5jbG91ZC52MS5DbG91ZFBhdGhEZWNpc2lvbiI+ChRDbGllbnRTZXNzaW9uUmVsZWFzZRISCgpzZXNzaW9uX2lkGAEgASgJEhIKCnJlbGVhc2VfaWQYAiABKAkiPwoVRWRnZVNlc3Npb25SZWxlYXNlQWNrEhIKCnNlc3Npb25faWQYASABKAkSEgoKcmVsZWFzZV9pZBgCIAEoCSKjAQoLQ2xpZW50T2ZmZXISEgoKc2Vzc2lvbl9pZBgBIAEoCRIRCglvZmZlcl9zZHAYAiABKAkSNgoKY2FuZGlkYXRlcxgDIAMoCzIiLmFueXR0eS5jbG91ZC52MS5DbG91ZElDRUNhbmRpZGF0ZRI1CgtwdW5jaF9vZmZlchgEIAEoCzIgLmFueXR0eS5jbG91ZC52MS5DbG91ZFB1bmNoT2ZmZXIipQEKCkVkZ2VBbnN3ZXISEgoKc2Vzc2lvbl9pZBgBIAEoCRISCgphbnN3ZXJfc2RwGAIgASgJEjYKCmNhbmRpZGF0ZXMYAyADKAsyIi5hbnl0dHkuY2xvdWQudjEuQ2xvdWRJQ0VDYW5kaWRhdGUSNwoMcHVuY2hfYW5zd2VyGAQgASgLMiEuYW55dHR5LmNsb3VkLnYxLkNsb3VkUHVuY2hBbnN3ZXIiigEKDlNpZ25hbFJlamVjdGVkEhIKCnNlc3Npb25faWQYASABKAkSDAoEY29kZRgCIAEoCRIPCgdtZXNzYWdlGAMgASgJEkUKE2VudGl0bGVtZW50X2ZhaWx1cmUYBCABKAsyKC5hbnl0dHkuY2xvdWQudjEuQ2xvdWRFbnRpdGxlbWVudEZhaWx1cmUicQoTU2lnbmFsU2Vzc2lvbkNsb3NlZBISCgpzZXNzaW9uX2lkGAEgASgJEjUKBGNvZGUYAiABKA4yJy5hbnl0dHkuY2xvdWQudjEuU2lnbmFsU2Vzc2lvbkNsb3NlQ29kZRIPCgdtZXNzYWdlGAMgASgJIiAKDkRhZW1vblByZXNlbmNlEg4KBm9ubGluZRgBIAEoCCKhAwoMQ2xpZW50U2lnbmFsEhgKEHByb3RvY29sX3ZlcnNpb24YASABKA0SEgoKbWVzc2FnZV9pZBgCIAEoCRIRCglzZW5kZXJfaWQYAyABKAkSDwoHYm9vdF9pZBgEIAEoCRIVCg1jb25uZWN0aW9uX2lkGAUgASgJEhIKCnN0cmVhbV9zZXEYBiABKAQSKwoHc2VudF9hdBgHIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASLQoFaGVsbG8YFCABKAsyHC5hbnl0dHkuY2xvdWQudjEuQ2xpZW50SGVsbG9IABItCgVvZmZlchgVIAEoCzIcLmFueXR0eS5jbG91ZC52MS5DbGllbnRPZmZlckgAEjwKDXBhdGhfZGVjaXNpb24YFiABKAsyIy5hbnl0dHkuY2xvdWQudjEuQ2xpZW50UGF0aERlY2lzaW9uSAASQAoPc2Vzc2lvbl9yZWxlYXNlGBcgASgLMiUuYW55dHR5LmNsb3VkLnYxLkNsaWVudFNlc3Npb25SZWxlYXNlSABCCQoHcGF5bG9hZCKABQoKRWRnZVNpZ25hbBIYChBwcm90b2NvbF92ZXJzaW9uGAEgASgNEhIKCm1lc3NhZ2VfaWQYAiABKAkSEQoJc2VuZGVyX2lkGAMgASgJEg8KB2Jvb3RfaWQYBCABKAkSFQoNY29ubmVjdGlvbl9pZBgFIAEoCRISCgpzdHJlYW1fc2VxGAYgASgEEisKB3NlbnRfYXQYByABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEi0KBXJlYWR5GBQgASgLMhwuYW55dHR5LmNsb3VkLnYxLkNsaWVudFJlYWR5SAASLQoGYW5zd2VyGBUgASgLMhsuYW55dHR5LmNsb3VkLnYxLkVkZ2VBbnN3ZXJIABIzCghyZWplY3RlZBgWIAEoCzIfLmFueXR0eS5jbG91ZC52MS5TaWduYWxSZWplY3RlZEgAEjMKCWNoYWxsZW5nZRgXIAEoCzIeLmFueXR0eS5jbG91ZC52MS5FZGdlQ2hhbGxlbmdlSAASNgoGY2xvc2VkGBggASgLMiQuYW55dHR5LmNsb3VkLnYxLlNpZ25hbFNlc3Npb25DbG9zZWRIABIzCghwcmVzZW5jZRgZIAEoCzIfLmFueXR0eS5jbG91ZC52MS5EYWVtb25QcmVzZW5jZUgAEkEKEXBhdGhfZGVjaXNpb25fYWNrGBogASgLMiQuYW55dHR5LmNsb3VkLnYxLkVkZ2VQYXRoRGVjaXNpb25BY2tIABJFChNzZXNzaW9uX3JlbGVhc2VfYWNrGBsgASgLMiYuYW55dHR5LmNsb3VkLnYxLkVkZ2VTZXNzaW9uUmVsZWFzZUFja0gAQgkKB3BheWxvYWQqdwoRU2VsZWN0ZWRDbG91ZFBhdGgSIwofU0VMRUNURURfQ0xPVURfUEFUSF9VTlNQRUNJRklFRBAAEh4KGlNFTEVDVEVEX0NMT1VEX1BBVEhfRElSRUNUEAESHQoZU0VMRUNURURfQ0xPVURfUEFUSF9SRUxBWRACKqgBChFDbG91ZFBhdGhEZWNpc2lvbhIjCh9DTE9VRF9QQVRIX0RFQ0lTSU9OX1VOU1BFQ0lGSUVEEAASJgoiQ0xPVURfUEFUSF9ERUNJU0lPTl9DT05GSVJNX0RJUkVDVBABEiUKIUNMT1VEX1BBVEhfREVDSVNJT05fQ09ORklSTV9SRUxBWRACEh8KG0NMT1VEX1BBVEhfREVDSVNJT05fQUJBTkRPThADKnMKFlNpZ25hbFNlc3Npb25DbG9zZUNvZGUSKQolU0lHTkFMX1NFU1NJT05fQ0xPU0VfQ09ERV9VTlNQRUNJRklFRBAAEi4KKlNJR05BTF9TRVNTSU9OX0NMT1NFX0NPREVfQURNSU5fRElTQ09OTkVDVBABMloKDUNsaWVudEdhdGV3YXkSSQoHQ29ubmVjdBIdLmFueXR0eS5jbG91ZC52MS5DbGllbnRTaWduYWwaGy5hbnl0dHkuY2xvdWQudjEuRWRnZVNpZ25hbCgBMAFCMVovZ2l0aHViLmNvbS9hbnl0dHkvYW55dHR5L3Byb3RvL2Nsb3VkL3YxO2Nsb3VkdjFiBnByb3RvMw", [file_cloud_v1_account, file_cloud_v1_common, file_cloud_v1_runtime, file_cloud_v1_usage, file_google_protobuf_timestamp]);
 
 /**
  * CloudICECandidate 是 Cloud 信令的中性 candidate；不携带授权或 terminal 数据。
@@ -130,7 +132,7 @@ export type ClientHello = Message<"anytty.cloud.v1.ClientHello"> & {
 
   /**
    * presence_probe only verifies this daemon's live AgentGateway presence.
-   * It never allocates a ClientSession, Relay reservation, or WebRTC peer.
+   * It never allocates a ClientSession, Relay reservation, or QUIC session.
    *
    * @generated from field: bool presence_probe = 8;
    */
@@ -138,7 +140,7 @@ export type ClientHello = Message<"anytty.cloud.v1.ClientHello"> & {
 
   /**
    * Relay transport requested for this attempt. Edge must forward it to the
-   * daemon so both WebRTC peers use the same TURN transport.
+   * daemon so both QUIC peers use the same relay transport.
    *
    * @generated from field: anytty.cloud.v1.RelayTransport relay_transport = 9;
    */
@@ -163,6 +165,16 @@ export type ClientHello = Message<"anytty.cloud.v1.ClientHello"> & {
      */
     value: PairingAdmission;
     case: "pairingAdmission";
+  } | {
+    /**
+     * account_admission 是 Controller 签发的 5 分钟短期 AccountDeviceAttestation。
+     * Edge 只使用已知 Controller 公钥本地无状态验签，确认目标 daemon 在线且属于同一账号后放行本次信令；
+     * 这里不承载、不接收 Access/Refresh JWT。DataChannel 建立后仍必须执行 AccountOpen 才能取得授权。
+     *
+     * @generated from field: anytty.cloud.v1.AccountDeviceAttestation account_admission = 12;
+     */
+    value: AccountDeviceAttestation;
+    case: "accountAdmission";
   } | { case: undefined; value?: undefined };
 };
 
@@ -172,6 +184,236 @@ export type ClientHello = Message<"anytty.cloud.v1.ClientHello"> & {
  */
 export const ClientHelloSchema: GenMessage<ClientHello> = /*@__PURE__*/
   messageDesc(file_cloud_v1_client_gateway, 2);
+
+/**
+ * CloudNATProbeEndpoint describes a literal-IP Edge UDP endpoint for NAT
+ * mapping and filtering preflight probes.
+ *
+ * @generated from message anytty.cloud.v1.CloudNATProbeEndpoint
+ */
+export type CloudNATProbeEndpoint = Message<"anytty.cloud.v1.CloudNATProbeEndpoint"> & {
+  /**
+   * @generated from field: string ip = 1;
+   */
+  ip: string;
+
+  /**
+   * @generated from field: uint32 primary_port = 2;
+   */
+  primaryPort: number;
+
+  /**
+   * @generated from field: uint32 alt_port = 3;
+   */
+  altPort: number;
+};
+
+/**
+ * Describes the message anytty.cloud.v1.CloudNATProbeEndpoint.
+ * Use `create(CloudNATProbeEndpointSchema)` to create a new message.
+ */
+export const CloudNATProbeEndpointSchema: GenMessage<CloudNATProbeEndpoint> = /*@__PURE__*/
+  messageDesc(file_cloud_v1_client_gateway, 3);
+
+/**
+ * CloudPunchCandidate describes one UDP hole-punching address candidate.
+ *
+ * @generated from message anytty.cloud.v1.CloudPunchCandidate
+ */
+export type CloudPunchCandidate = Message<"anytty.cloud.v1.CloudPunchCandidate"> & {
+  /**
+   * @generated from field: string ip = 1;
+   */
+  ip: string;
+
+  /**
+   * @generated from field: uint32 port = 2;
+   */
+  port: number;
+
+  /**
+   * @generated from field: bool is_lan = 3;
+   */
+  isLan: boolean;
+
+  /**
+   * @generated from field: bool is_ipv6 = 4;
+   */
+  isIpv6: boolean;
+
+  /**
+   * @generated from field: string kind = 5;
+   */
+  kind: string;
+};
+
+/**
+ * Describes the message anytty.cloud.v1.CloudPunchCandidate.
+ * Use `create(CloudPunchCandidateSchema)` to create a new message.
+ */
+export const CloudPunchCandidateSchema: GenMessage<CloudPunchCandidate> = /*@__PURE__*/
+  messageDesc(file_cloud_v1_client_gateway, 4);
+
+/**
+ * CloudNATProfileHint summarizes a peer's cached NAT preflight classification.
+ *
+ * @generated from message anytty.cloud.v1.CloudNATProfileHint
+ */
+export type CloudNATProfileHint = Message<"anytty.cloud.v1.CloudNATProfileHint"> & {
+  /**
+   * @generated from field: string nat_class = 1;
+   */
+  natClass: string;
+
+  /**
+   * @generated from field: bool has_global_ipv6 = 2;
+   */
+  hasGlobalIpv6: boolean;
+
+  /**
+   * @generated from field: bool ipv6_verified = 3;
+   */
+  ipv6Verified: boolean;
+};
+
+/**
+ * Describes the message anytty.cloud.v1.CloudNATProfileHint.
+ * Use `create(CloudNATProfileHintSchema)` to create a new message.
+ */
+export const CloudNATProfileHintSchema: GenMessage<CloudNATProfileHint> = /*@__PURE__*/
+  messageDesc(file_cloud_v1_client_gateway, 5);
+
+/**
+ * CloudPunchOffer carries directional 128-bit tokens and UDP candidates for
+ * direct QUIC-over-punched-UDP establishment.
+ *
+ * @generated from message anytty.cloud.v1.CloudPunchOffer
+ */
+export type CloudPunchOffer = Message<"anytty.cloud.v1.CloudPunchOffer"> & {
+  /**
+   * @generated from field: string transport = 1;
+   */
+  transport: string;
+
+  /**
+   * @generated from field: bytes client_to_daemon_token = 2;
+   */
+  clientToDaemonToken: Uint8Array;
+
+  /**
+   * @generated from field: bytes daemon_to_client_token = 3;
+   */
+  daemonToClientToken: Uint8Array;
+
+  /**
+   * @generated from field: repeated anytty.cloud.v1.CloudPunchCandidate candidates = 4;
+   */
+  candidates: CloudPunchCandidate[];
+
+  /**
+   * @generated from field: anytty.cloud.v1.CloudNATProfileHint nat_profile = 5;
+   */
+  natProfile?: CloudNATProfileHint | undefined;
+};
+
+/**
+ * Describes the message anytty.cloud.v1.CloudPunchOffer.
+ * Use `create(CloudPunchOfferSchema)` to create a new message.
+ */
+export const CloudPunchOfferSchema: GenMessage<CloudPunchOffer> = /*@__PURE__*/
+  messageDesc(file_cloud_v1_client_gateway, 6);
+
+/**
+ * CloudPunchAnswer carries the daemon's selected punch transport, UDP
+ * candidates, and NAT profile hint.
+ *
+ * @generated from message anytty.cloud.v1.CloudPunchAnswer
+ */
+export type CloudPunchAnswer = Message<"anytty.cloud.v1.CloudPunchAnswer"> & {
+  /**
+   * @generated from field: string transport = 1;
+   */
+  transport: string;
+
+  /**
+   * @generated from field: repeated anytty.cloud.v1.CloudPunchCandidate candidates = 2;
+   */
+  candidates: CloudPunchCandidate[];
+
+  /**
+   * @generated from field: anytty.cloud.v1.CloudNATProfileHint nat_profile = 3;
+   */
+  natProfile?: CloudNATProfileHint | undefined;
+};
+
+/**
+ * Describes the message anytty.cloud.v1.CloudPunchAnswer.
+ * Use `create(CloudPunchAnswerSchema)` to create a new message.
+ */
+export const CloudPunchAnswerSchema: GenMessage<CloudPunchAnswer> = /*@__PURE__*/
+  messageDesc(file_cloud_v1_client_gateway, 7);
+
+/**
+ * CloudQUICRelayConfig describes a token-authenticated UDP relay endpoint for
+ * carrying end-to-end encrypted QUIC sessions without TURN/ICE framing.
+ *
+ * @generated from message anytty.cloud.v1.CloudQUICRelayConfig
+ */
+export type CloudQUICRelayConfig = Message<"anytty.cloud.v1.CloudQUICRelayConfig"> & {
+  /**
+   * literal IP:port (Fake-IP immune!), e.g., "47.108.66.192:41102"
+   *
+   * @generated from field: string endpoint = 1;
+   */
+  endpoint: string;
+
+  /**
+   * 16-byte client->relay token
+   *
+   * @generated from field: bytes client_token = 2;
+   */
+  clientToken: Uint8Array;
+
+  /**
+   * 16-byte daemon->relay token
+   *
+   * @generated from field: bytes daemon_token = 3;
+   */
+  daemonToken: Uint8Array;
+
+  /**
+   * @generated from field: int64 expires_at_unix_nano = 4;
+   */
+  expiresAtUnixNano: bigint;
+
+  /**
+   * e.g., 20_000_000 (20 Mbps), 0 = unlimited
+   *
+   * @generated from field: uint64 max_rate_bps = 5;
+   */
+  maxRateBps: bigint;
+
+  /**
+   * false for free official relay, true for pro/self-hosted
+   *
+   * @generated from field: bool allow_desktop = 6;
+   */
+  allowDesktop: boolean;
+
+  /**
+   * false for free official relay (list-only), true for pro/self-hosted
+   *
+   * @generated from field: bool allow_file_transfer = 7;
+   */
+  allowFileTransfer: boolean;
+};
+
+/**
+ * Describes the message anytty.cloud.v1.CloudQUICRelayConfig.
+ * Use `create(CloudQUICRelayConfigSchema)` to create a new message.
+ */
+export const CloudQUICRelayConfigSchema: GenMessage<CloudQUICRelayConfig> = /*@__PURE__*/
+  messageDesc(file_cloud_v1_client_gateway, 8);
 
 /**
  * @generated from message anytty.cloud.v1.ClientReady
@@ -198,6 +440,31 @@ export type ClientReady = Message<"anytty.cloud.v1.ClientReady"> & {
    * @generated from field: anytty.cloud.v1.CloudEntitlementFailure relay_failure = 4;
    */
   relayFailure?: CloudEntitlementFailure | undefined;
+
+  /**
+   * @generated from field: repeated string edge_capabilities = 5;
+   */
+  edgeCapabilities: string[];
+
+  /**
+   * @generated from field: repeated string daemon_capabilities = 6;
+   */
+  daemonCapabilities: string[];
+
+  /**
+   * @generated from field: repeated string edge_public_ips = 7;
+   */
+  edgePublicIps: string[];
+
+  /**
+   * @generated from field: repeated anytty.cloud.v1.CloudNATProbeEndpoint nat_probe_endpoints = 8;
+   */
+  natProbeEndpoints: CloudNATProbeEndpoint[];
+
+  /**
+   * @generated from field: anytty.cloud.v1.CloudQUICRelayConfig quic_relay = 9;
+   */
+  quicRelay?: CloudQUICRelayConfig | undefined;
 };
 
 /**
@@ -205,7 +472,7 @@ export type ClientReady = Message<"anytty.cloud.v1.ClientReady"> & {
  * Use `create(ClientReadySchema)` to create a new message.
  */
 export const ClientReadySchema: GenMessage<ClientReady> = /*@__PURE__*/
-  messageDesc(file_cloud_v1_client_gateway, 3);
+  messageDesc(file_cloud_v1_client_gateway, 9);
 
 /**
  * ClientPathDecision commits or abandons one authenticated candidate. The
@@ -236,7 +503,7 @@ export type ClientPathDecision = Message<"anytty.cloud.v1.ClientPathDecision"> &
  * Use `create(ClientPathDecisionSchema)` to create a new message.
  */
 export const ClientPathDecisionSchema: GenMessage<ClientPathDecision> = /*@__PURE__*/
-  messageDesc(file_cloud_v1_client_gateway, 4);
+  messageDesc(file_cloud_v1_client_gateway, 10);
 
 /**
  * EdgePathDecisionAck is the only decision barrier accepted by the client.
@@ -268,7 +535,7 @@ export type EdgePathDecisionAck = Message<"anytty.cloud.v1.EdgePathDecisionAck">
  * Use `create(EdgePathDecisionAckSchema)` to create a new message.
  */
 export const EdgePathDecisionAckSchema: GenMessage<EdgePathDecisionAck> = /*@__PURE__*/
-  messageDesc(file_cloud_v1_client_gateway, 5);
+  messageDesc(file_cloud_v1_client_gateway, 11);
 
 /**
  * ClientSessionRelease is a separate teardown transaction for a path that was
@@ -293,7 +560,7 @@ export type ClientSessionRelease = Message<"anytty.cloud.v1.ClientSessionRelease
  * Use `create(ClientSessionReleaseSchema)` to create a new message.
  */
 export const ClientSessionReleaseSchema: GenMessage<ClientSessionRelease> = /*@__PURE__*/
-  messageDesc(file_cloud_v1_client_gateway, 6);
+  messageDesc(file_cloud_v1_client_gateway, 12);
 
 /**
  * EdgeSessionReleaseAck is emitted only after Relay and runtime session
@@ -318,7 +585,7 @@ export type EdgeSessionReleaseAck = Message<"anytty.cloud.v1.EdgeSessionReleaseA
  * Use `create(EdgeSessionReleaseAckSchema)` to create a new message.
  */
 export const EdgeSessionReleaseAckSchema: GenMessage<EdgeSessionReleaseAck> = /*@__PURE__*/
-  messageDesc(file_cloud_v1_client_gateway, 7);
+  messageDesc(file_cloud_v1_client_gateway, 13);
 
 /**
  * @generated from message anytty.cloud.v1.ClientOffer
@@ -338,6 +605,11 @@ export type ClientOffer = Message<"anytty.cloud.v1.ClientOffer"> & {
    * @generated from field: repeated anytty.cloud.v1.CloudICECandidate candidates = 3;
    */
   candidates: CloudICECandidate[];
+
+  /**
+   * @generated from field: anytty.cloud.v1.CloudPunchOffer punch_offer = 4;
+   */
+  punchOffer?: CloudPunchOffer | undefined;
 };
 
 /**
@@ -345,7 +617,7 @@ export type ClientOffer = Message<"anytty.cloud.v1.ClientOffer"> & {
  * Use `create(ClientOfferSchema)` to create a new message.
  */
 export const ClientOfferSchema: GenMessage<ClientOffer> = /*@__PURE__*/
-  messageDesc(file_cloud_v1_client_gateway, 8);
+  messageDesc(file_cloud_v1_client_gateway, 14);
 
 /**
  * @generated from message anytty.cloud.v1.EdgeAnswer
@@ -365,6 +637,11 @@ export type EdgeAnswer = Message<"anytty.cloud.v1.EdgeAnswer"> & {
    * @generated from field: repeated anytty.cloud.v1.CloudICECandidate candidates = 3;
    */
   candidates: CloudICECandidate[];
+
+  /**
+   * @generated from field: anytty.cloud.v1.CloudPunchAnswer punch_answer = 4;
+   */
+  punchAnswer?: CloudPunchAnswer | undefined;
 };
 
 /**
@@ -372,7 +649,7 @@ export type EdgeAnswer = Message<"anytty.cloud.v1.EdgeAnswer"> & {
  * Use `create(EdgeAnswerSchema)` to create a new message.
  */
 export const EdgeAnswerSchema: GenMessage<EdgeAnswer> = /*@__PURE__*/
-  messageDesc(file_cloud_v1_client_gateway, 9);
+  messageDesc(file_cloud_v1_client_gateway, 15);
 
 /**
  * @generated from message anytty.cloud.v1.SignalRejected
@@ -404,7 +681,7 @@ export type SignalRejected = Message<"anytty.cloud.v1.SignalRejected"> & {
  * Use `create(SignalRejectedSchema)` to create a new message.
  */
 export const SignalRejectedSchema: GenMessage<SignalRejected> = /*@__PURE__*/
-  messageDesc(file_cloud_v1_client_gateway, 10);
+  messageDesc(file_cloud_v1_client_gateway, 16);
 
 /**
  * @generated from message anytty.cloud.v1.SignalSessionClosed
@@ -431,7 +708,7 @@ export type SignalSessionClosed = Message<"anytty.cloud.v1.SignalSessionClosed">
  * Use `create(SignalSessionClosedSchema)` to create a new message.
  */
 export const SignalSessionClosedSchema: GenMessage<SignalSessionClosed> = /*@__PURE__*/
-  messageDesc(file_cloud_v1_client_gateway, 11);
+  messageDesc(file_cloud_v1_client_gateway, 17);
 
 /**
  * DaemonPresence is returned only after an authenticated presence probe.
@@ -452,7 +729,7 @@ export type DaemonPresence = Message<"anytty.cloud.v1.DaemonPresence"> & {
  * Use `create(DaemonPresenceSchema)` to create a new message.
  */
 export const DaemonPresenceSchema: GenMessage<DaemonPresence> = /*@__PURE__*/
-  messageDesc(file_cloud_v1_client_gateway, 12);
+  messageDesc(file_cloud_v1_client_gateway, 18);
 
 /**
  * @generated from message anytty.cloud.v1.ClientSignal
@@ -528,7 +805,7 @@ export type ClientSignal = Message<"anytty.cloud.v1.ClientSignal"> & {
  * Use `create(ClientSignalSchema)` to create a new message.
  */
 export const ClientSignalSchema: GenMessage<ClientSignal> = /*@__PURE__*/
-  messageDesc(file_cloud_v1_client_gateway, 13);
+  messageDesc(file_cloud_v1_client_gateway, 19);
 
 /**
  * @generated from message anytty.cloud.v1.EdgeSignal
@@ -628,7 +905,7 @@ export type EdgeSignal = Message<"anytty.cloud.v1.EdgeSignal"> & {
  * Use `create(EdgeSignalSchema)` to create a new message.
  */
 export const EdgeSignalSchema: GenMessage<EdgeSignal> = /*@__PURE__*/
-  messageDesc(file_cloud_v1_client_gateway, 14);
+  messageDesc(file_cloud_v1_client_gateway, 20);
 
 /**
  * @generated from enum anytty.cloud.v1.SelectedCloudPath
@@ -709,7 +986,7 @@ export const SignalSessionCloseCodeSchema: GenEnum<SignalSessionCloseCode> = /*@
   enumDesc(file_cloud_v1_client_gateway, 2);
 
 /**
- * ClientGateway 只承载 Cloud WebRTC 信令；DataChannel 建立后业务流量完全绕过该 stream。
+ * ClientGateway 只承载 Cloud QUIC 信令；QUIC 会话建立后业务流量完全绕过该 stream。
  *
  * @generated from service anytty.cloud.v1.ClientGateway
  */

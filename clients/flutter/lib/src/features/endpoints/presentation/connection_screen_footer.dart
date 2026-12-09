@@ -39,19 +39,19 @@ EndpointRoutePreference _normalizeRoutePreference(
     ? value
     : EndpointRoutePreference.ENDPOINT_ROUTE_PREFERENCE_AUTO;
 
-ManagedWebRTCRelayMode _normalizeCloudMode(ManagedWebRTCRelayMode value) =>
-    value == ManagedWebRTCRelayMode.MANAGED_WEBRTC_RELAY_MODE_DIRECT ||
-        value == ManagedWebRTCRelayMode.MANAGED_WEBRTC_RELAY_MODE_RELAY_ONLY
+CloudRelayMode _normalizeCloudMode(CloudRelayMode value) =>
+    value == CloudRelayMode.CLOUD_RELAY_MODE_DIRECT ||
+        value == CloudRelayMode.CLOUD_RELAY_MODE_RELAY_ONLY
     ? value
-    : ManagedWebRTCRelayMode.MANAGED_WEBRTC_RELAY_MODE_AUTO;
+    : CloudRelayMode.CLOUD_RELAY_MODE_AUTO;
 
-ManagedWebRTCRelayTransport _normalizeRelayTransport(
-  ManagedWebRTCRelayTransport value,
+CloudRelayTransport _normalizeRelayTransport(
+  CloudRelayTransport value,
 ) =>
-    value == ManagedWebRTCRelayTransport.MANAGED_WEBRTC_RELAY_TRANSPORT_UDP ||
-        value == ManagedWebRTCRelayTransport.MANAGED_WEBRTC_RELAY_TRANSPORT_TCP
+    value == CloudRelayTransport.CLOUD_RELAY_TRANSPORT_UDP ||
+        value == CloudRelayTransport.CLOUD_RELAY_TRANSPORT_TCP
     ? value
-    : ManagedWebRTCRelayTransport.MANAGED_WEBRTC_RELAY_TRANSPORT_TCP;
+    : CloudRelayTransport.CLOUD_RELAY_TRANSPORT_TCP;
 
 bool _samePolicy(ConnectionPolicy left, ConnectionPolicy right) =>
     _normalizeRoutePreference(left.routePreference) ==

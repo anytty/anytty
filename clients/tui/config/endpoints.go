@@ -36,12 +36,12 @@ type Endpoint struct {
 	// bridge in front of the remote socket.
 	Address string `json:"address,omitempty"`
 	// ConnectMode is "local-unix" (default for daemon), "tcp",
-	// "direct-webrtc-tcp" or "managed-webrtc". Recognized modes stay
+	// "direct-quic" or "cloud-quic". Recognized modes stay
 	// configurable and fail at connect time with a readable error when
 	// their transport parameters are missing.
 	ConnectMode string `json:"connect_mode,omitempty"`
 	// SignalingAddresses are the daemon embedded-signaling HOST:PORT
-	// locators for connect_mode direct-webrtc-tcp.
+	// locators for connect_mode direct-quic.
 	SignalingAddresses []string `json:"signaling_addresses,omitempty"`
 	// ICETCPAddresses are the reachable ICE-TCP locators; empty means the
 	// signaling locators.
@@ -55,7 +55,7 @@ type Endpoint struct {
 	CredentialDir string `json:"credential_dir,omitempty"`
 	CredentialRef string `json:"credential_ref,omitempty"`
 	// CloudGatewayAddress is the Cloud controller/client_gateway address
-	// for connect_mode managed-webrtc.
+	// for connect_mode cloud-quic.
 	CloudGatewayAddress string `json:"cloud_gateway_address,omitempty"`
 }
 
@@ -118,12 +118,12 @@ func validateEndpoints(endpoints []Endpoint) error {
 				if strings.TrimSpace(endpoint.Address) == "" {
 					return fmt.Errorf("%s.address is required for connect_mode tcp (HOST:PORT of the tunnel/bridge)", path)
 				}
-			case "direct-webrtc-tcp", "managed-webrtc":
+			case "direct-quic", "cloud-quic":
 				// Implemented transports whose parameters are validated at
 				// connect time so the picker can still list the endpoint
 				// and report a readable error.
 			default:
-				return fmt.Errorf("%s.connect_mode %q: want local-unix, tcp, direct-webrtc-tcp or managed-webrtc", path, endpoint.ConnectModeName())
+				return fmt.Errorf("%s.connect_mode %q: want local-unix, tcp, direct-quic or cloud-quic", path, endpoint.ConnectModeName())
 			}
 		default:
 			return fmt.Errorf("%s.kind %q: want command or daemon", path, endpoint.KindName())

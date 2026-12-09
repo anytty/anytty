@@ -1140,11 +1140,11 @@ func bindingRouteKind(kind endpoint.RouteKind) bindingpb.ConnectionRouteKind {
 	switch kind {
 	case endpoint.RouteLocalUnix:
 		return bindingpb.ConnectionRouteKind_CONNECTION_ROUTE_KIND_LOCAL
-	case endpoint.RouteDirectWebRTCTCP:
+	case endpoint.RouteDirectQUIC:
 		return bindingpb.ConnectionRouteKind_CONNECTION_ROUTE_KIND_DIRECT
-	case endpoint.RouteSSHWebRTCTCP:
+	case endpoint.RouteSSHTCP:
 		return bindingpb.ConnectionRouteKind_CONNECTION_ROUTE_KIND_SSH
-	case endpoint.RouteManagedWebRTC:
+	case endpoint.RouteCloudQUIC:
 		return bindingpb.ConnectionRouteKind_CONNECTION_ROUTE_KIND_CLOUD
 	default:
 		return bindingpb.ConnectionRouteKind_CONNECTION_ROUTE_KIND_UNSPECIFIED

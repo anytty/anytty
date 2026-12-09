@@ -15,7 +15,7 @@ describe('browser network runtime boundary', () => {
   it('does not introduce a native implementation while preserving a future factory boundary', () => {
     expect(browserRuntimeSource).toMatch(/createBrowserRemoteNetworkRuntime/)
     expect(browserRuntimeSource).toMatch(/createFutureNativeRemoteNetworkRuntime/)
-    expect(browserRuntimeSource).not.toMatch(/WKWebView|Swift|Kotlin|Android|nativePlugin|NativeWebRTC/)
+    expect(browserRuntimeSource).not.toMatch(/WKWebView|Swift|Kotlin|Android|nativePlugin/)
   })
 
   it('keeps browser adapter construction out of the public Web Control component', () => {

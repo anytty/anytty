@@ -17,11 +17,11 @@ func TestAccountRoutesFromProjectionConvertsPublicRoutes(t *testing.T) {
 		Routes: []*remoteauthpb.EndpointRouteConfigV1{
 			{
 				SchemaVersion: 1, RouteId: "cloud", Enabled: true,
-				Route: &remoteauthpb.EndpointRouteConfigV1_ManagedWebrtc{ManagedWebrtc: &remoteauthpb.ManagedWebRTCRouteConfig{TargetDeviceId: identity.DeviceID, RelayMode: remoteauthpb.ManagedWebRTCRelayMode_MANAGED_WEBRTC_RELAY_MODE_AUTO}},
+				Route: &remoteauthpb.EndpointRouteConfigV1_CloudQuic{CloudQuic: &remoteauthpb.CloudQUICRouteConfig{TargetDeviceId: identity.DeviceID, RelayMode: remoteauthpb.CloudRelayMode_CLOUD_RELAY_MODE_AUTO}},
 			},
 			{
 				SchemaVersion: 1, RouteId: "direct", Enabled: true,
-				Route: &remoteauthpb.EndpointRouteConfigV1_DirectWebrtcTcp{DirectWebrtcTcp: &remoteauthpb.DirectWebRTCTCPRouteConfig{SignalingAddresses: []string{"192.0.2.10:41120"}, IceTcpAddresses: []string{"192.0.2.10:41121"}}},
+				Route: &remoteauthpb.EndpointRouteConfigV1_DirectQuic{DirectQuic: &remoteauthpb.DirectQUICRouteConfig{SignalingAddresses: []string{"192.0.2.10:41120"}, IceTcpAddresses: []string{"192.0.2.10:41121"}}},
 			},
 		},
 	}
@@ -49,7 +49,7 @@ func TestAccountRoutesFromProjectionRejectsUnsafeRoutes(t *testing.T) {
 	}
 	direct := &remoteauthpb.EndpointRouteConfigV1{
 		SchemaVersion: 1, RouteId: "direct", Enabled: true,
-		Route: &remoteauthpb.EndpointRouteConfigV1_DirectWebrtcTcp{DirectWebrtcTcp: &remoteauthpb.DirectWebRTCTCPRouteConfig{SignalingAddresses: []string{"192.0.2.10:41120"}, IceTcpAddresses: []string{"192.0.2.10:41121"}}},
+		Route: &remoteauthpb.EndpointRouteConfigV1_DirectQuic{DirectQuic: &remoteauthpb.DirectQUICRouteConfig{SignalingAddresses: []string{"192.0.2.10:41120"}, IceTcpAddresses: []string{"192.0.2.10:41121"}}},
 	}
 	tests := []struct {
 		name       string

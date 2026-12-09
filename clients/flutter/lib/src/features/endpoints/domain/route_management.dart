@@ -4,11 +4,11 @@ enum EndpointRouteKind { direct, ssh, cloud, local, unknown }
 
 EndpointRouteKind endpointRouteKind(EndpointRouteConfigV1 route) {
   switch (route.whichRoute()) {
-    case EndpointRouteConfigV1_Route.directWebrtcTcp:
+    case EndpointRouteConfigV1_Route.directQuic:
       return EndpointRouteKind.direct;
-    case EndpointRouteConfigV1_Route.sshWebrtcTcp:
+    case EndpointRouteConfigV1_Route.sshTcp:
       return EndpointRouteKind.ssh;
-    case EndpointRouteConfigV1_Route.managedWebrtc:
+    case EndpointRouteConfigV1_Route.cloudQuic:
       return EndpointRouteKind.cloud;
     case EndpointRouteConfigV1_Route.localUnix:
       return EndpointRouteKind.local;
@@ -92,9 +92,9 @@ EndpointRouteConfigV1 newEndpointRoute(
     policySource: EndpointSource.ENDPOINT_SOURCE_USER,
   );
   if (kind == EndpointRouteKind.direct) {
-    route.directWebrtcTcp = DirectWebRTCTCPRouteConfig();
+    route.directQuic = DirectQUICRouteConfig();
   } else {
-    route.sshWebrtcTcp = SSHWebRTCTCPRouteConfig(
+    route.sshTcp = SSHTCPRouteConfig(
       port: 22,
       credentialDescriptor: EndpointCredentialDescriptor(
         descriptorId: '$routeId-private-key',
@@ -133,14 +133,14 @@ String? validateEndpointRoute(
   }
   switch (endpointRouteKind(route)) {
     case EndpointRouteKind.direct:
-      final direct = route.directWebrtcTcp;
+      final direct = route.directQuic;
       if (_invalidValues(direct.signalingAddresses) ||
           _invalidValues(direct.iceTcpAddresses)) {
         return 'Direct routes require valid setup and ICE TCP addresses';
       }
       return null;
     case EndpointRouteKind.ssh:
-      final ssh = route.sshWebrtcTcp;
+      final ssh = route.sshTcp;
       if (ssh.host.trim().isEmpty ||
           ssh.user.trim().isEmpty ||
           ssh.port < 1 ||

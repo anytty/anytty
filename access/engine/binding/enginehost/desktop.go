@@ -323,8 +323,8 @@ func (host *Host) resetDesktopClock() {
 // startDesktopClockSync probes host wall time. When direct QUIC media is
 // active, probes travel directly over the high-priority QUIC control stream so
 // HUD RTT and capture-to-local offset measure the real QUIC video path rather
-// than fallback WebRTC/TURN. Otherwise probes travel over the reliable desktop
-// input stream.
+// than the reliable desktop input stream. Otherwise probes travel over the
+// reliable desktop input stream.
 func (host *Host) startDesktopClockSync(ctx context.Context) {
 	go func() {
 		host.sendDesktopClockSyncProbe()
@@ -485,7 +485,7 @@ func (host *Host) noteDesktopFrameDrop(done chan struct{}) bool {
 	}
 	// When QUIC media is active, the caller immediately invokes
 	// media.RequestKeyframe() over the QUIC control stream; skip sending a
-	// duplicate JSON keyframe request over WebRTC.
+	// duplicate JSON keyframe request over the reliable input stream.
 	if host.desktop.quicActive.Load() {
 		return true
 	}

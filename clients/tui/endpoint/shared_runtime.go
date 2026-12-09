@@ -97,17 +97,17 @@ func newSharedEndpointRuntime(target clientendpoint.Endpoint, environment client
 	credentials := tuiCredentialSource{store: remoteauth.NewCredentialStore(tuiCredentialDir())}
 	connectors := map[clientendpoint.RouteKind]clientruntime.PeerConnector{
 		clientendpoint.RouteLocalUnix: localadapter.NewDialer(localadapter.Options{ClientName: tuiClientName}),
-		clientendpoint.RouteDirectWebRTCTCP: &directadapter.Dialer{
+		clientendpoint.RouteDirectQUIC: &directadapter.Dialer{
 			Authorization: peeradapter.CapabilityAuthorizer{Credentials: credentials},
 			ClientName:    tuiClientName,
 		},
-		clientendpoint.RouteSSHWebRTCTCP: sshadapter.NewDialer(sshadapter.Options{
+		clientendpoint.RouteSSHTCP: sshadapter.NewDialer(sshadapter.Options{
 			Authorization: peeradapter.CapabilityAuthorizer{Credentials: credentials},
 			Credentials:   sshadapter.AgentCredentialSource{}, ClientName: tuiClientName,
 		}),
 	}
 	if cloudProtocol != nil {
-		connectors[clientendpoint.RouteManagedWebRTC] = &cloudadapter.Dialer{
+		connectors[clientendpoint.RouteCloudQUIC] = &cloudadapter.Dialer{
 			Cloud:         cloudProtocol,
 			Authorization: peeradapter.CapabilityAuthorizer{Credentials: credentials},
 			Product:       cloudv1.ClientProduct_CLIENT_PRODUCT_TUI, ClientName: tuiClientName,
@@ -218,21 +218,21 @@ func endpointFromConfig(cfg Config, bridgeSocket string) (clientendpoint.Endpoin
 		route := newRoute("local", string(clientendpoint.RouteLocalUnix))
 		route.Socket = strings.TrimSpace(bridgeSocket)
 		target.Routes[route.ID] = route
-	case ConnectDirectWebRTC:
-		route := newRoute("direct", string(clientendpoint.RouteDirectWebRTCTCP))
+	case ConnectDirectQUIC:
+		route := newRoute("direct", string(clientendpoint.RouteDirectQUIC))
 		route.SignalingAddresses = append([]string(nil), trimLocators(cfg.SignalingAddresses)...)
 		route.ICETCPAddresses = append([]string(nil), trimLocators(cfg.ICETCPAddresses)...)
 		route.CredentialRef = strings.TrimSpace(cfg.CredentialRef)
 		target.Routes[route.ID] = route
-	case ConnectManagedWebRTC:
-		route := newRoute("cloud", string(clientendpoint.RouteManagedWebRTC))
+	case ConnectCloudQUIC:
+		route := newRoute("cloud", string(clientendpoint.RouteCloudQUIC))
 		route.TargetDeviceID = strings.TrimSpace(cfg.DaemonDeviceID)
 		route.CredentialRef = strings.TrimSpace(cfg.CredentialRef)
 		route.RelayMode = clientendpoint.RelayAuto
 		route.RelayTransport = clientendpoint.RelayTransportTCP
 		target.Routes[route.ID] = route
-	case ConnectSSHWebRTC:
-		return clientendpoint.Endpoint{}, fmt.Errorf("endpoint %q: connect_mode ssh-webrtc-tcp is configured by the CLI registry (anytty endpoint add ssh-webrtc-tcp ...) and dialed by the shared SSH adapter; tui2.json cannot carry its tunnel parameters", cfg.Name)
+	case ConnectSSHTCP:
+		return clientendpoint.Endpoint{}, fmt.Errorf("endpoint %q: connect_mode ssh-tcp is configured by the CLI registry (anytty endpoint add ssh-tcp ...) and dialed by the shared SSH adapter; tui2.json cannot carry its tunnel parameters", cfg.Name)
 	default:
 		return clientendpoint.Endpoint{}, fmt.Errorf("endpoint %q: connect_mode %q has no shared route mapping; pair it with the CLI (anytty endpoint add ...)", cfg.Name, cfg.ConnectModeName())
 	}
@@ -248,9 +248,9 @@ func endpointFromConfig(cfg Config, bridgeSocket string) (clientendpoint.Endpoin
 // no-route error instead of an opaque dial failure.
 //
 // The enabled policy is the operator's route list (default: local-unix plus
-// ssh-webrtc-tcp). local-unix is always dialable; ssh-webrtc-tcp needs an
-// available stored credential; direct/managed WebRTC are opt-in and managed
-// additionally needs the Cloud client. An old registry that carries webrtc or
+// ssh-tcp). local-unix is always dialable; ssh-tcp needs an
+// available stored credential; direct/cloud QUIC are opt-in and cloud
+// additionally needs the Cloud client. An old registry that carries direct or
 // cloud routes therefore cannot stall the picker with an unconfigured dial.
 func sharedRouteEnvironment(ctx context.Context, target clientendpoint.Endpoint, routes []clientendpoint.RouteKind, cloudAvailable bool) clientruntime.RoutePlanEnvironment {
 	routes = normalizeRouteKinds(routes)
@@ -264,14 +264,14 @@ func sharedRouteEnvironment(ctx context.Context, target clientendpoint.Endpoint,
 	if routeKindEnabled(routes, clientendpoint.RouteLocalUnix) {
 		addKind(clientendpoint.RouteLocalUnix)
 	}
-	if routeKindEnabled(routes, clientendpoint.RouteSSHWebRTCTCP) && hasAvailableCredential(ctx, target, clientendpoint.RouteSSHWebRTCTCP, credentials) {
-		addKind(clientendpoint.RouteSSHWebRTCTCP)
+	if routeKindEnabled(routes, clientendpoint.RouteSSHTCP) && hasAvailableCredential(ctx, target, clientendpoint.RouteSSHTCP, credentials) {
+		addKind(clientendpoint.RouteSSHTCP)
 	}
-	if routeKindEnabled(routes, clientendpoint.RouteDirectWebRTCTCP) {
-		addKind(clientendpoint.RouteDirectWebRTCTCP)
+	if routeKindEnabled(routes, clientendpoint.RouteDirectQUIC) {
+		addKind(clientendpoint.RouteDirectQUIC)
 	}
-	if routeKindEnabled(routes, clientendpoint.RouteManagedWebRTC) && cloudAvailable && hasAvailableCredential(ctx, target, clientendpoint.RouteManagedWebRTC, credentials) {
-		addKind(clientendpoint.RouteManagedWebRTC)
+	if routeKindEnabled(routes, clientendpoint.RouteCloudQUIC) && cloudAvailable && hasAvailableCredential(ctx, target, clientendpoint.RouteCloudQUIC, credentials) {
+		addKind(clientendpoint.RouteCloudQUIC)
 	}
 	environment := clientruntime.RoutePlanEnvironment{SupportedRouteKinds: supported}
 	for _, route := range target.RouteList() {
@@ -280,18 +280,18 @@ func sharedRouteEnvironment(ctx context.Context, target clientendpoint.Endpoint,
 		}
 		reference := strings.TrimSpace(route.CredentialRef)
 		switch route.Kind {
-		case clientendpoint.RouteDirectWebRTCTCP:
+		case clientendpoint.RouteDirectQUIC:
 			if credentials.Available(ctx, string(target.ID), reference) {
 				environment.AvailableCredentialRefs = append(environment.AvailableCredentialRefs, reference)
 			}
-		case clientendpoint.RouteSSHWebRTCTCP:
+		case clientendpoint.RouteSSHTCP:
 			if credentials.Available(ctx, string(target.ID), reference) {
 				environment.AvailableCredentialRefs = append(environment.AvailableCredentialRefs, reference)
 				if sshRef := strings.TrimSpace(route.SSHCredentialRef); sshRef != "" && credentials.Available(ctx, string(target.ID), sshRef) {
 					environment.AvailableCredentialRefs = append(environment.AvailableCredentialRefs, sshRef)
 				}
 			}
-		case clientendpoint.RouteManagedWebRTC:
+		case clientendpoint.RouteCloudQUIC:
 			if cloudAvailable && credentials.CloudAvailable(ctx, string(target.ID), reference) {
 				environment.AvailableCredentialRefs = append(environment.AvailableCredentialRefs, reference)
 			}
@@ -310,7 +310,7 @@ func hasAvailableCredential(ctx context.Context, target clientendpoint.Endpoint,
 		if credentials.Available(ctx, string(target.ID), strings.TrimSpace(route.CredentialRef)) {
 			return true
 		}
-		if kind == clientendpoint.RouteSSHWebRTCTCP {
+		if kind == clientendpoint.RouteSSHTCP {
 			if sshRef := strings.TrimSpace(route.SSHCredentialRef); sshRef != "" && credentials.Available(ctx, string(target.ID), sshRef) {
 				return true
 			}
@@ -326,7 +326,7 @@ const (
 	defaultCloudControllerServerName = "cloud.anytty.com"
 )
 
-// tuiCloudClient builds the shared Cloud client for managed-webrtc routes.
+// tuiCloudClient builds the shared Cloud client for cloud-quic routes.
 // nil/error means the managed connector is unavailable (the endpoint still
 // lists, and the planner reports a readable no-route error).
 func tuiCloudClient() (*cloudclient.Client, error) {

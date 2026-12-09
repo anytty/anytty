@@ -77,7 +77,7 @@ func applyPlatformLocalDiscovery(ctx context.Context, target endpoint.Endpoint, 
 		sort.Strings(locators)
 		routeID := availableLocalDiscoveryRouteID(target.Routes)
 		target.Routes[routeID] = endpoint.AccessRoute{
-			ID: routeID, DisplayName: "Local network", Kind: endpoint.RouteDirectWebRTCTCP,
+			ID: routeID, DisplayName: "Local network", Kind: endpoint.RouteDirectQUIC,
 			Enabled: true, Priority: priority, CredentialRef: credentialRef, Source: endpoint.SourceLAN, PolicySource: endpoint.SourceLAN,
 			SignalingAddresses: append([]string(nil), locators...), ICETCPAddresses: append([]string(nil), locators...),
 			NetworkHandle: handle,
@@ -106,7 +106,7 @@ func localDiscoveryCredential(target endpoint.Endpoint) (string, *int) {
 			value := *route.Priority
 			firstPriority = &value
 		}
-		if credentialRef == "" && (route.Kind == endpoint.RouteDirectWebRTCTCP || route.Kind == endpoint.RouteManagedWebRTC || route.Kind == endpoint.RouteSSHWebRTCTCP) {
+		if credentialRef == "" && (route.Kind == endpoint.RouteDirectQUIC || route.Kind == endpoint.RouteCloudQUIC || route.Kind == endpoint.RouteSSHTCP) {
 			credentialRef = strings.TrimSpace(route.CredentialRef)
 		}
 	}

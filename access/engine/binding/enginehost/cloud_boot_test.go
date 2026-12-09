@@ -375,7 +375,7 @@ func newCloudEntryFixture(t *testing.T, edgeID, address, serverName string, caPE
 	offer, err := remoteauth.EncodePairingClaimOffer(&remoteauthpb.PairingClaimOffer{
 		SchemaVersion: remoteauth.PairingClaimOfferVersion, Claim: bytes.Repeat([]byte{0x61}, 16), DeviceId: daemonIdentity.DeviceID,
 		DevicePublicKey: daemonIdentity.PublicKey, ExpiresAtUnixNano: now.Add(time.Hour).UnixNano(),
-		Routes: []*remoteauthpb.PairingRouteSeed{{RouteId: "cloud", Route: &remoteauthpb.PairingRouteSeed_ManagedWebrtc{ManagedWebrtc: &remoteauthpb.PairingManagedRouteSeed{
+		Routes: []*remoteauthpb.PairingRouteSeed{{RouteId: "cloud", Route: &remoteauthpb.PairingRouteSeed_CloudQuic{CloudQuic: &remoteauthpb.PairingManagedRouteSeed{
 			DaemonId: daemonIdentity.DeviceID, EdgeId: edgeID, PublicEndpoint: address, ServerName: serverName, CaCertificateDerSha256: caFingerprint,
 		}}}},
 	})
@@ -386,7 +386,7 @@ func newCloudEntryFixture(t *testing.T, edgeID, address, serverName string, caPE
 		ID: "engine-cloud", Label: "Engine Cloud", LabelSource: endpoint.SourceUser, ConnectMode: endpoint.ConnectOnDemand, Enabled: true,
 		DaemonIdentity: endpoint.DaemonIdentity{DeviceID: daemonIdentity.DeviceID, DeviceFingerprint: daemonIdentity.Fingerprint},
 		Routes: map[endpoint.RouteID]endpoint.AccessRoute{"cloud": {
-			ID: "cloud", Kind: endpoint.RouteManagedWebRTC, Enabled: true, CredentialRef: "credential:engine", Source: endpoint.SourceCloud,
+			ID: "cloud", Kind: endpoint.RouteCloudQUIC, Enabled: true, CredentialRef: "credential:engine", Source: endpoint.SourceCloud,
 			PolicySource: endpoint.SourceUser, TargetDeviceID: daemonIdentity.DeviceID, AccountProfileRef: "account:test", RelayMode: endpoint.RelayAuto, RelayTransport: endpoint.RelayTransportUDP,
 		}},
 	}
@@ -489,7 +489,7 @@ func (platform *cloudEntryPlatform) credentialLocked(endpointID, reference strin
 
 func cloudProfilesFromHost(t *testing.T, host *Host) platformCloudProfiles {
 	t.Helper()
-	connector, ok := host.routeConnectors(peeradapter.CapabilityAuthorizer{})[endpoint.RouteManagedWebRTC].(*platformCloudConnector)
+	connector, ok := host.routeConnectors(peeradapter.CapabilityAuthorizer{})[endpoint.RouteCloudQUIC].(*platformCloudConnector)
 	if !ok {
 		t.Fatal("Host did not construct its Cloud connector")
 	}
@@ -551,7 +551,7 @@ func cloudBootTarget() endpoint.Endpoint {
 		ID: "engine-cloud", DaemonIdentity: identity,
 		Routes: map[endpoint.RouteID]endpoint.AccessRoute{
 			"cloud": {
-				ID: "cloud", Kind: endpoint.RouteManagedWebRTC, Enabled: true, CredentialRef: "credential:engine",
+				ID: "cloud", Kind: endpoint.RouteCloudQUIC, Enabled: true, CredentialRef: "credential:engine",
 				Source: endpoint.SourceCloud, PolicySource: endpoint.SourceUser, TargetDeviceID: identity.DeviceID,
 				AccountProfileRef: "account:test", RelayMode: endpoint.RelayAuto,
 			},

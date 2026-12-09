@@ -377,7 +377,7 @@ const ConnectionPolicy$json = {
       '3': 2,
       '4': 1,
       '5': 14,
-      '6': '.anytty.remote.auth.v1.ManagedWebRTCRelayMode',
+      '6': '.anytty.remote.auth.v1.CloudRelayMode',
       '10': 'cloudRelayMode'
     },
     {
@@ -385,7 +385,7 @@ const ConnectionPolicy$json = {
       '3': 3,
       '4': 1,
       '5': 14,
-      '6': '.anytty.remote.auth.v1.ManagedWebRTCRelayTransport',
+      '6': '.anytty.remote.auth.v1.CloudRelayTransport',
       '10': 'relayTransport'
     },
   ],
@@ -394,11 +394,10 @@ const ConnectionPolicy$json = {
 /// Descriptor for `ConnectionPolicy`. Decode as a `google.protobuf.DescriptorProto`.
 final $typed_data.Uint8List connectionPolicyDescriptor = $convert.base64Decode(
     'ChBDb25uZWN0aW9uUG9saWN5ElkKEHJvdXRlX3ByZWZlcmVuY2UYASABKA4yLi5hbnl0dHkucm'
-    'Vtb3RlLmF1dGgudjEuRW5kcG9pbnRSb3V0ZVByZWZlcmVuY2VSD3JvdXRlUHJlZmVyZW5jZRJX'
-    'ChBjbG91ZF9yZWxheV9tb2RlGAIgASgOMi0uYW55dHR5LnJlbW90ZS5hdXRoLnYxLk1hbmFnZW'
-    'RXZWJSVENSZWxheU1vZGVSDmNsb3VkUmVsYXlNb2RlElsKD3JlbGF5X3RyYW5zcG9ydBgDIAEo'
-    'DjIyLmFueXR0eS5yZW1vdGUuYXV0aC52MS5NYW5hZ2VkV2ViUlRDUmVsYXlUcmFuc3BvcnRSDn'
-    'JlbGF5VHJhbnNwb3J0');
+    'Vtb3RlLmF1dGgudjEuRW5kcG9pbnRSb3V0ZVByZWZlcmVuY2VSD3JvdXRlUHJlZmVyZW5jZRJP'
+    'ChBjbG91ZF9yZWxheV9tb2RlGAIgASgOMiUuYW55dHR5LnJlbW90ZS5hdXRoLnYxLkNsb3VkUm'
+    'VsYXlNb2RlUg5jbG91ZFJlbGF5TW9kZRJTCg9yZWxheV90cmFuc3BvcnQYAyABKA4yKi5hbnl0'
+    'dHkucmVtb3RlLmF1dGgudjEuQ2xvdWRSZWxheVRyYW5zcG9ydFIOcmVsYXlUcmFuc3BvcnQ=');
 
 @$core.Deprecated('Use connectionPolicyRouteAvailabilityDescriptor instead')
 const ConnectionPolicyRouteAvailability$json = {
@@ -1084,202 +1083,6 @@ final $typed_data.Uint8List endpointDeleteResultDescriptor = $convert.base64Deco
     'RoLnYxLkVuZHBvaW50UmVnaXN0cnlWMVIIcmVnaXN0cnkSLQoFZXJyb3IYBSABKAsyFy5hbnl0'
     'dHkuYXBpLnYxLkFwaUVycm9yUgVlcnJvcg==');
 
-@$core.Deprecated('Use endpointShareReceiveRequestDescriptor instead')
-const EndpointShareReceiveRequest$json = {
-  '1': 'EndpointShareReceiveRequest',
-  '2': [
-    {'1': 'request_id', '3': 1, '4': 1, '5': 9, '10': 'requestId'},
-    {'1': 'portable_offer', '3': 2, '4': 1, '5': 9, '10': 'portableOffer'},
-  ],
-};
-
-/// Descriptor for `EndpointShareReceiveRequest`. Decode as a `google.protobuf.DescriptorProto`.
-final $typed_data.Uint8List endpointShareReceiveRequestDescriptor =
-    $convert.base64Decode(
-        'ChtFbmRwb2ludFNoYXJlUmVjZWl2ZVJlcXVlc3QSHQoKcmVxdWVzdF9pZBgBIAEoCVIJcmVxdW'
-        'VzdElkEiUKDnBvcnRhYmxlX29mZmVyGAIgASgJUg1wb3J0YWJsZU9mZmVy');
-
-@$core.Deprecated('Use endpointShareRouteDiffDescriptor instead')
-const EndpointShareRouteDiff$json = {
-  '1': 'EndpointShareRouteDiff',
-  '2': [
-    {'1': 'route_id', '3': 1, '4': 1, '5': 9, '10': 'routeId'},
-    {'1': 'route_kind', '3': 2, '4': 1, '5': 9, '10': 'routeKind'},
-    {'1': 'action', '3': 3, '4': 1, '5': 9, '10': 'action'},
-  ],
-};
-
-/// Descriptor for `EndpointShareRouteDiff`. Decode as a `google.protobuf.DescriptorProto`.
-final $typed_data.Uint8List endpointShareRouteDiffDescriptor = $convert.base64Decode(
-    'ChZFbmRwb2ludFNoYXJlUm91dGVEaWZmEhkKCHJvdXRlX2lkGAEgASgJUgdyb3V0ZUlkEh0KCn'
-    'JvdXRlX2tpbmQYAiABKAlSCXJvdXRlS2luZBIWCgZhY3Rpb24YAyABKAlSBmFjdGlvbg==');
-
-@$core.Deprecated('Use endpointSharePreviewDescriptor instead')
-const EndpointSharePreview$json = {
-  '1': 'EndpointSharePreview',
-  '2': [
-    {'1': 'import_token', '3': 1, '4': 1, '5': 9, '10': 'importToken'},
-    {'1': 'endpoint_id', '3': 2, '4': 1, '5': 9, '10': 'endpointId'},
-    {'1': 'label', '3': 3, '4': 1, '5': 9, '10': 'label'},
-    {
-      '1': 'identity',
-      '3': 4,
-      '4': 1,
-      '5': 11,
-      '6': '.anytty.remote.auth.v1.EndpointDaemonIdentity',
-      '10': 'identity'
-    },
-    {
-      '1': 'route_diffs',
-      '3': 5,
-      '4': 3,
-      '5': 11,
-      '6': '.anytty.client.binding.v1.EndpointShareRouteDiff',
-      '10': 'routeDiffs'
-    },
-    {
-      '1': 'connect_mode_changed',
-      '3': 6,
-      '4': 1,
-      '5': 8,
-      '10': 'connectModeChanged'
-    },
-    {
-      '1': 'selection_policy_changed',
-      '3': 7,
-      '4': 1,
-      '5': 8,
-      '10': 'selectionPolicyChanged'
-    },
-    {
-      '1': 'credential_descriptors',
-      '3': 8,
-      '4': 3,
-      '5': 11,
-      '6': '.anytty.remote.auth.v1.EndpointCredentialDescriptor',
-      '10': 'credentialDescriptors'
-    },
-    {
-      '1': 'expires_at_unix_nano',
-      '3': 9,
-      '4': 1,
-      '5': 3,
-      '10': 'expiresAtUnixNano'
-    },
-  ],
-};
-
-/// Descriptor for `EndpointSharePreview`. Decode as a `google.protobuf.DescriptorProto`.
-final $typed_data.Uint8List endpointSharePreviewDescriptor = $convert.base64Decode(
-    'ChRFbmRwb2ludFNoYXJlUHJldmlldxIhCgxpbXBvcnRfdG9rZW4YASABKAlSC2ltcG9ydFRva2'
-    'VuEh8KC2VuZHBvaW50X2lkGAIgASgJUgplbmRwb2ludElkEhQKBWxhYmVsGAMgASgJUgVsYWJl'
-    'bBJJCghpZGVudGl0eRgEIAEoCzItLmFueXR0eS5yZW1vdGUuYXV0aC52MS5FbmRwb2ludERhZW'
-    '1vbklkZW50aXR5UghpZGVudGl0eRJRCgtyb3V0ZV9kaWZmcxgFIAMoCzIwLmFueXR0eS5jbGll'
-    'bnQuYmluZGluZy52MS5FbmRwb2ludFNoYXJlUm91dGVEaWZmUgpyb3V0ZURpZmZzEjAKFGNvbm'
-    '5lY3RfbW9kZV9jaGFuZ2VkGAYgASgIUhJjb25uZWN0TW9kZUNoYW5nZWQSOAoYc2VsZWN0aW9u'
-    'X3BvbGljeV9jaGFuZ2VkGAcgASgIUhZzZWxlY3Rpb25Qb2xpY3lDaGFuZ2VkEmoKFmNyZWRlbn'
-    'RpYWxfZGVzY3JpcHRvcnMYCCADKAsyMy5hbnl0dHkucmVtb3RlLmF1dGgudjEuRW5kcG9pbnRD'
-    'cmVkZW50aWFsRGVzY3JpcHRvclIVY3JlZGVudGlhbERlc2NyaXB0b3JzEi8KFGV4cGlyZXNfYX'
-    'RfdW5peF9uYW5vGAkgASgDUhFleHBpcmVzQXRVbml4TmFubw==');
-
-@$core.Deprecated('Use endpointShareReceiveResultDescriptor instead')
-const EndpointShareReceiveResult$json = {
-  '1': 'EndpointShareReceiveResult',
-  '2': [
-    {'1': 'request_id', '3': 1, '4': 1, '5': 9, '10': 'requestId'},
-    {'1': 'operation_handle', '3': 2, '4': 1, '5': 4, '10': 'operationHandle'},
-    {
-      '1': 'preview',
-      '3': 3,
-      '4': 1,
-      '5': 11,
-      '6': '.anytty.client.binding.v1.EndpointSharePreview',
-      '10': 'preview'
-    },
-    {
-      '1': 'error',
-      '3': 4,
-      '4': 1,
-      '5': 11,
-      '6': '.anytty.api.v1.ApiError',
-      '10': 'error'
-    },
-  ],
-};
-
-/// Descriptor for `EndpointShareReceiveResult`. Decode as a `google.protobuf.DescriptorProto`.
-final $typed_data.Uint8List endpointShareReceiveResultDescriptor = $convert.base64Decode(
-    'ChpFbmRwb2ludFNoYXJlUmVjZWl2ZVJlc3VsdBIdCgpyZXF1ZXN0X2lkGAEgASgJUglyZXF1ZX'
-    'N0SWQSKQoQb3BlcmF0aW9uX2hhbmRsZRgCIAEoBFIPb3BlcmF0aW9uSGFuZGxlEkgKB3ByZXZp'
-    'ZXcYAyABKAsyLi5hbnl0dHkuY2xpZW50LmJpbmRpbmcudjEuRW5kcG9pbnRTaGFyZVByZXZpZX'
-    'dSB3ByZXZpZXcSLQoFZXJyb3IYBCABKAsyFy5hbnl0dHkuYXBpLnYxLkFwaUVycm9yUgVlcnJv'
-    'cg==');
-
-@$core.Deprecated('Use endpointShareCommitRequestDescriptor instead')
-const EndpointShareCommitRequest$json = {
-  '1': 'EndpointShareCommitRequest',
-  '2': [
-    {'1': 'request_id', '3': 1, '4': 1, '5': 9, '10': 'requestId'},
-    {'1': 'import_token', '3': 2, '4': 1, '5': 9, '10': 'importToken'},
-  ],
-};
-
-/// Descriptor for `EndpointShareCommitRequest`. Decode as a `google.protobuf.DescriptorProto`.
-final $typed_data.Uint8List endpointShareCommitRequestDescriptor =
-    $convert.base64Decode(
-        'ChpFbmRwb2ludFNoYXJlQ29tbWl0UmVxdWVzdBIdCgpyZXF1ZXN0X2lkGAEgASgJUglyZXF1ZX'
-        'N0SWQSIQoMaW1wb3J0X3Rva2VuGAIgASgJUgtpbXBvcnRUb2tlbg==');
-
-@$core.Deprecated('Use endpointShareCommitResultDescriptor instead')
-const EndpointShareCommitResult$json = {
-  '1': 'EndpointShareCommitResult',
-  '2': [
-    {'1': 'request_id', '3': 1, '4': 1, '5': 9, '10': 'requestId'},
-    {'1': 'operation_handle', '3': 2, '4': 1, '5': 4, '10': 'operationHandle'},
-    {
-      '1': 'endpoint',
-      '3': 3,
-      '4': 1,
-      '5': 11,
-      '6': '.anytty.remote.auth.v1.EndpointConfigV1',
-      '10': 'endpoint'
-    },
-    {
-      '1': 'registry',
-      '3': 4,
-      '4': 1,
-      '5': 11,
-      '6': '.anytty.remote.auth.v1.EndpointRegistryV1',
-      '10': 'registry'
-    },
-    {
-      '1': 'authorization_required',
-      '3': 5,
-      '4': 1,
-      '5': 8,
-      '10': 'authorizationRequired'
-    },
-    {
-      '1': 'error',
-      '3': 6,
-      '4': 1,
-      '5': 11,
-      '6': '.anytty.api.v1.ApiError',
-      '10': 'error'
-    },
-  ],
-};
-
-/// Descriptor for `EndpointShareCommitResult`. Decode as a `google.protobuf.DescriptorProto`.
-final $typed_data.Uint8List endpointShareCommitResultDescriptor = $convert.base64Decode(
-    'ChlFbmRwb2ludFNoYXJlQ29tbWl0UmVzdWx0Eh0KCnJlcXVlc3RfaWQYASABKAlSCXJlcXVlc3'
-    'RJZBIpChBvcGVyYXRpb25faGFuZGxlGAIgASgEUg9vcGVyYXRpb25IYW5kbGUSQwoIZW5kcG9p'
-    'bnQYAyABKAsyJy5hbnl0dHkucmVtb3RlLmF1dGgudjEuRW5kcG9pbnRDb25maWdWMVIIZW5kcG'
-    '9pbnQSRQoIcmVnaXN0cnkYBCABKAsyKS5hbnl0dHkucmVtb3RlLmF1dGgudjEuRW5kcG9pbnRS'
-    'ZWdpc3RyeVYxUghyZWdpc3RyeRI1ChZhdXRob3JpemF0aW9uX3JlcXVpcmVkGAUgASgIUhVhdX'
-    'Rob3JpemF0aW9uUmVxdWlyZWQSLQoFZXJyb3IYBiABKAsyFy5hbnl0dHkuYXBpLnYxLkFwaUVy'
-    'cm9yUgVlcnJvcg==');
-
 @$core.Deprecated('Use sSHCredentialProvisionRequestDescriptor instead')
 const SSHCredentialProvisionRequest$json = {
   '1': 'SSHCredentialProvisionRequest',
@@ -1437,24 +1240,6 @@ const EngineCommand$json = {
       '10': 'endpointDelete'
     },
     {
-      '1': 'endpoint_share_receive',
-      '3': 6,
-      '4': 1,
-      '5': 11,
-      '6': '.anytty.client.binding.v1.EndpointShareReceiveRequest',
-      '9': 0,
-      '10': 'endpointShareReceive'
-    },
-    {
-      '1': 'endpoint_share_commit',
-      '3': 7,
-      '4': 1,
-      '5': 11,
-      '6': '.anytty.client.binding.v1.EndpointShareCommitRequest',
-      '9': 0,
-      '10': 'endpointShareCommit'
-    },
-    {
       '1': 'ssh_credential_provision',
       '3': 8,
       '4': 1,
@@ -1542,28 +1327,24 @@ final $typed_data.Uint8List engineCommandDescriptor = $convert.base64Decode(
     'dldFJlcXVlc3RIAFITZW5kcG9pbnRSZWdpc3RyeUdldBJaCg9lbmRwb2ludF91cHNlcnQYBCAB'
     'KAsyLy5hbnl0dHkuY2xpZW50LmJpbmRpbmcudjEuRW5kcG9pbnRVcHNlcnRSZXF1ZXN0SABSDm'
     'VuZHBvaW50VXBzZXJ0EloKD2VuZHBvaW50X2RlbGV0ZRgFIAEoCzIvLmFueXR0eS5jbGllbnQu'
-    'YmluZGluZy52MS5FbmRwb2ludERlbGV0ZVJlcXVlc3RIAFIOZW5kcG9pbnREZWxldGUSbQoWZW'
-    '5kcG9pbnRfc2hhcmVfcmVjZWl2ZRgGIAEoCzI1LmFueXR0eS5jbGllbnQuYmluZGluZy52MS5F'
-    'bmRwb2ludFNoYXJlUmVjZWl2ZVJlcXVlc3RIAFIUZW5kcG9pbnRTaGFyZVJlY2VpdmUSagoVZW'
-    '5kcG9pbnRfc2hhcmVfY29tbWl0GAcgASgLMjQuYW55dHR5LmNsaWVudC5iaW5kaW5nLnYxLkVu'
-    'ZHBvaW50U2hhcmVDb21taXRSZXF1ZXN0SABSE2VuZHBvaW50U2hhcmVDb21taXQScwoYc3NoX2'
-    'NyZWRlbnRpYWxfcHJvdmlzaW9uGAggASgLMjcuYW55dHR5LmNsaWVudC5iaW5kaW5nLnYxLlNT'
-    'SENyZWRlbnRpYWxQcm92aXNpb25SZXF1ZXN0SABSFnNzaENyZWRlbnRpYWxQcm92aXNpb24Sag'
-    'oVY29ubmVjdGlvbl9wb2xpY3lfZ2V0GAkgASgLMjQuYW55dHR5LmNsaWVudC5iaW5kaW5nLnYx'
-    'LkNvbm5lY3Rpb25Qb2xpY3lHZXRSZXF1ZXN0SABSE2Nvbm5lY3Rpb25Qb2xpY3lHZXQScAoXY2'
-    '9ubmVjdGlvbl9wb2xpY3lfYXBwbHkYCiABKAsyNi5hbnl0dHkuY2xpZW50LmJpbmRpbmcudjEu'
-    'Q29ubmVjdGlvblBvbGljeUFwcGx5UmVxdWVzdEgAUhVjb25uZWN0aW9uUG9saWN5QXBwbHkScA'
-    'oXY29ubmVjdGlvbl9zbmFwc2hvdF9nZXQYCyABKAsyNi5hbnl0dHkuY2xpZW50LmJpbmRpbmcu'
-    'djEuQ29ubmVjdGlvblNuYXBzaG90R2V0UmVxdWVzdEgAUhVjb25uZWN0aW9uU25hcHNob3RHZX'
-    'QSYwoSc2Vzc2lvbl9pbnZhbGlkYXRlGAwgASgLMjIuYW55dHR5LmNsaWVudC5iaW5kaW5nLnYx'
-    'LlNlc3Npb25JbnZhbGlkYXRlUmVxdWVzdEgAUhFzZXNzaW9uSW52YWxpZGF0ZRJmChNlbmRwb2'
-    'ludF9kaXNjb25uZWN0GA0gASgLMjMuYW55dHR5LmNsaWVudC5iaW5kaW5nLnYxLkVuZHBvaW50'
-    'RGlzY29ubmVjdFJlcXVlc3RIAFISZW5kcG9pbnREaXNjb25uZWN0EnoKG2VuZHBvaW50X2Nsb3'
-    'VkX3ByZXNlbmNlX2dldBgOIAEoCzI5LmFueXR0eS5jbGllbnQuYmluZGluZy52MS5FbmRwb2lu'
-    'dENsb3VkUHJlc2VuY2VHZXRSZXF1ZXN0SABSGGVuZHBvaW50Q2xvdWRQcmVzZW5jZUdldBJnCh'
-    'Ricm93c2VyX3Byb3h5X2xpc3RlbhgPIAEoCzIzLmFueXR0eS5jbGllbnQuYmluZGluZy52MS5C'
-    'cm93c2VyUHJveHlMaXN0ZW5SZXF1ZXN0SABSEmJyb3dzZXJQcm94eUxpc3RlbkIJCgdjb21tYW'
-    '5k');
+    'YmluZGluZy52MS5FbmRwb2ludERlbGV0ZVJlcXVlc3RIAFIOZW5kcG9pbnREZWxldGUScwoYc3'
+    'NoX2NyZWRlbnRpYWxfcHJvdmlzaW9uGAggASgLMjcuYW55dHR5LmNsaWVudC5iaW5kaW5nLnYx'
+    'LlNTSENyZWRlbnRpYWxQcm92aXNpb25SZXF1ZXN0SABSFnNzaENyZWRlbnRpYWxQcm92aXNpb2'
+    '4SagoVY29ubmVjdGlvbl9wb2xpY3lfZ2V0GAkgASgLMjQuYW55dHR5LmNsaWVudC5iaW5kaW5n'
+    'LnYxLkNvbm5lY3Rpb25Qb2xpY3lHZXRSZXF1ZXN0SABSE2Nvbm5lY3Rpb25Qb2xpY3lHZXQScA'
+    'oXY29ubmVjdGlvbl9wb2xpY3lfYXBwbHkYCiABKAsyNi5hbnl0dHkuY2xpZW50LmJpbmRpbmcu'
+    'djEuQ29ubmVjdGlvblBvbGljeUFwcGx5UmVxdWVzdEgAUhVjb25uZWN0aW9uUG9saWN5QXBwbH'
+    'kScAoXY29ubmVjdGlvbl9zbmFwc2hvdF9nZXQYCyABKAsyNi5hbnl0dHkuY2xpZW50LmJpbmRp'
+    'bmcudjEuQ29ubmVjdGlvblNuYXBzaG90R2V0UmVxdWVzdEgAUhVjb25uZWN0aW9uU25hcHNob3'
+    'RHZXQSYwoSc2Vzc2lvbl9pbnZhbGlkYXRlGAwgASgLMjIuYW55dHR5LmNsaWVudC5iaW5kaW5n'
+    'LnYxLlNlc3Npb25JbnZhbGlkYXRlUmVxdWVzdEgAUhFzZXNzaW9uSW52YWxpZGF0ZRJmChNlbm'
+    'Rwb2ludF9kaXNjb25uZWN0GA0gASgLMjMuYW55dHR5LmNsaWVudC5iaW5kaW5nLnYxLkVuZHBv'
+    'aW50RGlzY29ubmVjdFJlcXVlc3RIAFISZW5kcG9pbnREaXNjb25uZWN0EnoKG2VuZHBvaW50X2'
+    'Nsb3VkX3ByZXNlbmNlX2dldBgOIAEoCzI5LmFueXR0eS5jbGllbnQuYmluZGluZy52MS5FbmRw'
+    'b2ludENsb3VkUHJlc2VuY2VHZXRSZXF1ZXN0SABSGGVuZHBvaW50Q2xvdWRQcmVzZW5jZUdldB'
+    'JnChRicm93c2VyX3Byb3h5X2xpc3RlbhgPIAEoCzIzLmFueXR0eS5jbGllbnQuYmluZGluZy52'
+    'MS5Ccm93c2VyUHJveHlMaXN0ZW5SZXF1ZXN0SABSEmJyb3dzZXJQcm94eUxpc3RlbkIJCgdjb2'
+    '1tYW5k');
 
 @$core.Deprecated('Use openSessionResultDescriptor instead')
 const OpenSessionResult$json = {
@@ -1942,24 +1723,6 @@ const EventEnvelope$json = {
       '10': 'endpointDelete'
     },
     {
-      '1': 'endpoint_share_receive',
-      '3': 21,
-      '4': 1,
-      '5': 11,
-      '6': '.anytty.client.binding.v1.EndpointShareReceiveResult',
-      '9': 0,
-      '10': 'endpointShareReceive'
-    },
-    {
-      '1': 'endpoint_share_commit',
-      '3': 22,
-      '4': 1,
-      '5': 11,
-      '6': '.anytty.client.binding.v1.EndpointShareCommitResult',
-      '9': 0,
-      '10': 'endpointShareCommit'
-    },
-    {
       '1': 'ssh_credential_provision',
       '3': 23,
       '4': 1,
@@ -2067,29 +1830,25 @@ final $typed_data.Uint8List eventEnvelopeDescriptor = $convert.base64Decode(
     'aXN0cnlHZXQSWQoPZW5kcG9pbnRfdXBzZXJ0GBMgASgLMi4uYW55dHR5LmNsaWVudC5iaW5kaW'
     '5nLnYxLkVuZHBvaW50VXBzZXJ0UmVzdWx0SABSDmVuZHBvaW50VXBzZXJ0ElkKD2VuZHBvaW50'
     'X2RlbGV0ZRgUIAEoCzIuLmFueXR0eS5jbGllbnQuYmluZGluZy52MS5FbmRwb2ludERlbGV0ZV'
-    'Jlc3VsdEgAUg5lbmRwb2ludERlbGV0ZRJsChZlbmRwb2ludF9zaGFyZV9yZWNlaXZlGBUgASgL'
-    'MjQuYW55dHR5LmNsaWVudC5iaW5kaW5nLnYxLkVuZHBvaW50U2hhcmVSZWNlaXZlUmVzdWx0SA'
-    'BSFGVuZHBvaW50U2hhcmVSZWNlaXZlEmkKFWVuZHBvaW50X3NoYXJlX2NvbW1pdBgWIAEoCzIz'
-    'LmFueXR0eS5jbGllbnQuYmluZGluZy52MS5FbmRwb2ludFNoYXJlQ29tbWl0UmVzdWx0SABSE2'
-    'VuZHBvaW50U2hhcmVDb21taXQScgoYc3NoX2NyZWRlbnRpYWxfcHJvdmlzaW9uGBcgASgLMjYu'
-    'YW55dHR5LmNsaWVudC5iaW5kaW5nLnYxLlNTSENyZWRlbnRpYWxQcm92aXNpb25SZXN1bHRIAF'
-    'IWc3NoQ3JlZGVudGlhbFByb3Zpc2lvbhJpChVjb25uZWN0aW9uX3BvbGljeV9nZXQYGCABKAsy'
-    'My5hbnl0dHkuY2xpZW50LmJpbmRpbmcudjEuQ29ubmVjdGlvblBvbGljeUdldFJlc3VsdEgAUh'
-    'Njb25uZWN0aW9uUG9saWN5R2V0Em8KF2Nvbm5lY3Rpb25fcG9saWN5X2FwcGx5GBkgASgLMjUu'
-    'YW55dHR5LmNsaWVudC5iaW5kaW5nLnYxLkNvbm5lY3Rpb25Qb2xpY3lBcHBseVJlc3VsdEgAUh'
-    'Vjb25uZWN0aW9uUG9saWN5QXBwbHkSbwoXY29ubmVjdGlvbl9zbmFwc2hvdF9nZXQYGiABKAsy'
-    'NS5hbnl0dHkuY2xpZW50LmJpbmRpbmcudjEuQ29ubmVjdGlvblNuYXBzaG90R2V0UmVzdWx0SA'
-    'BSFWNvbm5lY3Rpb25TbmFwc2hvdEdldBJiChJzZXNzaW9uX2ludmFsaWRhdGUYGyABKAsyMS5h'
-    'bnl0dHkuY2xpZW50LmJpbmRpbmcudjEuU2Vzc2lvbkludmFsaWRhdGVSZXN1bHRIAFIRc2Vzc2'
-    'lvbkludmFsaWRhdGUSZAoTZW5kcG9pbnRfY29ubmVjdGlvbhgcIAEoCzIxLmFueXR0eS5jbGll'
-    'bnQuYmluZGluZy52MS5FbmRwb2ludENvbm5lY3Rpb25FdmVudEgAUhJlbmRwb2ludENvbm5lY3'
-    'Rpb24SZQoTZW5kcG9pbnRfZGlzY29ubmVjdBgdIAEoCzIyLmFueXR0eS5jbGllbnQuYmluZGlu'
-    'Zy52MS5FbmRwb2ludERpc2Nvbm5lY3RSZXN1bHRIAFISZW5kcG9pbnREaXNjb25uZWN0EnkKG2'
-    'VuZHBvaW50X2Nsb3VkX3ByZXNlbmNlX2dldBgeIAEoCzI4LmFueXR0eS5jbGllbnQuYmluZGlu'
-    'Zy52MS5FbmRwb2ludENsb3VkUHJlc2VuY2VHZXRSZXN1bHRIAFIYZW5kcG9pbnRDbG91ZFByZX'
-    'NlbmNlR2V0EmYKFGJyb3dzZXJfcHJveHlfbGlzdGVuGB8gASgLMjIuYW55dHR5LmNsaWVudC5i'
-    'aW5kaW5nLnYxLkJyb3dzZXJQcm94eUxpc3RlblJlc3VsdEgAUhJicm93c2VyUHJveHlMaXN0ZW'
-    '5CBwoFZXZlbnQ=');
+    'Jlc3VsdEgAUg5lbmRwb2ludERlbGV0ZRJyChhzc2hfY3JlZGVudGlhbF9wcm92aXNpb24YFyAB'
+    'KAsyNi5hbnl0dHkuY2xpZW50LmJpbmRpbmcudjEuU1NIQ3JlZGVudGlhbFByb3Zpc2lvblJlc3'
+    'VsdEgAUhZzc2hDcmVkZW50aWFsUHJvdmlzaW9uEmkKFWNvbm5lY3Rpb25fcG9saWN5X2dldBgY'
+    'IAEoCzIzLmFueXR0eS5jbGllbnQuYmluZGluZy52MS5Db25uZWN0aW9uUG9saWN5R2V0UmVzdW'
+    'x0SABSE2Nvbm5lY3Rpb25Qb2xpY3lHZXQSbwoXY29ubmVjdGlvbl9wb2xpY3lfYXBwbHkYGSAB'
+    'KAsyNS5hbnl0dHkuY2xpZW50LmJpbmRpbmcudjEuQ29ubmVjdGlvblBvbGljeUFwcGx5UmVzdW'
+    'x0SABSFWNvbm5lY3Rpb25Qb2xpY3lBcHBseRJvChdjb25uZWN0aW9uX3NuYXBzaG90X2dldBga'
+    'IAEoCzI1LmFueXR0eS5jbGllbnQuYmluZGluZy52MS5Db25uZWN0aW9uU25hcHNob3RHZXRSZX'
+    'N1bHRIAFIVY29ubmVjdGlvblNuYXBzaG90R2V0EmIKEnNlc3Npb25faW52YWxpZGF0ZRgbIAEo'
+    'CzIxLmFueXR0eS5jbGllbnQuYmluZGluZy52MS5TZXNzaW9uSW52YWxpZGF0ZVJlc3VsdEgAUh'
+    'FzZXNzaW9uSW52YWxpZGF0ZRJkChNlbmRwb2ludF9jb25uZWN0aW9uGBwgASgLMjEuYW55dHR5'
+    'LmNsaWVudC5iaW5kaW5nLnYxLkVuZHBvaW50Q29ubmVjdGlvbkV2ZW50SABSEmVuZHBvaW50Q2'
+    '9ubmVjdGlvbhJlChNlbmRwb2ludF9kaXNjb25uZWN0GB0gASgLMjIuYW55dHR5LmNsaWVudC5i'
+    'aW5kaW5nLnYxLkVuZHBvaW50RGlzY29ubmVjdFJlc3VsdEgAUhJlbmRwb2ludERpc2Nvbm5lY3'
+    'QSeQobZW5kcG9pbnRfY2xvdWRfcHJlc2VuY2VfZ2V0GB4gASgLMjguYW55dHR5LmNsaWVudC5i'
+    'aW5kaW5nLnYxLkVuZHBvaW50Q2xvdWRQcmVzZW5jZUdldFJlc3VsdEgAUhhlbmRwb2ludENsb3'
+    'VkUHJlc2VuY2VHZXQSZgoUYnJvd3Nlcl9wcm94eV9saXN0ZW4YHyABKAsyMi5hbnl0dHkuY2xp'
+    'ZW50LmJpbmRpbmcudjEuQnJvd3NlclByb3h5TGlzdGVuUmVzdWx0SABSEmJyb3dzZXJQcm94eU'
+    'xpc3RlbkIHCgVldmVudA==');
 
 @$core.Deprecated('Use credentialResolveRequestDescriptor instead')
 const CredentialResolveRequest$json = {

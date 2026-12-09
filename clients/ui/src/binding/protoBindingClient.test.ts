@@ -7,7 +7,7 @@ import { FileTransferCancelResultSchema, FileTransferHandleSchema, FileTransferO
 import { HistoryWindowCommandSchema, HistoryWindowMode, HistoryWindowResultSchema } from '../generated/apipb/history_pb'
 import { TerminalListCommandSchema, TerminalRefSchema } from '../generated/apipb/terminal_pb'
 import { ConnectionObservedPath, ConnectionPolicyApplyResultSchema, ConnectionPolicyAvailabilityReason, ConnectionPolicyGetResultSchema, ConnectionPolicyRouteAvailabilitySchema, ConnectionPolicySchema, ConnectionPolicyStateSchema, ConnectionRouteKind, ConnectionSnapshotGetResultSchema, ConnectionSnapshotSchema, EndpointCloudPresenceGetResultSchema, EndpointConnectionEventSchema, EndpointConnectionPhase, EndpointDisconnectResultSchema, EndpointRegistryGetResultSchema, EngineCommandSchema, type EventEnvelope, EventEnvelopeSchema, ExecuteResultSchema, OpenSessionRequestSchema, OpenSessionResultSchema, ResourceStreamClosedEventSchema, ResourceStreamFrameSchema, ResourceStreamFrameType, SessionClosedEventSchema, SessionInvalidateResultSchema, SSHCredentialProvisionResultSchema } from '../generated/bindingpb/client_binding_pb'
-import { EndpointConfigV1Schema, EndpointRegistryV1Schema, EndpointRouteConfigV1Schema, EndpointRoutePreference, ManagedWebRTCRelayMode, ManagedWebRTCRelayTransport, ManagedWebRTCRouteConfigSchema } from '../generated/remoteauthpb/remote_auth_pb'
+import { EndpointConfigV1Schema, EndpointRegistryV1Schema, EndpointRouteConfigV1Schema, EndpointRoutePreference, CloudRelayMode, CloudRelayTransport, CloudQUICRouteConfigSchema } from '../generated/remoteauthpb/remote_auth_pb'
 import { BindingOperation, ProtoBindingClient, ProtoBindingConnector, type BindingOperationCode, type ProtoBindingBackend } from './protoBindingClient'
 
 class CancellationBackend implements ProtoBindingBackend {
@@ -382,8 +382,8 @@ describe('ProtoBindingConnector route policy', () => {
     const state = create(ConnectionPolicyStateSchema, {
       policy: create(ConnectionPolicySchema, {
         routePreference: EndpointRoutePreference.AUTO,
-        cloudRelayMode: ManagedWebRTCRelayMode.MANAGED_WEBRTC_RELAY_MODE_AUTO,
-        relayTransport: ManagedWebRTCRelayTransport.MANAGED_WEBRTC_RELAY_TRANSPORT_AUTO,
+        cloudRelayMode: CloudRelayMode.AUTO,
+        relayTransport: CloudRelayTransport.AUTO,
       }),
       routes: [
         create(ConnectionPolicyRouteAvailabilitySchema, { routeKind: ConnectionRouteKind.DIRECT, available: true, reason: ConnectionPolicyAvailabilityReason.AVAILABLE }),
@@ -405,8 +405,8 @@ describe('ProtoBindingConnector route policy', () => {
     await connector.applyConnectionPolicy({ route: 'cloud', cloud: 'relay', relayTransport: 'tcp' })
     expect(client.applyConnectionPolicy).toHaveBeenCalledWith('studio', expect.objectContaining({
       routePreference: EndpointRoutePreference.MANAGED_CLOUD,
-      cloudRelayMode: ManagedWebRTCRelayMode.MANAGED_WEBRTC_RELAY_MODE_RELAY_ONLY,
-      relayTransport: ManagedWebRTCRelayTransport.MANAGED_WEBRTC_RELAY_TRANSPORT_TCP,
+      cloudRelayMode: CloudRelayMode.RELAY_ONLY,
+      relayTransport: CloudRelayTransport.TCP,
     }), undefined)
   })
 

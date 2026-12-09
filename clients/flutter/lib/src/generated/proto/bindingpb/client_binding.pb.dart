@@ -412,8 +412,8 @@ class ConnectionSnapshot extends $pb.GeneratedMessage {
 class ConnectionPolicy extends $pb.GeneratedMessage {
   factory ConnectionPolicy({
     $1.EndpointRoutePreference? routePreference,
-    $1.ManagedWebRTCRelayMode? cloudRelayMode,
-    $1.ManagedWebRTCRelayTransport? relayTransport,
+    $1.CloudRelayMode? cloudRelayMode,
+    $1.CloudRelayTransport? relayTransport,
   }) {
     final result = ConnectionPolicy._();
     if (routePreference != null) result.routePreference = routePreference;
@@ -439,11 +439,10 @@ class ConnectionPolicy extends $pb.GeneratedMessage {
     ..aE<$1.EndpointRoutePreference>(
         1, _omitFieldNames ? '' : 'routePreference',
         enumValues: $1.EndpointRoutePreference.values)
-    ..aE<$1.ManagedWebRTCRelayMode>(2, _omitFieldNames ? '' : 'cloudRelayMode',
-        enumValues: $1.ManagedWebRTCRelayMode.values)
-    ..aE<$1.ManagedWebRTCRelayTransport>(
-        3, _omitFieldNames ? '' : 'relayTransport',
-        enumValues: $1.ManagedWebRTCRelayTransport.values)
+    ..aE<$1.CloudRelayMode>(2, _omitFieldNames ? '' : 'cloudRelayMode',
+        enumValues: $1.CloudRelayMode.values)
+    ..aE<$1.CloudRelayTransport>(3, _omitFieldNames ? '' : 'relayTransport',
+        enumValues: $1.CloudRelayTransport.values)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -477,22 +476,21 @@ class ConnectionPolicy extends $pb.GeneratedMessage {
   @$pb.TagNumber(1)
   void clearRoutePreference() => $_clearField(1);
 
-  /// cloud_relay_mode 约束 managed Cloud Route 使用 P2P、Relay 或自动选择；持久真值在 Go Endpoint registry。
+  /// cloud_relay_mode 约束 Cloud QUIC Route 使用直连、中继或自动选择；持久真值在 Go Endpoint registry。
   @$pb.TagNumber(2)
-  $1.ManagedWebRTCRelayMode get cloudRelayMode => $_getN(1);
+  $1.CloudRelayMode get cloudRelayMode => $_getN(1);
   @$pb.TagNumber(2)
-  set cloudRelayMode($1.ManagedWebRTCRelayMode value) => $_setField(2, value);
+  set cloudRelayMode($1.CloudRelayMode value) => $_setField(2, value);
   @$pb.TagNumber(2)
   $core.bool hasCloudRelayMode() => $_has(1);
   @$pb.TagNumber(2)
   void clearCloudRelayMode() => $_clearField(2);
 
-  /// relay_transport 只在 Cloud Relay 可用时收缩 TURN UDP/TCP；UI 不得把它保存成第二份连接状态。
+  /// relay_transport 只在 Cloud Relay 可用时收缩中继传输协议（UDP/TCP）；UI 不得把它保存成第二份连接状态。
   @$pb.TagNumber(3)
-  $1.ManagedWebRTCRelayTransport get relayTransport => $_getN(2);
+  $1.CloudRelayTransport get relayTransport => $_getN(2);
   @$pb.TagNumber(3)
-  set relayTransport($1.ManagedWebRTCRelayTransport value) =>
-      $_setField(3, value);
+  set relayTransport($1.CloudRelayTransport value) => $_setField(3, value);
   @$pb.TagNumber(3)
   $core.bool hasRelayTransport() => $_has(2);
   @$pb.TagNumber(3)
@@ -2988,638 +2986,6 @@ class EndpointDeleteResult extends $pb.GeneratedMessage {
   $0.ApiError ensureError() => $_ensure(4);
 }
 
-/// EndpointShareReceiveRequest 通过 Go Client Engine 接收一次性 TLS share bundle，只生成待确认预览。
-class EndpointShareReceiveRequest extends $pb.GeneratedMessage {
-  factory EndpointShareReceiveRequest({
-    $core.String? requestId,
-    $core.String? portableOffer,
-  }) {
-    final result = EndpointShareReceiveRequest._();
-    if (requestId != null) result.requestId = requestId;
-    if (portableOffer != null) result.portableOffer = portableOffer;
-    return result;
-  }
-
-  EndpointShareReceiveRequest._();
-
-  factory EndpointShareReceiveRequest.fromBuffer($core.List<$core.int> data,
-          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      EndpointShareReceiveRequest()..mergeFromBuffer(data, registry);
-  factory EndpointShareReceiveRequest.fromJson($core.String json,
-          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      EndpointShareReceiveRequest()..mergeFromJson(json, registry);
-
-  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
-      _omitMessageNames ? '' : 'EndpointShareReceiveRequest',
-      package: const $pb.PackageName(
-          _omitMessageNames ? '' : 'anytty.client.binding.v1'),
-      createEmptyInstance: EndpointShareReceiveRequest.$_createMessage)
-    ..aOS(1, _omitFieldNames ? '' : 'requestId')
-    ..aOS(2, _omitFieldNames ? '' : 'portableOffer')
-    ..hasRequiredFields = false;
-
-  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
-  EndpointShareReceiveRequest clone() => deepCopy();
-  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
-  EndpointShareReceiveRequest copyWith(
-          void Function(EndpointShareReceiveRequest) updates) =>
-      super.copyWith(
-              (message) => updates(message as EndpointShareReceiveRequest))
-          as EndpointShareReceiveRequest;
-
-  @$core.override
-  $pb.BuilderInfo get info_ => _i;
-
-  @$core.pragma('dart2js:noInline')
-  @$core.Deprecated(
-      'Use EndpointShareReceiveRequest() / EndpointShareReceiveRequest.new instead')
-  static EndpointShareReceiveRequest create() =>
-      EndpointShareReceiveRequest._();
-  static $pb.GeneratedMessage $_createMessage() =>
-      EndpointShareReceiveRequest._();
-  @$core.override
-  EndpointShareReceiveRequest createEmptyInstance() =>
-      EndpointShareReceiveRequest._();
-  @$core.pragma('dart2js:noInline')
-  static EndpointShareReceiveRequest getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<EndpointShareReceiveRequest>(
-          EndpointShareReceiveRequest.$_createMessage);
-  static EndpointShareReceiveRequest? _defaultInstance;
-
-  @$pb.TagNumber(1)
-  $core.String get requestId => $_getSZ(0);
-  @$pb.TagNumber(1)
-  set requestId($core.String value) => $_setString(0, value);
-  @$pb.TagNumber(1)
-  $core.bool hasRequestId() => $_has(0);
-  @$pb.TagNumber(1)
-  void clearRequestId() => $_clearField(1);
-
-  @$pb.TagNumber(2)
-  $core.String get portableOffer => $_getSZ(1);
-  @$pb.TagNumber(2)
-  set portableOffer($core.String value) => $_setString(1, value);
-  @$pb.TagNumber(2)
-  $core.bool hasPortableOffer() => $_has(1);
-  @$pb.TagNumber(2)
-  void clearPortableOffer() => $_clearField(2);
-}
-
-class EndpointShareRouteDiff extends $pb.GeneratedMessage {
-  factory EndpointShareRouteDiff({
-    $core.String? routeId,
-    $core.String? routeKind,
-    $core.String? action,
-  }) {
-    final result = EndpointShareRouteDiff._();
-    if (routeId != null) result.routeId = routeId;
-    if (routeKind != null) result.routeKind = routeKind;
-    if (action != null) result.action = action;
-    return result;
-  }
-
-  EndpointShareRouteDiff._();
-
-  factory EndpointShareRouteDiff.fromBuffer($core.List<$core.int> data,
-          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      EndpointShareRouteDiff()..mergeFromBuffer(data, registry);
-  factory EndpointShareRouteDiff.fromJson($core.String json,
-          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      EndpointShareRouteDiff()..mergeFromJson(json, registry);
-
-  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
-      _omitMessageNames ? '' : 'EndpointShareRouteDiff',
-      package: const $pb.PackageName(
-          _omitMessageNames ? '' : 'anytty.client.binding.v1'),
-      createEmptyInstance: EndpointShareRouteDiff.$_createMessage)
-    ..aOS(1, _omitFieldNames ? '' : 'routeId')
-    ..aOS(2, _omitFieldNames ? '' : 'routeKind')
-    ..aOS(3, _omitFieldNames ? '' : 'action')
-    ..hasRequiredFields = false;
-
-  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
-  EndpointShareRouteDiff clone() => deepCopy();
-  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
-  EndpointShareRouteDiff copyWith(
-          void Function(EndpointShareRouteDiff) updates) =>
-      super.copyWith((message) => updates(message as EndpointShareRouteDiff))
-          as EndpointShareRouteDiff;
-
-  @$core.override
-  $pb.BuilderInfo get info_ => _i;
-
-  @$core.pragma('dart2js:noInline')
-  @$core.Deprecated(
-      'Use EndpointShareRouteDiff() / EndpointShareRouteDiff.new instead')
-  static EndpointShareRouteDiff create() => EndpointShareRouteDiff._();
-  static $pb.GeneratedMessage $_createMessage() => EndpointShareRouteDiff._();
-  @$core.override
-  EndpointShareRouteDiff createEmptyInstance() => EndpointShareRouteDiff._();
-  @$core.pragma('dart2js:noInline')
-  static EndpointShareRouteDiff getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<EndpointShareRouteDiff>(
-          EndpointShareRouteDiff.$_createMessage);
-  static EndpointShareRouteDiff? _defaultInstance;
-
-  @$pb.TagNumber(1)
-  $core.String get routeId => $_getSZ(0);
-  @$pb.TagNumber(1)
-  set routeId($core.String value) => $_setString(0, value);
-  @$pb.TagNumber(1)
-  $core.bool hasRouteId() => $_has(0);
-  @$pb.TagNumber(1)
-  void clearRouteId() => $_clearField(1);
-
-  @$pb.TagNumber(2)
-  $core.String get routeKind => $_getSZ(1);
-  @$pb.TagNumber(2)
-  set routeKind($core.String value) => $_setString(1, value);
-  @$pb.TagNumber(2)
-  $core.bool hasRouteKind() => $_has(1);
-  @$pb.TagNumber(2)
-  void clearRouteKind() => $_clearField(2);
-
-  @$pb.TagNumber(3)
-  $core.String get action => $_getSZ(2);
-  @$pb.TagNumber(3)
-  set action($core.String value) => $_setString(2, value);
-  @$pb.TagNumber(3)
-  $core.bool hasAction() => $_has(2);
-  @$pb.TagNumber(3)
-  void clearAction() => $_clearField(3);
-}
-
-/// EndpointSharePreview 是 Go 根据当前 registry 与已验证 share bundle 计算的确认信息。
-class EndpointSharePreview extends $pb.GeneratedMessage {
-  factory EndpointSharePreview({
-    $core.String? importToken,
-    $core.String? endpointId,
-    $core.String? label,
-    $1.EndpointDaemonIdentity? identity,
-    $core.Iterable<EndpointShareRouteDiff>? routeDiffs,
-    $core.bool? connectModeChanged,
-    $core.bool? selectionPolicyChanged,
-    $core.Iterable<$1.EndpointCredentialDescriptor>? credentialDescriptors,
-    $fixnum.Int64? expiresAtUnixNano,
-  }) {
-    final result = EndpointSharePreview._();
-    if (importToken != null) result.importToken = importToken;
-    if (endpointId != null) result.endpointId = endpointId;
-    if (label != null) result.label = label;
-    if (identity != null) result.identity = identity;
-    if (routeDiffs != null) result.routeDiffs.addAll(routeDiffs);
-    if (connectModeChanged != null)
-      result.connectModeChanged = connectModeChanged;
-    if (selectionPolicyChanged != null)
-      result.selectionPolicyChanged = selectionPolicyChanged;
-    if (credentialDescriptors != null)
-      result.credentialDescriptors.addAll(credentialDescriptors);
-    if (expiresAtUnixNano != null) result.expiresAtUnixNano = expiresAtUnixNano;
-    return result;
-  }
-
-  EndpointSharePreview._();
-
-  factory EndpointSharePreview.fromBuffer($core.List<$core.int> data,
-          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      EndpointSharePreview()..mergeFromBuffer(data, registry);
-  factory EndpointSharePreview.fromJson($core.String json,
-          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      EndpointSharePreview()..mergeFromJson(json, registry);
-
-  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
-      _omitMessageNames ? '' : 'EndpointSharePreview',
-      package: const $pb.PackageName(
-          _omitMessageNames ? '' : 'anytty.client.binding.v1'),
-      createEmptyInstance: EndpointSharePreview.$_createMessage)
-    ..aOS(1, _omitFieldNames ? '' : 'importToken')
-    ..aOS(2, _omitFieldNames ? '' : 'endpointId')
-    ..aOS(3, _omitFieldNames ? '' : 'label')
-    ..aOM<$1.EndpointDaemonIdentity>(4, _omitFieldNames ? '' : 'identity',
-        subBuilder: $1.EndpointDaemonIdentity.$_createMessage)
-    ..pPM<EndpointShareRouteDiff>(5, _omitFieldNames ? '' : 'routeDiffs',
-        subBuilder: EndpointShareRouteDiff.$_createMessage)
-    ..aOB(6, _omitFieldNames ? '' : 'connectModeChanged')
-    ..aOB(7, _omitFieldNames ? '' : 'selectionPolicyChanged')
-    ..pPM<$1.EndpointCredentialDescriptor>(
-        8, _omitFieldNames ? '' : 'credentialDescriptors',
-        subBuilder: $1.EndpointCredentialDescriptor.$_createMessage)
-    ..aInt64(9, _omitFieldNames ? '' : 'expiresAtUnixNano')
-    ..hasRequiredFields = false;
-
-  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
-  EndpointSharePreview clone() => deepCopy();
-  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
-  EndpointSharePreview copyWith(void Function(EndpointSharePreview) updates) =>
-      super.copyWith((message) => updates(message as EndpointSharePreview))
-          as EndpointSharePreview;
-
-  @$core.override
-  $pb.BuilderInfo get info_ => _i;
-
-  @$core.pragma('dart2js:noInline')
-  @$core.Deprecated(
-      'Use EndpointSharePreview() / EndpointSharePreview.new instead')
-  static EndpointSharePreview create() => EndpointSharePreview._();
-  static $pb.GeneratedMessage $_createMessage() => EndpointSharePreview._();
-  @$core.override
-  EndpointSharePreview createEmptyInstance() => EndpointSharePreview._();
-  @$core.pragma('dart2js:noInline')
-  static EndpointSharePreview getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<EndpointSharePreview>(
-          EndpointSharePreview.$_createMessage);
-  static EndpointSharePreview? _defaultInstance;
-
-  @$pb.TagNumber(1)
-  $core.String get importToken => $_getSZ(0);
-  @$pb.TagNumber(1)
-  set importToken($core.String value) => $_setString(0, value);
-  @$pb.TagNumber(1)
-  $core.bool hasImportToken() => $_has(0);
-  @$pb.TagNumber(1)
-  void clearImportToken() => $_clearField(1);
-
-  @$pb.TagNumber(2)
-  $core.String get endpointId => $_getSZ(1);
-  @$pb.TagNumber(2)
-  set endpointId($core.String value) => $_setString(1, value);
-  @$pb.TagNumber(2)
-  $core.bool hasEndpointId() => $_has(1);
-  @$pb.TagNumber(2)
-  void clearEndpointId() => $_clearField(2);
-
-  @$pb.TagNumber(3)
-  $core.String get label => $_getSZ(2);
-  @$pb.TagNumber(3)
-  set label($core.String value) => $_setString(2, value);
-  @$pb.TagNumber(3)
-  $core.bool hasLabel() => $_has(2);
-  @$pb.TagNumber(3)
-  void clearLabel() => $_clearField(3);
-
-  @$pb.TagNumber(4)
-  $1.EndpointDaemonIdentity get identity => $_getN(3);
-  @$pb.TagNumber(4)
-  set identity($1.EndpointDaemonIdentity value) => $_setField(4, value);
-  @$pb.TagNumber(4)
-  $core.bool hasIdentity() => $_has(3);
-  @$pb.TagNumber(4)
-  void clearIdentity() => $_clearField(4);
-  @$pb.TagNumber(4)
-  $1.EndpointDaemonIdentity ensureIdentity() => $_ensure(3);
-
-  @$pb.TagNumber(5)
-  $pb.PbList<EndpointShareRouteDiff> get routeDiffs => $_getList(4);
-
-  @$pb.TagNumber(6)
-  $core.bool get connectModeChanged => $_getBF(5);
-  @$pb.TagNumber(6)
-  set connectModeChanged($core.bool value) => $_setBool(5, value);
-  @$pb.TagNumber(6)
-  $core.bool hasConnectModeChanged() => $_has(5);
-  @$pb.TagNumber(6)
-  void clearConnectModeChanged() => $_clearField(6);
-
-  @$pb.TagNumber(7)
-  $core.bool get selectionPolicyChanged => $_getBF(6);
-  @$pb.TagNumber(7)
-  set selectionPolicyChanged($core.bool value) => $_setBool(6, value);
-  @$pb.TagNumber(7)
-  $core.bool hasSelectionPolicyChanged() => $_has(6);
-  @$pb.TagNumber(7)
-  void clearSelectionPolicyChanged() => $_clearField(7);
-
-  @$pb.TagNumber(8)
-  $pb.PbList<$1.EndpointCredentialDescriptor> get credentialDescriptors =>
-      $_getList(7);
-
-  @$pb.TagNumber(9)
-  $fixnum.Int64 get expiresAtUnixNano => $_getI64(8);
-  @$pb.TagNumber(9)
-  set expiresAtUnixNano($fixnum.Int64 value) => $_setInt64(8, value);
-  @$pb.TagNumber(9)
-  $core.bool hasExpiresAtUnixNano() => $_has(8);
-  @$pb.TagNumber(9)
-  void clearExpiresAtUnixNano() => $_clearField(9);
-}
-
-class EndpointShareReceiveResult extends $pb.GeneratedMessage {
-  factory EndpointShareReceiveResult({
-    $core.String? requestId,
-    $fixnum.Int64? operationHandle,
-    EndpointSharePreview? preview,
-    $0.ApiError? error,
-  }) {
-    final result = EndpointShareReceiveResult._();
-    if (requestId != null) result.requestId = requestId;
-    if (operationHandle != null) result.operationHandle = operationHandle;
-    if (preview != null) result.preview = preview;
-    if (error != null) result.error = error;
-    return result;
-  }
-
-  EndpointShareReceiveResult._();
-
-  factory EndpointShareReceiveResult.fromBuffer($core.List<$core.int> data,
-          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      EndpointShareReceiveResult()..mergeFromBuffer(data, registry);
-  factory EndpointShareReceiveResult.fromJson($core.String json,
-          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      EndpointShareReceiveResult()..mergeFromJson(json, registry);
-
-  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
-      _omitMessageNames ? '' : 'EndpointShareReceiveResult',
-      package: const $pb.PackageName(
-          _omitMessageNames ? '' : 'anytty.client.binding.v1'),
-      createEmptyInstance: EndpointShareReceiveResult.$_createMessage)
-    ..aOS(1, _omitFieldNames ? '' : 'requestId')
-    ..a<$fixnum.Int64>(
-        2, _omitFieldNames ? '' : 'operationHandle', $pb.PbFieldType.OU6,
-        defaultOrMaker: $fixnum.Int64.ZERO)
-    ..aOM<EndpointSharePreview>(3, _omitFieldNames ? '' : 'preview',
-        subBuilder: EndpointSharePreview.$_createMessage)
-    ..aOM<$0.ApiError>(4, _omitFieldNames ? '' : 'error',
-        subBuilder: $0.ApiError.$_createMessage)
-    ..hasRequiredFields = false;
-
-  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
-  EndpointShareReceiveResult clone() => deepCopy();
-  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
-  EndpointShareReceiveResult copyWith(
-          void Function(EndpointShareReceiveResult) updates) =>
-      super.copyWith(
-              (message) => updates(message as EndpointShareReceiveResult))
-          as EndpointShareReceiveResult;
-
-  @$core.override
-  $pb.BuilderInfo get info_ => _i;
-
-  @$core.pragma('dart2js:noInline')
-  @$core.Deprecated(
-      'Use EndpointShareReceiveResult() / EndpointShareReceiveResult.new instead')
-  static EndpointShareReceiveResult create() => EndpointShareReceiveResult._();
-  static $pb.GeneratedMessage $_createMessage() =>
-      EndpointShareReceiveResult._();
-  @$core.override
-  EndpointShareReceiveResult createEmptyInstance() =>
-      EndpointShareReceiveResult._();
-  @$core.pragma('dart2js:noInline')
-  static EndpointShareReceiveResult getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<EndpointShareReceiveResult>(
-          EndpointShareReceiveResult.$_createMessage);
-  static EndpointShareReceiveResult? _defaultInstance;
-
-  @$pb.TagNumber(1)
-  $core.String get requestId => $_getSZ(0);
-  @$pb.TagNumber(1)
-  set requestId($core.String value) => $_setString(0, value);
-  @$pb.TagNumber(1)
-  $core.bool hasRequestId() => $_has(0);
-  @$pb.TagNumber(1)
-  void clearRequestId() => $_clearField(1);
-
-  @$pb.TagNumber(2)
-  $fixnum.Int64 get operationHandle => $_getI64(1);
-  @$pb.TagNumber(2)
-  set operationHandle($fixnum.Int64 value) => $_setInt64(1, value);
-  @$pb.TagNumber(2)
-  $core.bool hasOperationHandle() => $_has(1);
-  @$pb.TagNumber(2)
-  void clearOperationHandle() => $_clearField(2);
-
-  @$pb.TagNumber(3)
-  EndpointSharePreview get preview => $_getN(2);
-  @$pb.TagNumber(3)
-  set preview(EndpointSharePreview value) => $_setField(3, value);
-  @$pb.TagNumber(3)
-  $core.bool hasPreview() => $_has(2);
-  @$pb.TagNumber(3)
-  void clearPreview() => $_clearField(3);
-  @$pb.TagNumber(3)
-  EndpointSharePreview ensurePreview() => $_ensure(2);
-
-  @$pb.TagNumber(4)
-  $0.ApiError get error => $_getN(3);
-  @$pb.TagNumber(4)
-  set error($0.ApiError value) => $_setField(4, value);
-  @$pb.TagNumber(4)
-  $core.bool hasError() => $_has(3);
-  @$pb.TagNumber(4)
-  void clearError() => $_clearField(4);
-  @$pb.TagNumber(4)
-  $0.ApiError ensureError() => $_ensure(3);
-}
-
-/// EndpointShareCommitRequest 仅提交当前 generation 内尚未过期的 preview token。
-class EndpointShareCommitRequest extends $pb.GeneratedMessage {
-  factory EndpointShareCommitRequest({
-    $core.String? requestId,
-    $core.String? importToken,
-  }) {
-    final result = EndpointShareCommitRequest._();
-    if (requestId != null) result.requestId = requestId;
-    if (importToken != null) result.importToken = importToken;
-    return result;
-  }
-
-  EndpointShareCommitRequest._();
-
-  factory EndpointShareCommitRequest.fromBuffer($core.List<$core.int> data,
-          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      EndpointShareCommitRequest()..mergeFromBuffer(data, registry);
-  factory EndpointShareCommitRequest.fromJson($core.String json,
-          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      EndpointShareCommitRequest()..mergeFromJson(json, registry);
-
-  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
-      _omitMessageNames ? '' : 'EndpointShareCommitRequest',
-      package: const $pb.PackageName(
-          _omitMessageNames ? '' : 'anytty.client.binding.v1'),
-      createEmptyInstance: EndpointShareCommitRequest.$_createMessage)
-    ..aOS(1, _omitFieldNames ? '' : 'requestId')
-    ..aOS(2, _omitFieldNames ? '' : 'importToken')
-    ..hasRequiredFields = false;
-
-  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
-  EndpointShareCommitRequest clone() => deepCopy();
-  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
-  EndpointShareCommitRequest copyWith(
-          void Function(EndpointShareCommitRequest) updates) =>
-      super.copyWith(
-              (message) => updates(message as EndpointShareCommitRequest))
-          as EndpointShareCommitRequest;
-
-  @$core.override
-  $pb.BuilderInfo get info_ => _i;
-
-  @$core.pragma('dart2js:noInline')
-  @$core.Deprecated(
-      'Use EndpointShareCommitRequest() / EndpointShareCommitRequest.new instead')
-  static EndpointShareCommitRequest create() => EndpointShareCommitRequest._();
-  static $pb.GeneratedMessage $_createMessage() =>
-      EndpointShareCommitRequest._();
-  @$core.override
-  EndpointShareCommitRequest createEmptyInstance() =>
-      EndpointShareCommitRequest._();
-  @$core.pragma('dart2js:noInline')
-  static EndpointShareCommitRequest getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<EndpointShareCommitRequest>(
-          EndpointShareCommitRequest.$_createMessage);
-  static EndpointShareCommitRequest? _defaultInstance;
-
-  @$pb.TagNumber(1)
-  $core.String get requestId => $_getSZ(0);
-  @$pb.TagNumber(1)
-  set requestId($core.String value) => $_setString(0, value);
-  @$pb.TagNumber(1)
-  $core.bool hasRequestId() => $_has(0);
-  @$pb.TagNumber(1)
-  void clearRequestId() => $_clearField(1);
-
-  @$pb.TagNumber(2)
-  $core.String get importToken => $_getSZ(1);
-  @$pb.TagNumber(2)
-  set importToken($core.String value) => $_setString(1, value);
-  @$pb.TagNumber(2)
-  $core.bool hasImportToken() => $_has(1);
-  @$pb.TagNumber(2)
-  void clearImportToken() => $_clearField(2);
-}
-
-class EndpointShareCommitResult extends $pb.GeneratedMessage {
-  factory EndpointShareCommitResult({
-    $core.String? requestId,
-    $fixnum.Int64? operationHandle,
-    $1.EndpointConfigV1? endpoint,
-    $1.EndpointRegistryV1? registry,
-    $core.bool? authorizationRequired,
-    $0.ApiError? error,
-  }) {
-    final result = EndpointShareCommitResult._();
-    if (requestId != null) result.requestId = requestId;
-    if (operationHandle != null) result.operationHandle = operationHandle;
-    if (endpoint != null) result.endpoint = endpoint;
-    if (registry != null) result.registry = registry;
-    if (authorizationRequired != null)
-      result.authorizationRequired = authorizationRequired;
-    if (error != null) result.error = error;
-    return result;
-  }
-
-  EndpointShareCommitResult._();
-
-  factory EndpointShareCommitResult.fromBuffer($core.List<$core.int> data,
-          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      EndpointShareCommitResult()..mergeFromBuffer(data, registry);
-  factory EndpointShareCommitResult.fromJson($core.String json,
-          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      EndpointShareCommitResult()..mergeFromJson(json, registry);
-
-  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
-      _omitMessageNames ? '' : 'EndpointShareCommitResult',
-      package: const $pb.PackageName(
-          _omitMessageNames ? '' : 'anytty.client.binding.v1'),
-      createEmptyInstance: EndpointShareCommitResult.$_createMessage)
-    ..aOS(1, _omitFieldNames ? '' : 'requestId')
-    ..a<$fixnum.Int64>(
-        2, _omitFieldNames ? '' : 'operationHandle', $pb.PbFieldType.OU6,
-        defaultOrMaker: $fixnum.Int64.ZERO)
-    ..aOM<$1.EndpointConfigV1>(3, _omitFieldNames ? '' : 'endpoint',
-        subBuilder: $1.EndpointConfigV1.$_createMessage)
-    ..aOM<$1.EndpointRegistryV1>(4, _omitFieldNames ? '' : 'registry',
-        subBuilder: $1.EndpointRegistryV1.$_createMessage)
-    ..aOB(5, _omitFieldNames ? '' : 'authorizationRequired')
-    ..aOM<$0.ApiError>(6, _omitFieldNames ? '' : 'error',
-        subBuilder: $0.ApiError.$_createMessage)
-    ..hasRequiredFields = false;
-
-  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
-  EndpointShareCommitResult clone() => deepCopy();
-  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
-  EndpointShareCommitResult copyWith(
-          void Function(EndpointShareCommitResult) updates) =>
-      super.copyWith((message) => updates(message as EndpointShareCommitResult))
-          as EndpointShareCommitResult;
-
-  @$core.override
-  $pb.BuilderInfo get info_ => _i;
-
-  @$core.pragma('dart2js:noInline')
-  @$core.Deprecated(
-      'Use EndpointShareCommitResult() / EndpointShareCommitResult.new instead')
-  static EndpointShareCommitResult create() => EndpointShareCommitResult._();
-  static $pb.GeneratedMessage $_createMessage() =>
-      EndpointShareCommitResult._();
-  @$core.override
-  EndpointShareCommitResult createEmptyInstance() =>
-      EndpointShareCommitResult._();
-  @$core.pragma('dart2js:noInline')
-  static EndpointShareCommitResult getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<EndpointShareCommitResult>(
-          EndpointShareCommitResult.$_createMessage);
-  static EndpointShareCommitResult? _defaultInstance;
-
-  @$pb.TagNumber(1)
-  $core.String get requestId => $_getSZ(0);
-  @$pb.TagNumber(1)
-  set requestId($core.String value) => $_setString(0, value);
-  @$pb.TagNumber(1)
-  $core.bool hasRequestId() => $_has(0);
-  @$pb.TagNumber(1)
-  void clearRequestId() => $_clearField(1);
-
-  @$pb.TagNumber(2)
-  $fixnum.Int64 get operationHandle => $_getI64(1);
-  @$pb.TagNumber(2)
-  set operationHandle($fixnum.Int64 value) => $_setInt64(1, value);
-  @$pb.TagNumber(2)
-  $core.bool hasOperationHandle() => $_has(1);
-  @$pb.TagNumber(2)
-  void clearOperationHandle() => $_clearField(2);
-
-  @$pb.TagNumber(3)
-  $1.EndpointConfigV1 get endpoint => $_getN(2);
-  @$pb.TagNumber(3)
-  set endpoint($1.EndpointConfigV1 value) => $_setField(3, value);
-  @$pb.TagNumber(3)
-  $core.bool hasEndpoint() => $_has(2);
-  @$pb.TagNumber(3)
-  void clearEndpoint() => $_clearField(3);
-  @$pb.TagNumber(3)
-  $1.EndpointConfigV1 ensureEndpoint() => $_ensure(2);
-
-  @$pb.TagNumber(4)
-  $1.EndpointRegistryV1 get registry => $_getN(3);
-  @$pb.TagNumber(4)
-  set registry($1.EndpointRegistryV1 value) => $_setField(4, value);
-  @$pb.TagNumber(4)
-  $core.bool hasRegistry() => $_has(3);
-  @$pb.TagNumber(4)
-  void clearRegistry() => $_clearField(4);
-  @$pb.TagNumber(4)
-  $1.EndpointRegistryV1 ensureRegistry() => $_ensure(3);
-
-  @$pb.TagNumber(5)
-  $core.bool get authorizationRequired => $_getBF(4);
-  @$pb.TagNumber(5)
-  set authorizationRequired($core.bool value) => $_setBool(4, value);
-  @$pb.TagNumber(5)
-  $core.bool hasAuthorizationRequired() => $_has(4);
-  @$pb.TagNumber(5)
-  void clearAuthorizationRequired() => $_clearField(5);
-
-  @$pb.TagNumber(6)
-  $0.ApiError get error => $_getN(5);
-  @$pb.TagNumber(6)
-  set error($0.ApiError value) => $_setField(6, value);
-  @$pb.TagNumber(6)
-  $core.bool hasError() => $_has(5);
-  @$pb.TagNumber(6)
-  void clearError() => $_clearField(6);
-  @$pb.TagNumber(6)
-  $0.ApiError ensureError() => $_ensure(5);
-}
-
 /// SSHCredentialProvisionRequest 让 Go Client Engine 为已存在的 SSH Route 准备目标平台 signer。
 /// endpoint_id/route_id 只定位 Go registry 中的 Route；平台不会收到或解析 Endpoint 配置。
 class SSHCredentialProvisionRequest extends $pb.GeneratedMessage {
@@ -4094,8 +3460,6 @@ enum EngineCommand_Command {
   endpointRegistryGet,
   endpointUpsert,
   endpointDelete,
-  endpointShareReceive,
-  endpointShareCommit,
   sshCredentialProvision,
   connectionPolicyGet,
   connectionPolicyApply,
@@ -4114,8 +3478,6 @@ class EngineCommand extends $pb.GeneratedMessage {
     EndpointRegistryGetRequest? endpointRegistryGet,
     EndpointUpsertRequest? endpointUpsert,
     EndpointDeleteRequest? endpointDelete,
-    EndpointShareReceiveRequest? endpointShareReceive,
-    EndpointShareCommitRequest? endpointShareCommit,
     SSHCredentialProvisionRequest? sshCredentialProvision,
     ConnectionPolicyGetRequest? connectionPolicyGet,
     ConnectionPolicyApplyRequest? connectionPolicyApply,
@@ -4132,10 +3494,6 @@ class EngineCommand extends $pb.GeneratedMessage {
       result.endpointRegistryGet = endpointRegistryGet;
     if (endpointUpsert != null) result.endpointUpsert = endpointUpsert;
     if (endpointDelete != null) result.endpointDelete = endpointDelete;
-    if (endpointShareReceive != null)
-      result.endpointShareReceive = endpointShareReceive;
-    if (endpointShareCommit != null)
-      result.endpointShareCommit = endpointShareCommit;
     if (sshCredentialProvision != null)
       result.sshCredentialProvision = sshCredentialProvision;
     if (connectionPolicyGet != null)
@@ -4170,8 +3528,6 @@ class EngineCommand extends $pb.GeneratedMessage {
     3: EngineCommand_Command.endpointRegistryGet,
     4: EngineCommand_Command.endpointUpsert,
     5: EngineCommand_Command.endpointDelete,
-    6: EngineCommand_Command.endpointShareReceive,
-    7: EngineCommand_Command.endpointShareCommit,
     8: EngineCommand_Command.sshCredentialProvision,
     9: EngineCommand_Command.connectionPolicyGet,
     10: EngineCommand_Command.connectionPolicyApply,
@@ -4187,7 +3543,7 @@ class EngineCommand extends $pb.GeneratedMessage {
       package: const $pb.PackageName(
           _omitMessageNames ? '' : 'anytty.client.binding.v1'),
       createEmptyInstance: EngineCommand.$_createMessage)
-    ..oo(0, [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15])
+    ..oo(0, [1, 2, 3, 4, 5, 8, 9, 10, 11, 12, 13, 14, 15])
     ..aOM<ImportPairingRequest>(1, _omitFieldNames ? '' : 'importPairing',
         subBuilder: ImportPairingRequest.$_createMessage)
     ..aOM<DeleteCredentialRequest>(2, _omitFieldNames ? '' : 'deleteCredential',
@@ -4199,12 +3555,6 @@ class EngineCommand extends $pb.GeneratedMessage {
         subBuilder: EndpointUpsertRequest.$_createMessage)
     ..aOM<EndpointDeleteRequest>(5, _omitFieldNames ? '' : 'endpointDelete',
         subBuilder: EndpointDeleteRequest.$_createMessage)
-    ..aOM<EndpointShareReceiveRequest>(
-        6, _omitFieldNames ? '' : 'endpointShareReceive',
-        subBuilder: EndpointShareReceiveRequest.$_createMessage)
-    ..aOM<EndpointShareCommitRequest>(
-        7, _omitFieldNames ? '' : 'endpointShareCommit',
-        subBuilder: EndpointShareCommitRequest.$_createMessage)
     ..aOM<SSHCredentialProvisionRequest>(
         8, _omitFieldNames ? '' : 'sshCredentialProvision',
         subBuilder: SSHCredentialProvisionRequest.$_createMessage)
@@ -4258,8 +3608,6 @@ class EngineCommand extends $pb.GeneratedMessage {
   @$pb.TagNumber(3)
   @$pb.TagNumber(4)
   @$pb.TagNumber(5)
-  @$pb.TagNumber(6)
-  @$pb.TagNumber(7)
   @$pb.TagNumber(8)
   @$pb.TagNumber(9)
   @$pb.TagNumber(10)
@@ -4275,8 +3623,6 @@ class EngineCommand extends $pb.GeneratedMessage {
   @$pb.TagNumber(3)
   @$pb.TagNumber(4)
   @$pb.TagNumber(5)
-  @$pb.TagNumber(6)
-  @$pb.TagNumber(7)
   @$pb.TagNumber(8)
   @$pb.TagNumber(9)
   @$pb.TagNumber(10)
@@ -4343,126 +3689,102 @@ class EngineCommand extends $pb.GeneratedMessage {
   @$pb.TagNumber(5)
   EndpointDeleteRequest ensureEndpointDelete() => $_ensure(4);
 
-  @$pb.TagNumber(6)
-  EndpointShareReceiveRequest get endpointShareReceive => $_getN(5);
-  @$pb.TagNumber(6)
-  set endpointShareReceive(EndpointShareReceiveRequest value) =>
-      $_setField(6, value);
-  @$pb.TagNumber(6)
-  $core.bool hasEndpointShareReceive() => $_has(5);
-  @$pb.TagNumber(6)
-  void clearEndpointShareReceive() => $_clearField(6);
-  @$pb.TagNumber(6)
-  EndpointShareReceiveRequest ensureEndpointShareReceive() => $_ensure(5);
-
-  @$pb.TagNumber(7)
-  EndpointShareCommitRequest get endpointShareCommit => $_getN(6);
-  @$pb.TagNumber(7)
-  set endpointShareCommit(EndpointShareCommitRequest value) =>
-      $_setField(7, value);
-  @$pb.TagNumber(7)
-  $core.bool hasEndpointShareCommit() => $_has(6);
-  @$pb.TagNumber(7)
-  void clearEndpointShareCommit() => $_clearField(7);
-  @$pb.TagNumber(7)
-  EndpointShareCommitRequest ensureEndpointShareCommit() => $_ensure(6);
-
   @$pb.TagNumber(8)
-  SSHCredentialProvisionRequest get sshCredentialProvision => $_getN(7);
+  SSHCredentialProvisionRequest get sshCredentialProvision => $_getN(5);
   @$pb.TagNumber(8)
   set sshCredentialProvision(SSHCredentialProvisionRequest value) =>
       $_setField(8, value);
   @$pb.TagNumber(8)
-  $core.bool hasSshCredentialProvision() => $_has(7);
+  $core.bool hasSshCredentialProvision() => $_has(5);
   @$pb.TagNumber(8)
   void clearSshCredentialProvision() => $_clearField(8);
   @$pb.TagNumber(8)
-  SSHCredentialProvisionRequest ensureSshCredentialProvision() => $_ensure(7);
+  SSHCredentialProvisionRequest ensureSshCredentialProvision() => $_ensure(5);
 
   @$pb.TagNumber(9)
-  ConnectionPolicyGetRequest get connectionPolicyGet => $_getN(8);
+  ConnectionPolicyGetRequest get connectionPolicyGet => $_getN(6);
   @$pb.TagNumber(9)
   set connectionPolicyGet(ConnectionPolicyGetRequest value) =>
       $_setField(9, value);
   @$pb.TagNumber(9)
-  $core.bool hasConnectionPolicyGet() => $_has(8);
+  $core.bool hasConnectionPolicyGet() => $_has(6);
   @$pb.TagNumber(9)
   void clearConnectionPolicyGet() => $_clearField(9);
   @$pb.TagNumber(9)
-  ConnectionPolicyGetRequest ensureConnectionPolicyGet() => $_ensure(8);
+  ConnectionPolicyGetRequest ensureConnectionPolicyGet() => $_ensure(6);
 
   @$pb.TagNumber(10)
-  ConnectionPolicyApplyRequest get connectionPolicyApply => $_getN(9);
+  ConnectionPolicyApplyRequest get connectionPolicyApply => $_getN(7);
   @$pb.TagNumber(10)
   set connectionPolicyApply(ConnectionPolicyApplyRequest value) =>
       $_setField(10, value);
   @$pb.TagNumber(10)
-  $core.bool hasConnectionPolicyApply() => $_has(9);
+  $core.bool hasConnectionPolicyApply() => $_has(7);
   @$pb.TagNumber(10)
   void clearConnectionPolicyApply() => $_clearField(10);
   @$pb.TagNumber(10)
-  ConnectionPolicyApplyRequest ensureConnectionPolicyApply() => $_ensure(9);
+  ConnectionPolicyApplyRequest ensureConnectionPolicyApply() => $_ensure(7);
 
   @$pb.TagNumber(11)
-  ConnectionSnapshotGetRequest get connectionSnapshotGet => $_getN(10);
+  ConnectionSnapshotGetRequest get connectionSnapshotGet => $_getN(8);
   @$pb.TagNumber(11)
   set connectionSnapshotGet(ConnectionSnapshotGetRequest value) =>
       $_setField(11, value);
   @$pb.TagNumber(11)
-  $core.bool hasConnectionSnapshotGet() => $_has(10);
+  $core.bool hasConnectionSnapshotGet() => $_has(8);
   @$pb.TagNumber(11)
   void clearConnectionSnapshotGet() => $_clearField(11);
   @$pb.TagNumber(11)
-  ConnectionSnapshotGetRequest ensureConnectionSnapshotGet() => $_ensure(10);
+  ConnectionSnapshotGetRequest ensureConnectionSnapshotGet() => $_ensure(8);
 
   @$pb.TagNumber(12)
-  SessionInvalidateRequest get sessionInvalidate => $_getN(11);
+  SessionInvalidateRequest get sessionInvalidate => $_getN(9);
   @$pb.TagNumber(12)
   set sessionInvalidate(SessionInvalidateRequest value) =>
       $_setField(12, value);
   @$pb.TagNumber(12)
-  $core.bool hasSessionInvalidate() => $_has(11);
+  $core.bool hasSessionInvalidate() => $_has(9);
   @$pb.TagNumber(12)
   void clearSessionInvalidate() => $_clearField(12);
   @$pb.TagNumber(12)
-  SessionInvalidateRequest ensureSessionInvalidate() => $_ensure(11);
+  SessionInvalidateRequest ensureSessionInvalidate() => $_ensure(9);
 
   @$pb.TagNumber(13)
-  EndpointDisconnectRequest get endpointDisconnect => $_getN(12);
+  EndpointDisconnectRequest get endpointDisconnect => $_getN(10);
   @$pb.TagNumber(13)
   set endpointDisconnect(EndpointDisconnectRequest value) =>
       $_setField(13, value);
   @$pb.TagNumber(13)
-  $core.bool hasEndpointDisconnect() => $_has(12);
+  $core.bool hasEndpointDisconnect() => $_has(10);
   @$pb.TagNumber(13)
   void clearEndpointDisconnect() => $_clearField(13);
   @$pb.TagNumber(13)
-  EndpointDisconnectRequest ensureEndpointDisconnect() => $_ensure(12);
+  EndpointDisconnectRequest ensureEndpointDisconnect() => $_ensure(10);
 
   @$pb.TagNumber(14)
-  EndpointCloudPresenceGetRequest get endpointCloudPresenceGet => $_getN(13);
+  EndpointCloudPresenceGetRequest get endpointCloudPresenceGet => $_getN(11);
   @$pb.TagNumber(14)
   set endpointCloudPresenceGet(EndpointCloudPresenceGetRequest value) =>
       $_setField(14, value);
   @$pb.TagNumber(14)
-  $core.bool hasEndpointCloudPresenceGet() => $_has(13);
+  $core.bool hasEndpointCloudPresenceGet() => $_has(11);
   @$pb.TagNumber(14)
   void clearEndpointCloudPresenceGet() => $_clearField(14);
   @$pb.TagNumber(14)
   EndpointCloudPresenceGetRequest ensureEndpointCloudPresenceGet() =>
-      $_ensure(13);
+      $_ensure(11);
 
   @$pb.TagNumber(15)
-  BrowserProxyListenRequest get browserProxyListen => $_getN(14);
+  BrowserProxyListenRequest get browserProxyListen => $_getN(12);
   @$pb.TagNumber(15)
   set browserProxyListen(BrowserProxyListenRequest value) =>
       $_setField(15, value);
   @$pb.TagNumber(15)
-  $core.bool hasBrowserProxyListen() => $_has(14);
+  $core.bool hasBrowserProxyListen() => $_has(12);
   @$pb.TagNumber(15)
   void clearBrowserProxyListen() => $_clearField(15);
   @$pb.TagNumber(15)
-  BrowserProxyListenRequest ensureBrowserProxyListen() => $_ensure(14);
+  BrowserProxyListenRequest ensureBrowserProxyListen() => $_ensure(12);
 }
 
 class OpenSessionResult extends $pb.GeneratedMessage {
@@ -5309,8 +4631,6 @@ enum EventEnvelope_Event {
   endpointRegistryGet,
   endpointUpsert,
   endpointDelete,
-  endpointShareReceive,
-  endpointShareCommit,
   sshCredentialProvision,
   connectionPolicyGet,
   connectionPolicyApply,
@@ -5338,8 +4658,6 @@ class EventEnvelope extends $pb.GeneratedMessage {
     EndpointRegistryGetResult? endpointRegistryGet,
     EndpointUpsertResult? endpointUpsert,
     EndpointDeleteResult? endpointDelete,
-    EndpointShareReceiveResult? endpointShareReceive,
-    EndpointShareCommitResult? endpointShareCommit,
     SSHCredentialProvisionResult? sshCredentialProvision,
     ConnectionPolicyGetResult? connectionPolicyGet,
     ConnectionPolicyApplyResult? connectionPolicyApply,
@@ -5367,10 +4685,6 @@ class EventEnvelope extends $pb.GeneratedMessage {
       result.endpointRegistryGet = endpointRegistryGet;
     if (endpointUpsert != null) result.endpointUpsert = endpointUpsert;
     if (endpointDelete != null) result.endpointDelete = endpointDelete;
-    if (endpointShareReceive != null)
-      result.endpointShareReceive = endpointShareReceive;
-    if (endpointShareCommit != null)
-      result.endpointShareCommit = endpointShareCommit;
     if (sshCredentialProvision != null)
       result.sshCredentialProvision = sshCredentialProvision;
     if (connectionPolicyGet != null)
@@ -5413,8 +4727,6 @@ class EventEnvelope extends $pb.GeneratedMessage {
     18: EventEnvelope_Event.endpointRegistryGet,
     19: EventEnvelope_Event.endpointUpsert,
     20: EventEnvelope_Event.endpointDelete,
-    21: EventEnvelope_Event.endpointShareReceive,
-    22: EventEnvelope_Event.endpointShareCommit,
     23: EventEnvelope_Event.sshCredentialProvision,
     24: EventEnvelope_Event.connectionPolicyGet,
     25: EventEnvelope_Event.connectionPolicyApply,
@@ -5443,8 +4755,6 @@ class EventEnvelope extends $pb.GeneratedMessage {
       18,
       19,
       20,
-      21,
-      22,
       23,
       24,
       25,
@@ -5483,12 +4793,6 @@ class EventEnvelope extends $pb.GeneratedMessage {
         subBuilder: EndpointUpsertResult.$_createMessage)
     ..aOM<EndpointDeleteResult>(20, _omitFieldNames ? '' : 'endpointDelete',
         subBuilder: EndpointDeleteResult.$_createMessage)
-    ..aOM<EndpointShareReceiveResult>(
-        21, _omitFieldNames ? '' : 'endpointShareReceive',
-        subBuilder: EndpointShareReceiveResult.$_createMessage)
-    ..aOM<EndpointShareCommitResult>(
-        22, _omitFieldNames ? '' : 'endpointShareCommit',
-        subBuilder: EndpointShareCommitResult.$_createMessage)
     ..aOM<SSHCredentialProvisionResult>(
         23, _omitFieldNames ? '' : 'sshCredentialProvision',
         subBuilder: SSHCredentialProvisionResult.$_createMessage)
@@ -5551,8 +4855,6 @@ class EventEnvelope extends $pb.GeneratedMessage {
   @$pb.TagNumber(18)
   @$pb.TagNumber(19)
   @$pb.TagNumber(20)
-  @$pb.TagNumber(21)
-  @$pb.TagNumber(22)
   @$pb.TagNumber(23)
   @$pb.TagNumber(24)
   @$pb.TagNumber(25)
@@ -5575,8 +4877,6 @@ class EventEnvelope extends $pb.GeneratedMessage {
   @$pb.TagNumber(18)
   @$pb.TagNumber(19)
   @$pb.TagNumber(20)
-  @$pb.TagNumber(21)
-  @$pb.TagNumber(22)
   @$pb.TagNumber(23)
   @$pb.TagNumber(24)
   @$pb.TagNumber(25)
@@ -5729,137 +5029,113 @@ class EventEnvelope extends $pb.GeneratedMessage {
   @$pb.TagNumber(20)
   EndpointDeleteResult ensureEndpointDelete() => $_ensure(12);
 
-  @$pb.TagNumber(21)
-  EndpointShareReceiveResult get endpointShareReceive => $_getN(13);
-  @$pb.TagNumber(21)
-  set endpointShareReceive(EndpointShareReceiveResult value) =>
-      $_setField(21, value);
-  @$pb.TagNumber(21)
-  $core.bool hasEndpointShareReceive() => $_has(13);
-  @$pb.TagNumber(21)
-  void clearEndpointShareReceive() => $_clearField(21);
-  @$pb.TagNumber(21)
-  EndpointShareReceiveResult ensureEndpointShareReceive() => $_ensure(13);
-
-  @$pb.TagNumber(22)
-  EndpointShareCommitResult get endpointShareCommit => $_getN(14);
-  @$pb.TagNumber(22)
-  set endpointShareCommit(EndpointShareCommitResult value) =>
-      $_setField(22, value);
-  @$pb.TagNumber(22)
-  $core.bool hasEndpointShareCommit() => $_has(14);
-  @$pb.TagNumber(22)
-  void clearEndpointShareCommit() => $_clearField(22);
-  @$pb.TagNumber(22)
-  EndpointShareCommitResult ensureEndpointShareCommit() => $_ensure(14);
-
   @$pb.TagNumber(23)
-  SSHCredentialProvisionResult get sshCredentialProvision => $_getN(15);
+  SSHCredentialProvisionResult get sshCredentialProvision => $_getN(13);
   @$pb.TagNumber(23)
   set sshCredentialProvision(SSHCredentialProvisionResult value) =>
       $_setField(23, value);
   @$pb.TagNumber(23)
-  $core.bool hasSshCredentialProvision() => $_has(15);
+  $core.bool hasSshCredentialProvision() => $_has(13);
   @$pb.TagNumber(23)
   void clearSshCredentialProvision() => $_clearField(23);
   @$pb.TagNumber(23)
-  SSHCredentialProvisionResult ensureSshCredentialProvision() => $_ensure(15);
+  SSHCredentialProvisionResult ensureSshCredentialProvision() => $_ensure(13);
 
   @$pb.TagNumber(24)
-  ConnectionPolicyGetResult get connectionPolicyGet => $_getN(16);
+  ConnectionPolicyGetResult get connectionPolicyGet => $_getN(14);
   @$pb.TagNumber(24)
   set connectionPolicyGet(ConnectionPolicyGetResult value) =>
       $_setField(24, value);
   @$pb.TagNumber(24)
-  $core.bool hasConnectionPolicyGet() => $_has(16);
+  $core.bool hasConnectionPolicyGet() => $_has(14);
   @$pb.TagNumber(24)
   void clearConnectionPolicyGet() => $_clearField(24);
   @$pb.TagNumber(24)
-  ConnectionPolicyGetResult ensureConnectionPolicyGet() => $_ensure(16);
+  ConnectionPolicyGetResult ensureConnectionPolicyGet() => $_ensure(14);
 
   @$pb.TagNumber(25)
-  ConnectionPolicyApplyResult get connectionPolicyApply => $_getN(17);
+  ConnectionPolicyApplyResult get connectionPolicyApply => $_getN(15);
   @$pb.TagNumber(25)
   set connectionPolicyApply(ConnectionPolicyApplyResult value) =>
       $_setField(25, value);
   @$pb.TagNumber(25)
-  $core.bool hasConnectionPolicyApply() => $_has(17);
+  $core.bool hasConnectionPolicyApply() => $_has(15);
   @$pb.TagNumber(25)
   void clearConnectionPolicyApply() => $_clearField(25);
   @$pb.TagNumber(25)
-  ConnectionPolicyApplyResult ensureConnectionPolicyApply() => $_ensure(17);
+  ConnectionPolicyApplyResult ensureConnectionPolicyApply() => $_ensure(15);
 
   @$pb.TagNumber(26)
-  ConnectionSnapshotGetResult get connectionSnapshotGet => $_getN(18);
+  ConnectionSnapshotGetResult get connectionSnapshotGet => $_getN(16);
   @$pb.TagNumber(26)
   set connectionSnapshotGet(ConnectionSnapshotGetResult value) =>
       $_setField(26, value);
   @$pb.TagNumber(26)
-  $core.bool hasConnectionSnapshotGet() => $_has(18);
+  $core.bool hasConnectionSnapshotGet() => $_has(16);
   @$pb.TagNumber(26)
   void clearConnectionSnapshotGet() => $_clearField(26);
   @$pb.TagNumber(26)
-  ConnectionSnapshotGetResult ensureConnectionSnapshotGet() => $_ensure(18);
+  ConnectionSnapshotGetResult ensureConnectionSnapshotGet() => $_ensure(16);
 
   @$pb.TagNumber(27)
-  SessionInvalidateResult get sessionInvalidate => $_getN(19);
+  SessionInvalidateResult get sessionInvalidate => $_getN(17);
   @$pb.TagNumber(27)
   set sessionInvalidate(SessionInvalidateResult value) => $_setField(27, value);
   @$pb.TagNumber(27)
-  $core.bool hasSessionInvalidate() => $_has(19);
+  $core.bool hasSessionInvalidate() => $_has(17);
   @$pb.TagNumber(27)
   void clearSessionInvalidate() => $_clearField(27);
   @$pb.TagNumber(27)
-  SessionInvalidateResult ensureSessionInvalidate() => $_ensure(19);
+  SessionInvalidateResult ensureSessionInvalidate() => $_ensure(17);
 
   @$pb.TagNumber(28)
-  EndpointConnectionEvent get endpointConnection => $_getN(20);
+  EndpointConnectionEvent get endpointConnection => $_getN(18);
   @$pb.TagNumber(28)
   set endpointConnection(EndpointConnectionEvent value) =>
       $_setField(28, value);
   @$pb.TagNumber(28)
-  $core.bool hasEndpointConnection() => $_has(20);
+  $core.bool hasEndpointConnection() => $_has(18);
   @$pb.TagNumber(28)
   void clearEndpointConnection() => $_clearField(28);
   @$pb.TagNumber(28)
-  EndpointConnectionEvent ensureEndpointConnection() => $_ensure(20);
+  EndpointConnectionEvent ensureEndpointConnection() => $_ensure(18);
 
   @$pb.TagNumber(29)
-  EndpointDisconnectResult get endpointDisconnect => $_getN(21);
+  EndpointDisconnectResult get endpointDisconnect => $_getN(19);
   @$pb.TagNumber(29)
   set endpointDisconnect(EndpointDisconnectResult value) =>
       $_setField(29, value);
   @$pb.TagNumber(29)
-  $core.bool hasEndpointDisconnect() => $_has(21);
+  $core.bool hasEndpointDisconnect() => $_has(19);
   @$pb.TagNumber(29)
   void clearEndpointDisconnect() => $_clearField(29);
   @$pb.TagNumber(29)
-  EndpointDisconnectResult ensureEndpointDisconnect() => $_ensure(21);
+  EndpointDisconnectResult ensureEndpointDisconnect() => $_ensure(19);
 
   @$pb.TagNumber(30)
-  EndpointCloudPresenceGetResult get endpointCloudPresenceGet => $_getN(22);
+  EndpointCloudPresenceGetResult get endpointCloudPresenceGet => $_getN(20);
   @$pb.TagNumber(30)
   set endpointCloudPresenceGet(EndpointCloudPresenceGetResult value) =>
       $_setField(30, value);
   @$pb.TagNumber(30)
-  $core.bool hasEndpointCloudPresenceGet() => $_has(22);
+  $core.bool hasEndpointCloudPresenceGet() => $_has(20);
   @$pb.TagNumber(30)
   void clearEndpointCloudPresenceGet() => $_clearField(30);
   @$pb.TagNumber(30)
   EndpointCloudPresenceGetResult ensureEndpointCloudPresenceGet() =>
-      $_ensure(22);
+      $_ensure(20);
 
   @$pb.TagNumber(31)
-  BrowserProxyListenResult get browserProxyListen => $_getN(23);
+  BrowserProxyListenResult get browserProxyListen => $_getN(21);
   @$pb.TagNumber(31)
   set browserProxyListen(BrowserProxyListenResult value) =>
       $_setField(31, value);
   @$pb.TagNumber(31)
-  $core.bool hasBrowserProxyListen() => $_has(23);
+  $core.bool hasBrowserProxyListen() => $_has(21);
   @$pb.TagNumber(31)
   void clearBrowserProxyListen() => $_clearField(31);
   @$pb.TagNumber(31)
-  BrowserProxyListenResult ensureBrowserProxyListen() => $_ensure(23);
+  BrowserProxyListenResult ensureBrowserProxyListen() => $_ensure(21);
 }
 
 class CredentialResolveRequest extends $pb.GeneratedMessage {
@@ -6459,7 +5735,7 @@ class CredentialSignResponse extends $pb.GeneratedMessage {
 }
 
 /// CloudProfileResolveRequest 只解析本机账号/构建配置中的 Controller TLS locator。
-/// 平台不得在该请求内执行 Directory、ClientGateway、WebRTC 或认证逻辑。
+/// 平台不得在该请求内执行 Directory、ClientGateway、传输建连或认证逻辑。
 class CloudProfileResolveRequest extends $pb.GeneratedMessage {
   factory CloudProfileResolveRequest({
     $core.String? accountProfileRef,
@@ -7427,7 +6703,7 @@ class LocalDiscoveryLookupResult extends $pb.GeneratedMessage {
 }
 
 /// PlatformEvent 保留窄 binding 的异步平台入口。
-/// 旧 Cloud/WebRTC 浏览器 primitive 已删除，后续能力必须由新 Proto 重新分配字段。
+/// 旧 Cloud 浏览器 primitive 已删除，后续能力必须由新 Proto 重新分配字段。
 class PlatformEvent extends $pb.GeneratedMessage {
   factory PlatformEvent() => PlatformEvent._();
 

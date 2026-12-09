@@ -22,13 +22,12 @@ import (
 const (
 	// desktopMediaAttachTimeout bounds how long capture waits for the Session
 	// media endpoint after the client reports the desktop resource is ready.
-	// transport.Session.AcceptMedia normally returns immediately because a
-	// WebRTC peer exposes one media channel; the bound only protects capture
+	// transport.Session.AcceptMedia normally returns immediately once the
+	// session exposes its media channel; the bound only protects capture
 	// from a broken adapter that never attaches.
 	desktopMediaAttachTimeout = 15 * time.Second
 
-	// Two-tier low-latency backpressure for desktop media (applies to both
-	// QUIC and WebRTC MediaSessions):
+	// Two-tier low-latency backpressure for desktop media sessions:
 	//  - Soft warning (384 KiB): gently reduce encoder bitrate early without
 	//    dropping frames or forcing a large IDR.
 	//  - Hard fast-forward cap (1.5-3 MiB P-frame / 3-6 MiB IDR, scaled by
@@ -138,7 +137,7 @@ func (resource *desktopResource) isClosed() bool {
 
 // desktopResource is the access-session binding for one endpoint desktop
 // capture. Video and input travel on the same authenticated resource stream as
-// terminal/file data; it does not own a second WebRTC peer.
+// terminal/file data; it does not own a second transport peer.
 type desktopResource struct {
 	owner   *session
 	channel uint16
@@ -456,7 +455,7 @@ func (resource *desktopResource) offerQUICUpgrade() {
 }
 
 // upgradeMedia atomically switches desktop video/audio delivery from the
-// session's initial MediaSession (WebRTC) onto a newly authenticated direct
+// session's initial MediaSession onto a newly authenticated direct
 // QUIC MediaSession, then requests a clean recovery IDR.
 func (resource *desktopResource) upgradeMedia(quicSess sharedtransport.Session, quicMedia sharedtransport.MediaSession) bool {
 	if resource == nil || quicSess == nil || quicMedia == nil {

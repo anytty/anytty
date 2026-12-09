@@ -95,7 +95,7 @@ func TestSharedStackLocalUnixLifecycle(t *testing.T) {
 func TestSharedStackDirectMissingRouteIsReadable(t *testing.T) {
 	m := NewManager(Options{DialTimeout: 500 * time.Millisecond, CallTimeout: 500 * time.Millisecond, BackoffMin: 30 * time.Millisecond, BackoffMax: 120 * time.Millisecond, RegistryPath: hermeticRegistryPath(t)})
 	t.Cleanup(func() { _ = m.Close() })
-	if err := m.Register(Config{Name: "no-direct", Kind: KindDaemon, ConnectMode: ConnectDirectWebRTC}); err != nil {
+	if err := m.Register(Config{Name: "no-direct", Kind: KindDaemon, ConnectMode: ConnectDirectQUIC}); err != nil {
 		t.Fatalf("register direct endpoint: %v", err)
 	}
 	waitFor(t, 5*time.Second, func() bool { return m.Health("no-direct") == HealthOffline }, "direct endpoint offline")

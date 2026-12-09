@@ -16,12 +16,13 @@ import 'dart:core' as $core;
 import 'dart:typed_data' as $typed_data;
 
 import 'package:protobuf/well_known_types/google/protobuf/duration.pbjson.dart'
-    as $6;
+    as $7;
 import 'package:protobuf/well_known_types/google/protobuf/timestamp.pbjson.dart'
     as $4;
 
 import 'client_gateway.pbjson.dart' as $1;
 import 'common.pbjson.dart' as $0;
+import 'edge_control.pbjson.dart' as $5;
 import 'enrollment.pbjson.dart' as $3;
 import 'usage.pbjson.dart' as $2;
 
@@ -46,6 +47,20 @@ const AgentHello$json = {
       '5': 4,
       '10': 'attemptGeneration'
     },
+    {
+      '1': 'applied_account_revocation_seq',
+      '3': 5,
+      '4': 1,
+      '5': 4,
+      '10': 'appliedAccountRevocationSeq'
+    },
+    {
+      '1': 'supported_transports',
+      '3': 6,
+      '4': 3,
+      '5': 9,
+      '10': 'supportedTransports'
+    },
   ],
 };
 
@@ -54,7 +69,9 @@ final $typed_data.Uint8List agentHelloDescriptor = $convert.base64Decode(
     'CgpBZ2VudEhlbGxvEkYKDmRhZW1vbl9iaW5kaW5nGAEgASgLMh8uYW55dHR5LmNsb3VkLnYxLl'
     'NpZ25lZEVudmVsb3BlUg1kYWVtb25CaW5kaW5nEiEKDGRldmljZV9wcm9vZhgCIAEoDFILZGV2'
     'aWNlUHJvb2YSKQoQc29mdHdhcmVfdmVyc2lvbhgDIAEoCVIPc29mdHdhcmVWZXJzaW9uEi0KEm'
-    'F0dGVtcHRfZ2VuZXJhdGlvbhgEIAEoBFIRYXR0ZW1wdEdlbmVyYXRpb24=');
+    'F0dGVtcHRfZ2VuZXJhdGlvbhgEIAEoBFIRYXR0ZW1wdEdlbmVyYXRpb24SQwoeYXBwbGllZF9h'
+    'Y2NvdW50X3Jldm9jYXRpb25fc2VxGAUgASgEUhthcHBsaWVkQWNjb3VudFJldm9jYXRpb25TZX'
+    'ESMQoUc3VwcG9ydGVkX3RyYW5zcG9ydHMYBiADKAlSE3N1cHBvcnRlZFRyYW5zcG9ydHM=');
 
 @$core.Deprecated('Use agentHeartbeatDescriptor instead')
 const AgentHeartbeat$json = {
@@ -122,6 +139,22 @@ const AgentOffer$json = {
       '6': '.anytty.cloud.v1.RelayTransport',
       '10': 'relayTransport'
     },
+    {
+      '1': 'punch_offer',
+      '3': 11,
+      '4': 1,
+      '5': 11,
+      '6': '.anytty.cloud.v1.CloudPunchOffer',
+      '10': 'punchOffer'
+    },
+    {
+      '1': 'quic_relay',
+      '3': 12,
+      '4': 1,
+      '5': 11,
+      '6': '.anytty.cloud.v1.CloudQUICRelayConfig',
+      '10': 'quicRelay'
+    },
   ],
 };
 
@@ -136,7 +169,9 @@ final $typed_data.Uint8List agentOfferDescriptor = $convert.base64Decode(
     'b2RlGAggASgOMiYuYW55dHR5LmNsb3VkLnYxLkNsb3VkQ2xpZW50QWNjZXNzTW9kZVIKYWNjZX'
     'NzTW9kZRIwChRwYWlyaW5nX2NsYWltX3NoYTI1NhgJIAEoDFIScGFpcmluZ0NsYWltU2hhMjU2'
     'EkgKD3JlbGF5X3RyYW5zcG9ydBgKIAEoDjIfLmFueXR0eS5jbG91ZC52MS5SZWxheVRyYW5zcG'
-    '9ydFIOcmVsYXlUcmFuc3BvcnQ=');
+    '9ydFIOcmVsYXlUcmFuc3BvcnQSQQoLcHVuY2hfb2ZmZXIYCyABKAsyIC5hbnl0dHkuY2xvdWQu'
+    'djEuQ2xvdWRQdW5jaE9mZmVyUgpwdW5jaE9mZmVyEkQKCnF1aWNfcmVsYXkYDCABKAsyJS5hbn'
+    'l0dHkuY2xvdWQudjEuQ2xvdWRRVUlDUmVsYXlDb25maWdSCXF1aWNSZWxheQ==');
 
 @$core.Deprecated('Use agentAuthorizeDescriptor instead')
 const AgentAuthorize$json = {
@@ -222,6 +257,14 @@ const AgentAnswer$json = {
       '6': '.anytty.cloud.v1.CloudICECandidate',
       '10': 'candidates'
     },
+    {
+      '1': 'punch_answer',
+      '3': 5,
+      '4': 1,
+      '5': 11,
+      '6': '.anytty.cloud.v1.CloudPunchAnswer',
+      '10': 'punchAnswer'
+    },
   ],
 };
 
@@ -230,7 +273,8 @@ final $typed_data.Uint8List agentAnswerDescriptor = $convert.base64Decode(
     'CgtBZ2VudEFuc3dlchIlCg5jb3JyZWxhdGlvbl9pZBgBIAEoCVINY29ycmVsYXRpb25JZBIdCg'
     'pzZXNzaW9uX2lkGAIgASgJUglzZXNzaW9uSWQSHQoKYW5zd2VyX3NkcBgDIAEoCVIJYW5zd2Vy'
     'U2RwEkIKCmNhbmRpZGF0ZXMYBCADKAsyIi5hbnl0dHkuY2xvdWQudjEuQ2xvdWRJQ0VDYW5kaW'
-    'RhdGVSCmNhbmRpZGF0ZXM=');
+    'RhdGVSCmNhbmRpZGF0ZXMSRAoMcHVuY2hfYW5zd2VyGAUgASgLMiEuYW55dHR5LmNsb3VkLnYx'
+    'LkNsb3VkUHVuY2hBbnN3ZXJSC3B1bmNoQW5zd2Vy');
 
 @$core.Deprecated('Use agentSignalRejectedDescriptor instead')
 const AgentSignalRejected$json = {
@@ -270,6 +314,15 @@ const AgentReady$json = {
       '6': '.anytty.cloud.v1.DaemonStateRecord',
       '10': 'daemonState'
     },
+    {'1': 'edge_public_ips', '3': 4, '4': 3, '5': 9, '10': 'edgePublicIps'},
+    {
+      '1': 'nat_probe_endpoints',
+      '3': 5,
+      '4': 3,
+      '5': 11,
+      '6': '.anytty.cloud.v1.CloudNATProbeEndpoint',
+      '10': 'natProbeEndpoints'
+    },
   ],
 };
 
@@ -278,7 +331,72 @@ final $typed_data.Uint8List agentReadyDescriptor = $convert.base64Decode(
     'CgpBZ2VudFJlYWR5Eh4KCmdlbmVyYXRpb24YASABKARSCmdlbmVyYXRpb24SPgoJaGVhcnRiZW'
     'F0GAIgASgLMiAuYW55dHR5LmNsb3VkLnYxLkhlYXJ0YmVhdFBvbGljeVIJaGVhcnRiZWF0EkUK'
     'DGRhZW1vbl9zdGF0ZRgDIAEoCzIiLmFueXR0eS5jbG91ZC52MS5EYWVtb25TdGF0ZVJlY29yZF'
-    'ILZGFlbW9uU3RhdGU=');
+    'ILZGFlbW9uU3RhdGUSJgoPZWRnZV9wdWJsaWNfaXBzGAQgAygJUg1lZGdlUHVibGljSXBzElYK'
+    'E25hdF9wcm9iZV9lbmRwb2ludHMYBSADKAsyJi5hbnl0dHkuY2xvdWQudjEuQ2xvdWROQVRQcm'
+    '9iZUVuZHBvaW50UhFuYXRQcm9iZUVuZHBvaW50cw==');
+
+@$core.Deprecated('Use agentAssistCodeRegisterDescriptor instead')
+const AgentAssistCodeRegister$json = {
+  '1': 'AgentAssistCodeRegister',
+  '2': [
+    {'1': 'correlation_id', '3': 1, '4': 1, '5': 9, '10': 'correlationId'},
+    {'1': 'assist_code', '3': 2, '4': 1, '5': 9, '10': 'assistCode'},
+    {
+      '1': 'expires_at',
+      '3': 3,
+      '4': 1,
+      '5': 11,
+      '6': '.google.protobuf.Timestamp',
+      '10': 'expiresAt'
+    },
+  ],
+};
+
+/// Descriptor for `AgentAssistCodeRegister`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List agentAssistCodeRegisterDescriptor = $convert.base64Decode(
+    'ChdBZ2VudEFzc2lzdENvZGVSZWdpc3RlchIlCg5jb3JyZWxhdGlvbl9pZBgBIAEoCVINY29ycm'
+    'VsYXRpb25JZBIfCgthc3Npc3RfY29kZRgCIAEoCVIKYXNzaXN0Q29kZRI5CgpleHBpcmVzX2F0'
+    'GAMgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcFIJZXhwaXJlc0F0');
+
+@$core.Deprecated('Use agentAssistCodeCancelDescriptor instead')
+const AgentAssistCodeCancel$json = {
+  '1': 'AgentAssistCodeCancel',
+  '2': [
+    {'1': 'correlation_id', '3': 1, '4': 1, '5': 9, '10': 'correlationId'},
+    {'1': 'assist_code', '3': 2, '4': 1, '5': 9, '10': 'assistCode'},
+  ],
+};
+
+/// Descriptor for `AgentAssistCodeCancel`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List agentAssistCodeCancelDescriptor = $convert.base64Decode(
+    'ChVBZ2VudEFzc2lzdENvZGVDYW5jZWwSJQoOY29ycmVsYXRpb25faWQYASABKAlSDWNvcnJlbG'
+    'F0aW9uSWQSHwoLYXNzaXN0X2NvZGUYAiABKAlSCmFzc2lzdENvZGU=');
+
+@$core.Deprecated('Use edgeAssistCodeResultDescriptor instead')
+const EdgeAssistCodeResult$json = {
+  '1': 'EdgeAssistCodeResult',
+  '2': [
+    {'1': 'correlation_id', '3': 1, '4': 1, '5': 9, '10': 'correlationId'},
+    {'1': 'applied', '3': 2, '4': 1, '5': 8, '10': 'applied'},
+    {'1': 'error_code', '3': 3, '4': 1, '5': 9, '10': 'errorCode'},
+    {'1': 'error_message', '3': 4, '4': 1, '5': 9, '10': 'errorMessage'},
+    {
+      '1': 'edge_locator',
+      '3': 5,
+      '4': 1,
+      '5': 11,
+      '6': '.anytty.cloud.v1.EdgeLocator',
+      '10': 'edgeLocator'
+    },
+  ],
+};
+
+/// Descriptor for `EdgeAssistCodeResult`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List edgeAssistCodeResultDescriptor = $convert.base64Decode(
+    'ChRFZGdlQXNzaXN0Q29kZVJlc3VsdBIlCg5jb3JyZWxhdGlvbl9pZBgBIAEoCVINY29ycmVsYX'
+    'Rpb25JZBIYCgdhcHBsaWVkGAIgASgIUgdhcHBsaWVkEh0KCmVycm9yX2NvZGUYAyABKAlSCWVy'
+    'cm9yQ29kZRIjCg1lcnJvcl9tZXNzYWdlGAQgASgJUgxlcnJvck1lc3NhZ2USPwoMZWRnZV9sb2'
+    'NhdG9yGAUgASgLMhwuYW55dHR5LmNsb3VkLnYxLkVkZ2VMb2NhdG9yUgtlZGdlTG9jYXRvcg==');
 
 @$core.Deprecated('Use daemonLifecycleCommandDescriptor instead')
 const DaemonLifecycleCommand$json = {
@@ -347,6 +465,53 @@ final $typed_data.Uint8List daemonEdgeReselectCommandDescriptor = $convert.base6
     'ChlEYWVtb25FZGdlUmVzZWxlY3RDb21tYW5kEikKEGFnZW50X2dlbmVyYXRpb24YASABKARSD2'
     'FnZW50R2VuZXJhdGlvbhIvChNwcmVmZXJlbmNlX3JldmlzaW9uGAIgASgEUhJwcmVmZXJlbmNl'
     'UmV2aXNpb24=');
+
+@$core.Deprecated('Use daemonSubjectRevocationCommandDescriptor instead')
+const DaemonSubjectRevocationCommand$json = {
+  '1': 'DaemonSubjectRevocationCommand',
+  '2': [
+    {'1': 'agent_generation', '3': 1, '4': 1, '5': 4, '10': 'agentGeneration'},
+    {
+      '1': 'revocations',
+      '3': 2,
+      '4': 3,
+      '5': 11,
+      '6': '.anytty.cloud.v1.AccountSubjectRevocation',
+      '10': 'revocations'
+    },
+  ],
+};
+
+/// Descriptor for `DaemonSubjectRevocationCommand`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List daemonSubjectRevocationCommandDescriptor =
+    $convert.base64Decode(
+        'Ch5EYWVtb25TdWJqZWN0UmV2b2NhdGlvbkNvbW1hbmQSKQoQYWdlbnRfZ2VuZXJhdGlvbhgBIA'
+        'EoBFIPYWdlbnRHZW5lcmF0aW9uEksKC3Jldm9jYXRpb25zGAIgAygLMikuYW55dHR5LmNsb3Vk'
+        'LnYxLkFjY291bnRTdWJqZWN0UmV2b2NhdGlvblILcmV2b2NhdGlvbnM=');
+
+@$core.Deprecated('Use daemonSubjectRevocationResultDescriptor instead')
+const DaemonSubjectRevocationResult$json = {
+  '1': 'DaemonSubjectRevocationResult',
+  '2': [
+    {'1': 'agent_generation', '3': 1, '4': 1, '5': 4, '10': 'agentGeneration'},
+    {
+      '1': 'applied_revocation_seq',
+      '3': 2,
+      '4': 1,
+      '5': 4,
+      '10': 'appliedRevocationSeq'
+    },
+    {'1': 'applied', '3': 3, '4': 1, '5': 8, '10': 'applied'},
+    {'1': 'error_message', '3': 4, '4': 1, '5': 9, '10': 'errorMessage'},
+  ],
+};
+
+/// Descriptor for `DaemonSubjectRevocationResult`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List daemonSubjectRevocationResultDescriptor = $convert.base64Decode(
+    'Ch1EYWVtb25TdWJqZWN0UmV2b2NhdGlvblJlc3VsdBIpChBhZ2VudF9nZW5lcmF0aW9uGAEgAS'
+    'gEUg9hZ2VudEdlbmVyYXRpb24SNAoWYXBwbGllZF9yZXZvY2F0aW9uX3NlcRgCIAEoBFIUYXBw'
+    'bGllZFJldm9jYXRpb25TZXESGAoHYXBwbGllZBgDIAEoCFIHYXBwbGllZBIjCg1lcnJvcl9tZX'
+    'NzYWdlGAQgASgJUgxlcnJvck1lc3NhZ2U=');
 
 @$core.Deprecated('Use agentEventDescriptor instead')
 const AgentEvent$json = {
@@ -420,6 +585,33 @@ const AgentEvent$json = {
       '9': 0,
       '10': 'lifecycleResult'
     },
+    {
+      '1': 'assist_code_register',
+      '3': 26,
+      '4': 1,
+      '5': 11,
+      '6': '.anytty.cloud.v1.AgentAssistCodeRegister',
+      '9': 0,
+      '10': 'assistCodeRegister'
+    },
+    {
+      '1': 'assist_code_cancel',
+      '3': 27,
+      '4': 1,
+      '5': 11,
+      '6': '.anytty.cloud.v1.AgentAssistCodeCancel',
+      '9': 0,
+      '10': 'assistCodeCancel'
+    },
+    {
+      '1': 'daemon_subject_revocation_result',
+      '3': 28,
+      '4': 1,
+      '5': 11,
+      '6': '.anytty.cloud.v1.DaemonSubjectRevocationResult',
+      '9': 0,
+      '10': 'daemonSubjectRevocationResult'
+    },
   ],
   '8': [
     {'1': 'payload'},
@@ -440,7 +632,12 @@ final $typed_data.Uint8List agentEventDescriptor = $convert.base64Decode(
     'N0ZWQSUQoNYXV0aG9yaXphdGlvbhgYIAEoCzIpLmFueXR0eS5jbG91ZC52MS5BZ2VudEF1dGhv'
     'cml6YXRpb25SZXN1bHRIAFINYXV0aG9yaXphdGlvbhJTChBsaWZlY3ljbGVfcmVzdWx0GBkgAS'
     'gLMiYuYW55dHR5LmNsb3VkLnYxLkRhZW1vbkxpZmVjeWNsZVJlc3VsdEgAUg9saWZlY3ljbGVS'
-    'ZXN1bHRCCQoHcGF5bG9hZA==');
+    'ZXN1bHQSXAoUYXNzaXN0X2NvZGVfcmVnaXN0ZXIYGiABKAsyKC5hbnl0dHkuY2xvdWQudjEuQW'
+    'dlbnRBc3Npc3RDb2RlUmVnaXN0ZXJIAFISYXNzaXN0Q29kZVJlZ2lzdGVyElYKEmFzc2lzdF9j'
+    'b2RlX2NhbmNlbBgbIAEoCzImLmFueXR0eS5jbG91ZC52MS5BZ2VudEFzc2lzdENvZGVDYW5jZW'
+    'xIAFIQYXNzaXN0Q29kZUNhbmNlbBJ5CiBkYWVtb25fc3ViamVjdF9yZXZvY2F0aW9uX3Jlc3Vs'
+    'dBgcIAEoCzIuLmFueXR0eS5jbG91ZC52MS5EYWVtb25TdWJqZWN0UmV2b2NhdGlvblJlc3VsdE'
+    'gAUh1kYWVtb25TdWJqZWN0UmV2b2NhdGlvblJlc3VsdEIJCgdwYXlsb2Fk');
 
 @$core.Deprecated('Use edgeCommandDescriptor instead')
 const EdgeCommand$json = {
@@ -514,6 +711,24 @@ const EdgeCommand$json = {
       '9': 0,
       '10': 'edgeReselect'
     },
+    {
+      '1': 'assist_code_result',
+      '3': 26,
+      '4': 1,
+      '5': 11,
+      '6': '.anytty.cloud.v1.EdgeAssistCodeResult',
+      '9': 0,
+      '10': 'assistCodeResult'
+    },
+    {
+      '1': 'daemon_subject_revocation',
+      '3': 27,
+      '4': 1,
+      '5': 11,
+      '6': '.anytty.cloud.v1.DaemonSubjectRevocationCommand',
+      '9': 0,
+      '10': 'daemonSubjectRevocation'
+    },
   ],
   '8': [
     {'1': 'payload'},
@@ -533,7 +748,11 @@ final $typed_data.Uint8List edgeCommandDescriptor = $convert.base64Decode(
     'Z2UYFyABKAsyHi5hbnl0dHkuY2xvdWQudjEuRWRnZUNoYWxsZW5nZUgAUgljaGFsbGVuZ2USRw'
     'oJbGlmZWN5Y2xlGBggASgLMicuYW55dHR5LmNsb3VkLnYxLkRhZW1vbkxpZmVjeWNsZUNvbW1h'
     'bmRIAFIJbGlmZWN5Y2xlElEKDWVkZ2VfcmVzZWxlY3QYGSABKAsyKi5hbnl0dHkuY2xvdWQudj'
-    'EuRGFlbW9uRWRnZVJlc2VsZWN0Q29tbWFuZEgAUgxlZGdlUmVzZWxlY3RCCQoHcGF5bG9hZA==');
+    'EuRGFlbW9uRWRnZVJlc2VsZWN0Q29tbWFuZEgAUgxlZGdlUmVzZWxlY3QSVQoSYXNzaXN0X2Nv'
+    'ZGVfcmVzdWx0GBogASgLMiUuYW55dHR5LmNsb3VkLnYxLkVkZ2VBc3Npc3RDb2RlUmVzdWx0SA'
+    'BSEGFzc2lzdENvZGVSZXN1bHQSbQoZZGFlbW9uX3N1YmplY3RfcmV2b2NhdGlvbhgbIAEoCzIv'
+    'LmFueXR0eS5jbG91ZC52MS5EYWVtb25TdWJqZWN0UmV2b2NhdGlvbkNvbW1hbmRIAFIXZGFlbW'
+    '9uU3ViamVjdFJldm9jYXRpb25CCQoHcGF5bG9hZA==');
 
 const $core.Map<$core.String, $core.dynamic> AgentGatewayServiceBase$json = {
   '1': 'AgentGateway',
@@ -558,20 +777,35 @@ const $core.Map<$core.String, $core.Map<$core.String, $core.dynamic>>
   '.anytty.cloud.v1.AgentHeartbeat': AgentHeartbeat$json,
   '.anytty.cloud.v1.AgentAnswer': AgentAnswer$json,
   '.anytty.cloud.v1.CloudICECandidate': $1.CloudICECandidate$json,
+  '.anytty.cloud.v1.CloudPunchAnswer': $1.CloudPunchAnswer$json,
+  '.anytty.cloud.v1.CloudPunchCandidate': $1.CloudPunchCandidate$json,
+  '.anytty.cloud.v1.CloudNATProfileHint': $1.CloudNATProfileHint$json,
   '.anytty.cloud.v1.AgentSignalRejected': AgentSignalRejected$json,
   '.anytty.cloud.v1.AgentAuthorizationResult': AgentAuthorizationResult$json,
   '.anytty.cloud.v1.DaemonLifecycleResult': DaemonLifecycleResult$json,
   '.anytty.cloud.v1.DaemonStateRecord': $3.DaemonStateRecord$json,
+  '.anytty.cloud.v1.AgentAssistCodeRegister': AgentAssistCodeRegister$json,
+  '.anytty.cloud.v1.AgentAssistCodeCancel': AgentAssistCodeCancel$json,
+  '.anytty.cloud.v1.DaemonSubjectRevocationResult':
+      DaemonSubjectRevocationResult$json,
   '.anytty.cloud.v1.EdgeCommand': EdgeCommand$json,
   '.anytty.cloud.v1.AgentReady': AgentReady$json,
   '.anytty.cloud.v1.HeartbeatPolicy': $0.HeartbeatPolicy$json,
-  '.google.protobuf.Duration': $6.Duration$json,
+  '.google.protobuf.Duration': $7.Duration$json,
+  '.anytty.cloud.v1.CloudNATProbeEndpoint': $1.CloudNATProbeEndpoint$json,
   '.anytty.cloud.v1.AgentOffer': AgentOffer$json,
   '.anytty.cloud.v1.RelayICEConfig': $2.RelayICEConfig$json,
+  '.anytty.cloud.v1.CloudPunchOffer': $1.CloudPunchOffer$json,
+  '.anytty.cloud.v1.CloudQUICRelayConfig': $1.CloudQUICRelayConfig$json,
   '.anytty.cloud.v1.AgentAuthorize': AgentAuthorize$json,
   '.anytty.cloud.v1.EdgeChallenge': $0.EdgeChallenge$json,
   '.anytty.cloud.v1.DaemonLifecycleCommand': DaemonLifecycleCommand$json,
   '.anytty.cloud.v1.DaemonEdgeReselectCommand': DaemonEdgeReselectCommand$json,
+  '.anytty.cloud.v1.EdgeAssistCodeResult': EdgeAssistCodeResult$json,
+  '.anytty.cloud.v1.EdgeLocator': $3.EdgeLocator$json,
+  '.anytty.cloud.v1.DaemonSubjectRevocationCommand':
+      DaemonSubjectRevocationCommand$json,
+  '.anytty.cloud.v1.AccountSubjectRevocation': $5.AccountSubjectRevocation$json,
 };
 
 /// Descriptor for `AgentGateway`. Decode as a `google.protobuf.ServiceDescriptorProto`.

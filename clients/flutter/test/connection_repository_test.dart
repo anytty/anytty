@@ -28,9 +28,9 @@ void main() {
         routePreference:
             EndpointRoutePreference.ENDPOINT_ROUTE_PREFERENCE_DIRECT,
         cloudRelayMode:
-            ManagedWebRTCRelayMode.MANAGED_WEBRTC_RELAY_MODE_RELAY_ONLY,
+            CloudRelayMode.CLOUD_RELAY_MODE_RELAY_ONLY,
         relayTransport:
-            ManagedWebRTCRelayTransport.MANAGED_WEBRTC_RELAY_TRANSPORT_TCP,
+            CloudRelayTransport.CLOUD_RELAY_TRANSPORT_TCP,
       ),
     );
     expect(
@@ -140,9 +140,9 @@ final class _FakeRuntime implements AnyttyEngineRuntime {
       ConnectionPolicyState(
         policy: ConnectionPolicy(
           routePreference: preference,
-          cloudRelayMode: ManagedWebRTCRelayMode.MANAGED_WEBRTC_RELAY_MODE_AUTO,
+          cloudRelayMode: CloudRelayMode.CLOUD_RELAY_MODE_AUTO,
           relayTransport:
-              ManagedWebRTCRelayTransport.MANAGED_WEBRTC_RELAY_TRANSPORT_AUTO,
+              CloudRelayTransport.CLOUD_RELAY_TRANSPORT_AUTO,
         ),
         routes: [
           ConnectionPolicyRouteAvailability(

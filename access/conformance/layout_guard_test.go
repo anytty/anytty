@@ -60,7 +60,6 @@ func TestPoolProductPackagesDoNotImportClientSide(t *testing.T) {
 	forbidden := []string{
 		"github.com/anytty/anytty/access/engine",
 		"github.com/anytty/anytty/access/localweb",
-		"github.com/anytty/anytty/access/transport/webrtc",
 		"github.com/anytty/anytty/access/provider",
 		"github.com/anytty/anytty/access/sdk",
 		"github.com/anytty/anytty/access/cmd",

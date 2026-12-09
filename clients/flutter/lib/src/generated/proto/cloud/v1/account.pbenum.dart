@@ -66,5 +66,44 @@ class AccountRole extends $pb.ProtobufEnum {
   const AccountRole._(super.value, super.name);
 }
 
+/// DeviceLoginStatus 是 Device Code 轮询的稳定状态。
+/// 客户端只在 APPROVED 时消费 credential；PENDING/SLOW_DOWN 继续按 interval 轮询。
+class DeviceLoginStatus extends $pb.ProtobufEnum {
+  static const DeviceLoginStatus DEVICE_LOGIN_STATUS_UNSPECIFIED =
+      DeviceLoginStatus._(
+          0, _omitEnumNames ? '' : 'DEVICE_LOGIN_STATUS_UNSPECIFIED');
+  static const DeviceLoginStatus DEVICE_LOGIN_STATUS_PENDING =
+      DeviceLoginStatus._(
+          1, _omitEnumNames ? '' : 'DEVICE_LOGIN_STATUS_PENDING');
+  static const DeviceLoginStatus DEVICE_LOGIN_STATUS_APPROVED =
+      DeviceLoginStatus._(
+          2, _omitEnumNames ? '' : 'DEVICE_LOGIN_STATUS_APPROVED');
+  static const DeviceLoginStatus DEVICE_LOGIN_STATUS_DENIED =
+      DeviceLoginStatus._(
+          3, _omitEnumNames ? '' : 'DEVICE_LOGIN_STATUS_DENIED');
+  static const DeviceLoginStatus DEVICE_LOGIN_STATUS_EXPIRED =
+      DeviceLoginStatus._(
+          4, _omitEnumNames ? '' : 'DEVICE_LOGIN_STATUS_EXPIRED');
+  static const DeviceLoginStatus DEVICE_LOGIN_STATUS_SLOW_DOWN =
+      DeviceLoginStatus._(
+          5, _omitEnumNames ? '' : 'DEVICE_LOGIN_STATUS_SLOW_DOWN');
+
+  static const $core.List<DeviceLoginStatus> values = <DeviceLoginStatus>[
+    DEVICE_LOGIN_STATUS_UNSPECIFIED,
+    DEVICE_LOGIN_STATUS_PENDING,
+    DEVICE_LOGIN_STATUS_APPROVED,
+    DEVICE_LOGIN_STATUS_DENIED,
+    DEVICE_LOGIN_STATUS_EXPIRED,
+    DEVICE_LOGIN_STATUS_SLOW_DOWN,
+  ];
+
+  static final $core.List<DeviceLoginStatus?> _byValue =
+      $pb.ProtobufEnum.$_initByValueList(values, 5);
+  static DeviceLoginStatus? valueOf($core.int value) =>
+      value < 0 || value >= _byValue.length ? null : _byValue[value];
+
+  const DeviceLoginStatus._(super.value, super.name);
+}
+
 const $core.bool _omitEnumNames =
     $core.bool.fromEnvironment('protobuf.omit_enum_names');

@@ -43,7 +43,7 @@ type sharedClient struct {
 // dialSharedSessionWithRoutes builds the shared endpoint runtime for cfg with
 // the effective route policy (nil = DefaultRouteKinds). Only enabled kinds enter
 // the planner environment, so an old registry with direct/cloud routes cannot
-// trigger a 4s WebRTC dial unless the operator opted in (TUI2_ROUTES/-routes).
+// trigger a 4s QUIC dial unless the operator opted in (TUI2_ROUTES/-routes).
 func dialSharedSessionWithRoutes(ctx context.Context, cfg Config, registryPaths []string, routes []clientendpoint.RouteKind) (sessionConn, error) {
 	if err := cfg.Validate(); err != nil {
 		return nil, err
@@ -70,7 +70,7 @@ func dialSharedSessionWithRoutes(ctx context.Context, cfg Config, registryPaths 
 		}
 	}
 	var cloudProtocol *cloudclient.Client
-	if routeKindEnabled(routes, clientendpoint.RouteManagedWebRTC) {
+	if routeKindEnabled(routes, clientendpoint.RouteCloudQUIC) {
 		cloudProtocol, _ = tuiCloudClient()
 	}
 	snapshot, err := sharedPlanSnapshot(ctx, registryPaths, cfg, socket, cloudProtocol != nil, routes)

@@ -99,7 +99,7 @@ func TestSessionOwnerBeginRouteAttemptsShareOneGeneration(t *testing.T) {
 	owner := NewSessionOwner()
 	defer owner.Close()
 	target := ownerEndpoint()
-	target.Routes["direct"] = endpoint.AccessRoute{ID: "direct", Kind: endpoint.RouteDirectWebRTCTCP, Enabled: true, Source: endpoint.SourceBootstrap, PolicySource: endpoint.SourceUser, SignalingAddresses: []string{"127.0.0.1:41120"}, ICETCPAddresses: []string{"127.0.0.1:41121"}}
+	target.Routes["direct"] = endpoint.AccessRoute{ID: "direct", Kind: endpoint.RouteDirectQUIC, Enabled: true, Source: endpoint.SourceBootstrap, PolicySource: endpoint.SourceUser, SignalingAddresses: []string{"127.0.0.1:41120"}, ICETCPAddresses: []string{"127.0.0.1:41121"}}
 	attempts, err := owner.BeginRouteAttempts(target, []endpoint.RouteID{"direct", "cloud"}, ConnectIntentInteractive)
 	if err != nil {
 		t.Fatal(err)
@@ -116,7 +116,7 @@ func TestSessionOwnerFastInvalidationFencesLateReadyAttempt(t *testing.T) {
 	owner := NewSessionOwner()
 	defer owner.Close()
 	target := ownerEndpoint()
-	target.Routes["direct"] = endpoint.AccessRoute{ID: "direct", Kind: endpoint.RouteDirectWebRTCTCP, Enabled: true, Source: endpoint.SourceBootstrap, PolicySource: endpoint.SourceUser, SignalingAddresses: []string{"127.0.0.1:41120"}, ICETCPAddresses: []string{"127.0.0.1:41121"}}
+	target.Routes["direct"] = endpoint.AccessRoute{ID: "direct", Kind: endpoint.RouteDirectQUIC, Enabled: true, Source: endpoint.SourceBootstrap, PolicySource: endpoint.SourceUser, SignalingAddresses: []string{"127.0.0.1:41120"}, ICETCPAddresses: []string{"127.0.0.1:41121"}}
 	attempts, err := owner.BeginRouteAttempts(target, []endpoint.RouteID{"cloud", "direct"}, ConnectIntentInteractive)
 	if err != nil {
 		t.Fatal(err)
@@ -849,7 +849,7 @@ func ownerEndpoint() endpoint.Endpoint {
 		ID: "studio", DaemonIdentity: identity,
 		Routes: map[endpoint.RouteID]endpoint.AccessRoute{
 			"cloud": {
-				ID: "cloud", Kind: endpoint.RouteManagedWebRTC, Enabled: true, Source: endpoint.SourceCloud, PolicySource: endpoint.SourceUser,
+				ID: "cloud", Kind: endpoint.RouteCloudQUIC, Enabled: true, Source: endpoint.SourceCloud, PolicySource: endpoint.SourceUser,
 				TargetDeviceID: identity.DeviceID, AccountProfileRef: "default", RelayMode: endpoint.RelayDirect,
 			},
 		},

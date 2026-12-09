@@ -482,10 +482,12 @@ class ManagedDaemon extends $pb.GeneratedMessage {
   factory ManagedDaemon({
     DaemonRecord? daemon,
     DaemonRuntimeProjection? runtime,
+    EdgeLocator? edgeLocator,
   }) {
     final result = ManagedDaemon._();
     if (daemon != null) result.daemon = daemon;
     if (runtime != null) result.runtime = runtime;
+    if (edgeLocator != null) result.edgeLocator = edgeLocator;
     return result;
   }
 
@@ -507,6 +509,8 @@ class ManagedDaemon extends $pb.GeneratedMessage {
         subBuilder: DaemonRecord.$_createMessage)
     ..aOM<DaemonRuntimeProjection>(2, _omitFieldNames ? '' : 'runtime',
         subBuilder: DaemonRuntimeProjection.$_createMessage)
+    ..aOM<EdgeLocator>(3, _omitFieldNames ? '' : 'edgeLocator',
+        subBuilder: EdgeLocator.$_createMessage)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -552,6 +556,19 @@ class ManagedDaemon extends $pb.GeneratedMessage {
   void clearRuntime() => $_clearField(2);
   @$pb.TagNumber(2)
   DaemonRuntimeProjection ensureRuntime() => $_ensure(1);
+
+  /// edge_locator 是同账号控制端首次连接可使用的公开 Edge 位置。
+  /// 只有 daemon 当前拥有 Directory 在线位置时才填充；离线 daemon 必须保持为空。
+  @$pb.TagNumber(3)
+  EdgeLocator get edgeLocator => $_getN(2);
+  @$pb.TagNumber(3)
+  set edgeLocator(EdgeLocator value) => $_setField(3, value);
+  @$pb.TagNumber(3)
+  $core.bool hasEdgeLocator() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearEdgeLocator() => $_clearField(3);
+  @$pb.TagNumber(3)
+  EdgeLocator ensureEdgeLocator() => $_ensure(2);
 }
 
 /// DaemonEdgeMeasurement 是 daemon 从自身网络位置测得的短期连接质量。
@@ -2665,6 +2682,8 @@ class CompleteDaemonEnrollmentResponse extends $pb.GeneratedMessage {
     $core.int? daemonCount,
     $core.int? daemonLimit,
     DaemonEdgeSelection? edgeSelection,
+    $core.List<$core.int>? accountAttestationPublicKey,
+    $core.String? accountAttestationKeyId,
   }) {
     final result = CompleteDaemonEnrollmentResponse._();
     if (daemon != null) result.daemon = daemon;
@@ -2673,6 +2692,10 @@ class CompleteDaemonEnrollmentResponse extends $pb.GeneratedMessage {
     if (daemonCount != null) result.daemonCount = daemonCount;
     if (daemonLimit != null) result.daemonLimit = daemonLimit;
     if (edgeSelection != null) result.edgeSelection = edgeSelection;
+    if (accountAttestationPublicKey != null)
+      result.accountAttestationPublicKey = accountAttestationPublicKey;
+    if (accountAttestationKeyId != null)
+      result.accountAttestationKeyId = accountAttestationKeyId;
     return result;
   }
 
@@ -2703,6 +2726,11 @@ class CompleteDaemonEnrollmentResponse extends $pb.GeneratedMessage {
         fieldType: $pb.PbFieldType.OU3)
     ..aOM<DaemonEdgeSelection>(6, _omitFieldNames ? '' : 'edgeSelection',
         subBuilder: DaemonEdgeSelection.$_createMessage)
+    ..a<$core.List<$core.int>>(
+        7,
+        _omitFieldNames ? '' : 'accountAttestationPublicKey',
+        $pb.PbFieldType.OY)
+    ..aOS(8, _omitFieldNames ? '' : 'accountAttestationKeyId')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -2794,6 +2822,26 @@ class CompleteDaemonEnrollmentResponse extends $pb.GeneratedMessage {
   void clearEdgeSelection() => $_clearField(6);
   @$pb.TagNumber(6)
   DaemonEdgeSelection ensureEdgeSelection() => $_ensure(5);
+
+  /// Controller account-attestation trust material; stable across daemon refreshes.
+  @$pb.TagNumber(7)
+  $core.List<$core.int> get accountAttestationPublicKey => $_getN(6);
+  @$pb.TagNumber(7)
+  set accountAttestationPublicKey($core.List<$core.int> value) =>
+      $_setBytes(6, value);
+  @$pb.TagNumber(7)
+  $core.bool hasAccountAttestationPublicKey() => $_has(6);
+  @$pb.TagNumber(7)
+  void clearAccountAttestationPublicKey() => $_clearField(7);
+
+  @$pb.TagNumber(8)
+  $core.String get accountAttestationKeyId => $_getSZ(7);
+  @$pb.TagNumber(8)
+  set accountAttestationKeyId($core.String value) => $_setString(7, value);
+  @$pb.TagNumber(8)
+  $core.bool hasAccountAttestationKeyId() => $_has(7);
+  @$pb.TagNumber(8)
+  void clearAccountAttestationKeyId() => $_clearField(8);
 }
 
 /// BeginDaemonBindingRefreshRequest 只标识现有 daemon；身份和 Edge 选择都由 Controller 的当前真值决定。
@@ -2996,12 +3044,18 @@ class RefreshDaemonBindingResponse extends $pb.GeneratedMessage {
     $1.SignedEnvelope? daemonBinding,
     EdgeLocator? edgeLocator,
     DaemonEdgeSelection? edgeSelection,
+    $core.List<$core.int>? accountAttestationPublicKey,
+    $core.String? accountAttestationKeyId,
   }) {
     final result = RefreshDaemonBindingResponse._();
     if (daemon != null) result.daemon = daemon;
     if (daemonBinding != null) result.daemonBinding = daemonBinding;
     if (edgeLocator != null) result.edgeLocator = edgeLocator;
     if (edgeSelection != null) result.edgeSelection = edgeSelection;
+    if (accountAttestationPublicKey != null)
+      result.accountAttestationPublicKey = accountAttestationPublicKey;
+    if (accountAttestationKeyId != null)
+      result.accountAttestationKeyId = accountAttestationKeyId;
     return result;
   }
 
@@ -3027,6 +3081,11 @@ class RefreshDaemonBindingResponse extends $pb.GeneratedMessage {
         subBuilder: EdgeLocator.$_createMessage)
     ..aOM<DaemonEdgeSelection>(4, _omitFieldNames ? '' : 'edgeSelection',
         subBuilder: DaemonEdgeSelection.$_createMessage)
+    ..a<$core.List<$core.int>>(
+        5,
+        _omitFieldNames ? '' : 'accountAttestationPublicKey',
+        $pb.PbFieldType.OY)
+    ..aOS(6, _omitFieldNames ? '' : 'accountAttestationKeyId')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -3100,6 +3159,25 @@ class RefreshDaemonBindingResponse extends $pb.GeneratedMessage {
   void clearEdgeSelection() => $_clearField(4);
   @$pb.TagNumber(4)
   DaemonEdgeSelection ensureEdgeSelection() => $_ensure(3);
+
+  @$pb.TagNumber(5)
+  $core.List<$core.int> get accountAttestationPublicKey => $_getN(4);
+  @$pb.TagNumber(5)
+  set accountAttestationPublicKey($core.List<$core.int> value) =>
+      $_setBytes(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasAccountAttestationPublicKey() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearAccountAttestationPublicKey() => $_clearField(5);
+
+  @$pb.TagNumber(6)
+  $core.String get accountAttestationKeyId => $_getSZ(5);
+  @$pb.TagNumber(6)
+  set accountAttestationKeyId($core.String value) => $_setString(5, value);
+  @$pb.TagNumber(6)
+  $core.bool hasAccountAttestationKeyId() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearAccountAttestationKeyId() => $_clearField(6);
 }
 
 /// EnrollmentService 负责一次性注册，以及现有 DeviceIdentity 在 Edge 位置失效后的 binding 刷新。

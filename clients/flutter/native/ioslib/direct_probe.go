@@ -11,7 +11,7 @@ import (
 )
 
 func directRouteReachable(payload []byte) (bool, error) {
-	route := &remoteauthpb.DirectWebRTCTCPRouteConfig{}
+	route := &remoteauthpb.DirectQUICRouteConfig{}
 	if err := (proto.UnmarshalOptions{DiscardUnknown: false}).Unmarshal(payload, route); err != nil {
 		return false, err
 	}

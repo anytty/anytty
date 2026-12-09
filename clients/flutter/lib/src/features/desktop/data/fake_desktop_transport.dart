@@ -11,7 +11,7 @@ import '../presentation/fake_desktop_video.dart';
 /// Local, transport-free desktop session used by the app preview and tests.
 ///
 /// It deliberately exercises the same session/input/control-mode API as the
-/// future WebRTC transport, so the screen and a future desktop GUI do not
+/// production desktop transport, so the screen and a future desktop GUI do not
 /// depend on the media implementation.
 final class FakeDesktopTransport implements DesktopTransport {
   FakeDesktopTransport({

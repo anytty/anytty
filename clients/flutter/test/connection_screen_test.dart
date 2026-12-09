@@ -27,9 +27,9 @@ void main() {
                 routePreference:
                     EndpointRoutePreference.ENDPOINT_ROUTE_PREFERENCE_AUTO,
                 cloudRelayMode:
-                    ManagedWebRTCRelayMode.MANAGED_WEBRTC_RELAY_MODE_AUTO,
-                relayTransport: ManagedWebRTCRelayTransport
-                    .MANAGED_WEBRTC_RELAY_TRANSPORT_AUTO,
+                    CloudRelayMode.CLOUD_RELAY_MODE_AUTO,
+                relayTransport: CloudRelayTransport
+                    .CLOUD_RELAY_TRANSPORT_AUTO,
               ),
               routes: [
                 ConnectionPolicyRouteAvailability(
@@ -101,15 +101,15 @@ void main() {
     await tester.pumpAndSettle();
 
     final relayControl = tester
-        .widget<SegmentedButton<ManagedWebRTCRelayTransport>>(
-          find.byType(SegmentedButton<ManagedWebRTCRelayTransport>),
+        .widget<SegmentedButton<CloudRelayTransport>>(
+          find.byType(SegmentedButton<CloudRelayTransport>),
         );
     expect(relayControl.segments.map((segment) => segment.value), [
-      ManagedWebRTCRelayTransport.MANAGED_WEBRTC_RELAY_TRANSPORT_TCP,
-      ManagedWebRTCRelayTransport.MANAGED_WEBRTC_RELAY_TRANSPORT_UDP,
+      CloudRelayTransport.CLOUD_RELAY_TRANSPORT_TCP,
+      CloudRelayTransport.CLOUD_RELAY_TRANSPORT_UDP,
     ]);
     expect(relayControl.selected, {
-      ManagedWebRTCRelayTransport.MANAGED_WEBRTC_RELAY_TRANSPORT_TCP,
+      CloudRelayTransport.CLOUD_RELAY_TRANSPORT_TCP,
     });
 
     expect(find.text('Connection'), findsOneWidget);

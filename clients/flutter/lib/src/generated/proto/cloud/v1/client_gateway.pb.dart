@@ -16,12 +16,13 @@ import 'dart:core' as $core;
 import 'package:fixnum/fixnum.dart' as $fixnum;
 import 'package:protobuf/protobuf.dart' as $pb;
 import 'package:protobuf/well_known_types/google/protobuf/timestamp.pb.dart'
-    as $2;
+    as $3;
 
+import 'account.pb.dart' as $1;
 import 'client_gateway.pbenum.dart';
 import 'common.pb.dart' as $0;
-import 'runtime.pbenum.dart' as $3;
-import 'usage.pb.dart' as $1;
+import 'runtime.pbenum.dart' as $4;
+import 'usage.pb.dart' as $2;
 
 export 'package:protobuf/protobuf.dart' show GeneratedMessageGenericExtensions;
 
@@ -234,20 +235,26 @@ class PairingAdmission extends $pb.GeneratedMessage {
   void clearExpiresAtUnixNano() => $_clearField(5);
 }
 
-enum ClientHello_Authorization { cloudRouteGrant, pairingAdmission, notSet }
+enum ClientHello_Authorization {
+  cloudRouteGrant,
+  pairingAdmission,
+  accountAdmission,
+  notSet
+}
 
 class ClientHello extends $pb.GeneratedMessage {
   factory ClientHello({
     $core.List<$core.int>? clientPublicKey,
     $core.List<$core.int>? clientProof,
-    $3.ClientProduct? product,
+    $4.ClientProduct? product,
     $core.String? softwareVersion,
     $fixnum.Int64? attemptGeneration,
-    $1.RelayPreference? relayPreference,
+    $2.RelayPreference? relayPreference,
     $core.bool? presenceProbe,
-    $1.RelayTransport? relayTransport,
+    $2.RelayTransport? relayTransport,
     $0.SignedEnvelope? cloudRouteGrant,
     PairingAdmission? pairingAdmission,
+    $1.AccountDeviceAttestation? accountAdmission,
   }) {
     final result = ClientHello._();
     if (clientPublicKey != null) result.clientPublicKey = clientPublicKey;
@@ -260,6 +267,7 @@ class ClientHello extends $pb.GeneratedMessage {
     if (relayTransport != null) result.relayTransport = relayTransport;
     if (cloudRouteGrant != null) result.cloudRouteGrant = cloudRouteGrant;
     if (pairingAdmission != null) result.pairingAdmission = pairingAdmission;
+    if (accountAdmission != null) result.accountAdmission = accountAdmission;
     return result;
   }
 
@@ -276,6 +284,7 @@ class ClientHello extends $pb.GeneratedMessage {
       _ClientHello_AuthorizationByTag = {
     10: ClientHello_Authorization.cloudRouteGrant,
     11: ClientHello_Authorization.pairingAdmission,
+    12: ClientHello_Authorization.accountAdmission,
     0: ClientHello_Authorization.notSet
   };
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
@@ -283,26 +292,29 @@ class ClientHello extends $pb.GeneratedMessage {
       package:
           const $pb.PackageName(_omitMessageNames ? '' : 'anytty.cloud.v1'),
       createEmptyInstance: ClientHello.$_createMessage)
-    ..oo(0, [10, 11])
+    ..oo(0, [10, 11, 12])
     ..a<$core.List<$core.int>>(
         2, _omitFieldNames ? '' : 'clientPublicKey', $pb.PbFieldType.OY)
     ..a<$core.List<$core.int>>(
         3, _omitFieldNames ? '' : 'clientProof', $pb.PbFieldType.OY)
-    ..aE<$3.ClientProduct>(4, _omitFieldNames ? '' : 'product',
-        enumValues: $3.ClientProduct.values)
+    ..aE<$4.ClientProduct>(4, _omitFieldNames ? '' : 'product',
+        enumValues: $4.ClientProduct.values)
     ..aOS(5, _omitFieldNames ? '' : 'softwareVersion')
     ..a<$fixnum.Int64>(
         6, _omitFieldNames ? '' : 'attemptGeneration', $pb.PbFieldType.OU6,
         defaultOrMaker: $fixnum.Int64.ZERO)
-    ..aE<$1.RelayPreference>(7, _omitFieldNames ? '' : 'relayPreference',
-        enumValues: $1.RelayPreference.values)
+    ..aE<$2.RelayPreference>(7, _omitFieldNames ? '' : 'relayPreference',
+        enumValues: $2.RelayPreference.values)
     ..aOB(8, _omitFieldNames ? '' : 'presenceProbe')
-    ..aE<$1.RelayTransport>(9, _omitFieldNames ? '' : 'relayTransport',
-        enumValues: $1.RelayTransport.values)
+    ..aE<$2.RelayTransport>(9, _omitFieldNames ? '' : 'relayTransport',
+        enumValues: $2.RelayTransport.values)
     ..aOM<$0.SignedEnvelope>(10, _omitFieldNames ? '' : 'cloudRouteGrant',
         subBuilder: $0.SignedEnvelope.$_createMessage)
     ..aOM<PairingAdmission>(11, _omitFieldNames ? '' : 'pairingAdmission',
         subBuilder: PairingAdmission.$_createMessage)
+    ..aOM<$1.AccountDeviceAttestation>(
+        12, _omitFieldNames ? '' : 'accountAdmission',
+        subBuilder: $1.AccountDeviceAttestation.$_createMessage)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -329,10 +341,12 @@ class ClientHello extends $pb.GeneratedMessage {
 
   @$pb.TagNumber(10)
   @$pb.TagNumber(11)
+  @$pb.TagNumber(12)
   ClientHello_Authorization whichAuthorization() =>
       _ClientHello_AuthorizationByTag[$_whichOneof(0)]!;
   @$pb.TagNumber(10)
   @$pb.TagNumber(11)
+  @$pb.TagNumber(12)
   void clearAuthorization() => $_clearField($_whichOneof(0));
 
   @$pb.TagNumber(2)
@@ -354,9 +368,9 @@ class ClientHello extends $pb.GeneratedMessage {
   void clearClientProof() => $_clearField(3);
 
   @$pb.TagNumber(4)
-  $3.ClientProduct get product => $_getN(2);
+  $4.ClientProduct get product => $_getN(2);
   @$pb.TagNumber(4)
-  set product($3.ClientProduct value) => $_setField(4, value);
+  set product($4.ClientProduct value) => $_setField(4, value);
   @$pb.TagNumber(4)
   $core.bool hasProduct() => $_has(2);
   @$pb.TagNumber(4)
@@ -381,16 +395,16 @@ class ClientHello extends $pb.GeneratedMessage {
   void clearAttemptGeneration() => $_clearField(6);
 
   @$pb.TagNumber(7)
-  $1.RelayPreference get relayPreference => $_getN(5);
+  $2.RelayPreference get relayPreference => $_getN(5);
   @$pb.TagNumber(7)
-  set relayPreference($1.RelayPreference value) => $_setField(7, value);
+  set relayPreference($2.RelayPreference value) => $_setField(7, value);
   @$pb.TagNumber(7)
   $core.bool hasRelayPreference() => $_has(5);
   @$pb.TagNumber(7)
   void clearRelayPreference() => $_clearField(7);
 
   /// presence_probe only verifies this daemon's live AgentGateway presence.
-  /// It never allocates a ClientSession, Relay reservation, or WebRTC peer.
+  /// It never allocates a ClientSession, Relay reservation, or QUIC session.
   @$pb.TagNumber(8)
   $core.bool get presenceProbe => $_getBF(6);
   @$pb.TagNumber(8)
@@ -401,11 +415,11 @@ class ClientHello extends $pb.GeneratedMessage {
   void clearPresenceProbe() => $_clearField(8);
 
   /// Relay transport requested for this attempt. Edge must forward it to the
-  /// daemon so both WebRTC peers use the same TURN transport.
+  /// daemon so both QUIC peers use the same relay transport.
   @$pb.TagNumber(9)
-  $1.RelayTransport get relayTransport => $_getN(7);
+  $2.RelayTransport get relayTransport => $_getN(7);
   @$pb.TagNumber(9)
-  set relayTransport($1.RelayTransport value) => $_setField(9, value);
+  set relayTransport($2.RelayTransport value) => $_setField(9, value);
   @$pb.TagNumber(9)
   $core.bool hasRelayTransport() => $_has(7);
   @$pb.TagNumber(9)
@@ -434,20 +448,656 @@ class ClientHello extends $pb.GeneratedMessage {
   void clearPairingAdmission() => $_clearField(11);
   @$pb.TagNumber(11)
   PairingAdmission ensurePairingAdmission() => $_ensure(9);
+
+  /// account_admission 是 Controller 签发的 5 分钟短期 AccountDeviceAttestation。
+  /// Edge 只使用已知 Controller 公钥本地无状态验签，确认目标 daemon 在线且属于同一账号后放行本次信令；
+  /// 这里不承载、不接收 Access/Refresh JWT。DataChannel 建立后仍必须执行 AccountOpen 才能取得授权。
+  @$pb.TagNumber(12)
+  $1.AccountDeviceAttestation get accountAdmission => $_getN(10);
+  @$pb.TagNumber(12)
+  set accountAdmission($1.AccountDeviceAttestation value) =>
+      $_setField(12, value);
+  @$pb.TagNumber(12)
+  $core.bool hasAccountAdmission() => $_has(10);
+  @$pb.TagNumber(12)
+  void clearAccountAdmission() => $_clearField(12);
+  @$pb.TagNumber(12)
+  $1.AccountDeviceAttestation ensureAccountAdmission() => $_ensure(10);
+}
+
+/// CloudNATProbeEndpoint describes a literal-IP Edge UDP endpoint for NAT
+/// mapping and filtering preflight probes.
+class CloudNATProbeEndpoint extends $pb.GeneratedMessage {
+  factory CloudNATProbeEndpoint({
+    $core.String? ip,
+    $core.int? primaryPort,
+    $core.int? altPort,
+  }) {
+    final result = CloudNATProbeEndpoint._();
+    if (ip != null) result.ip = ip;
+    if (primaryPort != null) result.primaryPort = primaryPort;
+    if (altPort != null) result.altPort = altPort;
+    return result;
+  }
+
+  CloudNATProbeEndpoint._();
+
+  factory CloudNATProbeEndpoint.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      CloudNATProbeEndpoint()..mergeFromBuffer(data, registry);
+  factory CloudNATProbeEndpoint.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      CloudNATProbeEndpoint()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'CloudNATProbeEndpoint',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'anytty.cloud.v1'),
+      createEmptyInstance: CloudNATProbeEndpoint.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'ip')
+    ..aI(2, _omitFieldNames ? '' : 'primaryPort',
+        fieldType: $pb.PbFieldType.OU3)
+    ..aI(3, _omitFieldNames ? '' : 'altPort', fieldType: $pb.PbFieldType.OU3)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  CloudNATProbeEndpoint clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  CloudNATProbeEndpoint copyWith(
+          void Function(CloudNATProbeEndpoint) updates) =>
+      super.copyWith((message) => updates(message as CloudNATProbeEndpoint))
+          as CloudNATProbeEndpoint;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use CloudNATProbeEndpoint() / CloudNATProbeEndpoint.new instead')
+  static CloudNATProbeEndpoint create() => CloudNATProbeEndpoint._();
+  static $pb.GeneratedMessage $_createMessage() => CloudNATProbeEndpoint._();
+  @$core.override
+  CloudNATProbeEndpoint createEmptyInstance() => CloudNATProbeEndpoint._();
+  @$core.pragma('dart2js:noInline')
+  static CloudNATProbeEndpoint getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<CloudNATProbeEndpoint>(
+          CloudNATProbeEndpoint.$_createMessage);
+  static CloudNATProbeEndpoint? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get ip => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set ip($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasIp() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearIp() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.int get primaryPort => $_getIZ(1);
+  @$pb.TagNumber(2)
+  set primaryPort($core.int value) => $_setUnsignedInt32(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasPrimaryPort() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearPrimaryPort() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.int get altPort => $_getIZ(2);
+  @$pb.TagNumber(3)
+  set altPort($core.int value) => $_setUnsignedInt32(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasAltPort() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearAltPort() => $_clearField(3);
+}
+
+/// CloudPunchCandidate describes one UDP hole-punching address candidate.
+class CloudPunchCandidate extends $pb.GeneratedMessage {
+  factory CloudPunchCandidate({
+    $core.String? ip,
+    $core.int? port,
+    $core.bool? isLan,
+    $core.bool? isIpv6,
+    $core.String? kind,
+  }) {
+    final result = CloudPunchCandidate._();
+    if (ip != null) result.ip = ip;
+    if (port != null) result.port = port;
+    if (isLan != null) result.isLan = isLan;
+    if (isIpv6 != null) result.isIpv6 = isIpv6;
+    if (kind != null) result.kind = kind;
+    return result;
+  }
+
+  CloudPunchCandidate._();
+
+  factory CloudPunchCandidate.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      CloudPunchCandidate()..mergeFromBuffer(data, registry);
+  factory CloudPunchCandidate.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      CloudPunchCandidate()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'CloudPunchCandidate',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'anytty.cloud.v1'),
+      createEmptyInstance: CloudPunchCandidate.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'ip')
+    ..aI(2, _omitFieldNames ? '' : 'port', fieldType: $pb.PbFieldType.OU3)
+    ..aOB(3, _omitFieldNames ? '' : 'isLan')
+    ..aOB(4, _omitFieldNames ? '' : 'isIpv6')
+    ..aOS(5, _omitFieldNames ? '' : 'kind')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  CloudPunchCandidate clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  CloudPunchCandidate copyWith(void Function(CloudPunchCandidate) updates) =>
+      super.copyWith((message) => updates(message as CloudPunchCandidate))
+          as CloudPunchCandidate;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core
+      .Deprecated('Use CloudPunchCandidate() / CloudPunchCandidate.new instead')
+  static CloudPunchCandidate create() => CloudPunchCandidate._();
+  static $pb.GeneratedMessage $_createMessage() => CloudPunchCandidate._();
+  @$core.override
+  CloudPunchCandidate createEmptyInstance() => CloudPunchCandidate._();
+  @$core.pragma('dart2js:noInline')
+  static CloudPunchCandidate getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<CloudPunchCandidate>(
+          CloudPunchCandidate.$_createMessage);
+  static CloudPunchCandidate? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get ip => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set ip($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasIp() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearIp() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.int get port => $_getIZ(1);
+  @$pb.TagNumber(2)
+  set port($core.int value) => $_setUnsignedInt32(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasPort() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearPort() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.bool get isLan => $_getBF(2);
+  @$pb.TagNumber(3)
+  set isLan($core.bool value) => $_setBool(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasIsLan() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearIsLan() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $core.bool get isIpv6 => $_getBF(3);
+  @$pb.TagNumber(4)
+  set isIpv6($core.bool value) => $_setBool(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasIsIpv6() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearIsIpv6() => $_clearField(4);
+
+  @$pb.TagNumber(5)
+  $core.String get kind => $_getSZ(4);
+  @$pb.TagNumber(5)
+  set kind($core.String value) => $_setString(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasKind() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearKind() => $_clearField(5);
+}
+
+/// CloudNATProfileHint summarizes a peer's cached NAT preflight classification.
+class CloudNATProfileHint extends $pb.GeneratedMessage {
+  factory CloudNATProfileHint({
+    $core.String? natClass,
+    $core.bool? hasGlobalIpv6,
+    $core.bool? ipv6Verified,
+  }) {
+    final result = CloudNATProfileHint._();
+    if (natClass != null) result.natClass = natClass;
+    if (hasGlobalIpv6 != null) result.hasGlobalIpv6 = hasGlobalIpv6;
+    if (ipv6Verified != null) result.ipv6Verified = ipv6Verified;
+    return result;
+  }
+
+  CloudNATProfileHint._();
+
+  factory CloudNATProfileHint.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      CloudNATProfileHint()..mergeFromBuffer(data, registry);
+  factory CloudNATProfileHint.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      CloudNATProfileHint()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'CloudNATProfileHint',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'anytty.cloud.v1'),
+      createEmptyInstance: CloudNATProfileHint.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'natClass')
+    ..aOB(2, _omitFieldNames ? '' : 'hasGlobalIpv6')
+    ..aOB(3, _omitFieldNames ? '' : 'ipv6Verified')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  CloudNATProfileHint clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  CloudNATProfileHint copyWith(void Function(CloudNATProfileHint) updates) =>
+      super.copyWith((message) => updates(message as CloudNATProfileHint))
+          as CloudNATProfileHint;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core
+      .Deprecated('Use CloudNATProfileHint() / CloudNATProfileHint.new instead')
+  static CloudNATProfileHint create() => CloudNATProfileHint._();
+  static $pb.GeneratedMessage $_createMessage() => CloudNATProfileHint._();
+  @$core.override
+  CloudNATProfileHint createEmptyInstance() => CloudNATProfileHint._();
+  @$core.pragma('dart2js:noInline')
+  static CloudNATProfileHint getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<CloudNATProfileHint>(
+          CloudNATProfileHint.$_createMessage);
+  static CloudNATProfileHint? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get natClass => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set natClass($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasNatClass() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearNatClass() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.bool get hasGlobalIpv6 => $_getBF(1);
+  @$pb.TagNumber(2)
+  set hasGlobalIpv6($core.bool value) => $_setBool(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasHasGlobalIpv6() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearHasGlobalIpv6() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.bool get ipv6Verified => $_getBF(2);
+  @$pb.TagNumber(3)
+  set ipv6Verified($core.bool value) => $_setBool(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasIpv6Verified() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearIpv6Verified() => $_clearField(3);
+}
+
+/// CloudPunchOffer carries directional 128-bit tokens and UDP candidates for
+/// direct QUIC-over-punched-UDP establishment.
+class CloudPunchOffer extends $pb.GeneratedMessage {
+  factory CloudPunchOffer({
+    $core.String? transport,
+    $core.List<$core.int>? clientToDaemonToken,
+    $core.List<$core.int>? daemonToClientToken,
+    $core.Iterable<CloudPunchCandidate>? candidates,
+    CloudNATProfileHint? natProfile,
+  }) {
+    final result = CloudPunchOffer._();
+    if (transport != null) result.transport = transport;
+    if (clientToDaemonToken != null)
+      result.clientToDaemonToken = clientToDaemonToken;
+    if (daemonToClientToken != null)
+      result.daemonToClientToken = daemonToClientToken;
+    if (candidates != null) result.candidates.addAll(candidates);
+    if (natProfile != null) result.natProfile = natProfile;
+    return result;
+  }
+
+  CloudPunchOffer._();
+
+  factory CloudPunchOffer.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      CloudPunchOffer()..mergeFromBuffer(data, registry);
+  factory CloudPunchOffer.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      CloudPunchOffer()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'CloudPunchOffer',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'anytty.cloud.v1'),
+      createEmptyInstance: CloudPunchOffer.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'transport')
+    ..a<$core.List<$core.int>>(
+        2, _omitFieldNames ? '' : 'clientToDaemonToken', $pb.PbFieldType.OY)
+    ..a<$core.List<$core.int>>(
+        3, _omitFieldNames ? '' : 'daemonToClientToken', $pb.PbFieldType.OY)
+    ..pPM<CloudPunchCandidate>(4, _omitFieldNames ? '' : 'candidates',
+        subBuilder: CloudPunchCandidate.$_createMessage)
+    ..aOM<CloudNATProfileHint>(5, _omitFieldNames ? '' : 'natProfile',
+        subBuilder: CloudNATProfileHint.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  CloudPunchOffer clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  CloudPunchOffer copyWith(void Function(CloudPunchOffer) updates) =>
+      super.copyWith((message) => updates(message as CloudPunchOffer))
+          as CloudPunchOffer;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use CloudPunchOffer() / CloudPunchOffer.new instead')
+  static CloudPunchOffer create() => CloudPunchOffer._();
+  static $pb.GeneratedMessage $_createMessage() => CloudPunchOffer._();
+  @$core.override
+  CloudPunchOffer createEmptyInstance() => CloudPunchOffer._();
+  @$core.pragma('dart2js:noInline')
+  static CloudPunchOffer getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<CloudPunchOffer>(
+          CloudPunchOffer.$_createMessage);
+  static CloudPunchOffer? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get transport => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set transport($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasTransport() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearTransport() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.List<$core.int> get clientToDaemonToken => $_getN(1);
+  @$pb.TagNumber(2)
+  set clientToDaemonToken($core.List<$core.int> value) => $_setBytes(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasClientToDaemonToken() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearClientToDaemonToken() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.List<$core.int> get daemonToClientToken => $_getN(2);
+  @$pb.TagNumber(3)
+  set daemonToClientToken($core.List<$core.int> value) => $_setBytes(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasDaemonToClientToken() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearDaemonToClientToken() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $pb.PbList<CloudPunchCandidate> get candidates => $_getList(3);
+
+  @$pb.TagNumber(5)
+  CloudNATProfileHint get natProfile => $_getN(4);
+  @$pb.TagNumber(5)
+  set natProfile(CloudNATProfileHint value) => $_setField(5, value);
+  @$pb.TagNumber(5)
+  $core.bool hasNatProfile() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearNatProfile() => $_clearField(5);
+  @$pb.TagNumber(5)
+  CloudNATProfileHint ensureNatProfile() => $_ensure(4);
+}
+
+/// CloudPunchAnswer carries the daemon's selected punch transport, UDP
+/// candidates, and NAT profile hint.
+class CloudPunchAnswer extends $pb.GeneratedMessage {
+  factory CloudPunchAnswer({
+    $core.String? transport,
+    $core.Iterable<CloudPunchCandidate>? candidates,
+    CloudNATProfileHint? natProfile,
+  }) {
+    final result = CloudPunchAnswer._();
+    if (transport != null) result.transport = transport;
+    if (candidates != null) result.candidates.addAll(candidates);
+    if (natProfile != null) result.natProfile = natProfile;
+    return result;
+  }
+
+  CloudPunchAnswer._();
+
+  factory CloudPunchAnswer.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      CloudPunchAnswer()..mergeFromBuffer(data, registry);
+  factory CloudPunchAnswer.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      CloudPunchAnswer()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'CloudPunchAnswer',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'anytty.cloud.v1'),
+      createEmptyInstance: CloudPunchAnswer.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'transport')
+    ..pPM<CloudPunchCandidate>(2, _omitFieldNames ? '' : 'candidates',
+        subBuilder: CloudPunchCandidate.$_createMessage)
+    ..aOM<CloudNATProfileHint>(3, _omitFieldNames ? '' : 'natProfile',
+        subBuilder: CloudNATProfileHint.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  CloudPunchAnswer clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  CloudPunchAnswer copyWith(void Function(CloudPunchAnswer) updates) =>
+      super.copyWith((message) => updates(message as CloudPunchAnswer))
+          as CloudPunchAnswer;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use CloudPunchAnswer() / CloudPunchAnswer.new instead')
+  static CloudPunchAnswer create() => CloudPunchAnswer._();
+  static $pb.GeneratedMessage $_createMessage() => CloudPunchAnswer._();
+  @$core.override
+  CloudPunchAnswer createEmptyInstance() => CloudPunchAnswer._();
+  @$core.pragma('dart2js:noInline')
+  static CloudPunchAnswer getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<CloudPunchAnswer>(
+          CloudPunchAnswer.$_createMessage);
+  static CloudPunchAnswer? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get transport => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set transport($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasTransport() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearTransport() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $pb.PbList<CloudPunchCandidate> get candidates => $_getList(1);
+
+  @$pb.TagNumber(3)
+  CloudNATProfileHint get natProfile => $_getN(2);
+  @$pb.TagNumber(3)
+  set natProfile(CloudNATProfileHint value) => $_setField(3, value);
+  @$pb.TagNumber(3)
+  $core.bool hasNatProfile() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearNatProfile() => $_clearField(3);
+  @$pb.TagNumber(3)
+  CloudNATProfileHint ensureNatProfile() => $_ensure(2);
+}
+
+/// CloudQUICRelayConfig describes a token-authenticated UDP relay endpoint for
+/// carrying end-to-end encrypted QUIC sessions without TURN/ICE framing.
+class CloudQUICRelayConfig extends $pb.GeneratedMessage {
+  factory CloudQUICRelayConfig({
+    $core.String? endpoint,
+    $core.List<$core.int>? clientToken,
+    $core.List<$core.int>? daemonToken,
+    $fixnum.Int64? expiresAtUnixNano,
+    $fixnum.Int64? maxRateBps,
+    $core.bool? allowDesktop,
+    $core.bool? allowFileTransfer,
+  }) {
+    final result = CloudQUICRelayConfig._();
+    if (endpoint != null) result.endpoint = endpoint;
+    if (clientToken != null) result.clientToken = clientToken;
+    if (daemonToken != null) result.daemonToken = daemonToken;
+    if (expiresAtUnixNano != null) result.expiresAtUnixNano = expiresAtUnixNano;
+    if (maxRateBps != null) result.maxRateBps = maxRateBps;
+    if (allowDesktop != null) result.allowDesktop = allowDesktop;
+    if (allowFileTransfer != null) result.allowFileTransfer = allowFileTransfer;
+    return result;
+  }
+
+  CloudQUICRelayConfig._();
+
+  factory CloudQUICRelayConfig.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      CloudQUICRelayConfig()..mergeFromBuffer(data, registry);
+  factory CloudQUICRelayConfig.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      CloudQUICRelayConfig()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'CloudQUICRelayConfig',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'anytty.cloud.v1'),
+      createEmptyInstance: CloudQUICRelayConfig.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'endpoint')
+    ..a<$core.List<$core.int>>(
+        2, _omitFieldNames ? '' : 'clientToken', $pb.PbFieldType.OY)
+    ..a<$core.List<$core.int>>(
+        3, _omitFieldNames ? '' : 'daemonToken', $pb.PbFieldType.OY)
+    ..aInt64(4, _omitFieldNames ? '' : 'expiresAtUnixNano')
+    ..a<$fixnum.Int64>(
+        5, _omitFieldNames ? '' : 'maxRateBps', $pb.PbFieldType.OU6,
+        defaultOrMaker: $fixnum.Int64.ZERO)
+    ..aOB(6, _omitFieldNames ? '' : 'allowDesktop')
+    ..aOB(7, _omitFieldNames ? '' : 'allowFileTransfer')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  CloudQUICRelayConfig clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  CloudQUICRelayConfig copyWith(void Function(CloudQUICRelayConfig) updates) =>
+      super.copyWith((message) => updates(message as CloudQUICRelayConfig))
+          as CloudQUICRelayConfig;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use CloudQUICRelayConfig() / CloudQUICRelayConfig.new instead')
+  static CloudQUICRelayConfig create() => CloudQUICRelayConfig._();
+  static $pb.GeneratedMessage $_createMessage() => CloudQUICRelayConfig._();
+  @$core.override
+  CloudQUICRelayConfig createEmptyInstance() => CloudQUICRelayConfig._();
+  @$core.pragma('dart2js:noInline')
+  static CloudQUICRelayConfig getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<CloudQUICRelayConfig>(
+          CloudQUICRelayConfig.$_createMessage);
+  static CloudQUICRelayConfig? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get endpoint => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set endpoint($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasEndpoint() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearEndpoint() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.List<$core.int> get clientToken => $_getN(1);
+  @$pb.TagNumber(2)
+  set clientToken($core.List<$core.int> value) => $_setBytes(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasClientToken() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearClientToken() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.List<$core.int> get daemonToken => $_getN(2);
+  @$pb.TagNumber(3)
+  set daemonToken($core.List<$core.int> value) => $_setBytes(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasDaemonToken() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearDaemonToken() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $fixnum.Int64 get expiresAtUnixNano => $_getI64(3);
+  @$pb.TagNumber(4)
+  set expiresAtUnixNano($fixnum.Int64 value) => $_setInt64(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasExpiresAtUnixNano() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearExpiresAtUnixNano() => $_clearField(4);
+
+  @$pb.TagNumber(5)
+  $fixnum.Int64 get maxRateBps => $_getI64(4);
+  @$pb.TagNumber(5)
+  set maxRateBps($fixnum.Int64 value) => $_setInt64(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasMaxRateBps() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearMaxRateBps() => $_clearField(5);
+
+  @$pb.TagNumber(6)
+  $core.bool get allowDesktop => $_getBF(5);
+  @$pb.TagNumber(6)
+  set allowDesktop($core.bool value) => $_setBool(5, value);
+  @$pb.TagNumber(6)
+  $core.bool hasAllowDesktop() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearAllowDesktop() => $_clearField(6);
+
+  @$pb.TagNumber(7)
+  $core.bool get allowFileTransfer => $_getBF(6);
+  @$pb.TagNumber(7)
+  set allowFileTransfer($core.bool value) => $_setBool(6, value);
+  @$pb.TagNumber(7)
+  $core.bool hasAllowFileTransfer() => $_has(6);
+  @$pb.TagNumber(7)
+  void clearAllowFileTransfer() => $_clearField(7);
 }
 
 class ClientReady extends $pb.GeneratedMessage {
   factory ClientReady({
     $core.String? sessionId,
     $fixnum.Int64? generation,
-    $1.RelayICEConfig? relay,
+    $2.RelayICEConfig? relay,
     $0.CloudEntitlementFailure? relayFailure,
+    $core.Iterable<$core.String>? edgeCapabilities,
+    $core.Iterable<$core.String>? daemonCapabilities,
+    $core.Iterable<$core.String>? edgePublicIps,
+    $core.Iterable<CloudNATProbeEndpoint>? natProbeEndpoints,
+    CloudQUICRelayConfig? quicRelay,
   }) {
     final result = ClientReady._();
     if (sessionId != null) result.sessionId = sessionId;
     if (generation != null) result.generation = generation;
     if (relay != null) result.relay = relay;
     if (relayFailure != null) result.relayFailure = relayFailure;
+    if (edgeCapabilities != null)
+      result.edgeCapabilities.addAll(edgeCapabilities);
+    if (daemonCapabilities != null)
+      result.daemonCapabilities.addAll(daemonCapabilities);
+    if (edgePublicIps != null) result.edgePublicIps.addAll(edgePublicIps);
+    if (natProbeEndpoints != null)
+      result.natProbeEndpoints.addAll(natProbeEndpoints);
+    if (quicRelay != null) result.quicRelay = quicRelay;
     return result;
   }
 
@@ -469,10 +1119,17 @@ class ClientReady extends $pb.GeneratedMessage {
     ..a<$fixnum.Int64>(
         2, _omitFieldNames ? '' : 'generation', $pb.PbFieldType.OU6,
         defaultOrMaker: $fixnum.Int64.ZERO)
-    ..aOM<$1.RelayICEConfig>(3, _omitFieldNames ? '' : 'relay',
-        subBuilder: $1.RelayICEConfig.$_createMessage)
+    ..aOM<$2.RelayICEConfig>(3, _omitFieldNames ? '' : 'relay',
+        subBuilder: $2.RelayICEConfig.$_createMessage)
     ..aOM<$0.CloudEntitlementFailure>(4, _omitFieldNames ? '' : 'relayFailure',
         subBuilder: $0.CloudEntitlementFailure.$_createMessage)
+    ..pPS(5, _omitFieldNames ? '' : 'edgeCapabilities')
+    ..pPS(6, _omitFieldNames ? '' : 'daemonCapabilities')
+    ..pPS(7, _omitFieldNames ? '' : 'edgePublicIps')
+    ..pPM<CloudNATProbeEndpoint>(8, _omitFieldNames ? '' : 'natProbeEndpoints',
+        subBuilder: CloudNATProbeEndpoint.$_createMessage)
+    ..aOM<CloudQUICRelayConfig>(9, _omitFieldNames ? '' : 'quicRelay',
+        subBuilder: CloudQUICRelayConfig.$_createMessage)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -516,15 +1173,15 @@ class ClientReady extends $pb.GeneratedMessage {
   void clearGeneration() => $_clearField(2);
 
   @$pb.TagNumber(3)
-  $1.RelayICEConfig get relay => $_getN(2);
+  $2.RelayICEConfig get relay => $_getN(2);
   @$pb.TagNumber(3)
-  set relay($1.RelayICEConfig value) => $_setField(3, value);
+  set relay($2.RelayICEConfig value) => $_setField(3, value);
   @$pb.TagNumber(3)
   $core.bool hasRelay() => $_has(2);
   @$pb.TagNumber(3)
   void clearRelay() => $_clearField(3);
   @$pb.TagNumber(3)
-  $1.RelayICEConfig ensureRelay() => $_ensure(2);
+  $2.RelayICEConfig ensureRelay() => $_ensure(2);
 
   /// AUTO 可以继续纯 P2P；只有 P2P 最终也失败时客户端才展示该原因。
   @$pb.TagNumber(4)
@@ -537,6 +1194,29 @@ class ClientReady extends $pb.GeneratedMessage {
   void clearRelayFailure() => $_clearField(4);
   @$pb.TagNumber(4)
   $0.CloudEntitlementFailure ensureRelayFailure() => $_ensure(3);
+
+  @$pb.TagNumber(5)
+  $pb.PbList<$core.String> get edgeCapabilities => $_getList(4);
+
+  @$pb.TagNumber(6)
+  $pb.PbList<$core.String> get daemonCapabilities => $_getList(5);
+
+  @$pb.TagNumber(7)
+  $pb.PbList<$core.String> get edgePublicIps => $_getList(6);
+
+  @$pb.TagNumber(8)
+  $pb.PbList<CloudNATProbeEndpoint> get natProbeEndpoints => $_getList(7);
+
+  @$pb.TagNumber(9)
+  CloudQUICRelayConfig get quicRelay => $_getN(8);
+  @$pb.TagNumber(9)
+  set quicRelay(CloudQUICRelayConfig value) => $_setField(9, value);
+  @$pb.TagNumber(9)
+  $core.bool hasQuicRelay() => $_has(8);
+  @$pb.TagNumber(9)
+  void clearQuicRelay() => $_clearField(9);
+  @$pb.TagNumber(9)
+  CloudQUICRelayConfig ensureQuicRelay() => $_ensure(8);
 }
 
 /// ClientPathDecision commits or abandons one authenticated candidate. The
@@ -865,11 +1545,13 @@ class ClientOffer extends $pb.GeneratedMessage {
     $core.String? sessionId,
     $core.String? offerSdp,
     $core.Iterable<CloudICECandidate>? candidates,
+    CloudPunchOffer? punchOffer,
   }) {
     final result = ClientOffer._();
     if (sessionId != null) result.sessionId = sessionId;
     if (offerSdp != null) result.offerSdp = offerSdp;
     if (candidates != null) result.candidates.addAll(candidates);
+    if (punchOffer != null) result.punchOffer = punchOffer;
     return result;
   }
 
@@ -891,6 +1573,8 @@ class ClientOffer extends $pb.GeneratedMessage {
     ..aOS(2, _omitFieldNames ? '' : 'offerSdp')
     ..pPM<CloudICECandidate>(3, _omitFieldNames ? '' : 'candidates',
         subBuilder: CloudICECandidate.$_createMessage)
+    ..aOM<CloudPunchOffer>(4, _omitFieldNames ? '' : 'punchOffer',
+        subBuilder: CloudPunchOffer.$_createMessage)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -935,6 +1619,17 @@ class ClientOffer extends $pb.GeneratedMessage {
 
   @$pb.TagNumber(3)
   $pb.PbList<CloudICECandidate> get candidates => $_getList(2);
+
+  @$pb.TagNumber(4)
+  CloudPunchOffer get punchOffer => $_getN(3);
+  @$pb.TagNumber(4)
+  set punchOffer(CloudPunchOffer value) => $_setField(4, value);
+  @$pb.TagNumber(4)
+  $core.bool hasPunchOffer() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearPunchOffer() => $_clearField(4);
+  @$pb.TagNumber(4)
+  CloudPunchOffer ensurePunchOffer() => $_ensure(3);
 }
 
 class EdgeAnswer extends $pb.GeneratedMessage {
@@ -942,11 +1637,13 @@ class EdgeAnswer extends $pb.GeneratedMessage {
     $core.String? sessionId,
     $core.String? answerSdp,
     $core.Iterable<CloudICECandidate>? candidates,
+    CloudPunchAnswer? punchAnswer,
   }) {
     final result = EdgeAnswer._();
     if (sessionId != null) result.sessionId = sessionId;
     if (answerSdp != null) result.answerSdp = answerSdp;
     if (candidates != null) result.candidates.addAll(candidates);
+    if (punchAnswer != null) result.punchAnswer = punchAnswer;
     return result;
   }
 
@@ -968,6 +1665,8 @@ class EdgeAnswer extends $pb.GeneratedMessage {
     ..aOS(2, _omitFieldNames ? '' : 'answerSdp')
     ..pPM<CloudICECandidate>(3, _omitFieldNames ? '' : 'candidates',
         subBuilder: CloudICECandidate.$_createMessage)
+    ..aOM<CloudPunchAnswer>(4, _omitFieldNames ? '' : 'punchAnswer',
+        subBuilder: CloudPunchAnswer.$_createMessage)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -1010,6 +1709,17 @@ class EdgeAnswer extends $pb.GeneratedMessage {
 
   @$pb.TagNumber(3)
   $pb.PbList<CloudICECandidate> get candidates => $_getList(2);
+
+  @$pb.TagNumber(4)
+  CloudPunchAnswer get punchAnswer => $_getN(3);
+  @$pb.TagNumber(4)
+  set punchAnswer(CloudPunchAnswer value) => $_setField(4, value);
+  @$pb.TagNumber(4)
+  $core.bool hasPunchAnswer() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearPunchAnswer() => $_clearField(4);
+  @$pb.TagNumber(4)
+  CloudPunchAnswer ensurePunchAnswer() => $_ensure(3);
 }
 
 class SignalRejected extends $pb.GeneratedMessage {
@@ -1267,7 +1977,7 @@ class ClientSignal extends $pb.GeneratedMessage {
     $core.String? bootId,
     $core.String? connectionId,
     $fixnum.Int64? streamSeq,
-    $2.Timestamp? sentAt,
+    $3.Timestamp? sentAt,
     ClientHello? hello,
     ClientOffer? offer,
     ClientPathDecision? pathDecision,
@@ -1320,8 +2030,8 @@ class ClientSignal extends $pb.GeneratedMessage {
     ..a<$fixnum.Int64>(
         6, _omitFieldNames ? '' : 'streamSeq', $pb.PbFieldType.OU6,
         defaultOrMaker: $fixnum.Int64.ZERO)
-    ..aOM<$2.Timestamp>(7, _omitFieldNames ? '' : 'sentAt',
-        subBuilder: $2.Timestamp.$_createMessage)
+    ..aOM<$3.Timestamp>(7, _omitFieldNames ? '' : 'sentAt',
+        subBuilder: $3.Timestamp.$_createMessage)
     ..aOM<ClientHello>(20, _omitFieldNames ? '' : 'hello',
         subBuilder: ClientHello.$_createMessage)
     ..aOM<ClientOffer>(21, _omitFieldNames ? '' : 'offer',
@@ -1421,15 +2131,15 @@ class ClientSignal extends $pb.GeneratedMessage {
   void clearStreamSeq() => $_clearField(6);
 
   @$pb.TagNumber(7)
-  $2.Timestamp get sentAt => $_getN(6);
+  $3.Timestamp get sentAt => $_getN(6);
   @$pb.TagNumber(7)
-  set sentAt($2.Timestamp value) => $_setField(7, value);
+  set sentAt($3.Timestamp value) => $_setField(7, value);
   @$pb.TagNumber(7)
   $core.bool hasSentAt() => $_has(6);
   @$pb.TagNumber(7)
   void clearSentAt() => $_clearField(7);
   @$pb.TagNumber(7)
-  $2.Timestamp ensureSentAt() => $_ensure(6);
+  $3.Timestamp ensureSentAt() => $_ensure(6);
 
   @$pb.TagNumber(20)
   ClientHello get hello => $_getN(7);
@@ -1496,7 +2206,7 @@ class EdgeSignal extends $pb.GeneratedMessage {
     $core.String? bootId,
     $core.String? connectionId,
     $fixnum.Int64? streamSeq,
-    $2.Timestamp? sentAt,
+    $3.Timestamp? sentAt,
     ClientReady? ready,
     EdgeAnswer? answer,
     SignalRejected? rejected,
@@ -1561,8 +2271,8 @@ class EdgeSignal extends $pb.GeneratedMessage {
     ..a<$fixnum.Int64>(
         6, _omitFieldNames ? '' : 'streamSeq', $pb.PbFieldType.OU6,
         defaultOrMaker: $fixnum.Int64.ZERO)
-    ..aOM<$2.Timestamp>(7, _omitFieldNames ? '' : 'sentAt',
-        subBuilder: $2.Timestamp.$_createMessage)
+    ..aOM<$3.Timestamp>(7, _omitFieldNames ? '' : 'sentAt',
+        subBuilder: $3.Timestamp.$_createMessage)
     ..aOM<ClientReady>(20, _omitFieldNames ? '' : 'ready',
         subBuilder: ClientReady.$_createMessage)
     ..aOM<EdgeAnswer>(21, _omitFieldNames ? '' : 'answer',
@@ -1676,15 +2386,15 @@ class EdgeSignal extends $pb.GeneratedMessage {
   void clearStreamSeq() => $_clearField(6);
 
   @$pb.TagNumber(7)
-  $2.Timestamp get sentAt => $_getN(6);
+  $3.Timestamp get sentAt => $_getN(6);
   @$pb.TagNumber(7)
-  set sentAt($2.Timestamp value) => $_setField(7, value);
+  set sentAt($3.Timestamp value) => $_setField(7, value);
   @$pb.TagNumber(7)
   $core.bool hasSentAt() => $_has(6);
   @$pb.TagNumber(7)
   void clearSentAt() => $_clearField(7);
   @$pb.TagNumber(7)
-  $2.Timestamp ensureSentAt() => $_ensure(6);
+  $3.Timestamp ensureSentAt() => $_ensure(6);
 
   @$pb.TagNumber(20)
   ClientReady get ready => $_getN(7);
@@ -1775,7 +2485,7 @@ class EdgeSignal extends $pb.GeneratedMessage {
   EdgeSessionReleaseAck ensureSessionReleaseAck() => $_ensure(14);
 }
 
-/// ClientGateway 只承载 Cloud WebRTC 信令；DataChannel 建立后业务流量完全绕过该 stream。
+/// ClientGateway 只承载 Cloud QUIC 信令；QUIC 会话建立后业务流量完全绕过该 stream。
 class ClientGatewayApi {
   final $pb.RpcClient _client;
 

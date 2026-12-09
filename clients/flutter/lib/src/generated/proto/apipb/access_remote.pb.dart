@@ -582,89 +582,6 @@ class RemoteStatusCommand extends $pb.GeneratedMessage {
   static RemoteStatusCommand? _defaultInstance;
 }
 
-class RemotePairStartCommand extends $pb.GeneratedMessage {
-  factory RemotePairStartCommand({
-    $core.String? localPairUrl,
-    $core.int? ttlSeconds,
-    $core.int? authTtlSeconds,
-  }) {
-    final result = RemotePairStartCommand._();
-    if (localPairUrl != null) result.localPairUrl = localPairUrl;
-    if (ttlSeconds != null) result.ttlSeconds = ttlSeconds;
-    if (authTtlSeconds != null) result.authTtlSeconds = authTtlSeconds;
-    return result;
-  }
-
-  RemotePairStartCommand._();
-
-  factory RemotePairStartCommand.fromBuffer($core.List<$core.int> data,
-          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      RemotePairStartCommand()..mergeFromBuffer(data, registry);
-  factory RemotePairStartCommand.fromJson($core.String json,
-          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      RemotePairStartCommand()..mergeFromJson(json, registry);
-
-  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
-      _omitMessageNames ? '' : 'RemotePairStartCommand',
-      package: const $pb.PackageName(_omitMessageNames ? '' : 'anytty.api.v1'),
-      createEmptyInstance: RemotePairStartCommand.$_createMessage)
-    ..aOS(2, _omitFieldNames ? '' : 'localPairUrl')
-    ..aI(3, _omitFieldNames ? '' : 'ttlSeconds')
-    ..aI(4, _omitFieldNames ? '' : 'authTtlSeconds')
-    ..hasRequiredFields = false;
-
-  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
-  RemotePairStartCommand clone() => deepCopy();
-  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
-  RemotePairStartCommand copyWith(
-          void Function(RemotePairStartCommand) updates) =>
-      super.copyWith((message) => updates(message as RemotePairStartCommand))
-          as RemotePairStartCommand;
-
-  @$core.override
-  $pb.BuilderInfo get info_ => _i;
-
-  @$core.pragma('dart2js:noInline')
-  @$core.Deprecated(
-      'Use RemotePairStartCommand() / RemotePairStartCommand.new instead')
-  static RemotePairStartCommand create() => RemotePairStartCommand._();
-  static $pb.GeneratedMessage $_createMessage() => RemotePairStartCommand._();
-  @$core.override
-  RemotePairStartCommand createEmptyInstance() => RemotePairStartCommand._();
-  @$core.pragma('dart2js:noInline')
-  static RemotePairStartCommand getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<RemotePairStartCommand>(
-          RemotePairStartCommand.$_createMessage);
-  static RemotePairStartCommand? _defaultInstance;
-
-  @$pb.TagNumber(2)
-  $core.String get localPairUrl => $_getSZ(0);
-  @$pb.TagNumber(2)
-  set localPairUrl($core.String value) => $_setString(0, value);
-  @$pb.TagNumber(2)
-  $core.bool hasLocalPairUrl() => $_has(0);
-  @$pb.TagNumber(2)
-  void clearLocalPairUrl() => $_clearField(2);
-
-  @$pb.TagNumber(3)
-  $core.int get ttlSeconds => $_getIZ(1);
-  @$pb.TagNumber(3)
-  set ttlSeconds($core.int value) => $_setSignedInt32(1, value);
-  @$pb.TagNumber(3)
-  $core.bool hasTtlSeconds() => $_has(1);
-  @$pb.TagNumber(3)
-  void clearTtlSeconds() => $_clearField(3);
-
-  @$pb.TagNumber(4)
-  $core.int get authTtlSeconds => $_getIZ(2);
-  @$pb.TagNumber(4)
-  set authTtlSeconds($core.int value) => $_setSignedInt32(2, value);
-  @$pb.TagNumber(4)
-  $core.bool hasAuthTtlSeconds() => $_has(2);
-  @$pb.TagNumber(4)
-  void clearAuthTtlSeconds() => $_clearField(4);
-}
-
 class RemoteLocalEnableCommand extends $pb.GeneratedMessage {
   factory RemoteLocalEnableCommand({
     $core.String? localWebAddress,
@@ -1366,149 +1283,6 @@ class RemoteStatusResult extends $pb.GeneratedMessage {
   void clearUpdatedAtUnixNano() => $_clearField(12);
 }
 
-class RemotePairStartResult extends $pb.GeneratedMessage {
-  factory RemotePairStartResult({
-    $core.String? type,
-    $core.String? machineId,
-    $core.String? machineName,
-    $core.String? localPairUrl,
-    $core.String? pairSessionId,
-    $core.String? pairSecret,
-    $core.String? answerProofSecret,
-    $fixnum.Int64? expiresAtUnixNano,
-  }) {
-    final result = RemotePairStartResult._();
-    if (type != null) result.type = type;
-    if (machineId != null) result.machineId = machineId;
-    if (machineName != null) result.machineName = machineName;
-    if (localPairUrl != null) result.localPairUrl = localPairUrl;
-    if (pairSessionId != null) result.pairSessionId = pairSessionId;
-    if (pairSecret != null) result.pairSecret = pairSecret;
-    if (answerProofSecret != null) result.answerProofSecret = answerProofSecret;
-    if (expiresAtUnixNano != null) result.expiresAtUnixNano = expiresAtUnixNano;
-    return result;
-  }
-
-  RemotePairStartResult._();
-
-  factory RemotePairStartResult.fromBuffer($core.List<$core.int> data,
-          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      RemotePairStartResult()..mergeFromBuffer(data, registry);
-  factory RemotePairStartResult.fromJson($core.String json,
-          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      RemotePairStartResult()..mergeFromJson(json, registry);
-
-  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
-      _omitMessageNames ? '' : 'RemotePairStartResult',
-      package: const $pb.PackageName(_omitMessageNames ? '' : 'anytty.api.v1'),
-      createEmptyInstance: RemotePairStartResult.$_createMessage)
-    ..aOS(1, _omitFieldNames ? '' : 'type')
-    ..aOS(2, _omitFieldNames ? '' : 'machineId')
-    ..aOS(3, _omitFieldNames ? '' : 'machineName')
-    ..aOS(4, _omitFieldNames ? '' : 'localPairUrl')
-    ..aOS(5, _omitFieldNames ? '' : 'pairSessionId')
-    ..aOS(6, _omitFieldNames ? '' : 'pairSecret')
-    ..aOS(7, _omitFieldNames ? '' : 'answerProofSecret')
-    ..aInt64(8, _omitFieldNames ? '' : 'expiresAtUnixNano')
-    ..hasRequiredFields = false;
-
-  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
-  RemotePairStartResult clone() => deepCopy();
-  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
-  RemotePairStartResult copyWith(
-          void Function(RemotePairStartResult) updates) =>
-      super.copyWith((message) => updates(message as RemotePairStartResult))
-          as RemotePairStartResult;
-
-  @$core.override
-  $pb.BuilderInfo get info_ => _i;
-
-  @$core.pragma('dart2js:noInline')
-  @$core.Deprecated(
-      'Use RemotePairStartResult() / RemotePairStartResult.new instead')
-  static RemotePairStartResult create() => RemotePairStartResult._();
-  static $pb.GeneratedMessage $_createMessage() => RemotePairStartResult._();
-  @$core.override
-  RemotePairStartResult createEmptyInstance() => RemotePairStartResult._();
-  @$core.pragma('dart2js:noInline')
-  static RemotePairStartResult getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<RemotePairStartResult>(
-          RemotePairStartResult.$_createMessage);
-  static RemotePairStartResult? _defaultInstance;
-
-  @$pb.TagNumber(1)
-  $core.String get type => $_getSZ(0);
-  @$pb.TagNumber(1)
-  set type($core.String value) => $_setString(0, value);
-  @$pb.TagNumber(1)
-  $core.bool hasType() => $_has(0);
-  @$pb.TagNumber(1)
-  void clearType() => $_clearField(1);
-
-  @$pb.TagNumber(2)
-  $core.String get machineId => $_getSZ(1);
-  @$pb.TagNumber(2)
-  set machineId($core.String value) => $_setString(1, value);
-  @$pb.TagNumber(2)
-  $core.bool hasMachineId() => $_has(1);
-  @$pb.TagNumber(2)
-  void clearMachineId() => $_clearField(2);
-
-  @$pb.TagNumber(3)
-  $core.String get machineName => $_getSZ(2);
-  @$pb.TagNumber(3)
-  set machineName($core.String value) => $_setString(2, value);
-  @$pb.TagNumber(3)
-  $core.bool hasMachineName() => $_has(2);
-  @$pb.TagNumber(3)
-  void clearMachineName() => $_clearField(3);
-
-  @$pb.TagNumber(4)
-  $core.String get localPairUrl => $_getSZ(3);
-  @$pb.TagNumber(4)
-  set localPairUrl($core.String value) => $_setString(3, value);
-  @$pb.TagNumber(4)
-  $core.bool hasLocalPairUrl() => $_has(3);
-  @$pb.TagNumber(4)
-  void clearLocalPairUrl() => $_clearField(4);
-
-  @$pb.TagNumber(5)
-  $core.String get pairSessionId => $_getSZ(4);
-  @$pb.TagNumber(5)
-  set pairSessionId($core.String value) => $_setString(4, value);
-  @$pb.TagNumber(5)
-  $core.bool hasPairSessionId() => $_has(4);
-  @$pb.TagNumber(5)
-  void clearPairSessionId() => $_clearField(5);
-
-  @$pb.TagNumber(6)
-  $core.String get pairSecret => $_getSZ(5);
-  @$pb.TagNumber(6)
-  set pairSecret($core.String value) => $_setString(5, value);
-  @$pb.TagNumber(6)
-  $core.bool hasPairSecret() => $_has(5);
-  @$pb.TagNumber(6)
-  void clearPairSecret() => $_clearField(6);
-
-  @$pb.TagNumber(7)
-  $core.String get answerProofSecret => $_getSZ(6);
-  @$pb.TagNumber(7)
-  set answerProofSecret($core.String value) => $_setString(6, value);
-  @$pb.TagNumber(7)
-  $core.bool hasAnswerProofSecret() => $_has(6);
-  @$pb.TagNumber(7)
-  void clearAnswerProofSecret() => $_clearField(7);
-
-  @$pb.TagNumber(8)
-  $fixnum.Int64 get expiresAtUnixNano => $_getI64(7);
-  @$pb.TagNumber(8)
-  set expiresAtUnixNano($fixnum.Int64 value) => $_setInt64(7, value);
-  @$pb.TagNumber(8)
-  $core.bool hasExpiresAtUnixNano() => $_has(7);
-  @$pb.TagNumber(8)
-  void clearExpiresAtUnixNano() => $_clearField(8);
-}
-
 class RemoteLocalStatusResult extends $pb.GeneratedMessage {
   factory RemoteLocalStatusResult({
     $core.bool? enabled,
@@ -1662,6 +1436,1172 @@ class RemoteLocalStatusResult extends $pb.GeneratedMessage {
   $core.bool hasPasswordProtected() => $_has(8);
   @$pb.TagNumber(9)
   void clearPasswordProtected() => $_clearField(9);
+}
+
+/// ActiveRemoteSession 是活动远程会话投影，供 CLI 与桌面端悬浮控制条展示。
+class ActiveRemoteSession extends $pb.GeneratedMessage {
+  factory ActiveRemoteSession({
+    $core.String? sessionId,
+    $core.String? grantId,
+    $core.String? clientLabel,
+    $core.String? accessLabel,
+    $0.AccessLevel? effectiveLevel,
+    $0.GrantMode? grantMode,
+    $0.GrantOrigin? origin,
+    $fixnum.Int64? connectedAtUnixNano,
+    $fixnum.Int64? expiresAtUnixNano,
+    $core.bool? desktopActive,
+  }) {
+    final result = ActiveRemoteSession._();
+    if (sessionId != null) result.sessionId = sessionId;
+    if (grantId != null) result.grantId = grantId;
+    if (clientLabel != null) result.clientLabel = clientLabel;
+    if (accessLabel != null) result.accessLabel = accessLabel;
+    if (effectiveLevel != null) result.effectiveLevel = effectiveLevel;
+    if (grantMode != null) result.grantMode = grantMode;
+    if (origin != null) result.origin = origin;
+    if (connectedAtUnixNano != null)
+      result.connectedAtUnixNano = connectedAtUnixNano;
+    if (expiresAtUnixNano != null) result.expiresAtUnixNano = expiresAtUnixNano;
+    if (desktopActive != null) result.desktopActive = desktopActive;
+    return result;
+  }
+
+  ActiveRemoteSession._();
+
+  factory ActiveRemoteSession.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ActiveRemoteSession()..mergeFromBuffer(data, registry);
+  factory ActiveRemoteSession.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ActiveRemoteSession()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'ActiveRemoteSession',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'anytty.api.v1'),
+      createEmptyInstance: ActiveRemoteSession.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'sessionId')
+    ..aOS(2, _omitFieldNames ? '' : 'grantId')
+    ..aOS(3, _omitFieldNames ? '' : 'clientLabel')
+    ..aOS(4, _omitFieldNames ? '' : 'accessLabel')
+    ..aE<$0.AccessLevel>(5, _omitFieldNames ? '' : 'effectiveLevel',
+        enumValues: $0.AccessLevel.values)
+    ..aE<$0.GrantMode>(6, _omitFieldNames ? '' : 'grantMode',
+        enumValues: $0.GrantMode.values)
+    ..aE<$0.GrantOrigin>(7, _omitFieldNames ? '' : 'origin',
+        enumValues: $0.GrantOrigin.values)
+    ..aInt64(8, _omitFieldNames ? '' : 'connectedAtUnixNano')
+    ..aInt64(9, _omitFieldNames ? '' : 'expiresAtUnixNano')
+    ..aOB(10, _omitFieldNames ? '' : 'desktopActive')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ActiveRemoteSession clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ActiveRemoteSession copyWith(void Function(ActiveRemoteSession) updates) =>
+      super.copyWith((message) => updates(message as ActiveRemoteSession))
+          as ActiveRemoteSession;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core
+      .Deprecated('Use ActiveRemoteSession() / ActiveRemoteSession.new instead')
+  static ActiveRemoteSession create() => ActiveRemoteSession._();
+  static $pb.GeneratedMessage $_createMessage() => ActiveRemoteSession._();
+  @$core.override
+  ActiveRemoteSession createEmptyInstance() => ActiveRemoteSession._();
+  @$core.pragma('dart2js:noInline')
+  static ActiveRemoteSession getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<ActiveRemoteSession>(
+          ActiveRemoteSession.$_createMessage);
+  static ActiveRemoteSession? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get sessionId => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set sessionId($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasSessionId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearSessionId() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.String get grantId => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set grantId($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasGrantId() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearGrantId() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.String get clientLabel => $_getSZ(2);
+  @$pb.TagNumber(3)
+  set clientLabel($core.String value) => $_setString(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasClientLabel() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearClientLabel() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $core.String get accessLabel => $_getSZ(3);
+  @$pb.TagNumber(4)
+  set accessLabel($core.String value) => $_setString(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasAccessLabel() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearAccessLabel() => $_clearField(4);
+
+  @$pb.TagNumber(5)
+  $0.AccessLevel get effectiveLevel => $_getN(4);
+  @$pb.TagNumber(5)
+  set effectiveLevel($0.AccessLevel value) => $_setField(5, value);
+  @$pb.TagNumber(5)
+  $core.bool hasEffectiveLevel() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearEffectiveLevel() => $_clearField(5);
+
+  @$pb.TagNumber(6)
+  $0.GrantMode get grantMode => $_getN(5);
+  @$pb.TagNumber(6)
+  set grantMode($0.GrantMode value) => $_setField(6, value);
+  @$pb.TagNumber(6)
+  $core.bool hasGrantMode() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearGrantMode() => $_clearField(6);
+
+  @$pb.TagNumber(7)
+  $0.GrantOrigin get origin => $_getN(6);
+  @$pb.TagNumber(7)
+  set origin($0.GrantOrigin value) => $_setField(7, value);
+  @$pb.TagNumber(7)
+  $core.bool hasOrigin() => $_has(6);
+  @$pb.TagNumber(7)
+  void clearOrigin() => $_clearField(7);
+
+  @$pb.TagNumber(8)
+  $fixnum.Int64 get connectedAtUnixNano => $_getI64(7);
+  @$pb.TagNumber(8)
+  set connectedAtUnixNano($fixnum.Int64 value) => $_setInt64(7, value);
+  @$pb.TagNumber(8)
+  $core.bool hasConnectedAtUnixNano() => $_has(7);
+  @$pb.TagNumber(8)
+  void clearConnectedAtUnixNano() => $_clearField(8);
+
+  @$pb.TagNumber(9)
+  $fixnum.Int64 get expiresAtUnixNano => $_getI64(8);
+  @$pb.TagNumber(9)
+  set expiresAtUnixNano($fixnum.Int64 value) => $_setInt64(8, value);
+  @$pb.TagNumber(9)
+  $core.bool hasExpiresAtUnixNano() => $_has(8);
+  @$pb.TagNumber(9)
+  void clearExpiresAtUnixNano() => $_clearField(9);
+
+  @$pb.TagNumber(10)
+  $core.bool get desktopActive => $_getBF(9);
+  @$pb.TagNumber(10)
+  set desktopActive($core.bool value) => $_setBool(9, value);
+  @$pb.TagNumber(10)
+  $core.bool hasDesktopActive() => $_has(9);
+  @$pb.TagNumber(10)
+  void clearDesktopActive() => $_clearField(10);
+}
+
+class ActiveSessionListCommand extends $pb.GeneratedMessage {
+  factory ActiveSessionListCommand() => ActiveSessionListCommand._();
+
+  ActiveSessionListCommand._();
+
+  factory ActiveSessionListCommand.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ActiveSessionListCommand()..mergeFromBuffer(data, registry);
+  factory ActiveSessionListCommand.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ActiveSessionListCommand()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'ActiveSessionListCommand',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'anytty.api.v1'),
+      createEmptyInstance: ActiveSessionListCommand.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ActiveSessionListCommand clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ActiveSessionListCommand copyWith(
+          void Function(ActiveSessionListCommand) updates) =>
+      super.copyWith((message) => updates(message as ActiveSessionListCommand))
+          as ActiveSessionListCommand;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use ActiveSessionListCommand() / ActiveSessionListCommand.new instead')
+  static ActiveSessionListCommand create() => ActiveSessionListCommand._();
+  static $pb.GeneratedMessage $_createMessage() => ActiveSessionListCommand._();
+  @$core.override
+  ActiveSessionListCommand createEmptyInstance() =>
+      ActiveSessionListCommand._();
+  @$core.pragma('dart2js:noInline')
+  static ActiveSessionListCommand getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<ActiveSessionListCommand>(
+          ActiveSessionListCommand.$_createMessage);
+  static ActiveSessionListCommand? _defaultInstance;
+}
+
+class ActiveSessionListResult extends $pb.GeneratedMessage {
+  factory ActiveSessionListResult({
+    $core.Iterable<ActiveRemoteSession>? sessions,
+  }) {
+    final result = ActiveSessionListResult._();
+    if (sessions != null) result.sessions.addAll(sessions);
+    return result;
+  }
+
+  ActiveSessionListResult._();
+
+  factory ActiveSessionListResult.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ActiveSessionListResult()..mergeFromBuffer(data, registry);
+  factory ActiveSessionListResult.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ActiveSessionListResult()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'ActiveSessionListResult',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'anytty.api.v1'),
+      createEmptyInstance: ActiveSessionListResult.$_createMessage)
+    ..pPM<ActiveRemoteSession>(1, _omitFieldNames ? '' : 'sessions',
+        subBuilder: ActiveRemoteSession.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ActiveSessionListResult clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ActiveSessionListResult copyWith(
+          void Function(ActiveSessionListResult) updates) =>
+      super.copyWith((message) => updates(message as ActiveSessionListResult))
+          as ActiveSessionListResult;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use ActiveSessionListResult() / ActiveSessionListResult.new instead')
+  static ActiveSessionListResult create() => ActiveSessionListResult._();
+  static $pb.GeneratedMessage $_createMessage() => ActiveSessionListResult._();
+  @$core.override
+  ActiveSessionListResult createEmptyInstance() => ActiveSessionListResult._();
+  @$core.pragma('dart2js:noInline')
+  static ActiveSessionListResult getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<ActiveSessionListResult>(
+          ActiveSessionListResult.$_createMessage);
+  static ActiveSessionListResult? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $pb.PbList<ActiveRemoteSession> get sessions => $_getList(0);
+}
+
+class ActiveSessionSetViewOnlyCommand extends $pb.GeneratedMessage {
+  factory ActiveSessionSetViewOnlyCommand({
+    $core.String? sessionId,
+    $core.bool? viewOnly,
+  }) {
+    final result = ActiveSessionSetViewOnlyCommand._();
+    if (sessionId != null) result.sessionId = sessionId;
+    if (viewOnly != null) result.viewOnly = viewOnly;
+    return result;
+  }
+
+  ActiveSessionSetViewOnlyCommand._();
+
+  factory ActiveSessionSetViewOnlyCommand.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ActiveSessionSetViewOnlyCommand()..mergeFromBuffer(data, registry);
+  factory ActiveSessionSetViewOnlyCommand.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ActiveSessionSetViewOnlyCommand()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'ActiveSessionSetViewOnlyCommand',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'anytty.api.v1'),
+      createEmptyInstance: ActiveSessionSetViewOnlyCommand.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'sessionId')
+    ..aOB(2, _omitFieldNames ? '' : 'viewOnly')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ActiveSessionSetViewOnlyCommand clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ActiveSessionSetViewOnlyCommand copyWith(
+          void Function(ActiveSessionSetViewOnlyCommand) updates) =>
+      super.copyWith(
+              (message) => updates(message as ActiveSessionSetViewOnlyCommand))
+          as ActiveSessionSetViewOnlyCommand;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use ActiveSessionSetViewOnlyCommand() / ActiveSessionSetViewOnlyCommand.new instead')
+  static ActiveSessionSetViewOnlyCommand create() =>
+      ActiveSessionSetViewOnlyCommand._();
+  static $pb.GeneratedMessage $_createMessage() =>
+      ActiveSessionSetViewOnlyCommand._();
+  @$core.override
+  ActiveSessionSetViewOnlyCommand createEmptyInstance() =>
+      ActiveSessionSetViewOnlyCommand._();
+  @$core.pragma('dart2js:noInline')
+  static ActiveSessionSetViewOnlyCommand getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<ActiveSessionSetViewOnlyCommand>(
+          ActiveSessionSetViewOnlyCommand.$_createMessage);
+  static ActiveSessionSetViewOnlyCommand? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get sessionId => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set sessionId($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasSessionId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearSessionId() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.bool get viewOnly => $_getBF(1);
+  @$pb.TagNumber(2)
+  set viewOnly($core.bool value) => $_setBool(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasViewOnly() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearViewOnly() => $_clearField(2);
+}
+
+class ActiveSessionSetViewOnlyResult extends $pb.GeneratedMessage {
+  factory ActiveSessionSetViewOnlyResult({
+    ActiveRemoteSession? session,
+  }) {
+    final result = ActiveSessionSetViewOnlyResult._();
+    if (session != null) result.session = session;
+    return result;
+  }
+
+  ActiveSessionSetViewOnlyResult._();
+
+  factory ActiveSessionSetViewOnlyResult.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ActiveSessionSetViewOnlyResult()..mergeFromBuffer(data, registry);
+  factory ActiveSessionSetViewOnlyResult.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ActiveSessionSetViewOnlyResult()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'ActiveSessionSetViewOnlyResult',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'anytty.api.v1'),
+      createEmptyInstance: ActiveSessionSetViewOnlyResult.$_createMessage)
+    ..aOM<ActiveRemoteSession>(1, _omitFieldNames ? '' : 'session',
+        subBuilder: ActiveRemoteSession.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ActiveSessionSetViewOnlyResult clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ActiveSessionSetViewOnlyResult copyWith(
+          void Function(ActiveSessionSetViewOnlyResult) updates) =>
+      super.copyWith(
+              (message) => updates(message as ActiveSessionSetViewOnlyResult))
+          as ActiveSessionSetViewOnlyResult;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use ActiveSessionSetViewOnlyResult() / ActiveSessionSetViewOnlyResult.new instead')
+  static ActiveSessionSetViewOnlyResult create() =>
+      ActiveSessionSetViewOnlyResult._();
+  static $pb.GeneratedMessage $_createMessage() =>
+      ActiveSessionSetViewOnlyResult._();
+  @$core.override
+  ActiveSessionSetViewOnlyResult createEmptyInstance() =>
+      ActiveSessionSetViewOnlyResult._();
+  @$core.pragma('dart2js:noInline')
+  static ActiveSessionSetViewOnlyResult getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<ActiveSessionSetViewOnlyResult>(
+          ActiveSessionSetViewOnlyResult.$_createMessage);
+  static ActiveSessionSetViewOnlyResult? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  ActiveRemoteSession get session => $_getN(0);
+  @$pb.TagNumber(1)
+  set session(ActiveRemoteSession value) => $_setField(1, value);
+  @$pb.TagNumber(1)
+  $core.bool hasSession() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearSession() => $_clearField(1);
+  @$pb.TagNumber(1)
+  ActiveRemoteSession ensureSession() => $_ensure(0);
+}
+
+class ActiveSessionKickCommand extends $pb.GeneratedMessage {
+  factory ActiveSessionKickCommand({
+    $core.String? sessionId,
+    $core.bool? revokeGrant,
+  }) {
+    final result = ActiveSessionKickCommand._();
+    if (sessionId != null) result.sessionId = sessionId;
+    if (revokeGrant != null) result.revokeGrant = revokeGrant;
+    return result;
+  }
+
+  ActiveSessionKickCommand._();
+
+  factory ActiveSessionKickCommand.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ActiveSessionKickCommand()..mergeFromBuffer(data, registry);
+  factory ActiveSessionKickCommand.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ActiveSessionKickCommand()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'ActiveSessionKickCommand',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'anytty.api.v1'),
+      createEmptyInstance: ActiveSessionKickCommand.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'sessionId')
+    ..aOB(2, _omitFieldNames ? '' : 'revokeGrant')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ActiveSessionKickCommand clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ActiveSessionKickCommand copyWith(
+          void Function(ActiveSessionKickCommand) updates) =>
+      super.copyWith((message) => updates(message as ActiveSessionKickCommand))
+          as ActiveSessionKickCommand;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use ActiveSessionKickCommand() / ActiveSessionKickCommand.new instead')
+  static ActiveSessionKickCommand create() => ActiveSessionKickCommand._();
+  static $pb.GeneratedMessage $_createMessage() => ActiveSessionKickCommand._();
+  @$core.override
+  ActiveSessionKickCommand createEmptyInstance() =>
+      ActiveSessionKickCommand._();
+  @$core.pragma('dart2js:noInline')
+  static ActiveSessionKickCommand getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<ActiveSessionKickCommand>(
+          ActiveSessionKickCommand.$_createMessage);
+  static ActiveSessionKickCommand? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get sessionId => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set sessionId($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasSessionId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearSessionId() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.bool get revokeGrant => $_getBF(1);
+  @$pb.TagNumber(2)
+  set revokeGrant($core.bool value) => $_setBool(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasRevokeGrant() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearRevokeGrant() => $_clearField(2);
+}
+
+class ActiveSessionKickResult extends $pb.GeneratedMessage {
+  factory ActiveSessionKickResult({
+    $core.bool? revoked,
+  }) {
+    final result = ActiveSessionKickResult._();
+    if (revoked != null) result.revoked = revoked;
+    return result;
+  }
+
+  ActiveSessionKickResult._();
+
+  factory ActiveSessionKickResult.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ActiveSessionKickResult()..mergeFromBuffer(data, registry);
+  factory ActiveSessionKickResult.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ActiveSessionKickResult()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'ActiveSessionKickResult',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'anytty.api.v1'),
+      createEmptyInstance: ActiveSessionKickResult.$_createMessage)
+    ..aOB(1, _omitFieldNames ? '' : 'revoked')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ActiveSessionKickResult clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ActiveSessionKickResult copyWith(
+          void Function(ActiveSessionKickResult) updates) =>
+      super.copyWith((message) => updates(message as ActiveSessionKickResult))
+          as ActiveSessionKickResult;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use ActiveSessionKickResult() / ActiveSessionKickResult.new instead')
+  static ActiveSessionKickResult create() => ActiveSessionKickResult._();
+  static $pb.GeneratedMessage $_createMessage() => ActiveSessionKickResult._();
+  @$core.override
+  ActiveSessionKickResult createEmptyInstance() => ActiveSessionKickResult._();
+  @$core.pragma('dart2js:noInline')
+  static ActiveSessionKickResult getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<ActiveSessionKickResult>(
+          ActiveSessionKickResult.$_createMessage);
+  static ActiveSessionKickResult? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.bool get revoked => $_getBF(0);
+  @$pb.TagNumber(1)
+  set revoked($core.bool value) => $_setBool(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasRevoked() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearRevoked() => $_clearField(1);
+}
+
+class AssistCodeCreateCommand extends $pb.GeneratedMessage {
+  factory AssistCodeCreateCommand({
+    $fixnum.Int64? ttlSeconds,
+    $0.AccessLevel? maxLevel,
+  }) {
+    final result = AssistCodeCreateCommand._();
+    if (ttlSeconds != null) result.ttlSeconds = ttlSeconds;
+    if (maxLevel != null) result.maxLevel = maxLevel;
+    return result;
+  }
+
+  AssistCodeCreateCommand._();
+
+  factory AssistCodeCreateCommand.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      AssistCodeCreateCommand()..mergeFromBuffer(data, registry);
+  factory AssistCodeCreateCommand.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      AssistCodeCreateCommand()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'AssistCodeCreateCommand',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'anytty.api.v1'),
+      createEmptyInstance: AssistCodeCreateCommand.$_createMessage)
+    ..aInt64(1, _omitFieldNames ? '' : 'ttlSeconds')
+    ..aE<$0.AccessLevel>(2, _omitFieldNames ? '' : 'maxLevel',
+        enumValues: $0.AccessLevel.values)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  AssistCodeCreateCommand clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  AssistCodeCreateCommand copyWith(
+          void Function(AssistCodeCreateCommand) updates) =>
+      super.copyWith((message) => updates(message as AssistCodeCreateCommand))
+          as AssistCodeCreateCommand;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use AssistCodeCreateCommand() / AssistCodeCreateCommand.new instead')
+  static AssistCodeCreateCommand create() => AssistCodeCreateCommand._();
+  static $pb.GeneratedMessage $_createMessage() => AssistCodeCreateCommand._();
+  @$core.override
+  AssistCodeCreateCommand createEmptyInstance() => AssistCodeCreateCommand._();
+  @$core.pragma('dart2js:noInline')
+  static AssistCodeCreateCommand getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<AssistCodeCreateCommand>(
+          AssistCodeCreateCommand.$_createMessage);
+  static AssistCodeCreateCommand? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $fixnum.Int64 get ttlSeconds => $_getI64(0);
+  @$pb.TagNumber(1)
+  set ttlSeconds($fixnum.Int64 value) => $_setInt64(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasTtlSeconds() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearTtlSeconds() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $0.AccessLevel get maxLevel => $_getN(1);
+  @$pb.TagNumber(2)
+  set maxLevel($0.AccessLevel value) => $_setField(2, value);
+  @$pb.TagNumber(2)
+  $core.bool hasMaxLevel() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearMaxLevel() => $_clearField(2);
+}
+
+class AssistCodeCreateResult extends $pb.GeneratedMessage {
+  factory AssistCodeCreateResult({
+    $core.String? assistCode,
+    $fixnum.Int64? expiresAtUnixNano,
+    $core.String? lanPin,
+  }) {
+    final result = AssistCodeCreateResult._();
+    if (assistCode != null) result.assistCode = assistCode;
+    if (expiresAtUnixNano != null) result.expiresAtUnixNano = expiresAtUnixNano;
+    if (lanPin != null) result.lanPin = lanPin;
+    return result;
+  }
+
+  AssistCodeCreateResult._();
+
+  factory AssistCodeCreateResult.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      AssistCodeCreateResult()..mergeFromBuffer(data, registry);
+  factory AssistCodeCreateResult.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      AssistCodeCreateResult()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'AssistCodeCreateResult',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'anytty.api.v1'),
+      createEmptyInstance: AssistCodeCreateResult.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'assistCode')
+    ..aInt64(2, _omitFieldNames ? '' : 'expiresAtUnixNano')
+    ..aOS(3, _omitFieldNames ? '' : 'lanPin')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  AssistCodeCreateResult clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  AssistCodeCreateResult copyWith(
+          void Function(AssistCodeCreateResult) updates) =>
+      super.copyWith((message) => updates(message as AssistCodeCreateResult))
+          as AssistCodeCreateResult;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use AssistCodeCreateResult() / AssistCodeCreateResult.new instead')
+  static AssistCodeCreateResult create() => AssistCodeCreateResult._();
+  static $pb.GeneratedMessage $_createMessage() => AssistCodeCreateResult._();
+  @$core.override
+  AssistCodeCreateResult createEmptyInstance() => AssistCodeCreateResult._();
+  @$core.pragma('dart2js:noInline')
+  static AssistCodeCreateResult getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<AssistCodeCreateResult>(
+          AssistCodeCreateResult.$_createMessage);
+  static AssistCodeCreateResult? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get assistCode => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set assistCode($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasAssistCode() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearAssistCode() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $fixnum.Int64 get expiresAtUnixNano => $_getI64(1);
+  @$pb.TagNumber(2)
+  set expiresAtUnixNano($fixnum.Int64 value) => $_setInt64(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasExpiresAtUnixNano() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearExpiresAtUnixNano() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.String get lanPin => $_getSZ(2);
+  @$pb.TagNumber(3)
+  set lanPin($core.String value) => $_setString(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasLanPin() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearLanPin() => $_clearField(3);
+}
+
+class AssistCodeCancelCommand extends $pb.GeneratedMessage {
+  factory AssistCodeCancelCommand({
+    $core.String? assistCode,
+  }) {
+    final result = AssistCodeCancelCommand._();
+    if (assistCode != null) result.assistCode = assistCode;
+    return result;
+  }
+
+  AssistCodeCancelCommand._();
+
+  factory AssistCodeCancelCommand.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      AssistCodeCancelCommand()..mergeFromBuffer(data, registry);
+  factory AssistCodeCancelCommand.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      AssistCodeCancelCommand()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'AssistCodeCancelCommand',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'anytty.api.v1'),
+      createEmptyInstance: AssistCodeCancelCommand.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'assistCode')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  AssistCodeCancelCommand clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  AssistCodeCancelCommand copyWith(
+          void Function(AssistCodeCancelCommand) updates) =>
+      super.copyWith((message) => updates(message as AssistCodeCancelCommand))
+          as AssistCodeCancelCommand;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use AssistCodeCancelCommand() / AssistCodeCancelCommand.new instead')
+  static AssistCodeCancelCommand create() => AssistCodeCancelCommand._();
+  static $pb.GeneratedMessage $_createMessage() => AssistCodeCancelCommand._();
+  @$core.override
+  AssistCodeCancelCommand createEmptyInstance() => AssistCodeCancelCommand._();
+  @$core.pragma('dart2js:noInline')
+  static AssistCodeCancelCommand getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<AssistCodeCancelCommand>(
+          AssistCodeCancelCommand.$_createMessage);
+  static AssistCodeCancelCommand? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get assistCode => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set assistCode($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasAssistCode() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearAssistCode() => $_clearField(1);
+}
+
+class AssistCodeCancelResult extends $pb.GeneratedMessage {
+  factory AssistCodeCancelResult() => AssistCodeCancelResult._();
+
+  AssistCodeCancelResult._();
+
+  factory AssistCodeCancelResult.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      AssistCodeCancelResult()..mergeFromBuffer(data, registry);
+  factory AssistCodeCancelResult.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      AssistCodeCancelResult()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'AssistCodeCancelResult',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'anytty.api.v1'),
+      createEmptyInstance: AssistCodeCancelResult.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  AssistCodeCancelResult clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  AssistCodeCancelResult copyWith(
+          void Function(AssistCodeCancelResult) updates) =>
+      super.copyWith((message) => updates(message as AssistCodeCancelResult))
+          as AssistCodeCancelResult;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use AssistCodeCancelResult() / AssistCodeCancelResult.new instead')
+  static AssistCodeCancelResult create() => AssistCodeCancelResult._();
+  static $pb.GeneratedMessage $_createMessage() => AssistCodeCancelResult._();
+  @$core.override
+  AssistCodeCancelResult createEmptyInstance() => AssistCodeCancelResult._();
+  @$core.pragma('dart2js:noInline')
+  static AssistCodeCancelResult getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<AssistCodeCancelResult>(
+          AssistCodeCancelResult.$_createMessage);
+  static AssistCodeCancelResult? _defaultInstance;
+}
+
+class AssistConsentRequestView extends $pb.GeneratedMessage {
+  factory AssistConsentRequestView({
+    $core.String? requestId,
+    $core.String? assistCode,
+    $core.String? clientLabel,
+    $core.String? subjectKeyFingerprint,
+    $0.AccessLevel? requestedLevel,
+    $fixnum.Int64? expiresAtUnixNano,
+  }) {
+    final result = AssistConsentRequestView._();
+    if (requestId != null) result.requestId = requestId;
+    if (assistCode != null) result.assistCode = assistCode;
+    if (clientLabel != null) result.clientLabel = clientLabel;
+    if (subjectKeyFingerprint != null)
+      result.subjectKeyFingerprint = subjectKeyFingerprint;
+    if (requestedLevel != null) result.requestedLevel = requestedLevel;
+    if (expiresAtUnixNano != null) result.expiresAtUnixNano = expiresAtUnixNano;
+    return result;
+  }
+
+  AssistConsentRequestView._();
+
+  factory AssistConsentRequestView.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      AssistConsentRequestView()..mergeFromBuffer(data, registry);
+  factory AssistConsentRequestView.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      AssistConsentRequestView()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'AssistConsentRequestView',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'anytty.api.v1'),
+      createEmptyInstance: AssistConsentRequestView.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'requestId')
+    ..aOS(2, _omitFieldNames ? '' : 'assistCode')
+    ..aOS(3, _omitFieldNames ? '' : 'clientLabel')
+    ..aOS(4, _omitFieldNames ? '' : 'subjectKeyFingerprint')
+    ..aE<$0.AccessLevel>(5, _omitFieldNames ? '' : 'requestedLevel',
+        enumValues: $0.AccessLevel.values)
+    ..aInt64(6, _omitFieldNames ? '' : 'expiresAtUnixNano')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  AssistConsentRequestView clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  AssistConsentRequestView copyWith(
+          void Function(AssistConsentRequestView) updates) =>
+      super.copyWith((message) => updates(message as AssistConsentRequestView))
+          as AssistConsentRequestView;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use AssistConsentRequestView() / AssistConsentRequestView.new instead')
+  static AssistConsentRequestView create() => AssistConsentRequestView._();
+  static $pb.GeneratedMessage $_createMessage() => AssistConsentRequestView._();
+  @$core.override
+  AssistConsentRequestView createEmptyInstance() =>
+      AssistConsentRequestView._();
+  @$core.pragma('dart2js:noInline')
+  static AssistConsentRequestView getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<AssistConsentRequestView>(
+          AssistConsentRequestView.$_createMessage);
+  static AssistConsentRequestView? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get requestId => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set requestId($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasRequestId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearRequestId() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.String get assistCode => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set assistCode($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasAssistCode() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearAssistCode() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.String get clientLabel => $_getSZ(2);
+  @$pb.TagNumber(3)
+  set clientLabel($core.String value) => $_setString(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasClientLabel() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearClientLabel() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $core.String get subjectKeyFingerprint => $_getSZ(3);
+  @$pb.TagNumber(4)
+  set subjectKeyFingerprint($core.String value) => $_setString(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasSubjectKeyFingerprint() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearSubjectKeyFingerprint() => $_clearField(4);
+
+  @$pb.TagNumber(5)
+  $0.AccessLevel get requestedLevel => $_getN(4);
+  @$pb.TagNumber(5)
+  set requestedLevel($0.AccessLevel value) => $_setField(5, value);
+  @$pb.TagNumber(5)
+  $core.bool hasRequestedLevel() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearRequestedLevel() => $_clearField(5);
+
+  @$pb.TagNumber(6)
+  $fixnum.Int64 get expiresAtUnixNano => $_getI64(5);
+  @$pb.TagNumber(6)
+  set expiresAtUnixNano($fixnum.Int64 value) => $_setInt64(5, value);
+  @$pb.TagNumber(6)
+  $core.bool hasExpiresAtUnixNano() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearExpiresAtUnixNano() => $_clearField(6);
+}
+
+class AssistConsentListCommand extends $pb.GeneratedMessage {
+  factory AssistConsentListCommand() => AssistConsentListCommand._();
+
+  AssistConsentListCommand._();
+
+  factory AssistConsentListCommand.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      AssistConsentListCommand()..mergeFromBuffer(data, registry);
+  factory AssistConsentListCommand.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      AssistConsentListCommand()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'AssistConsentListCommand',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'anytty.api.v1'),
+      createEmptyInstance: AssistConsentListCommand.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  AssistConsentListCommand clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  AssistConsentListCommand copyWith(
+          void Function(AssistConsentListCommand) updates) =>
+      super.copyWith((message) => updates(message as AssistConsentListCommand))
+          as AssistConsentListCommand;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use AssistConsentListCommand() / AssistConsentListCommand.new instead')
+  static AssistConsentListCommand create() => AssistConsentListCommand._();
+  static $pb.GeneratedMessage $_createMessage() => AssistConsentListCommand._();
+  @$core.override
+  AssistConsentListCommand createEmptyInstance() =>
+      AssistConsentListCommand._();
+  @$core.pragma('dart2js:noInline')
+  static AssistConsentListCommand getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<AssistConsentListCommand>(
+          AssistConsentListCommand.$_createMessage);
+  static AssistConsentListCommand? _defaultInstance;
+}
+
+class AssistConsentListResult extends $pb.GeneratedMessage {
+  factory AssistConsentListResult({
+    $core.Iterable<AssistConsentRequestView>? requests,
+  }) {
+    final result = AssistConsentListResult._();
+    if (requests != null) result.requests.addAll(requests);
+    return result;
+  }
+
+  AssistConsentListResult._();
+
+  factory AssistConsentListResult.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      AssistConsentListResult()..mergeFromBuffer(data, registry);
+  factory AssistConsentListResult.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      AssistConsentListResult()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'AssistConsentListResult',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'anytty.api.v1'),
+      createEmptyInstance: AssistConsentListResult.$_createMessage)
+    ..pPM<AssistConsentRequestView>(1, _omitFieldNames ? '' : 'requests',
+        subBuilder: AssistConsentRequestView.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  AssistConsentListResult clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  AssistConsentListResult copyWith(
+          void Function(AssistConsentListResult) updates) =>
+      super.copyWith((message) => updates(message as AssistConsentListResult))
+          as AssistConsentListResult;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use AssistConsentListResult() / AssistConsentListResult.new instead')
+  static AssistConsentListResult create() => AssistConsentListResult._();
+  static $pb.GeneratedMessage $_createMessage() => AssistConsentListResult._();
+  @$core.override
+  AssistConsentListResult createEmptyInstance() => AssistConsentListResult._();
+  @$core.pragma('dart2js:noInline')
+  static AssistConsentListResult getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<AssistConsentListResult>(
+          AssistConsentListResult.$_createMessage);
+  static AssistConsentListResult? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $pb.PbList<AssistConsentRequestView> get requests => $_getList(0);
+}
+
+class AssistConsentDecideCommand extends $pb.GeneratedMessage {
+  factory AssistConsentDecideCommand({
+    $core.String? requestId,
+    $core.bool? allow,
+    $0.AccessLevel? grantedLevel,
+  }) {
+    final result = AssistConsentDecideCommand._();
+    if (requestId != null) result.requestId = requestId;
+    if (allow != null) result.allow = allow;
+    if (grantedLevel != null) result.grantedLevel = grantedLevel;
+    return result;
+  }
+
+  AssistConsentDecideCommand._();
+
+  factory AssistConsentDecideCommand.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      AssistConsentDecideCommand()..mergeFromBuffer(data, registry);
+  factory AssistConsentDecideCommand.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      AssistConsentDecideCommand()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'AssistConsentDecideCommand',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'anytty.api.v1'),
+      createEmptyInstance: AssistConsentDecideCommand.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'requestId')
+    ..aOB(2, _omitFieldNames ? '' : 'allow')
+    ..aE<$0.AccessLevel>(3, _omitFieldNames ? '' : 'grantedLevel',
+        enumValues: $0.AccessLevel.values)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  AssistConsentDecideCommand clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  AssistConsentDecideCommand copyWith(
+          void Function(AssistConsentDecideCommand) updates) =>
+      super.copyWith(
+              (message) => updates(message as AssistConsentDecideCommand))
+          as AssistConsentDecideCommand;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use AssistConsentDecideCommand() / AssistConsentDecideCommand.new instead')
+  static AssistConsentDecideCommand create() => AssistConsentDecideCommand._();
+  static $pb.GeneratedMessage $_createMessage() =>
+      AssistConsentDecideCommand._();
+  @$core.override
+  AssistConsentDecideCommand createEmptyInstance() =>
+      AssistConsentDecideCommand._();
+  @$core.pragma('dart2js:noInline')
+  static AssistConsentDecideCommand getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<AssistConsentDecideCommand>(
+          AssistConsentDecideCommand.$_createMessage);
+  static AssistConsentDecideCommand? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get requestId => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set requestId($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasRequestId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearRequestId() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.bool get allow => $_getBF(1);
+  @$pb.TagNumber(2)
+  set allow($core.bool value) => $_setBool(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasAllow() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearAllow() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $0.AccessLevel get grantedLevel => $_getN(2);
+  @$pb.TagNumber(3)
+  set grantedLevel($0.AccessLevel value) => $_setField(3, value);
+  @$pb.TagNumber(3)
+  $core.bool hasGrantedLevel() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearGrantedLevel() => $_clearField(3);
+}
+
+class AssistConsentDecideResult extends $pb.GeneratedMessage {
+  factory AssistConsentDecideResult({
+    $core.bool? accepted,
+  }) {
+    final result = AssistConsentDecideResult._();
+    if (accepted != null) result.accepted = accepted;
+    return result;
+  }
+
+  AssistConsentDecideResult._();
+
+  factory AssistConsentDecideResult.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      AssistConsentDecideResult()..mergeFromBuffer(data, registry);
+  factory AssistConsentDecideResult.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      AssistConsentDecideResult()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'AssistConsentDecideResult',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'anytty.api.v1'),
+      createEmptyInstance: AssistConsentDecideResult.$_createMessage)
+    ..aOB(1, _omitFieldNames ? '' : 'accepted')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  AssistConsentDecideResult clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  AssistConsentDecideResult copyWith(
+          void Function(AssistConsentDecideResult) updates) =>
+      super.copyWith((message) => updates(message as AssistConsentDecideResult))
+          as AssistConsentDecideResult;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use AssistConsentDecideResult() / AssistConsentDecideResult.new instead')
+  static AssistConsentDecideResult create() => AssistConsentDecideResult._();
+  static $pb.GeneratedMessage $_createMessage() =>
+      AssistConsentDecideResult._();
+  @$core.override
+  AssistConsentDecideResult createEmptyInstance() =>
+      AssistConsentDecideResult._();
+  @$core.pragma('dart2js:noInline')
+  static AssistConsentDecideResult getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<AssistConsentDecideResult>(
+          AssistConsentDecideResult.$_createMessage);
+  static AssistConsentDecideResult? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.bool get accepted => $_getBF(0);
+  @$pb.TagNumber(1)
+  set accepted($core.bool value) => $_setBool(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasAccepted() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearAccepted() => $_clearField(1);
 }
 
 class RemoteCloudStatusResult extends $pb.GeneratedMessage {

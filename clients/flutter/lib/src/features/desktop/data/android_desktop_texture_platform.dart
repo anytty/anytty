@@ -146,7 +146,7 @@ final class AndroidDesktopTexturePlatform
       // Go, so Android only creates the decoder/surface here.
       if (nativePeer) {
         throw UnsupportedError(
-          'Legacy WebRTC SDP desktop signaling has been removed; use the access resource stream.',
+          'Legacy SDP desktop signaling has been removed; use the access resource stream.',
         );
       }
       const answer = '';

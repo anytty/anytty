@@ -42,12 +42,12 @@ const (
 const (
 	// RouteLocalUnix 表示当前客户端通过本机 unix socket 到达 pool。
 	RouteLocalUnix RouteKind = "local-unix"
-	// RouteSSHWebRTCTCP 表示通过 Go SSH direct-tcpip tunnel 到达 pool 的 WebRTC ICE-TCP listener。
-	RouteSSHWebRTCTCP RouteKind = "ssh-webrtc-tcp"
-	// RouteDirectWebRTCTCP 表示通过 pool embedded signaling 与 ICE-TCP 建立 WebRTC DataChannel。
-	RouteDirectWebRTCTCP RouteKind = "direct-webrtc-tcp"
-	// RouteManagedWebRTC 表示通过 Cloud Companion/Hub 建立 managed WebRTC DataChannel。
-	RouteManagedWebRTC RouteKind = "managed-webrtc"
+	// RouteSSHTCP 表示通过 Go SSH direct-tcpip tunnel 到达 pool 的直连 TCP listener。
+	RouteSSHTCP RouteKind = "ssh-tcp"
+	// RouteDirectQUIC 表示通过直连 QUIC（及 TLS-TCP fallback）建立端到端会话。
+	RouteDirectQUIC RouteKind = "direct-quic"
+	// RouteCloudQUIC 表示通过 AnyTTY Cloud 建立 QUIC（打洞/中继）端到端会话。
+	RouteCloudQUIC RouteKind = "cloud-quic"
 )
 
 const (
@@ -62,7 +62,7 @@ const (
 const (
 	// RelayAuto 表示 managed route 使用标准 direct/single Relay 策略。
 	RelayAuto RelayMode = "auto"
-	// RelayDirect 表示 managed route 只允许 WebRTC direct candidate。
+	// RelayDirect 表示 Cloud route 只允许直连打洞路径。
 	RelayDirect RelayMode = "direct"
 	// RelayOnly 表示 managed route 只允许 single Relay，用于诊断或受限网络。
 	RelayOnly RelayMode = "relay_only"
@@ -71,9 +71,9 @@ const (
 )
 
 const (
-	// PathDirect 是 managed WebRTC 内部最终使用的端到端 direct path。
+	// PathDirect 是 Cloud QUIC 内部最终使用的端到端直连路径。
 	PathDirect Path = "direct"
-	// PathSingleRelay 是 managed WebRTC 内部最终使用的单 Relay path。
+	// PathSingleRelay 是 Cloud QUIC 内部最终使用的单中继路径。
 	PathSingleRelay Path = "single_relay"
 )
 
@@ -137,7 +137,7 @@ type EndpointID string
 type RouteID string
 
 // RouteKind 描述到达 Endpoint 的持久配置类型。
-// 它不是一次运行时 Transport，也不能承载 managed WebRTC 的 direct/single_relay Path。
+// 它不是一次运行时 Transport，也不能承载 Cloud QUIC 的 direct/single_relay Path。
 type RouteKind string
 
 // ConnectMode 描述 Endpoint 的客户端连接时机策略。
@@ -148,16 +148,16 @@ type ConnectMode string
 // 它只影响新 generation 的计划，不修改 route 本身，也不允许强制模式回退到其它 kind。
 type RoutePreference string
 
-// RelayMode 描述 managed WebRTC route 内部允许的 ICE/Relay 策略。
+// RelayMode 描述 Cloud QUIC route 内部允许的直连/中继策略。
 // 外层 Endpoint route 竞速不由该值决定。
 type RelayMode string
 
-// RelayTransport 描述 managed WebRTC Route 允许使用的 TURN transport。
-// 它不代表当前系统网络；实际 transport 只能由 selected ICE candidate pair 证明。
+// RelayTransport 描述 Cloud QUIC Route 允许使用的中继传输协议。
+// 它不代表当前系统网络；实际 transport 只能由已建立的传输路径证明。
 type RelayTransport string
 
-// Path 只描述 managed WebRTC transport 内部实际经过的网络路径。
-// local Unix、Direct/SSH WebRTC TCP route 不得伪装成 managed PathDirect。
+// Path 只描述 Cloud QUIC transport 内部实际经过的网络路径。
+// local Unix、Direct QUIC 与 SSH TCP route 不得伪装成 Cloud PathDirect。
 type Path string
 
 // EndpointSource 记录 route/label 的来源，用于确定性合并和审计。
@@ -256,7 +256,7 @@ func (identity DaemonIdentity) Empty() bool {
 }
 
 // Validate 校验 DeviceID 与 fingerprint 必须同时存在且不含空白。
-// required=true 用于 assembler、Direct WebRTC TCP 和 managed route，禁止用裸 DeviceID 或展示字段建立信任。
+// required=true 用于 assembler、Direct QUIC 和 Cloud route，禁止用裸 DeviceID 或展示字段建立信任。
 func (identity DaemonIdentity) Validate(required bool) error {
 	deviceID := strings.TrimSpace(identity.DeviceID)
 	fingerprint := strings.TrimSpace(identity.DeviceFingerprint)
@@ -377,7 +377,7 @@ type RouteAttempt struct {
 }
 
 // ReadyPeerSession 表示 transport、pool identity、authorization 和 protocol Hello 均已成功。
-// 只有该状态可以参加 winner CAS；底层 socket/SSH/WebRTC ready 均不能提前胜出。
+// 只有该状态可以参加 winner CAS；底层 socket/SSH/QUIC ready 均不能提前胜出。
 type ReadyPeerSession struct {
 	AttemptID          AttemptID         `json:"attempt_id"`
 	EndpointID         EndpointID        `json:"endpoint_id"`
@@ -717,18 +717,18 @@ func (route AccessRoute) Validate(identity DaemonIdentity) error {
 	if err := validateCanonicalRouteList(route.ID, "host_key_fingerprints", route.HostKeyFingerprints, false); err != nil {
 		return err
 	}
-	if err := validateCanonicalRouteList(route.ID, "signaling_addresses", route.SignalingAddresses, route.Kind == RouteDirectWebRTCTCP); err != nil {
+	if err := validateCanonicalRouteList(route.ID, "signaling_addresses", route.SignalingAddresses, route.Kind == RouteDirectQUIC); err != nil {
 		return err
 	}
-	if err := validateCanonicalRouteList(route.ID, "ice_tcp_addresses", route.ICETCPAddresses, route.Kind == RouteDirectWebRTCTCP); err != nil {
+	if err := validateCanonicalRouteList(route.ID, "ice_tcp_addresses", route.ICETCPAddresses, route.Kind == RouteDirectQUIC); err != nil {
 		return err
 	}
 	if err := validateCanonicalRouteList(route.ID, "advertised_addresses", route.AdvertisedAddresses, false); err != nil {
 		return err
 	}
 	if route.CredentialDescriptor != nil {
-		if route.Kind != RouteSSHWebRTCTCP {
-			return connectionError(ErrorConfig, "route %q contains credential_descriptor outside ssh-webrtc-tcp", route.ID)
+		if route.Kind != RouteSSHTCP {
+			return connectionError(ErrorConfig, "route %q contains credential_descriptor outside ssh-tcp", route.ID)
 		}
 		if err := validateCredentialDescriptor(*route.CredentialDescriptor); err != nil {
 			return fmt.Errorf("route %q credential_descriptor: %w", route.ID, err)
@@ -745,45 +745,45 @@ func (route AccessRoute) Validate(identity DaemonIdentity) error {
 		if route.hasSSHFields() || route.hasDirectFields() || route.hasManagedFields() || route.CredentialRef != "" {
 			return connectionError(ErrorConfig, "local-unix route %q contains fields owned by another route kind", route.ID)
 		}
-	case RouteSSHWebRTCTCP:
+	case RouteSSHTCP:
 		if route.Host == "" || route.RemoteSignalingAddress == "" || route.RemoteICETCPAddress == "" {
-			return connectionError(ErrorConfig, "ssh-webrtc-tcp route %q requires host and remote signaling/ICE-TCP addresses", route.ID)
+			return connectionError(ErrorConfig, "ssh-tcp route %q requires host and remote signaling/ICE-TCP addresses", route.ID)
 		}
 		if route.Socket != "" || route.hasDirectFields() || route.hasManagedFields() {
-			return connectionError(ErrorConfig, "ssh-webrtc-tcp route %q contains fields owned by another route kind", route.ID)
+			return connectionError(ErrorConfig, "ssh-tcp route %q contains fields owned by another route kind", route.ID)
 		}
-	case RouteDirectWebRTCTCP:
+	case RouteDirectQUIC:
 		if len(route.SignalingAddresses) == 0 || len(route.ICETCPAddresses) == 0 {
-			return connectionError(ErrorConfig, "direct-webrtc-tcp route %q requires signaling and ICE-TCP addresses", route.ID)
+			return connectionError(ErrorConfig, "direct-quic route %q requires signaling and ICE-TCP addresses", route.ID)
 		}
 		if err := identity.Validate(true); err != nil {
-			return fmt.Errorf("direct-webrtc-tcp route %q: %w", route.ID, err)
+			return fmt.Errorf("direct-quic route %q: %w", route.ID, err)
 		}
 		if route.Socket != "" || route.hasSSHFields() || route.hasManagedFields() {
-			return connectionError(ErrorConfig, "direct-webrtc-tcp route %q contains fields owned by another route kind", route.ID)
+			return connectionError(ErrorConfig, "direct-quic route %q contains fields owned by another route kind", route.ID)
 		}
-	case RouteManagedWebRTC:
+	case RouteCloudQUIC:
 		if route.TargetDeviceID == "" {
-			return connectionError(ErrorConfig, "managed-webrtc route %q requires target_device_id", route.ID)
+			return connectionError(ErrorConfig, "cloud-quic route %q requires target_device_id", route.ID)
 		}
 		if err := identity.Validate(true); err != nil {
-			return fmt.Errorf("managed-webrtc route %q: %w", route.ID, err)
+			return fmt.Errorf("cloud-quic route %q: %w", route.ID, err)
 		}
 		if route.TargetDeviceID != identity.DeviceID {
-			return connectionError(ErrorConfig, "managed-webrtc route %q target_device_id does not match endpoint identity", route.ID)
+			return connectionError(ErrorConfig, "cloud-quic route %q target_device_id does not match endpoint identity", route.ID)
 		}
 		switch route.RelayMode {
 		case RelayAuto, RelayDirect, RelayOnly, RelaySmart:
 		default:
-			return connectionError(ErrorConfig, "managed-webrtc route %q has unknown relay_mode %q", route.ID, route.RelayMode)
+			return connectionError(ErrorConfig, "cloud-quic route %q has unknown relay_mode %q", route.ID, route.RelayMode)
 		}
 		switch route.RelayTransport {
 		case "", RelayTransportAuto, RelayTransportUDP, RelayTransportTCP:
 		default:
-			return connectionError(ErrorConfig, "managed-webrtc route %q has unknown relay_transport %q", route.ID, route.RelayTransport)
+			return connectionError(ErrorConfig, "cloud-quic route %q has unknown relay_transport %q", route.ID, route.RelayTransport)
 		}
 		if route.Socket != "" || route.hasSSHFields() || route.hasDirectFields() {
-			return connectionError(ErrorConfig, "managed-webrtc route %q contains fields owned by another route kind", route.ID)
+			return connectionError(ErrorConfig, "cloud-quic route %q contains fields owned by another route kind", route.ID)
 		}
 	default:
 		return connectionError(ErrorConfig, "route %q has unknown kind %q", route.ID, route.Kind)
@@ -869,21 +869,21 @@ func NewLocalEndpoint(id EndpointID, label, socket string, mode ConnectMode) End
 	}}
 }
 
-// NewSSHEndpoint 构造单 ssh-webrtc-tcp route Endpoint。
+// NewSSHEndpoint 构造单 ssh-tcp route Endpoint。
 // host 可以是 OpenSSH alias；credential body 和 known_hosts 内容不进入 registry。
 func NewSSHEndpoint(id EndpointID, label, host, sshCredentialRef, remoteSignalingAddress, remoteICETCPAddress string, mode ConnectMode) Endpoint {
 	routeID := RouteID("ssh")
 	return Endpoint{ID: id, Label: label, LabelSource: SourceManual, ConnectMode: mode, Enabled: true, Routes: map[RouteID]AccessRoute{
-		routeID: {ID: routeID, Kind: RouteSSHWebRTCTCP, Enabled: true, Source: SourceManual, PolicySource: SourceManual, Host: host, SSHCredentialRef: sshCredentialRef, RemoteSignalingAddress: remoteSignalingAddress, RemoteICETCPAddress: remoteICETCPAddress},
+		routeID: {ID: routeID, Kind: RouteSSHTCP, Enabled: true, Source: SourceManual, PolicySource: SourceManual, Host: host, SSHCredentialRef: sshCredentialRef, RemoteSignalingAddress: remoteSignalingAddress, RemoteICETCPAddress: remoteICETCPAddress},
 	}}
 }
 
-// NewManagedEndpoint 构造单 managed-webrtc route Endpoint。
+// NewManagedEndpoint 构造单 cloud-quic route Endpoint。
 // identity pin 属于 Endpoint；TargetDeviceID 只属于 Cloud route，二者不能互相替代。
 func NewManagedEndpoint(id EndpointID, label string, identity DaemonIdentity, targetDeviceID, credentialRef string, relayMode RelayMode, mode ConnectMode) Endpoint {
 	routeID := RouteID("cloud")
 	return Endpoint{ID: id, Label: label, LabelSource: SourceCloud, DaemonIdentity: identity, ConnectMode: mode, Enabled: true, Routes: map[RouteID]AccessRoute{
-		routeID: {ID: routeID, Kind: RouteManagedWebRTC, Enabled: true, Source: SourceCloud, PolicySource: SourceLocal, TargetDeviceID: targetDeviceID, CredentialRef: credentialRef, RelayMode: relayMode},
+		routeID: {ID: routeID, Kind: RouteCloudQUIC, Enabled: true, Source: SourceCloud, PolicySource: SourceLocal, TargetDeviceID: targetDeviceID, CredentialRef: credentialRef, RelayMode: relayMode},
 	}}
 }
 
@@ -944,11 +944,11 @@ func (route AccessRoute) withDefaults() AccessRoute {
 		if route.Socket == "" {
 			route.Socket = "auto"
 		}
-	case RouteSSHWebRTCTCP:
+	case RouteSSHTCP:
 		if route.Port == 0 {
 			route.Port = 22
 		}
-	case RouteManagedWebRTC:
+	case RouteCloudQUIC:
 		if route.RelayMode == "" {
 			route.RelayMode = RelayAuto
 		}

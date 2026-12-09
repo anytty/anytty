@@ -149,7 +149,7 @@ func TestPairImportAddsAdvertisedDirectRouteToExistingSSHEndpoint(t *testing.T) 
 		t.Fatalf("pair import invented managed route: %#v", endpoint)
 	}
 	direct, ok := endpoint.Route("direct")
-	if !ok || direct.Kind != endpointdomain.RouteDirectWebRTCTCP || direct.CredentialRef == "" {
+	if !ok || direct.Kind != endpointdomain.RouteDirectQUIC || direct.CredentialRef == "" {
 		t.Fatalf("pair import did not add the advertised Direct route: %#v", endpoint)
 	}
 }
@@ -253,7 +253,7 @@ func TestManagedPairingClaimStaysWithinQRBudget(t *testing.T) {
 		DeviceId: "550e8400-e29b-41d4-a716-446655440000", DevicePublicKey: bytes.Repeat([]byte{0x32}, ed25519.PublicKeySize), ExpiresAtUnixNano: time.Now().Add(10 * time.Minute).UnixNano(),
 		Routes: []*remoteauthpb.PairingRouteSeed{{
 			RouteId: "cloud", DisplayName: "AnyTTY Cloud", Priority: &priority,
-			Route: &remoteauthpb.PairingRouteSeed_ManagedWebrtc{ManagedWebrtc: &remoteauthpb.PairingManagedRouteSeed{
+			Route: &remoteauthpb.PairingRouteSeed_CloudQuic{CloudQuic: &remoteauthpb.PairingManagedRouteSeed{
 				DaemonId: "660e8400-e29b-41d4-a716-446655440000", EdgeId: "770e8400-e29b-41d4-a716-446655440000",
 				PublicEndpoint: "114.66.58.243:41102", ServerName: "cn1.edge.anytty.com", CaCertificateDerSha256: bytes.Repeat([]byte{0x33}, sha256.Size),
 			}},
@@ -352,7 +352,7 @@ func TestPairCreatePublishesExplicitTCPMappingWithoutChangingIdentity(t *testing
 	if baseOffer.GetDeviceId() != mappedOffer.GetDeviceId() || !bytes.Equal(baseOffer.GetDevicePublicKey(), mappedOffer.GetDevicePublicKey()) {
 		t.Fatalf("locator override changed pool identity: base=%v mapped=%v", baseOffer, mappedOffer)
 	}
-	direct := mappedOffer.GetRoutes()[0].GetDirectWebrtcTcp()
+	direct := mappedOffer.GetRoutes()[0].GetDirectQuic()
 	if direct.GetSignalingAddress() != "frp.example:51020" {
 		t.Fatalf("mapped signaling address = %q", direct.GetSignalingAddress())
 	}
@@ -381,11 +381,11 @@ func TestPairCreateDefaultsToDirectOnly(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(offer.GetRoutes()) != 1 || offer.GetRoutes()[0].GetDirectWebrtcTcp() == nil {
+	if len(offer.GetRoutes()) != 1 || offer.GetRoutes()[0].GetDirectQuic() == nil {
 		t.Fatalf("pairing routes = %#v", offer.GetRoutes())
 	}
 	inspect := executePairCommand(t, created, "pair", "inspect", "--json", "-")
-	if !strings.Contains(string(inspect), `"kind":"direct-webrtc-tcp"`) || strings.Contains(string(inspect), `managed-webrtc`) {
+	if !strings.Contains(string(inspect), `"kind":"direct-quic"`) || strings.Contains(string(inspect), `cloud-quic`) {
 		t.Fatalf("Direct pair inspect = %s", inspect)
 	}
 	directOnly := executePairCommand(t, nil, "--socket", socket, "pair", "create", "--raw", "--route", "direct")
@@ -393,7 +393,7 @@ func TestPairCreateDefaultsToDirectOnly(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(directOffer.GetRoutes()) != 1 || directOffer.GetRoutes()[0].GetDirectWebrtcTcp() == nil {
+	if len(directOffer.GetRoutes()) != 1 || directOffer.GetRoutes()[0].GetDirectQuic() == nil {
 		t.Fatalf("explicit Direct pairing routes = %#v", directOffer.GetRoutes())
 	}
 }

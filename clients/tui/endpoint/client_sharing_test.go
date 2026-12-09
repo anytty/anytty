@@ -33,8 +33,8 @@ func TestSharedConfigForEndpointReadsRegistry(t *testing.T) {
 	if err != nil || !ok {
 		t.Fatalf("sharedConfigForEndpointAt(dev) = %+v, %v, %v", direct, ok, err)
 	}
-	if direct.Kind != KindDaemon || direct.ConnectMode != ConnectDirectWebRTC {
-		t.Fatalf("dev config = %+v, want daemon/direct-webrtc-tcp", direct)
+	if direct.Kind != KindDaemon || direct.ConnectMode != ConnectDirectQUIC {
+		t.Fatalf("dev config = %+v, want daemon/direct-quic", direct)
 	}
 	if direct.DaemonDeviceID != "device-dev" || direct.DaemonFingerprint != "ed25519-sha256:dev" {
 		t.Fatalf("dev identity = %q/%q", direct.DaemonDeviceID, direct.DaemonFingerprint)
@@ -80,7 +80,7 @@ func TestLoadSharedEndpointConfigsListsRepresentableRoutes(t *testing.T) {
 	for _, cfg := range configs {
 		byName[cfg.Name] = cfg
 	}
-	if len(byName) != 2 || byName["dev"].ConnectMode != ConnectDirectWebRTC || byName["local"].Socket != "/tmp/shared-local.sock" {
+	if len(byName) != 2 || byName["dev"].ConnectMode != ConnectDirectQUIC || byName["local"].Socket != "/tmp/shared-local.sock" {
 		t.Fatalf("shared configs = %+v", configs)
 	}
 }
@@ -90,7 +90,7 @@ func TestLoadSharedEndpointConfigsListsRepresentableRoutes(t *testing.T) {
 // Missing direct/cloud route parameters are not a tui2 scope error anymore:
 // endpointFromConfig surfaces a readable route validation error instead.
 func TestAllDaemonModesDialThroughSharedLayer(t *testing.T) {
-	for _, mode := range []string{ConnectLocalUnix, ConnectDirectTCP, ConnectDirectWebRTC, ConnectManagedWebRTC} {
+	for _, mode := range []string{ConnectLocalUnix, ConnectDirectTCP, ConnectDirectQUIC, ConnectCloudQUIC} {
 		cfg := Config{Name: "remote", Kind: KindDaemon, ConnectMode: mode}
 		if err := cfg.UnsupportedModeError(); err != nil {
 			t.Fatalf("%s UnsupportedModeError = %v, want nil (shared layer owns all modes)", mode, err)
@@ -117,7 +117,7 @@ func TestAllDaemonModesDialThroughSharedLayer(t *testing.T) {
 	if route := tcpTarget.Routes[clientendpoint.RouteID("local")]; route.Kind != clientendpoint.RouteLocalUnix || route.Socket != "/tmp/bridge.sock" {
 		t.Fatalf("tcp target route = %+v; want the bridge socket on the shared local route", route)
 	}
-	if _, err := endpointFromConfig(Config{Name: "direct", Kind: KindDaemon, ConnectMode: ConnectDirectWebRTC}, ""); err == nil || !strings.Contains(err.Error(), "signaling") {
+	if _, err := endpointFromConfig(Config{Name: "direct", Kind: KindDaemon, ConnectMode: ConnectDirectQUIC}, ""); err == nil || !strings.Contains(err.Error(), "signaling") {
 		t.Fatalf("direct without locators error = %v; want readable signaling/ICE-TCP error", err)
 	}
 }
@@ -322,7 +322,7 @@ func writeTestRegistry(t *testing.T) string {
 				DaemonIdentity: clientendpoint.DaemonIdentity{DeviceID: "device-dev", DeviceFingerprint: "ed25519-sha256:dev"},
 				Routes: map[clientendpoint.RouteID]clientendpoint.AccessRoute{
 					"direct": {
-						ID: "direct", Kind: clientendpoint.RouteDirectWebRTCTCP, Enabled: true,
+						ID: "direct", Kind: clientendpoint.RouteDirectQUIC, Enabled: true,
 						Source: clientendpoint.SourceManual, PolicySource: clientendpoint.SourceManual,
 						SignalingAddresses: []string{"127.0.0.1:17001"}, ICETCPAddresses: []string{"127.0.0.1:17002"},
 					},

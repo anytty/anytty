@@ -7,10 +7,10 @@ export 'desktop_audio.dart';
 
 /// A remote desktop transport.
 ///
-/// Production implementations will own the WebRTC peer connection and the
-/// video track; tests and local UI work use [FakeDesktopTransport]. The API is
+/// Production implementations own the native QUIC/resource desktop stream and
+/// video decoder; tests and local UI work use [FakeDesktopTransport]. The API is
 /// deliberately UI-agnostic except for [buildVideo], which lets the transport
-/// provide the renderer it can support (WebRTC texture, test pattern, ...).
+/// provide the renderer it can support (native texture, test pattern, ...).
 /// Optional display capability exposed by transports that can query the
 /// physical panel. UI frame-rate choices should be filtered by this list.
 abstract interface class DesktopFrameRateCapabilities {

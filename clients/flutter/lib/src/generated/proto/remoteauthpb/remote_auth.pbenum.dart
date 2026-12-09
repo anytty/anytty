@@ -54,6 +54,20 @@ class AuthErrorCode extends $pb.ProtobufEnum {
   static const AuthErrorCode AUTH_ERROR_CODE_PAIRING_TICKET_CONSUMED =
       AuthErrorCode._(
           13, _omitEnumNames ? '' : 'AUTH_ERROR_CODE_PAIRING_TICKET_CONSUMED');
+  static const AuthErrorCode AUTH_ERROR_CODE_ASSIST_CODE_INVALID =
+      AuthErrorCode._(
+          14, _omitEnumNames ? '' : 'AUTH_ERROR_CODE_ASSIST_CODE_INVALID');
+  static const AuthErrorCode AUTH_ERROR_CODE_ASSIST_HOST_DENIED =
+      AuthErrorCode._(
+          15, _omitEnumNames ? '' : 'AUTH_ERROR_CODE_ASSIST_HOST_DENIED');
+  static const AuthErrorCode AUTH_ERROR_CODE_ASSIST_CONSENT_TIMEOUT =
+      AuthErrorCode._(
+          16, _omitEnumNames ? '' : 'AUTH_ERROR_CODE_ASSIST_CONSENT_TIMEOUT');
+  static const AuthErrorCode AUTH_ERROR_CODE_ACCOUNT_ATTESTATION_INVALID =
+      AuthErrorCode._(17,
+          _omitEnumNames ? '' : 'AUTH_ERROR_CODE_ACCOUNT_ATTESTATION_INVALID');
+  static const AuthErrorCode AUTH_ERROR_CODE_ACCOUNT_MISMATCH = AuthErrorCode._(
+      18, _omitEnumNames ? '' : 'AUTH_ERROR_CODE_ACCOUNT_MISMATCH');
 
   static const $core.List<AuthErrorCode> values = <AuthErrorCode>[
     AUTH_ERROR_CODE_UNSPECIFIED,
@@ -70,44 +84,141 @@ class AuthErrorCode extends $pb.ProtobufEnum {
     AUTH_ERROR_CODE_PAIRING_TICKET_INVALID,
     AUTH_ERROR_CODE_PAIRING_TICKET_EXPIRED,
     AUTH_ERROR_CODE_PAIRING_TICKET_CONSUMED,
+    AUTH_ERROR_CODE_ASSIST_CODE_INVALID,
+    AUTH_ERROR_CODE_ASSIST_HOST_DENIED,
+    AUTH_ERROR_CODE_ASSIST_CONSENT_TIMEOUT,
+    AUTH_ERROR_CODE_ACCOUNT_ATTESTATION_INVALID,
+    AUTH_ERROR_CODE_ACCOUNT_MISMATCH,
   ];
 
   static final $core.List<AuthErrorCode?> _byValue =
-      $pb.ProtobufEnum.$_initByValueList(values, 13);
+      $pb.ProtobufEnum.$_initByValueList(values, 18);
   static AuthErrorCode? valueOf($core.int value) =>
       value < 0 || value >= _byValue.length ? null : _byValue[value];
 
   const AuthErrorCode._(super.value, super.name);
 }
 
-/// ScopeKind 是 capability 成功映射到 core-v2 前的规范化 scope 分类。
-class ScopeKind extends $pb.ProtobufEnum {
-  static const ScopeKind SCOPE_KIND_UNSPECIFIED =
-      ScopeKind._(0, _omitEnumNames ? '' : 'SCOPE_KIND_UNSPECIFIED');
-  static const ScopeKind SCOPE_KIND_DAEMON =
-      ScopeKind._(1, _omitEnumNames ? '' : 'SCOPE_KIND_DAEMON');
-  static const ScopeKind SCOPE_KIND_TERMINAL =
-      ScopeKind._(2, _omitEnumNames ? '' : 'SCOPE_KIND_TERMINAL');
-  static const ScopeKind SCOPE_KIND_MACHINE_EVENTS =
-      ScopeKind._(3, _omitEnumNames ? '' : 'SCOPE_KIND_MACHINE_EVENTS');
+/// AccessLevel 是唯一有安全边界差异的两档权限。
+class AccessLevel extends $pb.ProtobufEnum {
+  static const AccessLevel ACCESS_LEVEL_UNSPECIFIED =
+      AccessLevel._(0, _omitEnumNames ? '' : 'ACCESS_LEVEL_UNSPECIFIED');
 
-  static const $core.List<ScopeKind> values = <ScopeKind>[
-    SCOPE_KIND_UNSPECIFIED,
-    SCOPE_KIND_DAEMON,
-    SCOPE_KIND_TERMINAL,
-    SCOPE_KIND_MACHINE_EVENTS,
+  /// 完全访问：terminal / desktop / files / browser 统一放行。
+  static const AccessLevel ACCESS_LEVEL_FULL =
+      AccessLevel._(1, _omitEnumNames ? '' : 'ACCESS_LEVEL_FULL');
+
+  /// 仅观看：只允许桌面只读观看，禁键鼠输入、禁终端、禁文件、禁 browser proxy。
+  static const AccessLevel ACCESS_LEVEL_VIEW_ONLY =
+      AccessLevel._(2, _omitEnumNames ? '' : 'ACCESS_LEVEL_VIEW_ONLY');
+
+  static const $core.List<AccessLevel> values = <AccessLevel>[
+    ACCESS_LEVEL_UNSPECIFIED,
+    ACCESS_LEVEL_FULL,
+    ACCESS_LEVEL_VIEW_ONLY,
   ];
 
-  static final $core.List<ScopeKind?> _byValue =
-      $pb.ProtobufEnum.$_initByValueList(values, 3);
-  static ScopeKind? valueOf($core.int value) =>
+  static final $core.List<AccessLevel?> _byValue =
+      $pb.ProtobufEnum.$_initByValueList(values, 2);
+  static AccessLevel? valueOf($core.int value) =>
       value < 0 || value >= _byValue.length ? null : _byValue[value];
 
-  const ScopeKind._(super.value, super.name);
+  const AccessLevel._(super.value, super.name);
+}
+
+/// GrantMode 描述授权生命周期。
+class GrantMode extends $pb.ProtobufEnum {
+  static const GrantMode GRANT_MODE_UNSPECIFIED =
+      GrantMode._(0, _omitEnumNames ? '' : 'GRANT_MODE_UNSPECIFIED');
+
+  /// 持久配对：落盘保存，直到手动撤销或到期。
+  static const GrantMode GRANT_MODE_PERSISTENT =
+      GrantMode._(1, _omitEnumNames ? '' : 'GRANT_MODE_PERSISTENT');
+
+  /// 一次性远程协助：仅内存有效、绑定单次会话，断线/超时/重启即自动作废。
+  static const GrantMode GRANT_MODE_EPHEMERAL =
+      GrantMode._(2, _omitEnumNames ? '' : 'GRANT_MODE_EPHEMERAL');
+
+  static const $core.List<GrantMode> values = <GrantMode>[
+    GRANT_MODE_UNSPECIFIED,
+    GRANT_MODE_PERSISTENT,
+    GRANT_MODE_EPHEMERAL,
+  ];
+
+  static final $core.List<GrantMode?> _byValue =
+      $pb.ProtobufEnum.$_initByValueList(values, 2);
+  static GrantMode? valueOf($core.int value) =>
+      value < 0 || value >= _byValue.length ? null : _byValue[value];
+
+  const GrantMode._(super.value, super.name);
+}
+
+/// GrantOrigin 用于审计与 UI 展示，不改变运行时校验规则。
+class GrantOrigin extends $pb.ProtobufEnum {
+  static const GrantOrigin GRANT_ORIGIN_UNSPECIFIED =
+      GrantOrigin._(0, _omitEnumNames ? '' : 'GRANT_ORIGIN_UNSPECIFIED');
+  static const GrantOrigin GRANT_ORIGIN_QR_CLAIM =
+      GrantOrigin._(1, _omitEnumNames ? '' : 'GRANT_ORIGIN_QR_CLAIM');
+  static const GrantOrigin GRANT_ORIGIN_ASSIST_CODE =
+      GrantOrigin._(2, _omitEnumNames ? '' : 'GRANT_ORIGIN_ASSIST_CODE');
+  static const GrantOrigin GRANT_ORIGIN_ACCOUNT_ATTESTED =
+      GrantOrigin._(3, _omitEnumNames ? '' : 'GRANT_ORIGIN_ACCOUNT_ATTESTED');
+
+  static const $core.List<GrantOrigin> values = <GrantOrigin>[
+    GRANT_ORIGIN_UNSPECIFIED,
+    GRANT_ORIGIN_QR_CLAIM,
+    GRANT_ORIGIN_ASSIST_CODE,
+    GRANT_ORIGIN_ACCOUNT_ATTESTED,
+  ];
+
+  static final $core.List<GrantOrigin?> _byValue =
+      $pb.ProtobufEnum.$_initByValueList(values, 3);
+  static GrantOrigin? valueOf($core.int value) =>
+      value < 0 || value >= _byValue.length ? null : _byValue[value];
+
+  const GrantOrigin._(super.value, super.name);
+}
+
+/// SessionCloseReason 随 TypeSessionClose 或 Session.CloseWithReason 发送。
+class SessionCloseReason extends $pb.ProtobufEnum {
+  static const SessionCloseReason SESSION_CLOSE_REASON_UNSPECIFIED =
+      SessionCloseReason._(
+          0, _omitEnumNames ? '' : 'SESSION_CLOSE_REASON_UNSPECIFIED');
+  static const SessionCloseReason SESSION_CLOSE_REASON_NORMAL =
+      SessionCloseReason._(
+          1, _omitEnumNames ? '' : 'SESSION_CLOSE_REASON_NORMAL');
+  static const SessionCloseReason SESSION_CLOSE_REASON_AUTH_REVOKED =
+      SessionCloseReason._(
+          2, _omitEnumNames ? '' : 'SESSION_CLOSE_REASON_AUTH_REVOKED');
+  static const SessionCloseReason SESSION_CLOSE_REASON_AUTH_EXPIRED =
+      SessionCloseReason._(
+          3, _omitEnumNames ? '' : 'SESSION_CLOSE_REASON_AUTH_EXPIRED');
+  static const SessionCloseReason SESSION_CLOSE_REASON_EPHEMERAL_ENDED =
+      SessionCloseReason._(
+          4, _omitEnumNames ? '' : 'SESSION_CLOSE_REASON_EPHEMERAL_ENDED');
+  static const SessionCloseReason SESSION_CLOSE_REASON_HOST_DENIED =
+      SessionCloseReason._(
+          5, _omitEnumNames ? '' : 'SESSION_CLOSE_REASON_HOST_DENIED');
+
+  static const $core.List<SessionCloseReason> values = <SessionCloseReason>[
+    SESSION_CLOSE_REASON_UNSPECIFIED,
+    SESSION_CLOSE_REASON_NORMAL,
+    SESSION_CLOSE_REASON_AUTH_REVOKED,
+    SESSION_CLOSE_REASON_AUTH_EXPIRED,
+    SESSION_CLOSE_REASON_EPHEMERAL_ENDED,
+    SESSION_CLOSE_REASON_HOST_DENIED,
+  ];
+
+  static final $core.List<SessionCloseReason?> _byValue =
+      $pb.ProtobufEnum.$_initByValueList(values, 5);
+  static SessionCloseReason? valueOf($core.int value) =>
+      value < 0 || value >= _byValue.length ? null : _byValue[value];
+
+  const SessionCloseReason._(super.value, super.name);
 }
 
 /// ChannelBindingKind 区分实际 transport 提供的安全 channel 证明来源。
-/// direct TLS 与 managed WebRTC 共用同一 canonical 结构，但不能互相替换 kind 后重放 proof。
+/// direct TLS、QUIC 与 local Unix 共用同一 canonical 结构，但不能互相替换 kind 后重放 proof。
 class ChannelBindingKind extends $pb.ProtobufEnum {
   static const ChannelBindingKind CHANNEL_BINDING_KIND_UNSPECIFIED =
       ChannelBindingKind._(
@@ -121,16 +232,24 @@ class ChannelBindingKind extends $pb.ProtobufEnum {
   static const ChannelBindingKind CHANNEL_BINDING_KIND_LOCAL_UNIX =
       ChannelBindingKind._(
           3, _omitEnumNames ? '' : 'CHANNEL_BINDING_KIND_LOCAL_UNIX');
+  static const ChannelBindingKind CHANNEL_BINDING_KIND_QUIC_TLS_EXPORTER =
+      ChannelBindingKind._(
+          4, _omitEnumNames ? '' : 'CHANNEL_BINDING_KIND_QUIC_TLS_EXPORTER');
+  static const ChannelBindingKind CHANNEL_BINDING_KIND_SSH_HOST_KEY =
+      ChannelBindingKind._(
+          5, _omitEnumNames ? '' : 'CHANNEL_BINDING_KIND_SSH_HOST_KEY');
 
   static const $core.List<ChannelBindingKind> values = <ChannelBindingKind>[
     CHANNEL_BINDING_KIND_UNSPECIFIED,
     CHANNEL_BINDING_KIND_DIRECT_TLS,
     CHANNEL_BINDING_KIND_DTLS,
     CHANNEL_BINDING_KIND_LOCAL_UNIX,
+    CHANNEL_BINDING_KIND_QUIC_TLS_EXPORTER,
+    CHANNEL_BINDING_KIND_SSH_HOST_KEY,
   ];
 
   static final $core.List<ChannelBindingKind?> _byValue =
-      $pb.ProtobufEnum.$_initByValueList(values, 3);
+      $pb.ProtobufEnum.$_initByValueList(values, 5);
   static ChannelBindingKind? valueOf($core.int value) =>
       value < 0 || value >= _byValue.length ? null : _byValue[value];
 
@@ -145,23 +264,29 @@ class AuthOpenKind extends $pb.ProtobufEnum {
       AuthOpenKind._(1, _omitEnumNames ? '' : 'AUTH_OPEN_KIND_CAPABILITY');
   static const AuthOpenKind AUTH_OPEN_KIND_PAIRING =
       AuthOpenKind._(2, _omitEnumNames ? '' : 'AUTH_OPEN_KIND_PAIRING');
+  static const AuthOpenKind AUTH_OPEN_KIND_ASSIST =
+      AuthOpenKind._(3, _omitEnumNames ? '' : 'AUTH_OPEN_KIND_ASSIST');
+  static const AuthOpenKind AUTH_OPEN_KIND_ACCOUNT =
+      AuthOpenKind._(4, _omitEnumNames ? '' : 'AUTH_OPEN_KIND_ACCOUNT');
 
   static const $core.List<AuthOpenKind> values = <AuthOpenKind>[
     AUTH_OPEN_KIND_UNSPECIFIED,
     AUTH_OPEN_KIND_CAPABILITY,
     AUTH_OPEN_KIND_PAIRING,
+    AUTH_OPEN_KIND_ASSIST,
+    AUTH_OPEN_KIND_ACCOUNT,
   ];
 
   static final $core.List<AuthOpenKind?> _byValue =
-      $pb.ProtobufEnum.$_initByValueList(values, 2);
+      $pb.ProtobufEnum.$_initByValueList(values, 4);
   static AuthOpenKind? valueOf($core.int value) =>
       value < 0 || value >= _byValue.length ? null : _byValue[value];
 
   const AuthOpenKind._(super.value, super.name);
 }
 
-/// DirectSignalingErrorCode 是 daemon embedded signaling 在创建 WebRTC peer 前返回的稳定失败分类。
-/// 该错误只描述信令 admission，不替代 DataChannel 内的 DeviceIdentity 与 CapabilityGrant 校验。
+/// DirectSignalingErrorCode 是 daemon embedded signaling 在建立直连会话前返回的稳定失败分类。
+/// 该错误只描述信令 admission，不替代传输通道内的 DeviceIdentity 与 CapabilityGrant 校验。
 class DirectSignalingErrorCode extends $pb.ProtobufEnum {
   static const DirectSignalingErrorCode
       DIRECT_SIGNALING_ERROR_CODE_UNSPECIFIED = DirectSignalingErrorCode._(
@@ -242,39 +367,33 @@ class EndpointConnectMode extends $pb.ProtobufEnum {
   const EndpointConnectMode._(super.value, super.name);
 }
 
-/// ManagedWebRTCRelayMode 只描述 AnyTTY Cloud managed route 内部允许的 ICE/Relay 策略。
-class ManagedWebRTCRelayMode extends $pb.ProtobufEnum {
-  static const ManagedWebRTCRelayMode MANAGED_WEBRTC_RELAY_MODE_UNSPECIFIED =
-      ManagedWebRTCRelayMode._(
-          0, _omitEnumNames ? '' : 'MANAGED_WEBRTC_RELAY_MODE_UNSPECIFIED');
-  static const ManagedWebRTCRelayMode MANAGED_WEBRTC_RELAY_MODE_AUTO =
-      ManagedWebRTCRelayMode._(
-          1, _omitEnumNames ? '' : 'MANAGED_WEBRTC_RELAY_MODE_AUTO');
-  static const ManagedWebRTCRelayMode MANAGED_WEBRTC_RELAY_MODE_DIRECT =
-      ManagedWebRTCRelayMode._(
-          2, _omitEnumNames ? '' : 'MANAGED_WEBRTC_RELAY_MODE_DIRECT');
-  static const ManagedWebRTCRelayMode MANAGED_WEBRTC_RELAY_MODE_RELAY_ONLY =
-      ManagedWebRTCRelayMode._(
-          3, _omitEnumNames ? '' : 'MANAGED_WEBRTC_RELAY_MODE_RELAY_ONLY');
-  static const ManagedWebRTCRelayMode MANAGED_WEBRTC_RELAY_MODE_SMART_ROUTE =
-      ManagedWebRTCRelayMode._(
-          4, _omitEnumNames ? '' : 'MANAGED_WEBRTC_RELAY_MODE_SMART_ROUTE');
+/// CloudRelayMode 描述 AnyTTY Cloud QUIC route 内部允许的直连/中继策略。
+class CloudRelayMode extends $pb.ProtobufEnum {
+  static const CloudRelayMode CLOUD_RELAY_MODE_UNSPECIFIED =
+      CloudRelayMode._(0, _omitEnumNames ? '' : 'CLOUD_RELAY_MODE_UNSPECIFIED');
+  static const CloudRelayMode CLOUD_RELAY_MODE_AUTO =
+      CloudRelayMode._(1, _omitEnumNames ? '' : 'CLOUD_RELAY_MODE_AUTO');
+  static const CloudRelayMode CLOUD_RELAY_MODE_DIRECT =
+      CloudRelayMode._(2, _omitEnumNames ? '' : 'CLOUD_RELAY_MODE_DIRECT');
+  static const CloudRelayMode CLOUD_RELAY_MODE_RELAY_ONLY =
+      CloudRelayMode._(3, _omitEnumNames ? '' : 'CLOUD_RELAY_MODE_RELAY_ONLY');
+  static const CloudRelayMode CLOUD_RELAY_MODE_SMART_ROUTE =
+      CloudRelayMode._(4, _omitEnumNames ? '' : 'CLOUD_RELAY_MODE_SMART_ROUTE');
 
-  static const $core.List<ManagedWebRTCRelayMode> values =
-      <ManagedWebRTCRelayMode>[
-    MANAGED_WEBRTC_RELAY_MODE_UNSPECIFIED,
-    MANAGED_WEBRTC_RELAY_MODE_AUTO,
-    MANAGED_WEBRTC_RELAY_MODE_DIRECT,
-    MANAGED_WEBRTC_RELAY_MODE_RELAY_ONLY,
-    MANAGED_WEBRTC_RELAY_MODE_SMART_ROUTE,
+  static const $core.List<CloudRelayMode> values = <CloudRelayMode>[
+    CLOUD_RELAY_MODE_UNSPECIFIED,
+    CLOUD_RELAY_MODE_AUTO,
+    CLOUD_RELAY_MODE_DIRECT,
+    CLOUD_RELAY_MODE_RELAY_ONLY,
+    CLOUD_RELAY_MODE_SMART_ROUTE,
   ];
 
-  static final $core.List<ManagedWebRTCRelayMode?> _byValue =
+  static final $core.List<CloudRelayMode?> _byValue =
       $pb.ProtobufEnum.$_initByValueList(values, 4);
-  static ManagedWebRTCRelayMode? valueOf($core.int value) =>
+  static CloudRelayMode? valueOf($core.int value) =>
       value < 0 || value >= _byValue.length ? null : _byValue[value];
 
-  const ManagedWebRTCRelayMode._(super.value, super.name);
+  const CloudRelayMode._(super.value, super.name);
 }
 
 /// EndpointRoutePreference 是用户对 Endpoint planner 的顶层 Route 约束。
@@ -313,37 +432,35 @@ class EndpointRoutePreference extends $pb.ProtobufEnum {
   const EndpointRoutePreference._(super.value, super.name);
 }
 
-/// ManagedWebRTCRelayTransport 约束 managed Route 可使用的 TURN transport。
-/// 它不表达系统 Wi-Fi、移动网络或 VPN，也不推断实际选中的 candidate pair。
-class ManagedWebRTCRelayTransport extends $pb.ProtobufEnum {
-  static const ManagedWebRTCRelayTransport
-      MANAGED_WEBRTC_RELAY_TRANSPORT_UNSPECIFIED =
-      ManagedWebRTCRelayTransport._(0,
-          _omitEnumNames ? '' : 'MANAGED_WEBRTC_RELAY_TRANSPORT_UNSPECIFIED');
-  static const ManagedWebRTCRelayTransport MANAGED_WEBRTC_RELAY_TRANSPORT_AUTO =
-      ManagedWebRTCRelayTransport._(
-          1, _omitEnumNames ? '' : 'MANAGED_WEBRTC_RELAY_TRANSPORT_AUTO');
-  static const ManagedWebRTCRelayTransport MANAGED_WEBRTC_RELAY_TRANSPORT_UDP =
-      ManagedWebRTCRelayTransport._(
-          2, _omitEnumNames ? '' : 'MANAGED_WEBRTC_RELAY_TRANSPORT_UDP');
-  static const ManagedWebRTCRelayTransport MANAGED_WEBRTC_RELAY_TRANSPORT_TCP =
-      ManagedWebRTCRelayTransport._(
-          3, _omitEnumNames ? '' : 'MANAGED_WEBRTC_RELAY_TRANSPORT_TCP');
+/// CloudRelayTransport 约束 Cloud QUIC Route 可使用的中继传输协议。
+/// 它不表达系统 Wi-Fi、移动网络或 VPN，也不推断实际选中的路径。
+class CloudRelayTransport extends $pb.ProtobufEnum {
+  static const CloudRelayTransport CLOUD_RELAY_TRANSPORT_UNSPECIFIED =
+      CloudRelayTransport._(
+          0, _omitEnumNames ? '' : 'CLOUD_RELAY_TRANSPORT_UNSPECIFIED');
+  static const CloudRelayTransport CLOUD_RELAY_TRANSPORT_AUTO =
+      CloudRelayTransport._(
+          1, _omitEnumNames ? '' : 'CLOUD_RELAY_TRANSPORT_AUTO');
+  static const CloudRelayTransport CLOUD_RELAY_TRANSPORT_UDP =
+      CloudRelayTransport._(
+          2, _omitEnumNames ? '' : 'CLOUD_RELAY_TRANSPORT_UDP');
+  static const CloudRelayTransport CLOUD_RELAY_TRANSPORT_TCP =
+      CloudRelayTransport._(
+          3, _omitEnumNames ? '' : 'CLOUD_RELAY_TRANSPORT_TCP');
 
-  static const $core.List<ManagedWebRTCRelayTransport> values =
-      <ManagedWebRTCRelayTransport>[
-    MANAGED_WEBRTC_RELAY_TRANSPORT_UNSPECIFIED,
-    MANAGED_WEBRTC_RELAY_TRANSPORT_AUTO,
-    MANAGED_WEBRTC_RELAY_TRANSPORT_UDP,
-    MANAGED_WEBRTC_RELAY_TRANSPORT_TCP,
+  static const $core.List<CloudRelayTransport> values = <CloudRelayTransport>[
+    CLOUD_RELAY_TRANSPORT_UNSPECIFIED,
+    CLOUD_RELAY_TRANSPORT_AUTO,
+    CLOUD_RELAY_TRANSPORT_UDP,
+    CLOUD_RELAY_TRANSPORT_TCP,
   ];
 
-  static final $core.List<ManagedWebRTCRelayTransport?> _byValue =
+  static final $core.List<CloudRelayTransport?> _byValue =
       $pb.ProtobufEnum.$_initByValueList(values, 3);
-  static ManagedWebRTCRelayTransport? valueOf($core.int value) =>
+  static CloudRelayTransport? valueOf($core.int value) =>
       value < 0 || value >= _byValue.length ? null : _byValue[value];
 
-  const ManagedWebRTCRelayTransport._(super.value, super.name);
+  const CloudRelayTransport._(super.value, super.name);
 }
 
 /// EndpointSource 记录 route 或用户策略的来源，供确定性 assembler 保留更高权重的已确认信息。

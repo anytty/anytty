@@ -101,7 +101,7 @@ func (store *AccessStore) IssuePairingClaim(options PairingIssueOptions) (Pairin
 	}
 	managedPairingIssuer := store.managedPairingBootstrapIssue
 	for _, seed := range seeds {
-		managed := seed.GetManagedWebrtc()
+		managed := seed.GetCloudQuic()
 		if managed == nil {
 			continue
 		}
@@ -115,7 +115,7 @@ func (store *AccessStore) IssuePairingClaim(options PairingIssueOptions) (Pairin
 		if bootstrap == nil {
 			return PairingClaimIssueResult{}, errors.New("managed pairing bootstrap issuer returned no route material")
 		}
-		seed.Route = &remoteauthpb.PairingRouteSeed_ManagedWebrtc{ManagedWebrtc: proto.Clone(bootstrap).(*remoteauthpb.PairingManagedRouteSeed)}
+		seed.Route = &remoteauthpb.PairingRouteSeed_CloudQuic{CloudQuic: proto.Clone(bootstrap).(*remoteauthpb.PairingManagedRouteSeed)}
 	}
 	offer := &remoteauthpb.PairingClaimOffer{
 		SchemaVersion:     PairingClaimOfferVersion,
@@ -365,12 +365,12 @@ func validatePairingClaimOffer(offer *remoteauthpb.PairingClaimOffer, now time.T
 		}
 		seenRouteIDs[seed.GetRouteId()] = struct{}{}
 		switch route := seed.GetRoute().(type) {
-		case *remoteauthpb.PairingRouteSeed_DirectWebrtcTcp:
-			if route.DirectWebrtcTcp == nil || strings.TrimSpace(route.DirectWebrtcTcp.GetSignalingAddress()) == "" || strings.TrimSpace(route.DirectWebrtcTcp.GetIceTcpAddress()) == "" {
+		case *remoteauthpb.PairingRouteSeed_DirectQuic:
+			if route.DirectQuic == nil || strings.TrimSpace(route.DirectQuic.GetSignalingAddress()) == "" || strings.TrimSpace(route.DirectQuic.GetIceTcpAddress()) == "" {
 				return ErrPairingClaimMalformed
 			}
-		case *remoteauthpb.PairingRouteSeed_ManagedWebrtc:
-			managed := route.ManagedWebrtc
+		case *remoteauthpb.PairingRouteSeed_CloudQuic:
+			managed := route.CloudQuic
 			if managed == nil || strings.TrimSpace(managed.GetDaemonId()) == "" || strings.TrimSpace(managed.GetEdgeId()) == "" || strings.TrimSpace(managed.GetPublicEndpoint()) == "" || strings.TrimSpace(managed.GetServerName()) == "" || len(managed.GetCaCertificateDerSha256()) != sha256.Size {
 				return ErrPairingClaimMalformed
 			}
@@ -378,8 +378,8 @@ func validatePairingClaimOffer(offer *remoteauthpb.PairingClaimOffer, now time.T
 			if splitErr != nil || strings.TrimSpace(host) == "" || strings.TrimSpace(port) == "" || strings.Contains(managed.GetPublicEndpoint(), "://") || strings.TrimSpace(managed.GetServerName()) != managed.GetServerName() {
 				return ErrPairingClaimMalformed
 			}
-		case *remoteauthpb.PairingRouteSeed_SshWebrtcTcp:
-			ssh := route.SshWebrtcTcp
+		case *remoteauthpb.PairingRouteSeed_SshTcp:
+			ssh := route.SshTcp
 			if ssh == nil || strings.TrimSpace(ssh.GetHost()) == "" || ssh.GetPort() == 0 || ssh.GetPort() > 65535 || strings.TrimSpace(ssh.GetUser()) == "" || len(ssh.GetHostKeyFingerprints()) == 0 || strings.TrimSpace(ssh.GetRemoteSignalingAddress()) == "" || strings.TrimSpace(ssh.GetRemoteIceTcpAddress()) == "" {
 				return ErrPairingClaimMalformed
 			}
@@ -408,24 +408,24 @@ func pairingClaimRouteSeeds(routes []*remoteauthpb.EndpointRouteConfigV1) []*rem
 		}
 		priority := int32(len(seeds) * 10)
 		seed := &remoteauthpb.PairingRouteSeed{RouteId: route.GetRouteId(), DisplayName: route.GetDisplayName(), Priority: &priority}
-		if direct := route.GetDirectWebrtcTcp(); direct != nil && len(direct.GetSignalingAddresses()) > 0 && len(direct.GetIceTcpAddresses()) > 0 {
-			seed.Route = &remoteauthpb.PairingRouteSeed_DirectWebrtcTcp{DirectWebrtcTcp: &remoteauthpb.PairingDirectRouteSeed{
+		if direct := route.GetDirectQuic(); direct != nil && len(direct.GetSignalingAddresses()) > 0 && len(direct.GetIceTcpAddresses()) > 0 {
+			seed.Route = &remoteauthpb.PairingRouteSeed_DirectQuic{DirectQuic: &remoteauthpb.PairingDirectRouteSeed{
 				SignalingAddress: direct.GetSignalingAddresses()[0], IceTcpAddress: direct.GetIceTcpAddresses()[0], ServerName: direct.GetServerName(),
 			}}
 			seeds = append(seeds, seed)
 			continue
 		}
-		if managed := route.GetManagedWebrtc(); managed != nil && strings.TrimSpace(managed.GetTargetDeviceId()) != "" {
-			seed.Route = &remoteauthpb.PairingRouteSeed_ManagedWebrtc{ManagedWebrtc: &remoteauthpb.PairingManagedRouteSeed{}}
+		if managed := route.GetCloudQuic(); managed != nil && strings.TrimSpace(managed.GetTargetDeviceId()) != "" {
+			seed.Route = &remoteauthpb.PairingRouteSeed_CloudQuic{CloudQuic: &remoteauthpb.PairingManagedRouteSeed{}}
 			seeds = append(seeds, seed)
 			continue
 		}
-		if ssh := route.GetSshWebrtcTcp(); ssh != nil && len(ssh.GetHostKeyFingerprints()) > 0 {
+		if ssh := route.GetSshTcp(); ssh != nil && len(ssh.GetHostKeyFingerprints()) > 0 {
 			kind := remoteauthpb.EndpointCredentialKind_ENDPOINT_CREDENTIAL_KIND_SSH_PRIVATE_KEY
 			if descriptor := ssh.GetCredentialDescriptor(); descriptor != nil {
 				kind = descriptor.GetKind()
 			}
-			seed.Route = &remoteauthpb.PairingRouteSeed_SshWebrtcTcp{SshWebrtcTcp: &remoteauthpb.PairingSSHRouteSeed{
+			seed.Route = &remoteauthpb.PairingRouteSeed_SshTcp{SshTcp: &remoteauthpb.PairingSSHRouteSeed{
 				Host: ssh.GetHost(), Port: ssh.GetPort(), User: ssh.GetUser(), HostKeyFingerprints: append([]string(nil), ssh.GetHostKeyFingerprints()...),
 				ProxyJump: ssh.GetProxyJump(), RemoteSignalingAddress: ssh.GetRemoteSignalingAddress(), RemoteIceTcpAddress: ssh.GetRemoteIceTcpAddress(), CredentialKind: kind,
 			}}
@@ -450,20 +450,20 @@ func PairingClaimEndpointCandidate(offer *remoteauthpb.PairingClaimOffer) (endpo
 			route.Priority = &priority
 		}
 		switch value := seed.GetRoute().(type) {
-		case *remoteauthpb.PairingRouteSeed_DirectWebrtcTcp:
-			route.Kind = endpointdomain.RouteDirectWebRTCTCP
-			route.SignalingAddresses = []string{value.DirectWebrtcTcp.GetSignalingAddress()}
-			route.ICETCPAddresses = []string{value.DirectWebrtcTcp.GetIceTcpAddress()}
-			route.ServerName = value.DirectWebrtcTcp.GetServerName()
-		case *remoteauthpb.PairingRouteSeed_ManagedWebrtc:
-			route.Kind = endpointdomain.RouteManagedWebRTC
+		case *remoteauthpb.PairingRouteSeed_DirectQuic:
+			route.Kind = endpointdomain.RouteDirectQUIC
+			route.SignalingAddresses = []string{value.DirectQuic.GetSignalingAddress()}
+			route.ICETCPAddresses = []string{value.DirectQuic.GetIceTcpAddress()}
+			route.ServerName = value.DirectQuic.GetServerName()
+		case *remoteauthpb.PairingRouteSeed_CloudQuic:
+			route.Kind = endpointdomain.RouteCloudQUIC
 			route.Source = endpointdomain.SourceCloud
 			route.TargetDeviceID = offer.GetDeviceId()
 			route.AccountProfileRef = "default"
 			route.RelayMode = endpointdomain.RelayAuto
-		case *remoteauthpb.PairingRouteSeed_SshWebrtcTcp:
-			ssh := value.SshWebrtcTcp
-			route.Kind = endpointdomain.RouteSSHWebRTCTCP
+		case *remoteauthpb.PairingRouteSeed_SshTcp:
+			ssh := value.SshTcp
+			route.Kind = endpointdomain.RouteSSHTCP
 			route.Host = ssh.GetHost()
 			route.Port = uint16(ssh.GetPort())
 			route.User = ssh.GetUser()

@@ -237,20 +237,20 @@ func TestUnsupportedModesAndErrors(t *testing.T) {
 	m := testManager(t)
 	registerDaemon(t, m, d, "dev")
 
-	if err := m.Register(Config{Name: "webrtc", Kind: KindDaemon, Socket: d.socket, ConnectMode: ConnectDirectWebRTC}); err != nil {
-		t.Fatalf("register webrtc endpoint: %v", err)
+	if err := m.Register(Config{Name: "direct", Kind: KindDaemon, Socket: d.socket, ConnectMode: ConnectDirectQUIC}); err != nil {
+		t.Fatalf("register direct endpoint: %v", err)
 	}
 	// The production dialer is the shared layer: a direct endpoint without
 	// registry-provided locators stays listed/offline with a readable error.
 	sharedM := NewManager(Options{DialTimeout: 200 * time.Millisecond, CallTimeout: 200 * time.Millisecond, BackoffMin: 20 * time.Millisecond, BackoffMax: 60 * time.Millisecond, RegistryPath: hermeticRegistryPath(t)})
 	t.Cleanup(func() { _ = sharedM.Close() })
-	if err := sharedM.Register(Config{Name: "webrtc", Kind: KindDaemon, Socket: d.socket, ConnectMode: ConnectDirectWebRTC}); err != nil {
-		t.Fatalf("register shared-webrtc endpoint: %v", err)
+	if err := sharedM.Register(Config{Name: "direct", Kind: KindDaemon, Socket: d.socket, ConnectMode: ConnectDirectQUIC}); err != nil {
+		t.Fatalf("register shared-direct endpoint: %v", err)
 	}
-	waitFor(t, 3*time.Second, func() bool { return sharedM.Health("webrtc") == HealthOffline }, "webrtc endpoint offline")
-	p := sharedM.NewRemotePTY(pty.Config{Endpoint: "webrtc", ID: "x", Cols: 80, Rows: 24})
+	waitFor(t, 3*time.Second, func() bool { return sharedM.Health("direct") == HealthOffline }, "direct endpoint offline")
+	p := sharedM.NewRemotePTY(pty.Config{Endpoint: "direct", ID: "x", Cols: 80, Rows: 24})
 	if err := p.Start(); err == nil || !strings.Contains(err.Error(), "signaling") {
-		t.Fatalf("webrtc start error = %v; want readable missing-route error", err)
+		t.Fatalf("direct start error = %v; want readable missing-route error", err)
 	}
 
 	if err := m.Register(Config{Name: "bad", Kind: KindDaemon}); err == nil {

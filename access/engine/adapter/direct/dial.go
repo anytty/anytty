@@ -73,7 +73,7 @@ func (dialer *Dialer) Connect(ctx context.Context, request clientruntime.Attempt
 	route := request.Route()
 	expectedKind := dialer.RouteKind
 	if expectedKind == "" {
-		expectedKind = endpoint.RouteDirectWebRTCTCP
+		expectedKind = endpoint.RouteDirectQUIC
 	}
 	if route.Kind != expectedKind {
 		return nil, fmt.Errorf("route %q kind %q does not match direct connector kind %q", route.ID, route.Kind, expectedKind)
@@ -143,7 +143,7 @@ func (dialer *Dialer) Connect(ctx context.Context, request clientruntime.Attempt
 }
 
 func (dialer *Dialer) canTryQUIC(route endpoint.AccessRoute) bool {
-	return dialer != nil && !dialer.DisableQUIC && dialer.NetworkDialer == nil && route.Kind == endpoint.RouteDirectWebRTCTCP && supportsDirectQUIC()
+	return dialer != nil && !dialer.DisableQUIC && dialer.NetworkDialer == nil && route.Kind == endpoint.RouteDirectQUIC && supportsDirectQUIC()
 }
 
 func routeControlFunc(
@@ -428,7 +428,7 @@ func (session *Session) ConnectionSnapshot(at time.Time) (clientruntime.Connecti
 	}
 	result := clientruntime.ConnectionSnapshot{
 		RouteID:      session.Stamp().RouteID,
-		RouteKind:    endpoint.RouteDirectWebRTCTCP,
+		RouteKind:    endpoint.RouteDirectQUIC,
 		ObservedPath: session.ObservedPath(),
 		SampledAt:    at.UTC(),
 		Connected:    true,

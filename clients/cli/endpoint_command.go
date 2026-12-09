@@ -258,7 +258,7 @@ type routeEditFlags struct {
 
 func newEndpointAddCommand(runtime *endpointCommandRuntime) *cobra.Command {
 	command := &cobra.Command{Use: "add", Short: "Add an endpoint with its first route"}
-	for _, kind := range []endpointdomain.RouteKind{endpointdomain.RouteLocalUnix, endpointdomain.RouteSSHWebRTCTCP, endpointdomain.RouteDirectWebRTCTCP, endpointdomain.RouteManagedWebRTC} {
+	for _, kind := range []endpointdomain.RouteKind{endpointdomain.RouteLocalUnix, endpointdomain.RouteSSHTCP, endpointdomain.RouteDirectQUIC, endpointdomain.RouteCloudQUIC} {
 		endpointFlags := &endpointEditFlags{}
 		routeFlags := &routeEditFlags{}
 		name := routeCommandName(kind)
@@ -464,7 +464,7 @@ func newEndpointRouteCommand(runtime *endpointCommandRuntime) *cobra.Command {
 
 func newEndpointRouteAddCommand(runtime *endpointCommandRuntime) *cobra.Command {
 	command := &cobra.Command{Use: "add", Short: "Add a route to an existing endpoint"}
-	for _, kind := range []endpointdomain.RouteKind{endpointdomain.RouteLocalUnix, endpointdomain.RouteSSHWebRTCTCP, endpointdomain.RouteDirectWebRTCTCP, endpointdomain.RouteManagedWebRTC} {
+	for _, kind := range []endpointdomain.RouteKind{endpointdomain.RouteLocalUnix, endpointdomain.RouteSSHTCP, endpointdomain.RouteDirectQUIC, endpointdomain.RouteCloudQUIC} {
 		flags := &routeEditFlags{}
 		child := &cobra.Command{
 			Use: routeCommandName(kind) + " ENDPOINT_ID ROUTE_ID", Args: cobra.ExactArgs(2),
@@ -662,8 +662,8 @@ func endpointProbeOverrides(target endpointdomain.Endpoint, routeID endpointdoma
 		return target, nil
 	}
 	route, ok := target.Route(routeID)
-	if routeID == "" || !ok || route.Kind != endpointdomain.RouteManagedWebRTC {
-		return endpointdomain.Endpoint{}, fmt.Errorf("Relay probe overrides require --route naming a managed-webrtc route")
+	if routeID == "" || !ok || route.Kind != endpointdomain.RouteCloudQUIC {
+		return endpointdomain.Endpoint{}, fmt.Errorf("Relay probe overrides require --route naming a cloud-quic route")
 	}
 	if relayMode != "" {
 		switch endpointdomain.RelayMode(relayMode) {
@@ -846,7 +846,7 @@ func endpointPolicyViewFromEndpoint(target endpointdomain.Endpoint) endpointPoli
 		view.Route = "cloud"
 	}
 	for _, item := range target.RouteList() {
-		if item.Kind != endpointdomain.RouteManagedWebRTC {
+		if item.Kind != endpointdomain.RouteCloudQUIC {
 			continue
 		}
 		switch item.RelayMode {
@@ -926,13 +926,13 @@ func bindRouteEditFlags(command *cobra.Command, flags *routeEditFlags, kind endp
 	}
 	command.Flags().BoolVar(&flags.manualOnly, "manual-only", false, "exclude this route from automatic selection")
 	command.Flags().IntVar(&flags.priority, "priority", -1, "route priority; lower starts earlier, -1 means unset")
-	if kind == "" || kind == endpointdomain.RouteSSHWebRTCTCP || kind == endpointdomain.RouteDirectWebRTCTCP || kind == endpointdomain.RouteManagedWebRTC {
+	if kind == "" || kind == endpointdomain.RouteSSHTCP || kind == endpointdomain.RouteDirectQUIC || kind == endpointdomain.RouteCloudQUIC {
 		command.Flags().StringVar(&flags.credentialRef, "credential-ref", "", "local secure credential reference")
 	}
 	if kind == "" || kind == endpointdomain.RouteLocalUnix {
 		command.Flags().StringVar(&flags.socket, "socket", "auto", "local pool socket")
 	}
-	if kind == "" || kind == endpointdomain.RouteSSHWebRTCTCP {
+	if kind == "" || kind == endpointdomain.RouteSSHTCP {
 		command.Flags().StringVar(&flags.host, "host", "", "OpenSSH host or alias")
 		command.Flags().Uint16Var(&flags.port, "port", 22, "SSH port")
 		command.Flags().StringVar(&flags.user, "user", "", "SSH user hint")
@@ -941,7 +941,7 @@ func bindRouteEditFlags(command *cobra.Command, flags *routeEditFlags, kind endp
 		command.Flags().StringVar(&flags.remoteICETCPAddress, "remote-ice-tcp-address", "127.0.0.1:41121", "pool loopback ICE-TCP address reached through SSH")
 		command.Flags().StringSliceVar(&flags.hostKeyFingerprints, "host-key", nil, "accepted SSH host-key fingerprint")
 	}
-	if kind == "" || kind == endpointdomain.RouteDirectWebRTCTCP {
+	if kind == "" || kind == endpointdomain.RouteDirectQUIC {
 		command.Flags().StringSliceVar(&flags.directAddresses, "direct-address", nil, "Direct address used for both setup and ICE-TCP (repeatable)")
 		command.Flags().StringSliceVar(&flags.signalingAddresses, "signaling-address", nil, "pool embedded signaling address (repeatable)")
 		command.Flags().StringSliceVar(&flags.iceTCPAddresses, "ice-tcp-address", nil, "pool ICE-TCP address (repeatable)")
@@ -949,7 +949,7 @@ func bindRouteEditFlags(command *cobra.Command, flags *routeEditFlags, kind endp
 		command.Flags().StringVar(&flags.serverName, "server-name", "", "legacy Direct route metadata; not used by the Direct transport")
 		_ = command.Flags().MarkHidden("server-name")
 	}
-	if kind == "" || kind == endpointdomain.RouteManagedWebRTC {
+	if kind == "" || kind == endpointdomain.RouteCloudQUIC {
 		command.Flags().StringVar(&flags.targetDeviceID, "target-device-id", "", "managed target device ID")
 		command.Flags().StringVar(&flags.accountProfileRef, "account-profile-ref", "", "local Cloud account profile reference")
 		command.Flags().StringVar(&flags.relayMode, "relay", string(endpointdomain.RelayAuto), "auto, direct, relay_only, or smart_route")
@@ -1073,11 +1073,11 @@ func routeCommandName(kind endpointdomain.RouteKind) string {
 	switch kind {
 	case endpointdomain.RouteLocalUnix:
 		return "local"
-	case endpointdomain.RouteSSHWebRTCTCP:
+	case endpointdomain.RouteSSHTCP:
 		return "ssh"
-	case endpointdomain.RouteDirectWebRTCTCP:
+	case endpointdomain.RouteDirectQUIC:
 		return "direct"
-	case endpointdomain.RouteManagedWebRTC:
+	case endpointdomain.RouteCloudQUIC:
 		return "cloud"
 	default:
 		return string(kind)

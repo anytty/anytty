@@ -12,7 +12,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file cloud/v1/account.proto.
  */
 export const file_cloud_v1_account: GenFile = /*@__PURE__*/
-  fileDesc("ChZjbG91ZC92MS9hY2NvdW50LnByb3RvEg9hbnl0dHkuY2xvdWQudjEigQIKDkFjY291bnRQcm9maWxlEhIKCmFjY291bnRfaWQYASABKAkSDQoFZW1haWwYAiABKAkSFAoMZGlzcGxheV9uYW1lGAMgASgJEiwKBXN0YXRlGAQgASgOMh0uYW55dHR5LmNsb3VkLnYxLkFjY291bnRTdGF0ZRIQCghyZXZpc2lvbhgFIAEoBBIuCgpjcmVhdGVkX2F0GAYgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIuCgp1cGRhdGVkX2F0GAcgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIWCg5lbWFpbF92ZXJpZmllZBgIIAEoCCLcAQoWQWNjb3VudFRva2VuQ3JlZGVudGlhbBISCgpyZWZyZXNoX2lkGAEgASgJEhQKDGFjY2Vzc190b2tlbhgCIAEoCRIVCg1yZWZyZXNoX3Rva2VuGAMgASgMEjUKEWFjY2Vzc19leHBpcmVzX2F0GAQgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBI2ChJyZWZyZXNoX2V4cGlyZXNfYXQYBSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhIKCmNzcmZfdG9rZW4YBiABKAwiNgoTTG9naW5BY2NvdW50UmVxdWVzdBINCgVsb2dpbhgBIAEoCRIQCghwYXNzd29yZBgCIAEoCSKyAQoUTG9naW5BY2NvdW50UmVzcG9uc2USMAoHYWNjb3VudBgBIAEoCzIfLmFueXR0eS5jbG91ZC52MS5BY2NvdW50UHJvZmlsZRIrCgVyb2xlcxgCIAMoDjIcLmFueXR0eS5jbG91ZC52MS5BY2NvdW50Um9sZRI7CgpjcmVkZW50aWFsGAMgASgLMicuYW55dHR5LmNsb3VkLnYxLkFjY291bnRUb2tlbkNyZWRlbnRpYWwiMwoaUmVmcmVzaEFjY291bnRUb2tlblJlcXVlc3QSFQoNcmVmcmVzaF90b2tlbhgBIAEoDCK5AQobUmVmcmVzaEFjY291bnRUb2tlblJlc3BvbnNlEjAKB2FjY291bnQYASABKAsyHy5hbnl0dHkuY2xvdWQudjEuQWNjb3VudFByb2ZpbGUSKwoFcm9sZXMYAiADKA4yHC5hbnl0dHkuY2xvdWQudjEuQWNjb3VudFJvbGUSOwoKY3JlZGVudGlhbBgDIAEoCzInLmFueXR0eS5jbG91ZC52MS5BY2NvdW50VG9rZW5DcmVkZW50aWFsIjIKFExvZ291dEFjY291bnRSZXF1ZXN0EhoKEmFsbF9yZWZyZXNoX3Rva2VucxgBIAEoCCIXChVMb2dvdXRBY2NvdW50UmVzcG9uc2UiGgoYR2V0Q3VycmVudEFjY291bnRSZXF1ZXN0IoABChlHZXRDdXJyZW50QWNjb3VudFJlc3BvbnNlEjAKB2FjY291bnQYASABKAsyHy5hbnl0dHkuY2xvdWQudjEuQWNjb3VudFByb2ZpbGUSKwoFcm9sZXMYAiADKA4yHC5hbnl0dHkuY2xvdWQudjEuQWNjb3VudFJvbGVKBAgDEAQivAEKHUFjY291bnRSZWZyZXNoVG9rZW5Qcm9qZWN0aW9uEhIKCnJlZnJlc2hfaWQYASABKAkSDwoHY3VycmVudBgCIAEoCBIuCgpjcmVhdGVkX2F0GAMgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIuCgpleHBpcmVzX2F0GAQgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIQCghyZXZpc2lvbhgGIAEoBEoECAUQBiIhCh9MaXN0QWNjb3VudFJlZnJlc2hUb2tlbnNSZXF1ZXN0ImoKIExpc3RBY2NvdW50UmVmcmVzaFRva2Vuc1Jlc3BvbnNlEkYKDnJlZnJlc2hfdG9rZW5zGAEgAygLMi4uYW55dHR5LmNsb3VkLnYxLkFjY291bnRSZWZyZXNoVG9rZW5Qcm9qZWN0aW9uIjoKHENoYW5nZUFjY291bnRQYXNzd29yZFJlcXVlc3QSFAoMbmV3X3Bhc3N3b3JkGAIgASgJSgQIARACIlEKHUNoYW5nZUFjY291bnRQYXNzd29yZFJlc3BvbnNlEjAKB2FjY291bnQYASABKAsyHy5hbnl0dHkuY2xvdWQudjEuQWNjb3VudFByb2ZpbGUiSwoZUmVkZWVtQWNjb3VudFNldHVwUmVxdWVzdBIYChBzZXR1cF9jcmVkZW50aWFsGAEgASgJEhQKDG5ld19wYXNzd29yZBgCIAEoCSK4AQoaUmVkZWVtQWNjb3VudFNldHVwUmVzcG9uc2USMAoHYWNjb3VudBgBIAEoCzIfLmFueXR0eS5jbG91ZC52MS5BY2NvdW50UHJvZmlsZRIrCgVyb2xlcxgCIAMoDjIcLmFueXR0eS5jbG91ZC52MS5BY2NvdW50Um9sZRI7CgpjcmVkZW50aWFsGAMgASgLMicuYW55dHR5LmNsb3VkLnYxLkFjY291bnRUb2tlbkNyZWRlbnRpYWwiNgogUmV2b2tlQWNjb3VudFJlZnJlc2hUb2tlblJlcXVlc3QSEgoKcmVmcmVzaF9pZBgBIAEoCSIjCiFSZXZva2VBY2NvdW50UmVmcmVzaFRva2VuUmVzcG9uc2UiHAoURGVsZXRlQWNjb3VudFJlcXVlc3RKBAgBEAIiFwoVRGVsZXRlQWNjb3VudFJlc3BvbnNlIkYKF0JlZ2luRGV2aWNlTG9naW5SZXF1ZXN0EhMKC2RldmljZV9uYW1lGAEgASgJEhYKDmNsaWVudF92ZXJzaW9uGAIgASgJIqYBChhCZWdpbkRldmljZUxvZ2luUmVzcG9uc2USEwoLZGV2aWNlX2NvZGUYASABKAkSEQoJdXNlcl9jb2RlGAIgASgJEhgKEHZlcmlmaWNhdGlvbl91cmkYAyABKAkSLgoKZXhwaXJlc19hdBgEIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASGAoQaW50ZXJ2YWxfc2Vjb25kcxgFIAEoAyItChZQb2xsRGV2aWNlTG9naW5SZXF1ZXN0EhMKC2RldmljZV9jb2RlGAEgASgJIoMCChdQb2xsRGV2aWNlTG9naW5SZXNwb25zZRIyCgZzdGF0dXMYASABKA4yIi5hbnl0dHkuY2xvdWQudjEuRGV2aWNlTG9naW5TdGF0dXMSMAoHYWNjb3VudBgCIAEoCzIfLmFueXR0eS5jbG91ZC52MS5BY2NvdW50UHJvZmlsZRIrCgVyb2xlcxgDIAMoDjIcLmFueXR0eS5jbG91ZC52MS5BY2NvdW50Um9sZRI7CgpjcmVkZW50aWFsGAQgASgLMicuYW55dHR5LmNsb3VkLnYxLkFjY291bnRUb2tlbkNyZWRlbnRpYWwSGAoQaW50ZXJ2YWxfc2Vjb25kcxgFIAEoAyI9ChlBcHByb3ZlRGV2aWNlTG9naW5SZXF1ZXN0EhEKCXVzZXJfY29kZRgBIAEoCRINCgVhbGxvdxgCIAEoCCIcChpBcHByb3ZlRGV2aWNlTG9naW5SZXNwb25zZSLeAQoYQWNjb3VudERldmljZUF0dGVzdGF0aW9uEhIKCmFjY291bnRfaWQYASABKAkSEQoJZGFlbW9uX2lkGAIgASgJEhkKEWNsaWVudF9wdWJsaWNfa2V5GAMgASgMEi0KCWlzc3VlZF9hdBgEIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASLgoKZXhwaXJlc19hdBgFIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASDgoGa2V5X2lkGAYgASgJEhEKCXNpZ25hdHVyZRgHIAEoDCJUCiRJc3N1ZUFjY291bnREZXZpY2VBdHRlc3RhdGlvblJlcXVlc3QSEQoJZGFlbW9uX2lkGAEgASgJEhkKEWNsaWVudF9wdWJsaWNfa2V5GAIgASgMImcKJUlzc3VlQWNjb3VudERldmljZUF0dGVzdGF0aW9uUmVzcG9uc2USPgoLYXR0ZXN0YXRpb24YASABKAsyKS5hbnl0dHkuY2xvdWQudjEuQWNjb3VudERldmljZUF0dGVzdGF0aW9uKn4KDEFjY291bnRTdGF0ZRIdChlBQ0NPVU5UX1NUQVRFX1VOU1BFQ0lGSUVEEAASGQoVQUNDT1VOVF9TVEFURV9QRU5ESU5HEAESGAoUQUNDT1VOVF9TVEFURV9BQ1RJVkUQAhIaChZBQ0NPVU5UX1NUQVRFX0RJU0FCTEVEEAMqdQoLQWNjb3VudFJvbGUSHAoYQUNDT1VOVF9ST0xFX1VOU1BFQ0lGSUVEEAASFQoRQUNDT1VOVF9ST0xFX1VTRVIQARIZChVBQ0NPVU5UX1JPTEVfT1BFUkFUT1IQAhIWChJBQ0NPVU5UX1JPTEVfQURNSU4QAyrfAQoRRGV2aWNlTG9naW5TdGF0dXMSIwofREVWSUNFX0xPR0lOX1NUQVRVU19VTlNQRUNJRklFRBAAEh8KG0RFVklDRV9MT0dJTl9TVEFUVVNfUEVORElORxABEiAKHERFVklDRV9MT0dJTl9TVEFUVVNfQVBQUk9WRUQQAhIeChpERVZJQ0VfTE9HSU5fU1RBVFVTX0RFTklFRBADEh8KG0RFVklDRV9MT0dJTl9TVEFUVVNfRVhQSVJFRBAEEiEKHURFVklDRV9MT0dJTl9TVEFUVVNfU0xPV19ET1dOEAUywQcKDkFjY291bnRTZXJ2aWNlElQKBUxvZ2luEiQuYW55dHR5LmNsb3VkLnYxLkxvZ2luQWNjb3VudFJlcXVlc3QaJS5hbnl0dHkuY2xvdWQudjEuTG9naW5BY2NvdW50UmVzcG9uc2USZAoHUmVmcmVzaBIrLmFueXR0eS5jbG91ZC52MS5SZWZyZXNoQWNjb3VudFRva2VuUmVxdWVzdBosLmFueXR0eS5jbG91ZC52MS5SZWZyZXNoQWNjb3VudFRva2VuUmVzcG9uc2USVwoGTG9nb3V0EiUuYW55dHR5LmNsb3VkLnYxLkxvZ291dEFjY291bnRSZXF1ZXN0GiYuYW55dHR5LmNsb3VkLnYxLkxvZ291dEFjY291bnRSZXNwb25zZRJjCgpHZXRDdXJyZW50EikuYW55dHR5LmNsb3VkLnYxLkdldEN1cnJlbnRBY2NvdW50UmVxdWVzdBoqLmFueXR0eS5jbG91ZC52MS5HZXRDdXJyZW50QWNjb3VudFJlc3BvbnNlEngKEUxpc3RSZWZyZXNoVG9rZW5zEjAuYW55dHR5LmNsb3VkLnYxLkxpc3RBY2NvdW50UmVmcmVzaFRva2Vuc1JlcXVlc3QaMS5hbnl0dHkuY2xvdWQudjEuTGlzdEFjY291bnRSZWZyZXNoVG9rZW5zUmVzcG9uc2USbwoOQ2hhbmdlUGFzc3dvcmQSLS5hbnl0dHkuY2xvdWQudjEuQ2hhbmdlQWNjb3VudFBhc3N3b3JkUmVxdWVzdBouLmFueXR0eS5jbG91ZC52MS5DaGFuZ2VBY2NvdW50UGFzc3dvcmRSZXNwb25zZRJtChJSZWRlZW1BY2NvdW50U2V0dXASKi5hbnl0dHkuY2xvdWQudjEuUmVkZWVtQWNjb3VudFNldHVwUmVxdWVzdBorLmFueXR0eS5jbG91ZC52MS5SZWRlZW1BY2NvdW50U2V0dXBSZXNwb25zZRJ7ChJSZXZva2VSZWZyZXNoVG9rZW4SMS5hbnl0dHkuY2xvdWQudjEuUmV2b2tlQWNjb3VudFJlZnJlc2hUb2tlblJlcXVlc3QaMi5hbnl0dHkuY2xvdWQudjEuUmV2b2tlQWNjb3VudFJlZnJlc2hUb2tlblJlc3BvbnNlEl4KDURlbGV0ZUFjY291bnQSJS5hbnl0dHkuY2xvdWQudjEuRGVsZXRlQWNjb3VudFJlcXVlc3QaJi5hbnl0dHkuY2xvdWQudjEuRGVsZXRlQWNjb3VudFJlc3BvbnNlQjFaL2dpdGh1Yi5jb20vYW55dHR5L2FueXR0eS9wcm90by9jbG91ZC92MTtjbG91ZHYxYgZwcm90bzM", [file_google_protobuf_timestamp]);
+  fileDesc("ChZjbG91ZC92MS9hY2NvdW50LnByb3RvEg9hbnl0dHkuY2xvdWQudjEigQIKDkFjY291bnRQcm9maWxlEhIKCmFjY291bnRfaWQYASABKAkSDQoFZW1haWwYAiABKAkSFAoMZGlzcGxheV9uYW1lGAMgASgJEiwKBXN0YXRlGAQgASgOMh0uYW55dHR5LmNsb3VkLnYxLkFjY291bnRTdGF0ZRIQCghyZXZpc2lvbhgFIAEoBBIuCgpjcmVhdGVkX2F0GAYgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIuCgp1cGRhdGVkX2F0GAcgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIWCg5lbWFpbF92ZXJpZmllZBgIIAEoCCLcAQoWQWNjb3VudFRva2VuQ3JlZGVudGlhbBISCgpyZWZyZXNoX2lkGAEgASgJEhQKDGFjY2Vzc190b2tlbhgCIAEoCRIVCg1yZWZyZXNoX3Rva2VuGAMgASgMEjUKEWFjY2Vzc19leHBpcmVzX2F0GAQgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBI2ChJyZWZyZXNoX2V4cGlyZXNfYXQYBSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhIKCmNzcmZfdG9rZW4YBiABKAwiNgoTTG9naW5BY2NvdW50UmVxdWVzdBINCgVsb2dpbhgBIAEoCRIQCghwYXNzd29yZBgCIAEoCSKyAQoUTG9naW5BY2NvdW50UmVzcG9uc2USMAoHYWNjb3VudBgBIAEoCzIfLmFueXR0eS5jbG91ZC52MS5BY2NvdW50UHJvZmlsZRIrCgVyb2xlcxgCIAMoDjIcLmFueXR0eS5jbG91ZC52MS5BY2NvdW50Um9sZRI7CgpjcmVkZW50aWFsGAMgASgLMicuYW55dHR5LmNsb3VkLnYxLkFjY291bnRUb2tlbkNyZWRlbnRpYWwiMwoaUmVmcmVzaEFjY291bnRUb2tlblJlcXVlc3QSFQoNcmVmcmVzaF90b2tlbhgBIAEoDCK5AQobUmVmcmVzaEFjY291bnRUb2tlblJlc3BvbnNlEjAKB2FjY291bnQYASABKAsyHy5hbnl0dHkuY2xvdWQudjEuQWNjb3VudFByb2ZpbGUSKwoFcm9sZXMYAiADKA4yHC5hbnl0dHkuY2xvdWQudjEuQWNjb3VudFJvbGUSOwoKY3JlZGVudGlhbBgDIAEoCzInLmFueXR0eS5jbG91ZC52MS5BY2NvdW50VG9rZW5DcmVkZW50aWFsIjIKFExvZ291dEFjY291bnRSZXF1ZXN0EhoKEmFsbF9yZWZyZXNoX3Rva2VucxgBIAEoCCIXChVMb2dvdXRBY2NvdW50UmVzcG9uc2UiGgoYR2V0Q3VycmVudEFjY291bnRSZXF1ZXN0IoABChlHZXRDdXJyZW50QWNjb3VudFJlc3BvbnNlEjAKB2FjY291bnQYASABKAsyHy5hbnl0dHkuY2xvdWQudjEuQWNjb3VudFByb2ZpbGUSKwoFcm9sZXMYAiADKA4yHC5hbnl0dHkuY2xvdWQudjEuQWNjb3VudFJvbGVKBAgDEAQivAEKHUFjY291bnRSZWZyZXNoVG9rZW5Qcm9qZWN0aW9uEhIKCnJlZnJlc2hfaWQYASABKAkSDwoHY3VycmVudBgCIAEoCBIuCgpjcmVhdGVkX2F0GAMgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIuCgpleHBpcmVzX2F0GAQgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIQCghyZXZpc2lvbhgGIAEoBEoECAUQBiIhCh9MaXN0QWNjb3VudFJlZnJlc2hUb2tlbnNSZXF1ZXN0ImoKIExpc3RBY2NvdW50UmVmcmVzaFRva2Vuc1Jlc3BvbnNlEkYKDnJlZnJlc2hfdG9rZW5zGAEgAygLMi4uYW55dHR5LmNsb3VkLnYxLkFjY291bnRSZWZyZXNoVG9rZW5Qcm9qZWN0aW9uIjoKHENoYW5nZUFjY291bnRQYXNzd29yZFJlcXVlc3QSFAoMbmV3X3Bhc3N3b3JkGAIgASgJSgQIARACIlEKHUNoYW5nZUFjY291bnRQYXNzd29yZFJlc3BvbnNlEjAKB2FjY291bnQYASABKAsyHy5hbnl0dHkuY2xvdWQudjEuQWNjb3VudFByb2ZpbGUiSwoZUmVkZWVtQWNjb3VudFNldHVwUmVxdWVzdBIYChBzZXR1cF9jcmVkZW50aWFsGAEgASgJEhQKDG5ld19wYXNzd29yZBgCIAEoCSK4AQoaUmVkZWVtQWNjb3VudFNldHVwUmVzcG9uc2USMAoHYWNjb3VudBgBIAEoCzIfLmFueXR0eS5jbG91ZC52MS5BY2NvdW50UHJvZmlsZRIrCgVyb2xlcxgCIAMoDjIcLmFueXR0eS5jbG91ZC52MS5BY2NvdW50Um9sZRI7CgpjcmVkZW50aWFsGAMgASgLMicuYW55dHR5LmNsb3VkLnYxLkFjY291bnRUb2tlbkNyZWRlbnRpYWwiNgogUmV2b2tlQWNjb3VudFJlZnJlc2hUb2tlblJlcXVlc3QSEgoKcmVmcmVzaF9pZBgBIAEoCSIjCiFSZXZva2VBY2NvdW50UmVmcmVzaFRva2VuUmVzcG9uc2UipwIKHkFjY291bnRDbGllbnRTdWJqZWN0UHJvamVjdGlvbhIfChdzdWJqZWN0X2tleV9maW5nZXJwcmludBgBIAEoCRIWCg5sYXN0X2RhZW1vbl9pZBgCIAEoCRIPCgdyZXZva2VkGAMgASgIEjEKDWZpcnN0X3NlZW5fYXQYBCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEjAKDGxhc3Rfc2Vlbl9hdBgFIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASLgoKcmV2b2tlZF9hdBgGIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASFgoOcmV2b2NhdGlvbl9zZXEYByABKAQSDgoGcmVhc29uGAggASgJIiIKIExpc3RBY2NvdW50Q2xpZW50U3ViamVjdHNSZXF1ZXN0ImYKIUxpc3RBY2NvdW50Q2xpZW50U3ViamVjdHNSZXNwb25zZRJBCghzdWJqZWN0cxgBIAMoCzIvLmFueXR0eS5jbG91ZC52MS5BY2NvdW50Q2xpZW50U3ViamVjdFByb2plY3Rpb24iVAohUmV2b2tlQWNjb3VudENsaWVudFN1YmplY3RSZXF1ZXN0Eh8KF3N1YmplY3Rfa2V5X2ZpbmdlcnByaW50GAEgASgJEg4KBnJlYXNvbhgCIAEoCSJmCiJSZXZva2VBY2NvdW50Q2xpZW50U3ViamVjdFJlc3BvbnNlEkAKB3N1YmplY3QYASABKAsyLy5hbnl0dHkuY2xvdWQudjEuQWNjb3VudENsaWVudFN1YmplY3RQcm9qZWN0aW9uIhwKFERlbGV0ZUFjY291bnRSZXF1ZXN0SgQIARACIhcKFURlbGV0ZUFjY291bnRSZXNwb25zZSJGChdCZWdpbkRldmljZUxvZ2luUmVxdWVzdBITCgtkZXZpY2VfbmFtZRgBIAEoCRIWCg5jbGllbnRfdmVyc2lvbhgCIAEoCSKmAQoYQmVnaW5EZXZpY2VMb2dpblJlc3BvbnNlEhMKC2RldmljZV9jb2RlGAEgASgJEhEKCXVzZXJfY29kZRgCIAEoCRIYChB2ZXJpZmljYXRpb25fdXJpGAMgASgJEi4KCmV4cGlyZXNfYXQYBCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhgKEGludGVydmFsX3NlY29uZHMYBSABKAMiLQoWUG9sbERldmljZUxvZ2luUmVxdWVzdBITCgtkZXZpY2VfY29kZRgBIAEoCSKDAgoXUG9sbERldmljZUxvZ2luUmVzcG9uc2USMgoGc3RhdHVzGAEgASgOMiIuYW55dHR5LmNsb3VkLnYxLkRldmljZUxvZ2luU3RhdHVzEjAKB2FjY291bnQYAiABKAsyHy5hbnl0dHkuY2xvdWQudjEuQWNjb3VudFByb2ZpbGUSKwoFcm9sZXMYAyADKA4yHC5hbnl0dHkuY2xvdWQudjEuQWNjb3VudFJvbGUSOwoKY3JlZGVudGlhbBgEIAEoCzInLmFueXR0eS5jbG91ZC52MS5BY2NvdW50VG9rZW5DcmVkZW50aWFsEhgKEGludGVydmFsX3NlY29uZHMYBSABKAMiPQoZQXBwcm92ZURldmljZUxvZ2luUmVxdWVzdBIRCgl1c2VyX2NvZGUYASABKAkSDQoFYWxsb3cYAiABKAgiHAoaQXBwcm92ZURldmljZUxvZ2luUmVzcG9uc2Ui3gEKGEFjY291bnREZXZpY2VBdHRlc3RhdGlvbhISCgphY2NvdW50X2lkGAEgASgJEhEKCWRhZW1vbl9pZBgCIAEoCRIZChFjbGllbnRfcHVibGljX2tleRgDIAEoDBItCglpc3N1ZWRfYXQYBCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEi4KCmV4cGlyZXNfYXQYBSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEg4KBmtleV9pZBgGIAEoCRIRCglzaWduYXR1cmUYByABKAwiVAokSXNzdWVBY2NvdW50RGV2aWNlQXR0ZXN0YXRpb25SZXF1ZXN0EhEKCWRhZW1vbl9pZBgBIAEoCRIZChFjbGllbnRfcHVibGljX2tleRgCIAEoDCJnCiVJc3N1ZUFjY291bnREZXZpY2VBdHRlc3RhdGlvblJlc3BvbnNlEj4KC2F0dGVzdGF0aW9uGAEgASgLMikuYW55dHR5LmNsb3VkLnYxLkFjY291bnREZXZpY2VBdHRlc3RhdGlvbip+CgxBY2NvdW50U3RhdGUSHQoZQUNDT1VOVF9TVEFURV9VTlNQRUNJRklFRBAAEhkKFUFDQ09VTlRfU1RBVEVfUEVORElORxABEhgKFEFDQ09VTlRfU1RBVEVfQUNUSVZFEAISGgoWQUNDT1VOVF9TVEFURV9ESVNBQkxFRBADKnUKC0FjY291bnRSb2xlEhwKGEFDQ09VTlRfUk9MRV9VTlNQRUNJRklFRBAAEhUKEUFDQ09VTlRfUk9MRV9VU0VSEAESGQoVQUNDT1VOVF9ST0xFX09QRVJBVE9SEAISFgoSQUNDT1VOVF9ST0xFX0FETUlOEAMq3wEKEURldmljZUxvZ2luU3RhdHVzEiMKH0RFVklDRV9MT0dJTl9TVEFUVVNfVU5TUEVDSUZJRUQQABIfChtERVZJQ0VfTE9HSU5fU1RBVFVTX1BFTkRJTkcQARIgChxERVZJQ0VfTE9HSU5fU1RBVFVTX0FQUFJPVkVEEAISHgoaREVWSUNFX0xPR0lOX1NUQVRVU19ERU5JRUQQAxIfChtERVZJQ0VfTE9HSU5fU1RBVFVTX0VYUElSRUQQBBIhCh1ERVZJQ0VfTE9HSU5fU1RBVFVTX1NMT1dfRE9XThAFMr4JCg5BY2NvdW50U2VydmljZRJUCgVMb2dpbhIkLmFueXR0eS5jbG91ZC52MS5Mb2dpbkFjY291bnRSZXF1ZXN0GiUuYW55dHR5LmNsb3VkLnYxLkxvZ2luQWNjb3VudFJlc3BvbnNlEmQKB1JlZnJlc2gSKy5hbnl0dHkuY2xvdWQudjEuUmVmcmVzaEFjY291bnRUb2tlblJlcXVlc3QaLC5hbnl0dHkuY2xvdWQudjEuUmVmcmVzaEFjY291bnRUb2tlblJlc3BvbnNlElcKBkxvZ291dBIlLmFueXR0eS5jbG91ZC52MS5Mb2dvdXRBY2NvdW50UmVxdWVzdBomLmFueXR0eS5jbG91ZC52MS5Mb2dvdXRBY2NvdW50UmVzcG9uc2USYwoKR2V0Q3VycmVudBIpLmFueXR0eS5jbG91ZC52MS5HZXRDdXJyZW50QWNjb3VudFJlcXVlc3QaKi5hbnl0dHkuY2xvdWQudjEuR2V0Q3VycmVudEFjY291bnRSZXNwb25zZRJ4ChFMaXN0UmVmcmVzaFRva2VucxIwLmFueXR0eS5jbG91ZC52MS5MaXN0QWNjb3VudFJlZnJlc2hUb2tlbnNSZXF1ZXN0GjEuYW55dHR5LmNsb3VkLnYxLkxpc3RBY2NvdW50UmVmcmVzaFRva2Vuc1Jlc3BvbnNlEm8KDkNoYW5nZVBhc3N3b3JkEi0uYW55dHR5LmNsb3VkLnYxLkNoYW5nZUFjY291bnRQYXNzd29yZFJlcXVlc3QaLi5hbnl0dHkuY2xvdWQudjEuQ2hhbmdlQWNjb3VudFBhc3N3b3JkUmVzcG9uc2USbQoSUmVkZWVtQWNjb3VudFNldHVwEiouYW55dHR5LmNsb3VkLnYxLlJlZGVlbUFjY291bnRTZXR1cFJlcXVlc3QaKy5hbnl0dHkuY2xvdWQudjEuUmVkZWVtQWNjb3VudFNldHVwUmVzcG9uc2USewoSUmV2b2tlUmVmcmVzaFRva2VuEjEuYW55dHR5LmNsb3VkLnYxLlJldm9rZUFjY291bnRSZWZyZXNoVG9rZW5SZXF1ZXN0GjIuYW55dHR5LmNsb3VkLnYxLlJldm9rZUFjY291bnRSZWZyZXNoVG9rZW5SZXNwb25zZRJ7ChJMaXN0Q2xpZW50U3ViamVjdHMSMS5hbnl0dHkuY2xvdWQudjEuTGlzdEFjY291bnRDbGllbnRTdWJqZWN0c1JlcXVlc3QaMi5hbnl0dHkuY2xvdWQudjEuTGlzdEFjY291bnRDbGllbnRTdWJqZWN0c1Jlc3BvbnNlEn4KE1Jldm9rZUNsaWVudFN1YmplY3QSMi5hbnl0dHkuY2xvdWQudjEuUmV2b2tlQWNjb3VudENsaWVudFN1YmplY3RSZXF1ZXN0GjMuYW55dHR5LmNsb3VkLnYxLlJldm9rZUFjY291bnRDbGllbnRTdWJqZWN0UmVzcG9uc2USXgoNRGVsZXRlQWNjb3VudBIlLmFueXR0eS5jbG91ZC52MS5EZWxldGVBY2NvdW50UmVxdWVzdBomLmFueXR0eS5jbG91ZC52MS5EZWxldGVBY2NvdW50UmVzcG9uc2VCMVovZ2l0aHViLmNvbS9hbnl0dHkvYW55dHR5L3Byb3RvL2Nsb3VkL3YxO2Nsb3VkdjFiBnByb3RvMw", [file_google_protobuf_timestamp]);
 
 /**
  * AccountProfile 是账号持久投影，不包含密码 verifier 或 token secret。
@@ -453,6 +453,133 @@ export const RevokeAccountRefreshTokenResponseSchema: GenMessage<RevokeAccountRe
   messageDesc(file_cloud_v1_account, 18);
 
 /**
+ * AccountClientSubjectProjection 是账号所有者的客户端 subject key 撤销台账投影。
+ * 它只暴露撤销元数据，不包含客户端私钥、Grant 或账号 token。
+ *
+ * @generated from message anytty.cloud.v1.AccountClientSubjectProjection
+ */
+export type AccountClientSubjectProjection = Message<"anytty.cloud.v1.AccountClientSubjectProjection"> & {
+  /**
+   * @generated from field: string subject_key_fingerprint = 1;
+   */
+  subjectKeyFingerprint: string;
+
+  /**
+   * @generated from field: string last_daemon_id = 2;
+   */
+  lastDaemonId: string;
+
+  /**
+   * @generated from field: bool revoked = 3;
+   */
+  revoked: boolean;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp first_seen_at = 4;
+   */
+  firstSeenAt?: Timestamp | undefined;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp last_seen_at = 5;
+   */
+  lastSeenAt?: Timestamp | undefined;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp revoked_at = 6;
+   */
+  revokedAt?: Timestamp | undefined;
+
+  /**
+   * @generated from field: uint64 revocation_seq = 7;
+   */
+  revocationSeq: bigint;
+
+  /**
+   * @generated from field: string reason = 8;
+   */
+  reason: string;
+};
+
+/**
+ * Describes the message anytty.cloud.v1.AccountClientSubjectProjection.
+ * Use `create(AccountClientSubjectProjectionSchema)` to create a new message.
+ */
+export const AccountClientSubjectProjectionSchema: GenMessage<AccountClientSubjectProjection> = /*@__PURE__*/
+  messageDesc(file_cloud_v1_account, 19);
+
+/**
+ * @generated from message anytty.cloud.v1.ListAccountClientSubjectsRequest
+ */
+export type ListAccountClientSubjectsRequest = Message<"anytty.cloud.v1.ListAccountClientSubjectsRequest"> & {
+};
+
+/**
+ * Describes the message anytty.cloud.v1.ListAccountClientSubjectsRequest.
+ * Use `create(ListAccountClientSubjectsRequestSchema)` to create a new message.
+ */
+export const ListAccountClientSubjectsRequestSchema: GenMessage<ListAccountClientSubjectsRequest> = /*@__PURE__*/
+  messageDesc(file_cloud_v1_account, 20);
+
+/**
+ * @generated from message anytty.cloud.v1.ListAccountClientSubjectsResponse
+ */
+export type ListAccountClientSubjectsResponse = Message<"anytty.cloud.v1.ListAccountClientSubjectsResponse"> & {
+  /**
+   * @generated from field: repeated anytty.cloud.v1.AccountClientSubjectProjection subjects = 1;
+   */
+  subjects: AccountClientSubjectProjection[];
+};
+
+/**
+ * Describes the message anytty.cloud.v1.ListAccountClientSubjectsResponse.
+ * Use `create(ListAccountClientSubjectsResponseSchema)` to create a new message.
+ */
+export const ListAccountClientSubjectsResponseSchema: GenMessage<ListAccountClientSubjectsResponse> = /*@__PURE__*/
+  messageDesc(file_cloud_v1_account, 21);
+
+/**
+ * RevokeAccountClientSubjectRequest 只按当前认证账号的 subject fingerprint 撤销，
+ * 账号身份永远来自会话，不能由请求体指定。
+ *
+ * @generated from message anytty.cloud.v1.RevokeAccountClientSubjectRequest
+ */
+export type RevokeAccountClientSubjectRequest = Message<"anytty.cloud.v1.RevokeAccountClientSubjectRequest"> & {
+  /**
+   * @generated from field: string subject_key_fingerprint = 1;
+   */
+  subjectKeyFingerprint: string;
+
+  /**
+   * @generated from field: string reason = 2;
+   */
+  reason: string;
+};
+
+/**
+ * Describes the message anytty.cloud.v1.RevokeAccountClientSubjectRequest.
+ * Use `create(RevokeAccountClientSubjectRequestSchema)` to create a new message.
+ */
+export const RevokeAccountClientSubjectRequestSchema: GenMessage<RevokeAccountClientSubjectRequest> = /*@__PURE__*/
+  messageDesc(file_cloud_v1_account, 22);
+
+/**
+ * @generated from message anytty.cloud.v1.RevokeAccountClientSubjectResponse
+ */
+export type RevokeAccountClientSubjectResponse = Message<"anytty.cloud.v1.RevokeAccountClientSubjectResponse"> & {
+  /**
+   * @generated from field: anytty.cloud.v1.AccountClientSubjectProjection subject = 1;
+   */
+  subject?: AccountClientSubjectProjection | undefined;
+};
+
+/**
+ * Describes the message anytty.cloud.v1.RevokeAccountClientSubjectResponse.
+ * Use `create(RevokeAccountClientSubjectResponseSchema)` to create a new message.
+ */
+export const RevokeAccountClientSubjectResponseSchema: GenMessage<RevokeAccountClientSubjectResponse> = /*@__PURE__*/
+  messageDesc(file_cloud_v1_account, 23);
+
+/**
  * DeleteAccountRequest 由已登录账号所有者提交，永久删除账号及其个人数据（GDPR）。
  *
  * @generated from message anytty.cloud.v1.DeleteAccountRequest
@@ -465,7 +592,7 @@ export type DeleteAccountRequest = Message<"anytty.cloud.v1.DeleteAccountRequest
  * Use `create(DeleteAccountRequestSchema)` to create a new message.
  */
 export const DeleteAccountRequestSchema: GenMessage<DeleteAccountRequest> = /*@__PURE__*/
-  messageDesc(file_cloud_v1_account, 19);
+  messageDesc(file_cloud_v1_account, 24);
 
 /**
  * @generated from message anytty.cloud.v1.DeleteAccountResponse
@@ -478,7 +605,7 @@ export type DeleteAccountResponse = Message<"anytty.cloud.v1.DeleteAccountRespon
  * Use `create(DeleteAccountResponseSchema)` to create a new message.
  */
 export const DeleteAccountResponseSchema: GenMessage<DeleteAccountResponse> = /*@__PURE__*/
-  messageDesc(file_cloud_v1_account, 20);
+  messageDesc(file_cloud_v1_account, 25);
 
 /**
  * BeginDeviceLoginRequest 由无登录墙的 CLI/TUI 发起；device_name 只用于浏览器确认页展示。
@@ -502,7 +629,7 @@ export type BeginDeviceLoginRequest = Message<"anytty.cloud.v1.BeginDeviceLoginR
  * Use `create(BeginDeviceLoginRequestSchema)` to create a new message.
  */
 export const BeginDeviceLoginRequestSchema: GenMessage<BeginDeviceLoginRequest> = /*@__PURE__*/
-  messageDesc(file_cloud_v1_account, 21);
+  messageDesc(file_cloud_v1_account, 26);
 
 /**
  * @generated from message anytty.cloud.v1.BeginDeviceLoginResponse
@@ -539,7 +666,7 @@ export type BeginDeviceLoginResponse = Message<"anytty.cloud.v1.BeginDeviceLogin
  * Use `create(BeginDeviceLoginResponseSchema)` to create a new message.
  */
 export const BeginDeviceLoginResponseSchema: GenMessage<BeginDeviceLoginResponse> = /*@__PURE__*/
-  messageDesc(file_cloud_v1_account, 22);
+  messageDesc(file_cloud_v1_account, 27);
 
 /**
  * @generated from message anytty.cloud.v1.PollDeviceLoginRequest
@@ -556,7 +683,7 @@ export type PollDeviceLoginRequest = Message<"anytty.cloud.v1.PollDeviceLoginReq
  * Use `create(PollDeviceLoginRequestSchema)` to create a new message.
  */
 export const PollDeviceLoginRequestSchema: GenMessage<PollDeviceLoginRequest> = /*@__PURE__*/
-  messageDesc(file_cloud_v1_account, 23);
+  messageDesc(file_cloud_v1_account, 28);
 
 /**
  * @generated from message anytty.cloud.v1.PollDeviceLoginResponse
@@ -593,7 +720,7 @@ export type PollDeviceLoginResponse = Message<"anytty.cloud.v1.PollDeviceLoginRe
  * Use `create(PollDeviceLoginResponseSchema)` to create a new message.
  */
 export const PollDeviceLoginResponseSchema: GenMessage<PollDeviceLoginResponse> = /*@__PURE__*/
-  messageDesc(file_cloud_v1_account, 24);
+  messageDesc(file_cloud_v1_account, 29);
 
 /**
  * @generated from message anytty.cloud.v1.ApproveDeviceLoginRequest
@@ -615,7 +742,7 @@ export type ApproveDeviceLoginRequest = Message<"anytty.cloud.v1.ApproveDeviceLo
  * Use `create(ApproveDeviceLoginRequestSchema)` to create a new message.
  */
 export const ApproveDeviceLoginRequestSchema: GenMessage<ApproveDeviceLoginRequest> = /*@__PURE__*/
-  messageDesc(file_cloud_v1_account, 25);
+  messageDesc(file_cloud_v1_account, 30);
 
 /**
  * @generated from message anytty.cloud.v1.ApproveDeviceLoginResponse
@@ -628,7 +755,7 @@ export type ApproveDeviceLoginResponse = Message<"anytty.cloud.v1.ApproveDeviceL
  * Use `create(ApproveDeviceLoginResponseSchema)` to create a new message.
  */
 export const ApproveDeviceLoginResponseSchema: GenMessage<ApproveDeviceLoginResponse> = /*@__PURE__*/
-  messageDesc(file_cloud_v1_account, 26);
+  messageDesc(file_cloud_v1_account, 31);
 
 /**
  * AccountDeviceAttestation 是 Controller 对“同一账号的控制端公钥 + 目标 daemon”
@@ -678,7 +805,7 @@ export type AccountDeviceAttestation = Message<"anytty.cloud.v1.AccountDeviceAtt
  * Use `create(AccountDeviceAttestationSchema)` to create a new message.
  */
 export const AccountDeviceAttestationSchema: GenMessage<AccountDeviceAttestation> = /*@__PURE__*/
-  messageDesc(file_cloud_v1_account, 27);
+  messageDesc(file_cloud_v1_account, 32);
 
 /**
  * @generated from message anytty.cloud.v1.IssueAccountDeviceAttestationRequest
@@ -700,7 +827,7 @@ export type IssueAccountDeviceAttestationRequest = Message<"anytty.cloud.v1.Issu
  * Use `create(IssueAccountDeviceAttestationRequestSchema)` to create a new message.
  */
 export const IssueAccountDeviceAttestationRequestSchema: GenMessage<IssueAccountDeviceAttestationRequest> = /*@__PURE__*/
-  messageDesc(file_cloud_v1_account, 28);
+  messageDesc(file_cloud_v1_account, 33);
 
 /**
  * @generated from message anytty.cloud.v1.IssueAccountDeviceAttestationResponse
@@ -717,7 +844,7 @@ export type IssueAccountDeviceAttestationResponse = Message<"anytty.cloud.v1.Iss
  * Use `create(IssueAccountDeviceAttestationResponseSchema)` to create a new message.
  */
 export const IssueAccountDeviceAttestationResponseSchema: GenMessage<IssueAccountDeviceAttestationResponse> = /*@__PURE__*/
-  messageDesc(file_cloud_v1_account, 29);
+  messageDesc(file_cloud_v1_account, 34);
 
 /**
  * AccountState 是账号持久状态；只有 active 账号可以登录或持有 refresh token。
@@ -898,6 +1025,22 @@ export const AccountService: GenService<{
     methodKind: "unary";
     input: typeof RevokeAccountRefreshTokenRequestSchema;
     output: typeof RevokeAccountRefreshTokenResponseSchema;
+  },
+  /**
+   * @generated from rpc anytty.cloud.v1.AccountService.ListClientSubjects
+   */
+  listClientSubjects: {
+    methodKind: "unary";
+    input: typeof ListAccountClientSubjectsRequestSchema;
+    output: typeof ListAccountClientSubjectsResponseSchema;
+  },
+  /**
+   * @generated from rpc anytty.cloud.v1.AccountService.RevokeClientSubject
+   */
+  revokeClientSubject: {
+    methodKind: "unary";
+    input: typeof RevokeAccountClientSubjectRequestSchema;
+    output: typeof RevokeAccountClientSubjectResponseSchema;
   },
   /**
    * @generated from rpc anytty.cloud.v1.AccountService.DeleteAccount

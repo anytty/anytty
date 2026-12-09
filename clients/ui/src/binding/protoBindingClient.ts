@@ -909,35 +909,35 @@ function routePreferenceToProto(value: ConnectionPolicy['route']): AnyTTYRemoteA
   }
 }
 
-function cloudPreferenceFromProto(value: AnyTTYRemoteAuth.ManagedWebRTCRelayMode): ConnectionPolicy['cloud'] {
+function cloudPreferenceFromProto(value: AnyTTYRemoteAuth.CloudRelayMode): ConnectionPolicy['cloud'] {
   switch (value) {
-    case AnyTTYRemoteAuth.ManagedWebRTCRelayMode.MANAGED_WEBRTC_RELAY_MODE_DIRECT: return 'p2p'
-    case AnyTTYRemoteAuth.ManagedWebRTCRelayMode.MANAGED_WEBRTC_RELAY_MODE_RELAY_ONLY: return 'relay'
+    case AnyTTYRemoteAuth.CloudRelayMode.DIRECT: return 'p2p'
+    case AnyTTYRemoteAuth.CloudRelayMode.RELAY_ONLY: return 'relay'
     default: return 'auto'
   }
 }
 
-function cloudPreferenceToProto(value: ConnectionPolicy['cloud']): AnyTTYRemoteAuth.ManagedWebRTCRelayMode {
+function cloudPreferenceToProto(value: ConnectionPolicy['cloud']): AnyTTYRemoteAuth.CloudRelayMode {
   switch (value) {
-    case 'p2p': return AnyTTYRemoteAuth.ManagedWebRTCRelayMode.MANAGED_WEBRTC_RELAY_MODE_DIRECT
-    case 'relay': return AnyTTYRemoteAuth.ManagedWebRTCRelayMode.MANAGED_WEBRTC_RELAY_MODE_RELAY_ONLY
-    default: return AnyTTYRemoteAuth.ManagedWebRTCRelayMode.MANAGED_WEBRTC_RELAY_MODE_AUTO
+    case 'p2p': return AnyTTYRemoteAuth.CloudRelayMode.DIRECT
+    case 'relay': return AnyTTYRemoteAuth.CloudRelayMode.RELAY_ONLY
+    default: return AnyTTYRemoteAuth.CloudRelayMode.AUTO
   }
 }
 
-function relayTransportFromProto(value: AnyTTYRemoteAuth.ManagedWebRTCRelayTransport): ConnectionPolicy['relayTransport'] {
+function relayTransportFromProto(value: AnyTTYRemoteAuth.CloudRelayTransport): ConnectionPolicy['relayTransport'] {
   switch (value) {
-    case AnyTTYRemoteAuth.ManagedWebRTCRelayTransport.MANAGED_WEBRTC_RELAY_TRANSPORT_UDP: return 'udp'
-    case AnyTTYRemoteAuth.ManagedWebRTCRelayTransport.MANAGED_WEBRTC_RELAY_TRANSPORT_TCP: return 'tcp'
+    case AnyTTYRemoteAuth.CloudRelayTransport.UDP: return 'udp'
+    case AnyTTYRemoteAuth.CloudRelayTransport.TCP: return 'tcp'
     default: return 'tcp'
   }
 }
 
-function relayTransportToProto(value: ConnectionPolicy['relayTransport']): AnyTTYRemoteAuth.ManagedWebRTCRelayTransport {
+function relayTransportToProto(value: ConnectionPolicy['relayTransport']): AnyTTYRemoteAuth.CloudRelayTransport {
   switch (value) {
-    case 'udp': return AnyTTYRemoteAuth.ManagedWebRTCRelayTransport.MANAGED_WEBRTC_RELAY_TRANSPORT_UDP
-    case 'tcp': return AnyTTYRemoteAuth.ManagedWebRTCRelayTransport.MANAGED_WEBRTC_RELAY_TRANSPORT_TCP
-    default: return AnyTTYRemoteAuth.ManagedWebRTCRelayTransport.MANAGED_WEBRTC_RELAY_TRANSPORT_TCP
+    case 'udp': return AnyTTYRemoteAuth.CloudRelayTransport.UDP
+    case 'tcp': return AnyTTYRemoteAuth.CloudRelayTransport.TCP
+    default: return AnyTTYRemoteAuth.CloudRelayTransport.TCP
   }
 }
 
@@ -946,8 +946,8 @@ function connectionPolicyStateFromProto(state: AnyTTYClientBinding.ConnectionPol
   const result: ConnectionPolicyState = {
     policy: {
       route: routePreferenceFromProto(policy?.routePreference),
-      cloud: cloudPreferenceFromProto(policy?.cloudRelayMode ?? AnyTTYRemoteAuth.ManagedWebRTCRelayMode.MANAGED_WEBRTC_RELAY_MODE_AUTO),
-      relayTransport: relayTransportFromProto(policy?.relayTransport ?? AnyTTYRemoteAuth.ManagedWebRTCRelayTransport.MANAGED_WEBRTC_RELAY_TRANSPORT_TCP),
+      cloud: cloudPreferenceFromProto(policy?.cloudRelayMode ?? AnyTTYRemoteAuth.CloudRelayMode.AUTO),
+      relayTransport: relayTransportFromProto(policy?.relayTransport ?? AnyTTYRemoteAuth.CloudRelayTransport.TCP),
     },
     available: { direct: false, ssh: false, cloud: false },
     unavailableReasons: {},

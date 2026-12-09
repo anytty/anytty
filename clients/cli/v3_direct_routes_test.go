@@ -66,7 +66,7 @@ func TestDirectPairingRouteExplicitAddressesAreCanonicalAndDeterministic(t *test
 	if err != nil {
 		t.Fatal(err)
 	}
-	direct := route.GetDirectWebrtcTcp()
+	direct := route.GetDirectQuic()
 	if !reflect.DeepEqual(direct.GetSignalingAddresses(), []string{"frp.example:51020"}) ||
 		!reflect.DeepEqual(direct.GetIceTcpAddresses(), []string{"203.0.113.8:51021"}) ||
 		!reflect.DeepEqual(direct.GetAdvertisedAddresses(), []string{"203.0.113.8:51021", "frp.example:51020"}) {
@@ -82,7 +82,7 @@ func TestDirectPairingRouteUsesRecordedPoolListenerByDefault(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	direct := route.GetDirectWebrtcTcp()
+	direct := route.GetDirectQuic()
 	if !reflect.DeepEqual(direct.GetSignalingAddresses(), []string{"192.168.1.28:45000"}) || !reflect.DeepEqual(direct.GetIceTcpAddresses(), []string{"192.168.1.28:45000"}) {
 		t.Fatalf("recorded listener route = %#v", direct)
 	}

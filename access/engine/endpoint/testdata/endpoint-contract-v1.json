@@ -21,7 +21,7 @@
         },
         "routes": {
           "cloud": {
-            "kind": "managed-webrtc",
+            "kind": "cloud-quic",
             "enabled": true,
             "priority": 30,
             "credential_ref": "grant:studio",
@@ -31,7 +31,7 @@
             "relay_mode": "auto"
           },
           "lan": {
-            "kind": "direct-webrtc-tcp",
+            "kind": "direct-quic",
             "enabled": true,
             "priority": 10,
             "credential_ref": "grant:studio",
@@ -46,7 +46,7 @@
             "server_name": "studio.local"
           },
           "ssh": {
-            "kind": "ssh-webrtc-tcp",
+            "kind": "ssh-tcp",
             "enabled": true,
             "priority": 20,
             "credential_ref": "ssh:studio",
@@ -75,7 +75,7 @@
         "connect_mode": "on_demand",
         "routes": {
           "cloud": {
-            "kind": "managed-webrtc",
+            "kind": "cloud-quic",
             "enabled": true,
             "target_device_id": "device-cloud"
           }
@@ -93,7 +93,7 @@
         "connect_mode": "on_demand",
         "routes": {
           "ssh": {
-            "kind": "ssh-webrtc-tcp",
+            "kind": "ssh-tcp",
             "enabled": true,
             "host": "seed-host",
             "remote_signaling_address": "127.0.0.1:41120", "remote_ice_tcp_address": "127.0.0.1:41121",
@@ -117,7 +117,7 @@
         "connect_mode": "on_demand",
         "routes": {
           "ssh": {
-            "kind": "ssh-webrtc-tcp",
+            "kind": "ssh-tcp",
             "enabled": true,
             "host": "seed-host",
             "remote_signaling_address": "127.0.0.1:41120", "remote_ice_tcp_address": "127.0.0.1:41121"
@@ -136,7 +136,7 @@
         "connect_mode": "on_demand",
         "routes": {
           "ssh": {
-            "kind": "ssh-webrtc-tcp",
+            "kind": "ssh-tcp",
             "enabled": true,
             "host": "seed-host",
             "remote_signaling_address": "127.0.0.1:41120", "remote_ice_tcp_address": "127.0.0.1:41121"
@@ -159,7 +159,7 @@
             "enabled": true,
             "connect_mode": "on_demand",
             "routes": {
-              "ssh": { "kind": "ssh-webrtc-tcp", "enabled": true, "host": "one", "remote_signaling_address": "127.0.0.1:41120", "remote_ice_tcp_address": "127.0.0.1:41121" }
+              "ssh": { "kind": "ssh-tcp", "enabled": true, "host": "one", "remote_signaling_address": "127.0.0.1:41120", "remote_ice_tcp_address": "127.0.0.1:41121" }
             }
           },
           "two": {
@@ -168,7 +168,7 @@
             "enabled": true,
             "connect_mode": "on_demand",
             "routes": {
-              "ssh": { "kind": "ssh-webrtc-tcp", "enabled": true, "host": "two", "remote_signaling_address": "127.0.0.1:41120", "remote_ice_tcp_address": "127.0.0.1:41121" }
+              "ssh": { "kind": "ssh-tcp", "enabled": true, "host": "two", "remote_signaling_address": "127.0.0.1:41120", "remote_ice_tcp_address": "127.0.0.1:41121" }
             }
           }
         }
@@ -187,7 +187,7 @@
             "enabled": true,
             "connect_mode": "on_demand",
             "routes": {
-              "ssh": { "kind": "ssh-webrtc-tcp", "enabled": true, "host": "one", "remote_signaling_address": "127.0.0.1:41120", "remote_ice_tcp_address": "127.0.0.1:41121" }
+              "ssh": { "kind": "ssh-tcp", "enabled": true, "host": "one", "remote_signaling_address": "127.0.0.1:41120", "remote_ice_tcp_address": "127.0.0.1:41121" }
             }
           },
           "two": {
@@ -196,7 +196,7 @@
             "enabled": true,
             "connect_mode": "on_demand",
             "routes": {
-              "ssh": { "kind": "ssh-webrtc-tcp", "enabled": true, "host": "two", "remote_signaling_address": "127.0.0.1:41120", "remote_ice_tcp_address": "127.0.0.1:41121" }
+              "ssh": { "kind": "ssh-tcp", "enabled": true, "host": "two", "remote_signaling_address": "127.0.0.1:41120", "remote_ice_tcp_address": "127.0.0.1:41121" }
             }
           }
         }
@@ -215,7 +215,7 @@
             "enabled": true,
             "connect_mode": "on_demand",
             "routes": {
-              "ssh": { "kind": "ssh-webrtc-tcp", "enabled": true, "host": "one", "remote_signaling_address": "127.0.0.1:41120", "remote_ice_tcp_address": "127.0.0.1:41121" }
+              "ssh": { "kind": "ssh-tcp", "enabled": true, "host": "one", "remote_signaling_address": "127.0.0.1:41120", "remote_ice_tcp_address": "127.0.0.1:41121" }
             }
           },
           "two": {
@@ -224,7 +224,7 @@
             "enabled": true,
             "connect_mode": "on_demand",
             "routes": {
-              "ssh": { "kind": "ssh-webrtc-tcp", "enabled": true, "host": "two", "remote_signaling_address": "127.0.0.1:41120", "remote_ice_tcp_address": "127.0.0.1:41121" }
+              "ssh": { "kind": "ssh-tcp", "enabled": true, "host": "two", "remote_signaling_address": "127.0.0.1:41120", "remote_ice_tcp_address": "127.0.0.1:41121" }
             }
           }
         }
@@ -243,7 +243,7 @@
             "enabled": true,
             "connect_mode": "on_demand",
             "routes": {
-              "lan": { "kind": "direct-webrtc-tcp", "enabled": true, "signaling_addresses": [""], "ice_tcp_addresses": [""] }
+              "lan": { "kind": "direct-quic", "enabled": true, "signaling_addresses": [""], "ice_tcp_addresses": [""] }
             }
           }
         }
@@ -260,7 +260,7 @@
             "enabled": true,
             "connect_mode": "on_demand",
             "routes": {
-              "ssh": { "kind": "ssh-webrtc-tcp", "enabled": true, "host": " peer", "remote_signaling_address": "127.0.0.1:41120", "remote_ice_tcp_address": "127.0.0.1:41121" }
+              "ssh": { "kind": "ssh-tcp", "enabled": true, "host": " peer", "remote_signaling_address": "127.0.0.1:41120", "remote_ice_tcp_address": "127.0.0.1:41121" }
             }
           }
         }
@@ -277,7 +277,7 @@
             "enabled": true,
             "connect_mode": "on_demand",
             "routes": {
-              "ssh": { "kind": "ssh-webrtc-tcp", "enabled": true, "host": "peer", "proxy_jump": "bad\njump", "remote_signaling_address": "127.0.0.1:41120", "remote_ice_tcp_address": "127.0.0.1:41121" }
+              "ssh": { "kind": "ssh-tcp", "enabled": true, "host": "peer", "proxy_jump": "bad\njump", "remote_signaling_address": "127.0.0.1:41120", "remote_ice_tcp_address": "127.0.0.1:41121" }
             }
           }
         }
@@ -296,7 +296,7 @@
             "enabled": true,
             "connect_mode": "on_demand",
             "routes": {
-              "lan": { "kind": "direct-webrtc-tcp", "enabled": true, "signaling_addresses": ["peer:41120", "peer:41120"], "ice_tcp_addresses": ["peer:41120", "peer:41120"] }
+              "lan": { "kind": "direct-quic", "enabled": true, "signaling_addresses": ["peer:41120", "peer:41120"], "ice_tcp_addresses": ["peer:41120", "peer:41120"] }
             }
           }
         }
@@ -314,7 +314,7 @@
             "connect_mode": "on_demand",
             "routes": {
               "ssh": {
-                "kind": "ssh-webrtc-tcp",
+                "kind": "ssh-tcp",
                 "enabled": true,
                 "host": "peer",
                 "remote_signaling_address": "127.0.0.1:41120", "remote_ice_tcp_address": "127.0.0.1:41121",
@@ -336,7 +336,7 @@
             "enabled": true,
             "connect_mode": "on_demand",
             "routes": {
-              "ssh": { "kind": "ssh-webrtc-tcp", "enabled": true, "priority": 2147483648, "host": "peer", "remote_signaling_address": "127.0.0.1:41120", "remote_ice_tcp_address": "127.0.0.1:41121" }
+              "ssh": { "kind": "ssh-tcp", "enabled": true, "priority": 2147483648, "host": "peer", "remote_signaling_address": "127.0.0.1:41120", "remote_ice_tcp_address": "127.0.0.1:41121" }
             }
           }
         }
@@ -363,7 +363,7 @@
             "connect_mode": "on_demand",
             "selection": { "hedge_delay": " 1s" },
             "routes": {
-              "ssh": { "kind": "ssh-webrtc-tcp", "enabled": true, "host": "peer", "remote_signaling_address": "127.0.0.1:41120", "remote_ice_tcp_address": "127.0.0.1:41121" }
+              "ssh": { "kind": "ssh-tcp", "enabled": true, "host": "peer", "remote_signaling_address": "127.0.0.1:41120", "remote_ice_tcp_address": "127.0.0.1:41121" }
             }
           }
         }
@@ -382,7 +382,7 @@
             "enabled": true,
             "connect_mode": "on_demand",
             "routes": {
-              "ssh": { "kind": "ssh-webrtc-tcp", "enabled": true, "host": "peer", "remote_signaling_address": "127.0.0.1:41120", "remote_ice_tcp_address": "127.0.0.1:41121" }
+              "ssh": { "kind": "ssh-tcp", "enabled": true, "host": "peer", "remote_signaling_address": "127.0.0.1:41120", "remote_ice_tcp_address": "127.0.0.1:41121" }
             }
           }
         }
@@ -399,7 +399,7 @@
             "enabled": true,
             "connect_mode": "on_demand",
             "routes": {
-              "ssh": { "kind": "ssh-webrtc-tcp", "enabled": true, "host": "peer", "remote_signaling_address": "127.0.0.1:41120", "remote_ice_tcp_address": "127.0.0.1:41121" }
+              "ssh": { "kind": "ssh-tcp", "enabled": true, "host": "peer", "remote_signaling_address": "127.0.0.1:41120", "remote_ice_tcp_address": "127.0.0.1:41121" }
             }
           }
         }
@@ -418,7 +418,7 @@
             "enabled": true,
             "connect_mode": "on_demand",
             "routes": {
-              "ssh": { "kind": "ssh-webrtc-tcp", "enabled": true, "host": "peer", "remote_signaling_address": "127.0.0.1:41120", "remote_ice_tcp_address": "127.0.0.1:41121" }
+              "ssh": { "kind": "ssh-tcp", "enabled": true, "host": "peer", "remote_signaling_address": "127.0.0.1:41120", "remote_ice_tcp_address": "127.0.0.1:41121" }
             }
           }
         }
@@ -446,7 +446,7 @@
           "connect_mode": "on_demand",
           "routes": {
             "ssh": {
-              "kind": "ssh-webrtc-tcp",
+              "kind": "ssh-tcp",
               "enabled": true,
               "source": "manual",
               "host": "seed-host",
@@ -476,7 +476,7 @@
         "routes": [
           {
             "route_id": "cloud",
-            "kind": "managed-webrtc",
+            "kind": "cloud-quic",
             "enabled": true,
             "target_device_id": "device-studio",
             "relay_mode": "auto"
@@ -493,7 +493,7 @@
         "routes": [
           {
             "route_id": "lan",
-            "kind": "direct-webrtc-tcp",
+            "kind": "direct-quic",
             "enabled": true,
             "signaling_addresses": [
               "studio.local:41120"
@@ -513,7 +513,7 @@
         "routes": [
           {
             "route_id": "ssh",
-            "kind": "ssh-webrtc-tcp",
+            "kind": "ssh-tcp",
             "enabled": true,
             "host": "studio-host",
             "remote_signaling_address": "127.0.0.1:41120", "remote_ice_tcp_address": "127.0.0.1:41121"
@@ -532,7 +532,7 @@
         "routes": [
           {
             "route_id": "cloud",
-            "kind": "managed-webrtc",
+            "kind": "cloud-quic",
             "enabled": true,
             "priority": 30,
             "target_device_id": "device-studio",
@@ -540,7 +540,7 @@
           },
           {
             "route_id": "lan",
-            "kind": "direct-webrtc-tcp",
+            "kind": "direct-quic",
             "enabled": true,
             "priority": 10,
             "signaling_addresses": [
@@ -551,7 +551,7 @@
           },
           {
             "route_id": "ssh",
-            "kind": "ssh-webrtc-tcp",
+            "kind": "ssh-tcp",
             "enabled": true,
             "priority": 20,
             "host": "studio-host",
@@ -570,7 +570,7 @@
       "routes": [
         {
           "route_id": "cloud-conflict",
-          "kind": "managed-webrtc",
+          "kind": "cloud-quic",
           "enabled": true,
           "target_device_id": "device-studio",
           "relay_mode": "auto"

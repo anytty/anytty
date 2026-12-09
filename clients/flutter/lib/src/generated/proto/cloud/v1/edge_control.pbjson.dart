@@ -170,6 +170,20 @@ const EdgeWelcome$json = {
       '6': '.anytty.cloud.v1.KeyBundle',
       '10': 'bindingKeyBundle'
     },
+    {
+      '1': 'account_attestation_public_key',
+      '3': 7,
+      '4': 1,
+      '5': 12,
+      '10': 'accountAttestationPublicKey'
+    },
+    {
+      '1': 'account_attestation_key_id',
+      '3': 8,
+      '4': 1,
+      '5': 9,
+      '10': 'accountAttestationKeyId'
+    },
   ],
   '9': [
     {'1': 4, '2': 5},
@@ -181,7 +195,10 @@ final $typed_data.Uint8List edgeWelcomeDescriptor = $convert.base64Decode(
     'CgtFZGdlV2VsY29tZRI6ChlhY2NlcHRlZF9wcm90b2NvbF92ZXJzaW9uGAEgASgNUhdhY2NlcH'
     'RlZFByb3RvY29sVmVyc2lvbhI+CgloZWFydGJlYXQYAiABKAsyIC5hbnl0dHkuY2xvdWQudjEu'
     'SGVhcnRiZWF0UG9saWN5UgloZWFydGJlYXQSSAoSYmluZGluZ19rZXlfYnVuZGxlGAMgASgLMh'
-    'ouYW55dHR5LmNsb3VkLnYxLktleUJ1bmRsZVIQYmluZGluZ0tleUJ1bmRsZUoECAQQBQ==');
+    'ouYW55dHR5LmNsb3VkLnYxLktleUJ1bmRsZVIQYmluZGluZ0tleUJ1bmRsZRJDCh5hY2NvdW50'
+    'X2F0dGVzdGF0aW9uX3B1YmxpY19rZXkYByABKAxSG2FjY291bnRBdHRlc3RhdGlvblB1YmxpY0'
+    'tleRI7ChphY2NvdW50X2F0dGVzdGF0aW9uX2tleV9pZBgIIAEoCVIXYWNjb3VudEF0dGVzdGF0'
+    'aW9uS2V5SWRKBAgEEAU=');
 
 @$core.Deprecated('Use snapshotBeginDescriptor instead')
 const SnapshotBegin$json = {
@@ -725,6 +742,102 @@ final $typed_data.Uint8List edgeCommandResultDescriptor = $convert.base64Decode(
     'NzYWdlEj0KDGNvbXBsZXRlZF9hdBgFIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBS'
     'C2NvbXBsZXRlZEF0');
 
+@$core.Deprecated('Use accountSubjectRevocationDescriptor instead')
+const AccountSubjectRevocation$json = {
+  '1': 'AccountSubjectRevocation',
+  '2': [
+    {'1': 'account_id', '3': 1, '4': 1, '5': 9, '10': 'accountId'},
+    {'1': 'revocation_seq', '3': 2, '4': 1, '5': 4, '10': 'revocationSeq'},
+    {
+      '1': 'subject_key_fingerprint',
+      '3': 3,
+      '4': 1,
+      '5': 9,
+      '10': 'subjectKeyFingerprint'
+    },
+    {
+      '1': 'revoked_at',
+      '3': 4,
+      '4': 1,
+      '5': 11,
+      '6': '.google.protobuf.Timestamp',
+      '10': 'revokedAt'
+    },
+    {'1': 'reason', '3': 5, '4': 1, '5': 9, '10': 'reason'},
+  ],
+};
+
+/// Descriptor for `AccountSubjectRevocation`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List accountSubjectRevocationDescriptor = $convert.base64Decode(
+    'ChhBY2NvdW50U3ViamVjdFJldm9jYXRpb24SHQoKYWNjb3VudF9pZBgBIAEoCVIJYWNjb3VudE'
+    'lkEiUKDnJldm9jYXRpb25fc2VxGAIgASgEUg1yZXZvY2F0aW9uU2VxEjYKF3N1YmplY3Rfa2V5'
+    'X2ZpbmdlcnByaW50GAMgASgJUhVzdWJqZWN0S2V5RmluZ2VycHJpbnQSOQoKcmV2b2tlZF9hdB'
+    'gEIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBSCXJldm9rZWRBdBIWCgZyZWFzb24Y'
+    'BSABKAlSBnJlYXNvbg==');
+
+@$core.Deprecated('Use accountSubjectRevocationDeltaDescriptor instead')
+const AccountSubjectRevocationDelta$json = {
+  '1': 'AccountSubjectRevocationDelta',
+  '2': [
+    {
+      '1': 'revocations',
+      '3': 1,
+      '4': 3,
+      '5': 11,
+      '6': '.anytty.cloud.v1.AccountSubjectRevocation',
+      '10': 'revocations'
+    },
+  ],
+};
+
+/// Descriptor for `AccountSubjectRevocationDelta`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List accountSubjectRevocationDeltaDescriptor =
+    $convert.base64Decode(
+        'Ch1BY2NvdW50U3ViamVjdFJldm9jYXRpb25EZWx0YRJLCgtyZXZvY2F0aW9ucxgBIAMoCzIpLm'
+        'FueXR0eS5jbG91ZC52MS5BY2NvdW50U3ViamVjdFJldm9jYXRpb25SC3Jldm9jYXRpb25z');
+
+@$core.Deprecated('Use accountRevocationSyncRequestDescriptor instead')
+const AccountRevocationSyncRequest$json = {
+  '1': 'AccountRevocationSyncRequest',
+  '2': [
+    {'1': 'request_id', '3': 1, '4': 1, '5': 9, '10': 'requestId'},
+    {'1': 'account_id', '3': 2, '4': 1, '5': 9, '10': 'accountId'},
+    {'1': 'daemon_id', '3': 3, '4': 1, '5': 9, '10': 'daemonId'},
+    {'1': 'after_seq', '3': 4, '4': 1, '5': 4, '10': 'afterSeq'},
+  ],
+};
+
+/// Descriptor for `AccountRevocationSyncRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List accountRevocationSyncRequestDescriptor =
+    $convert.base64Decode(
+        'ChxBY2NvdW50UmV2b2NhdGlvblN5bmNSZXF1ZXN0Eh0KCnJlcXVlc3RfaWQYASABKAlSCXJlcX'
+        'Vlc3RJZBIdCgphY2NvdW50X2lkGAIgASgJUglhY2NvdW50SWQSGwoJZGFlbW9uX2lkGAMgASgJ'
+        'UghkYWVtb25JZBIbCglhZnRlcl9zZXEYBCABKARSCGFmdGVyU2Vx');
+
+@$core.Deprecated('Use accountRevocationSyncResponseDescriptor instead')
+const AccountRevocationSyncResponse$json = {
+  '1': 'AccountRevocationSyncResponse',
+  '2': [
+    {'1': 'request_id', '3': 1, '4': 1, '5': 9, '10': 'requestId'},
+    {
+      '1': 'revocations',
+      '3': 2,
+      '4': 3,
+      '5': 11,
+      '6': '.anytty.cloud.v1.AccountSubjectRevocation',
+      '10': 'revocations'
+    },
+    {'1': 'latest_seq', '3': 3, '4': 1, '5': 4, '10': 'latestSeq'},
+  ],
+};
+
+/// Descriptor for `AccountRevocationSyncResponse`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List accountRevocationSyncResponseDescriptor = $convert.base64Decode(
+    'Ch1BY2NvdW50UmV2b2NhdGlvblN5bmNSZXNwb25zZRIdCgpyZXF1ZXN0X2lkGAEgASgJUglyZX'
+    'F1ZXN0SWQSSwoLcmV2b2NhdGlvbnMYAiADKAsyKS5hbnl0dHkuY2xvdWQudjEuQWNjb3VudFN1'
+    'YmplY3RSZXZvY2F0aW9uUgtyZXZvY2F0aW9ucxIdCgpsYXRlc3Rfc2VxGAMgASgEUglsYXRlc3'
+    'RTZXE=');
+
 @$core.Deprecated('Use edgeEventDescriptor instead')
 const EdgeEvent$json = {
   '1': 'EdgeEvent',
@@ -932,6 +1045,15 @@ const EdgeEvent$json = {
       '9': 0,
       '10': 'publicCertificateRenew'
     },
+    {
+      '1': 'account_revocation_sync',
+      '3': 42,
+      '4': 1,
+      '5': 11,
+      '6': '.anytty.cloud.v1.AccountRevocationSyncRequest',
+      '9': 0,
+      '10': 'accountRevocationSync'
+    },
   ],
   '8': [
     {'1': 'payload'},
@@ -974,8 +1096,10 @@ final $typed_data.Uint8List edgeEventDescriptor = $convert.base64Decode(
     'hIAFIPcmVsYXlVc2FnZUJhdGNoElUKEWRhZW1vbl9zdGF0ZV9zeW5jGCggASgLMicuYW55dHR5'
     'LmNsb3VkLnYxLkRhZW1vblN0YXRlU3luY1JlcXVlc3RIAFIPZGFlbW9uU3RhdGVTeW5jEm4KGH'
     'B1YmxpY19jZXJ0aWZpY2F0ZV9yZW5ldxgpIAEoCzIyLmFueXR0eS5jbG91ZC52MS5FZGdlUHVi'
-    'bGljQ2VydGlmaWNhdGVSZW5ld1JlcXVlc3RIAFIWcHVibGljQ2VydGlmaWNhdGVSZW5ld0IJCg'
-    'dwYXlsb2Fk');
+    'bGljQ2VydGlmaWNhdGVSZW5ld1JlcXVlc3RIAFIWcHVibGljQ2VydGlmaWNhdGVSZW5ldxJnCh'
+    'dhY2NvdW50X3Jldm9jYXRpb25fc3luYxgqIAEoCzItLmFueXR0eS5jbG91ZC52MS5BY2NvdW50'
+    'UmV2b2NhdGlvblN5bmNSZXF1ZXN0SABSFWFjY291bnRSZXZvY2F0aW9uU3luY0IJCgdwYXlsb2'
+    'Fk');
 
 @$core.Deprecated('Use controllerCommandDescriptor instead')
 const ControllerCommand$json = {
@@ -1193,6 +1317,24 @@ const ControllerCommand$json = {
       '9': 0,
       '10': 'daemonStateSyncEnd'
     },
+    {
+      '1': 'account_subject_revocation_delta',
+      '3': 42,
+      '4': 1,
+      '5': 11,
+      '6': '.anytty.cloud.v1.AccountSubjectRevocationDelta',
+      '9': 0,
+      '10': 'accountSubjectRevocationDelta'
+    },
+    {
+      '1': 'account_revocation_sync',
+      '3': 43,
+      '4': 1,
+      '5': 11,
+      '6': '.anytty.cloud.v1.AccountRevocationSyncResponse',
+      '9': 0,
+      '10': 'accountRevocationSync'
+    },
   ],
   '8': [
     {'1': 'payload'},
@@ -1239,7 +1381,11 @@ final $typed_data.Uint8List controllerCommandDescriptor = $convert.base64Decode(
     'F0ZV9zeW5jX2NodW5rGCggASgLMiUuYW55dHR5LmNsb3VkLnYxLkRhZW1vblN0YXRlU3luY0No'
     'dW5rSABSFGRhZW1vblN0YXRlU3luY0NodW5rElgKFWRhZW1vbl9zdGF0ZV9zeW5jX2VuZBgpIA'
     'EoCzIjLmFueXR0eS5jbG91ZC52MS5EYWVtb25TdGF0ZVN5bmNFbmRIAFISZGFlbW9uU3RhdGVT'
-    'eW5jRW5kQgkKB3BheWxvYWQ=');
+    'eW5jRW5kEnkKIGFjY291bnRfc3ViamVjdF9yZXZvY2F0aW9uX2RlbHRhGCogASgLMi4uYW55dH'
+    'R5LmNsb3VkLnYxLkFjY291bnRTdWJqZWN0UmV2b2NhdGlvbkRlbHRhSABSHWFjY291bnRTdWJq'
+    'ZWN0UmV2b2NhdGlvbkRlbHRhEmgKF2FjY291bnRfcmV2b2NhdGlvbl9zeW5jGCsgASgLMi4uYW'
+    '55dHR5LmNsb3VkLnYxLkFjY291bnRSZXZvY2F0aW9uU3luY1Jlc3BvbnNlSABSFWFjY291bnRS'
+    'ZXZvY2F0aW9uU3luY0IJCgdwYXlsb2Fk');
 
 const $core.Map<$core.String, $core.dynamic> EdgeControlServiceBase$json = {
   '1': 'EdgeControl',
@@ -1292,6 +1438,8 @@ const $core.Map<$core.String, $core.Map<$core.String, $core.dynamic>>
   '.anytty.cloud.v1.DaemonStateSyncRequest': DaemonStateSyncRequest$json,
   '.anytty.cloud.v1.EdgePublicCertificateRenewRequest':
       $0.EdgePublicCertificateRenewRequest$json,
+  '.anytty.cloud.v1.AccountRevocationSyncRequest':
+      AccountRevocationSyncRequest$json,
   '.anytty.cloud.v1.ControllerCommand': ControllerCommand$json,
   '.anytty.cloud.v1.EdgeWelcome': EdgeWelcome$json,
   '.anytty.cloud.v1.HeartbeatPolicy': $1.HeartbeatPolicy$json,
@@ -1325,6 +1473,11 @@ const $core.Map<$core.String, $core.Map<$core.String, $core.dynamic>>
   '.anytty.cloud.v1.RelayAccountAction': $5.RelayAccountAction$json,
   '.anytty.cloud.v1.DaemonStateSyncChunk': DaemonStateSyncChunk$json,
   '.anytty.cloud.v1.DaemonStateSyncEnd': DaemonStateSyncEnd$json,
+  '.anytty.cloud.v1.AccountSubjectRevocationDelta':
+      AccountSubjectRevocationDelta$json,
+  '.anytty.cloud.v1.AccountSubjectRevocation': AccountSubjectRevocation$json,
+  '.anytty.cloud.v1.AccountRevocationSyncResponse':
+      AccountRevocationSyncResponse$json,
 };
 
 /// Descriptor for `EdgeControl`. Decode as a `google.protobuf.ServiceDescriptorProto`.

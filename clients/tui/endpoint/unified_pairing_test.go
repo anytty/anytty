@@ -114,7 +114,7 @@ func (fixture *unifiedPairFixture) bootstrap(_ context.Context, _ *cloudclient.C
 		},
 		Routes: []*remoteauthpb.EndpointRouteConfigV1{{
 			SchemaVersion: 1, RouteId: "direct", Enabled: true, Source: remoteauthpb.EndpointSource_ENDPOINT_SOURCE_CLOUD,
-			Route: &remoteauthpb.EndpointRouteConfigV1_DirectWebrtcTcp{DirectWebrtcTcp: &remoteauthpb.DirectWebRTCTCPRouteConfig{
+			Route: &remoteauthpb.EndpointRouteConfigV1_DirectQuic{DirectQuic: &remoteauthpb.DirectQUICRouteConfig{
 				SignalingAddresses: []string{"192.0.2.20:41120"}, IceTcpAddresses: []string{"192.0.2.20:41121"},
 			}},
 		}},
@@ -181,7 +181,7 @@ func TestEnsureUnifiedDevicePairedCallsPairOnceAndPreservesLocalRoutes(t *testin
 	if paired.NeedsAccountPair || paired.EndpointID != fixture.daemonID || paired.Identity != fixture.identity {
 		t.Fatalf("paired device = %+v", paired)
 	}
-	if paired.LocalConfig == nil || paired.LocalConfig.ConnectMode != ConnectDirectWebRTC {
+	if paired.LocalConfig == nil || paired.LocalConfig.ConnectMode != ConnectDirectQUIC {
 		t.Fatalf("paired local config = %+v, want a direct route", paired.LocalConfig)
 	}
 	if !paired.Reachability.LAN || !paired.Reachability.Reachable {

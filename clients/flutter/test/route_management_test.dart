@@ -32,14 +32,14 @@ void main() {
       final ssh = newEndpointRoute(endpoint, EndpointRouteKind.ssh);
 
       expect(direct.routeId, 'direct-2');
-      expect(direct.whichRoute(), EndpointRouteConfigV1_Route.directWebrtcTcp);
+      expect(direct.whichRoute(), EndpointRouteConfigV1_Route.directQuic);
       expect(ssh.routeId, 'ssh-2');
-      expect(ssh.sshWebrtcTcp.port, 22);
+      expect(ssh.sshTcp.port, 22);
       expect(
-        ssh.sshWebrtcTcp.credentialDescriptor.kind,
+        ssh.sshTcp.credentialDescriptor.kind,
         EndpointCredentialKind.ENDPOINT_CREDENTIAL_KIND_SSH_PRIVATE_KEY,
       );
-      expect(ssh.sshWebrtcTcp.sshCredentialRef, isEmpty);
+      expect(ssh.sshTcp.sshCredentialRef, isEmpty);
     },
   );
 
@@ -50,7 +50,7 @@ void main() {
       validateEndpointRoute(endpoint, direct, isNew: true),
       contains('Direct routes require'),
     );
-    direct.directWebrtcTcp
+    direct.directQuic
       ..signalingAddresses.add('direct.example.test:443')
       ..iceTcpAddresses.add('direct.example.test:443');
     expect(validateEndpointRoute(endpoint, direct, isNew: true), isNull);
@@ -60,7 +60,7 @@ void main() {
       validateEndpointRoute(endpoint, ssh, isNew: true),
       contains('SSH routes require'),
     );
-    ssh.sshWebrtcTcp
+    ssh.sshTcp
       ..host = 'ssh.example.test'
       ..user = 'anytty'
       ..hostKeyFingerprints.add('SHA256:test');
@@ -68,7 +68,7 @@ void main() {
       validateEndpointRoute(endpoint, ssh, isNew: true),
       contains('remote AnyTTY addresses'),
     );
-    ssh.sshWebrtcTcp
+    ssh.sshTcp
       ..remoteSignalingAddress = '127.0.0.1:41120'
       ..remoteIceTcpAddress = '127.0.0.1:41120';
     expect(validateEndpointRoute(endpoint, ssh, isNew: true), isNull);
@@ -95,7 +95,7 @@ EndpointConfigV1 _endpoint() => EndpointConfigV1(
       routeId: 'direct',
       priority: 10,
       enabled: true,
-      directWebrtcTcp: DirectWebRTCTCPRouteConfig(
+      directQuic: DirectQUICRouteConfig(
         signalingAddresses: ['192.0.2.10:41120'],
         iceTcpAddresses: ['192.0.2.10:41120'],
       ),
@@ -105,7 +105,7 @@ EndpointConfigV1 _endpoint() => EndpointConfigV1(
       routeId: 'ssh',
       priority: 20,
       enabled: true,
-      sshWebrtcTcp: SSHWebRTCTCPRouteConfig(
+      sshTcp: SSHTCPRouteConfig(
         host: 'ssh.example.test',
         port: 22,
         user: 'anytty',

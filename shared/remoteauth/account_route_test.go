@@ -135,7 +135,7 @@ func TestDisableManagedCloudRouteClearsAccountIssuerButKeepsProjector(t *testing
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(result.CloudRouteGrant) != 0 || result.AccountRoute == nil || len(result.AccountRoute.GetRoutes()) != 1 || result.AccountRoute.GetRoutes()[0].GetDirectWebrtcTcp() == nil {
+	if len(result.CloudRouteGrant) != 0 || result.AccountRoute == nil || len(result.AccountRoute.GetRoutes()) != 1 || result.AccountRoute.GetRoutes()[0].GetDirectQuic() == nil {
 		t.Fatalf("post-disable projection = %+v", result)
 	}
 	if err := store.ConfigureManagedAccountRouteIssuer(issuer); err != nil {
@@ -160,7 +160,7 @@ func TestPersistentGrantForProductOmitsUnavailableCloudMaterial(t *testing.T) {
 	if len(result.CloudRouteGrant) != 0 || len(result.CloudEdgeLocator) != 0 {
 		t.Fatalf("unexpected cloud material = %+v", result)
 	}
-	if result.AccountRoute == nil || len(result.AccountRoute.GetRoutes()) != 1 || result.AccountRoute.GetRoutes()[0].GetDirectWebrtcTcp() == nil {
+	if result.AccountRoute == nil || len(result.AccountRoute.GetRoutes()) != 1 || result.AccountRoute.GetRoutes()[0].GetDirectQuic() == nil {
 		t.Fatalf("direct-only projection = %+v", result.AccountRoute)
 	}
 	if plain, err := store.IssuePersistentGrant(clientIdentity.PublicKey, "TUI", accountRouteTestPolicy(), time.Hour, now); err != nil || len(plain.CloudRouteGrant) != 0 || plain.AccountRoute != nil {
@@ -234,7 +234,7 @@ func TestPersistentGrantForProductRejectsCorruptProjectedRoute(t *testing.T) {
 	if err := store.ConfigureAccountRouteProjector(func() ([]*remoteauthpb.EndpointRouteConfigV1, error) {
 		return []*remoteauthpb.EndpointRouteConfigV1{{
 			SchemaVersion: 1, RouteId: "direct", Enabled: true,
-			Route: &remoteauthpb.EndpointRouteConfigV1_DirectWebrtcTcp{DirectWebrtcTcp: &remoteauthpb.DirectWebRTCTCPRouteConfig{}},
+			Route: &remoteauthpb.EndpointRouteConfigV1_DirectQuic{DirectQuic: &remoteauthpb.DirectQUICRouteConfig{}},
 		}}, nil
 	}); err != nil {
 		t.Fatal(err)

@@ -149,12 +149,18 @@ class EdgeWelcome extends $pb.GeneratedMessage {
     $core.int? acceptedProtocolVersion,
     $1.HeartbeatPolicy? heartbeat,
     $1.KeyBundle? bindingKeyBundle,
+    $core.List<$core.int>? accountAttestationPublicKey,
+    $core.String? accountAttestationKeyId,
   }) {
     final result = EdgeWelcome._();
     if (acceptedProtocolVersion != null)
       result.acceptedProtocolVersion = acceptedProtocolVersion;
     if (heartbeat != null) result.heartbeat = heartbeat;
     if (bindingKeyBundle != null) result.bindingKeyBundle = bindingKeyBundle;
+    if (accountAttestationPublicKey != null)
+      result.accountAttestationPublicKey = accountAttestationPublicKey;
+    if (accountAttestationKeyId != null)
+      result.accountAttestationKeyId = accountAttestationKeyId;
     return result;
   }
 
@@ -178,6 +184,11 @@ class EdgeWelcome extends $pb.GeneratedMessage {
         subBuilder: $1.HeartbeatPolicy.$_createMessage)
     ..aOM<$1.KeyBundle>(3, _omitFieldNames ? '' : 'bindingKeyBundle',
         subBuilder: $1.KeyBundle.$_createMessage)
+    ..a<$core.List<$core.int>>(
+        7,
+        _omitFieldNames ? '' : 'accountAttestationPublicKey',
+        $pb.PbFieldType.OY)
+    ..aOS(8, _omitFieldNames ? '' : 'accountAttestationKeyId')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -232,6 +243,27 @@ class EdgeWelcome extends $pb.GeneratedMessage {
   void clearBindingKeyBundle() => $_clearField(3);
   @$pb.TagNumber(3)
   $1.KeyBundle ensureBindingKeyBundle() => $_ensure(2);
+
+  /// account_attestation_public_key / account_attestation_key_id 是可选成对字段。
+  /// 两者必须同时为空或同时设置；设置时 public key 必须恰好 32 字节，key ID 非空。
+  @$pb.TagNumber(7)
+  $core.List<$core.int> get accountAttestationPublicKey => $_getN(3);
+  @$pb.TagNumber(7)
+  set accountAttestationPublicKey($core.List<$core.int> value) =>
+      $_setBytes(3, value);
+  @$pb.TagNumber(7)
+  $core.bool hasAccountAttestationPublicKey() => $_has(3);
+  @$pb.TagNumber(7)
+  void clearAccountAttestationPublicKey() => $_clearField(7);
+
+  @$pb.TagNumber(8)
+  $core.String get accountAttestationKeyId => $_getSZ(4);
+  @$pb.TagNumber(8)
+  set accountAttestationKeyId($core.String value) => $_setString(4, value);
+  @$pb.TagNumber(8)
+  $core.bool hasAccountAttestationKeyId() => $_has(4);
+  @$pb.TagNumber(8)
+  void clearAccountAttestationKeyId() => $_clearField(8);
 }
 
 /// SnapshotBegin 开始当前 connection generation 的临时快照命名空间。
@@ -2360,6 +2392,374 @@ class EdgeCommandResult extends $pb.GeneratedMessage {
   $3.Timestamp ensureCompletedAt() => $_ensure(4);
 }
 
+/// AccountSubjectRevocation is one durable same-account client subject-key
+/// revocation. It never carries an account JWT or account session token.
+class AccountSubjectRevocation extends $pb.GeneratedMessage {
+  factory AccountSubjectRevocation({
+    $core.String? accountId,
+    $fixnum.Int64? revocationSeq,
+    $core.String? subjectKeyFingerprint,
+    $3.Timestamp? revokedAt,
+    $core.String? reason,
+  }) {
+    final result = AccountSubjectRevocation._();
+    if (accountId != null) result.accountId = accountId;
+    if (revocationSeq != null) result.revocationSeq = revocationSeq;
+    if (subjectKeyFingerprint != null)
+      result.subjectKeyFingerprint = subjectKeyFingerprint;
+    if (revokedAt != null) result.revokedAt = revokedAt;
+    if (reason != null) result.reason = reason;
+    return result;
+  }
+
+  AccountSubjectRevocation._();
+
+  factory AccountSubjectRevocation.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      AccountSubjectRevocation()..mergeFromBuffer(data, registry);
+  factory AccountSubjectRevocation.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      AccountSubjectRevocation()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'AccountSubjectRevocation',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'anytty.cloud.v1'),
+      createEmptyInstance: AccountSubjectRevocation.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'accountId')
+    ..a<$fixnum.Int64>(
+        2, _omitFieldNames ? '' : 'revocationSeq', $pb.PbFieldType.OU6,
+        defaultOrMaker: $fixnum.Int64.ZERO)
+    ..aOS(3, _omitFieldNames ? '' : 'subjectKeyFingerprint')
+    ..aOM<$3.Timestamp>(4, _omitFieldNames ? '' : 'revokedAt',
+        subBuilder: $3.Timestamp.$_createMessage)
+    ..aOS(5, _omitFieldNames ? '' : 'reason')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  AccountSubjectRevocation clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  AccountSubjectRevocation copyWith(
+          void Function(AccountSubjectRevocation) updates) =>
+      super.copyWith((message) => updates(message as AccountSubjectRevocation))
+          as AccountSubjectRevocation;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use AccountSubjectRevocation() / AccountSubjectRevocation.new instead')
+  static AccountSubjectRevocation create() => AccountSubjectRevocation._();
+  static $pb.GeneratedMessage $_createMessage() => AccountSubjectRevocation._();
+  @$core.override
+  AccountSubjectRevocation createEmptyInstance() =>
+      AccountSubjectRevocation._();
+  @$core.pragma('dart2js:noInline')
+  static AccountSubjectRevocation getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<AccountSubjectRevocation>(
+          AccountSubjectRevocation.$_createMessage);
+  static AccountSubjectRevocation? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get accountId => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set accountId($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasAccountId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearAccountId() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $fixnum.Int64 get revocationSeq => $_getI64(1);
+  @$pb.TagNumber(2)
+  set revocationSeq($fixnum.Int64 value) => $_setInt64(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasRevocationSeq() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearRevocationSeq() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.String get subjectKeyFingerprint => $_getSZ(2);
+  @$pb.TagNumber(3)
+  set subjectKeyFingerprint($core.String value) => $_setString(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasSubjectKeyFingerprint() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearSubjectKeyFingerprint() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $3.Timestamp get revokedAt => $_getN(3);
+  @$pb.TagNumber(4)
+  set revokedAt($3.Timestamp value) => $_setField(4, value);
+  @$pb.TagNumber(4)
+  $core.bool hasRevokedAt() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearRevokedAt() => $_clearField(4);
+  @$pb.TagNumber(4)
+  $3.Timestamp ensureRevokedAt() => $_ensure(3);
+
+  @$pb.TagNumber(5)
+  $core.String get reason => $_getSZ(4);
+  @$pb.TagNumber(5)
+  set reason($core.String value) => $_setString(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasReason() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearReason() => $_clearField(5);
+}
+
+/// AccountSubjectRevocationDelta is pushed by Controller to an online Edge for
+/// one owning daemon's AgentGateway.
+class AccountSubjectRevocationDelta extends $pb.GeneratedMessage {
+  factory AccountSubjectRevocationDelta({
+    $core.Iterable<AccountSubjectRevocation>? revocations,
+  }) {
+    final result = AccountSubjectRevocationDelta._();
+    if (revocations != null) result.revocations.addAll(revocations);
+    return result;
+  }
+
+  AccountSubjectRevocationDelta._();
+
+  factory AccountSubjectRevocationDelta.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      AccountSubjectRevocationDelta()..mergeFromBuffer(data, registry);
+  factory AccountSubjectRevocationDelta.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      AccountSubjectRevocationDelta()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'AccountSubjectRevocationDelta',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'anytty.cloud.v1'),
+      createEmptyInstance: AccountSubjectRevocationDelta.$_createMessage)
+    ..pPM<AccountSubjectRevocation>(1, _omitFieldNames ? '' : 'revocations',
+        subBuilder: AccountSubjectRevocation.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  AccountSubjectRevocationDelta clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  AccountSubjectRevocationDelta copyWith(
+          void Function(AccountSubjectRevocationDelta) updates) =>
+      super.copyWith(
+              (message) => updates(message as AccountSubjectRevocationDelta))
+          as AccountSubjectRevocationDelta;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use AccountSubjectRevocationDelta() / AccountSubjectRevocationDelta.new instead')
+  static AccountSubjectRevocationDelta create() =>
+      AccountSubjectRevocationDelta._();
+  static $pb.GeneratedMessage $_createMessage() =>
+      AccountSubjectRevocationDelta._();
+  @$core.override
+  AccountSubjectRevocationDelta createEmptyInstance() =>
+      AccountSubjectRevocationDelta._();
+  @$core.pragma('dart2js:noInline')
+  static AccountSubjectRevocationDelta getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<AccountSubjectRevocationDelta>(
+          AccountSubjectRevocationDelta.$_createMessage);
+  static AccountSubjectRevocationDelta? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $pb.PbList<AccountSubjectRevocation> get revocations => $_getList(0);
+}
+
+/// AccountRevocationSyncRequest lets an Edge pull revocations it missed while
+/// disconnected from Controller.
+class AccountRevocationSyncRequest extends $pb.GeneratedMessage {
+  factory AccountRevocationSyncRequest({
+    $core.String? requestId,
+    $core.String? accountId,
+    $core.String? daemonId,
+    $fixnum.Int64? afterSeq,
+  }) {
+    final result = AccountRevocationSyncRequest._();
+    if (requestId != null) result.requestId = requestId;
+    if (accountId != null) result.accountId = accountId;
+    if (daemonId != null) result.daemonId = daemonId;
+    if (afterSeq != null) result.afterSeq = afterSeq;
+    return result;
+  }
+
+  AccountRevocationSyncRequest._();
+
+  factory AccountRevocationSyncRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      AccountRevocationSyncRequest()..mergeFromBuffer(data, registry);
+  factory AccountRevocationSyncRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      AccountRevocationSyncRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'AccountRevocationSyncRequest',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'anytty.cloud.v1'),
+      createEmptyInstance: AccountRevocationSyncRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'requestId')
+    ..aOS(2, _omitFieldNames ? '' : 'accountId')
+    ..aOS(3, _omitFieldNames ? '' : 'daemonId')
+    ..a<$fixnum.Int64>(
+        4, _omitFieldNames ? '' : 'afterSeq', $pb.PbFieldType.OU6,
+        defaultOrMaker: $fixnum.Int64.ZERO)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  AccountRevocationSyncRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  AccountRevocationSyncRequest copyWith(
+          void Function(AccountRevocationSyncRequest) updates) =>
+      super.copyWith(
+              (message) => updates(message as AccountRevocationSyncRequest))
+          as AccountRevocationSyncRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use AccountRevocationSyncRequest() / AccountRevocationSyncRequest.new instead')
+  static AccountRevocationSyncRequest create() =>
+      AccountRevocationSyncRequest._();
+  static $pb.GeneratedMessage $_createMessage() =>
+      AccountRevocationSyncRequest._();
+  @$core.override
+  AccountRevocationSyncRequest createEmptyInstance() =>
+      AccountRevocationSyncRequest._();
+  @$core.pragma('dart2js:noInline')
+  static AccountRevocationSyncRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<AccountRevocationSyncRequest>(
+          AccountRevocationSyncRequest.$_createMessage);
+  static AccountRevocationSyncRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get requestId => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set requestId($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasRequestId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearRequestId() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.String get accountId => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set accountId($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasAccountId() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearAccountId() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.String get daemonId => $_getSZ(2);
+  @$pb.TagNumber(3)
+  set daemonId($core.String value) => $_setString(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasDaemonId() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearDaemonId() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $fixnum.Int64 get afterSeq => $_getI64(3);
+  @$pb.TagNumber(4)
+  set afterSeq($fixnum.Int64 value) => $_setInt64(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasAfterSeq() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearAfterSeq() => $_clearField(4);
+}
+
+/// AccountRevocationSyncResponse returns the durable delta after after_seq.
+class AccountRevocationSyncResponse extends $pb.GeneratedMessage {
+  factory AccountRevocationSyncResponse({
+    $core.String? requestId,
+    $core.Iterable<AccountSubjectRevocation>? revocations,
+    $fixnum.Int64? latestSeq,
+  }) {
+    final result = AccountRevocationSyncResponse._();
+    if (requestId != null) result.requestId = requestId;
+    if (revocations != null) result.revocations.addAll(revocations);
+    if (latestSeq != null) result.latestSeq = latestSeq;
+    return result;
+  }
+
+  AccountRevocationSyncResponse._();
+
+  factory AccountRevocationSyncResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      AccountRevocationSyncResponse()..mergeFromBuffer(data, registry);
+  factory AccountRevocationSyncResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      AccountRevocationSyncResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'AccountRevocationSyncResponse',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'anytty.cloud.v1'),
+      createEmptyInstance: AccountRevocationSyncResponse.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'requestId')
+    ..pPM<AccountSubjectRevocation>(2, _omitFieldNames ? '' : 'revocations',
+        subBuilder: AccountSubjectRevocation.$_createMessage)
+    ..a<$fixnum.Int64>(
+        3, _omitFieldNames ? '' : 'latestSeq', $pb.PbFieldType.OU6,
+        defaultOrMaker: $fixnum.Int64.ZERO)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  AccountRevocationSyncResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  AccountRevocationSyncResponse copyWith(
+          void Function(AccountRevocationSyncResponse) updates) =>
+      super.copyWith(
+              (message) => updates(message as AccountRevocationSyncResponse))
+          as AccountRevocationSyncResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use AccountRevocationSyncResponse() / AccountRevocationSyncResponse.new instead')
+  static AccountRevocationSyncResponse create() =>
+      AccountRevocationSyncResponse._();
+  static $pb.GeneratedMessage $_createMessage() =>
+      AccountRevocationSyncResponse._();
+  @$core.override
+  AccountRevocationSyncResponse createEmptyInstance() =>
+      AccountRevocationSyncResponse._();
+  @$core.pragma('dart2js:noInline')
+  static AccountRevocationSyncResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<AccountRevocationSyncResponse>(
+          AccountRevocationSyncResponse.$_createMessage);
+  static AccountRevocationSyncResponse? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get requestId => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set requestId($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasRequestId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearRequestId() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $pb.PbList<AccountSubjectRevocation> get revocations => $_getList(1);
+
+  @$pb.TagNumber(3)
+  $fixnum.Int64 get latestSeq => $_getI64(2);
+  @$pb.TagNumber(3)
+  set latestSeq($fixnum.Int64 value) => $_setInt64(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasLatestSeq() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearLatestSeq() => $_clearField(3);
+}
+
 enum EdgeEvent_Payload {
   hello,
   snapshotBegin,
@@ -2382,6 +2782,7 @@ enum EdgeEvent_Payload {
   relayUsageBatch,
   daemonStateSync,
   publicCertificateRenew,
+  accountRevocationSync,
   notSet
 }
 
@@ -2417,6 +2818,7 @@ class EdgeEvent extends $pb.GeneratedMessage {
     $5.RelayUsageBatch? relayUsageBatch,
     DaemonStateSyncRequest? daemonStateSync,
     $0.EdgePublicCertificateRenewRequest? publicCertificateRenew,
+    AccountRevocationSyncRequest? accountRevocationSync,
   }) {
     final result = EdgeEvent._();
     if (protocolVersion != null) result.protocolVersion = protocolVersion;
@@ -2450,6 +2852,8 @@ class EdgeEvent extends $pb.GeneratedMessage {
     if (daemonStateSync != null) result.daemonStateSync = daemonStateSync;
     if (publicCertificateRenew != null)
       result.publicCertificateRenew = publicCertificateRenew;
+    if (accountRevocationSync != null)
+      result.accountRevocationSync = accountRevocationSync;
     return result;
   }
 
@@ -2485,6 +2889,7 @@ class EdgeEvent extends $pb.GeneratedMessage {
     39: EdgeEvent_Payload.relayUsageBatch,
     40: EdgeEvent_Payload.daemonStateSync,
     41: EdgeEvent_Payload.publicCertificateRenew,
+    42: EdgeEvent_Payload.accountRevocationSync,
     0: EdgeEvent_Payload.notSet
   };
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
@@ -2513,7 +2918,8 @@ class EdgeEvent extends $pb.GeneratedMessage {
       38,
       39,
       40,
-      41
+      41,
+      42
     ])
     ..aI(1, _omitFieldNames ? '' : 'protocolVersion',
         fieldType: $pb.PbFieldType.OU3)
@@ -2571,6 +2977,9 @@ class EdgeEvent extends $pb.GeneratedMessage {
     ..aOM<$0.EdgePublicCertificateRenewRequest>(
         41, _omitFieldNames ? '' : 'publicCertificateRenew',
         subBuilder: $0.EdgePublicCertificateRenewRequest.$_createMessage)
+    ..aOM<AccountRevocationSyncRequest>(
+        42, _omitFieldNames ? '' : 'accountRevocationSync',
+        subBuilder: AccountRevocationSyncRequest.$_createMessage)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -2614,6 +3023,7 @@ class EdgeEvent extends $pb.GeneratedMessage {
   @$pb.TagNumber(39)
   @$pb.TagNumber(40)
   @$pb.TagNumber(41)
+  @$pb.TagNumber(42)
   EdgeEvent_Payload whichPayload() => _EdgeEvent_PayloadByTag[$_whichOneof(0)]!;
   @$pb.TagNumber(20)
   @$pb.TagNumber(21)
@@ -2636,6 +3046,7 @@ class EdgeEvent extends $pb.GeneratedMessage {
   @$pb.TagNumber(39)
   @$pb.TagNumber(40)
   @$pb.TagNumber(41)
+  @$pb.TagNumber(42)
   void clearPayload() => $_clearField($_whichOneof(0));
 
   @$pb.TagNumber(1)
@@ -2939,6 +3350,18 @@ class EdgeEvent extends $pb.GeneratedMessage {
   @$pb.TagNumber(41)
   $0.EdgePublicCertificateRenewRequest ensurePublicCertificateRenew() =>
       $_ensure(27);
+
+  @$pb.TagNumber(42)
+  AccountRevocationSyncRequest get accountRevocationSync => $_getN(28);
+  @$pb.TagNumber(42)
+  set accountRevocationSync(AccountRevocationSyncRequest value) =>
+      $_setField(42, value);
+  @$pb.TagNumber(42)
+  $core.bool hasAccountRevocationSync() => $_has(28);
+  @$pb.TagNumber(42)
+  void clearAccountRevocationSync() => $_clearField(42);
+  @$pb.TagNumber(42)
+  AccountRevocationSyncRequest ensureAccountRevocationSync() => $_ensure(28);
 }
 
 enum ControllerCommand_Payload {
@@ -2964,6 +3387,8 @@ enum ControllerCommand_Payload {
   relayAccountAction,
   daemonStateSyncChunk,
   daemonStateSyncEnd,
+  accountSubjectRevocationDelta,
+  accountRevocationSync,
   notSet
 }
 
@@ -3000,6 +3425,8 @@ class ControllerCommand extends $pb.GeneratedMessage {
     $5.RelayAccountAction? relayAccountAction,
     DaemonStateSyncChunk? daemonStateSyncChunk,
     DaemonStateSyncEnd? daemonStateSyncEnd,
+    AccountSubjectRevocationDelta? accountSubjectRevocationDelta,
+    AccountRevocationSyncResponse? accountRevocationSync,
   }) {
     final result = ControllerCommand._();
     if (protocolVersion != null) result.protocolVersion = protocolVersion;
@@ -3038,6 +3465,10 @@ class ControllerCommand extends $pb.GeneratedMessage {
       result.daemonStateSyncChunk = daemonStateSyncChunk;
     if (daemonStateSyncEnd != null)
       result.daemonStateSyncEnd = daemonStateSyncEnd;
+    if (accountSubjectRevocationDelta != null)
+      result.accountSubjectRevocationDelta = accountSubjectRevocationDelta;
+    if (accountRevocationSync != null)
+      result.accountRevocationSync = accountRevocationSync;
     return result;
   }
 
@@ -3074,6 +3505,8 @@ class ControllerCommand extends $pb.GeneratedMessage {
     39: ControllerCommand_Payload.relayAccountAction,
     40: ControllerCommand_Payload.daemonStateSyncChunk,
     41: ControllerCommand_Payload.daemonStateSyncEnd,
+    42: ControllerCommand_Payload.accountSubjectRevocationDelta,
+    43: ControllerCommand_Payload.accountRevocationSync,
     0: ControllerCommand_Payload.notSet
   };
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
@@ -3103,7 +3536,9 @@ class ControllerCommand extends $pb.GeneratedMessage {
       38,
       39,
       40,
-      41
+      41,
+      42,
+      43
     ])
     ..aI(1, _omitFieldNames ? '' : 'protocolVersion',
         fieldType: $pb.PbFieldType.OU3)
@@ -3167,6 +3602,12 @@ class ControllerCommand extends $pb.GeneratedMessage {
         subBuilder: DaemonStateSyncChunk.$_createMessage)
     ..aOM<DaemonStateSyncEnd>(41, _omitFieldNames ? '' : 'daemonStateSyncEnd',
         subBuilder: DaemonStateSyncEnd.$_createMessage)
+    ..aOM<AccountSubjectRevocationDelta>(
+        42, _omitFieldNames ? '' : 'accountSubjectRevocationDelta',
+        subBuilder: AccountSubjectRevocationDelta.$_createMessage)
+    ..aOM<AccountRevocationSyncResponse>(
+        43, _omitFieldNames ? '' : 'accountRevocationSync',
+        subBuilder: AccountRevocationSyncResponse.$_createMessage)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -3213,6 +3654,8 @@ class ControllerCommand extends $pb.GeneratedMessage {
   @$pb.TagNumber(39)
   @$pb.TagNumber(40)
   @$pb.TagNumber(41)
+  @$pb.TagNumber(42)
+  @$pb.TagNumber(43)
   ControllerCommand_Payload whichPayload() =>
       _ControllerCommand_PayloadByTag[$_whichOneof(0)]!;
   @$pb.TagNumber(20)
@@ -3237,6 +3680,8 @@ class ControllerCommand extends $pb.GeneratedMessage {
   @$pb.TagNumber(39)
   @$pb.TagNumber(40)
   @$pb.TagNumber(41)
+  @$pb.TagNumber(42)
+  @$pb.TagNumber(43)
   void clearPayload() => $_clearField($_whichOneof(0));
 
   @$pb.TagNumber(1)
@@ -3551,6 +3996,31 @@ class ControllerCommand extends $pb.GeneratedMessage {
   void clearDaemonStateSyncEnd() => $_clearField(41);
   @$pb.TagNumber(41)
   DaemonStateSyncEnd ensureDaemonStateSyncEnd() => $_ensure(28);
+
+  @$pb.TagNumber(42)
+  AccountSubjectRevocationDelta get accountSubjectRevocationDelta => $_getN(29);
+  @$pb.TagNumber(42)
+  set accountSubjectRevocationDelta(AccountSubjectRevocationDelta value) =>
+      $_setField(42, value);
+  @$pb.TagNumber(42)
+  $core.bool hasAccountSubjectRevocationDelta() => $_has(29);
+  @$pb.TagNumber(42)
+  void clearAccountSubjectRevocationDelta() => $_clearField(42);
+  @$pb.TagNumber(42)
+  AccountSubjectRevocationDelta ensureAccountSubjectRevocationDelta() =>
+      $_ensure(29);
+
+  @$pb.TagNumber(43)
+  AccountRevocationSyncResponse get accountRevocationSync => $_getN(30);
+  @$pb.TagNumber(43)
+  set accountRevocationSync(AccountRevocationSyncResponse value) =>
+      $_setField(43, value);
+  @$pb.TagNumber(43)
+  $core.bool hasAccountRevocationSync() => $_has(30);
+  @$pb.TagNumber(43)
+  void clearAccountRevocationSync() => $_clearField(43);
+  @$pb.TagNumber(43)
+  AccountRevocationSyncResponse ensureAccountRevocationSync() => $_ensure(30);
 }
 
 /// EdgeControl 是 Edge 与 Controller 之间唯一长连接控制流。

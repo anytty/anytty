@@ -177,7 +177,7 @@ class ConnectionRouteKind extends $pb.ProtobufEnum {
   const ConnectionRouteKind._(super.value, super.name);
 }
 
-/// ConnectionObservedPath 是已建立 WebRTC candidate pair 的中性路径投影。
+/// ConnectionObservedPath 是已建立连接路径的中性投影。
 class ConnectionObservedPath extends $pb.ProtobufEnum {
   static const ConnectionObservedPath CONNECTION_OBSERVED_PATH_UNSPECIFIED =
       ConnectionObservedPath._(

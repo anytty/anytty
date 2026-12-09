@@ -22,18 +22,18 @@ func TestEndpointRegistryProtoRoundTripCoversAllRouteKinds(t *testing.T) {
 					ID: "local", Kind: RouteLocalUnix, Enabled: true, Priority: priority(10), Source: SourceLocal, PolicySource: SourceUser, Socket: "auto",
 				},
 				"direct": {
-					ID: "direct", Kind: RouteDirectWebRTCTCP, Enabled: true, Priority: priority(20), CredentialRef: "grant:studio",
+					ID: "direct", Kind: RouteDirectQUIC, Enabled: true, Priority: priority(20), CredentialRef: "grant:studio",
 					Source: SourceBootstrap, PolicySource: SourceUser, SignalingAddresses: []string{"studio.local:41120"},
 					ICETCPAddresses: []string{"studio.local:41121"}, AdvertisedAddresses: []string{"203.0.113.10:41121"}, ServerName: "studio.local",
 				},
 				"ssh": {
-					ID: "ssh", Kind: RouteSSHWebRTCTCP, Enabled: true, Priority: priority(30), CredentialRef: "grant:ssh-studio", SSHCredentialRef: "ssh:studio",
+					ID: "ssh", Kind: RouteSSHTCP, Enabled: true, Priority: priority(30), CredentialRef: "grant:ssh-studio", SSHCredentialRef: "ssh:studio",
 					Source: SourceManual, PolicySource: SourceUser, Host: "studio-ssh", Port: 22, User: "build",
 					HostKeyFingerprints: []string{"SHA256:ssh-host"}, RemoteSignalingAddress: "127.0.0.1:41120", RemoteICETCPAddress: "127.0.0.1:41121",
 					CredentialDescriptor: &CredentialDescriptor{DescriptorID: "ssh-key", Kind: CredentialSSHPrivateKey, Exportable: true},
 				},
 				"cloud": {
-					ID: "cloud", Kind: RouteManagedWebRTC, Enabled: true, Priority: priority(40), CredentialRef: "grant:studio",
+					ID: "cloud", Kind: RouteCloudQUIC, Enabled: true, Priority: priority(40), CredentialRef: "grant:studio",
 					Source: SourceCloud, PolicySource: SourceUser, TargetDeviceID: identity.DeviceID, AccountProfileRef: "default", RelayMode: RelayOnly, RelayTransport: RelayTransportTCP,
 				},
 			},

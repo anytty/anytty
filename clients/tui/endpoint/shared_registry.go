@@ -224,9 +224,9 @@ func registryFileExists(path string) bool {
 
 // configFromSharedEndpoint reduces one shared Endpoint to the single-route
 // Config the v2 host understands. Preference is local-unix, then ssh, then
-// direct, then managed cloud: an old registry that carries a webrtc/cloud
+// direct, then cloud: an old registry that carries a direct/cloud
 // route beside a unix/tcp/ssh route projects the dialable one, so the endpoint
-// degrades instead of being listed as an unconfigured WebRTC route. A
+// degrades instead of being listed as an unconfigured direct route. A
 // direct/managed-only endpoint still projects its route and stays listed (the
 // planner reports a readable no-eligible-route state when it is not enabled).
 func configFromSharedEndpoint(shared clientendpoint.Endpoint) (Config, bool) {
@@ -259,21 +259,21 @@ func configFromSharedEndpoint(shared clientendpoint.Endpoint) (Config, bool) {
 		applyIdentity()
 		return cfg, true
 	}
-	if route, ok := selectRoute(clientendpoint.RouteSSHWebRTCTCP); ok {
-		cfg.ConnectMode = ConnectSSHWebRTC
+	if route, ok := selectRoute(clientendpoint.RouteSSHTCP); ok {
+		cfg.ConnectMode = ConnectSSHTCP
 		cfg.CredentialRef = route.CredentialRef
 		applyIdentity()
 		return cfg, true
 	}
-	if route, ok := selectRoute(clientendpoint.RouteDirectWebRTCTCP); ok {
-		cfg.ConnectMode = ConnectDirectWebRTC
+	if route, ok := selectRoute(clientendpoint.RouteDirectQUIC); ok {
+		cfg.ConnectMode = ConnectDirectQUIC
 		cfg.SignalingAddresses = append([]string(nil), route.SignalingAddresses...)
 		cfg.ICETCPAddresses = append([]string(nil), route.ICETCPAddresses...)
 		applyIdentity()
 		return cfg, true
 	}
-	if route, ok := selectRoute(clientendpoint.RouteManagedWebRTC); ok {
-		cfg.ConnectMode = ConnectManagedWebRTC
+	if route, ok := selectRoute(clientendpoint.RouteCloudQUIC); ok {
+		cfg.ConnectMode = ConnectCloudQUIC
 		cfg.CredentialRef = route.CredentialRef
 		applyIdentity()
 		return cfg, true

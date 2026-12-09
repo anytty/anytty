@@ -386,7 +386,7 @@ func indexOf(text, want string) int {
 // crash notices must still surface.
 func TestEndpointHealthNoticeIsNotAToast(t *testing.T) {
 	m := newModel(nil, false)
-	m.Update(app.NoticeMsg{Level: "warning", Message: `endpoint device-V55ROrkr7rSJuXEYm8V0Lg offline: route "cloud" (managed-webrtc) failed; check this route's configuration or choose another configured route: Cloud connection failed (RPC NotFound): cached`})
+	m.Update(app.NoticeMsg{Level: "warning", Message: `endpoint device-V55ROrkr7rSJuXEYm8V0Lg offline: route "cloud" (cloud-quic) failed; check this route's configuration or choose another configured route: Cloud connection failed (RPC NotFound): cached`})
 	if len(m.logLines) != 0 {
 		t.Fatalf("endpoint route failure must not be logged: %q", m.logLines)
 	}

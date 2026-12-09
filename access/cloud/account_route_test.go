@@ -106,7 +106,7 @@ func TestAccountCloudRouteIssuerPlugsIntoAccessStoreWithoutActiveEdge(t *testing
 	if result.AccountRoute == nil || len(result.AccountRoute.GetRoutes()) != 1 {
 		t.Fatalf("account route projection = %+v", result.AccountRoute)
 	}
-	if managed := result.AccountRoute.GetRoutes()[0].GetManagedWebrtc(); managed == nil || managed.GetTargetDeviceId() != identity.DeviceID {
+	if managed := result.AccountRoute.GetRoutes()[0].GetCloudQuic(); managed == nil || managed.GetTargetDeviceId() != identity.DeviceID {
 		t.Fatalf("managed account route = %+v", result.AccountRoute.GetRoutes()[0])
 	}
 }

@@ -1480,6 +1480,426 @@ class RevokeAccountRefreshTokenResponse extends $pb.GeneratedMessage {
   static RevokeAccountRefreshTokenResponse? _defaultInstance;
 }
 
+/// AccountClientSubjectProjection 是账号所有者的客户端 subject key 撤销台账投影。
+/// 它只暴露撤销元数据，不包含客户端私钥、Grant 或账号 token。
+class AccountClientSubjectProjection extends $pb.GeneratedMessage {
+  factory AccountClientSubjectProjection({
+    $core.String? subjectKeyFingerprint,
+    $core.String? lastDaemonId,
+    $core.bool? revoked,
+    $0.Timestamp? firstSeenAt,
+    $0.Timestamp? lastSeenAt,
+    $0.Timestamp? revokedAt,
+    $fixnum.Int64? revocationSeq,
+    $core.String? reason,
+  }) {
+    final result = AccountClientSubjectProjection._();
+    if (subjectKeyFingerprint != null)
+      result.subjectKeyFingerprint = subjectKeyFingerprint;
+    if (lastDaemonId != null) result.lastDaemonId = lastDaemonId;
+    if (revoked != null) result.revoked = revoked;
+    if (firstSeenAt != null) result.firstSeenAt = firstSeenAt;
+    if (lastSeenAt != null) result.lastSeenAt = lastSeenAt;
+    if (revokedAt != null) result.revokedAt = revokedAt;
+    if (revocationSeq != null) result.revocationSeq = revocationSeq;
+    if (reason != null) result.reason = reason;
+    return result;
+  }
+
+  AccountClientSubjectProjection._();
+
+  factory AccountClientSubjectProjection.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      AccountClientSubjectProjection()..mergeFromBuffer(data, registry);
+  factory AccountClientSubjectProjection.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      AccountClientSubjectProjection()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'AccountClientSubjectProjection',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'anytty.cloud.v1'),
+      createEmptyInstance: AccountClientSubjectProjection.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'subjectKeyFingerprint')
+    ..aOS(2, _omitFieldNames ? '' : 'lastDaemonId')
+    ..aOB(3, _omitFieldNames ? '' : 'revoked')
+    ..aOM<$0.Timestamp>(4, _omitFieldNames ? '' : 'firstSeenAt',
+        subBuilder: $0.Timestamp.$_createMessage)
+    ..aOM<$0.Timestamp>(5, _omitFieldNames ? '' : 'lastSeenAt',
+        subBuilder: $0.Timestamp.$_createMessage)
+    ..aOM<$0.Timestamp>(6, _omitFieldNames ? '' : 'revokedAt',
+        subBuilder: $0.Timestamp.$_createMessage)
+    ..a<$fixnum.Int64>(
+        7, _omitFieldNames ? '' : 'revocationSeq', $pb.PbFieldType.OU6,
+        defaultOrMaker: $fixnum.Int64.ZERO)
+    ..aOS(8, _omitFieldNames ? '' : 'reason')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  AccountClientSubjectProjection clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  AccountClientSubjectProjection copyWith(
+          void Function(AccountClientSubjectProjection) updates) =>
+      super.copyWith(
+              (message) => updates(message as AccountClientSubjectProjection))
+          as AccountClientSubjectProjection;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use AccountClientSubjectProjection() / AccountClientSubjectProjection.new instead')
+  static AccountClientSubjectProjection create() =>
+      AccountClientSubjectProjection._();
+  static $pb.GeneratedMessage $_createMessage() =>
+      AccountClientSubjectProjection._();
+  @$core.override
+  AccountClientSubjectProjection createEmptyInstance() =>
+      AccountClientSubjectProjection._();
+  @$core.pragma('dart2js:noInline')
+  static AccountClientSubjectProjection getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<AccountClientSubjectProjection>(
+          AccountClientSubjectProjection.$_createMessage);
+  static AccountClientSubjectProjection? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get subjectKeyFingerprint => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set subjectKeyFingerprint($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasSubjectKeyFingerprint() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearSubjectKeyFingerprint() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.String get lastDaemonId => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set lastDaemonId($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasLastDaemonId() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearLastDaemonId() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.bool get revoked => $_getBF(2);
+  @$pb.TagNumber(3)
+  set revoked($core.bool value) => $_setBool(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasRevoked() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearRevoked() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $0.Timestamp get firstSeenAt => $_getN(3);
+  @$pb.TagNumber(4)
+  set firstSeenAt($0.Timestamp value) => $_setField(4, value);
+  @$pb.TagNumber(4)
+  $core.bool hasFirstSeenAt() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearFirstSeenAt() => $_clearField(4);
+  @$pb.TagNumber(4)
+  $0.Timestamp ensureFirstSeenAt() => $_ensure(3);
+
+  @$pb.TagNumber(5)
+  $0.Timestamp get lastSeenAt => $_getN(4);
+  @$pb.TagNumber(5)
+  set lastSeenAt($0.Timestamp value) => $_setField(5, value);
+  @$pb.TagNumber(5)
+  $core.bool hasLastSeenAt() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearLastSeenAt() => $_clearField(5);
+  @$pb.TagNumber(5)
+  $0.Timestamp ensureLastSeenAt() => $_ensure(4);
+
+  @$pb.TagNumber(6)
+  $0.Timestamp get revokedAt => $_getN(5);
+  @$pb.TagNumber(6)
+  set revokedAt($0.Timestamp value) => $_setField(6, value);
+  @$pb.TagNumber(6)
+  $core.bool hasRevokedAt() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearRevokedAt() => $_clearField(6);
+  @$pb.TagNumber(6)
+  $0.Timestamp ensureRevokedAt() => $_ensure(5);
+
+  @$pb.TagNumber(7)
+  $fixnum.Int64 get revocationSeq => $_getI64(6);
+  @$pb.TagNumber(7)
+  set revocationSeq($fixnum.Int64 value) => $_setInt64(6, value);
+  @$pb.TagNumber(7)
+  $core.bool hasRevocationSeq() => $_has(6);
+  @$pb.TagNumber(7)
+  void clearRevocationSeq() => $_clearField(7);
+
+  @$pb.TagNumber(8)
+  $core.String get reason => $_getSZ(7);
+  @$pb.TagNumber(8)
+  set reason($core.String value) => $_setString(7, value);
+  @$pb.TagNumber(8)
+  $core.bool hasReason() => $_has(7);
+  @$pb.TagNumber(8)
+  void clearReason() => $_clearField(8);
+}
+
+class ListAccountClientSubjectsRequest extends $pb.GeneratedMessage {
+  factory ListAccountClientSubjectsRequest() =>
+      ListAccountClientSubjectsRequest._();
+
+  ListAccountClientSubjectsRequest._();
+
+  factory ListAccountClientSubjectsRequest.fromBuffer(
+          $core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ListAccountClientSubjectsRequest()..mergeFromBuffer(data, registry);
+  factory ListAccountClientSubjectsRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ListAccountClientSubjectsRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'ListAccountClientSubjectsRequest',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'anytty.cloud.v1'),
+      createEmptyInstance: ListAccountClientSubjectsRequest.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ListAccountClientSubjectsRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ListAccountClientSubjectsRequest copyWith(
+          void Function(ListAccountClientSubjectsRequest) updates) =>
+      super.copyWith(
+              (message) => updates(message as ListAccountClientSubjectsRequest))
+          as ListAccountClientSubjectsRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use ListAccountClientSubjectsRequest() / ListAccountClientSubjectsRequest.new instead')
+  static ListAccountClientSubjectsRequest create() =>
+      ListAccountClientSubjectsRequest._();
+  static $pb.GeneratedMessage $_createMessage() =>
+      ListAccountClientSubjectsRequest._();
+  @$core.override
+  ListAccountClientSubjectsRequest createEmptyInstance() =>
+      ListAccountClientSubjectsRequest._();
+  @$core.pragma('dart2js:noInline')
+  static ListAccountClientSubjectsRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<ListAccountClientSubjectsRequest>(
+          ListAccountClientSubjectsRequest.$_createMessage);
+  static ListAccountClientSubjectsRequest? _defaultInstance;
+}
+
+class ListAccountClientSubjectsResponse extends $pb.GeneratedMessage {
+  factory ListAccountClientSubjectsResponse({
+    $core.Iterable<AccountClientSubjectProjection>? subjects,
+  }) {
+    final result = ListAccountClientSubjectsResponse._();
+    if (subjects != null) result.subjects.addAll(subjects);
+    return result;
+  }
+
+  ListAccountClientSubjectsResponse._();
+
+  factory ListAccountClientSubjectsResponse.fromBuffer(
+          $core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ListAccountClientSubjectsResponse()..mergeFromBuffer(data, registry);
+  factory ListAccountClientSubjectsResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ListAccountClientSubjectsResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'ListAccountClientSubjectsResponse',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'anytty.cloud.v1'),
+      createEmptyInstance: ListAccountClientSubjectsResponse.$_createMessage)
+    ..pPM<AccountClientSubjectProjection>(1, _omitFieldNames ? '' : 'subjects',
+        subBuilder: AccountClientSubjectProjection.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ListAccountClientSubjectsResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ListAccountClientSubjectsResponse copyWith(
+          void Function(ListAccountClientSubjectsResponse) updates) =>
+      super.copyWith((message) =>
+              updates(message as ListAccountClientSubjectsResponse))
+          as ListAccountClientSubjectsResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use ListAccountClientSubjectsResponse() / ListAccountClientSubjectsResponse.new instead')
+  static ListAccountClientSubjectsResponse create() =>
+      ListAccountClientSubjectsResponse._();
+  static $pb.GeneratedMessage $_createMessage() =>
+      ListAccountClientSubjectsResponse._();
+  @$core.override
+  ListAccountClientSubjectsResponse createEmptyInstance() =>
+      ListAccountClientSubjectsResponse._();
+  @$core.pragma('dart2js:noInline')
+  static ListAccountClientSubjectsResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<ListAccountClientSubjectsResponse>(
+          ListAccountClientSubjectsResponse.$_createMessage);
+  static ListAccountClientSubjectsResponse? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $pb.PbList<AccountClientSubjectProjection> get subjects => $_getList(0);
+}
+
+/// RevokeAccountClientSubjectRequest 只按当前认证账号的 subject fingerprint 撤销，
+/// 账号身份永远来自会话，不能由请求体指定。
+class RevokeAccountClientSubjectRequest extends $pb.GeneratedMessage {
+  factory RevokeAccountClientSubjectRequest({
+    $core.String? subjectKeyFingerprint,
+    $core.String? reason,
+  }) {
+    final result = RevokeAccountClientSubjectRequest._();
+    if (subjectKeyFingerprint != null)
+      result.subjectKeyFingerprint = subjectKeyFingerprint;
+    if (reason != null) result.reason = reason;
+    return result;
+  }
+
+  RevokeAccountClientSubjectRequest._();
+
+  factory RevokeAccountClientSubjectRequest.fromBuffer(
+          $core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      RevokeAccountClientSubjectRequest()..mergeFromBuffer(data, registry);
+  factory RevokeAccountClientSubjectRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      RevokeAccountClientSubjectRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'RevokeAccountClientSubjectRequest',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'anytty.cloud.v1'),
+      createEmptyInstance: RevokeAccountClientSubjectRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'subjectKeyFingerprint')
+    ..aOS(2, _omitFieldNames ? '' : 'reason')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  RevokeAccountClientSubjectRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  RevokeAccountClientSubjectRequest copyWith(
+          void Function(RevokeAccountClientSubjectRequest) updates) =>
+      super.copyWith((message) =>
+              updates(message as RevokeAccountClientSubjectRequest))
+          as RevokeAccountClientSubjectRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use RevokeAccountClientSubjectRequest() / RevokeAccountClientSubjectRequest.new instead')
+  static RevokeAccountClientSubjectRequest create() =>
+      RevokeAccountClientSubjectRequest._();
+  static $pb.GeneratedMessage $_createMessage() =>
+      RevokeAccountClientSubjectRequest._();
+  @$core.override
+  RevokeAccountClientSubjectRequest createEmptyInstance() =>
+      RevokeAccountClientSubjectRequest._();
+  @$core.pragma('dart2js:noInline')
+  static RevokeAccountClientSubjectRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<RevokeAccountClientSubjectRequest>(
+          RevokeAccountClientSubjectRequest.$_createMessage);
+  static RevokeAccountClientSubjectRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get subjectKeyFingerprint => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set subjectKeyFingerprint($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasSubjectKeyFingerprint() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearSubjectKeyFingerprint() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.String get reason => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set reason($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasReason() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearReason() => $_clearField(2);
+}
+
+class RevokeAccountClientSubjectResponse extends $pb.GeneratedMessage {
+  factory RevokeAccountClientSubjectResponse({
+    AccountClientSubjectProjection? subject,
+  }) {
+    final result = RevokeAccountClientSubjectResponse._();
+    if (subject != null) result.subject = subject;
+    return result;
+  }
+
+  RevokeAccountClientSubjectResponse._();
+
+  factory RevokeAccountClientSubjectResponse.fromBuffer(
+          $core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      RevokeAccountClientSubjectResponse()..mergeFromBuffer(data, registry);
+  factory RevokeAccountClientSubjectResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      RevokeAccountClientSubjectResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'RevokeAccountClientSubjectResponse',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'anytty.cloud.v1'),
+      createEmptyInstance: RevokeAccountClientSubjectResponse.$_createMessage)
+    ..aOM<AccountClientSubjectProjection>(1, _omitFieldNames ? '' : 'subject',
+        subBuilder: AccountClientSubjectProjection.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  RevokeAccountClientSubjectResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  RevokeAccountClientSubjectResponse copyWith(
+          void Function(RevokeAccountClientSubjectResponse) updates) =>
+      super.copyWith((message) =>
+              updates(message as RevokeAccountClientSubjectResponse))
+          as RevokeAccountClientSubjectResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use RevokeAccountClientSubjectResponse() / RevokeAccountClientSubjectResponse.new instead')
+  static RevokeAccountClientSubjectResponse create() =>
+      RevokeAccountClientSubjectResponse._();
+  static $pb.GeneratedMessage $_createMessage() =>
+      RevokeAccountClientSubjectResponse._();
+  @$core.override
+  RevokeAccountClientSubjectResponse createEmptyInstance() =>
+      RevokeAccountClientSubjectResponse._();
+  @$core.pragma('dart2js:noInline')
+  static RevokeAccountClientSubjectResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<RevokeAccountClientSubjectResponse>(
+          RevokeAccountClientSubjectResponse.$_createMessage);
+  static RevokeAccountClientSubjectResponse? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  AccountClientSubjectProjection get subject => $_getN(0);
+  @$pb.TagNumber(1)
+  set subject(AccountClientSubjectProjection value) => $_setField(1, value);
+  @$pb.TagNumber(1)
+  $core.bool hasSubject() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearSubject() => $_clearField(1);
+  @$pb.TagNumber(1)
+  AccountClientSubjectProjection ensureSubject() => $_ensure(0);
+}
+
 /// DeleteAccountRequest 由已登录账号所有者提交，永久删除账号及其个人数据（GDPR）。
 class DeleteAccountRequest extends $pb.GeneratedMessage {
   factory DeleteAccountRequest() => DeleteAccountRequest._();
@@ -1568,6 +1988,776 @@ class DeleteAccountResponse extends $pb.GeneratedMessage {
   static DeleteAccountResponse? _defaultInstance;
 }
 
+/// BeginDeviceLoginRequest 由无登录墙的 CLI/TUI 发起；device_name 只用于浏览器确认页展示。
+class BeginDeviceLoginRequest extends $pb.GeneratedMessage {
+  factory BeginDeviceLoginRequest({
+    $core.String? deviceName,
+    $core.String? clientVersion,
+  }) {
+    final result = BeginDeviceLoginRequest._();
+    if (deviceName != null) result.deviceName = deviceName;
+    if (clientVersion != null) result.clientVersion = clientVersion;
+    return result;
+  }
+
+  BeginDeviceLoginRequest._();
+
+  factory BeginDeviceLoginRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      BeginDeviceLoginRequest()..mergeFromBuffer(data, registry);
+  factory BeginDeviceLoginRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      BeginDeviceLoginRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'BeginDeviceLoginRequest',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'anytty.cloud.v1'),
+      createEmptyInstance: BeginDeviceLoginRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'deviceName')
+    ..aOS(2, _omitFieldNames ? '' : 'clientVersion')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  BeginDeviceLoginRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  BeginDeviceLoginRequest copyWith(
+          void Function(BeginDeviceLoginRequest) updates) =>
+      super.copyWith((message) => updates(message as BeginDeviceLoginRequest))
+          as BeginDeviceLoginRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use BeginDeviceLoginRequest() / BeginDeviceLoginRequest.new instead')
+  static BeginDeviceLoginRequest create() => BeginDeviceLoginRequest._();
+  static $pb.GeneratedMessage $_createMessage() => BeginDeviceLoginRequest._();
+  @$core.override
+  BeginDeviceLoginRequest createEmptyInstance() => BeginDeviceLoginRequest._();
+  @$core.pragma('dart2js:noInline')
+  static BeginDeviceLoginRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<BeginDeviceLoginRequest>(
+          BeginDeviceLoginRequest.$_createMessage);
+  static BeginDeviceLoginRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get deviceName => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set deviceName($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasDeviceName() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearDeviceName() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.String get clientVersion => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set clientVersion($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasClientVersion() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearClientVersion() => $_clearField(2);
+}
+
+class BeginDeviceLoginResponse extends $pb.GeneratedMessage {
+  factory BeginDeviceLoginResponse({
+    $core.String? deviceCode,
+    $core.String? userCode,
+    $core.String? verificationUri,
+    $0.Timestamp? expiresAt,
+    $fixnum.Int64? intervalSeconds,
+  }) {
+    final result = BeginDeviceLoginResponse._();
+    if (deviceCode != null) result.deviceCode = deviceCode;
+    if (userCode != null) result.userCode = userCode;
+    if (verificationUri != null) result.verificationUri = verificationUri;
+    if (expiresAt != null) result.expiresAt = expiresAt;
+    if (intervalSeconds != null) result.intervalSeconds = intervalSeconds;
+    return result;
+  }
+
+  BeginDeviceLoginResponse._();
+
+  factory BeginDeviceLoginResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      BeginDeviceLoginResponse()..mergeFromBuffer(data, registry);
+  factory BeginDeviceLoginResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      BeginDeviceLoginResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'BeginDeviceLoginResponse',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'anytty.cloud.v1'),
+      createEmptyInstance: BeginDeviceLoginResponse.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'deviceCode')
+    ..aOS(2, _omitFieldNames ? '' : 'userCode')
+    ..aOS(3, _omitFieldNames ? '' : 'verificationUri')
+    ..aOM<$0.Timestamp>(4, _omitFieldNames ? '' : 'expiresAt',
+        subBuilder: $0.Timestamp.$_createMessage)
+    ..aInt64(5, _omitFieldNames ? '' : 'intervalSeconds')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  BeginDeviceLoginResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  BeginDeviceLoginResponse copyWith(
+          void Function(BeginDeviceLoginResponse) updates) =>
+      super.copyWith((message) => updates(message as BeginDeviceLoginResponse))
+          as BeginDeviceLoginResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use BeginDeviceLoginResponse() / BeginDeviceLoginResponse.new instead')
+  static BeginDeviceLoginResponse create() => BeginDeviceLoginResponse._();
+  static $pb.GeneratedMessage $_createMessage() => BeginDeviceLoginResponse._();
+  @$core.override
+  BeginDeviceLoginResponse createEmptyInstance() =>
+      BeginDeviceLoginResponse._();
+  @$core.pragma('dart2js:noInline')
+  static BeginDeviceLoginResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<BeginDeviceLoginResponse>(
+          BeginDeviceLoginResponse.$_createMessage);
+  static BeginDeviceLoginResponse? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get deviceCode => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set deviceCode($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasDeviceCode() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearDeviceCode() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.String get userCode => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set userCode($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasUserCode() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearUserCode() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.String get verificationUri => $_getSZ(2);
+  @$pb.TagNumber(3)
+  set verificationUri($core.String value) => $_setString(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasVerificationUri() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearVerificationUri() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $0.Timestamp get expiresAt => $_getN(3);
+  @$pb.TagNumber(4)
+  set expiresAt($0.Timestamp value) => $_setField(4, value);
+  @$pb.TagNumber(4)
+  $core.bool hasExpiresAt() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearExpiresAt() => $_clearField(4);
+  @$pb.TagNumber(4)
+  $0.Timestamp ensureExpiresAt() => $_ensure(3);
+
+  @$pb.TagNumber(5)
+  $fixnum.Int64 get intervalSeconds => $_getI64(4);
+  @$pb.TagNumber(5)
+  set intervalSeconds($fixnum.Int64 value) => $_setInt64(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasIntervalSeconds() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearIntervalSeconds() => $_clearField(5);
+}
+
+class PollDeviceLoginRequest extends $pb.GeneratedMessage {
+  factory PollDeviceLoginRequest({
+    $core.String? deviceCode,
+  }) {
+    final result = PollDeviceLoginRequest._();
+    if (deviceCode != null) result.deviceCode = deviceCode;
+    return result;
+  }
+
+  PollDeviceLoginRequest._();
+
+  factory PollDeviceLoginRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      PollDeviceLoginRequest()..mergeFromBuffer(data, registry);
+  factory PollDeviceLoginRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      PollDeviceLoginRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'PollDeviceLoginRequest',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'anytty.cloud.v1'),
+      createEmptyInstance: PollDeviceLoginRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'deviceCode')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  PollDeviceLoginRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  PollDeviceLoginRequest copyWith(
+          void Function(PollDeviceLoginRequest) updates) =>
+      super.copyWith((message) => updates(message as PollDeviceLoginRequest))
+          as PollDeviceLoginRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use PollDeviceLoginRequest() / PollDeviceLoginRequest.new instead')
+  static PollDeviceLoginRequest create() => PollDeviceLoginRequest._();
+  static $pb.GeneratedMessage $_createMessage() => PollDeviceLoginRequest._();
+  @$core.override
+  PollDeviceLoginRequest createEmptyInstance() => PollDeviceLoginRequest._();
+  @$core.pragma('dart2js:noInline')
+  static PollDeviceLoginRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<PollDeviceLoginRequest>(
+          PollDeviceLoginRequest.$_createMessage);
+  static PollDeviceLoginRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get deviceCode => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set deviceCode($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasDeviceCode() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearDeviceCode() => $_clearField(1);
+}
+
+class PollDeviceLoginResponse extends $pb.GeneratedMessage {
+  factory PollDeviceLoginResponse({
+    DeviceLoginStatus? status,
+    AccountProfile? account,
+    $core.Iterable<AccountRole>? roles,
+    AccountTokenCredential? credential,
+    $fixnum.Int64? intervalSeconds,
+  }) {
+    final result = PollDeviceLoginResponse._();
+    if (status != null) result.status = status;
+    if (account != null) result.account = account;
+    if (roles != null) result.roles.addAll(roles);
+    if (credential != null) result.credential = credential;
+    if (intervalSeconds != null) result.intervalSeconds = intervalSeconds;
+    return result;
+  }
+
+  PollDeviceLoginResponse._();
+
+  factory PollDeviceLoginResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      PollDeviceLoginResponse()..mergeFromBuffer(data, registry);
+  factory PollDeviceLoginResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      PollDeviceLoginResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'PollDeviceLoginResponse',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'anytty.cloud.v1'),
+      createEmptyInstance: PollDeviceLoginResponse.$_createMessage)
+    ..aE<DeviceLoginStatus>(1, _omitFieldNames ? '' : 'status',
+        enumValues: DeviceLoginStatus.values)
+    ..aOM<AccountProfile>(2, _omitFieldNames ? '' : 'account',
+        subBuilder: AccountProfile.$_createMessage)
+    ..pc<AccountRole>(3, _omitFieldNames ? '' : 'roles', $pb.PbFieldType.KE,
+        valueOf: AccountRole.valueOf,
+        enumValues: AccountRole.values,
+        defaultEnumValue: AccountRole.ACCOUNT_ROLE_UNSPECIFIED)
+    ..aOM<AccountTokenCredential>(4, _omitFieldNames ? '' : 'credential',
+        subBuilder: AccountTokenCredential.$_createMessage)
+    ..aInt64(5, _omitFieldNames ? '' : 'intervalSeconds')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  PollDeviceLoginResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  PollDeviceLoginResponse copyWith(
+          void Function(PollDeviceLoginResponse) updates) =>
+      super.copyWith((message) => updates(message as PollDeviceLoginResponse))
+          as PollDeviceLoginResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use PollDeviceLoginResponse() / PollDeviceLoginResponse.new instead')
+  static PollDeviceLoginResponse create() => PollDeviceLoginResponse._();
+  static $pb.GeneratedMessage $_createMessage() => PollDeviceLoginResponse._();
+  @$core.override
+  PollDeviceLoginResponse createEmptyInstance() => PollDeviceLoginResponse._();
+  @$core.pragma('dart2js:noInline')
+  static PollDeviceLoginResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<PollDeviceLoginResponse>(
+          PollDeviceLoginResponse.$_createMessage);
+  static PollDeviceLoginResponse? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  DeviceLoginStatus get status => $_getN(0);
+  @$pb.TagNumber(1)
+  set status(DeviceLoginStatus value) => $_setField(1, value);
+  @$pb.TagNumber(1)
+  $core.bool hasStatus() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearStatus() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  AccountProfile get account => $_getN(1);
+  @$pb.TagNumber(2)
+  set account(AccountProfile value) => $_setField(2, value);
+  @$pb.TagNumber(2)
+  $core.bool hasAccount() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearAccount() => $_clearField(2);
+  @$pb.TagNumber(2)
+  AccountProfile ensureAccount() => $_ensure(1);
+
+  @$pb.TagNumber(3)
+  $pb.PbList<AccountRole> get roles => $_getList(2);
+
+  @$pb.TagNumber(4)
+  AccountTokenCredential get credential => $_getN(3);
+  @$pb.TagNumber(4)
+  set credential(AccountTokenCredential value) => $_setField(4, value);
+  @$pb.TagNumber(4)
+  $core.bool hasCredential() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearCredential() => $_clearField(4);
+  @$pb.TagNumber(4)
+  AccountTokenCredential ensureCredential() => $_ensure(3);
+
+  @$pb.TagNumber(5)
+  $fixnum.Int64 get intervalSeconds => $_getI64(4);
+  @$pb.TagNumber(5)
+  set intervalSeconds($fixnum.Int64 value) => $_setInt64(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasIntervalSeconds() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearIntervalSeconds() => $_clearField(5);
+}
+
+class ApproveDeviceLoginRequest extends $pb.GeneratedMessage {
+  factory ApproveDeviceLoginRequest({
+    $core.String? userCode,
+    $core.bool? allow,
+  }) {
+    final result = ApproveDeviceLoginRequest._();
+    if (userCode != null) result.userCode = userCode;
+    if (allow != null) result.allow = allow;
+    return result;
+  }
+
+  ApproveDeviceLoginRequest._();
+
+  factory ApproveDeviceLoginRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ApproveDeviceLoginRequest()..mergeFromBuffer(data, registry);
+  factory ApproveDeviceLoginRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ApproveDeviceLoginRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'ApproveDeviceLoginRequest',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'anytty.cloud.v1'),
+      createEmptyInstance: ApproveDeviceLoginRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'userCode')
+    ..aOB(2, _omitFieldNames ? '' : 'allow')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ApproveDeviceLoginRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ApproveDeviceLoginRequest copyWith(
+          void Function(ApproveDeviceLoginRequest) updates) =>
+      super.copyWith((message) => updates(message as ApproveDeviceLoginRequest))
+          as ApproveDeviceLoginRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use ApproveDeviceLoginRequest() / ApproveDeviceLoginRequest.new instead')
+  static ApproveDeviceLoginRequest create() => ApproveDeviceLoginRequest._();
+  static $pb.GeneratedMessage $_createMessage() =>
+      ApproveDeviceLoginRequest._();
+  @$core.override
+  ApproveDeviceLoginRequest createEmptyInstance() =>
+      ApproveDeviceLoginRequest._();
+  @$core.pragma('dart2js:noInline')
+  static ApproveDeviceLoginRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<ApproveDeviceLoginRequest>(
+          ApproveDeviceLoginRequest.$_createMessage);
+  static ApproveDeviceLoginRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get userCode => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set userCode($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasUserCode() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearUserCode() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.bool get allow => $_getBF(1);
+  @$pb.TagNumber(2)
+  set allow($core.bool value) => $_setBool(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasAllow() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearAllow() => $_clearField(2);
+}
+
+class ApproveDeviceLoginResponse extends $pb.GeneratedMessage {
+  factory ApproveDeviceLoginResponse() => ApproveDeviceLoginResponse._();
+
+  ApproveDeviceLoginResponse._();
+
+  factory ApproveDeviceLoginResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ApproveDeviceLoginResponse()..mergeFromBuffer(data, registry);
+  factory ApproveDeviceLoginResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ApproveDeviceLoginResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'ApproveDeviceLoginResponse',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'anytty.cloud.v1'),
+      createEmptyInstance: ApproveDeviceLoginResponse.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ApproveDeviceLoginResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ApproveDeviceLoginResponse copyWith(
+          void Function(ApproveDeviceLoginResponse) updates) =>
+      super.copyWith(
+              (message) => updates(message as ApproveDeviceLoginResponse))
+          as ApproveDeviceLoginResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use ApproveDeviceLoginResponse() / ApproveDeviceLoginResponse.new instead')
+  static ApproveDeviceLoginResponse create() => ApproveDeviceLoginResponse._();
+  static $pb.GeneratedMessage $_createMessage() =>
+      ApproveDeviceLoginResponse._();
+  @$core.override
+  ApproveDeviceLoginResponse createEmptyInstance() =>
+      ApproveDeviceLoginResponse._();
+  @$core.pragma('dart2js:noInline')
+  static ApproveDeviceLoginResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<ApproveDeviceLoginResponse>(
+          ApproveDeviceLoginResponse.$_createMessage);
+  static ApproveDeviceLoginResponse? _defaultInstance;
+}
+
+/// AccountDeviceAttestation 是 Controller 对“同一账号的控制端公钥 + 目标 daemon”
+/// 的短期 Ed25519 背书。它不授予 terminal 权限；daemon 仍须校验后自行签发 Grant。
+class AccountDeviceAttestation extends $pb.GeneratedMessage {
+  factory AccountDeviceAttestation({
+    $core.String? accountId,
+    $core.String? daemonId,
+    $core.List<$core.int>? clientPublicKey,
+    $0.Timestamp? issuedAt,
+    $0.Timestamp? expiresAt,
+    $core.String? keyId,
+    $core.List<$core.int>? signature,
+  }) {
+    final result = AccountDeviceAttestation._();
+    if (accountId != null) result.accountId = accountId;
+    if (daemonId != null) result.daemonId = daemonId;
+    if (clientPublicKey != null) result.clientPublicKey = clientPublicKey;
+    if (issuedAt != null) result.issuedAt = issuedAt;
+    if (expiresAt != null) result.expiresAt = expiresAt;
+    if (keyId != null) result.keyId = keyId;
+    if (signature != null) result.signature = signature;
+    return result;
+  }
+
+  AccountDeviceAttestation._();
+
+  factory AccountDeviceAttestation.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      AccountDeviceAttestation()..mergeFromBuffer(data, registry);
+  factory AccountDeviceAttestation.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      AccountDeviceAttestation()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'AccountDeviceAttestation',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'anytty.cloud.v1'),
+      createEmptyInstance: AccountDeviceAttestation.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'accountId')
+    ..aOS(2, _omitFieldNames ? '' : 'daemonId')
+    ..a<$core.List<$core.int>>(
+        3, _omitFieldNames ? '' : 'clientPublicKey', $pb.PbFieldType.OY)
+    ..aOM<$0.Timestamp>(4, _omitFieldNames ? '' : 'issuedAt',
+        subBuilder: $0.Timestamp.$_createMessage)
+    ..aOM<$0.Timestamp>(5, _omitFieldNames ? '' : 'expiresAt',
+        subBuilder: $0.Timestamp.$_createMessage)
+    ..aOS(6, _omitFieldNames ? '' : 'keyId')
+    ..a<$core.List<$core.int>>(
+        7, _omitFieldNames ? '' : 'signature', $pb.PbFieldType.OY)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  AccountDeviceAttestation clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  AccountDeviceAttestation copyWith(
+          void Function(AccountDeviceAttestation) updates) =>
+      super.copyWith((message) => updates(message as AccountDeviceAttestation))
+          as AccountDeviceAttestation;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use AccountDeviceAttestation() / AccountDeviceAttestation.new instead')
+  static AccountDeviceAttestation create() => AccountDeviceAttestation._();
+  static $pb.GeneratedMessage $_createMessage() => AccountDeviceAttestation._();
+  @$core.override
+  AccountDeviceAttestation createEmptyInstance() =>
+      AccountDeviceAttestation._();
+  @$core.pragma('dart2js:noInline')
+  static AccountDeviceAttestation getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<AccountDeviceAttestation>(
+          AccountDeviceAttestation.$_createMessage);
+  static AccountDeviceAttestation? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get accountId => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set accountId($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasAccountId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearAccountId() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.String get daemonId => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set daemonId($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasDaemonId() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearDaemonId() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.List<$core.int> get clientPublicKey => $_getN(2);
+  @$pb.TagNumber(3)
+  set clientPublicKey($core.List<$core.int> value) => $_setBytes(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasClientPublicKey() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearClientPublicKey() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $0.Timestamp get issuedAt => $_getN(3);
+  @$pb.TagNumber(4)
+  set issuedAt($0.Timestamp value) => $_setField(4, value);
+  @$pb.TagNumber(4)
+  $core.bool hasIssuedAt() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearIssuedAt() => $_clearField(4);
+  @$pb.TagNumber(4)
+  $0.Timestamp ensureIssuedAt() => $_ensure(3);
+
+  @$pb.TagNumber(5)
+  $0.Timestamp get expiresAt => $_getN(4);
+  @$pb.TagNumber(5)
+  set expiresAt($0.Timestamp value) => $_setField(5, value);
+  @$pb.TagNumber(5)
+  $core.bool hasExpiresAt() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearExpiresAt() => $_clearField(5);
+  @$pb.TagNumber(5)
+  $0.Timestamp ensureExpiresAt() => $_ensure(4);
+
+  @$pb.TagNumber(6)
+  $core.String get keyId => $_getSZ(5);
+  @$pb.TagNumber(6)
+  set keyId($core.String value) => $_setString(5, value);
+  @$pb.TagNumber(6)
+  $core.bool hasKeyId() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearKeyId() => $_clearField(6);
+
+  @$pb.TagNumber(7)
+  $core.List<$core.int> get signature => $_getN(6);
+  @$pb.TagNumber(7)
+  set signature($core.List<$core.int> value) => $_setBytes(6, value);
+  @$pb.TagNumber(7)
+  $core.bool hasSignature() => $_has(6);
+  @$pb.TagNumber(7)
+  void clearSignature() => $_clearField(7);
+}
+
+class IssueAccountDeviceAttestationRequest extends $pb.GeneratedMessage {
+  factory IssueAccountDeviceAttestationRequest({
+    $core.String? daemonId,
+    $core.List<$core.int>? clientPublicKey,
+  }) {
+    final result = IssueAccountDeviceAttestationRequest._();
+    if (daemonId != null) result.daemonId = daemonId;
+    if (clientPublicKey != null) result.clientPublicKey = clientPublicKey;
+    return result;
+  }
+
+  IssueAccountDeviceAttestationRequest._();
+
+  factory IssueAccountDeviceAttestationRequest.fromBuffer(
+          $core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      IssueAccountDeviceAttestationRequest()..mergeFromBuffer(data, registry);
+  factory IssueAccountDeviceAttestationRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      IssueAccountDeviceAttestationRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'IssueAccountDeviceAttestationRequest',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'anytty.cloud.v1'),
+      createEmptyInstance: IssueAccountDeviceAttestationRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'daemonId')
+    ..a<$core.List<$core.int>>(
+        2, _omitFieldNames ? '' : 'clientPublicKey', $pb.PbFieldType.OY)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  IssueAccountDeviceAttestationRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  IssueAccountDeviceAttestationRequest copyWith(
+          void Function(IssueAccountDeviceAttestationRequest) updates) =>
+      super.copyWith((message) =>
+              updates(message as IssueAccountDeviceAttestationRequest))
+          as IssueAccountDeviceAttestationRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use IssueAccountDeviceAttestationRequest() / IssueAccountDeviceAttestationRequest.new instead')
+  static IssueAccountDeviceAttestationRequest create() =>
+      IssueAccountDeviceAttestationRequest._();
+  static $pb.GeneratedMessage $_createMessage() =>
+      IssueAccountDeviceAttestationRequest._();
+  @$core.override
+  IssueAccountDeviceAttestationRequest createEmptyInstance() =>
+      IssueAccountDeviceAttestationRequest._();
+  @$core.pragma('dart2js:noInline')
+  static IssueAccountDeviceAttestationRequest getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<
+              IssueAccountDeviceAttestationRequest>(
+          IssueAccountDeviceAttestationRequest.$_createMessage);
+  static IssueAccountDeviceAttestationRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get daemonId => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set daemonId($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasDaemonId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearDaemonId() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.List<$core.int> get clientPublicKey => $_getN(1);
+  @$pb.TagNumber(2)
+  set clientPublicKey($core.List<$core.int> value) => $_setBytes(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasClientPublicKey() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearClientPublicKey() => $_clearField(2);
+}
+
+class IssueAccountDeviceAttestationResponse extends $pb.GeneratedMessage {
+  factory IssueAccountDeviceAttestationResponse({
+    AccountDeviceAttestation? attestation,
+  }) {
+    final result = IssueAccountDeviceAttestationResponse._();
+    if (attestation != null) result.attestation = attestation;
+    return result;
+  }
+
+  IssueAccountDeviceAttestationResponse._();
+
+  factory IssueAccountDeviceAttestationResponse.fromBuffer(
+          $core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      IssueAccountDeviceAttestationResponse()..mergeFromBuffer(data, registry);
+  factory IssueAccountDeviceAttestationResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      IssueAccountDeviceAttestationResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'IssueAccountDeviceAttestationResponse',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'anytty.cloud.v1'),
+      createEmptyInstance:
+          IssueAccountDeviceAttestationResponse.$_createMessage)
+    ..aOM<AccountDeviceAttestation>(1, _omitFieldNames ? '' : 'attestation',
+        subBuilder: AccountDeviceAttestation.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  IssueAccountDeviceAttestationResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  IssueAccountDeviceAttestationResponse copyWith(
+          void Function(IssueAccountDeviceAttestationResponse) updates) =>
+      super.copyWith((message) =>
+              updates(message as IssueAccountDeviceAttestationResponse))
+          as IssueAccountDeviceAttestationResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use IssueAccountDeviceAttestationResponse() / IssueAccountDeviceAttestationResponse.new instead')
+  static IssueAccountDeviceAttestationResponse create() =>
+      IssueAccountDeviceAttestationResponse._();
+  static $pb.GeneratedMessage $_createMessage() =>
+      IssueAccountDeviceAttestationResponse._();
+  @$core.override
+  IssueAccountDeviceAttestationResponse createEmptyInstance() =>
+      IssueAccountDeviceAttestationResponse._();
+  @$core.pragma('dart2js:noInline')
+  static IssueAccountDeviceAttestationResponse getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<
+              IssueAccountDeviceAttestationResponse>(
+          IssueAccountDeviceAttestationResponse.$_createMessage);
+  static IssueAccountDeviceAttestationResponse? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  AccountDeviceAttestation get attestation => $_getN(0);
+  @$pb.TagNumber(1)
+  set attestation(AccountDeviceAttestation value) => $_setField(1, value);
+  @$pb.TagNumber(1)
+  $core.bool hasAttestation() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearAttestation() => $_clearField(1);
+  @$pb.TagNumber(1)
+  AccountDeviceAttestation ensureAttestation() => $_ensure(0);
+}
+
 /// AccountService 是账号、credential、Access JWT 和 Refresh token 的唯一公共应用 API。
 class AccountServiceApi {
   final $pb.RpcClient _client;
@@ -1606,6 +2796,14 @@ class AccountServiceApi {
           $pb.ClientContext? ctx, RevokeAccountRefreshTokenRequest request) =>
       _client.invoke<RevokeAccountRefreshTokenResponse>(ctx, 'AccountService',
           'RevokeRefreshToken', request, RevokeAccountRefreshTokenResponse());
+  $async.Future<ListAccountClientSubjectsResponse> listClientSubjects(
+          $pb.ClientContext? ctx, ListAccountClientSubjectsRequest request) =>
+      _client.invoke<ListAccountClientSubjectsResponse>(ctx, 'AccountService',
+          'ListClientSubjects', request, ListAccountClientSubjectsResponse());
+  $async.Future<RevokeAccountClientSubjectResponse> revokeClientSubject(
+          $pb.ClientContext? ctx, RevokeAccountClientSubjectRequest request) =>
+      _client.invoke<RevokeAccountClientSubjectResponse>(ctx, 'AccountService',
+          'RevokeClientSubject', request, RevokeAccountClientSubjectResponse());
   $async.Future<DeleteAccountResponse> deleteAccount(
           $pb.ClientContext? ctx, DeleteAccountRequest request) =>
       _client.invoke<DeleteAccountResponse>(ctx, 'AccountService',

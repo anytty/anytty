@@ -9,7 +9,7 @@ import (
 // V1: Cloud quota/entitlement failures only degrade the Cloud route. Local,
 // LAN/Direct and SSH routes stay available and the endpoint stays reachable.
 func TestCloudDegradationNeverMakesLocalEndpointUnreachable(t *testing.T) {
-	routes := []RouteKind{RouteLocalUnix, RouteDirectWebRTCTCP, RouteSSHWebRTCTCP, RouteManagedWebRTC}
+	routes := []RouteKind{RouteLocalUnix, RouteDirectQUIC, RouteSSHTCP, RouteCloudQUIC}
 	states := []cloudroute.State{
 		cloudroute.QuotaLimited,
 		cloudroute.SubscriptionInactive,
@@ -27,7 +27,7 @@ func TestCloudDegradationNeverMakesLocalEndpointUnreachable(t *testing.T) {
 			if !projection.Reachable {
 				t.Fatalf("endpoint became unreachable when only Cloud was degraded: %+v", projection)
 			}
-			if !projection.Allows(RouteManagedWebRTC) {
+			if !projection.Allows(RouteCloudQUIC) {
 				t.Fatal("Cloud route disappeared from the projection")
 			}
 		})
@@ -37,7 +37,7 @@ func TestCloudDegradationNeverMakesLocalEndpointUnreachable(t *testing.T) {
 // V2: The pure projection never mutates route availability, and Cloud state is
 // the only field that changes between Cloud failure modes.
 func TestReachabilityProjectionIsPureAndCloudOrthogonal(t *testing.T) {
-	routes := []RouteKind{RouteLocalUnix, RouteSSHWebRTCTCP}
+	routes := []RouteKind{RouteLocalUnix, RouteSSHTCP}
 	base := ReachabilityForEndpoint("studio", cloudroute.Ready, routes)
 	for _, state := range []cloudroute.State{
 		cloudroute.QuotaLimited,
@@ -50,13 +50,13 @@ func TestReachabilityProjectionIsPureAndCloudOrthogonal(t *testing.T) {
 			t.Fatalf("Cloud state %q changed non-Cloud route availability: base=%+v next=%+v", state, base, next)
 		}
 	}
-	if len(routes) != 2 || routes[0] != RouteLocalUnix || routes[1] != RouteSSHWebRTCTCP {
+	if len(routes) != 2 || routes[0] != RouteLocalUnix || routes[1] != RouteSSHTCP {
 		t.Fatalf("input route list was mutated: %#v", routes)
 	}
 }
 
 func TestReachabilityCloudOnlyKeepsCloudStateExplicit(t *testing.T) {
-	projection := ReachabilityForEndpoint("cloud-only", cloudroute.QuotaLimited, []RouteKind{RouteManagedWebRTC})
+	projection := ReachabilityForEndpoint("cloud-only", cloudroute.QuotaLimited, []RouteKind{RouteCloudQUIC})
 	if projection.Reachable {
 		t.Fatalf("Cloud-only endpoint without a usable Cloud route reported Reachable: %+v", projection)
 	}
@@ -66,7 +66,7 @@ func TestReachabilityCloudOnlyKeepsCloudStateExplicit(t *testing.T) {
 	if projection.AnyRouteAvailable() {
 		t.Fatalf("quota-limited Cloud-only endpoint reported an available route: %+v", projection)
 	}
-	ready := ReachabilityForEndpoint("cloud-only", cloudroute.Ready, []RouteKind{RouteManagedWebRTC})
+	ready := ReachabilityForEndpoint("cloud-only", cloudroute.Ready, []RouteKind{RouteCloudQUIC})
 	if ready.Reachable {
 		t.Fatalf("Cloud readiness leaked into the local-first Reachable bit: %+v", ready)
 	}
@@ -76,7 +76,7 @@ func TestReachabilityCloudOnlyKeepsCloudStateExplicit(t *testing.T) {
 }
 
 func TestReachabilityForProjectsOnlyRouteBits(t *testing.T) {
-	projection := ReachabilityFor(cloudroute.QuotaLimited, []RouteKind{RouteLocalUnix, RouteDirectWebRTCTCP})
+	projection := ReachabilityFor(cloudroute.QuotaLimited, []RouteKind{RouteLocalUnix, RouteDirectQUIC})
 	if !projection.Local || !projection.LAN || projection.SSH || projection.Cloud {
 		t.Fatalf("route bits = %+v", projection)
 	}
@@ -91,9 +91,9 @@ func TestReachabilityForProjectsOnlyRouteBits(t *testing.T) {
 func TestReachabilityForAvailabilityIgnoresUnavailableCloudRoute(t *testing.T) {
 	availability := []RouteAvailability{
 		{RouteID: "local", Kind: RouteLocalUnix, Available: true, Reason: RouteAvailabilityAvailable},
-		{RouteID: "ssh", Kind: RouteSSHWebRTCTCP, Available: true, Reason: RouteAvailabilityAvailable},
-		{RouteID: "direct", Kind: RouteDirectWebRTCTCP, Available: false, Reason: RouteAvailabilityCredentialUnavailable},
-		{RouteID: "cloud", Kind: RouteManagedWebRTC, Available: false, Reason: RouteAvailabilityCloudUnavailable},
+		{RouteID: "ssh", Kind: RouteSSHTCP, Available: true, Reason: RouteAvailabilityAvailable},
+		{RouteID: "direct", Kind: RouteDirectQUIC, Available: false, Reason: RouteAvailabilityCredentialUnavailable},
+		{RouteID: "cloud", Kind: RouteCloudQUIC, Available: false, Reason: RouteAvailabilityCloudUnavailable},
 	}
 	projection := ReachabilityForAvailability("studio", cloudroute.QuotaLimited, availability)
 	if !projection.Reachable || !projection.Local || !projection.SSH || projection.LAN || projection.Cloud {

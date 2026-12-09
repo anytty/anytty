@@ -57,7 +57,7 @@ func (control *CloudControl) Configure(recordPath, disabledPath string) {
 	control.mu.Unlock()
 }
 
-// ConfigureSessionAuth 注入 Cloud WebRTC answerer 的 Assist 授权边界。
+// ConfigureSessionAuth 注入 Cloud QUIC answerer 的 Assist 授权边界。
 func (control *CloudControl) ConfigureSessionAuth(assist remoteauth.AssistAuthorizer) {
 	control.mu.Lock()
 	control.assist = assist

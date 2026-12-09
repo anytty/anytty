@@ -58,7 +58,7 @@ enum ConnectionRouteKind {
   CONNECTION_ROUTE_KIND_CLOUD = 5;
 }
 
-// ConnectionObservedPath 是已建立 WebRTC candidate pair 的中性路径投影。
+// ConnectionObservedPath 是已建立连接路径的中性投影。
 enum ConnectionObservedPath {
 	CONNECTION_OBSERVED_PATH_UNSPECIFIED = 0;
 	CONNECTION_OBSERVED_PATH_DIRECT = 1;
@@ -128,10 +128,10 @@ message ConnectionSnapshot {
 // 持久化和 planner validation 都由 Go Client Engine 持有，平台 UI 只能提交用户意图。
 message ConnectionPolicy {
   anytty.remote.auth.v1.EndpointRoutePreference route_preference = 1;
-  // cloud_relay_mode 约束 managed Cloud Route 使用 P2P、Relay 或自动选择；持久真值在 Go Endpoint registry。
-  anytty.remote.auth.v1.ManagedWebRTCRelayMode cloud_relay_mode = 2;
-  // relay_transport 只在 Cloud Relay 可用时收缩 TURN UDP/TCP；UI 不得把它保存成第二份连接状态。
-  anytty.remote.auth.v1.ManagedWebRTCRelayTransport relay_transport = 3;
+  // cloud_relay_mode 约束 Cloud QUIC Route 使用直连、中继或自动选择；持久真值在 Go Endpoint registry。
+  anytty.remote.auth.v1.CloudRelayMode cloud_relay_mode = 2;
+  // relay_transport 只在 Cloud Relay 可用时收缩中继传输协议（UDP/TCP）；UI 不得把它保存成第二份连接状态。
+  anytty.remote.auth.v1.CloudRelayTransport relay_transport = 3;
 }
 
 message ConnectionPolicyRouteAvailability {
@@ -510,7 +510,7 @@ message CredentialSignRequest {
 message CredentialSignResponse { bytes signature = 1; }
 
 // CloudProfileResolveRequest 只解析本机账号/构建配置中的 Controller TLS locator。
-// 平台不得在该请求内执行 Directory、ClientGateway、WebRTC 或认证逻辑。
+// 平台不得在该请求内执行 Directory、ClientGateway、传输建连或认证逻辑。
 message CloudProfileResolveRequest { string account_profile_ref = 1; }
 
 message CloudProfileRecord {
@@ -576,7 +576,7 @@ message LocalDiscoveryLookupResult {
 }
 
 // PlatformEvent 保留窄 binding 的异步平台入口。
-// 旧 Cloud/WebRTC 浏览器 primitive 已删除，后续能力必须由新 Proto 重新分配字段。
+// 旧 Cloud 浏览器 primitive 已删除，后续能力必须由新 Proto 重新分配字段。
 message PlatformEvent {
 	reserved 10 to 12;
 }

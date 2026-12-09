@@ -1215,7 +1215,7 @@ func (runtime *Runtime) detachCloudSessions() int {
 	}
 	runtime.lifecycleMu.Unlock()
 	for _, session := range sessions {
-		// The WebRTC owner already received cancellation. Keep a closing tombstone
+		// The session owner already received cancellation. Keep a closing tombstone
 		// until its real callback arrives so the same session ID cannot be reused.
 		session.cancel()
 	}

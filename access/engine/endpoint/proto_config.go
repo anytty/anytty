@@ -161,13 +161,13 @@ func routeToProto(route AccessRoute) (*remoteauthpb.EndpointRouteConfigV1, error
 	switch route.Kind {
 	case RouteLocalUnix:
 		config.Route = &remoteauthpb.EndpointRouteConfigV1_LocalUnix{LocalUnix: &remoteauthpb.LocalUnixRouteConfig{Socket: route.Socket}}
-	case RouteDirectWebRTCTCP:
-		config.Route = &remoteauthpb.EndpointRouteConfigV1_DirectWebrtcTcp{DirectWebrtcTcp: &remoteauthpb.DirectWebRTCTCPRouteConfig{
+	case RouteDirectQUIC:
+		config.Route = &remoteauthpb.EndpointRouteConfigV1_DirectQuic{DirectQuic: &remoteauthpb.DirectQUICRouteConfig{
 			SignalingAddresses: append([]string(nil), route.SignalingAddresses...), IceTcpAddresses: append([]string(nil), route.ICETCPAddresses...),
 			AdvertisedAddresses: append([]string(nil), route.AdvertisedAddresses...), ServerName: route.ServerName,
 		}}
-	case RouteSSHWebRTCTCP:
-		sshConfig := &remoteauthpb.SSHWebRTCTCPRouteConfig{
+	case RouteSSHTCP:
+		sshConfig := &remoteauthpb.SSHTCPRouteConfig{
 			Host: route.Host, Port: uint32(route.Port), User: route.User, ProxyJump: route.ProxyJump,
 			HostKeyFingerprints: append([]string(nil), route.HostKeyFingerprints...), RemoteSignalingAddress: route.RemoteSignalingAddress,
 			RemoteIceTcpAddress: route.RemoteICETCPAddress, SshCredentialRef: route.SSHCredentialRef,
@@ -177,9 +177,9 @@ func routeToProto(route AccessRoute) (*remoteauthpb.EndpointRouteConfigV1, error
 				DescriptorId: descriptor.DescriptorID, Kind: wireCredentialKind(descriptor.Kind), Exportable: descriptor.Exportable,
 			}
 		}
-		config.Route = &remoteauthpb.EndpointRouteConfigV1_SshWebrtcTcp{SshWebrtcTcp: sshConfig}
-	case RouteManagedWebRTC:
-		config.Route = &remoteauthpb.EndpointRouteConfigV1_ManagedWebrtc{ManagedWebrtc: &remoteauthpb.ManagedWebRTCRouteConfig{
+		config.Route = &remoteauthpb.EndpointRouteConfigV1_SshTcp{SshTcp: sshConfig}
+	case RouteCloudQUIC:
+		config.Route = &remoteauthpb.EndpointRouteConfigV1_CloudQuic{CloudQuic: &remoteauthpb.CloudQUICRouteConfig{
 			TargetDeviceId: route.TargetDeviceID, AccountProfileRef: route.AccountProfileRef, RelayMode: wireRelayMode(route.RelayMode),
 			RelayTransport: wireRelayTransport(route.RelayTransport),
 		}}
@@ -236,18 +236,18 @@ func wireSource(source EndpointSource) remoteauthpb.EndpointSource {
 	}
 }
 
-func wireRelayMode(mode RelayMode) remoteauthpb.ManagedWebRTCRelayMode {
+func wireRelayMode(mode RelayMode) remoteauthpb.CloudRelayMode {
 	switch mode {
 	case RelayAuto:
-		return remoteauthpb.ManagedWebRTCRelayMode_MANAGED_WEBRTC_RELAY_MODE_AUTO
+		return remoteauthpb.CloudRelayMode_CLOUD_RELAY_MODE_AUTO
 	case RelayDirect:
-		return remoteauthpb.ManagedWebRTCRelayMode_MANAGED_WEBRTC_RELAY_MODE_DIRECT
+		return remoteauthpb.CloudRelayMode_CLOUD_RELAY_MODE_DIRECT
 	case RelayOnly:
-		return remoteauthpb.ManagedWebRTCRelayMode_MANAGED_WEBRTC_RELAY_MODE_RELAY_ONLY
+		return remoteauthpb.CloudRelayMode_CLOUD_RELAY_MODE_RELAY_ONLY
 	case RelaySmart:
-		return remoteauthpb.ManagedWebRTCRelayMode_MANAGED_WEBRTC_RELAY_MODE_SMART_ROUTE
+		return remoteauthpb.CloudRelayMode_CLOUD_RELAY_MODE_SMART_ROUTE
 	default:
-		return remoteauthpb.ManagedWebRTCRelayMode_MANAGED_WEBRTC_RELAY_MODE_UNSPECIFIED
+		return remoteauthpb.CloudRelayMode_CLOUD_RELAY_MODE_UNSPECIFIED
 	}
 }
 
@@ -282,30 +282,30 @@ func wireRoutePreference(value RoutePreference) remoteauthpb.EndpointRoutePrefer
 	}
 }
 
-func mapWireRelayTransport(value remoteauthpb.ManagedWebRTCRelayTransport) RelayTransport {
+func mapWireRelayTransport(value remoteauthpb.CloudRelayTransport) RelayTransport {
 	switch value {
-	case remoteauthpb.ManagedWebRTCRelayTransport_MANAGED_WEBRTC_RELAY_TRANSPORT_UNSPECIFIED,
-		remoteauthpb.ManagedWebRTCRelayTransport_MANAGED_WEBRTC_RELAY_TRANSPORT_AUTO:
+	case remoteauthpb.CloudRelayTransport_CLOUD_RELAY_TRANSPORT_UNSPECIFIED,
+		remoteauthpb.CloudRelayTransport_CLOUD_RELAY_TRANSPORT_AUTO:
 		return RelayTransportTCP
-	case remoteauthpb.ManagedWebRTCRelayTransport_MANAGED_WEBRTC_RELAY_TRANSPORT_UDP:
+	case remoteauthpb.CloudRelayTransport_CLOUD_RELAY_TRANSPORT_UDP:
 		return RelayTransportUDP
-	case remoteauthpb.ManagedWebRTCRelayTransport_MANAGED_WEBRTC_RELAY_TRANSPORT_TCP:
+	case remoteauthpb.CloudRelayTransport_CLOUD_RELAY_TRANSPORT_TCP:
 		return RelayTransportTCP
 	default:
 		return ""
 	}
 }
 
-func wireRelayTransport(value RelayTransport) remoteauthpb.ManagedWebRTCRelayTransport {
+func wireRelayTransport(value RelayTransport) remoteauthpb.CloudRelayTransport {
 	switch value {
 	case RelayTransportAuto:
-		return remoteauthpb.ManagedWebRTCRelayTransport_MANAGED_WEBRTC_RELAY_TRANSPORT_TCP
+		return remoteauthpb.CloudRelayTransport_CLOUD_RELAY_TRANSPORT_TCP
 	case RelayTransportUDP:
-		return remoteauthpb.ManagedWebRTCRelayTransport_MANAGED_WEBRTC_RELAY_TRANSPORT_UDP
+		return remoteauthpb.CloudRelayTransport_CLOUD_RELAY_TRANSPORT_UDP
 	case RelayTransportTCP:
-		return remoteauthpb.ManagedWebRTCRelayTransport_MANAGED_WEBRTC_RELAY_TRANSPORT_TCP
+		return remoteauthpb.CloudRelayTransport_CLOUD_RELAY_TRANSPORT_TCP
 	default:
-		return remoteauthpb.ManagedWebRTCRelayTransport_MANAGED_WEBRTC_RELAY_TRANSPORT_UNSPECIFIED
+		return remoteauthpb.CloudRelayTransport_CLOUD_RELAY_TRANSPORT_UNSPECIFIED
 	}
 }
 

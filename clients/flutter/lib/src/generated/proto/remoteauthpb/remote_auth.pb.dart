@@ -102,6 +102,9 @@ enum AuthEnvelope_Payload {
   capabilityRejected,
   pairingOpen,
   pairingAccepted,
+  assistOpen,
+  assistPending,
+  accountOpen,
   notSet
 }
 
@@ -118,6 +121,9 @@ class AuthEnvelope extends $pb.GeneratedMessage {
     CapabilityRejected? capabilityRejected,
     PairingOpen? pairingOpen,
     PairingAccepted? pairingAccepted,
+    AssistOpen? assistOpen,
+    AssistPending? assistPending,
+    AccountOpen? accountOpen,
   }) {
     final result = AuthEnvelope._();
     if (protocol != null) result.protocol = protocol;
@@ -131,6 +137,9 @@ class AuthEnvelope extends $pb.GeneratedMessage {
       result.capabilityRejected = capabilityRejected;
     if (pairingOpen != null) result.pairingOpen = pairingOpen;
     if (pairingAccepted != null) result.pairingAccepted = pairingAccepted;
+    if (assistOpen != null) result.assistOpen = assistOpen;
+    if (assistPending != null) result.assistPending = assistPending;
+    if (accountOpen != null) result.accountOpen = accountOpen;
     return result;
   }
 
@@ -151,6 +160,9 @@ class AuthEnvelope extends $pb.GeneratedMessage {
     7: AuthEnvelope_Payload.capabilityRejected,
     8: AuthEnvelope_Payload.pairingOpen,
     9: AuthEnvelope_Payload.pairingAccepted,
+    10: AuthEnvelope_Payload.assistOpen,
+    11: AuthEnvelope_Payload.assistPending,
+    12: AuthEnvelope_Payload.accountOpen,
     0: AuthEnvelope_Payload.notSet
   };
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
@@ -158,7 +170,7 @@ class AuthEnvelope extends $pb.GeneratedMessage {
       package: const $pb.PackageName(
           _omitMessageNames ? '' : 'anytty.remote.auth.v1'),
       createEmptyInstance: AuthEnvelope.$_createMessage)
-    ..oo(0, [4, 5, 6, 7, 8, 9])
+    ..oo(0, [4, 5, 6, 7, 8, 9, 10, 11, 12])
     ..aOS(1, _omitFieldNames ? '' : 'protocol')
     ..aI(2, _omitFieldNames ? '' : 'version', fieldType: $pb.PbFieldType.OU3)
     ..aOS(3, _omitFieldNames ? '' : 'authSessionId')
@@ -174,6 +186,12 @@ class AuthEnvelope extends $pb.GeneratedMessage {
         subBuilder: PairingOpen.$_createMessage)
     ..aOM<PairingAccepted>(9, _omitFieldNames ? '' : 'pairingAccepted',
         subBuilder: PairingAccepted.$_createMessage)
+    ..aOM<AssistOpen>(10, _omitFieldNames ? '' : 'assistOpen',
+        subBuilder: AssistOpen.$_createMessage)
+    ..aOM<AssistPending>(11, _omitFieldNames ? '' : 'assistPending',
+        subBuilder: AssistPending.$_createMessage)
+    ..aOM<AccountOpen>(12, _omitFieldNames ? '' : 'accountOpen',
+        subBuilder: AccountOpen.$_createMessage)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -204,6 +222,9 @@ class AuthEnvelope extends $pb.GeneratedMessage {
   @$pb.TagNumber(7)
   @$pb.TagNumber(8)
   @$pb.TagNumber(9)
+  @$pb.TagNumber(10)
+  @$pb.TagNumber(11)
+  @$pb.TagNumber(12)
   AuthEnvelope_Payload whichPayload() =>
       _AuthEnvelope_PayloadByTag[$_whichOneof(0)]!;
   @$pb.TagNumber(4)
@@ -212,6 +233,9 @@ class AuthEnvelope extends $pb.GeneratedMessage {
   @$pb.TagNumber(7)
   @$pb.TagNumber(8)
   @$pb.TagNumber(9)
+  @$pb.TagNumber(10)
+  @$pb.TagNumber(11)
+  @$pb.TagNumber(12)
   void clearPayload() => $_clearField($_whichOneof(0));
 
   @$pb.TagNumber(1)
@@ -306,6 +330,39 @@ class AuthEnvelope extends $pb.GeneratedMessage {
   void clearPairingAccepted() => $_clearField(9);
   @$pb.TagNumber(9)
   PairingAccepted ensurePairingAccepted() => $_ensure(8);
+
+  @$pb.TagNumber(10)
+  AssistOpen get assistOpen => $_getN(9);
+  @$pb.TagNumber(10)
+  set assistOpen(AssistOpen value) => $_setField(10, value);
+  @$pb.TagNumber(10)
+  $core.bool hasAssistOpen() => $_has(9);
+  @$pb.TagNumber(10)
+  void clearAssistOpen() => $_clearField(10);
+  @$pb.TagNumber(10)
+  AssistOpen ensureAssistOpen() => $_ensure(9);
+
+  @$pb.TagNumber(11)
+  AssistPending get assistPending => $_getN(10);
+  @$pb.TagNumber(11)
+  set assistPending(AssistPending value) => $_setField(11, value);
+  @$pb.TagNumber(11)
+  $core.bool hasAssistPending() => $_has(10);
+  @$pb.TagNumber(11)
+  void clearAssistPending() => $_clearField(11);
+  @$pb.TagNumber(11)
+  AssistPending ensureAssistPending() => $_ensure(10);
+
+  @$pb.TagNumber(12)
+  AccountOpen get accountOpen => $_getN(11);
+  @$pb.TagNumber(12)
+  set accountOpen(AccountOpen value) => $_setField(12, value);
+  @$pb.TagNumber(12)
+  $core.bool hasAccountOpen() => $_has(11);
+  @$pb.TagNumber(12)
+  void clearAccountOpen() => $_clearField(12);
+  @$pb.TagNumber(12)
+  AccountOpen ensureAccountOpen() => $_ensure(11);
 }
 
 /// DeviceHello 是 daemon 对长期 DeviceIdentity 和本次实际 transport channel 的联合证明。
@@ -669,234 +726,533 @@ class PairingOpen extends $pb.GeneratedMessage {
   void clearClientProduct() => $_clearField(6);
 }
 
-/// ScopeSummary 是 daemon 已接受 capability 的最小无歧义投影。
-class ScopeSummary extends $pb.GeneratedMessage {
-  factory ScopeSummary({
-    ScopeKind? kind,
-    $core.String? terminalId,
-    $core.bool? manageClientAccess,
+/// AccessPolicy 是 2×2 极简授权策略，替代旧的逐项文件/终端/事件 scope。
+class AccessPolicy extends $pb.GeneratedMessage {
+  factory AccessPolicy({
+    AccessLevel? level,
+    GrantMode? mode,
+    GrantOrigin? origin,
+    $core.bool? manageAccess,
   }) {
-    final result = ScopeSummary._();
-    if (kind != null) result.kind = kind;
-    if (terminalId != null) result.terminalId = terminalId;
-    if (manageClientAccess != null)
-      result.manageClientAccess = manageClientAccess;
+    final result = AccessPolicy._();
+    if (level != null) result.level = level;
+    if (mode != null) result.mode = mode;
+    if (origin != null) result.origin = origin;
+    if (manageAccess != null) result.manageAccess = manageAccess;
     return result;
   }
 
-  ScopeSummary._();
+  AccessPolicy._();
 
-  factory ScopeSummary.fromBuffer($core.List<$core.int> data,
+  factory AccessPolicy.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      ScopeSummary()..mergeFromBuffer(data, registry);
-  factory ScopeSummary.fromJson($core.String json,
+      AccessPolicy()..mergeFromBuffer(data, registry);
+  factory AccessPolicy.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      ScopeSummary()..mergeFromJson(json, registry);
+      AccessPolicy()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
-      _omitMessageNames ? '' : 'ScopeSummary',
+      _omitMessageNames ? '' : 'AccessPolicy',
       package: const $pb.PackageName(
           _omitMessageNames ? '' : 'anytty.remote.auth.v1'),
-      createEmptyInstance: ScopeSummary.$_createMessage)
-    ..aE<ScopeKind>(1, _omitFieldNames ? '' : 'kind',
-        enumValues: ScopeKind.values)
-    ..aOS(2, _omitFieldNames ? '' : 'terminalId')
-    ..aOB(3, _omitFieldNames ? '' : 'manageClientAccess')
+      createEmptyInstance: AccessPolicy.$_createMessage)
+    ..aE<AccessLevel>(1, _omitFieldNames ? '' : 'level',
+        enumValues: AccessLevel.values)
+    ..aE<GrantMode>(2, _omitFieldNames ? '' : 'mode',
+        enumValues: GrantMode.values)
+    ..aE<GrantOrigin>(3, _omitFieldNames ? '' : 'origin',
+        enumValues: GrantOrigin.values)
+    ..aOB(4, _omitFieldNames ? '' : 'manageAccess')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
-  ScopeSummary clone() => deepCopy();
+  AccessPolicy clone() => deepCopy();
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
-  ScopeSummary copyWith(void Function(ScopeSummary) updates) =>
-      super.copyWith((message) => updates(message as ScopeSummary))
-          as ScopeSummary;
+  AccessPolicy copyWith(void Function(AccessPolicy) updates) =>
+      super.copyWith((message) => updates(message as AccessPolicy))
+          as AccessPolicy;
 
   @$core.override
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated('Use ScopeSummary() / ScopeSummary.new instead')
-  static ScopeSummary create() => ScopeSummary._();
-  static $pb.GeneratedMessage $_createMessage() => ScopeSummary._();
+  @$core.Deprecated('Use AccessPolicy() / AccessPolicy.new instead')
+  static AccessPolicy create() => AccessPolicy._();
+  static $pb.GeneratedMessage $_createMessage() => AccessPolicy._();
   @$core.override
-  ScopeSummary createEmptyInstance() => ScopeSummary._();
+  AccessPolicy createEmptyInstance() => AccessPolicy._();
   @$core.pragma('dart2js:noInline')
-  static ScopeSummary getDefault() =>
-      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<ScopeSummary>(
-          ScopeSummary.$_createMessage);
-  static ScopeSummary? _defaultInstance;
+  static AccessPolicy getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<AccessPolicy>(
+          AccessPolicy.$_createMessage);
+  static AccessPolicy? _defaultInstance;
 
   @$pb.TagNumber(1)
-  ScopeKind get kind => $_getN(0);
+  AccessLevel get level => $_getN(0);
   @$pb.TagNumber(1)
-  set kind(ScopeKind value) => $_setField(1, value);
+  set level(AccessLevel value) => $_setField(1, value);
   @$pb.TagNumber(1)
-  $core.bool hasKind() => $_has(0);
+  $core.bool hasLevel() => $_has(0);
   @$pb.TagNumber(1)
-  void clearKind() => $_clearField(1);
+  void clearLevel() => $_clearField(1);
 
   @$pb.TagNumber(2)
-  $core.String get terminalId => $_getSZ(1);
+  GrantMode get mode => $_getN(1);
   @$pb.TagNumber(2)
-  set terminalId($core.String value) => $_setString(1, value);
+  set mode(GrantMode value) => $_setField(2, value);
   @$pb.TagNumber(2)
-  $core.bool hasTerminalId() => $_has(1);
+  $core.bool hasMode() => $_has(1);
   @$pb.TagNumber(2)
-  void clearTerminalId() => $_clearField(2);
+  void clearMode() => $_clearField(2);
 
   @$pb.TagNumber(3)
-  $core.bool get manageClientAccess => $_getBF(2);
+  GrantOrigin get origin => $_getN(2);
   @$pb.TagNumber(3)
-  set manageClientAccess($core.bool value) => $_setBool(2, value);
+  set origin(GrantOrigin value) => $_setField(3, value);
   @$pb.TagNumber(3)
-  $core.bool hasManageClientAccess() => $_has(2);
+  $core.bool hasOrigin() => $_has(2);
   @$pb.TagNumber(3)
-  void clearManageClientAccess() => $_clearField(3);
+  void clearOrigin() => $_clearField(3);
+
+  /// 仅允许本地 owner 显式授予持久管理员设备；ephemeral 模式严禁为 true。
+  @$pb.TagNumber(4)
+  $core.bool get manageAccess => $_getBF(3);
+  @$pb.TagNumber(4)
+  set manageAccess($core.bool value) => $_setBool(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasManageAccess() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearManageAccess() => $_clearField(4);
 }
 
-/// ClientAccessScope 是 remote.access 管理 RPC 使用的完整 typed scope。
-/// 它与 signed CapabilityGrant scope 一一对应，不通过 Struct 或字符串字段表复制 schema。
-class ClientAccessScope extends $pb.GeneratedMessage {
-  factory ClientAccessScope({
-    $core.bool? allowDaemon,
-    $core.String? terminalId,
-    $core.bool? machineEventsOnly,
-    $core.bool? fileReadMetadata,
-    $core.bool? fileReadContent,
-    $core.bool? fileWriteContent,
-    $core.bool? fileMutate,
-    $core.bool? manageClientAccess,
+/// AssistOpen 用 9 位临时协助码发起一次性远程协助。
+class AssistOpen extends $pb.GeneratedMessage {
+  factory AssistOpen({
+    $core.String? assistCode,
+    $core.List<$core.int>? clientPublicKey,
+    $core.String? clientLabel,
+    AccessLevel? requestedLevel,
+    $core.List<$core.int>? clientNonce,
+    $core.List<$core.int>? proof,
+    $core.int? clientProduct,
   }) {
-    final result = ClientAccessScope._();
-    if (allowDaemon != null) result.allowDaemon = allowDaemon;
-    if (terminalId != null) result.terminalId = terminalId;
-    if (machineEventsOnly != null) result.machineEventsOnly = machineEventsOnly;
-    if (fileReadMetadata != null) result.fileReadMetadata = fileReadMetadata;
-    if (fileReadContent != null) result.fileReadContent = fileReadContent;
-    if (fileWriteContent != null) result.fileWriteContent = fileWriteContent;
-    if (fileMutate != null) result.fileMutate = fileMutate;
-    if (manageClientAccess != null)
-      result.manageClientAccess = manageClientAccess;
+    final result = AssistOpen._();
+    if (assistCode != null) result.assistCode = assistCode;
+    if (clientPublicKey != null) result.clientPublicKey = clientPublicKey;
+    if (clientLabel != null) result.clientLabel = clientLabel;
+    if (requestedLevel != null) result.requestedLevel = requestedLevel;
+    if (clientNonce != null) result.clientNonce = clientNonce;
+    if (proof != null) result.proof = proof;
+    if (clientProduct != null) result.clientProduct = clientProduct;
     return result;
   }
 
-  ClientAccessScope._();
+  AssistOpen._();
 
-  factory ClientAccessScope.fromBuffer($core.List<$core.int> data,
+  factory AssistOpen.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      ClientAccessScope()..mergeFromBuffer(data, registry);
-  factory ClientAccessScope.fromJson($core.String json,
+      AssistOpen()..mergeFromBuffer(data, registry);
+  factory AssistOpen.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      ClientAccessScope()..mergeFromJson(json, registry);
+      AssistOpen()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
-      _omitMessageNames ? '' : 'ClientAccessScope',
+      _omitMessageNames ? '' : 'AssistOpen',
       package: const $pb.PackageName(
           _omitMessageNames ? '' : 'anytty.remote.auth.v1'),
-      createEmptyInstance: ClientAccessScope.$_createMessage)
-    ..aOB(1, _omitFieldNames ? '' : 'allowDaemon')
-    ..aOS(2, _omitFieldNames ? '' : 'terminalId')
-    ..aOB(3, _omitFieldNames ? '' : 'machineEventsOnly')
-    ..aOB(4, _omitFieldNames ? '' : 'fileReadMetadata')
-    ..aOB(5, _omitFieldNames ? '' : 'fileReadContent')
-    ..aOB(6, _omitFieldNames ? '' : 'fileWriteContent')
-    ..aOB(7, _omitFieldNames ? '' : 'fileMutate')
-    ..aOB(8, _omitFieldNames ? '' : 'manageClientAccess')
+      createEmptyInstance: AssistOpen.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'assistCode')
+    ..a<$core.List<$core.int>>(
+        2, _omitFieldNames ? '' : 'clientPublicKey', $pb.PbFieldType.OY)
+    ..aOS(3, _omitFieldNames ? '' : 'clientLabel')
+    ..aE<AccessLevel>(4, _omitFieldNames ? '' : 'requestedLevel',
+        enumValues: AccessLevel.values)
+    ..a<$core.List<$core.int>>(
+        5, _omitFieldNames ? '' : 'clientNonce', $pb.PbFieldType.OY)
+    ..a<$core.List<$core.int>>(
+        6, _omitFieldNames ? '' : 'proof', $pb.PbFieldType.OY)
+    ..aI(7, _omitFieldNames ? '' : 'clientProduct',
+        fieldType: $pb.PbFieldType.OU3)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
-  ClientAccessScope clone() => deepCopy();
+  AssistOpen clone() => deepCopy();
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
-  ClientAccessScope copyWith(void Function(ClientAccessScope) updates) =>
-      super.copyWith((message) => updates(message as ClientAccessScope))
-          as ClientAccessScope;
+  AssistOpen copyWith(void Function(AssistOpen) updates) =>
+      super.copyWith((message) => updates(message as AssistOpen)) as AssistOpen;
 
   @$core.override
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated('Use ClientAccessScope() / ClientAccessScope.new instead')
-  static ClientAccessScope create() => ClientAccessScope._();
-  static $pb.GeneratedMessage $_createMessage() => ClientAccessScope._();
+  @$core.Deprecated('Use AssistOpen() / AssistOpen.new instead')
+  static AssistOpen create() => AssistOpen._();
+  static $pb.GeneratedMessage $_createMessage() => AssistOpen._();
   @$core.override
-  ClientAccessScope createEmptyInstance() => ClientAccessScope._();
+  AssistOpen createEmptyInstance() => AssistOpen._();
   @$core.pragma('dart2js:noInline')
-  static ClientAccessScope getDefault() =>
-      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<ClientAccessScope>(
-          ClientAccessScope.$_createMessage);
-  static ClientAccessScope? _defaultInstance;
+  static AssistOpen getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<AssistOpen>(AssistOpen.$_createMessage);
+  static AssistOpen? _defaultInstance;
 
   @$pb.TagNumber(1)
-  $core.bool get allowDaemon => $_getBF(0);
+  $core.String get assistCode => $_getSZ(0);
   @$pb.TagNumber(1)
-  set allowDaemon($core.bool value) => $_setBool(0, value);
+  set assistCode($core.String value) => $_setString(0, value);
   @$pb.TagNumber(1)
-  $core.bool hasAllowDaemon() => $_has(0);
+  $core.bool hasAssistCode() => $_has(0);
   @$pb.TagNumber(1)
-  void clearAllowDaemon() => $_clearField(1);
+  void clearAssistCode() => $_clearField(1);
 
   @$pb.TagNumber(2)
-  $core.String get terminalId => $_getSZ(1);
+  $core.List<$core.int> get clientPublicKey => $_getN(1);
   @$pb.TagNumber(2)
-  set terminalId($core.String value) => $_setString(1, value);
+  set clientPublicKey($core.List<$core.int> value) => $_setBytes(1, value);
   @$pb.TagNumber(2)
-  $core.bool hasTerminalId() => $_has(1);
+  $core.bool hasClientPublicKey() => $_has(1);
   @$pb.TagNumber(2)
-  void clearTerminalId() => $_clearField(2);
+  void clearClientPublicKey() => $_clearField(2);
 
   @$pb.TagNumber(3)
-  $core.bool get machineEventsOnly => $_getBF(2);
+  $core.String get clientLabel => $_getSZ(2);
   @$pb.TagNumber(3)
-  set machineEventsOnly($core.bool value) => $_setBool(2, value);
+  set clientLabel($core.String value) => $_setString(2, value);
   @$pb.TagNumber(3)
-  $core.bool hasMachineEventsOnly() => $_has(2);
+  $core.bool hasClientLabel() => $_has(2);
   @$pb.TagNumber(3)
-  void clearMachineEventsOnly() => $_clearField(3);
+  void clearClientLabel() => $_clearField(3);
 
   @$pb.TagNumber(4)
-  $core.bool get fileReadMetadata => $_getBF(3);
+  AccessLevel get requestedLevel => $_getN(3);
   @$pb.TagNumber(4)
-  set fileReadMetadata($core.bool value) => $_setBool(3, value);
+  set requestedLevel(AccessLevel value) => $_setField(4, value);
   @$pb.TagNumber(4)
-  $core.bool hasFileReadMetadata() => $_has(3);
+  $core.bool hasRequestedLevel() => $_has(3);
   @$pb.TagNumber(4)
-  void clearFileReadMetadata() => $_clearField(4);
+  void clearRequestedLevel() => $_clearField(4);
 
   @$pb.TagNumber(5)
-  $core.bool get fileReadContent => $_getBF(4);
+  $core.List<$core.int> get clientNonce => $_getN(4);
   @$pb.TagNumber(5)
-  set fileReadContent($core.bool value) => $_setBool(4, value);
+  set clientNonce($core.List<$core.int> value) => $_setBytes(4, value);
   @$pb.TagNumber(5)
-  $core.bool hasFileReadContent() => $_has(4);
+  $core.bool hasClientNonce() => $_has(4);
   @$pb.TagNumber(5)
-  void clearFileReadContent() => $_clearField(5);
+  void clearClientNonce() => $_clearField(5);
 
   @$pb.TagNumber(6)
-  $core.bool get fileWriteContent => $_getBF(5);
+  $core.List<$core.int> get proof => $_getN(5);
   @$pb.TagNumber(6)
-  set fileWriteContent($core.bool value) => $_setBool(5, value);
+  set proof($core.List<$core.int> value) => $_setBytes(5, value);
   @$pb.TagNumber(6)
-  $core.bool hasFileWriteContent() => $_has(5);
+  $core.bool hasProof() => $_has(5);
   @$pb.TagNumber(6)
-  void clearFileWriteContent() => $_clearField(6);
+  void clearProof() => $_clearField(6);
 
   @$pb.TagNumber(7)
-  $core.bool get fileMutate => $_getBF(6);
+  $core.int get clientProduct => $_getIZ(6);
   @$pb.TagNumber(7)
-  set fileMutate($core.bool value) => $_setBool(6, value);
+  set clientProduct($core.int value) => $_setUnsignedInt32(6, value);
   @$pb.TagNumber(7)
-  $core.bool hasFileMutate() => $_has(6);
+  $core.bool hasClientProduct() => $_has(6);
   @$pb.TagNumber(7)
-  void clearFileMutate() => $_clearField(7);
+  void clearClientProduct() => $_clearField(7);
+}
 
-  @$pb.TagNumber(8)
-  $core.bool get manageClientAccess => $_getBF(7);
-  @$pb.TagNumber(8)
-  set manageClientAccess($core.bool value) => $_setBool(7, value);
-  @$pb.TagNumber(8)
-  $core.bool hasManageClientAccess() => $_has(7);
-  @$pb.TagNumber(8)
-  void clearManageClientAccess() => $_clearField(8);
+/// AssistPending 在等待被控端弹窗确认时先回给协助方，避免误判握手超时。
+class AssistPending extends $pb.GeneratedMessage {
+  factory AssistPending({
+    $core.String? requestId,
+    $fixnum.Int64? waitDeadlineUnixNano,
+  }) {
+    final result = AssistPending._();
+    if (requestId != null) result.requestId = requestId;
+    if (waitDeadlineUnixNano != null)
+      result.waitDeadlineUnixNano = waitDeadlineUnixNano;
+    return result;
+  }
+
+  AssistPending._();
+
+  factory AssistPending.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      AssistPending()..mergeFromBuffer(data, registry);
+  factory AssistPending.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      AssistPending()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'AssistPending',
+      package: const $pb.PackageName(
+          _omitMessageNames ? '' : 'anytty.remote.auth.v1'),
+      createEmptyInstance: AssistPending.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'requestId')
+    ..aInt64(2, _omitFieldNames ? '' : 'waitDeadlineUnixNano')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  AssistPending clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  AssistPending copyWith(void Function(AssistPending) updates) =>
+      super.copyWith((message) => updates(message as AssistPending))
+          as AssistPending;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use AssistPending() / AssistPending.new instead')
+  static AssistPending create() => AssistPending._();
+  static $pb.GeneratedMessage $_createMessage() => AssistPending._();
+  @$core.override
+  AssistPending createEmptyInstance() => AssistPending._();
+  @$core.pragma('dart2js:noInline')
+  static AssistPending getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<AssistPending>(
+          AssistPending.$_createMessage);
+  static AssistPending? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get requestId => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set requestId($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasRequestId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearRequestId() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $fixnum.Int64 get waitDeadlineUnixNano => $_getI64(1);
+  @$pb.TagNumber(2)
+  set waitDeadlineUnixNano($fixnum.Int64 value) => $_setInt64(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasWaitDeadlineUnixNano() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearWaitDeadlineUnixNano() => $_clearField(2);
+}
+
+/// AccountOpen 使用 Controller 短期 AccountDeviceAttestation 证明同账号控制端。
+/// attestation 是 deterministic cloud.v1.AccountDeviceAttestation protobuf bytes；
+/// Daemon 永远自行校验签名、账号、Daemon 与客户端公钥后才签发本地 Grant。
+class AccountOpen extends $pb.GeneratedMessage {
+  factory AccountOpen({
+    $core.List<$core.int>? attestation,
+    $core.List<$core.int>? clientPublicKey,
+    $core.String? clientLabel,
+    $core.List<$core.int>? clientNonce,
+    $core.List<$core.int>? proof,
+    $core.int? clientProduct,
+  }) {
+    final result = AccountOpen._();
+    if (attestation != null) result.attestation = attestation;
+    if (clientPublicKey != null) result.clientPublicKey = clientPublicKey;
+    if (clientLabel != null) result.clientLabel = clientLabel;
+    if (clientNonce != null) result.clientNonce = clientNonce;
+    if (proof != null) result.proof = proof;
+    if (clientProduct != null) result.clientProduct = clientProduct;
+    return result;
+  }
+
+  AccountOpen._();
+
+  factory AccountOpen.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      AccountOpen()..mergeFromBuffer(data, registry);
+  factory AccountOpen.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      AccountOpen()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'AccountOpen',
+      package: const $pb.PackageName(
+          _omitMessageNames ? '' : 'anytty.remote.auth.v1'),
+      createEmptyInstance: AccountOpen.$_createMessage)
+    ..a<$core.List<$core.int>>(
+        1, _omitFieldNames ? '' : 'attestation', $pb.PbFieldType.OY)
+    ..a<$core.List<$core.int>>(
+        2, _omitFieldNames ? '' : 'clientPublicKey', $pb.PbFieldType.OY)
+    ..aOS(3, _omitFieldNames ? '' : 'clientLabel')
+    ..a<$core.List<$core.int>>(
+        4, _omitFieldNames ? '' : 'clientNonce', $pb.PbFieldType.OY)
+    ..a<$core.List<$core.int>>(
+        5, _omitFieldNames ? '' : 'proof', $pb.PbFieldType.OY)
+    ..aI(6, _omitFieldNames ? '' : 'clientProduct',
+        fieldType: $pb.PbFieldType.OU3)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  AccountOpen clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  AccountOpen copyWith(void Function(AccountOpen) updates) =>
+      super.copyWith((message) => updates(message as AccountOpen))
+          as AccountOpen;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use AccountOpen() / AccountOpen.new instead')
+  static AccountOpen create() => AccountOpen._();
+  static $pb.GeneratedMessage $_createMessage() => AccountOpen._();
+  @$core.override
+  AccountOpen createEmptyInstance() => AccountOpen._();
+  @$core.pragma('dart2js:noInline')
+  static AccountOpen getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<AccountOpen>(
+          AccountOpen.$_createMessage);
+  static AccountOpen? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.List<$core.int> get attestation => $_getN(0);
+  @$pb.TagNumber(1)
+  set attestation($core.List<$core.int> value) => $_setBytes(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasAttestation() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearAttestation() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.List<$core.int> get clientPublicKey => $_getN(1);
+  @$pb.TagNumber(2)
+  set clientPublicKey($core.List<$core.int> value) => $_setBytes(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasClientPublicKey() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearClientPublicKey() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.String get clientLabel => $_getSZ(2);
+  @$pb.TagNumber(3)
+  set clientLabel($core.String value) => $_setString(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasClientLabel() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearClientLabel() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $core.List<$core.int> get clientNonce => $_getN(3);
+  @$pb.TagNumber(4)
+  set clientNonce($core.List<$core.int> value) => $_setBytes(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasClientNonce() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearClientNonce() => $_clearField(4);
+
+  @$pb.TagNumber(5)
+  $core.List<$core.int> get proof => $_getN(4);
+  @$pb.TagNumber(5)
+  set proof($core.List<$core.int> value) => $_setBytes(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasProof() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearProof() => $_clearField(5);
+
+  /// client_product 使用 anytty.cloud.v1.ClientProduct 的数值；0 或未知值必须 fail closed。
+  @$pb.TagNumber(6)
+  $core.int get clientProduct => $_getIZ(5);
+  @$pb.TagNumber(6)
+  set clientProduct($core.int value) => $_setUnsignedInt32(5, value);
+  @$pb.TagNumber(6)
+  $core.bool hasClientProduct() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearClientProduct() => $_clearField(6);
+}
+
+/// AccountRouteProjection 是 AccountOpen 首连成功后 daemon 公开的可用路由投影。
+/// identity 必须与 DeviceHello 中被控端一致；routes 只包含公开 locator，
+/// 不包含 Cloud token、SSH 私钥或客户端凭据 ref。
+class AccountRouteProjection extends $pb.GeneratedMessage {
+  factory AccountRouteProjection({
+    EndpointDaemonIdentity? identity,
+    $core.String? suggestedLabel,
+    $core.String? platform,
+    $core.Iterable<EndpointRouteConfigV1>? routes,
+  }) {
+    final result = AccountRouteProjection._();
+    if (identity != null) result.identity = identity;
+    if (suggestedLabel != null) result.suggestedLabel = suggestedLabel;
+    if (platform != null) result.platform = platform;
+    if (routes != null) result.routes.addAll(routes);
+    return result;
+  }
+
+  AccountRouteProjection._();
+
+  factory AccountRouteProjection.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      AccountRouteProjection()..mergeFromBuffer(data, registry);
+  factory AccountRouteProjection.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      AccountRouteProjection()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'AccountRouteProjection',
+      package: const $pb.PackageName(
+          _omitMessageNames ? '' : 'anytty.remote.auth.v1'),
+      createEmptyInstance: AccountRouteProjection.$_createMessage)
+    ..aOM<EndpointDaemonIdentity>(1, _omitFieldNames ? '' : 'identity',
+        subBuilder: EndpointDaemonIdentity.$_createMessage)
+    ..aOS(2, _omitFieldNames ? '' : 'suggestedLabel')
+    ..aOS(3, _omitFieldNames ? '' : 'platform')
+    ..pPM<EndpointRouteConfigV1>(4, _omitFieldNames ? '' : 'routes',
+        subBuilder: EndpointRouteConfigV1.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  AccountRouteProjection clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  AccountRouteProjection copyWith(
+          void Function(AccountRouteProjection) updates) =>
+      super.copyWith((message) => updates(message as AccountRouteProjection))
+          as AccountRouteProjection;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use AccountRouteProjection() / AccountRouteProjection.new instead')
+  static AccountRouteProjection create() => AccountRouteProjection._();
+  static $pb.GeneratedMessage $_createMessage() => AccountRouteProjection._();
+  @$core.override
+  AccountRouteProjection createEmptyInstance() => AccountRouteProjection._();
+  @$core.pragma('dart2js:noInline')
+  static AccountRouteProjection getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<AccountRouteProjection>(
+          AccountRouteProjection.$_createMessage);
+  static AccountRouteProjection? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  EndpointDaemonIdentity get identity => $_getN(0);
+  @$pb.TagNumber(1)
+  set identity(EndpointDaemonIdentity value) => $_setField(1, value);
+  @$pb.TagNumber(1)
+  $core.bool hasIdentity() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearIdentity() => $_clearField(1);
+  @$pb.TagNumber(1)
+  EndpointDaemonIdentity ensureIdentity() => $_ensure(0);
+
+  @$pb.TagNumber(2)
+  $core.String get suggestedLabel => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set suggestedLabel($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasSuggestedLabel() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearSuggestedLabel() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.String get platform => $_getSZ(2);
+  @$pb.TagNumber(3)
+  set platform($core.String value) => $_setString(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasPlatform() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearPlatform() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $pb.PbList<EndpointRouteConfigV1> get routes => $_getList(3);
 }
 
 class ClientAccessIdentityResult extends $pb.GeneratedMessage {
@@ -1103,7 +1459,7 @@ class DeviceIdentityProofInput extends $pb.GeneratedMessage {
 class ClientAccessTicketCreateRequest extends $pb.GeneratedMessage {
   factory ClientAccessTicketCreateRequest({
     $core.String? label,
-    ClientAccessScope? scope,
+    AccessPolicy? policy,
     $fixnum.Int64? ticketTtlSeconds,
     $fixnum.Int64? grantLifetimeSeconds,
     $core.Iterable<EndpointRouteConfigV1>? routes,
@@ -1111,7 +1467,7 @@ class ClientAccessTicketCreateRequest extends $pb.GeneratedMessage {
   }) {
     final result = ClientAccessTicketCreateRequest._();
     if (label != null) result.label = label;
-    if (scope != null) result.scope = scope;
+    if (policy != null) result.policy = policy;
     if (ticketTtlSeconds != null) result.ticketTtlSeconds = ticketTtlSeconds;
     if (grantLifetimeSeconds != null)
       result.grantLifetimeSeconds = grantLifetimeSeconds;
@@ -1135,8 +1491,8 @@ class ClientAccessTicketCreateRequest extends $pb.GeneratedMessage {
           _omitMessageNames ? '' : 'anytty.remote.auth.v1'),
       createEmptyInstance: ClientAccessTicketCreateRequest.$_createMessage)
     ..aOS(1, _omitFieldNames ? '' : 'label')
-    ..aOM<ClientAccessScope>(2, _omitFieldNames ? '' : 'scope',
-        subBuilder: ClientAccessScope.$_createMessage)
+    ..aOM<AccessPolicy>(2, _omitFieldNames ? '' : 'policy',
+        subBuilder: AccessPolicy.$_createMessage)
     ..aInt64(3, _omitFieldNames ? '' : 'ticketTtlSeconds')
     ..aInt64(4, _omitFieldNames ? '' : 'grantLifetimeSeconds')
     ..pPM<EndpointRouteConfigV1>(5, _omitFieldNames ? '' : 'routes',
@@ -1182,15 +1538,15 @@ class ClientAccessTicketCreateRequest extends $pb.GeneratedMessage {
   void clearLabel() => $_clearField(1);
 
   @$pb.TagNumber(2)
-  ClientAccessScope get scope => $_getN(1);
+  AccessPolicy get policy => $_getN(1);
   @$pb.TagNumber(2)
-  set scope(ClientAccessScope value) => $_setField(2, value);
+  set policy(AccessPolicy value) => $_setField(2, value);
   @$pb.TagNumber(2)
-  $core.bool hasScope() => $_has(1);
+  $core.bool hasPolicy() => $_has(1);
   @$pb.TagNumber(2)
-  void clearScope() => $_clearField(2);
+  void clearPolicy() => $_clearField(2);
   @$pb.TagNumber(2)
-  ClientAccessScope ensureScope() => $_ensure(1);
+  AccessPolicy ensurePolicy() => $_ensure(1);
 
   @$pb.TagNumber(3)
   $fixnum.Int64 get ticketTtlSeconds => $_getI64(2);
@@ -1393,7 +1749,7 @@ class ClientAccessRecord extends $pb.GeneratedMessage {
     $core.String? revocationId,
     $core.String? subjectKeyFingerprint,
     $core.String? clientLabel,
-    ClientAccessScope? scope,
+    AccessPolicy? policy,
     $fixnum.Int64? issuedAtUnixNano,
     $fixnum.Int64? expiresAtUnixNano,
     $fixnum.Int64? revokedAtUnixNano,
@@ -1405,7 +1761,7 @@ class ClientAccessRecord extends $pb.GeneratedMessage {
     if (subjectKeyFingerprint != null)
       result.subjectKeyFingerprint = subjectKeyFingerprint;
     if (clientLabel != null) result.clientLabel = clientLabel;
-    if (scope != null) result.scope = scope;
+    if (policy != null) result.policy = policy;
     if (issuedAtUnixNano != null) result.issuedAtUnixNano = issuedAtUnixNano;
     if (expiresAtUnixNano != null) result.expiresAtUnixNano = expiresAtUnixNano;
     if (revokedAtUnixNano != null) result.revokedAtUnixNano = revokedAtUnixNano;
@@ -1431,8 +1787,8 @@ class ClientAccessRecord extends $pb.GeneratedMessage {
     ..aOS(2, _omitFieldNames ? '' : 'revocationId')
     ..aOS(3, _omitFieldNames ? '' : 'subjectKeyFingerprint')
     ..aOS(4, _omitFieldNames ? '' : 'clientLabel')
-    ..aOM<ClientAccessScope>(5, _omitFieldNames ? '' : 'scope',
-        subBuilder: ClientAccessScope.$_createMessage)
+    ..aOM<AccessPolicy>(5, _omitFieldNames ? '' : 'policy',
+        subBuilder: AccessPolicy.$_createMessage)
     ..aInt64(6, _omitFieldNames ? '' : 'issuedAtUnixNano')
     ..aInt64(7, _omitFieldNames ? '' : 'expiresAtUnixNano')
     ..aInt64(8, _omitFieldNames ? '' : 'revokedAtUnixNano')
@@ -1498,15 +1854,15 @@ class ClientAccessRecord extends $pb.GeneratedMessage {
   void clearClientLabel() => $_clearField(4);
 
   @$pb.TagNumber(5)
-  ClientAccessScope get scope => $_getN(4);
+  AccessPolicy get policy => $_getN(4);
   @$pb.TagNumber(5)
-  set scope(ClientAccessScope value) => $_setField(5, value);
+  set policy(AccessPolicy value) => $_setField(5, value);
   @$pb.TagNumber(5)
-  $core.bool hasScope() => $_has(4);
+  $core.bool hasPolicy() => $_has(4);
   @$pb.TagNumber(5)
-  void clearScope() => $_clearField(5);
+  void clearPolicy() => $_clearField(5);
   @$pb.TagNumber(5)
-  ClientAccessScope ensureScope() => $_ensure(4);
+  AccessPolicy ensurePolicy() => $_ensure(4);
 
   @$pb.TagNumber(6)
   $fixnum.Int64 get issuedAtUnixNano => $_getI64(5);
@@ -1605,14 +1961,22 @@ class ClientAccessListResult extends $pb.GeneratedMessage {
 class CapabilityAccepted extends $pb.GeneratedMessage {
   factory CapabilityAccepted({
     $core.String? grantId,
-    ScopeSummary? scope,
+    AccessPolicy? policy,
     $core.String? subjectKeyFingerprint,
+    $core.String? grant,
+    $core.List<$core.int>? cloudRouteGrant,
+    $core.List<$core.int>? cloudEdgeLocator,
+    AccountRouteProjection? accountRoute,
   }) {
     final result = CapabilityAccepted._();
     if (grantId != null) result.grantId = grantId;
-    if (scope != null) result.scope = scope;
+    if (policy != null) result.policy = policy;
     if (subjectKeyFingerprint != null)
       result.subjectKeyFingerprint = subjectKeyFingerprint;
+    if (grant != null) result.grant = grant;
+    if (cloudRouteGrant != null) result.cloudRouteGrant = cloudRouteGrant;
+    if (cloudEdgeLocator != null) result.cloudEdgeLocator = cloudEdgeLocator;
+    if (accountRoute != null) result.accountRoute = accountRoute;
     return result;
   }
 
@@ -1631,9 +1995,16 @@ class CapabilityAccepted extends $pb.GeneratedMessage {
           _omitMessageNames ? '' : 'anytty.remote.auth.v1'),
       createEmptyInstance: CapabilityAccepted.$_createMessage)
     ..aOS(1, _omitFieldNames ? '' : 'grantId')
-    ..aOM<ScopeSummary>(2, _omitFieldNames ? '' : 'scope',
-        subBuilder: ScopeSummary.$_createMessage)
+    ..aOM<AccessPolicy>(2, _omitFieldNames ? '' : 'policy',
+        subBuilder: AccessPolicy.$_createMessage)
     ..aOS(3, _omitFieldNames ? '' : 'subjectKeyFingerprint')
+    ..aOS(4, _omitFieldNames ? '' : 'grant')
+    ..a<$core.List<$core.int>>(
+        5, _omitFieldNames ? '' : 'cloudRouteGrant', $pb.PbFieldType.OY)
+    ..a<$core.List<$core.int>>(
+        6, _omitFieldNames ? '' : 'cloudEdgeLocator', $pb.PbFieldType.OY)
+    ..aOM<AccountRouteProjection>(7, _omitFieldNames ? '' : 'accountRoute',
+        subBuilder: AccountRouteProjection.$_createMessage)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -1668,15 +2039,15 @@ class CapabilityAccepted extends $pb.GeneratedMessage {
   void clearGrantId() => $_clearField(1);
 
   @$pb.TagNumber(2)
-  ScopeSummary get scope => $_getN(1);
+  AccessPolicy get policy => $_getN(1);
   @$pb.TagNumber(2)
-  set scope(ScopeSummary value) => $_setField(2, value);
+  set policy(AccessPolicy value) => $_setField(2, value);
   @$pb.TagNumber(2)
-  $core.bool hasScope() => $_has(1);
+  $core.bool hasPolicy() => $_has(1);
   @$pb.TagNumber(2)
-  void clearScope() => $_clearField(2);
+  void clearPolicy() => $_clearField(2);
   @$pb.TagNumber(2)
-  ScopeSummary ensureScope() => $_ensure(1);
+  AccessPolicy ensurePolicy() => $_ensure(1);
 
   @$pb.TagNumber(3)
   $core.String get subjectKeyFingerprint => $_getSZ(2);
@@ -1686,6 +2057,48 @@ class CapabilityAccepted extends $pb.GeneratedMessage {
   $core.bool hasSubjectKeyFingerprint() => $_has(2);
   @$pb.TagNumber(3)
   void clearSubjectKeyFingerprint() => $_clearField(3);
+
+  /// AccountOpen 首连需要把 Daemon 新签发的持久 Grant 返回给客户端；
+  /// 普通 CapabilityOpen/AssistOpen 保持为空，客户端继续使用本地已有凭据。
+  @$pb.TagNumber(4)
+  $core.String get grant => $_getSZ(3);
+  @$pb.TagNumber(4)
+  set grant($core.String value) => $_setString(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasGrant() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearGrant() => $_clearField(4);
+
+  /// 以下字段只在 AccountOpen 成功且 Daemon 有可用路由材料时填充；
+  /// 普通 CapabilityOpen/AssistOpen 必须保持为空。
+  @$pb.TagNumber(5)
+  $core.List<$core.int> get cloudRouteGrant => $_getN(4);
+  @$pb.TagNumber(5)
+  set cloudRouteGrant($core.List<$core.int> value) => $_setBytes(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasCloudRouteGrant() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearCloudRouteGrant() => $_clearField(5);
+
+  @$pb.TagNumber(6)
+  $core.List<$core.int> get cloudEdgeLocator => $_getN(5);
+  @$pb.TagNumber(6)
+  set cloudEdgeLocator($core.List<$core.int> value) => $_setBytes(5, value);
+  @$pb.TagNumber(6)
+  $core.bool hasCloudEdgeLocator() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearCloudEdgeLocator() => $_clearField(6);
+
+  @$pb.TagNumber(7)
+  AccountRouteProjection get accountRoute => $_getN(6);
+  @$pb.TagNumber(7)
+  set accountRoute(AccountRouteProjection value) => $_setField(7, value);
+  @$pb.TagNumber(7)
+  $core.bool hasAccountRoute() => $_has(6);
+  @$pb.TagNumber(7)
+  void clearAccountRoute() => $_clearField(7);
+  @$pb.TagNumber(7)
+  AccountRouteProjection ensureAccountRoute() => $_ensure(6);
 }
 
 /// PairingAccepted 返回本次原子事务已持久化的 client-bound grant 和稳定 delivery receipt。
@@ -1695,7 +2108,7 @@ class PairingAccepted extends $pb.GeneratedMessage {
     $core.String? grant,
     $core.String? deliveryReceipt,
     $core.String? subjectKeyFingerprint,
-    ScopeSummary? scope,
+    AccessPolicy? policy,
     $core.List<$core.int>? pairingBundle,
     $core.List<$core.int>? cloudRouteGrant,
     $core.List<$core.int>? cloudEdgeLocator,
@@ -1705,7 +2118,7 @@ class PairingAccepted extends $pb.GeneratedMessage {
     if (deliveryReceipt != null) result.deliveryReceipt = deliveryReceipt;
     if (subjectKeyFingerprint != null)
       result.subjectKeyFingerprint = subjectKeyFingerprint;
-    if (scope != null) result.scope = scope;
+    if (policy != null) result.policy = policy;
     if (pairingBundle != null) result.pairingBundle = pairingBundle;
     if (cloudRouteGrant != null) result.cloudRouteGrant = cloudRouteGrant;
     if (cloudEdgeLocator != null) result.cloudEdgeLocator = cloudEdgeLocator;
@@ -1729,8 +2142,8 @@ class PairingAccepted extends $pb.GeneratedMessage {
     ..aOS(1, _omitFieldNames ? '' : 'grant')
     ..aOS(2, _omitFieldNames ? '' : 'deliveryReceipt')
     ..aOS(3, _omitFieldNames ? '' : 'subjectKeyFingerprint')
-    ..aOM<ScopeSummary>(4, _omitFieldNames ? '' : 'scope',
-        subBuilder: ScopeSummary.$_createMessage)
+    ..aOM<AccessPolicy>(4, _omitFieldNames ? '' : 'policy',
+        subBuilder: AccessPolicy.$_createMessage)
     ..a<$core.List<$core.int>>(
         5, _omitFieldNames ? '' : 'pairingBundle', $pb.PbFieldType.OY)
     ..a<$core.List<$core.int>>(
@@ -1789,15 +2202,15 @@ class PairingAccepted extends $pb.GeneratedMessage {
   void clearSubjectKeyFingerprint() => $_clearField(3);
 
   @$pb.TagNumber(4)
-  ScopeSummary get scope => $_getN(3);
+  AccessPolicy get policy => $_getN(3);
   @$pb.TagNumber(4)
-  set scope(ScopeSummary value) => $_setField(4, value);
+  set policy(AccessPolicy value) => $_setField(4, value);
   @$pb.TagNumber(4)
-  $core.bool hasScope() => $_has(3);
+  $core.bool hasPolicy() => $_has(3);
   @$pb.TagNumber(4)
-  void clearScope() => $_clearField(4);
+  void clearPolicy() => $_clearField(4);
   @$pb.TagNumber(4)
-  ScopeSummary ensureScope() => $_ensure(3);
+  AccessPolicy ensurePolicy() => $_ensure(3);
 
   @$pb.TagNumber(5)
   $core.List<$core.int> get pairingBundle => $_getN(4);
@@ -3268,16 +3681,16 @@ class LocalUnixRouteConfig extends $pb.GeneratedMessage {
   void clearSocket() => $_clearField(1);
 }
 
-/// DirectWebRTCTCPRouteConfig 描述不依赖 AnyTTY Cloud 的 daemon embedded signaling 与 ICE-TCP locator。
-/// advertised_addresses 允许 pair create 为 LAN、FRP 或其它 TCP 映射显式覆盖对外地址，但不改变 Endpoint identity。
-class DirectWebRTCTCPRouteConfig extends $pb.GeneratedMessage {
-  factory DirectWebRTCTCPRouteConfig({
+/// DirectQUICRouteConfig 描述不依赖 AnyTTY Cloud 的 daemon 直连 QUIC / TLS-TCP locator。
+/// advertised_addresses 允许 pair create 为 LAN、FRP 或其它端口映射显式覆盖对外地址，但不改变 Endpoint identity。
+class DirectQUICRouteConfig extends $pb.GeneratedMessage {
+  factory DirectQUICRouteConfig({
     $core.Iterable<$core.String>? signalingAddresses,
     $core.Iterable<$core.String>? iceTcpAddresses,
     $core.Iterable<$core.String>? advertisedAddresses,
     $core.String? serverName,
   }) {
-    final result = DirectWebRTCTCPRouteConfig._();
+    final result = DirectQUICRouteConfig._();
     if (signalingAddresses != null)
       result.signalingAddresses.addAll(signalingAddresses);
     if (iceTcpAddresses != null) result.iceTcpAddresses.addAll(iceTcpAddresses);
@@ -3287,20 +3700,20 @@ class DirectWebRTCTCPRouteConfig extends $pb.GeneratedMessage {
     return result;
   }
 
-  DirectWebRTCTCPRouteConfig._();
+  DirectQUICRouteConfig._();
 
-  factory DirectWebRTCTCPRouteConfig.fromBuffer($core.List<$core.int> data,
+  factory DirectQUICRouteConfig.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      DirectWebRTCTCPRouteConfig()..mergeFromBuffer(data, registry);
-  factory DirectWebRTCTCPRouteConfig.fromJson($core.String json,
+      DirectQUICRouteConfig()..mergeFromBuffer(data, registry);
+  factory DirectQUICRouteConfig.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      DirectWebRTCTCPRouteConfig()..mergeFromJson(json, registry);
+      DirectQUICRouteConfig()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
-      _omitMessageNames ? '' : 'DirectWebRTCTCPRouteConfig',
+      _omitMessageNames ? '' : 'DirectQUICRouteConfig',
       package: const $pb.PackageName(
           _omitMessageNames ? '' : 'anytty.remote.auth.v1'),
-      createEmptyInstance: DirectWebRTCTCPRouteConfig.$_createMessage)
+      createEmptyInstance: DirectQUICRouteConfig.$_createMessage)
     ..pPS(1, _omitFieldNames ? '' : 'signalingAddresses')
     ..pPS(2, _omitFieldNames ? '' : 'iceTcpAddresses')
     ..pPS(3, _omitFieldNames ? '' : 'advertisedAddresses')
@@ -3308,31 +3721,28 @@ class DirectWebRTCTCPRouteConfig extends $pb.GeneratedMessage {
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
-  DirectWebRTCTCPRouteConfig clone() => deepCopy();
+  DirectQUICRouteConfig clone() => deepCopy();
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
-  DirectWebRTCTCPRouteConfig copyWith(
-          void Function(DirectWebRTCTCPRouteConfig) updates) =>
-      super.copyWith(
-              (message) => updates(message as DirectWebRTCTCPRouteConfig))
-          as DirectWebRTCTCPRouteConfig;
+  DirectQUICRouteConfig copyWith(
+          void Function(DirectQUICRouteConfig) updates) =>
+      super.copyWith((message) => updates(message as DirectQUICRouteConfig))
+          as DirectQUICRouteConfig;
 
   @$core.override
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
   @$core.Deprecated(
-      'Use DirectWebRTCTCPRouteConfig() / DirectWebRTCTCPRouteConfig.new instead')
-  static DirectWebRTCTCPRouteConfig create() => DirectWebRTCTCPRouteConfig._();
-  static $pb.GeneratedMessage $_createMessage() =>
-      DirectWebRTCTCPRouteConfig._();
+      'Use DirectQUICRouteConfig() / DirectQUICRouteConfig.new instead')
+  static DirectQUICRouteConfig create() => DirectQUICRouteConfig._();
+  static $pb.GeneratedMessage $_createMessage() => DirectQUICRouteConfig._();
   @$core.override
-  DirectWebRTCTCPRouteConfig createEmptyInstance() =>
-      DirectWebRTCTCPRouteConfig._();
+  DirectQUICRouteConfig createEmptyInstance() => DirectQUICRouteConfig._();
   @$core.pragma('dart2js:noInline')
-  static DirectWebRTCTCPRouteConfig getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<DirectWebRTCTCPRouteConfig>(
-          DirectWebRTCTCPRouteConfig.$_createMessage);
-  static DirectWebRTCTCPRouteConfig? _defaultInstance;
+  static DirectQUICRouteConfig getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<DirectQUICRouteConfig>(
+          DirectQUICRouteConfig.$_createMessage);
+  static DirectQUICRouteConfig? _defaultInstance;
 
   @$pb.TagNumber(1)
   $pb.PbList<$core.String> get signalingAddresses => $_getList(0);
@@ -3353,10 +3763,10 @@ class DirectWebRTCTCPRouteConfig extends $pb.GeneratedMessage {
   void clearServerName() => $_clearField(4);
 }
 
-/// SSHWebRTCTCPRouteConfig 描述 Go SSH direct-tcpip tunnel 需要的 portable 配置。
+/// SSHTCPRouteConfig 描述 Go SSH direct-tcpip tunnel 需要的 portable 配置。
 /// credential_descriptor 只说明目标平台要解析的凭据类别；credential body 和源平台 ref 永远不得进入 wire contract。
-class SSHWebRTCTCPRouteConfig extends $pb.GeneratedMessage {
-  factory SSHWebRTCTCPRouteConfig({
+class SSHTCPRouteConfig extends $pb.GeneratedMessage {
+  factory SSHTCPRouteConfig({
     $core.String? host,
     $core.int? port,
     $core.String? user,
@@ -3367,7 +3777,7 @@ class SSHWebRTCTCPRouteConfig extends $pb.GeneratedMessage {
     $core.String? remoteIceTcpAddress,
     $core.String? sshCredentialRef,
   }) {
-    final result = SSHWebRTCTCPRouteConfig._();
+    final result = SSHTCPRouteConfig._();
     if (host != null) result.host = host;
     if (port != null) result.port = port;
     if (user != null) result.user = user;
@@ -3384,20 +3794,20 @@ class SSHWebRTCTCPRouteConfig extends $pb.GeneratedMessage {
     return result;
   }
 
-  SSHWebRTCTCPRouteConfig._();
+  SSHTCPRouteConfig._();
 
-  factory SSHWebRTCTCPRouteConfig.fromBuffer($core.List<$core.int> data,
+  factory SSHTCPRouteConfig.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      SSHWebRTCTCPRouteConfig()..mergeFromBuffer(data, registry);
-  factory SSHWebRTCTCPRouteConfig.fromJson($core.String json,
+      SSHTCPRouteConfig()..mergeFromBuffer(data, registry);
+  factory SSHTCPRouteConfig.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      SSHWebRTCTCPRouteConfig()..mergeFromJson(json, registry);
+      SSHTCPRouteConfig()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
-      _omitMessageNames ? '' : 'SSHWebRTCTCPRouteConfig',
+      _omitMessageNames ? '' : 'SSHTCPRouteConfig',
       package: const $pb.PackageName(
           _omitMessageNames ? '' : 'anytty.remote.auth.v1'),
-      createEmptyInstance: SSHWebRTCTCPRouteConfig.$_createMessage)
+      createEmptyInstance: SSHTCPRouteConfig.$_createMessage)
     ..aOS(1, _omitFieldNames ? '' : 'host')
     ..aI(2, _omitFieldNames ? '' : 'port', fieldType: $pb.PbFieldType.OU3)
     ..aOS(3, _omitFieldNames ? '' : 'user')
@@ -3412,28 +3822,26 @@ class SSHWebRTCTCPRouteConfig extends $pb.GeneratedMessage {
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
-  SSHWebRTCTCPRouteConfig clone() => deepCopy();
+  SSHTCPRouteConfig clone() => deepCopy();
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
-  SSHWebRTCTCPRouteConfig copyWith(
-          void Function(SSHWebRTCTCPRouteConfig) updates) =>
-      super.copyWith((message) => updates(message as SSHWebRTCTCPRouteConfig))
-          as SSHWebRTCTCPRouteConfig;
+  SSHTCPRouteConfig copyWith(void Function(SSHTCPRouteConfig) updates) =>
+      super.copyWith((message) => updates(message as SSHTCPRouteConfig))
+          as SSHTCPRouteConfig;
 
   @$core.override
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated(
-      'Use SSHWebRTCTCPRouteConfig() / SSHWebRTCTCPRouteConfig.new instead')
-  static SSHWebRTCTCPRouteConfig create() => SSHWebRTCTCPRouteConfig._();
-  static $pb.GeneratedMessage $_createMessage() => SSHWebRTCTCPRouteConfig._();
+  @$core.Deprecated('Use SSHTCPRouteConfig() / SSHTCPRouteConfig.new instead')
+  static SSHTCPRouteConfig create() => SSHTCPRouteConfig._();
+  static $pb.GeneratedMessage $_createMessage() => SSHTCPRouteConfig._();
   @$core.override
-  SSHWebRTCTCPRouteConfig createEmptyInstance() => SSHWebRTCTCPRouteConfig._();
+  SSHTCPRouteConfig createEmptyInstance() => SSHTCPRouteConfig._();
   @$core.pragma('dart2js:noInline')
-  static SSHWebRTCTCPRouteConfig getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<SSHWebRTCTCPRouteConfig>(
-          SSHWebRTCTCPRouteConfig.$_createMessage);
-  static SSHWebRTCTCPRouteConfig? _defaultInstance;
+  static SSHTCPRouteConfig getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<SSHTCPRouteConfig>(
+          SSHTCPRouteConfig.$_createMessage);
+  static SSHTCPRouteConfig? _defaultInstance;
 
   @$pb.TagNumber(1)
   $core.String get host => $_getSZ(0);
@@ -3514,15 +3922,15 @@ class SSHWebRTCTCPRouteConfig extends $pb.GeneratedMessage {
   void clearSshCredentialRef() => $_clearField(9);
 }
 
-/// ManagedWebRTCRouteConfig 描述同一个 App 内由 AnyTTY Cloud 提供的可选 managed Route。
-class ManagedWebRTCRouteConfig extends $pb.GeneratedMessage {
-  factory ManagedWebRTCRouteConfig({
+/// CloudQUICRouteConfig 描述同一个 App 内由 AnyTTY Cloud 提供的可选 Cloud QUIC Route。
+class CloudQUICRouteConfig extends $pb.GeneratedMessage {
+  factory CloudQUICRouteConfig({
     $core.String? targetDeviceId,
     $core.String? accountProfileRef,
-    ManagedWebRTCRelayMode? relayMode,
-    ManagedWebRTCRelayTransport? relayTransport,
+    CloudRelayMode? relayMode,
+    CloudRelayTransport? relayTransport,
   }) {
-    final result = ManagedWebRTCRouteConfig._();
+    final result = CloudQUICRouteConfig._();
     if (targetDeviceId != null) result.targetDeviceId = targetDeviceId;
     if (accountProfileRef != null) result.accountProfileRef = accountProfileRef;
     if (relayMode != null) result.relayMode = relayMode;
@@ -3530,53 +3938,50 @@ class ManagedWebRTCRouteConfig extends $pb.GeneratedMessage {
     return result;
   }
 
-  ManagedWebRTCRouteConfig._();
+  CloudQUICRouteConfig._();
 
-  factory ManagedWebRTCRouteConfig.fromBuffer($core.List<$core.int> data,
+  factory CloudQUICRouteConfig.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      ManagedWebRTCRouteConfig()..mergeFromBuffer(data, registry);
-  factory ManagedWebRTCRouteConfig.fromJson($core.String json,
+      CloudQUICRouteConfig()..mergeFromBuffer(data, registry);
+  factory CloudQUICRouteConfig.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      ManagedWebRTCRouteConfig()..mergeFromJson(json, registry);
+      CloudQUICRouteConfig()..mergeFromJson(json, registry);
 
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
-      _omitMessageNames ? '' : 'ManagedWebRTCRouteConfig',
+      _omitMessageNames ? '' : 'CloudQUICRouteConfig',
       package: const $pb.PackageName(
           _omitMessageNames ? '' : 'anytty.remote.auth.v1'),
-      createEmptyInstance: ManagedWebRTCRouteConfig.$_createMessage)
+      createEmptyInstance: CloudQUICRouteConfig.$_createMessage)
     ..aOS(1, _omitFieldNames ? '' : 'targetDeviceId')
     ..aOS(2, _omitFieldNames ? '' : 'accountProfileRef')
-    ..aE<ManagedWebRTCRelayMode>(3, _omitFieldNames ? '' : 'relayMode',
-        enumValues: ManagedWebRTCRelayMode.values)
-    ..aE<ManagedWebRTCRelayTransport>(
-        4, _omitFieldNames ? '' : 'relayTransport',
-        enumValues: ManagedWebRTCRelayTransport.values)
+    ..aE<CloudRelayMode>(3, _omitFieldNames ? '' : 'relayMode',
+        enumValues: CloudRelayMode.values)
+    ..aE<CloudRelayTransport>(4, _omitFieldNames ? '' : 'relayTransport',
+        enumValues: CloudRelayTransport.values)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
-  ManagedWebRTCRouteConfig clone() => deepCopy();
+  CloudQUICRouteConfig clone() => deepCopy();
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
-  ManagedWebRTCRouteConfig copyWith(
-          void Function(ManagedWebRTCRouteConfig) updates) =>
-      super.copyWith((message) => updates(message as ManagedWebRTCRouteConfig))
-          as ManagedWebRTCRouteConfig;
+  CloudQUICRouteConfig copyWith(void Function(CloudQUICRouteConfig) updates) =>
+      super.copyWith((message) => updates(message as CloudQUICRouteConfig))
+          as CloudQUICRouteConfig;
 
   @$core.override
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
   @$core.Deprecated(
-      'Use ManagedWebRTCRouteConfig() / ManagedWebRTCRouteConfig.new instead')
-  static ManagedWebRTCRouteConfig create() => ManagedWebRTCRouteConfig._();
-  static $pb.GeneratedMessage $_createMessage() => ManagedWebRTCRouteConfig._();
+      'Use CloudQUICRouteConfig() / CloudQUICRouteConfig.new instead')
+  static CloudQUICRouteConfig create() => CloudQUICRouteConfig._();
+  static $pb.GeneratedMessage $_createMessage() => CloudQUICRouteConfig._();
   @$core.override
-  ManagedWebRTCRouteConfig createEmptyInstance() =>
-      ManagedWebRTCRouteConfig._();
+  CloudQUICRouteConfig createEmptyInstance() => CloudQUICRouteConfig._();
   @$core.pragma('dart2js:noInline')
-  static ManagedWebRTCRouteConfig getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<ManagedWebRTCRouteConfig>(
-          ManagedWebRTCRouteConfig.$_createMessage);
-  static ManagedWebRTCRouteConfig? _defaultInstance;
+  static CloudQUICRouteConfig getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<CloudQUICRouteConfig>(
+          CloudQUICRouteConfig.$_createMessage);
+  static CloudQUICRouteConfig? _defaultInstance;
 
   @$pb.TagNumber(1)
   $core.String get targetDeviceId => $_getSZ(0);
@@ -3597,18 +4002,18 @@ class ManagedWebRTCRouteConfig extends $pb.GeneratedMessage {
   void clearAccountProfileRef() => $_clearField(2);
 
   @$pb.TagNumber(3)
-  ManagedWebRTCRelayMode get relayMode => $_getN(2);
+  CloudRelayMode get relayMode => $_getN(2);
   @$pb.TagNumber(3)
-  set relayMode(ManagedWebRTCRelayMode value) => $_setField(3, value);
+  set relayMode(CloudRelayMode value) => $_setField(3, value);
   @$pb.TagNumber(3)
   $core.bool hasRelayMode() => $_has(2);
   @$pb.TagNumber(3)
   void clearRelayMode() => $_clearField(3);
 
   @$pb.TagNumber(4)
-  ManagedWebRTCRelayTransport get relayTransport => $_getN(3);
+  CloudRelayTransport get relayTransport => $_getN(3);
   @$pb.TagNumber(4)
-  set relayTransport(ManagedWebRTCRelayTransport value) => $_setField(4, value);
+  set relayTransport(CloudRelayTransport value) => $_setField(4, value);
   @$pb.TagNumber(4)
   $core.bool hasRelayTransport() => $_has(3);
   @$pb.TagNumber(4)
@@ -3617,9 +4022,9 @@ class ManagedWebRTCRouteConfig extends $pb.GeneratedMessage {
 
 enum EndpointRouteConfigV1_Route {
   localUnix,
-  directWebrtcTcp,
-  sshWebrtcTcp,
-  managedWebrtc,
+  directQuic,
+  sshTcp,
+  cloudQuic,
   notSet
 }
 
@@ -3637,9 +4042,9 @@ class EndpointRouteConfigV1 extends $pb.GeneratedMessage {
     EndpointSource? policySource,
     $core.String? displayName,
     LocalUnixRouteConfig? localUnix,
-    DirectWebRTCTCPRouteConfig? directWebrtcTcp,
-    SSHWebRTCTCPRouteConfig? sshWebrtcTcp,
-    ManagedWebRTCRouteConfig? managedWebrtc,
+    DirectQUICRouteConfig? directQuic,
+    SSHTCPRouteConfig? sshTcp,
+    CloudQUICRouteConfig? cloudQuic,
   }) {
     final result = EndpointRouteConfigV1._();
     if (schemaVersion != null) result.schemaVersion = schemaVersion;
@@ -3652,9 +4057,9 @@ class EndpointRouteConfigV1 extends $pb.GeneratedMessage {
     if (policySource != null) result.policySource = policySource;
     if (displayName != null) result.displayName = displayName;
     if (localUnix != null) result.localUnix = localUnix;
-    if (directWebrtcTcp != null) result.directWebrtcTcp = directWebrtcTcp;
-    if (sshWebrtcTcp != null) result.sshWebrtcTcp = sshWebrtcTcp;
-    if (managedWebrtc != null) result.managedWebrtc = managedWebrtc;
+    if (directQuic != null) result.directQuic = directQuic;
+    if (sshTcp != null) result.sshTcp = sshTcp;
+    if (cloudQuic != null) result.cloudQuic = cloudQuic;
     return result;
   }
 
@@ -3670,9 +4075,9 @@ class EndpointRouteConfigV1 extends $pb.GeneratedMessage {
   static const $core.Map<$core.int, EndpointRouteConfigV1_Route>
       _EndpointRouteConfigV1_RouteByTag = {
     20: EndpointRouteConfigV1_Route.localUnix,
-    21: EndpointRouteConfigV1_Route.directWebrtcTcp,
-    22: EndpointRouteConfigV1_Route.sshWebrtcTcp,
-    23: EndpointRouteConfigV1_Route.managedWebrtc,
+    21: EndpointRouteConfigV1_Route.directQuic,
+    22: EndpointRouteConfigV1_Route.sshTcp,
+    23: EndpointRouteConfigV1_Route.cloudQuic,
     0: EndpointRouteConfigV1_Route.notSet
   };
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
@@ -3695,13 +4100,12 @@ class EndpointRouteConfigV1 extends $pb.GeneratedMessage {
     ..aOS(9, _omitFieldNames ? '' : 'displayName')
     ..aOM<LocalUnixRouteConfig>(20, _omitFieldNames ? '' : 'localUnix',
         subBuilder: LocalUnixRouteConfig.$_createMessage)
-    ..aOM<DirectWebRTCTCPRouteConfig>(
-        21, _omitFieldNames ? '' : 'directWebrtcTcp',
-        subBuilder: DirectWebRTCTCPRouteConfig.$_createMessage)
-    ..aOM<SSHWebRTCTCPRouteConfig>(22, _omitFieldNames ? '' : 'sshWebrtcTcp',
-        subBuilder: SSHWebRTCTCPRouteConfig.$_createMessage)
-    ..aOM<ManagedWebRTCRouteConfig>(23, _omitFieldNames ? '' : 'managedWebrtc',
-        subBuilder: ManagedWebRTCRouteConfig.$_createMessage)
+    ..aOM<DirectQUICRouteConfig>(21, _omitFieldNames ? '' : 'directQuic',
+        subBuilder: DirectQUICRouteConfig.$_createMessage)
+    ..aOM<SSHTCPRouteConfig>(22, _omitFieldNames ? '' : 'sshTcp',
+        subBuilder: SSHTCPRouteConfig.$_createMessage)
+    ..aOM<CloudQUICRouteConfig>(23, _omitFieldNames ? '' : 'cloudQuic',
+        subBuilder: CloudQUICRouteConfig.$_createMessage)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -3833,38 +4237,37 @@ class EndpointRouteConfigV1 extends $pb.GeneratedMessage {
   LocalUnixRouteConfig ensureLocalUnix() => $_ensure(9);
 
   @$pb.TagNumber(21)
-  DirectWebRTCTCPRouteConfig get directWebrtcTcp => $_getN(10);
+  DirectQUICRouteConfig get directQuic => $_getN(10);
   @$pb.TagNumber(21)
-  set directWebrtcTcp(DirectWebRTCTCPRouteConfig value) =>
-      $_setField(21, value);
+  set directQuic(DirectQUICRouteConfig value) => $_setField(21, value);
   @$pb.TagNumber(21)
-  $core.bool hasDirectWebrtcTcp() => $_has(10);
+  $core.bool hasDirectQuic() => $_has(10);
   @$pb.TagNumber(21)
-  void clearDirectWebrtcTcp() => $_clearField(21);
+  void clearDirectQuic() => $_clearField(21);
   @$pb.TagNumber(21)
-  DirectWebRTCTCPRouteConfig ensureDirectWebrtcTcp() => $_ensure(10);
+  DirectQUICRouteConfig ensureDirectQuic() => $_ensure(10);
 
   @$pb.TagNumber(22)
-  SSHWebRTCTCPRouteConfig get sshWebrtcTcp => $_getN(11);
+  SSHTCPRouteConfig get sshTcp => $_getN(11);
   @$pb.TagNumber(22)
-  set sshWebrtcTcp(SSHWebRTCTCPRouteConfig value) => $_setField(22, value);
+  set sshTcp(SSHTCPRouteConfig value) => $_setField(22, value);
   @$pb.TagNumber(22)
-  $core.bool hasSshWebrtcTcp() => $_has(11);
+  $core.bool hasSshTcp() => $_has(11);
   @$pb.TagNumber(22)
-  void clearSshWebrtcTcp() => $_clearField(22);
+  void clearSshTcp() => $_clearField(22);
   @$pb.TagNumber(22)
-  SSHWebRTCTCPRouteConfig ensureSshWebrtcTcp() => $_ensure(11);
+  SSHTCPRouteConfig ensureSshTcp() => $_ensure(11);
 
   @$pb.TagNumber(23)
-  ManagedWebRTCRouteConfig get managedWebrtc => $_getN(12);
+  CloudQUICRouteConfig get cloudQuic => $_getN(12);
   @$pb.TagNumber(23)
-  set managedWebrtc(ManagedWebRTCRouteConfig value) => $_setField(23, value);
+  set cloudQuic(CloudQUICRouteConfig value) => $_setField(23, value);
   @$pb.TagNumber(23)
-  $core.bool hasManagedWebrtc() => $_has(12);
+  $core.bool hasCloudQuic() => $_has(12);
   @$pb.TagNumber(23)
-  void clearManagedWebrtc() => $_clearField(23);
+  void clearCloudQuic() => $_clearField(23);
   @$pb.TagNumber(23)
-  ManagedWebRTCRouteConfig ensureManagedWebrtc() => $_ensure(12);
+  CloudQUICRouteConfig ensureCloudQuic() => $_ensure(12);
 }
 
 /// PairingDirectRouteSeed 只携带建立首个 Direct pairing DataChannel 必需的单个公开 locator。
@@ -4209,27 +4612,22 @@ class PairingSSHRouteSeed extends $pb.GeneratedMessage {
   void clearCredentialKind() => $_clearField(8);
 }
 
-enum PairingRouteSeed_Route {
-  directWebrtcTcp,
-  managedWebrtc,
-  sshWebrtcTcp,
-  notSet
-}
+enum PairingRouteSeed_Route { directQuic, cloudQuic, sshTcp, notSet }
 
-/// PairingRouteSeed 是短码中建立一次 pairing peer 所需的最小 Route 投影。
+/// PairingRouteSeed 是短码中建立一次 pairing 会话所需的最小 Route 投影。
 class PairingRouteSeed extends $pb.GeneratedMessage {
   factory PairingRouteSeed({
-    PairingDirectRouteSeed? directWebrtcTcp,
-    PairingManagedRouteSeed? managedWebrtc,
-    PairingSSHRouteSeed? sshWebrtcTcp,
+    PairingDirectRouteSeed? directQuic,
+    PairingManagedRouteSeed? cloudQuic,
+    PairingSSHRouteSeed? sshTcp,
     $core.String? routeId,
     $core.String? displayName,
     $core.int? priority,
   }) {
     final result = PairingRouteSeed._();
-    if (directWebrtcTcp != null) result.directWebrtcTcp = directWebrtcTcp;
-    if (managedWebrtc != null) result.managedWebrtc = managedWebrtc;
-    if (sshWebrtcTcp != null) result.sshWebrtcTcp = sshWebrtcTcp;
+    if (directQuic != null) result.directQuic = directQuic;
+    if (cloudQuic != null) result.cloudQuic = cloudQuic;
+    if (sshTcp != null) result.sshTcp = sshTcp;
     if (routeId != null) result.routeId = routeId;
     if (displayName != null) result.displayName = displayName;
     if (priority != null) result.priority = priority;
@@ -4247,9 +4645,9 @@ class PairingRouteSeed extends $pb.GeneratedMessage {
 
   static const $core.Map<$core.int, PairingRouteSeed_Route>
       _PairingRouteSeed_RouteByTag = {
-    1: PairingRouteSeed_Route.directWebrtcTcp,
-    2: PairingRouteSeed_Route.managedWebrtc,
-    3: PairingRouteSeed_Route.sshWebrtcTcp,
+    1: PairingRouteSeed_Route.directQuic,
+    2: PairingRouteSeed_Route.cloudQuic,
+    3: PairingRouteSeed_Route.sshTcp,
     0: PairingRouteSeed_Route.notSet
   };
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
@@ -4258,11 +4656,11 @@ class PairingRouteSeed extends $pb.GeneratedMessage {
           _omitMessageNames ? '' : 'anytty.remote.auth.v1'),
       createEmptyInstance: PairingRouteSeed.$_createMessage)
     ..oo(0, [1, 2, 3])
-    ..aOM<PairingDirectRouteSeed>(1, _omitFieldNames ? '' : 'directWebrtcTcp',
+    ..aOM<PairingDirectRouteSeed>(1, _omitFieldNames ? '' : 'directQuic',
         subBuilder: PairingDirectRouteSeed.$_createMessage)
-    ..aOM<PairingManagedRouteSeed>(2, _omitFieldNames ? '' : 'managedWebrtc',
+    ..aOM<PairingManagedRouteSeed>(2, _omitFieldNames ? '' : 'cloudQuic',
         subBuilder: PairingManagedRouteSeed.$_createMessage)
-    ..aOM<PairingSSHRouteSeed>(3, _omitFieldNames ? '' : 'sshWebrtcTcp',
+    ..aOM<PairingSSHRouteSeed>(3, _omitFieldNames ? '' : 'sshTcp',
         subBuilder: PairingSSHRouteSeed.$_createMessage)
     ..aOS(4, _omitFieldNames ? '' : 'routeId')
     ..aOS(5, _omitFieldNames ? '' : 'displayName')
@@ -4302,37 +4700,37 @@ class PairingRouteSeed extends $pb.GeneratedMessage {
   void clearRoute() => $_clearField($_whichOneof(0));
 
   @$pb.TagNumber(1)
-  PairingDirectRouteSeed get directWebrtcTcp => $_getN(0);
+  PairingDirectRouteSeed get directQuic => $_getN(0);
   @$pb.TagNumber(1)
-  set directWebrtcTcp(PairingDirectRouteSeed value) => $_setField(1, value);
+  set directQuic(PairingDirectRouteSeed value) => $_setField(1, value);
   @$pb.TagNumber(1)
-  $core.bool hasDirectWebrtcTcp() => $_has(0);
+  $core.bool hasDirectQuic() => $_has(0);
   @$pb.TagNumber(1)
-  void clearDirectWebrtcTcp() => $_clearField(1);
+  void clearDirectQuic() => $_clearField(1);
   @$pb.TagNumber(1)
-  PairingDirectRouteSeed ensureDirectWebrtcTcp() => $_ensure(0);
+  PairingDirectRouteSeed ensureDirectQuic() => $_ensure(0);
 
   @$pb.TagNumber(2)
-  PairingManagedRouteSeed get managedWebrtc => $_getN(1);
+  PairingManagedRouteSeed get cloudQuic => $_getN(1);
   @$pb.TagNumber(2)
-  set managedWebrtc(PairingManagedRouteSeed value) => $_setField(2, value);
+  set cloudQuic(PairingManagedRouteSeed value) => $_setField(2, value);
   @$pb.TagNumber(2)
-  $core.bool hasManagedWebrtc() => $_has(1);
+  $core.bool hasCloudQuic() => $_has(1);
   @$pb.TagNumber(2)
-  void clearManagedWebrtc() => $_clearField(2);
+  void clearCloudQuic() => $_clearField(2);
   @$pb.TagNumber(2)
-  PairingManagedRouteSeed ensureManagedWebrtc() => $_ensure(1);
+  PairingManagedRouteSeed ensureCloudQuic() => $_ensure(1);
 
   @$pb.TagNumber(3)
-  PairingSSHRouteSeed get sshWebrtcTcp => $_getN(2);
+  PairingSSHRouteSeed get sshTcp => $_getN(2);
   @$pb.TagNumber(3)
-  set sshWebrtcTcp(PairingSSHRouteSeed value) => $_setField(3, value);
+  set sshTcp(PairingSSHRouteSeed value) => $_setField(3, value);
   @$pb.TagNumber(3)
-  $core.bool hasSshWebrtcTcp() => $_has(2);
+  $core.bool hasSshTcp() => $_has(2);
   @$pb.TagNumber(3)
-  void clearSshWebrtcTcp() => $_clearField(3);
+  void clearSshTcp() => $_clearField(3);
   @$pb.TagNumber(3)
-  PairingSSHRouteSeed ensureSshWebrtcTcp() => $_ensure(2);
+  PairingSSHRouteSeed ensureSshTcp() => $_ensure(2);
 
   @$pb.TagNumber(4)
   $core.String get routeId => $_getSZ(3);
@@ -4735,17 +5133,16 @@ class EndpointRegistryV1 extends $pb.GeneratedMessage {
 class PairingTicketDescriptor extends $pb.GeneratedMessage {
   factory PairingTicketDescriptor({
     $core.String? ticketId,
-    $core.Iterable<$core.String>? scopeCeiling,
     $fixnum.Int64? expiresAtUnixNano,
     $core.List<$core.int>? nonce,
     $core.int? maxRedemptions,
     $core.List<$core.int>? signature,
     $fixnum.Int64? issuedAtUnixNano,
     $fixnum.Int64? grantLifetimeSeconds,
+    AccessPolicy? policy,
   }) {
     final result = PairingTicketDescriptor._();
     if (ticketId != null) result.ticketId = ticketId;
-    if (scopeCeiling != null) result.scopeCeiling.addAll(scopeCeiling);
     if (expiresAtUnixNano != null) result.expiresAtUnixNano = expiresAtUnixNano;
     if (nonce != null) result.nonce = nonce;
     if (maxRedemptions != null) result.maxRedemptions = maxRedemptions;
@@ -4753,6 +5150,7 @@ class PairingTicketDescriptor extends $pb.GeneratedMessage {
     if (issuedAtUnixNano != null) result.issuedAtUnixNano = issuedAtUnixNano;
     if (grantLifetimeSeconds != null)
       result.grantLifetimeSeconds = grantLifetimeSeconds;
+    if (policy != null) result.policy = policy;
     return result;
   }
 
@@ -4771,7 +5169,6 @@ class PairingTicketDescriptor extends $pb.GeneratedMessage {
           _omitMessageNames ? '' : 'anytty.remote.auth.v1'),
       createEmptyInstance: PairingTicketDescriptor.$_createMessage)
     ..aOS(1, _omitFieldNames ? '' : 'ticketId')
-    ..pPS(2, _omitFieldNames ? '' : 'scopeCeiling')
     ..aInt64(3, _omitFieldNames ? '' : 'expiresAtUnixNano')
     ..a<$core.List<$core.int>>(
         4, _omitFieldNames ? '' : 'nonce', $pb.PbFieldType.OY)
@@ -4781,6 +5178,8 @@ class PairingTicketDescriptor extends $pb.GeneratedMessage {
         6, _omitFieldNames ? '' : 'signature', $pb.PbFieldType.OY)
     ..aInt64(7, _omitFieldNames ? '' : 'issuedAtUnixNano')
     ..aInt64(8, _omitFieldNames ? '' : 'grantLifetimeSeconds')
+    ..aOM<AccessPolicy>(9, _omitFieldNames ? '' : 'policy',
+        subBuilder: AccessPolicy.$_createMessage)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -4816,62 +5215,70 @@ class PairingTicketDescriptor extends $pb.GeneratedMessage {
   @$pb.TagNumber(1)
   void clearTicketId() => $_clearField(1);
 
-  @$pb.TagNumber(2)
-  $pb.PbList<$core.String> get scopeCeiling => $_getList(1);
-
   @$pb.TagNumber(3)
-  $fixnum.Int64 get expiresAtUnixNano => $_getI64(2);
+  $fixnum.Int64 get expiresAtUnixNano => $_getI64(1);
   @$pb.TagNumber(3)
-  set expiresAtUnixNano($fixnum.Int64 value) => $_setInt64(2, value);
+  set expiresAtUnixNano($fixnum.Int64 value) => $_setInt64(1, value);
   @$pb.TagNumber(3)
-  $core.bool hasExpiresAtUnixNano() => $_has(2);
+  $core.bool hasExpiresAtUnixNano() => $_has(1);
   @$pb.TagNumber(3)
   void clearExpiresAtUnixNano() => $_clearField(3);
 
   @$pb.TagNumber(4)
-  $core.List<$core.int> get nonce => $_getN(3);
+  $core.List<$core.int> get nonce => $_getN(2);
   @$pb.TagNumber(4)
-  set nonce($core.List<$core.int> value) => $_setBytes(3, value);
+  set nonce($core.List<$core.int> value) => $_setBytes(2, value);
   @$pb.TagNumber(4)
-  $core.bool hasNonce() => $_has(3);
+  $core.bool hasNonce() => $_has(2);
   @$pb.TagNumber(4)
   void clearNonce() => $_clearField(4);
 
   @$pb.TagNumber(5)
-  $core.int get maxRedemptions => $_getIZ(4);
+  $core.int get maxRedemptions => $_getIZ(3);
   @$pb.TagNumber(5)
-  set maxRedemptions($core.int value) => $_setUnsignedInt32(4, value);
+  set maxRedemptions($core.int value) => $_setUnsignedInt32(3, value);
   @$pb.TagNumber(5)
-  $core.bool hasMaxRedemptions() => $_has(4);
+  $core.bool hasMaxRedemptions() => $_has(3);
   @$pb.TagNumber(5)
   void clearMaxRedemptions() => $_clearField(5);
 
   @$pb.TagNumber(6)
-  $core.List<$core.int> get signature => $_getN(5);
+  $core.List<$core.int> get signature => $_getN(4);
   @$pb.TagNumber(6)
-  set signature($core.List<$core.int> value) => $_setBytes(5, value);
+  set signature($core.List<$core.int> value) => $_setBytes(4, value);
   @$pb.TagNumber(6)
-  $core.bool hasSignature() => $_has(5);
+  $core.bool hasSignature() => $_has(4);
   @$pb.TagNumber(6)
   void clearSignature() => $_clearField(6);
 
   @$pb.TagNumber(7)
-  $fixnum.Int64 get issuedAtUnixNano => $_getI64(6);
+  $fixnum.Int64 get issuedAtUnixNano => $_getI64(5);
   @$pb.TagNumber(7)
-  set issuedAtUnixNano($fixnum.Int64 value) => $_setInt64(6, value);
+  set issuedAtUnixNano($fixnum.Int64 value) => $_setInt64(5, value);
   @$pb.TagNumber(7)
-  $core.bool hasIssuedAtUnixNano() => $_has(6);
+  $core.bool hasIssuedAtUnixNano() => $_has(5);
   @$pb.TagNumber(7)
   void clearIssuedAtUnixNano() => $_clearField(7);
 
   @$pb.TagNumber(8)
-  $fixnum.Int64 get grantLifetimeSeconds => $_getI64(7);
+  $fixnum.Int64 get grantLifetimeSeconds => $_getI64(6);
   @$pb.TagNumber(8)
-  set grantLifetimeSeconds($fixnum.Int64 value) => $_setInt64(7, value);
+  set grantLifetimeSeconds($fixnum.Int64 value) => $_setInt64(6, value);
   @$pb.TagNumber(8)
-  $core.bool hasGrantLifetimeSeconds() => $_has(7);
+  $core.bool hasGrantLifetimeSeconds() => $_has(6);
   @$pb.TagNumber(8)
   void clearGrantLifetimeSeconds() => $_clearField(8);
+
+  @$pb.TagNumber(9)
+  AccessPolicy get policy => $_getN(7);
+  @$pb.TagNumber(9)
+  set policy(AccessPolicy value) => $_setField(9, value);
+  @$pb.TagNumber(9)
+  $core.bool hasPolicy() => $_has(7);
+  @$pb.TagNumber(9)
+  void clearPolicy() => $_clearField(9);
+  @$pb.TagNumber(9)
+  AccessPolicy ensurePolicy() => $_ensure(7);
 }
 
 enum EndpointAuthorizationBootstrap_Payload {
@@ -5362,1060 +5769,6 @@ class EndpointBootstrapSignatureInput extends $pb.GeneratedMessage {
   void clearBundle() => $_clearField(3);
   @$pb.TagNumber(3)
   EndpointBootstrapBundleV2 ensureBundle() => $_ensure(2);
-}
-
-/// ClientEndpointShareBundleV1 是用户确认后通过实时 TLS share session 发送的客户端配置迁移 contract。
-/// source EndpointID、runtime、源 credential ref、Cloud token 和源 CapabilityGrant 永远不得进入该消息。
-class ClientEndpointShareBundleV1 extends $pb.GeneratedMessage {
-  factory ClientEndpointShareBundleV1({
-    $core.int? schemaVersion,
-    $core.String? transferId,
-    EndpointDaemonIdentity? identity,
-    $core.String? suggestedLabel,
-    $core.Iterable<EndpointRouteConfigV1>? routes,
-    EndpointConnectMode? connectMode,
-    EndpointSelectionPolicy? selectionPolicy,
-    $core.Iterable<EndpointCredentialDescriptor>? credentialDescriptors,
-    $core.List<$core.int>? boundGrant,
-    $fixnum.Int64? issuedAtUnixNano,
-    $fixnum.Int64? expiresAtUnixNano,
-    $core.String? platform,
-  }) {
-    final result = ClientEndpointShareBundleV1._();
-    if (schemaVersion != null) result.schemaVersion = schemaVersion;
-    if (transferId != null) result.transferId = transferId;
-    if (identity != null) result.identity = identity;
-    if (suggestedLabel != null) result.suggestedLabel = suggestedLabel;
-    if (routes != null) result.routes.addAll(routes);
-    if (connectMode != null) result.connectMode = connectMode;
-    if (selectionPolicy != null) result.selectionPolicy = selectionPolicy;
-    if (credentialDescriptors != null)
-      result.credentialDescriptors.addAll(credentialDescriptors);
-    if (boundGrant != null) result.boundGrant = boundGrant;
-    if (issuedAtUnixNano != null) result.issuedAtUnixNano = issuedAtUnixNano;
-    if (expiresAtUnixNano != null) result.expiresAtUnixNano = expiresAtUnixNano;
-    if (platform != null) result.platform = platform;
-    return result;
-  }
-
-  ClientEndpointShareBundleV1._();
-
-  factory ClientEndpointShareBundleV1.fromBuffer($core.List<$core.int> data,
-          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      ClientEndpointShareBundleV1()..mergeFromBuffer(data, registry);
-  factory ClientEndpointShareBundleV1.fromJson($core.String json,
-          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      ClientEndpointShareBundleV1()..mergeFromJson(json, registry);
-
-  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
-      _omitMessageNames ? '' : 'ClientEndpointShareBundleV1',
-      package: const $pb.PackageName(
-          _omitMessageNames ? '' : 'anytty.remote.auth.v1'),
-      createEmptyInstance: ClientEndpointShareBundleV1.$_createMessage)
-    ..aI(1, _omitFieldNames ? '' : 'schemaVersion',
-        fieldType: $pb.PbFieldType.OU3)
-    ..aOS(2, _omitFieldNames ? '' : 'transferId')
-    ..aOM<EndpointDaemonIdentity>(3, _omitFieldNames ? '' : 'identity',
-        subBuilder: EndpointDaemonIdentity.$_createMessage)
-    ..aOS(4, _omitFieldNames ? '' : 'suggestedLabel')
-    ..pPM<EndpointRouteConfigV1>(5, _omitFieldNames ? '' : 'routes',
-        subBuilder: EndpointRouteConfigV1.$_createMessage)
-    ..aE<EndpointConnectMode>(6, _omitFieldNames ? '' : 'connectMode',
-        enumValues: EndpointConnectMode.values)
-    ..aOM<EndpointSelectionPolicy>(7, _omitFieldNames ? '' : 'selectionPolicy',
-        subBuilder: EndpointSelectionPolicy.$_createMessage)
-    ..pPM<EndpointCredentialDescriptor>(
-        8, _omitFieldNames ? '' : 'credentialDescriptors',
-        subBuilder: EndpointCredentialDescriptor.$_createMessage)
-    ..a<$core.List<$core.int>>(
-        9, _omitFieldNames ? '' : 'boundGrant', $pb.PbFieldType.OY)
-    ..aInt64(10, _omitFieldNames ? '' : 'issuedAtUnixNano')
-    ..aInt64(11, _omitFieldNames ? '' : 'expiresAtUnixNano')
-    ..aOS(12, _omitFieldNames ? '' : 'platform')
-    ..hasRequiredFields = false;
-
-  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
-  ClientEndpointShareBundleV1 clone() => deepCopy();
-  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
-  ClientEndpointShareBundleV1 copyWith(
-          void Function(ClientEndpointShareBundleV1) updates) =>
-      super.copyWith(
-              (message) => updates(message as ClientEndpointShareBundleV1))
-          as ClientEndpointShareBundleV1;
-
-  @$core.override
-  $pb.BuilderInfo get info_ => _i;
-
-  @$core.pragma('dart2js:noInline')
-  @$core.Deprecated(
-      'Use ClientEndpointShareBundleV1() / ClientEndpointShareBundleV1.new instead')
-  static ClientEndpointShareBundleV1 create() =>
-      ClientEndpointShareBundleV1._();
-  static $pb.GeneratedMessage $_createMessage() =>
-      ClientEndpointShareBundleV1._();
-  @$core.override
-  ClientEndpointShareBundleV1 createEmptyInstance() =>
-      ClientEndpointShareBundleV1._();
-  @$core.pragma('dart2js:noInline')
-  static ClientEndpointShareBundleV1 getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<ClientEndpointShareBundleV1>(
-          ClientEndpointShareBundleV1.$_createMessage);
-  static ClientEndpointShareBundleV1? _defaultInstance;
-
-  @$pb.TagNumber(1)
-  $core.int get schemaVersion => $_getIZ(0);
-  @$pb.TagNumber(1)
-  set schemaVersion($core.int value) => $_setUnsignedInt32(0, value);
-  @$pb.TagNumber(1)
-  $core.bool hasSchemaVersion() => $_has(0);
-  @$pb.TagNumber(1)
-  void clearSchemaVersion() => $_clearField(1);
-
-  @$pb.TagNumber(2)
-  $core.String get transferId => $_getSZ(1);
-  @$pb.TagNumber(2)
-  set transferId($core.String value) => $_setString(1, value);
-  @$pb.TagNumber(2)
-  $core.bool hasTransferId() => $_has(1);
-  @$pb.TagNumber(2)
-  void clearTransferId() => $_clearField(2);
-
-  @$pb.TagNumber(3)
-  EndpointDaemonIdentity get identity => $_getN(2);
-  @$pb.TagNumber(3)
-  set identity(EndpointDaemonIdentity value) => $_setField(3, value);
-  @$pb.TagNumber(3)
-  $core.bool hasIdentity() => $_has(2);
-  @$pb.TagNumber(3)
-  void clearIdentity() => $_clearField(3);
-  @$pb.TagNumber(3)
-  EndpointDaemonIdentity ensureIdentity() => $_ensure(2);
-
-  @$pb.TagNumber(4)
-  $core.String get suggestedLabel => $_getSZ(3);
-  @$pb.TagNumber(4)
-  set suggestedLabel($core.String value) => $_setString(3, value);
-  @$pb.TagNumber(4)
-  $core.bool hasSuggestedLabel() => $_has(3);
-  @$pb.TagNumber(4)
-  void clearSuggestedLabel() => $_clearField(4);
-
-  @$pb.TagNumber(5)
-  $pb.PbList<EndpointRouteConfigV1> get routes => $_getList(4);
-
-  @$pb.TagNumber(6)
-  EndpointConnectMode get connectMode => $_getN(5);
-  @$pb.TagNumber(6)
-  set connectMode(EndpointConnectMode value) => $_setField(6, value);
-  @$pb.TagNumber(6)
-  $core.bool hasConnectMode() => $_has(5);
-  @$pb.TagNumber(6)
-  void clearConnectMode() => $_clearField(6);
-
-  @$pb.TagNumber(7)
-  EndpointSelectionPolicy get selectionPolicy => $_getN(6);
-  @$pb.TagNumber(7)
-  set selectionPolicy(EndpointSelectionPolicy value) => $_setField(7, value);
-  @$pb.TagNumber(7)
-  $core.bool hasSelectionPolicy() => $_has(6);
-  @$pb.TagNumber(7)
-  void clearSelectionPolicy() => $_clearField(7);
-  @$pb.TagNumber(7)
-  EndpointSelectionPolicy ensureSelectionPolicy() => $_ensure(6);
-
-  @$pb.TagNumber(8)
-  $pb.PbList<EndpointCredentialDescriptor> get credentialDescriptors =>
-      $_getList(7);
-
-  /// bound_grant 预留给 CONN002 生成并验证的目标 ClientAccessIdentity-bound grant；不得放入源客户端 bearer grant。
-  @$pb.TagNumber(9)
-  $core.List<$core.int> get boundGrant => $_getN(8);
-  @$pb.TagNumber(9)
-  set boundGrant($core.List<$core.int> value) => $_setBytes(8, value);
-  @$pb.TagNumber(9)
-  $core.bool hasBoundGrant() => $_has(8);
-  @$pb.TagNumber(9)
-  void clearBoundGrant() => $_clearField(9);
-
-  @$pb.TagNumber(10)
-  $fixnum.Int64 get issuedAtUnixNano => $_getI64(9);
-  @$pb.TagNumber(10)
-  set issuedAtUnixNano($fixnum.Int64 value) => $_setInt64(9, value);
-  @$pb.TagNumber(10)
-  $core.bool hasIssuedAtUnixNano() => $_has(9);
-  @$pb.TagNumber(10)
-  void clearIssuedAtUnixNano() => $_clearField(10);
-
-  @$pb.TagNumber(11)
-  $fixnum.Int64 get expiresAtUnixNano => $_getI64(10);
-  @$pb.TagNumber(11)
-  set expiresAtUnixNano($fixnum.Int64 value) => $_setInt64(10, value);
-  @$pb.TagNumber(11)
-  $core.bool hasExpiresAtUnixNano() => $_has(10);
-  @$pb.TagNumber(11)
-  void clearExpiresAtUnixNano() => $_clearField(11);
-
-  @$pb.TagNumber(12)
-  $core.String get platform => $_getSZ(11);
-  @$pb.TagNumber(12)
-  set platform($core.String value) => $_setString(11, value);
-  @$pb.TagNumber(12)
-  $core.bool hasPlatform() => $_has(11);
-  @$pb.TagNumber(12)
-  void clearPlatform() => $_clearField(12);
-}
-
-/// ShareSessionOffer 是静态二维码允许包含的全部内容。
-/// endpoint 配置、credential、CapabilityGrant 和 Cloud material 只能在用户确认后的实时 TLS channel 内传输。
-class ShareSessionOffer extends $pb.GeneratedMessage {
-  factory ShareSessionOffer({
-    $core.int? schemaVersion,
-    $core.String? transferId,
-    $core.Iterable<$core.String>? listenerAddresses,
-    $core.String? ephemeralCertificateSha256,
-    $core.List<$core.int>? oneTimeSessionSecret,
-    $fixnum.Int64? expiresAtUnixNano,
-  }) {
-    final result = ShareSessionOffer._();
-    if (schemaVersion != null) result.schemaVersion = schemaVersion;
-    if (transferId != null) result.transferId = transferId;
-    if (listenerAddresses != null)
-      result.listenerAddresses.addAll(listenerAddresses);
-    if (ephemeralCertificateSha256 != null)
-      result.ephemeralCertificateSha256 = ephemeralCertificateSha256;
-    if (oneTimeSessionSecret != null)
-      result.oneTimeSessionSecret = oneTimeSessionSecret;
-    if (expiresAtUnixNano != null) result.expiresAtUnixNano = expiresAtUnixNano;
-    return result;
-  }
-
-  ShareSessionOffer._();
-
-  factory ShareSessionOffer.fromBuffer($core.List<$core.int> data,
-          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      ShareSessionOffer()..mergeFromBuffer(data, registry);
-  factory ShareSessionOffer.fromJson($core.String json,
-          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      ShareSessionOffer()..mergeFromJson(json, registry);
-
-  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
-      _omitMessageNames ? '' : 'ShareSessionOffer',
-      package: const $pb.PackageName(
-          _omitMessageNames ? '' : 'anytty.remote.auth.v1'),
-      createEmptyInstance: ShareSessionOffer.$_createMessage)
-    ..aI(1, _omitFieldNames ? '' : 'schemaVersion',
-        fieldType: $pb.PbFieldType.OU3)
-    ..aOS(2, _omitFieldNames ? '' : 'transferId')
-    ..pPS(3, _omitFieldNames ? '' : 'listenerAddresses')
-    ..aOS(4, _omitFieldNames ? '' : 'ephemeralCertificateSha256')
-    ..a<$core.List<$core.int>>(
-        5, _omitFieldNames ? '' : 'oneTimeSessionSecret', $pb.PbFieldType.OY)
-    ..aInt64(6, _omitFieldNames ? '' : 'expiresAtUnixNano')
-    ..hasRequiredFields = false;
-
-  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
-  ShareSessionOffer clone() => deepCopy();
-  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
-  ShareSessionOffer copyWith(void Function(ShareSessionOffer) updates) =>
-      super.copyWith((message) => updates(message as ShareSessionOffer))
-          as ShareSessionOffer;
-
-  @$core.override
-  $pb.BuilderInfo get info_ => _i;
-
-  @$core.pragma('dart2js:noInline')
-  @$core.Deprecated('Use ShareSessionOffer() / ShareSessionOffer.new instead')
-  static ShareSessionOffer create() => ShareSessionOffer._();
-  static $pb.GeneratedMessage $_createMessage() => ShareSessionOffer._();
-  @$core.override
-  ShareSessionOffer createEmptyInstance() => ShareSessionOffer._();
-  @$core.pragma('dart2js:noInline')
-  static ShareSessionOffer getDefault() =>
-      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<ShareSessionOffer>(
-          ShareSessionOffer.$_createMessage);
-  static ShareSessionOffer? _defaultInstance;
-
-  @$pb.TagNumber(1)
-  $core.int get schemaVersion => $_getIZ(0);
-  @$pb.TagNumber(1)
-  set schemaVersion($core.int value) => $_setUnsignedInt32(0, value);
-  @$pb.TagNumber(1)
-  $core.bool hasSchemaVersion() => $_has(0);
-  @$pb.TagNumber(1)
-  void clearSchemaVersion() => $_clearField(1);
-
-  @$pb.TagNumber(2)
-  $core.String get transferId => $_getSZ(1);
-  @$pb.TagNumber(2)
-  set transferId($core.String value) => $_setString(1, value);
-  @$pb.TagNumber(2)
-  $core.bool hasTransferId() => $_has(1);
-  @$pb.TagNumber(2)
-  void clearTransferId() => $_clearField(2);
-
-  @$pb.TagNumber(3)
-  $pb.PbList<$core.String> get listenerAddresses => $_getList(2);
-
-  @$pb.TagNumber(4)
-  $core.String get ephemeralCertificateSha256 => $_getSZ(3);
-  @$pb.TagNumber(4)
-  set ephemeralCertificateSha256($core.String value) => $_setString(3, value);
-  @$pb.TagNumber(4)
-  $core.bool hasEphemeralCertificateSha256() => $_has(3);
-  @$pb.TagNumber(4)
-  void clearEphemeralCertificateSha256() => $_clearField(4);
-
-  @$pb.TagNumber(5)
-  $core.List<$core.int> get oneTimeSessionSecret => $_getN(4);
-  @$pb.TagNumber(5)
-  set oneTimeSessionSecret($core.List<$core.int> value) => $_setBytes(4, value);
-  @$pb.TagNumber(5)
-  $core.bool hasOneTimeSessionSecret() => $_has(4);
-  @$pb.TagNumber(5)
-  void clearOneTimeSessionSecret() => $_clearField(5);
-
-  @$pb.TagNumber(6)
-  $fixnum.Int64 get expiresAtUnixNano => $_getI64(5);
-  @$pb.TagNumber(6)
-  set expiresAtUnixNano($fixnum.Int64 value) => $_setInt64(5, value);
-  @$pb.TagNumber(6)
-  $core.bool hasExpiresAtUnixNano() => $_has(5);
-  @$pb.TagNumber(6)
-  void clearExpiresAtUnixNano() => $_clearField(6);
-}
-
-/// ShareReceiverHello 证明接收方持有静态 offer 中的一次性 secret，并声明本次会话的临时签名公钥。
-class ShareReceiverHello extends $pb.GeneratedMessage {
-  factory ShareReceiverHello({
-    $core.int? schemaVersion,
-    $core.String? transferId,
-    $core.List<$core.int>? oneTimeSessionSecret,
-    $core.List<$core.int>? receiverPublicKey,
-    $core.List<$core.int>? receiverNonce,
-  }) {
-    final result = ShareReceiverHello._();
-    if (schemaVersion != null) result.schemaVersion = schemaVersion;
-    if (transferId != null) result.transferId = transferId;
-    if (oneTimeSessionSecret != null)
-      result.oneTimeSessionSecret = oneTimeSessionSecret;
-    if (receiverPublicKey != null) result.receiverPublicKey = receiverPublicKey;
-    if (receiverNonce != null) result.receiverNonce = receiverNonce;
-    return result;
-  }
-
-  ShareReceiverHello._();
-
-  factory ShareReceiverHello.fromBuffer($core.List<$core.int> data,
-          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      ShareReceiverHello()..mergeFromBuffer(data, registry);
-  factory ShareReceiverHello.fromJson($core.String json,
-          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      ShareReceiverHello()..mergeFromJson(json, registry);
-
-  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
-      _omitMessageNames ? '' : 'ShareReceiverHello',
-      package: const $pb.PackageName(
-          _omitMessageNames ? '' : 'anytty.remote.auth.v1'),
-      createEmptyInstance: ShareReceiverHello.$_createMessage)
-    ..aI(1, _omitFieldNames ? '' : 'schemaVersion',
-        fieldType: $pb.PbFieldType.OU3)
-    ..aOS(2, _omitFieldNames ? '' : 'transferId')
-    ..a<$core.List<$core.int>>(
-        3, _omitFieldNames ? '' : 'oneTimeSessionSecret', $pb.PbFieldType.OY)
-    ..a<$core.List<$core.int>>(
-        4, _omitFieldNames ? '' : 'receiverPublicKey', $pb.PbFieldType.OY)
-    ..a<$core.List<$core.int>>(
-        5, _omitFieldNames ? '' : 'receiverNonce', $pb.PbFieldType.OY)
-    ..hasRequiredFields = false;
-
-  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
-  ShareReceiverHello clone() => deepCopy();
-  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
-  ShareReceiverHello copyWith(void Function(ShareReceiverHello) updates) =>
-      super.copyWith((message) => updates(message as ShareReceiverHello))
-          as ShareReceiverHello;
-
-  @$core.override
-  $pb.BuilderInfo get info_ => _i;
-
-  @$core.pragma('dart2js:noInline')
-  @$core.Deprecated('Use ShareReceiverHello() / ShareReceiverHello.new instead')
-  static ShareReceiverHello create() => ShareReceiverHello._();
-  static $pb.GeneratedMessage $_createMessage() => ShareReceiverHello._();
-  @$core.override
-  ShareReceiverHello createEmptyInstance() => ShareReceiverHello._();
-  @$core.pragma('dart2js:noInline')
-  static ShareReceiverHello getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<ShareReceiverHello>(
-          ShareReceiverHello.$_createMessage);
-  static ShareReceiverHello? _defaultInstance;
-
-  @$pb.TagNumber(1)
-  $core.int get schemaVersion => $_getIZ(0);
-  @$pb.TagNumber(1)
-  set schemaVersion($core.int value) => $_setUnsignedInt32(0, value);
-  @$pb.TagNumber(1)
-  $core.bool hasSchemaVersion() => $_has(0);
-  @$pb.TagNumber(1)
-  void clearSchemaVersion() => $_clearField(1);
-
-  @$pb.TagNumber(2)
-  $core.String get transferId => $_getSZ(1);
-  @$pb.TagNumber(2)
-  set transferId($core.String value) => $_setString(1, value);
-  @$pb.TagNumber(2)
-  $core.bool hasTransferId() => $_has(1);
-  @$pb.TagNumber(2)
-  void clearTransferId() => $_clearField(2);
-
-  @$pb.TagNumber(3)
-  $core.List<$core.int> get oneTimeSessionSecret => $_getN(2);
-  @$pb.TagNumber(3)
-  set oneTimeSessionSecret($core.List<$core.int> value) => $_setBytes(2, value);
-  @$pb.TagNumber(3)
-  $core.bool hasOneTimeSessionSecret() => $_has(2);
-  @$pb.TagNumber(3)
-  void clearOneTimeSessionSecret() => $_clearField(3);
-
-  @$pb.TagNumber(4)
-  $core.List<$core.int> get receiverPublicKey => $_getN(3);
-  @$pb.TagNumber(4)
-  set receiverPublicKey($core.List<$core.int> value) => $_setBytes(3, value);
-  @$pb.TagNumber(4)
-  $core.bool hasReceiverPublicKey() => $_has(3);
-  @$pb.TagNumber(4)
-  void clearReceiverPublicKey() => $_clearField(4);
-
-  @$pb.TagNumber(5)
-  $core.List<$core.int> get receiverNonce => $_getN(4);
-  @$pb.TagNumber(5)
-  set receiverNonce($core.List<$core.int> value) => $_setBytes(4, value);
-  @$pb.TagNumber(5)
-  $core.bool hasReceiverNonce() => $_has(4);
-  @$pb.TagNumber(5)
-  void clearReceiverNonce() => $_clearField(5);
-}
-
-/// ShareSenderChallenge 把接收方 nonce、发送方 nonce 和 offer 有效期绑定到同一次 TLS 会话。
-class ShareSenderChallenge extends $pb.GeneratedMessage {
-  factory ShareSenderChallenge({
-    $core.int? schemaVersion,
-    $core.String? transferId,
-    $core.List<$core.int>? receiverNonce,
-    $core.List<$core.int>? senderNonce,
-    $fixnum.Int64? expiresAtUnixNano,
-  }) {
-    final result = ShareSenderChallenge._();
-    if (schemaVersion != null) result.schemaVersion = schemaVersion;
-    if (transferId != null) result.transferId = transferId;
-    if (receiverNonce != null) result.receiverNonce = receiverNonce;
-    if (senderNonce != null) result.senderNonce = senderNonce;
-    if (expiresAtUnixNano != null) result.expiresAtUnixNano = expiresAtUnixNano;
-    return result;
-  }
-
-  ShareSenderChallenge._();
-
-  factory ShareSenderChallenge.fromBuffer($core.List<$core.int> data,
-          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      ShareSenderChallenge()..mergeFromBuffer(data, registry);
-  factory ShareSenderChallenge.fromJson($core.String json,
-          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      ShareSenderChallenge()..mergeFromJson(json, registry);
-
-  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
-      _omitMessageNames ? '' : 'ShareSenderChallenge',
-      package: const $pb.PackageName(
-          _omitMessageNames ? '' : 'anytty.remote.auth.v1'),
-      createEmptyInstance: ShareSenderChallenge.$_createMessage)
-    ..aI(1, _omitFieldNames ? '' : 'schemaVersion',
-        fieldType: $pb.PbFieldType.OU3)
-    ..aOS(2, _omitFieldNames ? '' : 'transferId')
-    ..a<$core.List<$core.int>>(
-        3, _omitFieldNames ? '' : 'receiverNonce', $pb.PbFieldType.OY)
-    ..a<$core.List<$core.int>>(
-        4, _omitFieldNames ? '' : 'senderNonce', $pb.PbFieldType.OY)
-    ..aInt64(5, _omitFieldNames ? '' : 'expiresAtUnixNano')
-    ..hasRequiredFields = false;
-
-  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
-  ShareSenderChallenge clone() => deepCopy();
-  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
-  ShareSenderChallenge copyWith(void Function(ShareSenderChallenge) updates) =>
-      super.copyWith((message) => updates(message as ShareSenderChallenge))
-          as ShareSenderChallenge;
-
-  @$core.override
-  $pb.BuilderInfo get info_ => _i;
-
-  @$core.pragma('dart2js:noInline')
-  @$core.Deprecated(
-      'Use ShareSenderChallenge() / ShareSenderChallenge.new instead')
-  static ShareSenderChallenge create() => ShareSenderChallenge._();
-  static $pb.GeneratedMessage $_createMessage() => ShareSenderChallenge._();
-  @$core.override
-  ShareSenderChallenge createEmptyInstance() => ShareSenderChallenge._();
-  @$core.pragma('dart2js:noInline')
-  static ShareSenderChallenge getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<ShareSenderChallenge>(
-          ShareSenderChallenge.$_createMessage);
-  static ShareSenderChallenge? _defaultInstance;
-
-  @$pb.TagNumber(1)
-  $core.int get schemaVersion => $_getIZ(0);
-  @$pb.TagNumber(1)
-  set schemaVersion($core.int value) => $_setUnsignedInt32(0, value);
-  @$pb.TagNumber(1)
-  $core.bool hasSchemaVersion() => $_has(0);
-  @$pb.TagNumber(1)
-  void clearSchemaVersion() => $_clearField(1);
-
-  @$pb.TagNumber(2)
-  $core.String get transferId => $_getSZ(1);
-  @$pb.TagNumber(2)
-  set transferId($core.String value) => $_setString(1, value);
-  @$pb.TagNumber(2)
-  $core.bool hasTransferId() => $_has(1);
-  @$pb.TagNumber(2)
-  void clearTransferId() => $_clearField(2);
-
-  @$pb.TagNumber(3)
-  $core.List<$core.int> get receiverNonce => $_getN(2);
-  @$pb.TagNumber(3)
-  set receiverNonce($core.List<$core.int> value) => $_setBytes(2, value);
-  @$pb.TagNumber(3)
-  $core.bool hasReceiverNonce() => $_has(2);
-  @$pb.TagNumber(3)
-  void clearReceiverNonce() => $_clearField(3);
-
-  @$pb.TagNumber(4)
-  $core.List<$core.int> get senderNonce => $_getN(3);
-  @$pb.TagNumber(4)
-  set senderNonce($core.List<$core.int> value) => $_setBytes(3, value);
-  @$pb.TagNumber(4)
-  $core.bool hasSenderNonce() => $_has(3);
-  @$pb.TagNumber(4)
-  void clearSenderNonce() => $_clearField(4);
-
-  @$pb.TagNumber(5)
-  $fixnum.Int64 get expiresAtUnixNano => $_getI64(4);
-  @$pb.TagNumber(5)
-  set expiresAtUnixNano($fixnum.Int64 value) => $_setInt64(4, value);
-  @$pb.TagNumber(5)
-  $core.bool hasExpiresAtUnixNano() => $_has(4);
-  @$pb.TagNumber(5)
-  void clearExpiresAtUnixNano() => $_clearField(5);
-}
-
-/// ShareReceiverProofInput 是 receiver proof 的 deterministic protobuf 签名输入。
-class ShareReceiverProofInput extends $pb.GeneratedMessage {
-  factory ShareReceiverProofInput({
-    $core.String? protocol,
-    $core.int? version,
-    $core.String? transferId,
-    $core.List<$core.int>? receiverNonce,
-    $core.List<$core.int>? senderNonce,
-    $core.String? ephemeralCertificateSha256,
-    $core.List<$core.int>? oneTimeSessionSecretSha256,
-  }) {
-    final result = ShareReceiverProofInput._();
-    if (protocol != null) result.protocol = protocol;
-    if (version != null) result.version = version;
-    if (transferId != null) result.transferId = transferId;
-    if (receiverNonce != null) result.receiverNonce = receiverNonce;
-    if (senderNonce != null) result.senderNonce = senderNonce;
-    if (ephemeralCertificateSha256 != null)
-      result.ephemeralCertificateSha256 = ephemeralCertificateSha256;
-    if (oneTimeSessionSecretSha256 != null)
-      result.oneTimeSessionSecretSha256 = oneTimeSessionSecretSha256;
-    return result;
-  }
-
-  ShareReceiverProofInput._();
-
-  factory ShareReceiverProofInput.fromBuffer($core.List<$core.int> data,
-          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      ShareReceiverProofInput()..mergeFromBuffer(data, registry);
-  factory ShareReceiverProofInput.fromJson($core.String json,
-          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      ShareReceiverProofInput()..mergeFromJson(json, registry);
-
-  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
-      _omitMessageNames ? '' : 'ShareReceiverProofInput',
-      package: const $pb.PackageName(
-          _omitMessageNames ? '' : 'anytty.remote.auth.v1'),
-      createEmptyInstance: ShareReceiverProofInput.$_createMessage)
-    ..aOS(1, _omitFieldNames ? '' : 'protocol')
-    ..aI(2, _omitFieldNames ? '' : 'version', fieldType: $pb.PbFieldType.OU3)
-    ..aOS(3, _omitFieldNames ? '' : 'transferId')
-    ..a<$core.List<$core.int>>(
-        4, _omitFieldNames ? '' : 'receiverNonce', $pb.PbFieldType.OY)
-    ..a<$core.List<$core.int>>(
-        5, _omitFieldNames ? '' : 'senderNonce', $pb.PbFieldType.OY)
-    ..aOS(6, _omitFieldNames ? '' : 'ephemeralCertificateSha256')
-    ..a<$core.List<$core.int>>(7,
-        _omitFieldNames ? '' : 'oneTimeSessionSecretSha256', $pb.PbFieldType.OY)
-    ..hasRequiredFields = false;
-
-  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
-  ShareReceiverProofInput clone() => deepCopy();
-  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
-  ShareReceiverProofInput copyWith(
-          void Function(ShareReceiverProofInput) updates) =>
-      super.copyWith((message) => updates(message as ShareReceiverProofInput))
-          as ShareReceiverProofInput;
-
-  @$core.override
-  $pb.BuilderInfo get info_ => _i;
-
-  @$core.pragma('dart2js:noInline')
-  @$core.Deprecated(
-      'Use ShareReceiverProofInput() / ShareReceiverProofInput.new instead')
-  static ShareReceiverProofInput create() => ShareReceiverProofInput._();
-  static $pb.GeneratedMessage $_createMessage() => ShareReceiverProofInput._();
-  @$core.override
-  ShareReceiverProofInput createEmptyInstance() => ShareReceiverProofInput._();
-  @$core.pragma('dart2js:noInline')
-  static ShareReceiverProofInput getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<ShareReceiverProofInput>(
-          ShareReceiverProofInput.$_createMessage);
-  static ShareReceiverProofInput? _defaultInstance;
-
-  @$pb.TagNumber(1)
-  $core.String get protocol => $_getSZ(0);
-  @$pb.TagNumber(1)
-  set protocol($core.String value) => $_setString(0, value);
-  @$pb.TagNumber(1)
-  $core.bool hasProtocol() => $_has(0);
-  @$pb.TagNumber(1)
-  void clearProtocol() => $_clearField(1);
-
-  @$pb.TagNumber(2)
-  $core.int get version => $_getIZ(1);
-  @$pb.TagNumber(2)
-  set version($core.int value) => $_setUnsignedInt32(1, value);
-  @$pb.TagNumber(2)
-  $core.bool hasVersion() => $_has(1);
-  @$pb.TagNumber(2)
-  void clearVersion() => $_clearField(2);
-
-  @$pb.TagNumber(3)
-  $core.String get transferId => $_getSZ(2);
-  @$pb.TagNumber(3)
-  set transferId($core.String value) => $_setString(2, value);
-  @$pb.TagNumber(3)
-  $core.bool hasTransferId() => $_has(2);
-  @$pb.TagNumber(3)
-  void clearTransferId() => $_clearField(3);
-
-  @$pb.TagNumber(4)
-  $core.List<$core.int> get receiverNonce => $_getN(3);
-  @$pb.TagNumber(4)
-  set receiverNonce($core.List<$core.int> value) => $_setBytes(3, value);
-  @$pb.TagNumber(4)
-  $core.bool hasReceiverNonce() => $_has(3);
-  @$pb.TagNumber(4)
-  void clearReceiverNonce() => $_clearField(4);
-
-  @$pb.TagNumber(5)
-  $core.List<$core.int> get senderNonce => $_getN(4);
-  @$pb.TagNumber(5)
-  set senderNonce($core.List<$core.int> value) => $_setBytes(4, value);
-  @$pb.TagNumber(5)
-  $core.bool hasSenderNonce() => $_has(4);
-  @$pb.TagNumber(5)
-  void clearSenderNonce() => $_clearField(5);
-
-  @$pb.TagNumber(6)
-  $core.String get ephemeralCertificateSha256 => $_getSZ(5);
-  @$pb.TagNumber(6)
-  set ephemeralCertificateSha256($core.String value) => $_setString(5, value);
-  @$pb.TagNumber(6)
-  $core.bool hasEphemeralCertificateSha256() => $_has(5);
-  @$pb.TagNumber(6)
-  void clearEphemeralCertificateSha256() => $_clearField(6);
-
-  @$pb.TagNumber(7)
-  $core.List<$core.int> get oneTimeSessionSecretSha256 => $_getN(6);
-  @$pb.TagNumber(7)
-  set oneTimeSessionSecretSha256($core.List<$core.int> value) =>
-      $_setBytes(6, value);
-  @$pb.TagNumber(7)
-  $core.bool hasOneTimeSessionSecretSha256() => $_has(6);
-  @$pb.TagNumber(7)
-  void clearOneTimeSessionSecretSha256() => $_clearField(7);
-}
-
-/// ShareReceiverProof 证明 challenge 的接收者持有 hello 中临时公钥对应的私钥。
-class ShareReceiverProof extends $pb.GeneratedMessage {
-  factory ShareReceiverProof({
-    $core.int? schemaVersion,
-    $core.String? transferId,
-    $core.List<$core.int>? signature,
-  }) {
-    final result = ShareReceiverProof._();
-    if (schemaVersion != null) result.schemaVersion = schemaVersion;
-    if (transferId != null) result.transferId = transferId;
-    if (signature != null) result.signature = signature;
-    return result;
-  }
-
-  ShareReceiverProof._();
-
-  factory ShareReceiverProof.fromBuffer($core.List<$core.int> data,
-          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      ShareReceiverProof()..mergeFromBuffer(data, registry);
-  factory ShareReceiverProof.fromJson($core.String json,
-          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      ShareReceiverProof()..mergeFromJson(json, registry);
-
-  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
-      _omitMessageNames ? '' : 'ShareReceiverProof',
-      package: const $pb.PackageName(
-          _omitMessageNames ? '' : 'anytty.remote.auth.v1'),
-      createEmptyInstance: ShareReceiverProof.$_createMessage)
-    ..aI(1, _omitFieldNames ? '' : 'schemaVersion',
-        fieldType: $pb.PbFieldType.OU3)
-    ..aOS(2, _omitFieldNames ? '' : 'transferId')
-    ..a<$core.List<$core.int>>(
-        3, _omitFieldNames ? '' : 'signature', $pb.PbFieldType.OY)
-    ..hasRequiredFields = false;
-
-  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
-  ShareReceiverProof clone() => deepCopy();
-  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
-  ShareReceiverProof copyWith(void Function(ShareReceiverProof) updates) =>
-      super.copyWith((message) => updates(message as ShareReceiverProof))
-          as ShareReceiverProof;
-
-  @$core.override
-  $pb.BuilderInfo get info_ => _i;
-
-  @$core.pragma('dart2js:noInline')
-  @$core.Deprecated('Use ShareReceiverProof() / ShareReceiverProof.new instead')
-  static ShareReceiverProof create() => ShareReceiverProof._();
-  static $pb.GeneratedMessage $_createMessage() => ShareReceiverProof._();
-  @$core.override
-  ShareReceiverProof createEmptyInstance() => ShareReceiverProof._();
-  @$core.pragma('dart2js:noInline')
-  static ShareReceiverProof getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<ShareReceiverProof>(
-          ShareReceiverProof.$_createMessage);
-  static ShareReceiverProof? _defaultInstance;
-
-  @$pb.TagNumber(1)
-  $core.int get schemaVersion => $_getIZ(0);
-  @$pb.TagNumber(1)
-  set schemaVersion($core.int value) => $_setUnsignedInt32(0, value);
-  @$pb.TagNumber(1)
-  $core.bool hasSchemaVersion() => $_has(0);
-  @$pb.TagNumber(1)
-  void clearSchemaVersion() => $_clearField(1);
-
-  @$pb.TagNumber(2)
-  $core.String get transferId => $_getSZ(1);
-  @$pb.TagNumber(2)
-  set transferId($core.String value) => $_setString(1, value);
-  @$pb.TagNumber(2)
-  $core.bool hasTransferId() => $_has(1);
-  @$pb.TagNumber(2)
-  void clearTransferId() => $_clearField(2);
-
-  @$pb.TagNumber(3)
-  $core.List<$core.int> get signature => $_getN(2);
-  @$pb.TagNumber(3)
-  set signature($core.List<$core.int> value) => $_setBytes(2, value);
-  @$pb.TagNumber(3)
-  $core.bool hasSignature() => $_has(2);
-  @$pb.TagNumber(3)
-  void clearSignature() => $_clearField(3);
-}
-
-enum ShareSessionClientEnvelope_Message { hello, proof, notSet }
-
-/// ShareSessionClientEnvelope 是一次性 TLS share session 的客户端 framing payload。
-class ShareSessionClientEnvelope extends $pb.GeneratedMessage {
-  factory ShareSessionClientEnvelope({
-    ShareReceiverHello? hello,
-    ShareReceiverProof? proof,
-  }) {
-    final result = ShareSessionClientEnvelope._();
-    if (hello != null) result.hello = hello;
-    if (proof != null) result.proof = proof;
-    return result;
-  }
-
-  ShareSessionClientEnvelope._();
-
-  factory ShareSessionClientEnvelope.fromBuffer($core.List<$core.int> data,
-          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      ShareSessionClientEnvelope()..mergeFromBuffer(data, registry);
-  factory ShareSessionClientEnvelope.fromJson($core.String json,
-          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      ShareSessionClientEnvelope()..mergeFromJson(json, registry);
-
-  static const $core.Map<$core.int, ShareSessionClientEnvelope_Message>
-      _ShareSessionClientEnvelope_MessageByTag = {
-    1: ShareSessionClientEnvelope_Message.hello,
-    2: ShareSessionClientEnvelope_Message.proof,
-    0: ShareSessionClientEnvelope_Message.notSet
-  };
-  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
-      _omitMessageNames ? '' : 'ShareSessionClientEnvelope',
-      package: const $pb.PackageName(
-          _omitMessageNames ? '' : 'anytty.remote.auth.v1'),
-      createEmptyInstance: ShareSessionClientEnvelope.$_createMessage)
-    ..oo(0, [1, 2])
-    ..aOM<ShareReceiverHello>(1, _omitFieldNames ? '' : 'hello',
-        subBuilder: ShareReceiverHello.$_createMessage)
-    ..aOM<ShareReceiverProof>(2, _omitFieldNames ? '' : 'proof',
-        subBuilder: ShareReceiverProof.$_createMessage)
-    ..hasRequiredFields = false;
-
-  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
-  ShareSessionClientEnvelope clone() => deepCopy();
-  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
-  ShareSessionClientEnvelope copyWith(
-          void Function(ShareSessionClientEnvelope) updates) =>
-      super.copyWith(
-              (message) => updates(message as ShareSessionClientEnvelope))
-          as ShareSessionClientEnvelope;
-
-  @$core.override
-  $pb.BuilderInfo get info_ => _i;
-
-  @$core.pragma('dart2js:noInline')
-  @$core.Deprecated(
-      'Use ShareSessionClientEnvelope() / ShareSessionClientEnvelope.new instead')
-  static ShareSessionClientEnvelope create() => ShareSessionClientEnvelope._();
-  static $pb.GeneratedMessage $_createMessage() =>
-      ShareSessionClientEnvelope._();
-  @$core.override
-  ShareSessionClientEnvelope createEmptyInstance() =>
-      ShareSessionClientEnvelope._();
-  @$core.pragma('dart2js:noInline')
-  static ShareSessionClientEnvelope getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<ShareSessionClientEnvelope>(
-          ShareSessionClientEnvelope.$_createMessage);
-  static ShareSessionClientEnvelope? _defaultInstance;
-
-  @$pb.TagNumber(1)
-  @$pb.TagNumber(2)
-  ShareSessionClientEnvelope_Message whichMessage() =>
-      _ShareSessionClientEnvelope_MessageByTag[$_whichOneof(0)]!;
-  @$pb.TagNumber(1)
-  @$pb.TagNumber(2)
-  void clearMessage() => $_clearField($_whichOneof(0));
-
-  @$pb.TagNumber(1)
-  ShareReceiverHello get hello => $_getN(0);
-  @$pb.TagNumber(1)
-  set hello(ShareReceiverHello value) => $_setField(1, value);
-  @$pb.TagNumber(1)
-  $core.bool hasHello() => $_has(0);
-  @$pb.TagNumber(1)
-  void clearHello() => $_clearField(1);
-  @$pb.TagNumber(1)
-  ShareReceiverHello ensureHello() => $_ensure(0);
-
-  @$pb.TagNumber(2)
-  ShareReceiverProof get proof => $_getN(1);
-  @$pb.TagNumber(2)
-  set proof(ShareReceiverProof value) => $_setField(2, value);
-  @$pb.TagNumber(2)
-  $core.bool hasProof() => $_has(1);
-  @$pb.TagNumber(2)
-  void clearProof() => $_clearField(2);
-  @$pb.TagNumber(2)
-  ShareReceiverProof ensureProof() => $_ensure(1);
-}
-
-/// ShareSessionError 是 share session fail-closed 后返回的稳定错误投影，不包含 secret 或配置内容。
-class ShareSessionError extends $pb.GeneratedMessage {
-  factory ShareSessionError({
-    $core.String? code,
-    $core.String? message,
-  }) {
-    final result = ShareSessionError._();
-    if (code != null) result.code = code;
-    if (message != null) result.message = message;
-    return result;
-  }
-
-  ShareSessionError._();
-
-  factory ShareSessionError.fromBuffer($core.List<$core.int> data,
-          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      ShareSessionError()..mergeFromBuffer(data, registry);
-  factory ShareSessionError.fromJson($core.String json,
-          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      ShareSessionError()..mergeFromJson(json, registry);
-
-  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
-      _omitMessageNames ? '' : 'ShareSessionError',
-      package: const $pb.PackageName(
-          _omitMessageNames ? '' : 'anytty.remote.auth.v1'),
-      createEmptyInstance: ShareSessionError.$_createMessage)
-    ..aOS(1, _omitFieldNames ? '' : 'code')
-    ..aOS(2, _omitFieldNames ? '' : 'message')
-    ..hasRequiredFields = false;
-
-  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
-  ShareSessionError clone() => deepCopy();
-  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
-  ShareSessionError copyWith(void Function(ShareSessionError) updates) =>
-      super.copyWith((message) => updates(message as ShareSessionError))
-          as ShareSessionError;
-
-  @$core.override
-  $pb.BuilderInfo get info_ => _i;
-
-  @$core.pragma('dart2js:noInline')
-  @$core.Deprecated('Use ShareSessionError() / ShareSessionError.new instead')
-  static ShareSessionError create() => ShareSessionError._();
-  static $pb.GeneratedMessage $_createMessage() => ShareSessionError._();
-  @$core.override
-  ShareSessionError createEmptyInstance() => ShareSessionError._();
-  @$core.pragma('dart2js:noInline')
-  static ShareSessionError getDefault() =>
-      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<ShareSessionError>(
-          ShareSessionError.$_createMessage);
-  static ShareSessionError? _defaultInstance;
-
-  @$pb.TagNumber(1)
-  $core.String get code => $_getSZ(0);
-  @$pb.TagNumber(1)
-  set code($core.String value) => $_setString(0, value);
-  @$pb.TagNumber(1)
-  $core.bool hasCode() => $_has(0);
-  @$pb.TagNumber(1)
-  void clearCode() => $_clearField(1);
-
-  @$pb.TagNumber(2)
-  $core.String get message => $_getSZ(1);
-  @$pb.TagNumber(2)
-  set message($core.String value) => $_setString(1, value);
-  @$pb.TagNumber(2)
-  $core.bool hasMessage() => $_has(1);
-  @$pb.TagNumber(2)
-  void clearMessage() => $_clearField(2);
-}
-
-enum ShareSessionServerEnvelope_Message { challenge, bundle, error, notSet }
-
-/// ShareSessionServerEnvelope 是一次性 TLS share session 的服务端 framing payload。
-class ShareSessionServerEnvelope extends $pb.GeneratedMessage {
-  factory ShareSessionServerEnvelope({
-    ShareSenderChallenge? challenge,
-    ClientEndpointShareBundleV1? bundle,
-    ShareSessionError? error,
-  }) {
-    final result = ShareSessionServerEnvelope._();
-    if (challenge != null) result.challenge = challenge;
-    if (bundle != null) result.bundle = bundle;
-    if (error != null) result.error = error;
-    return result;
-  }
-
-  ShareSessionServerEnvelope._();
-
-  factory ShareSessionServerEnvelope.fromBuffer($core.List<$core.int> data,
-          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      ShareSessionServerEnvelope()..mergeFromBuffer(data, registry);
-  factory ShareSessionServerEnvelope.fromJson($core.String json,
-          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      ShareSessionServerEnvelope()..mergeFromJson(json, registry);
-
-  static const $core.Map<$core.int, ShareSessionServerEnvelope_Message>
-      _ShareSessionServerEnvelope_MessageByTag = {
-    1: ShareSessionServerEnvelope_Message.challenge,
-    2: ShareSessionServerEnvelope_Message.bundle,
-    3: ShareSessionServerEnvelope_Message.error,
-    0: ShareSessionServerEnvelope_Message.notSet
-  };
-  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
-      _omitMessageNames ? '' : 'ShareSessionServerEnvelope',
-      package: const $pb.PackageName(
-          _omitMessageNames ? '' : 'anytty.remote.auth.v1'),
-      createEmptyInstance: ShareSessionServerEnvelope.$_createMessage)
-    ..oo(0, [1, 2, 3])
-    ..aOM<ShareSenderChallenge>(1, _omitFieldNames ? '' : 'challenge',
-        subBuilder: ShareSenderChallenge.$_createMessage)
-    ..aOM<ClientEndpointShareBundleV1>(2, _omitFieldNames ? '' : 'bundle',
-        subBuilder: ClientEndpointShareBundleV1.$_createMessage)
-    ..aOM<ShareSessionError>(3, _omitFieldNames ? '' : 'error',
-        subBuilder: ShareSessionError.$_createMessage)
-    ..hasRequiredFields = false;
-
-  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
-  ShareSessionServerEnvelope clone() => deepCopy();
-  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
-  ShareSessionServerEnvelope copyWith(
-          void Function(ShareSessionServerEnvelope) updates) =>
-      super.copyWith(
-              (message) => updates(message as ShareSessionServerEnvelope))
-          as ShareSessionServerEnvelope;
-
-  @$core.override
-  $pb.BuilderInfo get info_ => _i;
-
-  @$core.pragma('dart2js:noInline')
-  @$core.Deprecated(
-      'Use ShareSessionServerEnvelope() / ShareSessionServerEnvelope.new instead')
-  static ShareSessionServerEnvelope create() => ShareSessionServerEnvelope._();
-  static $pb.GeneratedMessage $_createMessage() =>
-      ShareSessionServerEnvelope._();
-  @$core.override
-  ShareSessionServerEnvelope createEmptyInstance() =>
-      ShareSessionServerEnvelope._();
-  @$core.pragma('dart2js:noInline')
-  static ShareSessionServerEnvelope getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<ShareSessionServerEnvelope>(
-          ShareSessionServerEnvelope.$_createMessage);
-  static ShareSessionServerEnvelope? _defaultInstance;
-
-  @$pb.TagNumber(1)
-  @$pb.TagNumber(2)
-  @$pb.TagNumber(3)
-  ShareSessionServerEnvelope_Message whichMessage() =>
-      _ShareSessionServerEnvelope_MessageByTag[$_whichOneof(0)]!;
-  @$pb.TagNumber(1)
-  @$pb.TagNumber(2)
-  @$pb.TagNumber(3)
-  void clearMessage() => $_clearField($_whichOneof(0));
-
-  @$pb.TagNumber(1)
-  ShareSenderChallenge get challenge => $_getN(0);
-  @$pb.TagNumber(1)
-  set challenge(ShareSenderChallenge value) => $_setField(1, value);
-  @$pb.TagNumber(1)
-  $core.bool hasChallenge() => $_has(0);
-  @$pb.TagNumber(1)
-  void clearChallenge() => $_clearField(1);
-  @$pb.TagNumber(1)
-  ShareSenderChallenge ensureChallenge() => $_ensure(0);
-
-  @$pb.TagNumber(2)
-  ClientEndpointShareBundleV1 get bundle => $_getN(1);
-  @$pb.TagNumber(2)
-  set bundle(ClientEndpointShareBundleV1 value) => $_setField(2, value);
-  @$pb.TagNumber(2)
-  $core.bool hasBundle() => $_has(1);
-  @$pb.TagNumber(2)
-  void clearBundle() => $_clearField(2);
-  @$pb.TagNumber(2)
-  ClientEndpointShareBundleV1 ensureBundle() => $_ensure(1);
-
-  @$pb.TagNumber(3)
-  ShareSessionError get error => $_getN(2);
-  @$pb.TagNumber(3)
-  set error(ShareSessionError value) => $_setField(3, value);
-  @$pb.TagNumber(3)
-  $core.bool hasError() => $_has(2);
-  @$pb.TagNumber(3)
-  void clearError() => $_clearField(3);
-  @$pb.TagNumber(3)
-  ShareSessionError ensureError() => $_ensure(2);
 }
 
 const $core.bool _omitFieldNames =

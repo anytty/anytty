@@ -239,7 +239,7 @@ message MethodParams {
   // peer for the tcp connect mode (an ssh -L TCP->socket forward or a
   // byte-transparent bridge that terminates at the daemon transport).
   // connect_mode is "local-unix" (default for daemon), "tcp",
-  // "direct-webrtc-tcp" or "managed-webrtc".
+  // "direct-quic" or "cloud-quic".
   string kind = 17;
   string socket = 18;
   string connect_mode = 19;

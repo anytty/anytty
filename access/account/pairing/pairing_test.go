@@ -213,7 +213,7 @@ func TestPairQuotaLimitedDirectOnlyStillSavesLocalGrantAndRoute(t *testing.T) {
 		t.Fatal("quota-limited pair did not save the local grant")
 	}
 	direct, ok := result.Endpoint.Routes["direct"]
-	if !ok || direct.Kind != endpoint.RouteDirectWebRTCTCP || direct.CredentialRef == "" {
+	if !ok || direct.Kind != endpoint.RouteDirectQUIC || direct.CredentialRef == "" {
 		t.Fatalf("quota-limited endpoint routes = %+v", result.Endpoint.Routes)
 	}
 	if !result.Endpoint.Enabled {
@@ -540,13 +540,13 @@ func (fixture *pairFixture) validResult(t *testing.T, request cloudadapter.Accou
 		Identity: &remoteauthpb.EndpointDaemonIdentity{DeviceId: fixture.identity.DeviceID, DevicePublicKey: result.DevicePublicKey, DeviceFingerprint: fixture.identity.DeviceFingerprint},
 		Routes: []*remoteauthpb.EndpointRouteConfigV1{{
 			SchemaVersion: 1, RouteId: "direct", Enabled: true, Source: remoteauthpb.EndpointSource_ENDPOINT_SOURCE_CLOUD,
-			Route: &remoteauthpb.EndpointRouteConfigV1_DirectWebrtcTcp{DirectWebrtcTcp: &remoteauthpb.DirectWebRTCTCPRouteConfig{SignalingAddresses: []string{"192.0.2.10:41120"}, IceTcpAddresses: []string{"192.0.2.10:41121"}}},
+			Route: &remoteauthpb.EndpointRouteConfigV1_DirectQuic{DirectQuic: &remoteauthpb.DirectQUICRouteConfig{SignalingAddresses: []string{"192.0.2.10:41120"}, IceTcpAddresses: []string{"192.0.2.10:41121"}}},
 		}},
 	}
 	if withCloud {
 		projection.Routes = append([]*remoteauthpb.EndpointRouteConfigV1{{
 			SchemaVersion: 1, RouteId: "cloud", Enabled: true, Source: remoteauthpb.EndpointSource_ENDPOINT_SOURCE_CLOUD,
-			Route: &remoteauthpb.EndpointRouteConfigV1_ManagedWebrtc{ManagedWebrtc: &remoteauthpb.ManagedWebRTCRouteConfig{TargetDeviceId: fixture.identity.DeviceID, RelayMode: remoteauthpb.ManagedWebRTCRelayMode_MANAGED_WEBRTC_RELAY_MODE_AUTO}},
+			Route: &remoteauthpb.EndpointRouteConfigV1_CloudQuic{CloudQuic: &remoteauthpb.CloudQUICRouteConfig{TargetDeviceId: fixture.identity.DeviceID, RelayMode: remoteauthpb.CloudRelayMode_CLOUD_RELAY_MODE_AUTO}},
 		}}, projection.Routes...)
 		result.CloudRouteGrant = fixture.cloudRouteGrantWithClient(t, fixture.daemonPrivateKey, fixture.daemonID, fixture.grantClientKey, cloudv1.ClientProduct_CLIENT_PRODUCT_TUI, fixture.now.Add(-time.Minute), fixture.now.Add(time.Hour))
 		result.CloudEdgeLocator, err = proto.MarshalOptions{Deterministic: true}.Marshal(fixture.locator)

@@ -9,7 +9,7 @@ import (
 )
 
 func TestReachableProbesUniqueSignalingAddresses(t *testing.T) {
-	route := &remoteauthpb.DirectWebRTCTCPRouteConfig{
+	route := &remoteauthpb.DirectQUICRouteConfig{
 		SignalingAddresses:  []string{"direct.example.test:443", "direct.example.test:443", "[2001:db8::1]:41120"},
 		IceTcpAddresses:     []string{"ice.example.test:444"},
 		AdvertisedAddresses: []string{"advertised.example.test:445"},
@@ -29,7 +29,7 @@ func TestReachableProbesUniqueSignalingAddresses(t *testing.T) {
 }
 
 func TestReachableRejectsInvalidAddresses(t *testing.T) {
-	route := &remoteauthpb.DirectWebRTCTCPRouteConfig{SignalingAddresses: []string{
+	route := &remoteauthpb.DirectQUICRouteConfig{SignalingAddresses: []string{
 		"", "missing-port", "https://direct.example.test:443", "direct.example.test:0", "direct.example.test:65536",
 	}}
 	called := false
@@ -48,7 +48,7 @@ func TestReachableReturnsFalseWithoutAConfiguredRoute(t *testing.T) {
 	if Reachable(context.Background(), nil, nil) {
 		t.Fatal("nil route was reachable")
 	}
-	if Reachable(context.Background(), &remoteauthpb.DirectWebRTCTCPRouteConfig{}, nil) {
+	if Reachable(context.Background(), &remoteauthpb.DirectQUICRouteConfig{}, nil) {
 		t.Fatal("empty route was reachable")
 	}
 }

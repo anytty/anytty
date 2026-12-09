@@ -35,8 +35,8 @@ func (host *Host) ProvisionSSHCredential(ctx context.Context, request *bindingpb
 		return nil, fmt.Errorf("endpoint %q does not exist", endpointID)
 	}
 	route, ok := target.Route(routeID)
-	if !ok || route.Kind != endpoint.RouteSSHWebRTCTCP {
-		return nil, fmt.Errorf("endpoint %q route %q is not an SSH WebRTC TCP route", endpointID, routeID)
+	if !ok || route.Kind != endpoint.RouteSSHTCP {
+		return nil, fmt.Errorf("endpoint %q route %q is not an SSH TCP route", endpointID, routeID)
 	}
 	if route.CredentialDescriptor == nil || route.CredentialDescriptor.Kind != endpoint.CredentialSSHPrivateKey {
 		return nil, fmt.Errorf("SSH route %q requires an ssh-private-key credential descriptor", routeID)

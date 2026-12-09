@@ -14,7 +14,7 @@ func TestV3PairingRoutesAcceptOrdinaryDirectParameters(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(routes) != 1 || routes[0].GetRouteId() != "direct-frp" || routes[0].GetDisplayName() != "FRP Public" || routes[0].GetDirectWebrtcTcp().GetServerName() != "mac.example.com" {
+	if len(routes) != 1 || routes[0].GetRouteId() != "direct-frp" || routes[0].GetDisplayName() != "FRP Public" || routes[0].GetDirectQuic().GetServerName() != "mac.example.com" {
 		t.Fatalf("routes = %#v", routes)
 	}
 }
@@ -24,7 +24,7 @@ func TestV3PairingRoutesUseOneDirectAddressForBothProtocols(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	direct := routes[0].GetDirectWebrtcTcp()
+	direct := routes[0].GetDirectQuic()
 	if got := direct.GetSignalingAddresses(); len(got) != 1 || got[0] != "direct.example.com:443" {
 		t.Fatalf("signaling addresses = %v", got)
 	}
@@ -47,7 +47,7 @@ func TestV3PairingRoutesAcceptStrictURIAndOrdinarySSH(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(routes) != 2 || routes[0].GetRouteId() != "direct-frp" || routes[1].GetRouteId() != "ssh-office" || routes[1].GetSshWebrtcTcp().GetPort() != 2222 {
+	if len(routes) != 2 || routes[0].GetRouteId() != "direct-frp" || routes[1].GetRouteId() != "ssh-office" || routes[1].GetSshTcp().GetPort() != 2222 {
 		t.Fatalf("routes = %#v", routes)
 	}
 }
@@ -59,7 +59,7 @@ func TestV3PairingRoutesRejectFieldsWithoutExplicitRoute(t *testing.T) {
 	if _, err := v3PairingRoutes(v3PairRouteFlags{Routes: []string{"direct://lan?unknown=value"}}); err == nil {
 		t.Fatal("unknown URI query was accepted")
 	}
-	if routes, err := v3PairingRoutes(v3PairRouteFlags{Routes: []string{"cloud"}}); err != nil || len(routes) != 1 || routes[0].GetManagedWebrtc() == nil {
+	if routes, err := v3PairingRoutes(v3PairRouteFlags{Routes: []string{"cloud"}}); err != nil || len(routes) != 1 || routes[0].GetCloudQuic() == nil {
 		t.Fatalf("Cloud-only pairing route = %#v err=%v", routes, err)
 	}
 	if _, err := v3PairingRoutes(v3PairRouteFlags{Routes: []string{"direct"}, SSHHost: "ignored"}); err == nil {
@@ -76,14 +76,14 @@ func TestV3PairingRoutesAddsCloudAlongsideDirect(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(routes) != 2 || routes[1].GetRouteId() != "cloud" || routes[1].GetManagedWebrtc().GetAccountProfileRef() != "default" {
+	if len(routes) != 2 || routes[1].GetRouteId() != "cloud" || routes[1].GetCloudQuic().GetAccountProfileRef() != "default" {
 		t.Fatalf("routes = %#v", routes)
 	}
-	if routes[1].GetManagedWebrtc().GetRelayMode() != remoteauthpb.ManagedWebRTCRelayMode_MANAGED_WEBRTC_RELAY_MODE_AUTO {
-		t.Fatalf("portable Cloud route did not default to auto: %#v", routes[1].GetManagedWebrtc())
+	if routes[1].GetCloudQuic().GetRelayMode() != remoteauthpb.CloudRelayMode_CLOUD_RELAY_MODE_AUTO {
+		t.Fatalf("portable Cloud route did not default to auto: %#v", routes[1].GetCloudQuic())
 	}
-	if routes[1].GetManagedWebrtc().GetTargetDeviceId() != "" {
-		t.Fatalf("pair flags invented pool identity %q", routes[1].GetManagedWebrtc().GetTargetDeviceId())
+	if routes[1].GetCloudQuic().GetTargetDeviceId() != "" {
+		t.Fatalf("pair flags invented pool identity %q", routes[1].GetCloudQuic().GetTargetDeviceId())
 	}
 	if routes[1].GetSource() != 0 || routes[1].GetPolicySource() != 0 {
 		t.Fatalf("portable Cloud route claimed source provenance: %#v", routes[1])

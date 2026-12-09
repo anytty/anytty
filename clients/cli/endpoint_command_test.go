@@ -51,9 +51,9 @@ func TestEndpointMutationHonorsRootTimeoutWhileRegistryLocked(t *testing.T) {
 
 func TestEndpointProbeOverridesAreEphemeralAndScoped(t *testing.T) {
 	target := endpointdomain.Endpoint{Routes: map[endpointdomain.RouteID]endpointdomain.AccessRoute{
-		"cloud":  {ID: "cloud", Kind: endpointdomain.RouteManagedWebRTC, RelayMode: endpointdomain.RelayAuto, RelayTransport: endpointdomain.RelayTransportAuto},
-		"other":  {ID: "other", Kind: endpointdomain.RouteManagedWebRTC, RelayMode: endpointdomain.RelayDirect},
-		"direct": {ID: "direct", Kind: endpointdomain.RouteDirectWebRTCTCP},
+		"cloud":  {ID: "cloud", Kind: endpointdomain.RouteCloudQUIC, RelayMode: endpointdomain.RelayAuto, RelayTransport: endpointdomain.RelayTransportAuto},
+		"other":  {ID: "other", Kind: endpointdomain.RouteCloudQUIC, RelayMode: endpointdomain.RelayDirect},
+		"direct": {ID: "direct", Kind: endpointdomain.RouteDirectQUIC},
 	}}
 	probe, err := endpointProbeOverrides(target, "cloud", "relay_only", "tcp")
 	if err != nil {
@@ -108,7 +108,7 @@ func TestEndpointRegistryCommandLifecycle(t *testing.T) {
 	run("endpoint", "set-default", "west")
 
 	listing := run("endpoint", "list", "--json")
-	for _, expected := range []string{`"id":"local"`, `"id":"west"`, `"id":"studio"`, `"default":true`, `"kind":"managed-webrtc"`} {
+	for _, expected := range []string{`"id":"local"`, `"id":"west"`, `"id":"studio"`, `"default":true`, `"kind":"cloud-quic"`} {
 		if !strings.Contains(listing, expected) {
 			t.Fatalf("endpoint list missing %s: %s", expected, listing)
 		}
@@ -172,7 +172,7 @@ func TestEndpointRegistryCommandLifecycle(t *testing.T) {
 
 func TestEndpointTestViewIncludesSelectedPairAddresses(t *testing.T) {
 	sampledAt := time.Date(2026, 7, 27, 12, 0, 0, 123, time.UTC)
-	view := endpointTestViewFromSnapshot("studio", endpointdomain.AccessRoute{ID: "cloud", Kind: endpointdomain.RouteManagedWebRTC}, "single_relay", "only_viable", clientruntime.ConnectionSnapshot{
+	view := endpointTestViewFromSnapshot("studio", endpointdomain.AccessRoute{ID: "cloud", Kind: endpointdomain.RouteCloudQUIC}, "single_relay", "only_viable", clientruntime.ConnectionSnapshot{
 		ObservedPath: "direct", SampledAt: sampledAt, RoundTrip: 42*time.Millisecond + 500*time.Microsecond,
 		LocalAddress: "192.0.2.10", RemoteAddress: "2001:db8::20", LocalPort: 41000, RemotePort: 41121,
 		LocalCandidateType: "srflx", RemoteCandidateType: "relay", LocalProtocol: "udp", RemoteProtocol: "udp", RelayTransport: "tcp",

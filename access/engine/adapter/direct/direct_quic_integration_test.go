@@ -120,7 +120,7 @@ func (f *directQUICFixture) attempt(t *testing.T, generation clientruntime.Sessi
 		Routes: map[endpoint.RouteID]endpoint.AccessRoute{
 			"lan": {
 				ID:                 "lan",
-				Kind:               endpoint.RouteDirectWebRTCTCP,
+				Kind:               endpoint.RouteDirectQUIC,
 				Enabled:            true,
 				Source:             endpoint.SourceManual,
 				PolicySource:       endpoint.SourceUser,
@@ -274,7 +274,7 @@ func TestDirectRouteControlBindingForQUICAndTCP(t *testing.T) {
 				Routes: map[endpoint.RouteID]endpoint.AccessRoute{
 					"lan": {
 						ID:                 "lan",
-						Kind:               endpoint.RouteDirectWebRTCTCP,
+						Kind:               endpoint.RouteDirectQUIC,
 						Enabled:            true,
 						Source:             endpoint.SourceLAN,
 						PolicySource:       endpoint.SourceLAN,

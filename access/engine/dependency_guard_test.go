@@ -22,13 +22,11 @@ func TestClientPackagesRespectDependencyDirection(t *testing.T) {
 		"github.com/anytty/anytty/access/engine/adapter",
 		"github.com/anytty/anytty/internal/protocol",
 		"github.com/anytty/anytty/remote/client",
-		"github.com/anytty/anytty/access/transport/webrtc",
 	))
 	assertClientImportsExclude(t, "runtime", append(commonForbidden,
 		"github.com/anytty/anytty/access/engine/adapter",
 		"github.com/anytty/anytty/internal/protocol",
 		"github.com/anytty/anytty/remote/client",
-		"github.com/anytty/anytty/access/transport/webrtc",
 		"os",
 		"path/filepath",
 		"syscall/js",
@@ -44,7 +42,6 @@ func TestClientPackagesRespectDependencyDirection(t *testing.T) {
 		"github.com/anytty/anytty/shared/transport",
 		"github.com/anytty/anytty/shared/remoteauth",
 		"github.com/anytty/anytty/remote/client",
-		"github.com/anytty/anytty/access/transport/webrtc",
 	))
 	// binding 是 JNI/C/WASM 的公开 composition root，可以装配 concrete platform adapter；
 	// 它仍不能反向依赖 TUI、CLI 或 private owner。

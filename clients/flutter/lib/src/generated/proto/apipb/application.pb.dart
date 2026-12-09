@@ -805,7 +805,6 @@ enum CommandEnvelope_Command {
   clientAccessTicketCreate,
   clientAccessRevoke,
   remoteStatus,
-  remotePairStart,
   remoteLocalEnable,
   remoteLocalStatus,
   remoteLocalDisable,
@@ -820,6 +819,13 @@ enum CommandEnvelope_Command {
   desktopSessionAnswer,
   desktopSessionControl,
   desktopSessionClose,
+  activeSessionList,
+  activeSessionSetViewOnly,
+  activeSessionKick,
+  assistCodeCreate,
+  assistCodeCancel,
+  assistConsentList,
+  assistConsentDecide,
   notSet
 }
 
@@ -870,7 +876,6 @@ class CommandEnvelope extends $pb.GeneratedMessage {
     $6.ClientAccessTicketCreateCommand? clientAccessTicketCreate,
     $6.ClientAccessRevokeCommand? clientAccessRevoke,
     $6.RemoteStatusCommand? remoteStatus,
-    $6.RemotePairStartCommand? remotePairStart,
     $6.RemoteLocalEnableCommand? remoteLocalEnable,
     $6.RemoteLocalStatusCommand? remoteLocalStatus,
     $6.RemoteLocalDisableCommand? remoteLocalDisable,
@@ -885,6 +890,13 @@ class CommandEnvelope extends $pb.GeneratedMessage {
     DesktopSessionAnswerCommand? desktopSessionAnswer,
     DesktopSessionControlCommand? desktopSessionControl,
     DesktopSessionCloseCommand? desktopSessionClose,
+    $6.ActiveSessionListCommand? activeSessionList,
+    $6.ActiveSessionSetViewOnlyCommand? activeSessionSetViewOnly,
+    $6.ActiveSessionKickCommand? activeSessionKick,
+    $6.AssistCodeCreateCommand? assistCodeCreate,
+    $6.AssistCodeCancelCommand? assistCodeCancel,
+    $6.AssistConsentListCommand? assistConsentList,
+    $6.AssistConsentDecideCommand? assistConsentDecide,
   }) {
     final result = CommandEnvelope._();
     if (context != null) result.context = context;
@@ -940,7 +952,6 @@ class CommandEnvelope extends $pb.GeneratedMessage {
     if (clientAccessRevoke != null)
       result.clientAccessRevoke = clientAccessRevoke;
     if (remoteStatus != null) result.remoteStatus = remoteStatus;
-    if (remotePairStart != null) result.remotePairStart = remotePairStart;
     if (remoteLocalEnable != null) result.remoteLocalEnable = remoteLocalEnable;
     if (remoteLocalStatus != null) result.remoteLocalStatus = remoteLocalStatus;
     if (remoteLocalDisable != null)
@@ -963,6 +974,15 @@ class CommandEnvelope extends $pb.GeneratedMessage {
       result.desktopSessionControl = desktopSessionControl;
     if (desktopSessionClose != null)
       result.desktopSessionClose = desktopSessionClose;
+    if (activeSessionList != null) result.activeSessionList = activeSessionList;
+    if (activeSessionSetViewOnly != null)
+      result.activeSessionSetViewOnly = activeSessionSetViewOnly;
+    if (activeSessionKick != null) result.activeSessionKick = activeSessionKick;
+    if (assistCodeCreate != null) result.assistCodeCreate = assistCodeCreate;
+    if (assistCodeCancel != null) result.assistCodeCancel = assistCodeCancel;
+    if (assistConsentList != null) result.assistConsentList = assistConsentList;
+    if (assistConsentDecide != null)
+      result.assistConsentDecide = assistConsentDecide;
     return result;
   }
 
@@ -1021,7 +1041,6 @@ class CommandEnvelope extends $pb.GeneratedMessage {
     102: CommandEnvelope_Command.clientAccessTicketCreate,
     103: CommandEnvelope_Command.clientAccessRevoke,
     110: CommandEnvelope_Command.remoteStatus,
-    111: CommandEnvelope_Command.remotePairStart,
     112: CommandEnvelope_Command.remoteLocalEnable,
     113: CommandEnvelope_Command.remoteLocalStatus,
     114: CommandEnvelope_Command.remoteLocalDisable,
@@ -1036,6 +1055,13 @@ class CommandEnvelope extends $pb.GeneratedMessage {
     131: CommandEnvelope_Command.desktopSessionAnswer,
     132: CommandEnvelope_Command.desktopSessionControl,
     133: CommandEnvelope_Command.desktopSessionClose,
+    140: CommandEnvelope_Command.activeSessionList,
+    141: CommandEnvelope_Command.activeSessionSetViewOnly,
+    142: CommandEnvelope_Command.activeSessionKick,
+    150: CommandEnvelope_Command.assistCodeCreate,
+    151: CommandEnvelope_Command.assistCodeCancel,
+    152: CommandEnvelope_Command.assistConsentList,
+    153: CommandEnvelope_Command.assistConsentDecide,
     0: CommandEnvelope_Command.notSet
   };
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
@@ -1087,7 +1113,6 @@ class CommandEnvelope extends $pb.GeneratedMessage {
       102,
       103,
       110,
-      111,
       112,
       113,
       114,
@@ -1101,7 +1126,14 @@ class CommandEnvelope extends $pb.GeneratedMessage {
       130,
       131,
       132,
-      133
+      133,
+      140,
+      141,
+      142,
+      150,
+      151,
+      152,
+      153
     ])
     ..aOM<$0.RequestContext>(1, _omitFieldNames ? '' : 'context',
         subBuilder: $0.RequestContext.$_createMessage)
@@ -1206,9 +1238,6 @@ class CommandEnvelope extends $pb.GeneratedMessage {
         subBuilder: $6.ClientAccessRevokeCommand.$_createMessage)
     ..aOM<$6.RemoteStatusCommand>(110, _omitFieldNames ? '' : 'remoteStatus',
         subBuilder: $6.RemoteStatusCommand.$_createMessage)
-    ..aOM<$6.RemotePairStartCommand>(
-        111, _omitFieldNames ? '' : 'remotePairStart',
-        subBuilder: $6.RemotePairStartCommand.$_createMessage)
     ..aOM<$6.RemoteLocalEnableCommand>(
         112, _omitFieldNames ? '' : 'remoteLocalEnable',
         subBuilder: $6.RemoteLocalEnableCommand.$_createMessage)
@@ -1251,6 +1280,27 @@ class CommandEnvelope extends $pb.GeneratedMessage {
     ..aOM<DesktopSessionCloseCommand>(
         133, _omitFieldNames ? '' : 'desktopSessionClose',
         subBuilder: DesktopSessionCloseCommand.$_createMessage)
+    ..aOM<$6.ActiveSessionListCommand>(
+        140, _omitFieldNames ? '' : 'activeSessionList',
+        subBuilder: $6.ActiveSessionListCommand.$_createMessage)
+    ..aOM<$6.ActiveSessionSetViewOnlyCommand>(
+        141, _omitFieldNames ? '' : 'activeSessionSetViewOnly',
+        subBuilder: $6.ActiveSessionSetViewOnlyCommand.$_createMessage)
+    ..aOM<$6.ActiveSessionKickCommand>(
+        142, _omitFieldNames ? '' : 'activeSessionKick',
+        subBuilder: $6.ActiveSessionKickCommand.$_createMessage)
+    ..aOM<$6.AssistCodeCreateCommand>(
+        150, _omitFieldNames ? '' : 'assistCodeCreate',
+        subBuilder: $6.AssistCodeCreateCommand.$_createMessage)
+    ..aOM<$6.AssistCodeCancelCommand>(
+        151, _omitFieldNames ? '' : 'assistCodeCancel',
+        subBuilder: $6.AssistCodeCancelCommand.$_createMessage)
+    ..aOM<$6.AssistConsentListCommand>(
+        152, _omitFieldNames ? '' : 'assistConsentList',
+        subBuilder: $6.AssistConsentListCommand.$_createMessage)
+    ..aOM<$6.AssistConsentDecideCommand>(
+        153, _omitFieldNames ? '' : 'assistConsentDecide',
+        subBuilder: $6.AssistConsentDecideCommand.$_createMessage)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -1319,7 +1369,6 @@ class CommandEnvelope extends $pb.GeneratedMessage {
   @$pb.TagNumber(102)
   @$pb.TagNumber(103)
   @$pb.TagNumber(110)
-  @$pb.TagNumber(111)
   @$pb.TagNumber(112)
   @$pb.TagNumber(113)
   @$pb.TagNumber(114)
@@ -1334,6 +1383,13 @@ class CommandEnvelope extends $pb.GeneratedMessage {
   @$pb.TagNumber(131)
   @$pb.TagNumber(132)
   @$pb.TagNumber(133)
+  @$pb.TagNumber(140)
+  @$pb.TagNumber(141)
+  @$pb.TagNumber(142)
+  @$pb.TagNumber(150)
+  @$pb.TagNumber(151)
+  @$pb.TagNumber(152)
+  @$pb.TagNumber(153)
   CommandEnvelope_Command whichCommand() =>
       _CommandEnvelope_CommandByTag[$_whichOneof(0)]!;
   @$pb.TagNumber(10)
@@ -1380,7 +1436,6 @@ class CommandEnvelope extends $pb.GeneratedMessage {
   @$pb.TagNumber(102)
   @$pb.TagNumber(103)
   @$pb.TagNumber(110)
-  @$pb.TagNumber(111)
   @$pb.TagNumber(112)
   @$pb.TagNumber(113)
   @$pb.TagNumber(114)
@@ -1395,6 +1450,13 @@ class CommandEnvelope extends $pb.GeneratedMessage {
   @$pb.TagNumber(131)
   @$pb.TagNumber(132)
   @$pb.TagNumber(133)
+  @$pb.TagNumber(140)
+  @$pb.TagNumber(141)
+  @$pb.TagNumber(142)
+  @$pb.TagNumber(150)
+  @$pb.TagNumber(151)
+  @$pb.TagNumber(152)
+  @$pb.TagNumber(153)
   void clearCommand() => $_clearField($_whichOneof(0));
 
   @$pb.TagNumber(1)
@@ -1904,185 +1966,258 @@ class CommandEnvelope extends $pb.GeneratedMessage {
   @$pb.TagNumber(110)
   $6.RemoteStatusCommand ensureRemoteStatus() => $_ensure(44);
 
-  @$pb.TagNumber(111)
-  $6.RemotePairStartCommand get remotePairStart => $_getN(45);
-  @$pb.TagNumber(111)
-  set remotePairStart($6.RemotePairStartCommand value) =>
-      $_setField(111, value);
-  @$pb.TagNumber(111)
-  $core.bool hasRemotePairStart() => $_has(45);
-  @$pb.TagNumber(111)
-  void clearRemotePairStart() => $_clearField(111);
-  @$pb.TagNumber(111)
-  $6.RemotePairStartCommand ensureRemotePairStart() => $_ensure(45);
-
   @$pb.TagNumber(112)
-  $6.RemoteLocalEnableCommand get remoteLocalEnable => $_getN(46);
+  $6.RemoteLocalEnableCommand get remoteLocalEnable => $_getN(45);
   @$pb.TagNumber(112)
   set remoteLocalEnable($6.RemoteLocalEnableCommand value) =>
       $_setField(112, value);
   @$pb.TagNumber(112)
-  $core.bool hasRemoteLocalEnable() => $_has(46);
+  $core.bool hasRemoteLocalEnable() => $_has(45);
   @$pb.TagNumber(112)
   void clearRemoteLocalEnable() => $_clearField(112);
   @$pb.TagNumber(112)
-  $6.RemoteLocalEnableCommand ensureRemoteLocalEnable() => $_ensure(46);
+  $6.RemoteLocalEnableCommand ensureRemoteLocalEnable() => $_ensure(45);
 
   @$pb.TagNumber(113)
-  $6.RemoteLocalStatusCommand get remoteLocalStatus => $_getN(47);
+  $6.RemoteLocalStatusCommand get remoteLocalStatus => $_getN(46);
   @$pb.TagNumber(113)
   set remoteLocalStatus($6.RemoteLocalStatusCommand value) =>
       $_setField(113, value);
   @$pb.TagNumber(113)
-  $core.bool hasRemoteLocalStatus() => $_has(47);
+  $core.bool hasRemoteLocalStatus() => $_has(46);
   @$pb.TagNumber(113)
   void clearRemoteLocalStatus() => $_clearField(113);
   @$pb.TagNumber(113)
-  $6.RemoteLocalStatusCommand ensureRemoteLocalStatus() => $_ensure(47);
+  $6.RemoteLocalStatusCommand ensureRemoteLocalStatus() => $_ensure(46);
 
   @$pb.TagNumber(114)
-  $6.RemoteLocalDisableCommand get remoteLocalDisable => $_getN(48);
+  $6.RemoteLocalDisableCommand get remoteLocalDisable => $_getN(47);
   @$pb.TagNumber(114)
   set remoteLocalDisable($6.RemoteLocalDisableCommand value) =>
       $_setField(114, value);
   @$pb.TagNumber(114)
-  $core.bool hasRemoteLocalDisable() => $_has(48);
+  $core.bool hasRemoteLocalDisable() => $_has(47);
   @$pb.TagNumber(114)
   void clearRemoteLocalDisable() => $_clearField(114);
   @$pb.TagNumber(114)
-  $6.RemoteLocalDisableCommand ensureRemoteLocalDisable() => $_ensure(48);
+  $6.RemoteLocalDisableCommand ensureRemoteLocalDisable() => $_ensure(47);
 
   @$pb.TagNumber(115)
-  $6.RemoteCloudEdgesCommand get remoteCloudEdges => $_getN(49);
+  $6.RemoteCloudEdgesCommand get remoteCloudEdges => $_getN(48);
   @$pb.TagNumber(115)
   set remoteCloudEdges($6.RemoteCloudEdgesCommand value) =>
       $_setField(115, value);
   @$pb.TagNumber(115)
-  $core.bool hasRemoteCloudEdges() => $_has(49);
+  $core.bool hasRemoteCloudEdges() => $_has(48);
   @$pb.TagNumber(115)
   void clearRemoteCloudEdges() => $_clearField(115);
   @$pb.TagNumber(115)
-  $6.RemoteCloudEdgesCommand ensureRemoteCloudEdges() => $_ensure(49);
+  $6.RemoteCloudEdgesCommand ensureRemoteCloudEdges() => $_ensure(48);
 
   @$pb.TagNumber(116)
-  $6.RemoteCloudPreferEdgeCommand get remoteCloudPreferEdge => $_getN(50);
+  $6.RemoteCloudPreferEdgeCommand get remoteCloudPreferEdge => $_getN(49);
   @$pb.TagNumber(116)
   set remoteCloudPreferEdge($6.RemoteCloudPreferEdgeCommand value) =>
       $_setField(116, value);
   @$pb.TagNumber(116)
-  $core.bool hasRemoteCloudPreferEdge() => $_has(50);
+  $core.bool hasRemoteCloudPreferEdge() => $_has(49);
   @$pb.TagNumber(116)
   void clearRemoteCloudPreferEdge() => $_clearField(116);
   @$pb.TagNumber(116)
-  $6.RemoteCloudPreferEdgeCommand ensureRemoteCloudPreferEdge() => $_ensure(50);
+  $6.RemoteCloudPreferEdgeCommand ensureRemoteCloudPreferEdge() => $_ensure(49);
 
   @$pb.TagNumber(117)
-  $6.RemoteCloudReselectEdgeCommand get remoteCloudReselectEdge => $_getN(51);
+  $6.RemoteCloudReselectEdgeCommand get remoteCloudReselectEdge => $_getN(50);
   @$pb.TagNumber(117)
   set remoteCloudReselectEdge($6.RemoteCloudReselectEdgeCommand value) =>
       $_setField(117, value);
   @$pb.TagNumber(117)
-  $core.bool hasRemoteCloudReselectEdge() => $_has(51);
+  $core.bool hasRemoteCloudReselectEdge() => $_has(50);
   @$pb.TagNumber(117)
   void clearRemoteCloudReselectEdge() => $_clearField(117);
   @$pb.TagNumber(117)
   $6.RemoteCloudReselectEdgeCommand ensureRemoteCloudReselectEdge() =>
-      $_ensure(51);
+      $_ensure(50);
 
   @$pb.TagNumber(118)
-  $6.RemoteCloudStatusCommand get remoteCloudStatus => $_getN(52);
+  $6.RemoteCloudStatusCommand get remoteCloudStatus => $_getN(51);
   @$pb.TagNumber(118)
   set remoteCloudStatus($6.RemoteCloudStatusCommand value) =>
       $_setField(118, value);
   @$pb.TagNumber(118)
-  $core.bool hasRemoteCloudStatus() => $_has(52);
+  $core.bool hasRemoteCloudStatus() => $_has(51);
   @$pb.TagNumber(118)
   void clearRemoteCloudStatus() => $_clearField(118);
   @$pb.TagNumber(118)
-  $6.RemoteCloudStatusCommand ensureRemoteCloudStatus() => $_ensure(52);
+  $6.RemoteCloudStatusCommand ensureRemoteCloudStatus() => $_ensure(51);
 
   @$pb.TagNumber(119)
-  $6.RemoteCloudEnableCommand get remoteCloudEnable => $_getN(53);
+  $6.RemoteCloudEnableCommand get remoteCloudEnable => $_getN(52);
   @$pb.TagNumber(119)
   set remoteCloudEnable($6.RemoteCloudEnableCommand value) =>
       $_setField(119, value);
   @$pb.TagNumber(119)
-  $core.bool hasRemoteCloudEnable() => $_has(53);
+  $core.bool hasRemoteCloudEnable() => $_has(52);
   @$pb.TagNumber(119)
   void clearRemoteCloudEnable() => $_clearField(119);
   @$pb.TagNumber(119)
-  $6.RemoteCloudEnableCommand ensureRemoteCloudEnable() => $_ensure(53);
+  $6.RemoteCloudEnableCommand ensureRemoteCloudEnable() => $_ensure(52);
 
   @$pb.TagNumber(120)
-  $6.RemoteCloudDisableCommand get remoteCloudDisable => $_getN(54);
+  $6.RemoteCloudDisableCommand get remoteCloudDisable => $_getN(53);
   @$pb.TagNumber(120)
   set remoteCloudDisable($6.RemoteCloudDisableCommand value) =>
       $_setField(120, value);
   @$pb.TagNumber(120)
-  $core.bool hasRemoteCloudDisable() => $_has(54);
+  $core.bool hasRemoteCloudDisable() => $_has(53);
   @$pb.TagNumber(120)
   void clearRemoteCloudDisable() => $_clearField(120);
   @$pb.TagNumber(120)
-  $6.RemoteCloudDisableCommand ensureRemoteCloudDisable() => $_ensure(54);
+  $6.RemoteCloudDisableCommand ensureRemoteCloudDisable() => $_ensure(53);
 
   @$pb.TagNumber(121)
-  BrowserProxyOpenCommand get browserProxyOpen => $_getN(55);
+  BrowserProxyOpenCommand get browserProxyOpen => $_getN(54);
   @$pb.TagNumber(121)
   set browserProxyOpen(BrowserProxyOpenCommand value) => $_setField(121, value);
   @$pb.TagNumber(121)
-  $core.bool hasBrowserProxyOpen() => $_has(55);
+  $core.bool hasBrowserProxyOpen() => $_has(54);
   @$pb.TagNumber(121)
   void clearBrowserProxyOpen() => $_clearField(121);
   @$pb.TagNumber(121)
-  BrowserProxyOpenCommand ensureBrowserProxyOpen() => $_ensure(55);
+  BrowserProxyOpenCommand ensureBrowserProxyOpen() => $_ensure(54);
 
   @$pb.TagNumber(130)
-  DesktopSessionOpenCommand get desktopSessionOpen => $_getN(56);
+  DesktopSessionOpenCommand get desktopSessionOpen => $_getN(55);
   @$pb.TagNumber(130)
   set desktopSessionOpen(DesktopSessionOpenCommand value) =>
       $_setField(130, value);
   @$pb.TagNumber(130)
-  $core.bool hasDesktopSessionOpen() => $_has(56);
+  $core.bool hasDesktopSessionOpen() => $_has(55);
   @$pb.TagNumber(130)
   void clearDesktopSessionOpen() => $_clearField(130);
   @$pb.TagNumber(130)
-  DesktopSessionOpenCommand ensureDesktopSessionOpen() => $_ensure(56);
+  DesktopSessionOpenCommand ensureDesktopSessionOpen() => $_ensure(55);
 
   @$pb.TagNumber(131)
-  DesktopSessionAnswerCommand get desktopSessionAnswer => $_getN(57);
+  DesktopSessionAnswerCommand get desktopSessionAnswer => $_getN(56);
   @$pb.TagNumber(131)
   set desktopSessionAnswer(DesktopSessionAnswerCommand value) =>
       $_setField(131, value);
   @$pb.TagNumber(131)
-  $core.bool hasDesktopSessionAnswer() => $_has(57);
+  $core.bool hasDesktopSessionAnswer() => $_has(56);
   @$pb.TagNumber(131)
   void clearDesktopSessionAnswer() => $_clearField(131);
   @$pb.TagNumber(131)
-  DesktopSessionAnswerCommand ensureDesktopSessionAnswer() => $_ensure(57);
+  DesktopSessionAnswerCommand ensureDesktopSessionAnswer() => $_ensure(56);
 
   @$pb.TagNumber(132)
-  DesktopSessionControlCommand get desktopSessionControl => $_getN(58);
+  DesktopSessionControlCommand get desktopSessionControl => $_getN(57);
   @$pb.TagNumber(132)
   set desktopSessionControl(DesktopSessionControlCommand value) =>
       $_setField(132, value);
   @$pb.TagNumber(132)
-  $core.bool hasDesktopSessionControl() => $_has(58);
+  $core.bool hasDesktopSessionControl() => $_has(57);
   @$pb.TagNumber(132)
   void clearDesktopSessionControl() => $_clearField(132);
   @$pb.TagNumber(132)
-  DesktopSessionControlCommand ensureDesktopSessionControl() => $_ensure(58);
+  DesktopSessionControlCommand ensureDesktopSessionControl() => $_ensure(57);
 
   @$pb.TagNumber(133)
-  DesktopSessionCloseCommand get desktopSessionClose => $_getN(59);
+  DesktopSessionCloseCommand get desktopSessionClose => $_getN(58);
   @$pb.TagNumber(133)
   set desktopSessionClose(DesktopSessionCloseCommand value) =>
       $_setField(133, value);
   @$pb.TagNumber(133)
-  $core.bool hasDesktopSessionClose() => $_has(59);
+  $core.bool hasDesktopSessionClose() => $_has(58);
   @$pb.TagNumber(133)
   void clearDesktopSessionClose() => $_clearField(133);
   @$pb.TagNumber(133)
-  DesktopSessionCloseCommand ensureDesktopSessionClose() => $_ensure(59);
+  DesktopSessionCloseCommand ensureDesktopSessionClose() => $_ensure(58);
+
+  @$pb.TagNumber(140)
+  $6.ActiveSessionListCommand get activeSessionList => $_getN(59);
+  @$pb.TagNumber(140)
+  set activeSessionList($6.ActiveSessionListCommand value) =>
+      $_setField(140, value);
+  @$pb.TagNumber(140)
+  $core.bool hasActiveSessionList() => $_has(59);
+  @$pb.TagNumber(140)
+  void clearActiveSessionList() => $_clearField(140);
+  @$pb.TagNumber(140)
+  $6.ActiveSessionListCommand ensureActiveSessionList() => $_ensure(59);
+
+  @$pb.TagNumber(141)
+  $6.ActiveSessionSetViewOnlyCommand get activeSessionSetViewOnly => $_getN(60);
+  @$pb.TagNumber(141)
+  set activeSessionSetViewOnly($6.ActiveSessionSetViewOnlyCommand value) =>
+      $_setField(141, value);
+  @$pb.TagNumber(141)
+  $core.bool hasActiveSessionSetViewOnly() => $_has(60);
+  @$pb.TagNumber(141)
+  void clearActiveSessionSetViewOnly() => $_clearField(141);
+  @$pb.TagNumber(141)
+  $6.ActiveSessionSetViewOnlyCommand ensureActiveSessionSetViewOnly() =>
+      $_ensure(60);
+
+  @$pb.TagNumber(142)
+  $6.ActiveSessionKickCommand get activeSessionKick => $_getN(61);
+  @$pb.TagNumber(142)
+  set activeSessionKick($6.ActiveSessionKickCommand value) =>
+      $_setField(142, value);
+  @$pb.TagNumber(142)
+  $core.bool hasActiveSessionKick() => $_has(61);
+  @$pb.TagNumber(142)
+  void clearActiveSessionKick() => $_clearField(142);
+  @$pb.TagNumber(142)
+  $6.ActiveSessionKickCommand ensureActiveSessionKick() => $_ensure(61);
+
+  @$pb.TagNumber(150)
+  $6.AssistCodeCreateCommand get assistCodeCreate => $_getN(62);
+  @$pb.TagNumber(150)
+  set assistCodeCreate($6.AssistCodeCreateCommand value) =>
+      $_setField(150, value);
+  @$pb.TagNumber(150)
+  $core.bool hasAssistCodeCreate() => $_has(62);
+  @$pb.TagNumber(150)
+  void clearAssistCodeCreate() => $_clearField(150);
+  @$pb.TagNumber(150)
+  $6.AssistCodeCreateCommand ensureAssistCodeCreate() => $_ensure(62);
+
+  @$pb.TagNumber(151)
+  $6.AssistCodeCancelCommand get assistCodeCancel => $_getN(63);
+  @$pb.TagNumber(151)
+  set assistCodeCancel($6.AssistCodeCancelCommand value) =>
+      $_setField(151, value);
+  @$pb.TagNumber(151)
+  $core.bool hasAssistCodeCancel() => $_has(63);
+  @$pb.TagNumber(151)
+  void clearAssistCodeCancel() => $_clearField(151);
+  @$pb.TagNumber(151)
+  $6.AssistCodeCancelCommand ensureAssistCodeCancel() => $_ensure(63);
+
+  @$pb.TagNumber(152)
+  $6.AssistConsentListCommand get assistConsentList => $_getN(64);
+  @$pb.TagNumber(152)
+  set assistConsentList($6.AssistConsentListCommand value) =>
+      $_setField(152, value);
+  @$pb.TagNumber(152)
+  $core.bool hasAssistConsentList() => $_has(64);
+  @$pb.TagNumber(152)
+  void clearAssistConsentList() => $_clearField(152);
+  @$pb.TagNumber(152)
+  $6.AssistConsentListCommand ensureAssistConsentList() => $_ensure(64);
+
+  @$pb.TagNumber(153)
+  $6.AssistConsentDecideCommand get assistConsentDecide => $_getN(65);
+  @$pb.TagNumber(153)
+  set assistConsentDecide($6.AssistConsentDecideCommand value) =>
+      $_setField(153, value);
+  @$pb.TagNumber(153)
+  $core.bool hasAssistConsentDecide() => $_has(65);
+  @$pb.TagNumber(153)
+  void clearAssistConsentDecide() => $_clearField(153);
+  @$pb.TagNumber(153)
+  $6.AssistConsentDecideCommand ensureAssistConsentDecide() => $_ensure(65);
 }
 
 class AcknowledgeResult extends $pb.GeneratedMessage {
@@ -2158,12 +2293,18 @@ enum ResultEnvelope_Result {
   clientAccessTicketCreate,
   clientAccessRevoke,
   remoteStatus,
-  remotePairStart,
   remoteLocalStatus,
   remoteCloudEdges,
   remoteCloudStatus,
   browserProxyOpen,
   desktopSessionOpen,
+  activeSessionList,
+  activeSessionSetViewOnly,
+  activeSessionKick,
+  assistCodeCreate,
+  assistCodeCancel,
+  assistConsentList,
+  assistConsentDecide,
   notSet
 }
 
@@ -2202,12 +2343,18 @@ class ResultEnvelope extends $pb.GeneratedMessage {
     $6.ClientAccessTicketCreateResult? clientAccessTicketCreate,
     $6.ClientAccessRevokeResult? clientAccessRevoke,
     $6.RemoteStatusResult? remoteStatus,
-    $6.RemotePairStartResult? remotePairStart,
     $6.RemoteLocalStatusResult? remoteLocalStatus,
     $6.RemoteCloudEdgesResult? remoteCloudEdges,
     $6.RemoteCloudStatusResult? remoteCloudStatus,
     BrowserProxyOpenResult? browserProxyOpen,
     DesktopSessionOpenResult? desktopSessionOpen,
+    $6.ActiveSessionListResult? activeSessionList,
+    $6.ActiveSessionSetViewOnlyResult? activeSessionSetViewOnly,
+    $6.ActiveSessionKickResult? activeSessionKick,
+    $6.AssistCodeCreateResult? assistCodeCreate,
+    $6.AssistCodeCancelResult? assistCodeCancel,
+    $6.AssistConsentListResult? assistConsentList,
+    $6.AssistConsentDecideResult? assistConsentDecide,
   }) {
     final result = ResultEnvelope._();
     if (requestId != null) result.requestId = requestId;
@@ -2249,13 +2396,21 @@ class ResultEnvelope extends $pb.GeneratedMessage {
     if (clientAccessRevoke != null)
       result.clientAccessRevoke = clientAccessRevoke;
     if (remoteStatus != null) result.remoteStatus = remoteStatus;
-    if (remotePairStart != null) result.remotePairStart = remotePairStart;
     if (remoteLocalStatus != null) result.remoteLocalStatus = remoteLocalStatus;
     if (remoteCloudEdges != null) result.remoteCloudEdges = remoteCloudEdges;
     if (remoteCloudStatus != null) result.remoteCloudStatus = remoteCloudStatus;
     if (browserProxyOpen != null) result.browserProxyOpen = browserProxyOpen;
     if (desktopSessionOpen != null)
       result.desktopSessionOpen = desktopSessionOpen;
+    if (activeSessionList != null) result.activeSessionList = activeSessionList;
+    if (activeSessionSetViewOnly != null)
+      result.activeSessionSetViewOnly = activeSessionSetViewOnly;
+    if (activeSessionKick != null) result.activeSessionKick = activeSessionKick;
+    if (assistCodeCreate != null) result.assistCodeCreate = assistCodeCreate;
+    if (assistCodeCancel != null) result.assistCodeCancel = assistCodeCancel;
+    if (assistConsentList != null) result.assistConsentList = assistConsentList;
+    if (assistConsentDecide != null)
+      result.assistConsentDecide = assistConsentDecide;
     return result;
   }
 
@@ -2301,12 +2456,18 @@ class ResultEnvelope extends $pb.GeneratedMessage {
     102: ResultEnvelope_Result.clientAccessTicketCreate,
     103: ResultEnvelope_Result.clientAccessRevoke,
     110: ResultEnvelope_Result.remoteStatus,
-    111: ResultEnvelope_Result.remotePairStart,
     112: ResultEnvelope_Result.remoteLocalStatus,
     113: ResultEnvelope_Result.remoteCloudEdges,
     114: ResultEnvelope_Result.remoteCloudStatus,
     115: ResultEnvelope_Result.browserProxyOpen,
     130: ResultEnvelope_Result.desktopSessionOpen,
+    140: ResultEnvelope_Result.activeSessionList,
+    141: ResultEnvelope_Result.activeSessionSetViewOnly,
+    142: ResultEnvelope_Result.activeSessionKick,
+    150: ResultEnvelope_Result.assistCodeCreate,
+    151: ResultEnvelope_Result.assistCodeCancel,
+    152: ResultEnvelope_Result.assistConsentList,
+    153: ResultEnvelope_Result.assistConsentDecide,
     0: ResultEnvelope_Result.notSet
   };
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
@@ -2345,12 +2506,18 @@ class ResultEnvelope extends $pb.GeneratedMessage {
       102,
       103,
       110,
-      111,
       112,
       113,
       114,
       115,
-      130
+      130,
+      140,
+      141,
+      142,
+      150,
+      151,
+      152,
+      153
     ])
     ..aOS(1, _omitFieldNames ? '' : 'requestId')
     ..aOM<$0.EndpointSessionStamp>(2, _omitFieldNames ? '' : 'originSession',
@@ -2427,9 +2594,6 @@ class ResultEnvelope extends $pb.GeneratedMessage {
         subBuilder: $6.ClientAccessRevokeResult.$_createMessage)
     ..aOM<$6.RemoteStatusResult>(110, _omitFieldNames ? '' : 'remoteStatus',
         subBuilder: $6.RemoteStatusResult.$_createMessage)
-    ..aOM<$6.RemotePairStartResult>(
-        111, _omitFieldNames ? '' : 'remotePairStart',
-        subBuilder: $6.RemotePairStartResult.$_createMessage)
     ..aOM<$6.RemoteLocalStatusResult>(
         112, _omitFieldNames ? '' : 'remoteLocalStatus',
         subBuilder: $6.RemoteLocalStatusResult.$_createMessage)
@@ -2445,6 +2609,27 @@ class ResultEnvelope extends $pb.GeneratedMessage {
     ..aOM<DesktopSessionOpenResult>(
         130, _omitFieldNames ? '' : 'desktopSessionOpen',
         subBuilder: DesktopSessionOpenResult.$_createMessage)
+    ..aOM<$6.ActiveSessionListResult>(
+        140, _omitFieldNames ? '' : 'activeSessionList',
+        subBuilder: $6.ActiveSessionListResult.$_createMessage)
+    ..aOM<$6.ActiveSessionSetViewOnlyResult>(
+        141, _omitFieldNames ? '' : 'activeSessionSetViewOnly',
+        subBuilder: $6.ActiveSessionSetViewOnlyResult.$_createMessage)
+    ..aOM<$6.ActiveSessionKickResult>(
+        142, _omitFieldNames ? '' : 'activeSessionKick',
+        subBuilder: $6.ActiveSessionKickResult.$_createMessage)
+    ..aOM<$6.AssistCodeCreateResult>(
+        150, _omitFieldNames ? '' : 'assistCodeCreate',
+        subBuilder: $6.AssistCodeCreateResult.$_createMessage)
+    ..aOM<$6.AssistCodeCancelResult>(
+        151, _omitFieldNames ? '' : 'assistCodeCancel',
+        subBuilder: $6.AssistCodeCancelResult.$_createMessage)
+    ..aOM<$6.AssistConsentListResult>(
+        152, _omitFieldNames ? '' : 'assistConsentList',
+        subBuilder: $6.AssistConsentListResult.$_createMessage)
+    ..aOM<$6.AssistConsentDecideResult>(
+        153, _omitFieldNames ? '' : 'assistConsentDecide',
+        subBuilder: $6.AssistConsentDecideResult.$_createMessage)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -2500,12 +2685,18 @@ class ResultEnvelope extends $pb.GeneratedMessage {
   @$pb.TagNumber(102)
   @$pb.TagNumber(103)
   @$pb.TagNumber(110)
-  @$pb.TagNumber(111)
   @$pb.TagNumber(112)
   @$pb.TagNumber(113)
   @$pb.TagNumber(114)
   @$pb.TagNumber(115)
   @$pb.TagNumber(130)
+  @$pb.TagNumber(140)
+  @$pb.TagNumber(141)
+  @$pb.TagNumber(142)
+  @$pb.TagNumber(150)
+  @$pb.TagNumber(151)
+  @$pb.TagNumber(152)
+  @$pb.TagNumber(153)
   ResultEnvelope_Result whichResult() =>
       _ResultEnvelope_ResultByTag[$_whichOneof(0)]!;
   @$pb.TagNumber(10)
@@ -2539,12 +2730,18 @@ class ResultEnvelope extends $pb.GeneratedMessage {
   @$pb.TagNumber(102)
   @$pb.TagNumber(103)
   @$pb.TagNumber(110)
-  @$pb.TagNumber(111)
   @$pb.TagNumber(112)
   @$pb.TagNumber(113)
   @$pb.TagNumber(114)
   @$pb.TagNumber(115)
   @$pb.TagNumber(130)
+  @$pb.TagNumber(140)
+  @$pb.TagNumber(141)
+  @$pb.TagNumber(142)
+  @$pb.TagNumber(150)
+  @$pb.TagNumber(151)
+  @$pb.TagNumber(152)
+  @$pb.TagNumber(153)
   void clearResult() => $_clearField($_whichOneof(0));
 
   @$pb.TagNumber(1)
@@ -2919,75 +3116,149 @@ class ResultEnvelope extends $pb.GeneratedMessage {
   @$pb.TagNumber(110)
   $6.RemoteStatusResult ensureRemoteStatus() => $_ensure(32);
 
-  @$pb.TagNumber(111)
-  $6.RemotePairStartResult get remotePairStart => $_getN(33);
-  @$pb.TagNumber(111)
-  set remotePairStart($6.RemotePairStartResult value) => $_setField(111, value);
-  @$pb.TagNumber(111)
-  $core.bool hasRemotePairStart() => $_has(33);
-  @$pb.TagNumber(111)
-  void clearRemotePairStart() => $_clearField(111);
-  @$pb.TagNumber(111)
-  $6.RemotePairStartResult ensureRemotePairStart() => $_ensure(33);
-
   @$pb.TagNumber(112)
-  $6.RemoteLocalStatusResult get remoteLocalStatus => $_getN(34);
+  $6.RemoteLocalStatusResult get remoteLocalStatus => $_getN(33);
   @$pb.TagNumber(112)
   set remoteLocalStatus($6.RemoteLocalStatusResult value) =>
       $_setField(112, value);
   @$pb.TagNumber(112)
-  $core.bool hasRemoteLocalStatus() => $_has(34);
+  $core.bool hasRemoteLocalStatus() => $_has(33);
   @$pb.TagNumber(112)
   void clearRemoteLocalStatus() => $_clearField(112);
   @$pb.TagNumber(112)
-  $6.RemoteLocalStatusResult ensureRemoteLocalStatus() => $_ensure(34);
+  $6.RemoteLocalStatusResult ensureRemoteLocalStatus() => $_ensure(33);
 
   @$pb.TagNumber(113)
-  $6.RemoteCloudEdgesResult get remoteCloudEdges => $_getN(35);
+  $6.RemoteCloudEdgesResult get remoteCloudEdges => $_getN(34);
   @$pb.TagNumber(113)
   set remoteCloudEdges($6.RemoteCloudEdgesResult value) =>
       $_setField(113, value);
   @$pb.TagNumber(113)
-  $core.bool hasRemoteCloudEdges() => $_has(35);
+  $core.bool hasRemoteCloudEdges() => $_has(34);
   @$pb.TagNumber(113)
   void clearRemoteCloudEdges() => $_clearField(113);
   @$pb.TagNumber(113)
-  $6.RemoteCloudEdgesResult ensureRemoteCloudEdges() => $_ensure(35);
+  $6.RemoteCloudEdgesResult ensureRemoteCloudEdges() => $_ensure(34);
 
   @$pb.TagNumber(114)
-  $6.RemoteCloudStatusResult get remoteCloudStatus => $_getN(36);
+  $6.RemoteCloudStatusResult get remoteCloudStatus => $_getN(35);
   @$pb.TagNumber(114)
   set remoteCloudStatus($6.RemoteCloudStatusResult value) =>
       $_setField(114, value);
   @$pb.TagNumber(114)
-  $core.bool hasRemoteCloudStatus() => $_has(36);
+  $core.bool hasRemoteCloudStatus() => $_has(35);
   @$pb.TagNumber(114)
   void clearRemoteCloudStatus() => $_clearField(114);
   @$pb.TagNumber(114)
-  $6.RemoteCloudStatusResult ensureRemoteCloudStatus() => $_ensure(36);
+  $6.RemoteCloudStatusResult ensureRemoteCloudStatus() => $_ensure(35);
 
   @$pb.TagNumber(115)
-  BrowserProxyOpenResult get browserProxyOpen => $_getN(37);
+  BrowserProxyOpenResult get browserProxyOpen => $_getN(36);
   @$pb.TagNumber(115)
   set browserProxyOpen(BrowserProxyOpenResult value) => $_setField(115, value);
   @$pb.TagNumber(115)
-  $core.bool hasBrowserProxyOpen() => $_has(37);
+  $core.bool hasBrowserProxyOpen() => $_has(36);
   @$pb.TagNumber(115)
   void clearBrowserProxyOpen() => $_clearField(115);
   @$pb.TagNumber(115)
-  BrowserProxyOpenResult ensureBrowserProxyOpen() => $_ensure(37);
+  BrowserProxyOpenResult ensureBrowserProxyOpen() => $_ensure(36);
 
   @$pb.TagNumber(130)
-  DesktopSessionOpenResult get desktopSessionOpen => $_getN(38);
+  DesktopSessionOpenResult get desktopSessionOpen => $_getN(37);
   @$pb.TagNumber(130)
   set desktopSessionOpen(DesktopSessionOpenResult value) =>
       $_setField(130, value);
   @$pb.TagNumber(130)
-  $core.bool hasDesktopSessionOpen() => $_has(38);
+  $core.bool hasDesktopSessionOpen() => $_has(37);
   @$pb.TagNumber(130)
   void clearDesktopSessionOpen() => $_clearField(130);
   @$pb.TagNumber(130)
-  DesktopSessionOpenResult ensureDesktopSessionOpen() => $_ensure(38);
+  DesktopSessionOpenResult ensureDesktopSessionOpen() => $_ensure(37);
+
+  @$pb.TagNumber(140)
+  $6.ActiveSessionListResult get activeSessionList => $_getN(38);
+  @$pb.TagNumber(140)
+  set activeSessionList($6.ActiveSessionListResult value) =>
+      $_setField(140, value);
+  @$pb.TagNumber(140)
+  $core.bool hasActiveSessionList() => $_has(38);
+  @$pb.TagNumber(140)
+  void clearActiveSessionList() => $_clearField(140);
+  @$pb.TagNumber(140)
+  $6.ActiveSessionListResult ensureActiveSessionList() => $_ensure(38);
+
+  @$pb.TagNumber(141)
+  $6.ActiveSessionSetViewOnlyResult get activeSessionSetViewOnly => $_getN(39);
+  @$pb.TagNumber(141)
+  set activeSessionSetViewOnly($6.ActiveSessionSetViewOnlyResult value) =>
+      $_setField(141, value);
+  @$pb.TagNumber(141)
+  $core.bool hasActiveSessionSetViewOnly() => $_has(39);
+  @$pb.TagNumber(141)
+  void clearActiveSessionSetViewOnly() => $_clearField(141);
+  @$pb.TagNumber(141)
+  $6.ActiveSessionSetViewOnlyResult ensureActiveSessionSetViewOnly() =>
+      $_ensure(39);
+
+  @$pb.TagNumber(142)
+  $6.ActiveSessionKickResult get activeSessionKick => $_getN(40);
+  @$pb.TagNumber(142)
+  set activeSessionKick($6.ActiveSessionKickResult value) =>
+      $_setField(142, value);
+  @$pb.TagNumber(142)
+  $core.bool hasActiveSessionKick() => $_has(40);
+  @$pb.TagNumber(142)
+  void clearActiveSessionKick() => $_clearField(142);
+  @$pb.TagNumber(142)
+  $6.ActiveSessionKickResult ensureActiveSessionKick() => $_ensure(40);
+
+  @$pb.TagNumber(150)
+  $6.AssistCodeCreateResult get assistCodeCreate => $_getN(41);
+  @$pb.TagNumber(150)
+  set assistCodeCreate($6.AssistCodeCreateResult value) =>
+      $_setField(150, value);
+  @$pb.TagNumber(150)
+  $core.bool hasAssistCodeCreate() => $_has(41);
+  @$pb.TagNumber(150)
+  void clearAssistCodeCreate() => $_clearField(150);
+  @$pb.TagNumber(150)
+  $6.AssistCodeCreateResult ensureAssistCodeCreate() => $_ensure(41);
+
+  @$pb.TagNumber(151)
+  $6.AssistCodeCancelResult get assistCodeCancel => $_getN(42);
+  @$pb.TagNumber(151)
+  set assistCodeCancel($6.AssistCodeCancelResult value) =>
+      $_setField(151, value);
+  @$pb.TagNumber(151)
+  $core.bool hasAssistCodeCancel() => $_has(42);
+  @$pb.TagNumber(151)
+  void clearAssistCodeCancel() => $_clearField(151);
+  @$pb.TagNumber(151)
+  $6.AssistCodeCancelResult ensureAssistCodeCancel() => $_ensure(42);
+
+  @$pb.TagNumber(152)
+  $6.AssistConsentListResult get assistConsentList => $_getN(43);
+  @$pb.TagNumber(152)
+  set assistConsentList($6.AssistConsentListResult value) =>
+      $_setField(152, value);
+  @$pb.TagNumber(152)
+  $core.bool hasAssistConsentList() => $_has(43);
+  @$pb.TagNumber(152)
+  void clearAssistConsentList() => $_clearField(152);
+  @$pb.TagNumber(152)
+  $6.AssistConsentListResult ensureAssistConsentList() => $_ensure(43);
+
+  @$pb.TagNumber(153)
+  $6.AssistConsentDecideResult get assistConsentDecide => $_getN(44);
+  @$pb.TagNumber(153)
+  set assistConsentDecide($6.AssistConsentDecideResult value) =>
+      $_setField(153, value);
+  @$pb.TagNumber(153)
+  $core.bool hasAssistConsentDecide() => $_has(44);
+  @$pb.TagNumber(153)
+  void clearAssistConsentDecide() => $_clearField(153);
+  @$pb.TagNumber(153)
+  $6.AssistConsentDecideResult ensureAssistConsentDecide() => $_ensure(44);
 }
 
 class BrowserProxyOpenResult extends $pb.GeneratedMessage {

@@ -15,11 +15,11 @@ import (
 // TestParseRouteKindsNamesAndAliases pins the operator-facing switch:
 // local/tcp/lunix aliases, ssh, direct, cloud, all, dedup and readable errors.
 func TestParseRouteKindsNamesAndAliases(t *testing.T) {
-	got, err := ParseRouteKinds("local,tcp,ssh,ssh-webrtc-tcp")
+	got, err := ParseRouteKinds("local,tcp,ssh,ssh-tcp")
 	if err != nil {
 		t.Fatalf("ParseRouteKinds: %v", err)
 	}
-	want := []clientendpoint.RouteKind{clientendpoint.RouteLocalUnix, clientendpoint.RouteSSHWebRTCTCP}
+	want := []clientendpoint.RouteKind{clientendpoint.RouteLocalUnix, clientendpoint.RouteSSHTCP}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("ParseRouteKinds(local,tcp,ssh) = %v, want %v", got, want)
 	}
@@ -28,8 +28,8 @@ func TestParseRouteKindsNamesAndAliases(t *testing.T) {
 		t.Fatalf("ParseRouteKinds(all): %v", err)
 	}
 	want = []clientendpoint.RouteKind{
-		clientendpoint.RouteLocalUnix, clientendpoint.RouteSSHWebRTCTCP,
-		clientendpoint.RouteDirectWebRTCTCP, clientendpoint.RouteManagedWebRTC,
+		clientendpoint.RouteLocalUnix, clientendpoint.RouteSSHTCP,
+		clientendpoint.RouteDirectQUIC, clientendpoint.RouteCloudQUIC,
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("ParseRouteKinds(all) = %v, want %v", got, want)
@@ -43,7 +43,7 @@ func TestParseRouteKindsNamesAndAliases(t *testing.T) {
 func TestResolveRouteKindsFlagEnvDefault(t *testing.T) {
 	t.Setenv(RoutesEnvVar, "direct")
 	got, err := ResolveRouteKinds("")
-	if err != nil || !reflect.DeepEqual(got, []clientendpoint.RouteKind{clientendpoint.RouteDirectWebRTCTCP}) {
+	if err != nil || !reflect.DeepEqual(got, []clientendpoint.RouteKind{clientendpoint.RouteDirectQUIC}) {
 		t.Fatalf("ResolveRouteKinds(env) = %v, %v; want just direct", got, err)
 	}
 	got, err = ResolveRouteKinds("local")
@@ -72,12 +72,12 @@ func TestSharedRouteEnvironmentRacesConfiguredKinds(t *testing.T) {
 				Source: clientendpoint.SourceManual, PolicySource: clientendpoint.SourceManual, Socket: "/tmp/old.sock",
 			},
 			"direct": {
-				ID: "direct", Kind: clientendpoint.RouteDirectWebRTCTCP, Enabled: true,
+				ID: "direct", Kind: clientendpoint.RouteDirectQUIC, Enabled: true,
 				Source: clientendpoint.SourceManual, PolicySource: clientendpoint.SourceManual,
 				SignalingAddresses: []string{"127.0.0.1:1"}, ICETCPAddresses: []string{"127.0.0.1:1"},
 			},
 			"cloud": {
-				ID: "cloud", Kind: clientendpoint.RouteManagedWebRTC, Enabled: true,
+				ID: "cloud", Kind: clientendpoint.RouteCloudQUIC, Enabled: true,
 				Source: clientendpoint.SourceCloud, PolicySource: clientendpoint.SourceLocal, TargetDeviceID: "dev-old",
 			},
 		},
@@ -87,14 +87,14 @@ func TestSharedRouteEnvironmentRacesConfiguredKinds(t *testing.T) {
 	// no credential/cloud account is available.
 	environment := sharedRouteEnvironment(context.Background(), target, nil, true)
 	if !routeKindEnabled(environment.SupportedRouteKinds, clientendpoint.RouteLocalUnix) ||
-		!routeKindEnabled(environment.SupportedRouteKinds, clientendpoint.RouteDirectWebRTCTCP) {
-		t.Fatalf("default supported kinds = %v; want local-unix and direct-webrtc-tcp to race", environment.SupportedRouteKinds)
+		!routeKindEnabled(environment.SupportedRouteKinds, clientendpoint.RouteDirectQUIC) {
+		t.Fatalf("default supported kinds = %v; want local-unix and direct-quic to race", environment.SupportedRouteKinds)
 	}
-	if routeKindEnabled(environment.SupportedRouteKinds, clientendpoint.RouteSSHWebRTCTCP) {
+	if routeKindEnabled(environment.SupportedRouteKinds, clientendpoint.RouteSSHTCP) {
 		t.Fatalf("ssh must stay pruned without a credential: %v", environment.SupportedRouteKinds)
 	}
-	if routeKindEnabled(environment.SupportedRouteKinds, clientendpoint.RouteManagedWebRTC) {
-		t.Fatalf("managed-webrtc must stay pruned without a Cloud credential: %v", environment.SupportedRouteKinds)
+	if routeKindEnabled(environment.SupportedRouteKinds, clientendpoint.RouteCloudQUIC) {
+		t.Fatalf("cloud-quic must stay pruned without a Cloud credential: %v", environment.SupportedRouteKinds)
 	}
 
 	// Explicit narrowing wins: only the named kinds are offered.
@@ -107,23 +107,23 @@ func TestSharedRouteEnvironmentRacesConfiguredKinds(t *testing.T) {
 
 	// Managed needs Cloud availability even when requested.
 	environment = sharedRouteEnvironment(context.Background(), target, []clientendpoint.RouteKind{
-		clientendpoint.RouteLocalUnix, clientendpoint.RouteManagedWebRTC,
+		clientendpoint.RouteLocalUnix, clientendpoint.RouteCloudQUIC,
 	}, false)
-	if routeKindEnabled(environment.SupportedRouteKinds, clientendpoint.RouteManagedWebRTC) {
-		t.Fatalf("managed-webrtc must stay pruned without a Cloud client: %v", environment.SupportedRouteKinds)
+	if routeKindEnabled(environment.SupportedRouteKinds, clientendpoint.RouteCloudQUIC) {
+		t.Fatalf("cloud-quic must stay pruned without a Cloud client: %v", environment.SupportedRouteKinds)
 	}
 }
 
 // TestConfigFromSharedEndpointDegradesToLocal pins the projection order: an
 // old endpoint carrying direct+local routes projects the dialable local-unix
-// route instead of the WebRTC one.
+// route instead of the direct QUIC one.
 func TestConfigFromSharedEndpointDegradesToLocal(t *testing.T) {
 	target := clientendpoint.Endpoint{
 		ID: "old", Label: "old", Enabled: true, ConnectMode: clientendpoint.ConnectAuto,
 		DaemonIdentity: clientendpoint.DaemonIdentity{DeviceID: "dev-old", DeviceFingerprint: "ed25519-sha256:old"},
 		Routes: map[clientendpoint.RouteID]clientendpoint.AccessRoute{
 			"direct": {
-				ID: "direct", Kind: clientendpoint.RouteDirectWebRTCTCP, Enabled: true,
+				ID: "direct", Kind: clientendpoint.RouteDirectQUIC, Enabled: true,
 				Source: clientendpoint.SourceManual, PolicySource: clientendpoint.SourceManual,
 				SignalingAddresses: []string{"127.0.0.1:1"}, ICETCPAddresses: []string{"127.0.0.1:1"},
 			},
@@ -173,9 +173,9 @@ func TestConfigFromSharedEndpointResolvesAutoLocalSocket(t *testing.T) {
 func TestDefaultRouteKindsRacesAllTransports(t *testing.T) {
 	want := []clientendpoint.RouteKind{
 		clientendpoint.RouteLocalUnix,
-		clientendpoint.RouteSSHWebRTCTCP,
-		clientendpoint.RouteDirectWebRTCTCP,
-		clientendpoint.RouteManagedWebRTC,
+		clientendpoint.RouteSSHTCP,
+		clientendpoint.RouteDirectQUIC,
+		clientendpoint.RouteCloudQUIC,
 	}
 	if got := DefaultRouteKinds(); !reflect.DeepEqual(got, want) {
 		t.Fatalf("DefaultRouteKinds() = %v, want all transports %v", got, want)

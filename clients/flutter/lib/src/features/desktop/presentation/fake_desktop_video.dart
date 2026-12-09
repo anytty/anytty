@@ -6,7 +6,7 @@ import 'package:flutter/material.dart';
 import '../../../app/anytty_theme.dart';
 import '../domain/desktop_session.dart';
 
-/// Local test-pattern surface used until the WebRTC video track is wired in.
+/// Local test-pattern surface used when simulated desktop video is active.
 ///
 /// It keeps the same lifecycle and input overlay as the real renderer: the
 /// future `RtcDesktopVideo` can replace this widget without changing the
@@ -202,7 +202,7 @@ final class _FakeDesktopPainter extends CustomPainter {
 
     _text(
       canvas,
-      'SIMULATED VIDEO · WebRTC + hardware capture next',
+      'SIMULATED VIDEO · hardware capture preview',
       Offset(width * 0.08, height - math.max(26.0, height * 0.06)),
       _style(math.max(9.0, width * 0.009), palette.faint),
       maxWidth: width * 0.84,

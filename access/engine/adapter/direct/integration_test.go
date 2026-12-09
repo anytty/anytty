@@ -164,7 +164,7 @@ func TestDirectRedeemsShortClaimOverQUICAndTCPFallback(t *testing.T) {
 			fixture := newDirectFixture(t, tc.disableQUIC)
 			issued, err := fixture.store.IssuePairingClaim(remoteauth.PairingIssueOptions{
 				Policy: remoteauth.DefaultPersistentPolicy(), TicketTTL: 10 * time.Minute, GrantLifetime: time.Hour, Now: fixture.now,
-				Routes: []*remoteauthpb.EndpointRouteConfigV1{{SchemaVersion: 1, RouteId: "direct", Enabled: true, Route: &remoteauthpb.EndpointRouteConfigV1_DirectWebrtcTcp{DirectWebrtcTcp: &remoteauthpb.DirectWebRTCTCPRouteConfig{SignalingAddresses: []string{fixture.signalingAddress}, IceTcpAddresses: []string{fixture.iceAddress}}}}},
+				Routes: []*remoteauthpb.EndpointRouteConfigV1{{SchemaVersion: 1, RouteId: "direct", Enabled: true, Route: &remoteauthpb.EndpointRouteConfigV1_DirectQuic{DirectQuic: &remoteauthpb.DirectQUICRouteConfig{SignalingAddresses: []string{fixture.signalingAddress}, IceTcpAddresses: []string{fixture.iceAddress}}}}},
 			})
 			if err != nil {
 				t.Fatal(err)
@@ -394,7 +394,7 @@ func (fixture *directFixture) target() endpoint.Endpoint {
 	return endpoint.Endpoint{
 		ID: "direct", DaemonIdentity: endpoint.DaemonIdentity{DeviceID: fixture.identity.DeviceID, DeviceFingerprint: fixture.identity.Fingerprint},
 		Routes: map[endpoint.RouteID]endpoint.AccessRoute{"lan": {
-			ID: "lan", Kind: endpoint.RouteDirectWebRTCTCP, Enabled: true, Source: endpoint.SourceManual, PolicySource: endpoint.SourceUser,
+			ID: "lan", Kind: endpoint.RouteDirectQUIC, Enabled: true, Source: endpoint.SourceManual, PolicySource: endpoint.SourceUser,
 			CredentialRef: "credential:direct", SignalingAddresses: []string{fixture.signalingAddress}, ICETCPAddresses: []string{fixture.iceAddress},
 		}},
 	}

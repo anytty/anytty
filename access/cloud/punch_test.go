@@ -459,7 +459,7 @@ func TestDaemonAnswerPunchOfferValidationAndCapacity(t *testing.T) {
 		})
 	}
 
-	// Capacity limit enforcement matches WebRTC.
+	// Capacity limit enforcement matches the cloud session limit.
 	runtime.config.MaxCloudSessions = 1
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()

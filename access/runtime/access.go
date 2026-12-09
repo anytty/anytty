@@ -57,7 +57,7 @@ func (service Service) CreateTicket(_ context.Context, request accesscontract.Cl
 			continue
 		}
 		route := proto.Clone(value).(*remoteauthpb.EndpointRouteConfigV1)
-		if managed := route.GetManagedWebrtc(); managed != nil {
+		if managed := route.GetCloudQuic(); managed != nil {
 			// owning access runtime 的 DeviceIdentity 是 managed Route 唯一目标；调用者不能让客户端伪造其它 pool ID。
 			managed.TargetDeviceId = service.DeviceIdentity.DeviceID
 		}

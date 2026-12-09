@@ -47,7 +47,6 @@ func TestCommandConcreteDependencyDebtDoesNotGrow(t *testing.T) {
 		"github.com/anytty/anytty/shared/transport",
 		"github.com/anytty/anytty/shared/remoteauth",
 		"github.com/anytty/anytty/remote/client",
-		"github.com/anytty/anytty/access/transport/webrtc",
 	}
 	helperNames := map[string]struct{}{
 		"v3DialClient": {}, "probeEndpointProtocolClient": {}, "openEndpointProtocolClient": {},

@@ -108,7 +108,7 @@ func TestBootstrapAccountPeerUsesAccountAdmissionAndAccountOpen(t *testing.T) {
 	request := AccountBootstrapRequest{
 		EndpointID: "bootstrap-endpoint", DaemonIdentity: endpoint.DaemonIdentity{DeviceID: daemonIdentity.DeviceID, DeviceFingerprint: daemonIdentity.Fingerprint},
 		Route: endpoint.AccessRoute{
-			ID: "cloud", Kind: endpoint.RouteManagedWebRTC, Enabled: true, Source: endpoint.SourceCloud, PolicySource: endpoint.SourceCloud,
+			ID: "cloud", Kind: endpoint.RouteCloudQUIC, Enabled: true, Source: endpoint.SourceCloud, PolicySource: endpoint.SourceCloud,
 			TargetDeviceID: daemonIdentity.DeviceID, RelayMode: endpoint.RelayAuto,
 		},
 		Locator:     &cloudv1.EdgeLocator{EdgeId: "edge-bootstrap", PublicEndpoint: "edge.example:41102", ServerName: "edge.example", CaCertificatePem: []byte("ca")},
