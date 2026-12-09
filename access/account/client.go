@@ -12,12 +12,43 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+	"sync"
 	"time"
 
 	cloudv1 "github.com/anytty/anytty/proto/cloud/v1"
+	"github.com/anytty/anytty/shared/netpath"
 	"google.golang.org/protobuf/encoding/protojson"
 	"google.golang.org/protobuf/proto"
 )
+
+var (
+	defaultTransportOnce sync.Once
+	defaultTransport     *http.Transport
+)
+
+func defaultAccountTransport() *http.Transport {
+	defaultTransportOnce.Do(func() {
+		var transport *http.Transport
+		if base, ok := http.DefaultTransport.(*http.Transport); ok && base != nil {
+			transport = base.Clone()
+		} else {
+			transport = &http.Transport{
+				Proxy:                 http.ProxyFromEnvironment,
+				ForceAttemptHTTP2:     true,
+				MaxIdleConns:          32,
+				IdleConnTimeout:       90 * time.Second,
+				TLSHandshakeTimeout:   10 * time.Second,
+				ExpectContinueTimeout: 1 * time.Second,
+			}
+		}
+		// Route HTTPS account requests through netpath.Default so mobile
+		// platforms (notably Android without /etc/resolv.conf) resolve DNS and
+		// bind sockets using the OS-reported active network paths.
+		transport.DialContext = netpath.Default.DialContext
+		defaultTransport = transport
+	})
+	return defaultTransport
+}
 
 const maxAccountResponseBytes = 1 << 20
 
@@ -71,7 +102,10 @@ func NewClientWithHTTP(origin string, httpClient *http.Client) (*Client, error) 
 	}
 	parsed.Path = strings.TrimRight(parsed.Path, "/")
 	if httpClient == nil {
-		httpClient = &http.Client{Timeout: 30 * time.Second}
+		httpClient = &http.Client{
+			Timeout:   30 * time.Second,
+			Transport: defaultAccountTransport(),
+		}
 	}
 	return &Client{origin: parsed, httpClient: httpClient, now: time.Now}, nil
 }

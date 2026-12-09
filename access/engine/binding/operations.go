@@ -4,10 +4,12 @@ import (
 	"context"
 	"fmt"
 	"log"
+	"strings"
 	"time"
 
 	"github.com/anytty/anytty/access/engine/endpoint"
 	clientruntime "github.com/anytty/anytty/access/engine/runtime"
+	apipb "github.com/anytty/anytty/proto/access/apipb"
 	"github.com/anytty/anytty/proto/access/bindingpb"
 	"google.golang.org/protobuf/proto"
 )
@@ -672,6 +674,32 @@ func (engine *Engine) startSelfRelayConfigSet(request *bindingpb.SelfRelayConfig
 	return handle, nil
 }
 
+func cloudAccountAPIError(operation string, err error) *apipb.ApiError {
+	if err == nil {
+		return nil
+	}
+	log.Printf("anytty cloud failure op=%s error=%v", operation, err)
+	apiErr := apiError(err)
+	if apiErr != nil && apiErr.GetMessage() == "binding operation failed" {
+		if msg := sanitizeOperationError(err); msg != "" {
+			apiErr.Message = msg
+		}
+	}
+	return apiErr
+}
+
+func sanitizeOperationError(err error) string {
+	if err == nil {
+		return ""
+	}
+	msg := strings.Join(strings.Fields(strings.TrimSpace(err.Error())), " ")
+	const maxLen = 240
+	if len(msg) > maxLen {
+		msg = msg[:maxLen] + "..."
+	}
+	return msg
+}
+
 func (engine *Engine) runCloudAccountStatusGet(handle uint64, ctx context.Context, host CloudAccountHost, request *bindingpb.CloudAccountStatusGetRequest) {
 	result, err := host.GetCloudAccountStatus(ctx, request)
 	if ctx.Err() != nil {
@@ -685,7 +713,7 @@ func (engine *Engine) runCloudAccountStatusGet(handle uint64, ctx context.Contex
 	}
 	result.RequestId, result.OperationHandle = request.GetRequestId(), handle
 	if err != nil {
-		result.Error = apiError(err)
+		result.Error = cloudAccountAPIError("cloud_account_status_get", err)
 	}
 	engine.emitForHandle(handle, &bindingpb.EventEnvelope{Event: &bindingpb.EventEnvelope_CloudAccountStatusGet{CloudAccountStatusGet: result}})
 }
@@ -703,7 +731,7 @@ func (engine *Engine) runCloudAccountLoginStart(handle uint64, ctx context.Conte
 	}
 	result.RequestId, result.OperationHandle = request.GetRequestId(), handle
 	if err != nil {
-		result.Error = apiError(err)
+		result.Error = cloudAccountAPIError("cloud_account_login_start", err)
 	}
 	engine.emitForHandle(handle, &bindingpb.EventEnvelope{Event: &bindingpb.EventEnvelope_CloudAccountLoginStart{CloudAccountLoginStart: result}})
 }
@@ -721,7 +749,7 @@ func (engine *Engine) runCloudAccountLoginPoll(handle uint64, ctx context.Contex
 	}
 	result.RequestId, result.OperationHandle = request.GetRequestId(), handle
 	if err != nil {
-		result.Error = apiError(err)
+		result.Error = cloudAccountAPIError("cloud_account_login_poll", err)
 	}
 	engine.emitForHandle(handle, &bindingpb.EventEnvelope{Event: &bindingpb.EventEnvelope_CloudAccountLoginPoll{CloudAccountLoginPoll: result}})
 }
@@ -739,7 +767,7 @@ func (engine *Engine) runCloudAccountLogout(handle uint64, ctx context.Context, 
 	}
 	result.RequestId, result.OperationHandle = request.GetRequestId(), handle
 	if err != nil {
-		result.Error = apiError(err)
+		result.Error = cloudAccountAPIError("cloud_account_logout", err)
 	}
 	engine.emitForHandle(handle, &bindingpb.EventEnvelope{Event: &bindingpb.EventEnvelope_CloudAccountLogout{CloudAccountLogout: result}})
 }
@@ -757,7 +785,7 @@ func (engine *Engine) runCloudAccountDevicesSync(handle uint64, ctx context.Cont
 	}
 	result.RequestId, result.OperationHandle = request.GetRequestId(), handle
 	if err != nil {
-		result.Error = apiError(err)
+		result.Error = cloudAccountAPIError("cloud_account_devices_sync", err)
 	}
 	engine.emitForHandle(handle, &bindingpb.EventEnvelope{Event: &bindingpb.EventEnvelope_CloudAccountDevicesSync{CloudAccountDevicesSync: result}})
 }
@@ -775,7 +803,7 @@ func (engine *Engine) runSelfRelayConfigGet(handle uint64, ctx context.Context, 
 	}
 	result.RequestId, result.OperationHandle = request.GetRequestId(), handle
 	if err != nil {
-		result.Error = apiError(err)
+		result.Error = cloudAccountAPIError("self_relay_config_get", err)
 	}
 	engine.emitForHandle(handle, &bindingpb.EventEnvelope{Event: &bindingpb.EventEnvelope_SelfRelayConfigGet{SelfRelayConfigGet: result}})
 }
@@ -793,7 +821,7 @@ func (engine *Engine) runSelfRelayConfigSet(handle uint64, ctx context.Context, 
 	}
 	result.RequestId, result.OperationHandle = request.GetRequestId(), handle
 	if err != nil {
-		result.Error = apiError(err)
+		result.Error = cloudAccountAPIError("self_relay_config_set", err)
 	}
 	engine.emitForHandle(handle, &bindingpb.EventEnvelope{Event: &bindingpb.EventEnvelope_SelfRelayConfigSet{SelfRelayConfigSet: result}})
 }
