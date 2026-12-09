@@ -13,7 +13,7 @@ extension AppAppearanceThemeMode on AppAppearance {
 }
 
 AppAppearance parseAppAppearance(Object? value) => switch (value) {
-  'light' => AppAppearance.light,
+  'dark' => AppAppearance.dark,
   'system' => AppAppearance.system,
-  _ => AppAppearance.dark,
+  _ => AppAppearance.light,
 };

@@ -300,7 +300,7 @@ final backgroundPreferencesProvider =
 final class AppAppearanceController extends AsyncNotifier<AppAppearance> {
   final AppAppearanceStore _store = const AppAppearanceStore();
   Future<void> _saveTail = Future.value();
-  AppAppearance _persisted = AppAppearance.dark;
+  AppAppearance _persisted = AppAppearance.light;
 
   @override
   Future<AppAppearance> build() async {

@@ -1,27 +1,33 @@
 part of 'settings_screen.dart';
 
+BoxDecoration _settingsCardDecoration(
+  BuildContext context,
+  AnyttyPalette palette,
+) {
+  final dark = Theme.of(context).brightness == Brightness.dark;
+  return BoxDecoration(
+    color: palette.surface,
+    border: Border.all(
+      color: dark ? palette.border : palette.border.withValues(alpha: 0.75),
+    ),
+    borderRadius: BorderRadius.circular(16),
+    boxShadow: dark
+        ? null
+        : const [
+            BoxShadow(
+              color: Color(0x0A0F172A),
+              blurRadius: 12,
+              offset: Offset(0, 4),
+            ),
+          ],
+  );
+}
+
 final class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final palette = AnyttyPalette.of(context);
-    final appearance =
-        ref.watch(appAppearanceProvider).valueOrNull ?? AppAppearance.dark;
-    final colorPreferences =
-        ref.watch(appColorPreferencesProvider).valueOrNull ??
-        AppColorPreferences.defaults;
-    final language =
-        ref.watch(appLanguageProvider).valueOrNull ?? AppLanguage.system;
-    final terminalSettings =
-        ref.watch(terminalSettingsProvider).valueOrNull ??
-        defaultTerminalSettings;
-    final petalMenuPreferences =
-        ref.watch(terminalPetalMenuPreferencesProvider).valueOrNull ??
-        TerminalPetalMenuPreferences.defaults;
-    final backgroundPreferences =
-        ref.watch(backgroundPreferencesProvider).valueOrNull ??
-        BackgroundPreferences.defaults;
     return Scaffold(
       appBar: AppBar(
         leading: IconButton(
@@ -51,152 +57,207 @@ final class SettingsScreen extends ConsumerWidget {
           ],
         ),
       ),
-      body: SafeArea(
+      body: const SafeArea(
         top: false,
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 20, 16, 24),
-          children: [
-            ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 576),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Text(
-                    anyttyText(context, en: 'APPEARANCE', zh: '外观'),
-                    style: TextStyle(
-                      color: palette.muted,
-                      fontSize: 11,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  _AppearancePicker(
-                    value: appearance,
-                    onChanged: (value) => _save(context, ref, value),
-                  ),
-                  const SizedBox(height: 8),
-                  Container(
-                    clipBehavior: Clip.antiAlias,
-                    decoration: BoxDecoration(
-                      color: palette.surface,
-                      border: Border.all(color: palette.border),
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: _SettingsNavigationRow(
-                      key: const ValueKey('theme-color-settings-link'),
-                      label: anyttyText(
-                        context,
-                        en: 'Theme colors',
-                        zh: '主题颜色',
+        child: SettingsSectionsView(includeCloudSection: true),
+      ),
+    );
+  }
+}
+
+/// Embedded "Me" / Profile & Settings tab used in the root bottom-nav shell.
+final class ProfileSettingsTab extends ConsumerWidget {
+  const ProfileSettingsTab({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    return const SafeArea(
+      bottom: false,
+      child: SettingsSectionsView(
+        includeCloudSection: false,
+        showProfileHero: true,
+        padding: EdgeInsets.fromLTRB(16, 12, 16, 32),
+      ),
+    );
+  }
+}
+
+final class SettingsSectionsView extends ConsumerWidget {
+  const SettingsSectionsView({
+    super.key,
+    this.includeCloudSection = true,
+    this.showProfileHero = false,
+    this.padding = const EdgeInsets.fromLTRB(16, 20, 16, 24),
+  });
+
+  final bool includeCloudSection;
+  final bool showProfileHero;
+  final EdgeInsetsGeometry padding;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final palette = AnyttyPalette.of(context);
+    final appearance =
+        ref.watch(appAppearanceProvider).valueOrNull ?? AppAppearance.light;
+    final colorPreferences =
+        ref.watch(appColorPreferencesProvider).valueOrNull ??
+        AppColorPreferences.defaults;
+    final language =
+        ref.watch(appLanguageProvider).valueOrNull ?? AppLanguage.system;
+    final terminalSettings =
+        ref.watch(terminalSettingsProvider).valueOrNull ??
+        defaultTerminalSettings;
+    final petalMenuPreferences =
+        ref.watch(terminalPetalMenuPreferencesProvider).valueOrNull ??
+        TerminalPetalMenuPreferences.defaults;
+    final backgroundPreferences =
+        ref.watch(backgroundPreferencesProvider).valueOrNull ??
+        BackgroundPreferences.defaults;
+    final cardDecoration = _settingsCardDecoration(context, palette);
+    return ListView(
+      padding: padding,
+      children: [
+        Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 576),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (showProfileHero) ...[
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(4, 4, 4, 14),
+                    child: Text(
+                      anyttyText(context, en: 'Me', zh: '我的'),
+                      style: const TextStyle(
+                        fontSize: 24,
+                        fontWeight: FontWeight.w700,
                       ),
-                      status: colorHex(colorPreferences.accent),
-                      icon: LucideIcons.palette,
-                      onTap: () => context.push('/settings/theme-colors'),
                     ),
                   ),
+                  const _ProfileHeroAccountCard(),
+                  const SizedBox(height: 24),
+                ],
+                Text(
+                  anyttyText(context, en: 'APPEARANCE', zh: '外观'),
+                  style: TextStyle(
+                    color: palette.muted,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                _AppearancePicker(
+                  value: appearance,
+                  onChanged: (value) => _save(context, ref, value),
+                ),
+                const SizedBox(height: 8),
+                Container(
+                  clipBehavior: Clip.antiAlias,
+                  decoration: cardDecoration,
+                  child: _SettingsNavigationRow(
+                    key: const ValueKey('theme-color-settings-link'),
+                    label: anyttyText(
+                      context,
+                      en: 'Theme colors',
+                      zh: '主题颜色',
+                    ),
+                    status: colorHex(colorPreferences.accent),
+                    icon: LucideIcons.palette,
+                    onTap: () => context.push('/settings/theme-colors'),
+                  ),
+                ),
+                if (includeCloudSection) ...[
                   const SizedBox(height: 24),
                   const _CloudAccountSettingsSection(),
-                  const SizedBox(height: 24),
-                  const _SelfRelaySettingsSection(),
-                  const SizedBox(height: 24),
-                  Text(
-                    anyttyText(context, en: 'REMOTE', zh: '远程'),
-                    style: TextStyle(
-                      color: palette.muted,
-                      fontSize: 11,
-                      fontWeight: FontWeight.w600,
-                    ),
+                ],
+                const SizedBox(height: 24),
+                const _SelfRelaySettingsSection(),
+                const SizedBox(height: 24),
+                Text(
+                  anyttyText(context, en: 'REMOTE', zh: '远程'),
+                  style: TextStyle(
+                    color: palette.muted,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
                   ),
-                  const SizedBox(height: 8),
-                  Container(
-                    clipBehavior: Clip.antiAlias,
-                    decoration: BoxDecoration(
-                      color: palette.surface,
-                      border: Border.all(color: palette.border),
-                      borderRadius: BorderRadius.circular(8),
+                ),
+                const SizedBox(height: 8),
+                Container(
+                  clipBehavior: Clip.antiAlias,
+                  decoration: cardDecoration,
+                  child: _SettingsNavigationRow(
+                    key: const ValueKey('remote-desktop-preview-link'),
+                    label: anyttyText(
+                      context,
+                      en: 'Remote desktop (preview)',
+                      zh: '远程桌面（预览）',
                     ),
-                    child: _SettingsNavigationRow(
-                      key: const ValueKey('remote-desktop-preview-link'),
-                      label: anyttyText(
-                        context,
-                        en: 'Remote desktop (preview)',
-                        zh: '远程桌面（预览）',
-                      ),
-                      status: anyttyText(
-                        context,
-                        en: 'Simulated video',
-                        zh: '模拟视频',
-                      ),
-                      icon: Icons.monitor_rounded,
-                      onTap: () => context.push('/desktop'),
+                    status: anyttyText(
+                      context,
+                      en: 'Simulated video',
+                      zh: '模拟视频',
                     ),
+                    icon: Icons.monitor_rounded,
+                    onTap: () => context.push('/desktop'),
                   ),
-                  const SizedBox(height: 24),
-                  Text(
-                    anyttyText(context, en: 'LANGUAGE', zh: '语言'),
-                    style: TextStyle(
-                      color: palette.muted,
-                      fontSize: 11,
-                      fontWeight: FontWeight.w600,
-                    ),
+                ),
+                const SizedBox(height: 24),
+                Text(
+                  anyttyText(context, en: 'LANGUAGE', zh: '语言'),
+                  style: TextStyle(
+                    color: palette.muted,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
                   ),
-                  const SizedBox(height: 8),
-                  Container(
-                    clipBehavior: Clip.antiAlias,
-                    decoration: BoxDecoration(
-                      color: palette.surface,
-                      border: Border.all(color: palette.border),
-                      borderRadius: BorderRadius.circular(8),
+                ),
+                const SizedBox(height: 8),
+                Container(
+                  clipBehavior: Clip.antiAlias,
+                  decoration: cardDecoration,
+                  child: _SettingsRow(
+                    label: anyttyText(
+                      context,
+                      en: 'App language',
+                      zh: '应用语言',
                     ),
-                    child: _SettingsRow(
-                      label: anyttyText(
+                    excludeLabelSemantics: true,
+                    child: _SettingsDropdown<AppLanguage>(
+                      semanticsLabel: anyttyText(
                         context,
                         en: 'App language',
                         zh: '应用语言',
                       ),
-                      excludeLabelSemantics: true,
-                      child: _SettingsDropdown<AppLanguage>(
-                        semanticsLabel: anyttyText(
+                      value: language,
+                      values: AppLanguage.values,
+                      labelFor: (value) => switch (value) {
+                        AppLanguage.system => anyttyText(
                           context,
-                          en: 'App language',
-                          zh: '应用语言',
+                          en: 'System',
+                          zh: '跟随系统',
                         ),
-                        value: language,
-                        values: AppLanguage.values,
-                        labelFor: (value) => switch (value) {
-                          AppLanguage.system => anyttyText(
-                            context,
-                            en: 'System',
-                            zh: '跟随系统',
-                          ),
-                          AppLanguage.english => 'English',
-                          AppLanguage.simplifiedChinese => '简体中文',
-                        },
-                        onChanged: (value) =>
-                            _saveLanguage(context, ref, value),
-                      ),
+                        AppLanguage.english => 'English',
+                        AppLanguage.simplifiedChinese => '简体中文',
+                      },
+                      onChanged: (value) => _saveLanguage(context, ref, value),
                     ),
                   ),
-                  const SizedBox(height: 24),
-                  Text(
-                    anyttyText(context, en: 'TERMINAL', zh: '终端'),
-                    style: TextStyle(
-                      color: palette.muted,
-                      fontSize: 11,
-                      fontWeight: FontWeight.w600,
-                    ),
+                ),
+                const SizedBox(height: 24),
+                Text(
+                  anyttyText(context, en: 'TERMINAL', zh: '终端'),
+                  style: TextStyle(
+                    color: palette.muted,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
                   ),
-                  const SizedBox(height: 8),
-                  _TerminalSettingsPreview(settings: terminalSettings),
-                  const SizedBox(height: 12),
-                  Container(
-                    clipBehavior: Clip.antiAlias,
-                    decoration: BoxDecoration(
-                      color: palette.surface,
-                      border: Border.all(color: palette.border),
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: Column(
+                ),
+                const SizedBox(height: 8),
+                _TerminalSettingsPreview(settings: terminalSettings),
+                const SizedBox(height: 12),
+                Container(
+                  clipBehavior: Clip.antiAlias,
+                  decoration: cardDecoration,
+                  child: Column(
                       children: [
                         _SettingsNavigationRow(
                           key: const ValueKey('petal-menu-settings-link'),
@@ -432,11 +493,7 @@ final class SettingsScreen extends ConsumerWidget {
                   const SizedBox(height: 8),
                   Container(
                     clipBehavior: Clip.antiAlias,
-                    decoration: BoxDecoration(
-                      color: palette.surface,
-                      border: Border.all(color: palette.border),
-                      borderRadius: BorderRadius.circular(8),
-                    ),
+                    decoration: cardDecoration,
                     child: Column(
                       children: [
                         _SettingsRow(
@@ -497,10 +554,9 @@ final class SettingsScreen extends ConsumerWidget {
                 ],
               ),
             ),
-          ],
-        ),
-      ),
-    );
+          ),
+        ],
+      );
   }
 
   Future<void> _save(

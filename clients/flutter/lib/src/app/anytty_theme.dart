@@ -183,7 +183,7 @@ ThemeData anyttyTheme(
           surfaceContainerLow: palette.surface,
           surfaceContainer: palette.surfaceRaised,
         );
-  const radius = BorderRadius.all(Radius.circular(6));
+  const radius = BorderRadius.all(Radius.circular(12));
   final seed = ThemeData(
     useMaterial3: true,
     brightness: brightness,
@@ -230,7 +230,7 @@ ThemeData anyttyTheme(
       showDragHandle: true,
       dragHandleColor: palette.borderStrong,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(10)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
     ),
     cardTheme: CardThemeData(
@@ -239,7 +239,7 @@ ThemeData anyttyTheme(
       elevation: 0,
       margin: EdgeInsets.zero,
       shape: RoundedRectangleBorder(
-        borderRadius: radius,
+        borderRadius: const BorderRadius.all(Radius.circular(16)),
         side: BorderSide(color: palette.border),
       ),
     ),
@@ -390,25 +390,55 @@ SystemUiOverlayStyle anyttySystemUiOverlayStyle(
 
 AnyttyPalette _paletteFor(Brightness brightness, AppColorPreferences colors) {
   final dark = brightness == Brightness.dark;
-  final background = dark ? colors.darkBackground : const Color(0xfff2f5f3);
-  final surface = dark ? colors.darkSurface : const Color(0xfffbfdfc);
+  if (!dark) {
+    const background = Color(0xFFF4F6F9);
+    const surface = Color(0xFFFFFFFF);
+    const surfaceRaised = Color(0xFFF8FAFC);
+    const border = Color(0xFFE5EAF2);
+    const borderStrong = Color(0xFFD0D9E6);
+    const text = Color(0xFF0F172A);
+    const muted = Color(0xFF64748B);
+    const faint = Color(0xFF94A3B8);
+    final rawAccent = colors.accent == AppColorPreferences.defaults.accent
+        ? const Color(0xFF1A73E8)
+        : colors.accent;
+    final accent = _ensureContrast(rawAccent, background, 3);
+    return AnyttyPalette(
+      background: background,
+      surface: surface,
+      surfaceRaised: surfaceRaised,
+      border: border,
+      borderStrong: borderStrong,
+      text: text,
+      muted: muted,
+      faint: faint,
+      accent: accent,
+      accentText: _bestForeground(accent),
+      success: const Color(0xFF16A34A),
+      warning: const Color(0xFFD97706),
+      danger: const Color(0xFFDC2626),
+      overlay: const Color(0x3D000000),
+    );
+  }
+  final background = colors.darkBackground;
+  final surface = colors.darkSurface;
   final text = _bestForeground(surface);
   final accent = _ensureContrast(colors.accent, background, 3);
   return AnyttyPalette(
     background: background,
     surface: surface,
-    surfaceRaised: _mix(surface, text, dark ? 0.06 : 0.05),
-    border: _mix(surface, text, dark ? 0.11 : 0.10),
-    borderStrong: _mix(surface, text, dark ? 0.20 : 0.18),
+    surfaceRaised: _mix(surface, text, 0.06),
+    border: _mix(surface, text, 0.11),
+    borderStrong: _mix(surface, text, 0.20),
     text: text,
-    muted: _mix(text, surface, dark ? 0.40 : 0.34),
-    faint: _mix(text, surface, dark ? 0.58 : 0.52),
+    muted: _mix(text, surface, 0.40),
+    faint: _mix(text, surface, 0.58),
     accent: accent,
     accentText: _bestForeground(accent),
-    success: dark ? const Color(0xff4ade80) : const Color(0xff15803d),
-    warning: dark ? const Color(0xfffbbf24) : const Color(0xffb45309),
-    danger: dark ? const Color(0xfff87171) : const Color(0xffb91c1c),
-    overlay: const Color(0x3d000000),
+    success: const Color(0xff4ade80),
+    warning: const Color(0xfffbbf24),
+    danger: const Color(0xfff87171),
+    overlay: const Color(0x52000000),
   );
 }
 

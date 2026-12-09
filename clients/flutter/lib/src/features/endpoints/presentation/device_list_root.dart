@@ -10,8 +10,11 @@ final class DeviceListScreen extends ConsumerStatefulWidget {
 final class _DeviceListScreenState extends ConsumerState<DeviceListScreen> {
   final _searchController = TextEditingController();
   final _searchFocusNode = FocusNode(debugLabel: 'device-search');
+  int _selectedTab = 0;
   bool _refreshing = false;
   bool _searchOpen = false;
+  bool _onlineExpanded = true;
+  bool _offlineExpanded = true;
   bool _startupCloudSyncTriggered = false;
 
   @override
@@ -56,139 +59,26 @@ final class _DeviceListScreenState extends ConsumerState<DeviceListScreen> {
     } else if (!signedIn && _startupCloudSyncTriggered) {
       _startupCloudSyncTriggered = false;
     }
-    final startupDiagnostics = ref.watch(startupDiagnosticsProvider);
-    final deviceCount = registry.valueOrNull?.endpoints.length ?? 0;
-    final endpoints =
-        registry.valueOrNull?.endpoints ?? const <EndpointConfigV1>[];
-    final visibleEndpoints = searchEndpoints(endpoints, _searchController.text);
-    final onlineCount = endpoints.where((endpoint) {
-      final presence = _cloudPresenceFor(ref, endpoint);
-      return _deviceVisualState(endpoint, presence).online;
-    }).length;
-    final screen = Scaffold(
-      appBar: AppBar(
-        toolbarHeight: 76,
-        titleSpacing: 20,
-        title: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (MediaQuery.textScalerOf(context).scale(10) < 16) ...[
-                  const ExcludeSemantics(child: AnyttyBrandMark(height: 18)),
-                  const SizedBox(width: 6),
-                ],
-                Text(
-                  'ANYTTY',
-                  style: TextStyle(
-                    color: AnyttyPalette.of(context).text,
-                    fontSize: 10,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 4),
-            Text(
-              anyttyText(context, en: 'Devices', zh: '设备'),
-              style: const TextStyle(fontSize: 27, fontWeight: FontWeight.w700),
-            ),
-          ],
-        ),
-        actions: [
-          _RaisedHeaderAction(
-            child: _CloudAccountHeaderAction(
-              signedIn: signedIn,
-              enabled: registry.hasValue,
-              onTap: () => _openCloudAccount(context, signedIn: signedIn),
-            ),
-          ),
-          _RaisedHeaderAction(
-            child: IconButton(
-              tooltip: anyttyText(context, en: 'Pair device', zh: '扫码配对'),
-              onPressed: registry.hasValue
-                  ? () => _showPairingSheet(context)
-                  : null,
-              icon: const Icon(Icons.qr_code_scanner_rounded),
-            ),
-          ),
-          _RaisedHeaderAction(
-            child: FileTransferCenterAction(
-              controller: ref.read(fileTransferControllerProvider),
-              showWhenEmpty: true,
-              dimension: 48,
-              iconSize: 22,
-            ),
-          ),
-          _RaisedHeaderAction(
-            child: _DeviceHeaderStatus(
-              onlineCount: onlineCount,
-              totalCount: deviceCount,
-              refreshing: registry.isLoading || _refreshing,
-              onRefresh: _refreshDevices,
-            ),
-          ),
-          _RaisedHeaderAction(
-            child: IconButton(
-              tooltip: anyttyText(context, en: 'Settings', zh: '设置'),
-              onPressed: () => context.push('/settings'),
-              icon: const Icon(Icons.settings_outlined),
-            ),
-          ),
-          const SizedBox(width: 4),
-        ],
+
+    final body = switch (_selectedTab) {
+      1 => _AssistHubTab(
+        onScanQr: () => _showPairingSheet(context),
+        onDevicePaired: () => setState(() => _selectedTab = 0),
       ),
-      body: registry.when(
-        loading: () => const _DeviceLoading(),
-        error: (_, _) => _RegistryError(
-          message: startupDiagnostics.safeFailureMessage,
-          busy: _refreshing,
-          onRetry: _retryStartup,
-          onCopyDiagnostics: _copyStartupDiagnostics,
-          onReset: _confirmLocalReset,
-        ),
-        data: (value) => RefreshIndicator(
-          onRefresh: _refreshDevices,
-          child: value.endpoints.isEmpty
-              ? ListView(
-                  physics: const AlwaysScrollableScrollPhysics(),
-                  padding: const EdgeInsets.fromLTRB(16, 40, 16, 24),
-                  children: [
-                    _EmptyDevices(onPair: () => _showPairingSheet(context)),
-                  ],
-                )
-              : ListView(
-                  physics: const AlwaysScrollableScrollPhysics(),
-                  padding: const EdgeInsets.fromLTRB(16, 3, 16, 104),
-                  children: [
-                    _DeviceSectionHeading(
-                      count: visibleEndpoints.length,
-                      searchOpen: _searchOpen,
-                      searchController: _searchController,
-                      searchFocusNode: _searchFocusNode,
-                      onOpenSearch: _openSearch,
-                      onCloseSearch: _closeSearch,
-                    ),
-                    const SizedBox(height: 11),
-                    if (visibleEndpoints.isEmpty)
-                      const _NoMatchingDevices()
-                    else
-                      _DeviceListPanel(
-                        endpoints: visibleEndpoints,
-                        defaultEndpointId: value.defaultEndpointId,
-                        searchQuery: _searchController.text,
-                        onActions: (endpoint) => _showDeviceActionsSheet(
-                          context,
-                          endpoint: endpoint,
-                          isDefault:
-                              endpoint.endpointId == value.defaultEndpointId,
-                        ),
-                      ),
-                  ],
-                ),
-        ),
+      2 => const ProfileSettingsTab(),
+      _ => _buildDevicesTab(context, registry: registry, signedIn: signedIn),
+    };
+
+    final screen = Scaffold(
+      body: body,
+      bottomNavigationBar: _HomeBottomNavBar(
+        selectedIndex: _selectedTab,
+        onSelect: (index) {
+          if (index != 0 && _searchOpen) {
+            _closeSearch();
+          }
+          setState(() => _selectedTab = index);
+        },
       ),
     );
     return PopScope<Object?>(
@@ -197,6 +87,191 @@ final class _DeviceListScreenState extends ConsumerState<DeviceListScreen> {
         if (!didPop && _searchOpen) _closeSearch();
       },
       child: screen,
+    );
+  }
+
+  Widget _buildDevicesTab(
+    BuildContext context, {
+    required AsyncValue<EndpointRegistryV1> registry,
+    required bool signedIn,
+  }) {
+    final startupDiagnostics = ref.watch(startupDiagnosticsProvider);
+    final endpoints =
+        registry.valueOrNull?.endpoints ?? const <EndpointConfigV1>[];
+    final visibleEndpoints = searchEndpoints(endpoints, _searchController.text);
+
+    final onlineEndpoints = <EndpointConfigV1>[];
+    final offlineEndpoints = <EndpointConfigV1>[];
+    for (final endpoint in visibleEndpoints) {
+      final presence = _cloudPresenceFor(ref, endpoint);
+      final visualState = _deviceVisualState(endpoint, presence);
+      if (_isEndpointOnlineGroup(endpoint, visualState)) {
+        onlineEndpoints.add(endpoint);
+      } else {
+        offlineEndpoints.add(endpoint);
+      }
+    }
+
+    final palette = AnyttyPalette.of(context);
+    final compactSearchIcon = _searchOpen || endpoints.length > 3
+        ? null
+        : SizedBox.square(
+            dimension: 36,
+            child: IconButton(
+              tooltip: anyttyText(context, en: 'Search devices', zh: '搜索设备'),
+              onPressed: _openSearch,
+              padding: EdgeInsets.zero,
+              icon: Icon(Icons.search_rounded, size: 19, color: palette.muted),
+            ),
+          );
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _DevicesTopHeader(
+          refreshing: registry.isLoading || _refreshing,
+          enabled: registry.hasValue,
+          onScan: () => _showPairingSheet(context),
+          onAdd: () => _showAddDeviceSheet(
+            context,
+            signedIn: signedIn,
+            onScanQr: () => _showPairingSheet(context),
+            onPastePayload: () =>
+                _showPairingSheet(context, initialPasteOpen: true),
+            onCloudAction: () => _openCloudAccount(context, signedIn: signedIn),
+          ),
+        ),
+        Expanded(
+          child: registry.when(
+            loading: () => const _DeviceLoading(),
+            error: (_, _) => _RegistryError(
+              message: startupDiagnostics.safeFailureMessage,
+              busy: _refreshing,
+              onRetry: _retryStartup,
+              onCopyDiagnostics: _copyStartupDiagnostics,
+              onReset: _confirmLocalReset,
+            ),
+            data: (value) => RefreshIndicator(
+              onRefresh: _refreshDevices,
+              child: value.endpoints.isEmpty
+                  ? ListView(
+                      physics: const AlwaysScrollableScrollPhysics(),
+                      padding: const EdgeInsets.fromLTRB(16, 20, 16, 32),
+                      children: [
+                        Center(
+                          child: ConstrainedBox(
+                            constraints: const BoxConstraints(maxWidth: 576),
+                            child: _EmptyDevices(
+                              signedIn: signedIn,
+                              onPair: () => _showPairingSheet(context),
+                              onCloudAction: () => signedIn
+                                  ? _refreshDevices()
+                                  : _openCloudAccount(context, signedIn: false),
+                            ),
+                          ),
+                        ),
+                      ],
+                    )
+                  : ListView(
+                      physics: const AlwaysScrollableScrollPhysics(),
+                      padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
+                      children: [
+                        Center(
+                          child: ConstrainedBox(
+                            constraints: const BoxConstraints(maxWidth: 576),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                if (_searchOpen) ...[
+                                  _DeviceSearchField(
+                                    controller: _searchController,
+                                    focusNode: _searchFocusNode,
+                                    onClose: _closeSearch,
+                                  ),
+                                  const SizedBox(height: 12),
+                                ] else if (value.endpoints.length > 3) ...[
+                                  _CompactSearchPill(onTap: _openSearch),
+                                  const SizedBox(height: 12),
+                                ],
+                                if (visibleEndpoints.isEmpty)
+                                  const _NoMatchingDevices()
+                                else ...[
+                                  if (onlineEndpoints.isNotEmpty)
+                                    _CollapsibleDeviceSection(
+                                      headerKey: const ValueKey(
+                                        'device-section-online',
+                                      ),
+                                      title: anyttyText(
+                                        context,
+                                        en: 'Online',
+                                        zh: '在线设备',
+                                      ),
+                                      count: onlineEndpoints.length,
+                                      expanded: _onlineExpanded,
+                                      onToggle: () => setState(
+                                        () =>
+                                            _onlineExpanded = !_onlineExpanded,
+                                      ),
+                                      endpoints: onlineEndpoints,
+                                      defaultEndpointId:
+                                          value.defaultEndpointId,
+                                      searchQuery: _searchController.text,
+                                      trailingAction: compactSearchIcon,
+                                      onActions: (endpoint) =>
+                                          _showDeviceActionsSheet(
+                                            context,
+                                            endpoint: endpoint,
+                                            isDefault:
+                                                endpoint.endpointId ==
+                                                value.defaultEndpointId,
+                                          ),
+                                    ),
+                                  if (onlineEndpoints.isNotEmpty &&
+                                      offlineEndpoints.isNotEmpty)
+                                    const SizedBox(height: 18),
+                                  if (offlineEndpoints.isNotEmpty)
+                                    _CollapsibleDeviceSection(
+                                      headerKey: const ValueKey(
+                                        'device-section-offline',
+                                      ),
+                                      title: anyttyText(
+                                        context,
+                                        en: 'Offline',
+                                        zh: '离线设备',
+                                      ),
+                                      count: offlineEndpoints.length,
+                                      expanded: _offlineExpanded,
+                                      onToggle: () => setState(
+                                        () => _offlineExpanded =
+                                            !_offlineExpanded,
+                                      ),
+                                      endpoints: offlineEndpoints,
+                                      defaultEndpointId:
+                                          value.defaultEndpointId,
+                                      searchQuery: _searchController.text,
+                                      trailingAction: onlineEndpoints.isEmpty
+                                          ? compactSearchIcon
+                                          : null,
+                                      onActions: (endpoint) =>
+                                          _showDeviceActionsSheet(
+                                            context,
+                                            endpoint: endpoint,
+                                            isDefault:
+                                                endpoint.endpointId ==
+                                                value.defaultEndpointId,
+                                          ),
+                                    ),
+                                ],
+                              ],
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+            ),
+          ),
+        ),
+      ],
     );
   }
 

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -7,6 +8,8 @@ import '../../../app/anytty_localizations.dart';
 import '../../../app/anytty_theme.dart';
 import '../../../app/providers.dart';
 import '../../../generated/proto/bindingpb/client_binding.pb.dart';
+import '../../../native/binding_operation.dart'
+    show BindingOperationCancelledException;
 import '../data/cloud_account_repository.dart';
 import '../data/endpoint_repository.dart' show AnyttyOperationException;
 
@@ -55,6 +58,19 @@ Uri? _parseAllowedOrigin(String rawOrigin) {
   if (scheme == 'https') return uri;
   if (scheme == 'http' && _isLoopbackHost(uri.host)) return uri;
   return null;
+}
+
+/// Returns true when [uri] is a safe Cloud verification or OAuth authorize URL
+/// (`https://` with non-empty host, or loopback `http://`, with no userInfo or
+/// control characters).
+bool isAllowedVerificationUri(Uri uri) {
+  final raw = uri.toString();
+  if (raw.isEmpty || _controlCharsPattern.hasMatch(raw)) return false;
+  if (uri.userInfo.isNotEmpty || uri.host.trim().isEmpty) return false;
+  final scheme = uri.scheme.toLowerCase();
+  if (scheme == 'https') return true;
+  if (scheme == 'http' && _isLoopbackHost(uri.host)) return true;
+  return false;
 }
 
 /// Parses a Cloud Device Code login QR payload such as
@@ -360,20 +376,290 @@ final class _CloudAccountLoginSheetState
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
   final _passwordFocusNode = FocusNode(debugLabel: 'cloud-login-password');
+  late final AppLifecycleListener _lifecycleListener;
+
   bool _obscurePassword = true;
   bool _submitting = false;
+  bool _startingOAuth = false;
+  bool _pollingNow = false;
+  bool _pollingPaused = false;
   String? _error;
+
+  String? _oauthProvider;
+  String? _oauthDeviceCode;
+  String? _oauthUserCode;
+  String? _oauthControllerOrigin;
+  Uri? _oauthAuthorizeUri;
+  Timer? _pollTimer;
+  Completer<void>? _pollCancel;
+  int _oauthBaseIntervalSeconds = 2;
+  int _pollIntervalSeconds = 2;
+  int _consecutiveTransientErrors = 0;
+  int _oauthAttemptGeneration = 0;
+
+  static const int _maxPollIntervalSeconds = 15;
+  static const int _maxTransientPollErrors = 5;
+
+  bool get _busy => _submitting || _startingOAuth;
+
+  @override
+  void initState() {
+    super.initState();
+    _lifecycleListener = AppLifecycleListener(
+      onResume: _handleAppResumed,
+      onPause: _handleAppPaused,
+      onHide: _handleAppPaused,
+      onInactive: _handleAppPaused,
+    );
+  }
 
   @override
   void dispose() {
+    _cancelOAuthResources();
+    _lifecycleListener.dispose();
     _emailController.dispose();
     _passwordController.dispose();
     _passwordFocusNode.dispose();
     super.dispose();
   }
 
+  void _cancelOAuthResources() {
+    _oauthAttemptGeneration += 1;
+    _pollTimer?.cancel();
+    _pollTimer = null;
+    final cancel = _pollCancel;
+    _pollCancel = null;
+    _pollingNow = false;
+    _pollingPaused = false;
+    if (cancel != null && !cancel.isCompleted) {
+      cancel.complete();
+    }
+  }
+
+  void _cancelOAuth({String? errorMessage}) {
+    _cancelOAuthResources();
+    if (!mounted) return;
+    setState(() {
+      _startingOAuth = false;
+      _oauthProvider = null;
+      _oauthDeviceCode = null;
+      _oauthUserCode = null;
+      _oauthControllerOrigin = null;
+      _oauthAuthorizeUri = null;
+      _oauthBaseIntervalSeconds = 2;
+      _pollIntervalSeconds = 2;
+      _consecutiveTransientErrors = 0;
+      _error = errorMessage;
+    });
+  }
+
+  void _handleAppPaused() {
+    if (_oauthProvider == null) return;
+    _pollingPaused = true;
+    _pollTimer?.cancel();
+    _pollTimer = null;
+    final cancel = _pollCancel;
+    _pollCancel = null;
+    _pollingNow = false;
+    if (cancel != null && !cancel.isCompleted) {
+      cancel.complete();
+    }
+  }
+
+  void _handleAppResumed() {
+    _pollingPaused = false;
+    if (!mounted || _oauthProvider == null || _pollingNow) return;
+    _pollTimer?.cancel();
+    _pollTimer = null;
+    unawaited(_pollOnce());
+  }
+
+  void _scheduleNextPoll() {
+    _pollTimer?.cancel();
+    if (!mounted || _oauthProvider == null || _pollingPaused) return;
+    final generation = _oauthAttemptGeneration;
+    _pollTimer = Timer(Duration(seconds: _pollIntervalSeconds), () {
+      if (!mounted ||
+          generation != _oauthAttemptGeneration ||
+          _pollingPaused) {
+        return;
+      }
+      unawaited(_pollOnce());
+    });
+  }
+
+  Future<void> _startOAuth(String provider) async {
+    if (_busy || _oauthProvider != null) return;
+    FocusManager.instance.primaryFocus?.unfocus();
+    final container = ProviderScope.containerOf(context, listen: false);
+    final generation = ++_oauthAttemptGeneration;
+    setState(() {
+      _startingOAuth = true;
+      _error = null;
+    });
+    try {
+      final repo = await container.read(cloudAccountRepositoryProvider.future);
+      final started = await repo.startLogin();
+      if (!mounted || generation != _oauthAttemptGeneration) return;
+      final origin = started.controllerOrigin.trim().isNotEmpty
+          ? started.controllerOrigin.trim()
+          : defaultCloudControllerOrigin;
+      final parsedOrigin = _parseAllowedOrigin(origin);
+      final authorizeUri = parsedOrigin?.replace(
+        path: '/api/auth/$provider/authorize',
+        queryParameters: {'user_code': started.userCode},
+      );
+      if (authorizeUri == null || !isAllowedVerificationUri(authorizeUri)) {
+        throw AnyttyOperationException(
+          anyttyText(
+            context,
+            en: 'Authorization URL is not allowed.',
+            zh: '授权地址不受支持。',
+          ),
+        );
+      }
+      final baseInterval = math.min(
+        _maxPollIntervalSeconds,
+        math.max(2, started.intervalSeconds),
+      );
+      await container.read(externalUriLauncherProvider).open(authorizeUri);
+      if (!mounted || generation != _oauthAttemptGeneration) return;
+      setState(() {
+        _startingOAuth = false;
+        _pollingPaused = false;
+        _oauthProvider = provider;
+        _oauthDeviceCode = started.deviceCode;
+        _oauthUserCode = started.userCode;
+        _oauthControllerOrigin = parsedOrigin!.origin;
+        _oauthAuthorizeUri = authorizeUri;
+        _oauthBaseIntervalSeconds = baseInterval;
+        _pollIntervalSeconds = baseInterval;
+        _consecutiveTransientErrors = 0;
+      });
+      _scheduleNextPoll();
+    } catch (error) {
+      if (!mounted || generation != _oauthAttemptGeneration) return;
+      setState(() {
+        _startingOAuth = false;
+        _error = error is AnyttyOperationException
+            ? error.message
+            : error.toString();
+      });
+    }
+  }
+
+  Future<void> _pollOnce() async {
+    if (!mounted || _oauthProvider == null || _pollingNow || _pollingPaused) {
+      return;
+    }
+    final deviceCode = _oauthDeviceCode;
+    if (deviceCode == null || deviceCode.isEmpty) return;
+    final origin = _oauthControllerOrigin ?? '';
+    final generation = _oauthAttemptGeneration;
+    final container = ProviderScope.containerOf(context, listen: false);
+    final cancel = Completer<void>();
+    _pollCancel = cancel;
+    _pollingNow = true;
+    try {
+      final repo = await container.read(cloudAccountRepositoryProvider.future);
+      if (!mounted ||
+          generation != _oauthAttemptGeneration ||
+          !identical(_pollCancel, cancel)) {
+        return;
+      }
+      final result = await repo.pollLogin(
+        deviceCode: deviceCode,
+        controllerOrigin: origin,
+        cancelWhen: cancel.future,
+      );
+      if (!mounted ||
+          generation != _oauthAttemptGeneration ||
+          !identical(_pollCancel, cancel)) {
+        return;
+      }
+      _pollCancel = null;
+      _pollingNow = false;
+      final status = result.status.trim().toLowerCase();
+      switch (status) {
+        case 'approved':
+          _cancelOAuthResources();
+          container.invalidate(cloudAccountStatusProvider);
+          unawaited(_backgroundSyncAfterLogin(container, repo));
+          if (mounted) {
+            Navigator.of(context).pop(true);
+          }
+        case 'slow_down':
+          _consecutiveTransientErrors = 0;
+          final requested = result.intervalSeconds > 0
+              ? result.intervalSeconds
+              : _pollIntervalSeconds + 2;
+          _pollIntervalSeconds = math.min(
+            _maxPollIntervalSeconds,
+            math.max(_pollIntervalSeconds + 2, requested),
+          );
+          _scheduleNextPoll();
+        case 'pending' || '':
+          _consecutiveTransientErrors = 0;
+          _pollIntervalSeconds = _oauthBaseIntervalSeconds;
+          _scheduleNextPoll();
+        case 'denied':
+          _cancelOAuth(
+            errorMessage: anyttyText(
+              context,
+              en: 'Sign-in request was denied. Please try again.',
+              zh: '授权请求已被拒绝，请重试。',
+            ),
+          );
+        case 'expired':
+          _cancelOAuth(
+            errorMessage: anyttyText(
+              context,
+              en: 'Sign-in session expired. Please try again.',
+              zh: '登录授权已过期，请重试。',
+            ),
+          );
+        default:
+          _cancelOAuth(
+            errorMessage: anyttyText(
+              context,
+              en: 'Sign-in could not be completed ($status).',
+              zh: '登录未能完成（$status）。',
+            ),
+          );
+      }
+    } on BindingOperationCancelledException {
+      if (generation == _oauthAttemptGeneration &&
+          identical(_pollCancel, cancel)) {
+        _pollCancel = null;
+        _pollingNow = false;
+      }
+    } catch (error) {
+      if (!mounted ||
+          generation != _oauthAttemptGeneration ||
+          !identical(_pollCancel, cancel)) {
+        return;
+      }
+      _pollCancel = null;
+      _pollingNow = false;
+      if (_consecutiveTransientErrors < _maxTransientPollErrors) {
+        _consecutiveTransientErrors += 1;
+        _pollIntervalSeconds = math.min(
+          _maxPollIntervalSeconds,
+          math.max(_oauthBaseIntervalSeconds, _pollIntervalSeconds + 2),
+        );
+        _scheduleNextPoll();
+        return;
+      }
+      _cancelOAuth(
+        errorMessage: error is AnyttyOperationException
+            ? error.message
+            : error.toString(),
+      );
+    }
+  }
+
   Future<void> _submit() async {
-    if (_submitting) return;
+    if (_busy || _oauthProvider != null) return;
     final login = _emailController.text.trim();
     final password = _passwordController.text;
     if (login.isEmpty || password.isEmpty) {
@@ -445,9 +731,132 @@ final class _CloudAccountLoginSheetState
     }
   }
 
+  String _providerLabel(String provider) => switch (provider) {
+    'github' => 'GitHub',
+    'google' => 'Google',
+    _ => provider,
+  };
+
   @override
   Widget build(BuildContext context) {
     final palette = AnyttyPalette.of(context);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    if (_oauthProvider != null) {
+      final providerName = _providerLabel(_oauthProvider!);
+      return SingleChildScrollView(
+        padding: EdgeInsets.fromLTRB(
+          20,
+          8,
+          20,
+          24 + MediaQuery.viewInsetsOf(context).bottom,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const SizedBox(height: 8),
+            Center(
+              child: Container(
+                width: 60,
+                height: 60,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: palette.surfaceRaised,
+                  shape: BoxShape.circle,
+                  border: Border.all(color: palette.border),
+                ),
+                child: _oauthProvider == 'github'
+                    ? _GitHubMark(color: palette.text, size: 28)
+                    : const _GoogleMark(size: 26),
+              ),
+            ),
+            const SizedBox(height: 18),
+            Text(
+              anyttyText(
+                context,
+                en: 'Waiting for $providerName sign-in…',
+                zh: '正在等待 $providerName 授权返回…',
+              ),
+              key: const ValueKey('cloud-login-oauth-waiting-title'),
+              textAlign: TextAlign.center,
+              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+            ),
+            if (_oauthUserCode != null && _oauthUserCode!.isNotEmpty) ...[
+              const SizedBox(height: 14),
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 12,
+                ),
+                decoration: BoxDecoration(
+                  color: palette.surfaceRaised,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: palette.border),
+                ),
+                child: Text(
+                  _oauthUserCode!,
+                  key: const ValueKey('cloud-login-oauth-user-code'),
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    fontFamily: 'JetBrainsMonoNerd',
+                    fontSize: 22,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 2,
+                  ),
+                ),
+              ),
+            ],
+            const SizedBox(height: 10),
+            Text(
+              (_oauthUserCode != null && _oauthUserCode!.isNotEmpty)
+                  ? anyttyText(
+                      context,
+                      en: 'Confirm code ${_oauthUserCode!} in your browser to finish signing in.',
+                      zh: '请在浏览器中核对确认码 ${_oauthUserCode!} 并点击确认登录。',
+                    )
+                  : anyttyText(
+                      context,
+                      en: 'Finish authorizing in your browser. AnyTTY will complete sign-in automatically when you return.',
+                      zh: '请在打开的浏览器页面中完成授权，返回 AnyTTY 后将自动完成登录。',
+                    ),
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                color: palette.muted,
+                fontSize: 13,
+                height: 1.45,
+              ),
+            ),
+            const SizedBox(height: 22),
+            Center(
+              child: SizedBox.square(
+                dimension: 24,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2.5,
+                  color: palette.accent,
+                ),
+              ),
+            ),
+            const SizedBox(height: 22),
+            if (_oauthAuthorizeUri != null)
+              OutlinedButton.icon(
+                key: const ValueKey('cloud-login-oauth-reopen'),
+                onPressed: () => _openExternal(_oauthAuthorizeUri!),
+                icon: const Icon(Icons.open_in_browser_rounded, size: 18),
+                label: Text(
+                  anyttyText(context, en: 'Reopen browser', zh: '重新打开浏览器'),
+                ),
+              ),
+            const SizedBox(height: 8),
+            TextButton(
+              key: const ValueKey('cloud-login-oauth-cancel'),
+              onPressed: () => _cancelOAuth(),
+              child: Text(anyttyText(context, en: 'Cancel', zh: '取消')),
+            ),
+          ],
+        ),
+      );
+    }
+
     return SingleChildScrollView(
       padding: EdgeInsets.fromLTRB(
         20,
@@ -492,7 +901,7 @@ final class _CloudAccountLoginSheetState
             TextField(
               key: const ValueKey('cloud-login-email-field'),
               controller: _emailController,
-              enabled: !_submitting,
+              enabled: !_busy,
               keyboardType: TextInputType.emailAddress,
               textInputAction: TextInputAction.next,
               autofillHints: const [AutofillHints.email],
@@ -513,7 +922,7 @@ final class _CloudAccountLoginSheetState
               key: const ValueKey('cloud-login-password-field'),
               controller: _passwordController,
               focusNode: _passwordFocusNode,
-              enabled: !_submitting,
+              enabled: !_busy,
               obscureText: _obscurePassword,
               textInputAction: TextInputAction.done,
               autofillHints: const [AutofillHints.password],
@@ -531,7 +940,7 @@ final class _CloudAccountLoginSheetState
                   tooltip: _obscurePassword
                       ? anyttyText(context, en: 'Show password', zh: '显示密码')
                       : anyttyText(context, en: 'Hide password', zh: '隐藏密码'),
-                  onPressed: _submitting
+                  onPressed: _busy
                       ? null
                       : () =>
                             setState(() => _obscurePassword = !_obscurePassword),
@@ -565,7 +974,7 @@ final class _CloudAccountLoginSheetState
             const SizedBox(height: 16),
             FilledButton(
               key: const ValueKey('cloud-login-submit'),
-              onPressed: _submitting ? null : _submit,
+              onPressed: _busy ? null : _submit,
               child: _submitting
                   ? const SizedBox.square(
                       dimension: 18,
@@ -579,7 +988,7 @@ final class _CloudAccountLoginSheetState
               children: [
                 TextButton(
                   key: const ValueKey('cloud-login-register-link'),
-                  onPressed: _submitting
+                  onPressed: _busy
                       ? null
                       : () => _openExternal(cloudRegisterUri),
                   child: Text(
@@ -588,7 +997,7 @@ final class _CloudAccountLoginSheetState
                 ),
                 TextButton(
                   key: const ValueKey('cloud-login-forgot-password-link'),
-                  onPressed: _submitting
+                  onPressed: _busy
                       ? null
                       : () => _openExternal(cloudForgotPasswordUri),
                   child: Text(
@@ -597,12 +1006,100 @@ final class _CloudAccountLoginSheetState
                 ),
               ],
             ),
-            const SizedBox(height: 4),
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                Expanded(child: Divider(color: palette.border)),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  child: Text(
+                    anyttyText(
+                      context,
+                      en: 'or continue with',
+                      zh: '或使用第三方账号',
+                    ),
+                    style: TextStyle(
+                      color: palette.muted,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                ),
+                Expanded(child: Divider(color: palette.border)),
+              ],
+            ),
+            const SizedBox(height: 14),
+            FilledButton(
+              key: const ValueKey('cloud-login-github-button'),
+              onPressed: _busy ? null : () => _startOAuth('github'),
+              style: FilledButton.styleFrom(
+                backgroundColor: isDark
+                    ? const Color(0xFF2B3137)
+                    : const Color(0xFF1F2328),
+                foregroundColor: Colors.white,
+                minimumSize: const Size(double.infinity, 48),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  side: isDark
+                      ? BorderSide(color: palette.borderStrong)
+                      : BorderSide.none,
+                ),
+              ),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  const _GitHubMark(color: Colors.white, size: 19),
+                  const SizedBox(width: 10),
+                  Text(
+                    anyttyText(
+                      context,
+                      en: 'Continue with GitHub',
+                      zh: '使用 GitHub 登录',
+                    ),
+                    style: const TextStyle(fontWeight: FontWeight.w600),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 10),
+            OutlinedButton(
+              key: const ValueKey('cloud-login-google-button'),
+              onPressed: _busy ? null : () => _startOAuth('google'),
+              style: OutlinedButton.styleFrom(
+                backgroundColor: isDark ? palette.surfaceRaised : Colors.white,
+                foregroundColor: isDark
+                    ? palette.text
+                    : const Color(0xFF1F1F1F),
+                minimumSize: const Size(double.infinity, 48),
+                side: BorderSide(
+                  color: isDark
+                      ? palette.borderStrong
+                      : const Color(0xFFDADCE0),
+                ),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+              ),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  const _GoogleMark(size: 18),
+                  const SizedBox(width: 10),
+                  Text(
+                    anyttyText(
+                      context,
+                      en: 'Continue with Google',
+                      zh: '使用 Google 登录',
+                    ),
+                    style: const TextStyle(fontWeight: FontWeight.w600),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 8),
             TextButton(
               key: const ValueKey('cloud-login-cancel'),
-              onPressed: _submitting
-                  ? null
-                  : () => Navigator.of(context).pop(false),
+              onPressed: _busy ? null : () => Navigator.of(context).pop(false),
               child: Text(anyttyText(context, en: 'Cancel', zh: '取消')),
             ),
           ],
@@ -901,4 +1398,146 @@ final class _StatusChip extends StatelessWidget {
       ),
     );
   }
+}
+
+final class _GitHubMark extends StatelessWidget {
+  const _GitHubMark({required this.color, this.size = 18});
+
+  final Color color;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) => SizedBox.square(
+    dimension: size,
+    child: CustomPaint(painter: _GitHubMarkPainter(color)),
+  );
+}
+
+final class _GitHubMarkPainter extends CustomPainter {
+  const _GitHubMarkPainter(this.color);
+
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final s = size.width / 24.0;
+    final paint = Paint()
+      ..color = color
+      ..style = PaintingStyle.fill
+      ..isAntiAlias = true;
+    final path = Path()
+      ..moveTo(12 * s, 2 * s)
+      ..cubicTo(6.48 * s, 2 * s, 2 * s, 6.58 * s, 2 * s, 12.24 * s)
+      ..cubicTo(2 * s, 16.77 * s, 4.87 * s, 20.6 * s, 8.84 * s, 21.96 * s)
+      ..cubicTo(9.34 * s, 22.05 * s, 9.52 * s, 21.74 * s, 9.52 * s, 21.47 * s)
+      ..cubicTo(9.52 * s, 21.23 * s, 9.51 * s, 20.43 * s, 9.51 * s, 19.57 * s)
+      ..cubicTo(6.73 * s, 20.19 * s, 6.14 * s, 18.2 * s, 6.14 * s, 18.2 * s)
+      ..cubicTo(5.68 * s, 17.02 * s, 5.03 * s, 16.7 * s, 5.03 * s, 16.7 * s)
+      ..cubicTo(4.12 * s, 16.07 * s, 5.1 * s, 16.08 * s, 5.1 * s, 16.08 * s)
+      ..cubicTo(6.1 * s, 16.15 * s, 6.63 * s, 17.14 * s, 6.63 * s, 17.14 * s)
+      ..cubicTo(7.52 * s, 18.7 * s, 8.97 * s, 18.25 * s, 9.54 * s, 17.99 * s)
+      ..cubicTo(9.63 * s, 17.33 * s, 9.89 * s, 16.88 * s, 10.17 * s, 16.63 * s)
+      ..cubicTo(7.95 * s, 16.37 * s, 5.62 * s, 15.5 * s, 5.62 * s, 11.58 * s)
+      ..cubicTo(5.62 * s, 10.46 * s, 6.01 * s, 9.55 * s, 6.65 * s, 8.84 * s)
+      ..cubicTo(6.55 * s, 8.58 * s, 6.2 * s, 7.54 * s, 6.75 * s, 6.13 * s)
+      ..cubicTo(6.75 * s, 6.13 * s, 7.59 * s, 5.85 * s, 9.5 * s, 7.17 * s)
+      ..cubicTo(10.3 * s, 6.94 * s, 11.15 * s, 6.83 * s, 12 * s, 6.83 * s)
+      ..cubicTo(12.85 * s, 6.83 * s, 13.7 * s, 6.94 * s, 14.5 * s, 7.17 * s)
+      ..cubicTo(16.41 * s, 5.85 * s, 17.25 * s, 6.13 * s, 17.25 * s, 6.13 * s)
+      ..cubicTo(17.8 * s, 7.54 * s, 17.45 * s, 8.58 * s, 17.35 * s, 8.84 * s)
+      ..cubicTo(17.99 * s, 9.55 * s, 18.38 * s, 10.46 * s, 18.38 * s, 11.58 * s)
+      ..cubicTo(18.38 * s, 15.51 * s, 16.04 * s, 16.37 * s, 13.82 * s, 16.62 * s)
+      ..cubicTo(14.18 * s, 16.94 * s, 14.5 * s, 17.56 * s, 14.5 * s, 18.52 * s)
+      ..cubicTo(14.5 * s, 19.89 * s, 14.49 * s, 21.11 * s, 14.49 * s, 21.47 * s)
+      ..cubicTo(14.49 * s, 21.74 * s, 14.67 * s, 22.06 * s, 15.17 * s, 21.96 * s)
+      ..cubicTo(19.14 * s, 20.6 * s, 22 * s, 16.77 * s, 22 * s, 12.24 * s)
+      ..cubicTo(22 * s, 6.58 * s, 17.52 * s, 2 * s, 12 * s, 2 * s)
+      ..close();
+    canvas.drawPath(path, paint);
+  }
+
+  @override
+  bool shouldRepaint(_GitHubMarkPainter oldDelegate) =>
+      oldDelegate.color != color;
+}
+
+final class _GoogleMark extends StatelessWidget {
+  const _GoogleMark({this.size = 18});
+
+  final double size;
+
+  @override
+  Widget build(BuildContext context) => SizedBox.square(
+    dimension: size,
+    child: const CustomPaint(painter: _GoogleMarkPainter()),
+  );
+}
+
+final class _GoogleMarkPainter extends CustomPainter {
+  const _GoogleMarkPainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final center = Offset(size.width / 2, size.height / 2);
+    final stroke = size.width * 0.21;
+    final radius = (size.width - stroke) / 2;
+    final rect = Rect.fromCircle(center: center, radius: radius);
+
+    Paint arcPaint(Color color) => Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = stroke
+      ..strokeCap = StrokeCap.butt
+      ..isAntiAlias = true;
+
+    // Red top arc
+    canvas.drawArc(
+      rect,
+      -math.pi * 0.78,
+      math.pi * 0.56,
+      false,
+      arcPaint(const Color(0xFFEA4335)),
+    );
+    // Yellow left arc
+    canvas.drawArc(
+      rect,
+      math.pi * 0.78,
+      math.pi * 0.44,
+      false,
+      arcPaint(const Color(0xFFFBBC05)),
+    );
+    // Green bottom arc
+    canvas.drawArc(
+      rect,
+      math.pi * 0.22,
+      math.pi * 0.56,
+      false,
+      arcPaint(const Color(0xFF34A853)),
+    );
+    // Blue right arc
+    canvas.drawArc(
+      rect,
+      -math.pi * 0.04,
+      math.pi * 0.30,
+      false,
+      arcPaint(const Color(0xFF4285F4)),
+    );
+    // Blue horizontal bar
+    final barPaint = Paint()
+      ..color = const Color(0xFF4285F4)
+      ..style = PaintingStyle.fill
+      ..isAntiAlias = true;
+    canvas.drawRect(
+      Rect.fromLTWH(
+        center.dx,
+        center.dy - stroke * 0.48,
+        radius + stroke * 0.45,
+        stroke * 0.96,
+      ),
+      barPaint,
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }

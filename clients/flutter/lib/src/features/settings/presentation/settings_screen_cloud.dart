@@ -1,5 +1,374 @@
 part of 'settings_screen.dart';
 
+final class _ProfileHeroAccountCard extends ConsumerStatefulWidget {
+  const _ProfileHeroAccountCard();
+
+  @override
+  ConsumerState<_ProfileHeroAccountCard> createState() =>
+      _ProfileHeroAccountCardState();
+}
+
+final class _ProfileHeroAccountCardState
+    extends ConsumerState<_ProfileHeroAccountCard> {
+  bool _syncing = false;
+  bool _signingOut = false;
+
+  Future<void> _signIn() async {
+    final approved = await showCloudAccountLoginSheet(context);
+    if (approved && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            anyttyText(
+              context,
+              en: 'Signed in to AnyTTY Cloud. Syncing devices…',
+              zh: '已登录 AnyTTY Cloud，正在同步设备…',
+            ),
+          ),
+        ),
+      );
+    }
+  }
+
+  Future<void> _syncNow() async {
+    if (_syncing || _signingOut) return;
+    final container = ProviderScope.containerOf(context, listen: false);
+    setState(() => _syncing = true);
+    try {
+      final repo = await container.read(cloudAccountRepositoryProvider.future);
+      final result = await repo.syncDevices();
+      container.invalidate(endpointRegistryProvider);
+      container.invalidate(cloudAccountStatusProvider);
+      if (!mounted) return;
+      final totalSynced = result.pairedCount + result.alreadySyncedCount;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            anyttyText(
+              context,
+              en: 'Synced $totalSynced device(s) (${result.pairedCount} new, ${result.offlineCount} offline)',
+              zh: '已同步 $totalSynced 台设备（新增 ${result.pairedCount} 台，离线 ${result.offlineCount} 台）',
+            ),
+          ),
+        ),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            '${anyttyText(context, en: 'Sync failed', zh: '同步失败')}: $error',
+          ),
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _syncing = false);
+    }
+  }
+
+  Future<void> _manageSubscription() async {
+    final container = ProviderScope.containerOf(context, listen: false);
+    try {
+      await container
+          .read(externalUriLauncherProvider)
+          .open(cloudSubscriptionUri);
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            '${anyttyText(context, en: 'Could not open browser', zh: '无法打开浏览器')}: $error',
+          ),
+        ),
+      );
+    }
+  }
+
+  Future<void> _signOut() async {
+    if (_signingOut || _syncing) return;
+    final container = ProviderScope.containerOf(context, listen: false);
+    setState(() => _signingOut = true);
+    try {
+      final repo = await container.read(cloudAccountRepositoryProvider.future);
+      final result = await repo.logout();
+      container.invalidate(cloudAccountStatusProvider);
+      container.invalidate(endpointRegistryProvider);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            anyttyText(
+              context,
+              en: 'Signed out (${result.removedEndpoints} Cloud device(s) cleared; offline pairings kept)',
+              zh: '已退出登录（已清理 ${result.removedEndpoints} 台 Cloud 设备，离线配对已保留）',
+            ),
+          ),
+        ),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            '${anyttyText(context, en: 'Sign out failed', zh: '退出登录失败')}: $error',
+          ),
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _signingOut = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = AnyttyPalette.of(context);
+    final statusAsync = ref.watch(cloudAccountStatusProvider);
+    final status = statusAsync.valueOrNull;
+    final signedIn = status?.signedIn ?? false;
+    final primaryName = (status?.displayName.trim().isNotEmpty ?? false)
+        ? status!.displayName.trim()
+        : (status?.email.trim().isNotEmpty ?? false)
+        ? status!.email.trim()
+        : (status?.accountId ?? '');
+    final email = status?.email.trim() ?? '';
+    final initial = primaryName.isNotEmpty
+        ? primaryName.characters.first.toUpperCase()
+        : 'A';
+
+    return Container(
+      key: const ValueKey('profile-cloud-hero-card'),
+      padding: const EdgeInsets.all(18),
+      decoration: _settingsCardDecoration(context, palette),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 52,
+                height: 52,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: signedIn
+                      ? palette.accent.withValues(alpha: 0.14)
+                      : palette.surfaceRaised,
+                  shape: BoxShape.circle,
+                  border: Border.all(
+                    color: signedIn
+                        ? palette.accent.withValues(alpha: 0.35)
+                        : palette.border,
+                  ),
+                ),
+                child: signedIn
+                    ? Text(
+                        initial,
+                        style: TextStyle(
+                          color: palette.accent,
+                          fontSize: 20,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      )
+                    : Icon(
+                        Icons.person_outline_rounded,
+                        color: palette.muted,
+                        size: 26,
+                      ),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      signedIn
+                          ? primaryName
+                          : anyttyText(
+                              context,
+                              en: 'AnyTTY Cloud',
+                              zh: '登录 AnyTTY Cloud',
+                            ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 17,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: 3),
+                    if (signedIn && email.isNotEmpty && email != primaryName)
+                      Text(
+                        email,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(color: palette.muted, fontSize: 12),
+                      )
+                    else
+                      Text(
+                        signedIn
+                            ? anyttyText(
+                                context,
+                                en: 'Cloud sync enabled',
+                                zh: '云端设备同步已开启',
+                              )
+                            : anyttyText(
+                                context,
+                                en: 'Sync your computers across devices. Offline LAN & QR always work.',
+                                zh: '登录后自动同步同账号设备；局域网和扫码离线配对免登录可用。',
+                              ),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: palette.muted,
+                          fontSize: 12,
+                          height: 1.35,
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          if (signedIn && status != null) ...[
+            const SizedBox(height: 12),
+            Wrap(
+              spacing: 8,
+              runSpacing: 6,
+              children: [
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 4,
+                  ),
+                  decoration: BoxDecoration(
+                    color: palette.success.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Container(
+                        width: 6,
+                        height: 6,
+                        decoration: BoxDecoration(
+                          color: palette.success,
+                          shape: BoxShape.circle,
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      Text(
+                        anyttyText(
+                          context,
+                          en: '${status.syncedDeviceCount} synced',
+                          zh: '已同步 ${status.syncedDeviceCount} 台',
+                        ),
+                        style: TextStyle(
+                          color: palette.success,
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 4,
+                  ),
+                  decoration: BoxDecoration(
+                    color: palette.surfaceRaised,
+                    borderRadius: BorderRadius.circular(999),
+                    border: Border.all(color: palette.border),
+                  ),
+                  child: Text(
+                    anyttyText(
+                      context,
+                      en: '${status.offlineDeviceCount} offline',
+                      zh: '离线 ${status.offlineDeviceCount} 台',
+                    ),
+                    style: TextStyle(
+                      color: palette.muted,
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 14),
+            Row(
+              children: [
+                Expanded(
+                  child: FilledButton.icon(
+                    key: const ValueKey('profile-cloud-sync-button'),
+                    onPressed: _syncing || _signingOut ? null : _syncNow,
+                    icon: _syncing
+                        ? const SizedBox.square(
+                            dimension: 15,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Icon(Icons.sync_rounded, size: 17),
+                    label: Text(
+                      anyttyText(context, en: 'Sync now', zh: '立即同步'),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                OutlinedButton(
+                  key: const ValueKey('profile-cloud-sign-out-button'),
+                  onPressed: _syncing || _signingOut ? null : _signOut,
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: palette.danger,
+                    side: BorderSide(
+                      color: palette.danger.withValues(alpha: 0.4),
+                    ),
+                  ),
+                  child: Text(anyttyText(context, en: 'Sign out', zh: '退出')),
+                ),
+              ],
+            ),
+            const SizedBox(height: 4),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton.icon(
+                key: const ValueKey('profile-cloud-subscription-button'),
+                onPressed: _syncing || _signingOut ? null : _manageSubscription,
+                style: TextButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 4,
+                    vertical: 6,
+                  ),
+                  minimumSize: Size.zero,
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                ),
+                icon: const Icon(Icons.open_in_new_rounded, size: 15),
+                label: Text(
+                  anyttyText(context, en: 'Manage subscription', zh: '管理订阅'),
+                  style: const TextStyle(fontSize: 12),
+                ),
+              ),
+            ),
+          ] else ...[
+            const SizedBox(height: 14),
+            FilledButton.icon(
+              key: const ValueKey('profile-cloud-sign-in-button'),
+              onPressed: statusAsync.isLoading ? null : _signIn,
+              icon: const Icon(Icons.login_rounded, size: 18),
+              label: Text(
+                anyttyText(
+                  context,
+                  en: 'Sign in to AnyTTY Cloud',
+                  zh: '登录 AnyTTY Cloud',
+                ),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
 final class _CloudAccountSettingsSection extends ConsumerStatefulWidget {
   const _CloudAccountSettingsSection();
 
@@ -150,11 +519,7 @@ final class _CloudAccountSettingsSectionState
         Container(
           key: const ValueKey('settings-cloud-account-card'),
           padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            color: palette.surface,
-            border: Border.all(color: palette.border),
-            borderRadius: BorderRadius.circular(8),
-          ),
+          decoration: _settingsCardDecoration(context, palette),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -451,11 +816,7 @@ final class _SelfRelaySettingsSectionState
         Container(
           key: const ValueKey('settings-self-relay-card'),
           clipBehavior: Clip.antiAlias,
-          decoration: BoxDecoration(
-            color: palette.surface,
-            border: Border.all(color: palette.border),
-            borderRadius: BorderRadius.circular(8),
-          ),
+          decoration: _settingsCardDecoration(context, palette),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [

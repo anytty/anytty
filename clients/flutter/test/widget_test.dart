@@ -17,13 +17,19 @@ void main() {
     anyttyRouter.go('/');
     final registry = EndpointRegistryV1(
       schemaVersion: 1,
-      defaultEndpointId: 'studio',
+      defaultEndpointId: 'device-studio-raw-id',
       endpoints: [
         EndpointConfigV1(
-          endpointId: 'studio',
+          endpointId: 'device-studio-raw-id',
           label: 'Studio Mac',
           platform: 'darwin',
           enabled: true,
+        ),
+        EndpointConfigV1(
+          endpointId: 'device-offline-raw-id',
+          label: 'Office PC',
+          platform: 'windows',
+          enabled: false,
         ),
       ],
     );
@@ -38,14 +44,31 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('Devices'), findsOneWidget);
-    expect(find.text('1 saved'), findsNothing);
-    expect(find.byKey(const ValueKey('device-header-status')), findsOneWidget);
+    expect(find.byKey(const ValueKey('header-scan-button')), findsOneWidget);
+    expect(find.byKey(const ValueKey('header-add-button')), findsOneWidget);
+    expect(find.byKey(const ValueKey('nav-tab-devices')), findsOneWidget);
+    expect(find.byKey(const ValueKey('nav-tab-assist')), findsOneWidget);
+    expect(find.byKey(const ValueKey('nav-tab-profile')), findsOneWidget);
+    expect(find.byKey(const ValueKey('device-section-online')), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('device-section-offline')),
+      findsOneWidget,
+    );
     expect(find.text('Studio Mac'), findsOneWidget);
-    expect(find.textContaining('darwin'), findsOneWidget);
+    expect(find.text('Office PC'), findsOneWidget);
+    // Raw endpoint IDs are hidden from main cards.
+    expect(find.text('device-studio-raw-id'), findsNothing);
+    expect(find.text('device-offline-raw-id'), findsNothing);
     expect(find.byTooltip('Search devices'), findsOneWidget);
     expect(find.byKey(const ValueKey('device-search-field')), findsNothing);
-    expect(find.byTooltip('Download center'), findsOneWidget);
+
+    // Collapsing the offline section hides offline cards and expands back on tap.
+    await tester.tap(find.byKey(const ValueKey('device-section-offline')));
+    await tester.pumpAndSettle();
+    expect(find.text('Office PC'), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('device-section-offline')));
+    await tester.pumpAndSettle();
+    expect(find.text('Office PC'), findsOneWidget);
 
     await tester.tap(find.byTooltip('Search devices'));
     await tester.pump();
@@ -75,6 +98,8 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Device actions'), findsOneWidget);
+    // Device ID remains accessible inside the device actions sheet.
+    expect(find.text('device-studio-raw-id'), findsOneWidget);
     expect(find.text('Display name'), findsOneWidget);
     expect(find.text('Default device'), findsOneWidget);
     expect(find.text('Connection'), findsOneWidget);
@@ -85,19 +110,25 @@ void main() {
     await tester.tap(find.byTooltip('Close device actions'));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byTooltip('Settings'));
+    // Switch to Assist tab and verify offline assist hub renders cleanly.
+    await tester.tap(find.byKey(const ValueKey('nav-tab-assist')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('assist-code-input')), findsOneWidget);
+    expect(find.byKey(const ValueKey('assist-scan-qr-tile')), findsOneWidget);
+    expect(find.byTooltip('Download center'), findsOneWidget);
+
+    // Switch to Me/Profile tab for account + settings.
+    await tester.tap(find.byKey(const ValueKey('nav-tab-profile')));
     await tester.pumpAndSettle();
 
-    expect(find.text('Settings'), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('profile-cloud-hero-card')),
+      findsOneWidget,
+    );
     expect(find.text('APPEARANCE'), findsOneWidget);
-    expect(find.bySemanticsLabel(RegExp('Terminal preview')), findsOneWidget);
     expect(find.text('Light'), findsOneWidget);
     expect(find.text('Dark'), findsOneWidget);
     expect(find.text('System'), findsWidgets);
-    expect(
-      tester.getSize(find.byTooltip('Decrease font size')).height,
-      greaterThanOrEqualTo(48),
-    );
     final light = tester.getSemantics(
       find.bySemanticsLabel('Light interface theme'),
     );
@@ -110,8 +141,9 @@ void main() {
     expect(light.flagsCollection.isButton, isTrue);
     expect(dark.flagsCollection.isButton, isTrue);
     expect(system.flagsCollection.isButton, isTrue);
-    expect(light.flagsCollection.isSelected, ui.Tristate.isFalse);
-    expect(dark.flagsCollection.isSelected, ui.Tristate.isTrue);
+    // Light is now the default appearance.
+    expect(light.flagsCollection.isSelected, ui.Tristate.isTrue);
+    expect(dark.flagsCollection.isSelected, ui.Tristate.isFalse);
     expect(system.flagsCollection.isSelected, ui.Tristate.isFalse);
     expect(
       tester.getSize(find.bySemanticsLabel('Light interface theme')).height,
@@ -143,11 +175,21 @@ void main() {
     await tester.tap(find.byTooltip('Back to settings'));
     await tester.pump(const Duration(milliseconds: 400));
 
+    await tester.scrollUntilVisible(
+      find.byKey(const ValueKey('petal-menu-settings-link')),
+      240,
+      scrollable: find.byType(Scrollable).last,
+    );
+    await tester.pumpAndSettle();
+    expect(find.bySemanticsLabel(RegExp('Terminal preview')), findsOneWidget);
+    expect(
+      tester.getSize(find.byTooltip('Decrease font size')).height,
+      greaterThanOrEqualTo(48),
+    );
+
     final petalMenuLink = find.byKey(
       const ValueKey('petal-menu-settings-link'),
     );
-    await tester.ensureVisible(petalMenuLink);
-    await tester.pumpAndSettle();
     expect(tester.getSemantics(petalMenuLink).flagsCollection.isButton, isTrue);
     await tester.tap(petalMenuLink);
     await tester.pumpAndSettle();
@@ -157,8 +199,10 @@ void main() {
     await tester.tap(find.byTooltip('Back to settings'));
     await tester.pumpAndSettle();
 
-    await tester.ensureVisible(
+    await tester.scrollUntilVisible(
       find.byKey(const ValueKey('terminal-theme-picker')),
+      240,
+      scrollable: find.byType(Scrollable).last,
     );
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('terminal-theme-picker')));
@@ -248,7 +292,7 @@ void main() {
     );
     expect(tester.takeException(), isNull);
 
-    await tester.tap(find.byTooltip('Back to devices'));
+    await tester.tap(find.byKey(const ValueKey('nav-tab-devices')));
     await tester.pumpAndSettle();
   });
 
@@ -274,10 +318,17 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(
-      find.textContaining(RegExp('No paired devices|暂无已配对设备')),
+      find.textContaining(RegExp('No paired devices|还没有可控制的设备')),
       findsOneWidget,
     );
-    expect(find.textContaining(RegExp('Scan service|扫描服务')), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('empty-cloud-action-button')),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(const ValueKey('empty-scan-pair-button')),
+      findsOneWidget,
+    );
     expect(tester.takeException(), isNull);
   });
 
@@ -303,10 +354,15 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Settings'));
+    await tester.tap(find.byKey(const ValueKey('nav-tab-profile')));
     await tester.pumpAndSettle();
 
-    expect(find.text('Settings'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.bySemanticsLabel('System interface theme'),
+      180,
+      scrollable: find.byType(Scrollable).last,
+    );
+    await tester.pumpAndSettle();
     expect(find.bySemanticsLabel('System interface theme'), findsOneWidget);
     expect(tester.takeException(), isNull);
 
@@ -320,7 +376,7 @@ void main() {
     expect(find.text('Terminal notifications'), findsOneWidget);
     expect(tester.takeException(), isNull);
 
-    await tester.tap(find.byTooltip('Back to devices'));
+    await tester.tap(find.byKey(const ValueKey('nav-tab-devices')));
     await tester.pumpAndSettle();
   });
 
@@ -343,7 +399,14 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Settings'));
+    await tester.tap(find.byKey(const ValueKey('nav-tab-profile')));
+    await tester.pumpAndSettle();
+
+    await tester.scrollUntilVisible(
+      find.byTooltip('Increase font size'),
+      240,
+      scrollable: find.byType(Scrollable).last,
+    );
     await tester.pumpAndSettle();
 
     await tester.tap(find.byTooltip('Increase font size'));
@@ -352,7 +415,7 @@ void main() {
     expect(tester.hasRunningAnimations, isFalse);
     expect(tester.takeException(), isNull);
 
-    await tester.tap(find.byTooltip('Back to devices'));
+    await tester.tap(find.byKey(const ValueKey('nav-tab-devices')));
     await tester.pumpAndSettle();
   });
 
@@ -396,10 +459,67 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('Online'), findsOneWidget);
-    expect(find.bySemanticsLabel(RegExp('Online')), findsOneWidget);
+    expect(find.byKey(const ValueKey('device-section-online')), findsOneWidget);
+    expect(find.text('Online'), findsWidgets);
+    expect(find.bySemanticsLabel(RegExp('Online')), findsWidgets);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets(
+    'dual-route endpoint with offline Cloud presence shows Direct ready in Online section',
+    (tester) async {
+      final endpoint = EndpointConfigV1(
+        endpointId: 'dual-mac',
+        label: 'Dual Mac',
+        platform: 'darwin',
+        enabled: true,
+        routes: [
+          EndpointRouteConfigV1(
+            routeId: 'direct',
+            enabled: true,
+            credentialRef: 'credential:dual-direct',
+            directQuic: DirectQUICRouteConfig(
+              signalingAddresses: ['192.168.1.10:41120'],
+              iceTcpAddresses: ['192.168.1.10:41121'],
+            ),
+          ),
+          EndpointRouteConfigV1(
+            routeId: 'cloud',
+            enabled: true,
+            credentialRef: 'credential:dual-cloud',
+            cloudQuic: CloudQUICRouteConfig(targetDeviceId: 'device-dual'),
+          ),
+        ],
+      );
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            endpointRegistryProvider.overrideWith(
+              (ref) async => EndpointRegistryV1(
+                schemaVersion: 1,
+                defaultEndpointId: endpoint.endpointId,
+                endpoints: [endpoint],
+              ),
+            ),
+            endpointCloudPresenceProvider.overrideWith(
+              (ref, endpointId) async => EndpointCloudPresenceGetResult(
+                endpointId: endpointId,
+                online: false,
+              ),
+            ),
+          ],
+          child: const AnyttyApp(),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const ValueKey('device-section-online')), findsOneWidget);
+      expect(find.byKey(const ValueKey('device-section-offline')), findsNothing);
+      expect(find.text('Direct ready'), findsOneWidget);
+      expect(find.text('Offline'), findsNothing);
+      expect(tester.takeException(), isNull);
+    },
+  );
 
   testWidgets('projects missing remote credentials as authorization required', (
     tester,

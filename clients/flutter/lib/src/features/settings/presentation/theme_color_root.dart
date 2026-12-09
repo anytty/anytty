@@ -38,7 +38,7 @@ final class _ThemeColorSettingsScreenState
     if (_draft == null && stored != null) _draft = stored;
     final colors = _draft ?? stored ?? AppColorPreferences.defaults;
     final appearance =
-        ref.watch(appAppearanceProvider).valueOrNull ?? AppAppearance.dark;
+        ref.watch(appAppearanceProvider).valueOrNull ?? AppAppearance.light;
     final palette = AnyttyPalette.of(context);
 
     return PopScope(

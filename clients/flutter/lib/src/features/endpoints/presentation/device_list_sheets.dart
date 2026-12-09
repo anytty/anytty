@@ -93,6 +93,55 @@ final class _DeviceActionsSheetState
                                 fontSize: 12,
                               ),
                             ),
+                            const SizedBox(height: 2),
+                            InkWell(
+                              borderRadius: BorderRadius.circular(4),
+                              onTap: () async {
+                                await Clipboard.setData(
+                                  ClipboardData(
+                                    text: widget.endpoint.endpointId,
+                                  ),
+                                );
+                                if (!context.mounted) return;
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(
+                                    content: Text(
+                                      anyttyText(
+                                        context,
+                                        en: 'Device ID copied',
+                                        zh: '设备 ID 已复制',
+                                      ),
+                                    ),
+                                  ),
+                                );
+                              },
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Flexible(
+                                    child: Text(
+                                      widget.endpoint.endpointId,
+                                      key: const ValueKey(
+                                        'device-actions-endpoint-id',
+                                      ),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        color: palette.faint,
+                                        fontFamily: 'JetBrainsMonoNerd',
+                                        fontSize: 10,
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 4),
+                                  Icon(
+                                    Icons.copy_rounded,
+                                    size: 11,
+                                    color: palette.faint,
+                                  ),
+                                ],
+                              ),
+                            ),
                           ],
                         ),
                       ),
@@ -476,59 +525,291 @@ final class _DeviceActionsSheetState
 }
 
 final class _EmptyDevices extends StatelessWidget {
-  const _EmptyDevices({required this.onPair});
+  const _EmptyDevices({
+    required this.signedIn,
+    required this.onPair,
+    required this.onCloudAction,
+  });
 
+  final bool signedIn;
   final VoidCallback onPair;
+  final VoidCallback onCloudAction;
 
   @override
   Widget build(BuildContext context) {
     final palette = AnyttyPalette.of(context);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Container(
       padding: const EdgeInsets.all(24),
       decoration: BoxDecoration(
         color: palette.surface,
-        border: Border.all(color: palette.border),
-        borderRadius: BorderRadius.circular(8),
+        border: Border.all(
+          color: isDark
+              ? palette.border
+              : palette.border.withValues(alpha: 0.75),
+        ),
+        borderRadius: BorderRadius.circular(16),
+        boxShadow: isDark
+            ? null
+            : const [
+                BoxShadow(
+                  color: Color(0x0A0F172A),
+                  blurRadius: 12,
+                  offset: Offset(0, 4),
+                ),
+              ],
       ),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Container(
-            width: 40,
-            height: 40,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: palette.surfaceRaised,
-              border: Border.all(color: palette.border),
-              borderRadius: BorderRadius.circular(6),
+          Center(
+            child: Container(
+              width: 56,
+              height: 56,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: palette.accent.withValues(alpha: 0.12),
+                borderRadius: BorderRadius.circular(16),
+              ),
+              child: Icon(
+                Icons.devices_rounded,
+                size: 28,
+                color: palette.accent,
+              ),
             ),
-            child: Icon(Icons.dns_outlined, size: 24, color: palette.text),
           ),
-          const SizedBox(height: 20),
+          const SizedBox(height: 18),
           Text(
-            anyttyText(context, en: 'No paired devices', zh: '暂无已配对设备'),
-            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
+            anyttyText(context, en: 'No paired devices', zh: '还没有可控制的设备'),
+            textAlign: TextAlign.center,
+            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
           ),
           const SizedBox(height: 8),
           Text(
             anyttyText(
               context,
-              en: 'Pair this app with an AnyTTY endpoint to begin.',
-              zh: '与 AnyTTY 端点配对后即可开始使用。',
+              en: 'Sign in to AnyTTY Cloud to sync your computers, or scan a QR code for instant offline LAN pairing.',
+              zh: '登录 AnyTTY Cloud 自动同步你的电脑，或直接扫码添加离线局域网设备。',
             ),
-            style: TextStyle(color: palette.muted, height: 1.5),
+            textAlign: TextAlign.center,
+            style: TextStyle(color: palette.muted, fontSize: 13, height: 1.5),
           ),
-          const SizedBox(height: 24),
-          SizedBox(
-            width: double.infinity,
-            height: 48,
-            child: FilledButton.icon(
-              onPressed: onPair,
-              icon: const Icon(Icons.qr_code_scanner_rounded, size: 18),
-              label: Text(anyttyText(context, en: 'Scan service', zh: '扫描服务')),
+          const SizedBox(height: 22),
+          FilledButton.icon(
+            key: const ValueKey('empty-cloud-action-button'),
+            onPressed: onCloudAction,
+            icon: Icon(
+              signedIn ? Icons.sync_rounded : Icons.cloud_outlined,
+              size: 18,
+            ),
+            label: Text(
+              signedIn
+                  ? anyttyText(
+                      context,
+                      en: 'Sync Cloud devices',
+                      zh: '立即同步云端设备',
+                    )
+                  : anyttyText(
+                      context,
+                      en: 'Sign in to AnyTTY Cloud',
+                      zh: '登录 AnyTTY Cloud',
+                    ),
+            ),
+          ),
+          const SizedBox(height: 10),
+          OutlinedButton.icon(
+            key: const ValueKey('empty-scan-pair-button'),
+            onPressed: onPair,
+            icon: const Icon(Icons.qr_code_scanner_rounded, size: 18),
+            label: Text(
+              anyttyText(context, en: 'Scan QR to add device', zh: '扫码添加设备'),
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+Future<void> _showAddDeviceSheet(
+  BuildContext context, {
+  required bool signedIn,
+  required VoidCallback onScanQr,
+  required VoidCallback onPastePayload,
+  required VoidCallback onCloudAction,
+}) async {
+  await showModalBottomSheet<void>(
+    context: context,
+    useSafeArea: true,
+    showDragHandle: true,
+    builder: (sheetContext) {
+      final palette = AnyttyPalette.of(sheetContext);
+      return SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              anyttyText(sheetContext, en: 'Add device', zh: '添加设备'),
+              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              anyttyText(
+                sheetContext,
+                en: 'Pair over LAN, SSH, or sync automatically with AnyTTY Cloud.',
+                zh: '支持局域网扫码直连、粘贴配对码，或通过 AnyTTY Cloud 自动同步。',
+              ),
+              style: TextStyle(color: palette.muted, fontSize: 13, height: 1.4),
+            ),
+            const SizedBox(height: 16),
+            _AddDeviceOptionTile(
+              key: const ValueKey('add-device-scan-qr'),
+              icon: Icons.qr_code_scanner_rounded,
+              iconColor: palette.accent,
+              title: anyttyText(sheetContext, en: 'Scan QR code', zh: '扫码配对'),
+              subtitle: anyttyText(
+                sheetContext,
+                en: 'Works offline on LAN or with direct/SSH pairing codes',
+                zh: '扫描电脑端二维码，支持离线局域网、直连与 SSH 配对',
+              ),
+              onTap: () {
+                Navigator.of(sheetContext).pop();
+                onScanQr();
+              },
+            ),
+            const SizedBox(height: 10),
+            _AddDeviceOptionTile(
+              key: const ValueKey('add-device-paste-payload'),
+              icon: Icons.content_paste_rounded,
+              iconColor: palette.accent,
+              title: anyttyText(
+                sheetContext,
+                en: 'Paste pairing payload',
+                zh: '粘贴配对码 / 手动导入',
+              ),
+              subtitle: anyttyText(
+                sheetContext,
+                en: 'Import a portable pairing string or SSH route bundle',
+                zh: '粘贴 portable 配对码导入设备与直连/SSH 线路',
+              ),
+              onTap: () {
+                Navigator.of(sheetContext).pop();
+                onPastePayload();
+              },
+            ),
+            const SizedBox(height: 10),
+            _AddDeviceOptionTile(
+              key: const ValueKey('add-device-cloud-sync'),
+              icon: signedIn ? Icons.sync_rounded : Icons.cloud_outlined,
+              iconColor: signedIn ? palette.success : palette.accent,
+              title: signedIn
+                  ? anyttyText(
+                      sheetContext,
+                      en: 'Sync Cloud devices',
+                      zh: '同步 AnyTTY Cloud 设备',
+                    )
+                  : anyttyText(
+                      sheetContext,
+                      en: 'Sign in to AnyTTY Cloud',
+                      zh: '登录 AnyTTY Cloud 同步',
+                    ),
+              subtitle: signedIn
+                  ? anyttyText(
+                      sheetContext,
+                      en: 'Refresh devices signed into your account',
+                      zh: '立即拉取同账号下的最新在线电脑',
+                    )
+                  : anyttyText(
+                      sheetContext,
+                      en: 'Sign in with Email, GitHub, or Google to auto-sync',
+                      zh: '支持邮箱、GitHub 或 Google 一键登录同步设备',
+                    ),
+              onTap: () {
+                Navigator.of(sheetContext).pop();
+                onCloudAction();
+              },
+            ),
+          ],
+        ),
+      );
+    },
+  );
+}
+
+final class _AddDeviceOptionTile extends StatelessWidget {
+  const _AddDeviceOptionTile({
+    super.key,
+    required this.icon,
+    required this.iconColor,
+    required this.title,
+    required this.subtitle,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final Color iconColor;
+  final String title;
+  final String subtitle;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = AnyttyPalette.of(context);
+    return Material(
+      color: palette.surfaceRaised,
+      borderRadius: BorderRadius.circular(14),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(14),
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: palette.border),
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: 40,
+                height: 40,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: iconColor.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Icon(icon, color: iconColor, size: 20),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      style: const TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      subtitle,
+                      style: TextStyle(
+                        color: palette.muted,
+                        fontSize: 12,
+                        height: 1.35,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              Icon(Icons.chevron_right_rounded, color: palette.faint, size: 20),
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -655,11 +936,15 @@ IconData _platformIcon(String value) {
 Future<void> _showPairingSheet(
   BuildContext context, {
   EndpointConfigV1? reauthorizeEndpoint,
+  bool initialPasteOpen = false,
 }) async {
   await Navigator.of(context).push<void>(
     MaterialPageRoute(
       fullscreenDialog: true,
-      builder: (_) => _PairingSheet(reauthorizeEndpoint: reauthorizeEndpoint),
+      builder: (_) => _PairingSheet(
+        reauthorizeEndpoint: reauthorizeEndpoint,
+        initialPasteOpen: initialPasteOpen,
+      ),
     ),
   );
 }

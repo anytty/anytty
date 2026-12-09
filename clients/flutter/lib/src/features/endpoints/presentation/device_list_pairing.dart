@@ -1,9 +1,13 @@
 part of 'device_list_screen.dart';
 
 final class _PairingSheet extends ConsumerStatefulWidget {
-  const _PairingSheet({this.reauthorizeEndpoint});
+  const _PairingSheet({
+    this.reauthorizeEndpoint,
+    this.initialPasteOpen = false,
+  });
 
   final EndpointConfigV1? reauthorizeEndpoint;
+  final bool initialPasteOpen;
 
   @override
   ConsumerState<_PairingSheet> createState() => _PairingSheetState();
@@ -14,10 +18,16 @@ final class _PairingSheetState extends ConsumerState<_PairingSheet> {
   final _scanner = MobileScannerController();
   bool _submitting = false;
   bool _scanAccepted = false;
-  bool _pasteOpen = false;
+  late bool _pasteOpen;
   String? _error;
   String? _lastDismissedQrValue;
   DateTime? _lastDismissedQrUntil;
+
+  @override
+  void initState() {
+    super.initState();
+    _pasteOpen = widget.initialPasteOpen;
+  }
 
   @override
   void dispose() {

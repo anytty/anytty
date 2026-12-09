@@ -592,6 +592,306 @@ void main() {
       expect(repo.approveCalls, [('WXYZ-1234', true)]);
     },
   );
+
+  group('isAllowedVerificationUri', () {
+    test('allows https and loopback http URIs and rejects unsafe schemes', () {
+      expect(
+        isAllowedVerificationUri(
+          Uri.parse('https://cloud.anytty.com/api/auth/github/authorize?user_code=ABCD-1234'),
+        ),
+        isTrue,
+      );
+      expect(
+        isAllowedVerificationUri(
+          Uri.parse('http://127.0.0.1:8080/api/auth/google/authorize?user_code=ABCD-1234'),
+        ),
+        isTrue,
+      );
+      expect(
+        isAllowedVerificationUri(
+          Uri.parse('http://cloud.anytty.com/api/auth/github/authorize'),
+        ),
+        isFalse,
+      );
+      expect(
+        isAllowedVerificationUri(
+          Uri.parse('https://user:pass@cloud.anytty.com/api/auth/github/authorize'),
+        ),
+        isFalse,
+      );
+      expect(
+        isAllowedVerificationUri(Uri.parse('javascript:alert(1)')),
+        isFalse,
+      );
+    });
+  });
+
+  testWidgets(
+    'CloudAccountLoginSheet GitHub OAuth opens authorize URL, polls until approved, syncs, and pops true',
+    (tester) async {
+      final repo = _FakeCloudAccountRepository();
+      final launcher = _RecordingUriLauncher();
+      var poppedResult = false;
+      var statusReads = 0;
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            cloudAccountRepositoryProvider.overrideWith((ref) async => repo),
+            externalUriLauncherProvider.overrideWithValue(launcher),
+            endpointRegistryProvider.overrideWith(
+              (ref) async => EndpointRegistryV1(),
+            ),
+            cloudAccountStatusProvider.overrideWith((ref) async {
+              statusReads += 1;
+              return repo.getStatus();
+            }),
+          ],
+          child: MaterialApp(
+            locale: const Locale('zh', 'CN'),
+            supportedLocales: AnyttyLocalizations.supportedLocales,
+            localizationsDelegates: const [
+              AnyttyLocalizations.delegate,
+              GlobalMaterialLocalizations.delegate,
+              GlobalWidgetsLocalizations.delegate,
+              GlobalCupertinoLocalizations.delegate,
+            ],
+            theme: anyttyTheme(Brightness.light),
+            home: Scaffold(
+              body: Consumer(
+                builder: (context, ref, _) {
+                  ref.watch(cloudAccountStatusProvider);
+                  return ElevatedButton(
+                    onPressed: () async {
+                      poppedResult = await showCloudAccountLoginSheet(context);
+                    },
+                    child: const Text('Open Login'),
+                  );
+                },
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final initialStatusReads = statusReads;
+
+      await tester.tap(find.text('Open Login'));
+      await tester.pumpAndSettle();
+
+      await tester.ensureVisible(
+        find.byKey(const ValueKey('cloud-login-github-button')),
+      );
+      await tester.tap(find.byKey(const ValueKey('cloud-login-github-button')));
+      await tester.pump();
+      await tester.pump();
+
+      expect(repo.startLoginCalls, 1);
+      expect(
+        launcher.openedUris.single.toString(),
+        'https://cloud.anytty.com/api/auth/github/authorize?user_code=ABCD-1234',
+      );
+      expect(
+        find.byKey(const ValueKey('cloud-login-oauth-waiting-title')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const ValueKey('cloud-login-oauth-user-code')),
+        findsOneWidget,
+      );
+      expect(find.text('ABCD-1234'), findsOneWidget);
+
+      // First scheduled poll at 2s returns pending.
+      await tester.pump(const Duration(seconds: 2));
+      expect(repo.pollCalls, 1);
+      expect(find.byType(CloudAccountLoginSheet), findsOneWidget);
+
+      // Second scheduled poll at +2s returns approved -> pops true & syncs.
+      await tester.pump(const Duration(seconds: 2));
+      await tester.pumpAndSettle();
+
+      expect(repo.pollCalls, 2);
+      expect(poppedResult, isTrue);
+      expect(find.byType(CloudAccountLoginSheet), findsNothing);
+      expect(repo.syncCalls, 1);
+      expect(statusReads, greaterThan(initialStatusReads));
+    },
+  );
+
+  testWidgets(
+    'CloudAccountLoginSheet Google OAuth opens authorize URL and Cancel stops polling cleanly',
+    (tester) async {
+      final repo = _FakeCloudAccountRepository()..alwaysPendingPoll = true;
+      final launcher = _RecordingUriLauncher();
+
+      await tester.pumpWidget(
+        wrapApp(
+          Builder(
+            builder: (context) => ElevatedButton(
+              onPressed: () => showCloudAccountLoginSheet(context),
+              child: const Text('Open Login'),
+            ),
+          ),
+          repo: repo,
+          launcher: launcher,
+        ),
+      );
+
+      await tester.tap(find.text('Open Login'));
+      await tester.pumpAndSettle();
+
+      await tester.ensureVisible(
+        find.byKey(const ValueKey('cloud-login-google-button')),
+      );
+      await tester.tap(find.byKey(const ValueKey('cloud-login-google-button')));
+      await tester.pump();
+      await tester.pump();
+
+      expect(
+        launcher.openedUris.single.toString(),
+        'https://cloud.anytty.com/api/auth/google/authorize?user_code=ABCD-1234',
+      );
+      expect(
+        find.byKey(const ValueKey('cloud-login-oauth-waiting-title')),
+        findsOneWidget,
+      );
+
+      // App lifecycle resume triggers an immediate poll.
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pump();
+      expect(repo.pollCalls, 1);
+
+      // Tap Cancel: stops polling timer and returns to form cleanly.
+      await tester.tap(find.byKey(const ValueKey('cloud-login-oauth-cancel')));
+      await tester.pump();
+      expect(
+        find.byKey(const ValueKey('cloud-login-oauth-waiting-title')),
+        findsNothing,
+      );
+      expect(
+        find.byKey(const ValueKey('cloud-login-github-button')),
+        findsOneWidget,
+      );
+
+      final pollsAtCancel = repo.pollCalls;
+      await tester.pump(const Duration(seconds: 10));
+      expect(repo.pollCalls, pollsAtCancel);
+      expect(repo.syncCalls, 0);
+    },
+  );
+
+  testWidgets(
+    'CloudAccountLoginSheet normalizes trailing-slash controllerOrigin, retries transient poll errors, and pauses/resumes cleanly',
+    (tester) async {
+      final repo = _FakeCloudAccountRepository()
+        ..startControllerOrigin = 'https://cloud.anytty.com/'
+        ..startIntervalSeconds = 2
+        ..transientPollErrorsRemaining = 2;
+      final launcher = _RecordingUriLauncher();
+      var poppedResult = false;
+
+      await tester.pumpWidget(
+        wrapApp(
+          Builder(
+            builder: (context) => ElevatedButton(
+              onPressed: () async {
+                poppedResult = await showCloudAccountLoginSheet(context);
+              },
+              child: const Text('Open Login'),
+            ),
+          ),
+          repo: repo,
+          launcher: launcher,
+        ),
+      );
+
+      await tester.tap(find.text('Open Login'));
+      await tester.pumpAndSettle();
+
+      await tester.ensureVisible(
+        find.byKey(const ValueKey('cloud-login-github-button')),
+      );
+      await tester.tap(find.byKey(const ValueKey('cloud-login-github-button')));
+      await tester.pump();
+      await tester.pump();
+
+      // Trailing slash must NOT produce //api/auth/github/authorize.
+      expect(
+        launcher.openedUris.single.toString(),
+        'https://cloud.anytty.com/api/auth/github/authorize?user_code=ABCD-1234',
+      );
+      expect(
+        find.byKey(const ValueKey('cloud-login-oauth-user-code')),
+        findsOneWidget,
+      );
+
+      // Pause lifecycle (user switched to browser): stops timer without wiping OAuth state.
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 10));
+      expect(repo.pollCalls, 0);
+      expect(
+        find.byKey(const ValueKey('cloud-login-oauth-waiting-title')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const ValueKey('cloud-login-oauth-user-code')),
+        findsOneWidget,
+      );
+
+      // Resume lifecycle: triggers immediate poll #1 -> transient error #1 (must NOT abort).
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pump();
+      expect(repo.pollCalls, 1);
+      expect(
+        find.byKey(const ValueKey('cloud-login-oauth-waiting-title')),
+        findsOneWidget,
+      );
+
+      // Backoff timer (2 + 2 = 4s) -> poll #2 -> transient error #2 (must NOT abort).
+      await tester.pump(const Duration(seconds: 4));
+      expect(repo.pollCalls, 2);
+      expect(
+        find.byKey(const ValueKey('cloud-login-oauth-waiting-title')),
+        findsOneWidget,
+      );
+
+      // Backoff timer (4 + 2 = 6s) -> poll #3 -> approved!
+      await tester.pump(const Duration(seconds: 6));
+      await tester.pumpAndSettle();
+
+      expect(repo.pollCalls, 3);
+      expect(poppedResult, isTrue);
+      expect(find.byType(CloudAccountLoginSheet), findsNothing);
+      expect(repo.syncCalls, 1);
+    },
+  );
+
+  testWidgets(
+    'ProfileSettingsTab safely extracts emoji grapheme initial for avatar',
+    (tester) async {
+      final repo = _FakeCloudAccountRepository()
+        ..status = CloudAccountStatusResult(
+          signedIn: true,
+          accountId: 'acct-emoji',
+          email: 'emoji@example.com',
+          displayName: '🚀 Alice',
+        );
+
+      await tester.pumpWidget(
+        wrapApp(const ProfileSettingsTab(), repo: repo),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('🚀'), findsOneWidget);
+      expect(find.text('🚀 Alice'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
 }
 
 final class _RecordingUriLauncher implements ExternalUriLauncher {
@@ -607,13 +907,20 @@ final class _FakeCloudAccountRepository implements CloudAccountRepositoryApi {
   CloudAccountStatusResult status = CloudAccountStatusResult(signedIn: false);
   SelfRelayConfig relayConfig = SelfRelayConfig(enabled: false);
   int _pollCount = 0;
+  int startLoginCalls = 0;
   int syncCalls = 0;
   int logoutCalls = 0;
+  bool alwaysPendingPoll = false;
+  int transientPollErrorsRemaining = 0;
+  String startControllerOrigin = 'https://cloud.anytty.com';
+  int startIntervalSeconds = 1;
   Completer<void>? syncCompleter;
   String? passwordLoginError;
   String? lastLogin;
   String? lastPassword;
   final List<(String, bool)> approveCalls = [];
+
+  int get pollCalls => _pollCount;
 
   @override
   Future<CloudAccountStatusResult> getStatus() async => status.deepCopy();
@@ -623,12 +930,13 @@ final class _FakeCloudAccountRepository implements CloudAccountRepositoryApi {
     String deviceName = '',
     String controllerOrigin = '',
   }) async {
+    startLoginCalls += 1;
     return CloudAccountLoginStartResult(
       deviceCode: 'device-code-1',
       userCode: 'ABCD-1234',
       verificationUri: 'https://cloud.anytty.com/device',
-      intervalSeconds: 1,
-      controllerOrigin: 'https://cloud.anytty.com',
+      intervalSeconds: startIntervalSeconds,
+      controllerOrigin: startControllerOrigin,
     );
   }
 
@@ -639,7 +947,11 @@ final class _FakeCloudAccountRepository implements CloudAccountRepositoryApi {
     Future<void>? cancelWhen,
   }) async {
     _pollCount += 1;
-    if (_pollCount == 1) {
+    if (transientPollErrorsRemaining > 0) {
+      transientPollErrorsRemaining -= 1;
+      throw const AnyttyOperationException('Temporary network error');
+    }
+    if (alwaysPendingPoll || _pollCount == 1) {
       return CloudAccountLoginPollResult(status: 'pending', intervalSeconds: 1);
     }
     status = CloudAccountStatusResult(

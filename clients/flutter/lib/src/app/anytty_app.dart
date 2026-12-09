@@ -204,7 +204,7 @@ final class _AnyttyAppState extends ConsumerState<AnyttyApp> {
   @override
   Widget build(BuildContext context) {
     final appearance =
-        ref.watch(appAppearanceProvider).valueOrNull ?? AppAppearance.dark;
+        ref.watch(appAppearanceProvider).valueOrNull ?? AppAppearance.light;
     final language =
         ref.watch(appLanguageProvider).valueOrNull ?? AppLanguage.system;
     final colors =

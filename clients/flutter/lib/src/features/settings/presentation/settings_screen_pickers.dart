@@ -449,9 +449,9 @@ final class _AppearancePicker extends StatelessWidget {
       height: 58,
       padding: const EdgeInsets.all(4),
       decoration: BoxDecoration(
-        color: palette.surfaceRaised,
+        color: palette.surface,
         border: Border.all(color: palette.border),
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.circular(14),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -517,9 +517,9 @@ final class _AppearanceOption extends StatelessWidget {
       excludeSemantics: true,
       child: Material(
         color: selected ? palette.accent : Colors.transparent,
-        borderRadius: BorderRadius.circular(6),
+        borderRadius: BorderRadius.circular(10),
         child: InkWell(
-          borderRadius: BorderRadius.circular(6),
+          borderRadius: BorderRadius.circular(10),
           onTap: onPressed,
           child: Row(
             mainAxisAlignment: MainAxisAlignment.center,

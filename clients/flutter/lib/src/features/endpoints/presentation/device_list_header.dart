@@ -1,80 +1,5 @@
 part of 'device_list_screen.dart';
 
-final class _RaisedHeaderAction extends StatelessWidget {
-  const _RaisedHeaderAction({required this.child});
-
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) =>
-      Transform.translate(offset: const Offset(0, -18), child: child);
-}
-
-final class _CloudAccountHeaderAction extends StatelessWidget {
-  const _CloudAccountHeaderAction({
-    required this.signedIn,
-    required this.enabled,
-    required this.onTap,
-  });
-
-  final bool signedIn;
-  final bool enabled;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final palette = AnyttyPalette.of(context);
-    final label = signedIn
-        ? anyttyText(context, en: 'Cloud account (signed in)', zh: 'Cloud 账号（已登录）')
-        : anyttyText(context, en: 'Sign in to Cloud', zh: '登录 Cloud');
-    return Tooltip(
-      message: label,
-      child: Semantics(
-        button: true,
-        label: label,
-        child: InkResponse(
-          key: const ValueKey('device-header-cloud-account'),
-          onTap: enabled ? onTap : null,
-          radius: 24,
-          child: SizedBox.square(
-            dimension: 48,
-            child: Center(
-              child: Stack(
-                alignment: Alignment.center,
-                clipBehavior: Clip.none,
-                children: [
-                  Icon(
-                    signedIn ? Icons.cloud_done_outlined : Icons.cloud_outlined,
-                    color: signedIn ? palette.accent : palette.muted,
-                    size: 21,
-                  ),
-                  if (signedIn)
-                    Positioned(
-                      right: -2,
-                      top: -1,
-                      child: Container(
-                        width: 7,
-                        height: 7,
-                        decoration: BoxDecoration(
-                          color: palette.success,
-                          shape: BoxShape.circle,
-                          border: Border.all(
-                            color: palette.background,
-                            width: 1.5,
-                          ),
-                        ),
-                      ),
-                    ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 AsyncValue<EndpointCloudPresenceGetResult>? _cloudPresenceFor(
   WidgetRef ref,
   EndpointConfigV1 endpoint,
@@ -87,90 +12,139 @@ AsyncValue<EndpointCloudPresenceGetResult>? _cloudPresenceFor(
   return ref.watch(endpointCloudPresenceProvider(endpoint.endpointId));
 }
 
-final class _DeviceHeaderStatus extends StatelessWidget {
-  const _DeviceHeaderStatus({
-    required this.onlineCount,
-    required this.totalCount,
+final class _DevicesTopHeader extends StatelessWidget {
+  const _DevicesTopHeader({
     required this.refreshing,
-    required this.onRefresh,
+    required this.enabled,
+    required this.onScan,
+    required this.onAdd,
   });
 
-  final int onlineCount;
-  final int totalCount;
   final bool refreshing;
-  final VoidCallback onRefresh;
+  final bool enabled;
+  final VoidCallback onScan;
+  final VoidCallback onAdd;
 
   @override
   Widget build(BuildContext context) {
     final palette = AnyttyPalette.of(context);
-    final status = anyttyText(
-      context,
-      en: '$onlineCount of $totalCount devices online. Refresh',
-      zh: '$onlineCount/$totalCount 台在线，刷新',
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return SafeArea(
+      bottom: false,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(20, 12, 16, 10),
+        child: Row(
+          children: [
+            Expanded(
+              child: Row(
+                children: [
+                  Flexible(
+                    child: Text(
+                      anyttyText(context, en: 'Devices', zh: '可控设备'),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: palette.text,
+                        fontSize: 24,
+                        fontWeight: FontWeight.w700,
+                        height: 1.15,
+                      ),
+                    ),
+                  ),
+                  if (refreshing) ...[
+                    const SizedBox(width: 10),
+                    SizedBox.square(
+                      dimension: 14,
+                      child: CircularProgressIndicator(
+                        key: const ValueKey('header-sync-spinner'),
+                        strokeWidth: 2,
+                        color: palette.accent,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            _HeaderCircleAction(
+              key: const ValueKey('header-scan-button'),
+              icon: Icons.qr_code_scanner_rounded,
+              tooltip: anyttyText(context, en: 'Scan QR', zh: '扫一扫'),
+              enabled: enabled,
+              onTap: onScan,
+              isDark: isDark,
+            ),
+            const SizedBox(width: 8),
+            _HeaderCircleAction(
+              key: const ValueKey('header-add-button'),
+              icon: Icons.add_rounded,
+              tooltip: anyttyText(context, en: 'Add device', zh: '添加设备'),
+              enabled: enabled,
+              primary: true,
+              onTap: onAdd,
+              isDark: isDark,
+            ),
+          ],
+        ),
+      ),
     );
+  }
+}
+
+final class _HeaderCircleAction extends StatelessWidget {
+  const _HeaderCircleAction({
+    super.key,
+    required this.icon,
+    required this.tooltip,
+    required this.enabled,
+    required this.onTap,
+    required this.isDark,
+    this.primary = false,
+  });
+
+  final IconData icon;
+  final String tooltip;
+  final bool enabled;
+  final VoidCallback onTap;
+  final bool isDark;
+  final bool primary;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = AnyttyPalette.of(context);
+    final bg = primary
+        ? palette.accent.withValues(alpha: isDark ? 0.22 : 0.12)
+        : palette.surface;
+    final fg = primary ? palette.accent : palette.text;
     return Tooltip(
-      message: status,
+      message: tooltip,
       child: Semantics(
         button: true,
-        liveRegion: true,
-        label: status,
-        child: InkResponse(
-          key: const ValueKey('device-header-status'),
-          onTap: refreshing ? null : onRefresh,
-          radius: 24,
-          child: SizedBox.square(
-            dimension: 48,
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                SizedBox.square(
-                  dimension: 19,
-                  child: refreshing
-                      ? CircularProgressIndicator(
-                          color: palette.accent,
-                          strokeWidth: 2,
-                        )
-                      : Stack(
-                          alignment: Alignment.center,
-                          clipBehavior: Clip.none,
-                          children: [
-                            Icon(
-                              Icons.refresh_rounded,
-                              color: palette.muted,
-                              size: 19,
-                            ),
-                            Positioned(
-                              right: -1,
-                              top: -1,
-                              child: Container(
-                                width: 7,
-                                height: 7,
-                                decoration: BoxDecoration(
-                                  color: onlineCount > 0
-                                      ? palette.success
-                                      : palette.faint,
-                                  shape: BoxShape.circle,
-                                  border: Border.all(
-                                    color: palette.background,
-                                    width: 1.5,
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                ),
-                const SizedBox(height: 1),
-                Text(
-                  '$onlineCount/$totalCount',
-                  textScaler: TextScaler.noScaling,
-                  style: TextStyle(
-                    color: palette.muted,
-                    fontSize: 9,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ],
+        enabled: enabled,
+        label: tooltip,
+        child: Material(
+          color: enabled ? bg : bg.withValues(alpha: 0.5),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+            side: BorderSide(
+              color: primary
+                  ? palette.accent.withValues(alpha: isDark ? 0.35 : 0.22)
+                  : (isDark
+                        ? palette.border
+                        : palette.border.withValues(alpha: 0.85)),
+            ),
+          ),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(12),
+            onTap: enabled ? onTap : null,
+            child: SizedBox(
+              width: 40,
+              height: 40,
+              child: Icon(
+                icon,
+                size: 20,
+                color: enabled ? fg : palette.faint,
+              ),
             ),
           ),
         ),
@@ -254,6 +228,58 @@ final class _DeviceSearchField extends StatelessWidget {
   }
 }
 
+final class _CompactSearchPill extends StatelessWidget {
+  const _CompactSearchPill({required this.onTap});
+
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = AnyttyPalette.of(context);
+    return Tooltip(
+      message: anyttyText(context, en: 'Search devices', zh: '搜索设备'),
+      child: Semantics(
+        button: true,
+        label: anyttyText(context, en: 'Search devices', zh: '搜索设备'),
+        child: Material(
+          color: palette.surface,
+          borderRadius: BorderRadius.circular(12),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(12),
+            onTap: onTap,
+            child: Container(
+              height: 40,
+              padding: const EdgeInsets.symmetric(horizontal: 14),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: palette.border),
+              ),
+              child: Row(
+                children: [
+                  Icon(Icons.search_rounded, size: 18, color: palette.faint),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      anyttyText(context, en: 'Search devices', zh: '搜索设备'),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: palette.faint,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 final class _NoMatchingDevices extends StatelessWidget {
   const _NoMatchingDevices();
 
@@ -276,69 +302,104 @@ final class _NoMatchingDevices extends StatelessWidget {
   }
 }
 
-final class _DeviceSectionHeading extends StatelessWidget {
-  const _DeviceSectionHeading({
+final class _CollapsibleDeviceSection extends StatelessWidget {
+  const _CollapsibleDeviceSection({
+    required this.headerKey,
+    required this.title,
     required this.count,
-    required this.searchOpen,
-    required this.searchController,
-    required this.searchFocusNode,
-    required this.onOpenSearch,
-    required this.onCloseSearch,
+    required this.expanded,
+    required this.onToggle,
+    required this.endpoints,
+    required this.defaultEndpointId,
+    required this.searchQuery,
+    required this.onActions,
+    this.trailingAction,
   });
 
+  final Key headerKey;
+  final String title;
   final int count;
-  final bool searchOpen;
-  final TextEditingController searchController;
-  final FocusNode searchFocusNode;
-  final VoidCallback onOpenSearch;
-  final VoidCallback onCloseSearch;
+  final bool expanded;
+  final VoidCallback onToggle;
+  final List<EndpointConfigV1> endpoints;
+  final String defaultEndpointId;
+  final String searchQuery;
+  final ValueChanged<EndpointConfigV1> onActions;
+  final Widget? trailingAction;
 
   @override
   Widget build(BuildContext context) {
     final palette = AnyttyPalette.of(context);
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 4),
-      child: searchOpen
-          ? _DeviceSearchField(
-              controller: searchController,
-              focusNode: searchFocusNode,
-              onClose: onCloseSearch,
-            )
-          : Row(
-              crossAxisAlignment: CrossAxisAlignment.center,
-              children: [
-                Text(
-                  anyttyText(context, en: 'My devices', zh: '我的设备'),
-                  style: const TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w700,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: InkWell(
+                key: headerKey,
+                borderRadius: BorderRadius.circular(10),
+                onTap: onToggle,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 4,
+                    vertical: 6,
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Flexible(
+                        child: Text(
+                          title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: palette.muted,
+                            fontSize: 13,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      Text(
+                        '$count',
+                        style: TextStyle(
+                          color: palette.faint,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      const SizedBox(width: 4),
+                      AnimatedRotation(
+                        turns: expanded ? 0 : -0.25,
+                        duration: AnyttyMotion.resolve(
+                          context,
+                          AnyttyMotion.quick,
+                        ),
+                        child: Icon(
+                          Icons.keyboard_arrow_down_rounded,
+                          size: 18,
+                          color: palette.faint,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
-                const SizedBox(width: 8),
-                Text(
-                  '$count',
-                  style: TextStyle(
-                    color: palette.faint,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                const Spacer(),
-                SizedBox.square(
-                  dimension: 40,
-                  child: IconButton(
-                    tooltip: anyttyText(
-                      context,
-                      en: 'Search devices',
-                      zh: '搜索设备',
-                    ),
-                    onPressed: onOpenSearch,
-                    padding: EdgeInsets.zero,
-                    icon: const Icon(Icons.search_rounded, size: 20),
-                  ),
-                ),
-              ],
+              ),
             ),
+            ?trailingAction,
+          ],
+        ),
+        if (expanded) ...[
+          const SizedBox(height: 8),
+          _DeviceListPanel(
+            endpoints: endpoints,
+            defaultEndpointId: defaultEndpointId,
+            searchQuery: searchQuery,
+            onActions: onActions,
+          ),
+        ],
+      ],
     );
   }
 }
@@ -367,9 +428,119 @@ final class _DeviceListPanel extends StatelessWidget {
             searchQuery: searchQuery,
             onActions: () => onActions(endpoints[index]),
           ),
-          if (index != endpoints.length - 1) const SizedBox(height: 10),
+          if (index != endpoints.length - 1) const SizedBox(height: 12),
         ],
       ],
+    );
+  }
+}
+
+final class _HomeBottomNavBar extends StatelessWidget {
+  const _HomeBottomNavBar({
+    required this.selectedIndex,
+    required this.onSelect,
+  });
+
+  final int selectedIndex;
+  final ValueChanged<int> onSelect;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = AnyttyPalette.of(context);
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: palette.surface,
+        border: Border(top: BorderSide(color: palette.border)),
+      ),
+      child: SafeArea(
+        top: false,
+        child: SizedBox(
+          height: 60,
+          child: Row(
+            children: [
+              Expanded(
+                child: _BottomNavItem(
+                  key: const ValueKey('nav-tab-devices'),
+                  selected: selectedIndex == 0,
+                  activeIcon: Icons.devices_rounded,
+                  inactiveIcon: Icons.devices_outlined,
+                  label: anyttyText(context, en: 'Devices', zh: '我的设备'),
+                  onTap: () => onSelect(0),
+                ),
+              ),
+              Expanded(
+                child: _BottomNavItem(
+                  key: const ValueKey('nav-tab-assist'),
+                  selected: selectedIndex == 1,
+                  activeIcon: Icons.support_agent_rounded,
+                  inactiveIcon: Icons.support_agent_outlined,
+                  label: anyttyText(context, en: 'Assist', zh: '远程协助'),
+                  onTap: () => onSelect(1),
+                ),
+              ),
+              Expanded(
+                child: _BottomNavItem(
+                  key: const ValueKey('nav-tab-profile'),
+                  selected: selectedIndex == 2,
+                  activeIcon: Icons.person_rounded,
+                  inactiveIcon: Icons.person_outlined,
+                  label: anyttyText(context, en: 'Me', zh: '我的'),
+                  onTap: () => onSelect(2),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+final class _BottomNavItem extends StatelessWidget {
+  const _BottomNavItem({
+    super.key,
+    required this.selected,
+    required this.activeIcon,
+    required this.inactiveIcon,
+    required this.label,
+    required this.onTap,
+  });
+
+  final bool selected;
+  final IconData activeIcon;
+  final IconData inactiveIcon;
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = AnyttyPalette.of(context);
+    final color = selected ? palette.accent : palette.muted;
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: label,
+      child: InkWell(
+        onTap: onTap,
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(selected ? activeIcon : inactiveIcon, size: 22, color: color),
+            const SizedBox(height: 3),
+            Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              textScaler: TextScaler.noScaling,
+              style: TextStyle(
+                color: color,
+                fontSize: 11,
+                fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

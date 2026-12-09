@@ -7,11 +7,11 @@ import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   group('AppAppearanceStore', () {
-    test('defaults to dark to match the existing client', () async {
+    test('defaults to light for the consumer light-first experience', () async {
       final preferences = _MemoryAppearancePreferences();
       final store = AppAppearanceStore(preferences: preferences);
 
-      expect(await store.load(), AppAppearance.dark);
+      expect(await store.load(), AppAppearance.light);
       expect(AppAppearanceStore.storageKey, 'anytty.app.theme.v1');
     });
 
@@ -43,8 +43,11 @@ void main() {
     expect(dark.background, AppColorPreferences.defaults.darkBackground);
     expect(dark.surface, AppColorPreferences.defaults.darkSurface);
     expect(dark.accent, AppColorPreferences.defaults.accent);
-    expect(light.background, const Color(0xfff2f5f3));
-    expect(light.surface, const Color(0xfffbfdfc));
+    expect(light.background, const Color(0xFFF4F6F9));
+    expect(light.surface, const Color(0xFFFFFFFF));
+    expect(light.surfaceRaised, const Color(0xFFF8FAFC));
+    expect(light.border, const Color(0xFFE5EAF2));
+    expect(light.accent, const Color(0xFF1A73E8));
     expect(darkTheme.colorScheme.primary, dark.accent);
     expect(lightTheme.colorScheme.primary, light.accent);
     expect(darkTheme.snackBarTheme.backgroundColor, dark.surfaceRaised);
@@ -76,6 +79,12 @@ void main() {
     expect(theme.scaffoldBackgroundColor, colors.darkBackground);
     expect(theme.colorScheme.surface, colors.darkSurface);
     expect(theme.colorScheme.primary, colors.accent);
+
+    final customLight = anyttyTheme(
+      Brightness.light,
+      colors.copyWith(accent: const Color(0xFF7C3AED)),
+    ).extension<AnyttyPalette>()!;
+    expect(customLight.accent, const Color(0xFF7C3AED));
   });
 }
 
