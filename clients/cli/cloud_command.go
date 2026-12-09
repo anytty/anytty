@@ -27,12 +27,12 @@ const defaultCloudConsoleOrigin = "https://cloud.anytty.com/app"
 func cloudCommand(socket, logFile, configPath *string) *cobra.Command {
 	command := &cobra.Command{Use: "cloud", Short: "Manage AnyTTY Cloud enrollment and optional account login", Args: cobra.NoArgs}
 	command.AddCommand(cloudEnrollCommand(socket, logFile, configPath))
-	command.AddCommand(cloudLoginCommand())
+	command.AddCommand(cloudLoginCommandWithRuntime(socket, logFile, configPath))
 	command.AddCommand(cloudAccountCommand())
 	command.AddCommand(cloudDevicesCommand())
 	command.AddCommand(cloudConnectCommand())
 	command.AddCommand(cloudUsageCommand())
-	command.AddCommand(cloudLogoutCommand())
+	command.AddCommand(cloudLogoutCommandWithRuntime(socket, logFile, configPath))
 	command.AddCommand(cloudStatusCommand(socket, logFile, configPath))
 	command.AddCommand(cloudEnableCommand(socket, logFile, configPath))
 	command.AddCommand(cloudDisableCommand(socket, logFile, configPath))

@@ -439,3 +439,84 @@ func TestHostUnifiedCloudTimeoutKeepsLocalFirst(t *testing.T) {
 		t.Fatalf("local route changed after Cloud timeout: %+v ok=%v", cfg, ok)
 	}
 }
+
+func TestHostUnifiedBackgroundShutdownCancelsAndSingleflightSkipsInFlightPair(t *testing.T) {
+	dir := t.TempDir()
+	now := time.Now().UTC()
+	registry := writeHostRegistry(t, filepath.Join(dir, "endpoints.yaml"),
+		unifiedHostRegistryEndpoint("desk", "Desk", clientendpoint.DaemonIdentity{}, filepath.Join(dir, "desk.sock"), nil, nil))
+	sessionPath := filepath.Join(dir, "cloud_account.json")
+	unifiedHostSession(t, sessionPath, now)
+	mgr := unifiedHostManager(t)
+
+	started := make(chan struct{})
+	canceled := make(chan struct{})
+	host := NewHost(Options{
+		Endpoints: mgr, RegistryPaths: []string{registry}, UnifiedDevices: true,
+		UnifiedDeviceOptions: endpoint.UnifiedDeviceOptions{
+			CredentialDir: filepath.Join(dir, "credentials"), SessionPath: sessionPath,
+			Now: func() time.Time { return now }, CloudTimeout: 10 * time.Second,
+			CloudCatalog: func(ctx context.Context, _ account.Session) (endpoint.CloudCatalog, error) {
+				close(started)
+				<-ctx.Done()
+				close(canceled)
+				return endpoint.CloudCatalog{}, ctx.Err()
+			},
+		},
+	})
+	t.Cleanup(func() { _ = host.endpoints.Close() })
+
+	select {
+	case <-started:
+	case <-time.After(2 * time.Second):
+		t.Fatal("background unified refresh did not start")
+	}
+
+	// Simulate Host.Run() exit: cancel unifiedCtx and join unifiedWG.
+	host.unifiedCancel()
+	done := make(chan struct{})
+	go func() {
+		host.unifiedWG.Wait()
+		close(done)
+	}()
+	select {
+	case <-canceled:
+	case <-time.After(2 * time.Second):
+		t.Fatal("unifiedCancel did not cancel background refresh ctx")
+	}
+	select {
+	case <-done:
+	case <-time.After(2 * time.Second):
+		t.Fatal("unifiedWG.Wait() did not return promptly after cancel")
+	}
+
+	// Verify claimPreSyncDevices coordinates with h.unifiedPairing singleflight.
+	host.unifiedMu.Lock()
+	host.unifiedPairing = map[string]*unifiedPairCall{
+		"ep-busy": {done: make(chan struct{})},
+	}
+	host.unifiedMu.Unlock()
+
+	busyDaemon := &cloudv1.ManagedDaemon{
+		Daemon:      &cloudv1.DaemonRecord{DaemonId: "daemon-busy", State: cloudv1.DaemonState_DAEMON_STATE_ACTIVE},
+		Runtime:     &cloudv1.DaemonRuntimeProjection{Online: true},
+		EdgeLocator: &cloudv1.EdgeLocator{EdgeId: "edge-1"},
+	}
+	freeDaemon := &cloudv1.ManagedDaemon{
+		Daemon:      &cloudv1.DaemonRecord{DaemonId: "daemon-free", State: cloudv1.DaemonState_DAEMON_STATE_ACTIVE},
+		Runtime:     &cloudv1.DaemonRuntimeProjection{Online: true},
+		EdgeLocator: &cloudv1.EdgeLocator{EdgeId: "edge-1"},
+	}
+	claimed, skipIDs := host.claimPreSyncDevices(endpoint.UnifiedDeviceList{
+		Devices: []endpoint.UnifiedDevice{
+			{EndpointID: "ep-busy", CloudDaemon: busyDaemon},
+			{EndpointID: "ep-free", CloudDaemon: freeDaemon},
+		},
+	})
+	if len(claimed) != 1 || claimed["ep-free"] == nil {
+		t.Fatalf("claimed = %v, want only ep-free", claimed)
+	}
+	if len(skipIDs) != 1 || skipIDs[0] != "daemon-busy" {
+		t.Fatalf("skipIDs = %v, want [daemon-busy]", skipIDs)
+	}
+}

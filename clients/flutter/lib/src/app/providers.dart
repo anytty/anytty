@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../features/endpoints/data/cloud_account_repository.dart';
 import '../features/endpoints/data/connection_repository.dart';
 import '../features/endpoints/data/endpoint_repository.dart';
 import '../features/files/presentation/file_transfer_controller.dart';
@@ -23,6 +24,7 @@ import '../native/background_platform.dart';
 import '../native/background_runtime_controller.dart';
 import '../native/binding_operation.dart';
 import '../native/endpoint_registry_platform.dart';
+import '../native/external_uri_platform.dart';
 import 'app_appearance.dart';
 import 'app_appearance_store.dart';
 import 'app_color_preferences.dart';
@@ -109,6 +111,28 @@ final endpointRegistryProvider = FutureProvider<EndpointRegistryV1>((
     diagnostics.recordFailure(StartupStage.registry, error);
     rethrow;
   }
+});
+
+final externalUriLauncherProvider = Provider<ExternalUriLauncher>(
+  (ref) => MethodChannelExternalUriLauncher.instance,
+);
+
+final cloudAccountRepositoryProvider =
+    FutureProvider<CloudAccountRepositoryApi>((ref) async {
+      final runtime = await ref.watch(anyttyRuntimeProvider.future);
+      return CloudAccountRepository(runtime);
+    });
+
+final cloudAccountStatusProvider = FutureProvider<CloudAccountStatusResult>((
+  ref,
+) async {
+  final repository = await ref.watch(cloudAccountRepositoryProvider.future);
+  return repository.getStatus();
+});
+
+final selfRelayConfigProvider = FutureProvider<SelfRelayConfig>((ref) async {
+  final repository = await ref.watch(cloudAccountRepositoryProvider.future);
+  return repository.getSelfRelayConfig();
 });
 
 final endpointCloudPresenceProvider = FutureProvider.autoDispose

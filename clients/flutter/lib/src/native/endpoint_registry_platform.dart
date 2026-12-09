@@ -62,17 +62,23 @@ final class FlutterClientPlatform implements AnyttyPlatformHandler {
     ClientAccessCredentialStore? accessCredentials,
     LocalDiscoveryPlatform? localDiscovery,
     SSHCredentialPlatform? sshCredentials,
+    SecureValueStore? appStateStore,
   }) : _registryStore = registryStore ?? PreferencesEndpointRegistryBlobStore(),
        _accessCredentials = accessCredentials ?? ClientAccessCredentialStore(),
        _localDiscovery =
            localDiscovery ?? MethodChannelLocalDiscoveryPlatform(),
-       _sshCredentials = sshCredentials ?? MethodChannelSSHCredentialPlatform();
+       _sshCredentials = sshCredentials ?? MethodChannelSSHCredentialPlatform(),
+       _appStateStore = appStateStore ?? FlutterSecureValueStore();
 
   static const _sshCredentialRefPrefix = 'ssh-platform-';
+  static const _appStateKeyPrefix = 'anytty.app-state.v1.';
+  static const _maxAppStateBytes = 256 * 1024;
+  static final _appStateKeyPattern = RegExp(r'^[a-z0-9][a-z0-9._-]{0,63}$');
   final EndpointRegistryBlobStore _registryStore;
   final ClientAccessCredentialStore _accessCredentials;
   final LocalDiscoveryPlatform _localDiscovery;
   final SSHCredentialPlatform _sshCredentials;
+  final SecureValueStore _appStateStore;
 
   @override
   Future<PlatformResponse> handle(PlatformRequest request) async {
@@ -116,6 +122,8 @@ final class FlutterClientPlatform implements AnyttyPlatformHandler {
             capabilityGrant: value.capabilityGrant,
             cloudRouteGrant: value.cloudRouteGrant,
             cloudEdgeLocator: value.cloudEdgeLocator,
+            backupCloudEdgeLocators: value.backupCloudEdgeLocators,
+            accountRoute: value.accountRoute,
           );
         case PlatformRequest_Request.endpointRegistryLoad:
           response.endpointRegistry = EndpointRegistryLoaded(
@@ -153,6 +161,10 @@ final class FlutterClientPlatform implements AnyttyPlatformHandler {
           await _sshCredentials.delete(
             request.sshCredentialDelete.credentialRef,
           );
+        case PlatformRequest_Request.appStateLoad:
+          response.appState = await _loadAppState(request.appStateLoad.key);
+        case PlatformRequest_Request.appStateStore:
+          await _storeAppState(request.appStateStore);
         case PlatformRequest_Request.notSet:
           response.error = _error(
             ApiErrorCode.API_ERROR_CODE_INVALID_REQUEST,
@@ -197,6 +209,39 @@ final class FlutterClientPlatform implements AnyttyPlatformHandler {
       }
       rethrow;
     }
+  }
+
+  Future<AppStateLoaded> _loadAppState(String rawKey) async {
+    final storageKey = _appStateStorageKey(rawKey);
+    final encoded = await _appStateStore.read(storageKey);
+    if (encoded == null) {
+      return AppStateLoaded(found: false);
+    }
+    try {
+      return AppStateLoaded(payload: base64Decode(encoded), found: true);
+    } on FormatException {
+      throw const FormatException('app state payload is malformed');
+    }
+  }
+
+  Future<void> _storeAppState(AppStateStoreRequest request) async {
+    final storageKey = _appStateStorageKey(request.key);
+    if (request.delete) {
+      await _appStateStore.delete(storageKey);
+      return;
+    }
+    if (request.payload.length > _maxAppStateBytes) {
+      throw const FormatException('app state payload exceeds size limit');
+    }
+    await _appStateStore.write(storageKey, base64Encode(request.payload));
+  }
+
+  String _appStateStorageKey(String rawKey) {
+    final key = rawKey.trim();
+    if (!_appStateKeyPattern.hasMatch(key)) {
+      throw const ClientPlatformFailure('protocol', 'app state key is invalid');
+    }
+    return '$_appStateKeyPrefix$key';
   }
 
   ApiError _platformError(String failureCode, String message) {

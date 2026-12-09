@@ -12,6 +12,7 @@ final class _DeviceListScreenState extends ConsumerState<DeviceListScreen> {
   final _searchFocusNode = FocusNode(debugLabel: 'device-search');
   bool _refreshing = false;
   bool _searchOpen = false;
+  bool _startupCloudSyncTriggered = false;
 
   @override
   void initState() {
@@ -47,6 +48,14 @@ final class _DeviceListScreenState extends ConsumerState<DeviceListScreen> {
   @override
   Widget build(BuildContext context) {
     final registry = ref.watch(endpointRegistryProvider);
+    final cloudAccount = ref.watch(cloudAccountStatusProvider);
+    final signedIn = cloudAccount.valueOrNull?.signedIn ?? false;
+    if (signedIn && !_startupCloudSyncTriggered) {
+      _startupCloudSyncTriggered = true;
+      unawaited(_syncCloudDevicesInBackground());
+    } else if (!signedIn && _startupCloudSyncTriggered) {
+      _startupCloudSyncTriggered = false;
+    }
     final startupDiagnostics = ref.watch(startupDiagnosticsProvider);
     final deviceCount = registry.valueOrNull?.endpoints.length ?? 0;
     final endpoints =
@@ -89,6 +98,13 @@ final class _DeviceListScreenState extends ConsumerState<DeviceListScreen> {
           ],
         ),
         actions: [
+          _RaisedHeaderAction(
+            child: _CloudAccountHeaderAction(
+              signedIn: signedIn,
+              enabled: registry.hasValue,
+              onTap: () => _openCloudAccount(context, signedIn: signedIn),
+            ),
+          ),
           _RaisedHeaderAction(
             child: IconButton(
               tooltip: anyttyText(context, en: 'Pair device', zh: '扫码配对'),
@@ -184,15 +200,68 @@ final class _DeviceListScreenState extends ConsumerState<DeviceListScreen> {
     );
   }
 
+  Future<void> _openCloudAccount(
+    BuildContext context, {
+    required bool signedIn,
+  }) async {
+    if (signedIn) {
+      await showCloudAccountPanelSheet(context);
+      return;
+    }
+    final approved = await showCloudAccountLoginSheet(context);
+    if (approved && context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            anyttyText(
+              context,
+              en: 'Signed in to AnyTTY Cloud. Syncing devices in the background…',
+              zh: '已登录 AnyTTY Cloud，正在后台同步设备…',
+            ),
+          ),
+        ),
+      );
+    }
+  }
+
+  Future<void> _syncCloudDevicesInBackground() async {
+    final container = ProviderScope.containerOf(context, listen: false);
+    try {
+      final repo = await container.read(cloudAccountRepositoryProvider.future);
+      final result = await repo.syncDevices();
+      if (result.pairedCount > 0 || result.alreadySyncedCount > 0) {
+        container.invalidate(endpointRegistryProvider);
+      }
+      container.invalidate(cloudAccountStatusProvider);
+    } catch (_) {
+      // Non-blocking background sync must never interrupt offline LAN/QR use.
+    }
+  }
+
   Future<void> _refreshDevices() async {
     if (_refreshing) return;
+    final container = ProviderScope.containerOf(context, listen: false);
     setState(() => _refreshing = true);
     try {
-      final registry = await ref.refresh(endpointRegistryProvider.future);
+      final signedIn =
+          container.read(cloudAccountStatusProvider).valueOrNull?.signedIn ??
+          false;
+      if (signedIn) {
+        try {
+          final repo = await container.read(
+            cloudAccountRepositoryProvider.future,
+          );
+          await repo.syncDevices();
+          container.invalidate(cloudAccountStatusProvider);
+        } catch (_) {
+          // Offline or Controller unreachable: keep refreshing local registry.
+        }
+      }
+      final registry = await container.refresh(endpointRegistryProvider.future);
       await Future.wait<void>([
         for (final endpoint in registry.endpoints)
           if (_hasEnabledCloudRoute(endpoint))
-            ref
+            container
                 .refresh(
                   endpointCloudPresenceProvider(endpoint.endpointId).future,
                 )

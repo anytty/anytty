@@ -190,6 +190,20 @@ func (authorization *preparedCapabilityAuthorization) CloudEdgeLocator() []byte 
 	return append([]byte(nil), authorization.credential.CloudEdgeLocator...)
 }
 
+func (authorization *preparedCapabilityAuthorization) BackupCloudEdgeLocators() [][]byte {
+	if len(authorization.credential.BackupCloudEdgeLocators) == 0 {
+		return nil
+	}
+	cloned := make([][]byte, 0, len(authorization.credential.BackupCloudEdgeLocators))
+	for _, locator := range authorization.credential.BackupCloudEdgeLocators {
+		if len(locator) == 0 {
+			continue
+		}
+		cloned = append(cloned, append([]byte(nil), locator...))
+	}
+	return cloned
+}
+
 func (authorization *preparedCapabilityAuthorization) StoreCloudEdgeLocator(ctx context.Context, locator []byte) error {
 	if authorization.locatorStore == nil {
 		return errors.New("Cloud Edge locator store is unavailable")

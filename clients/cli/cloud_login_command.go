@@ -12,21 +12,47 @@ import (
 	"time"
 
 	"github.com/anytty/anytty/access/account"
+	accountpairing "github.com/anytty/anytty/access/account/pairing"
+	cloud "github.com/anytty/anytty/access/cloud"
 	accesscontract "github.com/anytty/anytty/access/contract"
+	"github.com/anytty/anytty/access/localstate"
+	accessruntime "github.com/anytty/anytty/access/runtime"
+	cloudclient "github.com/anytty/anytty/access/transport/client"
+	"github.com/anytty/anytty/proto/access/apipb"
+	"github.com/anytty/anytty/proto/access/remoteauthpb"
 	cloudv1 "github.com/anytty/anytty/proto/cloud/v1"
 	"github.com/spf13/cobra"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 )
 
 const defaultCloudAccountOrigin = "https://cloud.anytty.com"
 
+const (
+	cloudLoginAutoEnrollTimeout = 20 * time.Second
+	cloudLoginPreSyncTimeout    = 8 * time.Second
+)
+
+var (
+	cloudLoginEnrollLocal      = cloud.EnrollLocalWithProgress
+	cloudLoginSyncDevices      = accountpairing.SyncAccountDevices
+	cloudLoginControlPool      = runCloudControlWhenRunning
+	cloudLoginRevokeHostGrants = revokeLocalAccountAttestedGrants
+)
+
 func cloudLoginCommand() *cobra.Command {
+	return cloudLoginCommandWithRuntime(nil, nil, nil)
+}
+
+func cloudLoginCommandWithRuntime(socket, logFile, configPath *string) *cobra.Command {
 	var noBrowser bool
+	var clientOnly bool
 	var deviceName string
 	command := &cobra.Command{
 		Use:   "login",
 		Short: "Optionally sign in to AnyTTY Cloud from this CLI/TUI via browser Device Code",
 		Long: "Sign-in is completely optional (Local-First; no startup login gate). Local, SSH, Direct, QR/MXP2 pairing, and assist codes all work without an account, and the mobile app does not require login.\n\n" +
-			"Use `anytty cloud login` on a personal CLI/TUI control machine to view enrolled Cloud devices and quotas. On headless servers or hosts that only need Cloud reachability, use `anytty cloud enroll` instead of storing an account session.\n\n" +
+			"By default, `anytty cloud login` signs in, automatically enrolls this machine if not yet enrolled, and pre-syncs offline credentials for other online devices in your account. Pass `--client-only` (or set ANYTTY_CLOUD_CLIENT_ONLY=1) to sign in as a controller/client only without enrolling this machine as a remotely accessible host. On headless servers without a browser session, use `anytty cloud enroll <CODE>`.\n\n" +
 			"This command prints a short confirmation code and a browser URL. Approve it in any signed-in browser; the terminal never asks for or stores your account password.\n\n" +
 			"Set ANYTTY_CLOUD_ORIGIN to use a non-production Controller web origin.",
 		Args: cobra.NoArgs,
@@ -44,6 +70,7 @@ func cloudLoginCommand() *cobra.Command {
 				ctx, cancel = context.WithTimeout(ctx, 12*time.Minute)
 				defer cancel()
 			}
+			previousSession, prevErr := account.LoadSession(v3CloudAccountSessionPath())
 			opened := false
 			session, err := account.LoginDevice(ctx, account.DeviceLoginOptions{
 				ControllerOrigin: origin,
@@ -74,6 +101,23 @@ func cloudLoginCommand() *cobra.Command {
 					return fmt.Errorf("Cloud login: %w", err)
 				}
 			}
+
+			// Account-switch / malformed-session isolation: purge previous account's
+			// synced routes and account credentials before saving the new session so
+			// Account B never inherits Account A's keys.
+			prevAccountID := strings.TrimSpace(previousSession.Profile.AccountID)
+			newAccountID := strings.TrimSpace(session.Profile.AccountID)
+			if errors.Is(prevErr, account.ErrSessionMalformed) || (prevErr == nil && prevAccountID != "" && prevAccountID != newAccountID) {
+				cleanupReport, cleanupErr := accountpairing.CleanupAccountState(ctx, accountpairing.CleanupOptions{
+					Credentials: accountpairing.NewCredentialStore(v3RemoteCredentialDir()),
+				})
+				if cleanupErr != nil {
+					fmt.Fprintf(cmd.ErrOrStderr(), "Warning: could not fully clear previous account synced routes: %v\n", cleanupErr)
+				} else if cleanupReport.RemovedRoutes > 0 || len(cleanupReport.RemovedCredentials) > 0 {
+					fmt.Fprintf(cmd.OutOrStdout(), "Switched AnyTTY Cloud account: cleared %d synced route(s) from the previous account.\n", cleanupReport.RemovedRoutes)
+				}
+			}
+
 			if err := account.SaveSession(v3CloudAccountSessionPath(), session); err != nil {
 				return fmt.Errorf("save Cloud account session: %w", err)
 			}
@@ -81,11 +125,23 @@ func cloudLoginCommand() *cobra.Command {
 				fmt.Fprintln(cmd.OutOrStdout(), "Opened your browser for approval.")
 			}
 			fmt.Fprintf(cmd.OutOrStdout(), "Signed in to AnyTTY Cloud as %s.\n", cloudAccountLabel(session))
+
+			effectiveClientOnly := clientOnly || isTruthyCloudEnv("ANYTTY_CLOUD_CLIENT_ONLY")
+			localDaemonID := ""
+			if !effectiveClientOnly {
+				localDaemonID = autoEnrollAfterLogin(ctx, cmd, session, deviceName, socket, logFile, configPath)
+			} else if existing, loadErr := cloud.LoadRecord(v3CloudEnrollmentRecordPath()); loadErr == nil && strings.TrimSpace(existing.AccountID) == newAccountID {
+				localDaemonID = strings.TrimSpace(existing.DaemonID)
+			}
+
+			preSyncAfterLogin(ctx, cmd, session, localDaemonID)
+
 			fmt.Fprintln(cmd.OutOrStdout(), "Local, SSH, Direct, QR/MXP2 pairing, and assist codes remain available even if you sign out.")
 			return nil
 		},
 	}
 	command.Flags().BoolVar(&noBrowser, "no-browser", false, "print the approval URL without opening a browser")
+	command.Flags().BoolVar(&clientOnly, "client-only", false, "sign in as a controller/client only without enrolling this machine as a remotely accessible host")
 	command.Flags().StringVar(&deviceName, "device-name", "", "label shown on the browser approval page (defaults to the local hostname)")
 	return command
 }
@@ -127,49 +183,278 @@ func cloudAccountCommand() *cobra.Command {
 }
 
 func cloudLogoutCommand() *cobra.Command {
+	return cloudLogoutCommandWithRuntime(nil, nil, nil)
+}
+
+func cloudLogoutCommandWithRuntime(socket, logFile, configPath *string) *cobra.Command {
 	var all bool
+	var unenroll bool
 	command := &cobra.Command{
 		Use:   "logout",
 		Short: "Sign out of the optional AnyTTY Cloud account session on this device",
 		Args:  cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			session, err := account.LoadSession(v3CloudAccountSessionPath())
-			if errors.Is(err, account.ErrSessionNotFound) {
-				fmt.Fprintln(cmd.OutOrStdout(), "Not signed in to AnyTTY Cloud. Local, SSH, Direct, and assist-code features remain available.")
-				return nil
-			}
-			if err != nil {
-				return err
-			}
 			ctx := cmd.Context()
 			if _, ok := ctx.Deadline(); !ok {
 				var cancel context.CancelFunc
 				ctx, cancel = context.WithTimeout(ctx, 15*time.Second)
 				defer cancel()
 			}
-			client, clientErr := account.NewClient(session.ControllerOrigin)
-			if clientErr == nil {
-				if session.AccessExpired(time.Now().UTC()) {
-					if refreshed, refreshErr := account.RefreshSession(ctx, client, session, time.Now().UTC()); refreshErr == nil {
-						session = refreshed
-						_ = account.SaveSession(v3CloudAccountSessionPath(), session)
+			session, err := account.LoadSession(v3CloudAccountSessionPath())
+			missingSession := errors.Is(err, account.ErrSessionNotFound)
+			malformedSession := errors.Is(err, account.ErrSessionMalformed)
+			if err != nil && !missingSession && !malformedSession {
+				return err
+			}
+			if err == nil {
+				client, clientErr := account.NewClient(session.ControllerOrigin)
+				if clientErr == nil {
+					if session.AccessExpired(time.Now().UTC()) {
+						if refreshed, refreshErr := account.RefreshSession(ctx, client, session, time.Now().UTC()); refreshErr == nil {
+							session = refreshed
+							_ = account.SaveSession(v3CloudAccountSessionPath(), session)
+						}
 					}
+					if logoutErr := client.Logout(ctx, session.AccessToken, all); logoutErr != nil {
+						fmt.Fprintf(cmd.ErrOrStderr(), "Cloud sign-out could not be confirmed remotely (local session will still be removed): %v\n", logoutErr)
+					}
+				} else {
+					fmt.Fprintf(cmd.ErrOrStderr(), "Cloud sign-out could not be confirmed remotely (local session will still be removed): %v\n", clientErr)
 				}
-				if logoutErr := client.Logout(ctx, session.AccessToken, all); logoutErr != nil {
-					fmt.Fprintf(cmd.ErrOrStderr(), "Cloud sign-out could not be confirmed remotely (local session will still be removed): %v\n", logoutErr)
+			}
+
+			// Run idempotent account cleanup BEFORE removing the session file
+			// (and even when the session file is missing or malformed) so a
+			// partial failure can always be retried safely.
+			cleanupReport, cleanupErr := accountpairing.CleanupAccountState(ctx, accountpairing.CleanupOptions{
+				Credentials: accountpairing.NewCredentialStore(v3RemoteCredentialDir()),
+			})
+			if cleanupErr != nil {
+				fmt.Fprintf(cmd.ErrOrStderr(), "Warning: could not clean up all synced Cloud routes: %v\n", cleanupErr)
+			} else if cleanupReport.RemovedRoutes > 0 || len(cleanupReport.RemovedCredentials) > 0 {
+				fmt.Fprintf(cmd.OutOrStdout(), "Removed %d synced Cloud route(s) (local, LAN, SSH, and offline-paired routes are unaffected).\n", cleanupReport.RemovedRoutes)
+			}
+
+			if !missingSession {
+				if err := account.DeleteSession(v3CloudAccountSessionPath()); err != nil {
+					return fmt.Errorf("remove local Cloud account session: %w", err)
 				}
+			}
+
+			if unenroll {
+				// Fail closed: revoke account-issued grants first; never delete
+				// cloud_enrollment.json if revocation fails.
+				revoked, revokeErr := cloudLoginRevokeHostGrants(ctx, socket, logFile)
+				if revokeErr != nil {
+					return fmt.Errorf("revoke local account-issued host grants before unenroll (enrollment kept): %w", revokeErr)
+				}
+				if revoked > 0 {
+					fmt.Fprintf(cmd.OutOrStdout(), "Revoked %d account-issued host grant(s) (manual/QR/assist grants are unaffected).\n", revoked)
+				}
+				wasDisabled, _ := accessruntime.CloudDisabled(v3CloudDisabledPath())
+				if err := cloud.DeleteRecord(v3CloudEnrollmentRecordPath()); err != nil {
+					return fmt.Errorf("remove local Cloud enrollment record: %w", err)
+				}
+				// Stop live in-memory cloud.Runtime immediately if the local pool is running.
+				if stopErr := stopLivePoolCloudRuntime(cmd, socket, logFile, configPath); stopErr != nil {
+					fmt.Fprintf(cmd.ErrOrStderr(), "Warning: removed enrollment record, but could not notify running pool to stop Cloud runtime: %v\n", stopErr)
+				}
+				if !wasDisabled {
+					_ = accessruntime.RemoveCloudDisabled()
+				}
+				fmt.Fprintln(cmd.OutOrStdout(), "Removed local Cloud host enrollment on this device.")
+			}
+
+			if missingSession && !unenroll {
+				fmt.Fprintln(cmd.OutOrStdout(), "Not signed in to AnyTTY Cloud. Local, SSH, Direct, and assist-code features remain available.")
+				return nil
+			}
+			if unenroll {
+				fmt.Fprintln(cmd.OutOrStdout(), "Signed out of AnyTTY Cloud on this device. Local-first connections remain unaffected.")
 			} else {
-				fmt.Fprintf(cmd.ErrOrStderr(), "Cloud sign-out could not be confirmed remotely (local session will still be removed): %v\n", clientErr)
+				fmt.Fprintln(cmd.OutOrStdout(), "Signed out of AnyTTY Cloud on this device. Local-first connections and enrolled daemons are unaffected.")
 			}
-			if err := account.DeleteSession(v3CloudAccountSessionPath()); err != nil {
-				return fmt.Errorf("remove local Cloud account session: %w", err)
-			}
-			fmt.Fprintln(cmd.OutOrStdout(), "Signed out of AnyTTY Cloud on this device. Local-first connections and enrolled daemons are unaffected.")
 			return nil
 		},
 	}
 	command.Flags().BoolVar(&all, "all", false, "revoke every Cloud account session across all signed-in browsers and CLI/TUI clients")
+	command.Flags().BoolVar(&unenroll, "unenroll", false, "also remove this machine's local Cloud host enrollment and revoke account-issued grants")
 	return command
+}
+
+func autoEnrollAfterLogin(ctx context.Context, cmd *cobra.Command, session account.Session, deviceName string, socket, logFile, configPath *string) string {
+	recordPath := v3CloudEnrollmentRecordPath()
+	accountID := strings.TrimSpace(session.Profile.AccountID)
+	wasDisabled, _ := accessruntime.CloudDisabled(v3CloudDisabledPath())
+	switchedAccount := false
+	existing, loadErr := cloud.LoadRecord(recordPath)
+	if loadErr == nil {
+		if strings.TrimSpace(existing.AccountID) == accountID {
+			fmt.Fprintf(cmd.OutOrStdout(), "This device is already enrolled in this AnyTTY Cloud account (pool=%s).\n", existing.DaemonID)
+			return strings.TrimSpace(existing.DaemonID)
+		}
+		switchedAccount = true
+		fmt.Fprintf(cmd.ErrOrStderr(), "Warning: this machine was enrolled in another AnyTTY Cloud account (%s); switching host enrollment to %s...\n", existing.AccountID, accountID)
+		// Fail closed: revoke previous account's host grants before removing enrollment.
+		if _, revokeErr := cloudLoginRevokeHostGrants(ctx, socket, logFile); revokeErr != nil {
+			fmt.Fprintf(cmd.ErrOrStderr(), "Warning: could not revoke previous account's host grants (%v); keeping existing enrollment unchanged. Signed in in client-only mode; run `anytty cloud enroll` after resolving.\n", revokeErr)
+			return ""
+		}
+		if delErr := cloud.DeleteRecord(recordPath); delErr != nil {
+			fmt.Fprintf(cmd.ErrOrStderr(), "Warning: could not remove previous account enrollment (%v). Signed in in client-only mode; run `anytty cloud enroll` later.\n", delErr)
+			return ""
+		}
+		// Immediately stop any live in-memory cloud.Runtime for the previous account.
+		wasDisabled, _ := accessruntime.CloudDisabled(v3CloudDisabledPath())
+		if stopErr := stopLivePoolCloudRuntime(cmd, socket, logFile, configPath); stopErr != nil {
+			fmt.Fprintf(cmd.ErrOrStderr(), "Warning: could not stop previous account's live Cloud runtime: %v\n", stopErr)
+		}
+		if !wasDisabled {
+			_ = accessruntime.RemoveCloudDisabled()
+		}
+	} else if !errors.Is(loadErr, os.ErrNotExist) {
+		fmt.Fprintf(cmd.ErrOrStderr(), "Warning: could not inspect existing Cloud enrollment (%v). Signed in in client-only mode; run `anytty cloud enroll` later.\n", loadErr)
+		return ""
+	}
+
+	enrollCtx, cancel := context.WithTimeout(ctx, cloudLoginAutoEnrollTimeout)
+	defer cancel()
+
+	controller, err := cliCloudControllerEndpointFromEnvironment()
+	if err != nil {
+		fmt.Fprintf(cmd.ErrOrStderr(), "Warning: automatic host enrollment skipped (%v). Signed in in client-only mode; run `anytty cloud enroll` later.\n", err)
+		return ""
+	}
+	accountClient, err := account.NewClient(session.ControllerOrigin)
+	if err != nil {
+		fmt.Fprintf(cmd.ErrOrStderr(), "Warning: automatic host enrollment failed (%v). Signed in in client-only mode; run `anytty cloud enroll` later.\n", err)
+		return ""
+	}
+	issued, err := accountClient.CreateMyDaemonEnrollment(enrollCtx, session.AccessToken, deviceName)
+	if err != nil {
+		fmt.Fprintf(cmd.ErrOrStderr(), "Warning: automatic host enrollment failed (%s). Signed in in client-only mode; run `anytty cloud enroll` later.\n", describeAutoEnrollError(err))
+		return ""
+	}
+	enrollCode := strings.TrimSpace(issued.GetEnrollmentCode())
+	record, err := cloudLoginEnrollLocal(enrollCtx, controller.address, controller.serverName, enrollCode, v3RemoteIdentityDir(), recordPath, nil)
+	if err != nil {
+		fmt.Fprintf(cmd.ErrOrStderr(), "Warning: automatic host enrollment failed (%s). Signed in in client-only mode; run `anytty cloud enroll` later.\n", describeAutoEnrollError(err))
+		return ""
+	}
+	fmt.Fprintf(cmd.OutOrStdout(), "Enrolled this device in AnyTTY Cloud (pool=%s).\n", record.DaemonID)
+
+	// Re-enable/reload the running pool runtime ONLY after the new enrollment succeeded.
+	if !wasDisabled {
+		if switchedAccount {
+			_ = accessruntime.RemoveCloudDisabled()
+		}
+		sock, logf, cfg := derefStringPtr(socket), derefStringPtr(logFile), derefStringPtr(configPath)
+		if _, reloadErr := cloudLoginControlPool(cmd, &sock, &logf, &cfg, func(reloadCtx context.Context, application localApplicationSession) (*apipb.RemoteCloudStatusResult, error) {
+			return application.RemoteCloudEnable(reloadCtx, &apipb.RemoteCloudEnableCommand{})
+		}); reloadErr != nil {
+			fmt.Fprintf(cmd.ErrOrStderr(), "Warning: Cloud enrollment was saved, but the running pool could not reload it yet: %v\n", reloadErr)
+		}
+	}
+	return strings.TrimSpace(record.DaemonID)
+}
+
+func stopLivePoolCloudRuntime(cmd *cobra.Command, socket, logFile, configPath *string) error {
+	sock, logf, cfg := derefStringPtr(socket), derefStringPtr(logFile), derefStringPtr(configPath)
+	_, err := cloudLoginControlPool(cmd, &sock, &logf, &cfg, func(disableCtx context.Context, application localApplicationSession) (*apipb.RemoteCloudStatusResult, error) {
+		return application.RemoteCloudDisable(disableCtx, &apipb.RemoteCloudDisableCommand{})
+	})
+	return err
+}
+
+func preSyncAfterLogin(ctx context.Context, cmd *cobra.Command, session account.Session, localDaemonID string) {
+	syncCtx, cancel := context.WithTimeout(ctx, cloudLoginPreSyncTimeout)
+	defer cancel()
+
+	report, err := accountpairing.SyncFromSession(syncCtx, accountpairing.SessionSyncOptions{
+		Session:         session,
+		SessionPath:     v3CloudAccountSessionPath(),
+		LocalDaemonID:   localDaemonID,
+		Product:         cloudv1.ClientProduct_CLIENT_PRODUCT_CLI,
+		SoftwareVersion: "anytty-cli",
+		CredentialDir:   v3RemoteCredentialDir(),
+		Now:             time.Now,
+		SyncFunc:        cloudLoginSyncDevices,
+	})
+	if err != nil {
+		return
+	}
+	if len(report.PairedDaemonIDs) > 0 || len(report.OfflineDaemonIDs) > 0 {
+		if len(report.OfflineDaemonIDs) > 0 {
+			fmt.Fprintf(cmd.OutOrStdout(), "Synced offline credentials for %d device(s) (%d offline).\n", len(report.PairedDaemonIDs), len(report.OfflineDaemonIDs))
+		} else {
+			fmt.Fprintf(cmd.OutOrStdout(), "Synced offline credentials for %d device(s).\n", len(report.PairedDaemonIDs))
+		}
+	}
+}
+
+func revokeLocalAccountAttestedGrants(ctx context.Context, socket, logFile *string) (int, error) {
+	revoked, err := accountpairing.RevokeOfflineAccountAttestedGrants(v3RemoteIdentityDir(), localstate.RemoteAccessDir())
+	if err == nil || !errors.Is(err, accountpairing.ErrAccessStoreLocked) {
+		return revoked, err
+	}
+	// The local pool currently owns the AccessStore lock; revoke via local control RPC.
+	rpcCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+	application, client, dialErr := dialLocalApplicationSession(rpcCtx, resolveV3Socket(derefStringPtr(socket)), resolveV3LogFilePath(derefStringPtr(logFile)))
+	if dialErr != nil {
+		return 0, err
+	}
+	defer client.Close()
+	listed, listErr := application.ClientAccessList(rpcCtx, &apipb.ClientAccessListCommand{})
+	if listErr != nil {
+		return 0, listErr
+	}
+	revokedCount := 0
+	var firstErr error
+	for _, record := range listed.GetAccess().GetRecords() {
+		if record.GetRevokedAtUnixNano() != 0 {
+			continue
+		}
+		if record.GetPolicy().GetOrigin() != remoteauthpb.GrantOrigin_GRANT_ORIGIN_ACCOUNT_ATTESTED {
+			continue
+		}
+		if _, revErr := application.ClientAccessRevoke(rpcCtx, &apipb.ClientAccessRevokeCommand{
+			Request: &remoteauthpb.ClientAccessRevokeRequest{GrantId: record.GetGrantId()},
+		}); revErr != nil {
+			if firstErr == nil {
+				firstErr = revErr
+			}
+			continue
+		}
+		revokedCount++
+	}
+	return revokedCount, firstErr
+}
+
+func describeAutoEnrollError(err error) string {
+	if failure := cloudclient.EntitlementFailure(err); failure.GetCode() == cloudv1.CloudEntitlementErrorCode_CLOUD_ENTITLEMENT_ERROR_CODE_SUBSCRIPTION_INACTIVE {
+		return fmt.Sprintf("AnyTTY Cloud subscription is inactive; manage it at %s/subscription", defaultCloudConsoleOrigin)
+	}
+	if status.Code(err) == codes.ResourceExhausted && strings.Contains(status.Convert(err).Message(), "cloud_daemon_limit_exhausted") {
+		return fmt.Sprintf("Cloud pool limit reached; manage devices at %s/devices", defaultCloudConsoleOrigin)
+	}
+	return err.Error()
+}
+
+func isTruthyCloudEnv(key string) bool {
+	switch strings.ToLower(strings.TrimSpace(os.Getenv(key))) {
+	case "1", "true", "yes", "on":
+		return true
+	default:
+		return false
+	}
+}
+
+func derefStringPtr(ptr *string) string {
+	if ptr == nil {
+		return ""
+	}
+	return *ptr
 }
 
 func loadCurrentCloudAccount(ctx context.Context) (account.Session, *cloudv1.GetCurrentAccountResponse, error) {

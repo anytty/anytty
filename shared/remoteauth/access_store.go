@@ -811,7 +811,7 @@ func managedAccountRoute(deviceID string) *remoteauthpb.EndpointRouteConfigV1 {
 	return &remoteauthpb.EndpointRouteConfigV1{
 		SchemaVersion: accountRouteSchemaVersion, RouteId: "cloud", Enabled: true, Source: remoteauthpb.EndpointSource_ENDPOINT_SOURCE_CLOUD,
 		Route: &remoteauthpb.EndpointRouteConfigV1_CloudQuic{CloudQuic: &remoteauthpb.CloudQUICRouteConfig{
-			TargetDeviceId: deviceID, RelayMode: remoteauthpb.CloudRelayMode_CLOUD_RELAY_MODE_AUTO,
+			TargetDeviceId: deviceID, AccountProfileRef: "default", RelayMode: remoteauthpb.CloudRelayMode_CLOUD_RELAY_MODE_AUTO,
 			RelayTransport: remoteauthpb.CloudRelayTransport_CLOUD_RELAY_TRANSPORT_AUTO,
 		}},
 	}

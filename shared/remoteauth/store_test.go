@@ -683,3 +683,107 @@ func TestAccessStoreRejectsBrokenTicketGrantLinkOnRestart(t *testing.T) {
 		t.Fatal("corrupt ticket/grant linkage was accepted after restart")
 	}
 }
+
+func TestCredentialStoreBackupCloudEdgeLocatorsDedupCapAndPreserve(t *testing.T) {
+	store := NewCredentialStore(t.TempDir())
+	credential, err := store.LoadOrCreateIdentity("account-backup", "endpoint-backup", rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	daemonPublic, daemonPrivate, err := ed25519.GenerateKey(rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	now := time.Date(2026, 12, 9, 12, 0, 0, 0, time.UTC)
+	grant, err := Issue(daemonPrivate, Claims{
+		GrantID: "grant-backup", IssuerDeviceID: "daemon-backup", IssuerDeviceFingerprint: Fingerprint(daemonPublic),
+		SubjectKeyFingerprint: credential.Identity.Fingerprint,
+		Policy:                AccessPolicy{Level: AccessLevelFull, Mode: GrantModePersistent, Origin: GrantOriginAccountAttested},
+		IssuedAt:              now, NotBefore: now.Add(-time.Minute), ExpiresAt: now.Add(time.Hour), RevocationID: "grant-backup", Nonce: "nonce-backup",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	mustLocator := func(edgeID, endpoint string) []byte {
+		payload, marshalErr := proto.MarshalOptions{Deterministic: true}.Marshal(&cloudv1.EdgeLocator{
+			EdgeId: edgeID, PublicEndpoint: endpoint, ServerName: edgeID + ".example", CaCertificatePem: []byte("ca-" + edgeID),
+		})
+		if marshalErr != nil {
+			t.Fatal(marshalErr)
+		}
+		return payload
+	}
+	primary := mustLocator("edge-primary", "primary.example:443")
+	if _, err := store.BindAccountGrant("account-backup", grant, Fingerprint(daemonPublic), []byte("cloud-grant"), primary, nil, now, BindGrantOptions{}); err != nil {
+		t.Fatal(err)
+	}
+
+	// Build >8 locators including empty, duplicate EdgeID (with different endpoint), and duplicate raw bytes.
+	rawFallback := []byte("opaque-raw-bytes")
+	input := [][]byte{
+		nil,
+		mustLocator("edge-1", "e1.example:443"),
+		mustLocator("edge-1", "e1-dup.example:443"), // duplicate EdgeId -> dropped
+		mustLocator("edge-2", "e2.example:443"),
+		rawFallback,
+		append([]byte(nil), rawFallback...), // duplicate raw bytes -> dropped
+		mustLocator("edge-3", "e3.example:443"),
+		mustLocator("edge-4", "e4.example:443"),
+		mustLocator("edge-5", "e5.example:443"),
+		mustLocator("edge-6", "e6.example:443"),
+		mustLocator("edge-7", "e7.example:443"),
+		mustLocator("edge-8", "e8.example:443"), // exceeds cap of 8 -> dropped
+	}
+	if err := store.UpdateBackupCloudEdgeLocators(context.Background(), "account-backup", "endpoint-backup", input); err != nil {
+		t.Fatalf("UpdateBackupCloudEdgeLocators: %v", err)
+	}
+	// Mutating input slices must not affect persisted locators.
+	input[1][0] ^= 0xff
+
+	resolved, err := store.Resolve("account-backup")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(resolved.BackupCloudEdgeLocators) != maxBackupCloudEdgeLocators {
+		t.Fatalf("backup locators count = %d, want %d", len(resolved.BackupCloudEdgeLocators), maxBackupCloudEdgeLocators)
+	}
+	if !bytes.Equal(resolved.BackupCloudEdgeLocators[0], mustLocator("edge-1", "e1.example:443")) {
+		t.Fatal("first backup locator was mutated or incorrect")
+	}
+	if !bytes.Equal(resolved.BackupCloudEdgeLocators[2], rawFallback) {
+		t.Fatal("raw backup locator mismatch")
+	}
+	if resolved.CapabilityGrant != grant || !bytes.Equal(resolved.CloudEdgeLocator, primary) || string(resolved.CloudRouteGrant) != "cloud-grant" {
+		t.Fatal("UpdateBackupCloudEdgeLocators modified grant or primary locator")
+	}
+
+	// UpdateCloudEdgeLocator must preserve BackupCloudEdgeLocators.
+	promoted := mustLocator("edge-2", "e2.example:443")
+	if err := store.UpdateCloudEdgeLocator(context.Background(), "account-backup", "endpoint-backup", promoted); err != nil {
+		t.Fatalf("UpdateCloudEdgeLocator: %v", err)
+	}
+	afterPromote, err := store.Resolve("account-backup")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(afterPromote.CloudEdgeLocator, promoted) || len(afterPromote.BackupCloudEdgeLocators) != maxBackupCloudEdgeLocators {
+		t.Fatalf("UpdateCloudEdgeLocator lost backup locators: count=%d", len(afterPromote.BackupCloudEdgeLocators))
+	}
+
+	// BindAccountGrant must preserve BackupCloudEdgeLocators.
+	if _, err := store.BindAccountGrant("account-backup", grant, Fingerprint(daemonPublic), []byte("cloud-grant-2"), promoted, nil, now.Add(time.Minute), BindGrantOptions{}); err != nil {
+		t.Fatalf("BindAccountGrant: %v", err)
+	}
+	afterRebind, err := store.Resolve("account-backup")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(afterRebind.BackupCloudEdgeLocators) != maxBackupCloudEdgeLocators {
+		t.Fatalf("BindAccountGrant lost backup locators: count=%d", len(afterRebind.BackupCloudEdgeLocators))
+	}
+
+	// Endpoint mismatch must fail closed.
+	if err := store.UpdateBackupCloudEdgeLocators(context.Background(), "account-backup", "wrong-endpoint", input); err == nil {
+		t.Fatal("UpdateBackupCloudEdgeLocators accepted wrong endpoint")
+	}
+}

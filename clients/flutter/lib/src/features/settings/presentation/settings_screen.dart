@@ -12,11 +12,14 @@ import '../../../app/app_language.dart';
 import '../../../app/anytty_localizations.dart';
 import '../../../app/background_preferences.dart';
 import '../../../app/providers.dart';
+import '../../../generated/proto/bindingpb/client_binding.pb.dart';
 import '../../../native/background_platform.dart';
 import '../../../shared/presentation/anytty_brand_mark.dart';
+import '../../endpoints/presentation/cloud_account_sheet.dart';
 import '../../terminal/domain/terminal_petal_menu_preferences.dart';
 import '../../terminal/domain/terminal_settings.dart';
 
 part 'settings_screen_root.dart';
 part 'settings_screen_controls.dart';
 part 'settings_screen_pickers.dart';
+part 'settings_screen_cloud.dart';

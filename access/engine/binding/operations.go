@@ -57,6 +57,20 @@ func (engine *Engine) EngineCommand(payload []byte) (uint64, error) {
 		return engine.startEndpointDisconnect(value.EndpointDisconnect)
 	case *bindingpb.EngineCommand_EndpointCloudPresenceGet:
 		return engine.startEndpointCloudPresenceGet(value.EndpointCloudPresenceGet)
+	case *bindingpb.EngineCommand_CloudAccountStatusGet:
+		return engine.startCloudAccountStatusGet(value.CloudAccountStatusGet)
+	case *bindingpb.EngineCommand_CloudAccountLoginStart:
+		return engine.startCloudAccountLoginStart(value.CloudAccountLoginStart)
+	case *bindingpb.EngineCommand_CloudAccountLoginPoll:
+		return engine.startCloudAccountLoginPoll(value.CloudAccountLoginPoll)
+	case *bindingpb.EngineCommand_CloudAccountLogout:
+		return engine.startCloudAccountLogout(value.CloudAccountLogout)
+	case *bindingpb.EngineCommand_CloudAccountDevicesSync:
+		return engine.startCloudAccountDevicesSync(value.CloudAccountDevicesSync)
+	case *bindingpb.EngineCommand_SelfRelayConfigGet:
+		return engine.startSelfRelayConfigGet(value.SelfRelayConfigGet)
+	case *bindingpb.EngineCommand_SelfRelayConfigSet:
+		return engine.startSelfRelayConfigSet(value.SelfRelayConfigSet)
 	default:
 		return 0, fmt.Errorf("engine command is required")
 	}
@@ -528,4 +542,258 @@ func (engine *Engine) runEndpointCloudPresenceGet(handle uint64, ctx context.Con
 		result.Error = apiError(err)
 	}
 	engine.emitForHandle(handle, &bindingpb.EventEnvelope{Event: &bindingpb.EventEnvelope_EndpointCloudPresenceGet{EndpointCloudPresenceGet: result}})
+}
+
+func (engine *Engine) cloudAccountHost() (CloudAccountHost, error) {
+	host, ok := engine.host.(CloudAccountHost)
+	if !ok {
+		return nil, fmt.Errorf("binding host does not support Cloud account operations")
+	}
+	return host, nil
+}
+
+func (engine *Engine) selfRelayConfigHost() (SelfRelayConfigHost, error) {
+	host, ok := engine.host.(SelfRelayConfigHost)
+	if !ok {
+		return nil, fmt.Errorf("binding host does not support self-hosted relay configuration")
+	}
+	return host, nil
+}
+
+func (engine *Engine) startCloudAccountStatusGet(request *bindingpb.CloudAccountStatusGetRequest) (uint64, error) {
+	if request == nil || request.GetRequestId() == "" {
+		return 0, fmt.Errorf("cloud account status request is incomplete")
+	}
+	host, err := engine.cloudAccountHost()
+	if err != nil {
+		return 0, err
+	}
+	handle, operationContext, err := engine.startOperation()
+	if err != nil {
+		return 0, err
+	}
+	go engine.runCloudAccountStatusGet(handle, operationContext, host, proto.Clone(request).(*bindingpb.CloudAccountStatusGetRequest))
+	return handle, nil
+}
+
+func (engine *Engine) startCloudAccountLoginStart(request *bindingpb.CloudAccountLoginStartRequest) (uint64, error) {
+	if request == nil || request.GetRequestId() == "" {
+		return 0, fmt.Errorf("cloud account login start request is incomplete")
+	}
+	host, err := engine.cloudAccountHost()
+	if err != nil {
+		return 0, err
+	}
+	handle, operationContext, err := engine.startOperation()
+	if err != nil {
+		return 0, err
+	}
+	go engine.runCloudAccountLoginStart(handle, operationContext, host, proto.Clone(request).(*bindingpb.CloudAccountLoginStartRequest))
+	return handle, nil
+}
+
+func (engine *Engine) startCloudAccountLoginPoll(request *bindingpb.CloudAccountLoginPollRequest) (uint64, error) {
+	if request == nil || request.GetRequestId() == "" || request.GetDeviceCode() == "" {
+		return 0, fmt.Errorf("cloud account login poll request is incomplete")
+	}
+	host, err := engine.cloudAccountHost()
+	if err != nil {
+		return 0, err
+	}
+	handle, operationContext, err := engine.startOperation()
+	if err != nil {
+		return 0, err
+	}
+	go engine.runCloudAccountLoginPoll(handle, operationContext, host, proto.Clone(request).(*bindingpb.CloudAccountLoginPollRequest))
+	return handle, nil
+}
+
+func (engine *Engine) startCloudAccountLogout(request *bindingpb.CloudAccountLogoutRequest) (uint64, error) {
+	if request == nil || request.GetRequestId() == "" {
+		return 0, fmt.Errorf("cloud account logout request is incomplete")
+	}
+	host, err := engine.cloudAccountHost()
+	if err != nil {
+		return 0, err
+	}
+	handle, operationContext, err := engine.startOperation()
+	if err != nil {
+		return 0, err
+	}
+	go engine.runCloudAccountLogout(handle, operationContext, host, proto.Clone(request).(*bindingpb.CloudAccountLogoutRequest))
+	return handle, nil
+}
+
+func (engine *Engine) startCloudAccountDevicesSync(request *bindingpb.CloudAccountDevicesSyncRequest) (uint64, error) {
+	if request == nil || request.GetRequestId() == "" {
+		return 0, fmt.Errorf("cloud account devices sync request is incomplete")
+	}
+	host, err := engine.cloudAccountHost()
+	if err != nil {
+		return 0, err
+	}
+	handle, operationContext, err := engine.startOperation()
+	if err != nil {
+		return 0, err
+	}
+	go engine.runCloudAccountDevicesSync(handle, operationContext, host, proto.Clone(request).(*bindingpb.CloudAccountDevicesSyncRequest))
+	return handle, nil
+}
+
+func (engine *Engine) startSelfRelayConfigGet(request *bindingpb.SelfRelayConfigGetRequest) (uint64, error) {
+	if request == nil || request.GetRequestId() == "" {
+		return 0, fmt.Errorf("self-hosted relay config get request is incomplete")
+	}
+	host, err := engine.selfRelayConfigHost()
+	if err != nil {
+		return 0, err
+	}
+	handle, operationContext, err := engine.startOperation()
+	if err != nil {
+		return 0, err
+	}
+	go engine.runSelfRelayConfigGet(handle, operationContext, host, proto.Clone(request).(*bindingpb.SelfRelayConfigGetRequest))
+	return handle, nil
+}
+
+func (engine *Engine) startSelfRelayConfigSet(request *bindingpb.SelfRelayConfigSetRequest) (uint64, error) {
+	if request == nil || request.GetRequestId() == "" || request.GetConfig() == nil {
+		return 0, fmt.Errorf("self-hosted relay config set request is incomplete")
+	}
+	host, err := engine.selfRelayConfigHost()
+	if err != nil {
+		return 0, err
+	}
+	handle, operationContext, err := engine.startOperation()
+	if err != nil {
+		return 0, err
+	}
+	go engine.runSelfRelayConfigSet(handle, operationContext, host, proto.Clone(request).(*bindingpb.SelfRelayConfigSetRequest))
+	return handle, nil
+}
+
+func (engine *Engine) runCloudAccountStatusGet(handle uint64, ctx context.Context, host CloudAccountHost, request *bindingpb.CloudAccountStatusGetRequest) {
+	result, err := host.GetCloudAccountStatus(ctx, request)
+	if ctx.Err() != nil {
+		result, err = nil, ctx.Err()
+	}
+	engine.markOperationDone(handle)
+	if result == nil {
+		result = &bindingpb.CloudAccountStatusResult{}
+	} else {
+		result = proto.Clone(result).(*bindingpb.CloudAccountStatusResult)
+	}
+	result.RequestId, result.OperationHandle = request.GetRequestId(), handle
+	if err != nil {
+		result.Error = apiError(err)
+	}
+	engine.emitForHandle(handle, &bindingpb.EventEnvelope{Event: &bindingpb.EventEnvelope_CloudAccountStatusGet{CloudAccountStatusGet: result}})
+}
+
+func (engine *Engine) runCloudAccountLoginStart(handle uint64, ctx context.Context, host CloudAccountHost, request *bindingpb.CloudAccountLoginStartRequest) {
+	result, err := host.StartCloudAccountLogin(ctx, request)
+	if ctx.Err() != nil {
+		result, err = nil, ctx.Err()
+	}
+	engine.markOperationDone(handle)
+	if result == nil {
+		result = &bindingpb.CloudAccountLoginStartResult{}
+	} else {
+		result = proto.Clone(result).(*bindingpb.CloudAccountLoginStartResult)
+	}
+	result.RequestId, result.OperationHandle = request.GetRequestId(), handle
+	if err != nil {
+		result.Error = apiError(err)
+	}
+	engine.emitForHandle(handle, &bindingpb.EventEnvelope{Event: &bindingpb.EventEnvelope_CloudAccountLoginStart{CloudAccountLoginStart: result}})
+}
+
+func (engine *Engine) runCloudAccountLoginPoll(handle uint64, ctx context.Context, host CloudAccountHost, request *bindingpb.CloudAccountLoginPollRequest) {
+	result, err := host.PollCloudAccountLogin(ctx, request)
+	if ctx.Err() != nil {
+		result, err = nil, ctx.Err()
+	}
+	engine.markOperationDone(handle)
+	if result == nil {
+		result = &bindingpb.CloudAccountLoginPollResult{}
+	} else {
+		result = proto.Clone(result).(*bindingpb.CloudAccountLoginPollResult)
+	}
+	result.RequestId, result.OperationHandle = request.GetRequestId(), handle
+	if err != nil {
+		result.Error = apiError(err)
+	}
+	engine.emitForHandle(handle, &bindingpb.EventEnvelope{Event: &bindingpb.EventEnvelope_CloudAccountLoginPoll{CloudAccountLoginPoll: result}})
+}
+
+func (engine *Engine) runCloudAccountLogout(handle uint64, ctx context.Context, host CloudAccountHost, request *bindingpb.CloudAccountLogoutRequest) {
+	result, err := host.LogoutCloudAccount(ctx, request)
+	if ctx.Err() != nil {
+		result, err = nil, ctx.Err()
+	}
+	engine.markOperationDone(handle)
+	if result == nil {
+		result = &bindingpb.CloudAccountLogoutResult{}
+	} else {
+		result = proto.Clone(result).(*bindingpb.CloudAccountLogoutResult)
+	}
+	result.RequestId, result.OperationHandle = request.GetRequestId(), handle
+	if err != nil {
+		result.Error = apiError(err)
+	}
+	engine.emitForHandle(handle, &bindingpb.EventEnvelope{Event: &bindingpb.EventEnvelope_CloudAccountLogout{CloudAccountLogout: result}})
+}
+
+func (engine *Engine) runCloudAccountDevicesSync(handle uint64, ctx context.Context, host CloudAccountHost, request *bindingpb.CloudAccountDevicesSyncRequest) {
+	result, err := host.SyncCloudAccountDevices(ctx, request)
+	if ctx.Err() != nil {
+		result, err = nil, ctx.Err()
+	}
+	engine.markOperationDone(handle)
+	if result == nil {
+		result = &bindingpb.CloudAccountDevicesSyncResult{}
+	} else {
+		result = proto.Clone(result).(*bindingpb.CloudAccountDevicesSyncResult)
+	}
+	result.RequestId, result.OperationHandle = request.GetRequestId(), handle
+	if err != nil {
+		result.Error = apiError(err)
+	}
+	engine.emitForHandle(handle, &bindingpb.EventEnvelope{Event: &bindingpb.EventEnvelope_CloudAccountDevicesSync{CloudAccountDevicesSync: result}})
+}
+
+func (engine *Engine) runSelfRelayConfigGet(handle uint64, ctx context.Context, host SelfRelayConfigHost, request *bindingpb.SelfRelayConfigGetRequest) {
+	result, err := host.GetSelfRelayConfig(ctx, request)
+	if ctx.Err() != nil {
+		result, err = nil, ctx.Err()
+	}
+	engine.markOperationDone(handle)
+	if result == nil {
+		result = &bindingpb.SelfRelayConfigResult{}
+	} else {
+		result = proto.Clone(result).(*bindingpb.SelfRelayConfigResult)
+	}
+	result.RequestId, result.OperationHandle = request.GetRequestId(), handle
+	if err != nil {
+		result.Error = apiError(err)
+	}
+	engine.emitForHandle(handle, &bindingpb.EventEnvelope{Event: &bindingpb.EventEnvelope_SelfRelayConfigGet{SelfRelayConfigGet: result}})
+}
+
+func (engine *Engine) runSelfRelayConfigSet(handle uint64, ctx context.Context, host SelfRelayConfigHost, request *bindingpb.SelfRelayConfigSetRequest) {
+	result, err := host.SetSelfRelayConfig(ctx, request)
+	if ctx.Err() != nil {
+		result, err = nil, ctx.Err()
+	}
+	engine.markOperationDone(handle)
+	if result == nil {
+		result = &bindingpb.SelfRelayConfigResult{}
+	} else {
+		result = proto.Clone(result).(*bindingpb.SelfRelayConfigResult)
+	}
+	result.RequestId, result.OperationHandle = request.GetRequestId(), handle
+	if err != nil {
+		result.Error = apiError(err)
+	}
+	engine.emitForHandle(handle, &bindingpb.EventEnvelope{Event: &bindingpb.EventEnvelope_SelfRelayConfigSet{SelfRelayConfigSet: result}})
 }

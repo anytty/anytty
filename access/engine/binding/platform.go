@@ -74,6 +74,22 @@ type SSHCredentialHost interface {
 	ProvisionSSHCredential(context.Context, *bindingpb.SSHCredentialProvisionRequest) (*bindingpb.SSHCredentialProvisionResult, error)
 }
 
+// CloudAccountHost owns optional AnyTTY Cloud account authentication,
+// same-account device pre-sync, and logout cleanup.
+type CloudAccountHost interface {
+	GetCloudAccountStatus(context.Context, *bindingpb.CloudAccountStatusGetRequest) (*bindingpb.CloudAccountStatusResult, error)
+	StartCloudAccountLogin(context.Context, *bindingpb.CloudAccountLoginStartRequest) (*bindingpb.CloudAccountLoginStartResult, error)
+	PollCloudAccountLogin(context.Context, *bindingpb.CloudAccountLoginPollRequest) (*bindingpb.CloudAccountLoginPollResult, error)
+	LogoutCloudAccount(context.Context, *bindingpb.CloudAccountLogoutRequest) (*bindingpb.CloudAccountLogoutResult, error)
+	SyncCloudAccountDevices(context.Context, *bindingpb.CloudAccountDevicesSyncRequest) (*bindingpb.CloudAccountDevicesSyncResult, error)
+}
+
+// SelfRelayConfigHost owns the single optional self-hosted relay endpoint config.
+type SelfRelayConfigHost interface {
+	GetSelfRelayConfig(context.Context, *bindingpb.SelfRelayConfigGetRequest) (*bindingpb.SelfRelayConfigResult, error)
+	SetSelfRelayConfig(context.Context, *bindingpb.SelfRelayConfigSetRequest) (*bindingpb.SelfRelayConfigResult, error)
+}
+
 // PlatformBroker 是 Go Client Engine 与 Android/WASM platform adapter 之间的 request/response owner。
 // 请求和响应均为 bindingpb，平台通过 NextRequest/Complete 驱动；broker 不解释 Cloud 或 credential 字段。
 type PlatformBroker struct {

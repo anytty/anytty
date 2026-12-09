@@ -3454,6 +3454,1580 @@ class BrowserProxyListenResult extends $pb.GeneratedMessage {
   $0.ApiError ensureError() => $_ensure(4);
 }
 
+class CloudAccountStatusGetRequest extends $pb.GeneratedMessage {
+  factory CloudAccountStatusGetRequest({
+    $core.String? requestId,
+  }) {
+    final result = CloudAccountStatusGetRequest._();
+    if (requestId != null) result.requestId = requestId;
+    return result;
+  }
+
+  CloudAccountStatusGetRequest._();
+
+  factory CloudAccountStatusGetRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      CloudAccountStatusGetRequest()..mergeFromBuffer(data, registry);
+  factory CloudAccountStatusGetRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      CloudAccountStatusGetRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'CloudAccountStatusGetRequest',
+      package: const $pb.PackageName(
+          _omitMessageNames ? '' : 'anytty.client.binding.v1'),
+      createEmptyInstance: CloudAccountStatusGetRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'requestId')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  CloudAccountStatusGetRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  CloudAccountStatusGetRequest copyWith(
+          void Function(CloudAccountStatusGetRequest) updates) =>
+      super.copyWith(
+              (message) => updates(message as CloudAccountStatusGetRequest))
+          as CloudAccountStatusGetRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use CloudAccountStatusGetRequest() / CloudAccountStatusGetRequest.new instead')
+  static CloudAccountStatusGetRequest create() =>
+      CloudAccountStatusGetRequest._();
+  static $pb.GeneratedMessage $_createMessage() =>
+      CloudAccountStatusGetRequest._();
+  @$core.override
+  CloudAccountStatusGetRequest createEmptyInstance() =>
+      CloudAccountStatusGetRequest._();
+  @$core.pragma('dart2js:noInline')
+  static CloudAccountStatusGetRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<CloudAccountStatusGetRequest>(
+          CloudAccountStatusGetRequest.$_createMessage);
+  static CloudAccountStatusGetRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get requestId => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set requestId($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasRequestId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearRequestId() => $_clearField(1);
+}
+
+class CloudAccountStatusResult extends $pb.GeneratedMessage {
+  factory CloudAccountStatusResult({
+    $core.String? requestId,
+    $fixnum.Int64? operationHandle,
+    $core.bool? signedIn,
+    $core.String? accountId,
+    $core.String? email,
+    $core.String? displayName,
+    $core.String? controllerOrigin,
+    $core.int? syncedDeviceCount,
+    $core.int? offlineDeviceCount,
+    $0.ApiError? error,
+  }) {
+    final result = CloudAccountStatusResult._();
+    if (requestId != null) result.requestId = requestId;
+    if (operationHandle != null) result.operationHandle = operationHandle;
+    if (signedIn != null) result.signedIn = signedIn;
+    if (accountId != null) result.accountId = accountId;
+    if (email != null) result.email = email;
+    if (displayName != null) result.displayName = displayName;
+    if (controllerOrigin != null) result.controllerOrigin = controllerOrigin;
+    if (syncedDeviceCount != null) result.syncedDeviceCount = syncedDeviceCount;
+    if (offlineDeviceCount != null)
+      result.offlineDeviceCount = offlineDeviceCount;
+    if (error != null) result.error = error;
+    return result;
+  }
+
+  CloudAccountStatusResult._();
+
+  factory CloudAccountStatusResult.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      CloudAccountStatusResult()..mergeFromBuffer(data, registry);
+  factory CloudAccountStatusResult.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      CloudAccountStatusResult()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'CloudAccountStatusResult',
+      package: const $pb.PackageName(
+          _omitMessageNames ? '' : 'anytty.client.binding.v1'),
+      createEmptyInstance: CloudAccountStatusResult.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'requestId')
+    ..a<$fixnum.Int64>(
+        2, _omitFieldNames ? '' : 'operationHandle', $pb.PbFieldType.OU6,
+        defaultOrMaker: $fixnum.Int64.ZERO)
+    ..aOB(3, _omitFieldNames ? '' : 'signedIn')
+    ..aOS(4, _omitFieldNames ? '' : 'accountId')
+    ..aOS(5, _omitFieldNames ? '' : 'email')
+    ..aOS(6, _omitFieldNames ? '' : 'displayName')
+    ..aOS(7, _omitFieldNames ? '' : 'controllerOrigin')
+    ..aI(8, _omitFieldNames ? '' : 'syncedDeviceCount',
+        fieldType: $pb.PbFieldType.OU3)
+    ..aI(9, _omitFieldNames ? '' : 'offlineDeviceCount',
+        fieldType: $pb.PbFieldType.OU3)
+    ..aOM<$0.ApiError>(10, _omitFieldNames ? '' : 'error',
+        subBuilder: $0.ApiError.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  CloudAccountStatusResult clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  CloudAccountStatusResult copyWith(
+          void Function(CloudAccountStatusResult) updates) =>
+      super.copyWith((message) => updates(message as CloudAccountStatusResult))
+          as CloudAccountStatusResult;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use CloudAccountStatusResult() / CloudAccountStatusResult.new instead')
+  static CloudAccountStatusResult create() => CloudAccountStatusResult._();
+  static $pb.GeneratedMessage $_createMessage() => CloudAccountStatusResult._();
+  @$core.override
+  CloudAccountStatusResult createEmptyInstance() =>
+      CloudAccountStatusResult._();
+  @$core.pragma('dart2js:noInline')
+  static CloudAccountStatusResult getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<CloudAccountStatusResult>(
+          CloudAccountStatusResult.$_createMessage);
+  static CloudAccountStatusResult? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get requestId => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set requestId($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasRequestId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearRequestId() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $fixnum.Int64 get operationHandle => $_getI64(1);
+  @$pb.TagNumber(2)
+  set operationHandle($fixnum.Int64 value) => $_setInt64(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasOperationHandle() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearOperationHandle() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.bool get signedIn => $_getBF(2);
+  @$pb.TagNumber(3)
+  set signedIn($core.bool value) => $_setBool(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasSignedIn() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearSignedIn() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $core.String get accountId => $_getSZ(3);
+  @$pb.TagNumber(4)
+  set accountId($core.String value) => $_setString(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasAccountId() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearAccountId() => $_clearField(4);
+
+  @$pb.TagNumber(5)
+  $core.String get email => $_getSZ(4);
+  @$pb.TagNumber(5)
+  set email($core.String value) => $_setString(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasEmail() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearEmail() => $_clearField(5);
+
+  @$pb.TagNumber(6)
+  $core.String get displayName => $_getSZ(5);
+  @$pb.TagNumber(6)
+  set displayName($core.String value) => $_setString(5, value);
+  @$pb.TagNumber(6)
+  $core.bool hasDisplayName() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearDisplayName() => $_clearField(6);
+
+  @$pb.TagNumber(7)
+  $core.String get controllerOrigin => $_getSZ(6);
+  @$pb.TagNumber(7)
+  set controllerOrigin($core.String value) => $_setString(6, value);
+  @$pb.TagNumber(7)
+  $core.bool hasControllerOrigin() => $_has(6);
+  @$pb.TagNumber(7)
+  void clearControllerOrigin() => $_clearField(7);
+
+  @$pb.TagNumber(8)
+  $core.int get syncedDeviceCount => $_getIZ(7);
+  @$pb.TagNumber(8)
+  set syncedDeviceCount($core.int value) => $_setUnsignedInt32(7, value);
+  @$pb.TagNumber(8)
+  $core.bool hasSyncedDeviceCount() => $_has(7);
+  @$pb.TagNumber(8)
+  void clearSyncedDeviceCount() => $_clearField(8);
+
+  @$pb.TagNumber(9)
+  $core.int get offlineDeviceCount => $_getIZ(8);
+  @$pb.TagNumber(9)
+  set offlineDeviceCount($core.int value) => $_setUnsignedInt32(8, value);
+  @$pb.TagNumber(9)
+  $core.bool hasOfflineDeviceCount() => $_has(8);
+  @$pb.TagNumber(9)
+  void clearOfflineDeviceCount() => $_clearField(9);
+
+  @$pb.TagNumber(10)
+  $0.ApiError get error => $_getN(9);
+  @$pb.TagNumber(10)
+  set error($0.ApiError value) => $_setField(10, value);
+  @$pb.TagNumber(10)
+  $core.bool hasError() => $_has(9);
+  @$pb.TagNumber(10)
+  void clearError() => $_clearField(10);
+  @$pb.TagNumber(10)
+  $0.ApiError ensureError() => $_ensure(9);
+}
+
+class CloudAccountLoginStartRequest extends $pb.GeneratedMessage {
+  factory CloudAccountLoginStartRequest({
+    $core.String? requestId,
+    $core.String? deviceName,
+    $core.String? controllerOrigin,
+  }) {
+    final result = CloudAccountLoginStartRequest._();
+    if (requestId != null) result.requestId = requestId;
+    if (deviceName != null) result.deviceName = deviceName;
+    if (controllerOrigin != null) result.controllerOrigin = controllerOrigin;
+    return result;
+  }
+
+  CloudAccountLoginStartRequest._();
+
+  factory CloudAccountLoginStartRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      CloudAccountLoginStartRequest()..mergeFromBuffer(data, registry);
+  factory CloudAccountLoginStartRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      CloudAccountLoginStartRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'CloudAccountLoginStartRequest',
+      package: const $pb.PackageName(
+          _omitMessageNames ? '' : 'anytty.client.binding.v1'),
+      createEmptyInstance: CloudAccountLoginStartRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'requestId')
+    ..aOS(2, _omitFieldNames ? '' : 'deviceName')
+    ..aOS(3, _omitFieldNames ? '' : 'controllerOrigin')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  CloudAccountLoginStartRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  CloudAccountLoginStartRequest copyWith(
+          void Function(CloudAccountLoginStartRequest) updates) =>
+      super.copyWith(
+              (message) => updates(message as CloudAccountLoginStartRequest))
+          as CloudAccountLoginStartRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use CloudAccountLoginStartRequest() / CloudAccountLoginStartRequest.new instead')
+  static CloudAccountLoginStartRequest create() =>
+      CloudAccountLoginStartRequest._();
+  static $pb.GeneratedMessage $_createMessage() =>
+      CloudAccountLoginStartRequest._();
+  @$core.override
+  CloudAccountLoginStartRequest createEmptyInstance() =>
+      CloudAccountLoginStartRequest._();
+  @$core.pragma('dart2js:noInline')
+  static CloudAccountLoginStartRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<CloudAccountLoginStartRequest>(
+          CloudAccountLoginStartRequest.$_createMessage);
+  static CloudAccountLoginStartRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get requestId => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set requestId($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasRequestId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearRequestId() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.String get deviceName => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set deviceName($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasDeviceName() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearDeviceName() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.String get controllerOrigin => $_getSZ(2);
+  @$pb.TagNumber(3)
+  set controllerOrigin($core.String value) => $_setString(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasControllerOrigin() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearControllerOrigin() => $_clearField(3);
+}
+
+class CloudAccountLoginStartResult extends $pb.GeneratedMessage {
+  factory CloudAccountLoginStartResult({
+    $core.String? requestId,
+    $fixnum.Int64? operationHandle,
+    $core.String? deviceCode,
+    $core.String? userCode,
+    $core.String? verificationUri,
+    $fixnum.Int64? expiresAtUnixMs,
+    $core.int? intervalSeconds,
+    $core.String? controllerOrigin,
+    $0.ApiError? error,
+  }) {
+    final result = CloudAccountLoginStartResult._();
+    if (requestId != null) result.requestId = requestId;
+    if (operationHandle != null) result.operationHandle = operationHandle;
+    if (deviceCode != null) result.deviceCode = deviceCode;
+    if (userCode != null) result.userCode = userCode;
+    if (verificationUri != null) result.verificationUri = verificationUri;
+    if (expiresAtUnixMs != null) result.expiresAtUnixMs = expiresAtUnixMs;
+    if (intervalSeconds != null) result.intervalSeconds = intervalSeconds;
+    if (controllerOrigin != null) result.controllerOrigin = controllerOrigin;
+    if (error != null) result.error = error;
+    return result;
+  }
+
+  CloudAccountLoginStartResult._();
+
+  factory CloudAccountLoginStartResult.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      CloudAccountLoginStartResult()..mergeFromBuffer(data, registry);
+  factory CloudAccountLoginStartResult.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      CloudAccountLoginStartResult()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'CloudAccountLoginStartResult',
+      package: const $pb.PackageName(
+          _omitMessageNames ? '' : 'anytty.client.binding.v1'),
+      createEmptyInstance: CloudAccountLoginStartResult.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'requestId')
+    ..a<$fixnum.Int64>(
+        2, _omitFieldNames ? '' : 'operationHandle', $pb.PbFieldType.OU6,
+        defaultOrMaker: $fixnum.Int64.ZERO)
+    ..aOS(3, _omitFieldNames ? '' : 'deviceCode')
+    ..aOS(4, _omitFieldNames ? '' : 'userCode')
+    ..aOS(5, _omitFieldNames ? '' : 'verificationUri')
+    ..aInt64(6, _omitFieldNames ? '' : 'expiresAtUnixMs')
+    ..aI(7, _omitFieldNames ? '' : 'intervalSeconds',
+        fieldType: $pb.PbFieldType.OU3)
+    ..aOS(8, _omitFieldNames ? '' : 'controllerOrigin')
+    ..aOM<$0.ApiError>(9, _omitFieldNames ? '' : 'error',
+        subBuilder: $0.ApiError.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  CloudAccountLoginStartResult clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  CloudAccountLoginStartResult copyWith(
+          void Function(CloudAccountLoginStartResult) updates) =>
+      super.copyWith(
+              (message) => updates(message as CloudAccountLoginStartResult))
+          as CloudAccountLoginStartResult;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use CloudAccountLoginStartResult() / CloudAccountLoginStartResult.new instead')
+  static CloudAccountLoginStartResult create() =>
+      CloudAccountLoginStartResult._();
+  static $pb.GeneratedMessage $_createMessage() =>
+      CloudAccountLoginStartResult._();
+  @$core.override
+  CloudAccountLoginStartResult createEmptyInstance() =>
+      CloudAccountLoginStartResult._();
+  @$core.pragma('dart2js:noInline')
+  static CloudAccountLoginStartResult getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<CloudAccountLoginStartResult>(
+          CloudAccountLoginStartResult.$_createMessage);
+  static CloudAccountLoginStartResult? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get requestId => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set requestId($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasRequestId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearRequestId() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $fixnum.Int64 get operationHandle => $_getI64(1);
+  @$pb.TagNumber(2)
+  set operationHandle($fixnum.Int64 value) => $_setInt64(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasOperationHandle() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearOperationHandle() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.String get deviceCode => $_getSZ(2);
+  @$pb.TagNumber(3)
+  set deviceCode($core.String value) => $_setString(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasDeviceCode() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearDeviceCode() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $core.String get userCode => $_getSZ(3);
+  @$pb.TagNumber(4)
+  set userCode($core.String value) => $_setString(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasUserCode() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearUserCode() => $_clearField(4);
+
+  @$pb.TagNumber(5)
+  $core.String get verificationUri => $_getSZ(4);
+  @$pb.TagNumber(5)
+  set verificationUri($core.String value) => $_setString(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasVerificationUri() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearVerificationUri() => $_clearField(5);
+
+  @$pb.TagNumber(6)
+  $fixnum.Int64 get expiresAtUnixMs => $_getI64(5);
+  @$pb.TagNumber(6)
+  set expiresAtUnixMs($fixnum.Int64 value) => $_setInt64(5, value);
+  @$pb.TagNumber(6)
+  $core.bool hasExpiresAtUnixMs() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearExpiresAtUnixMs() => $_clearField(6);
+
+  @$pb.TagNumber(7)
+  $core.int get intervalSeconds => $_getIZ(6);
+  @$pb.TagNumber(7)
+  set intervalSeconds($core.int value) => $_setUnsignedInt32(6, value);
+  @$pb.TagNumber(7)
+  $core.bool hasIntervalSeconds() => $_has(6);
+  @$pb.TagNumber(7)
+  void clearIntervalSeconds() => $_clearField(7);
+
+  @$pb.TagNumber(8)
+  $core.String get controllerOrigin => $_getSZ(7);
+  @$pb.TagNumber(8)
+  set controllerOrigin($core.String value) => $_setString(7, value);
+  @$pb.TagNumber(8)
+  $core.bool hasControllerOrigin() => $_has(7);
+  @$pb.TagNumber(8)
+  void clearControllerOrigin() => $_clearField(8);
+
+  @$pb.TagNumber(9)
+  $0.ApiError get error => $_getN(8);
+  @$pb.TagNumber(9)
+  set error($0.ApiError value) => $_setField(9, value);
+  @$pb.TagNumber(9)
+  $core.bool hasError() => $_has(8);
+  @$pb.TagNumber(9)
+  void clearError() => $_clearField(9);
+  @$pb.TagNumber(9)
+  $0.ApiError ensureError() => $_ensure(8);
+}
+
+class CloudAccountLoginPollRequest extends $pb.GeneratedMessage {
+  factory CloudAccountLoginPollRequest({
+    $core.String? requestId,
+    $core.String? deviceCode,
+    $core.String? controllerOrigin,
+  }) {
+    final result = CloudAccountLoginPollRequest._();
+    if (requestId != null) result.requestId = requestId;
+    if (deviceCode != null) result.deviceCode = deviceCode;
+    if (controllerOrigin != null) result.controllerOrigin = controllerOrigin;
+    return result;
+  }
+
+  CloudAccountLoginPollRequest._();
+
+  factory CloudAccountLoginPollRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      CloudAccountLoginPollRequest()..mergeFromBuffer(data, registry);
+  factory CloudAccountLoginPollRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      CloudAccountLoginPollRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'CloudAccountLoginPollRequest',
+      package: const $pb.PackageName(
+          _omitMessageNames ? '' : 'anytty.client.binding.v1'),
+      createEmptyInstance: CloudAccountLoginPollRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'requestId')
+    ..aOS(2, _omitFieldNames ? '' : 'deviceCode')
+    ..aOS(3, _omitFieldNames ? '' : 'controllerOrigin')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  CloudAccountLoginPollRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  CloudAccountLoginPollRequest copyWith(
+          void Function(CloudAccountLoginPollRequest) updates) =>
+      super.copyWith(
+              (message) => updates(message as CloudAccountLoginPollRequest))
+          as CloudAccountLoginPollRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use CloudAccountLoginPollRequest() / CloudAccountLoginPollRequest.new instead')
+  static CloudAccountLoginPollRequest create() =>
+      CloudAccountLoginPollRequest._();
+  static $pb.GeneratedMessage $_createMessage() =>
+      CloudAccountLoginPollRequest._();
+  @$core.override
+  CloudAccountLoginPollRequest createEmptyInstance() =>
+      CloudAccountLoginPollRequest._();
+  @$core.pragma('dart2js:noInline')
+  static CloudAccountLoginPollRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<CloudAccountLoginPollRequest>(
+          CloudAccountLoginPollRequest.$_createMessage);
+  static CloudAccountLoginPollRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get requestId => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set requestId($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasRequestId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearRequestId() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.String get deviceCode => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set deviceCode($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasDeviceCode() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearDeviceCode() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.String get controllerOrigin => $_getSZ(2);
+  @$pb.TagNumber(3)
+  set controllerOrigin($core.String value) => $_setString(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasControllerOrigin() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearControllerOrigin() => $_clearField(3);
+}
+
+class CloudAccountLoginPollResult extends $pb.GeneratedMessage {
+  factory CloudAccountLoginPollResult({
+    $core.String? requestId,
+    $fixnum.Int64? operationHandle,
+    $core.String? status,
+    $core.int? intervalSeconds,
+    CloudAccountStatusResult? account,
+    $0.ApiError? error,
+  }) {
+    final result = CloudAccountLoginPollResult._();
+    if (requestId != null) result.requestId = requestId;
+    if (operationHandle != null) result.operationHandle = operationHandle;
+    if (status != null) result.status = status;
+    if (intervalSeconds != null) result.intervalSeconds = intervalSeconds;
+    if (account != null) result.account = account;
+    if (error != null) result.error = error;
+    return result;
+  }
+
+  CloudAccountLoginPollResult._();
+
+  factory CloudAccountLoginPollResult.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      CloudAccountLoginPollResult()..mergeFromBuffer(data, registry);
+  factory CloudAccountLoginPollResult.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      CloudAccountLoginPollResult()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'CloudAccountLoginPollResult',
+      package: const $pb.PackageName(
+          _omitMessageNames ? '' : 'anytty.client.binding.v1'),
+      createEmptyInstance: CloudAccountLoginPollResult.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'requestId')
+    ..a<$fixnum.Int64>(
+        2, _omitFieldNames ? '' : 'operationHandle', $pb.PbFieldType.OU6,
+        defaultOrMaker: $fixnum.Int64.ZERO)
+    ..aOS(3, _omitFieldNames ? '' : 'status')
+    ..aI(4, _omitFieldNames ? '' : 'intervalSeconds',
+        fieldType: $pb.PbFieldType.OU3)
+    ..aOM<CloudAccountStatusResult>(5, _omitFieldNames ? '' : 'account',
+        subBuilder: CloudAccountStatusResult.$_createMessage)
+    ..aOM<$0.ApiError>(6, _omitFieldNames ? '' : 'error',
+        subBuilder: $0.ApiError.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  CloudAccountLoginPollResult clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  CloudAccountLoginPollResult copyWith(
+          void Function(CloudAccountLoginPollResult) updates) =>
+      super.copyWith(
+              (message) => updates(message as CloudAccountLoginPollResult))
+          as CloudAccountLoginPollResult;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use CloudAccountLoginPollResult() / CloudAccountLoginPollResult.new instead')
+  static CloudAccountLoginPollResult create() =>
+      CloudAccountLoginPollResult._();
+  static $pb.GeneratedMessage $_createMessage() =>
+      CloudAccountLoginPollResult._();
+  @$core.override
+  CloudAccountLoginPollResult createEmptyInstance() =>
+      CloudAccountLoginPollResult._();
+  @$core.pragma('dart2js:noInline')
+  static CloudAccountLoginPollResult getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<CloudAccountLoginPollResult>(
+          CloudAccountLoginPollResult.$_createMessage);
+  static CloudAccountLoginPollResult? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get requestId => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set requestId($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasRequestId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearRequestId() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $fixnum.Int64 get operationHandle => $_getI64(1);
+  @$pb.TagNumber(2)
+  set operationHandle($fixnum.Int64 value) => $_setInt64(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasOperationHandle() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearOperationHandle() => $_clearField(2);
+
+  /// "pending", "slow_down", "approved", "denied", "expired"
+  @$pb.TagNumber(3)
+  $core.String get status => $_getSZ(2);
+  @$pb.TagNumber(3)
+  set status($core.String value) => $_setString(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasStatus() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearStatus() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $core.int get intervalSeconds => $_getIZ(3);
+  @$pb.TagNumber(4)
+  set intervalSeconds($core.int value) => $_setUnsignedInt32(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasIntervalSeconds() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearIntervalSeconds() => $_clearField(4);
+
+  @$pb.TagNumber(5)
+  CloudAccountStatusResult get account => $_getN(4);
+  @$pb.TagNumber(5)
+  set account(CloudAccountStatusResult value) => $_setField(5, value);
+  @$pb.TagNumber(5)
+  $core.bool hasAccount() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearAccount() => $_clearField(5);
+  @$pb.TagNumber(5)
+  CloudAccountStatusResult ensureAccount() => $_ensure(4);
+
+  @$pb.TagNumber(6)
+  $0.ApiError get error => $_getN(5);
+  @$pb.TagNumber(6)
+  set error($0.ApiError value) => $_setField(6, value);
+  @$pb.TagNumber(6)
+  $core.bool hasError() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearError() => $_clearField(6);
+  @$pb.TagNumber(6)
+  $0.ApiError ensureError() => $_ensure(5);
+}
+
+class CloudAccountLogoutRequest extends $pb.GeneratedMessage {
+  factory CloudAccountLogoutRequest({
+    $core.String? requestId,
+    $core.bool? allSessions,
+  }) {
+    final result = CloudAccountLogoutRequest._();
+    if (requestId != null) result.requestId = requestId;
+    if (allSessions != null) result.allSessions = allSessions;
+    return result;
+  }
+
+  CloudAccountLogoutRequest._();
+
+  factory CloudAccountLogoutRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      CloudAccountLogoutRequest()..mergeFromBuffer(data, registry);
+  factory CloudAccountLogoutRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      CloudAccountLogoutRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'CloudAccountLogoutRequest',
+      package: const $pb.PackageName(
+          _omitMessageNames ? '' : 'anytty.client.binding.v1'),
+      createEmptyInstance: CloudAccountLogoutRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'requestId')
+    ..aOB(2, _omitFieldNames ? '' : 'allSessions')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  CloudAccountLogoutRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  CloudAccountLogoutRequest copyWith(
+          void Function(CloudAccountLogoutRequest) updates) =>
+      super.copyWith((message) => updates(message as CloudAccountLogoutRequest))
+          as CloudAccountLogoutRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use CloudAccountLogoutRequest() / CloudAccountLogoutRequest.new instead')
+  static CloudAccountLogoutRequest create() => CloudAccountLogoutRequest._();
+  static $pb.GeneratedMessage $_createMessage() =>
+      CloudAccountLogoutRequest._();
+  @$core.override
+  CloudAccountLogoutRequest createEmptyInstance() =>
+      CloudAccountLogoutRequest._();
+  @$core.pragma('dart2js:noInline')
+  static CloudAccountLogoutRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<CloudAccountLogoutRequest>(
+          CloudAccountLogoutRequest.$_createMessage);
+  static CloudAccountLogoutRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get requestId => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set requestId($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasRequestId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearRequestId() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.bool get allSessions => $_getBF(1);
+  @$pb.TagNumber(2)
+  set allSessions($core.bool value) => $_setBool(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasAllSessions() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearAllSessions() => $_clearField(2);
+}
+
+class CloudAccountLogoutResult extends $pb.GeneratedMessage {
+  factory CloudAccountLogoutResult({
+    $core.String? requestId,
+    $fixnum.Int64? operationHandle,
+    $core.int? removedRoutes,
+    $core.int? removedEndpoints,
+    $core.int? removedCredentials,
+    $0.ApiError? error,
+  }) {
+    final result = CloudAccountLogoutResult._();
+    if (requestId != null) result.requestId = requestId;
+    if (operationHandle != null) result.operationHandle = operationHandle;
+    if (removedRoutes != null) result.removedRoutes = removedRoutes;
+    if (removedEndpoints != null) result.removedEndpoints = removedEndpoints;
+    if (removedCredentials != null)
+      result.removedCredentials = removedCredentials;
+    if (error != null) result.error = error;
+    return result;
+  }
+
+  CloudAccountLogoutResult._();
+
+  factory CloudAccountLogoutResult.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      CloudAccountLogoutResult()..mergeFromBuffer(data, registry);
+  factory CloudAccountLogoutResult.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      CloudAccountLogoutResult()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'CloudAccountLogoutResult',
+      package: const $pb.PackageName(
+          _omitMessageNames ? '' : 'anytty.client.binding.v1'),
+      createEmptyInstance: CloudAccountLogoutResult.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'requestId')
+    ..a<$fixnum.Int64>(
+        2, _omitFieldNames ? '' : 'operationHandle', $pb.PbFieldType.OU6,
+        defaultOrMaker: $fixnum.Int64.ZERO)
+    ..aI(3, _omitFieldNames ? '' : 'removedRoutes',
+        fieldType: $pb.PbFieldType.OU3)
+    ..aI(4, _omitFieldNames ? '' : 'removedEndpoints',
+        fieldType: $pb.PbFieldType.OU3)
+    ..aI(5, _omitFieldNames ? '' : 'removedCredentials',
+        fieldType: $pb.PbFieldType.OU3)
+    ..aOM<$0.ApiError>(6, _omitFieldNames ? '' : 'error',
+        subBuilder: $0.ApiError.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  CloudAccountLogoutResult clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  CloudAccountLogoutResult copyWith(
+          void Function(CloudAccountLogoutResult) updates) =>
+      super.copyWith((message) => updates(message as CloudAccountLogoutResult))
+          as CloudAccountLogoutResult;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use CloudAccountLogoutResult() / CloudAccountLogoutResult.new instead')
+  static CloudAccountLogoutResult create() => CloudAccountLogoutResult._();
+  static $pb.GeneratedMessage $_createMessage() => CloudAccountLogoutResult._();
+  @$core.override
+  CloudAccountLogoutResult createEmptyInstance() =>
+      CloudAccountLogoutResult._();
+  @$core.pragma('dart2js:noInline')
+  static CloudAccountLogoutResult getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<CloudAccountLogoutResult>(
+          CloudAccountLogoutResult.$_createMessage);
+  static CloudAccountLogoutResult? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get requestId => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set requestId($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasRequestId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearRequestId() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $fixnum.Int64 get operationHandle => $_getI64(1);
+  @$pb.TagNumber(2)
+  set operationHandle($fixnum.Int64 value) => $_setInt64(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasOperationHandle() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearOperationHandle() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.int get removedRoutes => $_getIZ(2);
+  @$pb.TagNumber(3)
+  set removedRoutes($core.int value) => $_setUnsignedInt32(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasRemovedRoutes() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearRemovedRoutes() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $core.int get removedEndpoints => $_getIZ(3);
+  @$pb.TagNumber(4)
+  set removedEndpoints($core.int value) => $_setUnsignedInt32(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasRemovedEndpoints() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearRemovedEndpoints() => $_clearField(4);
+
+  @$pb.TagNumber(5)
+  $core.int get removedCredentials => $_getIZ(4);
+  @$pb.TagNumber(5)
+  set removedCredentials($core.int value) => $_setUnsignedInt32(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasRemovedCredentials() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearRemovedCredentials() => $_clearField(5);
+
+  @$pb.TagNumber(6)
+  $0.ApiError get error => $_getN(5);
+  @$pb.TagNumber(6)
+  set error($0.ApiError value) => $_setField(6, value);
+  @$pb.TagNumber(6)
+  $core.bool hasError() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearError() => $_clearField(6);
+  @$pb.TagNumber(6)
+  $0.ApiError ensureError() => $_ensure(5);
+}
+
+class CloudAccountSyncedDevice extends $pb.GeneratedMessage {
+  factory CloudAccountSyncedDevice({
+    $core.String? daemonId,
+    $core.String? endpointId,
+    $core.String? displayName,
+    $core.String? status,
+    $core.String? errorMessage,
+  }) {
+    final result = CloudAccountSyncedDevice._();
+    if (daemonId != null) result.daemonId = daemonId;
+    if (endpointId != null) result.endpointId = endpointId;
+    if (displayName != null) result.displayName = displayName;
+    if (status != null) result.status = status;
+    if (errorMessage != null) result.errorMessage = errorMessage;
+    return result;
+  }
+
+  CloudAccountSyncedDevice._();
+
+  factory CloudAccountSyncedDevice.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      CloudAccountSyncedDevice()..mergeFromBuffer(data, registry);
+  factory CloudAccountSyncedDevice.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      CloudAccountSyncedDevice()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'CloudAccountSyncedDevice',
+      package: const $pb.PackageName(
+          _omitMessageNames ? '' : 'anytty.client.binding.v1'),
+      createEmptyInstance: CloudAccountSyncedDevice.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'daemonId')
+    ..aOS(2, _omitFieldNames ? '' : 'endpointId')
+    ..aOS(3, _omitFieldNames ? '' : 'displayName')
+    ..aOS(4, _omitFieldNames ? '' : 'status')
+    ..aOS(5, _omitFieldNames ? '' : 'errorMessage')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  CloudAccountSyncedDevice clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  CloudAccountSyncedDevice copyWith(
+          void Function(CloudAccountSyncedDevice) updates) =>
+      super.copyWith((message) => updates(message as CloudAccountSyncedDevice))
+          as CloudAccountSyncedDevice;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use CloudAccountSyncedDevice() / CloudAccountSyncedDevice.new instead')
+  static CloudAccountSyncedDevice create() => CloudAccountSyncedDevice._();
+  static $pb.GeneratedMessage $_createMessage() => CloudAccountSyncedDevice._();
+  @$core.override
+  CloudAccountSyncedDevice createEmptyInstance() =>
+      CloudAccountSyncedDevice._();
+  @$core.pragma('dart2js:noInline')
+  static CloudAccountSyncedDevice getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<CloudAccountSyncedDevice>(
+          CloudAccountSyncedDevice.$_createMessage);
+  static CloudAccountSyncedDevice? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get daemonId => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set daemonId($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasDaemonId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearDaemonId() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.String get endpointId => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set endpointId($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasEndpointId() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearEndpointId() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.String get displayName => $_getSZ(2);
+  @$pb.TagNumber(3)
+  set displayName($core.String value) => $_setString(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasDisplayName() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearDisplayName() => $_clearField(3);
+
+  /// "paired", "already_synced", "offline", "skipped", "failed"
+  @$pb.TagNumber(4)
+  $core.String get status => $_getSZ(3);
+  @$pb.TagNumber(4)
+  set status($core.String value) => $_setString(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasStatus() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearStatus() => $_clearField(4);
+
+  @$pb.TagNumber(5)
+  $core.String get errorMessage => $_getSZ(4);
+  @$pb.TagNumber(5)
+  set errorMessage($core.String value) => $_setString(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasErrorMessage() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearErrorMessage() => $_clearField(5);
+}
+
+class CloudAccountDevicesSyncRequest extends $pb.GeneratedMessage {
+  factory CloudAccountDevicesSyncRequest({
+    $core.String? requestId,
+  }) {
+    final result = CloudAccountDevicesSyncRequest._();
+    if (requestId != null) result.requestId = requestId;
+    return result;
+  }
+
+  CloudAccountDevicesSyncRequest._();
+
+  factory CloudAccountDevicesSyncRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      CloudAccountDevicesSyncRequest()..mergeFromBuffer(data, registry);
+  factory CloudAccountDevicesSyncRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      CloudAccountDevicesSyncRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'CloudAccountDevicesSyncRequest',
+      package: const $pb.PackageName(
+          _omitMessageNames ? '' : 'anytty.client.binding.v1'),
+      createEmptyInstance: CloudAccountDevicesSyncRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'requestId')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  CloudAccountDevicesSyncRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  CloudAccountDevicesSyncRequest copyWith(
+          void Function(CloudAccountDevicesSyncRequest) updates) =>
+      super.copyWith(
+              (message) => updates(message as CloudAccountDevicesSyncRequest))
+          as CloudAccountDevicesSyncRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use CloudAccountDevicesSyncRequest() / CloudAccountDevicesSyncRequest.new instead')
+  static CloudAccountDevicesSyncRequest create() =>
+      CloudAccountDevicesSyncRequest._();
+  static $pb.GeneratedMessage $_createMessage() =>
+      CloudAccountDevicesSyncRequest._();
+  @$core.override
+  CloudAccountDevicesSyncRequest createEmptyInstance() =>
+      CloudAccountDevicesSyncRequest._();
+  @$core.pragma('dart2js:noInline')
+  static CloudAccountDevicesSyncRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<CloudAccountDevicesSyncRequest>(
+          CloudAccountDevicesSyncRequest.$_createMessage);
+  static CloudAccountDevicesSyncRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get requestId => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set requestId($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasRequestId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearRequestId() => $_clearField(1);
+}
+
+class CloudAccountDevicesSyncResult extends $pb.GeneratedMessage {
+  factory CloudAccountDevicesSyncResult({
+    $core.String? requestId,
+    $fixnum.Int64? operationHandle,
+    $core.int? pairedCount,
+    $core.int? alreadySyncedCount,
+    $core.int? offlineCount,
+    $core.int? failedCount,
+    $core.Iterable<CloudAccountSyncedDevice>? devices,
+    $0.ApiError? error,
+  }) {
+    final result = CloudAccountDevicesSyncResult._();
+    if (requestId != null) result.requestId = requestId;
+    if (operationHandle != null) result.operationHandle = operationHandle;
+    if (pairedCount != null) result.pairedCount = pairedCount;
+    if (alreadySyncedCount != null)
+      result.alreadySyncedCount = alreadySyncedCount;
+    if (offlineCount != null) result.offlineCount = offlineCount;
+    if (failedCount != null) result.failedCount = failedCount;
+    if (devices != null) result.devices.addAll(devices);
+    if (error != null) result.error = error;
+    return result;
+  }
+
+  CloudAccountDevicesSyncResult._();
+
+  factory CloudAccountDevicesSyncResult.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      CloudAccountDevicesSyncResult()..mergeFromBuffer(data, registry);
+  factory CloudAccountDevicesSyncResult.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      CloudAccountDevicesSyncResult()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'CloudAccountDevicesSyncResult',
+      package: const $pb.PackageName(
+          _omitMessageNames ? '' : 'anytty.client.binding.v1'),
+      createEmptyInstance: CloudAccountDevicesSyncResult.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'requestId')
+    ..a<$fixnum.Int64>(
+        2, _omitFieldNames ? '' : 'operationHandle', $pb.PbFieldType.OU6,
+        defaultOrMaker: $fixnum.Int64.ZERO)
+    ..aI(3, _omitFieldNames ? '' : 'pairedCount',
+        fieldType: $pb.PbFieldType.OU3)
+    ..aI(4, _omitFieldNames ? '' : 'alreadySyncedCount',
+        fieldType: $pb.PbFieldType.OU3)
+    ..aI(5, _omitFieldNames ? '' : 'offlineCount',
+        fieldType: $pb.PbFieldType.OU3)
+    ..aI(6, _omitFieldNames ? '' : 'failedCount',
+        fieldType: $pb.PbFieldType.OU3)
+    ..pPM<CloudAccountSyncedDevice>(7, _omitFieldNames ? '' : 'devices',
+        subBuilder: CloudAccountSyncedDevice.$_createMessage)
+    ..aOM<$0.ApiError>(8, _omitFieldNames ? '' : 'error',
+        subBuilder: $0.ApiError.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  CloudAccountDevicesSyncResult clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  CloudAccountDevicesSyncResult copyWith(
+          void Function(CloudAccountDevicesSyncResult) updates) =>
+      super.copyWith(
+              (message) => updates(message as CloudAccountDevicesSyncResult))
+          as CloudAccountDevicesSyncResult;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use CloudAccountDevicesSyncResult() / CloudAccountDevicesSyncResult.new instead')
+  static CloudAccountDevicesSyncResult create() =>
+      CloudAccountDevicesSyncResult._();
+  static $pb.GeneratedMessage $_createMessage() =>
+      CloudAccountDevicesSyncResult._();
+  @$core.override
+  CloudAccountDevicesSyncResult createEmptyInstance() =>
+      CloudAccountDevicesSyncResult._();
+  @$core.pragma('dart2js:noInline')
+  static CloudAccountDevicesSyncResult getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<CloudAccountDevicesSyncResult>(
+          CloudAccountDevicesSyncResult.$_createMessage);
+  static CloudAccountDevicesSyncResult? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get requestId => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set requestId($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasRequestId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearRequestId() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $fixnum.Int64 get operationHandle => $_getI64(1);
+  @$pb.TagNumber(2)
+  set operationHandle($fixnum.Int64 value) => $_setInt64(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasOperationHandle() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearOperationHandle() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.int get pairedCount => $_getIZ(2);
+  @$pb.TagNumber(3)
+  set pairedCount($core.int value) => $_setUnsignedInt32(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasPairedCount() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearPairedCount() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $core.int get alreadySyncedCount => $_getIZ(3);
+  @$pb.TagNumber(4)
+  set alreadySyncedCount($core.int value) => $_setUnsignedInt32(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasAlreadySyncedCount() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearAlreadySyncedCount() => $_clearField(4);
+
+  @$pb.TagNumber(5)
+  $core.int get offlineCount => $_getIZ(4);
+  @$pb.TagNumber(5)
+  set offlineCount($core.int value) => $_setUnsignedInt32(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasOfflineCount() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearOfflineCount() => $_clearField(5);
+
+  @$pb.TagNumber(6)
+  $core.int get failedCount => $_getIZ(5);
+  @$pb.TagNumber(6)
+  set failedCount($core.int value) => $_setUnsignedInt32(5, value);
+  @$pb.TagNumber(6)
+  $core.bool hasFailedCount() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearFailedCount() => $_clearField(6);
+
+  @$pb.TagNumber(7)
+  $pb.PbList<CloudAccountSyncedDevice> get devices => $_getList(6);
+
+  @$pb.TagNumber(8)
+  $0.ApiError get error => $_getN(7);
+  @$pb.TagNumber(8)
+  set error($0.ApiError value) => $_setField(8, value);
+  @$pb.TagNumber(8)
+  $core.bool hasError() => $_has(7);
+  @$pb.TagNumber(8)
+  void clearError() => $_clearField(8);
+  @$pb.TagNumber(8)
+  $0.ApiError ensureError() => $_ensure(7);
+}
+
+/// SelfRelayConfig configures a single optional self-hosted relay endpoint.
+class SelfRelayConfig extends $pb.GeneratedMessage {
+  factory SelfRelayConfig({
+    $core.bool? enabled,
+    $core.String? endpoint,
+    $core.String? token,
+  }) {
+    final result = SelfRelayConfig._();
+    if (enabled != null) result.enabled = enabled;
+    if (endpoint != null) result.endpoint = endpoint;
+    if (token != null) result.token = token;
+    return result;
+  }
+
+  SelfRelayConfig._();
+
+  factory SelfRelayConfig.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SelfRelayConfig()..mergeFromBuffer(data, registry);
+  factory SelfRelayConfig.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SelfRelayConfig()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'SelfRelayConfig',
+      package: const $pb.PackageName(
+          _omitMessageNames ? '' : 'anytty.client.binding.v1'),
+      createEmptyInstance: SelfRelayConfig.$_createMessage)
+    ..aOB(1, _omitFieldNames ? '' : 'enabled')
+    ..aOS(2, _omitFieldNames ? '' : 'endpoint')
+    ..aOS(3, _omitFieldNames ? '' : 'token')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SelfRelayConfig clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SelfRelayConfig copyWith(void Function(SelfRelayConfig) updates) =>
+      super.copyWith((message) => updates(message as SelfRelayConfig))
+          as SelfRelayConfig;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use SelfRelayConfig() / SelfRelayConfig.new instead')
+  static SelfRelayConfig create() => SelfRelayConfig._();
+  static $pb.GeneratedMessage $_createMessage() => SelfRelayConfig._();
+  @$core.override
+  SelfRelayConfig createEmptyInstance() => SelfRelayConfig._();
+  @$core.pragma('dart2js:noInline')
+  static SelfRelayConfig getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<SelfRelayConfig>(
+          SelfRelayConfig.$_createMessage);
+  static SelfRelayConfig? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.bool get enabled => $_getBF(0);
+  @$pb.TagNumber(1)
+  set enabled($core.bool value) => $_setBool(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasEnabled() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearEnabled() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.String get endpoint => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set endpoint($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasEndpoint() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearEndpoint() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.String get token => $_getSZ(2);
+  @$pb.TagNumber(3)
+  set token($core.String value) => $_setString(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasToken() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearToken() => $_clearField(3);
+}
+
+class SelfRelayConfigGetRequest extends $pb.GeneratedMessage {
+  factory SelfRelayConfigGetRequest({
+    $core.String? requestId,
+  }) {
+    final result = SelfRelayConfigGetRequest._();
+    if (requestId != null) result.requestId = requestId;
+    return result;
+  }
+
+  SelfRelayConfigGetRequest._();
+
+  factory SelfRelayConfigGetRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SelfRelayConfigGetRequest()..mergeFromBuffer(data, registry);
+  factory SelfRelayConfigGetRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SelfRelayConfigGetRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'SelfRelayConfigGetRequest',
+      package: const $pb.PackageName(
+          _omitMessageNames ? '' : 'anytty.client.binding.v1'),
+      createEmptyInstance: SelfRelayConfigGetRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'requestId')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SelfRelayConfigGetRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SelfRelayConfigGetRequest copyWith(
+          void Function(SelfRelayConfigGetRequest) updates) =>
+      super.copyWith((message) => updates(message as SelfRelayConfigGetRequest))
+          as SelfRelayConfigGetRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use SelfRelayConfigGetRequest() / SelfRelayConfigGetRequest.new instead')
+  static SelfRelayConfigGetRequest create() => SelfRelayConfigGetRequest._();
+  static $pb.GeneratedMessage $_createMessage() =>
+      SelfRelayConfigGetRequest._();
+  @$core.override
+  SelfRelayConfigGetRequest createEmptyInstance() =>
+      SelfRelayConfigGetRequest._();
+  @$core.pragma('dart2js:noInline')
+  static SelfRelayConfigGetRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<SelfRelayConfigGetRequest>(
+          SelfRelayConfigGetRequest.$_createMessage);
+  static SelfRelayConfigGetRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get requestId => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set requestId($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasRequestId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearRequestId() => $_clearField(1);
+}
+
+class SelfRelayConfigSetRequest extends $pb.GeneratedMessage {
+  factory SelfRelayConfigSetRequest({
+    $core.String? requestId,
+    SelfRelayConfig? config,
+  }) {
+    final result = SelfRelayConfigSetRequest._();
+    if (requestId != null) result.requestId = requestId;
+    if (config != null) result.config = config;
+    return result;
+  }
+
+  SelfRelayConfigSetRequest._();
+
+  factory SelfRelayConfigSetRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SelfRelayConfigSetRequest()..mergeFromBuffer(data, registry);
+  factory SelfRelayConfigSetRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SelfRelayConfigSetRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'SelfRelayConfigSetRequest',
+      package: const $pb.PackageName(
+          _omitMessageNames ? '' : 'anytty.client.binding.v1'),
+      createEmptyInstance: SelfRelayConfigSetRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'requestId')
+    ..aOM<SelfRelayConfig>(2, _omitFieldNames ? '' : 'config',
+        subBuilder: SelfRelayConfig.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SelfRelayConfigSetRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SelfRelayConfigSetRequest copyWith(
+          void Function(SelfRelayConfigSetRequest) updates) =>
+      super.copyWith((message) => updates(message as SelfRelayConfigSetRequest))
+          as SelfRelayConfigSetRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use SelfRelayConfigSetRequest() / SelfRelayConfigSetRequest.new instead')
+  static SelfRelayConfigSetRequest create() => SelfRelayConfigSetRequest._();
+  static $pb.GeneratedMessage $_createMessage() =>
+      SelfRelayConfigSetRequest._();
+  @$core.override
+  SelfRelayConfigSetRequest createEmptyInstance() =>
+      SelfRelayConfigSetRequest._();
+  @$core.pragma('dart2js:noInline')
+  static SelfRelayConfigSetRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<SelfRelayConfigSetRequest>(
+          SelfRelayConfigSetRequest.$_createMessage);
+  static SelfRelayConfigSetRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get requestId => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set requestId($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasRequestId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearRequestId() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  SelfRelayConfig get config => $_getN(1);
+  @$pb.TagNumber(2)
+  set config(SelfRelayConfig value) => $_setField(2, value);
+  @$pb.TagNumber(2)
+  $core.bool hasConfig() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearConfig() => $_clearField(2);
+  @$pb.TagNumber(2)
+  SelfRelayConfig ensureConfig() => $_ensure(1);
+}
+
+class SelfRelayConfigResult extends $pb.GeneratedMessage {
+  factory SelfRelayConfigResult({
+    $core.String? requestId,
+    $fixnum.Int64? operationHandle,
+    SelfRelayConfig? config,
+    $0.ApiError? error,
+  }) {
+    final result = SelfRelayConfigResult._();
+    if (requestId != null) result.requestId = requestId;
+    if (operationHandle != null) result.operationHandle = operationHandle;
+    if (config != null) result.config = config;
+    if (error != null) result.error = error;
+    return result;
+  }
+
+  SelfRelayConfigResult._();
+
+  factory SelfRelayConfigResult.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SelfRelayConfigResult()..mergeFromBuffer(data, registry);
+  factory SelfRelayConfigResult.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SelfRelayConfigResult()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'SelfRelayConfigResult',
+      package: const $pb.PackageName(
+          _omitMessageNames ? '' : 'anytty.client.binding.v1'),
+      createEmptyInstance: SelfRelayConfigResult.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'requestId')
+    ..a<$fixnum.Int64>(
+        2, _omitFieldNames ? '' : 'operationHandle', $pb.PbFieldType.OU6,
+        defaultOrMaker: $fixnum.Int64.ZERO)
+    ..aOM<SelfRelayConfig>(3, _omitFieldNames ? '' : 'config',
+        subBuilder: SelfRelayConfig.$_createMessage)
+    ..aOM<$0.ApiError>(4, _omitFieldNames ? '' : 'error',
+        subBuilder: $0.ApiError.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SelfRelayConfigResult clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SelfRelayConfigResult copyWith(
+          void Function(SelfRelayConfigResult) updates) =>
+      super.copyWith((message) => updates(message as SelfRelayConfigResult))
+          as SelfRelayConfigResult;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use SelfRelayConfigResult() / SelfRelayConfigResult.new instead')
+  static SelfRelayConfigResult create() => SelfRelayConfigResult._();
+  static $pb.GeneratedMessage $_createMessage() => SelfRelayConfigResult._();
+  @$core.override
+  SelfRelayConfigResult createEmptyInstance() => SelfRelayConfigResult._();
+  @$core.pragma('dart2js:noInline')
+  static SelfRelayConfigResult getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<SelfRelayConfigResult>(
+          SelfRelayConfigResult.$_createMessage);
+  static SelfRelayConfigResult? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get requestId => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set requestId($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasRequestId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearRequestId() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $fixnum.Int64 get operationHandle => $_getI64(1);
+  @$pb.TagNumber(2)
+  set operationHandle($fixnum.Int64 value) => $_setInt64(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasOperationHandle() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearOperationHandle() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  SelfRelayConfig get config => $_getN(2);
+  @$pb.TagNumber(3)
+  set config(SelfRelayConfig value) => $_setField(3, value);
+  @$pb.TagNumber(3)
+  $core.bool hasConfig() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearConfig() => $_clearField(3);
+  @$pb.TagNumber(3)
+  SelfRelayConfig ensureConfig() => $_ensure(2);
+
+  @$pb.TagNumber(4)
+  $0.ApiError get error => $_getN(3);
+  @$pb.TagNumber(4)
+  set error($0.ApiError value) => $_setField(4, value);
+  @$pb.TagNumber(4)
+  $core.bool hasError() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearError() => $_clearField(4);
+  @$pb.TagNumber(4)
+  $0.ApiError ensureError() => $_ensure(3);
+}
+
 enum EngineCommand_Command {
   importPairing,
   deleteCredential,
@@ -3468,6 +5042,13 @@ enum EngineCommand_Command {
   endpointDisconnect,
   endpointCloudPresenceGet,
   browserProxyListen,
+  cloudAccountStatusGet,
+  cloudAccountLoginStart,
+  cloudAccountLoginPoll,
+  cloudAccountLogout,
+  cloudAccountDevicesSync,
+  selfRelayConfigGet,
+  selfRelayConfigSet,
   notSet
 }
 
@@ -3486,6 +5067,13 @@ class EngineCommand extends $pb.GeneratedMessage {
     EndpointDisconnectRequest? endpointDisconnect,
     EndpointCloudPresenceGetRequest? endpointCloudPresenceGet,
     BrowserProxyListenRequest? browserProxyListen,
+    CloudAccountStatusGetRequest? cloudAccountStatusGet,
+    CloudAccountLoginStartRequest? cloudAccountLoginStart,
+    CloudAccountLoginPollRequest? cloudAccountLoginPoll,
+    CloudAccountLogoutRequest? cloudAccountLogout,
+    CloudAccountDevicesSyncRequest? cloudAccountDevicesSync,
+    SelfRelayConfigGetRequest? selfRelayConfigGet,
+    SelfRelayConfigSetRequest? selfRelayConfigSet,
   }) {
     final result = EngineCommand._();
     if (importPairing != null) result.importPairing = importPairing;
@@ -3509,6 +5097,20 @@ class EngineCommand extends $pb.GeneratedMessage {
       result.endpointCloudPresenceGet = endpointCloudPresenceGet;
     if (browserProxyListen != null)
       result.browserProxyListen = browserProxyListen;
+    if (cloudAccountStatusGet != null)
+      result.cloudAccountStatusGet = cloudAccountStatusGet;
+    if (cloudAccountLoginStart != null)
+      result.cloudAccountLoginStart = cloudAccountLoginStart;
+    if (cloudAccountLoginPoll != null)
+      result.cloudAccountLoginPoll = cloudAccountLoginPoll;
+    if (cloudAccountLogout != null)
+      result.cloudAccountLogout = cloudAccountLogout;
+    if (cloudAccountDevicesSync != null)
+      result.cloudAccountDevicesSync = cloudAccountDevicesSync;
+    if (selfRelayConfigGet != null)
+      result.selfRelayConfigGet = selfRelayConfigGet;
+    if (selfRelayConfigSet != null)
+      result.selfRelayConfigSet = selfRelayConfigSet;
     return result;
   }
 
@@ -3536,6 +5138,13 @@ class EngineCommand extends $pb.GeneratedMessage {
     13: EngineCommand_Command.endpointDisconnect,
     14: EngineCommand_Command.endpointCloudPresenceGet,
     15: EngineCommand_Command.browserProxyListen,
+    16: EngineCommand_Command.cloudAccountStatusGet,
+    17: EngineCommand_Command.cloudAccountLoginStart,
+    18: EngineCommand_Command.cloudAccountLoginPoll,
+    19: EngineCommand_Command.cloudAccountLogout,
+    20: EngineCommand_Command.cloudAccountDevicesSync,
+    21: EngineCommand_Command.selfRelayConfigGet,
+    22: EngineCommand_Command.selfRelayConfigSet,
     0: EngineCommand_Command.notSet
   };
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
@@ -3543,7 +5152,28 @@ class EngineCommand extends $pb.GeneratedMessage {
       package: const $pb.PackageName(
           _omitMessageNames ? '' : 'anytty.client.binding.v1'),
       createEmptyInstance: EngineCommand.$_createMessage)
-    ..oo(0, [1, 2, 3, 4, 5, 8, 9, 10, 11, 12, 13, 14, 15])
+    ..oo(0, [
+      1,
+      2,
+      3,
+      4,
+      5,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19,
+      20,
+      21,
+      22
+    ])
     ..aOM<ImportPairingRequest>(1, _omitFieldNames ? '' : 'importPairing',
         subBuilder: ImportPairingRequest.$_createMessage)
     ..aOM<DeleteCredentialRequest>(2, _omitFieldNames ? '' : 'deleteCredential',
@@ -3579,6 +5209,27 @@ class EngineCommand extends $pb.GeneratedMessage {
     ..aOM<BrowserProxyListenRequest>(
         15, _omitFieldNames ? '' : 'browserProxyListen',
         subBuilder: BrowserProxyListenRequest.$_createMessage)
+    ..aOM<CloudAccountStatusGetRequest>(
+        16, _omitFieldNames ? '' : 'cloudAccountStatusGet',
+        subBuilder: CloudAccountStatusGetRequest.$_createMessage)
+    ..aOM<CloudAccountLoginStartRequest>(
+        17, _omitFieldNames ? '' : 'cloudAccountLoginStart',
+        subBuilder: CloudAccountLoginStartRequest.$_createMessage)
+    ..aOM<CloudAccountLoginPollRequest>(
+        18, _omitFieldNames ? '' : 'cloudAccountLoginPoll',
+        subBuilder: CloudAccountLoginPollRequest.$_createMessage)
+    ..aOM<CloudAccountLogoutRequest>(
+        19, _omitFieldNames ? '' : 'cloudAccountLogout',
+        subBuilder: CloudAccountLogoutRequest.$_createMessage)
+    ..aOM<CloudAccountDevicesSyncRequest>(
+        20, _omitFieldNames ? '' : 'cloudAccountDevicesSync',
+        subBuilder: CloudAccountDevicesSyncRequest.$_createMessage)
+    ..aOM<SelfRelayConfigGetRequest>(
+        21, _omitFieldNames ? '' : 'selfRelayConfigGet',
+        subBuilder: SelfRelayConfigGetRequest.$_createMessage)
+    ..aOM<SelfRelayConfigSetRequest>(
+        22, _omitFieldNames ? '' : 'selfRelayConfigSet',
+        subBuilder: SelfRelayConfigSetRequest.$_createMessage)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -3616,6 +5267,13 @@ class EngineCommand extends $pb.GeneratedMessage {
   @$pb.TagNumber(13)
   @$pb.TagNumber(14)
   @$pb.TagNumber(15)
+  @$pb.TagNumber(16)
+  @$pb.TagNumber(17)
+  @$pb.TagNumber(18)
+  @$pb.TagNumber(19)
+  @$pb.TagNumber(20)
+  @$pb.TagNumber(21)
+  @$pb.TagNumber(22)
   EngineCommand_Command whichCommand() =>
       _EngineCommand_CommandByTag[$_whichOneof(0)]!;
   @$pb.TagNumber(1)
@@ -3631,6 +5289,13 @@ class EngineCommand extends $pb.GeneratedMessage {
   @$pb.TagNumber(13)
   @$pb.TagNumber(14)
   @$pb.TagNumber(15)
+  @$pb.TagNumber(16)
+  @$pb.TagNumber(17)
+  @$pb.TagNumber(18)
+  @$pb.TagNumber(19)
+  @$pb.TagNumber(20)
+  @$pb.TagNumber(21)
+  @$pb.TagNumber(22)
   void clearCommand() => $_clearField($_whichOneof(0));
 
   @$pb.TagNumber(1)
@@ -3785,6 +5450,91 @@ class EngineCommand extends $pb.GeneratedMessage {
   void clearBrowserProxyListen() => $_clearField(15);
   @$pb.TagNumber(15)
   BrowserProxyListenRequest ensureBrowserProxyListen() => $_ensure(12);
+
+  @$pb.TagNumber(16)
+  CloudAccountStatusGetRequest get cloudAccountStatusGet => $_getN(13);
+  @$pb.TagNumber(16)
+  set cloudAccountStatusGet(CloudAccountStatusGetRequest value) =>
+      $_setField(16, value);
+  @$pb.TagNumber(16)
+  $core.bool hasCloudAccountStatusGet() => $_has(13);
+  @$pb.TagNumber(16)
+  void clearCloudAccountStatusGet() => $_clearField(16);
+  @$pb.TagNumber(16)
+  CloudAccountStatusGetRequest ensureCloudAccountStatusGet() => $_ensure(13);
+
+  @$pb.TagNumber(17)
+  CloudAccountLoginStartRequest get cloudAccountLoginStart => $_getN(14);
+  @$pb.TagNumber(17)
+  set cloudAccountLoginStart(CloudAccountLoginStartRequest value) =>
+      $_setField(17, value);
+  @$pb.TagNumber(17)
+  $core.bool hasCloudAccountLoginStart() => $_has(14);
+  @$pb.TagNumber(17)
+  void clearCloudAccountLoginStart() => $_clearField(17);
+  @$pb.TagNumber(17)
+  CloudAccountLoginStartRequest ensureCloudAccountLoginStart() => $_ensure(14);
+
+  @$pb.TagNumber(18)
+  CloudAccountLoginPollRequest get cloudAccountLoginPoll => $_getN(15);
+  @$pb.TagNumber(18)
+  set cloudAccountLoginPoll(CloudAccountLoginPollRequest value) =>
+      $_setField(18, value);
+  @$pb.TagNumber(18)
+  $core.bool hasCloudAccountLoginPoll() => $_has(15);
+  @$pb.TagNumber(18)
+  void clearCloudAccountLoginPoll() => $_clearField(18);
+  @$pb.TagNumber(18)
+  CloudAccountLoginPollRequest ensureCloudAccountLoginPoll() => $_ensure(15);
+
+  @$pb.TagNumber(19)
+  CloudAccountLogoutRequest get cloudAccountLogout => $_getN(16);
+  @$pb.TagNumber(19)
+  set cloudAccountLogout(CloudAccountLogoutRequest value) =>
+      $_setField(19, value);
+  @$pb.TagNumber(19)
+  $core.bool hasCloudAccountLogout() => $_has(16);
+  @$pb.TagNumber(19)
+  void clearCloudAccountLogout() => $_clearField(19);
+  @$pb.TagNumber(19)
+  CloudAccountLogoutRequest ensureCloudAccountLogout() => $_ensure(16);
+
+  @$pb.TagNumber(20)
+  CloudAccountDevicesSyncRequest get cloudAccountDevicesSync => $_getN(17);
+  @$pb.TagNumber(20)
+  set cloudAccountDevicesSync(CloudAccountDevicesSyncRequest value) =>
+      $_setField(20, value);
+  @$pb.TagNumber(20)
+  $core.bool hasCloudAccountDevicesSync() => $_has(17);
+  @$pb.TagNumber(20)
+  void clearCloudAccountDevicesSync() => $_clearField(20);
+  @$pb.TagNumber(20)
+  CloudAccountDevicesSyncRequest ensureCloudAccountDevicesSync() =>
+      $_ensure(17);
+
+  @$pb.TagNumber(21)
+  SelfRelayConfigGetRequest get selfRelayConfigGet => $_getN(18);
+  @$pb.TagNumber(21)
+  set selfRelayConfigGet(SelfRelayConfigGetRequest value) =>
+      $_setField(21, value);
+  @$pb.TagNumber(21)
+  $core.bool hasSelfRelayConfigGet() => $_has(18);
+  @$pb.TagNumber(21)
+  void clearSelfRelayConfigGet() => $_clearField(21);
+  @$pb.TagNumber(21)
+  SelfRelayConfigGetRequest ensureSelfRelayConfigGet() => $_ensure(18);
+
+  @$pb.TagNumber(22)
+  SelfRelayConfigSetRequest get selfRelayConfigSet => $_getN(19);
+  @$pb.TagNumber(22)
+  set selfRelayConfigSet(SelfRelayConfigSetRequest value) =>
+      $_setField(22, value);
+  @$pb.TagNumber(22)
+  $core.bool hasSelfRelayConfigSet() => $_has(19);
+  @$pb.TagNumber(22)
+  void clearSelfRelayConfigSet() => $_clearField(22);
+  @$pb.TagNumber(22)
+  SelfRelayConfigSetRequest ensureSelfRelayConfigSet() => $_ensure(19);
 }
 
 class OpenSessionResult extends $pb.GeneratedMessage {
@@ -4640,6 +6390,13 @@ enum EventEnvelope_Event {
   endpointDisconnect,
   endpointCloudPresenceGet,
   browserProxyListen,
+  cloudAccountStatusGet,
+  cloudAccountLoginStart,
+  cloudAccountLoginPoll,
+  cloudAccountLogout,
+  cloudAccountDevicesSync,
+  selfRelayConfigGet,
+  selfRelayConfigSet,
   notSet
 }
 
@@ -4667,6 +6424,13 @@ class EventEnvelope extends $pb.GeneratedMessage {
     EndpointDisconnectResult? endpointDisconnect,
     EndpointCloudPresenceGetResult? endpointCloudPresenceGet,
     BrowserProxyListenResult? browserProxyListen,
+    CloudAccountStatusResult? cloudAccountStatusGet,
+    CloudAccountLoginStartResult? cloudAccountLoginStart,
+    CloudAccountLoginPollResult? cloudAccountLoginPoll,
+    CloudAccountLogoutResult? cloudAccountLogout,
+    CloudAccountDevicesSyncResult? cloudAccountDevicesSync,
+    SelfRelayConfigResult? selfRelayConfigGet,
+    SelfRelayConfigResult? selfRelayConfigSet,
   }) {
     final result = EventEnvelope._();
     if (abiVersion != null) result.abiVersion = abiVersion;
@@ -4702,6 +6466,20 @@ class EventEnvelope extends $pb.GeneratedMessage {
       result.endpointCloudPresenceGet = endpointCloudPresenceGet;
     if (browserProxyListen != null)
       result.browserProxyListen = browserProxyListen;
+    if (cloudAccountStatusGet != null)
+      result.cloudAccountStatusGet = cloudAccountStatusGet;
+    if (cloudAccountLoginStart != null)
+      result.cloudAccountLoginStart = cloudAccountLoginStart;
+    if (cloudAccountLoginPoll != null)
+      result.cloudAccountLoginPoll = cloudAccountLoginPoll;
+    if (cloudAccountLogout != null)
+      result.cloudAccountLogout = cloudAccountLogout;
+    if (cloudAccountDevicesSync != null)
+      result.cloudAccountDevicesSync = cloudAccountDevicesSync;
+    if (selfRelayConfigGet != null)
+      result.selfRelayConfigGet = selfRelayConfigGet;
+    if (selfRelayConfigSet != null)
+      result.selfRelayConfigSet = selfRelayConfigSet;
     return result;
   }
 
@@ -4736,6 +6514,13 @@ class EventEnvelope extends $pb.GeneratedMessage {
     29: EventEnvelope_Event.endpointDisconnect,
     30: EventEnvelope_Event.endpointCloudPresenceGet,
     31: EventEnvelope_Event.browserProxyListen,
+    32: EventEnvelope_Event.cloudAccountStatusGet,
+    33: EventEnvelope_Event.cloudAccountLoginStart,
+    34: EventEnvelope_Event.cloudAccountLoginPoll,
+    35: EventEnvelope_Event.cloudAccountLogout,
+    36: EventEnvelope_Event.cloudAccountDevicesSync,
+    37: EventEnvelope_Event.selfRelayConfigGet,
+    38: EventEnvelope_Event.selfRelayConfigSet,
     0: EventEnvelope_Event.notSet
   };
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
@@ -4763,7 +6548,14 @@ class EventEnvelope extends $pb.GeneratedMessage {
       28,
       29,
       30,
-      31
+      31,
+      32,
+      33,
+      34,
+      35,
+      36,
+      37,
+      38
     ])
     ..aI(1, _omitFieldNames ? '' : 'abiVersion', fieldType: $pb.PbFieldType.OU3)
     ..a<$fixnum.Int64>(
@@ -4820,6 +6612,27 @@ class EventEnvelope extends $pb.GeneratedMessage {
     ..aOM<BrowserProxyListenResult>(
         31, _omitFieldNames ? '' : 'browserProxyListen',
         subBuilder: BrowserProxyListenResult.$_createMessage)
+    ..aOM<CloudAccountStatusResult>(
+        32, _omitFieldNames ? '' : 'cloudAccountStatusGet',
+        subBuilder: CloudAccountStatusResult.$_createMessage)
+    ..aOM<CloudAccountLoginStartResult>(
+        33, _omitFieldNames ? '' : 'cloudAccountLoginStart',
+        subBuilder: CloudAccountLoginStartResult.$_createMessage)
+    ..aOM<CloudAccountLoginPollResult>(
+        34, _omitFieldNames ? '' : 'cloudAccountLoginPoll',
+        subBuilder: CloudAccountLoginPollResult.$_createMessage)
+    ..aOM<CloudAccountLogoutResult>(
+        35, _omitFieldNames ? '' : 'cloudAccountLogout',
+        subBuilder: CloudAccountLogoutResult.$_createMessage)
+    ..aOM<CloudAccountDevicesSyncResult>(
+        36, _omitFieldNames ? '' : 'cloudAccountDevicesSync',
+        subBuilder: CloudAccountDevicesSyncResult.$_createMessage)
+    ..aOM<SelfRelayConfigResult>(
+        37, _omitFieldNames ? '' : 'selfRelayConfigGet',
+        subBuilder: SelfRelayConfigResult.$_createMessage)
+    ..aOM<SelfRelayConfigResult>(
+        38, _omitFieldNames ? '' : 'selfRelayConfigSet',
+        subBuilder: SelfRelayConfigResult.$_createMessage)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -4864,6 +6677,13 @@ class EventEnvelope extends $pb.GeneratedMessage {
   @$pb.TagNumber(29)
   @$pb.TagNumber(30)
   @$pb.TagNumber(31)
+  @$pb.TagNumber(32)
+  @$pb.TagNumber(33)
+  @$pb.TagNumber(34)
+  @$pb.TagNumber(35)
+  @$pb.TagNumber(36)
+  @$pb.TagNumber(37)
+  @$pb.TagNumber(38)
   EventEnvelope_Event whichEvent() =>
       _EventEnvelope_EventByTag[$_whichOneof(0)]!;
   @$pb.TagNumber(10)
@@ -4886,6 +6706,13 @@ class EventEnvelope extends $pb.GeneratedMessage {
   @$pb.TagNumber(29)
   @$pb.TagNumber(30)
   @$pb.TagNumber(31)
+  @$pb.TagNumber(32)
+  @$pb.TagNumber(33)
+  @$pb.TagNumber(34)
+  @$pb.TagNumber(35)
+  @$pb.TagNumber(36)
+  @$pb.TagNumber(37)
+  @$pb.TagNumber(38)
   void clearEvent() => $_clearField($_whichOneof(0));
 
   @$pb.TagNumber(1)
@@ -5136,6 +6963,88 @@ class EventEnvelope extends $pb.GeneratedMessage {
   void clearBrowserProxyListen() => $_clearField(31);
   @$pb.TagNumber(31)
   BrowserProxyListenResult ensureBrowserProxyListen() => $_ensure(21);
+
+  @$pb.TagNumber(32)
+  CloudAccountStatusResult get cloudAccountStatusGet => $_getN(22);
+  @$pb.TagNumber(32)
+  set cloudAccountStatusGet(CloudAccountStatusResult value) =>
+      $_setField(32, value);
+  @$pb.TagNumber(32)
+  $core.bool hasCloudAccountStatusGet() => $_has(22);
+  @$pb.TagNumber(32)
+  void clearCloudAccountStatusGet() => $_clearField(32);
+  @$pb.TagNumber(32)
+  CloudAccountStatusResult ensureCloudAccountStatusGet() => $_ensure(22);
+
+  @$pb.TagNumber(33)
+  CloudAccountLoginStartResult get cloudAccountLoginStart => $_getN(23);
+  @$pb.TagNumber(33)
+  set cloudAccountLoginStart(CloudAccountLoginStartResult value) =>
+      $_setField(33, value);
+  @$pb.TagNumber(33)
+  $core.bool hasCloudAccountLoginStart() => $_has(23);
+  @$pb.TagNumber(33)
+  void clearCloudAccountLoginStart() => $_clearField(33);
+  @$pb.TagNumber(33)
+  CloudAccountLoginStartResult ensureCloudAccountLoginStart() => $_ensure(23);
+
+  @$pb.TagNumber(34)
+  CloudAccountLoginPollResult get cloudAccountLoginPoll => $_getN(24);
+  @$pb.TagNumber(34)
+  set cloudAccountLoginPoll(CloudAccountLoginPollResult value) =>
+      $_setField(34, value);
+  @$pb.TagNumber(34)
+  $core.bool hasCloudAccountLoginPoll() => $_has(24);
+  @$pb.TagNumber(34)
+  void clearCloudAccountLoginPoll() => $_clearField(34);
+  @$pb.TagNumber(34)
+  CloudAccountLoginPollResult ensureCloudAccountLoginPoll() => $_ensure(24);
+
+  @$pb.TagNumber(35)
+  CloudAccountLogoutResult get cloudAccountLogout => $_getN(25);
+  @$pb.TagNumber(35)
+  set cloudAccountLogout(CloudAccountLogoutResult value) =>
+      $_setField(35, value);
+  @$pb.TagNumber(35)
+  $core.bool hasCloudAccountLogout() => $_has(25);
+  @$pb.TagNumber(35)
+  void clearCloudAccountLogout() => $_clearField(35);
+  @$pb.TagNumber(35)
+  CloudAccountLogoutResult ensureCloudAccountLogout() => $_ensure(25);
+
+  @$pb.TagNumber(36)
+  CloudAccountDevicesSyncResult get cloudAccountDevicesSync => $_getN(26);
+  @$pb.TagNumber(36)
+  set cloudAccountDevicesSync(CloudAccountDevicesSyncResult value) =>
+      $_setField(36, value);
+  @$pb.TagNumber(36)
+  $core.bool hasCloudAccountDevicesSync() => $_has(26);
+  @$pb.TagNumber(36)
+  void clearCloudAccountDevicesSync() => $_clearField(36);
+  @$pb.TagNumber(36)
+  CloudAccountDevicesSyncResult ensureCloudAccountDevicesSync() => $_ensure(26);
+
+  @$pb.TagNumber(37)
+  SelfRelayConfigResult get selfRelayConfigGet => $_getN(27);
+  @$pb.TagNumber(37)
+  set selfRelayConfigGet(SelfRelayConfigResult value) => $_setField(37, value);
+  @$pb.TagNumber(37)
+  $core.bool hasSelfRelayConfigGet() => $_has(27);
+  @$pb.TagNumber(37)
+  void clearSelfRelayConfigGet() => $_clearField(37);
+  @$pb.TagNumber(37)
+  SelfRelayConfigResult ensureSelfRelayConfigGet() => $_ensure(27);
+
+  @$pb.TagNumber(38)
+  SelfRelayConfigResult get selfRelayConfigSet => $_getN(28);
+  @$pb.TagNumber(38)
+  set selfRelayConfigSet(SelfRelayConfigResult value) => $_setField(38, value);
+  @$pb.TagNumber(38)
+  $core.bool hasSelfRelayConfigSet() => $_has(28);
+  @$pb.TagNumber(38)
+  void clearSelfRelayConfigSet() => $_clearField(38);
+  @$pb.TagNumber(38)
+  SelfRelayConfigResult ensureSelfRelayConfigSet() => $_ensure(28);
 }
 
 class CredentialResolveRequest extends $pb.GeneratedMessage {
@@ -5351,6 +7260,8 @@ class CredentialBindRequest extends $pb.GeneratedMessage {
     $core.String? capabilityGrant,
     $core.List<$core.int>? cloudRouteGrant,
     $core.List<$core.int>? cloudEdgeLocator,
+    $core.Iterable<$core.List<$core.int>>? backupCloudEdgeLocators,
+    $core.List<$core.int>? accountRoute,
   }) {
     final result = CredentialBindRequest._();
     if (endpointId != null) result.endpointId = endpointId;
@@ -5358,6 +7269,9 @@ class CredentialBindRequest extends $pb.GeneratedMessage {
     if (capabilityGrant != null) result.capabilityGrant = capabilityGrant;
     if (cloudRouteGrant != null) result.cloudRouteGrant = cloudRouteGrant;
     if (cloudEdgeLocator != null) result.cloudEdgeLocator = cloudEdgeLocator;
+    if (backupCloudEdgeLocators != null)
+      result.backupCloudEdgeLocators.addAll(backupCloudEdgeLocators);
+    if (accountRoute != null) result.accountRoute = accountRoute;
     return result;
   }
 
@@ -5382,6 +7296,10 @@ class CredentialBindRequest extends $pb.GeneratedMessage {
         4, _omitFieldNames ? '' : 'cloudRouteGrant', $pb.PbFieldType.OY)
     ..a<$core.List<$core.int>>(
         5, _omitFieldNames ? '' : 'cloudEdgeLocator', $pb.PbFieldType.OY)
+    ..p<$core.List<$core.int>>(
+        6, _omitFieldNames ? '' : 'backupCloudEdgeLocators', $pb.PbFieldType.PY)
+    ..a<$core.List<$core.int>>(
+        7, _omitFieldNames ? '' : 'accountRoute', $pb.PbFieldType.OY)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -5453,6 +7371,18 @@ class CredentialBindRequest extends $pb.GeneratedMessage {
   $core.bool hasCloudEdgeLocator() => $_has(4);
   @$pb.TagNumber(5)
   void clearCloudEdgeLocator() => $_clearField(5);
+
+  @$pb.TagNumber(6)
+  $pb.PbList<$core.List<$core.int>> get backupCloudEdgeLocators => $_getList(5);
+
+  @$pb.TagNumber(7)
+  $core.List<$core.int> get accountRoute => $_getN(6);
+  @$pb.TagNumber(7)
+  set accountRoute($core.List<$core.int> value) => $_setBytes(6, value);
+  @$pb.TagNumber(7)
+  $core.bool hasAccountRoute() => $_has(6);
+  @$pb.TagNumber(7)
+  void clearAccountRoute() => $_clearField(7);
 }
 
 class CredentialRecord extends $pb.GeneratedMessage {
@@ -5465,6 +7395,8 @@ class CredentialRecord extends $pb.GeneratedMessage {
     $core.bool? newlyCreated,
     $core.List<$core.int>? cloudRouteGrant,
     $core.List<$core.int>? cloudEdgeLocator,
+    $core.Iterable<$core.List<$core.int>>? backupCloudEdgeLocators,
+    $core.List<$core.int>? accountRoute,
   }) {
     final result = CredentialRecord._();
     if (endpointId != null) result.endpointId = endpointId;
@@ -5475,6 +7407,9 @@ class CredentialRecord extends $pb.GeneratedMessage {
     if (newlyCreated != null) result.newlyCreated = newlyCreated;
     if (cloudRouteGrant != null) result.cloudRouteGrant = cloudRouteGrant;
     if (cloudEdgeLocator != null) result.cloudEdgeLocator = cloudEdgeLocator;
+    if (backupCloudEdgeLocators != null)
+      result.backupCloudEdgeLocators.addAll(backupCloudEdgeLocators);
+    if (accountRoute != null) result.accountRoute = accountRoute;
     return result;
   }
 
@@ -5503,6 +7438,10 @@ class CredentialRecord extends $pb.GeneratedMessage {
         7, _omitFieldNames ? '' : 'cloudRouteGrant', $pb.PbFieldType.OY)
     ..a<$core.List<$core.int>>(
         8, _omitFieldNames ? '' : 'cloudEdgeLocator', $pb.PbFieldType.OY)
+    ..p<$core.List<$core.int>>(
+        9, _omitFieldNames ? '' : 'backupCloudEdgeLocators', $pb.PbFieldType.PY)
+    ..a<$core.List<$core.int>>(
+        10, _omitFieldNames ? '' : 'accountRoute', $pb.PbFieldType.OY)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -5598,6 +7537,18 @@ class CredentialRecord extends $pb.GeneratedMessage {
   $core.bool hasCloudEdgeLocator() => $_has(7);
   @$pb.TagNumber(8)
   void clearCloudEdgeLocator() => $_clearField(8);
+
+  @$pb.TagNumber(9)
+  $pb.PbList<$core.List<$core.int>> get backupCloudEdgeLocators => $_getList(8);
+
+  @$pb.TagNumber(10)
+  $core.List<$core.int> get accountRoute => $_getN(9);
+  @$pb.TagNumber(10)
+  set accountRoute($core.List<$core.int> value) => $_setBytes(9, value);
+  @$pb.TagNumber(10)
+  $core.bool hasAccountRoute() => $_has(9);
+  @$pb.TagNumber(10)
+  void clearAccountRoute() => $_clearField(10);
 }
 
 class CredentialSignRequest extends $pb.GeneratedMessage {
@@ -6702,6 +8653,222 @@ class LocalDiscoveryLookupResult extends $pb.GeneratedMessage {
   $pb.PbList<LocalDiscoveryCandidate> get candidates => $_getList(0);
 }
 
+/// AppStateLoadRequest / AppStateStoreRequest provide opaque, Go-owned small
+/// state blobs persisted in the platform's secure key-value store.
+class AppStateLoadRequest extends $pb.GeneratedMessage {
+  factory AppStateLoadRequest({
+    $core.String? key,
+  }) {
+    final result = AppStateLoadRequest._();
+    if (key != null) result.key = key;
+    return result;
+  }
+
+  AppStateLoadRequest._();
+
+  factory AppStateLoadRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      AppStateLoadRequest()..mergeFromBuffer(data, registry);
+  factory AppStateLoadRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      AppStateLoadRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'AppStateLoadRequest',
+      package: const $pb.PackageName(
+          _omitMessageNames ? '' : 'anytty.client.binding.v1'),
+      createEmptyInstance: AppStateLoadRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'key')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  AppStateLoadRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  AppStateLoadRequest copyWith(void Function(AppStateLoadRequest) updates) =>
+      super.copyWith((message) => updates(message as AppStateLoadRequest))
+          as AppStateLoadRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core
+      .Deprecated('Use AppStateLoadRequest() / AppStateLoadRequest.new instead')
+  static AppStateLoadRequest create() => AppStateLoadRequest._();
+  static $pb.GeneratedMessage $_createMessage() => AppStateLoadRequest._();
+  @$core.override
+  AppStateLoadRequest createEmptyInstance() => AppStateLoadRequest._();
+  @$core.pragma('dart2js:noInline')
+  static AppStateLoadRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<AppStateLoadRequest>(
+          AppStateLoadRequest.$_createMessage);
+  static AppStateLoadRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get key => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set key($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasKey() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearKey() => $_clearField(1);
+}
+
+class AppStateLoaded extends $pb.GeneratedMessage {
+  factory AppStateLoaded({
+    $core.List<$core.int>? payload,
+    $core.bool? found,
+  }) {
+    final result = AppStateLoaded._();
+    if (payload != null) result.payload = payload;
+    if (found != null) result.found = found;
+    return result;
+  }
+
+  AppStateLoaded._();
+
+  factory AppStateLoaded.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      AppStateLoaded()..mergeFromBuffer(data, registry);
+  factory AppStateLoaded.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      AppStateLoaded()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'AppStateLoaded',
+      package: const $pb.PackageName(
+          _omitMessageNames ? '' : 'anytty.client.binding.v1'),
+      createEmptyInstance: AppStateLoaded.$_createMessage)
+    ..a<$core.List<$core.int>>(
+        1, _omitFieldNames ? '' : 'payload', $pb.PbFieldType.OY)
+    ..aOB(2, _omitFieldNames ? '' : 'found')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  AppStateLoaded clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  AppStateLoaded copyWith(void Function(AppStateLoaded) updates) =>
+      super.copyWith((message) => updates(message as AppStateLoaded))
+          as AppStateLoaded;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use AppStateLoaded() / AppStateLoaded.new instead')
+  static AppStateLoaded create() => AppStateLoaded._();
+  static $pb.GeneratedMessage $_createMessage() => AppStateLoaded._();
+  @$core.override
+  AppStateLoaded createEmptyInstance() => AppStateLoaded._();
+  @$core.pragma('dart2js:noInline')
+  static AppStateLoaded getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<AppStateLoaded>(
+          AppStateLoaded.$_createMessage);
+  static AppStateLoaded? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.List<$core.int> get payload => $_getN(0);
+  @$pb.TagNumber(1)
+  set payload($core.List<$core.int> value) => $_setBytes(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasPayload() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearPayload() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.bool get found => $_getBF(1);
+  @$pb.TagNumber(2)
+  set found($core.bool value) => $_setBool(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasFound() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearFound() => $_clearField(2);
+}
+
+class AppStateStoreRequest extends $pb.GeneratedMessage {
+  factory AppStateStoreRequest({
+    $core.String? key,
+    $core.List<$core.int>? payload,
+    $core.bool? delete,
+  }) {
+    final result = AppStateStoreRequest._();
+    if (key != null) result.key = key;
+    if (payload != null) result.payload = payload;
+    if (delete != null) result.delete = delete;
+    return result;
+  }
+
+  AppStateStoreRequest._();
+
+  factory AppStateStoreRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      AppStateStoreRequest()..mergeFromBuffer(data, registry);
+  factory AppStateStoreRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      AppStateStoreRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'AppStateStoreRequest',
+      package: const $pb.PackageName(
+          _omitMessageNames ? '' : 'anytty.client.binding.v1'),
+      createEmptyInstance: AppStateStoreRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'key')
+    ..a<$core.List<$core.int>>(
+        2, _omitFieldNames ? '' : 'payload', $pb.PbFieldType.OY)
+    ..aOB(3, _omitFieldNames ? '' : 'delete')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  AppStateStoreRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  AppStateStoreRequest copyWith(void Function(AppStateStoreRequest) updates) =>
+      super.copyWith((message) => updates(message as AppStateStoreRequest))
+          as AppStateStoreRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use AppStateStoreRequest() / AppStateStoreRequest.new instead')
+  static AppStateStoreRequest create() => AppStateStoreRequest._();
+  static $pb.GeneratedMessage $_createMessage() => AppStateStoreRequest._();
+  @$core.override
+  AppStateStoreRequest createEmptyInstance() => AppStateStoreRequest._();
+  @$core.pragma('dart2js:noInline')
+  static AppStateStoreRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<AppStateStoreRequest>(
+          AppStateStoreRequest.$_createMessage);
+  static AppStateStoreRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get key => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set key($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasKey() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearKey() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.List<$core.int> get payload => $_getN(1);
+  @$pb.TagNumber(2)
+  set payload($core.List<$core.int> value) => $_setBytes(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasPayload() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearPayload() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.bool get delete => $_getBF(2);
+  @$pb.TagNumber(3)
+  set delete($core.bool value) => $_setBool(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasDelete() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearDelete() => $_clearField(3);
+}
+
 /// PlatformEvent 保留窄 binding 的异步平台入口。
 /// 旧 Cloud 浏览器 primitive 已删除，后续能力必须由新 Proto 重新分配字段。
 class PlatformEvent extends $pb.GeneratedMessage {
@@ -6759,6 +8926,8 @@ enum PlatformRequest_Request {
   sshCredentialDelete,
   cloudProfileResolve,
   localDiscoveryLookup,
+  appStateLoad,
+  appStateStore,
   notSet
 }
 
@@ -6777,6 +8946,8 @@ class PlatformRequest extends $pb.GeneratedMessage {
     SSHCredentialDeleteRequest? sshCredentialDelete,
     CloudProfileResolveRequest? cloudProfileResolve,
     LocalDiscoveryLookupRequest? localDiscoveryLookup,
+    AppStateLoadRequest? appStateLoad,
+    AppStateStoreRequest? appStateStore,
   }) {
     final result = PlatformRequest._();
     if (requestId != null) result.requestId = requestId;
@@ -6798,6 +8969,8 @@ class PlatformRequest extends $pb.GeneratedMessage {
       result.cloudProfileResolve = cloudProfileResolve;
     if (localDiscoveryLookup != null)
       result.localDiscoveryLookup = localDiscoveryLookup;
+    if (appStateLoad != null) result.appStateLoad = appStateLoad;
+    if (appStateStore != null) result.appStateStore = appStateStore;
     return result;
   }
 
@@ -6824,6 +8997,8 @@ class PlatformRequest extends $pb.GeneratedMessage {
     19: PlatformRequest_Request.sshCredentialDelete,
     20: PlatformRequest_Request.cloudProfileResolve,
     21: PlatformRequest_Request.localDiscoveryLookup,
+    39: PlatformRequest_Request.appStateLoad,
+    40: PlatformRequest_Request.appStateStore,
     0: PlatformRequest_Request.notSet
   };
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
@@ -6831,7 +9006,7 @@ class PlatformRequest extends $pb.GeneratedMessage {
       package: const $pb.PackageName(
           _omitMessageNames ? '' : 'anytty.client.binding.v1'),
       createEmptyInstance: PlatformRequest.$_createMessage)
-    ..oo(0, [10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21])
+    ..oo(0, [10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 39, 40])
     ..a<$fixnum.Int64>(
         1, _omitFieldNames ? '' : 'requestId', $pb.PbFieldType.OU6,
         defaultOrMaker: $fixnum.Int64.ZERO)
@@ -6869,6 +9044,10 @@ class PlatformRequest extends $pb.GeneratedMessage {
     ..aOM<LocalDiscoveryLookupRequest>(
         21, _omitFieldNames ? '' : 'localDiscoveryLookup',
         subBuilder: LocalDiscoveryLookupRequest.$_createMessage)
+    ..aOM<AppStateLoadRequest>(39, _omitFieldNames ? '' : 'appStateLoad',
+        subBuilder: AppStateLoadRequest.$_createMessage)
+    ..aOM<AppStateStoreRequest>(40, _omitFieldNames ? '' : 'appStateStore',
+        subBuilder: AppStateStoreRequest.$_createMessage)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -6905,6 +9084,8 @@ class PlatformRequest extends $pb.GeneratedMessage {
   @$pb.TagNumber(19)
   @$pb.TagNumber(20)
   @$pb.TagNumber(21)
+  @$pb.TagNumber(39)
+  @$pb.TagNumber(40)
   PlatformRequest_Request whichRequest() =>
       _PlatformRequest_RequestByTag[$_whichOneof(0)]!;
   @$pb.TagNumber(10)
@@ -6919,6 +9100,8 @@ class PlatformRequest extends $pb.GeneratedMessage {
   @$pb.TagNumber(19)
   @$pb.TagNumber(20)
   @$pb.TagNumber(21)
+  @$pb.TagNumber(39)
+  @$pb.TagNumber(40)
   void clearRequest() => $_clearField($_whichOneof(0));
 
   @$pb.TagNumber(1)
@@ -7070,6 +9253,28 @@ class PlatformRequest extends $pb.GeneratedMessage {
   void clearLocalDiscoveryLookup() => $_clearField(21);
   @$pb.TagNumber(21)
   LocalDiscoveryLookupRequest ensureLocalDiscoveryLookup() => $_ensure(12);
+
+  @$pb.TagNumber(39)
+  AppStateLoadRequest get appStateLoad => $_getN(13);
+  @$pb.TagNumber(39)
+  set appStateLoad(AppStateLoadRequest value) => $_setField(39, value);
+  @$pb.TagNumber(39)
+  $core.bool hasAppStateLoad() => $_has(13);
+  @$pb.TagNumber(39)
+  void clearAppStateLoad() => $_clearField(39);
+  @$pb.TagNumber(39)
+  AppStateLoadRequest ensureAppStateLoad() => $_ensure(13);
+
+  @$pb.TagNumber(40)
+  AppStateStoreRequest get appStateStore => $_getN(14);
+  @$pb.TagNumber(40)
+  set appStateStore(AppStateStoreRequest value) => $_setField(40, value);
+  @$pb.TagNumber(40)
+  $core.bool hasAppStateStore() => $_has(14);
+  @$pb.TagNumber(40)
+  void clearAppStateStore() => $_clearField(40);
+  @$pb.TagNumber(40)
+  AppStateStoreRequest ensureAppStateStore() => $_ensure(14);
 }
 
 enum PlatformResponse_Response {
@@ -7080,6 +9285,7 @@ enum PlatformResponse_Response {
   sshCredentialSign,
   cloudProfile,
   localDiscovery,
+  appState,
   notSet
 }
 
@@ -7094,6 +9300,7 @@ class PlatformResponse extends $pb.GeneratedMessage {
     SSHCredentialSignResponse? sshCredentialSign,
     CloudProfileRecord? cloudProfile,
     LocalDiscoveryLookupResult? localDiscovery,
+    AppStateLoaded? appState,
   }) {
     final result = PlatformResponse._();
     if (requestId != null) result.requestId = requestId;
@@ -7105,6 +9312,7 @@ class PlatformResponse extends $pb.GeneratedMessage {
     if (sshCredentialSign != null) result.sshCredentialSign = sshCredentialSign;
     if (cloudProfile != null) result.cloudProfile = cloudProfile;
     if (localDiscovery != null) result.localDiscovery = localDiscovery;
+    if (appState != null) result.appState = appState;
     return result;
   }
 
@@ -7126,6 +9334,7 @@ class PlatformResponse extends $pb.GeneratedMessage {
     14: PlatformResponse_Response.sshCredentialSign,
     15: PlatformResponse_Response.cloudProfile,
     16: PlatformResponse_Response.localDiscovery,
+    39: PlatformResponse_Response.appState,
     0: PlatformResponse_Response.notSet
   };
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
@@ -7133,7 +9342,7 @@ class PlatformResponse extends $pb.GeneratedMessage {
       package: const $pb.PackageName(
           _omitMessageNames ? '' : 'anytty.client.binding.v1'),
       createEmptyInstance: PlatformResponse.$_createMessage)
-    ..oo(0, [10, 11, 12, 13, 14, 15, 16])
+    ..oo(0, [10, 11, 12, 13, 14, 15, 16, 39])
     ..a<$fixnum.Int64>(
         1, _omitFieldNames ? '' : 'requestId', $pb.PbFieldType.OU6,
         defaultOrMaker: $fixnum.Int64.ZERO)
@@ -7155,6 +9364,8 @@ class PlatformResponse extends $pb.GeneratedMessage {
     ..aOM<LocalDiscoveryLookupResult>(
         16, _omitFieldNames ? '' : 'localDiscovery',
         subBuilder: LocalDiscoveryLookupResult.$_createMessage)
+    ..aOM<AppStateLoaded>(39, _omitFieldNames ? '' : 'appState',
+        subBuilder: AppStateLoaded.$_createMessage)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -7186,6 +9397,7 @@ class PlatformResponse extends $pb.GeneratedMessage {
   @$pb.TagNumber(14)
   @$pb.TagNumber(15)
   @$pb.TagNumber(16)
+  @$pb.TagNumber(39)
   PlatformResponse_Response whichResponse() =>
       _PlatformResponse_ResponseByTag[$_whichOneof(0)]!;
   @$pb.TagNumber(10)
@@ -7195,6 +9407,7 @@ class PlatformResponse extends $pb.GeneratedMessage {
   @$pb.TagNumber(14)
   @$pb.TagNumber(15)
   @$pb.TagNumber(16)
+  @$pb.TagNumber(39)
   void clearResponse() => $_clearField($_whichOneof(0));
 
   @$pb.TagNumber(1)
@@ -7294,6 +9507,17 @@ class PlatformResponse extends $pb.GeneratedMessage {
   void clearLocalDiscovery() => $_clearField(16);
   @$pb.TagNumber(16)
   LocalDiscoveryLookupResult ensureLocalDiscovery() => $_ensure(8);
+
+  @$pb.TagNumber(39)
+  AppStateLoaded get appState => $_getN(9);
+  @$pb.TagNumber(39)
+  set appState(AppStateLoaded value) => $_setField(39, value);
+  @$pb.TagNumber(39)
+  $core.bool hasAppState() => $_has(9);
+  @$pb.TagNumber(39)
+  void clearAppState() => $_clearField(39);
+  @$pb.TagNumber(39)
+  AppStateLoaded ensureAppState() => $_ensure(9);
 }
 
 class PTYStreamSyncLost extends $pb.GeneratedMessage {

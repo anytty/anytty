@@ -211,10 +211,6 @@ import WebKit
       result(FlutterError(code: "invalid_external_uri", message: "External URI scheme is not allowed", details: nil))
       return
     }
-    guard UIApplication.shared.canOpenURL(url) else {
-      result(FlutterError(code: "open_external_failed", message: "No application can open the external URI", details: nil))
-      return
-    }
     UIApplication.shared.open(url, options: [:]) { opened in
       if opened {
         result(nil)

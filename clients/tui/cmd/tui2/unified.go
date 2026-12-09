@@ -62,18 +62,118 @@ func (h *Host) startUnifiedDevices() {
 	if timeout <= 0 {
 		timeout = endpoint.DefaultUnifiedCloudTimeout
 	}
+	baseCtx := h.unifiedCtx
+	if baseCtx == nil {
+		baseCtx = context.Background()
+	}
 	h.unifiedWG.Add(1)
 	go func() {
 		defer h.unifiedWG.Done()
-		ctx, cancel := context.WithTimeout(context.Background(), timeout+250*time.Millisecond)
+		ctx, cancel := context.WithTimeout(baseCtx, timeout+250*time.Millisecond)
 		defer cancel()
 		refreshed := refresh(ctx, local)
+		if baseCtx.Err() != nil {
+			return
+		}
 		h.mergeUnifiedDevices(refreshed)
 		for _, warning := range refreshed.Warnings {
 			h.logf("tui2 unified: %s", warning)
 		}
 		h.signalWake()
+
+		// Background pre-sync of online same-account devices that do not yet
+		// have local credentials/routes (production path only; test-injected
+		// loaders keep their read-only isolation).
+		if h.opts.UnifiedDevicesCloud == nil && h.opts.UnifiedDevicesLocal == nil && endpoint.UnifiedDevicesNeedPreSync(refreshed) {
+			h.runBackgroundPreSync(baseCtx, refreshed)
+		}
 	}()
+}
+
+// runBackgroundPreSync coordinates background pre-sync with h.unifiedPairing so
+// interactive pairEndpoint and background pre-sync never double-pair the same
+// daemon concurrently, and stops cleanly when Host.Run() cancels baseCtx.
+func (h *Host) runBackgroundPreSync(baseCtx context.Context, refreshed endpoint.UnifiedDeviceList) {
+	if baseCtx.Err() != nil {
+		return
+	}
+	claimed, skipDaemonIDs := h.claimPreSyncDevices(refreshed)
+	if len(claimed) == 0 {
+		return
+	}
+	var reloaded endpoint.UnifiedDeviceList
+	hasReloaded := false
+	defer func() {
+		reloadedByID := make(map[string]endpoint.UnifiedDevice, len(reloaded.Devices))
+		if hasReloaded {
+			for _, d := range reloaded.Devices {
+				reloadedByID[d.EndpointID] = d
+			}
+		}
+		h.unifiedMu.Lock()
+		for epID, call := range claimed {
+			if updated, ok := reloadedByID[epID]; ok && updated.LocalConfig != nil {
+				call.device = updated
+				call.err = nil
+			} else if baseCtx.Err() != nil {
+				call.err = baseCtx.Err()
+			} else {
+				call.err = endpoint.ErrUnifiedPairingUnavailable
+			}
+			if h.unifiedPairing[epID] == call {
+				delete(h.unifiedPairing, epID)
+			}
+		}
+		h.unifiedMu.Unlock()
+		for _, call := range claimed {
+			close(call.done)
+		}
+	}()
+
+	syncCtx, cancelSync := context.WithTimeout(baseCtx, endpoint.DefaultUnifiedPreSyncTimeout)
+	report, ran := endpoint.PreSyncUnifiedDevices(syncCtx, refreshed, skipDaemonIDs...)
+	cancelSync()
+	if baseCtx.Err() != nil || !ran || len(report.PairedDaemonIDs) == 0 {
+		return
+	}
+	reloaded = endpoint.ReloadUnifiedDevicesLocal(refreshed)
+	hasReloaded = true
+	if baseCtx.Err() != nil {
+		return
+	}
+	h.mergeUnifiedDevices(reloaded)
+	h.registerUnifiedLocalConfigs(reloaded)
+	h.signalWake()
+	h.publishSources()
+}
+
+func (h *Host) claimPreSyncDevices(list endpoint.UnifiedDeviceList) (map[string]*unifiedPairCall, []string) {
+	h.unifiedMu.Lock()
+	defer h.unifiedMu.Unlock()
+	if h.unifiedPairing == nil {
+		h.unifiedPairing = map[string]*unifiedPairCall{}
+	}
+	claimed := make(map[string]*unifiedPairCall)
+	var skipDaemonIDs []string
+	for _, d := range list.Devices {
+		if d.CloudDaemon == nil || !d.CloudDaemon.GetRuntime().GetOnline() || d.CloudDaemon.GetEdgeLocator() == nil {
+			continue
+		}
+		if !d.CloudOnly() && d.Reachability.Cloud {
+			continue
+		}
+		daemonID := strings.TrimSpace(d.CloudDaemon.GetDaemon().GetDaemonId())
+		if existing := h.unifiedPairing[d.EndpointID]; existing != nil {
+			if daemonID != "" {
+				skipDaemonIDs = append(skipDaemonIDs, daemonID)
+			}
+			continue
+		}
+		call := &unifiedPairCall{done: make(chan struct{}), device: d}
+		h.unifiedPairing[d.EndpointID] = call
+		claimed[d.EndpointID] = call
+	}
+	return claimed, skipDaemonIDs
 }
 
 // unifiedDeviceOptions fills the D3 paths from the host registry list. Cloud

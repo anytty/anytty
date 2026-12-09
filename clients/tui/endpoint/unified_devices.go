@@ -11,18 +11,19 @@ import (
 	"time"
 
 	"github.com/anytty/anytty/access/account"
+	accountpairing "github.com/anytty/anytty/access/account/pairing"
+	cloud "github.com/anytty/anytty/access/cloud"
 	accesscontract "github.com/anytty/anytty/access/contract"
 	clientendpoint "github.com/anytty/anytty/access/engine/endpoint"
+	accessruntime "github.com/anytty/anytty/access/runtime"
 	cloudv1 "github.com/anytty/anytty/proto/cloud/v1"
 	"github.com/anytty/anytty/shared/remoteauth"
 	"google.golang.org/protobuf/proto"
 )
 
 // DefaultUnifiedCloudTimeout bounds the optional account list/quota refresh.
-// The unified catalog is a Local-First surface: the account request may never
-// delay the first local/SSH/LAN paint or turn a slow Controller into a startup
-// blocker.
 const DefaultUnifiedCloudTimeout = 5 * time.Second
+const DefaultUnifiedPreSyncTimeout = 8 * time.Second
 
 // defaultUnifiedCredentialTimeout bounds local credential-store resolution
 // during the first-paint projection. A stale cross-process lock can never
@@ -98,7 +99,9 @@ type UnifiedDeviceList struct {
 	CloudDetail string
 	CloudQuota  UnifiedCloudQuota
 
-	local unifiedLocalState
+	local           unifiedLocalState
+	lastCloud       cloudProjection
+	hasCloudRefresh bool
 }
 
 // UnifiedDeviceOptions configures the unified catalog. The zero value reads the
@@ -119,6 +122,9 @@ type UnifiedDeviceOptions struct {
 	// CloudCatalog replaces the shared account HTTP client (tests, or a host
 	// that already has a fresh catalog).
 	CloudCatalog CloudCatalogFunc
+	// PreSync overrides accountpairing.SyncAccountDevices for background
+	// pre-sync of online same-account devices (tests).
+	PreSync func(context.Context, accountpairing.SyncOptions) (accountpairing.SyncReport, error)
 }
 
 func (options UnifiedDeviceOptions) withDefaults() UnifiedDeviceOptions {
@@ -196,7 +202,72 @@ func RefreshUnifiedDevicesCloud(ctx context.Context, local UnifiedDeviceList) Un
 	if projection.Route == accesscontract.CloudRouteUnauthenticated {
 		local.local.sessionAvailable = false
 	}
-	return local.local.project(projection)
+	projected := local.local.project(projection)
+	projected.lastCloud = projection
+	projected.hasCloudRefresh = true
+	return projected
+}
+
+// UnifiedDevicesNeedPreSync reports whether any active, online account daemon
+// still lacks a local endpoint or usable Cloud route/credential.
+func UnifiedDevicesNeedPreSync(list UnifiedDeviceList) bool {
+	if !list.AccountSessionAvailable || list.Cloud != accesscontract.CloudRouteReady {
+		return false
+	}
+	for _, d := range list.Devices {
+		if d.CloudDaemon != nil && unifiedCloudDaemonConnectable(d.CloudDaemon) && (d.CloudOnly() || !d.Reachability.Cloud) {
+			return true
+		}
+	}
+	return false
+}
+
+// PreSyncUnifiedDevices runs a bounded, non-fatal background pre-sync for
+// online same-account devices missing local credentials, reusing the fetched list.
+func PreSyncUnifiedDevices(ctx context.Context, list UnifiedDeviceList, skipDaemonIDs ...string) (accountpairing.SyncReport, bool) {
+	if !UnifiedDevicesNeedPreSync(list) {
+		return accountpairing.SyncReport{}, false
+	}
+	opts := list.local.options.withDefaults()
+	session, _, ok := loadUnifiedSession(opts.SessionPath, opts.Now)
+	if !ok {
+		return accountpairing.SyncReport{}, false
+	}
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	if _, hasDeadline := ctx.Deadline(); !hasDeadline {
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithTimeout(ctx, DefaultUnifiedPreSyncTimeout)
+		defer cancel()
+	}
+	localDaemonID := ""
+	if rec, err := cloud.LoadRecord(accessruntime.EnrollmentRecordPath()); err == nil && strings.TrimSpace(rec.AccountID) == strings.TrimSpace(session.Profile.AccountID) {
+		localDaemonID = strings.TrimSpace(rec.DaemonID)
+	}
+	report, err := accountpairing.SyncFromSession(ctx, accountpairing.SessionSyncOptions{
+		Session: session, SessionPath: opts.SessionPath, LocalDaemonID: localDaemonID, SkipDaemonIDs: skipDaemonIDs,
+		Product: cloudv1.ClientProduct_CLIENT_PRODUCT_TUI, SoftwareVersion: "anytty-tui",
+		CredentialDir: opts.CredentialDir, RegistryPath: SharedRegistryPath(),
+		Daemons: list.lastCloud.Daemons, Now: opts.Now, SyncFunc: opts.PreSync,
+	})
+	if err != nil {
+		return accountpairing.SyncReport{}, false
+	}
+	return report, true
+}
+
+// ReloadUnifiedDevicesLocal re-reads local endpoints.yaml and re-projects
+// against the previously fetched Cloud snapshot without network calls.
+func ReloadUnifiedDevicesLocal(existing UnifiedDeviceList) UnifiedDeviceList {
+	state := loadUnifiedLocalState(existing.local.options)
+	if !existing.hasCloudRefresh {
+		route, detail := state.initialCloudState()
+		return state.project(cloudProjection{Route: route, Detail: detail})
+	}
+	projected := state.project(existing.lastCloud)
+	projected.lastCloud, projected.hasCloudRefresh = existing.lastCloud, true
+	return projected
 }
 
 // LoadUnifiedDevices is the one-shot local+Cloud loader. It loads local

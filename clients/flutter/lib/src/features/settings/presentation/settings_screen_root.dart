@@ -95,6 +95,10 @@ final class SettingsScreen extends ConsumerWidget {
                     ),
                   ),
                   const SizedBox(height: 24),
+                  const _CloudAccountSettingsSection(),
+                  const SizedBox(height: 24),
+                  const _SelfRelaySettingsSection(),
+                  const SizedBox(height: 24),
                   Text(
                     anyttyText(context, en: 'REMOTE', zh: '远程'),
                     style: TextStyle(

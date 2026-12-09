@@ -6,9 +6,12 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"log"
+	"net"
 	"strings"
 	"sync"
+	"syscall"
 	"time"
 
 	peeradapter "github.com/anytty/anytty/access/engine/adapter/peer"
@@ -117,9 +120,14 @@ func (dialer *Dialer) Connect(ctx context.Context, request clientruntime.Attempt
 	if cachedErr != nil {
 		resolved = nil
 	}
-	opened, source, selectedResolution, err := dialCloudRoute(
+	var backupRoutes []*cloudclient.RouteResolution
+	if provider, ok := prepared.(backupCloudEdgeLocatorProvider); ok {
+		backupRoutes = buildBackupCloudRoutes(resolved, provider.BackupCloudEdgeLocators(), signaling.CloudRouteGrant())
+	}
+	opened, source, selectedResolution, err := dialCloudRouteWithBackups(
 		ctx,
 		resolved,
+		backupRoutes,
 		func(ctx context.Context) (*cloudclient.RouteResolution, error) {
 			clientruntime.ReportEndpointProgress(ctx, clientruntime.EndpointPhaseResolving, clientruntime.EndpointStageCloudDiscovering)
 			fresh, resolveErr := dialer.Cloud.Resolve(ctx, signaling.CloudRouteGrant(), signaling)
@@ -136,7 +144,7 @@ func (dialer *Dialer) Connect(ctx context.Context, request clientruntime.Attempt
 			return fresh, resolveErr
 		},
 		func(ctx context.Context, route *cloudclient.RouteResolution, source cloudRouteSource) (*openedCloudPeer, error) {
-			if source == cloudRouteSourceCached {
+			if source == cloudRouteSourceCached || source == cloudRouteSourceBackup {
 				clientruntime.ReportEndpointProgress(ctx, clientruntime.EndpointPhaseResolving, clientruntime.EndpointStageCloudCachedEdge)
 			} else {
 				clientruntime.ReportEndpointProgress(ctx, clientruntime.EndpointPhaseResolving, clientruntime.EndpointStageCloudDiscovering)
@@ -154,6 +162,9 @@ func (dialer *Dialer) Connect(ctx context.Context, request clientruntime.Attempt
 			failureStage = cloudFailureController
 		}
 		return nil, reportCloudFailure(request.Stamp().Generation, failureStage, cloudConnectionError(err))
+	}
+	if source == cloudRouteSourceBackup && selectedResolution != nil {
+		promoteBackupCloudEdgeLocator(ctx, request.Stamp().Generation, signaling, selectedResolution)
 	}
 	protocolClient := opened.protocolClient
 	application, err := protocoladapter.NewApplicationClientWithObservedPath(protocolClient, request.Stamp(), string(opened.ObservedPath()))
@@ -180,6 +191,64 @@ type cloudEdgeLocatorStore interface {
 	StoreCloudEdgeLocator(context.Context, []byte) error
 }
 
+// backupCloudEdgeLocatorProvider is an optional extension implemented by real
+// credential authorizers that expose cached backup Edge locators for
+// Controller-outage failover.
+type backupCloudEdgeLocatorProvider interface {
+	BackupCloudEdgeLocators() [][]byte
+}
+
+const maxBackupCloudEdgeRoutes = 8
+
+func buildBackupCloudRoutes(primary *cloudclient.RouteResolution, rawLocators [][]byte, routeGrant []byte) []*cloudclient.RouteResolution {
+	if len(rawLocators) == 0 || len(routeGrant) == 0 {
+		return nil
+	}
+	seen := make(map[string]struct{}, len(rawLocators)+1)
+	if primary != nil && primary.Locator() != nil {
+		if edgeID := strings.TrimSpace(primary.Locator().GetEdgeId()); edgeID != "" {
+			seen[edgeID] = struct{}{}
+		}
+	}
+	routes := make([]*cloudclient.RouteResolution, 0, min(len(rawLocators), maxBackupCloudEdgeRoutes))
+	for _, raw := range rawLocators {
+		if len(raw) == 0 {
+			continue
+		}
+		route, err := cloudclient.NewCachedCapabilityRoute(raw, routeGrant)
+		if err != nil || route == nil || route.Locator() == nil {
+			continue
+		}
+		edgeID := strings.TrimSpace(route.Locator().GetEdgeId())
+		if edgeID != "" {
+			if _, duplicate := seen[edgeID]; duplicate {
+				continue
+			}
+			seen[edgeID] = struct{}{}
+		}
+		routes = append(routes, route)
+		if len(routes) >= maxBackupCloudEdgeRoutes {
+			break
+		}
+	}
+	if len(routes) == 0 {
+		return nil
+	}
+	return routes
+}
+
+func promoteBackupCloudEdgeLocator(ctx context.Context, generation clientruntime.SessionGeneration, store cloudEdgeLocatorStore, selected *cloudclient.RouteResolution) {
+	if selected == nil || selected.Locator() == nil {
+		return
+	}
+	locator, err := cloudclient.EncodeEdgeLocator(selected.Locator())
+	if err != nil {
+		log.Printf("anytty cloud connect generation=%d stage=backup_locator_encode_failed error_type=%T", generation, err)
+		return
+	}
+	storeCloudEdgeLocatorAsync(ctx, generation, store, locator, "backup_failover")
+}
+
 func storeCloudEdgeLocatorAsync(ctx context.Context, generation clientruntime.SessionGeneration, store cloudEdgeLocatorStore, locator []byte, reason string) {
 	if ctx == nil || store == nil || len(locator) == 0 {
 		return
@@ -200,7 +269,12 @@ type cloudRouteSource string
 const (
 	cloudRouteSourceCached     cloudRouteSource = "cached"
 	cloudRouteSourceController cloudRouteSource = "controller"
+	cloudRouteSourceBackup     cloudRouteSource = "backup"
 )
+
+// backupEdgeAttemptTimeout caps each backup Edge failover attempt so one blackholed
+// backup Edge does not consume the entire connection budget.
+var backupEdgeAttemptTimeout = 4 * time.Second
 
 // dialCloudRoute queries Controller only when the cached locator is absent or
 // fails with a refreshable error. A slow but viable cached route is not a reason
@@ -212,14 +286,29 @@ func dialCloudRoute(
 	open func(context.Context, *cloudclient.RouteResolution, cloudRouteSource) (*openedCloudPeer, error),
 	onFailure func(cloudRouteSource, *cloudclient.RouteResolution, error),
 ) (*openedCloudPeer, cloudRouteSource, *cloudclient.RouteResolution, error) {
+	return dialCloudRouteWithBackups(ctx, cached, nil, resolve, open, onFailure)
+}
+
+// dialCloudRouteWithBackups tries the primary cached Edge first, refreshes via
+// Controller on refreshable failure, and if Controller is also unreachable
+// (strict outage allowlist) falls back to cached backup Edge locators with a
+// bounded per-Edge timeout without bypassing authentication or lifecycle rejections.
+func dialCloudRouteWithBackups(
+	ctx context.Context,
+	cached *cloudclient.RouteResolution,
+	backups []*cloudclient.RouteResolution,
+	resolve func(context.Context) (*cloudclient.RouteResolution, error),
+	open func(context.Context, *cloudclient.RouteResolution, cloudRouteSource) (*openedCloudPeer, error),
+	onFailure func(cloudRouteSource, *cloudclient.RouteResolution, error),
+) (*openedCloudPeer, cloudRouteSource, *cloudclient.RouteResolution, error) {
 	if ctx == nil || resolve == nil || open == nil {
 		return nil, "", nil, errors.New("Cloud route recovery dependencies are incomplete")
 	}
 	if err := ctx.Err(); err != nil {
 		return nil, "", nil, err
 	}
-	openRoute := func(route *cloudclient.RouteResolution, source cloudRouteSource) (*openedCloudPeer, error) {
-		opened, err := open(ctx, route, source)
+	openRoute := func(attemptCtx context.Context, route *cloudclient.RouteResolution, source cloudRouteSource) (*openedCloudPeer, error) {
+		opened, err := open(attemptCtx, route, source)
 		if err == nil && opened == nil {
 			err = fmt.Errorf("%s Cloud route returned no peer", source)
 		}
@@ -236,7 +325,7 @@ func dialCloudRoute(
 	}
 	var cachedFailure error
 	if cached != nil {
-		opened, err := openRoute(cached, cloudRouteSourceCached)
+		opened, err := openRoute(ctx, cached, cloudRouteSourceCached)
 		if err == nil {
 			return opened, cloudRouteSourceCached, cached, nil
 		}
@@ -250,6 +339,42 @@ func dialCloudRoute(
 		err = errors.New("Cloud route resolver returned no route")
 	}
 	if err != nil {
+		if len(backups) > 0 && shouldTryBackupCloudEdges(ctx, err) {
+			candidates := filterBackupCloudCandidates(cached, backups)
+			for idx, backup := range candidates {
+				if ctx.Err() != nil {
+					break
+				}
+				attemptTimeout := backupEdgeAttemptTimeout
+				if deadline, hasDeadline := ctx.Deadline(); hasDeadline {
+					remaining := time.Until(deadline)
+					if remaining <= 0 {
+						break
+					}
+					fairShare := remaining / time.Duration(len(candidates)-idx)
+					if fairShare > 0 && fairShare < attemptTimeout {
+						attemptTimeout = fairShare
+					}
+				}
+				backupCtx, cancelBackup := context.WithTimeout(ctx, attemptTimeout)
+				opened, backupErr := openRoute(backupCtx, backup, cloudRouteSourceBackup)
+				cancelBackup()
+				if backupErr == nil {
+					return opened, cloudRouteSourceBackup, backup, nil
+				}
+				if ctx.Err() != nil {
+					break
+				}
+				// A per-Edge attempt timeout while the outer ctx is still live
+				// should move on to the next backup Edge rather than aborting.
+				if errors.Is(backupErr, context.DeadlineExceeded) {
+					continue
+				}
+				if !shouldRefreshCloudRoute(backupErr) {
+					return nil, cloudRouteSourceBackup, backup, backupErr
+				}
+			}
+		}
 		if cachedFailure != nil {
 			err = combinedCloudRouteFailure(cachedFailure, err)
 		}
@@ -258,11 +383,73 @@ func dialCloudRoute(
 	if err := ctx.Err(); err != nil {
 		return nil, cloudRouteSourceController, fresh, err
 	}
-	opened, err := openRoute(fresh, cloudRouteSourceController)
+	opened, err := openRoute(ctx, fresh, cloudRouteSourceController)
 	if err != nil && cachedFailure != nil {
 		err = combinedCloudRouteFailure(cachedFailure, err)
 	}
 	return opened, cloudRouteSourceController, fresh, err
+}
+
+func filterBackupCloudCandidates(primary *cloudclient.RouteResolution, backups []*cloudclient.RouteResolution) []*cloudclient.RouteResolution {
+	tried := make(map[string]struct{}, len(backups)+1)
+	if primary != nil && primary.Locator() != nil {
+		if primaryID := strings.TrimSpace(primary.Locator().GetEdgeId()); primaryID != "" {
+			tried[primaryID] = struct{}{}
+		}
+	}
+	candidates := make([]*cloudclient.RouteResolution, 0, len(backups))
+	for _, backup := range backups {
+		if backup == nil || backup.Locator() == nil {
+			continue
+		}
+		edgeID := strings.TrimSpace(backup.Locator().GetEdgeId())
+		if edgeID != "" {
+			if _, already := tried[edgeID]; already {
+				continue
+			}
+			tried[edgeID] = struct{}{}
+		}
+		candidates = append(candidates, backup)
+	}
+	return candidates
+}
+
+// shouldTryBackupCloudEdges uses a strict allowlist of Controller reachability/outage
+// failures. Authoritative Controller rejections (offline daemon, blocked/deleted,
+// entitlement, auth, precondition, quota, invalid argument, etc.) never fail over
+// to cached backup Edges.
+func shouldTryBackupCloudEdges(ctx context.Context, controllerErr error) bool {
+	if ctx == nil || ctx.Err() != nil || controllerErr == nil {
+		return false
+	}
+	if cloudclient.IsDaemonOffline(controllerErr) ||
+		cloudclient.IsAdminDisconnect(controllerErr) ||
+		cloudclient.IsDaemonBlocked(controllerErr) ||
+		cloudclient.IsDaemonDeleted(controllerErr) ||
+		cloudclient.EntitlementFailure(controllerErr) != nil ||
+		cloudclient.SignalRejectionCode(controllerErr) != "" {
+		return false
+	}
+	if st, ok := status.FromError(controllerErr); ok && st.Code() != codes.OK && st.Code() != codes.Unknown {
+		switch st.Code() {
+		case codes.Unavailable, codes.DeadlineExceeded:
+			return true
+		default:
+			return false
+		}
+	}
+	if errors.Is(controllerErr, context.DeadlineExceeded) {
+		return true
+	}
+	var netErr net.Error
+	if errors.As(controllerErr, &netErr) {
+		return true
+	}
+	if errors.Is(controllerErr, io.EOF) || errors.Is(controllerErr, io.ErrUnexpectedEOF) {
+		return true
+	}
+	var errno syscall.Errno
+	return errors.As(controllerErr, &errno)
 }
 
 func combinedCloudRouteFailure(cachedErr, controllerErr error) error {

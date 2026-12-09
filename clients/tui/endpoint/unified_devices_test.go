@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/anytty/anytty/access/account"
+	accountpairing "github.com/anytty/anytty/access/account/pairing"
 	accesscontract "github.com/anytty/anytty/access/contract"
 	clientendpoint "github.com/anytty/anytty/access/engine/endpoint"
 	cloudv1 "github.com/anytty/anytty/proto/cloud/v1"
@@ -457,5 +458,62 @@ func TestUnifiedDevicesDeterministicSortingDeduplicationAndWarnings(t *testing.T
 	}
 	if len(first.Devices) != 5 {
 		t.Fatalf("device count = %d, want 5: %+v", len(first.Devices), first.Devices)
+	}
+}
+
+func TestPreSyncUnifiedDevicesTriggersOnlyForOnlineUnpairedAndReusesDaemonList(t *testing.T) {
+	dir := t.TempDir()
+	now := time.Now().UTC()
+	localIdentity := clientendpoint.DaemonIdentity{DeviceID: "device-local", DeviceFingerprint: "ed25519-sha256:local"}
+	cloudOnlyIdentity := clientendpoint.DaemonIdentity{DeviceID: "device-cloud", DeviceFingerprint: "ed25519-sha256:cloud"}
+	registry := writeUnifiedTestRegistry(t, filepath.Join(dir, "endpoints.yaml"),
+		unifiedTestEndpoint{ID: "studio", Label: "Studio", Socket: "/tmp/studio.sock", Identity: localIdentity})
+	sessionPath := writeUnifiedTestSession(t, filepath.Join(dir, "cloud_account.json"),
+		unifiedTestSession("https://cloud.example", "access-token", now))
+
+	daemons := []*cloudv1.ManagedDaemon{
+		unifiedTestManagedDaemon("daemon-cloud", "Cloud Box", cloudOnlyIdentity, cloudv1.DaemonState_DAEMON_STATE_ACTIVE, true),
+	}
+	var syncCalls int
+	var gotDaemonCount int
+	options := UnifiedDeviceOptions{
+		RegistryPaths: []string{registry},
+		CredentialDir: filepath.Join(dir, "credentials"),
+		SessionPath:   sessionPath,
+		Now:           func() time.Time { return now },
+		CloudCatalog: func(context.Context, account.Session) (CloudCatalog, error) {
+			return CloudCatalog{Route: accesscontract.CloudRouteReady, Daemons: daemons}, nil
+		},
+		PreSync: func(ctx context.Context, opts accountpairing.SyncOptions) (accountpairing.SyncReport, error) {
+			syncCalls++
+			if opts.ListDaemons == nil {
+				t.Fatal("PreSync did not pass cached ListDaemons")
+			}
+			resp, err := opts.ListDaemons(ctx, opts.AccessToken)
+			if err != nil {
+				return accountpairing.SyncReport{}, err
+			}
+			gotDaemonCount = len(resp.GetDaemons())
+			return accountpairing.SyncReport{PairedDaemonIDs: []string{"daemon-cloud"}}, nil
+		},
+	}
+
+	list := LoadUnifiedDevices(t.Context(), options)
+	if !UnifiedDevicesNeedPreSync(list) {
+		t.Fatal("expected UnifiedDevicesNeedPreSync = true for online Cloud-only daemon")
+	}
+	report, ran := PreSyncUnifiedDevices(t.Context(), list)
+	if !ran || syncCalls != 1 || gotDaemonCount != 1 || len(report.PairedDaemonIDs) != 1 {
+		t.Fatalf("PreSyncUnifiedDevices = ran:%v calls:%d daemons:%d report:%+v", ran, syncCalls, gotDaemonCount, report)
+	}
+
+	// Degraded Cloud must not trigger pre-sync.
+	degraded := list
+	degraded.Cloud = accesscontract.CloudRouteDegraded
+	if UnifiedDevicesNeedPreSync(degraded) {
+		t.Fatal("degraded Cloud must not need pre-sync")
+	}
+	if _, ranDegraded := PreSyncUnifiedDevices(t.Context(), degraded); ranDegraded {
+		t.Fatal("PreSyncUnifiedDevices unexpectedly ran while degraded")
 	}
 }

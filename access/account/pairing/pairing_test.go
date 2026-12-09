@@ -38,8 +38,8 @@ func TestPairPersistsAccountGrantCloudMaterialRoutesAndEndpoint(t *testing.T) {
 		t.Fatal("paired endpoint has no routes")
 	}
 	for _, route := range result.Endpoint.Routes {
-		if route.CredentialRef == "" {
-			t.Fatalf("route %q has no credential ref", route.ID)
+		if route.CredentialRef == "" || !strings.HasPrefix(route.CredentialRef, "account-") {
+			t.Fatalf("route %q has unexpected credential ref %q, want account-* prefix", route.ID, route.CredentialRef)
 		}
 	}
 	if len(result.Credential.CloudRouteGrant) == 0 || len(result.Credential.CloudEdgeLocator) == 0 || len(result.Credential.AccountRoute) == 0 {

@@ -50,9 +50,10 @@ type Options struct {
 	DaemonID     string
 	EndpointID   endpoint.EndpointID // optional
 	Label        string
-	Product      cloudv1.ClientProduct
-	Credentials  *remoteauth.CredentialStore
-	RegistryPath string
+	Product           cloudv1.ClientProduct
+	Credentials       *remoteauth.CredentialStore
+	CredentialBackend CredentialBackend
+	RegistryPath      string
 	Cloud        *cloudclient.Client // Edge-only client
 	Now          func() time.Time
 	ListDaemons  ListDaemonsFunc
@@ -69,9 +70,10 @@ type Options struct {
 
 // Result is the endpoint and credential committed by one Pair call.
 type Result struct {
-	DaemonID   string
-	Endpoint   endpoint.Endpoint
-	Credential remoteauth.ClientAccessCredential
+	DaemonID      string
+	Endpoint      endpoint.Endpoint
+	Credential    remoteauth.ClientAccessCredential
+	AlreadySynced bool
 }
 
 // NewCredentialStore lets CLI/TUI callers construct the shared secure
@@ -98,7 +100,8 @@ func Pair(ctx context.Context, options Options) (Result, error) {
 	if daemonID == "" {
 		return Result{}, errors.New("Cloud connect requires a daemon ID")
 	}
-	if options.Credentials == nil {
+	credentials := resolveCredentialBackend(options.CredentialBackend, options.Credentials)
+	if credentials == nil {
 		return Result{}, errors.New("Cloud connect requires a client credential store")
 	}
 	if options.Product < cloudv1.ClientProduct_CLIENT_PRODUCT_TUI || options.Product > cloudv1.ClientProduct_CLIENT_PRODUCT_DESKTOP_GUI {
@@ -171,12 +174,14 @@ func Pair(ctx context.Context, options Options) (Result, error) {
 		return Result{}, err
 	}
 	grantRef := accountGrantRef(actualID, identity.DeviceID)
-	credential, err := options.Credentials.LoadOrCreateIdentity(grantRef, string(actualID), nil)
+	credential, err := credentials.LoadOrCreateIdentity(ctx, grantRef, string(actualID))
 	if err != nil {
 		return Result{}, err
 	}
+	alreadySynced := true
 	if !accountCredentialComplete(credential, identity, daemonID, now().UTC()) {
-		credential, err = accountOpen(ctx, options, managed, identity, actualID, daemonID, grantRef, credential, requestAttestation, bootstrap, now)
+		alreadySynced = false
+		credential, err = accountOpen(ctx, options, credentials, managed, identity, actualID, daemonID, grantRef, credential, requestAttestation, bootstrap, now)
 		if err != nil {
 			return Result{}, err
 		}
@@ -204,7 +209,7 @@ func Pair(ctx context.Context, options Options) (Result, error) {
 		if finalID != actualID {
 			return endpoint.Registry{}, fmt.Errorf("account pairing endpoint %q changed to %q while Cloud setup was in progress; retry", actualID, finalID)
 		}
-		current, resolveCredentialErr := options.Credentials.ResolveContext(ctx, grantRef)
+		current, resolveCredentialErr := credentials.Resolve(ctx, grantRef, string(actualID))
 		if resolveCredentialErr != nil {
 			return endpoint.Registry{}, fmt.Errorf("account credential %q is unavailable: %w", grantRef, resolveCredentialErr)
 		}
@@ -249,7 +254,7 @@ func Pair(ctx context.Context, options Options) (Result, error) {
 		if !accountEndpointReady(final) {
 			return endpoint.Registry{}, fmt.Errorf("endpoint %q has no usable account route", actualID)
 		}
-		result = Result{DaemonID: daemonID, Endpoint: final, Credential: current}
+		result = Result{DaemonID: daemonID, Endpoint: final, Credential: current, AlreadySynced: alreadySynced}
 		return assembled.Registry, nil
 	})
 	if err != nil {
@@ -353,6 +358,7 @@ func storedCloudRouteGrantValid(credential remoteauth.ClientAccessCredential, id
 func accountOpen(
 	ctx context.Context,
 	options Options,
+	credentials CredentialBackend,
 	managed *cloudv1.ManagedDaemon,
 	identity endpoint.DaemonIdentity,
 	actualID endpoint.EndpointID,
@@ -377,7 +383,7 @@ func accountOpen(
 	if err := validateAccountAttestation(attestation, daemonID, managed.GetDaemon().GetAccountId(), credential.Identity.PublicKey, now().UTC()); err != nil {
 		return remoteauth.ClientAccessCredential{}, err
 	}
-	signer, err := remoteauth.NewPrivateClientAccessSigner(credential.Identity)
+	signer, err := credentials.Signer(ctx, grantRef, credential.Identity)
 	if err != nil {
 		return remoteauth.ClientAccessCredential{}, err
 	}
@@ -416,8 +422,8 @@ func accountOpen(
 	if len(accountRoute) == 0 && len(result.CloudRouteGrant) == 0 {
 		return remoteauth.ClientAccessCredential{}, errors.New("account bootstrap returned no usable route")
 	}
-	bound, err := options.Credentials.BindAccountGrant(grantRef, result.Grant, identity.DeviceFingerprint,
-		result.CloudRouteGrant, result.CloudEdgeLocator, accountRoute, now().UTC(), remoteauth.BindGrantOptions{})
+	bound, err := credentials.BindAccountGrant(ctx, grantRef, string(actualID), result.Grant, identity.DeviceFingerprint,
+		result.CloudRouteGrant, result.CloudEdgeLocator, accountRoute, now().UTC())
 	if err != nil {
 		return remoteauth.ClientAccessCredential{}, fmt.Errorf("persist account credential: %w", err)
 	}
@@ -500,7 +506,7 @@ func accountRoutes(credential remoteauth.ClientAccessCredential, identity endpoi
 	}
 	return []endpoint.AccessRoute{{
 		ID: "cloud", Kind: endpoint.RouteCloudQUIC, Enabled: true, Source: endpoint.SourceCloud, PolicySource: endpoint.SourceCloud,
-		TargetDeviceID: identity.DeviceID, RelayMode: endpoint.RelayAuto, RelayTransport: endpoint.RelayTransportTCP,
+		TargetDeviceID: identity.DeviceID, AccountProfileRef: "default", RelayMode: endpoint.RelayAuto, RelayTransport: endpoint.RelayTransportTCP,
 	}}, nil
 }
 
@@ -511,8 +517,13 @@ func accountRoutesWithRef(credential remoteauth.ClientAccessCredential, identity
 	}
 	for index := range routes {
 		switch routes[index].Kind {
-		case endpoint.RouteDirectQUIC, endpoint.RouteSSHTCP, endpoint.RouteCloudQUIC:
+		case endpoint.RouteDirectQUIC, endpoint.RouteSSHTCP:
 			routes[index].CredentialRef = grantRef
+		case endpoint.RouteCloudQUIC:
+			routes[index].CredentialRef = grantRef
+			if strings.TrimSpace(routes[index].AccountProfileRef) == "" {
+				routes[index].AccountProfileRef = "default"
+			}
 		default:
 			return nil, fmt.Errorf("account route projection contains unsupported route kind %q", routes[index].Kind)
 		}
@@ -534,7 +545,7 @@ func accountEndpointReady(value endpoint.Endpoint) bool {
 
 func accountGrantRef(endpointID endpoint.EndpointID, deviceID string) string {
 	digest := sha256.Sum256([]byte(string(endpointID) + "\x00" + strings.TrimSpace(deviceID)))
-	return "managed-" + hex.EncodeToString(digest[:12])
+	return "account-" + hex.EncodeToString(digest[:12])
 }
 
 func accountClientLabel(options Options) string {

@@ -79,6 +79,8 @@ final class ClientAccessCredentialStore {
       capabilityGrant: '',
       cloudRouteGrant: const [],
       cloudEdgeLocator: const [],
+      backupCloudEdgeLocators: const [],
+      accountRoute: const [],
     );
     await _persist(ref, value);
     return _record(ref, value, newlyCreated: true);
@@ -108,6 +110,8 @@ final class ClientAccessCredentialStore {
     required String capabilityGrant,
     required List<int> cloudRouteGrant,
     required List<int> cloudEdgeLocator,
+    List<List<int>> backupCloudEdgeLocators = const [],
+    List<int> accountRoute = const [],
   }) async {
     final ref = _validateRef(credentialRef);
     final endpoint = _validateEndpoint(endpointId);
@@ -130,6 +134,8 @@ final class ClientAccessCredentialStore {
       capabilityGrant: grant,
       cloudRouteGrant: cloudRouteGrant,
       cloudEdgeLocator: cloudEdgeLocator,
+      backupCloudEdgeLocators: backupCloudEdgeLocators,
+      accountRoute: accountRoute,
     );
     await _persist(ref, value);
     return _record(ref, value);
@@ -182,8 +188,18 @@ final class ClientAccessCredentialStore {
     if (encoded == null) return null;
     try {
       final value = jsonDecode(encoded);
+      const allowedKeys = {
+        'version',
+        'endpoint_id',
+        'private_key_seed',
+        'capability_grant',
+        'cloud_route_grant',
+        'cloud_edge_locator',
+        'backup_cloud_edge_locators',
+        'account_route',
+      };
       if (value is! Map<String, dynamic> ||
-          value.length != 6 ||
+          !value.keys.every(allowedKeys.contains) ||
           value['version'] != _schemaVersion ||
           value['endpoint_id'] is! String ||
           value['private_key_seed'] is! String ||
@@ -191,6 +207,21 @@ final class ClientAccessCredentialStore {
           value['cloud_route_grant'] is! String ||
           value['cloud_edge_locator'] is! String) {
         throw const FormatException();
+      }
+      final backupRaw = value['backup_cloud_edge_locators'];
+      final backupLocators = <List<int>>[];
+      if (backupRaw != null) {
+        if (backupRaw is! List) throw const FormatException();
+        for (final item in backupRaw) {
+          if (item is! String) throw const FormatException();
+          backupLocators.add(_decode(item));
+        }
+      }
+      final accountRouteRaw = value['account_route'];
+      List<int> accountRoute = const [];
+      if (accountRouteRaw != null) {
+        if (accountRouteRaw is! String) throw const FormatException();
+        accountRoute = _decode(accountRouteRaw);
       }
       final seed = _decode(value['private_key_seed'] as String);
       if (seed.length != 32) throw const FormatException();
@@ -205,6 +236,8 @@ final class ClientAccessCredentialStore {
         capabilityGrant: (value['capability_grant'] as String).trim(),
         cloudRouteGrant: _decode(value['cloud_route_grant'] as String),
         cloudEdgeLocator: _decode(value['cloud_edge_locator'] as String),
+        backupCloudEdgeLocators: backupLocators,
+        accountRoute: accountRoute,
       );
       if (credential.endpointId.isEmpty ||
           (requireGrant && credential.capabilityGrant.isEmpty)) {
@@ -246,15 +279,23 @@ final class ClientAccessCredentialStore {
   }
 
   Future<void> _persist(String ref, _StoredCredential value) {
-    final payload = jsonEncode({
+    final map = <String, Object>{
       'version': _schemaVersion,
       'endpoint_id': value.endpointId,
       'private_key_seed': _encode(value.privateKeySeed),
       'capability_grant': value.capabilityGrant,
       'cloud_route_grant': _encode(value.cloudRouteGrant),
       'cloud_edge_locator': _encode(value.cloudEdgeLocator),
-    });
-    return _storage.write(_storageKey(ref), payload);
+    };
+    if (value.backupCloudEdgeLocators.isNotEmpty) {
+      map['backup_cloud_edge_locators'] = [
+        for (final loc in value.backupCloudEdgeLocators) _encode(loc),
+      ];
+    }
+    if (value.accountRoute.isNotEmpty) {
+      map['account_route'] = _encode(value.accountRoute);
+    }
+    return _storage.write(_storageKey(ref), jsonEncode(map));
   }
 
   CredentialRecord _record(
@@ -271,6 +312,8 @@ final class ClientAccessCredentialStore {
       newlyCreated: newlyCreated,
       cloudRouteGrant: value.cloudRouteGrant,
       cloudEdgeLocator: value.cloudEdgeLocator,
+      backupCloudEdgeLocators: value.backupCloudEdgeLocators,
+      accountRoute: value.accountRoute,
     );
   }
 
@@ -330,6 +373,8 @@ final class _StoredCredential {
     required this.capabilityGrant,
     required this.cloudRouteGrant,
     required this.cloudEdgeLocator,
+    required this.backupCloudEdgeLocators,
+    required this.accountRoute,
   });
 
   final String endpointId;
@@ -339,11 +384,15 @@ final class _StoredCredential {
   final String capabilityGrant;
   final List<int> cloudRouteGrant;
   final List<int> cloudEdgeLocator;
+  final List<List<int>> backupCloudEdgeLocators;
+  final List<int> accountRoute;
 
   _StoredCredential copyWith({
     String? capabilityGrant,
     List<int>? cloudRouteGrant,
     List<int>? cloudEdgeLocator,
+    List<List<int>>? backupCloudEdgeLocators,
+    List<int>? accountRoute,
   }) {
     return _StoredCredential(
       endpointId: endpointId,
@@ -353,6 +402,9 @@ final class _StoredCredential {
       capabilityGrant: capabilityGrant ?? this.capabilityGrant,
       cloudRouteGrant: cloudRouteGrant ?? this.cloudRouteGrant,
       cloudEdgeLocator: cloudEdgeLocator ?? this.cloudEdgeLocator,
+      backupCloudEdgeLocators:
+          backupCloudEdgeLocators ?? this.backupCloudEdgeLocators,
+      accountRoute: accountRoute ?? this.accountRoute,
     );
   }
 }

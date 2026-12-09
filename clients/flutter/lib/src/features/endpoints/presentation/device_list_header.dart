@@ -10,6 +10,71 @@ final class _RaisedHeaderAction extends StatelessWidget {
       Transform.translate(offset: const Offset(0, -18), child: child);
 }
 
+final class _CloudAccountHeaderAction extends StatelessWidget {
+  const _CloudAccountHeaderAction({
+    required this.signedIn,
+    required this.enabled,
+    required this.onTap,
+  });
+
+  final bool signedIn;
+  final bool enabled;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = AnyttyPalette.of(context);
+    final label = signedIn
+        ? anyttyText(context, en: 'Cloud account (signed in)', zh: 'Cloud 账号（已登录）')
+        : anyttyText(context, en: 'Sign in to Cloud', zh: '登录 Cloud');
+    return Tooltip(
+      message: label,
+      child: Semantics(
+        button: true,
+        label: label,
+        child: InkResponse(
+          key: const ValueKey('device-header-cloud-account'),
+          onTap: enabled ? onTap : null,
+          radius: 24,
+          child: SizedBox.square(
+            dimension: 48,
+            child: Center(
+              child: Stack(
+                alignment: Alignment.center,
+                clipBehavior: Clip.none,
+                children: [
+                  Icon(
+                    signedIn ? Icons.cloud_done_outlined : Icons.cloud_outlined,
+                    color: signedIn ? palette.accent : palette.muted,
+                    size: 21,
+                  ),
+                  if (signedIn)
+                    Positioned(
+                      right: -2,
+                      top: -1,
+                      child: Container(
+                        width: 7,
+                        height: 7,
+                        decoration: BoxDecoration(
+                          color: palette.success,
+                          shape: BoxShape.circle,
+                          border: Border.all(
+                            color: palette.background,
+                            width: 1.5,
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 AsyncValue<EndpointCloudPresenceGetResult>? _cloudPresenceFor(
   WidgetRef ref,
   EndpointConfigV1 endpoint,

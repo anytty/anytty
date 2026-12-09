@@ -16,11 +16,16 @@ import (
 	"sync"
 	"time"
 
+	cloudv1 "github.com/anytty/anytty/proto/cloud/v1"
 	"github.com/anytty/anytty/shared/filelock"
 	"github.com/anytty/anytty/shared/securefs"
+	"google.golang.org/protobuf/proto"
 )
 
-const clientCredentialVersion = 3
+const (
+	clientCredentialVersion    = 3
+	maxBackupCloudEdgeLocators = 8
+)
 
 var grantRefPattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$`)
 
@@ -38,8 +43,9 @@ type ClientAccessCredential struct {
 	EndpointID       string
 	Identity         ClientAccessIdentity
 	CapabilityGrant  string
-	CloudRouteGrant  []byte
-	CloudEdgeLocator []byte
+	CloudRouteGrant         []byte
+	CloudEdgeLocator        []byte
+	BackupCloudEdgeLocators [][]byte
 	// AccountRoute is the deterministic AccountRouteProjection bytes returned
 	// by AccountOpen. It is empty for QR/MXP2 pairing and legacy records.
 	AccountRoute           []byte
@@ -71,9 +77,10 @@ type storedClientAccessCredential struct {
 	EndpointID             string    `json:"endpoint_id"`
 	PrivateKey             string    `json:"private_key"`
 	CapabilityGrant        string    `json:"capability_grant,omitempty"`
-	CloudRouteGrant        []byte    `json:"cloud_route_grant,omitempty"`
-	CloudEdgeLocator       []byte    `json:"cloud_edge_locator,omitempty"`
-	AccountRoute           []byte    `json:"account_route,omitempty"`
+	CloudRouteGrant         []byte    `json:"cloud_route_grant,omitempty"`
+	CloudEdgeLocator        []byte    `json:"cloud_edge_locator,omitempty"`
+	BackupCloudEdgeLocators [][]byte  `json:"backup_cloud_edge_locators,omitempty"`
+	AccountRoute            []byte    `json:"account_route,omitempty"`
 	LastPairingClaimDigest string    `json:"last_pairing_claim_digest,omitempty"`
 	UpdatedAt              time.Time `json:"updated_at"`
 }
@@ -382,6 +389,36 @@ func (store *CredentialStore) UpdateCloudEdgeLocator(ctx context.Context, ref, e
 	return store.persistLocked(ref, credential)
 }
 
+// UpdateBackupCloudEdgeLocators atomically updates the cached backup Edge locators
+// for a Cloud credential without changing its grant, identity, or primary locator.
+// Locators are deep-copied, deduplicated by EdgeID (or raw bytes), and capped at 8.
+func (store *CredentialStore) UpdateBackupCloudEdgeLocators(ctx context.Context, ref, endpointID string, locators [][]byte) error {
+	if err := store.validate(ref); err != nil {
+		return err
+	}
+	endpointID = strings.TrimSpace(endpointID)
+	if endpointID == "" {
+		return errors.New("Cloud backup Edge locator update requires endpoint_id")
+	}
+	store.mu.Lock()
+	defer store.mu.Unlock()
+	lock, err := store.acquireRefLockLocked(ctx, ref)
+	if err != nil {
+		return err
+	}
+	defer lock.Close()
+	credential, err := store.resolveLocked(ref)
+	if err != nil {
+		return err
+	}
+	if credential.EndpointID != endpointID || !credential.Ready() || len(credential.CloudRouteGrant) == 0 {
+		return errors.New("Cloud backup Edge locator credential binding is invalid")
+	}
+	credential.BackupCloudEdgeLocators = sanitizeBackupCloudEdgeLocators(locators)
+	credential.UpdatedAt = time.Now().UTC()
+	return store.persistLocked(ref, credential)
+}
+
 // Delete 删除本地 credential ref，且不修改 daemon AccessStore 或撤销远端 grant。
 // 该操作只用于显式忘记 Endpoint；删除已消费 ticket 对应的唯一 private key 会使该 grant 永久不可用。
 func (store *CredentialStore) Delete(ref string) error {
@@ -403,6 +440,42 @@ func (store *CredentialStore) Delete(ref string) error {
 		return fmt.Errorf("delete client access credential %q: %w", ref, err)
 	}
 	return nil
+}
+
+// ListRefs returns all valid credential refs currently present in the store
+// directory in sorted order. A missing directory returns an empty slice.
+func (store *CredentialStore) ListRefs() ([]string, error) {
+	if store == nil || strings.TrimSpace(store.dir) == "" {
+		return nil, fmt.Errorf("remote credential store directory is not configured")
+	}
+	entries, err := os.ReadDir(store.dir)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("list client access credentials: %w", err)
+	}
+	refs := make([]string, 0, len(entries))
+	for _, entry := range entries {
+		if entry.IsDir() {
+			continue
+		}
+		name := entry.Name()
+		if !strings.HasPrefix(name, "access_") || !strings.HasSuffix(name, ".json") {
+			continue
+		}
+		encoded := strings.TrimSuffix(strings.TrimPrefix(name, "access_"), ".json")
+		decoded, decodeErr := base64.RawURLEncoding.DecodeString(encoded)
+		if decodeErr != nil {
+			continue
+		}
+		ref := string(decoded)
+		if validateGrantRef(ref) != nil {
+			continue
+		}
+		refs = append(refs, ref)
+	}
+	return refs, nil
 }
 
 func (store *CredentialStore) validate(ref string) error {
@@ -447,9 +520,10 @@ func (store *CredentialStore) resolveLocked(ref string) (ClientAccessCredential,
 	return ClientAccessCredential{
 		Version: stored.Version, EndpointID: stored.EndpointID, Identity: identity,
 		CapabilityGrant: strings.TrimSpace(stored.CapabilityGrant), LastPairingClaimDigest: strings.TrimSpace(stored.LastPairingClaimDigest),
-		CloudRouteGrant:  append([]byte(nil), stored.CloudRouteGrant...),
-		CloudEdgeLocator: append([]byte(nil), stored.CloudEdgeLocator...),
-		AccountRoute:     append([]byte(nil), stored.AccountRoute...),
+		CloudRouteGrant:         append([]byte(nil), stored.CloudRouteGrant...),
+		CloudEdgeLocator:        append([]byte(nil), stored.CloudEdgeLocator...),
+		BackupCloudEdgeLocators: sanitizeBackupCloudEdgeLocators(stored.BackupCloudEdgeLocators),
+		AccountRoute:            append([]byte(nil), stored.AccountRoute...),
 		UpdatedAt:        stored.UpdatedAt.UTC(),
 	}, nil
 }
@@ -493,9 +567,10 @@ func (store *CredentialStore) persistLocked(ref string, credential ClientAccessC
 		Version: credential.Version, EndpointID: credential.EndpointID,
 		PrivateKey:             base64.RawURLEncoding.EncodeToString(credential.Identity.PrivateKey),
 		CapabilityGrant:        strings.TrimSpace(credential.CapabilityGrant),
-		CloudRouteGrant:        append([]byte(nil), credential.CloudRouteGrant...),
-		CloudEdgeLocator:       append([]byte(nil), credential.CloudEdgeLocator...),
-		AccountRoute:           append([]byte(nil), credential.AccountRoute...),
+		CloudRouteGrant:         append([]byte(nil), credential.CloudRouteGrant...),
+		CloudEdgeLocator:        append([]byte(nil), credential.CloudEdgeLocator...),
+		BackupCloudEdgeLocators: sanitizeBackupCloudEdgeLocators(credential.BackupCloudEdgeLocators),
+		AccountRoute:            append([]byte(nil), credential.AccountRoute...),
 		LastPairingClaimDigest: strings.TrimSpace(credential.LastPairingClaimDigest), UpdatedAt: credential.UpdatedAt.UTC(),
 	}
 	payload, err := json.MarshalIndent(stored, "", "  ")
@@ -532,4 +607,40 @@ func validateGrantRef(ref string) error {
 
 func credentialFileName(ref string) string {
 	return "access_" + base64.RawURLEncoding.EncodeToString([]byte(ref)) + ".json"
+}
+
+func sanitizeBackupCloudEdgeLocators(locators [][]byte) [][]byte {
+	if len(locators) == 0 {
+		return nil
+	}
+	seen := make(map[string]struct{}, len(locators))
+	result := make([][]byte, 0, min(len(locators), maxBackupCloudEdgeLocators))
+	for _, raw := range locators {
+		if len(raw) == 0 {
+			continue
+		}
+		key := backupCloudEdgeLocatorKey(raw)
+		if _, duplicate := seen[key]; duplicate {
+			continue
+		}
+		seen[key] = struct{}{}
+		result = append(result, append([]byte(nil), raw...))
+		if len(result) >= maxBackupCloudEdgeLocators {
+			break
+		}
+	}
+	if len(result) == 0 {
+		return nil
+	}
+	return result
+}
+
+func backupCloudEdgeLocatorKey(raw []byte) string {
+	var locator cloudv1.EdgeLocator
+	if err := proto.Unmarshal(raw, &locator); err == nil {
+		if edgeID := strings.TrimSpace(locator.GetEdgeId()); edgeID != "" {
+			return "edge:" + edgeID
+		}
+	}
+	return "bytes:" + string(raw)
 }

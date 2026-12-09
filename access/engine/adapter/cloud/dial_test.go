@@ -4,8 +4,11 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
+	"net"
 	"strings"
 	"sync/atomic"
+	"syscall"
 	"testing"
 	"time"
 
@@ -16,6 +19,7 @@ import (
 	"github.com/anytty/anytty/shared/remoteauth"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
+	"google.golang.org/protobuf/proto"
 )
 
 func TestCloudPeerCredentialRejectionDoesNotRediscoverEdge(t *testing.T) {
@@ -286,4 +290,211 @@ func testCloudResolution(t *testing.T, edgeID string) *cloudclient.RouteResoluti
 		t.Fatal(err)
 	}
 	return resolution
+}
+
+type recordingLocatorStore struct {
+	stored chan []byte
+}
+
+func (store *recordingLocatorStore) StoreCloudEdgeLocator(_ context.Context, locator []byte) error {
+	store.stored <- append([]byte(nil), locator...)
+	return nil
+}
+
+func TestDialCloudRouteBackupFailoverDuringControllerOutageAndPromotesPrimary(t *testing.T) {
+	mustEncodeLocator := func(edgeID, endpoint string) []byte {
+		payload, err := cloudclient.EncodeEdgeLocator(&cloudv1.EdgeLocator{
+			EdgeId: edgeID, PublicEndpoint: endpoint, ServerName: edgeID + ".example", CaCertificatePem: []byte("ca-" + edgeID),
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return payload
+	}
+	grantPayload, err := proto.Marshal(&cloudv1.SignedEnvelope{KeyId: "daemon-key", Payload: []byte("grant"), Signature: []byte("signature")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	primaryBytes := mustEncodeLocator("edge-primary", "primary.example:443")
+	backupDeadBytes := mustEncodeLocator("edge-backup-1", "b1.example:443")
+	backupLiveBytes := mustEncodeLocator("edge-backup-2", "b2.example:443")
+
+	primary, err := cloudclient.NewCachedCapabilityRoute(primaryBytes, grantPayload)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Include invalid bytes, duplicate of primary, dead backup, and healthy backup.
+	backups := buildBackupCloudRoutes(primary, [][]byte{
+		[]byte("not-a-valid-locator"),
+		primaryBytes, // same EdgeId as primary -> skipped
+		backupDeadBytes,
+		backupLiveBytes,
+	}, grantPayload)
+	if len(backups) != 2 {
+		t.Fatalf("buildBackupCloudRoutes len = %d, want 2", len(backups))
+	}
+
+	var resolveCalls atomic.Int32
+	var triedEdges []string
+	var triedSources []cloudRouteSource
+	opened, source, selected, err := dialCloudRouteWithBackups(
+		context.Background(),
+		primary,
+		backups,
+		func(context.Context) (*cloudclient.RouteResolution, error) {
+			resolveCalls.Add(1)
+			return nil, status.Error(codes.Unavailable, "controller outage")
+		},
+		func(_ context.Context, route *cloudclient.RouteResolution, src cloudRouteSource) (*openedCloudPeer, error) {
+			edgeID := route.Locator().GetEdgeId()
+			triedEdges = append(triedEdges, edgeID)
+			triedSources = append(triedSources, src)
+			if edgeID == "edge-backup-2" {
+				return &openedCloudPeer{}, nil
+			}
+			return nil, status.Error(codes.Unavailable, "edge unreachable: "+edgeID)
+		},
+		nil,
+	)
+	if err != nil {
+		t.Fatalf("dialCloudRouteWithBackups() error = %v", err)
+	}
+	if opened == nil || source != cloudRouteSourceBackup || selected == nil || selected.Locator().GetEdgeId() != "edge-backup-2" {
+		t.Fatalf("unexpected failover result: opened=%p source=%q selected=%v", opened, source, selected)
+	}
+	if resolveCalls.Load() != 1 {
+		t.Fatalf("resolve calls = %d, want 1", resolveCalls.Load())
+	}
+	if got := fmt.Sprint(triedEdges); got != "[edge-primary edge-backup-1 edge-backup-2]" {
+		t.Fatalf("tried edges = %s, want [edge-primary edge-backup-1 edge-backup-2]", got)
+	}
+	if got := fmt.Sprint(triedSources); got != "[cached backup backup]" {
+		t.Fatalf("tried sources = %s, want [cached backup backup]", got)
+	}
+
+	// Promote the winning backup Edge asynchronously and verify it is stored as primary.
+	store := &recordingLocatorStore{stored: make(chan []byte, 1)}
+	promoteBackupCloudEdgeLocator(context.Background(), clientruntime.SessionGeneration(7), store, selected)
+	select {
+	case promotedBytes := <-store.stored:
+		promoted, decodeErr := cloudclient.DecodeEdgeLocator(promotedBytes)
+		if decodeErr != nil {
+			t.Fatalf("DecodeEdgeLocator(promoted): %v", decodeErr)
+		}
+		if promoted.GetEdgeId() != "edge-backup-2" || promoted.GetPublicEndpoint() != "b2.example:443" {
+			t.Fatalf("promoted locator = %+v, want edge-backup-2", promoted)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("backup failover did not promote winning Edge locator to primary")
+	}
+}
+
+func TestDialCloudRouteDoesNotUseBackupOnPermanentControllerRejection(t *testing.T) {
+	primary := testCloudResolution(t, "edge-primary")
+	backup := testCloudResolution(t, "edge-backup")
+	wantErr := status.Error(codes.PermissionDenied, "credential rejected")
+	var backupTried atomic.Int32
+	opened, source, selected, err := dialCloudRouteWithBackups(
+		context.Background(),
+		primary,
+		[]*cloudclient.RouteResolution{backup},
+		func(context.Context) (*cloudclient.RouteResolution, error) { return nil, wantErr },
+		func(_ context.Context, _ *cloudclient.RouteResolution, src cloudRouteSource) (*openedCloudPeer, error) {
+			if src == cloudRouteSourceBackup {
+				backupTried.Add(1)
+				return &openedCloudPeer{}, nil
+			}
+			return nil, status.Error(codes.Unavailable, "primary down")
+		},
+		nil,
+	)
+	if opened != nil || source != cloudRouteSourceController || selected != nil || !errors.Is(err, wantErr) {
+		t.Fatalf("unexpected result on permanent rejection: opened=%p source=%q err=%v", opened, source, err)
+	}
+	if backupTried.Load() != 0 {
+		t.Fatalf("backup edge was tried %d times after permanent Controller rejection", backupTried.Load())
+	}
+}
+
+func TestShouldTryBackupCloudEdgesStrictAllowlist(t *testing.T) {
+	canceledCtx, cancel := context.WithCancel(context.Background())
+	cancel()
+
+	tests := []struct {
+		name string
+		ctx  context.Context
+		err  error
+		want bool
+	}{
+		{name: "nil err", ctx: context.Background(), err: nil, want: false},
+		{name: "canceled outer ctx", ctx: canceledCtx, err: status.Error(codes.Unavailable, "down"), want: false},
+		{name: "unavailable", ctx: context.Background(), err: status.Error(codes.Unavailable, "controller outage"), want: true},
+		{name: "grpc deadline exceeded", ctx: context.Background(), err: status.Error(codes.DeadlineExceeded, "rpc timeout"), want: true},
+		{name: "context deadline with live outer ctx", ctx: context.Background(), err: context.DeadlineExceeded, want: true},
+		{name: "net error", ctx: context.Background(), err: &net.OpError{Op: "dial", Net: "tcp", Err: syscall.ECONNREFUSED}, want: true},
+		{name: "io EOF", ctx: context.Background(), err: io.EOF, want: true},
+		{name: "syscall errno", ctx: context.Background(), err: syscall.ECONNRESET, want: true},
+		{name: "failed precondition", ctx: context.Background(), err: status.Error(codes.FailedPrecondition, "daemon offline"), want: false},
+		{name: "resource exhausted", ctx: context.Background(), err: status.Error(codes.ResourceExhausted, "quota reached"), want: false},
+		{name: "permission denied", ctx: context.Background(), err: status.Error(codes.PermissionDenied, "denied"), want: false},
+		{name: "unauthenticated", ctx: context.Background(), err: status.Error(codes.Unauthenticated, "unauth"), want: false},
+		{name: "invalid argument", ctx: context.Background(), err: status.Error(codes.InvalidArgument, "bad request"), want: false},
+		{name: "not found", ctx: context.Background(), err: status.Error(codes.NotFound, "daemon not found"), want: false},
+		{name: "unimplemented", ctx: context.Background(), err: status.Error(codes.Unimplemented, "unsupported"), want: false},
+		{name: "canceled rpc", ctx: context.Background(), err: status.Error(codes.Canceled, "canceled"), want: false},
+		{name: "arbitrary non-network error", ctx: context.Background(), err: errors.New("unexpected controller rejection"), want: false},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := shouldTryBackupCloudEdges(tc.ctx, tc.err); got != tc.want {
+				t.Fatalf("shouldTryBackupCloudEdges(%v) = %v, want %v", tc.err, got, tc.want)
+			}
+		})
+	}
+}
+
+func TestDialCloudRouteBackupTimeoutFailsOverToNextBackup(t *testing.T) {
+	prevTimeout := backupEdgeAttemptTimeout
+	backupEdgeAttemptTimeout = 60 * time.Millisecond
+	t.Cleanup(func() { backupEdgeAttemptTimeout = prevTimeout })
+
+	primary := testCloudResolution(t, "edge-primary")
+	backupSlow := testCloudResolution(t, "edge-backup-slow")
+	backupFast := testCloudResolution(t, "edge-backup-fast")
+
+	var tried []string
+	opened, source, selected, err := dialCloudRouteWithBackups(
+		context.Background(),
+		primary,
+		[]*cloudclient.RouteResolution{backupSlow, backupFast},
+		func(context.Context) (*cloudclient.RouteResolution, error) {
+			return nil, status.Error(codes.Unavailable, "controller outage")
+		},
+		func(attemptCtx context.Context, route *cloudclient.RouteResolution, _ cloudRouteSource) (*openedCloudPeer, error) {
+			edgeID := route.Locator().GetEdgeId()
+			tried = append(tried, edgeID)
+			switch edgeID {
+			case "edge-primary":
+				return nil, status.Error(codes.Unavailable, "primary down")
+			case "edge-backup-slow":
+				// Block until the per-Edge timeout cancels attemptCtx.
+				<-attemptCtx.Done()
+				return nil, attemptCtx.Err()
+			case "edge-backup-fast":
+				return &openedCloudPeer{}, nil
+			default:
+				return nil, errors.New("unexpected edge")
+			}
+		},
+		nil,
+	)
+	if err != nil {
+		t.Fatalf("dialCloudRouteWithBackups() error = %v", err)
+	}
+	if opened == nil || source != cloudRouteSourceBackup || selected != backupFast {
+		t.Fatalf("failover result = opened:%p source:%q selected:%v", opened, source, selected)
+	}
+	if got := fmt.Sprint(tried); got != "[edge-primary edge-backup-slow edge-backup-fast]" {
+		t.Fatalf("tried = %s, want [edge-primary edge-backup-slow edge-backup-fast]", got)
+	}
 }

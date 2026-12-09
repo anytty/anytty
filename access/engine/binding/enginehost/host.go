@@ -11,11 +11,14 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"net/http"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"syscall"
 	"time"
 
+	accountpairing "github.com/anytty/anytty/access/account/pairing"
 	cloudadapter "github.com/anytty/anytty/access/engine/adapter/cloud"
 	"github.com/anytty/anytty/access/engine/adapter/direct"
 	peeradapter "github.com/anytty/anytty/access/engine/adapter/peer"
@@ -56,20 +59,28 @@ type Options struct {
 	CloudProduct         cloudv1.ClientProduct
 	CloudProfileResolve  func(context.Context, string) (*bindingpb.CloudProfileRecord, error)
 	EnableLocalDiscovery bool
+	DefaultCloudOrigin   string
+	AccountHTTPClient    *http.Client
+	AccountSyncBootstrap accountpairing.BootstrapFunc
+	AccountSyncCloud     *cloudclient.Client
 }
 
 // Host 是跨 Android/Web 共用的 binding.Host、PairingHost 与 CredentialHost。
 type Host struct {
-	options         Options
-	owner           *clientruntime.SessionOwner
-	supervisor      *clientruntime.EndpointSupervisor
-	cloudBootID     string
-	cloudTransports *cloudclient.TransportPool
-	registryMu      sync.Mutex
-	registry        endpoint.Registry
-	registryLoaded  bool
-	closeOnce       sync.Once
-	desktop         desktopState
+	options            Options
+	owner              *clientruntime.SessionOwner
+	supervisor         *clientruntime.EndpointSupervisor
+	cloudBootID        string
+	cloudTransports    *cloudclient.TransportPool
+	registryMu         sync.Mutex
+	registry           endpoint.Registry
+	registryLoaded     bool
+	accountMu            sync.Mutex
+	refsMu               sync.Mutex
+	lastOfflineDevices   atomic.Uint32
+	disconnectEndpointFn func(context.Context, endpoint.EndpointID) error
+	closeOnce            sync.Once
+	desktop            desktopState
 }
 
 // New 校验平台依赖并创建共享 managed host。
@@ -916,7 +927,17 @@ func (source platformCredentials) ResolveClientCredential(ctx context.Context, e
 	if err := identity.ValidatePublic(); err != nil {
 		return remoteauth.ClientAccessCredential{}, err
 	}
-	credential := remoteauth.ClientAccessCredential{Version: 3, EndpointID: record.GetEndpointId(), Identity: identity, CapabilityGrant: record.GetCapabilityGrant(), CloudRouteGrant: append([]byte(nil), record.GetCloudRouteGrant()...), CloudEdgeLocator: append([]byte(nil), record.GetCloudEdgeLocator()...), UpdatedAt: time.Now().UTC()}
+	credential := remoteauth.ClientAccessCredential{
+		Version:                 3,
+		EndpointID:              record.GetEndpointId(),
+		Identity:                identity,
+		CapabilityGrant:         record.GetCapabilityGrant(),
+		CloudRouteGrant:         append([]byte(nil), record.GetCloudRouteGrant()...),
+		CloudEdgeLocator:        append([]byte(nil), record.GetCloudEdgeLocator()...),
+		BackupCloudEdgeLocators: cloneByteSlices(record.GetBackupCloudEdgeLocators()),
+		AccountRoute:            append([]byte(nil), record.GetAccountRoute()...),
+		UpdatedAt:               time.Now().UTC(),
+	}
 	if source.cache != nil {
 		source.cache.credentials[cacheKey] = credential
 	}
@@ -928,6 +949,13 @@ func clonePlatformCredential(credential remoteauth.ClientAccessCredential) remot
 	credential.Identity.PrivateKey = nil
 	credential.CloudRouteGrant = append([]byte(nil), credential.CloudRouteGrant...)
 	credential.CloudEdgeLocator = append([]byte(nil), credential.CloudEdgeLocator...)
+	if len(credential.BackupCloudEdgeLocators) > 0 {
+		backups := make([][]byte, len(credential.BackupCloudEdgeLocators))
+		for i, loc := range credential.BackupCloudEdgeLocators {
+			backups[i] = append([]byte(nil), loc...)
+		}
+		credential.BackupCloudEdgeLocators = backups
+	}
 	return credential
 }
 
@@ -937,7 +965,15 @@ func (source platformCredentials) UpdateCloudEdgeLocator(ctx context.Context, en
 		return err
 	}
 	response, err := source.broker.Exchange(ctx, &bindingpb.PlatformRequest{Request: &bindingpb.PlatformRequest_CredentialBind{
-		CredentialBind: &bindingpb.CredentialBindRequest{EndpointId: endpointID, CredentialRef: reference, CapabilityGrant: credential.CapabilityGrant, CloudRouteGrant: credential.CloudRouteGrant, CloudEdgeLocator: append([]byte(nil), locator...)},
+		CredentialBind: &bindingpb.CredentialBindRequest{
+			EndpointId:              endpointID,
+			CredentialRef:           reference,
+			CapabilityGrant:         credential.CapabilityGrant,
+			CloudRouteGrant:         credential.CloudRouteGrant,
+			CloudEdgeLocator:        append([]byte(nil), locator...),
+			BackupCloudEdgeLocators: cloneByteSlices(credential.BackupCloudEdgeLocators),
+			AccountRoute:            append([]byte(nil), credential.AccountRoute...),
+		},
 	}})
 	if err != nil {
 		return err

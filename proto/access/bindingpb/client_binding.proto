@@ -350,6 +350,118 @@ message BrowserProxyListenResult {
   anytty.api.v1.ApiError error = 5;
 }
 
+message CloudAccountStatusGetRequest {
+  string request_id = 1;
+}
+
+message CloudAccountStatusResult {
+  string request_id = 1;
+  uint64 operation_handle = 2;
+  bool signed_in = 3;
+  string account_id = 4;
+  string email = 5;
+  string display_name = 6;
+  string controller_origin = 7;
+  uint32 synced_device_count = 8;
+  uint32 offline_device_count = 9;
+  anytty.api.v1.ApiError error = 10;
+}
+
+message CloudAccountLoginStartRequest {
+  string request_id = 1;
+  string device_name = 2;
+  string controller_origin = 3;
+}
+
+message CloudAccountLoginStartResult {
+  string request_id = 1;
+  uint64 operation_handle = 2;
+  string device_code = 3;
+  string user_code = 4;
+  string verification_uri = 5;
+  int64 expires_at_unix_ms = 6;
+  uint32 interval_seconds = 7;
+  string controller_origin = 8;
+  anytty.api.v1.ApiError error = 9;
+}
+
+message CloudAccountLoginPollRequest {
+  string request_id = 1;
+  string device_code = 2;
+  string controller_origin = 3;
+}
+
+message CloudAccountLoginPollResult {
+  string request_id = 1;
+  uint64 operation_handle = 2;
+  // "pending", "slow_down", "approved", "denied", "expired"
+  string status = 3;
+  uint32 interval_seconds = 4;
+  CloudAccountStatusResult account = 5;
+  anytty.api.v1.ApiError error = 6;
+}
+
+message CloudAccountLogoutRequest {
+  string request_id = 1;
+  bool all_sessions = 2;
+}
+
+message CloudAccountLogoutResult {
+  string request_id = 1;
+  uint64 operation_handle = 2;
+  uint32 removed_routes = 3;
+  uint32 removed_endpoints = 4;
+  uint32 removed_credentials = 5;
+  anytty.api.v1.ApiError error = 6;
+}
+
+message CloudAccountSyncedDevice {
+  string daemon_id = 1;
+  string endpoint_id = 2;
+  string display_name = 3;
+  // "paired", "already_synced", "offline", "skipped", "failed"
+  string status = 4;
+  string error_message = 5;
+}
+
+message CloudAccountDevicesSyncRequest {
+  string request_id = 1;
+}
+
+message CloudAccountDevicesSyncResult {
+  string request_id = 1;
+  uint64 operation_handle = 2;
+  uint32 paired_count = 3;
+  uint32 already_synced_count = 4;
+  uint32 offline_count = 5;
+  uint32 failed_count = 6;
+  repeated CloudAccountSyncedDevice devices = 7;
+  anytty.api.v1.ApiError error = 8;
+}
+
+// SelfRelayConfig configures a single optional self-hosted relay endpoint.
+message SelfRelayConfig {
+  bool enabled = 1;
+  string endpoint = 2;
+  string token = 3;
+}
+
+message SelfRelayConfigGetRequest {
+  string request_id = 1;
+}
+
+message SelfRelayConfigSetRequest {
+  string request_id = 1;
+  SelfRelayConfig config = 2;
+}
+
+message SelfRelayConfigResult {
+  string request_id = 1;
+  uint64 operation_handle = 2;
+  SelfRelayConfig config = 3;
+  anytty.api.v1.ApiError error = 4;
+}
+
 message EngineCommand {
   oneof command {
     ImportPairingRequest import_pairing = 1;
@@ -365,6 +477,13 @@ message EngineCommand {
     EndpointDisconnectRequest endpoint_disconnect = 13;
     EndpointCloudPresenceGetRequest endpoint_cloud_presence_get = 14;
     BrowserProxyListenRequest browser_proxy_listen = 15;
+    CloudAccountStatusGetRequest cloud_account_status_get = 16;
+    CloudAccountLoginStartRequest cloud_account_login_start = 17;
+    CloudAccountLoginPollRequest cloud_account_login_poll = 18;
+    CloudAccountLogoutRequest cloud_account_logout = 19;
+    CloudAccountDevicesSyncRequest cloud_account_devices_sync = 20;
+    SelfRelayConfigGetRequest self_relay_config_get = 21;
+    SelfRelayConfigSetRequest self_relay_config_set = 22;
   }
 }
 
@@ -467,6 +586,13 @@ message EventEnvelope {
     EndpointDisconnectResult endpoint_disconnect = 29;
     EndpointCloudPresenceGetResult endpoint_cloud_presence_get = 30;
     BrowserProxyListenResult browser_proxy_listen = 31;
+    CloudAccountStatusResult cloud_account_status_get = 32;
+    CloudAccountLoginStartResult cloud_account_login_start = 33;
+    CloudAccountLoginPollResult cloud_account_login_poll = 34;
+    CloudAccountLogoutResult cloud_account_logout = 35;
+    CloudAccountDevicesSyncResult cloud_account_devices_sync = 36;
+    SelfRelayConfigResult self_relay_config_get = 37;
+    SelfRelayConfigResult self_relay_config_set = 38;
   }
 }
 
@@ -489,6 +615,8 @@ message CredentialBindRequest {
   bytes cloud_route_grant = 4;
   // cloud_edge_locator 是 enrollment、配对或 Controller 纠偏返回的 EdgeLocator protobuf；不是授权真值。
   bytes cloud_edge_locator = 5;
+  repeated bytes backup_cloud_edge_locators = 6;
+  bytes account_route = 7;
 }
 
 message CredentialRecord {
@@ -500,6 +628,8 @@ message CredentialRecord {
   bool newly_created = 6;
   bytes cloud_route_grant = 7;
   bytes cloud_edge_locator = 8;
+  repeated bytes backup_cloud_edge_locators = 9;
+  bytes account_route = 10;
 }
 
 message CredentialSignRequest {
@@ -575,6 +705,23 @@ message LocalDiscoveryLookupResult {
   repeated LocalDiscoveryCandidate candidates = 1;
 }
 
+// AppStateLoadRequest / AppStateStoreRequest provide opaque, Go-owned small
+// state blobs persisted in the platform's secure key-value store.
+message AppStateLoadRequest {
+  string key = 1;
+}
+
+message AppStateLoaded {
+  bytes payload = 1;
+  bool found = 2;
+}
+
+message AppStateStoreRequest {
+  string key = 1;
+  bytes payload = 2;
+  bool delete = 3;
+}
+
 // PlatformEvent 保留窄 binding 的异步平台入口。
 // 旧 Cloud 浏览器 primitive 已删除，后续能力必须由新 Proto 重新分配字段。
 message PlatformEvent {
@@ -596,6 +743,8 @@ message PlatformRequest {
     SSHCredentialDeleteRequest ssh_credential_delete = 19;
     CloudProfileResolveRequest cloud_profile_resolve = 20;
     LocalDiscoveryLookupRequest local_discovery_lookup = 21;
+    AppStateLoadRequest app_state_load = 39;
+    AppStateStoreRequest app_state_store = 40;
   }
 	reserved 22 to 26, 30 to 38;
 }
@@ -611,6 +760,7 @@ message PlatformResponse {
     SSHCredentialSignResponse ssh_credential_sign = 14;
     CloudProfileRecord cloud_profile = 15;
     LocalDiscoveryLookupResult local_discovery = 16;
+    AppStateLoaded app_state = 39;
   }
 	reserved 20 to 26, 30 to 34;
 }

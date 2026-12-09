@@ -78,7 +78,8 @@ final class PlatformRequestQueue {
         PlatformRequest_Request.credentialSign ||
         PlatformRequest_Request.sshCredentialSign ||
         PlatformRequest_Request.localDiscoveryLookup ||
-        PlatformRequest_Request.cloudProfileResolve => true,
+        PlatformRequest_Request.cloudProfileResolve ||
+        PlatformRequest_Request.appStateLoad => true,
         _ => false,
       };
 }

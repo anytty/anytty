@@ -415,6 +415,8 @@ type Host struct {
 	unifiedReady   bool
 	unifiedPairing map[string]*unifiedPairCall
 	unifiedWG      sync.WaitGroup
+	unifiedCtx     context.Context
+	unifiedCancel  context.CancelFunc
 	// daemonSourceFn overrides the endpoint manager's source projection. It is
 	// nil in production (daemonSources reads the manager); tests inject a
 	// deterministic daemon inventory without a live connection.
@@ -506,6 +508,9 @@ func NewHost(opts Options) *Host {
 		h.registerSharedEndpoints()
 		h.registerLocalAccessEndpoint()
 	}
+	unifiedCtx, unifiedCancel := context.WithCancel(context.Background())
+	h.unifiedCtx = unifiedCtx
+	h.unifiedCancel = unifiedCancel
 	if opts.UnifiedDevices {
 		// Local devices are loaded synchronously so first paint never waits for
 		// Cloud; the optional account refresh starts in the background below.
@@ -653,6 +658,12 @@ func (h *Host) Run() error {
 	if h.ownsEndpoints {
 		defer func() { _ = h.endpoints.Close() }()
 	}
+	defer func() {
+		if h.unifiedCancel != nil {
+			h.unifiedCancel()
+		}
+		h.unifiedWG.Wait()
+	}()
 
 	parser := keys.NewParser()
 	inputCh := make(chan inputChunk, 64)
