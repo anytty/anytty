@@ -24,6 +24,7 @@ import (
 	"github.com/anytty/anytty/proto/access/remoteauthpb"
 	cloudv1 "github.com/anytty/anytty/proto/cloud/v1"
 	"github.com/anytty/anytty/shared/connecttrace"
+	"github.com/anytty/anytty/shared/netpath"
 	"github.com/anytty/anytty/shared/remoteauth"
 	"github.com/anytty/anytty/shared/transport"
 	"github.com/anytty/anytty/shared/transport/memory"
@@ -621,5 +622,32 @@ func TestClientQUICRelaySessionOverUDPRelay(t *testing.T) {
 		t.Fatalf("daemon ListenSinglePacketConn: %v", err)
 	case <-ctx.Done():
 		t.Fatal("timed out waiting for daemon QUIC relay session")
+	}
+}
+
+func TestSelectClientBindPathForFamily(t *testing.T) {
+	noopBind := func(uintptr, string) error { return nil }
+	mustCIDR := func(s string) net.IPNet {
+		ip, n, err := net.ParseCIDR(s)
+		if err != nil {
+			t.Fatal(err)
+		}
+		n.IP = ip
+		return *n
+	}
+	// Mirrors an Android dual-SIM phone where an IPv6-only IMS APN appeared
+	// before the active dual-stack 5G interface.
+	paths := []netpath.Path{
+		{ID: "default", Name: "system default"},
+		{ID: "android:100", Name: "rmnet_data3", Bind: noopBind, Addresses: []net.IPNet{mustCIDR("fe80::1/64")}},
+		{ID: "android:200", Name: "rmnet_data4", Bind: noopBind, Addresses: []net.IPNet{mustCIDR("10.113.38.52/32"), mustCIDR("240e:476:983:74cb::1/64")}},
+	}
+	v4 := selectClientBindPathForFamily(paths, false)
+	if v4 == nil || v4.Name != "rmnet_data4" {
+		t.Fatalf("v4 bind path = %+v, want rmnet_data4", v4)
+	}
+	v6 := selectClientBindPathForFamily(paths, true)
+	if v6 == nil || v6.Name != "rmnet_data4" {
+		t.Fatalf("v6 bind path = %+v, want rmnet_data4", v6)
 	}
 }

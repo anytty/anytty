@@ -103,6 +103,19 @@ func (runtime *Runtime) answerPunchOffer(
 		return reject("ANSWER_FAILED", "pool could not gather UDP punch candidates")
 	}
 
+	if runtime.config.Logger != nil {
+		localV4Count, localV6Count := countWireCandidateFamilies(gathered.wireCandidates)
+		remoteV4Count, remoteV6Count := countPunchCandidateFamilies(remoteCandidates)
+		runtime.config.Logger.Info("AnyTTY Cloud QUIC punch started",
+			"daemon_id", runtime.currentRecord().DaemonID,
+			"local_v4", localV4Count,
+			"local_v6", localV6Count,
+			"remote_v4", remoteV4Count,
+			"remote_v6", remoteV6Count,
+			"has_global_v6", gathered.natHint != nil && gathered.natHint.GetHasGlobalIpv6(),
+		)
+	}
+
 	// Start non-controlling UDP hole-punching concurrently BEFORE returning
 	// AgentAnswer so Daemon and Client punch simultaneously as soon as Edge
 	// delivers EdgeAnswer.
@@ -121,6 +134,12 @@ func (runtime *Runtime) answerPunchOffer(
 		})
 		cancelPunch()
 		if punchErr != nil {
+			if runtime.config.Logger != nil {
+				runtime.config.Logger.Info("AnyTTY Cloud QUIC punch failed",
+					"daemon_id", runtime.currentRecord().DaemonID,
+					"error", punchErr,
+				)
+			}
 			for _, sock := range gathered.sockets {
 				if sock.Conn != nil {
 					_ = sock.Conn.Close()
@@ -130,6 +149,14 @@ func (runtime *Runtime) answerPunchOffer(
 				onSessionError(punchErr)
 			}
 			return
+		}
+		if runtime.config.Logger != nil {
+			runtime.config.Logger.Info("AnyTTY Cloud QUIC punch succeeded",
+				"daemon_id", runtime.currentRecord().DaemonID,
+				"is_ipv6", punchRes.IsIPv6,
+				"is_lan", punchRes.IsLAN,
+				"rtt_ms", punchRes.RTT.Milliseconds(),
+			)
 		}
 
 		onNonQUIC := func(payload []byte, from net.Addr, reply func([]byte, net.Addr) error) {
@@ -247,7 +274,7 @@ func (runtime *Runtime) answerQUICRelayOffer(
 	allowLoopback := relayAP.Addr().IsLoopback() || edgeLocatorIsLoopback(runtime.currentEdgeLocator())
 	var dialer net.Dialer
 	if !allowLoopback {
-		if boundPath := selectPhysicalBindPath(netpath.Paths()); boundPath != nil && boundPath.Bind != nil {
+		if boundPath := selectPhysicalBindPathForFamily(netpath.Paths(), relayAP.Addr().Is6()); boundPath != nil && boundPath.Bind != nil {
 			dialer.Control = boundPath.Control
 		}
 	}
@@ -428,30 +455,37 @@ func gatherDaemonPunchSockets(
 	allowLoopback bool,
 ) (gatheredDaemonPunch, error) {
 	paths := netpath.Paths()
-	boundPath := selectPhysicalBindPath(paths)
+	boundV4Path := selectPhysicalBindPathForFamily(paths, false)
+	boundV6Path := selectPhysicalBindPathForFamily(paths, true)
 	localV4s, localV6s, hasGlobalV6 := collectLocalPunchIPs(paths)
 	v4STUN, v6STUN := collectLiteralSTUNAddrs(offer, locator, edgeNet)
 
-	openUDP := func(network string) (net.PacketConn, error) {
+	openUDP := func(network string) (net.PacketConn, bool, error) {
 		var lc net.ListenConfig
 		// Do not pin sockets to a physical interface when loopback candidates
 		// are allowed (local tests), because IP_BOUND_IF / SO_BINDTODEVICE
 		// prevents sending/receiving loopback traffic on macOS and Linux.
-		if !allowLoopback && boundPath != nil && boundPath.Bind != nil {
-			lc.Control = boundPath.Control
+		targetPath := boundV4Path
+		if network == "udp6" {
+			targetPath = boundV6Path
 		}
+		if !allowLoopback && targetPath != nil && targetPath.Bind != nil {
+			lc.Control = targetPath.Control
+		}
+		bound := lc.Control != nil
 		pc, err := lc.ListenPacket(ctx, network, ":0")
 		if err != nil && lc.Control != nil {
+			bound = false
 			pc, err = (&net.ListenConfig{}).ListenPacket(ctx, network, ":0")
 		}
 		if err != nil {
-			return nil, err
+			return nil, false, err
 		}
 		if uc, ok := pc.(*net.UDPConn); ok {
 			netpath.TuneUDPBuffers(uc)
 			netpath.DisableUDPConnReset(uc)
 		}
-		return pc, nil
+		return pc, bound, nil
 	}
 
 	var (
@@ -503,7 +537,8 @@ func gatherDaemonPunchSockets(
 		}
 		stunCtx, cancelSTUN := context.WithTimeout(ctx, stunTimeout)
 		res, stunErr := udppunch.GatherSTUNSocket(stunCtx, func() (net.PacketConn, error) {
-			return openUDP("udp4")
+			pc, _, err := openUDP("udp4")
+			return pc, err
 		}, v4STUN, udppunch.DefaultMaxLowPortRetries)
 		cancelSTUN()
 		if stunErr == nil && res.Conn != nil {
@@ -516,7 +551,7 @@ func gatherDaemonPunchSockets(
 			closeOpened()
 			return gatheredDaemonPunch{}, err
 		}
-		if pc, err := openUDP("udp4"); err == nil {
+		if pc, _, err := openUDP("udp4"); err == nil {
 			v4Conn = pc
 		}
 	}
@@ -536,10 +571,11 @@ func gatherDaemonPunchSockets(
 	}
 
 	// 2. Optional IPv6 socket when global IPv6 or IPv6 loopback is present.
-	if len(localV6s) > 0 || len(v6STUN) > 0 {
+	if len(localV6s) > 0 || len(v6STUN) > 0 || allowLoopback {
 		var (
 			v6Conn   net.PacketConn
 			v6Mapped netip.AddrPort
+			v6Bound  bool
 		)
 		if len(v6STUN) > 0 {
 			stunTimeout := daemonPunchSTUNTimeout
@@ -548,7 +584,11 @@ func gatherDaemonPunchSockets(
 			}
 			stunCtx, cancelSTUN := context.WithTimeout(ctx, stunTimeout)
 			res, stunErr := udppunch.GatherSTUNSocket(stunCtx, func() (net.PacketConn, error) {
-				return openUDP("udp6")
+				pc, bound, err := openUDP("udp6")
+				if err == nil {
+					v6Bound = bound
+				}
+				return pc, err
 			}, v6STUN, udppunch.DefaultMaxLowPortRetries)
 			cancelSTUN()
 			if stunErr == nil && res.Conn != nil {
@@ -556,20 +596,30 @@ func gatherDaemonPunchSockets(
 				v6Mapped = res.MappedAddr
 			}
 		}
-		if v6Conn == nil && len(localV6s) > 0 {
+		if v6Conn == nil && (len(localV6s) > 0 || allowLoopback) {
 			if err := ctx.Err(); err != nil {
 				closeOpened()
 				return gatheredDaemonPunch{}, err
 			}
-			if pc, err := openUDP("udp6"); err == nil {
+			if pc, bound, err := openUDP("udp6"); err == nil {
 				v6Conn = pc
+				v6Bound = bound
 			}
 		}
 		if v6Conn != nil {
 			sockets = append(sockets, udppunch.Socket{Conn: v6Conn, IsIPv6: true})
 			if port := packetConnLocalPort(v6Conn); port > 0 {
-				for _, ip := range localV6s {
+				v6Hosts := localV6s
+				if v6Bound && boundV6Path != nil {
+					if _, boundV6s, _ := collectLocalPunchIPs([]netpath.Path{*boundV6Path}); len(boundV6s) > 0 {
+						v6Hosts = boundV6s
+					}
+				}
+				for _, ip := range v6Hosts {
 					addCandidate(netip.AddrPortFrom(ip, port), isPrivateOrLANAddr(ip), "host")
+				}
+				if allowLoopback {
+					addCandidate(netip.AddrPortFrom(netip.IPv6Loopback(), port), true, "host")
 				}
 			}
 			if v6Mapped.IsValid() && v6Mapped.Port() > 0 {
@@ -597,13 +647,67 @@ func gatherDaemonPunchSockets(
 }
 
 func selectPhysicalBindPath(paths []netpath.Path) *netpath.Path {
+	return selectPhysicalBindPathForFamily(paths, false)
+}
+
+func selectPhysicalBindPathForFamily(paths []netpath.Path, wantV6 bool) *netpath.Path {
+	var fallback *netpath.Path
+	var anyV6 *netpath.Path
 	for i := range paths {
-		if paths[i].ID != "default" && !paths[i].Virtual && paths[i].Bind != nil {
-			p := paths[i]
-			return &p
+		p := paths[i]
+		if p.ID == "default" || p.Virtual || p.Bind == nil {
+			continue
+		}
+		v4s, v6s, hasGlobalV6 := collectLocalPunchIPs([]netpath.Path{p})
+		if wantV6 {
+			if hasGlobalV6 {
+				copyPath := p
+				return &copyPath
+			}
+			if len(v6s) > 0 && anyV6 == nil {
+				copyPath := p
+				anyV6 = &copyPath
+			}
+			continue
+		}
+		if len(v4s) > 0 {
+			copyPath := p
+			return &copyPath
+		}
+		if fallback == nil {
+			copyPath := p
+			fallback = &copyPath
 		}
 	}
-	return nil
+	if wantV6 {
+		return anyV6
+	}
+	return fallback
+}
+
+func countWireCandidateFamilies(candidates []*cloudv1.CloudPunchCandidate) (v4, v6 int) {
+	for _, c := range candidates {
+		if c == nil {
+			continue
+		}
+		if c.GetIsIpv6() {
+			v6++
+		} else {
+			v4++
+		}
+	}
+	return v4, v6
+}
+
+func countPunchCandidateFamilies(candidates []udppunch.Candidate) (v4, v6 int) {
+	for _, c := range candidates {
+		if c.IsIPv6 {
+			v6++
+		} else {
+			v4++
+		}
+	}
+	return v4, v6
 }
 
 func collectLocalPunchIPs(paths []netpath.Path) (v4 []netip.Addr, v6 []netip.Addr, hasGlobalV6 bool) {

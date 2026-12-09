@@ -527,3 +527,61 @@ func TestPacketConnRelayPolicyHint(t *testing.T) {
 		})
 	}
 }
+
+func TestDialAndListenSinglePacketConnOverIPv6(t *testing.T) {
+	serverUDP, err := net.ListenUDP("udp6", &net.UDPAddr{IP: net.IPv6loopback, Port: 0})
+	if err != nil {
+		t.Skipf("IPv6 loopback unavailable in test environment: %v", err)
+	}
+	defer serverUDP.Close()
+
+	clientUDP, err := net.ListenUDP("udp6", &net.UDPAddr{IP: net.IPv6loopback, Port: 0})
+	if err != nil {
+		t.Fatalf("ListenUDP client udp6: %v", err)
+	}
+	defer clientUDP.Close()
+
+	cert, err := GenerateSelfSignedCert()
+	if err != nil {
+		t.Fatalf("GenerateSelfSignedCert: %v", err)
+	}
+
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+
+	var wg sync.WaitGroup
+	var serverSess *Session
+	var listenErr error
+	wg.Add(1)
+	go func() {
+		defer wg.Done()
+		serverSess, listenErr = ListenSinglePacketConn(ctx, serverUDP, cert, PacketConnListenConfig{
+			CloseConnOnClose: true,
+		})
+	}()
+
+	clientSess, err := DialPacketConn(ctx, clientUDP, serverUDP.LocalAddr().(*net.UDPAddr), PacketConnDialConfig{
+		CloseConnOnClose: true,
+	})
+	if err != nil {
+		t.Fatalf("DialPacketConn over IPv6: %v", err)
+	}
+	defer clientSess.Close()
+	wg.Wait()
+	if listenErr != nil {
+		t.Fatalf("ListenSinglePacketConn over IPv6: %v", listenErr)
+	}
+	defer serverSess.Close()
+
+	cb, err := clientSess.PeerBinding()
+	if err != nil {
+		t.Fatalf("client PeerBinding: %v", err)
+	}
+	sb, err := serverSess.PeerBinding()
+	if err != nil {
+		t.Fatalf("server PeerBinding: %v", err)
+	}
+	if cb != sb {
+		t.Fatalf("IPv6 TLS exporter bindings mismatch: %+v != %+v", cb, sb)
+	}
+}

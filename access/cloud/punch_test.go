@@ -724,3 +724,158 @@ func TestAnswerQUICRelayOfferPropagatesRelayPolicyHint(t *testing.T) {
 		})
 	}
 }
+
+func TestSelectPhysicalBindPathForFamily(t *testing.T) {
+	noopBind := func(uintptr, string) error { return nil }
+	mustCIDR := func(s string) net.IPNet {
+		ip, n, err := net.ParseCIDR(s)
+		if err != nil {
+			t.Fatal(err)
+		}
+		n.IP = ip
+		return *n
+	}
+	paths := []netpath.Path{
+		{ID: "default", Name: "system default"},
+		{ID: "interface:1", Name: "utun0", Virtual: true, Bind: noopBind, Addresses: []net.IPNet{mustCIDR("240e:1234::1/64")}},
+		{ID: "interface:2", Name: "anpi0", Bind: noopBind, Addresses: []net.IPNet{mustCIDR("fe80::1/64")}},
+		{ID: "interface:3", Name: "en0", Bind: noopBind, Addresses: []net.IPNet{mustCIDR("192.168.0.114/24")}},
+		{ID: "interface:4", Name: "en1", Bind: noopBind, Addresses: []net.IPNet{mustCIDR("240e:476:983::1/64")}},
+	}
+	v4 := selectPhysicalBindPathForFamily(paths, false)
+	if v4 == nil || v4.Name != "en0" {
+		t.Fatalf("v4 bind path = %+v, want en0 (skipping link-local-only anpi0 and virtual utun0)", v4)
+	}
+	v6 := selectPhysicalBindPathForFamily(paths, true)
+	if v6 == nil || v6.Name != "en1" {
+		t.Fatalf("v6 bind path = %+v, want en1 with global IPv6", v6)
+	}
+}
+
+type stubPunchSessionHandler struct {
+	serve func(context.Context, transport.Session) error
+}
+
+func (h stubPunchSessionHandler) ServeSession(ctx context.Context, sess transport.Session) error {
+	return h.serve(ctx, sess)
+}
+
+func TestDaemonAnswerPunchOfferIPv6LoopbackEndToEnd(t *testing.T) {
+	clientPC, err := net.ListenPacket("udp6", "[::1]:0")
+	if err != nil {
+		t.Skipf("IPv6 loopback unavailable in test environment: %v", err)
+	}
+	defer clientPC.Close()
+
+	c2d, err := udppunch.GenerateToken()
+	if err != nil {
+		t.Fatal(err)
+	}
+	d2c, err := udppunch.GenerateToken()
+	if err != nil {
+		t.Fatal(err)
+	}
+	clientPort := clientPC.LocalAddr().(*net.UDPAddr).Port
+
+	gotSession := make(chan transport.Session, 1)
+	runtime, _ := daemonRuntimeFixture(t, stubPunchSessionHandler{
+		serve: func(ctx context.Context, sess transport.Session) error {
+			gotSession <- sess
+			<-ctx.Done()
+			return ctx.Err()
+		},
+	})
+	runtime.daemonState = &cloudv1.DaemonStateRecord{
+		DaemonId: "daemon-runtime-test", State: cloudv1.DaemonState_DAEMON_STATE_ACTIVE, StateRevision: 1,
+	}
+	runtime.markAgentReady("conn-punch-v6")
+	runtime.markLifecycleAcknowledged("conn-punch-v6", 1)
+
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	var peers sync.WaitGroup
+	defer func() {
+		cancel()
+		peers.Wait()
+	}()
+
+	offer := &cloudv1.AgentOffer{
+		CorrelationId: "corr-v6",
+		SessionId:     "sess-v6",
+		PunchOffer: &cloudv1.CloudPunchOffer{
+			Transport:           cloudprotocol.CloudTransportQUICPunchV1,
+			ClientToDaemonToken: c2d[:],
+			DaemonToClientToken: d2c[:],
+			Candidates: []*cloudv1.CloudPunchCandidate{{
+				Ip:     "::1",
+				Port:   uint32(clientPort),
+				IsLan:  true,
+				IsIpv6: true,
+				Kind:   "host",
+			}},
+		},
+	}
+
+	ev := runtime.answerPunchOffer(ctx, offer, &peers, func(code, msg string) *cloudv1.AgentEvent {
+		t.Fatalf("unexpected reject: %s: %s", code, msg)
+		return nil
+	})
+	punchAns := ev.GetAnswer().GetPunchAnswer()
+	if punchAns == nil {
+		t.Fatalf("missing punch answer: %+v", ev)
+	}
+	var remoteV6 []udppunch.Candidate
+	for _, c := range punchAns.GetCandidates() {
+		if c.GetIsIpv6() {
+			remoteV6 = append(remoteV6, udppunch.Candidate{
+				Addr:   &net.UDPAddr{IP: net.ParseIP(c.GetIp()), Port: int(c.GetPort())},
+				IsLAN:  c.GetIsLan(),
+				IsIPv6: true,
+			})
+		}
+	}
+	if len(remoteV6) == 0 {
+		t.Fatalf("expected IPv6 loopback candidate in daemon answer, got %+v", punchAns.GetCandidates())
+	}
+
+	res, err := udppunch.Punch(ctx, udppunch.Config{
+		Controlling:         true,
+		Sockets:             []udppunch.Socket{{Conn: clientPC, IsIPv6: true}},
+		Candidates:          remoteV6,
+		SendToken:           c2d,
+		RecvToken:           d2c,
+		AllowPrivateLearned: true,
+	})
+	if err != nil {
+		t.Fatalf("IPv6 udppunch.Punch failed: %v", err)
+	}
+	if !res.IsIPv6 {
+		t.Fatalf("expected IPv6 winner, got %+v", res)
+	}
+
+	clientSess, err := quictransport.DialPacketConn(ctx, res.Conn, res.RemoteAddr, quictransport.PacketConnDialConfig{
+		CloseConnOnClose: true,
+	})
+	if err != nil {
+		t.Fatalf("DialPacketConn over punched IPv6 failed: %v", err)
+	}
+	defer clientSess.Close()
+
+	select {
+	case daemonSess := <-gotSession:
+		defer daemonSess.Close()
+		cb, err := clientSess.PeerBinding()
+		if err != nil {
+			t.Fatal(err)
+		}
+		sb, err := daemonSess.PeerBinding()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if cb != sb {
+			t.Fatalf("IPv6 punched QUIC exporter bindings mismatch: %+v != %+v", cb, sb)
+		}
+	case <-ctx.Done():
+		t.Fatal("timed out waiting for daemon IPv6 QUIC session")
+	}
+}
